@@ -143,7 +143,11 @@ describe('U1 — listOwnCaptures', () => {
 
 describe('U2 — countUnsavedWorkOnVersion', () => {
   const countFor = (versionId: number, callerId: number) =>
-    countUnsavedWorkOnVersion(poolReq(), { sourceVersionId: versionId, callerId })
+    countUnsavedWorkOnVersion(poolReq(), {
+      sourceVersionId: versionId,
+      collection: 'lesson-bundle-versions',
+      callerId,
+    })
 
   it('nobody: zero, and not the caller', async () => {
     const v = await makeVersion(nextSemver())
@@ -285,7 +289,11 @@ describe('U3 — listUnsavedWork (the Manage rows)', () => {
 
 describe('U4 — hasUnsavedWork (the "Continue editing" label)', () => {
   const has = (versionId: number, userId: number) =>
-    hasUnsavedWork(poolReq(), { userId, sourceVersionId: versionId })
+    hasUnsavedWork(poolReq(), {
+      userId,
+      sourceVersionId: versionId,
+      collection: 'lesson-bundle-versions',
+    })
 
   it("true only for the draft's own user and version", async () => {
     const v = await makeVersion(nextSemver())

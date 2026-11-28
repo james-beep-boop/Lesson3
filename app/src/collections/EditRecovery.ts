@@ -38,7 +38,8 @@ import type { CollectionBeforeDeleteHook, CollectionConfig } from 'payload'
  * passing vacuously. House pattern: the docblock of `tests/int/access.int.spec.ts`.
  *
  * The deletion hooks remove recovery rows before deleting a user or source version (§7 cases
- * 17–18). Each version hook also runs when deleting a parent or replacing a deck on import.
+ * 17–18). Each version hook also runs when deleting a parent or replacing a deck on import. A delete
+ * that skips them fails on a database constraint rather than orphaning a row (EDIT_RECOVERY_CHECKS).
  */
 
 /**
@@ -72,6 +73,30 @@ export const cascadeDeleteVersionRecovery = cascadeDeleteRecoveryBy('sourceVersi
 export const cascadeDeleteDeckVersionRecovery = cascadeDeleteRecoveryBy('deckVersion')
 /** beforeDelete on `users` (§7 case 18). */
 export const cascadeDeleteUserRecovery = cascadeDeleteRecoveryBy('user')
+
+/**
+ * Database CHECK constraints on `edit_recovery` (SPEC §13; DECISIONS 2026-11-28). Payload fields
+ * cannot declare a CHECK, so `payload.config.ts` adds these to the drizzle table in `afterSchemaInit`
+ * (dev/test `push` builds them from there) and migration `20261128_060000_edit_recovery_source_check`
+ * creates them in production. The expression text is what drizzle-kit reads back from Postgres, so
+ * `push` sees no difference; `tests/unit/editRecoverySourceCheck.spec.ts` keeps the migration in step with this.
+ *
+ *   - `oneSource`: a row belongs to exactly one version, of a plan or of a deck. Both version FKs are
+ *     `ON DELETE SET NULL`, so a version delete that skipped the cascade hooks above would otherwise
+ *     leave a row with no source, which the kernel cannot read back. With this check the delete fails.
+ *   - `planMatchesSource`: `lessonPlan` is set exactly for plan rows. It restores the NOT NULL that
+ *     plan rows had before deck drafts, and keeps a deck row from carrying a plan id.
+ */
+export const EDIT_RECOVERY_CHECKS = {
+  oneSource: {
+    name: 'edit_recovery_one_source_check',
+    expression: 'num_nonnulls(source_version_id, deck_version_id) = 1',
+  },
+  planMatchesSource: {
+    name: 'edit_recovery_lesson_plan_check',
+    expression: '(source_version_id IS NULL) = (lesson_plan_id IS NULL)',
+  },
+} as const
 
 /** Every operation closed. Written once and reused so no operation can drift open by omission. */
 const closed = () => false

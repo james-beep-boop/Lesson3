@@ -249,6 +249,7 @@ export const recoveryHarness = (getFx: () => RoleFixture) => {
     start(poolReq(), {
       userId: opts.userId ?? fx().users.editor.id,
       sourceVersionId: versionId,
+      collection: 'lesson-bundle-versions',
       lessonPlanId: fx().plan.id,
       sourceUpdatedAt: opts.sourceUpdatedAt ?? new Date('2026-01-01T00:00:00.000Z').toISOString(),
       schemaVersion: opts.schemaVersion ?? 'sv-1',
@@ -277,6 +278,7 @@ export const recoveryHarness = (getFx: () => RoleFixture) => {
     capture(poolReq(), {
       userId,
       sourceVersionId: versionId,
+      collection: 'lesson-bundle-versions',
       generation,
       expectedRevision,
       formDocument,

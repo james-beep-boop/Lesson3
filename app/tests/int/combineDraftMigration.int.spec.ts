@@ -18,7 +18,11 @@ afterAll(async () => {
 })
 it('adds and rolls back metadata without changing existing draft prose or timestamps', async () => {
   const req = { payload: fx.payload } as PayloadRequest
-  const target = { userId: fx.users.editor.id, sourceVersionId: fx.version.id }
+  const target = {
+    userId: fx.users.editor.id,
+    sourceVersionId: fx.version.id,
+    collection: 'lesson-bundle-versions' as const,
+  }
   const begun = await start(req, {
     ...target,
     lessonPlanId: fx.plan.id,

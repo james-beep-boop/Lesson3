@@ -253,7 +253,7 @@ describe('edit-recovery: parent cascades (§7 cases 17-18)', () => {
     expect(await countRecovery(byField('sourceVersion', wc.id))).toBe(2)
 
     // The ACT of this test, not teardown: deleting the parent is the thing being proven. Would raise
-    // 23502 on the NOT NULL sourceVersion FK without the cascade.
+    // 23514 on edit_recovery's CHECK constraints without the cascade (editRecoverySourceCheck.int).
     await fx.payload.delete({
       collection: 'lesson-bundle-versions',
       id: wc.id,
@@ -293,9 +293,9 @@ describe('edit-recovery: parent cascades (§7 cases 17-18)', () => {
   })
 
   /**
-   * The inference `EditRecovery`'s docblock makes: `lessonPlan` is a required (NOT NULL) relationship
-   * with NO cascade hook of its own, on the theory that deleting a plan cascades to its versions and
-   * the version hook then runs per row. If that is wrong, this fails with a 23502 rather than
+   * The inference `EditRecovery`'s docblock makes: `lessonPlan` (set on every plan row, by CHECK) has
+   * NO cascade hook of its own, on the theory that deleting a plan cascades to its versions and
+   * the version hook then runs per row. If that is wrong, this fails with a 23514 rather than
    * silently leaving orphans — which is exactly why it is asserted rather than reasoned about.
    */
   it('transitively — deleting the PLAN removes recovery rows through the version cascade', async () => {

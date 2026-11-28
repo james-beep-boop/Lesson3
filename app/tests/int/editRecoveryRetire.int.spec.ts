@@ -35,7 +35,11 @@ afterAll(async () => {
 const { poolReq, makeVersion, startFor, captureFor, rawRow, countRows } = recoveryHarness(() => fx)
 
 const retireFor = (versionId: number, command: RetireCommand, userId = fx.users.editor.id) =>
-  retire(poolReq(), { userId, sourceVersionId: versionId }, command)
+  retire(
+    poolReq(),
+    { userId, sourceVersionId: versionId, collection: 'lesson-bundle-versions' },
+    command,
+  )
 
 /**
  * Run `fn` inside a REAL Payload transaction, so `save-as-new` can be tested as itself rather than
@@ -342,7 +346,7 @@ describe('retire: save-as-new demands a live transaction (runtime fail-closed)',
     const res = await inTransaction((req) =>
       retire(
         req,
-        { userId: fx.users.editor.id, sourceVersionId: v.id },
+        { userId: fx.users.editor.id, sourceVersionId: v.id, collection: 'lesson-bundle-versions' },
         { by: 'save-as-new', generation: token.generation, expectedRevision: token.revision },
       ),
     )
@@ -372,7 +376,11 @@ describe('retire: save-as-new demands a live transaction (runtime fail-closed)',
       (req) =>
         retire(
           req,
-          { userId: fx.users.editor.id, sourceVersionId: v.id },
+          {
+            userId: fx.users.editor.id,
+            sourceVersionId: v.id,
+            collection: 'lesson-bundle-versions',
+          },
           { by: 'save-as-new', generation: token.generation, expectedRevision: token.revision },
         ),
       false, // roll back instead of committing

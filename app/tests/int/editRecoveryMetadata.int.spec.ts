@@ -34,7 +34,10 @@ afterAll(async () => {
 const { poolReq, makeVersion, startFor, captureFor } = recoveryHarness(() => fx)
 
 const metaFor = (versionId: number) =>
-  readCaptureMetadata(poolReq(), { sourceVersionId: versionId })
+  readCaptureMetadata(poolReq(), {
+    sourceVersionId: versionId,
+    collection: 'lesson-bundle-versions',
+  })
 
 /**
  * One user's active capture on an EXISTING version. Split from `seedCapture` because half the tests

@@ -23,20 +23,26 @@ import type { PayloadRequest } from 'payload'
 import { rowsOf, toPositiveInt, txDb, type TxSource } from '../txDb'
 import { parseCombineContext, type CombineContext } from '../combine/draft'
 import { projectCapture } from './projection'
-import { deckSeries, type VersionSeries } from '../versionSeries'
+import { deckSeries, planSeries, type VersionSeries } from '../versionSeries'
 import { captureExpiryCutoff } from './ttl'
 
+/**
+ * Which version a row belongs to. `collection` is REQUIRED: plan and deck version ids share one
+ * integer space, so a deck caller that left it out would quietly query `source_version_id` with a
+ * deck version id. Making it required turns that mistake into a type error (DECISIONS 2026-11-28).
+ */
 type RecoverySource = {
   sourceVersionId: number
-  collection?: VersionSeries['versions']
+  collection: VersionSeries['versions']
 }
 
 const sourceColumn = (source: RecoverySource) =>
   source.collection === deckSeries.versions ? sql`deck_version_id` : sql`source_version_id`
 
+/** Exactly one of the two columns is set: `edit_recovery_one_source_check` guarantees it. */
 function sourceFromRow(row: Record<string, unknown>): RecoverySource {
   return row.deck_version_id == null
-    ? { sourceVersionId: toPositiveInt(row.source_version_id) }
+    ? { sourceVersionId: toPositiveInt(row.source_version_id), collection: planSeries.versions }
     : { sourceVersionId: toPositiveInt(row.deck_version_id), collection: deckSeries.versions }
 }
 
