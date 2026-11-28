@@ -11,6 +11,54 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-11-28 — Edit recovery: CHECK constraints replace the NOT NULL that deck drafts removed
+
+**Trigger.** A review of PR 528 (deck editing, issue 519) found that migration
+`20261128_050000_deck_edit_recovery` made `edit_recovery.source_version_id` and `lesson_plan_id` nullable.
+Both version FKs are `ON DELETE SET NULL`. Before, a version delete that skipped `cascadeDeleteVersionRecovery`
+failed with 23502. Afterwards it left a row with both version columns NULL, and `sourceFromRow` threw on it.
+That broke that user's Manage → Your drafts list and home-page resume card, and the expiry sweep for everyone.
+
+**Decisions.**
+1. **`edit_recovery_one_source_check`: `num_nonnulls(source_version_id, deck_version_id) = 1`**, added by the
+   new migration `20261128_060000_edit_recovery_source_check` (`down` drops it). A hook-skipping delete now
+   fails with 23514 again, so it can't orphan a row.
+2. **`edit_recovery_lesson_plan_check`: `(source_version_id IS NULL) = (lesson_plan_id IS NULL)`.** `start`
+   writes `lesson_plan_id` only for plan drafts, taken from the authorized version (which throws if missing).
+   Reactivation never changes it, and plan rows were NOT NULL before deck drafts. So this restores the old
+   plan-row guarantee and stops a deck row carrying a plan id. It is a separate name so a refusal says which
+   rule broke.
+3. **Existing violations are repaired or deleted first.** Rows with no version are **deleted**. No query can
+   address them (every statement filters on a version column), their prose is keyed to rows of a version that
+   no longer exists, and the kernel throws reading them. Deleting is also what the cascade hook would have
+   done, since rows are deleted, not retired, once their parent is gone. A plan row missing `lesson_plan_id` is
+   refilled from its version (`lesson_bundle_versions.lesson_plan_id` is NOT NULL). A deck row with a plan id
+   has it cleared. A row with both version ids set can't come from `start`. The migration leaves it alone and
+   fails rather than guessing which version owns it.
+4. **Declared in the drizzle schema, not only in SQL.** Test and dev databases are built by `push`, not by
+   migrations. A CHECK that existed only in the migration would be missing from every int test. `push` could
+   also drop it as unmanaged, the way it once dropped `rate_limit_counters`. `EDIT_RECOVERY_CHECKS`
+   (`collections/EditRecovery.ts`) is applied in `afterSchemaInit` with Payload's `extendTable`. The expression
+   text matches what drizzle-kit reads back from `pg_get_constraintdef` once it strips the outer `CHECK ((…))`,
+   so `push` should see no difference (read from drizzle-kit 0.31.7's source, not yet seen on a live database). The snapshot is the previous one plus
+   `checkConstraints`. An offline `generateDrizzleJson` diff of the live config against the previous snapshot
+   produced exactly the two `ADD CONSTRAINT` statements the migration contains.
+   `tests/unit/editRecoverySourceCheck.spec.ts` keeps the constant, the migration and the snapshot in step.
+5. **`RecoverySource.collection` is required** in `lib/editRecovery/kernel.ts`. Plan and deck version ids share
+   one integer space, so a deck caller that omitted it would have queried `source_version_id` silently.
+   `sourceFromRow` now returns an explicit collection for plan rows too. `listUnsavedWork` compares against
+   `deckSeries.versions` instead of relying on absence, and its output is unchanged. Typechecking found one app
+   caller relying on the default, `lessons/[id]/page.tsx` (correct, since it only shows plans). It now passes
+   `planSeries.versions`.
+
+**Rule.** A migration that makes a column nullable also removes what `ON DELETE SET NULL` did on that column:
+turn a hook-skipping delete into an error. Replace that guard in the same change, with a CHECK that states the
+real invariant.
+
+**Noticed, not changed.** The same offline diff also proposes renaming three self-referencing
+`lesson_bundle_versions` FKs to Payload's hashed short names (`…_7e937f22_fk`, `…_9f3489e5_fk`, `…_f2b6d5fc_fk`).
+This change didn't cause that drift (it touches only `edit_recovery`), and it is left for its own migration.
+
 ## 2026-11-26 — ARES contract R1 (schemaVersion 1.1.0): four rubric levels; both versions accepted
 
 **Trigger.** Mark Knittel's contract revision R1 (upstream `CONTRACT_CHANGELOG.md`; partner notice dated

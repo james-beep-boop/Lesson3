@@ -388,6 +388,9 @@ observable contract, and a failed or backed-off capture must say so rather than 
 - **A capture is not a version.** `edit-recovery` is a separate mutable collection creating no
   lesson plan or deck version rows, so the immutable-version model (§6) is untouched and no version
   churn is introduced.
+- **Each row belongs to exactly one version**, of a lesson plan or of a deck, and a plan row also
+  carries its lesson plan. Database CHECK constraints refuse any other row, so a version delete that
+  skips the cleanup hooks fails instead of leaving a draft nobody can open or expire.
 - **No client-facing collection surface.** `read`, `create`, `update` and `delete` are all closed on
   the collection, and it is hidden from the admin panel. Every operation goes through custom
   endpoints on `lesson-bundle-versions` and `deck-versions`. Each call loads the source and checks

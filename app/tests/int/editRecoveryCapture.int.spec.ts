@@ -241,6 +241,7 @@ describe('capture: an unresolvable transaction is refused, not downgraded to the
       capture(bogusReq, {
         userId: fx.users.editor.id,
         sourceVersionId: v.id,
+        collection: 'lesson-bundle-versions',
         generation: t0.generation,
         expectedRevision: t0.revision,
         formDocument: formDoc('should never land'),
@@ -336,6 +337,7 @@ it('ordinary or malformed optional metadata stores SQL NULL without losing prose
     const result = await capture({ payload: fx.payload } as PayloadRequest, {
       userId: fx.users.editor.id,
       sourceVersionId: v.id,
+      collection: 'lesson-bundle-versions',
       generation: held.generation,
       expectedRevision: revision,
       formDocument: formDoc('Prose survives invalid metadata'),

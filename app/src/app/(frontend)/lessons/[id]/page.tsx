@@ -14,6 +14,7 @@ import { readingDisclosures } from '@/lib/lessonAnchors'
 import DisclosureLinks from './DisclosureLinks'
 import EditActions from './EditActions'
 import { hasUnsavedWork } from '@/lib/editRecovery/kernel'
+import { planSeries } from '@/lib/versionSeries'
 import ShareMenu from './ShareMenu'
 import DocButtons from '@/components/DocButtons'
 import { PRIMARY_DELIVERABLE } from '@/generator/deliverables'
@@ -127,7 +128,7 @@ export default async function LessonView({
     canEdit && user != null
       ? await hasUnsavedWork(
           { payload, transactionID: undefined },
-          { userId: user.id, sourceVersionId: selectedId },
+          { userId: user.id, sourceVersionId: selectedId, collection: planSeries.versions },
         )
       : false
 

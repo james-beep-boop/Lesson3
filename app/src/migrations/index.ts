@@ -43,6 +43,7 @@ import * as migration_20261126_160433_rubric_below_expectations from './20261126
 import * as migration_20261127_165205_supporting_files from './20261127_165205_supporting_files'
 import * as migration_20261128_040000_deck_records from './20261128_040000_deck_records'
 import * as migration_20261128_050000_deck_edit_recovery from './20261128_050000_deck_edit_recovery'
+import * as migration_20261128_060000_edit_recovery_source_check from './20261128_060000_edit_recovery_source_check'
 
 export const migrations = [
   {
@@ -269,5 +270,10 @@ export const migrations = [
     up: migration_20261128_050000_deck_edit_recovery.up,
     down: migration_20261128_050000_deck_edit_recovery.down,
     name: '20261128_050000_deck_edit_recovery',
+  },
+  {
+    up: migration_20261128_060000_edit_recovery_source_check.up,
+    down: migration_20261128_060000_edit_recovery_source_check.down,
+    name: '20261128_060000_edit_recovery_source_check',
   },
 ]

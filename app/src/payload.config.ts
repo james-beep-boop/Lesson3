@@ -1,5 +1,6 @@
 import { postgresAdapter } from '@payloadcms/db-postgres'
-import { bigint, integer, pgTable, text } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { bigint, check, integer, pgTable, text } from 'drizzle-orm/pg-core'
 import { nodemailerAdapter } from '@payloadcms/email-nodemailer'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import path from 'path'
@@ -16,7 +17,7 @@ import { LessonPlans } from './collections/LessonPlans'
 import { LessonBundleVersions } from './collections/LessonBundleVersions'
 import { SupportingFiles, setSupportingFileDirectory } from './collections/SupportingFiles'
 import { Favorites } from './collections/Favorites'
-import { EditRecovery } from './collections/EditRecovery'
+import { EDIT_RECOVERY_CHECKS, EditRecovery } from './collections/EditRecovery'
 import { SystemSettings } from './globals/SystemSettings'
 import { Messages } from './collections/Messages'
 import { DiscussionTopics } from './collections/DiscussionTopics'
@@ -302,6 +303,23 @@ export default buildConfig({
           }),
         },
       }),
+    ],
+    // `edit_recovery`'s CHECK constraints (see EDIT_RECOVERY_CHECKS), added to the table Payload built
+    // so dev/test `push` creates them as migration 20261128_060000 does in production.
+    afterSchemaInit: [
+      ({ schema, extendTable }) => {
+        extendTable({
+          table: schema.tables.edit_recovery,
+          extraConfig: () =>
+            Object.fromEntries(
+              Object.values(EDIT_RECOVERY_CHECKS).map(({ name, expression }) => [
+                name,
+                check(name, sql.raw(expression)),
+              ]),
+            ),
+        })
+        return schema
+      },
     ],
   }),
   sharp,

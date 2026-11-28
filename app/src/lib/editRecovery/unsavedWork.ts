@@ -26,7 +26,7 @@ import type { PayloadRequest } from 'payload'
 import { isEditorFor, isSiteAdmin, subjectGradeIdsByRole } from '../../access'
 import type { User } from '../../payload-types'
 import { relId } from '../relId'
-import { deckSeries, type VersionSeries } from '../versionSeries'
+import { deckSeries, planSeries, type VersionSeries } from '../versionSeries'
 import { lessonDisplayName } from '../substrand'
 import { listOwnCaptures } from './kernel'
 import { captureProvenance } from './provenance'
@@ -54,7 +54,9 @@ export async function listUnsavedWork(req: PayloadRequest, user: User): Promise<
   const captures = await listOwnCaptures(req, { userId: user.id })
   if (captures.length === 0) return []
 
-  const planIds = captures.filter((c) => !c.collection).map((c) => c.sourceVersionId)
+  const planIds = captures
+    .filter((c) => c.collection === planSeries.versions)
+    .map((c) => c.sourceVersionId)
   const deckIds = captures
     .filter((c) => c.collection === deckSeries.versions)
     .map((c) => c.sourceVersionId)
@@ -100,15 +102,16 @@ export async function listUnsavedWork(req: PayloadRequest, user: User): Promise<
 
   // Captures arrive newest first; keep that order rather than the find's.
   return captures.flatMap((c) => {
-    const plan = c.collection ? undefined : byId.get(c.sourceVersionId)
-    const deck = c.collection ? decksById.get(c.sourceVersionId) : undefined
+    const isDeck = c.collection === deckSeries.versions
+    const plan = isDeck ? undefined : byId.get(c.sourceVersionId)
+    const deck = isDeck ? decksById.get(c.sourceVersionId) : undefined
     const v = plan ?? deck
     if (!v || !isEditorFor(user, relId(v.subjectGrade) ?? undefined)) return []
     const { stale, schemaMismatch } = captureProvenance(c, v.updatedAt)
     return [
       {
         versionId: v.id,
-        ...(c.collection ? { collection: c.collection } : {}),
+        ...(isDeck ? { collection: c.collection } : {}),
         label: deck
           ? `Slides · ${deck.spec?.lesson_title_short || 'Lesson deck'}`
           : lessonDisplayName(plan?.meta?.substrand_name, plan?.title),

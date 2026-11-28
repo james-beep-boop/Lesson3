@@ -190,7 +190,11 @@ test('J4 Discard changes asks, then deletes the draft — nothing is offered bac
   expect(
     await hasUnsavedWork(
       { payload: fx.payload, transactionID: undefined },
-      { userId: fx.users.editor.id, sourceVersionId: versionId },
+      {
+        userId: fx.users.editor.id,
+        sourceVersionId: versionId,
+        collection: 'lesson-bundle-versions',
+      },
     ),
     'the draft row is retired',
   ).toBe(false)
