@@ -118,6 +118,9 @@ References: `payloadcms.com/docs`, the `docx` npm package, and the ARES `cbe-gen
 
 ## Working agreements
 
+agentd commits and pushes code changes on the path to `main`, from an owner-approved issue with the
+`agentd` label, a goal, acceptance criteria, and an `Allowed paths:` line. Interactive planning
+sessions read, review, and draft those issues; they do not commit, push, or run Docker.
 - Commit freely on a working branch. Pushing to a feature branch is pre-authorised.
 - `main` is a protected branch (operator decision 2026-11-25, keeping protection that was found
   re-enabled): every change, docs-only included, goes branch → PR → green `gate` → merge. A direct

@@ -5,6 +5,9 @@ operating rules: `CLAUDE.md` (it points here for conventions rather than duplica
 Decisions + reasoning: `docs/DECISIONS.md`. Where to start / current state: `docs/NEXT-SESSION.md`.
 **`COMPUTING-ENVIRONMENT.md`** lists all available machines, their Tailscale addresses, roles, and hardware. Read it when deciding where to run a task.
 
+For the coder: an issue may include reference code or review findings; treat them as a starting point
+and verify them. The issue text is the specification, and `SPEC.md` still wins.
+
 ## Stack conventions
 
 - **Language:** TypeScript on Node.js (Docker and `.nvmrc` pin **24.22.3**; `devEngines` accepts
