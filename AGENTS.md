@@ -296,3 +296,12 @@ The agentd coder can run four of the checks itself, without Docker: `sh .agentd/
 per worktree; it installs `app/node_modules` with Node 24) and then `sh .agentd/coder-check.sh`
 (format, lint, typecheck and unit tests). Integration, HTTP, e2e and restore tests still run only in
 CI.
+
+- **Operator prerequisite:** agentd's `[repos.lesson3]` must have `clean_keep = ["app/node_modules"]`
+  before these hooks are on `main`. Setup runs only once per worktree, and agentd deletes ignored
+  files between rounds unless `clean_keep` lists them. Without it, every coder round after the first
+  stops in `coder-check.sh` before any check runs.
+- Setup runs `npm ci` only when `app/package.json`, `app/package-lock.json`, `app/.npmrc` and
+  `app/scripts/` match `main`, because `npm ci` runs their code outside the coder's sandbox. An issue
+  that changes dependencies or the postinstall patch gets no setup, and its checks run only after the
+  coder.

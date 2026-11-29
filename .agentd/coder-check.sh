@@ -41,6 +41,16 @@ node24_bin() {
   return 1
 }
 
+# What app/node_modules is made from: Node, OS and CPU, the lockfile and the postinstall patch
+# script (it changes the installed tree without changing the lockfile). Same in coder-setup.sh.
+install_stamp() {
+  hash=$({
+    cat "$app/package-lock.json"
+    if [ -f "$app/scripts/patch-payload-ui.mjs" ]; then cat "$app/scripts/patch-payload-ui.mjs"; fi
+  } | sha256sum | cut -d' ' -f1)
+  echo "$(node -v) $(uname -sm) $hash"
+}
+
 if ! bin=$(node24_bin); then
   echo "coder-check: no Node 24 found. app/package.json needs node >=24.22.3 <25 (see .nvmrc)." >&2
   echo "coder-check: put it on PATH or in an nvm install, then run sh .agentd/coder-setup.sh." >&2
@@ -50,12 +60,13 @@ export PATH="$bin:$PATH"
 
 root=$(git rev-parse --show-toplevel)
 app="$root/app"
-lock="$app/package-lock.json"
 stamp="$app/node_modules/.agentd-coder-setup"
-want="$(node -v) $(uname -m) $(sha256sum "$lock" | cut -d' ' -f1)"
-if [ ! -f "$stamp" ] || [ "$(cat "$stamp")" != "$want" ]; then
-  echo "coder-check: app/node_modules is missing or was not made from the current lockfile." >&2
-  echo "coder-check: run sh .agentd/coder-setup.sh first." >&2
+if [ ! -f "$stamp" ] || [ "$(cat "$stamp")" != "$(install_stamp)" ]; then
+  echo "coder-check: app/node_modules is missing, or was not made from the current lockfile and" >&2
+  echo "coder-check: postinstall patch. Nothing was checked. Run sh .agentd/coder-setup.sh outside the" >&2
+  echo "coder-check: sandbox. Under agentd: setup runs once per worktree, so a later round needs" >&2
+  echo "coder-check: clean_keep = [\"app/node_modules\"], and a branch that changes the npm inputs gets" >&2
+  echo "coder-check: no setup; its checks run only after the coder." >&2
   exit 1
 fi
 
