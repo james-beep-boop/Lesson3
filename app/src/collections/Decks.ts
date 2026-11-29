@@ -39,6 +39,11 @@ export const Decks: CollectionConfig = {
   },
   hooks: {
     beforeOperation: [refreshMutationAuthority],
+    // ⚑ This check runs FIRST and rejects any changed lesson plan, subject-grade, sub-strand or lesson
+    // number outright. That is what makes the subject-grade disjunct in `guardOfficialPointer` below a
+    // backstop rather than the thing catching a move: the same argument as plans'
+    // `enforcePlanSubjectGradeImmutable` (hooks/lessonPlan.ts). The reasoning is the ⚑ on
+    // `guardOfficialPointer` in hooks/versionSeries.ts. Keep this check ahead of it.
     beforeValidate: [
       ({ data, originalDoc, operation }) => {
         if (operation !== 'update' || !data || !originalDoc) return data

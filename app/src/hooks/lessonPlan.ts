@@ -42,8 +42,10 @@ const validationError = (
  * versions still carry the original relationship. Even a plan with no Official pointer must not be
  * movable: that state is a repair concern, not an editing route.
  *
- * ⚑ IT ALSO SUBSUMES THE `subjectGrade`-ONLY CASE that `validateOfficialVersionPointer` below guards
- * with a long ⚑ of its own. Running first in the same `beforeValidate` array, this rejects any changed
+ * ⚑ IT ALSO SUBSUMES THE `subjectGrade`-ONLY CASE that `validateOfficialVersionPointer` below guards.
+ * That guard is `guardOfficialPointer` in `hooks/versionSeries.ts`, shared with decks, and its reasoning
+ * (the stored-pointer comparison, the `'x' in data` check and the lock) is the ⚑ on that function.
+ * Running first in the same `beforeValidate` array, this rejects any changed
  * value outright, so by the time that hook sees a request carrying `subjectGrade` the value provably
  * equals the stored one. Its `|| 'subjectGrade' in data` disjunct is therefore unreachable-in-practice
  * rather than dead: it is the backstop if this hook is ever removed. Cross-referenced in both

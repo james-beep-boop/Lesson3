@@ -6,6 +6,9 @@ import { generatableFieldErrors } from '../ingest/validateGeneratable'
 import { planSeries } from '../lib/versionSeries'
 import { guardOfficialDeletion, guardVersionSubjectGrade } from './versionSeries'
 
+// ⚑ Why the parent row is locked BEFORE the read that decides (the delete race, and why it is the one
+// lock that is load-bearing): the ⚑ on `guardOfficialDeletion` in `hooks/versionSeries.ts`. Decks use the
+// same guard. Pinned by `tests/int/officialPointerLock.int.spec.ts`.
 export const enforceOfficialNotDeletable = guardOfficialDeletion(planSeries)
 export const enforceVersionPlanConsistency = guardVersionSubjectGrade(planSeries)
 

@@ -67,7 +67,7 @@ silently drift from the vendored bytes.
 ## Attribution config — the one deliberate deviation
 
 `lib/attribution.js` reads `config/attribution.yaml` (by default relative to itself: `generator/config/`; in the
-production bundle that default does not resolve, so `generator/index.ts` sets `ATTRIBUTION_YAML` explicitly). Upstream's
+production bundle that default does not resolve, so `generator/attributionEnvironment.ts` sets `ATTRIBUTION_YAML` explicitly). Upstream's
 file says `year: auto`, which stamps the **render-time** year: the same immutable snapshot re-rendered in
 January would change bytes, contradicting the byte-stability contract in `renderVersion.ts`.
 
