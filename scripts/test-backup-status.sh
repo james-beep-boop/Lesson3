@@ -34,8 +34,8 @@ fi
 # adds keys. Its SQL arrives on stdin.
 if [[ " \$* " == *"search_path=pg_catalog"* ]]; then
   cat >/dev/null
-  if [[ "\${NO_KEY_TABLE:-0}" == 1 ]]; then echo 'oid|12345|12345'
-  else echo 'key|0b0c0d0e-1111-4222-8333-444455556666|12345'; fi
+  if [[ "\${NO_KEY_TABLE:-0}" == 1 ]]; then echo 'oid|12345'
+  else printf '%s\n' 'key|12345' 0b0c0d0e-1111-4222-8333-444455556666; fi
   exit 0
 fi
 # The archive step runs for real, against a sandbox folder standing in for the app's volume.
@@ -417,6 +417,17 @@ run_case "drive:lesson3-backups"
 check "a missing supporting file fails the backup" "expected a failed dump stage" "$(ok failed_at dump)"
 check "a missing supporting file uploads nothing" "expected no upload during this run" \
   "$([[ "$(grep -c 'rclone copyto' "$SANDBOX/calls")" == 1 ]] && echo 0 || echo 1)"
+printf '%s' 'a worksheet' >"$KEY_FILES/worksheet.pdf"
+# An operator's database name need not be a plain identifier: the probe takes it as a literal name.
+for name in lesson3-school 'lesson3 school' 'school=one'; do
+  rm -f "$SANDBOX/uploaded-backup"
+  run_case "drive:lesson3-backups" 0 "$name"
+  check "BACKUP_DB_NAME [$name] with supporting files succeeds" "expected a successful run" "$(ok test "$EXIT" -eq 0)"
+  check "BACKUP_DB_NAME [$name] is looked up as a literal name" "expected PGDATABASE=$name" \
+    "$([[ "$CALLS" == *"PGDATABASE=$name postgres psql -X -q"* ]] && echo 0 || echo 1)"
+  check "BACKUP_DB_NAME [$name] archives its files" "expected the uploaded worksheet bytes" \
+    "$(ok test "$(tar -xOf "$SANDBOX/uploaded-backup" supporting-files.tar | tar -xOf - worksheet.pdf)" = 'a worksheet')"
+done
 # A premigrate backup runs before the migration that adds storage keys: the files are still under the OID.
 prepare_case
 mkdir -p "$SANDBOX/cache/supporting-files/12345"

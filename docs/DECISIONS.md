@@ -34,11 +34,17 @@ upgrade by dump and restore. The rows came back and every file disappeared from 
      connections so nothing can block an undo's rename, and a run killed while one was open would leave it
      open. The journal records their folders when the restore begins (`previousFolder`, `incomingFolder`);
      any other fenced database counts as unknown, so the folder is kept.
-   - **Only plain identifiers reach SQL or a connection.** A database name from `pg_database` that is not
-     `[A-Za-z_][A-Za-z0-9_]*` is never used; the folder is kept.
+   - **Only plain identifiers are listed.** The catalog query itself lists a database name only if it is
+     `[A-Za-z_][A-Za-z0-9_]*`, and any other as `unsupported|` with no name, so a name holding a newline
+     can never be split into a plain name and a fragment. Any unsupported name keeps the folder.
    - **Somebody else's database is read without running their code.** The key lookup (`scripts/lib.sh`)
-     runs with only `pg_catalog` on the search path, locks the table, and reads it only if it is an
-     ordinary table without row security whose `storage_key` is the built-in `uuid`. A view is refused.
+     runs with only `pg_catalog` on the search path, locks the table, checks that it is an ordinary heap
+     table without row security whose `storage_key` is the built-in `uuid`, and then reads it with
+     `COPY … TO STDOUT`: a bare heap scan, so the planner never evaluates their expression or partial
+     indexes. A SELECT would. A separate low-privilege login was not used: it would need a role
+     provisioned in every cluster, and with nothing planned there is no owner code for it to contain.
+   - **The lookup takes a database name literally** (`PGDATABASE`, never `-d`, which psql parses as a
+     connection string), so backup works for any `BACKUP_DB_NAME`, such as `lesson3-school`.
    Drills take the restore lock too, so a check never overlaps a live run's swap.
 4. **The app moves an old `<oid>` folder to `<key>` when it starts** (one rename, so nothing is half-moved;
    later starts do nothing). It is not done in the migration because the `migrate` service has no file

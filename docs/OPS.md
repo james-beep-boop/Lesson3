@@ -710,7 +710,7 @@ Supporting files and deck pictures are not in the database dump. They live in
   WORK="$(mktemp -d)"
   trap 'rm -rf "$WORK"' EXIT
   docker compose stop app
-  docker compose exec -T postgres dropdb -U lesson3 lesson3
+  docker compose exec -T postgres dropdb -U lesson3 --if-exists lesson3
   docker compose exec -T postgres createdb -U lesson3 lesson3
   age -d -i "$AGE_KEY" -o "$WORK/backup" "$BACKUP"
   # A backup with supporting files is a tar holding database.dump and supporting-files.tar;

@@ -43,25 +43,29 @@ prepare_case() {
   cat >"$SANDBOX/home/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 args="$*"
-arg_db() { while [[ $# -gt 0 && "$1" != -d ]]; do shift; done; printf '%s' "${2:-}"; }
+arg_db() { while [[ $# -gt 0 && "$1" != PGDATABASE=* ]]; do shift; done; printf '%s' "${1#PGDATABASE=}"; }
 stub_key() { local n; n="$(printf '%s' "$1" | cksum | cut -d' ' -f1)"; printf '%08x-0000-4000-8000-%012x\n' "$n" "$n"; }
 printf '%s\n' "$args" >>"$CALLS"
 [[ "${SLOW:-}" == 1 ]] && sleep 0.3
 case "$args" in
   # The supporting files folder probe (lib.sh; its SQL arrives on stdin). Every database has a key
   # derived from its name, unless it is in LEGACY_DBS (no key table: its OID, 12345, names the folder),
-  # SHARED_DBS (all of them one key), UNSAFE_DBS (the key table is a view) or UNREADABLE_DB (the read fails).
+  # SHARED_DBS (all of them one key), UNSAFE_DBS (the key table is a view), TWO_KEY_DBS (two rows),
+  # NO_KEY_DBS (an empty key table) or UNREADABLE_DB (the read fails).
   *"search_path=pg_catalog"*)
     cat >>"$CALLS"
     db="$(arg_db "$@")"
     [[ "$db" != "${UNREADABLE_DB:-}" ]] || exit 1
     if [[ " ${UNSAFE_DBS:-} " == *" $db "* ]]; then echo 'unsafe|'
-    elif [[ " ${LEGACY_DBS:-} " == *" $db "* ]]; then echo 'oid|12345|12345'
-    elif [[ " ${SHARED_DBS:-} " == *" $db "* ]]; then echo "key|$SHARED_KEY|12345"
-    else echo "key|$(stub_key "$db")|12345"; fi ;;
+    elif [[ " ${LEGACY_DBS:-} " == *" $db "* ]]; then echo 'oid|12345'
+    elif [[ " ${SHARED_DBS:-} " == *" $db "* ]]; then printf 'key|12345\n%s\n' "$SHARED_KEY"
+    elif [[ " ${TWO_KEY_DBS:-} " == *" $db "* ]]; then printf 'key|12345\n%s\n%s\n' "$(stub_key "$db")" "$(stub_key x)"
+    elif [[ " ${NO_KEY_DBS:-} " == *" $db "* ]]; then echo 'key|12345'
+    else printf 'key|12345\n%s\n' "$(stub_key "$db")"; fi ;;
   # Every database: template0 (closed), template1, postgres, DBS and EXTRA_DBS (open unless in
-  # BLOCKED_DBS), then RAW_DB_LINES verbatim, for names that are not plain identifiers.
-  *"|| datname FROM pg_database"*)
+  # BLOCKED_DBS), then RAW_DB_NAMES (separated by \x1f) as the catalog query lists them: a plain
+  # identifier by name, anything else as `unsupported|`; then RAW_DB_LINES verbatim, a malformed list.
+  *"ELSE 'unsupported|' END FROM pg_database"*)
     name="${args#*datname <> \'}"; name="${name%%\'*}"
     set -f
     echo 'false|template0'
@@ -69,6 +73,12 @@ case "$args" in
       [[ "$n" != "$name" ]] || continue
       [[ " ${BLOCKED_DBS:-} " == *" $n "* ]] && echo "false|$n" || echo "true|$n"
     done
+    if [[ -n "${RAW_DB_NAMES:-}" ]]; then
+      IFS=$'\x1f' read -r -d '' -a raws < <(printf '%s\0' "$RAW_DB_NAMES")
+      for n in "${raws[@]}"; do
+        [[ "$n" =~ ^[A-Za-z_][A-Za-z0-9_]{0,62}$ ]] && echo "true|$n" || echo 'unsupported|'
+      done
+    fi
     [[ -z "${RAW_DB_LINES:-}" ]] || printf '%s\n' "$RAW_DB_LINES" ;;
   *"SELECT datallowconn FROM"*)
     name="${args#*datname = \'}"; name="${name%%\'*}"
@@ -167,6 +177,7 @@ run() {
     CHECK_CACHE_EMPTY="${CHECK_CACHE_EMPTY:-0}" SHARED_KEY="${SHARED_KEY:-}" LEGACY_DBS="${LEGACY_DBS:-}" \
     BLOCKED_DBS="${BLOCKED_DBS:-}" UNREADABLE_DB="${UNREADABLE_DB:-}" SHARED_DBS="${SHARED_DBS:-}" \
     UNSAFE_DBS="${UNSAFE_DBS:-}" EXTRA_DBS="${EXTRA_DBS:-}" RAW_DB_LINES="${RAW_DB_LINES:-}" \
+    RAW_DB_NAMES="${RAW_DB_NAMES:-}" TWO_KEY_DBS="${TWO_KEY_DBS:-}" NO_KEY_DBS="${NO_KEY_DBS:-}" \
     bash "$RESTORE" "$@" <"$SANDBOX/answer" >"$SANDBOX/output" 2>&1
   EXIT=$?
   OUTPUT="$(cat "$SANDBOX/output")"
@@ -434,7 +445,7 @@ discard_case() { # folder-of-previous, then journal key=value…
 discard_case "$(stub_key "$PREV")" "previousFolder=$(stub_key "$PREV")"
 BLOCKED_DBS="$PREV" DBS="lesson3 $PREV" run "$PREV" --discard-previous
 check "a fenced previous database is never reopened" not_called 'ALLOW_CONNECTIONS true'
-check "a fenced previous database is never probed" not_called "-d $PREV"
+check "a fenced previous database is never probed" not_called "PGDATABASE=$PREV"
 check "--discard-previous removes the previous database's files (from the journal)" test ! -e "$FILES/$(stub_key "$PREV")"
 check "--discard-previous keeps the live files" test -f "$FILES/$(stub_key lesson3)/live.pdf"
 
@@ -473,8 +484,8 @@ drill_case() { # then run_case with the caller's fixtures
 }
 drill_case
 DBS="lesson3 $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
-check "template0 is never probed (PostgreSQL keeps it closed)" not_called '-d template0'
-check "template1 is checked like any database" called '-d template1'
+check "template0 is never probed (PostgreSQL keeps it closed)" not_called 'PGDATABASE=template0'
+check "template1 is checked like any database" called 'PGDATABASE=template1'
 
 # A previous database kept for undo, fenced, with the same key as the old copy (both hand-made from one).
 drill_case
@@ -505,11 +516,53 @@ for raw in "true|x'; DROP DATABASE lesson3; --" 'true|host=evil dbname=lesson3' 
   drill_case
   RAW_DB_LINES="$raw" DBS="lesson3 $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
   check "odd name [$raw]: the drill passes" passed
-  check "odd name [$raw]: never probed" not_called "-d ${raw#*|}"
+  check "odd name [$raw]: never probed" not_called "PGDATABASE=${raw#*|}"
   check "odd name [$raw]: never in SQL" not_called "DROP DATABASE lesson3;"
   check "odd name [$raw]: the old copy's files are kept" test -f "$FILES/$(stub_key $COPY)/old.pdf"
   check "odd name [$raw]: explained" has 'not a plain identifier'
 done
+
+# The catalog query itself refuses names that are not plain identifiers, so a name is never split
+# across lines (review 2026-11-29: a clone named "<existing name><newline>" sharing the folder).
+check "the catalog query lists only plain names" called "THEN datallowconn || '|' || datname ELSE 'unsupported|' END"
+check "with the same pattern the script checks" called "WHEN datname ~ '^[A-Za-z_][A-Za-z0-9_]{0,62}\$'"
+for raw in "$COPY"$'\n' 'lesson3'$'\n''lesson3' "lesson3"$'\r' 'lesson3|x' 'lesson3-school' 'naïve' \
+  "$(printf 'a%.0s' {1..64})" ' lesson3'; do
+  drill_case
+  SHARED_KEY="$(stub_key $COPY)" SHARED_DBS="$COPY" RAW_DB_NAMES="$raw" DBS="lesson3 $COPY" \
+    run_case "$ALL_TABLES" "$FULL_COUNTS"
+  shown="$(printf '%q' "$raw")"
+  check "unsupported name [$shown]: the drill passes" passed
+  check "unsupported name [$shown]: never probed" not_called "PGDATABASE=$raw postgres"
+  check "unsupported name [$shown]: the old copy's files are kept" test -f "$FILES/$(stub_key $COPY)/old.pdf"
+  check "unsupported name [$shown]: explained" has 'not a plain identifier'
+done
+drill_case
+RAW_DB_NAMES="plain_other" DBS="lesson3 $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "a plain extra name is probed" called 'PGDATABASE=plain_other'
+check "and, not sharing, the old copy's files are removed" test ! -e "$FILES/$(stub_key $COPY)"
+
+# The key is never SELECTed from somebody's table: the planner would evaluate their expression and
+# partial indexes as us. It is COPYed out, a bare heap scan, after the table is checked to be plain heap.
+drill_case
+DBS="lesson3 $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "the probe reads the key with COPY" called 'COPY public.supporting_files_storage (storage_key) TO STDOUT;'
+check "the probe never SELECTs from the key table" not_called 'FROM public.supporting_files_storage'
+check "the probe requires a heap table" called "c.relam = (SELECT oid FROM pg_am WHERE amname = 'heap')"
+check "the probe passes the name as a literal (PGDATABASE)" called 'PGDATABASE=lesson3 postgres psql -X -q'
+check "and never as -d, which psql would parse as a connection string" \
+  bash -c '! grep -q -- "psql -X -q .* -d " <<<"$1"' _ "$CALLED"
+
+# A key table with two keys, or none, names no folder: the files are kept.
+drill_case
+TWO_KEY_DBS=lesson3 DBS="lesson3 $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "two keys in another database: the drill passes" passed
+check "two keys in another database: the files are kept" test -f "$FILES/$(stub_key $COPY)/old.pdf"
+check "two keys in another database: explained" has "database 'lesson3' has more than one storage key"
+drill_case
+NO_KEY_DBS=lesson3 DBS="lesson3 $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "an empty key table in another database: the files are kept" test -f "$FILES/$(stub_key $COPY)/old.pdf"
+check "an empty key table in another database: explained" has "database 'lesson3' has no valid supporting files storage key"
 
 # A key table that is a view (or has row security) in somebody's database is never read through.
 drill_case

@@ -35,8 +35,9 @@ env_get() {
 # supporting-files/<its OID>; the app moves that folder to the key's on its first start.
 STORAGE_KEY_RE='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 
-# Database names this tooling will put into SQL or a connection: a plain identifier, so a name read from
-# pg_database can never be quoted SQL or a `key=value` connection string. Other names are refused.
+# Database names restore-db.sh will put into SQL: a plain identifier, so a name read from pg_database can
+# never be quoted SQL. It is checked inside the catalog query itself (restore-db.sh), so a name with a
+# newline or other odd bytes never reaches a line-based list at all. Other names are refused.
 PLAIN_DB_NAME_RE='^[A-Za-z_][A-Za-z0-9_]{0,62}$'
 
 supporting_files_volume() { # folder (a storage key, or an OID from before storage keys), command, args…
@@ -49,49 +50,59 @@ supporting_files_volume() { # folder (a storage key, or an OID from before stora
 
 # Prints "<folder> <oid>" for database $2, connecting as user $1. The folder is the storage key, or the
 # OID if the database has no supporting_files_storage table yet (a database from before storage keys).
-# Fails rather than guess: no valid key, more than one, or a name that is not a plain table.
+# Fails rather than guess: no valid key, more than one, or a key table that is not a plain table.
+# The name is a literal database name (PGDATABASE, never parsed as a connection string) and appears in
+# no SQL, so any name works, such as an operator's BACKUP_DB_NAME=lesson3-school.
 #
 # ⚑ THIS MAY READ A DATABASE SOMEBODY ELSE OWNS (restore-db.sh checks every database for a shared folder),
-# AS A SUPERUSER, SO IT MUST NOT RUN THEIR CODE. Their supporting_files_storage could be a view, or have
-# row security, whose functions would run with our privileges; a search_path could put their objects
-# before the system's. So: only pg_catalog is on the path; the table is locked first, so it cannot be
-# swapped between the check and the read; and the key is read only from an ordinary table, without row
-# security, whose storage_key is the built-in uuid type. Anything else is refused.
+# AS A SUPERUSER, SO IT MUST RUN NONE OF THEIR CODE. A SELECT would: their supporting_files_storage could
+# be a view or have row security, and even a plain table's expression or partial indexes are evaluated
+# by the planner. So the key is never SELECTed. It is read with `COPY <table> (storage_key) TO STDOUT`,
+# which PostgreSQL runs as a bare heap scan (no planner, no indexes, no rules, no triggers), printing
+# the value with the built-in uuid output function. That holds only for an ordinary heap table without
+# row security whose storage_key is the built-in uuid type, so those are checked first, with the table
+# locked so it cannot be swapped between the check and the read; anything else is refused. Only
+# pg_catalog is on the search path, so nothing of theirs can stand in for a system name.
 supporting_files_folder() { # db-user db-name
-  local out line kind folder oid
-  [[ "$2" =~ $PLAIN_DB_NAME_RE ]] || { echo "refusing to read database name '$2'" >&2; return 1; }
-  out="$(docker compose exec -T -e PGOPTIONS='-c search_path=pg_catalog' postgres \
-    psql -X -q -U "$1" -d "$2" -tA -v ON_ERROR_STOP=1 <<'SQL'
+  local out kinds kind oid keys
+  [[ -n "$2" ]] || { echo "no database name given" >&2; return 1; }
+  out="$(docker compose exec -T -e PGOPTIONS='-c search_path=pg_catalog' -e "PGDATABASE=$2" postgres \
+    psql -X -q -U "$1" -tA -v ON_ERROR_STOP=1 <<'SQL'
 BEGIN;
 SELECT to_regclass('public.supporting_files_storage') IS NOT NULL AS has_table, oid AS db_oid
   FROM pg_database WHERE datname = current_database() \gset
 \if :has_table
 LOCK TABLE public.supporting_files_storage IN ACCESS SHARE MODE;
-SELECT COALESCE(c.relkind = 'r' AND NOT c.relrowsecurity AND a.atttypid = 'uuid'::regtype, false) AS plain
+SELECT COALESCE(c.relkind = 'r' AND c.relam = (SELECT oid FROM pg_am WHERE amname = 'heap')
+    AND NOT c.relrowsecurity AND a.atttypid = 'uuid'::regtype, false) AS plain
   FROM pg_class c
   LEFT JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'storage_key' AND NOT a.attisdropped
   WHERE c.oid = to_regclass('public.supporting_files_storage') \gset
 \if :plain
-SELECT 'key|' || storage_key::text || '|' || :'db_oid' FROM public.supporting_files_storage;
+SELECT 'key|' || :'db_oid';
+COPY public.supporting_files_storage (storage_key) TO STDOUT;
 \else
 SELECT 'unsafe|';
 \endif
 \else
-SELECT 'oid|' || :'db_oid' || '|' || :'db_oid';
+SELECT 'oid|' || :'db_oid';
 \endif
 COMMIT;
 SQL
   )" || { echo "could not read the supporting files folder of database '$2'" >&2; return 1; }
-  out="$(printf '%s\n' "$out" | grep -E '^(key|oid|unsafe)\|' || true)"
-  line="${out%%$'\n'*}"
-  [[ "$line" == "$out" ]] || { echo "database '$2' has more than one storage key" >&2; return 1; }
-  IFS='|' read -r kind folder oid <<<"$line"
+  kinds="$(printf '%s\n' "$out" | grep -E '^(key|oid|unsafe)\|' || true)"
+  keys="$(printf '%s\n' "$out" | grep -E "$STORAGE_KEY_RE" || true)"
+  [[ "$kinds" != *$'\n'* ]] || { echo "database '$2': unexpected answer from the folder probe" >&2; return 1; }
+  IFS='|' read -r kind oid <<<"$kinds"
   case "$kind" in
-    key) [[ "$folder" =~ $STORAGE_KEY_RE ]] ;;
-    oid) [[ "$folder" =~ ^[0-9]+$ ]] ;;
+    key)
+      [[ -n "$keys" ]] || { echo "database '$2' has no valid supporting files storage key" >&2; return 1; }
+      [[ "$keys" != *$'\n'* ]] || { echo "database '$2' has more than one storage key" >&2; return 1; }
+      ;;
+    oid) keys="$oid" ;;
     unsafe) echo "database '$2': supporting_files_storage is not a plain key table; not read" >&2; return 1 ;;
-    *) false ;;
-  esac && [[ "$oid" =~ ^[0-9]+$ ]] \
-    || { echo "database '$2' has no valid supporting files storage key" >&2; return 1; }
-  printf '%s %s' "$folder" "$oid"
+    *) echo "database '$2' has no valid supporting files storage key" >&2; return 1 ;;
+  esac
+  [[ "$oid" =~ ^[0-9]+$ ]] || { echo "database '$2' has no valid supporting files storage key" >&2; return 1; }
+  printf '%s %s' "$keys" "$oid"
 }

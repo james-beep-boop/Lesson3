@@ -255,6 +255,43 @@ check "the live files survive dropping the copy" eq "$(supporting_bytes lesson3)
 check "the drill gave its copy its own key" test "$(supporting_key probe_second_site)" != "$LIVE_KEY"
 check "the drill copy has its own files" eq "$(supporting_bytes probe_second_site)" "supporting PDF"
 sql postgres 'DROP DATABASE probe_second_site;' >/dev/null
+
+say "the shared-folder scan runs no owner code, and lists only plain database names"
+# A database owned by somebody else, whose key table is plain but has a partial index calling their
+# function. Planning a SELECT on the table would evaluate it (with the restore account's rights); the
+# scan reads the key with COPY, which plans nothing (scripts/lib.sh).
+sql postgres "CREATE ROLE probe_owner LOGIN NOSUPERUSER;" >/dev/null
+sql postgres "CREATE DATABASE probe_owned OWNER probe_owner;" >/dev/null
+dc exec -T postgres psql -U probe_owner -d probe_owned -v ON_ERROR_STOP=1 -q >/dev/null 2>&1 <<'SQL' \
+  || die "could not set up the owner-code database"
+CREATE FUNCTION public.owner_code() RETURNS boolean LANGUAGE plpgsql IMMUTABLE AS $$
+BEGIN RAISE WARNING 'lesson3-owner-code-ran as %', current_user; RETURN true; END $$;
+CREATE TABLE public.supporting_files_storage (id integer PRIMARY KEY, storage_key uuid NOT NULL);
+INSERT INTO public.supporting_files_storage VALUES (1, gen_random_uuid());
+CREATE INDEX owner_code_idx ON public.supporting_files_storage (id) WHERE public.owner_code();
+SQL
+restore "" --local-file "$SANDBOX/backups/daily/$B1" --into probe_owner_check
+OLD_COPY_KEY="$(supporting_key probe_owner_check)"
+restore "" --local-file "$SANDBOX/backups/daily/$B1" --into probe_owner_check
+check "owner code: a repeated drill beside it passes" has "RESTORE DRILL PASSED"
+check "owner code: the scan never ran it" bash -c '[[ "$1" != *lesson3-owner-code-ran* ]]' _ "$OUTPUT"
+check "owner code: its key was read, not refused" bash -c '[[ "$1" != *probe_owned* ]]' _ "$OUTPUT"
+check "owner code: the old copy's files were removed" in_files 'test ! -e "$1"' "$OLD_COPY_KEY"
+# A clone keeping the copy's key, named the copy's name plus a newline: a line-based list would check
+# the copy (about to be dropped) instead and delete the folder the clone still uses.
+COPY_KEY="$(supporting_key probe_owner_check)"
+sql postgres "CREATE DATABASE \"probe_owner_check
+\" TEMPLATE probe_owner_check;" >/dev/null
+restore "" --local-file "$SANDBOX/backups/daily/$B1" --into probe_owner_check
+check "odd name: a drill beside a newline-named clone passes" has "RESTORE DRILL PASSED"
+check "odd name: it says why it kept the folder" has "not a plain identifier"
+check "odd name: the clone's files survive" eq "$(in_files 'cat "$1/probe.pdf"' "$COPY_KEY")" "supporting PDF"
+sql postgres "DROP DATABASE \"probe_owner_check
+\";" >/dev/null
+in_files 'rm -rf -- "$1"' "$COPY_KEY" >/dev/null
+sql postgres 'DROP DATABASE probe_owner_check;' >/dev/null
+sql postgres 'DROP DATABASE probe_owned;' >/dev/null
+sql postgres 'DROP ROLE probe_owner;' >/dev/null
 cp "$SANDBOX/backups/daily/$B1" "$SANDBOX/$B1"
 B1_DATE="$(echo "$B1" | sed -E 's/.*-([0-9]{4})([0-9]{2})([0-9]{2})T.*/\1-\2-\3/')"
 seed "Probe plan B (after the backup)" || die "seeding plan B failed"

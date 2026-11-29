@@ -191,8 +191,10 @@ db_files_folder() { # name allow-connections(t|f)
 # (operator decision 2026-11-29). Every database is checked, templates included: a database cloned into
 # a template keeps the key, and so do the template's own clones.
 # Whenever sharing cannot be ruled out, the files are kept too: a folder that cannot be read, a database
-# whose name is not a plain identifier (never put into SQL or a connection), a fenced database the journal
-# does not know. A leftover folder costs disk space; a wrong deletion costs files. The database is
+# whose name is not a plain identifier, a fenced database the journal does not know. ⚑ The catalog query
+# itself sorts names: a plain one is listed, any other becomes `unsupported|` with no name at all. A raw
+# name could hold a newline, and a line-based list would split it into a plain name and a fragment,
+# checking one database twice and the real one never. A leftover folder costs disk space; a wrong deletion costs files. The database is
 # dropped either way, so an unreadable copy can never block reversing a restore. template0 alone is
 # skipped: PostgreSQL keeps it closed and unchanged, so it can hold no key.
 drop_restored_database() {
@@ -201,7 +203,8 @@ drop_restored_database() {
   allow="$(psql_admin -c "SELECT datallowconn FROM pg_database WHERE datname = '$db';")" || return 1
   if ! folder="$(db_files_folder "$db" "$allow")"; then
     folder=""; keep="its supporting files folder could not be read"
-  elif ! others="$(psql_admin -c "SELECT datallowconn || '|' || datname FROM pg_database WHERE datname <> '$db';")"; then
+  elif ! others="$(psql_admin -c "SELECT CASE WHEN datname ~ '$PLAIN_DB_NAME_RE'
+    THEN datallowconn || '|' || datname ELSE 'unsupported|' END FROM pg_database WHERE datname <> '$db';")"; then
     keep="the other databases could not be listed"
   else
     while IFS= read -r line; do
