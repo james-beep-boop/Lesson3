@@ -272,3 +272,22 @@ curl -fsSLO https://github.com/james-beep-boop/Lesson3/releases/latest/download/
 - Tell the operator what was pushed and where, in one line, after pushing.
 - The deployment is a demo server; the 2026-10-14 decision to remove branch protection for speed is
   superseded by the line above.
+
+## Writing agentd issues
+
+agentd makes changes to this repo unattended, from issues the owner approves. The general working
+rules are in `CLAUDE.md` ("Working agreements"). These rules are for writing the issues themselves,
+agreed with the agentd project on 2026-11-29.
+
+1. **A migration needs the restore script.** If an issue may add a migration (any change to
+   `app/src/migrations/` or to collection fields), list `scripts/test-restore-db-stack.sh` in its
+   `Allowed paths:`. Every new migration must bump `LATEST_MIGRATION` and `ONE_MIGRATION_BEHIND` in
+   that script, or the `restore_stack` CI job fails. Leaving it out cost #519 a full model run.
+2. **Risky areas get `rigor:critical`.** Put the `rigor:critical` label on any issue that touches
+   versioning (Official version, version series, deleting versions), migrations, edit recovery
+   (drafts), or backup and restore. agentd then uses more review rounds, high effort and a security
+   review. agentd only honours this label when the repository owner adds it.
+3. **Keep the basics.** Labels: `agentd` plus one `tier:` label. The owner (james-beep-boop) adds
+   `approved` personally, because agentd ignores that label when another account adds it. The body
+   has `## Goal` and `## Acceptance criteria` sections. The scope is **one line**, for example
+   `Allowed paths: a, b, c`. agentd does not read a heading followed by a list.
