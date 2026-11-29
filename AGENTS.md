@@ -291,3 +291,8 @@ agreed with the agentd project on 2026-11-29.
    `approved` personally, because agentd ignores that label when another account adds it. The body
    has `## Goal` and `## Acceptance criteria` sections. The scope is **one line**, for example
    `Allowed paths: a, b, c`. agentd does not read a heading followed by a list.
+
+The agentd coder can run four of the checks itself, without Docker: `sh .agentd/coder-setup.sh` (once
+per worktree; it installs `app/node_modules` with Node 24) and then `sh .agentd/coder-check.sh`
+(format, lint, typecheck and unit tests). Integration, HTTP, e2e and restore tests still run only in
+CI.
