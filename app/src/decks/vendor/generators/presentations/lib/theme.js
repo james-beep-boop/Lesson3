@@ -29,7 +29,7 @@ function shade(hex, t) {
 const T = {
   W: 13.333, H: 7.5, MX: 0.55,
   font: CFG.font,
-  ink: '1A1A1A', muted: '555555', rule: 'D9D9D9', paper: 'FFFFFF', panel: 'F3F4F6', dark: '111111',
+  ink: '1B2733', muted: '555555', rule: 'D9D9D9', paper: 'FFFFFF', panel: 'F3F4F6', dark: '16202B',
   footerY: 6.98, footerH: 0.4,
   contentTop: 1.75, contentBottom: 6.8,
 };

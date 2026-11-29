@@ -4,7 +4,7 @@
 // A template is reviewed science once; every deck that uses it shows the same drawing and the
 // same label names (Manual section 11: one consistent version). Add templates here, not in decks.
 
-const { widthIn } = require('./measure');
+const { widthIn, heightIn } = require('./measure');
 
 const FRAME = { w: 100, h: 56 };
 // templates may crop the frame vertically (y0, h) so a wide drawing is not shrunk by empty space
@@ -172,8 +172,10 @@ function drawDiagram(pptx, slide, boxIn, spec, opts = {}) {
         flipV: (X(L.a[0]) - X(ex)) * (Y(L.a[1]) - Y(ly)) < 0, line: { color: '444444', width: 0.9 },
       });
       slide.addShape(pptx.ShapeType.ellipse, { x: X(L.a[0]) - 0.035, y: Y(L.a[1]) - 0.035, w: 0.07, h: 0.07, fill: { color: '444444' }, line: { color: '444444', width: 0.25 } });
+      // a label that wraps (e.g. 'cell membrane' in a narrow column) needs a taller box, centred on its leader
+      const lh = Math.max(0.34, heightIn(name, pt, lw * s, hl.has(name)) + 0.04);
       slide.addText(name, {
-        x: X(lx), y: Y(ly) - 0.17, w: lw * s, h: 0.34, fontFace: opts.font || 'Calibri', fontSize: pt, bold: hl.has(name), color: '1A1A1A',
+        x: X(lx), y: Y(ly) - lh / 2, w: lw * s, h: lh, fontFace: opts.font || 'Calibri', fontSize: pt, bold: hl.has(name), color: '1A1A1A',
         align: L.side === 'l' ? 'right' : 'left', valign: 'middle', margin: 0, fit: 'none',
       });
       report.labelsDrawn.push(name);

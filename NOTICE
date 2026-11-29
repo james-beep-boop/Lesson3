@@ -25,6 +25,20 @@ previous license-compatibility and redistribution gap is closed.
 The minimal production container retains Lesson3's grant at `/app/LICENSE` and the generator's grant
 at `/app/THIRD_PARTY_LICENSES/cbe-generation-system-MIT.txt`.
 
+## Vendored ARES deck builder and micrographs
+
+    app/src/decks/vendor/
+
+The slide-deck builder is copied verbatim from the `presentations` branch of the same upstream
+project (MIT; licence at `app/src/decks/vendor/LICENSE`; pin and SHA-256 table in
+`app/src/decks/vendor/PROVENANCE.md`). The production container keeps that grant at
+`/app/THIRD_PARTY_LICENSES/cbe-deck-builder-MIT.txt`.
+
+The light micrographs in `app/src/decks/vendor/data/micrographs/final/` are not code. Six are CC0
+(Berkshire Community College Bioscience Image Library). `micro_stomata_surface.jpg` is CC BY 4.0
+(GrahamInHorsham, Wikimedia Commons). The builder prints each photo's credit under it on the slide,
+which carries the attribution with the deck. Sources and credits are in `data/micrographs/used.json`.
+
 ## Lesson-plan content is a separate question
 
 The lesson plans themselves (ARES and SeaVuria) are **content**, not software, and a software licence

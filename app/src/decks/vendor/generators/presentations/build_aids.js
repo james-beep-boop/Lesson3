@@ -1,0 +1,86 @@
+'use strict';
+// Teacher aids as Word files (System-A style package): node build_aids.js DATA.json LESSON SPEC.json AIDS.json OUTDIR
+//   TeacherNotes.docx  - everything a teacher needs beside the deck: preparation, per-slide notes, handout answer keys (no model call)
+//   <NN>_<Kind>_<Title>.docx - each handout the model authored (student-facing, no answers)
+const fs = require('fs');
+const path = require('path');
+const D = require('docx');
+const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, BorderStyle, ShadingType, AlignmentType, PageBreak } = D;
+const [dataPath, lessonNo, specPath, aidsPath, outDir] = process.argv.slice(2);
+const data = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
+const lesson = data.LESSONS.find(l => l.number === Number(lessonNo));
+const spec = JSON.parse(fs.readFileSync(specPath, 'utf8'));
+const aids = fs.existsSync(aidsPath) ? JSON.parse(fs.readFileSync(aidsPath, 'utf8')) : { aids: [] };
+const FONT = 'Calibri', INK = '1B2733';
+const PHASE = { predict: '47C6E4', observe: 'D7DF23', explain: 'CF128C', dqb: 'FCBA63', model: 'E44145' };
+const NAME = { predict: 'Predict', observe: 'Observe', explain: 'Explain', dqb: 'Driving Question Board', model: 'Model Building' };
+
+const run = (t, o = {}) => new TextRun({ text: String(t), font: FONT, color: INK, ...o });
+const para = (t, o = {}) => new Paragraph({ spacing: { after: 100 }, ...o, children: [].concat(typeof t === 'string' ? [run(t, o.run || {})] : t) });
+const h1 = t => new Paragraph({ spacing: { before: 120, after: 160 }, children: [run(t, { bold: true, size: 36 })] });
+const h2 = (t, color) => new Paragraph({ spacing: { before: 260, after: 100 }, border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: color || 'BBBBBB', space: 2 } }, children: [run(t, { bold: true, size: 26 })] });
+const label = (l, t) => new Paragraph({ spacing: { after: 60 }, children: [run(l + ' ', { bold: true }), run(t)] });
+const bullet = t => new Paragraph({ bullet: { level: 0 }, spacing: { after: 50 }, children: [run(t)] });
+const bd = { style: BorderStyle.SINGLE, size: 6, color: '888888' };
+const borders = { top: bd, bottom: bd, left: bd, right: bd };
+const W = 9900; // A4 portrait content width (DXA) with 0.75in margins ~ 9900
+function table(rows) {
+  const n = Math.max(...rows.map(r => r.length)), cw = Math.floor(W / n);
+  return new Table({ width: { size: W, type: WidthType.DXA }, columnWidths: Array(n).fill(cw), rows: rows.map((r, i) => new TableRow({ cantSplit: true, children: Array.from({ length: n }, (_, c) => new TableCell({ borders, width: { size: cw, type: WidthType.DXA }, margins: { top: 80, bottom: i ? 260 : 80, left: 100, right: 100 }, shading: i === 0 ? { type: ShadingType.CLEAR, fill: 'E8EEF4' } : undefined, children: [new Paragraph({ children: [run(r[c] || '', { bold: i === 0 })] })] })) })) });
+}
+function cardGrid(cards) {
+  const cw = Math.floor(W / 2), dash = { style: BorderStyle.DASHED, size: 8, color: '555555' }, b = { top: dash, bottom: dash, left: dash, right: dash };
+  const rows = []; for (let i = 0; i < cards.length; i += 2) rows.push(cards.slice(i, i + 2));
+  return new Table({ width: { size: W, type: WidthType.DXA }, columnWidths: [cw, cw], rows: rows.map(r => new TableRow({ cantSplit: true, height: { value: 1500, rule: 'atLeast' }, children: [0, 1].map(c => new TableCell({ borders: b, width: { size: cw, type: WidthType.DXA }, margins: { top: 140, bottom: 140, left: 160, right: 160 }, verticalAlign: 'center', children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [run(r[c] || '', { size: 26 })] })] })) })) });
+}
+const sectionKids = s => {
+  const k = [];
+  if (s.heading) k.push(h2(s.heading));
+  if (s.text) s.text.split('\n').forEach(t => k.push(para(t)));
+  if (s.table && s.table.length) { k.push(table(s.table)); k.push(para('')); }
+  if (s.cards && s.cards.length) { k.push(cardGrid(s.cards)); k.push(para('')); }
+  for (let i = 0; i < (s.lines || 0); i++) k.push(new Paragraph({ spacing: { before: 200 }, border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: '999999', space: 1 } }, children: [run(' ')] }));
+  return k;
+};
+const footer = `${data.META.subject} Grade ${data.META.grade} · ${data.META.substrand_name} · Lesson ${lessonNo} · ${lesson.title}`;
+const mk = (children) => new Document({ styles: { default: { document: { run: { font: FONT, size: 22 } } } }, sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1080, bottom: 1080, left: 1000, right: 1000 } } }, children }] });
+const slug = s => s.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40);
+
+(async () => {
+  fs.mkdirSync(outDir, { recursive: true });
+  const written = [];
+  // ---------------- teacher notes
+  const t = [h1(`Lesson ${lessonNo} · Teacher notes`), para(lesson.title, { run: { size: 28, bold: true } }), para('Teacher only. Do not project. Slide notes below follow the order of the deck; hidden slides 2–4 of the deck are the teacher orientation and are not repeated here.', { run: { color: '555555' } })];
+  t.push(h2('Purpose of this lesson')); spec.purpose.forEach(x => t.push(bullet(x)));
+  t.push(h2('Before class')); spec.before_class.forEach(x => t.push(bullet(x)));
+  if (spec.glance && spec.glance.materials && spec.glance.materials.length) {
+    t.push(h2('Materials')); spec.glance.materials.forEach(m => t.push(bullet(typeof m === 'string' ? m : [m.group, m.items ? [].concat(m.items).join('; ') : m.text].filter(Boolean).join(': '))));
+  }
+  if (spec.do_not_show && spec.do_not_show.length) { t.push(h2('Do not show students yet')); spec.do_not_show.forEach(x => t.push(bullet(x))); }
+  if (aids.aids.length) { t.push(h2('Handouts for this lesson')); aids.aids.forEach((a, i) => t.push(bullet(`${a.title} (${a.kind.replace(/_/g, ' ')}), used at “${a.slide}”`))); }
+  spec.slides.forEach((s, i) => {
+    const n = s.notes, c = PHASE[s.phase];
+    t.push(h2(`${NAME[s.phase]} · ${s.title}${s.minutes ? ` (${s.minutes} min)` : ''}`, c));
+    if (s.check_for_understanding) t.push(para('Check for understanding', { run: { bold: true, color: 'B00020' } }));
+    const L = (name, v) => { if (!v || (Array.isArray(v) && !v.length)) return; t.push(para(name, { run: { bold: true } })); [].concat(v).forEach(x => t.push(bullet(x))); };
+    L('DO', n.do); L('SAY', n.say); if (n.wait_time) t.push(label('WAIT TIME', n.wait_time));
+    L('LOOK FOR', n.look_for); L('IF…', n.if_then); if (n.why_this_works) t.push(label('WHY THIS WORKS', n.why_this_works));
+    L('ANSWER KEY', n.answer_key); if (n.science_note) t.push(label('SCIENCE NOTE', n.science_note));
+  });
+  if (aids.aids.some(a => a.answers && a.answers.length)) {
+    t.push(new Paragraph({ children: [new PageBreak()] })); t.push(h1('Answer keys for the handouts'));
+    aids.aids.filter(a => a.answers && a.answers.length).forEach(a => { t.push(h2(a.title)); a.answers.forEach((x, i) => t.push(para(`${i + 1}. ${x}`))); });
+  }
+  const tp = path.join(outDir, `Lesson${lessonNo}_TeacherNotes.docx`);
+  fs.writeFileSync(tp, await Packer.toBuffer(mk(t))); written.push(path.basename(tp));
+  // ---------------- handouts
+  let i = 0;
+  for (const a of aids.aids) {
+    i++;
+    const k = [h1(a.title), para(a.intro, { run: { color: '555555' } }), ...a.sections.flatMap(sectionKids), para(footer, { run: { size: 16, color: '777777' } })];
+    if (a.kind !== 'matching_cards') k.splice(2, 0, para('Name: ____________________    Date: ____________', { run: { size: 20 } }));
+    const fp = path.join(outDir, `Lesson${lessonNo}_${String(i).padStart(2, '0')}_${slug(a.kind)}_${slug(a.title)}.docx`);
+    fs.writeFileSync(fp, await Packer.toBuffer(mk(k))); written.push(path.basename(fp));
+  }
+  console.log(`Lesson ${lessonNo}: ${written.length} aid file(s): ${written.join(', ')}`);
+})();
