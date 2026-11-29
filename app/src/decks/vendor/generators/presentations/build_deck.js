@@ -21,6 +21,7 @@ const { deckAttribution, footerText } = require('./lib/attr');
 const quizLinks = require('./lib/quizlinks');
 const { resourceIndex } = require('./lib/resources');
 const { render } = require('./lib/blocks');
+const { microInfo } = require('./lib/art');
 const { drivingQuestion } = require('./lib/unit');
 const { iconPath } = require('./lib/icons');
 const { artPath } = require('./lib/art');
@@ -107,12 +108,11 @@ function build(dataPath, lessonNo, specPath, outPath) {
     if (o.pillText) {
       const label = o.pillText.toUpperCase(), w = widthIn(label, 11, true) + 0.55;
       const fill = ph ? ph.hex : (o.pillFill || '111111');
-      slide.addShape(pptx.ShapeType.roundRect, { x: T.MX, y, w, h: 0.32, rectRadius: 0.16, fill: { color: fill }, line: { color: fill, width: 0 } });
+      slide.addShape(pptx.ShapeType.rect, { x: T.MX, y, w, h: 0.3, fill: { color: fill }, line: { color: fill, width: 0 } });
       slide.addText(label, { x: T.MX, y, w, h: 0.32, align: 'center', valign: 'middle', fontFace: CFG.font, fontSize: 11, bold: true, color: onColour(fill), margin: 0, charSpacing: 1.5 });
     }
     if (o.cfu) {
       const label = 'CHECK FOR UNDERSTANDING', w = widthIn(label, 11, true) + 0.55;
-      slide.addShape(pptx.ShapeType.roundRect, { x: T.W - T.MX - w, y, w, h: 0.32, rectRadius: 0.16, fill: { color: 'FFFFFF' }, line: { color: T.ink, width: 1.75 } });
       slide.addText(label, { x: T.W - T.MX - w, y, w, h: 0.32, align: 'center', valign: 'middle', fontFace: CFG.font, fontSize: 11, bold: true, color: T.ink, margin: 0, charSpacing: 1 });
     }
     y = 0.78;
@@ -137,19 +137,26 @@ function build(dataPath, lessonNo, specPath, outPath) {
     return Math.max(y, bx ? 0.78 + 0.78 + 0.05 : 0) + 0.12;
   }
   // soft decorative shapes behind the content (phase tint), drawn first so they sit under everything
+  // System-A look: a thin bar in the phase colour across the top of the slide (no decorative circles)
   function decor(slide, hex) {
-    slide.addShape(pptx.ShapeType.ellipse, { x: T.W - 3.5, y: T.H - 3.2, w: 5.4, h: 5.4, fill: { color: tint(hex, 0.9) }, line: { color: tint(hex, 0.9), width: 0 } });
-    slide.addShape(pptx.ShapeType.ellipse, { x: T.W - 1.7, y: -1.1, w: 2.6, h: 2.6, fill: { color: tint(hex, 0.93) }, line: { color: tint(hex, 0.93), width: 0 } });
+    slide.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: T.W, h: 0.07, fill: { color: hex }, line: { color: hex, width: 0 } });
   }
   function timerPill(slide, t, x, yy, w) {
-    slide.addShape(pptx.ShapeType.roundRect, { x, y: yy, w, h: 0.95, rectRadius: 0.2, fill: { color: T.dark }, line: { color: T.dark, width: 0 } });
-    slide.addImage({ path: iconPath('stopwatch'), x: x + 0.15, y: yy + 0.12, w: 0.5, h: 0.5, altText: '' });
-    slide.addText(t.time, { x: x + 0.6, y: yy + 0.04, w: w - 0.7, h: 0.6, align: 'center', valign: 'middle', fontFace: CFG.font, fontSize: 30, bold: true, color: 'FFFFFF', margin: 0 });
+    slide.addShape(pptx.ShapeType.roundRect, { x, y: yy, w, h: 0.95, rectRadius: 0.05, fill: { color: T.dark }, line: { color: T.dark, width: 0 } });
+    slide.addText(t.time, { x: x + 0.1, y: yy + 0.04, w: w - 0.2, h: 0.6, align: 'center', valign: 'middle', fontFace: CFG.font, fontSize: 30, bold: true, color: 'FFFFFF', margin: 0 });
     slide.addText(t.label, { x: x + 0.1, y: yy + 0.63, w: w - 0.2, h: 0.28, align: 'center', valign: 'middle', fontFace: CFG.font, fontSize: 12, color: 'DDDDDD', margin: 0 });
   }
   function timerColumn(slide, timers, y) { timers.forEach((t, i) => timerPill(slide, t, T.W - T.MX - 2.3, y + i * 1.1, 2.3)); }
   // generated illustration (or a clearly marked placeholder if the art step has not produced it yet)
   function artPanel(slide, id, alt, x, y, w, h, phaseHex, fallbackIcon) {
+    const mi = microInfo(id);
+    if (mi) {   // a real light micrograph, kept in its own proportions, with its credit under it
+      const capH = 0.42, ar = mi.w / mi.h; let iw = w, ih = iw / ar; if (ih > h - capH) { ih = h - capH; iw = ih * ar; }
+      const ix = x + (w - iw) / 2, iy = y + (h - capH - ih) / 2;
+      slide.addImage({ path: mi.path, x: ix, y: iy, w: iw, h: ih, altText: alt || mi.alt });
+      slide.addText(`Light micrograph · ${mi.credit}`, { x: ix, y: iy + ih + 0.04, w: iw, h: capH - 0.04, fontFace: CFG.font, fontSize: 11, color: T.muted, margin: 0, valign: 'top', fit: 'none' });
+      return true;
+    }
     const p = artPath(id), d = Math.min(w, h);
     if (p) { slide.addImage({ path: p, x: x + (w - d) / 2, y: y + (h - d) / 2, w: d, h: d, altText: alt || id }); return true; }
     if (!process.env.DECK_ALLOW_MISSING_ART) report.errors.push(`illustration '${id}' has not been generated yet (run scripts/make_art.py)`);
@@ -179,7 +186,7 @@ function build(dataPath, lessonNo, specPath, outPath) {
     PHASE_ORDER.forEach((k, i) => {
       const ph = CFG.phases[k], yy = py0 + 0.3 + i * rowh;
       s.addShape(pptx.ShapeType.ellipse, { x: T.MX, y: yy + 0.06, w: 0.36, h: 0.36, fill: { color: ph.hex }, line: { color: ph.hex, width: 0 } });
-      s.addImage({ path: iconPath(PHASE_ICON[k]), x: T.MX + 0.05, y: yy + 0.11, w: 0.26, h: 0.26, altText: '' });
+      if (iconPath(PHASE_ICON[k])) s.addImage({ path: iconPath(PHASE_ICON[k]), x: T.MX + 0.05, y: yy + 0.11, w: 0.26, h: 0.26, altText: '' });
       s.addText(ph.label, { x: T.MX + 0.55, y: yy, w: 4.5, h: rowh - 0.04, fontFace: CFG.font, fontSize: 20, bold: true, color: 'FFFFFF', margin: 0, valign: 'middle' });
     });
     if (py0 + 0.3 + 5 * rowh > T.H - 1.3) report.errors.push('title slide: title, one-liner and phase list do not fit above the footer (shorten the title or one-liner)');
@@ -294,7 +301,8 @@ function build(dataPath, lessonNo, specPath, outPath) {
     const mapTitle = i => ((spec.unit_map_titles || []).length === n && spec.unit_map_titles[i]) || data.LESSONS[i].title;
     const availH = fb - y - 1.9;
     let pt = 18; let rowH;
-    const rowsNeeded = (p) => data.LESSONS.map((l, i) => Math.max(0.46, heightIn(mapTitle(i), p, colw - 0.9) + 0.14));
+    // measure each row at the width it is really drawn at: the current lesson is bold and shares its row with 'YOU ARE HERE'
+    const rowsNeeded = (p) => data.LESSONS.map((l, i) => { const cur = l.number === lessonNo; return Math.max(0.46, heightIn(mapTitle(i), p, colw - 0.7 - (cur ? 1.55 : 0) - 0.05, cur) + 0.14); });
     for (; pt >= 14; pt--) { const rh = rowsNeeded(pt); const col = c => rh.slice(c * perCol, (c + 1) * perCol).reduce((a, v) => a + v, 0); if (Math.max(col(0), col(1)) <= availH) { rowH = rh; break; } }
     if (!rowH) { rowH = rowsNeeded(14); report.errors.push('unit map: lesson titles do not fit'); pt = 14; }
     const colY = [y, y];
@@ -372,11 +380,12 @@ function build(dataPath, lessonNo, specPath, outPath) {
     const y = header(s, { phase: sl.phase, pillText: ph.label, title: sl.title, subtitle: sl.subtitle, cfu: sl.check_for_understanding, badge: PHASE_ICON[sl.phase] });
     const art = sl.blocks.find(bk => bk.type === 'illustration');
     const hasTimers = sl.timers && sl.timers.length;
-    const aw = art ? Math.min(4.6, fb - y) : 0;
+    const micro = art && microInfo(art.items[0]), onlyArt = art && sl.blocks.every(bk => bk.type === 'illustration');
+    const aw = art ? (micro ? (onlyArt ? T.contentW - 0.4 : 6.3) : Math.min(4.6, fb - y)) : 0;
     let region = { x: T.MX, y, w: T.contentW - (art ? aw + 0.4 : 0), h: fb - y };
     if (art) {
-      const ax = T.W - T.MX - aw, ay = y + Math.max(0, (fb - y - aw) / 2);
-      artPanel(s, art.items[0], art.text, ax, ay, aw, aw, ph.hex, PHASE_ICON[sl.phase]);
+      const ah = micro ? fb - y : aw, ax = T.W - T.MX - aw, ay = y + Math.max(0, (fb - y - ah) / 2);
+      artPanel(s, art.items[0], art.text, ax, ay, aw, ah, ph.hex, PHASE_ICON[sl.phase]);
       if (hasTimers) sl.timers.forEach((t, i) => timerPill(s, t, ax + 0.15, ay + 0.15 + i * 1.05, 2.0));
     } else if (hasTimers) { region = { ...region, w: region.w - 2.5 }; timerColumn(s, sl.timers, y); }
     // resource icons referenced by the slide go in a final block

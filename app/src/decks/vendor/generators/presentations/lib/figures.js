@@ -20,7 +20,7 @@ const col = (c, i = 0) => COLOURS[c] || PALETTE[i % PALETTE.length];
 const L = (x1, y1, x2, y2, o = {}) => ({ t: 'line', x1, y1, x2, y2, color: o.color || INK, w: o.w || 1.5, dash: o.dash, arrow: o.arrow });
 const E = (cx, cy, rx, ry, o = {}) => ({ t: 'ell', cx, cy, rx, ry, fill: o.fill, line: o.line === undefined ? INK : o.line, w: o.w || 1.5 });
 const R = (x, y, w, h, o = {}) => ({ t: 'rect', x, y, w, h, fill: o.fill, line: o.line === undefined ? INK : o.line, w_: o.w || 1.5, r: o.r });
-const T = (x, y, text, o = {}) => ({ t: 'text', x, y, text: String(text), pt: o.pt || 16, bold: !!o.bold, color: o.color || INK, align: o.align || 'c', wu: o.wu, italic: !!o.italic, tick: !!o.tick });
+const T = (x, y, text, o = {}) => ({ t: 'text', x, y, text: String(text), pt: o.pt || 16, bold: !!o.bold, color: o.color || INK, align: o.align || 'c', wu: o.wu, italic: !!o.italic, tick: !!o.tick, box: o.box });
 const polyline = (pts, o = {}) => { const out = []; for (let i = 1; i < pts.length; i++) out.push(L(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], o)); return out; };
 const arc = (cx, cy, r, a0, a1, o = {}) => { // angles in radians, screen coordinates (y down); a1 > a0 draws the short way given
   const n = Math.max(6, Math.round(Math.abs(a1 - a0) / 0.2)), pts = [];
@@ -326,7 +326,7 @@ function buildAtoms(sp) {
 function buildFlow(sp) {
   const errors = [], nodes = sp.nodes || [], n = nodes.length;
   if (n < 2 || n > 10) return { errors: ['flow: give 2 to 10 nodes'] };
-  nodes.forEach(nd => { if (!nd.text || nd.text.length > 60) errors.push(`flow: node text is empty or longer than 60 characters ('${String(nd.text).slice(0, 30)}...')`); });
+  nodes.forEach(nd => { if (!nd.text || nd.text.length > 36) errors.push(`flow: node text is empty or longer than 36 characters ('${String(nd.text).slice(0, 30)}...'): the boxes are small, so use a short phrase and put the detail in the slide text or notes`); });
   if (errors.length) return { errors };
   const out = [], al = sp.arrow_labels || [], nodeShapes = [];
   const box = (cx, cy, w, h, nd, i) => { const c = PALETTE[i % PALETTE.length]; out.push(R(cx - w / 2, cy - h / 2, w, h, { fill: tintOf(c), line: c, w: 2, r: 3 })); out.push(T(cx, cy, nd.text, { pt: 16, bold: true, wu: w - 2, box: [w - 2, h - 1] })); nodeShapes.push({ cx, cy, w, h }); };
@@ -344,7 +344,7 @@ function buildFlow(sp) {
     nodes.forEach((nd, i) => { const a = -Math.PI / 2 + 2 * Math.PI * i / n; box(W / 2 + rx * Math.cos(a), H / 2 + ry * Math.sin(a), bw, bh, nd, i); });
     for (let i = 0; i < n; i++) link(i, (i + 1) % n);
   } else {
-    const per = Math.max(2, Math.min(sp.per_row || 4, 5)), rows = Math.ceil(n / per), bw = 24, bh = 12, gx = 12, gy = 14;
+    const per = Math.max(2, Math.min(sp.per_row || 4, 5)), rows = Math.ceil(n / per), bw = 24, bh = 14, gx = 12, gy = 14;
     W = Math.min(per, n) * bw + (Math.min(per, n) - 1) * gx + 4; H = rows * bh + (rows - 1) * gy + 4;
     nodes.forEach((nd, i) => { const r = Math.floor(i / per), c = i % per, cc = r % 2 ? per - 1 - c : c; box(2 + bw / 2 + cc * (bw + gx), 2 + bh / 2 + r * (bh + gy), bw, bh, nd, i); });
     for (let i = 0; i < n - 1; i++) link(i, i + 1);
@@ -899,7 +899,7 @@ const FAMILY_DOCS = {
   graph: 'Data graphs and bar charts with labelled axes. spec: {"kind":"line|scatter|bar","x":{"label":"Time (s)","min":0,"max":10,"step":2},"y":{"label":"Distance (m)","min":0,"max":20,"step":5},"series":[{"name":"Cart A","points":[[0,0],[2,4],[4,8]],"style":"straight|curve|none","best_fit":false,"color":"blue"}],"bars":[{"label":"Day 1","value":12}],"hide_points":false}. Every axis label needs a unit in brackets (Time (s)); for a bar chart x is categories (give x.label, unitless true if it has no unit). Points must lie inside the axes; joined lines need increasing x; best_fit draws a least-squares dashed line (3+ points) and must stay inside the y range. Use hide_points:true to show only empty axes when students must plot the data themselves. Use only values the lesson plan or its data table gives; never plot a result students are asked to find or predict.',
   forces: 'Free-body force diagrams: an object with force arrows drawn in proportion to their values. spec: {"object":{"shape":"box|ball|trolley","label":"Box"},"forces":[{"name":"Weight","dir":"down","value":50},{"name":"Normal force","dir":"up","value":50},{"name":"Push","dir":"right","value":30},{"name":"Friction","dir":"left","value":30}],"balanced":true,"surface":true}. dir is up, down, left, right or an angle in degrees (0 = right, 90 = up). Arrow length is proportional to value, so give real values. balanced true => the build checks that the forces add to zero; balanced false => that they do not; omit balanced when the lesson leaves it for students to decide. A label is built from name and value (override with label, or label "" to hide it). Do not give a value or direction students must find.',
   apparatus: 'Laboratory bench setups from fixed, correctly drawn parts. spec: {"parts":[{"id":"b1","type":"beaker","x":50,"size":"m","liquid":0.6,"colour":"blue"}],"links":[{"from":"f1","to":"t1"}],"labels":[{"on":"b1","text":"water","side":"right","at":"liquid"}]}. Part types: beaker, conical_flask, test_tube, measuring_cylinder, bunsen, tripod, gas_jar, trough, balance, thermometer, funnel, dish, stand. x is the position along the bench, 22 to 78 (parts at different x must not overlap: beakers and flasks are about 15 wide, a trough 30). liquid 0 to 1 (fraction full); colour blue, red, green, orange, purple or clear. A part resting on another gives on:"id" (a vessel on a tripod; a tripod, trough and balance can carry things); a bunsen sits at the same x under its tripod. A thermometer or funnel gives in:"id" (a container). solid:"granules" or "powder" draws solid on the base of a container (needed whenever a label names a solid); stopper:true seals a flask or test tube; a delivery tube is a link from a stoppered vessel to a container. inverted:true on a gas_jar on a trough. stand with holds:"id" clamps a part. Labels: side left or right, at liquid, top or base. The build checks: overlaps, a closed vessel over a flame, a flame heating nothing, a thermometer in no liquid, a tube with no stopper. Do not label what students must identify or predict.',
-  flow: 'Boxes joined by arrows: a process flow or a cycle. spec: {"kind":"flow|cycle","nodes":[{"text":"Light is absorbed"},{"text":"..."}],"arrow_labels":["","..."],"per_row":4}. 2-10 nodes, each text up to 60 characters. flow runs left to right and wraps in a snake; cycle places nodes in a ring, last arrow returning to the first. arrow_labels[i] labels the arrow leaving node i. Use for sequences, cycles, food chains, processes.',
+  flow: 'Boxes joined by arrows: a process flow or a cycle. spec: {"kind":"flow|cycle","nodes":[{"text":"Light is absorbed"},{"text":"..."}],"arrow_labels":["","..."],"per_row":4}. 2-10 nodes, each text up to 36 characters (the boxes are small: a short phrase, detail goes in the slide text). flow runs left to right and wraps in a snake; cycle places nodes in a ring, last arrow returning to the first. arrow_labels[i] labels the arrow leaving node i. Use for sequences, cycles, food chains, processes.',
 };
 
 function buildFigure(json) {
@@ -937,10 +937,10 @@ function drawFigure(pptx, slide, boxIn, fig, opts = {}) {
         if (heightIn(sh.text, pt, bw - 0.1, true) > bh - 0.06) rep.errors.push(`figure: box text '${sh.text.slice(0, 30)}' does not fit at 12 pt; shorten it`);
         wIn = bw;
       } else wIn = Math.max(wIn, widthIn(sh.text.replace(/\n.*/s, ''), pt, sh.bold) + 0.12);
-      const hIn = sh.box ? sh.box[1] * s : Math.max(0.34, lines * pt * 1.2 / 72 + 0.04);
+      const hIn = sh.box ? sh.box[1] * s : Math.max(pt * 1.25 / 72 + 0.04, lines * pt * 1.2 / 72 + 0.04);   // a 12 pt legend row needs 0.24 in, not the 0.34 in minimum of 16 pt labels
       const x = sh.align === 'l' ? X(sh.x) : sh.align === 'r' ? X(sh.x) - wIn : X(sh.x) - wIn / 2;
       const y = Y(sh.y) - hIn / 2;
-      if (!sh.tick) texts.push({ x, y, w: wIn, h: hIn, t: sh.text });
+      if (!sh.tick) texts.push({ x, y, w: wIn, h: hIn, t: sh.text, boxed: !!sh.box });
       slide.addText(sh.text, { x, y, w: wIn, h: hIn, fontFace: font, fontSize: pt, bold: sh.bold, italic: sh.italic, color: sh.color, align: sh.align === 'l' ? 'left' : sh.align === 'r' ? 'right' : 'center', valign: 'middle', margin: 0, fit: 'none' });
     }
   }
@@ -948,9 +948,9 @@ function drawFigure(pptx, slide, boxIn, fig, opts = {}) {
   const tight = 0.04;
   for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {
     const a = texts[i], b = texts[j];
-    const aw = Math.min(a.w, widthIn(a.t.split('\n')[0], 16, true) + 0.1), bw = Math.min(b.w, widthIn(b.t.split('\n')[0], 16, true) + 0.1);
+    const aw = a.boxed ? a.w : Math.min(a.w, widthIn(a.t.split('\n')[0], 16, true) + 0.1), bw = b.boxed ? b.w : Math.min(b.w, widthIn(b.t.split('\n')[0], 16, true) + 0.1);
     const acx = a.x + a.w / 2, bcx = b.x + b.w / 2;
-    if (Math.abs(acx - bcx) < (aw + bw) / 2 - tight && Math.abs((a.y + a.h / 2) - (b.y + b.h / 2)) < Math.min(a.h, b.h) - tight) rep.warnings.push(`figure: labels '${a.t.slice(0, 20)}' and '${b.t.slice(0, 20)}' overlap`);
+    if (Math.abs(acx - bcx) < (aw + bw) / 2 - tight && Math.abs((a.y + a.h / 2) - (b.y + b.h / 2)) < Math.min(a.h, b.h) - tight) rep.errors.push(`figure: labels '${a.t.slice(0, 20)}' and '${b.t.slice(0, 20)}' overlap (shorten the labels or use fewer per row)`);
   }
   rep.scale = s;
   return rep;

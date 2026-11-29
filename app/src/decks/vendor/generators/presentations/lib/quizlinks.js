@@ -39,6 +39,10 @@ function plan(meta, lessonNo, specSlides) {
     });
   }
   for (const v of out.bySlide.values()) v.sort((a, b) => a.n - b.n);
+  // The number SHOWN on a slide is the order the teacher meets the icons in the deck (1, 2, 3 ...), not the question id:
+  // the quiz file lists questions in its own order, so ids can come out 2, 1, 3 down the deck. The link keeps the stable id.
+  [...out.rows].sort((a, b) => a.slideIdx - b.slideIdx || a.n - b.n).forEach((r, i) => { r.seq = i + 1; });
+  out.total = out.rows.length; out.rows.forEach(r => { r.total = out.total; });
   return out;
 }
 const allowedUrls = (meta, lessonNo) => { const e = registryEntry(meta, lessonNo); return new Set(e ? e.questions.map(q => URL(e.id, e.version, q.id)) : []); };

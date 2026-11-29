@@ -1,0 +1,72 @@
+{
+ "micro_leaf_section": {
+  "w": 1280,
+  "h": 722,
+  "alt": "Light micrograph of a stained leaf cross-section (privet, Ligustrum): the upper and lower epidermis, the palisade and spongy layers, and a vein in the middle.",
+  "source": "Angiosperm_Morphology_The_Mesophytic_Dicotyledonous_Leaf_of_Ligustrum_",
+  "licence": "CC0",
+  "author": "Berkshire Community College  Bioscience Image Library",
+  "page": "https://commons.wikimedia.org/wiki/File:Angiosperm_Morphology_The_Mesophytic_Dicotyledonous_Leaf_of_Ligustrum_(36845190976).jpg",
+  "credit": "Berkshire Community College Bioscience Image Library, CC0"
+ },
+ "micro_leaf_palisade": {
+  "w": 1280,
+  "h": 722,
+  "alt": "Light micrograph of the upper part of a leaf in section: the upper epidermis and the tall, closely packed palisade cells below it.",
+  "source": "Angiosperm_Morphology_Adaxial_Epidermis_in_Ligustrum_36845195186_",
+  "licence": "CC0",
+  "author": "Berkshire Community College  Bioscience Image Library",
+  "page": "https://commons.wikimedia.org/wiki/File:Angiosperm_Morphology_Adaxial_Epidermis_in_Ligustrum_(36845195186).jpg",
+  "credit": "Berkshire Community College Bioscience Image Library, CC0"
+ },
+ "micro_stomata_surface": {
+  "w": 1280,
+  "h": 853,
+  "alt": "Light micrograph of the lower surface of a leaf: many stomata, each a pair of guard cells around a pore, among the epidermal cells.",
+  "source": "Tradescantia_leaf_underside_cast_impression",
+  "licence": "CC BY 4.0",
+  "author": "GrahamInHorsham",
+  "page": "https://commons.wikimedia.org/wiki/File:Tradescantia_leaf_underside_cast_impression.jpg",
+  "credit": "GrahamInHorsham, CC BY 4.0, Wikimedia Commons"
+ },
+ "micro_root_section": {
+  "w": 1280,
+  "h": 722,
+  "alt": "Light micrograph of a young root cut across (buttercup, Ranunculus): the outer epidermis, wide cortex and the central vascular tissue.",
+  "source": "Herbaceous_Dicot_root_Ranunculus_34727536412_",
+  "licence": "CC0",
+  "author": "Berkshire Community College  Bioscience Image Library",
+  "page": "https://commons.wikimedia.org/wiki/File:Herbaceous_Dicot_root_Ranunculus_(34727536412).jpg",
+  "credit": "Berkshire Community College Bioscience Image Library, CC0"
+ },
+ "micro_root_hair": {
+  "w": 1280,
+  "h": 722,
+  "alt": "Light micrograph of the edge of a root cut across, with one long root hair growing out from an epidermal cell.",
+  "source": "Monocot_Root_Epidermal_Root_Hair_in_Lilium_36045152715_",
+  "licence": "CC0",
+  "author": "Berkshire Community College  Bioscience Image Library",
+  "page": "https://commons.wikimedia.org/wiki/File:Monocot_Root_Epidermal_Root_Hair_in_Lilium_(36045152715).jpg",
+  "credit": "Berkshire Community College Bioscience Image Library, CC0"
+ },
+ "micro_xylem_vessels": {
+  "w": 1280,
+  "h": 722,
+  "alt": "Light micrograph of xylem vessels cut lengthwise: long tubes with ringed and spiral thickened walls.",
+  "source": "Herbaceous_Dicot_Stem_Xylem_Vessels_Cucurbita_35463815631_",
+  "licence": "CC0",
+  "author": "Berkshire Community College  Bioscience Image Library",
+  "page": "https://commons.wikimedia.org/wiki/File:Herbaceous_Dicot_Stem_Xylem_Vessels_Cucurbita_(35463815631).jpg",
+  "credit": "Berkshire Community College Bioscience Image Library, CC0"
+ },
+ "micro_phloem_sieve_plates": {
+  "w": 1280,
+  "h": 722,
+  "alt": "Light micrograph of phloem cut lengthwise: sieve tube elements stacked end to end with sieve plates between them.",
+  "source": "Herbaceous_Dicot_Stem_Tangential_Section_Phloem_Plugs_in_Cucurbita_368",
+  "licence": "CC0",
+  "author": "Berkshire Community College  Bioscience Image Library",
+  "page": "https://commons.wikimedia.org/wiki/File:Herbaceous_Dicot_Stem_Tangential_Section_Phloem_Plugs_in_Cucurbita_(36826668514).jpg",
+  "credit": "Berkshire Community College Bioscience Image Library, CC0"
+ }
+}

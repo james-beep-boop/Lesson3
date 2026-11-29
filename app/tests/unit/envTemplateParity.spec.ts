@@ -134,6 +134,12 @@ const COMPOSE_ONLY = new Set(['POSTGRES_PASSWORD', 'GOTENBERG_TREE', 'NODE_ENV',
  * neither variable has any effect here, and offering them as settings would only mislead.
  *
  * `DECK_ALLOW_MISSING_ART` is used by the deck pilot test to render upstream's placeholder art.
+ *
+ * `DECK_ART_DIR` and `DECK_ICONS` came with the deck builder re-pin to upstream 163af651. `DECK_ART_DIR` points
+ * upstream's own picture folder elsewhere, and Lesson3 replaces that lookup with uploaded art
+ * (`decks/index.ts` overrides `artPath`), so it has no effect here. `DECK_ICONS=1` turns upstream's emoji icons
+ * back on. Teachers asked for the plainer look without them, and changing it would change every deck without
+ * a render-version bump, so neither is an operator setting.
  */
 const NEVER_IN_TEMPLATE = new Set([
   'ALLOW_FIRST_USER_BOOTSTRAP',
@@ -141,6 +147,8 @@ const NEVER_IN_TEMPLATE = new Set([
   'CBE_OUTPUT_ROOT',
   'CBE_LEGACY_RUBRIC',
   'DECK_ALLOW_MISSING_ART',
+  'DECK_ART_DIR',
+  'DECK_ICONS',
 ])
 
 /** Without these four, a host-local `next dev` run is misconfigured rather than merely untuned. */

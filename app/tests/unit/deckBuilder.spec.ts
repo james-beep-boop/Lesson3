@@ -1,6 +1,7 @@
 import Ajv from 'ajv'
 import { JSDOM } from 'jsdom'
 import JSZip from 'jszip'
+import sharp from 'sharp'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { buildDeck } from '../../src/decks'
@@ -64,15 +65,34 @@ it('renders the pilot slide count and titles in order with placeholder art', asy
       const slide = parser.parseFromString(xml, 'application/xml')
       const text = Array.from(slide.getElementsByTagName('a:t'), (node) => node.textContent)
       expect(text, `Slide ${index + 1}`).toContain(title)
-      if (index === 0) {
-        expect(text).toContain(`[illustration: ${spec.hero.art_id}]`)
-        const pictures = Array.from(slide.getElementsByTagName('p:pic'))
-        const altText = pictures.map((pic) =>
-          pic.getElementsByTagName('p:cNvPr')[0]?.getAttribute('descr'),
-        )
-        expect(altText).toContain(spec.hero.alt)
-      }
+      // Since upstream 163af651 the placeholder draws no emoji icon (icons are off by default), so
+      // it carries only its text label. The alt text travels with real art: see the next test.
+      if (index === 0) expect(text).toContain(`[illustration: ${spec.hero.art_id}]`)
     }
+  } finally {
+    window.close()
+  }
+}, 20_000)
+
+it('places uploaded art on the title slide with the spec alt text', async () => {
+  vi.stubEnv('DECK_ALLOW_MISSING_ART', '1')
+  const png = await sharp({
+    create: { width: 8, height: 8, channels: 3, background: '#88aa66' },
+  })
+    .png()
+    .toBuffer()
+  const art = new Map([[spec.hero.art_id, png]])
+  const deck = await JSZip.loadAsync(await buildDeck(spec, bundle, manifest.lesson, art))
+  const xml = await deck.file('ppt/slides/slide1.xml')!.async('string')
+  const { window } = new JSDOM()
+  try {
+    const slide = new window.DOMParser().parseFromString(xml, 'application/xml')
+    const text = Array.from(slide.getElementsByTagName('a:t'), (node) => node.textContent)
+    expect(text).not.toContain(`[illustration: ${spec.hero.art_id}]`)
+    const altText = Array.from(slide.getElementsByTagName('p:pic'), (pic) =>
+      pic.getElementsByTagName('p:cNvPr')[0]?.getAttribute('descr'),
+    )
+    expect(altText).toContain(spec.hero.alt)
   } finally {
     window.close()
   }
