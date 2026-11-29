@@ -46,9 +46,7 @@ deploys to `test.kenyalessons.org` for now. This work goes to a **second subdoma
     spec replaces the deck and restarts at 1.0.0.
   - Download: `GET /api/decks/:id/download?as=pptx|pdf`.
   - Editing reuses the plan editing screen, drafts and version saving.
-- **Every new migration** must bump `LATEST_MIGRATION` and `ONE_MIGRATION_BEHIND` in
-  `scripts/test-restore-db-stack.sh`. Put that path in the issue's `Allowed paths:` from the start (#517 and
-  #519 lost rounds to it).
+- **Every new migration** must update `scripts/test-restore-db-stack.sh`; see `AGENTS.md` ("Writing agentd issues").
 
 **Open follow-ups (agentd issues, waiting for approval):** #533 (keep the unencrypted dump off disk during
 backups), #534 (remove deck pictures that a newer upload replaced), #535 (warn when a plan release changes
@@ -304,8 +302,7 @@ with the paused Phase B plan.
   technician steps. Backups run automatically; USB normally stays plugged in and is taken away when
   someone can. The updater accepts disk-only backups and keeps current per-destination recovery
   records. All four CI checks passed. No migration, release or deployment.
-- ⚑ **A new migration must also update `scripts/test-restore-db-stack.sh`** (`LATEST_MIGRATION` and
-  `ONE_MIGRATION_BEHIND`), or the restore stack check fails "not a prefix" (it did on #459).
+- ⚑ **A new migration must also update `scripts/test-restore-db-stack.sh`**: see `AGENTS.md` ("Writing agentd issues").
 ---
 
 # Sign-in and restore fixes merged 2026-10-25
