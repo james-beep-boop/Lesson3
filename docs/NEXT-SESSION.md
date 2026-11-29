@@ -24,6 +24,41 @@ start a fresh run; previous approvals and completion counts do not carry over.
 
 ---
 
+# Presentations, supporting files and two new documents (2026-11-27/28)
+
+Built by agentd from `docs/PLAN-presentations-and-quizzes-2026-11-27.md`, steps 1 to 7, and merged into
+`main` (#512, #520 to #528, #531, #532). **Not tagged and not deployed.** Operator rule (2026-11-27): no
+deploys to `test.kenyalessons.org` for now. This work goes to a **second subdomain on the Rock** first
+(plan step 8, the operator's step: DNS, tunnel, `sudo`).
+
+- **Supporting files** (`supporting-files` collection): read-only files attached to a sub-strand or one
+  lesson, with a kind. Any signed-in user downloads; subject-grade and site administrators upload and remove.
+  The files are stored under `ARTIFACT_CACHE_DIR/supporting-files/<database oid>` and included in
+  `scripts/backup-db.sh`. Mark's extra files can be bulk-imported by file name (Manage, or
+  `importSupportingFilesCli.ts`), with a report of unmatched files.
+- **Compact Teacher Guide and Student Summary Table**: generated from stored plan data
+  (`app/src/generator/companionDocuments.ts`).
+- **Decks** (`decks`, `deck-versions`): one deck per lesson, keyed by subject-grade, sub-strand id and
+  lesson number, with its own versions. Mark's builder is vendored in `app/src/decks/vendor` from
+  `markknit/cbe-generation-system` branch `presentations` at `51033f4` (see its `PROVENANCE.md`). The spec
+  is stored as native fields.
+  - Import: `POST /api/decks/upload`, with a spec or a ZIP of specs and pictures. **Beta rule:** a changed
+    spec replaces the deck and restarts at 1.0.0.
+  - Download: `GET /api/decks/:id/download?as=pptx|pdf`.
+  - Editing reuses the plan editing screen, drafts and version saving.
+- **Every new migration** must bump `LATEST_MIGRATION` and `ONE_MIGRATION_BEHIND` in
+  `scripts/test-restore-db-stack.sh`. Put that path in the issue's `Allowed paths:` from the start (#517 and
+  #519 lost rounds to it).
+
+**Open follow-ups (agentd issues, waiting for approval):** #533 (keep the unencrypted dump off disk during
+backups), #534 (remove deck pictures that a newer upload replaced), #535 (warn when a plan release changes
+the lesson a deck was made for).
+
+**The R1 steps below** (deploy, delete superseded plans, upload the 80 files) now wait for the second
+subdomain, or for the operator to lift the no-deploy rule.
+
+---
+
 # After v1.16 — ARES contract R1 accepted (2026-11-26)
 
 Lesson plans in upstream's new format (`schemaVersion` 1.1.0: a fourth rubric level, `belowExpectations`) now
