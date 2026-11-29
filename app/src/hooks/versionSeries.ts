@@ -143,7 +143,9 @@ export function guardOfficialPointer(series: VersionSeries): CollectionBeforeVal
     // update can be PARTIAL. The early return did not. So a request carrying ONLY `subjectGrade`
     // returned here untouched, and the parent could move to a different subject-grade while its Official
     // version still belonged to the old one — exactly the state the last check in this function exists
-    // to prevent, reachable by omitting a field rather than by setting one.
+    // to prevent, reachable by omitting a field rather than by setting one. Pinned for plans, with this
+    // guard in isolation, by `tests/unit/officialPointerPartialUpdate.spec.ts` ("REJECTS moving the plan
+    // to another subject-grade when only subjectGrade is submitted").
     //
     // ⚑ THAT SCENARIO IS NO LONGER REACHABLE, and this disjunct is now defence in depth rather than the
     // thing catching it. The parent's own immutability check runs first in the same `beforeValidate`
@@ -151,11 +153,15 @@ export function guardOfficialPointer(series: VersionSeries): CollectionBeforeVal
     // (hooks/lessonPlan.ts) for plans, and the first function in Decks.ts for decks. So a request
     // arriving here with the key present provably carries the stored value. Keep the disjunct — it is
     // what still holds if that check is ever removed — but do not spend time re-deriving why it fires:
-    // read the ⚑ on `enforcePlanSubjectGradeImmutable` first.
+    // read the ⚑ on `enforcePlanSubjectGradeImmutable` first. That the immutability hook rejects the
+    // move first, in the real collection chain, is pinned for plans by
+    // `tests/int/planIdentityImmutable.int.spec.ts` (its assertions name that hook's error, so this
+    // guard refusing the same move cannot pass for it). No deck test pins the deck check's order.
     //
     // ⚑ `'x' in data`, NOT `??`. The distinction is load-bearing twice over:
-    //   - An explicit `officialVersion: null` is a system CLEAR (authenticated clears are rejected
-    //     above; teardown and re-ingest do it via overrideAccess). `??` would read that null as "not
+    //   - An explicit `officialVersion: null` is a system CLEAR (an authenticated clear passes this
+    //     check and is rejected just below; fixture teardown, `purgeMarked` in tests/helpers/fixtures.ts,
+    //     clears without a user via overrideAccess). `??` would read that null as "not
     //     mentioned" and fall back to the stored pointer, so every clear fetched and validated the very
     //     version it was about to unpoint. `purgeMarked` clears up to 200 plans per `Promise.all`, so
     //     that was hundreds of pointless reads per test run.
@@ -206,8 +212,10 @@ export function guardOfficialPointer(series: VersionSeries): CollectionBeforeVal
     // The asymmetry is the whole point. The DELETE side has no such statement — its guard decides from
     // a plain `SELECT`, which under READ COMMITTED reads straight past an uncommitted `UPDATE` — so the
     // lock is load-bearing there and only there. See `guardOfficialDeletion` above, which carries the
-    // full race. Pinned for plans by `tests/int/officialPointerLock.int.spec.ts`, the mutation run that
-    // settled it.
+    // full race. No test can pin this omission: `tests/int/officialPointerLock.int.spec.ts` asserts only
+    // that the DELETE waits, and its closing ⚑ records why the promotion-side case was discarded (it
+    // passed with the lock reverted). A re-added lock here would not turn anything red, which is why
+    // this comment has to say so.
     const version = (await req.payload.findByID({
       collection: series.versions,
       id,

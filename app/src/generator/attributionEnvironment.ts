@@ -8,11 +8,12 @@ import { join } from 'node:path'
 // rewritten in the standalone image, so every plan export died with
 // `ENOENT '/ROOT/src/generator/config/attribution.yaml'`. Dev, unit tests and the fidelity scripts all
 // resolve the real directory, so only the production image shows it. `tests/http/teacherKey` is the test
-// that catches it for plans: it runs the export against the production-mode app and fails if the config is
-// missing.
+// that catches it for plans: it runs the export against the production-mode image, where the file has
+// shipped but the bundled renderer would look for it at the placeholder path.
 // The file is shipped into the image by `outputFileTracingIncludes` (next.config.ts): the tracer cannot
-// follow the computed path, so without that entry the image builds, boots, and then fails the first
-// export. The process always starts from the app root (`node server.js` in /app; `next dev`, vitest and
+// follow the computed path. That is a separate failure with its own guard: the Dockerfile checks during
+// the image build that the YAML is present and carries a `license:`, so a lost tracing entry fails the
+// build rather than the first export. The process always starts from the app root (`node server.js` in /app; `next dev`, vitest and
 // tsx from app/), which is why `process.cwd()` is the anchor.
 // Order matters: this must run BEFORE the vendored module is first required. `generator/index.ts` and
 // `decks/index.ts` both import it first, and `generator/companionDocuments.ts` requires `attribution.js`
