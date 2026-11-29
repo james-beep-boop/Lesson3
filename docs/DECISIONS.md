@@ -45,19 +45,31 @@ upgrade by dump and restore. The rows came back and every file disappeared from 
      provisioned in every cluster, and with nothing planned there is no owner code for it to contain.
    - **The lookup takes a database name literally** (`PGDATABASE`, never `-d`, which psql parses as a
      connection string), so backup works for any `BACKUP_DB_NAME`, such as `lesson3-school`.
+   - **Drop first, then check** (review 2026-11-29). The dropped database's folder is read before the
+     drop, the other databases only after it: `CREATE DATABASE … TEMPLATE` holds a lock the drop waits
+     for, so every clone is in the list. Checking first would miss a clone made in between.
+   - **The lookup never waits forever** (review 2026-11-29): `lock_timeout`, `statement_timeout` and a
+     connect timeout bound it, so somebody's open transaction cannot hold the restore lock hostage. A
+     lookup that times out counts as unreadable, so the folder is kept.
    Drills take the restore lock too, so a check never overlaps a live run's swap.
-4. **The app moves an old `<oid>` folder to `<key>` when it starts** (one rename, so nothing is half-moved;
-   later starts do nothing). It is not done in the migration because the `migrate` service has no file
-   volume. If both folders exist the key's wins and the OID's is left on disk with a warning.
+4. **The migration records the old `<oid>` folder (`legacy_folder`), and the app moves that folder to
+   `<key>` when it starts**, then clears the record (one rename, so nothing is half-moved; later starts do
+   nothing). It is not done in the migration because the `migrate` service has no file volume. The folder
+   is recorded, never worked out from the OID at start (review 2026-11-29): a database dumped after the
+   migration and restored into a new cluster before the app ran has a new OID, and the app would miss its
+   files or adopt a leftover folder that happens to carry the new number. If both folders exist the key's
+   wins, the old one is left on disk and the record kept, with a warning at every start. restore-db.sh
+   records no old folder: it unpacks the files into the new key's folder itself.
 5. **A migrated database with no key stops the app with a clear error** instead of getting a new key, which
    would point it at an empty folder. Only a `push` (dev/test) database is given one at boot.
 
-6. **backup-db.sh follows the app's own rule**: the key's folder if it exists, else the OID's. A deploy
+6. **backup-db.sh follows the app's own rule**: the key's folder if it exists, else the recorded old one. A deploy
    stopped after `migrate` wrote the key and before the app moved the folder must still pass its
    premigrate backup on retry, or it could never reach the app start that finishes the move.
 
 **Not covered.** Moving a database without restore-db.sh
-needs the steps in OPS.md, "Move a database without restore-db.sh".
+needs the steps in OPS.md, "Move a database without restore-db.sh". Seeding a different school that way
+also needs the installation ID reset ("Prepare a machine for another school").
 
 ## 2026-11-28 — Edit recovery: CHECK constraints replace the NOT NULL that deck drafts removed
 

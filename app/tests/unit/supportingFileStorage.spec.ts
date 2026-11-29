@@ -1,7 +1,7 @@
 /**
  * Supporting files storage keys (issue 537, `lib/supportingFileStorage.ts`): which folder a
- * database's files are in, the one-time move from the old `<oid>` folder, and the three copies of
- * the key table (the migration, restore-db.sh, the drizzle table for `push`) that must agree.
+ * database's files are in, the one-time move from the recorded old `<oid>` folder, and the three
+ * copies of the key table (the migration, restore-db.sh, the drizzle table for `push`) that must agree.
  */
 import { readFileSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
@@ -13,7 +13,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   adoptLegacyFolder,
   isStorageKey,
-  storageKeyFromRows,
+  legacyMoveDone,
+  storageFromRows,
   supportingFilesStorageTable,
 } from '@/lib/supportingFileStorage'
 
@@ -21,17 +22,28 @@ const KEY = '3f2504e0-4f89-41d3-9a0c-0305e82c3301'
 const OTHER_KEY = '9b2d6c1e-0a4f-4e7b-8c3d-5f6a7b8c9d0e'
 const OID = '16384'
 
-describe('storageKeyFromRows: the folder a database names', () => {
-  it('returns the one key', () => {
-    expect(storageKeyFromRows([{ storage_key: KEY }])).toBe(KEY)
+describe('storageFromRows: the folder a database names', () => {
+  it('returns the one key, and no old folder once it has been moved', () => {
+    expect(storageFromRows([{ storage_key: KEY, legacy_folder: null }])).toEqual({
+      key: KEY,
+      legacyFolder: null,
+    })
+    expect(storageFromRows([{ storage_key: KEY }])).toEqual({ key: KEY, legacyFolder: null })
+  })
+
+  it('returns the old folder the migration recorded', () => {
+    expect(storageFromRows([{ storage_key: KEY, legacy_folder: OID }])).toEqual({
+      key: KEY,
+      legacyFolder: OID,
+    })
   })
 
   it('refuses a database with no key, and says to run the migrations', () => {
-    expect(() => storageKeyFromRows([])).toThrow(/Run the database migrations/)
+    expect(() => storageFromRows([])).toThrow(/Run the database migrations/)
   })
 
   it('refuses more than one key rather than pick a folder', () => {
-    expect(() => storageKeyFromRows([{ storage_key: KEY }, { storage_key: OTHER_KEY }])).toThrow(
+    expect(() => storageFromRows([{ storage_key: KEY }, { storage_key: OTHER_KEY }])).toThrow(
       /no supporting files storage key/,
     )
   })
@@ -44,13 +56,24 @@ describe('storageKeyFromRows: the folder a database names', () => {
     ['a missing value', null],
   ])('refuses %s as a key', (_label, value) => {
     expect(isStorageKey(value)).toBe(false)
-    expect(() => storageKeyFromRows([{ storage_key: value }])).toThrow(
+    expect(() => storageFromRows([{ storage_key: value }])).toThrow(
       /no supporting files storage key/,
+    )
+  })
+
+  it.each([
+    ['a path', '../16384'],
+    ['a key', KEY],
+    ['an empty value', ''],
+    ['a number, not text', 16384],
+  ])('refuses %s as the old folder', (_label, value) => {
+    expect(() => storageFromRows([{ storage_key: KEY, legacy_folder: value }])).toThrow(
+      /Invalid old supporting files folder/,
     )
   })
 })
 
-describe('adoptLegacyFolder: the one-time move from supporting-files/<oid>', () => {
+describe('adoptLegacyFolder: the one-time move from the recorded supporting-files/<oid>', () => {
   let root: string
   const files = (folder: string) => readdir(join(root, folder))
   const write = async (folder: string, name: string, bytes: string) => {
@@ -65,7 +88,7 @@ describe('adoptLegacyFolder: the one-time move from supporting-files/<oid>', () 
     await rm(root, { recursive: true, force: true })
   })
 
-  it('moves every file from the OID folder to the key folder', async () => {
+  it('moves every file from the old folder to the key folder', async () => {
     await write(OID, 'a.pdf', 'first')
     await write(OID, 'b.png', 'second')
     expect(await adoptLegacyFolder(root, KEY, OID)).toBe('moved')
@@ -74,16 +97,16 @@ describe('adoptLegacyFolder: the one-time move from supporting-files/<oid>', () 
     expect(await readdir(root)).toEqual([KEY])
   })
 
-  it('does nothing on the next start, so running it again is safe', async () => {
+  it('reports an earlier move as done, so running it again is safe', async () => {
     await write(OID, 'a.pdf', 'first')
     await adoptLegacyFolder(root, KEY, OID)
-    expect(await adoptLegacyFolder(root, KEY, OID)).toBe('none')
+    expect(await adoptLegacyFolder(root, KEY, OID)).toBe('already-moved')
     expect(await files(KEY)).toEqual(['a.pdf'])
   })
 
-  it('has nothing to move for a new database, or before the folder root exists', async () => {
-    expect(await adoptLegacyFolder(root, KEY, OID)).toBe('none')
-    expect(await adoptLegacyFolder(join(root, 'missing'), KEY, OID)).toBe('none')
+  it('stays pending while neither folder exists, or before the root exists', async () => {
+    expect(await adoptLegacyFolder(root, KEY, OID)).toBe('pending')
+    expect(await adoptLegacyFolder(join(root, 'missing'), KEY, OID)).toBe('pending')
     expect(await readdir(root)).toEqual([])
   })
 
@@ -95,16 +118,27 @@ describe('adoptLegacyFolder: the one-time move from supporting-files/<oid>', () 
     expect(await files(OID)).toEqual(['leftover.pdf'])
   })
 
-  it("leaves another database's OID folder alone", async () => {
+  it('moves the recorded folder, never one named by a later OID', async () => {
+    // The database moved to a new cluster (new OID 16999) before the app first ran: its files are
+    // still under the OID the migration recorded, and 16999 belongs to somebody else.
+    await write(OID, 'mine.pdf', 'this database')
     await write('16999', 'other.pdf', 'another database')
-    expect(await adoptLegacyFolder(root, KEY, OID)).toBe('none')
+    expect(await adoptLegacyFolder(root, KEY, OID)).toBe('moved')
+    expect(await files(KEY)).toEqual(['mine.pdf'])
     expect(await files('16999')).toEqual(['other.pdf'])
+  })
+
+  it('clears the record only once the old folder is gone', () => {
+    expect(legacyMoveDone('moved')).toBe(true)
+    expect(legacyMoveDone('already-moved')).toBe(true)
+    expect(legacyMoveDone('both-kept')).toBe(false)
+    expect(legacyMoveDone('pending')).toBe(false)
   })
 
   it('refuses a folder name that is not a key or an OID', async () => {
     await expect(adoptLegacyFolder(root, '../escape', OID)).rejects.toThrow(/storage key/)
-    await expect(adoptLegacyFolder(root, KEY, '../16384')).rejects.toThrow(/OID/)
-    await expect(adoptLegacyFolder(root, KEY, '')).rejects.toThrow(/OID/)
+    await expect(adoptLegacyFolder(root, KEY, '../16384')).rejects.toThrow(/old supporting files/)
+    await expect(adoptLegacyFolder(root, KEY, '')).rejects.toThrow(/old supporting files/)
   })
 
   it('fails loudly when the folder root cannot be read, not "nothing to move"', async () => {
@@ -144,9 +178,11 @@ describe('the key table: migration, restore-db.sh and the push table agree', () 
     expect(columns).toEqual({
       id: { type: 'integer', primary: true, notNull: true, default: 1 },
       storage_key: { type: 'uuid', primary: false, notNull: true, default: undefined },
+      legacy_folder: { type: 'text', primary: false, notNull: false, default: undefined },
     })
     expect(migrationDdl).toContain('"id" integer PRIMARY KEY DEFAULT 1 NOT NULL')
     expect(migrationDdl).toContain('"storage_key" uuid NOT NULL')
+    expect(migrationDdl).toContain('"legacy_folder" text,')
     const checks = config.checks.map((c) => [c.name, new PgDialect().sqlToQuery(c.value).sql])
     expect(checks).toEqual([['supporting_files_storage_one_row', 'id = 1']])
     expect(migrationDdl).toContain('CONSTRAINT "supporting_files_storage_one_row" CHECK (id = 1)')
@@ -157,13 +193,23 @@ describe('the key table: migration, restore-db.sh and the push table agree', () 
       readFileSync(join(APP_DIR, 'src', 'migrations', `${MIGRATION}.json`), 'utf8'),
     )
     const table = snapshot.tables['public.supporting_files_storage']
-    expect(Object.keys(table.columns)).toEqual(['id', 'storage_key'])
+    expect(Object.keys(table.columns)).toEqual(['id', 'storage_key', 'legacy_folder'])
     expect(table.columns.storage_key).toMatchObject({ type: 'uuid', notNull: true })
+    expect(table.columns.legacy_folder).toMatchObject({ type: 'text', notNull: false })
     expect(table.checkConstraints.supporting_files_storage_one_row.value).toBe('id = 1')
   })
 
-  it('the migration keeps a key restore-db.sh already gave the database', () => {
+  it('the migration records the OID folder and keeps a key restore-db.sh already gave', () => {
     const source = readFileSync(join(APP_DIR, 'src', 'migrations', `${MIGRATION}.ts`), 'utf8')
-    expect(source).toMatch(/VALUES \(1, gen_random_uuid\(\)\) ON CONFLICT DO NOTHING/)
+    expect(source.replace(/\s+/g, ' ')).toContain(
+      'SELECT 1, gen_random_uuid(), oid::text FROM pg_database WHERE datname = current_database() ON CONFLICT DO NOTHING',
+    )
+  })
+
+  it('restore-db.sh records no old folder: it unpacks the files into the new key folder', () => {
+    const source = readFileSync(join(REPO_DIR, 'scripts', 'restore-db.sh'), 'utf8')
+    expect(source).toContain(
+      'INSERT INTO supporting_files_storage (id, storage_key) VALUES (1, gen_random_uuid());',
+    )
   })
 })

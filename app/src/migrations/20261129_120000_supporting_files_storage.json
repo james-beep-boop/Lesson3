@@ -49,6 +49,12 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
+        },
+        "legacy_folder": {
+          "name": "legacy_folder",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},

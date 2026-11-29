@@ -347,19 +347,21 @@ docker compose exec -T postgres pg_restore --file=- --data-only --schema=public 
 
 if [[ -s "$FILE_LIST" ]]; then
   # The storage key's folder, or the OID's before the migration that adds keys (a premigrate backup).
-  # ⚑ AND THE OID'S WHILE THE APP HAS NOT YET MOVED IT. The migration writes the key, but only the app
-  # moves `<oid>` to `<key>`, on its next start. A deploy stopped between the two must still pass its
-  # premigrate backup, or it could never get as far as starting the app that finishes the move. This
-  # is the app's own rule (adoptLegacyFolder): the key's folder if it exists, else the OID's.
+  # ⚑ AND THE OLD FOLDER THE MIGRATION RECORDED, WHILE THE APP HAS NOT YET MOVED IT. The migration writes
+  # the key, but only the app moves `<oid>` to `<key>`, on its next start. A deploy stopped between the
+  # two must still pass its premigrate backup, or it could never get as far as starting the app that
+  # finishes the move. This is the app's own rule (adoptLegacyFolder): the key's folder if it exists,
+  # else the recorded old one. Never the current OID: it changes when the database moves.
   FOUND="$(supporting_files_folder "$DB_USER" "$DB_NAME")" \
     || die "could not locate the supporting files — nothing uploaded"
-  read -r FOLDER OID <<<"$FOUND"
+  read -r FOLDER LEGACY <<<"$FOUND"
   refresh_temp_limit
   (
     ulimit -f "$TEMP_LIMIT_KIB"
     # Only whitespace-free filenames reach this list. BusyBox tar builds need no -T support.
     supporting_files_volume "$FOLDER" \
-      '[ -d "$dir" ] || dir="${dir%/*}/$2"; cd "$dir"; set -f; set -- $(cat); exec tar -cf - "$@"' "$OID"
+      'if [ ! -d "$dir" ] && [ "$2" != - ]; then dir="${dir%/*}/$2"; fi; cd "$dir"; set -f; set -- $(cat); exec tar -cf - "$@"' \
+      "$LEGACY"
   ) <"$FILE_LIST" >"$TMP/supporting-files.tar" || die "could not archive supporting files — nothing uploaded"
 fi
 

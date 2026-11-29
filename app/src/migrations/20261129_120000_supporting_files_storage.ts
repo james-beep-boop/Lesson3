@@ -11,18 +11,22 @@ import { type MigrateDownArgs, type MigrateUpArgs, sql } from '@payloadcms/db-po
  * migration stays fixed if other code changes; `tests/unit/supportingFileStorage.spec.ts` checks it
  * matches restore-db.sh and the drizzle table.
  *
- * The files are not moved here: the `migrate` service has no access to the file volume. The app moves
- * an existing `<oid>` folder to `<key>` when it starts (`setSupportingFileDirectory`).
+ * The files are not moved here: the `migrate` service has no access to the file volume. This records
+ * the folder they are in now, `<oid>` (`legacy_folder`), and the app moves that folder to `<key>` when
+ * it starts (`setSupportingFileDirectory`), then clears the record. It is recorded rather than worked
+ * out from the OID later because the OID changes if the database moves before the app starts.
  */
 export async function up({ db }: MigrateUpArgs): Promise<void> {
   await db.execute(sql`
     CREATE TABLE IF NOT EXISTS "supporting_files_storage" (
       "id" integer PRIMARY KEY DEFAULT 1 NOT NULL,
       "storage_key" uuid NOT NULL,
+      "legacy_folder" text,
       CONSTRAINT "supporting_files_storage_one_row" CHECK (id = 1)
     );
-    INSERT INTO "supporting_files_storage" ("id", "storage_key")
-      VALUES (1, gen_random_uuid()) ON CONFLICT DO NOTHING;
+    INSERT INTO "supporting_files_storage" ("id", "storage_key", "legacy_folder")
+      SELECT 1, gen_random_uuid(), oid::text FROM pg_database WHERE datname = current_database()
+      ON CONFLICT DO NOTHING;
   `)
 }
 

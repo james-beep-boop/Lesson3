@@ -14,7 +14,7 @@ import { importSupportingFilesEndpoint } from '@/endpoints/importSupportingFiles
 import { isPushDatabase } from '@/lib/identity/installationId'
 import { relId } from '@/lib/relId'
 import { SUPPORTING_FILE_KINDS } from '@/lib/supportingFiles'
-import { adoptLegacyFolder, storageKeyFromRows } from '@/lib/supportingFileStorage'
+import { adoptLegacyFolder, legacyMoveDone, storageFromRows } from '@/lib/supportingFileStorage'
 import { poolDb, rowsOf } from '@/lib/txDb'
 import type { User } from '@/payload-types'
 
@@ -22,31 +22,41 @@ const storageRoot = join(process.env.ARTIFACT_CACHE_DIR || '/var/cache/lesson3',
 
 // The folder is named by the database's storage key, not its OID: why, and what keeps two databases
 // out of one folder, is the ⚑ note in lib/supportingFileStorage.ts. This also does the one-time move of
-// an existing `<oid>` folder, here because only the app can reach the file volume.
+// the old `<oid>` folder the migration recorded, here because only the app can reach the file volume.
 export async function setSupportingFileDirectory(payload: Payload) {
   const upload = payload.collections['supporting-files'].config.upload
   if (!upload) throw new Error('Supporting files have no upload configuration.')
   const db = poolDb(payload)
   // A migrated database got its key from the migration or restore-db.sh. A missing key there is a
-  // fault for storageKeyFromRows to report, never a reason to invent one and look in an empty folder.
+  // fault for storageFromRows to report, never a reason to invent one and look in an empty folder.
+  // A push database records its OID folder as the migration does, so a dev volume keeps its files.
   if (isPushDatabase(payload)) {
     await db.execute(sql`
-      INSERT INTO supporting_files_storage (id, storage_key)
-        VALUES (1, gen_random_uuid()) ON CONFLICT DO NOTHING
+      INSERT INTO supporting_files_storage (id, storage_key, legacy_folder)
+        SELECT 1, gen_random_uuid(), oid::text FROM pg_database WHERE datname = current_database()
+        ON CONFLICT DO NOTHING
     `)
   }
-  const keyQuery = sql`SELECT storage_key::text FROM supporting_files_storage`
-  const key = storageKeyFromRows(rowsOf(await db.execute(keyQuery)))
-  const oidQuery = sql`SELECT oid::text FROM pg_database WHERE datname = current_database()`
-  const oid = rowsOf(await db.execute(oidQuery))[0]?.oid
-  if (typeof oid !== 'string') throw new Error('Could not read the OID of this database.')
-  const outcome = await adoptLegacyFolder(storageRoot, key, oid)
-  if (outcome === 'moved') payload.logger.info(`Moved supporting-files/${oid} to ${key}.`)
-  if (outcome === 'both-kept') {
-    payload.logger.warn(
-      `Using supporting-files/${key}. The old folder supporting-files/${oid} also exists and ` +
-        'was left untouched; check it holds nothing this database needs before removing it.',
-    )
+  const query = sql`SELECT storage_key::text, legacy_folder FROM supporting_files_storage`
+  const { key, legacyFolder } = storageFromRows(rowsOf(await db.execute(query)))
+  if (legacyFolder !== null) {
+    const outcome = await adoptLegacyFolder(storageRoot, key, legacyFolder)
+    const old = `supporting-files/${legacyFolder}`
+    if (outcome === 'moved') payload.logger.info(`Moved ${old} to ${key}.`)
+    if (outcome === 'both-kept') {
+      payload.logger.warn(
+        `Using supporting-files/${key}. The old folder ${old} also exists and was left ` +
+          'untouched; move any file this database needs into the first, then remove the old ' +
+          'folder. This warning repeats at every start until then.',
+      )
+    }
+    // Cleared only once the old folder is gone, and only if it is still the one recorded.
+    if (legacyMoveDone(outcome)) {
+      await db.execute(sql`
+        UPDATE supporting_files_storage SET legacy_folder = NULL
+          WHERE legacy_folder = ${legacyFolder}
+      `)
+    }
   }
   upload.staticDir = join(storageRoot, key)
 }

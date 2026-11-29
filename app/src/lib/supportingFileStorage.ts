@@ -24,11 +24,19 @@
  * another database on the server still names. A copy on ANOTHER server keeping the key is the point:
  * that is the data moving. Old folder names are OIDs (digits only) and keys are UUIDs, so the two
  * layouts never collide.
+ *
+ * ⚑ THE OLD FOLDER IS RECORDED, NEVER WORKED OUT AGAIN. The migration stores the database's OID at that
+ * moment in `legacy_folder`: the folder its files are in until the app moves them. The app moves that
+ * folder, then clears the column; until then backup-db.sh reads the files from it. Using the current OID
+ * instead would be wrong after any move between the migration and the app's first start (a dump and
+ * restore into a new cluster gives a new OID): the app would miss the files, or adopt another
+ * database's leftover folder whose name happens to match the new OID. restore-db.sh, which unpacks
+ * the files into the key's folder itself, leaves the column empty.
  */
 import { rename, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { sql } from 'drizzle-orm'
-import { check, integer, pgTable, uuid } from 'drizzle-orm/pg-core'
+import { check, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core'
 
 /**
  * The table as drizzle sees it, so a dev/test `push` database creates and keeps it (the same reason
@@ -41,6 +49,7 @@ export const supportingFilesStorageTable = pgTable(
   {
     id: integer('id').primaryKey().default(1),
     storage_key: uuid('storage_key').notNull(),
+    legacy_folder: text('legacy_folder'),
   },
   () => [check('supporting_files_storage_one_row', sql.raw('id = 1'))],
 )
@@ -50,17 +59,46 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export const isStorageKey = (value: unknown): value is string =>
   typeof value === 'string' && UUID.test(value)
 
-/** The key from `SELECT storage_key::text …`. Anything but exactly one valid key throws. */
-export function storageKeyFromRows(rows: readonly Record<string, unknown>[]): string {
-  const key = rows.length === 1 ? rows[0]?.storage_key : undefined
-  if (isStorageKey(key)) return key
-  throw new Error(
-    'This database has no supporting files storage key, so its supporting files cannot be found. ' +
-      'Run the database migrations (docker compose run --rm migrate), then start the app again.',
-  )
+export const isLegacyFolder = (value: unknown): value is string =>
+  typeof value === 'string' && /^[0-9]+$/.test(value)
+
+export type SupportingFilesStorage = { key: string; legacyFolder: string | null }
+
+/**
+ * The row from `SELECT storage_key::text, legacy_folder …`. Anything but exactly one valid key,
+ * with either no old folder or an OID-shaped one, throws.
+ */
+export function storageFromRows(rows: readonly Record<string, unknown>[]): SupportingFilesStorage {
+  const row = rows.length === 1 ? rows[0] : undefined
+  const key = row?.storage_key
+  if (!isStorageKey(key)) {
+    throw new Error(
+      'This database has no supporting files storage key, so its supporting files cannot be ' +
+        'found. Run the database migrations (docker compose run --rm migrate), then start the ' +
+        'app again.',
+    )
+  }
+  const legacy = row?.legacy_folder ?? null
+  if (legacy === null) return { key, legacyFolder: null }
+  if (!isLegacyFolder(legacy)) {
+    throw new Error(
+      `Invalid old supporting files folder recorded for this database: ${String(legacy)}`,
+    )
+  }
+  return { key, legacyFolder: legacy }
 }
 
-export type LegacyFolderOutcome = 'moved' | 'none' | 'both-kept'
+/**
+ * - `moved`: the old folder was renamed to the key's.
+ * - `already-moved`: only the key's folder exists (a move finished before the record was cleared).
+ * - `both-kept`: both exist; neither is touched.
+ * - `pending`: neither exists yet (no file uploaded since the migration, or the volume is missing).
+ */
+export type LegacyFolderOutcome = 'moved' | 'already-moved' | 'both-kept' | 'pending'
+
+/** Whether the old folder is gone for good, so its record can be cleared. */
+export const legacyMoveDone = (outcome: LegacyFolderOutcome) =>
+  outcome === 'moved' || outcome === 'already-moved'
 
 const exists = async (path: string) => {
   try {
@@ -73,36 +111,30 @@ const exists = async (path: string) => {
 }
 
 /**
- * The one-time move from the old layout: `<root>/<oid>` becomes `<root>/<key>`. Run at every start;
- * once the key's folder exists it does nothing, so a second run is safe.
+ * The one-time move from the old layout: `<root>/<legacy>` becomes `<root>/<key>`, where `legacy`
+ * is the folder the migration recorded. The caller clears the record once `legacyMoveDone`; until
+ * then this runs at every start, and a second run is safe. A rename within one directory moves every file at
+ * once, so a crash leaves either the old name or the new one, never half of each.
  *
- * - `moved`: the OID folder was renamed. A rename within one directory moves every file at once, so a
- *   crash leaves either the old name or the new one, never half of each.
- * - `none`: nothing to move (a new database, an already moved one, or a second app process that lost
- *   the race to the first).
- * - `both-kept`: both folders exist. The key's folder wins and the OID folder is left untouched on
- *   disk, so no file is lost; the caller logs it. This happens when restore-db.sh unpacked a backup
- *   into the key's folder of a database whose OID matches a leftover folder.
+ * `both-kept` and `pending` keep the record: the key's folder wins in both, but clearing the record
+ * then could strand files (a volume not mounted yet, or an old folder someone must look at).
  */
 export async function adoptLegacyFolder(
   root: string,
   key: string,
-  oid: string,
+  legacy: string,
 ): Promise<LegacyFolderOutcome> {
   if (!isStorageKey(key)) throw new Error(`Invalid supporting files storage key: ${key}`)
-  if (!/^[0-9]+$/.test(oid)) throw new Error(`Invalid database OID: ${oid}`)
+  if (!isLegacyFolder(legacy)) throw new Error(`Invalid old supporting files folder: ${legacy}`)
   const target = join(root, key)
-  const legacy = join(root, oid)
-  if (await exists(target)) {
-    const legacyToo = await exists(legacy)
-    return legacyToo ? 'both-kept' : 'none'
-  }
+  const legacyPath = join(root, legacy)
+  if (await exists(target)) return (await exists(legacyPath)) ? 'both-kept' : 'already-moved'
   try {
-    await rename(legacy, target)
+    await rename(legacyPath, target)
     return 'moved'
   } catch (error) {
-    // No OID folder (or no root at all), or another process has just moved it.
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 'none'
-    throw error
+    // No old folder (or no root at all), or another process has just moved it.
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+    return (await exists(target)) ? 'already-moved' : 'pending'
   }
 }

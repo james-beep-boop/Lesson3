@@ -35,12 +35,13 @@ fi
 if [[ " \$* " == *" pg_restore "* && -f "$SANDBOX/upload-list" ]]; then
   cat "$SANDBOX/upload-list"; exit 0
 fi
-# The supporting files folder probe (lib.sh): the storage key, or the OID before the migration that
-# adds keys. Its SQL arrives on stdin.
+# The supporting files folder probe (lib.sh): the storage key and the old folder the migration recorded
+# (LEGACY_FOLDER, else \N), or the OID before the migration that adds keys. Its SQL arrives on stdin.
+# The database's current OID is 12345.
 if [[ " \$* " == *"search_path=pg_catalog"* ]]; then
   cat >/dev/null
   if [[ "\${NO_KEY_TABLE:-0}" == 1 ]]; then echo 'oid|12345'
-  else printf '%s\n' 'key|12345' 0b0c0d0e-1111-4222-8333-444455556666; fi
+  else printf 'key|12345\n%s\t%s\n' 0b0c0d0e-1111-4222-8333-444455556666 "\${LEGACY_FOLDER:-\\N}"; fi
   exit 0
 fi
 # The archive step runs for real, against a sandbox folder standing in for the app's volume.
@@ -123,7 +124,7 @@ run_case() {
     BACKUP_AGE_RECIPIENT="${RECIPIENT-age1testrecipient}" BACKUP_RCLONE_REMOTE="$1" \
     FAIL_COPY="${2:-0}" BACKUP_DB_NAME="${3:-}" PATH="$SANDBOX/home/bin:/usr/bin:/bin" \
     FAIL_DUMP="${FAIL_DUMP:-0}" FAIL_AGE="${FAIL_AGE:-0}" LOCK_HELD="${LOCK_HELD:-0}" \
-    NO_KEY_TABLE="${NO_KEY_TABLE:-0}" \
+    NO_KEY_TABLE="${NO_KEY_TABLE:-0}" LEGACY_FOLDER="${LEGACY_FOLDER:-}" \
     bash "$BACKUP" --label "${4:-premigrate-test}" >"$SANDBOX/output" 2>&1
   EXIT=$?
   CALLS="$(cat "$SANDBOX/calls")"
@@ -434,7 +435,7 @@ for name in lesson3-school 'lesson3 school' 'school=one' 'dbname=lesson3' 'host=
   check "BACKUP_DB_NAME [$name]: the installation ID is read by literal name" "expected one exact psql call" \
     "$(ok grep -qFx "docker compose exec -T -e PGDATABASE=$name postgres psql -X -U lesson3 -tAc SELECT installation_id FROM system_settings LIMIT 1;" "$SANDBOX/calls")"
   check "BACKUP_DB_NAME [$name]: the folder probe uses the literal name" "expected one exact probe call" \
-    "$(ok grep -qFx "docker compose exec -T -e PGOPTIONS=-c search_path=pg_catalog -e PGDATABASE=$name postgres psql -X -q -U lesson3 -tA -v ON_ERROR_STOP=1" "$SANDBOX/calls")"
+    "$(ok grep -qFx "docker compose exec -T -e PGOPTIONS=-c search_path=pg_catalog -c lock_timeout=10s -c statement_timeout=30s -e PGCONNECT_TIMEOUT=15 -e PGDATABASE=$name postgres psql -X -q -U lesson3 -tA -v ON_ERROR_STOP=1" "$SANDBOX/calls")"
   check "BACKUP_DB_NAME [$name]: pg_dump dumps the literal name" "expected one exact pg_dump call" \
     "$(ok grep -qFx "docker compose exec -T -e PGDATABASE=$name postgres pg_dump -U lesson3 -Fc" "$SANDBOX/calls")"
   check "BACKUP_DB_NAME [$name] archives its files" "expected the uploaded worksheet bytes" \
@@ -450,14 +451,26 @@ NO_KEY_TABLE=1 run_case "drive:lesson3-backups"
 check "a database without storage keys is backed up from its OID folder" "expected the old-layout bytes" \
   "$(ok test "$(tar -xOf "$SANDBOX/uploaded-backup" supporting-files.tar | tar -xOf - worksheet.pdf)" = 'an old-layout worksheet')"
 # A deploy stopped after `migrate` wrote the key but before the app moved the folder: the retried
-# deploy's premigrate backup must find the files in the OID folder, or it can never start the app.
+# deploy's premigrate backup must find the files in the old folder the migration recorded, or it can
+# never start the app.
 rm -f "$SANDBOX/uploaded-backup"
-run_case "drive:lesson3-backups"
-check "a key whose folder the app has not made yet is backed up from the OID folder" \
+LEGACY_FOLDER=12345 run_case "drive:lesson3-backups"
+check "a key whose folder the app has not made yet is backed up from the recorded OID folder" \
   "expected the old-layout bytes" \
   "$(ok test "$(tar -xOf "$SANDBOX/uploaded-backup" supporting-files.tar | tar -xOf - worksheet.pdf)" = 'an old-layout worksheet')"
-rm -r "$SANDBOX/cache/supporting-files/12345"
+# With no old folder recorded, the current OID's folder is never used, even when it exists.
 run_case "drive:lesson3-backups"
+check "an unrecorded OID folder is not used" "expected a failed dump stage" "$(ok failed_at dump)"
+# The database moved (a new cluster gives it a new OID, 12345) before the app ran: the files are in the
+# folder recorded under the old OID, and a leftover folder named by the new OID is somebody else's.
+mkdir -p "$SANDBOX/cache/supporting-files/23456"
+printf '%s' 'the moved database worksheet' >"$SANDBOX/cache/supporting-files/23456/worksheet.pdf"
+rm -f "$SANDBOX/uploaded-backup"
+LEGACY_FOLDER=23456 run_case "drive:lesson3-backups"
+check "a moved database is backed up from its recorded folder, not its new OID's" "expected the recorded folder's bytes" \
+  "$(ok test "$(tar -xOf "$SANDBOX/uploaded-backup" supporting-files.tar | tar -xOf - worksheet.pdf)" = 'the moved database worksheet')"
+rm -r "$SANDBOX/cache/supporting-files/12345" "$SANDBOX/cache/supporting-files/23456"
+LEGACY_FOLDER=12345 run_case "drive:lesson3-backups"
 check "files in neither folder fail the backup" "expected a failed dump stage" "$(ok failed_at dump)"
 
 # 6e. A setup failure is recorded — but only once the lock is held, never before (review 2026-10-21).

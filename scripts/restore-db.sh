@@ -162,25 +162,25 @@ db_exists() {
   [[ "$(psql_admin -c "SELECT 1 FROM pg_database WHERE datname = '$1';")" == "1" ]]
 }
 
-# The supporting files folder of database $1, whose `datallowconn` is $2. A database that accepts
-# connections is read (supporting_files_folder in lib.sh). One that refuses them is NEVER reopened to be
-# read: the journal keeps the previous and undone databases fenced so nothing can connect before an
-# undo renames them, and a run killed while one was open would leave it open with nothing to close it.
-# For those the journal recorded the folder when the restore began (previousFolder, incomingFolder);
-# any other fenced database's folder is unknown.
+# The supporting files folders of database $1, whose `datallowconn` is $2, as "<folder> <legacy>"
+# (supporting_files_folder in lib.sh; <legacy> is `-` when there is none). A database that accepts
+# connections is read. One that refuses them is NEVER reopened to be read: the journal keeps the
+# previous and undone databases fenced so nothing can connect before an undo renames them, and a run
+# killed while one was open would leave it open with nothing to close it. For those the journal
+# recorded the folder when the restore began (previousFolder, incomingFolder); any other fenced
+# database's folder is unknown.
 db_files_folder() { # name allow-connections(t|f)
-  local found
+  local found=""
   if [[ "$2" == t ]]; then
-    found="$(supporting_files_folder "$DB_USER" "$1")" || return 1
-    printf '%s' "${found%% *}"
-    return 0
+    supporting_files_folder "$DB_USER" "$1"
+    return
   fi
   case "$1" in
     "$(j_get previous)") found="$(j_get previousFolder)" ;;
     "$(j_get incoming)"|"$(j_get undone)") found="$(j_get incomingFolder)" ;;
   esac
   [[ "$found" =~ $STORAGE_KEY_RE || "$found" =~ ^[0-9]+$ ]] || return 1
-  printf '%s' "$found"
+  printf '%s -' "$found"
 }
 
 # ⚑ A DROPPED DATABASE'S FILES GO WITH IT, UNLESS ANOTHER DATABASE HERE NAMES THE SAME FOLDER. Every
@@ -189,24 +189,39 @@ db_files_folder() { # name allow-connections(t|f)
 # and so, for a moment, does a staged copy whose dump brought the live key, if a run stops before it
 # gets its own. Removing that folder would silently delete the other database's files, so it is kept
 # (operator decision 2026-11-29). Every database is checked, templates included: a database cloned into
-# a template keeps the key, and so do the template's own clones.
+# a template keeps the key, and so do the template's own clones. Another database names a folder as
+# its key or as the old folder it has not moved yet.
+#
+# ⚑ DROP FIRST, THEN CHECK. The folder is read before the drop (afterwards there is nothing to read),
+# but the other databases are listed only once the drop has returned. CREATE DATABASE … TEMPLATE <db>
+# holds a lock on <db> that DROP DATABASE waits for, so every clone of it has committed by then and is
+# in the list; after the drop no new clone can be made. Checking first would miss a clone committed
+# between the check and the drop, and delete the folder it still uses.
+#
 # Whenever sharing cannot be ruled out, the files are kept too: a folder that cannot be read, a database
-# whose name is not a plain identifier, a fenced database the journal does not know. ⚑ The catalog query
-# itself sorts names: a plain one is listed, any other becomes `unsupported|` with no name at all. A raw
-# name could hold a newline, and a line-based list would split it into a plain name and a fragment,
-# checking one database twice and the real one never. A leftover folder costs disk space; a wrong deletion costs files. The database is
-# dropped either way, so an unreadable copy can never block reversing a restore. template0 alone is
-# skipped: PostgreSQL keeps it closed and unchanged, so it can hold no key.
+# whose name is not a plain identifier, a fenced database the journal does not know, a probe that timed
+# out on somebody's lock. ⚑ The catalog query itself sorts names: a plain one is listed, any other
+# becomes `unsupported|` with no name at all. A raw name could hold a newline, and a line-based list
+# would split it into a plain name and a fragment, checking one database twice and the real one never.
+# A leftover folder costs disk space; a wrong deletion costs files. The database is dropped either way,
+# so an unreadable copy can never block reversing a restore. template0 alone is skipped: PostgreSQL
+# keeps it closed and unchanged, so it can hold no key. Only the key's folder is ever deleted: an old
+# `<oid>` folder the app had not moved yet is left in place.
 drop_restored_database() {
-  local db="$1" allow folder others line other other_folder keep=""
+  local db="$1" allow found folder="" others line other other_key other_legacy keep=""
   [[ "$db" =~ $PLAIN_DB_NAME_RE ]] || { echo "restore-db: refusing to drop '$db'" >&2; return 1; }
   allow="$(psql_admin -c "SELECT datallowconn FROM pg_database WHERE datname = '$db';")" || return 1
-  if ! folder="$(db_files_folder "$db" "$allow")"; then
-    folder=""; keep="its supporting files folder could not be read"
-  elif ! others="$(psql_admin -c "SELECT CASE WHEN datname ~ '$PLAIN_DB_NAME_RE'
+  if found="$(db_files_folder "$db" "$allow")"; then
+    folder="${found%% *}"
+  else
+    keep="its supporting files folder could not be read"
+  fi
+  psql_admin -c "DROP DATABASE \"$db\" WITH (FORCE);" >/dev/null || return 1
+  if [[ -z "$keep" ]] && ! others="$(psql_admin -c "SELECT CASE WHEN datname ~ '$PLAIN_DB_NAME_RE'
     THEN datallowconn || '|' || datname ELSE 'unsupported|' END FROM pg_database WHERE datname <> '$db';")"; then
     keep="the other databases could not be listed"
-  else
+  fi
+  if [[ -z "$keep" ]]; then
     while IFS= read -r line; do
       [[ -n "$line" && -z "$keep" ]] || continue
       other="${line#*|}"
@@ -214,14 +229,14 @@ drop_restored_database() {
         continue
       elif [[ ! "$line" =~ ^(true|false)\| || ! "$other" =~ $PLAIN_DB_NAME_RE ]]; then
         keep="a database name that is not a plain identifier could not be checked"
-      elif ! other_folder="$(db_files_folder "$other" "${line:0:1}")"; then
+      elif ! found="$(db_files_folder "$other" "${line:0:1}")"; then
         keep="the folder of '$other' could not be read"
-      elif [[ "$other_folder" == "$folder" ]]; then
-        keep="'$other' uses the same folder"
+      else
+        other_key="${found%% *}"; other_legacy="${found#* }"
+        [[ "$other_key" != "$folder" && "$other_legacy" != "$folder" ]] || keep="'$other' uses the same folder"
       fi
     done <<<"$others"
   fi
-  psql_admin -c "DROP DATABASE \"$db\" WITH (FORCE);" >/dev/null || return 1
   if [[ -n "$keep" ]]; then
     echo "restore-db: WARNING: kept the supporting files of '$db'${folder:+ (supporting-files/$folder)}: $keep" >&2
     return 0
@@ -716,12 +731,14 @@ psql_q() { docker compose exec -T postgres psql -U "$DB_USER" -d "$INTO" -tA -v 
 # folder: sharing it would let either database delete the other's files, and an undo would bring back
 # the restored files instead of the previous ones. Why per database: app/src/lib/supportingFileStorage.ts.
 # A backup from before storage keys has no table yet; it is created as the migration creates it, and the
-# migration then keeps this key. One statement list, so one transaction: the old key or the new one.
+# migration then keeps this key. No old folder is recorded (legacy_folder stays empty): this script
+# unpacks the backup's files into the new key's folder itself. One statement list, so one transaction: the old key or the new one.
 # The table is written out exactly as migration 20261129_120000_supporting_files_storage creates it;
 # app/tests/unit/supportingFileStorage.spec.ts checks the two agree.
 STORAGE_KEY_DDL='CREATE TABLE IF NOT EXISTS "supporting_files_storage" (
   "id" integer PRIMARY KEY DEFAULT 1 NOT NULL,
   "storage_key" uuid NOT NULL,
+  "legacy_folder" text,
   CONSTRAINT "supporting_files_storage_one_row" CHECK (id = 1)
 );'
 psql_q "$STORAGE_KEY_DDL

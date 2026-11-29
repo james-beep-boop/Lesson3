@@ -697,12 +697,22 @@ Supporting files and deck pictures are not in the database dump. They live in
 `app/src/lib/supportingFileStorage.ts`.
 
 - **Postgres major upgrade by dump and restore, same server:** nothing extra. The dump brings the key and
-  the file volume is unchanged, so the files are found.
-- **A new server from a backup:** `restore-db.sh --into lesson3 --force-prod` on the new server does
-  everything below. To do it by hand with plain `pg_restore` instead, on a new installation that holds
-  nothing yet (the steps empty its database), run this from the installation directory with your two
-  paths filled in. It is one script on purpose: the decrypted backup goes only into a private temporary
-  folder (`umask 077`, `mktemp -d`), which is removed however the script ends, as `restore-db.sh` does.
+  the file volume is unchanged, so the files are found. (If the app had not started since the update that
+  added keys, the database also records the old folder its files are in, and the app moves that folder at
+  its next start.)
+- **A new server from a backup.** First decide which case this is:
+  - **the same school's replacement server** (its own backup): it keeps the school's installation ID.
+    Restore as below, then start it.
+  - **a different school** seeded from a prepared database: restore as below, then, before anyone uses
+    it, give it its own installation ID and record IDs with the steps in
+    [Prepare a machine for another school](#prepare-a-machine-for-another-school). Otherwise both schools
+    share one installation ID and the same IDs for every person, version, message and post.
+
+  `restore-db.sh --into lesson3 --force-prod` on the new server does the restore below. To do it by hand
+  with plain `pg_restore` instead, on a new installation that holds nothing yet (the steps empty its
+  database), run this from the installation directory with your two paths filled in. It is one script on
+  purpose: the decrypted backup goes only into a private temporary folder (`umask 077`, `mktemp -d`),
+  which is removed however the script ends, as `restore-db.sh` does. It leaves the app stopped.
 
   ```bash
   AGE_KEY=/path/to/lesson3-backup.key BACKUP=/path/to/lesson3-<TS>.dump.age bash -euo pipefail <<'STEPS'
@@ -729,11 +739,12 @@ Supporting files and deck pictures are not in the database dump. They live in
       'dir="${ARTIFACT_CACHE_DIR:-/var/cache/lesson3}/supporting-files/$1"; mkdir -p "$dir"; tar -xf - -C "$dir"' \
       sh "$KEY" <"$WORK/supporting-files.tar"
   fi
-  docker compose up -d
   STEPS
   ```
 
-  If it stops part-way, the temporary folder is still removed; fix the cause and run it again.
+  If it stops part-way, the temporary folder is still removed; fix the cause and run it again. When it
+  has finished: for the same school, start it with `docker compose up -d`; for a different school, run
+  the installation ID reset first (the link above; the app is already stopped), then start it.
 - **Files missing after a move made with older software** (before 2026-11-29 folders were named by the
   database's OID, a number, which such a move changes): the files are still on the volume in
   `supporting-files/<old number>`. Stop the app, rename that folder to `supporting-files/<KEY>` (the

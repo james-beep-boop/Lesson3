@@ -34,8 +34,12 @@ die() { echo "test-restore-db-stack: ERROR: $*" >&2; exit 1; }
 
 docker image inspect "$APP_IMAGE" >/dev/null 2>&1 || die "image $APP_IMAGE not found (see USAGE)"
 docker image inspect "$MIGRATE_IMAGE" >/dev/null 2>&1 || die "image $MIGRATE_IMAGE not found (see USAGE)"
-[[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=$PROJECT")" ]] \
-  || die "containers already exist under project $PROJECT; remove them first (docker compose -p $PROJECT down -v)"
+# A second installation (its own Postgres cluster and file volume) stands in for a second school site.
+PROJECT2="$PROJECT-site2"
+for p in "$PROJECT" "$PROJECT2"; do
+  [[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=$p")" ]] \
+    || die "containers already exist under project $p; remove them first (docker compose -p $p down -v)"
+done
 docker build -q -t "$TOOLS_IMAGE" -f "$ROOT/scripts/lib/restore-probe-tools.Dockerfile" "$ROOT/scripts/lib" >/dev/null \
   || die "could not build the tools image"
 
@@ -44,6 +48,8 @@ SANDBOX="$(cd "$(mktemp -d)" && pwd -P)"
 teardown() {
   docker rm -f "$PROJECT-setup-tools" >/dev/null 2>&1 || true
   T docker compose down -v --remove-orphans >/dev/null 2>&1 || true
+  docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TOOLS_IMAGE" \
+    docker compose -p "$PROJECT2" down -v --remove-orphans >/dev/null 2>&1 || true
   # Files written by containers may belong to other users; remove them from inside one.
   docker run --rm -v "$SANDBOX:$SANDBOX" "$TOOLS_IMAGE" rm -rf "$SANDBOX" >/dev/null 2>&1 || true
   rm -rf "$SANDBOX" 2>/dev/null || true
@@ -182,14 +188,30 @@ in_files() { # shell command, args… — run in the supporting-files directory 
 }
 supporting_bytes() { in_files 'cat "$1/probe.pdf"' "$(supporting_key "$1")"; }
 # Answers once the app has booted Payload (the API route does; its onInit moves an old folder).
-app_booted() {
-  local waited=0
-  until dc exec -T app node -e \
+app_booted() { # [compose runner, default dc]
+  local waited=0 compose="${1:-dc}"
+  until "$compose" exec -T app node -e \
     "fetch('http://localhost:3000/api/users/me').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))" \
     >/dev/null 2>&1; do
     (( waited < 240 )) || return 1
     sleep 5; waited=$((waited + 5))
   done
+}
+# An authenticated download through the app's own route, as a signed-in user's browser makes it.
+download() { # compose-runner filename — prints the file, or fails with the status
+  "$1" exec -T app node -e '
+const base = "http://localhost:3000/api"
+fetch(base + "/users/login", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ email: "probe-admin@restore.test", password: "probe-only-1234" }),
+})
+  .then((r) => (r.ok ? r.json() : Promise.reject(new Error("login " + r.status))))
+  .then(({ token }) =>
+    fetch(base + "/supporting-files/file/" + process.argv[1], { headers: { Authorization: "JWT " + token } }))
+  .then((r) => (r.ok ? r.text() : Promise.reject(new Error("download " + r.status))))
+  .then((body) => process.stdout.write(body))
+  .catch((e) => { console.error(e.message); process.exit(1) })' "$2" 2>&1
 }
 # Give the database a supporting file and put its bytes in the same directory the app uses.
 sql lesson3 "INSERT INTO supporting_files (title, lesson_plan_id, kind, filename, filesize)
@@ -201,6 +223,9 @@ say "one-time move of a supporting files folder named by the OID (the layout bef
 LIVE_KEY="$(supporting_key lesson3)"; LIVE_OID="$(supporting_oid lesson3)"
 dc stop app >/dev/null 2>&1
 in_files 'mv "$1" "$2"' "$LIVE_KEY" "$LIVE_OID" >/dev/null || die "could not lay out the old folder"
+# What the migration records on a database from before storage keys: the folder its files are in.
+sql lesson3 "UPDATE supporting_files_storage SET legacy_folder = '$LIVE_OID';" >/dev/null \
+  || die "could not record the old folder"
 # This is also where a deploy stops if it is interrupted after `migrate` wrote the key and before the app
 # moved the folder. Its retry must pass the premigrate backup, which needs the files from the OID folder.
 T bash scripts/backup-db.sh --label premigrate-transition >/dev/null 2>&1; EXIT=$?
@@ -214,6 +239,8 @@ dc up -d app >/dev/null 2>&1 || die "app did not restart"
 check "the app boots on the old layout" app_booted
 check "the app moved the OID folder to the storage key's" eq "$(supporting_bytes lesson3)" "supporting PDF"
 check "no OID folder is left" in_files 'test ! -e "$1"' "$LIVE_OID"
+check "and the record of the old folder is cleared" \
+  eq "$(sql lesson3 'SELECT legacy_folder IS NULL FROM supporting_files_storage;')" t
 dc restart app >/dev/null 2>&1
 check "the app boots again after the move" app_booted
 check "a second start leaves the moved files in place" eq "$(supporting_bytes lesson3)" "supporting PDF"
@@ -266,8 +293,8 @@ dc exec -T postgres psql -U probe_owner -d probe_owned -v ON_ERROR_STOP=1 -q >/d
   || die "could not set up the owner-code database"
 CREATE FUNCTION public.owner_code() RETURNS boolean LANGUAGE plpgsql IMMUTABLE AS $$
 BEGIN RAISE WARNING 'lesson3-owner-code-ran as %', current_user; RETURN true; END $$;
-CREATE TABLE public.supporting_files_storage (id integer PRIMARY KEY, storage_key uuid NOT NULL);
-INSERT INTO public.supporting_files_storage VALUES (1, gen_random_uuid());
+CREATE TABLE public.supporting_files_storage (id integer PRIMARY KEY, storage_key uuid NOT NULL, legacy_folder text);
+INSERT INTO public.supporting_files_storage VALUES (1, gen_random_uuid(), NULL);
 CREATE INDEX owner_code_idx ON public.supporting_files_storage (id) WHERE public.owner_code();
 SQL
 restore "" --local-file "$SANDBOX/backups/daily/$B1" --into probe_owner_check
@@ -292,6 +319,86 @@ in_files 'rm -rf -- "$1"' "$COPY_KEY" >/dev/null
 sql postgres 'DROP DATABASE probe_owner_check;' >/dev/null
 sql postgres 'DROP DATABASE probe_owned;' >/dev/null
 sql postgres 'DROP ROLE probe_owner;' >/dev/null
+
+say "the shared-folder scan gives up on somebody's lock instead of waiting, and keeps the files"
+# An open transaction in another database holds its key table. The scan runs while restore-db.sh holds
+# the restore lock, so waiting for it would block every restore command, --resume included.
+sql postgres "CREATE DATABASE probe_locked;" >/dev/null
+sql probe_locked "CREATE TABLE supporting_files_storage (id integer PRIMARY KEY, storage_key uuid NOT NULL,
+  legacy_folder text); INSERT INTO supporting_files_storage VALUES (1, gen_random_uuid(), NULL);" >/dev/null
+restore "" --local-file "$SANDBOX/backups/daily/$B1" --into probe_lock_check
+LOCKED_COPY_KEY="$(supporting_key probe_lock_check)"
+dc exec -T postgres psql -U lesson3 -d probe_locked -c "BEGIN; LOCK TABLE supporting_files_storage IN
+  ACCESS EXCLUSIVE MODE; SELECT pg_sleep(600); COMMIT;" </dev/null >/dev/null 2>&1 &
+LOCKER=$!
+sleep 3
+restore "" --local-file "$SANDBOX/backups/daily/$B1" --into probe_lock_check
+check "locked: a repeated drill beside a locked key table passes" has "RESTORE DRILL PASSED"
+check "locked: the probe gave up on the lock" has "lock timeout"
+check "locked: the old copy's files are kept" in_files 'test -f "$1/probe.pdf"' "$LOCKED_COPY_KEY"
+check "locked: and it says why" has "the folder of 'probe_locked' could not be read"
+sql postgres "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'probe_locked';" >/dev/null
+wait "$LOCKER" 2>/dev/null
+in_files 'rm -rf -- "$1"' "$LOCKED_COPY_KEY" >/dev/null
+sql postgres 'DROP DATABASE probe_lock_check;' >/dev/null
+sql postgres 'DROP DATABASE probe_locked;' >/dev/null
+
+# ─── A second site: a fresh cluster and its own file volume ──────────────────────────────────────────
+# What docs/OPS.md "Move a database without restore-db.sh" describes: plain pg_restore into a new
+# installation, the backup's files unpacked into the key the dump brought. The steps are taken from the
+# document itself, so a broken step there fails here.
+say "second site: plain pg_restore into a fresh cluster serves the files by the key from the dump"
+SITE="$SANDBOX/site2"
+mkdir -p "$SITE/out/ops" "$SITE/out/resource-library"
+sed "s#^name: $PROJECT\$#name: $PROJECT2#" "$SANDBOX/compose.yaml" >"$SITE/compose.yaml"
+cp "$SANDBOX/.env" "$SITE/.env"
+T2() {
+  docker run --rm -i --init -v /var/run/docker.sock:/var/run/docker.sock -v "$SANDBOX:$SANDBOX" -w "$SITE" \
+    -e COMPOSE_PROJECT_NAME="$PROJECT2" "$TOOLS_IMAGE" "$@"
+}
+dc2() { T2 docker compose "$@"; }
+sql2() { dc2 exec -T postgres psql -U lesson3 -d lesson3 -tAc "$1" 2>&1; }
+sed -n "/^  AGE_KEY=.*<<'STEPS'\$/,/^  STEPS\$/p" "$ROOT/docs/OPS.md" | sed -e '1d' -e '$d' -e 's/^  //' \
+  >"$SITE/steps.sh"
+grep -q 'pg_restore' "$SITE/steps.sh" || die "could not find the documented second-site steps in docs/OPS.md"
+dc2 up -d --wait postgres >/dev/null 2>&1 || die "the second site's postgres did not start"
+OUTPUT="$(T2 env AGE_KEY="$SANDBOX/keys/identity" BACKUP="$SANDBOX/backups/daily/$B1" \
+  bash -euo pipefail "$SITE/steps.sh" 2>&1)"; EXIT=$?
+check "site 2: the documented steps succeed" ok_exit
+check "site 2: the database kept the key from the dump" eq "$(sql2 'SELECT storage_key FROM supporting_files_storage;')" "$LIVE_KEY"
+dc2 up -d app >/dev/null 2>&1 || die "the second site's app did not start"
+check "site 2: the app boots" app_booted dc2
+OUTPUT="$(download dc2 probe.pdf)"
+check "site 2: a signed-in download serves the file" eq "$OUTPUT" "supporting PDF"
+
+# A database dumped after the migration recorded its old folder, before the app moved it, then restored
+# into a new cluster on the same file volume (a Postgres major upgrade): its new OID differs, and a
+# leftover folder may carry that new number. The app must move the recorded folder, not the new OID's.
+say "site 2: a database moved before the app's first start keeps its recorded folder"
+dc2 stop app >/dev/null 2>&1
+dc2 exec -T postgres dropdb -U lesson3 lesson3 >/dev/null 2>&1 || die "could not empty the second site"
+dc2 exec -T postgres createdb -U lesson3 lesson3 >/dev/null 2>&1 || die "could not recreate the second site"
+T sh -c 'age -d -i keys/identity "$1" | tar -xOf - database.dump' sh "$SANDBOX/backups/premigrate/$TRANSITION" |
+  dc2 exec -T postgres pg_restore -U lesson3 -d lesson3 --no-owner >/dev/null 2>&1
+check "site 2: the dump recorded the old folder" eq "$(sql2 'SELECT legacy_folder FROM supporting_files_storage;')" "$LIVE_OID"
+SITE_OID="$(dc2 exec -T postgres psql -U lesson3 -d postgres -tAc "SELECT oid FROM pg_database WHERE datname = 'lesson3';")"
+[[ "$SITE_OID" =~ ^[0-9]+$ && "$SITE_OID" != "$LIVE_OID" ]] || die "the moved database kept its OID ($SITE_OID); the case needs a new one"
+dc2 run --rm --no-deps -T --entrypoint sh app -ec '
+  cd "$ARTIFACT_CACHE_DIR"; rm -rf supporting-files; mkdir -p "supporting-files/$1" "supporting-files/$2"
+  printf "%s" "supporting PDF" >"supporting-files/$1/probe.pdf"
+  printf "%s" "another database" >"supporting-files/$2/probe.pdf"' sh "$LIVE_OID" "$SITE_OID" >/dev/null \
+  || die "could not lay out the kept volume"
+dc2 up -d app >/dev/null 2>&1 || die "the second site's app did not restart"
+check "site 2: the app boots on the recorded folder" app_booted dc2
+OUTPUT="$(download dc2 probe.pdf)"
+check "site 2: it serves the recorded folder's file, not the new OID's" eq "$OUTPUT" "supporting PDF"
+check "site 2: the record is cleared after the move" eq "$(sql2 'SELECT legacy_folder IS NULL FROM supporting_files_storage;')" t
+OUTPUT="$(dc2 run --rm --no-deps -T --entrypoint sh app -ec \
+  'cat "$ARTIFACT_CACHE_DIR/supporting-files/$1/probe.pdf"; test ! -e "$ARTIFACT_CACHE_DIR/supporting-files/$2"' \
+  sh "$SITE_OID" "$LIVE_OID" 2>&1)"; EXIT=$?
+check "site 2: the leftover folder under the new OID is untouched" eq "$OUTPUT" "another database"
+check "site 2: and the recorded folder was moved, not copied" ok_exit
+dc2 down -v --remove-orphans >/dev/null 2>&1
 cp "$SANDBOX/backups/daily/$B1" "$SANDBOX/$B1"
 B1_DATE="$(echo "$B1" | sed -E 's/.*-([0-9]{4})([0-9]{2})([0-9]{2})T.*/\1-\2-\3/')"
 seed "Probe plan B (after the backup)" || die "seeding plan B failed"
