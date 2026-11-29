@@ -362,8 +362,10 @@ sed -n "/^  AGE_KEY=.*<<'STEPS'\$/,/^  STEPS\$/p" "$ROOT/docs/OPS.md" | sed -e '
   >"$SITE/steps.sh"
 grep -q 'pg_restore' "$SITE/steps.sh" || die "could not find the documented second-site steps in docs/OPS.md"
 dc2 up -d --wait postgres >/dev/null 2>&1 || die "the second site's postgres did not start"
+# On standard input, as the document runs them: a docker command there that reads its input would swallow
+# the rest of the steps, and the run would stop early without an error.
 OUTPUT="$(T2 env AGE_KEY="$SANDBOX/keys/identity" BACKUP="$SANDBOX/backups/daily/$B1" \
-  bash -euo pipefail "$SITE/steps.sh" 2>&1)"; EXIT=$?
+  bash -euo pipefail <"$SITE/steps.sh" 2>&1)"; EXIT=$?
 check "site 2: the documented steps succeed" ok_exit
 check "site 2: the database kept the key from the dump" eq "$(sql2 'SELECT storage_key FROM supporting_files_storage;')" "$LIVE_KEY"
 dc2 up -d app >/dev/null 2>&1 || die "the second site's app did not start"

@@ -712,16 +712,19 @@ Supporting files and deck pictures are not in the database dump. They live in
   with plain `pg_restore` instead, on a new installation that holds nothing yet (the steps empty its
   database), run this from the installation directory with your two paths filled in. It is one script on
   purpose: the decrypted backup goes only into a private temporary folder (`umask 077`, `mktemp -d`),
-  which is removed however the script ends, as `restore-db.sh` does. It leaves the app stopped.
+  which is removed however the script ends, as `restore-db.sh` does. It leaves the app stopped. ⚑ Every
+  `docker compose` line reads its input from `/dev/null` or a file: the script itself arrives on standard
+  input, and `docker compose exec` and `run` pass standard input on by default, so without that the first
+  of them would swallow the rest of the script and it would stop there without an error.
 
   ```bash
   AGE_KEY=/path/to/lesson3-backup.key BACKUP=/path/to/lesson3-<TS>.dump.age bash -euo pipefail <<'STEPS'
   umask 077
   WORK="$(mktemp -d)"
   trap 'rm -rf "$WORK"' EXIT
-  docker compose stop app
-  docker compose exec -T postgres dropdb -U lesson3 --if-exists lesson3
-  docker compose exec -T postgres createdb -U lesson3 lesson3
+  docker compose stop app </dev/null
+  docker compose exec -T postgres dropdb -U lesson3 --if-exists lesson3 </dev/null
+  docker compose exec -T postgres createdb -U lesson3 lesson3 </dev/null
   age -d -i "$AGE_KEY" -o "$WORK/backup" "$BACKUP"
   # A backup with supporting files is a tar holding database.dump and supporting-files.tar;
   # one without them is the database dump itself.
@@ -731,9 +734,9 @@ Supporting files and deck pictures are not in the database dump. They live in
     mv "$WORK/backup" "$WORK/database.dump"
   fi
   docker compose exec -T postgres pg_restore -U lesson3 -d lesson3 --no-owner <"$WORK/database.dump"
-  docker compose run --rm migrate      # a backup from before storage keys gets its key here
+  docker compose run --rm -T migrate </dev/null   # a backup from before storage keys gets its key here
   KEY="$(docker compose exec -T postgres psql -U lesson3 -d lesson3 -tAc \
-    'SELECT storage_key FROM supporting_files_storage;')"
+    'SELECT storage_key FROM supporting_files_storage;' </dev/null)"
   if [ -f "$WORK/supporting-files.tar" ]; then
     docker compose run --rm --no-deps -T --entrypoint sh app -ec \
       'dir="${ARTIFACT_CACHE_DIR:-/var/cache/lesson3}/supporting-files/$1"; mkdir -p "$dir"; tar -xf - -C "$dir"' \
