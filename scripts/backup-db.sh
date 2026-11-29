@@ -343,14 +343,14 @@ docker compose exec -T postgres pg_restore --file=- --data-only --schema=public 
   ' >"$FILE_LIST" || die "could not read supporting filenames from the dump — nothing uploaded"
 
 if [[ -s "$FILE_LIST" ]]; then
-  OID="$(docker compose exec -T postgres psql -U "$DB_USER" -d "$DB_NAME" -tAc \
-    'SELECT oid FROM pg_database WHERE datname = current_database();')" \
+  # The storage key's folder; before the migration that adds keys (a premigrate backup), the OID's.
+  FOLDER="$(supporting_files_folder "$DB_USER" "$DB_NAME")" \
     || die "could not locate the supporting files — nothing uploaded"
   refresh_temp_limit
   (
     ulimit -f "$TEMP_LIMIT_KIB"
     # Only whitespace-free filenames reach this list. BusyBox tar builds need no -T support.
-    supporting_files_volume "$OID" 'cd "$dir"; set -f; set -- $(cat); exec tar -cf - "$@"'
+    supporting_files_volume "$FOLDER" 'cd "$dir"; set -f; set -- $(cat); exec tar -cf - "$@"'
   ) <"$FILE_LIST" >"$TMP/supporting-files.tar" || die "could not archive supporting files — nothing uploaded"
 fi
 

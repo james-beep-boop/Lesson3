@@ -30,9 +30,15 @@ echo "docker \$*" >>"$SANDBOX/calls"
 if [[ " \$* " == *" pg_restore "* && -f "$SANDBOX/upload-list" ]]; then
   cat "$SANDBOX/upload-list"; exit 0
 fi
-if [[ " \$* " == *" SELECT oid "* ]]; then echo 12345; exit 0; fi
+# The supporting files folder: the storage key, or the OID before the migration that adds keys.
+if [[ " \$* " == *"to_regclass"* ]]; then
+  [[ "\${NO_KEY_TABLE:-0}" == 1 ]] && echo 'f|12345' || echo 't|12345'; exit 0
+fi
+if [[ " \$* " == *"SELECT storage_key FROM supporting_files_storage"* ]]; then
+  echo 0b0c0d0e-1111-4222-8333-444455556666; exit 0
+fi
 if [[ "\$1 \$2" == "compose run" ]]; then
-  cd "$SANDBOX/files"
+  cd "$SANDBOX/files/\${@: -1}"
   set -f
   set -- \$(cat)
   exec tar -cf - "\$@"
@@ -112,6 +118,7 @@ run_case() {
     BACKUP_AGE_RECIPIENT="${RECIPIENT-age1testrecipient}" BACKUP_RCLONE_REMOTE="$1" \
     FAIL_COPY="${2:-0}" BACKUP_DB_NAME="${3:-}" PATH="$SANDBOX/home/bin:/usr/bin:/bin" \
     FAIL_DUMP="${FAIL_DUMP:-0}" FAIL_AGE="${FAIL_AGE:-0}" LOCK_HELD="${LOCK_HELD:-0}" \
+    NO_KEY_TABLE="${NO_KEY_TABLE:-0}" \
     bash "$BACKUP" --label "${4:-premigrate-test}" >"$SANDBOX/output" 2>&1
   EXIT=$?
   CALLS="$(cat "$SANDBOX/calls")"
@@ -395,19 +402,30 @@ check "a held lock dumps nothing" "docker must not run" "$([[ "$CALLS" != *"pg_d
 
 # File bytes travel in the same encrypted artifact as their database snapshot.
 prepare_case
-mkdir "$SANDBOX/files"
-printf '%s' 'a worksheet' >"$SANDBOX/files/worksheet.pdf"
+KEY_FILES="$SANDBOX/files/0b0c0d0e-1111-4222-8333-444455556666"
+mkdir -p "$KEY_FILES" "$SANDBOX/files/12345"
+printf '%s' 'a worksheet' >"$KEY_FILES/worksheet.pdf"
+printf '%s' 'an old-layout worksheet' >"$SANDBOX/files/12345/worksheet.pdf"
 printf '%s\n' 'COPY public.supporting_files (id, title, filename) FROM stdin;' \
   $'1\tWorksheet\tworksheet.pdf' '\.' >"$SANDBOX/upload-list"
 run_case "drive:lesson3-backups"
 check "supporting file backup succeeds" "expected a successful run" "$(ok test "$EXIT" -eq 0)"
-check "supporting file bytes are archived" "expected the uploaded worksheet bytes" \
+check "supporting file bytes are archived from the storage key's folder" "expected the uploaded worksheet bytes" \
   "$(ok test "$(tar -xOf "$SANDBOX/uploaded-backup" supporting-files.tar | tar -xOf - worksheet.pdf)" = 'a worksheet')"
-rm "$SANDBOX/files/worksheet.pdf"
+rm "$KEY_FILES/worksheet.pdf"
 run_case "drive:lesson3-backups"
 check "a missing supporting file fails the backup" "expected a failed dump stage" "$(ok failed_at dump)"
 check "a missing supporting file uploads nothing" "expected no upload during this run" \
   "$([[ "$(grep -c 'rclone copyto' "$SANDBOX/calls")" == 1 ]] && echo 0 || echo 1)"
+# A premigrate backup runs before the migration that adds storage keys: the files are still under the OID.
+prepare_case
+mkdir -p "$SANDBOX/files/12345"
+printf '%s' 'an old-layout worksheet' >"$SANDBOX/files/12345/worksheet.pdf"
+printf '%s\n' 'COPY public.supporting_files (id, title, filename) FROM stdin;' \
+  $'1\tWorksheet\tworksheet.pdf' '\.' >"$SANDBOX/upload-list"
+NO_KEY_TABLE=1 run_case "drive:lesson3-backups"
+check "a database without storage keys is backed up from its OID folder" "expected the old-layout bytes" \
+  "$(ok test "$(tar -xOf "$SANDBOX/uploaded-backup" supporting-files.tar | tar -xOf - worksheet.pdf)" = 'an old-layout worksheet')"
 
 # 6e. A setup failure is recorded — but only once the lock is held, never before (review 2026-10-21).
 prepare_case

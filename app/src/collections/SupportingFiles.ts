@@ -11,25 +11,44 @@ import {
   toId,
 } from '@/access'
 import { importSupportingFilesEndpoint } from '@/endpoints/importSupportingFiles'
+import { isPushDatabase } from '@/lib/identity/installationId'
 import { relId } from '@/lib/relId'
 import { SUPPORTING_FILE_KINDS } from '@/lib/supportingFiles'
+import { adoptLegacyFolder, storageKeyFromRows } from '@/lib/supportingFileStorage'
 import { poolDb, rowsOf } from '@/lib/txDb'
 import type { User } from '@/payload-types'
 
 const storageRoot = join(process.env.ARTIFACT_CACHE_DIR || '/var/cache/lesson3', 'supporting-files')
 
-// A PostgreSQL database keeps its OID when restore-db.sh renames it. Each staged, live and previous
-// database therefore keeps its own bytes through restore, interruption and undo.
+// The folder is named by the database's storage key, not its OID: why, and what keeps two databases
+// out of one folder, is the ⚑ note in lib/supportingFileStorage.ts. This also does the one-time move of
+// an existing `<oid>` folder, here because only the app can reach the file volume.
 export async function setSupportingFileDirectory(payload: Payload) {
-  const [database] = rowsOf(
-    await poolDb(payload).execute(
-      sql`SELECT oid::text FROM pg_database WHERE datname = current_database()`,
-    ),
-  )
-  const oid = database?.oid
   const upload = payload.collections['supporting-files'].config.upload
-  if (upload && typeof oid === 'string') upload.staticDir = join(storageRoot, oid)
-  else throw new Error('Could not resolve the supporting files directory for this database.')
+  if (!upload) throw new Error('Supporting files have no upload configuration.')
+  const db = poolDb(payload)
+  // A migrated database got its key from the migration or restore-db.sh. A missing key there is a
+  // fault for storageKeyFromRows to report, never a reason to invent one and look in an empty folder.
+  if (isPushDatabase(payload)) {
+    await db.execute(sql`
+      INSERT INTO supporting_files_storage (id, storage_key)
+        VALUES (1, gen_random_uuid()) ON CONFLICT DO NOTHING
+    `)
+  }
+  const keyQuery = sql`SELECT storage_key::text FROM supporting_files_storage`
+  const key = storageKeyFromRows(rowsOf(await db.execute(keyQuery)))
+  const oidQuery = sql`SELECT oid::text FROM pg_database WHERE datname = current_database()`
+  const oid = rowsOf(await db.execute(oidQuery))[0]?.oid
+  if (typeof oid !== 'string') throw new Error('Could not read the OID of this database.')
+  const outcome = await adoptLegacyFolder(storageRoot, key, oid)
+  if (outcome === 'moved') payload.logger.info(`Moved supporting-files/${oid} to ${key}.`)
+  if (outcome === 'both-kept') {
+    payload.logger.warn(
+      `Using supporting-files/${key}. The old folder supporting-files/${oid} also exists and ` +
+        'was left untouched; check it holds nothing this database needs before removing it.',
+    )
+  }
+  upload.staticDir = join(storageRoot, key)
 }
 
 const read: Access = async ({ req, isReadingStaticFile }) => {

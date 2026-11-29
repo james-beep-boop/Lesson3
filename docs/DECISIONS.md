@@ -11,6 +11,34 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-11-29 — Supporting files: folders named by a storage key in the database, not by the OID
+
+**Trigger.** Issue 537, from the 2026-11-29 review of the deck work. Supporting files and deck pictures
+lived in `ARTIFACT_CACHE_DIR/supporting-files/<database OID>`. A database keeps its OID when restore-db.sh
+renames it, but gets a new one from any other move: a dump restored on a second site, or a Postgres major
+upgrade by dump and restore. The rows came back and every file disappeared from the app.
+
+**Decisions.**
+1. **The folder is `supporting-files/<storage key>`**, a random UUID in the one-row table
+   `supporting_files_storage` (migration `20261129_120000_supporting_files_storage`), so `pg_dump` carries
+   it. The ⚑ note in `app/src/lib/supportingFileStorage.ts` says why it is one key per database and what
+   keeps two databases out of one folder.
+2. **restore-db.sh gives every database it restores a fresh key** before unpacking that backup's files,
+   creating the table first for a backup from before keys. The dump's own key may belong to the live
+   database beside it, and a shared folder lets one database delete the other's files.
+3. **restore-db.sh keeps a dropped database's folder when another database on the server names it**, or when
+   that cannot be checked. A leftover folder costs disk space; a wrong deletion costs files. Drills now take
+   the restore lock too, because the check briefly reopens databases that refuse connections.
+4. **The app moves an old `<oid>` folder to `<key>` when it starts** (one rename, so nothing is half-moved;
+   later starts do nothing). It is not done in the migration because the `migrate` service has no file
+   volume. If both folders exist the key's wins and the OID's is left on disk with a warning.
+5. **A migrated database with no key stops the app with a clear error** instead of getting a new key, which
+   would point it at an empty folder. Only a `push` (dev/test) database is given one at boot.
+
+**Not covered.** A backup taken between `migrate` and the app's first start after this update finds the
+key's folder missing and fails loudly; the next backup succeeds. Moving a database without restore-db.sh
+needs the steps in OPS.md, "Move a database without restore-db.sh".
+
 ## 2026-11-28 — Edit recovery: CHECK constraints replace the NOT NULL that deck drafts removed
 
 **Trigger.** A review of PR 528 (deck editing, issue 519) found that migration

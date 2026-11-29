@@ -162,17 +162,51 @@ db_exists() {
   [[ "$(psql_admin -c "SELECT 1 FROM pg_database WHERE datname = '$1';")" == "1" ]]
 }
 
-db_oid() {
-  psql_admin -c "SELECT oid FROM pg_database WHERE datname = '$1';"
+# The supporting files folder of database $1 (supporting_files_folder in lib.sh), read even while the
+# database refuses connections, as a previous or undone one does. Every caller holds the restore lock,
+# so no other run changes ALLOW_CONNECTIONS meanwhile.
+db_files_folder() {
+  local db="$1" allow status=0
+  allow="$(psql_admin -c "SELECT datallowconn FROM pg_database WHERE datname = '$db';")" || return 1
+  [[ "$allow" == t || "$allow" == f ]] || return 1
+  [[ "$allow" == t ]] || allow_connections "$db" || return 1
+  supporting_files_folder "$DB_USER" "$db" || status=1
+  if [[ "$allow" == f ]]; then
+    psql_admin -c "ALTER DATABASE \"$db\" ALLOW_CONNECTIONS false;" >/dev/null || status=1
+  fi
+  return "$status"
 }
 
+# ⚑ A DROPPED DATABASE'S FILES GO WITH IT, UNLESS ANOTHER DATABASE HERE NAMES THE SAME FOLDER. Every
+# database this script restores gets a fresh storage key, so its tools never make two databases share a
+# folder. A copy made by hand beside the original does share one (app/src/lib/supportingFileStorage.ts),
+# and so, for a moment, does a staged copy whose dump brought the live key, if a run stops before it
+# gets its own. Removing that folder would silently delete the other database's files, so it is kept.
+# Whenever this cannot be proved (a folder that cannot be read), the files are kept too: a leftover
+# folder costs disk space, a wrong deletion costs files. The database is dropped either way, so an
+# unreadable copy can never block reversing a restore.
 drop_restored_database() {
-  local db="$1" oid
-  oid="$(db_oid "$db")" || return 1
-  if [[ -n "$oid" ]]; then
-    psql_admin -c "DROP DATABASE \"$db\" WITH (FORCE);" >/dev/null || return 1
-    supporting_files_volume "$oid" 'rm -rf -- "$dir"'
+  local db="$1" folder others other other_folder keep=""
+  if ! folder="$(db_files_folder "$db")"; then
+    folder=""; keep="its supporting files folder could not be read"
+  elif ! others="$(psql_admin -c "SELECT datname FROM pg_database WHERE NOT datistemplate AND datname <> '$db';")"; then
+    keep="the other databases could not be listed"
+  else
+    while IFS= read -r other; do
+      [[ -n "$other" && -z "$keep" ]] || continue
+      if ! other_folder="$(db_files_folder "$other")"; then
+        keep="the folder of '$other' could not be read"
+      elif [[ "$other_folder" == "$folder" ]]; then
+        keep="'$other' uses the same folder"
+      fi
+    done <<<"$others"
   fi
+  psql_admin -c "DROP DATABASE \"$db\" WITH (FORCE);" >/dev/null || return 1
+  if [[ -n "$keep" ]]; then
+    echo "restore-db: WARNING: kept the supporting files of '$db'${folder:+ (supporting-files/$folder)}: $keep" >&2
+    return 0
+  fi
+  supporting_files_volume "$folder" 'rm -rf -- "$dir"'
 }
 
 # Which of the journal's databases exist right now, as "name name …" in a fixed order.
@@ -523,11 +557,13 @@ fi
 # replacement is holding.
 [[ "$INTO" != lesson3_incoming_* && "$INTO" != lesson3_before_restore_* && "$INTO" != lesson3_undone_* ]] \
   || die "'$INTO' is a name the live-restore journal uses; choose another drill target"
+# A drill takes the lock too: dropping its old copy reads, and briefly reopens, databases that refuse
+# connections (db_files_folder), which must not overlap a live run's swap.
+take_lock
 LIVE=0
 if [[ "$INTO" == "$LIVE_DB" ]]; then
   LIVE=1
   [[ -z "$CHECK_PLAN" || "$CHECK_PLAN" =~ ^[1-9][0-9]*$ ]] || die "--check-plan must be a lesson plan id"
-  take_lock
   if journal_open; then die "a restore is already in progress (state '$(j_get state)'). Run --status to see it."; fi
 fi
 
@@ -650,6 +686,29 @@ docker compose exec -T postgres pg_restore -U "$DB_USER" -d "$INTO" --no-owner -
 
 echo "restore-db: restored ${SOURCE_LABEL} into '$INTO'"
 
+psql_q() { docker compose exec -T postgres psql -U "$DB_USER" -d "$INTO" -tA -v ON_ERROR_STOP=1 -c "$1"; }
+
+# ⚑ A RESTORED DATABASE ALWAYS GETS A FRESH STORAGE KEY, NEVER THE ONE ITS DUMP BROUGHT. The dump came
+# from a database that may still be on this server (in a live restore, the live one), and a key names a
+# folder: sharing it would let either database delete the other's files, and an undo would bring back
+# the restored files instead of the previous ones. Why per database: app/src/lib/supportingFileStorage.ts.
+# A backup from before storage keys has no table yet; it is created as the migration creates it, and the
+# migration then keeps this key. One statement list, so one transaction: the old key or the new one.
+# The table is written out exactly as migration 20261129_120000_supporting_files_storage creates it;
+# app/tests/unit/supportingFileStorage.spec.ts checks the two agree.
+STORAGE_KEY_DDL='CREATE TABLE IF NOT EXISTS "supporting_files_storage" (
+  "id" integer PRIMARY KEY DEFAULT 1 NOT NULL,
+  "storage_key" uuid NOT NULL,
+  CONSTRAINT "supporting_files_storage_one_row" CHECK (id = 1)
+);'
+psql_q "$STORAGE_KEY_DDL
+DELETE FROM supporting_files_storage;
+INSERT INTO supporting_files_storage (id, storage_key) VALUES (1, gen_random_uuid());" >/dev/null \
+  || restore_die "could not give '$INTO' its own supporting files storage key."
+FOLDER="$(supporting_files_folder "$DB_USER" "$INTO")" \
+  || restore_die "could not read the supporting files storage key of '$INTO'."
+[[ "$FOLDER" =~ $STORAGE_KEY_RE ]] || restore_die "'$INTO' has no supporting files storage key."
+
 # ⚑ THE VERIFICATION IS THE DRILL. Everything above only proves the bytes moved and pg_restore did not
 # refuse them; these queries are the part that speaks to the corpus actually being there.
 #
@@ -681,8 +740,6 @@ echo "restore-db: restored ${SOURCE_LABEL} into '$INTO'"
 # must exist; `users` must have rows; an empty content table is reported as a NOTE that says what it
 # means, rather than failed.
 REQUIRED=(lesson_plans lesson_bundle_versions users subjects subject_grades)
-
-psql_q() { docker compose exec -T postgres psql -U "$DB_USER" -d "$INTO" -tA -v ON_ERROR_STOP=1 -c "$1"; }
 
 echo "restore-db: verification —"
 TABLES="$(psql_q "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename;")" \
@@ -746,9 +803,8 @@ if [[ "${FILE_COUNT:-0}" -gt 0 ]]; then
     || restore_die "could not read the supporting files archive."
   LC_ALL=C sort "$FILE_LIST" | cmp -s - "$TMP/archive-files.list" \
     || restore_die "the archived supporting files do not match the database."
-  OID="$(db_oid "$INTO")" || restore_die "could not locate the supporting files directory."
   tar -xOf "$ARCHIVE" supporting-files.tar |
-    supporting_files_volume "$OID" 'umask 077; mkdir -p "$dir"; exec tar -xf - -C "$dir"' \
+    supporting_files_volume "$FOLDER" 'umask 077; mkdir -p "$dir"; exec tar -xf - -C "$dir"' \
     || restore_die "could not restore the supporting files."
   echo "  restored $FILE_COUNT supporting files"
 fi

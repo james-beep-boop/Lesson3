@@ -27,11 +27,39 @@ env_get() {
   printf '%s' "$v"
 }
 
-# The application and recovery tools use the same named volume. A database keeps this directory
-# when PostgreSQL renames it, so swapping databases also selects the right supporting files.
-supporting_files_volume() { # database OID, shell command
-  local oid="$1" command="$2"
-  [[ "$oid" =~ ^[0-9]+$ ]] || { echo "Invalid supporting files database OID" >&2; return 1; }
+# The application and recovery tools use the same named volume. Each database's files are in
+# supporting-files/<its storage key>, a random UUID kept in the database's one-row table
+# supporting_files_storage, so the folder follows the database through a rename, a dump and a restore.
+# Why one key per database, and what keeps two databases out of one folder: the ⚑ note in
+# app/src/lib/supportingFileStorage.ts. A database from before storage keys still has its files in
+# supporting-files/<its OID>; the app moves that folder to the key's on its first start.
+STORAGE_KEY_RE='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+
+supporting_files_volume() { # folder (a storage key, or an OID from before storage keys), shell command
+  local folder="$1" command="$2"
+  [[ "$folder" =~ $STORAGE_KEY_RE || "$folder" =~ ^[0-9]+$ ]] \
+    || { echo "Invalid supporting files folder '$folder'" >&2; return 1; }
   docker compose run --rm --no-deps -T --entrypoint sh app -ec \
-    'dir="${ARTIFACT_CACHE_DIR:-/var/cache/lesson3}/supporting-files/$1"; '"$command" sh "$oid"
+    'dir="${ARTIFACT_CACHE_DIR:-/var/cache/lesson3}/supporting-files/$1"; '"$command" sh "$folder"
+}
+
+# Prints the supporting files folder of database $2, connecting as user $1: its storage key, or its OID
+# if it has no supporting_files_storage table yet (a database from before storage keys). Fails if the
+# table is there without exactly one valid key, rather than guess a folder.
+supporting_files_folder() { # db-user db-name
+  local psql=(docker compose exec -T postgres psql -U "$1" -d "$2" -tA -v ON_ERROR_STOP=1 -c)
+  local found key
+  found="$("${psql[@]}" "SELECT to_regclass('public.supporting_files_storage') IS NOT NULL, oid
+    FROM pg_database WHERE datname = current_database();")" || return 1
+  case "$found" in
+    't|'*)
+      key="$("${psql[@]}" 'SELECT storage_key FROM supporting_files_storage;')" || return 1
+      [[ "$key" =~ $STORAGE_KEY_RE ]] \
+        || { echo "database '$2' has no valid supporting files storage key" >&2; return 1; }
+      printf '%s' "$key" ;;
+    'f|'*)
+      [[ "${found#f|}" =~ ^[0-9]+$ ]] || return 1
+      printf '%s' "${found#f|}" ;;
+    *) echo "could not read the supporting files folder of database '$2'" >&2; return 1 ;;
+  esac
 }

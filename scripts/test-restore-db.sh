@@ -25,6 +25,8 @@ trap cleanup EXIT
 ALL_TABLES=$'lesson_bundle_versions\nlesson_plans\nmessages\nsubject_grades\nsubjects\nusers'
 FULL_COUNTS=$'lesson_bundle_versions 9\nlesson_plans 3\nmessages 0\nsubject_grades 4\nsubjects 2\nusers 12'
 INSTALLED=$'20260608_024132_initial\n20260608_145602_lesson_entities\n20260608_224715_bundle_versioning'
+# The storage key the stubbed database gives a database name (the same function is in the stub).
+stub_key() { local n; n="$(printf '%s' "$1" | cksum | cut -d' ' -f1)"; printf '%08x-0000-4000-8000-%012x\n' "$n" "$n"; }
 
 prepare_case() {
   cleanup
@@ -41,10 +43,25 @@ prepare_case() {
   cat >"$SANDBOX/home/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 args="$*"
+arg_db() { while [[ $# -gt 0 && "$1" != -d ]]; do shift; done; printf '%s' "${2:-}"; }
+stub_key() { local n; n="$(printf '%s' "$1" | cksum | cut -d' ' -f1)"; printf '%08x-0000-4000-8000-%012x\n' "$n" "$n"; }
 printf '%s\n' "$args" >>"$CALLS"
 [[ "${SLOW:-}" == 1 ]] && sleep 0.3
 case "$args" in
-  *"SELECT oid FROM pg_database"*"_restore_check"*) echo 12345 ;;
+  # Supporting files folders (lib.sh): every database has a key derived from its name, unless it is
+  # in LEGACY_DBS (no key table: its OID, 12345, names the folder) or SHARED_KEY gives all one key.
+  *"to_regclass"*)
+    [[ " ${LEGACY_DBS:-} " == *" $(arg_db "$@") "* ]] && echo 'f|12345' || echo 't|12345' ;;
+  *"SELECT storage_key FROM supporting_files_storage"*)
+    [[ "$(arg_db "$@")" != "${UNREADABLE_DB:-}" ]] || exit 1
+    if [[ -n "${SHARED_KEY:-}" ]]; then echo "$SHARED_KEY"; else stub_key "$(arg_db "$@")"; fi ;;
+  *"SELECT datallowconn"*)
+    name="${args#*datname = \'}"; name="${name%%\'*}"
+    [[ " ${BLOCKED_DBS:-} " == *" $name "* ]] && echo f || echo t ;;
+  *"NOT datistemplate"*)
+    name="${args#*datname <> \'}"; name="${name%%\'*}"
+    set -f
+    for n in postgres $DBS; do [[ "$n" == "$name" ]] || echo "$n"; done ;;
   *"FROM supporting_files ORDER BY filename"*) echo worksheet.pdf ;;
   *"--entrypoint sh app -ec"*)
     while [[ "$1" != -ec ]]; do shift; done
@@ -136,7 +153,8 @@ run() {
     LIVE_BYTES="${LIVE_BYTES:-1000}" CHECK_FAILS="${CHECK_FAILS:-0}" RESTORE_APP_WAIT_SECONDS=5 \
     LOCK_HELD="${LOCK_HELD:-0}" ARCHIVE_FIXTURE="${ARCHIVE_FIXTURE:-}" \
     ARTIFACT_CACHE_DIR="$SANDBOX/cache" CACHE_DELETE_FAIL="${CACHE_DELETE_FAIL:-0}" \
-    CHECK_CACHE_EMPTY="${CHECK_CACHE_EMPTY:-0}" \
+    CHECK_CACHE_EMPTY="${CHECK_CACHE_EMPTY:-0}" SHARED_KEY="${SHARED_KEY:-}" LEGACY_DBS="${LEGACY_DBS:-}" \
+    BLOCKED_DBS="${BLOCKED_DBS:-}" UNREADABLE_DB="${UNREADABLE_DB:-}" \
     bash "$RESTORE" "$@" <"$SANDBOX/answer" >"$SANDBOX/output" 2>&1
   EXIT=$?
   OUTPUT="$(cat "$SANDBOX/output")"
@@ -215,8 +233,34 @@ tar -cf "$SANDBOX/combined.tar" -C "$SANDBOX/archive" database.dump supporting-f
 ARCHIVE_FIXTURE="$SANDBOX/combined.tar" \
   run_case "$ALL_TABLES"$'\nsupporting_files' "$FULL_COUNTS"$'\nsupporting_files 1'
 check "the backup with a supporting file passes" passed
-check "the drill restores the supporting file bytes" \
-  cmp -s "$SANDBOX/archive/worksheet.pdf" "$SANDBOX/cache/supporting-files/12345/worksheet.pdf"
+check "the drill restores the supporting file bytes into the copy's own key folder" \
+  cmp -s "$SANDBOX/archive/worksheet.pdf" "$SANDBOX/cache/supporting-files/$(stub_key lesson3_restore_check)/worksheet.pdf"
+check "the drill gives the copy a fresh storage key, not the one in the dump" \
+  called 'DELETE FROM supporting_files_storage;
+INSERT INTO supporting_files_storage (id, storage_key) VALUES (1, gen_random_uuid());'
+check "a drill takes the restore lock" called 'flock -n 9'
+
+# Re-running a drill removes the old copy's files, and only those.
+prepare_case
+FILES="$SANDBOX/cache/supporting-files"
+mkdir -p "$FILES/$(stub_key lesson3_restore_check)" "$FILES/$(stub_key lesson3)"
+printf 'old copy' >"$FILES/$(stub_key lesson3_restore_check)/old.pdf"
+printf 'live' >"$FILES/$(stub_key lesson3)/live.pdf"
+DBS="lesson3 lesson3_restore_check" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "a repeated drill passes" passed
+check "a repeated drill removes the old copy's files" test ! -e "$FILES/$(stub_key lesson3_restore_check)"
+check "a repeated drill leaves the live files alone" test -f "$FILES/$(stub_key lesson3)/live.pdf"
+
+# A hand-made copy that kept the live key: dropping it must not delete the live files.
+prepare_case
+SHARED=11111111-2222-4333-8444-555555555555
+mkdir -p "$SANDBOX/cache/supporting-files/$SHARED"
+printf 'live' >"$SANDBOX/cache/supporting-files/$SHARED/live.pdf"
+SHARED_KEY="$SHARED" DBS="lesson3 lesson3_restore_check" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "a drill over a copy sharing the live key passes" passed
+check "a drill over a copy sharing the live key still drops the copy" called 'DROP DATABASE "lesson3_restore_check"'
+check "a shared folder is kept" test -f "$SANDBOX/cache/supporting-files/$SHARED/live.pdf"
+check "a kept shared folder is explained" has "uses the same folder"
 
 prepare_case
 run_case "$ALL_TABLES"$'\nsupporting_files' "$FULL_COUNTS"$'\nsupporting_files 1'
@@ -358,6 +402,41 @@ check "--discard-previous needs the name typed" not_called 'DROP DATABASE'
 DBS="lesson3 lesson3_before_restore_20261021T000000Z" run "lesson3_before_restore_20261021T000000Z" --discard-previous
 check "--discard-previous drops the previous database" called 'DROP DATABASE "lesson3_before_restore_20261021T000000Z"'
 check "--discard-previous closes the journal" no_journal
+
+# The previous database refuses connections; its folder is still found, and only its own is removed.
+PREV=lesson3_before_restore_20261021T000000Z
+discard_case() { # folder-of-previous, then fixture env for run
+  prepare_case
+  journal accepted
+  FILES="$SANDBOX/cache/supporting-files"
+  mkdir -p "$FILES/$1" "$FILES/$(stub_key lesson3)"
+  printf 'previous' >"$FILES/$1/old.pdf"
+  printf 'live' >"$FILES/$(stub_key lesson3)/live.pdf"
+}
+discard_case "$(stub_key "$PREV")"
+BLOCKED_DBS="$PREV" DBS="lesson3 $PREV" run "$PREV" --discard-previous
+check "a previous database refusing connections is read" called "ALTER DATABASE \"$PREV\" ALLOW_CONNECTIONS true"
+check "and refuses them again afterwards" called "ALTER DATABASE \"$PREV\" ALLOW_CONNECTIONS false"
+check "--discard-previous removes the previous database's files" test ! -e "$FILES/$(stub_key "$PREV")"
+check "--discard-previous keeps the live files" test -f "$FILES/$(stub_key lesson3)/live.pdf"
+
+discard_case 12345
+LEGACY_DBS="$PREV" DBS="lesson3 $PREV" run "$PREV" --discard-previous
+check "a previous database from before storage keys loses its OID folder" test ! -e "$FILES/12345"
+check "a previous database from before storage keys leaves the live files" test -f "$FILES/$(stub_key lesson3)/live.pdf"
+
+discard_case "$(stub_key "$PREV")"
+UNREADABLE_DB=lesson3 DBS="lesson3 $PREV" run "$PREV" --discard-previous
+check "an unreadable other database does not block the discard" called "DROP DATABASE \"$PREV\""
+check "an unreadable other database keeps the files" test -f "$FILES/$(stub_key "$PREV")/old.pdf"
+check "an unreadable other database is explained" has "the folder of 'lesson3' could not be read"
+check "an unreadable other database still closes the journal" no_journal
+
+discard_case "$(stub_key "$PREV")"
+UNREADABLE_DB="$PREV" DBS="lesson3 $PREV" run "$PREV" --discard-previous
+check "an unreadable previous database is still dropped" called "DROP DATABASE \"$PREV\""
+check "an unreadable previous database keeps every folder" test -f "$FILES/$(stub_key "$PREV")/old.pdf"
+check "an unreadable previous database is explained" has 'its supporting files folder could not be read'
 
 prepare_case
 run "" --undo

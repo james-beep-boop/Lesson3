@@ -165,17 +165,47 @@ seed "Probe plan A" || die "seeding plan A failed"
 dc up -d app >/dev/null 2>&1 || die "app did not start"
 
 # ─── Backups to restore from ─────────────────────────────────────────────────────────────────────────
+# A database's supporting files are in supporting-files/<its storage key> (scripts/lib.sh).
+STORAGE_KEY_SQL='SELECT storage_key FROM supporting_files_storage;'
+supporting_key() { # database — read even while it refuses connections, as a previous one does
+  if [[ "$(sql postgres "SELECT datallowconn FROM pg_database WHERE datname = '$1';")" == t ]]; then
+    sql "$1" "$STORAGE_KEY_SQL"
+  else
+    count_blocked "$1" "$STORAGE_KEY_SQL"
+  fi
+}
 supporting_oid() { sql postgres "SELECT oid FROM pg_database WHERE datname = '$1';"; }
-supporting_bytes() {
-  dc run --rm --no-deps -T --entrypoint sh app -ec \
-    'cat "$ARTIFACT_CACHE_DIR/supporting-files/$1/probe.pdf"' sh "$(supporting_oid "$1")"
+in_files() { # shell command, args… — run in the supporting-files directory of the app's volume
+  dc run --rm --no-deps -T --entrypoint sh app -ec 'cd "$ARTIFACT_CACHE_DIR/supporting-files"; '"$1" sh "${@:2}"
+}
+supporting_bytes() { in_files 'cat "$1/probe.pdf"' "$(supporting_key "$1")"; }
+# Answers once the app has booted Payload (the API route does; its onInit moves an old folder).
+app_booted() {
+  local waited=0
+  until dc exec -T app node -e \
+    "fetch('http://localhost:3000/api/users/me').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))" \
+    >/dev/null 2>&1; do
+    (( waited < 240 )) || return 1
+    sleep 5; waited=$((waited + 5))
+  done
 }
 # Give the database a supporting file and put its bytes in the same directory the app uses.
 sql lesson3 "INSERT INTO supporting_files (title, lesson_plan_id, kind, filename, filesize)
 SELECT 'Probe file', id, 'quick-check', 'probe.pdf', 14 FROM lesson_plans;" >/dev/null
-dc run --rm --no-deps -T --entrypoint sh app -ec \
-  'dir="$ARTIFACT_CACHE_DIR/supporting-files/$1"; mkdir -p "$dir"; printf "%s" "supporting PDF" >"$dir/probe.pdf"' \
-  sh "$(supporting_oid lesson3)" >/dev/null || die "supporting file seed failed"
+in_files 'mkdir -p "$1"; printf "%s" "supporting PDF" >"$1/probe.pdf"' "$(supporting_key lesson3)" >/dev/null \
+  || die "supporting file seed failed"
+
+say "one-time move of a supporting files folder named by the OID (the layout before storage keys)"
+LIVE_KEY="$(supporting_key lesson3)"; LIVE_OID="$(supporting_oid lesson3)"
+dc stop app >/dev/null 2>&1
+in_files 'mv "$1" "$2"' "$LIVE_KEY" "$LIVE_OID" >/dev/null || die "could not lay out the old folder"
+dc up -d app >/dev/null 2>&1 || die "app did not restart"
+check "the app boots on the old layout" app_booted
+check "the app moved the OID folder to the storage key's" eq "$(supporting_bytes lesson3)" "supporting PDF"
+check "no OID folder is left" in_files 'test ! -e "$1"' "$LIVE_OID"
+dc restart app >/dev/null 2>&1
+check "the app boots again after the move" app_booted
+check "a second start leaves the moved files in place" eq "$(supporting_bytes lesson3)" "supporting PDF"
 
 say "backups: current schema (plan A only), older schema, newer schema"
 T bash scripts/backup-db.sh >/dev/null 2>&1 || die "backup-db.sh failed"
@@ -199,6 +229,21 @@ restore "" --local-file "$SANDBOX/backups/daily/$B1" --into probe_remote_check
 check "remote copy restores through the real drill" has "RESTORE DRILL PASSED"
 check "remote restore holds plan A" eq "$(sql probe_remote_check 'SELECT count(*) FROM lesson_plans;')" 1
 sql postgres 'DROP DATABASE probe_remote_check;' >/dev/null
+
+say "second site: a plain pg_restore carries the storage key; a drill over such a copy keeps the live files"
+sql postgres "CREATE DATABASE probe_second_site;" >/dev/null
+T sh -c 'age -d -i keys/identity "$1" | tar -xOf - database.dump' sh "$SANDBOX/backups/daily/$B1" |
+  dc exec -T postgres pg_restore -U lesson3 -d probe_second_site --no-owner >/dev/null 2>&1
+check "a plain pg_restore carries the storage key with the data" eq "$(supporting_key probe_second_site)" "$LIVE_KEY"
+check "and the copy has a different OID, which named the old folder" \
+  test "$(supporting_oid probe_second_site)" != "$(supporting_oid lesson3)"
+restore "" --local-file "$SANDBOX/backups/daily/$B1" --into probe_second_site
+check "a drill over a copy sharing the live key passes" has "RESTORE DRILL PASSED"
+check "it says why it kept the shared folder" has "uses the same folder"
+check "the live files survive dropping the copy" eq "$(supporting_bytes lesson3)" "supporting PDF"
+check "the drill gave its copy its own key" test "$(supporting_key probe_second_site)" != "$LIVE_KEY"
+check "the drill copy has its own files" eq "$(supporting_bytes probe_second_site)" "supporting PDF"
+sql postgres 'DROP DATABASE probe_second_site;' >/dev/null
 cp "$SANDBOX/backups/daily/$B1" "$SANDBOX/$B1"
 B1_DATE="$(echo "$B1" | sed -E 's/.*-([0-9]{4})([0-9]{2})([0-9]{2})T.*/\1-\2-\3/')"
 seed "Probe plan B (after the backup)" || die "seeding plan B failed"
@@ -219,12 +264,12 @@ variant() { # file-name sql
 OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # One migration behind = the NEWEST migration undone. ⚑ Update this when a newer migration lands, or the
 # backup has a gap instead of a missing tail and the restore (rightly) refuses it as "not a prefix".
-LATEST_MIGRATION='20261128_060000_edit_recovery_source_check'
-ONE_MIGRATION_BEHIND="ALTER TABLE edit_recovery DROP CONSTRAINT edit_recovery_lesson_plan_check;
-ALTER TABLE edit_recovery DROP CONSTRAINT edit_recovery_one_source_check;
+# (The newest migration adds the storage key table, which restore-db.sh also creates in an older backup,
+# so the schema probe shows the table is there; the payload_migrations check shows the migration ran.)
+LATEST_MIGRATION='20261129_120000_supporting_files_storage'
+ONE_MIGRATION_BEHIND="DROP TABLE supporting_files_storage;
 DELETE FROM payload_migrations WHERE name = '$LATEST_MIGRATION';"
-SCHEMA_PROBE="SELECT count(*) FROM pg_constraint
-WHERE conrelid = 'public.edit_recovery'::regclass AND conname = 'edit_recovery_one_source_check';"
+SCHEMA_PROBE="SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename = 'supporting_files_storage';"
 NEW="lesson3-20261002T000000Z-newer-schema.dump.age"
 variant "$OLD" "$ONE_MIGRATION_BEHIND"
 variant "$NEW" "INSERT INTO payload_migrations (name, batch) VALUES ('29991231_000000_from_the_future', 99);"
@@ -300,9 +345,9 @@ check "[checked] resume reverses it" eq "$(dbs)" "$BEFORE_DBS"
 dc run --rm --no-deps -T migrate >/dev/null 2>&1 || die "re-migrating live failed"
 sql lesson3 "UPDATE supporting_files SET filesize = 15 WHERE filename = 'probe.pdf';" >/dev/null \
   || die "supporting file metadata update failed"
-dc run --rm --no-deps -T --entrypoint sh app -ec \
-  'printf "%s" "new support PDF" >"$ARTIFACT_CACHE_DIR/supporting-files/$1/probe.pdf"' \
-  sh "$(supporting_oid lesson3)" >/dev/null || die "supporting file replacement failed"
+# Re-migrating gave live a new storage key (its table was dropped above), so write its file there.
+in_files 'mkdir -p "$1"; printf "%s" "new support PDF" >"$1/probe.pdf"' "$(supporting_key lesson3)" >/dev/null \
+  || die "supporting file replacement failed"
 
 say "declining the typed confirmation"
 restore "not-the-date" --local-file "$B1" --into lesson3 --force-prod
