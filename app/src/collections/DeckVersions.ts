@@ -62,6 +62,8 @@ export const DeckVersions: CollectionConfig = {
       },
     ],
     beforeChange: [enforceVersionImmutable],
+    // ⚑ The same delete race as plans (`decks.official_version_id` is ON DELETE SET NULL). The lock and
+    // its reasoning are the ⚑ on `guardOfficialDeletion` in hooks/versionSeries.ts; no deck test pins it yet.
     beforeDelete: [guardOfficialDeletion(deckSeries), cascadeDeleteDeckVersionRecovery],
   },
   endpoints: [
