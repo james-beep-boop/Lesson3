@@ -397,7 +397,7 @@ check "site 2: it serves the recorded folder's file, not the new OID's" eq "$OUT
 check "site 2: the record is cleared after the move" eq "$(sql2 'SELECT legacy_folder IS NULL FROM supporting_files_storage;')" t
 OUTPUT="$(dc2 run --rm --no-deps -T --entrypoint sh app -ec \
   'cat "$ARTIFACT_CACHE_DIR/supporting-files/$1/probe.pdf"; test ! -e "$ARTIFACT_CACHE_DIR/supporting-files/$2"' \
-  sh "$SITE_OID" "$LIVE_OID" 2>&1)"; EXIT=$?
+  sh "$SITE_OID" "$LIVE_OID" 2>/dev/null)"; EXIT=$?  # stdout only: Compose reports container creation on stderr
 check "site 2: the leftover folder under the new OID is untouched" eq "$OUTPUT" "another database"
 check "site 2: and the recorded folder was moved, not copied" ok_exit
 dc2 down -v --remove-orphans >/dev/null 2>&1
