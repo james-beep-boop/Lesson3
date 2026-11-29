@@ -85,7 +85,7 @@ JOURNAL="$OPS_DIR/restore-journal.json"
 RESTORE_LOG="$OPS_DIR/restore.log"
 LOCK="$OPS_DIR/.restore.lock"
 TMP=""
-J_KEYS="id state backup backupDate backupTime incoming previous undone installed checkPlan checkVersion services undoFrom startedAt updatedAt"
+J_KEYS="id state backup backupDate backupTime incoming previous undone installed checkPlan checkVersion services undoFrom incomingFolder previousFolder startedAt updatedAt"
 
 now_utc() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
@@ -162,39 +162,56 @@ db_exists() {
   [[ "$(psql_admin -c "SELECT 1 FROM pg_database WHERE datname = '$1';")" == "1" ]]
 }
 
-# The supporting files folder of database $1 (supporting_files_folder in lib.sh), read even while the
-# database refuses connections, as a previous or undone one does. Every caller holds the restore lock,
-# so no other run changes ALLOW_CONNECTIONS meanwhile.
-db_files_folder() {
-  local db="$1" allow status=0
-  allow="$(psql_admin -c "SELECT datallowconn FROM pg_database WHERE datname = '$db';")" || return 1
-  [[ "$allow" == t || "$allow" == f ]] || return 1
-  [[ "$allow" == t ]] || allow_connections "$db" || return 1
-  supporting_files_folder "$DB_USER" "$db" || status=1
-  if [[ "$allow" == f ]]; then
-    psql_admin -c "ALTER DATABASE \"$db\" ALLOW_CONNECTIONS false;" >/dev/null || status=1
+# The supporting files folder of database $1, whose `datallowconn` is $2. A database that accepts
+# connections is read (supporting_files_folder in lib.sh). One that refuses them is NEVER reopened to be
+# read: the journal keeps the previous and undone databases fenced so nothing can connect before an
+# undo renames them, and a run killed while one was open would leave it open with nothing to close it.
+# For those the journal recorded the folder when the restore began (previousFolder, incomingFolder);
+# any other fenced database's folder is unknown.
+db_files_folder() { # name allow-connections(t|f)
+  local found
+  if [[ "$2" == t ]]; then
+    found="$(supporting_files_folder "$DB_USER" "$1")" || return 1
+    printf '%s' "${found%% *}"
+    return 0
   fi
-  return "$status"
+  case "$1" in
+    "$(j_get previous)") found="$(j_get previousFolder)" ;;
+    "$(j_get incoming)"|"$(j_get undone)") found="$(j_get incomingFolder)" ;;
+  esac
+  [[ "$found" =~ $STORAGE_KEY_RE || "$found" =~ ^[0-9]+$ ]] || return 1
+  printf '%s' "$found"
 }
 
 # ⚑ A DROPPED DATABASE'S FILES GO WITH IT, UNLESS ANOTHER DATABASE HERE NAMES THE SAME FOLDER. Every
 # database this script restores gets a fresh storage key, so its tools never make two databases share a
 # folder. A copy made by hand beside the original does share one (app/src/lib/supportingFileStorage.ts),
 # and so, for a moment, does a staged copy whose dump brought the live key, if a run stops before it
-# gets its own. Removing that folder would silently delete the other database's files, so it is kept.
-# Whenever this cannot be proved (a folder that cannot be read), the files are kept too: a leftover
-# folder costs disk space, a wrong deletion costs files. The database is dropped either way, so an
-# unreadable copy can never block reversing a restore.
+# gets its own. Removing that folder would silently delete the other database's files, so it is kept
+# (operator decision 2026-11-29). Every database is checked, templates included: a database cloned into
+# a template keeps the key, and so do the template's own clones.
+# Whenever sharing cannot be ruled out, the files are kept too: a folder that cannot be read, a database
+# whose name is not a plain identifier (never put into SQL or a connection), a fenced database the journal
+# does not know. A leftover folder costs disk space; a wrong deletion costs files. The database is
+# dropped either way, so an unreadable copy can never block reversing a restore. template0 alone is
+# skipped: PostgreSQL keeps it closed and unchanged, so it can hold no key.
 drop_restored_database() {
-  local db="$1" folder others other other_folder keep=""
-  if ! folder="$(db_files_folder "$db")"; then
+  local db="$1" allow folder others line other other_folder keep=""
+  [[ "$db" =~ $PLAIN_DB_NAME_RE ]] || { echo "restore-db: refusing to drop '$db'" >&2; return 1; }
+  allow="$(psql_admin -c "SELECT datallowconn FROM pg_database WHERE datname = '$db';")" || return 1
+  if ! folder="$(db_files_folder "$db" "$allow")"; then
     folder=""; keep="its supporting files folder could not be read"
-  elif ! others="$(psql_admin -c "SELECT datname FROM pg_database WHERE NOT datistemplate AND datname <> '$db';")"; then
+  elif ! others="$(psql_admin -c "SELECT datallowconn || '|' || datname FROM pg_database WHERE datname <> '$db';")"; then
     keep="the other databases could not be listed"
   else
-    while IFS= read -r other; do
-      [[ -n "$other" && -z "$keep" ]] || continue
-      if ! other_folder="$(db_files_folder "$other")"; then
+    while IFS= read -r line; do
+      [[ -n "$line" && -z "$keep" ]] || continue
+      other="${line#*|}"
+      if [[ "$line" == 'false|template0' ]]; then
+        continue
+      elif [[ ! "$line" =~ ^(true|false)\| || ! "$other" =~ $PLAIN_DB_NAME_RE ]]; then
+        keep="a database name that is not a plain identifier could not be checked"
+      elif ! other_folder="$(db_files_folder "$other" "${line:0:1}")"; then
         keep="the folder of '$other' could not be read"
       elif [[ "$other_folder" == "$folder" ]]; then
         keep="'$other' uses the same folder"
@@ -557,8 +574,8 @@ fi
 # replacement is holding.
 [[ "$INTO" != lesson3_incoming_* && "$INTO" != lesson3_before_restore_* && "$INTO" != lesson3_undone_* ]] \
   || die "'$INTO' is a name the live-restore journal uses; choose another drill target"
-# A drill takes the lock too: dropping its old copy reads, and briefly reopens, databases that refuse
-# connections (db_files_folder), which must not overlap a live run's swap.
+# A drill takes the lock too: dropping its old copy checks every database for a shared folder, using
+# the folders the journal recorded, which must not change under it during a live run.
 take_lock
 LIVE=0
 if [[ "$INTO" == "$LIVE_DB" ]]; then
@@ -661,9 +678,12 @@ if [[ "$LIVE" -eq 1 ]]; then
     || die "could not list the installed software's migrations from the migrate image. Nothing was changed."
   echo "  installed software: $INSTALLED ($(printf '%s\n' "$INSTALLED_MIGRATIONS" | wc -l | tr -d ' ') migrations)"
 
+  # The live database's files folder, for when it is the fenced previous database (db_files_folder).
+  PREVIOUS_FOLDER="$(supporting_files_folder "$DB_USER" "$LIVE_DB")" \
+    || die "could not find the live database's supporting files folder. Nothing was changed."
   ID="$(date -u +%Y%m%dT%H%M%SZ)"
   INTO="lesson3_incoming_$ID"
-  j_write "id=$ID" "backup=$SOURCE_LABEL" "backupDate=$BACKUP_DATE" "backupTime=$BACKUP_TIME" \
+  j_write "previousFolder=${PREVIOUS_FOLDER%% *}" "id=$ID" "backup=$SOURCE_LABEL" "backupDate=$BACKUP_DATE" "backupTime=$BACKUP_TIME" \
     "incoming=$INTO" "previous=lesson3_before_restore_$ID" "installed=$INSTALLED" \
     "checkPlan=$CHECK_PLAN" "startedAt=$(now_utc)"
   set_state staging
@@ -707,7 +727,9 @@ INSERT INTO supporting_files_storage (id, storage_key) VALUES (1, gen_random_uui
   || restore_die "could not give '$INTO' its own supporting files storage key."
 FOLDER="$(supporting_files_folder "$DB_USER" "$INTO")" \
   || restore_die "could not read the supporting files storage key of '$INTO'."
+FOLDER="${FOLDER%% *}"
 [[ "$FOLDER" =~ $STORAGE_KEY_RE ]] || restore_die "'$INTO' has no supporting files storage key."
+[[ "$LIVE" -ne 1 ]] || j_write "incomingFolder=$FOLDER"
 
 # ⚑ THE VERIFICATION IS THE DRILL. Everything above only proves the bytes moved and pg_restore did not
 # refuse them; these queries are the part that speaks to the corpus actually being there.

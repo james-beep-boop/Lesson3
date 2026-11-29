@@ -700,27 +700,40 @@ Supporting files and deck pictures are not in the database dump. They live in
   the file volume is unchanged, so the files are found.
 - **A new server from a backup:** `restore-db.sh --into lesson3 --force-prod` on the new server does
   everything below. To do it by hand with plain `pg_restore` instead, on a new installation that holds
-  nothing yet (the first two commands below empty its database), from the installation directory:
+  nothing yet (the steps empty its database), run this from the installation directory with your two
+  paths filled in. It is one script on purpose: the decrypted backup goes only into a private temporary
+  folder (`umask 077`, `mktemp -d`), which is removed however the script ends, as `restore-db.sh` does.
 
   ```bash
+  AGE_KEY=/path/to/lesson3-backup.key BACKUP=/path/to/lesson3-<TS>.dump.age bash -euo pipefail <<'STEPS'
+  umask 077
+  WORK="$(mktemp -d)"
+  trap 'rm -rf "$WORK"' EXIT
   docker compose stop app
   docker compose exec -T postgres dropdb -U lesson3 lesson3
   docker compose exec -T postgres createdb -U lesson3 lesson3
-  age -d -i /path/to/lesson3-backup.key -o backup /path/to/lesson3-<TS>.dump.age
+  age -d -i "$AGE_KEY" -o "$WORK/backup" "$BACKUP"
   # A backup with supporting files is a tar holding database.dump and supporting-files.tar;
   # one without them is the database dump itself.
-  tar -xf backup database.dump supporting-files.tar || mv backup database.dump
-  docker compose exec -T postgres pg_restore -U lesson3 -d lesson3 --no-owner <database.dump
+  if head -c 13 "$WORK/backup" | grep -q '^database.dump'; then
+    tar -xf "$WORK/backup" -C "$WORK"
+  else
+    mv "$WORK/backup" "$WORK/database.dump"
+  fi
+  docker compose exec -T postgres pg_restore -U lesson3 -d lesson3 --no-owner <"$WORK/database.dump"
   docker compose run --rm migrate      # a backup from before storage keys gets its key here
-  KEY="$(docker compose exec -T postgres psql -U lesson3 -d lesson3 -tAc 'SELECT storage_key FROM supporting_files_storage;')"
-  docker compose run --rm --no-deps -T --entrypoint sh app -ec \
-    'dir="${ARTIFACT_CACHE_DIR:-/var/cache/lesson3}/supporting-files/$1"; mkdir -p "$dir"; tar -xf - -C "$dir"' \
-    sh "$KEY" <supporting-files.tar
+  KEY="$(docker compose exec -T postgres psql -U lesson3 -d lesson3 -tAc \
+    'SELECT storage_key FROM supporting_files_storage;')"
+  if [ -f "$WORK/supporting-files.tar" ]; then
+    docker compose run --rm --no-deps -T --entrypoint sh app -ec \
+      'dir="${ARTIFACT_CACHE_DIR:-/var/cache/lesson3}/supporting-files/$1"; mkdir -p "$dir"; tar -xf - -C "$dir"' \
+      sh "$KEY" <"$WORK/supporting-files.tar"
+  fi
   docker compose up -d
+  STEPS
   ```
 
-  Skip the `supporting-files.tar` step if the backup had none. Then delete `backup`, `database.dump` and
-  `supporting-files.tar`: they are unencrypted.
+  If it stops part-way, the temporary folder is still removed; fix the cause and run it again.
 - **Files missing after a move made with older software** (before 2026-11-29 folders were named by the
   database's OID, a number, which such a move changes): the files are still on the volume in
   `supporting-files/<old number>`. Stop the app, rename that folder to `supporting-files/<KEY>` (the

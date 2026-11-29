@@ -48,20 +48,31 @@ stub_key() { local n; n="$(printf '%s' "$1" | cksum | cut -d' ' -f1)"; printf '%
 printf '%s\n' "$args" >>"$CALLS"
 [[ "${SLOW:-}" == 1 ]] && sleep 0.3
 case "$args" in
-  # Supporting files folders (lib.sh): every database has a key derived from its name, unless it is
-  # in LEGACY_DBS (no key table: its OID, 12345, names the folder) or SHARED_KEY gives all one key.
-  *"to_regclass"*)
-    [[ " ${LEGACY_DBS:-} " == *" $(arg_db "$@") "* ]] && echo 'f|12345' || echo 't|12345' ;;
-  *"SELECT storage_key FROM supporting_files_storage"*)
-    [[ "$(arg_db "$@")" != "${UNREADABLE_DB:-}" ]] || exit 1
-    if [[ -n "${SHARED_KEY:-}" ]]; then echo "$SHARED_KEY"; else stub_key "$(arg_db "$@")"; fi ;;
-  *"SELECT datallowconn"*)
-    name="${args#*datname = \'}"; name="${name%%\'*}"
-    [[ " ${BLOCKED_DBS:-} " == *" $name "* ]] && echo f || echo t ;;
-  *"NOT datistemplate"*)
+  # The supporting files folder probe (lib.sh; its SQL arrives on stdin). Every database has a key
+  # derived from its name, unless it is in LEGACY_DBS (no key table: its OID, 12345, names the folder),
+  # SHARED_DBS (all of them one key), UNSAFE_DBS (the key table is a view) or UNREADABLE_DB (the read fails).
+  *"search_path=pg_catalog"*)
+    cat >>"$CALLS"
+    db="$(arg_db "$@")"
+    [[ "$db" != "${UNREADABLE_DB:-}" ]] || exit 1
+    if [[ " ${UNSAFE_DBS:-} " == *" $db "* ]]; then echo 'unsafe|'
+    elif [[ " ${LEGACY_DBS:-} " == *" $db "* ]]; then echo 'oid|12345|12345'
+    elif [[ " ${SHARED_DBS:-} " == *" $db "* ]]; then echo "key|$SHARED_KEY|12345"
+    else echo "key|$(stub_key "$db")|12345"; fi ;;
+  # Every database: template0 (closed), template1, postgres, DBS and EXTRA_DBS (open unless in
+  # BLOCKED_DBS), then RAW_DB_LINES verbatim, for names that are not plain identifiers.
+  *"|| datname FROM pg_database"*)
     name="${args#*datname <> \'}"; name="${name%%\'*}"
     set -f
-    for n in postgres $DBS; do [[ "$n" == "$name" ]] || echo "$n"; done ;;
+    echo 'false|template0'
+    for n in template1 postgres $DBS ${EXTRA_DBS:-}; do
+      [[ "$n" != "$name" ]] || continue
+      [[ " ${BLOCKED_DBS:-} " == *" $n "* ]] && echo "false|$n" || echo "true|$n"
+    done
+    [[ -z "${RAW_DB_LINES:-}" ]] || printf '%s\n' "$RAW_DB_LINES" ;;
+  *"SELECT datallowconn FROM"*)
+    name="${args#*datname = \'}"; name="${name%%\'*}"
+    [[ " ${BLOCKED_DBS:-} " == *" $name "* ]] && echo f || echo t ;;
   *"FROM supporting_files ORDER BY filename"*) echo worksheet.pdf ;;
   *"--entrypoint sh app -ec"*)
     while [[ "$1" != -ec ]]; do shift; done
@@ -154,7 +165,8 @@ run() {
     LOCK_HELD="${LOCK_HELD:-0}" ARCHIVE_FIXTURE="${ARCHIVE_FIXTURE:-}" \
     ARTIFACT_CACHE_DIR="$SANDBOX/cache" CACHE_DELETE_FAIL="${CACHE_DELETE_FAIL:-0}" \
     CHECK_CACHE_EMPTY="${CHECK_CACHE_EMPTY:-0}" SHARED_KEY="${SHARED_KEY:-}" LEGACY_DBS="${LEGACY_DBS:-}" \
-    BLOCKED_DBS="${BLOCKED_DBS:-}" UNREADABLE_DB="${UNREADABLE_DB:-}" \
+    BLOCKED_DBS="${BLOCKED_DBS:-}" UNREADABLE_DB="${UNREADABLE_DB:-}" SHARED_DBS="${SHARED_DBS:-}" \
+    UNSAFE_DBS="${UNSAFE_DBS:-}" EXTRA_DBS="${EXTRA_DBS:-}" RAW_DB_LINES="${RAW_DB_LINES:-}" \
     bash "$RESTORE" "$@" <"$SANDBOX/answer" >"$SANDBOX/output" 2>&1
   EXIT=$?
   OUTPUT="$(cat "$SANDBOX/output")"
@@ -172,7 +184,7 @@ journal() { # state [extra key=value…]
   local f="$SANDBOX/repo/out/ops/restore-journal.json" k v kv
   {
     printf '{\n  "version": "1"'
-    for k in id state backup backupDate backupTime incoming previous undone installed checkPlan checkVersion services undoFrom startedAt updatedAt; do
+    for k in id state backup backupDate backupTime incoming previous undone installed checkPlan checkVersion services undoFrom incomingFolder previousFolder startedAt updatedAt; do
       case "$k" in
         id) v=20261021T000000Z ;; state) v="$1" ;; incoming) v=lesson3_incoming_20261021T000000Z ;;
         previous) v=lesson3_before_restore_20261021T000000Z ;; services) v=app ;; backupDate) v=2026-10-20 ;;
@@ -256,7 +268,7 @@ prepare_case
 SHARED=11111111-2222-4333-8444-555555555555
 mkdir -p "$SANDBOX/cache/supporting-files/$SHARED"
 printf 'live' >"$SANDBOX/cache/supporting-files/$SHARED/live.pdf"
-SHARED_KEY="$SHARED" DBS="lesson3 lesson3_restore_check" run_case "$ALL_TABLES" "$FULL_COUNTS"
+SHARED_KEY="$SHARED" SHARED_DBS="lesson3 lesson3_restore_check" DBS="lesson3 lesson3_restore_check" run_case "$ALL_TABLES" "$FULL_COUNTS"
 check "a drill over a copy sharing the live key passes" passed
 check "a drill over a copy sharing the live key still drops the copy" called 'DROP DATABASE "lesson3_restore_check"'
 check "a shared folder is kept" test -f "$SANDBOX/cache/supporting-files/$SHARED/live.pdf"
@@ -344,6 +356,11 @@ check "a wrong date is not a confirmation" has 'not confirmed'
 check "declining never blocks live connections" not_called 'ALLOW_CONNECTIONS false'
 check "declining never renames" not_called 'RENAME TO'
 check "declining closes the journal" no_journal
+HISTORY="$(cat "$SANDBOX"/repo/out/ops/restore-history/restore-*.json 2>/dev/null)"
+check "the journal recorded the live database's folder, for when it is the fenced previous one" \
+  grep -q "\"previousFolder\": \"$(stub_key lesson3)\"" <<<"$HISTORY"
+check "the journal recorded the incoming copy's own folder" \
+  grep -qE '"incomingFolder": "[0-9a-f]{8}-' <<<"$HISTORY"
 
 prepare_case
 journal provisional
@@ -403,22 +420,30 @@ DBS="lesson3 lesson3_before_restore_20261021T000000Z" run "lesson3_before_restor
 check "--discard-previous drops the previous database" called 'DROP DATABASE "lesson3_before_restore_20261021T000000Z"'
 check "--discard-previous closes the journal" no_journal
 
-# The previous database refuses connections; its folder is still found, and only its own is removed.
+# The previous database refuses connections, and it is never reopened to be read: a run killed while it
+# was open would leave it open with nothing to close it. The journal recorded its folder instead.
 PREV=lesson3_before_restore_20261021T000000Z
-discard_case() { # folder-of-previous, then fixture env for run
+discard_case() { # folder-of-previous, then journal key=value…
   prepare_case
-  journal accepted
+  journal accepted "${@:2}"
   FILES="$SANDBOX/cache/supporting-files"
   mkdir -p "$FILES/$1" "$FILES/$(stub_key lesson3)"
   printf 'previous' >"$FILES/$1/old.pdf"
   printf 'live' >"$FILES/$(stub_key lesson3)/live.pdf"
 }
+discard_case "$(stub_key "$PREV")" "previousFolder=$(stub_key "$PREV")"
+BLOCKED_DBS="$PREV" DBS="lesson3 $PREV" run "$PREV" --discard-previous
+check "a fenced previous database is never reopened" not_called 'ALLOW_CONNECTIONS true'
+check "a fenced previous database is never probed" not_called "-d $PREV"
+check "--discard-previous removes the previous database's files (from the journal)" test ! -e "$FILES/$(stub_key "$PREV")"
+check "--discard-previous keeps the live files" test -f "$FILES/$(stub_key lesson3)/live.pdf"
+
 discard_case "$(stub_key "$PREV")"
 BLOCKED_DBS="$PREV" DBS="lesson3 $PREV" run "$PREV" --discard-previous
-check "a previous database refusing connections is read" called "ALTER DATABASE \"$PREV\" ALLOW_CONNECTIONS true"
-check "and refuses them again afterwards" called "ALTER DATABASE \"$PREV\" ALLOW_CONNECTIONS false"
-check "--discard-previous removes the previous database's files" test ! -e "$FILES/$(stub_key "$PREV")"
-check "--discard-previous keeps the live files" test -f "$FILES/$(stub_key lesson3)/live.pdf"
+check "a journal without the folder (older software) is not guessed at" not_called 'ALLOW_CONNECTIONS true'
+check "a journal without the folder still drops the database" called "DROP DATABASE \"$PREV\""
+check "a journal without the folder keeps the files" test -f "$FILES/$(stub_key "$PREV")/old.pdf"
+check "a journal without the folder is explained" has 'its supporting files folder could not be read'
 
 discard_case 12345
 LEGACY_DBS="$PREV" DBS="lesson3 $PREV" run "$PREV" --discard-previous
@@ -437,6 +462,60 @@ UNREADABLE_DB="$PREV" DBS="lesson3 $PREV" run "$PREV" --discard-previous
 check "an unreadable previous database is still dropped" called "DROP DATABASE \"$PREV\""
 check "an unreadable previous database keeps every folder" test -f "$FILES/$(stub_key "$PREV")/old.pdf"
 check "an unreadable previous database is explained" has 'its supporting files folder could not be read'
+
+# ─── Repeating a drill: which other databases can stop its old copy's files being removed ───────────
+COPY=lesson3_restore_check
+drill_case() { # then run_case with the caller's fixtures
+  prepare_case
+  FILES="$SANDBOX/cache/supporting-files"
+  mkdir -p "$FILES/$(stub_key $COPY)"
+  printf 'old copy' >"$FILES/$(stub_key $COPY)/old.pdf"
+}
+drill_case
+DBS="lesson3 $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "template0 is never probed (PostgreSQL keeps it closed)" not_called '-d template0'
+check "template1 is checked like any database" called '-d template1'
+
+# A previous database kept for undo, fenced, with the same key as the old copy (both hand-made from one).
+drill_case
+journal accepted "previousFolder=$(stub_key $COPY)"
+BLOCKED_DBS="$PREV" DBS="lesson3 $PREV $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "a drill beside a fenced previous database passes" passed
+check "a drill never reopens a fenced database" not_called 'ALLOW_CONNECTIONS true'
+check "a folder the fenced previous database uses is kept" test -f "$FILES/$(stub_key $COPY)/old.pdf"
+check "and the drill says which database uses it" has "'$PREV' uses the same folder"
+
+drill_case
+BLOCKED_DBS=closed_db EXTRA_DBS=closed_db DBS="lesson3 $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "a fenced database the journal does not know is not reopened" not_called 'ALLOW_CONNECTIONS true'
+check "so its folder is unknown, and the old copy's files are kept" test -f "$FILES/$(stub_key $COPY)/old.pdf"
+check "a fenced unknown database is explained" has "the folder of 'closed_db' could not be read"
+
+# A custom template cloned from the copy keeps its key, and so will every database made from it.
+drill_case
+SHARED_KEY="$(stub_key $COPY)" SHARED_DBS="tpl_copy $COPY" EXTRA_DBS=tpl_copy DBS="lesson3 $COPY" \
+  run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "a template sharing the copy's key keeps its files" test -f "$FILES/$(stub_key $COPY)/old.pdf"
+check "a template sharing the key is named" has "'tpl_copy' uses the same folder"
+check "the shared-folder check lists templates too" not_called 'datistemplate'
+
+# Names that are not plain identifiers never reach SQL or a connection string; the files are kept.
+for raw in "true|x'; DROP DATABASE lesson3; --" 'true|host=evil dbname=lesson3' 'true|two words' \
+  'second line of a name with a newline' 'false|we"ird'; do
+  drill_case
+  RAW_DB_LINES="$raw" DBS="lesson3 $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+  check "odd name [$raw]: the drill passes" passed
+  check "odd name [$raw]: never probed" not_called "-d ${raw#*|}"
+  check "odd name [$raw]: never in SQL" not_called "DROP DATABASE lesson3;"
+  check "odd name [$raw]: the old copy's files are kept" test -f "$FILES/$(stub_key $COPY)/old.pdf"
+  check "odd name [$raw]: explained" has 'not a plain identifier'
+done
+
+# A key table that is a view (or has row security) in somebody's database is never read through.
+drill_case
+UNSAFE_DBS=lesson3 DBS="lesson3 $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "an unsafe key table is not trusted: the files are kept" test -f "$FILES/$(stub_key $COPY)/old.pdf"
+check "an unsafe key table is explained" has "the folder of 'lesson3' could not be read"
 
 prepare_case
 run "" --undo

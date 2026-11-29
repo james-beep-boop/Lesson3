@@ -30,18 +30,18 @@ echo "docker \$*" >>"$SANDBOX/calls"
 if [[ " \$* " == *" pg_restore "* && -f "$SANDBOX/upload-list" ]]; then
   cat "$SANDBOX/upload-list"; exit 0
 fi
-# The supporting files folder: the storage key, or the OID before the migration that adds keys.
-if [[ " \$* " == *"to_regclass"* ]]; then
-  [[ "\${NO_KEY_TABLE:-0}" == 1 ]] && echo 'f|12345' || echo 't|12345'; exit 0
+# The supporting files folder probe (lib.sh): the storage key, or the OID before the migration that
+# adds keys. Its SQL arrives on stdin.
+if [[ " \$* " == *"search_path=pg_catalog"* ]]; then
+  cat >/dev/null
+  if [[ "\${NO_KEY_TABLE:-0}" == 1 ]]; then echo 'oid|12345|12345'
+  else echo 'key|0b0c0d0e-1111-4222-8333-444455556666|12345'; fi
+  exit 0
 fi
-if [[ " \$* " == *"SELECT storage_key FROM supporting_files_storage"* ]]; then
-  echo 0b0c0d0e-1111-4222-8333-444455556666; exit 0
-fi
+# The archive step runs for real, against a sandbox folder standing in for the app's volume.
 if [[ "\$1 \$2" == "compose run" ]]; then
-  cd "$SANDBOX/files/\${@: -1}"
-  set -f
-  set -- \$(cat)
-  exec tar -cf - "\$@"
+  while [[ "\$1" != -ec ]]; do shift; done
+  ARTIFACT_CACHE_DIR="$SANDBOX/cache" exec sh "\$@"
 fi
 if [[ " \$* " == *" psql "* ]]; then printf '%s\n' "\${TEST_INSTALLATION_ID-11111111-1111-1111-1111-111111111111}"; exit 0; fi
 if [[ "\$1 \$2" == "compose exec" ]]; then
@@ -402,10 +402,10 @@ check "a held lock dumps nothing" "docker must not run" "$([[ "$CALLS" != *"pg_d
 
 # File bytes travel in the same encrypted artifact as their database snapshot.
 prepare_case
-KEY_FILES="$SANDBOX/files/0b0c0d0e-1111-4222-8333-444455556666"
-mkdir -p "$KEY_FILES" "$SANDBOX/files/12345"
+KEY_FILES="$SANDBOX/cache/supporting-files/0b0c0d0e-1111-4222-8333-444455556666"
+mkdir -p "$KEY_FILES" "$SANDBOX/cache/supporting-files/12345"
 printf '%s' 'a worksheet' >"$KEY_FILES/worksheet.pdf"
-printf '%s' 'an old-layout worksheet' >"$SANDBOX/files/12345/worksheet.pdf"
+printf '%s' 'an old-layout worksheet' >"$SANDBOX/cache/supporting-files/12345/worksheet.pdf"
 printf '%s\n' 'COPY public.supporting_files (id, title, filename) FROM stdin;' \
   $'1\tWorksheet\tworksheet.pdf' '\.' >"$SANDBOX/upload-list"
 run_case "drive:lesson3-backups"
@@ -419,13 +419,23 @@ check "a missing supporting file uploads nothing" "expected no upload during thi
   "$([[ "$(grep -c 'rclone copyto' "$SANDBOX/calls")" == 1 ]] && echo 0 || echo 1)"
 # A premigrate backup runs before the migration that adds storage keys: the files are still under the OID.
 prepare_case
-mkdir -p "$SANDBOX/files/12345"
-printf '%s' 'an old-layout worksheet' >"$SANDBOX/files/12345/worksheet.pdf"
+mkdir -p "$SANDBOX/cache/supporting-files/12345"
+printf '%s' 'an old-layout worksheet' >"$SANDBOX/cache/supporting-files/12345/worksheet.pdf"
 printf '%s\n' 'COPY public.supporting_files (id, title, filename) FROM stdin;' \
   $'1\tWorksheet\tworksheet.pdf' '\.' >"$SANDBOX/upload-list"
 NO_KEY_TABLE=1 run_case "drive:lesson3-backups"
 check "a database without storage keys is backed up from its OID folder" "expected the old-layout bytes" \
   "$(ok test "$(tar -xOf "$SANDBOX/uploaded-backup" supporting-files.tar | tar -xOf - worksheet.pdf)" = 'an old-layout worksheet')"
+# A deploy stopped after `migrate` wrote the key but before the app moved the folder: the retried
+# deploy's premigrate backup must find the files in the OID folder, or it can never start the app.
+rm -f "$SANDBOX/uploaded-backup"
+run_case "drive:lesson3-backups"
+check "a key whose folder the app has not made yet is backed up from the OID folder" \
+  "expected the old-layout bytes" \
+  "$(ok test "$(tar -xOf "$SANDBOX/uploaded-backup" supporting-files.tar | tar -xOf - worksheet.pdf)" = 'an old-layout worksheet')"
+rm -r "$SANDBOX/cache/supporting-files/12345"
+run_case "drive:lesson3-backups"
+check "files in neither folder fail the backup" "expected a failed dump stage" "$(ok failed_at dump)"
 
 # 6e. A setup failure is recorded — but only once the lock is held, never before (review 2026-10-21).
 prepare_case

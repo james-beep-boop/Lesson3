@@ -27,16 +27,30 @@ upgrade by dump and restore. The rows came back and every file disappeared from 
    creating the table first for a backup from before keys. The dump's own key may belong to the live
    database beside it, and a shared folder lets one database delete the other's files.
 3. **restore-db.sh keeps a dropped database's folder when another database on the server names it**, or when
-   that cannot be checked. A leftover folder costs disk space; a wrong deletion costs files. Drills now take
-   the restore lock too, because the check briefly reopens databases that refuse connections.
+   that cannot be checked (operator decision 2026-11-29). A leftover folder costs disk space; a wrong
+   deletion costs files. Every database is checked, templates included (only the closed `template0` is
+   skipped), with three rules from review:
+   - **A fenced database is never reopened to be read.** The previous and undone databases refuse
+     connections so nothing can block an undo's rename, and a run killed while one was open would leave it
+     open. The journal records their folders when the restore begins (`previousFolder`, `incomingFolder`);
+     any other fenced database counts as unknown, so the folder is kept.
+   - **Only plain identifiers reach SQL or a connection.** A database name from `pg_database` that is not
+     `[A-Za-z_][A-Za-z0-9_]*` is never used; the folder is kept.
+   - **Somebody else's database is read without running their code.** The key lookup (`scripts/lib.sh`)
+     runs with only `pg_catalog` on the search path, locks the table, and reads it only if it is an
+     ordinary table without row security whose `storage_key` is the built-in `uuid`. A view is refused.
+   Drills take the restore lock too, so a check never overlaps a live run's swap.
 4. **The app moves an old `<oid>` folder to `<key>` when it starts** (one rename, so nothing is half-moved;
    later starts do nothing). It is not done in the migration because the `migrate` service has no file
    volume. If both folders exist the key's wins and the OID's is left on disk with a warning.
 5. **A migrated database with no key stops the app with a clear error** instead of getting a new key, which
    would point it at an empty folder. Only a `push` (dev/test) database is given one at boot.
 
-**Not covered.** A backup taken between `migrate` and the app's first start after this update finds the
-key's folder missing and fails loudly; the next backup succeeds. Moving a database without restore-db.sh
+6. **backup-db.sh follows the app's own rule**: the key's folder if it exists, else the OID's. A deploy
+   stopped after `migrate` wrote the key and before the app moved the folder must still pass its
+   premigrate backup on retry, or it could never reach the app start that finishes the move.
+
+**Not covered.** Moving a database without restore-db.sh
 needs the steps in OPS.md, "Move a database without restore-db.sh".
 
 ## 2026-11-28 — Edit recovery: CHECK constraints replace the NOT NULL that deck drafts removed
@@ -16985,3 +16999,4 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-11-27, #513: Provide the failed step name and error output from GitHub Actions job 140817471582 so I can fix the cause. — The failed step is format:check (prettier --check). Only one file fails: src/app/(frontend)/page.tsx. Run scripts/in-deps.sh npx prettier --write "src/app/(frontend)/page.tsx" and commit. No other failure: the "app did not become healthy" lines in the log are an expected test case. <!-- agentd #513 q:130418e58d076ac9 -->
 - 2026-11-28, #519: Add `scripts/test-restore-db-stack.sh` to #519’s allowed paths so the restore gate can test the new deck-draft migration. — Approved: add scripts/test-restore-db-stack.sh to the allowed paths. Change only LATEST_MIGRATION and ONE_MIGRATION_BEHIND for the new deck-draft migration. <!-- agentd #519 q:570e9dbdcf3ee1cc -->
 - 2026-11-28, #519: May I update the restore check to look for the new deck draft column? — Yes <!-- agentd #519 q:b83fe8fbb3dae1d2 -->
+- 2026-11-29, #537: If two databases on one server share a files folder, restore-db.sh keeps the folder when it drops one. Is that OK? — Yes <!-- agentd #537 q:3d7e1484c21ea2e8 -->

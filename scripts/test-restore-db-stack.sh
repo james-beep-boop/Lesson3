@@ -176,7 +176,9 @@ supporting_key() { # database — read even while it refuses connections, as a p
 }
 supporting_oid() { sql postgres "SELECT oid FROM pg_database WHERE datname = '$1';"; }
 in_files() { # shell command, args… — run in the supporting-files directory of the app's volume
-  dc run --rm --no-deps -T --entrypoint sh app -ec 'cd "$ARTIFACT_CACHE_DIR/supporting-files"; '"$1" sh "${@:2}"
+  # (A new volume has no supporting-files directory until the first upload or restore makes one.)
+  dc run --rm --no-deps -T --entrypoint sh app -ec \
+    'mkdir -p "$ARTIFACT_CACHE_DIR/supporting-files"; cd "$ARTIFACT_CACHE_DIR/supporting-files"; '"$1" sh "${@:2}"
 }
 supporting_bytes() { in_files 'cat "$1/probe.pdf"' "$(supporting_key "$1")"; }
 # Answers once the app has booted Payload (the API route does; its onInit moves an old folder).
@@ -199,6 +201,15 @@ say "one-time move of a supporting files folder named by the OID (the layout bef
 LIVE_KEY="$(supporting_key lesson3)"; LIVE_OID="$(supporting_oid lesson3)"
 dc stop app >/dev/null 2>&1
 in_files 'mv "$1" "$2"' "$LIVE_KEY" "$LIVE_OID" >/dev/null || die "could not lay out the old folder"
+# This is also where a deploy stops if it is interrupted after `migrate` wrote the key and before the app
+# moved the folder. Its retry must pass the premigrate backup, which needs the files from the OID folder.
+T bash scripts/backup-db.sh --label premigrate-transition >/dev/null 2>&1; EXIT=$?
+check "a backup between migrate and the app's move succeeds" ok_exit
+T chown -R "$(id -u):$(id -g)" "$SANDBOX/backups"
+TRANSITION="$(ls "$SANDBOX/backups/premigrate/" 2>/dev/null | grep premigrate-transition | head -n1)"
+check "and it holds the file from the OID folder" eq "$(T sh -c \
+  'age -d -i keys/identity "$1" | tar -xOf - supporting-files.tar | tar -xOf - probe.pdf' \
+  sh "$SANDBOX/backups/premigrate/$TRANSITION")" "supporting PDF"
 dc up -d app >/dev/null 2>&1 || die "app did not restart"
 check "the app boots on the old layout" app_booted
 check "the app moved the OID folder to the storage key's" eq "$(supporting_bytes lesson3)" "supporting PDF"
@@ -377,6 +388,15 @@ check "swap: the previous database keeps its own PDF" eq "$(supporting_bytes "$P
 check "swap: the previous database is kept with both plans" eq "$(count_blocked "$PREVIOUS" "SELECT count(*) FROM lesson_plans;")" 2
 check "swap: exactly lesson3 and the previous database exist" eq "$(dbs)" "lesson3 $PREVIOUS"
 check "swap: the app is running again" eq "$(dc ps --services --status running | grep -c '^app$')" 1
+# A repeated drill checks every database for a shared folder, the fenced previous one included. It must
+# use the folder the journal recorded and never reopen it: a run killed mid-check would leave it open.
+restore "" --local-file "$B1" --into probe_fenced_check
+restore "" --local-file "$B1" --into probe_fenced_check
+check "fenced: a repeated drill beside the previous database passes" has "RESTORE DRILL PASSED"
+check "fenced: the previous database still refuses connections" \
+  eq "$(sql postgres "SELECT datallowconn FROM pg_database WHERE datname = '$PREVIOUS';")" f
+check "fenced: the previous database keeps its own PDF" eq "$(supporting_bytes "$PREVIOUS")" "new support PDF"
+sql postgres 'DROP DATABASE probe_fenced_check;' >/dev/null
 
 restore "" --discard-previous
 check "--discard-previous before --confirm is refused" has "run --confirm first"
