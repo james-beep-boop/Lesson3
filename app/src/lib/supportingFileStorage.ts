@@ -33,7 +33,7 @@
  * database's leftover folder whose name happens to match the new OID. restore-db.sh, which unpacks
  * the files into the key's folder itself, leaves the column empty.
  */
-import { rename, stat } from 'node:fs/promises'
+import { open, rename, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { sql } from 'drizzle-orm'
 import { check, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core'
@@ -112,8 +112,8 @@ const exists = async (path: string) => {
 
 /**
  * The one-time move from the old layout: `<root>/<legacy>` becomes `<root>/<key>`, where `legacy`
- * is the folder the migration recorded. The caller clears the record once `legacyMoveDone`; until
- * then this runs at every start, and a second run is safe. A rename within one directory moves every file at
+ * is the folder the migration recorded. `settleLegacyFolder` clears the record once `legacyMoveDone`
+ * and the rename is synced; until then this runs at every start, and a second run is safe. A rename within one directory moves every file at
  * once, so a crash leaves either the old name or the new one, never half of each.
  *
  * `both-kept` and `pending` keep the record: the key's folder wins in both, but clearing the record
@@ -137,4 +137,47 @@ export async function adoptLegacyFolder(
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     return (await exists(target)) ? 'already-moved' : 'pending'
   }
+}
+
+/** fsync a directory, so a rename inside it survives a power cut (fsync(2): syncing a file does not). */
+export async function syncDirectory(path: string): Promise<void> {
+  const handle = await open(path, 'r')
+  try {
+    await handle.sync()
+  } finally {
+    await handle.close()
+  }
+}
+
+/**
+ * The start-up step: `adoptLegacyFolder`, then, once the old folder is gone, `clearRecord` (which sets
+ * `legacy_folder` to NULL).
+ *
+ * ⚑ THE RENAME IS MADE DURABLE BEFORE THE RECORD IS CLEARED (review 2026-11-29). PostgreSQL's commit is
+ * durable at once, but a rename lives in the parent directory, which the kernel may not have written
+ * yet. After a power cut between the two the files would be back under the old name while the database,
+ * the app and backup-db.sh looked only under the key. So the parent is fsynced first, on a retry that
+ * finds the folder already renamed too (the earlier run may have died before its sync). If the sync
+ * fails this throws and the record stays, so the next start checks the move again.
+ */
+export async function settleLegacyFolder(
+  root: string,
+  key: string,
+  legacy: string,
+  clearRecord: () => Promise<unknown>,
+  syncDir: (path: string) => Promise<void> = syncDirectory,
+): Promise<LegacyFolderOutcome> {
+  const outcome = await adoptLegacyFolder(root, key, legacy)
+  if (!legacyMoveDone(outcome)) return outcome
+  try {
+    await syncDir(root)
+  } catch (error) {
+    throw new Error(
+      `Could not make the move of supporting-files/${legacy} to ${key} durable, so the old folder ` +
+        'stays recorded and the move is checked again at the next start. Check the file volume.',
+      { cause: error },
+    )
+  }
+  await clearRecord()
+  return outcome
 }

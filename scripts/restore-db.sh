@@ -85,7 +85,7 @@ JOURNAL="$OPS_DIR/restore-journal.json"
 RESTORE_LOG="$OPS_DIR/restore.log"
 LOCK="$OPS_DIR/.restore.lock"
 TMP=""
-J_KEYS="id state backup backupDate backupTime incoming previous undone installed checkPlan checkVersion services undoFrom incomingFolder previousFolder startedAt updatedAt"
+J_KEYS="id state backup backupDate backupTime incoming previous undone installed checkPlan checkVersion services undoFrom incomingFolder incomingLegacy previousFolder previousLegacy startedAt updatedAt"
 
 now_utc() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
@@ -167,20 +167,24 @@ db_exists() {
 # connections is read. One that refuses them is NEVER reopened to be read: the journal keeps the
 # previous and undone databases fenced so nothing can connect before an undo renames them, and a run
 # killed while one was open would leave it open with nothing to close it. For those the journal
-# recorded the folder when the restore began (previousFolder, incomingFolder); any other fenced
-# database's folder is unknown.
+# recorded both values when the restore began (previousFolder and previousLegacy, incomingFolder and
+# incomingLegacy). ⚑ BOTH, because an old `<oid>` folder the app has not moved yet is in use just as
+# much as the key's folder: after a cluster move another database here can have that OID as its own,
+# and dropping it must not delete files the fenced one still needs (review 2026-11-29). A journal
+# missing either value, and any other fenced database, is unknown, so the caller keeps the files.
 db_files_folder() { # name allow-connections(t|f)
-  local found=""
+  local found="" legacy=""
   if [[ "$2" == t ]]; then
     supporting_files_folder "$DB_USER" "$1"
     return
   fi
   case "$1" in
-    "$(j_get previous)") found="$(j_get previousFolder)" ;;
-    "$(j_get incoming)"|"$(j_get undone)") found="$(j_get incomingFolder)" ;;
+    "$(j_get previous)") found="$(j_get previousFolder)"; legacy="$(j_get previousLegacy)" ;;
+    "$(j_get incoming)"|"$(j_get undone)") found="$(j_get incomingFolder)"; legacy="$(j_get incomingLegacy)" ;;
   esac
   [[ "$found" =~ $STORAGE_KEY_RE || "$found" =~ ^[0-9]+$ ]] || return 1
-  printf '%s -' "$found"
+  [[ "$legacy" == - || "$legacy" =~ ^[0-9]+$ ]] || return 1
+  printf '%s %s' "$found" "$legacy"
 }
 
 # ⚑ A DROPPED DATABASE'S FILES GO WITH IT, UNLESS ANOTHER DATABASE HERE NAMES THE SAME FOLDER. Every
@@ -190,7 +194,9 @@ db_files_folder() { # name allow-connections(t|f)
 # gets its own. Removing that folder would silently delete the other database's files, so it is kept
 # (operator decision 2026-11-29). Every database is checked, templates included: a database cloned into
 # a template keeps the key, and so do the template's own clones. Another database names a folder as
-# its key or as the old folder it has not moved yet.
+# its key or as the old folder it has not moved yet. ⚑ EVERY database that exists after the drop, by no
+# name excluded: the dropped one is gone, so a database listed under its name took that name since (an
+# administrator renaming a copy that shares the key, say) and must be checked like any other.
 #
 # ⚑ DROP FIRST, THEN CHECK. The folder is read before the drop (afterwards there is nothing to read),
 # but the other databases are listed only once the drop has returned. CREATE DATABASE … TEMPLATE <db>
@@ -218,7 +224,7 @@ drop_restored_database() {
   fi
   psql_admin -c "DROP DATABASE \"$db\" WITH (FORCE);" >/dev/null || return 1
   if [[ -z "$keep" ]] && ! others="$(psql_admin -c "SELECT CASE WHEN datname ~ '$PLAIN_DB_NAME_RE'
-    THEN datallowconn || '|' || datname ELSE 'unsupported|' END FROM pg_database WHERE datname <> '$db';")"; then
+    THEN datallowconn || '|' || datname ELSE 'unsupported|' END FROM pg_database;")"; then
     keep="the other databases could not be listed"
   fi
   if [[ -z "$keep" ]]; then
@@ -701,7 +707,7 @@ if [[ "$LIVE" -eq 1 ]]; then
     || die "could not find the live database's supporting files folder. Nothing was changed."
   ID="$(date -u +%Y%m%dT%H%M%SZ)"
   INTO="lesson3_incoming_$ID"
-  j_write "previousFolder=${PREVIOUS_FOLDER%% *}" "id=$ID" "backup=$SOURCE_LABEL" "backupDate=$BACKUP_DATE" "backupTime=$BACKUP_TIME" \
+  j_write "previousFolder=${PREVIOUS_FOLDER%% *}" "previousLegacy=${PREVIOUS_FOLDER#* }" "id=$ID" "backup=$SOURCE_LABEL" "backupDate=$BACKUP_DATE" "backupTime=$BACKUP_TIME" \
     "incoming=$INTO" "previous=lesson3_before_restore_$ID" "installed=$INSTALLED" \
     "checkPlan=$CHECK_PLAN" "startedAt=$(now_utc)"
   set_state staging
@@ -747,9 +753,10 @@ INSERT INTO supporting_files_storage (id, storage_key) VALUES (1, gen_random_uui
   || restore_die "could not give '$INTO' its own supporting files storage key."
 FOLDER="$(supporting_files_folder "$DB_USER" "$INTO")" \
   || restore_die "could not read the supporting files storage key of '$INTO'."
+INCOMING_LEGACY="${FOLDER#* }"
 FOLDER="${FOLDER%% *}"
 [[ "$FOLDER" =~ $STORAGE_KEY_RE ]] || restore_die "'$INTO' has no supporting files storage key."
-[[ "$LIVE" -ne 1 ]] || j_write "incomingFolder=$FOLDER"
+[[ "$LIVE" -ne 1 ]] || j_write "incomingFolder=$FOLDER" "incomingLegacy=$INCOMING_LEGACY"
 
 # ⚑ THE VERIFICATION IS THE DRILL. Everything above only proves the bytes moved and pg_restore did not
 # refuse them; these queries are the part that speaks to the corpus actually being there.

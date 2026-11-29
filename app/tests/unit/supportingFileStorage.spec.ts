@@ -8,14 +8,16 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PgDialect, getTableConfig } from 'drizzle-orm/pg-core'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   adoptLegacyFolder,
   isStorageKey,
   legacyMoveDone,
+  settleLegacyFolder,
   storageFromRows,
   supportingFilesStorageTable,
+  syncDirectory,
 } from '@/lib/supportingFileStorage'
 
 const KEY = '3f2504e0-4f89-41d3-9a0c-0305e82c3301'
@@ -147,6 +149,69 @@ describe('adoptLegacyFolder: the one-time move from the recorded supporting-file
     await expect(adoptLegacyFolder(notADirectory, KEY, OID)).rejects.toMatchObject({
       code: 'ENOTDIR',
     })
+  })
+})
+
+describe('settleLegacyFolder: the record is cleared only once the move is on disk', () => {
+  let root: string
+  const failingSync = async () => {
+    throw Object.assign(new Error('EIO: i/o error'), { code: 'EIO' })
+  }
+
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'supporting-files-'))
+    await mkdir(join(root, OID))
+    await writeFile(join(root, OID, 'a.pdf'), 'first')
+  })
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true })
+  })
+
+  it('syncs the parent folder, then clears the record', async () => {
+    const order: string[] = []
+    const sync = vi.fn(async (path: string) => {
+      order.push(`sync ${path}`)
+      await syncDirectory(path)
+    })
+    const clear = vi.fn(async () => order.push('clear'))
+    expect(await settleLegacyFolder(root, KEY, OID, clear, sync)).toBe('moved')
+    expect(order).toEqual([`sync ${root}`, 'clear'])
+  })
+
+  it('keeps the record when the sync fails; a retry syncs again before clearing it', async () => {
+    const clear = vi.fn(async () => undefined)
+    const attempt = settleLegacyFolder(root, KEY, OID, clear, failingSync)
+    await expect(attempt).rejects.toThrow(/stays recorded/)
+    expect(clear).not.toHaveBeenCalled()
+    // The rename itself happened; the next start finds it done but still syncs before clearing.
+    const sync = vi.fn(syncDirectory)
+    expect(await settleLegacyFolder(root, KEY, OID, clear, sync)).toBe('already-moved')
+    expect(sync).toHaveBeenCalledWith(root)
+    expect(clear).toHaveBeenCalledOnce()
+    expect(await readdir(join(root, KEY))).toEqual(['a.pdf'])
+  })
+
+  it('keeps the record when a retry that finds the folder already moved cannot sync', async () => {
+    await settleLegacyFolder(root, KEY, OID, async () => undefined)
+    const clear = vi.fn(async () => undefined)
+    await expect(settleLegacyFolder(root, KEY, OID, clear, failingSync)).rejects.toMatchObject({
+      cause: { code: 'EIO' },
+    })
+    expect(clear).not.toHaveBeenCalled()
+  })
+
+  it('neither syncs nor clears while the move is pending or both folders are kept', async () => {
+    const sync = vi.fn(syncDirectory)
+    const clear = vi.fn(async () => undefined)
+    expect(await settleLegacyFolder(root, KEY, '16999', clear, sync)).toBe('pending')
+    await mkdir(join(root, KEY))
+    expect(await settleLegacyFolder(root, KEY, OID, clear, sync)).toBe('both-kept')
+    expect(sync).not.toHaveBeenCalled()
+    expect(clear).not.toHaveBeenCalled()
+  })
+
+  it('fails loudly when the folder to sync cannot be opened', async () => {
+    await expect(syncDirectory(join(root, 'missing'))).rejects.toMatchObject({ code: 'ENOENT' })
   })
 })
 

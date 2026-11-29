@@ -32,8 +32,10 @@ upgrade by dump and restore. The rows came back and every file disappeared from 
    skipped), with three rules from review:
    - **A fenced database is never reopened to be read.** The previous and undone databases refuse
      connections so nothing can block an undo's rename, and a run killed while one was open would leave it
-     open. The journal records their folders when the restore begins (`previousFolder`, `incomingFolder`);
-     any other fenced database counts as unknown, so the folder is kept.
+     open. The journal records their folders when the restore begins: the key's and any old `<oid>`
+     folder not moved yet (`previousFolder`/`previousLegacy`, `incomingFolder`/`incomingLegacy`; review
+     2026-11-29, since after a cluster move another database here can own that OID). A journal missing
+     either, and any other fenced database, counts as unknown, so the folder is kept.
    - **Only plain identifiers are listed.** The catalog query itself lists a database name only if it is
      `[A-Za-z_][A-Za-z0-9_]*`, and any other as `unsupported|` with no name, so a name holding a newline
      can never be split into a plain name and a fragment. Any unsupported name keeps the folder.
@@ -47,14 +49,16 @@ upgrade by dump and restore. The rows came back and every file disappeared from 
      connection string), so backup works for any `BACKUP_DB_NAME`, such as `lesson3-school`.
    - **Drop first, then check** (review 2026-11-29). The dropped database's folder is read before the
      drop, the other databases only after it: `CREATE DATABASE … TEMPLATE` holds a lock the drop waits
-     for, so every clone is in the list. Checking first would miss a clone made in between.
+     for, so every clone is in the list. Checking first would miss a clone made in between. No name is
+     excluded from that list: a database now under the dropped one's name took it since, and is checked.
    - **The lookup never waits forever** (review 2026-11-29): `lock_timeout`, `statement_timeout` and a
      connect timeout bound it, so somebody's open transaction cannot hold the restore lock hostage. A
      lookup that times out counts as unreadable, so the folder is kept.
    Drills take the restore lock too, so a check never overlaps a live run's swap.
 4. **The migration records the old `<oid>` folder (`legacy_folder`), and the app moves that folder to
    `<key>` when it starts**, then clears the record (one rename, so nothing is half-moved; later starts do
-   nothing). It is not done in the migration because the `migrate` service has no file volume. The folder
+   nothing). The parent folder is fsynced before the record is cleared (review 2026-11-29), so a power
+   cut cannot bring the old name back after the database has forgotten it. It is not done in the migration because the `migrate` service has no file volume. The folder
    is recorded, never worked out from the OID at start (review 2026-11-29): a database dumped after the
    migration and restored into a new cluster before the app ran has a new OID, and the app would miss its
    files or adopt a leftover folder that happens to carry the new number. If both folders exist the key's

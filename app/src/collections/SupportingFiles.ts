@@ -14,7 +14,7 @@ import { importSupportingFilesEndpoint } from '@/endpoints/importSupportingFiles
 import { isPushDatabase } from '@/lib/identity/installationId'
 import { relId } from '@/lib/relId'
 import { SUPPORTING_FILE_KINDS } from '@/lib/supportingFiles'
-import { adoptLegacyFolder, legacyMoveDone, storageFromRows } from '@/lib/supportingFileStorage'
+import { settleLegacyFolder, storageFromRows } from '@/lib/supportingFileStorage'
 import { poolDb, rowsOf } from '@/lib/txDb'
 import type { User } from '@/payload-types'
 
@@ -40,7 +40,15 @@ export async function setSupportingFileDirectory(payload: Payload) {
   const query = sql`SELECT storage_key::text, legacy_folder FROM supporting_files_storage`
   const { key, legacyFolder } = storageFromRows(rowsOf(await db.execute(query)))
   if (legacyFolder !== null) {
-    const outcome = await adoptLegacyFolder(storageRoot, key, legacyFolder)
+    // Cleared only once the old folder is gone and the rename is on disk, and only if it is still the
+    // one recorded (settleLegacyFolder's ⚑ note).
+    const clearRecord = async () => {
+      await db.execute(sql`
+        UPDATE supporting_files_storage SET legacy_folder = NULL
+          WHERE legacy_folder = ${legacyFolder}
+      `)
+    }
+    const outcome = await settleLegacyFolder(storageRoot, key, legacyFolder, clearRecord)
     const old = `supporting-files/${legacyFolder}`
     if (outcome === 'moved') payload.logger.info(`Moved ${old} to ${key}.`)
     if (outcome === 'both-kept') {
@@ -49,13 +57,6 @@ export async function setSupportingFileDirectory(payload: Payload) {
           'untouched; move any file this database needs into the first, then remove the old ' +
           'folder. This warning repeats at every start until then.',
       )
-    }
-    // Cleared only once the old folder is gone, and only if it is still the one recorded.
-    if (legacyMoveDone(outcome)) {
-      await db.execute(sql`
-        UPDATE supporting_files_storage SET legacy_folder = NULL
-          WHERE legacy_folder = ${legacyFolder}
-      `)
     }
   }
   upload.staticDir = join(storageRoot, key)
