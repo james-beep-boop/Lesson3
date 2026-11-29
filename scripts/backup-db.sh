@@ -232,7 +232,10 @@ if [[ -n "$BACKUP_AGE_RECIPIENT_SCHOOL" ]]; then
 fi
 TMP="$(mktemp -d)"
 # Never invent an identity or infer it from a folder name. A failed read permits no destination write.
-INSTALLATION_ID="$(docker compose exec -T postgres psql -U "$DB_USER" -d "$DB_NAME" -tAc 'SELECT installation_id FROM system_settings LIMIT 1;')" \
+# BACKUP_DB_NAME reaches psql and pg_dump only as PGDATABASE: a database-name argument containing '='
+# or starting with postgres:// is parsed as a connection string, so 'school=one' would fail or connect
+# elsewhere. The folder probe (lib.sh supporting_files_folder) takes the name the same way.
+INSTALLATION_ID="$(docker compose exec -T -e "PGDATABASE=$DB_NAME" postgres psql -X -U "$DB_USER" -tAc 'SELECT installation_id FROM system_settings LIMIT 1;')" \
   || die 'cannot read this installation ID from the database'
 [[ "$INSTALLATION_ID" =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]] \
   || die 'the database has no valid installation ID; not writing backups'
@@ -319,7 +322,7 @@ refresh_temp_limit() {
 refresh_temp_limit
 STAGE=dump
 DUMP="$TMP/database.dump"
-(ulimit -f "$TEMP_LIMIT_KIB" && docker compose exec -T postgres pg_dump -U "$DB_USER" -Fc "$DB_NAME" >"$DUMP") \
+(ulimit -f "$TEMP_LIMIT_KIB" && docker compose exec -T -e "PGDATABASE=$DB_NAME" postgres pg_dump -U "$DB_USER" -Fc >"$DUMP") \
   || die "pg_dump failed — nothing uploaded"
 
 # Select the immutable filenames from the COPY section of this exact dump. A concurrent upload

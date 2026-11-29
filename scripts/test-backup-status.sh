@@ -27,6 +27,11 @@ prepare_case() {
   cat >"$SANDBOX/home/bin/docker" <<EOF
 #!/usr/bin/env bash
 echo "docker \$*" >>"$SANDBOX/calls"
+# Like libpq, which parses a database-name argument holding '=' as connection options: psql and
+# pg_dump must get the database only from PGDATABASE, so no name is ever read as a connection string.
+if [[ "\$1 \$2" == "compose exec" && " \$* " =~ " postgres "(psql|pg_dump)" " && " \$* " != *" PGDATABASE="* ]]; then
+  echo "stub: \${BASH_REMATCH[1]} was not given the database as PGDATABASE" >&2; exit 2
+fi
 if [[ " \$* " == *" pg_restore "* && -f "$SANDBOX/upload-list" ]]; then
   cat "$SANDBOX/upload-list"; exit 0
 fi
@@ -418,13 +423,20 @@ check "a missing supporting file fails the backup" "expected a failed dump stage
 check "a missing supporting file uploads nothing" "expected no upload during this run" \
   "$([[ "$(grep -c 'rclone copyto' "$SANDBOX/calls")" == 1 ]] && echo 0 || echo 1)"
 printf '%s' 'a worksheet' >"$KEY_FILES/worksheet.pdf"
-# An operator's database name need not be a plain identifier: the probe takes it as a literal name.
-for name in lesson3-school 'lesson3 school' 'school=one'; do
+# An operator's database name need not be a plain identifier. Every call that connects to it (the
+# installation ID read, the folder probe, pg_dump) takes it as a literal PGDATABASE, and none also
+# names it on the command line, where '=' would make libpq read it as connection options.
+for name in lesson3-school 'lesson3 school' 'school=one' 'dbname=lesson3' 'host=elsewhere port=1'; do
   rm -f "$SANDBOX/uploaded-backup"
+  : >"$SANDBOX/calls"
   run_case "drive:lesson3-backups" 0 "$name"
   check "BACKUP_DB_NAME [$name] with supporting files succeeds" "expected a successful run" "$(ok test "$EXIT" -eq 0)"
-  check "BACKUP_DB_NAME [$name] is looked up as a literal name" "expected PGDATABASE=$name" \
-    "$([[ "$CALLS" == *"PGDATABASE=$name postgres psql -X -q"* ]] && echo 0 || echo 1)"
+  check "BACKUP_DB_NAME [$name]: the installation ID is read by literal name" "expected one exact psql call" \
+    "$(ok grep -qFx "docker compose exec -T -e PGDATABASE=$name postgres psql -X -U lesson3 -tAc SELECT installation_id FROM system_settings LIMIT 1;" "$SANDBOX/calls")"
+  check "BACKUP_DB_NAME [$name]: the folder probe uses the literal name" "expected one exact probe call" \
+    "$(ok grep -qFx "docker compose exec -T -e PGOPTIONS=-c search_path=pg_catalog -e PGDATABASE=$name postgres psql -X -q -U lesson3 -tA -v ON_ERROR_STOP=1" "$SANDBOX/calls")"
+  check "BACKUP_DB_NAME [$name]: pg_dump dumps the literal name" "expected one exact pg_dump call" \
+    "$(ok grep -qFx "docker compose exec -T -e PGDATABASE=$name postgres pg_dump -U lesson3 -Fc" "$SANDBOX/calls")"
   check "BACKUP_DB_NAME [$name] archives its files" "expected the uploaded worksheet bytes" \
     "$(ok test "$(tar -xOf "$SANDBOX/uploaded-backup" supporting-files.tar | tar -xOf - worksheet.pdf)" = 'a worksheet')"
 done
