@@ -30,7 +30,12 @@ async function planVersion(semver: string, lessonTitles: string[]): Promise<numb
       semver,
       title: title(`Plan ${semver}`),
       ...content,
-      lessons: lessonTitles.map((text) => ({ ...content.lessons[0], title: title(text) })),
+      // A fresh lesson each time: lessons sharing one `framework` or `resourceLinks` array would share
+      // the row ids Payload assigns, and the second lesson's rows would collide on insert.
+      lessons: lessonTitles.map((text) => ({
+        ...minimalBundleContent().lessons[0],
+        title: title(text),
+      })),
     } as never,
     overrideAccess: true,
   })
