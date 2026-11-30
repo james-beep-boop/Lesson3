@@ -36,6 +36,7 @@ import NewerAresPrompt from '@/components/NewerAresPrompt'
 import OfficialUpdateNotice from '@/components/OfficialUpdateNotice'
 import LessonDetails from '@/components/LessonDetails'
 import { readLessonDetails } from '@/lib/lessonDetails'
+import { changedPlanLessonTitles } from '@/decks/planLessonTitle'
 
 /**
  * Lesson Plan detail (Official-version model). The route id is a LESSON PLAN id; by default we
@@ -186,7 +187,13 @@ export default async function LessonView({
   // cache entry is untouched. The jump nav is built from the same split, so every chip has a target.
   const { disclosures, nav: navItems } = readingDisclosures(sections)
   const lessonNumbers = new Set(disclosures.map(({ lessonNumber }) => lessonNumber))
-  const slideDecks = decks.filter((deck) => viewError || lessonNumbers.has(deck.lessonNumber))
+  const shownDecks = decks.filter((deck) => viewError || lessonNumbers.has(deck.lessonNumber))
+  // A slide set made for a lesson title the plan has since changed carries that title (issue 535).
+  const madeFor = await changedPlanLessonTitles(payload, shownDecks, selected.lessons ?? [])
+  const slideDecks = shownDecks.map((deck) => ({
+    ...deck,
+    madeForTitle: madeFor.get(deck.id) ?? null,
+  }))
 
   return (
     <article className="lesson">

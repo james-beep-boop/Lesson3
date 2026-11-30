@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- A lesson page’s **Slides** line says “These slides were made for …” when the lesson plan has since
+  changed that lesson’s title. The slides still download. Decks made before this change show nothing.
 - Signed-in users can download **Slides** as PowerPoint or PDF from a lesson page’s
   **Share → Download one document** list.
 - Administrators can upload lesson decks and their pictures from Manage. A new deck starts at

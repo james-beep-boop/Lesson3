@@ -10,6 +10,7 @@ import {
   lessonBundleVersionDelete,
   lessonBundleVersionRead,
 } from '../access/versioning'
+import { recordPlanLessonTitle } from '../decks/planLessonTitle'
 import { deckFieldErrors, deckFieldSplit, deckSpecFields, readDeckSpec } from '../decks/storage'
 import { deckRecoveryEndpoints } from '../endpoints/recovery'
 import { promoteVersionEndpoint, saveVersionEndpoint } from '../endpoints/versionEdit'
@@ -61,7 +62,7 @@ export const DeckVersions: CollectionConfig = {
         return data
       },
     ],
-    beforeChange: [enforceVersionImmutable],
+    beforeChange: [enforceVersionImmutable, recordPlanLessonTitle],
     // ⚑ The same delete race as plans (`decks.official_version_id` is ON DELETE SET NULL). The lock and
     // its reasoning are the ⚑ on `guardOfficialDeletion` in hooks/versionSeries.ts; no deck test pins it yet.
     beforeDelete: [guardOfficialDeletion(deckSeries), cascadeDeleteDeckVersionRecovery],
@@ -103,5 +104,14 @@ export const DeckVersions: CollectionConfig = {
     versionAuthorField,
     versionNumberField,
     { name: 'spec', type: 'group', label: 'Deck', fields: deckSpecFields },
+    // Written by `recordPlanLessonTitle` (decks/planLessonTitle.ts) on create. Null for a deck made
+    // before this field existed.
+    {
+      name: 'planLessonTitle',
+      type: 'text',
+      label: 'Lesson title when made',
+      access: { ...fixed, read: systemOnly },
+      admin: { hidden: true },
+    },
   ],
 }

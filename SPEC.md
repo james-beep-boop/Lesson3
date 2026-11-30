@@ -682,6 +682,14 @@ shared editing screen opens the Official deck version. **Save as new version** o
 version with its own PowerPoint and PDF downloads. Use the deck version list to reopen a saved
 version. Downloads from the lesson page still use the Official deck version.
 
+A deck is tied to its lesson only by sub-strand and lesson number, and a plan re-import can renumber
+or retitle lessons. So each deck version stores the title of the plan lesson it was made for, in the
+system-only field `planLessonTitle`. The title is read from the plan’s Official version when the
+version is created, whether by import or by a save. When the lesson page’s lesson title differs from
+that record, the Slides line shows “These slides were made for “<title>”. The lesson plan has changed
+since.” Downloads still work, and nothing is blocked or deleted. A deck made before this field has no
+record, and shows nothing.
+
 **Save as draft** keeps deck text privately under **Manage → Your drafts** using the same
 edit-recovery rules as lesson plans. Drafts keep text on existing rows. For changes to slide
 order, timing, pictures or quiz links, save a new version.

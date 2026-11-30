@@ -11,6 +11,24 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-11-29 — Decks: a deck version records the lesson title it was made for, and the lesson page warns when it changes
+
+**Trigger.** Issue 535. A deck is tied to its lesson only by sub-strand and lesson number. Mark renumbered
+Grade 10 Mathematics and merged Biology 1.1 into 1.3 (entry 2026-11-26). After a plan re-import, a deck
+would silently stay on whichever lesson now has its number, and downloads would give slides for another lesson.
+
+**Decisions.**
+1. **Each deck version stores `planLessonTitle`**, the title of the plan lesson it was made for. It is a
+   system-only column (migration `20261129_150000_deck_version_plan_lesson_title`), written by a `beforeChange`
+   hook on create (`src/decks/planLessonTitle.ts`). The hook reads the plan's Official version, so an import
+   and a save both record it, and nothing needs to remember to.
+2. **The warning compares that record with the lesson shown on the page**, which is the version the reader has
+   open. The Slides line then shows the notice. The page check is `changedPlanLessonTitles`.
+3. **Nothing is blocked or deleted.** Downloads still work. Decks made before the column have no record, and show nothing.
+   No title backfill is done.
+
+**Not decided here:** whether a re-import should move or re-make a deck. This entry only tells the teacher.
+
 ## 2026-11-29 — Supporting files: folders named by a storage key in the database, not by the OID
 
 **Trigger.** Issue 537, from the 2026-11-29 review of the deck work. Supporting files and deck pictures
