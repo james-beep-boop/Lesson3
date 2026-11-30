@@ -41,9 +41,11 @@ deploys to `test.kenyalessons.org` for now. This work goes to a **second subdoma
 - **Decks** (`decks`, `deck-versions`): one deck per lesson, keyed by subject-grade, sub-strand id and
   lesson number, with its own versions. Mark's builder is vendored in `app/src/decks/vendor` from
   `markknit/cbe-generation-system` branch `presentations` at `163af651`, **provisional** because it was not pushed yet (see its `PROVENANCE.md`). The spec
-  is stored as native fields.
-  - Import: `POST /api/decks/upload`, with a spec or a ZIP of specs and pictures. **Beta rule:** a changed
-    spec replaces the deck and restarts at 1.0.0.
+  and any teacher aids are stored as native fields.
+  - Import at `POST /api/decks/upload` accepts a spec with an optional `L<n>.aids.json` in repeated
+    multipart `file` fields, or a ZIP with each aids file beside its spec. An aids file that names
+    an unknown slide title produces a warning. **Beta rule** requires confirmation to replace a deck
+    when its spec or aids change. The replacement starts at 1.0.0.
   - Download: `GET /api/decks/:id/download?as=pptx|pdf`.
   - Editing reuses the plan editing screen, drafts and version saving.
 - **Every new migration** must update `scripts/test-restore-db-stack.sh`; see `AGENTS.md` ("Writing agentd issues").

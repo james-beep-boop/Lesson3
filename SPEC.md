@@ -665,11 +665,15 @@ their own version history and Official pointer. An import starts at version 1.0.
 the next patch as Not Official. Site and subject-grade administrators can make a version Official
 for the subject-grades they administer.
 
-The deck spec uses nested fields. Text follows the lesson plan’s plain-text grammar. A teacher
+The deck spec uses nested fields. Text in the spec follows the lesson plan’s plain-text grammar. A teacher
 with editing access can change slide text, the text in speaker notes, goals and key words.
 Administrators can also change structure, phases, timing, pictures and quiz links. Answer keys
 are administrator fields. The build log, figure coverage and prompts used to make pictures are
 system fields. Quiz links store HTTP or HTTPS addresses for Kolibri.
+
+A deck version can also store teacher aids in system-only nested fields. Aid text is stored as
+given. Saving a new version from the editing screen or from a restored draft carries over the
+source version's aids.
 
 Signed-in users can download the Official deck in PowerPoint or PDF from **Share → Download one
 document → Slides** on the lesson page. The deck uses the lesson plan version open on that page.
@@ -960,13 +964,17 @@ version remains a later phase, alongside stable row identity and support for str
 
 In Manage, Site Administrators and Subject-grade Administrators can choose a sub-strand with an
 Official lesson plan, then upload one JSON deck spec or a ZIP for that sub-strand. Name ZIP specs
-like `L1.spec.json`. A single JSON file can also be assigned a lesson number on the upload form.
-The server checks each spec against the vendored merged schema and checks that every lesson number
+like `L1.spec.json`. A single spec can also be assigned a lesson number on the upload form.
+Upload an optional teacher aids file, such as `L1.aids.json`, with the matching spec. In a ZIP,
+place the two files in the same folder. An aids file without a matching spec is refused. If an aid
+names a slide title missing from the spec, the upload succeeds and shows a warning.
+
+The server checks the spec and aids against their schemas. It checks that every lesson number
 exists in the selected plan. For a ZIP, all deck records in the upload are saved in one transaction.
 
-A spec equal to the last import reports “already here” and leaves the saved versions in place.
-During beta, uploading a changed spec replaces the deck and all its versions with a new Official
-1.0.0. The upload form explains this above the Upload decks button.
+When the spec and aids match the last import, the upload reports “already here” and keeps the
+saved versions. During beta, a change to the spec or aids requires selecting **Replace changed
+decks**. This replaces the deck and all its versions with a new Official 1.0.0.
 
 A ZIP can carry PNG, JPEG or WebP pictures named for their `art_id`. Referenced pictures go in
 Supporting files as Deck art for that lesson. Deck art lookup uses the most recent matching picture

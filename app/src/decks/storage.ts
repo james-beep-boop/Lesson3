@@ -10,18 +10,20 @@ import {
 } from '../hooks/fieldSplit'
 import type { Schema } from '../ingest/contract'
 import { isObject } from '../ingest/resourceLinks'
+import { canonicalJson } from '../lib/canonicalJson'
+import { deckAidsSchema } from './aids'
 import { deckSchemaNode, deckSpecErrors, deckSpecSchema } from './spec'
 import { blocksPath, nativeName, nativeProperties, rowSchema, visibility } from './fieldShape'
 import icons from './vendor/generators/presentations/assets/emoji/catalogue.json'
 
 type Doc = FieldSplitDoc
 
-function nativeFields(schema: Schema, parent = ''): Field[] {
+function nativeFields(schema: Schema, parent = '', system = false): Field[] {
   return Object.entries(nativeProperties(schema, parent)).map(([key, unresolved]): Field => {
     const name = nativeName(key)
     const path = parent ? `${parent}.${key}` : key
     const node = deckSchemaNode(unresolved)
-    const role = visibility(path)
+    const role = system ? 'system' : visibility(path)
     const hidden =
       role === 'system'
         ? {
@@ -37,11 +39,13 @@ function nativeFields(schema: Schema, parent = ''): Field[] {
         type: 'array',
         ...(path === 'slides' ? { labels: { singular: 'Slide', plural: 'Slides' } } : {}),
         admin: { initCollapsed: true },
-        fields: nativeFields(rowSchema(node.items!).schema, path),
+        fields: nativeFields(rowSchema(node.items!).schema, path, system),
         ...hidden,
       }
     }
-    if (node.type === 'object') return { name, type: 'group', fields: nativeFields(node, path) }
+    if (node.type === 'object') {
+      return { name, type: 'group', fields: nativeFields(node, path, system), ...hidden }
+    }
     const field = {
       name,
       access: { update: role === 'prose' ? canEditProse : canEditStructure },
@@ -57,6 +61,7 @@ function nativeFields(schema: Schema, parent = ''): Field[] {
 }
 
 export const deckSpecFields = nativeFields(deckSpecSchema)
+export const deckAidsFields = nativeFields(deckAidsSchema, '', true)
 
 /** Translate primitive arrays and packed illustration fields to and from native rows. */
 function translate(
@@ -112,6 +117,14 @@ export const storeDeckSpec = (spec: Record<string, unknown>): Doc =>
   translate(spec, deckSpecSchema, 'store') as Doc
 
 export const readDeckSpec = (spec: unknown): unknown => translate(spec, deckSpecSchema, 'read')
+
+export const storeDeckAids = (aids: Doc): Doc => translate(aids, deckAidsSchema, 'store') as Doc
+
+export const readDeckAids = (rows: unknown): Doc =>
+  translate({ aids: rows }, deckAidsSchema, 'read') as Doc
+
+export const comparableDeckContent = (content: Doc): string =>
+  canonicalJson({ spec: readDeckSpec(content.spec), ...readDeckAids(content.aids) })
 
 export function deckFieldErrors(
   content: Record<string, unknown>,
@@ -231,6 +244,7 @@ export const deckFieldSplit: FieldSplitPolicy = {
       spec: isObject(spec)
         ? prepareGroup(spec, asDoc(source.spec), deckSpecSchema, authenticated)
         : spec,
+      aids: source.aids,
       updatedAt: data.updatedAt,
     }
   },
@@ -242,6 +256,7 @@ export const deckFieldSplit: FieldSplitPolicy = {
         deckSpecSchema,
         reject,
       ),
+      aids: source.aids,
       updatedAt: data.updatedAt,
     }
   },

@@ -11,13 +11,18 @@ import {
   lessonBundleVersionRead,
 } from '../access/versioning'
 import { recordPlanLessonTitle } from '../decks/planLessonTitle'
-import { deckFieldErrors, deckFieldSplit, deckSpecFields, readDeckSpec } from '../decks/storage'
+import {
+  comparableDeckContent,
+  deckAidsFields,
+  deckFieldErrors,
+  deckFieldSplit,
+  deckSpecFields,
+} from '../decks/storage'
 import { deckRecoveryEndpoints } from '../endpoints/recovery'
 import { promoteVersionEndpoint, saveVersionEndpoint } from '../endpoints/versionEdit'
 import { versionAuthorField, versionNumberField } from '../fields/versionMetadata'
 import { refreshMutationAuthority } from '../hooks/mutationAuthority'
 import { guardOfficialDeletion, guardVersionSubjectGrade } from '../hooks/versionSeries'
-import { canonicalJson } from '../lib/canonicalJson'
 import { deckSeries } from '../lib/versionSeries'
 import { cascadeDeleteDeckVersionRecovery } from './EditRecovery'
 
@@ -72,7 +77,7 @@ export const DeckVersions: CollectionConfig = {
     saveVersionEndpoint(deckSeries, {
       policy: deckFieldSplit,
       validate: deckFieldErrors,
-      compare: (content) => canonicalJson(readDeckSpec(content.spec)),
+      compare: comparableDeckContent,
     }),
     promoteVersionEndpoint(deckSeries),
   ],
@@ -104,6 +109,7 @@ export const DeckVersions: CollectionConfig = {
     versionAuthorField,
     versionNumberField,
     { name: 'spec', type: 'group', label: 'Deck', fields: deckSpecFields },
+    ...deckAidsFields,
     // Written by `recordPlanLessonTitle` (decks/planLessonTitle.ts) on create. Null for a deck made
     // before this field existed.
     {

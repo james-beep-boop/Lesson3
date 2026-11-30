@@ -9,8 +9,8 @@ import {
 
 import { canImportDecks, isSubjectAdminFor, toId } from '../access'
 import { findDeckArt, readDeckArt, removeReplacedDeckArt, type DeckArtKey } from '../decks/art'
-import { readDeckUpload } from '../decks/importFiles'
-import { storeDeckSpec } from '../decks/storage'
+import { deckImportFingerprint, readDeckUpload } from '../decks/importFiles'
+import { storeDeckAids, storeDeckSpec } from '../decks/storage'
 import { IngestError } from '../ingest/errors'
 import { MAX_ZIP_BYTES } from '../ingest/uploadFiles'
 import { relId } from '../lib/relId'
@@ -50,15 +50,15 @@ export const uploadDecksEndpoint: Endpoint = {
     if (lessonPlan == null) throw new APIError('Choose a sub-strand.', 400)
     const { subjectGrade } = await destination(req, lessonPlan)
 
-    const file = form?.get('file')
-    if (!file || typeof file === 'string') throw new APIError('Choose a JSON or ZIP file.', 400)
+    const files = form?.getAll('file').filter((file): file is File => typeof file !== 'string')
+    if (!files?.length) throw new APIError('Choose a JSON or ZIP file.', 400)
     const lessonNumber = form?.get('lessonNumber')
     if (lessonNumber && relId(lessonNumber) == null) {
       throw new APIError('Enter a whole lesson number.', 400)
     }
     let input: Awaited<ReturnType<typeof readDeckUpload>>
     try {
-      input = await readDeckUpload(file, relId(lessonNumber) ?? undefined)
+      input = await readDeckUpload(files, relId(lessonNumber) ?? undefined)
     } catch (error) {
       if (error instanceof IngestError) throw new APIError(error.message, 400)
       throw error
@@ -97,7 +97,8 @@ export const uploadDecksEndpoint: Endpoint = {
       }
 
       for (const spec of input.specs) {
-        const { lessonNumber, fingerprint, title } = spec
+        const { aids, lessonNumber, title } = spec
+        const fingerprint = deckImportFingerprint(spec)
         const { docs } = await req.payload.find({
           collection: deckSeries.parent,
           where: {
@@ -157,6 +158,7 @@ export const uploadDecksEndpoint: Endpoint = {
               subjectGrade,
               semver: '1.0.0',
               spec: storeDeckSpec(spec.raw),
+              ...(aids ? storeDeckAids(aids) : {}),
             } as never,
             overrideAccess: true,
             req,
@@ -207,6 +209,6 @@ export const uploadDecksEndpoint: Endpoint = {
     }
     // Only now: a rolled-back upload must still find the old pictures' files.
     if (shouldCommit) await removeReplacedDeckArt(req.payload, pictures)
-    return json({ decks: results })
+    return json({ decks: results, warnings: input.warnings })
   },
 }

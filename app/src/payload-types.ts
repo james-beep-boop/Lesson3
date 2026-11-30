@@ -435,6 +435,19 @@ export interface SubjectGrade {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "subjects".
+ */
+export interface Subject {
+  id: number;
+  /**
+   * For example, Biology or Chemistry.
+   */
+  name: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "supporting-files".
  */
 export interface SupportingFile {
@@ -518,17 +531,19 @@ export interface DeckVersion {
           blocks?:
             | {
                 type?:
-                  | 'text'
-                  | 'bullets'
-                  | 'numbered'
-                  | 'callout'
-                  | 'table'
-                  | 'cards'
-                  | 'columns'
-                  | 'tiles'
-                  | 'illustration'
-                  | 'diagram'
-                  | 'figure'
+                  | (
+                      | 'text'
+                      | 'bullets'
+                      | 'numbered'
+                      | 'callout'
+                      | 'table'
+                      | 'cards'
+                      | 'columns'
+                      | 'tiles'
+                      | 'illustration'
+                      | 'diagram'
+                      | 'figure'
+                    )
                   | null;
                 style?: ('normal' | 'question' | 'emphasis' | 'caption') | null;
                 text?: string | null;
@@ -550,26 +565,28 @@ export interface DeckVersion {
                     }[]
                   | null;
                 template?:
-                  | 'none'
-                  | 'animal_cell'
-                  | 'plant_cell'
-                  | 'bacterium'
-                  | 'onion_epidermis'
-                  | 'cheek_cells'
-                  | 'light_microscope'
-                  | 'red_blood_cell'
-                  | 'white_blood_cell'
-                  | 'sperm_cell'
-                  | 'egg_cell'
-                  | 'nerve_cell'
-                  | 'muscle_cell'
-                  | 'ciliated_epithelial_cell'
-                  | 'root_hair_cell'
-                  | 'guard_cells'
-                  | 'xylem_vessel'
-                  | 'phloem_sieve_tube'
-                  | 'palisade_cell'
-                  | 'levels_of_organisation'
+                  | (
+                      | 'none'
+                      | 'animal_cell'
+                      | 'plant_cell'
+                      | 'bacterium'
+                      | 'onion_epidermis'
+                      | 'cheek_cells'
+                      | 'light_microscope'
+                      | 'red_blood_cell'
+                      | 'white_blood_cell'
+                      | 'sperm_cell'
+                      | 'egg_cell'
+                      | 'nerve_cell'
+                      | 'muscle_cell'
+                      | 'ciliated_epithelial_cell'
+                      | 'root_hair_cell'
+                      | 'guard_cells'
+                      | 'xylem_vessel'
+                      | 'phloem_sieve_tube'
+                      | 'palisade_cell'
+                      | 'levels_of_organisation'
+                    )
                   | null;
                 labels?:
                   | {
@@ -646,17 +663,19 @@ export interface DeckVersion {
       | {
           slide?: string | null;
           type?:
-            | 'science_flag'
-            | 'term_flag'
-            | 'inconsistency'
-            | 'trimmed_time'
-            | 'placeholder_check'
-            | 'added_fact'
-            | 'sow_problem'
-            | 'safety_flag'
-            | 'resource_note'
-            | 'missing_detail'
-            | 'other'
+            | (
+                | 'science_flag'
+                | 'term_flag'
+                | 'inconsistency'
+                | 'trimmed_time'
+                | 'placeholder_check'
+                | 'added_fact'
+                | 'sow_problem'
+                | 'safety_flag'
+                | 'resource_note'
+                | 'missing_detail'
+                | 'other'
+              )
             | null;
           sow_says?: string | null;
           deck_does?: string | null;
@@ -897,20 +916,47 @@ export interface DeckVersion {
       science_note?: string | null;
     };
   };
+  aids?:
+    | {
+        kind?: string | null;
+        title?: string | null;
+        slide?: string | null;
+        intro?: string | null;
+        sections?:
+          | {
+              heading?: string | null;
+              text?: string | null;
+              table?:
+                | {
+                    cells?:
+                      | {
+                          value?: string | null;
+                          id?: string | null;
+                        }[]
+                      | null;
+                    id?: string | null;
+                  }[]
+                | null;
+              cards?:
+                | {
+                    value?: string | null;
+                    id?: string | null;
+                  }[]
+                | null;
+              lines?: number | null;
+              id?: string | null;
+            }[]
+          | null;
+        answers?:
+          | {
+              value?: string | null;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
   planLessonTitle?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "subjects".
- */
-export interface Subject {
-  id: number;
-  /**
-   * For example, Biology or Chemistry.
-   */
-  name: string;
   updatedAt: string;
   createdAt: string;
 }
@@ -1851,6 +1897,46 @@ export interface DeckVersionsSelect<T extends boolean = true> {
                   };
               science_note?: T;
             };
+      };
+  aids?:
+    | T
+    | {
+        kind?: T;
+        title?: T;
+        slide?: T;
+        intro?: T;
+        sections?:
+          | T
+          | {
+              heading?: T;
+              text?: T;
+              table?:
+                | T
+                | {
+                    cells?:
+                      | T
+                      | {
+                          value?: T;
+                          id?: T;
+                        };
+                    id?: T;
+                  };
+              cards?:
+                | T
+                | {
+                    value?: T;
+                    id?: T;
+                  };
+              lines?: T;
+              id?: T;
+            };
+        answers?:
+          | T
+          | {
+              value?: T;
+              id?: T;
+            };
+        id?: T;
       };
   planLessonTitle?: T;
   updatedAt?: T;

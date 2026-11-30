@@ -445,13 +445,13 @@ variant() { # file-name sql
 OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # One migration behind = the NEWEST migration undone. ⚑ Update this when a newer migration lands, or the
 # backup has a gap instead of a missing tail and the restore (rightly) refuses it as "not a prefix".
-# (The newest migration adds deck_versions.plan_lesson_title. The variants are dumps of this test database,
-# which already has deck_versions, so the probe checks the column itself; the payload_migrations check
-# shows the migration ran.)
-LATEST_MIGRATION='20261129_150000_deck_version_plan_lesson_title'
-ONE_MIGRATION_BEHIND="ALTER TABLE deck_versions DROP COLUMN plan_lesson_title;
+# The newest migration adds the deck aids tables. Probe for the nested table cells.
+LATEST_MIGRATION='20261130_231907_deck_version_aids'
+ONE_MIGRATION_BEHIND="DROP TABLE deck_versions_aids_sections_table_cells,
+deck_versions_aids_sections_table, deck_versions_aids_sections_cards, deck_versions_aids_sections,
+deck_versions_aids_answers, deck_versions_aids;
 DELETE FROM payload_migrations WHERE name = '$LATEST_MIGRATION';"
-SCHEMA_PROBE="SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'deck_versions' AND column_name = 'plan_lesson_title';"
+SCHEMA_PROBE="SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'deck_versions_aids_sections_table_cells';"
 NEW="lesson3-20261002T000000Z-newer-schema.dump.age"
 variant "$OLD" "$ONE_MIGRATION_BEHIND"
 variant "$NEW" "INSERT INTO payload_migrations (name, batch) VALUES ('29991231_000000_from_the_future', 99);"
