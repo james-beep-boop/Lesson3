@@ -37,8 +37,9 @@ straight into age.
    encrypted dump. **The header block is checked before anything streams** (review 2026-11-29): it must be a
    regular file named `database.dump` whose size field equals the dump's. `TAR_OPTIONS` is unset, so an
    operator's `--format=posix` (a PAX header first) or `--gzip` cannot change the archive. Anything else stops
-   the backup with a named error. That includes a dump over 8 GiB, which the octal size field cannot hold. A
-   school's database is far from that, and the failure is loud, recorded and visible on Manage.
+   the backup with a named error. The size is read in both encodings tar uses: octal, and GNU tar's base-256
+   from 8 GiB, which the previous whole-archive command also produced (review 2026-11-29). test-backup-status.sh
+   checks the reader against real GNU tar headers for sparse files on both sides of 8 GiB, up to 1 TiB.
 4. **`supporting-files.tar` stays on disk, as before.** It is not database content, and its size is needed for the
    same header reason, so it is not streamed.
 5. **Costs and requirements.** Each backup decrypts the staged file three more times (filenames, size, archive).

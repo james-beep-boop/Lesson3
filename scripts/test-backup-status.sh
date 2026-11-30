@@ -588,6 +588,27 @@ check "a header that is not the dump's own is named" "expected the header error"
   "$(ok grep -q 'tar did not write a plain header for the database dump' "$SANDBOX/output")"
 check "a header that is not the dump's own uploads nothing" "rclone copyto must not run" "$(ok no_upload)"
 
+# The header's size field, read by backup-db.sh's own tar_member_size, from real tar headers of sparse files
+# (no bytes written): octal up to 8 GiB - 1, GNU base-256 from 8 GiB. A dump at that size could not run through
+# the stubs, so the function is taken out of the script and run on its own.
+eval "$(sed -n '/^tar_member_size() {/,/^}/p' "$BACKUP")"
+prepare_case
+mkdir -p "$SANDBOX/sizes"
+for size in 1 511 512 8589934591 8589934592 9663676416 1099511627776; do
+  rm -f "$SANDBOX/sizes/database.dump"
+  truncate -s "$size" "$SANDBOX/sizes/database.dump"
+  tar -cf - -C "$SANDBOX/sizes" database.dump 2>/dev/null | head -c 512 >"$SANDBOX/header.bin"
+  check "a header for $size bytes gives that size" "expected $size, got '$(tar_member_size "$SANDBOX/header.bin")'" \
+    "$(ok test "$(tar_member_size "$SANDBOX/header.bin")" = "$size")"
+done
+# And it refuses what is not a size: no digits, a negative base-256 value, one too large for the shell.
+size_field() { { head -c 124 /dev/zero; printf "$1"; head -c 400 /dev/zero; } >"$SANDBOX/header.bin"; }
+for field in 'abcdefghijk\0' '\377\377\377\377\377\377\377\377\377\377\377\377' '\200\0\0\1\0\0\0\0\0\0\0\0'; do
+  size_field "$field"
+  check "a size field of '$field' is refused" "expected a failure" \
+    "$(tar_member_size "$SANDBOX/header.bin" >/dev/null && echo 1 || echo 0)"
+done
+
 # `bash -x` must never print the run's key: a saved trace and the staged file left by a power cut would be
 # the plaintext.
 prepare_case; with_one_file

@@ -343,6 +343,25 @@ STAGED="$TMP/dump.age"
 # turning tracing off here (see above) does not turn it off for the rest of the run.
 staged_dump() ( set +x; age -d -i <(printf '%s\n' "$STAGE_KEY") "$STAGED" )
 
+# The size in a tar header's size field (offset 124, 12 bytes). Octal digits, or from 8 GiB GNU tar's base-256:
+# a first byte of 0x80, then the size in 11 big-endian bytes. Fails on anything else, and on a base-256 size too
+# large for shell arithmetic (2^63 and more; no dump comes near). test-backup-status.sh checks it against real
+# GNU tar headers.
+tar_member_size() { # header-file
+  local bytes byte size=0
+  read -ra bytes <<<"$(od -An -v -tu1 -j124 -N12 "$1")"
+  [[ "${#bytes[@]}" -eq 12 ]] || return 1
+  if [[ "${bytes[0]}" == 128 ]]; then
+    [[ "${bytes[1]}${bytes[2]}${bytes[3]}" == 000 && "${bytes[4]}" -lt 128 ]] || return 1
+    for byte in "${bytes[@]:4}"; do size=$(( size * 256 + byte )); done
+  else
+    size="$(dd if="$1" bs=1 skip=124 count=12 2>/dev/null | tr -d '\0 ')"
+    [[ "$size" =~ ^[0-7]+$ ]] || return 1
+    size=$(( 8#$size ))
+  fi
+  printf '%s\n' "$size"
+}
+
 # Select the immutable filenames from the COPY section of this exact dump. A concurrent upload
 # is outside the snapshot. If a concurrent removal makes a snapshot file unavailable, tar fails
 # and we keep the last good backup. Older schemas have no supporting_files COPY section.
@@ -396,16 +415,16 @@ if [[ -s "$FILE_LIST" ]]; then
   # member's header itself, from an empty sparse file of the same size, so the checksum is tar's own and no
   # dump byte is copied to disk. Stopping after 512 bytes ends tar with a broken pipe, so its status is not
   # checked; the block is. ⚑ IT MUST BE THE MEMBER'S OWN HEADER: a regular file named database.dump of exactly
-  # this size. Anything else, such as a PAX extended header (TAR_OPTIONS=--format=posix, unset above) or a
-  # size this header format cannot hold (over 8 GiB), stops the backup here instead of publishing an archive
-  # restore cannot read.
+  # this size (octal, or GNU base-256 from 8 GiB). Anything else, such as a PAX extended header
+  # (TAR_OPTIONS=--format=posix, unset above) or a size the host's tar cannot write in one header, stops the
+  # backup here instead of publishing an archive restore cannot read.
   mkdir "$TMP/header" && truncate -s "$PLAIN_BYTES" "$TMP/header/database.dump" \
     || die "could not prepare the archive header — nothing uploaded"
   tar -cf - -C "$TMP/header" database.dump 2>/dev/null | head -c 512 >"$TMP/header.bin" || true
   header_field() { dd if="$TMP/header.bin" bs=1 skip="$1" count="$2" 2>/dev/null | tr -d '\0 '; } # offset length
-  HEADER_SIZE="$(header_field 124 12)"
+  HEADER_SIZE="$(tar_member_size "$TMP/header.bin")" || HEADER_SIZE=''
   [[ "$(wc -c <"$TMP/header.bin" | tr -d '[:space:]')" == 512 && "$(header_field 0 100)" == database.dump \
-    && "$(header_field 156 1)" == 0 && "$HEADER_SIZE" =~ ^[0-7]+$ ]] && (( 8#$HEADER_SIZE == PLAIN_BYTES )) \
+    && "$(header_field 156 1)" == 0 && "$HEADER_SIZE" == "$PLAIN_BYTES" ]] \
     || die "tar did not write a plain header for the database dump ($PLAIN_BYTES bytes) — nothing uploaded"
 fi
 
