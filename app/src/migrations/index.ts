@@ -46,6 +46,7 @@ import * as migration_20261128_050000_deck_edit_recovery from './20261128_050000
 import * as migration_20261128_060000_edit_recovery_source_check from './20261128_060000_edit_recovery_source_check'
 import * as migration_20261129_120000_supporting_files_storage from './20261129_120000_supporting_files_storage'
 import * as migration_20261129_150000_deck_version_plan_lesson_title from './20261129_150000_deck_version_plan_lesson_title'
+import * as migration_20261130_231907_deck_version_aids from './20261130_231907_deck_version_aids'
 
 export const migrations = [
   {
@@ -287,5 +288,10 @@ export const migrations = [
     up: migration_20261129_150000_deck_version_plan_lesson_title.up,
     down: migration_20261129_150000_deck_version_plan_lesson_title.down,
     name: '20261129_150000_deck_version_plan_lesson_title',
+  },
+  {
+    up: migration_20261130_231907_deck_version_aids.up,
+    down: migration_20261130_231907_deck_version_aids.down,
+    name: '20261130_231907_deck_version_aids',
   },
 ]

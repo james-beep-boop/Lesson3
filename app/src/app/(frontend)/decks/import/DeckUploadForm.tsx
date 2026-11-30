@@ -13,6 +13,7 @@ export function DeckUploadForm({ plans }: { plans: { id: number; label: string }
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [results, setResults] = useState<Result[]>([])
+  const [warnings, setWarnings] = useState<string[]>([])
   const [replace, setReplace] = useState(false)
 
   async function upload(event: FormEvent<HTMLFormElement>) {
@@ -20,6 +21,7 @@ export function DeckUploadForm({ plans }: { plans: { id: number; label: string }
     setBusy(true)
     setError('')
     setResults([])
+    setWarnings([])
     try {
       const response = await fetch('/api/decks/upload', {
         method: 'POST',
@@ -33,6 +35,7 @@ export function DeckUploadForm({ plans }: { plans: { id: number; label: string }
         )
       }
       setResults(result.decks)
+      setWarnings(result.warnings)
       setReplace(false)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'The upload failed.')
@@ -58,22 +61,26 @@ export function DeckUploadForm({ plans }: { plans: { id: number; label: string }
           </select>
         </label>
         <label>
-          Deck file
-          <input type="file" name="file" accept=".json,.zip" required />
+          Deck files
+          <input type="file" name="file" accept=".json,.zip" multiple required />
         </label>
         <p>
-          Choose one deck spec or a ZIP for one sub-strand. Name the specs in the ZIP like
-          L1.spec.json. You can include the pictures in the ZIP.
+          Choose a deck spec, such as L1.spec.json. If you also have the teacher aids file
+          L1.aids.json, select both files together.
+        </p>
+        <p>
+          For a ZIP, keep each aids file in the same folder as its deck spec. You can include the
+          pictures in the ZIP.
         </p>
         <label>
           Lesson number
           <input name="lessonNumber" type="number" min={1} step={1} />
         </label>
-        <p>Fill this in if your single JSON file does not give the lesson number in its name.</p>
+        <p>Fill this in if the deck spec you select on its own has no lesson number in its name.</p>
         <p>
           <strong>
-            A changed spec replaces the deck and deletes all its saved versions. The new deck starts
-            at version 1.0.0.
+            A change to the spec or aids replaces the deck and deletes all its saved versions. The
+            new deck starts at version 1.0.0.
           </strong>
         </p>
         <label>
@@ -103,6 +110,16 @@ export function DeckUploadForm({ plans }: { plans: { id: number; label: string }
             </li>
           ))}
         </ul>
+      )}
+      {warnings.length > 0 && (
+        <div role="status">
+          <p>Upload warnings</p>
+          <ul>
+            {warnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        </div>
       )}
     </>
   )
