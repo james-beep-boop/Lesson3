@@ -223,7 +223,10 @@ migrate_records
 for target in "${TARGETS[@]}"; do reject_unsupported_json_controls "${ROOTS[$target]}" 'backup destination'; done
 reject_unsupported_json_controls "$DB_NAME" BACKUP_DB_NAME
 reject_unsupported_json_controls "$LABEL" --label
-for tool in docker age rclone cmp tar; do need "$tool"; done
+for tool in docker age age-keygen rclone cmp tar truncate; do need "$tool"; done
+# The outer archive's layout is the one restore-db.sh reads; an operator's tar defaults (a format, compression)
+# must not change it.
+unset TAR_OPTIONS
 [[ -n "$BACKUP_AGE_RECIPIENT" ]] || die 'BACKUP_AGE_RECIPIENT is not set'
 AGE_RECIPIENT_ARGS=(-r "$BACKUP_AGE_RECIPIENT")
 if [[ -n "$BACKUP_AGE_RECIPIENT_SCHOOL" ]]; then
@@ -321,15 +324,54 @@ refresh_temp_limit() {
 
 refresh_temp_limit
 STAGE=dump
-DUMP="$TMP/database.dump"
-(ulimit -f "$TEMP_LIMIT_KIB" && docker compose exec -T -e "PGDATABASE=$DB_NAME" postgres pg_dump -U "$DB_USER" -Fc >"$DUMP") \
+# ⚑ NO PLAINTEXT DUMP TOUCHES THE DISK (issue 533). pg_dump's output is encrypted as it is made, to a key
+# that exists for this run only. The key's secret is held in a shell variable and handed to age through a
+# pipe, never written to a file: after a crash or power cut the staged file is ciphertext nothing can open,
+# and this host never needs the private key (it holds only the public recipients). The filenames and the
+# archive are both read back from this one staged file, so they come from the same dump.
+# ⚑ NOR IN A TRACE. `bash -x` would print the secret as it is assigned and each time it is handed to age, and a
+# saved trace plus the staged file is the plaintext. Tracing is off while the key exists in a command line.
+{ XTRACE="${-//[^x]/}"; set +x; } 2>/dev/null
+STAGE_KEY="$(age-keygen 2>/dev/null)" && STAGE_RECIPIENT="$(printf '%s\n' "$STAGE_KEY" | age-keygen -y)" \
+  && [[ "$STAGE_RECIPIENT" == age1* ]] || die "could not make the key for the staged dump — nothing uploaded"
+[[ -z "$XTRACE" ]] || set -x
+STAGED="$TMP/dump.age"
+(ulimit -f "$TEMP_LIMIT_KIB" && docker compose exec -T -e "PGDATABASE=$DB_NAME" postgres pg_dump -U "$DB_USER" -Fc \
+  | age -r "$STAGE_RECIPIENT" -o "$STAGED") \
   || die "pg_dump failed — nothing uploaded"
+# Decrypts the staged dump to a pipe. The identity comes through a file descriptor, never a file. A subshell, so
+# turning tracing off here (see above) does not turn it off for the rest of the run.
+staged_dump() ( set +x; age -d -i <(printf '%s\n' "$STAGE_KEY") "$STAGED" )
+
+# The size in a tar header's size field (offset 124, 12 bytes). Octal digits, or from 8 GiB GNU tar's base-256:
+# a first byte of 0x80, then the size in 11 big-endian bytes. Fails on anything else, and on a base-256 size too
+# large for shell arithmetic (2^63 and more; no dump comes near). test-backup-status.sh checks it against real
+# GNU tar headers.
+tar_member_size() { # header-file
+  local bytes byte size=0
+  read -ra bytes <<<"$(od -An -v -tu1 -j124 -N12 "$1")"
+  [[ "${#bytes[@]}" -eq 12 ]] || return 1
+  if [[ "${bytes[0]}" == 128 ]]; then
+    [[ "${bytes[1]}${bytes[2]}${bytes[3]}" == 000 && "${bytes[4]}" -lt 128 ]] || return 1
+    for byte in "${bytes[@]:4}"; do size=$(( size * 256 + byte )); done
+  else
+    size="$(dd if="$1" bs=1 skip=124 count=12 2>/dev/null | tr -d '\0 ')"
+    [[ "$size" =~ ^[0-7]+$ ]] || return 1
+    size=$(( 8#$size ))
+  fi
+  printf '%s\n' "$size"
+}
 
 # Select the immutable filenames from the COPY section of this exact dump. A concurrent upload
 # is outside the snapshot. If a concurrent removal makes a snapshot file unavailable, tar fails
 # and we keep the last good backup. Older schemas have no supporting_files COPY section.
+# ⚑ THE LOOKUP READS THE WHOLE STREAM. pg_restore --table may stop once it has what it needs (a schema
+# without the table: after the table of contents). Compose then closes its input, and the decrypt still
+# writing would die of a broken pipe and fail a good backup. So the container drains what is left, and
+# keeps pg_restore's own status.
 FILE_LIST="$TMP/supporting-files.list"
-docker compose exec -T postgres pg_restore --file=- --data-only --schema=public --table=supporting_files <"$DUMP" |
+staged_dump | docker compose exec -T postgres sh -c \
+  'pg_restore --file=- --data-only --schema=public --table=supporting_files; status=$?; cat >/dev/null; exit "$status"' |
   awk -F '\t' '
     /^COPY public.supporting_files \(/ {
       n = split($0, columns, /[(), ]+/)
@@ -363,13 +405,43 @@ if [[ -s "$FILE_LIST" ]]; then
       'if [ ! -d "$dir" ] && [ "$2" != - ]; then dir="${dir%/*}/$2"; fi; cd "$dir"; set -f; set -- $(cat); exec tar -cf - "$@"' \
       "$LEGACY"
   ) <"$FILE_LIST" >"$TMP/supporting-files.tar" || die "could not archive supporting files — nothing uploaded"
+  # The outer tar's database.dump member gives its size before its bytes, so count the dump first. The
+  # count reads the staged file, the same bytes the member then streams from.
+  PLAIN_BYTES="$(staged_dump | wc -c | tr -d '[:space:]')" \
+    || die "cannot read the staged dump — nothing uploaded"
+  [[ "$PLAIN_BYTES" =~ ^[1-9][0-9]*$ ]] || die "the staged dump is empty — nothing uploaded"
+
+  # The plaintext dump is the first member of the outer tar, the format restore-db.sh reads. tar writes the
+  # member's header itself, from an empty sparse file of the same size, so the checksum is tar's own and no
+  # dump byte is copied to disk. Stopping after 512 bytes ends tar with a broken pipe, so its status is not
+  # checked; the block is. ⚑ IT MUST BE THE MEMBER'S OWN HEADER: a regular file named database.dump of exactly
+  # this size (octal, or GNU base-256 from 8 GiB). Anything else, such as a PAX extended header
+  # (TAR_OPTIONS=--format=posix, unset above) or a size the host's tar cannot write in one header, stops the
+  # backup here instead of publishing an archive restore cannot read.
+  mkdir "$TMP/header" && truncate -s "$PLAIN_BYTES" "$TMP/header/database.dump" \
+    || die "could not prepare the archive header — nothing uploaded"
+  tar -cf - -C "$TMP/header" database.dump 2>/dev/null | head -c 512 >"$TMP/header.bin" || true
+  header_field() { dd if="$TMP/header.bin" bs=1 skip="$1" count="$2" 2>/dev/null | tr -d '\0 '; } # offset length
+  HEADER_SIZE="$(tar_member_size "$TMP/header.bin")" || HEADER_SIZE=''
+  [[ "$(wc -c <"$TMP/header.bin" | tr -d '[:space:]')" == 512 && "$(header_field 0 100)" == database.dump \
+    && "$(header_field 156 1)" == 0 && "$HEADER_SIZE" == "$PLAIN_BYTES" ]] \
+    || die "tar did not write a plain header for the database dump ($PLAIN_BYTES bytes) — nothing uploaded"
 fi
 
+# The member: the checked header, the dump streamed from the staged file, then zero padding to 512 bytes.
+dump_member() {
+  cat "$TMP/header.bin" || return 1
+  staged_dump || return 1
+  head -c "$(( (512 - PLAIN_BYTES % 512) % 512 ))" /dev/zero
+}
+
+# ⚑ Inside `backup_bytes | (…) || die`, bash ignores set -e, so every step here must return its own failure.
 backup_bytes() {
   if [[ -s "$FILE_LIST" ]]; then
-    tar -cf - -C "$TMP" database.dump supporting-files.tar
+    dump_member || return 1
+    tar -cf - -C "$TMP" supporting-files.tar || return 1
   else
-    cat "$DUMP"
+    staged_dump || return 1
   fi
 }
 
@@ -377,7 +449,7 @@ STAGE=encrypt
 refresh_temp_limit
 backup_bytes | (ulimit -f "$TEMP_LIMIT_KIB" && exec age "${AGE_RECIPIENT_ARGS[@]}" -o "$LOCAL") \
   || die "could not encrypt the backup — nothing uploaded"
-rm -f "$DUMP" "$TMP/supporting-files.tar"
+rm -rf "$STAGED" "$TMP/supporting-files.tar" "$TMP/header" "$TMP/header.bin"
 SIZE="$(wc -c <"$LOCAL" | tr -d '[:space:]')"
 [[ "$SIZE" -gt 0 ]] || die 'encrypted dump is empty — nothing uploaded'
 

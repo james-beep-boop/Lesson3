@@ -228,8 +228,32 @@ sql lesson3 "UPDATE supporting_files_storage SET legacy_folder = '$LIVE_OID';" >
   || die "could not record the old folder"
 # This is also where a deploy stops if it is interrupted after `migrate` wrote the key and before the app
 # moved the folder. Its retry must pass the premigrate backup, which needs the files from the OID folder.
-T bash scripts/backup-db.sh --label premigrate-transition >/dev/null 2>&1; EXIT=$?
+# ⚑ THE PLAINTEXT PROBE (issue 533). Every age call this backup makes goes through a shim first. Before it
+# runs the real age, no file in the backup's temp folder may start with the dump's magic or hold the run's key.
+# The backup gets its own TMPDIR for this, and only that folder is scanned: the sandbox itself is under the
+# runner's /tmp and holds the drill identity, so scanning /tmp would always find a key. The shim also records
+# how many files each call saw, so the test can tell it really looked at the backup's files. Its records are in
+# the sandbox, so they outlive the container. ⚑ The shim is in $HOME/bin, not on a PATH given to the container:
+# lib.sh puts $HOME/bin first and /usr/bin before the caller's PATH, so a shim anywhere else never runs.
+mkdir -p "$SANDBOX/probe-home/bin" "$SANDBOX/probe" "$SANDBOX/probe-tmp"
+cat >"$SANDBOX/probe-home/bin/age" <<SHIM
+#!/bin/sh
+echo "age \$*" >>"$SANDBOX/probe/calls"
+find "$SANDBOX/probe-tmp" -type f 2>/dev/null | wc -l >>"$SANDBOX/probe/files-seen"
+find "$SANDBOX/probe-tmp" -type f 2>/dev/null | while IFS= read -r f; do
+  if [ "\$(head -c 5 "\$f")" = PGDMP ] || grep -q AGE-SECRET-KEY "\$f"; then echo "\$f" >>"$SANDBOX/probe/plaintext-seen"; fi
+done
+exec /usr/bin/age "\$@"
+SHIM
+chmod +x "$SANDBOX/probe-home/bin/age"
+OUTPUT="$(T_ENV="-e TMPDIR=$SANDBOX/probe-tmp -e HOME=$SANDBOX/probe-home" \
+  T bash scripts/backup-db.sh --label premigrate-transition 2>&1)"; EXIT=$?
 check "a backup between migrate and the app's move succeeds" ok_exit
+check "no age call finds a plaintext dump or key as a file" test ! -s "$SANDBOX/probe/plaintext-seen"
+check "the probe saw the backup's age calls (staging, reads, encryption)" \
+  test "$(grep -c '^age ' "$SANDBOX/probe/calls" 2>/dev/null || true)" -ge 5
+check "the probe looked at the backup's own files (its temp folder was not empty)" \
+  grep -qE '^ *[1-9]' "$SANDBOX/probe/files-seen"
 T chown -R "$(id -u):$(id -g)" "$SANDBOX/backups"
 TRANSITION="$(ls "$SANDBOX/backups/premigrate/" 2>/dev/null | grep premigrate-transition | head -n1)"
 check "and it holds the file from the OID folder" eq "$(T sh -c \

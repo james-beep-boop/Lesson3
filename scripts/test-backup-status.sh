@@ -13,6 +13,8 @@ umask 077
 
 BACKUP="${BACKUP_SH:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/backup-db.sh}"
 pass=0 fail=0
+# What the pg_dump stub prints (then DUMP_EXTRA filler bytes). Sizes in the cases are derived from its length.
+DUMP_PREFIX='PGDMP custom-format bytes'
 SANDBOX=""
 
 cleanup() { [[ -z "$SANDBOX" ]] || rm -rf "$SANDBOX"; }
@@ -21,7 +23,7 @@ trap cleanup EXIT
 prepare_case() {
   cleanup
   SANDBOX="$(mktemp -d)"
-  mkdir -p "$SANDBOX/home/bin" "$SANDBOX/repo"
+  mkdir -p "$SANDBOX/home/bin" "$SANDBOX/repo" "$SANDBOX/tmp"
   : >"$SANDBOX/calls"
 
   cat >"$SANDBOX/home/bin/docker" <<EOF
@@ -32,8 +34,10 @@ echo "docker \$*" >>"$SANDBOX/calls"
 if [[ "\$1 \$2" == "compose exec" && " \$* " =~ " postgres "(psql|pg_dump)" " && " \$* " != *" PGDATABASE="* ]]; then
   echo "stub: \${BASH_REMATCH[1]} was not given the database as PGDATABASE" >&2; exit 2
 fi
-if [[ " \$* " == *" pg_restore "* && -f "$SANDBOX/upload-list" ]]; then
-  cat "$SANDBOX/upload-list"; exit 0
+# The filename lookup runs what the container would run, with a pg_restore that stops early (below).
+if [[ "\$1 \$2" == "compose exec" && " \$* " == *" pg_restore "* ]]; then
+  while [[ "\$1" != postgres ]]; do shift; done; shift
+  PATH="$SANDBOX/container-bin:\$PATH" exec "\$@"
 fi
 # The supporting files folder probe (lib.sh): the storage key and the old folder the migration recorded
 # (LEGACY_FOLDER, else \N), or the OID before the migration that adds keys. Its SQL arrives on stdin.
@@ -52,20 +56,65 @@ fi
 if [[ " \$* " == *" psql "* ]]; then printf '%s\n' "\${TEST_INSTALLATION_ID-11111111-1111-1111-1111-111111111111}"; exit 0; fi
 if [[ "\$1 \$2" == "compose exec" ]]; then
   [[ "\${FAIL_DUMP:-}" == "1" ]] && { echo "pg_dump: error: connection refused" >&2; exit 3; }
-  printf 'postgres custom-format bytes'
+  printf '%s' '$DUMP_PREFIX'
+  # DUMP_EXTRA adds that many bytes, so a case can choose the dump's size.
+  [[ "\${DUMP_EXTRA:-0}" -eq 0 ]] || head -c "\$DUMP_EXTRA" /dev/zero | tr '\0' x
 fi
 EOF
 
+  # ⚑ LIKE pg_restore --table, IT STOPS EARLY: it reads the start of the dump and exits, leaving the rest of its
+  # input unread, as the real one may once it has the table of contents. A lookup that does not drain the
+  # stream then breaks the decrypt's pipe on any dump larger than the pipe buffers. FAIL_RESTORE=1 fails it.
+  mkdir -p "$SANDBOX/container-bin"
+  cat >"$SANDBOX/container-bin/pg_restore" <<EOF
+#!/usr/bin/env bash
+head -c 64 >/dev/null
+[[ "\${FAIL_RESTORE:-0}" != 1 ]] || { echo 'pg_restore: error: corrupt archive' >&2; exit 1; }
+[[ ! -f "$SANDBOX/upload-list" ]] || cat "$SANDBOX/upload-list"
+EOF
+  chmod +x "$SANDBOX/container-bin/pg_restore"
+
+  # The age stand-in writes base64, so no ciphertext it makes can look like a dump. ⚑ THE PLAINTEXT PROBE
+  # (issue 533): before every age call, no file under the temp folder may start with the dump's magic or
+  # hold the run's key. AGE_PLAINTEXT=1 writes its input unencrypted, to show the probe catches a plain dump.
+  # Its record is in plaintext-seen. FAIL_AGE=1 fails only the final encryption (the real recipient).
+# FAIL_DECRYPT=N makes the Nth decrypt of the run write the first 10 bytes and then fail, like a read or
+# authentication error part way through.
   cat >"$SANDBOX/home/bin/age" <<EOF
 #!/usr/bin/env bash
 echo "age \$*" >>"$SANDBOX/calls"
-[[ "\${FAIL_AGE:-}" == "1" ]] && { cat >/dev/null; exit 4; }
-out=""
+while IFS= read -r file; do
+  if [[ "\$(head -c 5 "\$file")" == PGDMP ]] || grep -q AGE-SECRET-KEY "\$file"; then
+    echo "\$file" >>"$SANDBOX/plaintext-seen"
+  fi
+done < <(find "$SANDBOX/tmp" -type f 2>/dev/null)
+[[ "\${FAIL_AGE:-}" == "1" && "\$1" != -d && " \$* " != *" age1ephemeralstub "* ]] && { cat >/dev/null; exit 4; }
+decrypt=0; out=""; input=""
 while [[ \$# -gt 0 ]]; do
-  [[ "\$1" == "-o" ]] && { out="\$2"; shift 2; continue; }
-  shift
+  case "\$1" in
+    -d) decrypt=1; shift ;;
+    -i|-r) shift 2 ;;
+    -o) out="\$2"; shift 2 ;;
+    *) input="\$1"; shift ;;
+  esac
 done
-cat >"\$out"
+if [[ "\$decrypt" == 1 ]]; then
+  echo x >>"$SANDBOX/decrypts"
+  if [[ "\$(wc -l <"$SANDBOX/decrypts")" -eq "\${FAIL_DECRYPT:-0}" ]]; then
+    base64 -d "\$input" | head -c 10; echo 'age: error: chunk authentication failed' >&2; exit 5
+  fi
+  base64 -d "\$input"
+elif [[ "\${AGE_PLAINTEXT:-0}" == 1 ]]; then cat >"\$out"
+else base64 >"\$out"; fi
+EOF
+
+  # The run's key stand-in. Its secret goes to stdout (the script keeps it in a variable); -y prints the public half.
+  cat >"$SANDBOX/home/bin/age-keygen" <<EOF
+#!/usr/bin/env bash
+echo "age-keygen \$*" >>"$SANDBOX/calls"
+if [[ "\$1" == -y ]]; then cat >/dev/null; echo age1ephemeralstub; exit 0; fi
+echo 'AGE-SECRET-KEY-1STUBSTUB'
+echo 'Public key: age1ephemeralstub' >&2
 EOF
 
   cat >"$SANDBOX/home/bin/rclone" <<EOF
@@ -90,7 +139,7 @@ case "\$1" in
   cat) cat "$SANDBOX/remote-marker" ;;
   copyto)
     [[ "\$3" != /proc/self/fd/* ]] || { mkdir -p "\${3%/*}"; cp "\$2" "\$3"; }
-    if [[ -f "$SANDBOX/upload-list" ]]; then cp "\$2" "$SANDBOX/uploaded-backup"; fi
+    cp "\$2" "$SANDBOX/uploaded-backup"
     ;;
 
 esac
@@ -115,17 +164,18 @@ echo "flock \$*" >>"$SANDBOX/calls"
 [[ "\${LOCK_HELD:-}" == "1" ]] && exit 1
 exit 0
 EOF
-  chmod +x "$SANDBOX/home/bin/docker" "$SANDBOX/home/bin/age" \
+  chmod +x "$SANDBOX/home/bin/docker" "$SANDBOX/home/bin/age" "$SANDBOX/home/bin/age-keygen" \
     "$SANDBOX/home/bin/rclone" "$SANDBOX/home/bin/findmnt" "$SANDBOX/home/bin/flock"
 }
 
 run_case() {
-  env -i BACKUP_DISK_DIR="" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" \
+  env -i TMPDIR="$SANDBOX/tmp" BACKUP_DISK_DIR="" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" \
     BACKUP_AGE_RECIPIENT="${RECIPIENT-age1testrecipient}" BACKUP_RCLONE_REMOTE="$1" \
     FAIL_COPY="${2:-0}" BACKUP_DB_NAME="${3:-}" PATH="$SANDBOX/home/bin:/usr/bin:/bin" \
-    FAIL_DUMP="${FAIL_DUMP:-0}" FAIL_AGE="${FAIL_AGE:-0}" LOCK_HELD="${LOCK_HELD:-0}" \
+    FAIL_DUMP="${FAIL_DUMP:-0}" FAIL_AGE="${FAIL_AGE:-0}" AGE_PLAINTEXT="${AGE_PLAINTEXT:-0}" DUMP_EXTRA="${DUMP_EXTRA:-0}" LOCK_HELD="${LOCK_HELD:-0}" \
     NO_KEY_TABLE="${NO_KEY_TABLE:-0}" LEGACY_FOLDER="${LEGACY_FOLDER:-}" \
-    bash "$BACKUP" --label "${4:-premigrate-test}" >"$SANDBOX/output" 2>&1
+    FAIL_DECRYPT="${FAIL_DECRYPT:-0}" FAIL_RESTORE="${FAIL_RESTORE:-0}" ${TAR_OPTIONS:+TAR_OPTIONS="$TAR_OPTIONS"} \
+    bash ${TRACE:+-x} "$BACKUP" --label "${4:-premigrate-test}" >"$SANDBOX/output" 2>&1
   EXIT=$?
   CALLS="$(cat "$SANDBOX/calls")"
   OUTPUT="$(cat "$SANDBOX/output")"
@@ -136,7 +186,7 @@ run_case() {
 # Same as run_case, but with the school's second recipient set — so the two-recipient cases can assert
 # what reaches `age` without changing the signature every other case uses.
 run_case_with_school() {
-  env -i BACKUP_DISK_DIR="" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" \
+  env -i TMPDIR="$SANDBOX/tmp" BACKUP_DISK_DIR="" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" \
     BACKUP_AGE_RECIPIENT="age1testrecipient" BACKUP_AGE_RECIPIENT_SCHOOL="$2" \
     BACKUP_RCLONE_REMOTE="$1" PATH="$SANDBOX/home/bin:/usr/bin:/bin" \
     bash "$BACKUP" --label "premigrate-test" >"$SANDBOX/output" 2>&1
@@ -152,6 +202,9 @@ group() { grep -m1 "^  \"$1\": " "$STATUS" 2>/dev/null; }
 no_success() { [[ "$(group lastSuccess)" == '  "lastSuccess": null,' ]]; }
 failed_at() { group lastAttempt | grep -Fq "\"stage\": \"$1\""; }
 ok() { "$@" && echo 0 || echo 1; }
+# The stub's "encryption" is base64: these read back what was uploaded, decrypted, and its outer tar's members.
+uploaded_backup() { base64 -d "$SANDBOX/uploaded-backup"; }
+uploaded_member() { uploaded_backup | tar -xOf - "$1"; }
 ISO='[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z'
 
 check() {
@@ -417,7 +470,7 @@ printf '%s\n' 'COPY public.supporting_files (id, title, filename) FROM stdin;' \
 run_case "drive:lesson3-backups"
 check "supporting file backup succeeds" "expected a successful run" "$(ok test "$EXIT" -eq 0)"
 check "supporting file bytes are archived from the storage key's folder" "expected the uploaded worksheet bytes" \
-  "$(ok test "$(tar -xOf "$SANDBOX/uploaded-backup" supporting-files.tar | tar -xOf - worksheet.pdf)" = 'a worksheet')"
+  "$(ok test "$(uploaded_member supporting-files.tar | tar -xOf - worksheet.pdf)" = 'a worksheet')"
 rm "$KEY_FILES/worksheet.pdf"
 run_case "drive:lesson3-backups"
 check "a missing supporting file fails the backup" "expected a failed dump stage" "$(ok failed_at dump)"
@@ -439,8 +492,145 @@ for name in lesson3-school 'lesson3 school' 'school=one' 'dbname=lesson3' 'host=
   check "BACKUP_DB_NAME [$name]: pg_dump dumps the literal name" "expected one exact pg_dump call" \
     "$(ok grep -qFx "docker compose exec -T -e PGDATABASE=$name postgres pg_dump -U lesson3 -Fc" "$SANDBOX/calls")"
   check "BACKUP_DB_NAME [$name] archives its files" "expected the uploaded worksheet bytes" \
-    "$(ok test "$(tar -xOf "$SANDBOX/uploaded-backup" supporting-files.tar | tar -xOf - worksheet.pdf)" = 'a worksheet')"
+    "$(ok test "$(uploaded_member supporting-files.tar | tar -xOf - worksheet.pdf)" = 'a worksheet')"
 done
+# No plaintext dump is ever a file (issue 533). The probe runs before every age call, so a clean run shows it
+# at each of them. The negative control below shows the probe does see a plaintext file.
+prepare_case
+KEY_FILES="$SANDBOX/cache/supporting-files/0b0c0d0e-1111-4222-8333-444455556666"
+mkdir -p "$KEY_FILES"; printf '%s' 'a worksheet' >"$KEY_FILES/worksheet.pdf"
+printf '%s\n' 'COPY public.supporting_files (id, title, filename) FROM stdin;' \
+  $'1\tWorksheet\tworksheet.pdf' '\.' >"$SANDBOX/upload-list"
+run_case "drive:lesson3-backups"
+check "with files: the backup succeeds" "expected a successful run" "$(ok test "$EXIT" -eq 0)"
+check "with files: no age call finds a plaintext dump or key as a file" "expected plaintext-seen to stay empty" \
+  "$(ok test ! -s "$SANDBOX/plaintext-seen")"
+check "with files: the dump is staged under the run's own key" "expected an age call to the staging key" \
+  "$(ok grep -q '^age -r age1ephemeralstub -o ' "$SANDBOX/calls")"
+check "with files: the outer tar's database member is the exact dump" "expected the dump's bytes" \
+  "$(ok test "$(uploaded_member database.dump)" = 'PGDMP custom-format bytes')"
+prepare_case
+run_case "drive:lesson3-backups"
+check "without files: the backup succeeds" "expected a successful run" "$(ok test "$EXIT" -eq 0)"
+check "without files: it is still the bare encrypted dump" "expected the dump's bytes" \
+  "$(ok test "$(uploaded_backup)" = 'PGDMP custom-format bytes')"
+check "without files: no age call finds a plaintext dump or key as a file" "expected plaintext-seen to stay empty" \
+  "$(ok test ! -s "$SANDBOX/plaintext-seen")"
+prepare_case
+AGE_PLAINTEXT=1 run_case "drive:lesson3-backups"
+check "the probe catches a plaintext dump on disk (negative control)" "expected a plaintext file to be recorded" \
+  "$(ok test -s "$SANDBOX/plaintext-seen")"
+
+# One supporting file, and the dump's row for it.
+with_one_file() {
+  KEY_FILES="$SANDBOX/cache/supporting-files/0b0c0d0e-1111-4222-8333-444455556666"
+  mkdir -p "$KEY_FILES"; printf '%s' 'a worksheet' >"$KEY_FILES/worksheet.pdf"
+  printf '%s\n' 'COPY public.supporting_files (id, title, filename) FROM stdin;' \
+    $'1\tWorksheet\tworksheet.pdf' '\.' >"$SANDBOX/upload-list"
+}
+expected_dump() { printf '%s' "$DUMP_PREFIX"; head -c "$1" /dev/zero | tr '\0' x; } # extra-bytes
+no_upload() { [[ "$CALLS" != *"rclone copyto"* ]]; }
+
+# The dump is streamed into the outer tar behind a header tar writes for it. Sizes that fill whole 512-byte
+# blocks (512, 1024: no padding) and ones that do not (511, 513, 1326: padded) must all leave the whole dump in
+# its member, and the supporting-files member after it intact.
+for total in 511 512 513 1024 1326; do
+  extra=$((total - ${#DUMP_PREFIX}))
+  prepare_case; with_one_file
+  DUMP_EXTRA=$extra run_case "drive:lesson3-backups"
+  check "a $total-byte dump: the backup succeeds" "expected a successful run" "$(ok test "$EXIT" -eq 0)"
+  check "a $total-byte dump: the database member is the whole dump" "expected every dump byte" \
+    "$(ok cmp -s <(uploaded_member database.dump) <(expected_dump "$extra"))"
+  check "a $total-byte dump: the supporting-files member after it is intact" "expected the worksheet bytes" \
+    "$(ok test "$(uploaded_member supporting-files.tar | tar -xOf - worksheet.pdf)" = 'a worksheet')"
+done
+
+# The filename lookup's pg_restore may stop reading once it has the table of contents (a schema from before
+# the file store has no table to find). On a dump far larger than the pipe buffers, the rest of the stream must
+# still be drained, or the decrypt dies of a broken pipe and a good backup fails.
+BIG=1048576
+prepare_case
+DUMP_EXTRA=$BIG run_case "drive:lesson3-backups"
+check "a large dump whose lookup stops early: the backup succeeds" "expected a successful run" "$(ok test "$EXIT" -eq 0)"
+check "a large dump whose lookup stops early: the upload is the whole dump" "expected every dump byte" \
+  "$(ok cmp -s <(uploaded_backup) <(expected_dump "$BIG"))"
+prepare_case; with_one_file
+DUMP_EXTRA=$BIG run_case "drive:lesson3-backups"
+check "a large dump with files whose lookup stops early: the backup succeeds" "expected a successful run" \
+  "$(ok test "$EXIT" -eq 0)"
+check "a large dump with files: the database member is the whole dump" "expected every dump byte" \
+  "$(ok cmp -s <(uploaded_member database.dump) <(expected_dump "$BIG"))"
+# The drain keeps pg_restore's own status: a lookup that fails still fails the backup.
+prepare_case
+DUMP_EXTRA=$BIG FAIL_RESTORE=1 run_case "drive:lesson3-backups"
+check "a failed filename lookup fails the backup" "lastFailure stage must be dump" "$(ok failed_at dump)"
+check "a failed filename lookup uploads nothing" "rclone copyto must not run" "$(ok no_upload)"
+
+# An operator's tar defaults never reach the archive. Without the unset, --format=posix puts a PAX header
+# where the member's header belongs, and --gzip compresses the pieces.
+for options in --format=posix --gzip; do
+  prepare_case; with_one_file
+  TAR_OPTIONS=$options run_case "drive:lesson3-backups"
+  check "TAR_OPTIONS=$options: the backup succeeds" "expected a successful run" "$(ok test "$EXIT" -eq 0)"
+  check "TAR_OPTIONS=$options: the database member is the whole dump" "expected every dump byte" \
+    "$(ok cmp -s <(uploaded_member database.dump) <(expected_dump 0))"
+  check "TAR_OPTIONS=$options: the supporting-files member is intact" "expected the worksheet bytes" \
+    "$(ok test "$(uploaded_member supporting-files.tar | tar -xOf - worksheet.pdf)" = 'a worksheet')"
+done
+# A tar that still writes something other than the member's own header first (here a PAX header) stops the
+# backup before anything is uploaded.
+prepare_case; with_one_file
+printf '#!/usr/bin/env bash\nexec %q --format=posix "$@"\n' "$(command -v tar)" >"$SANDBOX/home/bin/tar"
+chmod +x "$SANDBOX/home/bin/tar"
+run_case "drive:lesson3-backups"
+check "a header that is not the dump's own fails the backup" "lastFailure stage must be dump" "$(ok failed_at dump)"
+check "a header that is not the dump's own is named" "expected the header error" \
+  "$(ok grep -q 'tar did not write a plain header for the database dump' "$SANDBOX/output")"
+check "a header that is not the dump's own uploads nothing" "rclone copyto must not run" "$(ok no_upload)"
+
+# The header's size field, read by backup-db.sh's own tar_member_size, from real tar headers of sparse files
+# (no bytes written): octal up to 8 GiB - 1, GNU base-256 from 8 GiB. A dump at that size could not run through
+# the stubs, so the function is taken out of the script and run on its own.
+eval "$(sed -n '/^tar_member_size() {/,/^}/p' "$BACKUP")"
+prepare_case
+mkdir -p "$SANDBOX/sizes"
+for size in 1 511 512 8589934591 8589934592 9663676416 1099511627776; do
+  rm -f "$SANDBOX/sizes/database.dump"
+  truncate -s "$size" "$SANDBOX/sizes/database.dump"
+  tar -cf - -C "$SANDBOX/sizes" database.dump 2>/dev/null | head -c 512 >"$SANDBOX/header.bin"
+  check "a header for $size bytes gives that size" "expected $size, got '$(tar_member_size "$SANDBOX/header.bin")'" \
+    "$(ok test "$(tar_member_size "$SANDBOX/header.bin")" = "$size")"
+done
+# And it refuses what is not a size: no digits, a negative base-256 value, one too large for the shell.
+size_field() { { head -c 124 /dev/zero; printf "$1"; head -c 400 /dev/zero; } >"$SANDBOX/header.bin"; }
+for field in 'abcdefghijk\0' '\377\377\377\377\377\377\377\377\377\377\377\377' '\200\0\0\1\0\0\0\0\0\0\0\0'; do
+  size_field "$field"
+  check "a size field of '$field' is refused" "expected a failure" \
+    "$(tar_member_size "$SANDBOX/header.bin" >/dev/null && echo 1 || echo 0)"
+done
+
+# `bash -x` must never print the run's key: a saved trace and the staged file left by a power cut would be
+# the plaintext.
+prepare_case; with_one_file
+TRACE=1 run_case "drive:lesson3-backups"
+check "a traced run succeeds" "expected a successful run" "$(ok test "$EXIT" -eq 0)"
+check "a traced run is traced" "expected xtrace lines in the output" "$(ok grep -q '^+' "$SANDBOX/output")"
+check "a traced run never shows the run's key" "AGE-SECRET-KEY must not be in the trace" \
+  "$(ok test "$(grep -c AGE-SECRET-KEY "$SANDBOX/output")" -eq 0)"
+
+# A decrypt of the staged dump that fails part way. In the final assembly, age would happily encrypt the
+# prefix it got, so the producer's status is all that stops a partial backup. With files the decrypts are
+# the lookup (1), the size (2) and the archive (3); without, the lookup (1) and the archive (2).
+for failing in 'files 1 dump' 'files 2 dump' 'files 3 encrypt' 'none 1 dump' 'none 2 encrypt'; do
+  read -r files nth stage <<<"$failing"
+  prepare_case; [[ "$files" == none ]] || with_one_file
+  FAIL_DECRYPT=$nth run_case "drive:lesson3-backups"
+  check "decrypt $nth fails ($files): the backup fails at $stage" "lastFailure stage must be $stage" \
+    "$(ok failed_at "$stage")"
+  check "decrypt $nth fails ($files): nothing is uploaded" "rclone copyto must not run" "$(ok no_upload)"
+  check "decrypt $nth fails ($files): no success is recorded" "lastSuccess must stay null" "$(ok no_success)"
+done
+
 # A premigrate backup runs before the migration that adds storage keys: the files are still under the OID.
 prepare_case
 mkdir -p "$SANDBOX/cache/supporting-files/12345"
@@ -449,7 +639,7 @@ printf '%s\n' 'COPY public.supporting_files (id, title, filename) FROM stdin;' \
   $'1\tWorksheet\tworksheet.pdf' '\.' >"$SANDBOX/upload-list"
 NO_KEY_TABLE=1 run_case "drive:lesson3-backups"
 check "a database without storage keys is backed up from its OID folder" "expected the old-layout bytes" \
-  "$(ok test "$(tar -xOf "$SANDBOX/uploaded-backup" supporting-files.tar | tar -xOf - worksheet.pdf)" = 'an old-layout worksheet')"
+  "$(ok test "$(uploaded_member supporting-files.tar | tar -xOf - worksheet.pdf)" = 'an old-layout worksheet')"
 # A deploy stopped after `migrate` wrote the key but before the app moved the folder: the retried
 # deploy's premigrate backup must find the files in the old folder the migration recorded, or it can
 # never start the app.
@@ -457,7 +647,7 @@ rm -f "$SANDBOX/uploaded-backup"
 LEGACY_FOLDER=12345 run_case "drive:lesson3-backups"
 check "a key whose folder the app has not made yet is backed up from the recorded OID folder" \
   "expected the old-layout bytes" \
-  "$(ok test "$(tar -xOf "$SANDBOX/uploaded-backup" supporting-files.tar | tar -xOf - worksheet.pdf)" = 'an old-layout worksheet')"
+  "$(ok test "$(uploaded_member supporting-files.tar | tar -xOf - worksheet.pdf)" = 'an old-layout worksheet')"
 # With no old folder recorded, the current OID's folder is never used, even when it exists.
 run_case "drive:lesson3-backups"
 check "an unrecorded OID folder is not used" "expected a failed dump stage" "$(ok failed_at dump)"
@@ -468,7 +658,7 @@ printf '%s' 'the moved database worksheet' >"$SANDBOX/cache/supporting-files/234
 rm -f "$SANDBOX/uploaded-backup"
 LEGACY_FOLDER=23456 run_case "drive:lesson3-backups"
 check "a moved database is backed up from its recorded folder, not its new OID's" "expected the recorded folder's bytes" \
-  "$(ok test "$(tar -xOf "$SANDBOX/uploaded-backup" supporting-files.tar | tar -xOf - worksheet.pdf)" = 'the moved database worksheet')"
+  "$(ok test "$(uploaded_member supporting-files.tar | tar -xOf - worksheet.pdf)" = 'the moved database worksheet')"
 rm -r "$SANDBOX/cache/supporting-files/12345" "$SANDBOX/cache/supporting-files/23456"
 LEGACY_FOLDER=12345 run_case "drive:lesson3-backups"
 check "files in neither folder fail the backup" "expected a failed dump stage" "$(ok failed_at dump)"
@@ -486,7 +676,7 @@ check "a failure without the lock writes nothing" "no record may appear" "$([[ !
 
 # 6e'. A bad retention setting is recorded too: the check runs after the lock (review 2026-10-22).
 prepare_case
-env -i BACKUP_DISK_DIR="" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" BACKUP_AGE_RECIPIENT="age1testrecipient" \
+env -i TMPDIR="$SANDBOX/tmp" BACKUP_DISK_DIR="" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" BACKUP_AGE_RECIPIENT="age1testrecipient" \
   BACKUP_RCLONE_REMOTE="drive:lesson3-backups" BACKUP_WEEKLY_KEEP=0 PATH="$SANDBOX/home/bin:/usr/bin:/bin" \
   bash "$BACKUP" --label weekly >"$SANDBOX/output" 2>&1
 EXIT=$?; CALLS="$(cat "$SANDBOX/calls")"; OUTPUT="$(cat "$SANDBOX/output")"
@@ -536,7 +726,7 @@ USB="$SANDBOX/usb"; mkdir -p "$USB"; : >"$USB/.lesson3-backup-volume"
 run_case_with_school "$USB" ""
 check "one recipient still works" "expected exit 0" "$([[ $EXIT -eq 0 ]] && echo 0 || echo 1)"
 check "one recipient passes exactly one -r" "only the ARES key" \
-  "$([[ "$(grep -o -- "-r " <<<"$(grep '^age ' <<<"$CALLS")" | wc -l | tr -d ' ')" == "1" ]] && echo 0 || echo 1)"
+  "$([[ "$(grep -o -- "-r " <<<"$(grep '^age -r age1testrecipient' <<<"$CALLS")" | wc -l | tr -d ' ')" == "1" ]] && echo 0 || echo 1)"
 
 # ── The --label error message (it cost the operator a run on 2026-08-22) ──────────────────────────
 #
@@ -588,6 +778,7 @@ else
 #!/usr/bin/env bash
 echo "docker \$*" >>"$SANDBOX/calls"
 if [[ " \$* " == *" psql "* ]]; then printf '11111111-1111-1111-1111-111111111111\n'; exit 0; fi
+if [[ " \$* " == *" pg_restore "* ]]; then cat >/dev/null; exit 0; fi
 if [[ "\$1 \$2" == "compose exec" ]]; then
   [[ -e "$SANDBOX/dumping" ]] && echo "OVERLAP" >>"$SANDBOX/calls"
   : >"$SANDBOX/dumping"; sleep 2; rm -f "$SANDBOX/dumping"
@@ -596,7 +787,7 @@ fi
 EOF
   chmod +x "$SANDBOX/home/bin/docker"
   concurrent() { # label output-file
-    env -i BACKUP_DISK_DIR="" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" BACKUP_AGE_RECIPIENT="age1testrecipient" \
+    env -i TMPDIR="$SANDBOX/tmp" BACKUP_DISK_DIR="" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" BACKUP_AGE_RECIPIENT="age1testrecipient" \
       BACKUP_RCLONE_REMOTE="drive:lesson3-backups" PATH="$SANDBOX/home/bin:/usr/bin:/bin" \
       bash "$BACKUP" --label "$1" >"$2" 2>&1
   }
@@ -627,7 +818,8 @@ EOF
 #!/usr/bin/env bash
 echo "docker \$*" >>"$SANDBOX/calls"
 if [[ " \$* " == *" psql "* ]]; then printf '11111111-1111-1111-1111-111111111111\n'; exit 0; fi
-if [[ "\$1 \$2" == "compose exec" ]]; then sleep 2; printf 'postgres custom-format bytes'; fi
+if [[ " \$* " == *" pg_restore "* ]]; then cat >/dev/null; exit 0; fi
+if [[ "\$1 \$2" == "compose exec" ]]; then sleep 2; printf 'PGDMP custom-format bytes'; fi
 EOF
   chmod +x "$SANDBOX/home/bin/docker"
   mkdir -p "$SANDBOX/repo/out/ops/backup"
@@ -635,7 +827,7 @@ EOF
     >"$SANDBOX/repo/out/ops/backup/premigrate.json"
   concurrent premigrate-succeeds "$SANDBOX/out1" & P1=$!
   sleep 0.5
-  env -i BACKUP_DISK_DIR="" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" BACKUP_AGE_RECIPIENT="" \
+  env -i TMPDIR="$SANDBOX/tmp" BACKUP_DISK_DIR="" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" BACKUP_AGE_RECIPIENT="" \
     BACKUP_RCLONE_REMOTE="drive:lesson3-backups" PATH="$SANDBOX/home/bin:/usr/bin:/bin" \
     bash "$BACKUP" --label premigrate-fails >"$SANDBOX/out2" 2>&1; E2=$?
   wait "$P1"; E1=$?
@@ -653,7 +845,7 @@ fi
 
 # Part 3a: destinations are independent, while dump and encryption happen once.
 run_dual() {
-  env -i HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" \
+  env -i TMPDIR="$SANDBOX/tmp" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" \
     BACKUP_DISK_DIR="$SANDBOX/disk" BACKUP_RCLONE_REMOTE="$1" \
     BACKUP_AGE_RECIPIENT=age1testrecipient PATH="$SANDBOX/home/bin:/usr/bin:/bin" \
     BACKUP_DISK_MIN_FREE_BYTES="${TEST_MARGIN:-1}" FAIL_COPY="${TEST_COPY_FAILURE:-0}" \
@@ -666,7 +858,7 @@ prepare_case
 run_dual 'drive:backups'
 check 'disk and cloud both succeed' 'expected zero exit' "$([[ $EXIT -eq 0 ]] && echo 0 || echo 1)"
 check 'two destinations use one pg_dump' 'expected one dump' "$([[ $(grep -c 'docker .*pg_dump' "$SANDBOX/calls") == 1 ]] && echo 0 || echo 1)"
-check 'two destinations use one encryption' 'expected one age call' "$([[ $(grep -c '^age ' "$SANDBOX/calls") == 1 ]] && echo 0 || echo 1)"
+check 'two destinations use one encryption' 'expected one age call' "$([[ $(grep -c '^age -r age1testrecipient' "$SANDBOX/calls") == 1 ]] && echo 0 || echo 1)"
 check 'two destinations receive the same encrypted source' 'expected one source and two copies' \
   "$(awk '/^rclone copyto /{sources[$3]=1; n++} END{exit !(length(sources)==1 && n==2)}' "$SANDBOX/calls" && echo 0 || echo 1)"
 check 'disk has its own success record' 'expected daily disk evidence' "$(group lastSuccess | grep -q '"seq":' && echo 0 || echo 1)"
@@ -847,7 +1039,7 @@ done
 # BACKUP_DISK_DIR is left unset, so the script falls back to /var/lib/lesson3-backups. These cases need
 # that folder to be absent, and must not create it, so they are skipped where it exists or as root.
 run_default() { # remote
-  env -i HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" BACKUP_RCLONE_REMOTE="$1" \
+  env -i TMPDIR="$SANDBOX/tmp" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" BACKUP_RCLONE_REMOTE="$1" \
     BACKUP_AGE_RECIPIENT=age1testrecipient PATH="$SANDBOX/home/bin:/usr/bin:/bin" \
     bash "$BACKUP" >"$SANDBOX/output" 2>&1
   EXIT=$?; OUTPUT="$(cat "$SANDBOX/output")"
