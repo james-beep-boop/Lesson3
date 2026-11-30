@@ -8,12 +8,7 @@ import {
 } from 'payload'
 
 import { canImportDecks, isSubjectAdminFor, toId } from '../access'
-import {
-  findDeckArt,
-  readDeckArt,
-  removeReplacedDeckArt,
-  type ReplacedDeckArt,
-} from '../decks/art'
+import { findDeckArt, readDeckArt, removeReplacedDeckArt, type ReplacedDeckArt } from '../decks/art'
 import { readDeckUpload } from '../decks/importFiles'
 import { storeDeckSpec } from '../decks/storage'
 import { IngestError } from '../ingest/errors'

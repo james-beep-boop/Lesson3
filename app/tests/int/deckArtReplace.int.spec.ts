@@ -21,7 +21,9 @@ let payload: Payload
 const artIds = [...deckArtIds(spec)]
 
 const png = (background: string) =>
-  sharp({ create: { width: 8, height: 8, channels: 3, background } }).png().toBuffer()
+  sharp({ create: { width: 8, height: 8, channels: 3, background } })
+    .png()
+    .toBuffer()
 
 /** Upload a ZIP holding the spec and one picture per art id, `colours[id]` or grey. */
 async function upload(colours: Record<string, string> = {}) {
