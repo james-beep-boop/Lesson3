@@ -1,5 +1,4 @@
-import { readFile, stat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { readFile } from 'node:fs/promises'
 import JSZip from 'jszip'
 import sharp from 'sharp'
 import { afterAll, beforeAll, expect, it } from 'vitest'
@@ -497,8 +496,9 @@ it('downloads all 21 pilot slides in both formats and caches repeated requests',
   expect(revisedPdf.subarray(0, 5).toString()).toBe('%PDF-')
   expect(await download('pptx', 'teacher', 'HIT')).toEqual(pptx)
 
-  // A changed picture under the same art id replaces the old one: one row remains, the old file
-  // leaves the disk, and the next download is rendered again with the new picture.
+  // A changed picture under the same art id replaces the old one: one row remains, and the next
+  // download is rendered again with the new picture. This container cannot see the app's upload
+  // volume, so tests/int/deckArtReplace.int.spec.ts checks the files on disk.
   const artId = spec.hero.art_id
   const lessonNumber = imported.decks[0]!.lessonNumber
   const pictureRows = async () =>
@@ -517,12 +517,7 @@ it('downloads all 21 pilot slides in both formats and caches repeated requests',
       })
     ).docs
   const [oldPicture] = await pictureRows()
-  const storage = fx.payload.collections['supporting-files'].config.upload
-  if (!storage || !storage.staticDir || !oldPicture?.filename) {
-    throw new Error('The deck picture has no file to check.')
-  }
-  const oldFile = join(storage.staticDir, oldPicture.filename)
-  expect((await stat(oldFile)).isFile()).toBe(true)
+  if (!oldPicture) throw new Error('The deck picture was not stored.')
 
   const blank = { create: { width: 8, height: 8, channels: 3 as const, background: '#2e7d32' } }
   const changed = await sharp(blank).png().toBuffer()
@@ -539,16 +534,16 @@ it('downloads all 21 pilot slides in both formats and caches repeated requests',
   const rows = await pictureRows()
   expect(rows).toHaveLength(1)
   expect(rows[0]!.id).not.toBe(oldPicture.id)
-  await expect(stat(oldFile)).rejects.toMatchObject({ code: 'ENOENT' })
   expect((await wire(`supporting-files/file/${rows[0]!.filename}`, 'teacher')).status).toBe(200)
+  expect((await wire(`supporting-files/file/${oldPicture.filename}`, 'siteAdmin')).status).toBe(404)
 
   const rerendered = await wire(`${url}?as=pptx&planVersion=${planVersion.id}`, 'teacher')
   expect(rerendered.status).toBe(200)
   expect(rerendered.headers.get('x-artifact-cache')).toBe('MISS')
   const rerenderedZip = await JSZip.loadAsync(Buffer.from(await rerendered.arrayBuffer()))
-  const names = Object.keys(rerenderedZip.files).filter((name) => name.startsWith('ppt/media/'))
+  // `file(regex)` returns files only, never the `ppt/media/` directory entry.
   const media = await Promise.all(
-    names.map((name) => rerenderedZip.file(name)!.async('nodebuffer')),
+    rerenderedZip.file(/^ppt\/media\//).map((entry) => entry.async('nodebuffer')),
   )
   expect(media.some((bytes) => bytes.equals(changed))).toBe(true)
 }, 90_000)

@@ -8,7 +8,12 @@ import {
 } from 'payload'
 
 import { canImportDecks, isSubjectAdminFor, toId } from '../access'
-import { findDeckArt, readDeckArt, removeReplacedDeckArt } from '../decks/art'
+import {
+  findDeckArt,
+  readDeckArt,
+  removeReplacedDeckArt,
+  type ReplacedDeckArt,
+} from '../decks/art'
 import { readDeckUpload } from '../decks/importFiles'
 import { storeDeckSpec } from '../decks/storage'
 import { IngestError } from '../ingest/errors'
@@ -64,6 +69,8 @@ export const uploadDecksEndpoint: Endpoint = {
       throw error
     }
 
+    const results: { id: number; lessonNumber: number; status: string; semver?: string }[] = []
+    const replaced: ReplacedDeckArt[] = []
     const shouldCommit = await initTransaction(req)
     try {
       // Match the plan import lock order so first imports serialize, even before a deck exists.
@@ -94,7 +101,6 @@ export const uploadDecksEndpoint: Endpoint = {
         }
       }
 
-      const results = []
       for (const spec of input.specs) {
         const { lessonNumber, fingerprint, title } = spec
         const { docs } = await req.payload.find({
@@ -193,17 +199,19 @@ export const uploadDecksEndpoint: Endpoint = {
             overrideAccess: true,
             req,
           })
-          await removeReplacedDeckArt(req, lessonPlan, lessonNumber, artId, picture.id)
+          if (previous) replaced.push({ lessonPlan, lessonNumber, artId, keepId: picture.id })
         }
       }
       if (!isSubjectAdminFor(await refreshCaller(req), subjectGrade)) {
         throw new APIError('You can upload decks only for subjects and grades you administer.', 403)
       }
       if (shouldCommit) await commitTransaction(req)
-      return json({ decks: results })
     } catch (error) {
       await killTransaction(req)
       throw error
     }
+    // Only now: a rolled-back upload must still find the old pictures' files.
+    if (shouldCommit) await removeReplacedDeckArt(req.payload, replaced)
+    return json({ decks: results })
   },
 }

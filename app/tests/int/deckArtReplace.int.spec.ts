@@ -1,0 +1,129 @@
+/**
+ * Deck pictures replaced by a newer upload leave the disk, but only once that upload commits.
+ *
+ * The HTTP spec cannot see the app's upload volume, so the disk checks live here: this drives the
+ * upload endpoint in-process, against the same file store it writes. MARK-tagged; requires a DB.
+ */
+import { stat } from 'node:fs/promises'
+import { join } from 'node:path'
+import JSZip from 'jszip'
+import { createLocalReq, type Payload } from 'payload'
+import sharp from 'sharp'
+import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+
+import { deckArtIds } from '../../src/decks/spec.js'
+import spec from '../../src/decks/vendor/fixtures/L1.spec.json'
+import { uploadDecksEndpoint } from '../../src/endpoints/uploadDecks.js'
+import { setupRoleFixture, type RoleFixture } from '../helpers/fixtures.js'
+
+let fx: RoleFixture
+let payload: Payload
+const artIds = [...deckArtIds(spec)]
+
+const png = (background: string) =>
+  sharp({ create: { width: 8, height: 8, channels: 3, background } }).png().toBuffer()
+
+/** Upload a ZIP holding the spec and one picture per art id, `colours[id]` or grey. */
+async function upload(colours: Record<string, string> = {}) {
+  const zip = new JSZip()
+  zip.file('L1.spec.json', JSON.stringify(spec))
+  for (const id of artIds) zip.file(`art/final/${id}.png`, await png(colours[id] ?? '#777777'))
+  const file = new File([await zip.generateAsync({ type: 'arraybuffer' })], 'pilot.zip')
+  const form = new FormData()
+  form.set('lessonPlan', String(fx.plan.id))
+  form.set('file', file)
+  const user = { ...fx.users.subjectAdmin, collection: 'users' }
+  const req = await createLocalReq({ user: user as never }, payload)
+  Object.assign(req, { headers: new Headers(), formData: async () => form })
+  const response = await uploadDecksEndpoint.handler(req)
+  expect(response.status).toBe(200)
+}
+
+async function pictures() {
+  const { docs } = await payload.find({
+    collection: 'supporting-files',
+    where: { and: [{ lessonPlan: { equals: fx.plan.id } }, { kind: { equals: 'deck-art' } }] },
+    sort: 'id',
+    depth: 0,
+    pagination: false,
+  })
+  const staticDir = payload.collections['supporting-files'].config.upload?.staticDir
+  if (!staticDir) throw new Error('Supporting files have no upload folder.')
+  return docs.map((doc) => ({ ...doc, path: join(staticDir, doc.filename!) }))
+}
+
+const onDisk = (path: string) =>
+  stat(path).then(
+    () => true,
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return false
+      throw error
+    },
+  )
+
+beforeAll(async () => {
+  fx = await setupRoleFixture()
+  payload = fx.payload
+  expect(artIds.length).toBeGreaterThanOrEqual(3)
+}, 60_000)
+
+afterAll(async () => {
+  if (!fx) return
+  vi.restoreAllMocks()
+  await payload.delete({
+    collection: 'supporting-files',
+    where: { lessonPlan: { equals: fx.plan.id } },
+  })
+  await fx.teardown()
+})
+
+it('removes the rows and files of replaced pictures and keeps the rest', async () => {
+  await upload()
+  const first = await pictures()
+  expect(first.map(({ title }) => title).sort()).toEqual([...artIds].sort())
+
+  // Same bytes again: nothing new is stored and nothing is removed.
+  await upload()
+  expect(await pictures()).toEqual(first)
+
+  // Change two of the pictures: each keeps exactly one row, under its new file.
+  const [a, b] = artIds as [string, string]
+  await upload({ [a]: '#2e7d32', [b]: '#1565c0' })
+  const second = await pictures()
+  expect(second.map(({ title }) => title).sort()).toEqual([...artIds].sort())
+  for (const old of first) {
+    const now = second.find(({ title }) => title === old.title)!
+    const changed = old.title === a || old.title === b
+    expect(now.id !== old.id).toBe(changed)
+    expect(await onDisk(old.path)).toBe(!changed)
+    expect(await onDisk(now.path)).toBe(true)
+  }
+
+  // A third change of the same picture replaces the second one as well.
+  await upload({ [a]: '#c62828', [b]: '#1565c0' })
+  const third = await pictures()
+  expect(third.filter(({ title }) => title === a)).toHaveLength(1)
+  expect(await onDisk(second.find(({ title }) => title === a)!.path)).toBe(false)
+}, 60_000)
+
+it('keeps the old pictures and their files when the upload rolls back', async () => {
+  const before = await pictures()
+  const [a, b, c] = artIds as [string, string, string]
+  // The first replacement is stored, then the second one fails, as a full disk would.
+  const create = payload.create.bind(payload)
+  let stored = 0
+  const spy = vi.spyOn(payload, 'create').mockImplementation(((args: { collection: string }) => {
+    if (args.collection === 'supporting-files' && ++stored === 2) {
+      return Promise.reject(new Error('No space left on device'))
+    }
+    return create(args as never)
+  }) as never)
+  await expect(upload({ [a]: '#6a1b9a', [b]: '#ef6c00', [c]: '#00838f' })).rejects.toThrow(
+    'No space left on device',
+  )
+  spy.mockRestore()
+
+  const after = await pictures()
+  expect(after.map(({ id }) => id)).toEqual(before.map(({ id }) => id))
+  for (const picture of after) expect(await onDisk(picture.path)).toBe(true)
+}, 60_000)
