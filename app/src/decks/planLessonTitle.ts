@@ -27,7 +27,7 @@ export const recordPlanLessonTitle: CollectionBeforeChangeHook = async ({
     collection: deckSeries.parent,
     id: deckId,
     depth: 0,
-    select: { lessonPlan: true, lessonNumber: true },
+    select: { lessonPlan: true, substrandId: true, lessonNumber: true },
     overrideAccess: true,
     req,
   })
@@ -51,10 +51,15 @@ export const recordPlanLessonTitle: CollectionBeforeChangeHook = async ({
           collection: 'lesson-bundle-versions',
           id: officialId,
           depth: 0,
-          select: { lessons: { number: true, title: true } },
+          select: { meta: { substrand_id: true }, lessons: { number: true, title: true } },
           overrideAccess: true,
           req,
         })
+  // A corrected sub-strand ID means the Official plan is no longer the one this deck belongs to
+  // (the same check as the slide download), so there is no lesson to record.
+  if (version?.meta?.substrand_id?.trim() !== deck.substrandId) {
+    return { ...data, planLessonTitle: null }
+  }
   const title = version?.lessons?.find(({ number }) => number === deck.lessonNumber)?.title
   return { ...data, planLessonTitle: title ?? null }
 }

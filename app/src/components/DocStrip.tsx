@@ -118,7 +118,10 @@ export default function DocStrip({
         const officialId = relId(officialVersion)
         const url = `/api/decks/${id}/download?planVersion=${versionId}`
         return (
-          <li className="doc-strip-item" key={id}>
+          <li
+            className={madeForTitle ? 'doc-strip-item doc-strip-item--noted' : 'doc-strip-item'}
+            key={id}
+          >
             <span className="doc-strip-label">Slides · Lesson {lessonNumber}</span>
             <span className="doc-buttons">
               <a
@@ -148,7 +151,7 @@ export default function DocStrip({
               )}
             </span>
             {madeForTitle && (
-              <span className="muted">
+              <span className="doc-strip-note">
                 These slides were made for “{madeForTitle}”. The lesson plan has changed since.
               </span>
             )}

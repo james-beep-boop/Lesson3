@@ -685,7 +685,8 @@ version. Downloads from the lesson page still use the Official deck version.
 A deck is tied to its lesson only by sub-strand and lesson number, and a plan re-import can renumber
 or retitle lessons. So each deck version stores the title of the plan lesson it was made for, in the
 system-only field `planLessonTitle`. The title is read from the plan’s Official version when the
-version is created, whether by import or by a save. When the lesson page’s lesson title differs from
+version is created, whether by import or by a save. If that version’s sub-strand ID no longer
+matches the deck’s, nothing is recorded. When the lesson page’s lesson title differs from
 that record, the Slides line shows “These slides were made for “<title>”. The lesson plan has changed
 since.” Downloads still work, and nothing is blocked or deleted. A deck made before this field has no
 record, and shows nothing.

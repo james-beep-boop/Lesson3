@@ -21,7 +21,8 @@ would silently stay on whichever lesson now has its number, and downloads would 
 1. **Each deck version stores `planLessonTitle`**, the title of the plan lesson it was made for. It is a
    system-only column (migration `20261129_150000_deck_version_plan_lesson_title`), written by a `beforeChange`
    hook on create (`src/decks/planLessonTitle.ts`). The hook reads the plan's Official version, so an import
-   and a save both record it, and nothing needs to remember to.
+   and a save both record it, and nothing needs to remember to. If that version's sub-strand ID no
+   longer matches the deck's (a corrected ID), nothing is recorded, as the slide download also refuses it.
 2. **The warning compares that record with the lesson shown on the page**, which is the version the reader has
    open. The Slides line then shows the notice. The page check is `changedPlanLessonTitles`.
 3. **Nothing is blocked or deleted.** Downloads still work. Decks made before the column have no record, and show nothing.

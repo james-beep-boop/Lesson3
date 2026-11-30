@@ -495,6 +495,18 @@ summary.strand-head::before,
   color: var(--muted);
   font-size: 0.85rem;
 }
+/* The Slides row's "made for another lesson" notice (issue 535) takes its own line under the
+   buttons, and breaks inside a long word, so it never pushes the row wider than the Share menu. */
+.doc-strip-item--noted {
+  flex-wrap: wrap;
+}
+.doc-strip-note {
+  flex-basis: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
 .doc-buttons {
   display: inline-flex;
   align-items: center;

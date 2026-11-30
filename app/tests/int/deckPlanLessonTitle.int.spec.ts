@@ -1,7 +1,8 @@
 /**
- * A deck version records the title of the plan lesson it was made for (issue 535). A plan re-import that
- * retitles one lesson must flag only the deck made for that lesson. The lesson page asks
- * `changedPlanLessonTitles` which decks to flag, so this drives that same function with the real records.
+ * A deck version records the title of the plan lesson it was made for (issue 535), and
+ * `changedPlanLessonTitles`, which the lesson page asks, flags only the deck whose lesson was retitled.
+ * The full path through plan import, deck upload, re-import and the lesson page's Share menu is
+ * tests/e2e/deckPlanChanged.e2e.spec.ts.
  */
 import { afterAll, beforeAll, expect, it } from 'vitest'
 
