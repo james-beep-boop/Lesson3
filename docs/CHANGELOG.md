@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- A lesson page’s **Slides** line says “These slides were made for …” when the lesson plan has since
+  changed that lesson’s title. The slides still download. Decks made before this change show nothing.
 - Backups never write the unencrypted database to disk. The dump is encrypted as `pg_dump` makes it, so
   a crash or power cut during a backup leaves only ciphertext. The backup file format is unchanged, so
   existing backups still restore. Backups now also need the `age-keygen` tool on the server, which the

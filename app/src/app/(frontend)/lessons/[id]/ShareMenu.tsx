@@ -27,12 +27,11 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 
 import { downloadExport, downloadVersionJson, type ExportState } from '@/components/exportClient'
-import DocStrip from '@/components/DocStrip'
+import DocStrip, { type SlideDeck } from '@/components/DocStrip'
 import { secondaryDeliverables } from '@/generator/deliverables'
 import type { DeliverableTag } from '@/generator/exportArtifacts'
 import EmailModal, { type EmailFormat } from './EmailModal'
 import { showsAction, type InterfaceMode } from '@/lib/advancedTools'
-import type { Deck } from '@/payload-types'
 
 export default function ShareMenu({
   planId,
@@ -51,7 +50,7 @@ export default function ShareMenu({
   semver?: string | null
   /** This version's documents — drives the per-document download list (empty → section omitted). */
   deliverables?: DeliverableTag[]
-  slideDecks?: Pick<Deck, 'id' | 'lessonNumber' | 'officialVersion'>[]
+  slideDecks?: SlideDeck[]
   canEditDecks?: boolean
   /** Offer "Start a forum discussion…" — only while the forum is switched on (§16.1 entry points). */
   canDiscuss?: boolean

@@ -27,6 +27,14 @@ import type { Deck } from '@/payload-types'
 import { relId } from '@/lib/relId'
 import { deckSeries } from '@/lib/versionSeries'
 
+/**
+ * A deck offered as Slides on a lesson page. `madeForTitle` is set only when the lesson plan has since
+ * changed that lesson's title: then it is the title the slides were made for (issue 535).
+ */
+export type SlideDeck = Pick<Deck, 'id' | 'lessonNumber' | 'officialVersion'> & {
+  madeForTitle?: string | null
+}
+
 function StripItem({ versionId, tag }: { versionId: number; tag: DeliverableTag }) {
   return (
     <li className="doc-strip-item">
@@ -46,7 +54,7 @@ export default function DocStrip({
 }: {
   versionId: number
   tags: DeliverableTag[]
-  slideDecks?: Pick<Deck, 'id' | 'lessonNumber' | 'officialVersion'>[]
+  slideDecks?: SlideDeck[]
   canEditDecks?: boolean
   supportingFiles?: SupportingFileLink[]
   condensed?: boolean
@@ -106,11 +114,14 @@ export default function DocStrip({
       {tags.map((tag) => (
         <StripItem key={tag} versionId={versionId} tag={tag} />
       ))}
-      {slideDecks.map(({ id, lessonNumber, officialVersion }) => {
+      {slideDecks.map(({ id, lessonNumber, officialVersion, madeForTitle }) => {
         const officialId = relId(officialVersion)
         const url = `/api/decks/${id}/download?planVersion=${versionId}`
         return (
-          <li className="doc-strip-item" key={id}>
+          <li
+            className={madeForTitle ? 'doc-strip-item doc-strip-item--noted' : 'doc-strip-item'}
+            key={id}
+          >
             <span className="doc-strip-label">Slides · Lesson {lessonNumber}</span>
             <span className="doc-buttons">
               <a
@@ -139,6 +150,11 @@ export default function DocStrip({
                 </a>
               )}
             </span>
+            {madeForTitle && (
+              <span className="doc-strip-note">
+                These slides were made for “{madeForTitle}”. The lesson plan has changed since.
+              </span>
+            )}
           </li>
         )
       })}

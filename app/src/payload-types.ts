@@ -897,6 +897,7 @@ export interface DeckVersion {
       science_note?: string | null;
     };
   };
+  planLessonTitle?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1851,6 +1852,7 @@ export interface DeckVersionsSelect<T extends boolean = true> {
               science_note?: T;
             };
       };
+  planLessonTitle?: T;
   updatedAt?: T;
   createdAt?: T;
 }
