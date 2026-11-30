@@ -11,6 +11,42 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-11-29 — Backups: the plaintext dump never touches disk
+
+**Trigger.** Issue 533. Since the file store (issue 513, PR 520), backup-db.sh wrote the plain `pg_dump` output to
+`$TMP/database.dump`: it read the supporting filenames from it, then tarred and encrypted it. A crash or power cut
+left a whole plaintext copy, password hashes included, until a reboot or longer. Before PR 520 the dump went
+straight into age.
+
+**Decisions.**
+1. **The dump is encrypted as it is made, to a key made for that run only.** `pg_dump | age -r <run key>` writes
+   `$TMP/dump.age`. The run key's secret stays in a shell variable and reaches age only through a pipe
+   (`-i <(printf …)`), never a file. A crash then leaves ciphertext nothing can open. The backup host holds only
+   the public recipients, so it cannot decrypt with the real key; the run key is what lets it read the dump back.
+2. **The filenames come from a decrypt of that same staged file**, so the list and the archive are one dump. That
+   consistency is why the dump is staged at all.
+3. **The outer tar's `database.dump` member streams from the staged file.** tar needs a member's size before its
+   bytes, so the size is counted by a first decrypt. tar writes the member's header itself, from an empty sparse
+   file of that size (no bytes are copied, so no plaintext is written). Then the dump's bytes stream from the
+   staged file, followed by the zero padding to 512 bytes, then `supporting-files.tar` as before. The format is
+   unchanged, so restore-db.sh reads new backups as it reads old ones. A backup without files is still a bare
+   encrypted dump.
+4. **`supporting-files.tar` stays on disk, as before.** It is not database content, and its size is needed for the
+   same header reason, so it is not streamed.
+5. **Costs and requirements.** Each backup decrypts the staged file three more times (filenames, size, archive).
+   backup-db.sh now also needs `age-keygen` on the server (OPS.md's age install includes it) and `truncate`
+   (coreutils). A missing one stops the backup with a named error before anything is written.
+
+**Checks.** test-backup-status.sh: the age stand-in writes base64, so no ciphertext it makes looks like a dump; a
+probe runs before every age call and records any file under the temp folder that starts with `PGDMP` or holds the
+key; a negative control shows the probe sees a plain dump; dumps of 512 and 1326 bytes (padded and unpadded) must
+extract whole. test-restore-db-stack.sh (CI, real age and Docker): a shim runs the same probe before the real age on
+the premigrate backup that has supporting files.
+
+**Not verified here.** This sandbox has neither a real `age` nor Docker. The age behaviour the design relies on
+(an identity read from a pipe, `age-keygen -y` reading stdin, pg_restore reading custom format from a pipe) is
+exercised only by the CI stack test.
+
 ## 2026-11-29 — Supporting files: folders named by a storage key in the database, not by the OID
 
 **Trigger.** Issue 537, from the 2026-11-29 review of the deck work. Supporting files and deck pictures

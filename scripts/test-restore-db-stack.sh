@@ -228,8 +228,25 @@ sql lesson3 "UPDATE supporting_files_storage SET legacy_folder = '$LIVE_OID';" >
   || die "could not record the old folder"
 # This is also where a deploy stops if it is interrupted after `migrate` wrote the key and before the app
 # moved the folder. Its retry must pass the premigrate backup, which needs the files from the OID folder.
-T bash scripts/backup-db.sh --label premigrate-transition >/dev/null 2>&1; EXIT=$?
+# ⚑ THE PLAINTEXT PROBE (issue 533). Every age call this backup makes goes through a shim first. Before it
+# runs the real age, no file under /tmp (the backup's temp folder) may start with the dump's magic or hold the
+# run's key. The shim's record is in the sandbox, so it outlives the container.
+mkdir -p "$SANDBOX/probe-bin" "$SANDBOX/probe"
+cat >"$SANDBOX/probe-bin/age" <<SHIM
+#!/bin/sh
+echo "age \$*" >>"$SANDBOX/probe/calls"
+find /tmp -type f 2>/dev/null | while IFS= read -r f; do
+  if [ "\$(head -c 5 "\$f")" = PGDMP ] || grep -q AGE-SECRET-KEY "\$f"; then echo "\$f" >>"$SANDBOX/probe/plaintext-seen"; fi
+done
+exec /usr/bin/age "\$@"
+SHIM
+chmod +x "$SANDBOX/probe-bin/age"
+T_ENV="-e PATH=$SANDBOX/probe-bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+  T bash scripts/backup-db.sh --label premigrate-transition >/dev/null 2>&1; EXIT=$?
 check "a backup between migrate and the app's move succeeds" ok_exit
+check "no age call finds a plaintext dump or key as a file" test ! -s "$SANDBOX/probe/plaintext-seen"
+check "the probe saw the backup's age calls (staging, reads, encryption)" \
+  test "$(grep -c '^age ' "$SANDBOX/probe/calls" 2>/dev/null || true)" -ge 5
 T chown -R "$(id -u):$(id -g)" "$SANDBOX/backups"
 TRANSITION="$(ls "$SANDBOX/backups/premigrate/" 2>/dev/null | grep premigrate-transition | head -n1)"
 check "and it holds the file from the OID folder" eq "$(T sh -c \

@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- Backups never write the unencrypted database to disk. The dump is encrypted as `pg_dump` makes it, so
+  a crash or power cut during a backup leaves only ciphertext. The backup file format is unchanged, so
+  existing backups still restore. Backups now also need the `age-keygen` tool on the server, which the
+  OPS age install already includes.
 - Signed-in users can download **Slides** as PowerPoint or PDF from a lesson page’s
   **Share → Download one document** list.
 - Administrators can upload lesson decks and their pictures from Manage. A new deck starts at
