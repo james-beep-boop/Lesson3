@@ -283,10 +283,17 @@ agreed with the agentd project on 2026-11-29.
    `app/src/migrations/` or to collection fields), list `scripts/test-restore-db-stack.sh` in its
    `Allowed paths:`. Every new migration must bump `LATEST_MIGRATION` and `ONE_MIGRATION_BEHIND` in
    that script, or the `restore_stack` CI job fails. Leaving it out cost #519 a full model run.
-2. **Risky areas get `rigor:critical`.** Put the `rigor:critical` label on any issue that touches
-   versioning (Official version, version series, deleting versions), migrations, edit recovery
-   (drafts), or backup and restore. agentd then uses more review rounds, high effort and a security
-   review. agentd only honours this label when the repository owner adds it.
+2. **`rigor:critical` is for security and data loss only.** Put it on an issue only when a mistake
+   could:
+   - open a security hole (sign-in, access rules, uploads of untrusted files, secrets, backup
+     encryption); or
+   - lose or corrupt existing data: deleting versions or drafts, moving the Official version
+     pointer, backup and restore, or a migration that changes, moves or drops existing data.
+
+   A migration that only adds new fields or tables does not need it, and neither does other work in
+   versioned collections that leaves existing data alone. When unsure, leave it off: the normal
+   review still runs. agentd then uses more review rounds, high effort and a security review. agentd
+   only honours the label when the repository owner adds it.
 3. **Keep the basics.** Labels: `agentd` plus one `tier:` label. The owner (james-beep-boop) adds
    `approved` personally, because agentd ignores that label when another account adds it. The body
    has `## Goal` and `## Acceptance criteria` sections. The scope is **one line**, for example
