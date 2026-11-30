@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 
 import { requireUser } from '@/lib/session'
 import { isEditorFor, isSubjectAdminFor, toId } from '@/access'
-import { findReadablePlan, findReadableVersions } from '@/lib/readBundle'
+import { findReadablePlan, findReadableVersion, findReadableVersions } from '@/lib/readBundle'
 import { relId } from '@/lib/relId'
 import { resolveRequestedVersion } from '@/lib/requestedVersion'
 import { lessonDisplayName } from '@/lib/substrand'
@@ -189,7 +189,15 @@ export default async function LessonView({
   const lessonNumbers = new Set(disclosures.map(({ lessonNumber }) => lessonNumber))
   const shownDecks = decks.filter((deck) => viewError || lessonNumbers.has(deck.lessonNumber))
   // A slide set made for a lesson title the plan has since changed carries that title (issue 535).
-  const madeFor = await changedPlanLessonTitles(payload, shownDecks, selected.lessons ?? [])
+  // The version list above does not load lessons, so read this version's titles when it has slides.
+  const selectedVersion = shownDecks.length
+    ? await findReadableVersion(payload, {
+        id: selectedId,
+        user,
+        select: { lessons: { number: true, title: true } },
+      })
+    : null
+  const madeFor = await changedPlanLessonTitles(payload, shownDecks, selectedVersion?.lessons ?? [])
   const slideDecks = shownDecks.map((deck) => ({
     ...deck,
     madeForTitle: madeFor.get(deck.id) ?? null,
