@@ -524,7 +524,7 @@ it('downloads all 21 pilot slides in both formats and caches repeated requests',
   const oldFile = join(storage.staticDir, oldPicture.filename)
   expect((await stat(oldFile)).isFile()).toBe(true)
 
-  const blank = { create: { width: 8, height: 8, channels: 3, background: '#2e7d32' } }
+  const blank = { create: { width: 8, height: 8, channels: 3 as const, background: '#2e7d32' } }
   const changed = await sharp(blank).png().toBuffer()
   const replaceZip = new JSZip()
   replaceZip.file('L1.spec.json', JSON.stringify(spec))
