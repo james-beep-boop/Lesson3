@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import JSZip from 'jszip'
+import sharp from 'sharp'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 
 import { deckArtIds } from '../../src/decks/spec'
@@ -494,4 +495,55 @@ it('downloads all 21 pilot slides in both formats and caches repeated requests',
   const revisedPdf = await download('pdf', 'editor', 'MISS', revised.id)
   expect(revisedPdf.subarray(0, 5).toString()).toBe('%PDF-')
   expect(await download('pptx', 'teacher', 'HIT')).toEqual(pptx)
-}, 60_000)
+
+  // A changed picture under the same art id replaces the old one: one row remains, and the next
+  // download is rendered again with the new picture. This container cannot see the app's upload
+  // volume, so tests/int/deckArtReplace.int.spec.ts checks the files on disk.
+  const artId = spec.hero.art_id
+  const lessonNumber = imported.decks[0]!.lessonNumber
+  const pictureRows = async () =>
+    (
+      await fx.payload.find({
+        collection: 'supporting-files',
+        where: {
+          and: [
+            { lessonPlan: { equals: plan.id } },
+            { lessonNumber: { equals: lessonNumber } },
+            { kind: { equals: 'deck-art' } },
+            { title: { equals: artId } },
+          ],
+        },
+        depth: 0,
+      })
+    ).docs
+  const [oldPicture] = await pictureRows()
+  if (!oldPicture) throw new Error('The deck picture was not stored.')
+
+  const blank = { create: { width: 8, height: 8, channels: 3 as const, background: '#2e7d32' } }
+  const changed = await sharp(blank).png().toBuffer()
+  const replaceZip = new JSZip()
+  replaceZip.file('L1.spec.json', JSON.stringify(spec))
+  for (const id of deckArtIds(spec)) {
+    replaceZip.file(`art/final/${id}.png`, id === artId ? changed : image)
+  }
+  const replaceBytes = await replaceZip.generateAsync({ type: 'arraybuffer' })
+  const replaceFile = new File([replaceBytes], 'pilot.zip')
+  const replaced = await body<ImportResult>(await upload('subjectAdmin', replaceFile, plan.id))
+  expect(replaced.decks).toEqual([{ id, lessonNumber, status: 'already here' }])
+
+  const rows = await pictureRows()
+  expect(rows).toHaveLength(1)
+  expect(rows[0]!.id).not.toBe(oldPicture.id)
+  expect((await wire(`supporting-files/file/${rows[0]!.filename}`, 'teacher')).status).toBe(200)
+  expect((await wire(`supporting-files/file/${oldPicture.filename}`, 'siteAdmin')).status).toBe(404)
+
+  const rerendered = await wire(`${url}?as=pptx&planVersion=${planVersion.id}`, 'teacher')
+  expect(rerendered.status).toBe(200)
+  expect(rerendered.headers.get('x-artifact-cache')).toBe('MISS')
+  const rerenderedZip = await JSZip.loadAsync(Buffer.from(await rerendered.arrayBuffer()))
+  // `file(regex)` returns files only, never the `ppt/media/` directory entry.
+  const media = await Promise.all(
+    rerenderedZip.file(/^ppt\/media\//).map((entry) => entry.async('nodebuffer')),
+  )
+  expect(media.some((bytes) => bytes.equals(changed))).toBe(true)
+}, 90_000)
