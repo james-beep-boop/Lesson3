@@ -55,19 +55,27 @@ function loadVendorBuild(): VendorBuild {
   }
   // Lesson3 stores the links on the slides. The upstream registry references quiz source files
   // that are not part of a Lesson3 import.
-  quiz.plan = (_meta, _lesson, slides) => ({
-    unplaced: [],
-    bySlide: new Map(
-      slides.map((slide, index) => [
-        index,
-        (slide.quiz_links ?? []).map((url, linkIndex) => {
+  quiz.plan = (_meta, _lesson, slides) => {
+    const bySlide = new Map(
+      slides.map((slide, index) => {
+        const links = (slide.quiz_links ?? []).map((url, linkIndex) => {
           const q = /\/question\/(q\d+)(?:[?#]|$)/.exec(url)?.[1]
           const n = q ? Number(q.slice(1)) : linkIndex + 1
-          return { url, n, q: q ?? `q${String(n).padStart(2, '0')}` }
-        }),
-      ]),
-    ),
-  })
+          return { url, n, q: q ?? `q${String(n).padStart(2, '0')}`, seq: 0, total: 0 }
+        })
+        return [index, links.sort((a, b) => a.n - b.n)] as const
+      }),
+    )
+    // Upstream's rule (quizlinks.js plan): seq is the order the teacher meets the icons in the
+    // deck, across slides, not the question id, because a quiz file can list its questions out of
+    // order. The URL keeps the id.
+    const rows = [...bySlide.values()].flat()
+    rows.forEach((link, i) => {
+      link.seq = i + 1
+      link.total = rows.length
+    })
+    return { unplaced: [], bySlide }
+  }
 
   return (requireVendor('./build_deck.js') as { build: VendorBuild }).build
 }
