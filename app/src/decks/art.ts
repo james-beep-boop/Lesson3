@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import type { PayloadRequest } from 'payload'
+import { APIError, type PayloadRequest } from 'payload'
 
 /** Resolve an art id in the supporting-file store for the deck's lesson. */
 export async function findDeckArt(
@@ -26,6 +26,35 @@ export async function findDeckArt(
     req,
   })
   return docs[0] ?? null
+}
+
+/**
+ * After a newer picture (`keepId`) is stored for this key, delete the older rows for it. Going
+ * through the Local API removes their files too. Only the newest row is ever read, so the rest
+ * are dead weight that would otherwise pile up on every changed re-upload.
+ */
+export async function removeReplacedDeckArt(
+  req: PayloadRequest,
+  lessonPlan: number,
+  lessonNumber: number,
+  artId: string,
+  keepId: number,
+) {
+  const result = await req.payload.delete({
+    collection: 'supporting-files',
+    where: {
+      and: [
+        { lessonPlan: { equals: lessonPlan } },
+        { lessonNumber: { equals: lessonNumber } },
+        { kind: { equals: 'deck-art' } },
+        { title: { equals: artId } },
+        { id: { not_equals: keepId } },
+      ],
+    },
+    overrideAccess: true,
+    req,
+  })
+  if (result.errors.length) throw new APIError('Could not remove the previous deck picture.', 500)
 }
 
 export async function readDeckArt(req: PayloadRequest, filename: string): Promise<Buffer | null> {

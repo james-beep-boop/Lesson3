@@ -8,7 +8,7 @@ import {
 } from 'payload'
 
 import { canImportDecks, isSubjectAdminFor, toId } from '../access'
-import { findDeckArt, readDeckArt } from '../decks/art'
+import { findDeckArt, readDeckArt, removeReplacedDeckArt } from '../decks/art'
 import { readDeckUpload } from '../decks/importFiles'
 import { storeDeckSpec } from '../decks/storage'
 import { IngestError } from '../ingest/errors'
@@ -186,13 +186,14 @@ export const uploadDecksEndpoint: Endpoint = {
             ? await readDeckArt(req, previous.filename)
             : null
           if (previousBytes?.equals(art.data)) continue
-          await req.payload.create({
+          const picture = await req.payload.create({
             collection: 'supporting-files',
             data: { lessonPlan, lessonNumber, title: artId, kind: 'deck-art' },
             file: { ...art },
             overrideAccess: true,
             req,
           })
+          await removeReplacedDeckArt(req, lessonPlan, lessonNumber, artId, picture.id)
         }
       }
       if (!isSubjectAdminFor(await refreshCaller(req), subjectGrade)) {
