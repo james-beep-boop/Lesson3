@@ -969,9 +969,9 @@ During beta, uploading a changed spec replaces the deck and all its versions wit
 1.0.0. The upload form explains this above the Upload decks button.
 
 A ZIP can carry PNG, JPEG or WebP pictures named for their `art_id`. Referenced pictures go in
-Supporting files as Deck art for that lesson. The file store keeps previous pictures, and deck art
-lookup uses the most recent matching picture for the lesson. Re-uploading the same picture skips
-a duplicate file.
+Supporting files as Deck art for that lesson. Deck art lookup uses the most recent matching picture
+for the lesson. Re-uploading the same picture skips a duplicate file. After an upload commits, older
+pictures for each of its `art_id`s are deleted with their files, so a rolled-back upload keeps them.
 
 
 ---
