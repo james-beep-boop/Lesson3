@@ -689,6 +689,76 @@ laid out like a release-bundle installation — swap, terminated and refused con
 incoming copy only, every interruption point, startup failure, undo with post-swap work in the undo
 backup, `--discard-previous`: `scripts/test-restore-db-stack.sh`.
 
+### Move a database without restore-db.sh (second site, Postgres major upgrade)
+
+Supporting files and deck pictures are not in the database dump. They live in
+`supporting-files/<storage key>` on the app's file volume, and the key is stored in the database itself
+(table `supporting_files_storage`), so it moves with the data. Background:
+`app/src/lib/supportingFileStorage.ts`.
+
+- **Postgres major upgrade by dump and restore, same server:** nothing extra. The dump brings the key and
+  the file volume is unchanged, so the files are found. (If the app had not started since the update that
+  added keys, the database also records the old folder its files are in, and the app moves that folder at
+  its next start.)
+- **A new server from a backup.** First decide which case this is:
+  - **the same school's replacement server** (its own backup): it keeps the school's installation ID.
+    Restore as below, then start it.
+  - **a different school** seeded from a prepared database: restore as below, then, before anyone uses
+    it, give it its own installation ID and record IDs with the steps in
+    [Prepare a machine for another school](#prepare-a-machine-for-another-school). Otherwise both schools
+    share one installation ID and the same IDs for every person, version, message and post.
+
+  `restore-db.sh --into lesson3 --force-prod` on the new server does the restore below. To do it by hand
+  with plain `pg_restore` instead, on a new installation that holds nothing yet (the steps empty its
+  database), run this from the installation directory with your two paths filled in. It is one script on
+  purpose: the decrypted backup goes only into a private temporary folder (`umask 077`, `mktemp -d`),
+  which is removed however the script ends, as `restore-db.sh` does. It leaves the app stopped. ⚑ Every
+  `docker compose` line reads its input from `/dev/null` or a file: the script itself arrives on standard
+  input, and `docker compose exec` and `run` pass standard input on by default, so without that the first
+  of them would swallow the rest of the script and it would stop there without an error.
+
+  ```bash
+  AGE_KEY=/path/to/lesson3-backup.key BACKUP=/path/to/lesson3-<TS>.dump.age bash -euo pipefail <<'STEPS'
+  umask 077
+  WORK="$(mktemp -d)"
+  trap 'rm -rf "$WORK"' EXIT
+  docker compose stop app </dev/null
+  docker compose exec -T postgres dropdb -U lesson3 --if-exists lesson3 </dev/null
+  docker compose exec -T postgres createdb -U lesson3 lesson3 </dev/null
+  age -d -i "$AGE_KEY" -o "$WORK/backup" "$BACKUP"
+  # A backup with supporting files is a tar holding database.dump and supporting-files.tar;
+  # one without them is the database dump itself.
+  if head -c 13 "$WORK/backup" | grep -q '^database.dump'; then
+    tar -xf "$WORK/backup" -C "$WORK"
+  else
+    mv "$WORK/backup" "$WORK/database.dump"
+  fi
+  docker compose exec -T postgres pg_restore -U lesson3 -d lesson3 --no-owner <"$WORK/database.dump"
+  docker compose run --rm -T migrate </dev/null   # a backup from before storage keys gets its key here
+  KEY="$(docker compose exec -T postgres psql -U lesson3 -d lesson3 -tAc \
+    'SELECT storage_key FROM supporting_files_storage;' </dev/null)"
+  if [ -f "$WORK/supporting-files.tar" ]; then
+    docker compose run --rm --no-deps -T --entrypoint sh app -ec \
+      'dir="${ARTIFACT_CACHE_DIR:-/var/cache/lesson3}/supporting-files/$1"; mkdir -p "$dir"; tar -xf - -C "$dir"' \
+      sh "$KEY" <"$WORK/supporting-files.tar"
+  fi
+  STEPS
+  ```
+
+  If it stops part-way, the temporary folder is still removed; fix the cause and run it again. When it
+  has finished: for the same school, start it with `docker compose up -d`; for a different school, run
+  the installation ID reset first (the link above; the app is already stopped), then start it.
+- **Files missing after a move made with older software** (before 2026-11-29 folders were named by the
+  database's OID, a number, which such a move changes): the files are still on the volume in
+  `supporting-files/<old number>`. Stop the app, rename that folder to `supporting-files/<KEY>` (the
+  query above), and start the app.
+
+⚑ **Never put a hand-made copy beside its original on the same server** (`pg_restore` into a second
+database, `CREATE DATABASE … TEMPLATE lesson3`). It keeps the original's key, so both databases use one
+folder, and deleting a file in either removes it from both. For a copy on the same server use
+`scripts/restore-db.sh --local-file <backup> --into <name>`, which gives the copy its own key and its own
+files. If such a copy already exists, `restore-db.sh` will not delete the shared folder when it drops it.
+
 ⚑ **What this does not establish.** A passing restore shows that this backup, on this server, came
 back and rendered one lesson. It is not evidence that the installation could be rebuilt on another
 machine — that is Phase B's acceptance test (`docs/DESIGN-backup-recovery-2026-10-21.md`), and until it

@@ -11,25 +11,55 @@ import {
   toId,
 } from '@/access'
 import { importSupportingFilesEndpoint } from '@/endpoints/importSupportingFiles'
+import { isPushDatabase } from '@/lib/identity/installationId'
 import { relId } from '@/lib/relId'
 import { SUPPORTING_FILE_KINDS } from '@/lib/supportingFiles'
+import { settleLegacyFolder, storageFromRows } from '@/lib/supportingFileStorage'
 import { poolDb, rowsOf } from '@/lib/txDb'
 import type { User } from '@/payload-types'
 
 const storageRoot = join(process.env.ARTIFACT_CACHE_DIR || '/var/cache/lesson3', 'supporting-files')
 
-// A PostgreSQL database keeps its OID when restore-db.sh renames it. Each staged, live and previous
-// database therefore keeps its own bytes through restore, interruption and undo.
+// The folder is named by the database's storage key, not its OID: why, and what keeps two databases
+// out of one folder, is the ⚑ note in lib/supportingFileStorage.ts. This also does the one-time move of
+// the old `<oid>` folder the migration recorded, here because only the app can reach the file volume.
 export async function setSupportingFileDirectory(payload: Payload) {
-  const [database] = rowsOf(
-    await poolDb(payload).execute(
-      sql`SELECT oid::text FROM pg_database WHERE datname = current_database()`,
-    ),
-  )
-  const oid = database?.oid
   const upload = payload.collections['supporting-files'].config.upload
-  if (upload && typeof oid === 'string') upload.staticDir = join(storageRoot, oid)
-  else throw new Error('Could not resolve the supporting files directory for this database.')
+  if (!upload) throw new Error('Supporting files have no upload configuration.')
+  const db = poolDb(payload)
+  // A migrated database got its key from the migration or restore-db.sh. A missing key there is a
+  // fault for storageFromRows to report, never a reason to invent one and look in an empty folder.
+  // A push database records its OID folder as the migration does, so a dev volume keeps its files.
+  if (isPushDatabase(payload)) {
+    await db.execute(sql`
+      INSERT INTO supporting_files_storage (id, storage_key, legacy_folder)
+        SELECT 1, gen_random_uuid(), oid::text FROM pg_database WHERE datname = current_database()
+        ON CONFLICT DO NOTHING
+    `)
+  }
+  const query = sql`SELECT storage_key::text, legacy_folder FROM supporting_files_storage`
+  const { key, legacyFolder } = storageFromRows(rowsOf(await db.execute(query)))
+  if (legacyFolder !== null) {
+    // Cleared only once the old folder is gone and the rename is on disk, and only if it is still the
+    // one recorded (settleLegacyFolder's ⚑ note).
+    const clearRecord = async () => {
+      await db.execute(sql`
+        UPDATE supporting_files_storage SET legacy_folder = NULL
+          WHERE legacy_folder = ${legacyFolder}
+      `)
+    }
+    const outcome = await settleLegacyFolder(storageRoot, key, legacyFolder, clearRecord)
+    const old = `supporting-files/${legacyFolder}`
+    if (outcome === 'moved') payload.logger.info(`Moved ${old} to ${key}.`)
+    if (outcome === 'both-kept') {
+      payload.logger.warn(
+        `Using supporting-files/${key}. The old folder ${old} also exists and was left ` +
+          'untouched; move any file this database needs into the first, then remove the old ' +
+          'folder. This warning repeats at every start until then.',
+      )
+    }
+  }
+  upload.staticDir = join(storageRoot, key)
 }
 
 const read: Access = async ({ req, isReadingStaticFile }) => {

@@ -232,7 +232,10 @@ if [[ -n "$BACKUP_AGE_RECIPIENT_SCHOOL" ]]; then
 fi
 TMP="$(mktemp -d)"
 # Never invent an identity or infer it from a folder name. A failed read permits no destination write.
-INSTALLATION_ID="$(docker compose exec -T postgres psql -U "$DB_USER" -d "$DB_NAME" -tAc 'SELECT installation_id FROM system_settings LIMIT 1;')" \
+# BACKUP_DB_NAME reaches psql and pg_dump only as PGDATABASE: a database-name argument containing '='
+# or starting with postgres:// is parsed as a connection string, so 'school=one' would fail or connect
+# elsewhere. The folder probe (lib.sh supporting_files_folder) takes the name the same way.
+INSTALLATION_ID="$(docker compose exec -T -e "PGDATABASE=$DB_NAME" postgres psql -X -U "$DB_USER" -tAc 'SELECT installation_id FROM system_settings LIMIT 1;')" \
   || die 'cannot read this installation ID from the database'
 [[ "$INSTALLATION_ID" =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]] \
   || die 'the database has no valid installation ID; not writing backups'
@@ -319,7 +322,7 @@ refresh_temp_limit() {
 refresh_temp_limit
 STAGE=dump
 DUMP="$TMP/database.dump"
-(ulimit -f "$TEMP_LIMIT_KIB" && docker compose exec -T postgres pg_dump -U "$DB_USER" -Fc "$DB_NAME" >"$DUMP") \
+(ulimit -f "$TEMP_LIMIT_KIB" && docker compose exec -T -e "PGDATABASE=$DB_NAME" postgres pg_dump -U "$DB_USER" -Fc >"$DUMP") \
   || die "pg_dump failed — nothing uploaded"
 
 # Select the immutable filenames from the COPY section of this exact dump. A concurrent upload
@@ -343,14 +346,22 @@ docker compose exec -T postgres pg_restore --file=- --data-only --schema=public 
   ' >"$FILE_LIST" || die "could not read supporting filenames from the dump — nothing uploaded"
 
 if [[ -s "$FILE_LIST" ]]; then
-  OID="$(docker compose exec -T postgres psql -U "$DB_USER" -d "$DB_NAME" -tAc \
-    'SELECT oid FROM pg_database WHERE datname = current_database();')" \
+  # The storage key's folder, or the OID's before the migration that adds keys (a premigrate backup).
+  # ⚑ AND THE OLD FOLDER THE MIGRATION RECORDED, WHILE THE APP HAS NOT YET MOVED IT. The migration writes
+  # the key, but only the app moves `<oid>` to `<key>`, on its next start. A deploy stopped between the
+  # two must still pass its premigrate backup, or it could never get as far as starting the app that
+  # finishes the move. This is the app's own rule (adoptLegacyFolder): the key's folder if it exists,
+  # else the recorded old one. Never the current OID: it changes when the database moves.
+  FOUND="$(supporting_files_folder "$DB_USER" "$DB_NAME")" \
     || die "could not locate the supporting files — nothing uploaded"
+  read -r FOLDER LEGACY <<<"$FOUND"
   refresh_temp_limit
   (
     ulimit -f "$TEMP_LIMIT_KIB"
     # Only whitespace-free filenames reach this list. BusyBox tar builds need no -T support.
-    supporting_files_volume "$OID" 'cd "$dir"; set -f; set -- $(cat); exec tar -cf - "$@"'
+    supporting_files_volume "$FOLDER" \
+      'if [ ! -d "$dir" ] && [ "$2" != - ]; then dir="${dir%/*}/$2"; fi; cd "$dir"; set -f; set -- $(cat); exec tar -cf - "$@"' \
+      "$LEGACY"
   ) <"$FILE_LIST" >"$TMP/supporting-files.tar" || die "could not archive supporting files — nothing uploaded"
 fi
 

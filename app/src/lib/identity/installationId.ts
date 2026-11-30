@@ -52,17 +52,22 @@ async function readRequired(req: PayloadRequest): Promise<string> {
 }
 
 /**
+ * Whether this database's schema is built by `push` (dev/test) rather than by migrations: the
+ * adapter's own push condition (`@payloadcms/db-postgres` connect), so a migrated database booted
+ * without NODE_ENV=production still never gets a new identity at boot. (`payload migrate` skips
+ * onInit.)
+ */
+export const isPushDatabase = (payload: Payload): boolean =>
+  process.env.NODE_ENV !== 'production' && (payload.db as { push?: boolean }).push !== false
+
+/**
  * DEV/TEST `push` databases only: give the settings singleton its id at boot. In production the
  * `worldwide_ids` migration creates the row with a NOT NULL id, and this never runs — a missing id
  * there is a fault `requireInstallationId` reports, not something to paper over with a new identity.
  * Boot is single-threaded, so this cannot race a second boot's create.
  */
 export async function ensureInstallationIdForPush(payload: Payload): Promise<void> {
-  // The adapter's own push condition (`@payloadcms/db-postgres` connect), so a migrated database booted
-  // without NODE_ENV=production still never gets a new identity here. (`payload migrate` skips onInit.)
-  const pushed =
-    process.env.NODE_ENV !== 'production' && (payload.db as { push?: boolean }).push !== false
-  if (!pushed) return
+  if (!isPushDatabase(payload)) return
   if (await readInstallationId(payload)) return
   await payload.updateGlobal({ slug: 'system-settings', data: {}, overrideAccess: true })
 }

@@ -25,6 +25,8 @@ trap cleanup EXIT
 ALL_TABLES=$'lesson_bundle_versions\nlesson_plans\nmessages\nsubject_grades\nsubjects\nusers'
 FULL_COUNTS=$'lesson_bundle_versions 9\nlesson_plans 3\nmessages 0\nsubject_grades 4\nsubjects 2\nusers 12'
 INSTALLED=$'20260608_024132_initial\n20260608_145602_lesson_entities\n20260608_224715_bundle_versioning'
+# The storage key the stubbed database gives a database name (the same function is in the stub).
+stub_key() { local n; n="$(printf '%s' "$1" | cksum | cut -d' ' -f1)"; printf '%08x-0000-4000-8000-%012x\n' "$n" "$n"; }
 
 prepare_case() {
   cleanup
@@ -41,10 +43,56 @@ prepare_case() {
   cat >"$SANDBOX/home/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 args="$*"
+arg_db() { while [[ $# -gt 0 && "$1" != PGDATABASE=* ]]; do shift; done; printf '%s' "${1#PGDATABASE=}"; }
+stub_key() { local n; n="$(printf '%s' "$1" | cksum | cut -d' ' -f1)"; printf '%08x-0000-4000-8000-%012x\n' "$n" "$n"; }
 printf '%s\n' "$args" >>"$CALLS"
 [[ "${SLOW:-}" == 1 ]] && sleep 0.3
 case "$args" in
-  *"SELECT oid FROM pg_database"*"_restore_check"*) echo 12345 ;;
+  # The supporting files folder probe (lib.sh; its SQL arrives on stdin). Every database has a key
+  # derived from its name, unless it is in LEGACY_DBS (no key table, until this run creates it anew:
+  # its OID, 12345, names the folder),
+  # SHARED_DBS (all of them one key), UNSAFE_DBS (the key table is a view), TWO_KEY_DBS (two rows),
+  # NO_KEY_DBS (an empty key table), BAD_LEGACY_DBS (an old folder that is not an OID) or UNREADABLE_DB
+  # (the read fails). A key row is COPY text: the key, a tab, and the old folder recorded for the
+  # databases in PENDING_DBS (PENDING_FOLDER) or \N.
+  *"search_path=pg_catalog"*)
+    cat >>"$CALLS"
+    db="$(arg_db "$@")"
+    [[ "$db" != "${UNREADABLE_DB:-}" ]] || { echo "ERROR: canceling statement due to lock timeout" >&2; exit 1; }
+    legacy='\N'
+    [[ " ${PENDING_DBS:-} " != *" $db "* ]] || legacy="$PENDING_FOLDER"
+    [[ " ${BAD_LEGACY_DBS:-} " != *" $db "* ]] || legacy='../x'
+    if [[ " ${UNSAFE_DBS:-} " == *" $db "* ]]; then echo 'unsafe|'
+    elif [[ " ${LEGACY_DBS:-} " == *" $db "* ]] && ! grep -qF "CREATE DATABASE \"$db\"" "$CALLS"; then
+      echo 'oid|12345'
+    elif [[ " ${SHARED_DBS:-} " == *" $db "* ]]; then printf 'key|12345\n%s\t%s\n' "$SHARED_KEY" "$legacy"
+    elif [[ " ${TWO_KEY_DBS:-} " == *" $db "* ]]; then
+      printf 'key|12345\n%s\t%s\n%s\t%s\n' "$(stub_key "$db")" "$legacy" "$(stub_key x)" "$legacy"
+    elif [[ " ${NO_KEY_DBS:-} " == *" $db "* ]]; then echo 'key|12345'
+    else printf 'key|12345\n%s\t%s\n' "$(stub_key "$db")" "$legacy"; fi ;;
+  # Every database: template0 (closed), template1, postgres, DBS and EXTRA_DBS (open unless in
+  # BLOCKED_DBS), then RAW_DB_NAMES (separated by \x1f) as the catalog query lists them: a plain
+  # identifier by name, anything else as `unsupported|`; then RAW_DB_LINES verbatim, a malformed list.
+  # The database dropped last is gone, unless it is in REAPPEARED_DBS (another took its name since).
+  *"ELSE 'unsupported|' END FROM pg_database"*)
+    name="$(sed -n 's/.*DROP DATABASE "\([^"]*\)".*/\1/p' "$CALLS" | tail -n1)"
+    [[ " ${REAPPEARED_DBS:-} " != *" $name "* ]] || name=""
+    set -f
+    echo 'false|template0'
+    for n in template1 postgres $DBS ${EXTRA_DBS:-}; do
+      [[ "$n" != "$name" && "$args" != *"datname <> '$n'"* ]] || continue
+      [[ " ${BLOCKED_DBS:-} " == *" $n "* ]] && echo "false|$n" || echo "true|$n"
+    done
+    if [[ -n "${RAW_DB_NAMES:-}" ]]; then
+      IFS=$'\x1f' read -r -d '' -a raws < <(printf '%s\0' "$RAW_DB_NAMES")
+      for n in "${raws[@]}"; do
+        [[ "$n" =~ ^[A-Za-z_][A-Za-z0-9_]{0,62}$ ]] && echo "true|$n" || echo 'unsupported|'
+      done
+    fi
+    [[ -z "${RAW_DB_LINES:-}" ]] || printf '%s\n' "$RAW_DB_LINES" ;;
+  *"SELECT datallowconn FROM"*)
+    name="${args#*datname = \'}"; name="${name%%\'*}"
+    [[ " ${BLOCKED_DBS:-} " == *" $name "* ]] && echo f || echo t ;;
   *"FROM supporting_files ORDER BY filename"*) echo worksheet.pdf ;;
   *"--entrypoint sh app -ec"*)
     while [[ "$1" != -ec ]]; do shift; done
@@ -136,7 +184,12 @@ run() {
     LIVE_BYTES="${LIVE_BYTES:-1000}" CHECK_FAILS="${CHECK_FAILS:-0}" RESTORE_APP_WAIT_SECONDS=5 \
     LOCK_HELD="${LOCK_HELD:-0}" ARCHIVE_FIXTURE="${ARCHIVE_FIXTURE:-}" \
     ARTIFACT_CACHE_DIR="$SANDBOX/cache" CACHE_DELETE_FAIL="${CACHE_DELETE_FAIL:-0}" \
-    CHECK_CACHE_EMPTY="${CHECK_CACHE_EMPTY:-0}" \
+    CHECK_CACHE_EMPTY="${CHECK_CACHE_EMPTY:-0}" SHARED_KEY="${SHARED_KEY:-}" LEGACY_DBS="${LEGACY_DBS:-}" \
+    BLOCKED_DBS="${BLOCKED_DBS:-}" UNREADABLE_DB="${UNREADABLE_DB:-}" SHARED_DBS="${SHARED_DBS:-}" \
+    UNSAFE_DBS="${UNSAFE_DBS:-}" EXTRA_DBS="${EXTRA_DBS:-}" RAW_DB_LINES="${RAW_DB_LINES:-}" \
+    RAW_DB_NAMES="${RAW_DB_NAMES:-}" TWO_KEY_DBS="${TWO_KEY_DBS:-}" NO_KEY_DBS="${NO_KEY_DBS:-}" \
+    PENDING_DBS="${PENDING_DBS:-}" PENDING_FOLDER="${PENDING_FOLDER:-}" BAD_LEGACY_DBS="${BAD_LEGACY_DBS:-}" \
+    REAPPEARED_DBS="${REAPPEARED_DBS:-}" \
     bash "$RESTORE" "$@" <"$SANDBOX/answer" >"$SANDBOX/output" 2>&1
   EXIT=$?
   OUTPUT="$(cat "$SANDBOX/output")"
@@ -154,7 +207,7 @@ journal() { # state [extra key=value…]
   local f="$SANDBOX/repo/out/ops/restore-journal.json" k v kv
   {
     printf '{\n  "version": "1"'
-    for k in id state backup backupDate backupTime incoming previous undone installed checkPlan checkVersion services undoFrom startedAt updatedAt; do
+    for k in id state backup backupDate backupTime incoming previous undone installed checkPlan checkVersion services undoFrom incomingFolder incomingLegacy previousFolder previousLegacy startedAt updatedAt; do
       case "$k" in
         id) v=20261021T000000Z ;; state) v="$1" ;; incoming) v=lesson3_incoming_20261021T000000Z ;;
         previous) v=lesson3_before_restore_20261021T000000Z ;; services) v=app ;; backupDate) v=2026-10-20 ;;
@@ -215,8 +268,34 @@ tar -cf "$SANDBOX/combined.tar" -C "$SANDBOX/archive" database.dump supporting-f
 ARCHIVE_FIXTURE="$SANDBOX/combined.tar" \
   run_case "$ALL_TABLES"$'\nsupporting_files' "$FULL_COUNTS"$'\nsupporting_files 1'
 check "the backup with a supporting file passes" passed
-check "the drill restores the supporting file bytes" \
-  cmp -s "$SANDBOX/archive/worksheet.pdf" "$SANDBOX/cache/supporting-files/12345/worksheet.pdf"
+check "the drill restores the supporting file bytes into the copy's own key folder" \
+  cmp -s "$SANDBOX/archive/worksheet.pdf" "$SANDBOX/cache/supporting-files/$(stub_key lesson3_restore_check)/worksheet.pdf"
+check "the drill gives the copy a fresh storage key, not the one in the dump" \
+  called 'DELETE FROM supporting_files_storage;
+INSERT INTO supporting_files_storage (id, storage_key) VALUES (1, gen_random_uuid());'
+check "a drill takes the restore lock" called 'flock -n 9'
+
+# Re-running a drill removes the old copy's files, and only those.
+prepare_case
+FILES="$SANDBOX/cache/supporting-files"
+mkdir -p "$FILES/$(stub_key lesson3_restore_check)" "$FILES/$(stub_key lesson3)"
+printf 'old copy' >"$FILES/$(stub_key lesson3_restore_check)/old.pdf"
+printf 'live' >"$FILES/$(stub_key lesson3)/live.pdf"
+DBS="lesson3 lesson3_restore_check" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "a repeated drill passes" passed
+check "a repeated drill removes the old copy's files" test ! -e "$FILES/$(stub_key lesson3_restore_check)"
+check "a repeated drill leaves the live files alone" test -f "$FILES/$(stub_key lesson3)/live.pdf"
+
+# A hand-made copy that kept the live key: dropping it must not delete the live files.
+prepare_case
+SHARED=11111111-2222-4333-8444-555555555555
+mkdir -p "$SANDBOX/cache/supporting-files/$SHARED"
+printf 'live' >"$SANDBOX/cache/supporting-files/$SHARED/live.pdf"
+SHARED_KEY="$SHARED" SHARED_DBS="lesson3 lesson3_restore_check" DBS="lesson3 lesson3_restore_check" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "a drill over a copy sharing the live key passes" passed
+check "a drill over a copy sharing the live key still drops the copy" called 'DROP DATABASE "lesson3_restore_check"'
+check "a shared folder is kept" test -f "$SANDBOX/cache/supporting-files/$SHARED/live.pdf"
+check "a kept shared folder is explained" has "uses the same folder"
 
 prepare_case
 run_case "$ALL_TABLES"$'\nsupporting_files' "$FULL_COUNTS"$'\nsupporting_files 1'
@@ -300,6 +379,15 @@ check "a wrong date is not a confirmation" has 'not confirmed'
 check "declining never blocks live connections" not_called 'ALLOW_CONNECTIONS false'
 check "declining never renames" not_called 'RENAME TO'
 check "declining closes the journal" no_journal
+HISTORY="$(cat "$SANDBOX"/repo/out/ops/restore-history/restore-*.json 2>/dev/null)"
+check "the journal recorded the live database's folder, for when it is the fenced previous one" \
+  grep -q "\"previousFolder\": \"$(stub_key lesson3)\"" <<<"$HISTORY"
+check "the journal recorded the incoming copy's own folder" \
+  grep -qE '"incomingFolder": "[0-9a-f]{8}-' <<<"$HISTORY"
+check "the journal recorded that the live database has no unmoved old folder" \
+  grep -q '"previousLegacy": "-"' <<<"$HISTORY"
+check "the journal recorded that the incoming copy has no old folder" \
+  grep -q '"incomingLegacy": "-"' <<<"$HISTORY"
 
 prepare_case
 journal provisional
@@ -358,6 +446,231 @@ check "--discard-previous needs the name typed" not_called 'DROP DATABASE'
 DBS="lesson3 lesson3_before_restore_20261021T000000Z" run "lesson3_before_restore_20261021T000000Z" --discard-previous
 check "--discard-previous drops the previous database" called 'DROP DATABASE "lesson3_before_restore_20261021T000000Z"'
 check "--discard-previous closes the journal" no_journal
+
+# The previous database refuses connections, and it is never reopened to be read: a run killed while it
+# was open would leave it open with nothing to close it. The journal recorded its folder instead.
+PREV=lesson3_before_restore_20261021T000000Z
+discard_case() { # folder-of-previous, then journal key=value…
+  prepare_case
+  journal accepted "${@:2}"
+  FILES="$SANDBOX/cache/supporting-files"
+  mkdir -p "$FILES/$1" "$FILES/$(stub_key lesson3)"
+  printf 'previous' >"$FILES/$1/old.pdf"
+  printf 'live' >"$FILES/$(stub_key lesson3)/live.pdf"
+}
+discard_case "$(stub_key "$PREV")" "previousFolder=$(stub_key "$PREV")" previousLegacy=-
+BLOCKED_DBS="$PREV" DBS="lesson3 $PREV" run "$PREV" --discard-previous
+check "a fenced previous database is never reopened" not_called 'ALLOW_CONNECTIONS true'
+check "a fenced previous database is never probed" not_called "PGDATABASE=$PREV"
+check "--discard-previous removes the previous database's files (from the journal)" test ! -e "$FILES/$(stub_key "$PREV")"
+check "--discard-previous keeps the live files" test -f "$FILES/$(stub_key lesson3)/live.pdf"
+
+discard_case "$(stub_key "$PREV")"
+BLOCKED_DBS="$PREV" DBS="lesson3 $PREV" run "$PREV" --discard-previous
+check "a journal without the folder (older software) is not guessed at" not_called 'ALLOW_CONNECTIONS true'
+check "a journal without the folder still drops the database" called "DROP DATABASE \"$PREV\""
+check "a journal without the folder keeps the files" test -f "$FILES/$(stub_key "$PREV")/old.pdf"
+check "a journal without the folder is explained" has 'its supporting files folder could not be read'
+
+discard_case 12345
+LEGACY_DBS="$PREV" DBS="lesson3 $PREV" run "$PREV" --discard-previous
+check "a previous database from before storage keys loses its OID folder" test ! -e "$FILES/12345"
+check "a previous database from before storage keys leaves the live files" test -f "$FILES/$(stub_key lesson3)/live.pdf"
+# Another database whose recorded old folder (not yet moved by the app) is that same OID folder.
+discard_case 12345
+LEGACY_DBS="$PREV" PENDING_DBS=lesson3 PENDING_FOLDER=12345 DBS="lesson3 $PREV" run "$PREV" --discard-previous
+check "an OID folder another database has yet to move is kept" test -f "$FILES/12345/old.pdf"
+check "and the drop says which database still needs it" has "'lesson3' uses the same folder"
+
+discard_case "$(stub_key "$PREV")"
+UNREADABLE_DB=lesson3 DBS="lesson3 $PREV" run "$PREV" --discard-previous
+check "an unreadable other database does not block the discard" called "DROP DATABASE \"$PREV\""
+check "an unreadable other database keeps the files" test -f "$FILES/$(stub_key "$PREV")/old.pdf"
+check "an unreadable other database is explained" has "the folder of 'lesson3' could not be read"
+check "an unreadable other database still closes the journal" no_journal
+
+discard_case "$(stub_key "$PREV")"
+UNREADABLE_DB="$PREV" DBS="lesson3 $PREV" run "$PREV" --discard-previous
+check "an unreadable previous database is still dropped" called "DROP DATABASE \"$PREV\""
+check "an unreadable previous database keeps every folder" test -f "$FILES/$(stub_key "$PREV")/old.pdf"
+check "an unreadable previous database is explained" has 'its supporting files folder could not be read'
+
+# ─── Repeating a drill: which other databases can stop its old copy's files being removed ───────────
+COPY=lesson3_restore_check
+drill_case() { # then run_case with the caller's fixtures
+  prepare_case
+  FILES="$SANDBOX/cache/supporting-files"
+  mkdir -p "$FILES/$(stub_key $COPY)"
+  printf 'old copy' >"$FILES/$(stub_key $COPY)/old.pdf"
+}
+drill_case
+DBS="lesson3 $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "template0 is never probed (PostgreSQL keeps it closed)" not_called 'PGDATABASE=template0'
+check "template1 is checked like any database" called 'PGDATABASE=template1'
+
+# A previous database kept for undo, fenced, with the same key as the old copy (both hand-made from one).
+drill_case
+journal accepted "previousFolder=$(stub_key $COPY)" previousLegacy=-
+BLOCKED_DBS="$PREV" DBS="lesson3 $PREV $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "a drill beside a fenced previous database passes" passed
+check "a drill never reopens a fenced database" not_called 'ALLOW_CONNECTIONS true'
+check "a folder the fenced previous database uses is kept" test -f "$FILES/$(stub_key $COPY)/old.pdf"
+check "and the drill says which database uses it" has "'$PREV' uses the same folder"
+
+# ⚑ A fenced database's unmoved old `<oid>` folder counts too (review 2026-11-29). After a cluster move
+# the previous database can still record its former OID folder while another database here now has that
+# OID, so dropping the other must keep the folder. The journal records it; without it, it is unknown.
+oid_drill_case() { drill_case; mkdir -p "$FILES/12345"; printf 'fenced needs this' >"$FILES/12345/old.pdf"; }
+oid_drill_case
+journal accepted "previousFolder=$(stub_key $PREV)" previousLegacy=12345
+LEGACY_DBS=$COPY BLOCKED_DBS="$PREV" DBS="lesson3 $PREV $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "fenced previous, unmoved OID folder: the drill passes" passed
+check "fenced previous, unmoved OID folder: it is kept" test -f "$FILES/12345/old.pdf"
+check "fenced previous, unmoved OID folder: explained" has "'$PREV' uses the same folder"
+check "fenced previous, unmoved OID folder: never reopened" not_called 'ALLOW_CONNECTIONS true'
+oid_drill_case
+journal provisional undone=lesson3_undone_x "incomingFolder=$(stub_key x)" incomingLegacy=12345
+LEGACY_DBS=$COPY BLOCKED_DBS=lesson3_undone_x DBS="lesson3 lesson3_undone_x $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "fenced undone, unmoved OID folder: it is kept" test -f "$FILES/12345/old.pdf"
+check "fenced undone, unmoved OID folder: explained" has "'lesson3_undone_x' uses the same folder"
+for missing in "" previousLegacy= previousLegacy=../x previousLegacy=12a; do
+  oid_drill_case
+  journal accepted "previousFolder=$(stub_key $PREV)" $missing
+  LEGACY_DBS=$COPY BLOCKED_DBS="$PREV" DBS="lesson3 $PREV $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+  check "fenced previous, old folder [${missing:-absent}]: the drill passes" passed
+  check "fenced previous, old folder [${missing:-absent}]: the OID folder is kept" test -f "$FILES/12345/old.pdf"
+  check "fenced previous, old folder [${missing:-absent}]: explained" has "the folder of '$PREV' could not be read"
+done
+# The same journal with no old folder recorded lets the OID folder go: nothing else names it.
+oid_drill_case
+journal accepted "previousFolder=$(stub_key $PREV)" previousLegacy=-
+LEGACY_DBS=$COPY BLOCKED_DBS="$PREV" DBS="lesson3 $PREV $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "fenced previous with no old folder: the dropped copy's OID folder is removed" test ! -e "$FILES/12345"
+
+drill_case
+BLOCKED_DBS=closed_db EXTRA_DBS=closed_db DBS="lesson3 $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "a fenced database the journal does not know is not reopened" not_called 'ALLOW_CONNECTIONS true'
+check "so its folder is unknown, and the old copy's files are kept" test -f "$FILES/$(stub_key $COPY)/old.pdf"
+check "a fenced unknown database is explained" has "the folder of 'closed_db' could not be read"
+
+# A custom template cloned from the copy keeps its key, and so will every database made from it.
+drill_case
+SHARED_KEY="$(stub_key $COPY)" SHARED_DBS="tpl_copy $COPY" EXTRA_DBS=tpl_copy DBS="lesson3 $COPY" \
+  run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "a template sharing the copy's key keeps its files" test -f "$FILES/$(stub_key $COPY)/old.pdf"
+check "a template sharing the key is named" has "'tpl_copy' uses the same folder"
+check "the shared-folder check lists templates too" not_called 'datistemplate'
+
+# Names that are not plain identifiers never reach SQL or a connection string; the files are kept.
+for raw in "true|x'; DROP DATABASE lesson3; --" 'true|host=evil dbname=lesson3' 'true|two words' \
+  'second line of a name with a newline' 'false|we"ird'; do
+  drill_case
+  RAW_DB_LINES="$raw" DBS="lesson3 $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+  check "odd name [$raw]: the drill passes" passed
+  check "odd name [$raw]: never probed" not_called "PGDATABASE=${raw#*|}"
+  check "odd name [$raw]: never in SQL" not_called "DROP DATABASE lesson3;"
+  check "odd name [$raw]: the old copy's files are kept" test -f "$FILES/$(stub_key $COPY)/old.pdf"
+  check "odd name [$raw]: explained" has 'not a plain identifier'
+done
+
+# The catalog query itself refuses names that are not plain identifiers, so a name is never split
+# across lines (review 2026-11-29: a clone named "<existing name><newline>" sharing the folder).
+check "the catalog query lists only plain names" called "THEN datallowconn || '|' || datname ELSE 'unsupported|' END"
+check "with the same pattern the script checks" called "WHEN datname ~ '^[A-Za-z_][A-Za-z0-9_]{0,62}\$'"
+for raw in "$COPY"$'\n' 'lesson3'$'\n''lesson3' "lesson3"$'\r' 'lesson3|x' 'lesson3-school' 'naïve' \
+  "$(printf 'a%.0s' {1..64})" ' lesson3'; do
+  drill_case
+  SHARED_KEY="$(stub_key $COPY)" SHARED_DBS="$COPY" RAW_DB_NAMES="$raw" DBS="lesson3 $COPY" \
+    run_case "$ALL_TABLES" "$FULL_COUNTS"
+  shown="$(printf '%q' "$raw")"
+  check "unsupported name [$shown]: the drill passes" passed
+  check "unsupported name [$shown]: never probed" not_called "PGDATABASE=$raw postgres"
+  check "unsupported name [$shown]: the old copy's files are kept" test -f "$FILES/$(stub_key $COPY)/old.pdf"
+  check "unsupported name [$shown]: explained" has 'not a plain identifier'
+done
+drill_case
+RAW_DB_NAMES="plain_other" DBS="lesson3 $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "a plain extra name is probed" called 'PGDATABASE=plain_other'
+check "and, not sharing, the old copy's files are removed" test ! -e "$FILES/$(stub_key $COPY)"
+
+# The key is never SELECTed from somebody's table: the planner would evaluate their expression and
+# partial indexes as us. It is COPYed out, a bare heap scan, after the table is checked to be plain heap.
+drill_case
+DBS="lesson3 $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "the probe reads the key with COPY" called 'COPY public.supporting_files_storage (storage_key, legacy_folder) TO STDOUT;'
+check "the probe requires the built-in text type for the old folder" called "l.atttypid = 'text'::regtype"
+check "the probe never SELECTs from the key table" not_called 'FROM public.supporting_files_storage'
+check "the probe requires a heap table" called "c.relam = (SELECT oid FROM pg_am WHERE amname = 'heap')"
+check "the probe passes the name as a literal (PGDATABASE)" called 'PGDATABASE=lesson3 postgres psql -X -q'
+check "and never as -d, which psql would parse as a connection string" \
+  bash -c '! grep -q -- "psql -X -q .* -d " <<<"$1"' _ "$CALLED"
+
+# A key table with two keys, or none, names no folder: the files are kept.
+drill_case
+TWO_KEY_DBS=lesson3 DBS="lesson3 $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "two keys in another database: the drill passes" passed
+check "two keys in another database: the files are kept" test -f "$FILES/$(stub_key $COPY)/old.pdf"
+check "two keys in another database: explained" has "database 'lesson3' has more than one storage key"
+drill_case
+NO_KEY_DBS=lesson3 DBS="lesson3 $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "an empty key table in another database: the files are kept" test -f "$FILES/$(stub_key $COPY)/old.pdf"
+check "an empty key table in another database: explained" has "database 'lesson3' has no valid supporting files storage key"
+
+# An old folder that is not an OID names no folder anybody can vouch for: the files are kept.
+drill_case
+BAD_LEGACY_DBS=lesson3 DBS="lesson3 $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "an invalid old folder in another database: the files are kept" test -f "$FILES/$(stub_key $COPY)/old.pdf"
+check "an invalid old folder in another database: explained" has "database 'lesson3' records an invalid old supporting files folder"
+
+# Only the key's folder of a dropped database is removed; an old folder its app had not moved yet stays.
+drill_case
+mkdir -p "$FILES/12345"; printf 'not moved yet' >"$FILES/12345/old.pdf"
+PENDING_DBS=$COPY PENDING_FOLDER=12345 DBS="lesson3 $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "a dropped copy with an unmoved old folder: the drill passes" passed
+check "a dropped copy with an unmoved old folder: its key's folder is removed" test ! -e "$FILES/$(stub_key $COPY)"
+check "a dropped copy with an unmoved old folder: the old folder is left" test -f "$FILES/12345/old.pdf"
+
+# ⚑ Drop first, then check (review 2026-11-29): the copy's folder is read before the drop, but the other
+# databases are listed only after it, so a clone made from the copy before the drop is in the list.
+first_call() { grep -nF -- "$1" <<<"$CALLED" | head -n1 | cut -d: -f1; }
+called_before() { local a b; a="$(first_call "$1")"; b="$(first_call "$2")"; [[ -n "$a" && -n "$b" && "$a" -lt "$b" ]]; }
+drill_case
+DBS="lesson3 $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "the copy's own folder is read before it is dropped" called_before "PGDATABASE=$COPY postgres" "DROP DATABASE \"$COPY\""
+check "the other databases are listed only after the drop" called_before "DROP DATABASE \"$COPY\"" "ELSE 'unsupported|' END FROM pg_database"
+check "and no name is left out of that list" called "ELSE 'unsupported|' END FROM pg_database;"
+check "and probed only after the drop" called_before "DROP DATABASE \"$COPY\"" "PGDATABASE=lesson3 postgres"
+# A copy sharing the key that was renamed to the dropped name after the drop is checked too (review
+# 2026-11-29): the list leaves no name out, the dropped one's included.
+drill_case
+REAPPEARED_DBS=$COPY DBS="lesson3 $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "a database that took the dropped name: the drill passes" passed
+check "a database that took the dropped name is probed after the drop" \
+  bash -c 'sed -n "/DROP DATABASE \"$2\"/,/CREATE DATABASE/p" <<<"$1" | grep -q "PGDATABASE=$2 postgres"' _ "$CALLED" "$COPY"
+check "a database that took the dropped name keeps the shared folder" test -f "$FILES/$(stub_key $COPY)/old.pdf"
+check "a database that took the dropped name is named" has "'$COPY' uses the same folder"
+# A clone created from the copy (it shares the key) is caught because it is listed after the drop.
+drill_case
+SHARED_KEY="$(stub_key $COPY)" SHARED_DBS="clone_of_copy $COPY" EXTRA_DBS=clone_of_copy DBS="lesson3 $COPY" \
+  run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "a clone of the copy keeps its files" test -f "$FILES/$(stub_key $COPY)/old.pdf"
+check "a clone of the copy is named" has "'clone_of_copy' uses the same folder"
+
+# ⚑ The probe never waits forever on somebody's lock (review 2026-11-29): it holds the restore lock.
+check "the probe bounds its lock wait" called "lock_timeout=10s"
+check "the probe bounds each statement" called "statement_timeout=30s"
+check "the probe bounds the connection" called "PGCONNECT_TIMEOUT=15"
+drill_case
+UNREADABLE_DB=lesson3 DBS="lesson3 $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "a probe that timed out on another database: the drill passes" passed
+check "a probe that timed out on another database: the files are kept" test -f "$FILES/$(stub_key $COPY)/old.pdf"
+check "a probe that timed out on another database: explained" has "the folder of 'lesson3' could not be read"
+
+# A key table that is a view (or has row security) in somebody's database is never read through.
+drill_case
+UNSAFE_DBS=lesson3 DBS="lesson3 $COPY" run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "an unsafe key table is not trusted: the files are kept" test -f "$FILES/$(stub_key $COPY)/old.pdf"
+check "an unsafe key table is explained" has "the folder of 'lesson3' could not be read"
 
 prepare_case
 run "" --undo

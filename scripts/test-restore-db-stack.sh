@@ -34,8 +34,12 @@ die() { echo "test-restore-db-stack: ERROR: $*" >&2; exit 1; }
 
 docker image inspect "$APP_IMAGE" >/dev/null 2>&1 || die "image $APP_IMAGE not found (see USAGE)"
 docker image inspect "$MIGRATE_IMAGE" >/dev/null 2>&1 || die "image $MIGRATE_IMAGE not found (see USAGE)"
-[[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=$PROJECT")" ]] \
-  || die "containers already exist under project $PROJECT; remove them first (docker compose -p $PROJECT down -v)"
+# A second installation (its own Postgres cluster and file volume) stands in for a second school site.
+PROJECT2="$PROJECT-site2"
+for p in "$PROJECT" "$PROJECT2"; do
+  [[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=$p")" ]] \
+    || die "containers already exist under project $p; remove them first (docker compose -p $p down -v)"
+done
 docker build -q -t "$TOOLS_IMAGE" -f "$ROOT/scripts/lib/restore-probe-tools.Dockerfile" "$ROOT/scripts/lib" >/dev/null \
   || die "could not build the tools image"
 
@@ -44,6 +48,8 @@ SANDBOX="$(cd "$(mktemp -d)" && pwd -P)"
 teardown() {
   docker rm -f "$PROJECT-setup-tools" >/dev/null 2>&1 || true
   T docker compose down -v --remove-orphans >/dev/null 2>&1 || true
+  docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TOOLS_IMAGE" \
+    docker compose -p "$PROJECT2" down -v --remove-orphans >/dev/null 2>&1 || true
   # Files written by containers may belong to other users; remove them from inside one.
   docker run --rm -v "$SANDBOX:$SANDBOX" "$TOOLS_IMAGE" rm -rf "$SANDBOX" >/dev/null 2>&1 || true
   rm -rf "$SANDBOX" 2>/dev/null || true
@@ -165,17 +171,79 @@ seed "Probe plan A" || die "seeding plan A failed"
 dc up -d app >/dev/null 2>&1 || die "app did not start"
 
 # ─── Backups to restore from ─────────────────────────────────────────────────────────────────────────
+# A database's supporting files are in supporting-files/<its storage key> (scripts/lib.sh).
+STORAGE_KEY_SQL='SELECT storage_key FROM supporting_files_storage;'
+supporting_key() { # database — read even while it refuses connections, as a previous one does
+  if [[ "$(sql postgres "SELECT datallowconn FROM pg_database WHERE datname = '$1';")" == t ]]; then
+    sql "$1" "$STORAGE_KEY_SQL"
+  else
+    count_blocked "$1" "$STORAGE_KEY_SQL"
+  fi
+}
 supporting_oid() { sql postgres "SELECT oid FROM pg_database WHERE datname = '$1';"; }
-supporting_bytes() {
+in_files() { # shell command, args… — run in the supporting-files directory of the app's volume
+  # (A new volume has no supporting-files directory until the first upload or restore makes one.)
   dc run --rm --no-deps -T --entrypoint sh app -ec \
-    'cat "$ARTIFACT_CACHE_DIR/supporting-files/$1/probe.pdf"' sh "$(supporting_oid "$1")"
+    'mkdir -p "$ARTIFACT_CACHE_DIR/supporting-files"; cd "$ARTIFACT_CACHE_DIR/supporting-files"; '"$1" sh "${@:2}"
+}
+supporting_bytes() { in_files 'cat "$1/probe.pdf"' "$(supporting_key "$1")"; }
+# Answers once the app has booted Payload (the API route does; its onInit moves an old folder).
+app_booted() { # [compose runner, default dc]
+  local waited=0 compose="${1:-dc}"
+  until "$compose" exec -T app node -e \
+    "fetch('http://localhost:3000/api/users/me').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))" \
+    >/dev/null 2>&1; do
+    (( waited < 240 )) || return 1
+    sleep 5; waited=$((waited + 5))
+  done
+}
+# An authenticated download through the app's own route, as a signed-in user's browser makes it.
+download() { # compose-runner filename — prints the file, or fails with the status
+  "$1" exec -T app node -e '
+const base = "http://localhost:3000/api"
+fetch(base + "/users/login", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ email: "probe-admin@restore.test", password: "probe-only-1234" }),
+})
+  .then((r) => (r.ok ? r.json() : Promise.reject(new Error("login " + r.status))))
+  .then(({ token }) =>
+    fetch(base + "/supporting-files/file/" + process.argv[1], { headers: { Authorization: "JWT " + token } }))
+  .then((r) => (r.ok ? r.text() : Promise.reject(new Error("download " + r.status))))
+  .then((body) => process.stdout.write(body))
+  .catch((e) => { console.error(e.message); process.exit(1) })' "$2" 2>&1
 }
 # Give the database a supporting file and put its bytes in the same directory the app uses.
 sql lesson3 "INSERT INTO supporting_files (title, lesson_plan_id, kind, filename, filesize)
 SELECT 'Probe file', id, 'quick-check', 'probe.pdf', 14 FROM lesson_plans;" >/dev/null
-dc run --rm --no-deps -T --entrypoint sh app -ec \
-  'dir="$ARTIFACT_CACHE_DIR/supporting-files/$1"; mkdir -p "$dir"; printf "%s" "supporting PDF" >"$dir/probe.pdf"' \
-  sh "$(supporting_oid lesson3)" >/dev/null || die "supporting file seed failed"
+in_files 'mkdir -p "$1"; printf "%s" "supporting PDF" >"$1/probe.pdf"' "$(supporting_key lesson3)" >/dev/null \
+  || die "supporting file seed failed"
+
+say "one-time move of a supporting files folder named by the OID (the layout before storage keys)"
+LIVE_KEY="$(supporting_key lesson3)"; LIVE_OID="$(supporting_oid lesson3)"
+dc stop app >/dev/null 2>&1
+in_files 'mv "$1" "$2"' "$LIVE_KEY" "$LIVE_OID" >/dev/null || die "could not lay out the old folder"
+# What the migration records on a database from before storage keys: the folder its files are in.
+sql lesson3 "UPDATE supporting_files_storage SET legacy_folder = '$LIVE_OID';" >/dev/null \
+  || die "could not record the old folder"
+# This is also where a deploy stops if it is interrupted after `migrate` wrote the key and before the app
+# moved the folder. Its retry must pass the premigrate backup, which needs the files from the OID folder.
+T bash scripts/backup-db.sh --label premigrate-transition >/dev/null 2>&1; EXIT=$?
+check "a backup between migrate and the app's move succeeds" ok_exit
+T chown -R "$(id -u):$(id -g)" "$SANDBOX/backups"
+TRANSITION="$(ls "$SANDBOX/backups/premigrate/" 2>/dev/null | grep premigrate-transition | head -n1)"
+check "and it holds the file from the OID folder" eq "$(T sh -c \
+  'age -d -i keys/identity "$1" | tar -xOf - supporting-files.tar | tar -xOf - probe.pdf' \
+  sh "$SANDBOX/backups/premigrate/$TRANSITION")" "supporting PDF"
+dc up -d app >/dev/null 2>&1 || die "app did not restart"
+check "the app boots on the old layout" app_booted
+check "the app moved the OID folder to the storage key's" eq "$(supporting_bytes lesson3)" "supporting PDF"
+check "no OID folder is left" in_files 'test ! -e "$1"' "$LIVE_OID"
+check "and the record of the old folder is cleared" \
+  eq "$(sql lesson3 'SELECT legacy_folder IS NULL FROM supporting_files_storage;')" t
+dc restart app >/dev/null 2>&1
+check "the app boots again after the move" app_booted
+check "a second start leaves the moved files in place" eq "$(supporting_bytes lesson3)" "supporting PDF"
 
 say "backups: current schema (plan A only), older schema, newer schema"
 T bash scripts/backup-db.sh >/dev/null 2>&1 || die "backup-db.sh failed"
@@ -199,6 +267,140 @@ restore "" --local-file "$SANDBOX/backups/daily/$B1" --into probe_remote_check
 check "remote copy restores through the real drill" has "RESTORE DRILL PASSED"
 check "remote restore holds plan A" eq "$(sql probe_remote_check 'SELECT count(*) FROM lesson_plans;')" 1
 sql postgres 'DROP DATABASE probe_remote_check;' >/dev/null
+
+say "second site: a plain pg_restore carries the storage key; a drill over such a copy keeps the live files"
+sql postgres "CREATE DATABASE probe_second_site;" >/dev/null
+T sh -c 'age -d -i keys/identity "$1" | tar -xOf - database.dump' sh "$SANDBOX/backups/daily/$B1" |
+  dc exec -T postgres pg_restore -U lesson3 -d probe_second_site --no-owner >/dev/null 2>&1
+check "a plain pg_restore carries the storage key with the data" eq "$(supporting_key probe_second_site)" "$LIVE_KEY"
+check "and the copy has a different OID, which named the old folder" \
+  test "$(supporting_oid probe_second_site)" != "$(supporting_oid lesson3)"
+restore "" --local-file "$SANDBOX/backups/daily/$B1" --into probe_second_site
+check "a drill over a copy sharing the live key passes" has "RESTORE DRILL PASSED"
+check "it says why it kept the shared folder" has "uses the same folder"
+check "the live files survive dropping the copy" eq "$(supporting_bytes lesson3)" "supporting PDF"
+check "the drill gave its copy its own key" test "$(supporting_key probe_second_site)" != "$LIVE_KEY"
+check "the drill copy has its own files" eq "$(supporting_bytes probe_second_site)" "supporting PDF"
+sql postgres 'DROP DATABASE probe_second_site;' >/dev/null
+
+say "the shared-folder scan runs no owner code, and lists only plain database names"
+# A database owned by somebody else, whose key table is plain but has a partial index calling their
+# function. Planning a SELECT on the table would evaluate it (with the restore account's rights); the
+# scan reads the key with COPY, which plans nothing (scripts/lib.sh).
+sql postgres "CREATE ROLE probe_owner LOGIN NOSUPERUSER;" >/dev/null
+sql postgres "CREATE DATABASE probe_owned OWNER probe_owner;" >/dev/null
+dc exec -T postgres psql -U probe_owner -d probe_owned -v ON_ERROR_STOP=1 -q >/dev/null 2>&1 <<'SQL' \
+  || die "could not set up the owner-code database"
+CREATE FUNCTION public.owner_code() RETURNS boolean LANGUAGE plpgsql IMMUTABLE AS $$
+BEGIN RAISE WARNING 'lesson3-owner-code-ran as %', current_user; RETURN true; END $$;
+CREATE TABLE public.supporting_files_storage (id integer PRIMARY KEY, storage_key uuid NOT NULL, legacy_folder text);
+INSERT INTO public.supporting_files_storage VALUES (1, gen_random_uuid(), NULL);
+CREATE INDEX owner_code_idx ON public.supporting_files_storage (id) WHERE public.owner_code();
+SQL
+restore "" --local-file "$SANDBOX/backups/daily/$B1" --into probe_owner_check
+OLD_COPY_KEY="$(supporting_key probe_owner_check)"
+restore "" --local-file "$SANDBOX/backups/daily/$B1" --into probe_owner_check
+check "owner code: a repeated drill beside it passes" has "RESTORE DRILL PASSED"
+check "owner code: the scan never ran it" bash -c '[[ "$1" != *lesson3-owner-code-ran* ]]' _ "$OUTPUT"
+check "owner code: its key was read, not refused" bash -c '[[ "$1" != *probe_owned* ]]' _ "$OUTPUT"
+check "owner code: the old copy's files were removed" in_files 'test ! -e "$1"' "$OLD_COPY_KEY"
+# A clone keeping the copy's key, named the copy's name plus a newline: a line-based list would check
+# the copy (about to be dropped) instead and delete the folder the clone still uses.
+COPY_KEY="$(supporting_key probe_owner_check)"
+sql postgres "CREATE DATABASE \"probe_owner_check
+\" TEMPLATE probe_owner_check;" >/dev/null
+restore "" --local-file "$SANDBOX/backups/daily/$B1" --into probe_owner_check
+check "odd name: a drill beside a newline-named clone passes" has "RESTORE DRILL PASSED"
+check "odd name: it says why it kept the folder" has "not a plain identifier"
+check "odd name: the clone's files survive" eq "$(in_files 'cat "$1/probe.pdf"' "$COPY_KEY")" "supporting PDF"
+sql postgres "DROP DATABASE \"probe_owner_check
+\";" >/dev/null
+in_files 'rm -rf -- "$1"' "$COPY_KEY" >/dev/null
+sql postgres 'DROP DATABASE probe_owner_check;' >/dev/null
+sql postgres 'DROP DATABASE probe_owned;' >/dev/null
+sql postgres 'DROP ROLE probe_owner;' >/dev/null
+
+say "the shared-folder scan gives up on somebody's lock instead of waiting, and keeps the files"
+# An open transaction in another database holds its key table. The scan runs while restore-db.sh holds
+# the restore lock, so waiting for it would block every restore command, --resume included.
+sql postgres "CREATE DATABASE probe_locked;" >/dev/null
+sql probe_locked "CREATE TABLE supporting_files_storage (id integer PRIMARY KEY, storage_key uuid NOT NULL,
+  legacy_folder text); INSERT INTO supporting_files_storage VALUES (1, gen_random_uuid(), NULL);" >/dev/null
+restore "" --local-file "$SANDBOX/backups/daily/$B1" --into probe_lock_check
+LOCKED_COPY_KEY="$(supporting_key probe_lock_check)"
+dc exec -T postgres psql -U lesson3 -d probe_locked -c "BEGIN; LOCK TABLE supporting_files_storage IN
+  ACCESS EXCLUSIVE MODE; SELECT pg_sleep(600); COMMIT;" </dev/null >/dev/null 2>&1 &
+LOCKER=$!
+sleep 3
+restore "" --local-file "$SANDBOX/backups/daily/$B1" --into probe_lock_check
+check "locked: a repeated drill beside a locked key table passes" has "RESTORE DRILL PASSED"
+check "locked: the probe gave up on the lock" has "lock timeout"
+check "locked: the old copy's files are kept" in_files 'test -f "$1/probe.pdf"' "$LOCKED_COPY_KEY"
+check "locked: and it says why" has "the folder of 'probe_locked' could not be read"
+sql postgres "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'probe_locked';" >/dev/null
+wait "$LOCKER" 2>/dev/null
+in_files 'rm -rf -- "$1"' "$LOCKED_COPY_KEY" >/dev/null
+sql postgres 'DROP DATABASE probe_lock_check;' >/dev/null
+sql postgres 'DROP DATABASE probe_locked;' >/dev/null
+
+# ─── A second site: a fresh cluster and its own file volume ──────────────────────────────────────────
+# What docs/OPS.md "Move a database without restore-db.sh" describes: plain pg_restore into a new
+# installation, the backup's files unpacked into the key the dump brought. The steps are taken from the
+# document itself, so a broken step there fails here.
+say "second site: plain pg_restore into a fresh cluster serves the files by the key from the dump"
+SITE="$SANDBOX/site2"
+mkdir -p "$SITE/out/ops" "$SITE/out/resource-library"
+sed "s#^name: $PROJECT\$#name: $PROJECT2#" "$SANDBOX/compose.yaml" >"$SITE/compose.yaml"
+cp "$SANDBOX/.env" "$SITE/.env"
+T2() {
+  docker run --rm -i --init -v /var/run/docker.sock:/var/run/docker.sock -v "$SANDBOX:$SANDBOX" -w "$SITE" \
+    -e COMPOSE_PROJECT_NAME="$PROJECT2" "$TOOLS_IMAGE" "$@"
+}
+dc2() { T2 docker compose "$@"; }
+sql2() { dc2 exec -T postgres psql -U lesson3 -d lesson3 -tAc "$1" 2>&1; }
+sed -n "/^  AGE_KEY=.*<<'STEPS'\$/,/^  STEPS\$/p" "$ROOT/docs/OPS.md" | sed -e '1d' -e '$d' -e 's/^  //' \
+  >"$SITE/steps.sh"
+grep -q 'pg_restore' "$SITE/steps.sh" || die "could not find the documented second-site steps in docs/OPS.md"
+dc2 up -d --wait postgres >/dev/null 2>&1 || die "the second site's postgres did not start"
+# On standard input, as the document runs them: a docker command there that reads its input would swallow
+# the rest of the steps, and the run would stop early without an error.
+OUTPUT="$(T2 env AGE_KEY="$SANDBOX/keys/identity" BACKUP="$SANDBOX/backups/daily/$B1" \
+  bash -euo pipefail <"$SITE/steps.sh" 2>&1)"; EXIT=$?
+check "site 2: the documented steps succeed" ok_exit
+check "site 2: the database kept the key from the dump" eq "$(sql2 'SELECT storage_key FROM supporting_files_storage;')" "$LIVE_KEY"
+dc2 up -d app >/dev/null 2>&1 || die "the second site's app did not start"
+check "site 2: the app boots" app_booted dc2
+OUTPUT="$(download dc2 probe.pdf)"
+check "site 2: a signed-in download serves the file" eq "$OUTPUT" "supporting PDF"
+
+# A database dumped after the migration recorded its old folder, before the app moved it, then restored
+# into a new cluster on the same file volume (a Postgres major upgrade): its new OID differs, and a
+# leftover folder may carry that new number. The app must move the recorded folder, not the new OID's.
+say "site 2: a database moved before the app's first start keeps its recorded folder"
+dc2 stop app >/dev/null 2>&1
+dc2 exec -T postgres dropdb -U lesson3 lesson3 >/dev/null 2>&1 || die "could not empty the second site"
+dc2 exec -T postgres createdb -U lesson3 lesson3 >/dev/null 2>&1 || die "could not recreate the second site"
+T sh -c 'age -d -i keys/identity "$1" | tar -xOf - database.dump' sh "$SANDBOX/backups/premigrate/$TRANSITION" |
+  dc2 exec -T postgres pg_restore -U lesson3 -d lesson3 --no-owner >/dev/null 2>&1
+check "site 2: the dump recorded the old folder" eq "$(sql2 'SELECT legacy_folder FROM supporting_files_storage;')" "$LIVE_OID"
+SITE_OID="$(dc2 exec -T postgres psql -U lesson3 -d postgres -tAc "SELECT oid FROM pg_database WHERE datname = 'lesson3';")"
+[[ "$SITE_OID" =~ ^[0-9]+$ && "$SITE_OID" != "$LIVE_OID" ]] || die "the moved database kept its OID ($SITE_OID); the case needs a new one"
+dc2 run --rm --no-deps -T --entrypoint sh app -ec '
+  cd "$ARTIFACT_CACHE_DIR"; rm -rf supporting-files; mkdir -p "supporting-files/$1" "supporting-files/$2"
+  printf "%s" "supporting PDF" >"supporting-files/$1/probe.pdf"
+  printf "%s" "another database" >"supporting-files/$2/probe.pdf"' sh "$LIVE_OID" "$SITE_OID" >/dev/null \
+  || die "could not lay out the kept volume"
+dc2 up -d app >/dev/null 2>&1 || die "the second site's app did not restart"
+check "site 2: the app boots on the recorded folder" app_booted dc2
+OUTPUT="$(download dc2 probe.pdf)"
+check "site 2: it serves the recorded folder's file, not the new OID's" eq "$OUTPUT" "supporting PDF"
+check "site 2: the record is cleared after the move" eq "$(sql2 'SELECT legacy_folder IS NULL FROM supporting_files_storage;')" t
+OUTPUT="$(dc2 run --rm --no-deps -T --entrypoint sh app -ec \
+  'cat "$ARTIFACT_CACHE_DIR/supporting-files/$1/probe.pdf"; test ! -e "$ARTIFACT_CACHE_DIR/supporting-files/$2"' \
+  sh "$SITE_OID" "$LIVE_OID" 2>/dev/null)"; EXIT=$?  # stdout only: Compose reports container creation on stderr
+check "site 2: the leftover folder under the new OID is untouched" eq "$OUTPUT" "another database"
+check "site 2: and the recorded folder was moved, not copied" ok_exit
+dc2 down -v --remove-orphans >/dev/null 2>&1
 cp "$SANDBOX/backups/daily/$B1" "$SANDBOX/$B1"
 B1_DATE="$(echo "$B1" | sed -E 's/.*-([0-9]{4})([0-9]{2})([0-9]{2})T.*/\1-\2-\3/')"
 seed "Probe plan B (after the backup)" || die "seeding plan B failed"
@@ -219,12 +421,12 @@ variant() { # file-name sql
 OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # One migration behind = the NEWEST migration undone. ⚑ Update this when a newer migration lands, or the
 # backup has a gap instead of a missing tail and the restore (rightly) refuses it as "not a prefix".
-LATEST_MIGRATION='20261128_060000_edit_recovery_source_check'
-ONE_MIGRATION_BEHIND="ALTER TABLE edit_recovery DROP CONSTRAINT edit_recovery_lesson_plan_check;
-ALTER TABLE edit_recovery DROP CONSTRAINT edit_recovery_one_source_check;
+# (The newest migration adds the storage key table, which restore-db.sh also creates in an older backup,
+# so the schema probe shows the table is there; the payload_migrations check shows the migration ran.)
+LATEST_MIGRATION='20261129_120000_supporting_files_storage'
+ONE_MIGRATION_BEHIND="DROP TABLE supporting_files_storage;
 DELETE FROM payload_migrations WHERE name = '$LATEST_MIGRATION';"
-SCHEMA_PROBE="SELECT count(*) FROM pg_constraint
-WHERE conrelid = 'public.edit_recovery'::regclass AND conname = 'edit_recovery_one_source_check';"
+SCHEMA_PROBE="SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND tablename = 'supporting_files_storage';"
 NEW="lesson3-20261002T000000Z-newer-schema.dump.age"
 variant "$OLD" "$ONE_MIGRATION_BEHIND"
 variant "$NEW" "INSERT INTO payload_migrations (name, batch) VALUES ('29991231_000000_from_the_future', 99);"
@@ -300,9 +502,9 @@ check "[checked] resume reverses it" eq "$(dbs)" "$BEFORE_DBS"
 dc run --rm --no-deps -T migrate >/dev/null 2>&1 || die "re-migrating live failed"
 sql lesson3 "UPDATE supporting_files SET filesize = 15 WHERE filename = 'probe.pdf';" >/dev/null \
   || die "supporting file metadata update failed"
-dc run --rm --no-deps -T --entrypoint sh app -ec \
-  'printf "%s" "new support PDF" >"$ARTIFACT_CACHE_DIR/supporting-files/$1/probe.pdf"' \
-  sh "$(supporting_oid lesson3)" >/dev/null || die "supporting file replacement failed"
+# Re-migrating gave live a new storage key (its table was dropped above), so write its file there.
+in_files 'mkdir -p "$1"; printf "%s" "new support PDF" >"$1/probe.pdf"' "$(supporting_key lesson3)" >/dev/null \
+  || die "supporting file replacement failed"
 
 say "declining the typed confirmation"
 restore "not-the-date" --local-file "$B1" --into lesson3 --force-prod
@@ -332,6 +534,15 @@ check "swap: the previous database keeps its own PDF" eq "$(supporting_bytes "$P
 check "swap: the previous database is kept with both plans" eq "$(count_blocked "$PREVIOUS" "SELECT count(*) FROM lesson_plans;")" 2
 check "swap: exactly lesson3 and the previous database exist" eq "$(dbs)" "lesson3 $PREVIOUS"
 check "swap: the app is running again" eq "$(dc ps --services --status running | grep -c '^app$')" 1
+# A repeated drill checks every database for a shared folder, the fenced previous one included. It must
+# use the folder the journal recorded and never reopen it: a run killed mid-check would leave it open.
+restore "" --local-file "$B1" --into probe_fenced_check
+restore "" --local-file "$B1" --into probe_fenced_check
+check "fenced: a repeated drill beside the previous database passes" has "RESTORE DRILL PASSED"
+check "fenced: the previous database still refuses connections" \
+  eq "$(sql postgres "SELECT datallowconn FROM pg_database WHERE datname = '$PREVIOUS';")" f
+check "fenced: the previous database keeps its own PDF" eq "$(supporting_bytes "$PREVIOUS")" "new support PDF"
+sql postgres 'DROP DATABASE probe_fenced_check;' >/dev/null
 
 restore "" --discard-previous
 check "--discard-previous before --confirm is refused" has "run --confirm first"

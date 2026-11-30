@@ -34,6 +34,7 @@ import { isPublicLibraryEnabled, publicLibraryBootRefusal } from './lib/publicLi
 import { firstUserBootRefusal, isUndefinedTableError } from './lib/publicPosture'
 import { ensureInstallationIdForPush } from './lib/identity/installationId'
 import { positiveIntEnv } from './lib/env'
+import { supportingFilesStorageTable } from './lib/supportingFileStorage'
 import {
   resourceLibraryFileEndpoint,
   resourceLibraryListEndpoint,
@@ -301,6 +302,9 @@ export default buildConfig({
             window_start: bigint('window_start', { mode: 'number' }).notNull(),
             count: integer('count').notNull(),
           }),
+          // The supporting files storage key (lib/supportingFileStorage.ts), for the same reason:
+          // migration 20261129_120000 creates it in production, and push must create and keep it.
+          supporting_files_storage: supportingFilesStorageTable,
         },
       }),
     ],

@@ -33,7 +33,7 @@ deploys to `test.kenyalessons.org` for now. This work goes to a **second subdoma
 
 - **Supporting files** (`supporting-files` collection): read-only files attached to a sub-strand or one
   lesson, with a kind. Any signed-in user downloads; subject-grade and site administrators upload and remove.
-  The files are stored under `ARTIFACT_CACHE_DIR/supporting-files/<database oid>` and included in
+  The files are stored under `ARTIFACT_CACHE_DIR/supporting-files/<storage key>` (issue 537) and included in
   `scripts/backup-db.sh`. Mark's extra files can be bulk-imported by file name (Manage, or
   `importSupportingFilesCli.ts`), with a report of unmatched files.
 - **Compact Teacher Guide and Student Summary Table**: generated from stored plan data

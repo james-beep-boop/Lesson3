@@ -11,6 +11,70 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-11-29 — Supporting files: folders named by a storage key in the database, not by the OID
+
+**Trigger.** Issue 537, from the 2026-11-29 review of the deck work. Supporting files and deck pictures
+lived in `ARTIFACT_CACHE_DIR/supporting-files/<database OID>`. A database keeps its OID when restore-db.sh
+renames it, but gets a new one from any other move: a dump restored on a second site, or a Postgres major
+upgrade by dump and restore. The rows came back and every file disappeared from the app.
+
+**Decisions.**
+1. **The folder is `supporting-files/<storage key>`**, a random UUID in the one-row table
+   `supporting_files_storage` (migration `20261129_120000_supporting_files_storage`), so `pg_dump` carries
+   it. The ⚑ note in `app/src/lib/supportingFileStorage.ts` says why it is one key per database and what
+   keeps two databases out of one folder.
+2. **restore-db.sh gives every database it restores a fresh key** before unpacking that backup's files,
+   creating the table first for a backup from before keys. The dump's own key may belong to the live
+   database beside it, and a shared folder lets one database delete the other's files.
+3. **restore-db.sh keeps a dropped database's folder when another database on the server names it**, or when
+   that cannot be checked (operator decision 2026-11-29). A leftover folder costs disk space; a wrong
+   deletion costs files. Every database is checked, templates included (only the closed `template0` is
+   skipped), with three rules from review:
+   - **A fenced database is never reopened to be read.** The previous and undone databases refuse
+     connections so nothing can block an undo's rename, and a run killed while one was open would leave it
+     open. The journal records their folders when the restore begins: the key's and any old `<oid>`
+     folder not moved yet (`previousFolder`/`previousLegacy`, `incomingFolder`/`incomingLegacy`; review
+     2026-11-29, since after a cluster move another database here can own that OID). A journal missing
+     either, and any other fenced database, counts as unknown, so the folder is kept.
+   - **Only plain identifiers are listed.** The catalog query itself lists a database name only if it is
+     `[A-Za-z_][A-Za-z0-9_]*`, and any other as `unsupported|` with no name, so a name holding a newline
+     can never be split into a plain name and a fragment. Any unsupported name keeps the folder.
+   - **Somebody else's database is read without running their code.** The key lookup (`scripts/lib.sh`)
+     runs with only `pg_catalog` on the search path, locks the table, checks that it is an ordinary heap
+     table without row security whose `storage_key` is the built-in `uuid`, and then reads it with
+     `COPY … TO STDOUT`: a bare heap scan, so the planner never evaluates their expression or partial
+     indexes. A SELECT would. A separate low-privilege login was not used: it would need a role
+     provisioned in every cluster, and with nothing planned there is no owner code for it to contain.
+   - **The lookup takes a database name literally** (`PGDATABASE`, never `-d`, which psql parses as a
+     connection string), so backup works for any `BACKUP_DB_NAME`, such as `lesson3-school`.
+   - **Drop first, then check** (review 2026-11-29). The dropped database's folder is read before the
+     drop, the other databases only after it: `CREATE DATABASE … TEMPLATE` holds a lock the drop waits
+     for, so every clone is in the list. Checking first would miss a clone made in between. No name is
+     excluded from that list: a database now under the dropped one's name took it since, and is checked.
+   - **The lookup never waits forever** (review 2026-11-29): `lock_timeout`, `statement_timeout` and a
+     connect timeout bound it, so somebody's open transaction cannot hold the restore lock hostage. A
+     lookup that times out counts as unreadable, so the folder is kept.
+   Drills take the restore lock too, so a check never overlaps a live run's swap.
+4. **The migration records the old `<oid>` folder (`legacy_folder`), and the app moves that folder to
+   `<key>` when it starts**, then clears the record (one rename, so nothing is half-moved; later starts do
+   nothing). The parent folder is fsynced before the record is cleared (review 2026-11-29), so a power
+   cut cannot bring the old name back after the database has forgotten it. It is not done in the migration because the `migrate` service has no file volume. The folder
+   is recorded, never worked out from the OID at start (review 2026-11-29): a database dumped after the
+   migration and restored into a new cluster before the app ran has a new OID, and the app would miss its
+   files or adopt a leftover folder that happens to carry the new number. If both folders exist the key's
+   wins, the old one is left on disk and the record kept, with a warning at every start. restore-db.sh
+   records no old folder: it unpacks the files into the new key's folder itself.
+5. **A migrated database with no key stops the app with a clear error** instead of getting a new key, which
+   would point it at an empty folder. Only a `push` (dev/test) database is given one at boot.
+
+6. **backup-db.sh follows the app's own rule**: the key's folder if it exists, else the recorded old one. A deploy
+   stopped after `migrate` wrote the key and before the app moved the folder must still pass its
+   premigrate backup on retry, or it could never reach the app start that finishes the move.
+
+**Not covered.** Moving a database without restore-db.sh
+needs the steps in OPS.md, "Move a database without restore-db.sh". Seeding a different school that way
+also needs the installation ID reset ("Prepare a machine for another school").
+
 ## 2026-11-28 — Edit recovery: CHECK constraints replace the NOT NULL that deck drafts removed
 
 **Trigger.** A review of PR 528 (deck editing, issue 519) found that migration
@@ -16957,3 +17021,4 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-11-27, #513: Provide the failed step name and error output from GitHub Actions job 140817471582 so I can fix the cause. — The failed step is format:check (prettier --check). Only one file fails: src/app/(frontend)/page.tsx. Run scripts/in-deps.sh npx prettier --write "src/app/(frontend)/page.tsx" and commit. No other failure: the "app did not become healthy" lines in the log are an expected test case. <!-- agentd #513 q:130418e58d076ac9 -->
 - 2026-11-28, #519: Add `scripts/test-restore-db-stack.sh` to #519’s allowed paths so the restore gate can test the new deck-draft migration. — Approved: add scripts/test-restore-db-stack.sh to the allowed paths. Change only LATEST_MIGRATION and ONE_MIGRATION_BEHIND for the new deck-draft migration. <!-- agentd #519 q:570e9dbdcf3ee1cc -->
 - 2026-11-28, #519: May I update the restore check to look for the new deck draft column? — Yes <!-- agentd #519 q:b83fe8fbb3dae1d2 -->
+- 2026-11-29, #537: If two databases on one server share a files folder, restore-db.sh keeps the folder when it drops one. Is that OK? — Yes <!-- agentd #537 q:3d7e1484c21ea2e8 -->

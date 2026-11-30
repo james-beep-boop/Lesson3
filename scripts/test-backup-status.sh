@@ -27,15 +27,27 @@ prepare_case() {
   cat >"$SANDBOX/home/bin/docker" <<EOF
 #!/usr/bin/env bash
 echo "docker \$*" >>"$SANDBOX/calls"
+# Like libpq, which parses a database-name argument holding '=' as connection options: psql and
+# pg_dump must get the database only from PGDATABASE, so no name is ever read as a connection string.
+if [[ "\$1 \$2" == "compose exec" && " \$* " =~ " postgres "(psql|pg_dump)" " && " \$* " != *" PGDATABASE="* ]]; then
+  echo "stub: \${BASH_REMATCH[1]} was not given the database as PGDATABASE" >&2; exit 2
+fi
 if [[ " \$* " == *" pg_restore "* && -f "$SANDBOX/upload-list" ]]; then
   cat "$SANDBOX/upload-list"; exit 0
 fi
-if [[ " \$* " == *" SELECT oid "* ]]; then echo 12345; exit 0; fi
+# The supporting files folder probe (lib.sh): the storage key and the old folder the migration recorded
+# (LEGACY_FOLDER, else \N), or the OID before the migration that adds keys. Its SQL arrives on stdin.
+# The database's current OID is 12345.
+if [[ " \$* " == *"search_path=pg_catalog"* ]]; then
+  cat >/dev/null
+  if [[ "\${NO_KEY_TABLE:-0}" == 1 ]]; then echo 'oid|12345'
+  else printf 'key|12345\n%s\t%s\n' 0b0c0d0e-1111-4222-8333-444455556666 "\${LEGACY_FOLDER:-\\N}"; fi
+  exit 0
+fi
+# The archive step runs for real, against a sandbox folder standing in for the app's volume.
 if [[ "\$1 \$2" == "compose run" ]]; then
-  cd "$SANDBOX/files"
-  set -f
-  set -- \$(cat)
-  exec tar -cf - "\$@"
+  while [[ "\$1" != -ec ]]; do shift; done
+  ARTIFACT_CACHE_DIR="$SANDBOX/cache" exec sh "\$@"
 fi
 if [[ " \$* " == *" psql "* ]]; then printf '%s\n' "\${TEST_INSTALLATION_ID-11111111-1111-1111-1111-111111111111}"; exit 0; fi
 if [[ "\$1 \$2" == "compose exec" ]]; then
@@ -112,6 +124,7 @@ run_case() {
     BACKUP_AGE_RECIPIENT="${RECIPIENT-age1testrecipient}" BACKUP_RCLONE_REMOTE="$1" \
     FAIL_COPY="${2:-0}" BACKUP_DB_NAME="${3:-}" PATH="$SANDBOX/home/bin:/usr/bin:/bin" \
     FAIL_DUMP="${FAIL_DUMP:-0}" FAIL_AGE="${FAIL_AGE:-0}" LOCK_HELD="${LOCK_HELD:-0}" \
+    NO_KEY_TABLE="${NO_KEY_TABLE:-0}" LEGACY_FOLDER="${LEGACY_FOLDER:-}" \
     bash "$BACKUP" --label "${4:-premigrate-test}" >"$SANDBOX/output" 2>&1
   EXIT=$?
   CALLS="$(cat "$SANDBOX/calls")"
@@ -395,19 +408,70 @@ check "a held lock dumps nothing" "docker must not run" "$([[ "$CALLS" != *"pg_d
 
 # File bytes travel in the same encrypted artifact as their database snapshot.
 prepare_case
-mkdir "$SANDBOX/files"
-printf '%s' 'a worksheet' >"$SANDBOX/files/worksheet.pdf"
+KEY_FILES="$SANDBOX/cache/supporting-files/0b0c0d0e-1111-4222-8333-444455556666"
+mkdir -p "$KEY_FILES" "$SANDBOX/cache/supporting-files/12345"
+printf '%s' 'a worksheet' >"$KEY_FILES/worksheet.pdf"
+printf '%s' 'an old-layout worksheet' >"$SANDBOX/cache/supporting-files/12345/worksheet.pdf"
 printf '%s\n' 'COPY public.supporting_files (id, title, filename) FROM stdin;' \
   $'1\tWorksheet\tworksheet.pdf' '\.' >"$SANDBOX/upload-list"
 run_case "drive:lesson3-backups"
 check "supporting file backup succeeds" "expected a successful run" "$(ok test "$EXIT" -eq 0)"
-check "supporting file bytes are archived" "expected the uploaded worksheet bytes" \
+check "supporting file bytes are archived from the storage key's folder" "expected the uploaded worksheet bytes" \
   "$(ok test "$(tar -xOf "$SANDBOX/uploaded-backup" supporting-files.tar | tar -xOf - worksheet.pdf)" = 'a worksheet')"
-rm "$SANDBOX/files/worksheet.pdf"
+rm "$KEY_FILES/worksheet.pdf"
 run_case "drive:lesson3-backups"
 check "a missing supporting file fails the backup" "expected a failed dump stage" "$(ok failed_at dump)"
 check "a missing supporting file uploads nothing" "expected no upload during this run" \
   "$([[ "$(grep -c 'rclone copyto' "$SANDBOX/calls")" == 1 ]] && echo 0 || echo 1)"
+printf '%s' 'a worksheet' >"$KEY_FILES/worksheet.pdf"
+# An operator's database name need not be a plain identifier. Every call that connects to it (the
+# installation ID read, the folder probe, pg_dump) takes it as a literal PGDATABASE, and none also
+# names it on the command line, where '=' would make libpq read it as connection options.
+for name in lesson3-school 'lesson3 school' 'school=one' 'dbname=lesson3' 'host=elsewhere port=1'; do
+  rm -f "$SANDBOX/uploaded-backup"
+  : >"$SANDBOX/calls"
+  run_case "drive:lesson3-backups" 0 "$name"
+  check "BACKUP_DB_NAME [$name] with supporting files succeeds" "expected a successful run" "$(ok test "$EXIT" -eq 0)"
+  check "BACKUP_DB_NAME [$name]: the installation ID is read by literal name" "expected one exact psql call" \
+    "$(ok grep -qFx "docker compose exec -T -e PGDATABASE=$name postgres psql -X -U lesson3 -tAc SELECT installation_id FROM system_settings LIMIT 1;" "$SANDBOX/calls")"
+  check "BACKUP_DB_NAME [$name]: the folder probe uses the literal name" "expected one exact probe call" \
+    "$(ok grep -qFx "docker compose exec -T -e PGOPTIONS=-c search_path=pg_catalog -c lock_timeout=10s -c statement_timeout=30s -e PGCONNECT_TIMEOUT=15 -e PGDATABASE=$name postgres psql -X -q -U lesson3 -tA -v ON_ERROR_STOP=1" "$SANDBOX/calls")"
+  check "BACKUP_DB_NAME [$name]: pg_dump dumps the literal name" "expected one exact pg_dump call" \
+    "$(ok grep -qFx "docker compose exec -T -e PGDATABASE=$name postgres pg_dump -U lesson3 -Fc" "$SANDBOX/calls")"
+  check "BACKUP_DB_NAME [$name] archives its files" "expected the uploaded worksheet bytes" \
+    "$(ok test "$(tar -xOf "$SANDBOX/uploaded-backup" supporting-files.tar | tar -xOf - worksheet.pdf)" = 'a worksheet')"
+done
+# A premigrate backup runs before the migration that adds storage keys: the files are still under the OID.
+prepare_case
+mkdir -p "$SANDBOX/cache/supporting-files/12345"
+printf '%s' 'an old-layout worksheet' >"$SANDBOX/cache/supporting-files/12345/worksheet.pdf"
+printf '%s\n' 'COPY public.supporting_files (id, title, filename) FROM stdin;' \
+  $'1\tWorksheet\tworksheet.pdf' '\.' >"$SANDBOX/upload-list"
+NO_KEY_TABLE=1 run_case "drive:lesson3-backups"
+check "a database without storage keys is backed up from its OID folder" "expected the old-layout bytes" \
+  "$(ok test "$(tar -xOf "$SANDBOX/uploaded-backup" supporting-files.tar | tar -xOf - worksheet.pdf)" = 'an old-layout worksheet')"
+# A deploy stopped after `migrate` wrote the key but before the app moved the folder: the retried
+# deploy's premigrate backup must find the files in the old folder the migration recorded, or it can
+# never start the app.
+rm -f "$SANDBOX/uploaded-backup"
+LEGACY_FOLDER=12345 run_case "drive:lesson3-backups"
+check "a key whose folder the app has not made yet is backed up from the recorded OID folder" \
+  "expected the old-layout bytes" \
+  "$(ok test "$(tar -xOf "$SANDBOX/uploaded-backup" supporting-files.tar | tar -xOf - worksheet.pdf)" = 'an old-layout worksheet')"
+# With no old folder recorded, the current OID's folder is never used, even when it exists.
+run_case "drive:lesson3-backups"
+check "an unrecorded OID folder is not used" "expected a failed dump stage" "$(ok failed_at dump)"
+# The database moved (a new cluster gives it a new OID, 12345) before the app ran: the files are in the
+# folder recorded under the old OID, and a leftover folder named by the new OID is somebody else's.
+mkdir -p "$SANDBOX/cache/supporting-files/23456"
+printf '%s' 'the moved database worksheet' >"$SANDBOX/cache/supporting-files/23456/worksheet.pdf"
+rm -f "$SANDBOX/uploaded-backup"
+LEGACY_FOLDER=23456 run_case "drive:lesson3-backups"
+check "a moved database is backed up from its recorded folder, not its new OID's" "expected the recorded folder's bytes" \
+  "$(ok test "$(tar -xOf "$SANDBOX/uploaded-backup" supporting-files.tar | tar -xOf - worksheet.pdf)" = 'the moved database worksheet')"
+rm -r "$SANDBOX/cache/supporting-files/12345" "$SANDBOX/cache/supporting-files/23456"
+LEGACY_FOLDER=12345 run_case "drive:lesson3-backups"
+check "files in neither folder fail the backup" "expected a failed dump stage" "$(ok failed_at dump)"
 
 # 6e. A setup failure is recorded — but only once the lock is held, never before (review 2026-10-21).
 prepare_case
