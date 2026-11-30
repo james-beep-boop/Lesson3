@@ -233,9 +233,10 @@ sql lesson3 "UPDATE supporting_files_storage SET legacy_folder = '$LIVE_OID';" >
 # The backup gets its own TMPDIR for this, and only that folder is scanned: the sandbox itself is under the
 # runner's /tmp and holds the drill identity, so scanning /tmp would always find a key. The shim also records
 # how many files each call saw, so the test can tell it really looked at the backup's files. Its records are in
-# the sandbox, so they outlive the container.
-mkdir -p "$SANDBOX/probe-bin" "$SANDBOX/probe" "$SANDBOX/probe-tmp"
-cat >"$SANDBOX/probe-bin/age" <<SHIM
+# the sandbox, so they outlive the container. ⚑ The shim is in $HOME/bin, not on a PATH given to the container:
+# lib.sh puts $HOME/bin first and /usr/bin before the caller's PATH, so a shim anywhere else never runs.
+mkdir -p "$SANDBOX/probe-home/bin" "$SANDBOX/probe" "$SANDBOX/probe-tmp"
+cat >"$SANDBOX/probe-home/bin/age" <<SHIM
 #!/bin/sh
 echo "age \$*" >>"$SANDBOX/probe/calls"
 find "$SANDBOX/probe-tmp" -type f 2>/dev/null | wc -l >>"$SANDBOX/probe/files-seen"
@@ -244,8 +245,8 @@ find "$SANDBOX/probe-tmp" -type f 2>/dev/null | while IFS= read -r f; do
 done
 exec /usr/bin/age "\$@"
 SHIM
-chmod +x "$SANDBOX/probe-bin/age"
-OUTPUT="$(T_ENV="-e TMPDIR=$SANDBOX/probe-tmp -e PATH=$SANDBOX/probe-bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
+chmod +x "$SANDBOX/probe-home/bin/age"
+OUTPUT="$(T_ENV="-e TMPDIR=$SANDBOX/probe-tmp -e HOME=$SANDBOX/probe-home" \
   T bash scripts/backup-db.sh --label premigrate-transition 2>&1)"; EXIT=$?
 check "a backup between migrate and the app's move succeeds" ok_exit
 check "no age call finds a plaintext dump or key as a file" test ! -s "$SANDBOX/probe/plaintext-seen"

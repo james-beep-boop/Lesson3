@@ -53,7 +53,9 @@ unpadded) must extract whole. Its pg_restore stand-in stops reading after 64 byt
 back up. Other cases: a failed lookup, `TAR_OPTIONS`, a PAX header, a traced run that must not show the key,
 and a decrypt that fails part way through each pass, which must upload nothing. test-restore-db-stack.sh (CI, real age and Docker): a shim runs the same probe before the real age on
 the premigrate backup that has supporting files. It scans only that backup's own TMPDIR: the sandbox sits under
-the runner's /tmp and holds the drill identity, so a scan of /tmp failed CI by finding that key.
+the runner's /tmp and holds the drill identity, so a scan of /tmp would always find that key. The shim lives in
+the backup's `$HOME/bin`: lib.sh puts that first and `/usr/bin` before the caller's PATH, so a shim on PATH
+never ran, and CI failed on the probe's own call count.
 
 **Not verified here.** This sandbox has neither a real `age` nor Docker. The age behaviour the design relies on
 (an identity read from a pipe, `age-keygen -y` reading stdin, pg_restore reading custom format from a pipe) is
