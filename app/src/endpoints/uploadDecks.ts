@@ -8,7 +8,7 @@ import {
 } from 'payload'
 
 import { canImportDecks, isSubjectAdminFor, toId } from '../access'
-import { findDeckArt, readDeckArt, removeReplacedDeckArt, type ReplacedDeckArt } from '../decks/art'
+import { findDeckArt, readDeckArt, removeReplacedDeckArt, type DeckArtKey } from '../decks/art'
 import { readDeckUpload } from '../decks/importFiles'
 import { storeDeckSpec } from '../decks/storage'
 import { IngestError } from '../ingest/errors'
@@ -65,7 +65,7 @@ export const uploadDecksEndpoint: Endpoint = {
     }
 
     const results: { id: number; lessonNumber: number; status: string; semver?: string }[] = []
-    const replaced: ReplacedDeckArt[] = []
+    const pictures: DeckArtKey[] = []
     const shouldCommit = await initTransaction(req)
     try {
       // Match the plan import lock order so first imports serialize, even before a deck exists.
@@ -182,19 +182,19 @@ export const uploadDecksEndpoint: Endpoint = {
         for (const artId of spec.artIds) {
           const art = input.art.get(artId)
           if (!art) continue
+          pictures.push({ lessonPlan, lessonNumber, artId })
           const previous = await findDeckArt(req, lessonPlan, lessonNumber, artId)
           const previousBytes = previous?.filename
             ? await readDeckArt(req, previous.filename)
             : null
           if (previousBytes?.equals(art.data)) continue
-          const picture = await req.payload.create({
+          await req.payload.create({
             collection: 'supporting-files',
             data: { lessonPlan, lessonNumber, title: artId, kind: 'deck-art' },
             file: { ...art },
             overrideAccess: true,
             req,
           })
-          if (previous) replaced.push({ lessonPlan, lessonNumber, artId, keepId: picture.id })
         }
       }
       if (!isSubjectAdminFor(await refreshCaller(req), subjectGrade)) {
@@ -206,7 +206,7 @@ export const uploadDecksEndpoint: Endpoint = {
       throw error
     }
     // Only now: a rolled-back upload must still find the old pictures' files.
-    if (shouldCommit) await removeReplacedDeckArt(req.payload, replaced)
+    if (shouldCommit) await removeReplacedDeckArt(req.payload, pictures)
     return json({ decks: results })
   },
 }

@@ -129,3 +129,40 @@ it('keeps the old pictures and their files when the upload rolls back', async ()
   expect(after.map(({ id }) => id)).toEqual(before.map(({ id }) => id))
   for (const picture of after) expect(await onDisk(picture.path)).toBe(true)
 }, 60_000)
+
+it('keeps the old picture when the adapter swallows a failed commit', async () => {
+  const before = await pictures()
+  const [a] = artIds as [string]
+  // The commit resolves but nothing was committed, as when the connection drops before COMMIT.
+  vi.spyOn(payload.db, 'commitTransaction').mockImplementationOnce((id) =>
+    payload.db.rollbackTransaction(id),
+  )
+  await upload({ [a]: '#4e342e', [artIds[1]!]: '#1565c0' })
+  vi.restoreAllMocks()
+
+  const after = await pictures()
+  expect(after.map(({ id }) => id)).toEqual(before.map(({ id }) => id))
+  for (const picture of after) expect(await onDisk(picture.path)).toBe(true)
+}, 60_000)
+
+it('finishes an interrupted cleanup on the next upload of the deck, even an identical one', async () => {
+  const [a, b] = artIds as [string, string]
+  const colours = { [a]: '#ad1457', [b]: '#1565c0' }
+  const old = (await pictures()).find(({ title }) => title === a)!
+  // Every cleanup delete fails, as when the process stops right after the commit.
+  const stopped = vi.spyOn(payload, 'delete').mockRejectedValue(new Error('Process stopped'))
+  await upload(colours)
+  stopped.mockRestore()
+  const kept = (await pictures()).filter(({ title }) => title === a)
+  expect(kept.map(({ id }) => id)).toContain(old.id)
+  expect(kept).toHaveLength(2)
+  expect(await onDisk(old.path)).toBe(true)
+
+  // The same ZIP again stores nothing new, but removes the picture the first upload replaced.
+  await upload(colours)
+  const now = (await pictures()).filter(({ title }) => title === a)
+  expect(now.map(({ id }) => id)).toEqual(
+    kept.filter(({ id }) => id !== old.id).map(({ id }) => id),
+  )
+  expect(await onDisk(old.path)).toBe(false)
+}, 60_000)
