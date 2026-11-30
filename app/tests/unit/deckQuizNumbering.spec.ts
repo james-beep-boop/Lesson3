@@ -31,7 +31,8 @@ async function quizIcons(deck: JSZip) {
       const descrs = elements(slide, 'p:cNvPr').map((node) => node.getAttribute('descr') ?? '')
       const labels = texts.filter((text) => text.startsWith('Check understanding'))
       const alts = descrs.filter((descr) => descr.includes('opens quiz question'))
-      const targets = [...rels.matchAll(targetPattern)].map((match) => match[1]!)
+      // The icon and its label each carry the link, so every URL has two relationships.
+      const targets = [...new Set(Array.from(rels.matchAll(targetPattern), (match) => match[1]!))]
       if (labels.length) icons.push({ labels, alts, targets })
     }
   } finally {
