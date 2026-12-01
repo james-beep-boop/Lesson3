@@ -167,9 +167,18 @@ export const downloadDeckEndpoint: Endpoint = {
         bytes = await runWithConversionSlot(async () => {
           if (aids) {
             let referenceFiguresPdf: Buffer | null = null
+            let referenceFiguresFailed = false
             if (referenceFigures?.positions.length) {
-              const pdf = (await readCache(pdfKey)) ?? (await renderPdf())
-              referenceFiguresPdf = await buildReferenceFiguresPdf(pdf, referenceFigures)
+              try {
+                const pdf = (await readCache(pdfKey)) ?? (await renderPdf())
+                referenceFiguresPdf = await buildReferenceFiguresPdf(pdf, referenceFigures)
+              } catch (err) {
+                referenceFiguresFailed = true
+                payload.logger.error(
+                  { err, deckId: id, versionId: version.id },
+                  'Could not make ReferenceFigures.pdf for deck version',
+                )
+              }
             }
             const zip = await buildAidsZip(
               spec,
@@ -178,7 +187,7 @@ export const downloadDeckEndpoint: Endpoint = {
               aids,
               referenceFiguresPdf,
             )
-            await writeCache(key, zip)
+            if (!referenceFiguresFailed) await writeCache(key, zip)
             return zip
           }
           return kind === 'pptx' ? renderPptx() : renderPdf()

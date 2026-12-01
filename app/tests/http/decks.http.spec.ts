@@ -604,6 +604,55 @@ it('downloads all 21 pilot slides and teacher aids and caches repeated requests'
     return Buffer.from(await response.arrayBuffer())
   }
 
+  const artId = spec.hero.art_id
+  const lessonNumber = imported.decks[0]!.lessonNumber
+  const pictureRows = async () =>
+    (
+      await fx.payload.find({
+        collection: 'supporting-files',
+        where: {
+          and: [
+            { lessonPlan: { equals: plan.id } },
+            { lessonNumber: { equals: lessonNumber } },
+            { kind: { equals: 'deck-art' } },
+            { title: { equals: artId } },
+          ],
+        },
+        depth: 0,
+      })
+    ).docs
+  const [oldPicture] = await pictureRows()
+  if (!oldPicture?.filename) throw new Error('The deck picture was not stored.')
+  // The test runner cannot see the app's upload volume. Point the fixture row at a missing file
+  // while keeping the picture ID in the cache key and the original file in storage.
+  const setPictureFilename = (filename: string) =>
+    fx.payload.db.updateOne({
+      collection: 'supporting-files',
+      id: oldPicture.id,
+      data: { filename },
+    })
+
+  const selectedAidsUrl = `${aidsUrl}&planVersion=${planVersion.id}`
+  const aidsDocxFiles = [
+    'Lesson1_01_reference_sheet_Cell_structures.docx',
+    'Lesson1_TeacherNotes.docx',
+  ]
+  try {
+    await setPictureFilename(`missing-deck-picture-${oldPicture.id}.png`)
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const incompleteAids = await wire(selectedAidsUrl, 'teacher')
+      expect(
+        incompleteAids.status,
+        incompleteAids.ok ? undefined : await incompleteAids.text(),
+      ).toBe(200)
+      expect(incompleteAids.headers.get('x-artifact-cache')).toBe('MISS')
+      const incompleteFiles = await JSZip.loadAsync(await incompleteAids.arrayBuffer())
+      expect(Object.keys(incompleteFiles.files).sort()).toEqual(aidsDocxFiles)
+    }
+  } finally {
+    await setPictureFilename(oldPicture.filename)
+  }
+
   const pptx = await download('pptx', 'teacher', 'MISS')
   const slides = await JSZip.loadAsync(pptx)
   expect(slides.file(/^ppt\/slides\/slide\d+\.xml$/)).toHaveLength(manifest.slideCount)
@@ -613,7 +662,7 @@ it('downloads all 21 pilot slides and teacher aids and caches repeated requests'
   expect(firstSlide).not.toContain('[illustration:')
   expect(await download('pptx', 'editor', 'HIT')).toEqual(pptx)
 
-  const aidsDownload = await wire(`${aidsUrl}&planVersion=${planVersion.id}`, 'teacher')
+  const aidsDownload = await wire(selectedAidsUrl, 'teacher')
   expect(aidsDownload.status, aidsDownload.ok ? undefined : await aidsDownload.text()).toBe(200)
   expect(aidsDownload.headers.get('content-type')).toBe('application/zip')
   expect(aidsDownload.headers.get('content-disposition')).toBe(
@@ -622,11 +671,7 @@ it('downloads all 21 pilot slides and teacher aids and caches repeated requests'
   expect(aidsDownload.headers.get('x-artifact-cache')).toBe('MISS')
   const aidsBytes = Buffer.from(await aidsDownload.arrayBuffer())
   const aidFiles = await JSZip.loadAsync(aidsBytes)
-  expect(Object.keys(aidFiles.files).sort()).toEqual([
-    'Lesson1_01_reference_sheet_Cell_structures.docx',
-    'Lesson1_TeacherNotes.docx',
-    'ReferenceFigures.pdf',
-  ])
+  expect(Object.keys(aidFiles.files).sort()).toEqual([...aidsDocxFiles, 'ReferenceFigures.pdf'])
   const referencePdf = await PDFDocument.load(
     await aidFiles.file('ReferenceFigures.pdf')!.async('nodebuffer'),
   )
@@ -676,26 +721,6 @@ it('downloads all 21 pilot slides and teacher aids and caches repeated requests'
   // A changed picture under the same art id replaces the old one: one row remains, and the next
   // download is rendered again with the new picture. This container cannot see the app's upload
   // volume, so tests/int/deckArtReplace.int.spec.ts checks the files on disk.
-  const artId = spec.hero.art_id
-  const lessonNumber = imported.decks[0]!.lessonNumber
-  const pictureRows = async () =>
-    (
-      await fx.payload.find({
-        collection: 'supporting-files',
-        where: {
-          and: [
-            { lessonPlan: { equals: plan.id } },
-            { lessonNumber: { equals: lessonNumber } },
-            { kind: { equals: 'deck-art' } },
-            { title: { equals: artId } },
-          ],
-        },
-        depth: 0,
-      })
-    ).docs
-  const [oldPicture] = await pictureRows()
-  if (!oldPicture) throw new Error('The deck picture was not stored.')
-
   const blank = { create: { width: 8, height: 8, channels: 3 as const, background: '#2e7d32' } }
   const changed = await sharp(blank).png().toBuffer()
   const replaceZip = new JSZip()
