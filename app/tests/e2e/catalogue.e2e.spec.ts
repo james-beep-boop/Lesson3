@@ -210,8 +210,11 @@ test.describe('Catalogue (/)', () => {
       const link = page.getByRole('link', { name: `Download Lesson 1 slides as ${label}` })
       await expect(link).toHaveAttribute(
         'href',
-        `/api/decks/${deck.id}/download?planVersion=${fx.version.id}&as=${kind}`,
+        `/api/decks/${deck.id}/download?planVersion=${fx.version.id}&deckVersion=${version.id}&as=${kind}`,
       )
     }
+    await expect(
+      page.getByRole('link', { name: 'Download Lesson 1 teacher aids as a ZIP' }),
+    ).toHaveCount(0)
   })
 })
