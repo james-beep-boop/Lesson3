@@ -9,7 +9,11 @@ import { deckSpecErrors, deckSpecSchema } from '../../src/decks/spec'
 import { readDeckSpec, storeDeckSpec } from '../../src/decks/storage'
 import bundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import manifest from '../../src/decks/vendor/fixtures/L1.manifest.json'
-import spec from '../../src/decks/vendor/fixtures/L1.spec.json'
+import rawPilotSpec from '../../src/decks/vendor/fixtures/L1.spec.json'
+import lessonNineSpec from '../../src/decks/vendor/fixtures/L9.spec.json'
+import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+
+const spec = pilotDeckSpec()
 
 afterEach(() => vi.unstubAllEnvs())
 
@@ -19,6 +23,49 @@ it('validates the merged pilot spec against the upstream authoring schema', () =
   expect(deckSpecErrors(spec)).toEqual([])
   expect(readDeckSpec(storeDeckSpec(spec))).toEqual(spec)
 })
+
+it('requires big ideas and a topic for each check-for-understanding stop', () => {
+  expect(deckSpecErrors(lessonNineSpec)).toEqual([])
+  expect(readDeckSpec(storeDeckSpec(lessonNineSpec))).toEqual(lessonNineSpec)
+  expect(deckSpecErrors(rawPilotSpec)).toContain('glance.big_ideas: required field missing')
+
+  const slides = rawPilotSpec.slides
+  expect(deckSpecErrors({ ...spec, slides })).toEqual(
+    slides.flatMap((slide, index) =>
+      slide.check_for_understanding ? [`slides[${index}].cfu_about: required field missing`] : [],
+    ),
+  )
+})
+
+it('renders the big idea and stop topic at a glance and one STOP banner in Lesson 9', async () => {
+  vi.stubEnv('DECK_ALLOW_MISSING_ART', '1')
+  const deck = await JSZip.loadAsync(await buildDeck(lessonNineSpec, bundle, 9))
+  const files = deck.file(/^ppt\/slides\/slide\d+\.xml$/)
+  const { window } = new JSDOM()
+  try {
+    const parser = new window.DOMParser()
+    const slideTexts = await Promise.all(
+      files.map(async (file) => {
+        const slide = parser.parseFromString(await file.async('string'), 'application/xml')
+        return Array.from(slide.getElementsByTagName('a:t'), (node) => node.textContent ?? '')
+      }),
+    )
+    const glance = slideTexts.find((text) => text.includes('Lesson 9 at a glance'))
+    const stop = lessonNineSpec.slides.find((slide) => slide.check_for_understanding)!
+    expect(glance).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(lessonNineSpec.glance.big_ideas[0]!),
+        'Where the stops are',
+        expect.stringContaining(stop.cfu_about!),
+      ]),
+    )
+    expect(
+      slideTexts.filter((text) => text.includes('STOP - CHECK FOR UNDERSTANDING')),
+    ).toHaveLength(1)
+  } finally {
+    window.close()
+  }
+}, 20_000)
 
 it('validates nested fields and quiz links before accepting a deck', () => {
   const first = spec.slides[0]

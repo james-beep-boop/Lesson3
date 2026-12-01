@@ -8,8 +8,10 @@ import { afterAll, beforeAll, expect, it } from 'vitest'
 
 import { changedPlanLessonTitles } from '../../src/decks/planLessonTitle'
 import { storeDeckSpec } from '../../src/decks/storage'
-import spec from '../../src/decks/vendor/fixtures/L1.spec.json'
 import { MARK, minimalBundleContent, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+
+const spec = pilotDeckSpec()
 
 const title = (text: string) => `${MARK}${text}`
 

@@ -8,7 +8,8 @@ import { deckArtIds } from '../../src/decks/spec'
 import { readDeckAids, readDeckSpec } from '../../src/decks/storage'
 import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import manifest from '../../src/decks/vendor/fixtures/L1.manifest.json'
-import spec from '../../src/decks/vendor/fixtures/L1.spec.json'
+import rawPilotSpec from '../../src/decks/vendor/fixtures/L1.spec.json'
+import lessonNineSpec from '../../src/decks/vendor/fixtures/L9.spec.json'
 import { rawToBundle } from '../../src/ingest/toBundle'
 import type { Deck, DeckVersion, SupportingFile } from '../../src/payload-types'
 import {
@@ -18,6 +19,9 @@ import {
   type RoleFixture,
   type RoleKey,
 } from '../helpers/fixtures'
+import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+
+const spec = pilotDeckSpec()
 
 const base = process.env.E2E_BASE_URL ?? 'http://app:3000'
 const missing = 2_147_483_647
@@ -200,6 +204,61 @@ it('requires an administrator of the selected sub-strand to import decks', async
   ).toBe(404)
   expect((await upload('siteAdmin', new File(['{}'], 'L1.js'))).status).toBe(400)
 })
+
+it('refuses the old pilot spec and names the missing big ideas field', async () => {
+  const file = new File([JSON.stringify(rawPilotSpec)], 'L1.spec.json')
+  const result = await body<{ errors: { message: string }[] }>(
+    await upload('subjectAdmin', file),
+    400,
+  )
+  expect(result.errors[0]?.message).toContain('glance.big_ideas: required field missing')
+})
+
+it('imports Lesson 9 and saves changes to its big idea and stop topic', async () => {
+  const plan = await fx.payload.create({
+    collection: 'lesson-plans',
+    data: { title: `${MARK}Lesson 9 slides`, subjectGrade: fx.subjectGrade.id },
+  })
+  const planVersion = await fx.payload.create({
+    collection: 'lesson-bundle-versions',
+    data: {
+      ...rawToBundle(pilotBundle),
+      title: `${MARK}Lesson 9 slides v1.0.0`,
+      lessonPlan: plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.0',
+    } as never,
+  })
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: plan.id,
+    data: { officialVersion: planVersion.id },
+  })
+
+  const file = new File([JSON.stringify(lessonNineSpec)], 'L9.spec.json')
+  const imported = await body<ImportResult>(await upload('subjectAdmin', file, plan.id))
+  const [record] = imported.decks
+  expect(record).toMatchObject({ lessonNumber: 9, status: 'imported' })
+  const deck = await body<Deck>(await wire(`decks/${record!.id}?depth=0`, 'editor'))
+  const official = await version(Number(deck.officialVersion), 'editor')
+  const stopIndex = lessonNineSpec.slides.findIndex((slide) => slide.check_for_understanding)
+  expect(official.spec?.glance?.big_ideas?.map(({ value }) => value)).toEqual(
+    lessonNineSpec.glance.big_ideas,
+  )
+  expect(official.spec?.slides?.[stopIndex]?.cfu_about).toBe(
+    lessonNineSpec.slides[stopIndex]!.cfu_about,
+  )
+
+  const revisedIdea = 'The shape of each plant cell helps it do its job.'
+  const revisedTopic = 'how plant cell shapes help the cells do their jobs'
+  official.spec!.glance!.big_ideas![0]!.value = revisedIdea
+  official.spec!.slides![stopIndex]!.cfu_about = revisedTopic
+  const saved = await body<{ id: number }>(await save(official.id, 'editor', official))
+  const revised = await version(saved.id)
+  expect(revised.semver).toBe('1.0.1')
+  expect(revised.spec?.glance?.big_ideas?.map(({ value }) => value)).toEqual([revisedIdea])
+  expect(revised.spec?.slides?.[stopIndex]?.cfu_about).toBe(revisedTopic)
+}, 60_000)
 
 it('rejects a ZIP containing only a manifest and art', async () => {
   const zip = new JSZip()

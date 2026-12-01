@@ -518,6 +518,7 @@ export interface DeckVersion {
           title?: string | null;
           subtitle?: string | null;
           check_for_understanding?: boolean | null;
+          cfu_about?: string | null;
           student_task?: boolean | null;
           minutes?: number | null;
           time_note?: string | null;
@@ -790,6 +791,12 @@ export interface DeckVersion {
             key?: string | null;
             match?: ('best_match' | 'preview_first' | 'use_later' | 'do_not_use') | null;
             note?: string | null;
+            id?: string | null;
+          }[]
+        | null;
+      big_ideas?:
+        | {
+            value?: string | null;
             id?: string | null;
           }[]
         | null;
@@ -1536,6 +1543,7 @@ export interface DeckVersionsSelect<T extends boolean = true> {
               title?: T;
               subtitle?: T;
               check_for_understanding?: T;
+              cfu_about?: T;
               student_task?: T;
               minutes?: T;
               time_note?: T;
@@ -1765,6 +1773,12 @@ export interface DeckVersionsSelect<T extends boolean = true> {
                     key?: T;
                     match?: T;
                     note?: T;
+                    id?: T;
+                  };
+              big_ideas?:
+                | T
+                | {
+                    value?: T;
                     id?: T;
                   };
             };

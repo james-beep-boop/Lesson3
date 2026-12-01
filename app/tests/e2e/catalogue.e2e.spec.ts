@@ -17,8 +17,10 @@ import { test, expect, type Page } from '@playwright/test'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { MARK, minimalBundleContent, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { storeDeckSpec } from '../../src/decks/storage'
-import pilotSpec from '../../src/decks/vendor/fixtures/L1.spec.json'
 import { subjectGradeLabel } from '../../src/lib/substrand'
+import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+
+const pilotSpec = pilotDeckSpec()
 
 /** The fixture's sub-strand name — `minimalBundleContent()` sets `meta.substrand_name`. */
 const ROW_NAME = `${MARK}Sub-strand`

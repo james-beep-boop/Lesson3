@@ -666,7 +666,8 @@ the next patch as Not Official. Site and subject-grade administrators can make a
 for the subject-grades they administer.
 
 The deck spec uses nested fields. Text in the spec follows the lesson plan’s plain-text grammar. A teacher
-with editing access can change slide text, the text in speaker notes, goals and key words.
+with editing access can change slide text, the text in speaker notes, goals, key words, big ideas and
+what each check for understanding is about.
 Administrators can also change structure, phases, timing, pictures and quiz links. Answer keys
 are administrator fields. The build log, figure coverage and prompts used to make pictures are
 system fields. Quiz links store HTTP or HTTPS addresses for Kolibri.
@@ -977,8 +978,10 @@ Upload an optional teacher aids file, such as `L1.aids.json`, with the matching 
 place the two files in the same folder. An aids file without a matching spec is refused. If an aid
 names a slide title missing from the spec, the upload succeeds and shows a warning.
 
-The server checks the spec and aids against their schemas. It checks that every lesson number
-exists in the selected plan. For a ZIP, all deck records in the upload are saved in one transaction.
+The server checks the spec and aids against their schemas. A spec must include `glance.big_ideas`
+and give `cfu_about` on every slide marked as a check for understanding. It also checks that every
+lesson number exists in the selected plan. For a ZIP, all deck records in the upload are saved in
+one transaction.
 
 When the spec and aids match the last import, the upload reports “already here” and keeps the
 saved versions. During beta, a change to the spec or aids requires selecting **Replace changed

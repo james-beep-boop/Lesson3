@@ -1,11 +1,13 @@
 import { expect, test } from '@playwright/test'
 
 import { storeDeckSpec } from '../../src/decks/storage'
-import spec from '../../src/decks/vendor/fixtures/L1.spec.json'
 import type { DeckVersion } from '../../src/payload-types'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { restorePrompt } from '../helpers/editRecoveryUi'
 import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+
+const spec = pilotDeckSpec()
 
 let fx: RoleFixture
 let deckId: number
