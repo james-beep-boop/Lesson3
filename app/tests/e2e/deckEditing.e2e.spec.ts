@@ -10,6 +10,7 @@ import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 let fx: RoleFixture
 let deckId: number
 let sourceId: number
+let withoutAidsId: number
 
 test.beforeAll(async () => {
   fx = await setupRoleFixture()
@@ -25,6 +26,16 @@ test.beforeAll(async () => {
     },
   })
   deckId = deck.id
+  const withoutAids = await fx.payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: deck.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '0.9.0',
+      spec: storeDeckSpec(spec) as DeckVersion['spec'],
+    },
+  })
+  withoutAidsId = withoutAids.id
   const source = await fx.payload.create({
     collection: 'deck-versions',
     data: {
@@ -32,6 +43,15 @@ test.beforeAll(async () => {
       subjectGrade: fx.subjectGrade.id,
       semver: '1.0.0',
       spec: storeDeckSpec(spec) as DeckVersion['spec'],
+      aids: [
+        {
+          kind: 'reference_sheet',
+          title: 'Cell structures',
+          slide: spec.slides[0]!.title,
+          intro: 'Compare these cell structures.',
+          sections: [{ text: 'Name a part of the cell.' }],
+        },
+      ],
     },
   })
   sourceId = source.id
@@ -85,8 +105,53 @@ test('a teacher with editing access restores a slide draft and saves version 1.0
   await page.getByRole('button', { name: 'Save as new version' }).click()
   await expect(page.locator('.lesson-controls__semver')).toHaveText('v1.0.1')
   const savedId = Number(new URL(page.url()).pathname.split('/').pop())
+  const download = `/api/decks/${deckId}/download?deckVersion=${savedId}&planVersion=${fx.version.id}`
   await expect(page.getByRole('link', { name: 'Download PowerPoint' })).toHaveAttribute(
     'href',
-    `/api/decks/${deckId}/download?deckVersion=${savedId}&planVersion=${fx.version.id}&as=pptx`,
+    `${download}&as=pptx`,
   )
+  await expect(page.getByRole('link', { name: 'Teacher aids (.zip)' })).toHaveAttribute(
+    'href',
+    `${download}&as=aids`,
+  )
+})
+
+test('teacher aids fit at 320 px and follow the selected deck version', async ({ page }) => {
+  await loginAs(page, fx, 'editor')
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto(`${BASE}/lessons/${fx.plan.id}`)
+  await page.getByRole('button', { name: /Share/ }).click()
+  const slideRow = page.getByRole('listitem').filter({ hasText: 'Slides · Lesson 1' })
+  for (const name of [
+    'Download Lesson 1 slides as PDF',
+    'Download Lesson 1 slides as PowerPoint',
+    'Download Lesson 1 teacher aids as a ZIP',
+    'Edit Lesson 1 slides',
+  ]) {
+    const link = slideRow.getByRole('link', { name })
+    await expect(link).toBeVisible()
+    const { left, right } = await link.evaluate((el) => {
+      const { left, right } = el.getBoundingClientRect()
+      return { left, right }
+    })
+    expect(left).toBeGreaterThanOrEqual(0)
+    expect(right).toBeLessThanOrEqual(320)
+  }
+
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto(
+    `${BASE}/admin/collections/deck-versions/${sourceId}?planVersion=${fx.version.id}`,
+  )
+  const versionPicker = page.getByRole('combobox', { name: 'Deck version' })
+  const aids = page.getByRole('link', { name: 'Teacher aids (.zip)' })
+  await expect(aids).toHaveAttribute(
+    'href',
+    `/api/decks/${deckId}/download?deckVersion=${sourceId}&planVersion=${fx.version.id}&as=aids`,
+  )
+  await versionPicker.selectOption(String(withoutAidsId))
+  await expect(page.getByRole('link', { name: 'Download PDF' })).toHaveAttribute(
+    'href',
+    `/api/decks/${deckId}/download?deckVersion=${withoutAidsId}&planVersion=${fx.version.id}&as=pdf`,
+  )
+  await expect(aids).toHaveCount(0)
 })

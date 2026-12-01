@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation'
 import { requireUser } from '@/lib/session'
 import { isEditorFor, isSubjectAdminFor, toId } from '@/access'
 import { findReadablePlan, findReadableVersion, findReadableVersions } from '@/lib/readBundle'
-import { relId } from '@/lib/relId'
+import { distinctIds, relId } from '@/lib/relId'
 import { resolveRequestedVersion } from '@/lib/requestedVersion'
 import { lessonDisplayName } from '@/lib/substrand'
 import { renderVersionSectionsCached } from '@/generator/htmlSectionsCache'
@@ -197,29 +197,34 @@ export default async function LessonView({
         select: { lessons: { number: true, title: true } },
       })
     : null
-  const madeFor = await changedPlanLessonTitles(payload, shownDecks, selectedVersion?.lessons ?? [])
-  const slideDecks = await Promise.all(
-    shownDecks.map(async (deck) => {
-      const officialId = relId(deck.officialVersion)
-      const official =
-        officialId == null
-          ? null
-          : await payload.findByID({
-              collection: 'deck-versions',
-              id: officialId,
-              depth: 0,
-              overrideAccess: true,
-              showHiddenFields: true,
-              disableErrors: true,
-              select: { aids: true },
-            })
-      return {
-        ...deck,
-        hasAids: !!official?.aids?.length,
-        madeForTitle: madeFor.get(deck.id) ?? null,
-      }
-    }),
+  const deckVersionIds = distinctIds(shownDecks.map((deck) => relId(deck.officialVersion)))
+  const [madeFor, { docs: deckVersions }] = await Promise.all([
+    changedPlanLessonTitles(payload, shownDecks, selectedVersion?.lessons ?? []),
+    // Read the system-only field for the Official versions of decks the caller can read.
+    // Only its presence is passed to the Share menu.
+    deckVersionIds.length
+      ? payload.find({
+          collection: 'deck-versions',
+          where: { id: { in: deckVersionIds } },
+          depth: 0,
+          pagination: false,
+          overrideAccess: true,
+          showHiddenFields: true,
+          select: { aids: true },
+        })
+      : { docs: [] },
+  ])
+  const versionsWithAids = new Set(
+    deckVersions.filter(({ aids }) => aids?.length).map(({ id }) => id),
   )
+  const slideDecks = shownDecks.map((deck) => {
+    const deckOfficialId = relId(deck.officialVersion)
+    return {
+      ...deck,
+      hasAids: deckOfficialId != null && versionsWithAids.has(deckOfficialId),
+      madeForTitle: madeFor.get(deck.id) ?? null,
+    }
+  })
 
   return (
     <article className="lesson">

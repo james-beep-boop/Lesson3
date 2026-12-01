@@ -113,6 +113,7 @@ export default function LessonControls({
   flags,
   collection = planSeries.versions,
   deckPlanId = null,
+  deckHasAids = false,
   hasDraft: hasDraftOnLoad = false,
   versions = [],
   draftCombineSuggestion = null,
@@ -121,6 +122,7 @@ export default function LessonControls({
   flags?: SystemFlags
   collection?: VersionSeries['versions']
   deckPlanId?: number | null
+  deckHasAids?: boolean
   /** From the server wrapper: the signed-in user has a draft on this version at page load. */
   hasDraft?: boolean
   versions?: VersionChoice[]
@@ -1248,6 +1250,11 @@ export default function LessonControls({
               <a className="btn" href={`${deckDownload}&as=pdf`} download>
                 Download PDF
               </a>
+              {deckHasAids && (
+                <a className="btn" href={`${deckDownload}&as=aids`} download>
+                  Teacher aids (.zip)
+                </a>
+              )}
               {versions.length > 1 && (
                 <select
                   aria-label="Deck version"

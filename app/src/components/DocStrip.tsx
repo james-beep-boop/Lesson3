@@ -117,7 +117,8 @@ export default function DocStrip({
       ))}
       {slideDecks.map(({ id, lessonNumber, officialVersion, madeForTitle, hasAids }) => {
         const officialId = relId(officialVersion)
-        const url = `/api/decks/${id}/download?planVersion=${versionId}&deckVersion=${officialId}`
+        const deckQuery = officialId == null ? '' : `&deckVersion=${officialId}`
+        const url = `/api/decks/${id}/download?planVersion=${versionId}${deckQuery}`
         return (
           <li
             className={madeForTitle ? 'doc-strip-item doc-strip-item--noted' : 'doc-strip-item'}

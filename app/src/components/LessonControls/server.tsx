@@ -58,9 +58,9 @@ export default async function LessonControlsServer({
         })
       : null
     const deckId = relId(version?.deck)
-    const [deck, choices] =
+    const [deck, choices, aidSource] =
       deckId == null
-        ? [null, { docs: [] }]
+        ? [null, { docs: [] }, null]
         : await Promise.all([
             payload.findByID({
               collection: deckSeries.parent,
@@ -81,12 +81,23 @@ export default async function LessonControlsServer({
               where: { deck: { equals: deckId } },
               select: { semver: true },
             }),
+            // The caller can read this version. Only pass the presence of the system-only aids.
+            payload.findByID({
+              collection: deckSeries.versions,
+              id: versionId,
+              depth: 0,
+              overrideAccess: true,
+              showHiddenFields: true,
+              disableErrors: true,
+              select: { aids: true },
+            }),
           ])
     return (
       <LessonControls
         key={`${collection}/${versionId}`}
         collection={collection}
         deckPlanId={relId(deck?.lessonPlan)}
+        deckHasAids={!!aidSource?.aids?.length}
         flags={flags}
         hasDraft={hasDraft}
         versions={choices.docs}
