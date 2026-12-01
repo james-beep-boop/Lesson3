@@ -33,6 +33,7 @@ import { deckSeries } from '@/lib/versionSeries'
  */
 export type SlideDeck = Pick<Deck, 'id' | 'lessonNumber' | 'officialVersion'> & {
   madeForTitle?: string | null
+  hasAids?: boolean
 }
 
 function StripItem({ versionId, tag }: { versionId: number; tag: DeliverableTag }) {
@@ -114,9 +115,9 @@ export default function DocStrip({
       {tags.map((tag) => (
         <StripItem key={tag} versionId={versionId} tag={tag} />
       ))}
-      {slideDecks.map(({ id, lessonNumber, officialVersion, madeForTitle }) => {
+      {slideDecks.map(({ id, lessonNumber, officialVersion, madeForTitle, hasAids }) => {
         const officialId = relId(officialVersion)
-        const url = `/api/decks/${id}/download?planVersion=${versionId}`
+        const url = `/api/decks/${id}/download?planVersion=${versionId}&deckVersion=${officialId}`
         return (
           <li
             className={madeForTitle ? 'doc-strip-item doc-strip-item--noted' : 'doc-strip-item'}
@@ -140,6 +141,16 @@ export default function DocStrip({
               >
                 PowerPoint
               </a>
+              {hasAids && (
+                <a
+                  className="btn btn--quiet btn--compact"
+                  href={`${url}&as=aids`}
+                  aria-label={`Download Lesson ${lessonNumber} teacher aids as a ZIP`}
+                  download
+                >
+                  Teacher aids (.zip)
+                </a>
+              )}
               {canEditDecks && officialId != null && (
                 <a
                   className="btn btn--quiet btn--compact"

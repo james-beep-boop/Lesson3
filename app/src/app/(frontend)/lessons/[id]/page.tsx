@@ -198,10 +198,28 @@ export default async function LessonView({
       })
     : null
   const madeFor = await changedPlanLessonTitles(payload, shownDecks, selectedVersion?.lessons ?? [])
-  const slideDecks = shownDecks.map((deck) => ({
-    ...deck,
-    madeForTitle: madeFor.get(deck.id) ?? null,
-  }))
+  const slideDecks = await Promise.all(
+    shownDecks.map(async (deck) => {
+      const officialId = relId(deck.officialVersion)
+      const official =
+        officialId == null
+          ? null
+          : await payload.findByID({
+              collection: 'deck-versions',
+              id: officialId,
+              depth: 0,
+              overrideAccess: true,
+              showHiddenFields: true,
+              disableErrors: true,
+              select: { aids: true },
+            })
+      return {
+        ...deck,
+        hasAids: !!official?.aids?.length,
+        madeForTitle: madeFor.get(deck.id) ?? null,
+      }
+    }),
+  )
 
   return (
     <article className="lesson">
