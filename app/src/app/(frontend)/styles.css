@@ -2278,6 +2278,12 @@ summary.strand-head::before,
   .doc-strip-item {
     width: 100%;
     justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .doc-strip-item .doc-buttons {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 100%;
   }
   /* The condensed strip's disclosure follows the same de-indent, with a 44px summary target. */
   .doc-strip-more {

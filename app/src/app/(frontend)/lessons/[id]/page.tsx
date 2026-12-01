@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation'
 import { requireUser } from '@/lib/session'
 import { isEditorFor, isSubjectAdminFor, toId } from '@/access'
 import { findReadablePlan, findReadableVersion, findReadableVersions } from '@/lib/readBundle'
-import { relId } from '@/lib/relId'
+import { distinctIds, relId } from '@/lib/relId'
 import { resolveRequestedVersion } from '@/lib/requestedVersion'
 import { lessonDisplayName } from '@/lib/substrand'
 import { renderVersionSectionsCached } from '@/generator/htmlSectionsCache'
@@ -197,11 +197,34 @@ export default async function LessonView({
         select: { lessons: { number: true, title: true } },
       })
     : null
-  const madeFor = await changedPlanLessonTitles(payload, shownDecks, selectedVersion?.lessons ?? [])
-  const slideDecks = shownDecks.map((deck) => ({
-    ...deck,
-    madeForTitle: madeFor.get(deck.id) ?? null,
-  }))
+  const deckVersionIds = distinctIds(shownDecks.map((deck) => relId(deck.officialVersion)))
+  const [madeFor, { docs: deckVersions }] = await Promise.all([
+    changedPlanLessonTitles(payload, shownDecks, selectedVersion?.lessons ?? []),
+    // Read the system-only field for the Official versions of decks the caller can read.
+    // Only its presence is passed to the Share menu.
+    deckVersionIds.length
+      ? payload.find({
+          collection: 'deck-versions',
+          where: { id: { in: deckVersionIds } },
+          depth: 0,
+          pagination: false,
+          overrideAccess: true,
+          showHiddenFields: true,
+          select: { aids: true },
+        })
+      : { docs: [] },
+  ])
+  const versionsWithAids = new Set(
+    deckVersions.filter(({ aids }) => aids?.length).map(({ id }) => id),
+  )
+  const slideDecks = shownDecks.map((deck) => {
+    const deckOfficialId = relId(deck.officialVersion)
+    return {
+      ...deck,
+      hasAids: deckOfficialId != null && versionsWithAids.has(deckOfficialId),
+      madeForTitle: madeFor.get(deck.id) ?? null,
+    }
+  })
 
   return (
     <article className="lesson">

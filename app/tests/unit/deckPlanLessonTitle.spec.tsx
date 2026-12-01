@@ -78,7 +78,13 @@ describe('DocStrip slides line', () => {
         tags={[]}
         slideDecks={[
           { id: 101, lessonNumber: 1, officialVersion: 201, madeForTitle: null },
-          { id: 102, lessonNumber: 2, officialVersion: 202, madeForTitle: 'Tissue' },
+          {
+            id: 102,
+            lessonNumber: 2,
+            officialVersion: 202,
+            madeForTitle: 'Tissue',
+            hasAids: true,
+          },
         ]}
       />,
     )
@@ -87,5 +93,10 @@ describe('DocStrip slides line', () => {
     )
     expect(html.split('These slides were made for').length - 1).toBe(1)
     expect(html).toContain('Slides · Lesson 1')
+    expect(html).toContain('Teacher aids (.zip)')
+    expect(html.split('Teacher aids (.zip)').length - 1).toBe(1)
+    expect(html).toContain('planVersion=7&amp;deckVersion=202&amp;as=aids')
+    expect(html).not.toContain('decks/101/download?planVersion=7&amp;deckVersion=201&amp;as=aids')
+    expect(html).toContain('planVersion=7&amp;deckVersion=201&amp;as=pptx')
   })
 })

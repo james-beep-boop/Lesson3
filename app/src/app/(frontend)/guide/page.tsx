@@ -169,6 +169,11 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     read or print them.
                   </li>
                   <li>
+                    <em>Teacher aids (.zip)</em> appears beside the slide downloads when available.
+                    It contains teacher notes with answer keys, handouts to photocopy and reference
+                    figures. Teacher notes are not for projecting.
+                  </li>
+                  <li>
                     Choose <em>Share → Message a colleague</em> to send another ARES Lesson Plans
                     user a note with the lesson attached.
                   </li>
