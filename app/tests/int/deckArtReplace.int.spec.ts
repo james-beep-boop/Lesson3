@@ -12,9 +12,11 @@ import sharp from 'sharp'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 
 import { deckArtIds } from '../../src/decks/spec.js'
-import spec from '../../src/decks/vendor/fixtures/L1.spec.json'
 import { uploadDecksEndpoint } from '../../src/endpoints/uploadDecks.js'
 import { setupRoleFixture, type RoleFixture } from '../helpers/fixtures.js'
+import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+
+const spec = pilotDeckSpec()
 
 let fx: RoleFixture
 let payload: Payload

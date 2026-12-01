@@ -9,11 +9,13 @@
  */
 import { expect, test } from '@playwright/test'
 
-import spec from '../../src/decks/vendor/fixtures/L1.spec.json'
 import { ingestItems } from '../../src/ingest/index'
 import { clearLoginTargetBudget } from '../helpers/db'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { MARK, minimalResourceLinks, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+
+const spec = pilotDeckSpec()
 
 let fx: RoleFixture
 let planId: number

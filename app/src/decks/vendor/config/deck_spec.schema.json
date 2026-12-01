@@ -2,6 +2,12 @@
  "authoring_call_A": {
   "type": "object",
   "properties": {
+   "big_ideas": {
+    "type": "array",
+    "items": {
+     "type": "string"
+    }
+   },
    "unit_map_minutes": {
     "type": "integer"
    },
@@ -61,6 +67,9 @@
       },
       "check_for_understanding": {
        "type": "boolean"
+      },
+      "cfu_about": {
+       "type": "string"
       },
       "student_task": {
        "type": "boolean"
@@ -201,6 +210,7 @@
       "title",
       "subtitle",
       "check_for_understanding",
+      "cfu_about",
       "student_task",
       "minutes",
       "time_note",
@@ -289,6 +299,7 @@
    }
   },
   "required": [
+   "big_ideas",
    "unit_map_minutes",
    "goals_minutes",
    "safety_minutes",

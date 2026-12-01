@@ -5,7 +5,9 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { buildDeck } from '../../src/decks'
 import bundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import manifest from '../../src/decks/vendor/fixtures/L1.manifest.json'
-import spec from '../../src/decks/vendor/fixtures/L1.spec.json'
+import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+
+const spec = pilotDeckSpec()
 
 afterEach(() => vi.unstubAllEnvs())
 

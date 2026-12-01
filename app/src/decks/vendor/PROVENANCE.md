@@ -1,12 +1,12 @@
 # Vendored ARES deck builder (do not edit)
 
-Source: https://github.com/markknit/cbe-generation-system branch `presentations` at `cd13c577` (2026-11-30), **except `config/deck_spec.schema.json`, which is still the `163af651` copy** (see below). MIT licence (`LICENSE`).
+Source: https://github.com/markknit/cbe-generation-system branch `presentations` at `cd13c577` (2026-11-30). MIT licence (`LICENSE`).
 
 ⚑ **Provisional.** Neither 163af651 nor cd13c577 was on GitHub when copied. Both were taken from Mark's checkout on the Spark (`/home/markk/ares/cbe-presentations`) as git bundles: 163af651 on 2026-11-29 (the 8 commits after the last pushed commit, `51033f4fd7ba8ad73441d0e0ff0d51a2a6163246`, 2026-11-24), and cd13c577 on 2026-12-01 (the 6 commits after 163af651). When Mark pushes, re-copy from GitHub and replace this paragraph. If he rewrote those commits, record the new hash.
 
 Changes since 51033f4: the System-A look (top phase bar, square tabs, emoji icons off unless `DECK_ICONS=1`), real light micrographs, quiz icons numbered in deck order (`quizlinks.js` `seq`/`total`), and the teacher-aids builder `build_aids.js`. Changes from 163af651 to cd13c577: a fixed "STOP - CHECK FOR UNDERSTANDING" slide layout for check-for-understanding slides (placeholder question until the unit's pre/post exists), the lesson-at-a-glance slide lists the big ideas and "Where the stops are", 6 more micrographs (13 in all), and `lib/art.js`'s default art folder (Lesson3 overrides `artPath`, so that default is unused).
 
-⚑ **Schema held back.** At cd13c577 upstream's `config/deck_spec.schema.json` adds two required fields, `glance.big_ideas` (1 or 2 sentences) and `slides[].cfu_about`. Lesson3 derives its stored deck fields from this schema, so adopting it needs new fields and a migration. That is a separate issue; until it lands this folder keeps the 163af651 schema, and Lesson3 refuses specs that carry the two new keys. The builder reads both as optional, so specs without them render as before.
+The deck spec schema is now at `cd13c577` too.
 
 The folder **mirrors upstream's layout** because the builder finds its config, logos and quiz registry relative to its own path (`lib/theme.js`: ROOT = three levels above `lib/`). Keep that shape when moving it.
 
@@ -14,7 +14,7 @@ The folder **mirrors upstream's layout** because the builder finds its config, l
 - `data/micrographs/final/*.jpg` and `data/micrographs/used.json`: the 13 light micrographs placed by art ids `micro_*`, with their credits. Eight are CC0, two are public domain, `micro_stomata_surface` is CC BY 4.0, and `micro_onion_epidermis` and `micro_blood_smear` are CC BY 2.0; the builder prints each credit on the slide. Sources are in `used.json`. Upstream's `raw/` folder and `index.json` are left out.
 - `config/`: `deck_generation.yaml` (theme, phase colours, logo paths), `attribution.yaml` (footer), `deck_spec.schema.json`.
 - `data/logos/Seavuria_Logo.png`, `data/quiz_registry.json` (the quiz source files it points to are not included; a lesson with a registry entry needs them).
-- `fixtures/`: pilot spec `L1.spec.json` + `.manifest.json` (Biology SS1.1 Cell Structure) and its lesson data `Biology_Cell_Structure_data.json` from `data/outputs/v2` on the same commit. `L9.spec.json` is upstream's cd13c577 sample `data/presentations_specs_biosample/Biology/SS1.1_Cell_Structure/L9.spec.json`, written under the new CFU rules (it carries `glance.big_ideas` and `cfu_about`, so Lesson3 refuses it until the schema change lands).
+- `fixtures/`: pilot spec `L1.spec.json` + `.manifest.json` (Biology SS1.1 Cell Structure) and its lesson data `Biology_Cell_Structure_data.json` from `data/outputs/v2` on the same commit. `L9.spec.json` is upstream's cd13c577 sample `data/presentations_specs_biosample/Biology/SS1.1_Cell_Structure/L9.spec.json`, written under the new CFU rules.
 - `fonts/carlito/`: Carlito TTFs (SIL OFL 1.1, see COPYRIGHT; Debian fonts-crosextra-carlito 20230309). Not from upstream: `lib/measure.js` needs them in `~/.fonts/carlito` or `/usr/share/fonts/truetype/crosextra`.
 
 Runtime npm dependencies: `pptxgenjs` (upstream ^4.0.1), `js-yaml`, `jszip`, `@napi-rs/canvas` (text measurement; prebuilt binaries, no install script).
@@ -23,7 +23,7 @@ Checked 2026-11-28: `node generators/presentations/build_deck.js fixtures/Biolog
 
 Re-checked 2026-11-29 at 163af651: the same command still builds 21 slides with the same 4 missing-illustration errors. With icons off, pptxgenjs also prints `addImage() requires either 'data' or 'path' parameter!` three times for the fixture: an upstream call site still passes a null icon path. The image is skipped and the deck is unaffected.
 
-Re-checked 2026-12-01 at cd13c577: the same command, with `DECK_ALLOW_MISSING_ART=1`, builds 21 slides with 0 layout errors (the same three `addImage()` messages). ⚑ The pilot spec predates upstream's CFU rules and flags seven slides as checks for understanding. The new builder draws each of those as the fixed STOP slide, which shows a placeholder question and leaves out that slide's title, text and pictures. Specs written under the new rules flag one or two slides, with a `PLACEHOLDER CFU` text block. Older specs keep importing until the schema change lands, but their flagged slides render as STOP slides.
+Re-checked 2026-12-01 at cd13c577: the same command, with `DECK_ALLOW_MISSING_ART=1`, builds 21 slides with 0 layout errors (the same three `addImage()` messages). ⚑ The pilot spec predates upstream's CFU rules and flags seven slides as checks for understanding. The new builder draws each of those as the fixed STOP slide, which shows a placeholder question and leaves out that slide's title, text and pictures. Specs written under the new rules flag one or two slides, with a `PLACEHOLDER CFU` text block.
 
 Plan: `docs/PLAN-presentations-and-quizzes-2026-11-27.md`. Issue #516 wires this in.
 
@@ -33,7 +33,7 @@ Plan: `docs/PLAN-presentations-and-quizzes-2026-11-27.md`. Issue #516 wires this
 9c531a2a5774730eb2eea7fdaf5f4f36c7ae5bf31d5088b269c92f0f145193a5  ./LICENSE
 0f20f7dba14508f7eeb74b78bf82d4b38657d06801f97a33109669d8ebe4649c  ./config/attribution.yaml
 5f4afbd8247af38961270cf6a016459f1a33055f0caa87d91b9b401835e67fc4  ./config/deck_generation.yaml
-2c2e75cf83ba379dabafd2dad471d1e0161bdb57dcdced43da8e42d0a933999e  ./config/deck_spec.schema.json
+4d14f94d69aaa436462ac97e7d86a009913de7692b04b9ea4fc5d9a8cd233d34  ./config/deck_spec.schema.json
 e6da24ca872459c84f132f17bb87c989a0cccc4bceb71d4bc0882255281e8ad9  ./data/logos/Seavuria_Logo.png
 f0cbb74d6fb3ccdbf6b5b4d647af0888b8baecdd9bfd62ffe05b754c283a505a  ./data/micrographs/final/micro_blood_smear.jpg
 fc71b443ef605358016da957aa99fc80384a8fc7d1de96f27717019bfd47ccc0  ./data/micrographs/final/micro_cheek_cell.jpg

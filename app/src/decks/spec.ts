@@ -17,10 +17,16 @@ const timedWithNotes = (
   required: [...section.required, 'minutes', 'notes'],
 })
 
-// Upstream publishes the two authoring calls. The merged spec moves times and notes to
-// their sections. It may omit figure coverage, and only a figure block needs a figure id.
-const { safety_minutes: safetyMinutes, summary_minutes: summaryMinutes, ...partA } = a.properties
+// Upstream publishes the two authoring calls. The merged spec moves times, notes and big
+// ideas to their sections. Figure coverage may be omitted, and figure blocks need a figure id.
+const {
+  big_ideas: bigIdeas,
+  safety_minutes: safetyMinutes,
+  summary_minutes: summaryMinutes,
+  ...partA
+} = a.properties
 const { fixed_notes: _fixedNotes, ...partB } = b.properties
+const glance = b.properties.glance
 
 export const deckSpecSchema: Schema = {
   type: 'object',
@@ -32,6 +38,8 @@ export const deckSpecSchema: Schema = {
       ...a.properties.slides,
       items: {
         ...slide,
+        // The merged upstream samples include this field only on CFU stops.
+        required: slide.required.filter((key) => key !== 'cfu_about'),
         properties: {
           ...slide.properties,
           quiz_links: strings,
@@ -43,6 +51,11 @@ export const deckSpecSchema: Schema = {
       },
     },
     safety: timedWithNotes(b.properties.safety, safetyMinutes),
+    glance: {
+      ...glance,
+      properties: { ...glance.properties, big_ideas: bigIdeas },
+      required: [...glance.required, 'big_ideas'],
+    },
     summary: timedWithNotes(b.properties.summary, summaryMinutes),
     unit_map_notes: notes,
     goals_notes: notes,
@@ -50,7 +63,8 @@ export const deckSpecSchema: Schema = {
   required: [
     ...new Set([
       ...a.required.filter(
-        (key) => !['safety_minutes', 'summary_minutes', 'figure_coverage'].includes(key),
+        (key) =>
+          !['big_ideas', 'safety_minutes', 'summary_minutes', 'figure_coverage'].includes(key),
       ),
       ...b.required.filter((key) => key !== 'fixed_notes'),
       'unit_map_notes',
@@ -76,6 +90,9 @@ export function deckSpecErrors(raw: unknown): string[] {
   if (!slides.length) errors.push('slides: include at least one slide')
   slides.forEach((slide, index) => {
     const path = `slides[${index}]`
+    if (slide.check_for_understanding && !Object.hasOwn(slide, 'cfu_about')) {
+      errors.push(`${path}.cfu_about: required field missing`)
+    }
     if ((slide.quiz_links as string[] | undefined)?.some((url) => !isSafeHttpUrl(url))) {
       errors.push(`${path}.quiz_links: use only HTTP or HTTPS links`)
     }

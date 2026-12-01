@@ -7,7 +7,9 @@ import {
   storeDeckAids,
   storeDeckSpec,
 } from '../../src/decks/storage'
-import spec from '../../src/decks/vendor/fixtures/L1.spec.json'
+import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+
+const spec = pilotDeckSpec()
 
 const aids = {
   aids: [
