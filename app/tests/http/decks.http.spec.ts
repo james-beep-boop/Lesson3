@@ -618,33 +618,33 @@ it('downloads all 21 pilot slides and teacher aids and caches repeated requests'
     overrideAccess: true,
   })
   const picture = pictures.docs[0]
-  if (!picture) throw new Error('The deck picture was not stored.')
+  if (!picture?.filename) throw new Error('The deck picture was not stored.')
+  const setPictureFilename = (filename: string) =>
+    fx.payload.update({
+      collection: 'supporting-files',
+      id: picture.id,
+      data: { filename },
+      user: fx.users.siteAdmin,
+      overrideAccess: true,
+    })
 
   // A broken picture makes the PDF render fail before any slides are cached. Teacher notes and
   // handouts must still download, and that incomplete ZIP must not be cached.
-  await fx.payload.update({
-    collection: 'supporting-files',
-    id: picture.id,
-    data: { filename: 'missing-deck-picture.png' } as never,
-    overrideAccess: true,
-  })
-  const incompleteAids = await wire(`${aidsUrl}&planVersion=${planVersion.id}`, 'teacher')
-  expect(incompleteAids.status, incompleteAids.ok ? undefined : await incompleteAids.text()).toBe(
-    200,
-  )
-  expect(incompleteAids.headers.get('x-artifact-cache')).toBe('MISS')
-  const incompleteFiles = await JSZip.loadAsync(await incompleteAids.arrayBuffer())
-  expect(Object.keys(incompleteFiles.files).sort()).toEqual([
-    'Lesson1_01_reference_sheet_Cell_structures.docx',
-    'Lesson1_TeacherNotes.docx',
-  ])
-
-  await fx.payload.update({
-    collection: 'supporting-files',
-    id: picture.id,
-    data: { filename: picture.filename } as never,
-    overrideAccess: true,
-  })
+  await setPictureFilename(`missing-deck-picture-${picture.id}.png`)
+  try {
+    const incompleteAids = await wire(`${aidsUrl}&planVersion=${planVersion.id}`, 'teacher')
+    expect(incompleteAids.status, incompleteAids.ok ? undefined : await incompleteAids.text()).toBe(
+      200,
+    )
+    expect(incompleteAids.headers.get('x-artifact-cache')).toBe('MISS')
+    const incompleteFiles = await JSZip.loadAsync(await incompleteAids.arrayBuffer())
+    expect(Object.keys(incompleteFiles.files).sort()).toEqual([
+      'Lesson1_01_reference_sheet_Cell_structures.docx',
+      'Lesson1_TeacherNotes.docx',
+    ])
+  } finally {
+    await setPictureFilename(picture.filename)
+  }
 
   const aidsDownload = await wire(`${aidsUrl}&planVersion=${planVersion.id}`, 'teacher')
   expect(aidsDownload.status, aidsDownload.ok ? undefined : await aidsDownload.text()).toBe(200)
