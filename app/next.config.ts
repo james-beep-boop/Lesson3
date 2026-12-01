@@ -23,6 +23,14 @@ const nextConfig: NextConfig = {
       // production image builds, boots, and then fails the first DOCX export with ENOENT.
       './src/generator/config/attribution.yaml',
     ],
+    '/api/*': [
+      // The aids builder runs in a child Node process. Ship its CommonJS scope and the files
+      // resolved by its require('docx'), even when the app's own docx import is bundled.
+      './src/decks/vendor/package.json',
+      './src/decks/vendor/generators/presentations/build_aids.js',
+      './node_modules/docx/package.json',
+      './node_modules/docx/dist/index*.cjs',
+    ],
   },
   // ⚑ Raises the Server Action body ceiling from Next's 1 MiB default. This fixes a PRE-EXISTING
   // editor defect — typing one character into a large lesson plan 500s, because Payload posts the

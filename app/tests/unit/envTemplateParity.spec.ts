@@ -213,9 +213,9 @@ const PROCESS_MODULES = new Set(['process', 'node:process'])
  * general fix for a problem this file already got wrong twice by enumerating spellings: first
  * `process['env']` was missed, then `process?.env` and `(process).env`. Rather than keep widening a
  * pattern, every `process` reference must now be one this checker classified.
- * The deck builder's CLI entry point reads argv and exits with the render result.
+ * The deck builder CLI reads argv and exits. Lesson3 uses execPath to run the aids CLI.
  */
-const PROCESS_NON_ENV_MEMBERS = new Set(['pid', 'cwd', 'argv', 'exit'])
+const PROCESS_NON_ENV_MEMBERS = new Set(['pid', 'cwd', 'argv', 'exit', 'execPath'])
 
 /**
  * `.js` is included deliberately: both vendored ARES renderers use it and read environment

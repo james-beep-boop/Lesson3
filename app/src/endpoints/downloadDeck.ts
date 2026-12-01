@@ -1,11 +1,13 @@
+import { createHash } from 'node:crypto'
 import { APIError, type Endpoint } from 'payload'
 import sharp from 'sharp'
 
 import { buildDeck } from '../decks'
 import { findDeckArt, readDeckArt } from '../decks/art'
+import { buildAidsZip } from '../decks/buildAids'
 import { DECK_RENDER_VERSION } from '../decks/renderVersion'
 import { deckArtIds } from '../decks/spec'
-import { readDeckSpec } from '../decks/storage'
+import { readDeckAids, readDeckSpec } from '../decks/storage'
 import { bundleToAresData } from '../generator/adapter'
 import {
   artifactKey,
@@ -16,6 +18,7 @@ import {
 import { PdfConversionError, PPTX_MIME, pptxToPdf } from '../generator/docxToPdf'
 import { mimeFor, safePrefix } from '../generator/exportArtifacts'
 import { isObject } from '../ingest/resourceLinks'
+import { canonicalJson } from '../lib/canonicalJson'
 import { runWithConversionSlot } from '../lib/conversionLimit'
 import { enforceUserRateLimit } from '../lib/rateLimit'
 import { findReadablePlan, findReadableVersion } from '../lib/readBundle'
@@ -32,8 +35,8 @@ export const downloadDeckEndpoint: Endpoint = {
     const kind = req.query?.as ?? 'pptx'
     const requestedVersion = relId(req.query?.planVersion)
     const requestedDeckVersion = relId(req.query?.deckVersion)
-    if (kind !== 'pptx' && kind !== 'pdf') {
-      throw new APIError('Choose slides in PowerPoint or PDF format.', 400)
+    if (kind !== 'pptx' && kind !== 'pdf' && kind !== 'aids') {
+      throw new APIError('Choose PowerPoint slides, PDF slides or teacher aids.', 400)
     }
     if (req.query?.planVersion !== undefined && !requestedVersion) {
       throw new APIError('Choose a lesson plan version.', 400)
@@ -82,20 +85,49 @@ export const downloadDeckEndpoint: Endpoint = {
       throw new APIError('This lesson is missing from that lesson plan version.', 404)
     }
 
+    let aids: ReturnType<typeof readDeckAids> | undefined
+    if (kind === 'aids') {
+      // The caller has passed the deck and plan version checks. The aids fields are system-only.
+      const source = await payload.findByID({
+        collection: 'deck-versions',
+        id: version.id,
+        depth: 0,
+        select: { aids: true },
+        overrideAccess: true,
+        showHiddenFields: true,
+        disableErrors: true,
+        req,
+      })
+      aids = readDeckAids(source?.aids)
+      if (!Array.isArray(aids.aids) || !aids.aids.length) {
+        throw new APIError('This version has no teacher aids.', 404)
+      }
+    }
+
     const spec = readDeckSpec(version.spec)
     if (!isObject(spec)) throw new APIError('Could not read these slides.', 500)
-    const pictures = await Promise.all(
-      [...deckArtIds(spec)].filter(Boolean).map(async (artId) => ({
-        artId,
-        file: await findDeckArt(req, planId, deck.lessonNumber, artId),
-      })),
-    )
+    const pictures = aids
+      ? []
+      : await Promise.all(
+          [...deckArtIds(spec)].filter(Boolean).map(async (artId) => ({
+            artId,
+            file: await findDeckArt(req, planId, deck.lessonNumber, artId),
+          })),
+        )
     // The plan supplies lesson resources and unit context. Pictures can be updated separately
     // from the deck. Both are render inputs and must invalidate cached output when they change.
-    const artIds = pictures.map(({ file }) => file?.id ?? 0).join(',')
-    const scope = `deck-render:${DECK_RENDER_VERSION}:deck-version:${version.id}:plan-version:${planVersionId}:art:${artIds}`
-    const pptxKey = artifactKey({ scope, kind: 'pptx', doc: 'slides' })
-    const key = kind === 'pdf' ? artifactKey({ scope, kind, doc: 'slides' }) : pptxKey
+    const scope = `deck-render:${DECK_RENDER_VERSION}:deck-version:${version.id}:plan-version:${planVersionId}`
+    const slidesScope = `${scope}:art:${pictures.map(({ file }) => file?.id ?? 0).join(',')}`
+    const pptxKey = artifactKey({ scope: slidesScope, kind: 'pptx', doc: 'slides' })
+    const key = aids
+      ? artifactKey({
+          scope: `${scope}:aids:${createHash('sha256').update(canonicalJson(aids)).digest('hex')}`,
+          kind: 'zip',
+          doc: 'teacher-aids',
+        })
+      : kind === 'pdf'
+        ? artifactKey({ scope: slidesScope, kind, doc: 'slides' })
+        : pptxKey
     const readCache = (key: string) =>
       bestEffortArtifact(payload.logger, 'read', () => getArtifact(key), null)
     const writeCache = (key: string, bytes: Buffer) =>
@@ -108,6 +140,16 @@ export const downloadDeckEndpoint: Endpoint = {
       if (limited) return limited
       try {
         bytes = await runWithConversionSlot(async () => {
+          if (aids) {
+            const zip = await buildAidsZip(
+              spec,
+              bundleToAresData(planVersion),
+              deck.lessonNumber,
+              aids,
+            )
+            await writeCache(key, zip)
+            return zip
+          }
           let pptx = kind === 'pdf' ? await readCache(pptxKey) : null
           if (!pptx) {
             const art = new Map<string, Buffer>()
@@ -131,22 +173,26 @@ export const downloadDeckEndpoint: Endpoint = {
       } catch (err) {
         payload.logger.error(
           { err, deckId: id, versionId: version.id, kind },
-          'Slide download failed',
+          'Deck download failed',
         )
         if (err instanceof PdfConversionError) {
           throw new APIError('Could not make a PDF of these slides. Try again.', 502)
         }
-        throw new APIError('Could not prepare these slides.', 500)
+        throw new APIError(
+          aids ? 'Could not prepare the teacher aids.' : 'Could not prepare these slides.',
+          500,
+        )
       }
     }
-    if (!bytes) throw new APIError('Slide downloads are busy. Try again in a moment.', 503)
+    if (!bytes) throw new APIError('Downloads are busy. Try again in a moment.', 503)
 
     const prefix = safePrefix(planVersion.meta?.filePrefix)
-    const filename = `${prefix}_L${deck.lessonNumber}_Slides.${kind}`
+    const filename = `${prefix}_L${deck.lessonNumber}_${kind === 'aids' ? 'TeacherAids.zip' : `Slides.${kind}`}`
     return new Response(new Uint8Array(bytes), {
       headers: {
         'Cache-Control': 'private, no-store',
-        'Content-Type': kind === 'pptx' ? PPTX_MIME : mimeFor(kind),
+        'Content-Type':
+          kind === 'aids' ? 'application/zip' : kind === 'pptx' ? PPTX_MIME : mimeFor(kind),
         'Content-Disposition': `attachment; filename="${filename}"`,
         'Content-Length': String(bytes.length),
         'X-Artifact-Cache': cached ? 'HIT' : 'MISS',

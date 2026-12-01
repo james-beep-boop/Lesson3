@@ -46,7 +46,9 @@ deploys to `test.kenyalessons.org` for now. This work goes to a **second subdoma
     multipart `file` fields, or a ZIP with each aids file beside its spec. An aids file that names
     an unknown slide title produces a warning. **Beta rule** requires confirmation to replace a deck
     when its spec or aids change. The replacement starts at 1.0.0.
-  - Download: `GET /api/decks/:id/download?as=pptx|pdf`.
+  - Download at `GET /api/decks/:id/download?as=pptx|pdf|aids`. The `aids` option gives signed-in
+    users a ZIP of Word files with teacher notes and handouts for the selected deck version.
+    The ZIP uses the selected lesson plan version and the same version parameters as slides.
   - Editing reuses the plan editing screen, drafts and version saving.
 - **Every new migration** must update `scripts/test-restore-db-stack.sh`; see `AGENTS.md` ("Writing agentd issues").
 

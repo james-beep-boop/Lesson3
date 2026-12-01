@@ -238,6 +238,11 @@ it('imports a spec on its own or with a separate aids file and reports unmatched
   expect(withoutAids.decks[0]?.status).toBe('imported')
   expect(withoutAids.warnings).toEqual([])
   expect(await importedAids(withoutAids)).toEqual({ aids: [] })
+  const noAids = await body<{ errors: { message: string }[] }>(
+    await wire(`decks/${withoutAids.decks[0]!.id}/download?as=aids`, 'teacher'),
+    404,
+  )
+  expect(noAids.errors[0]?.message).toBe('This version has no teacher aids.')
 
   const mismatch = structuredClone(aids)
   mismatch.aids[0]!.slide = 'Unmatched slide'
@@ -493,7 +498,7 @@ it('imports the pilot with art and replaces changed decks', async () => {
   expect(history.totalDocs).toBe(1)
 }, 60_000)
 
-it('downloads all 21 pilot slides in both formats and caches repeated requests', async () => {
+it('downloads all 21 pilot slides and teacher aids and caches repeated requests', async () => {
   const plan = await fx.payload.create({
     collection: 'lesson-plans',
     data: { title: `${MARK}Pilot slides`, subjectGrade: fx.subjectGrade.id },
@@ -521,6 +526,7 @@ it('downloads all 21 pilot slides in both formats and caches repeated requests',
   )
   const zip = new JSZip()
   zip.file('L1.spec.json', JSON.stringify(spec))
+  zip.file('L1.aids.json', JSON.stringify(aids))
   for (const id of deckArtIds(spec)) zip.file(`art/final/${id}.png`, image)
   const file = new File([await zip.generateAsync({ type: 'arraybuffer' })], 'pilot.zip')
   const imported = await body<ImportResult>(await upload('subjectAdmin', file, plan.id))
@@ -531,6 +537,35 @@ it('downloads all 21 pilot slides in both formats and caches repeated requests',
   expect((await wire(`decks/${missing}/download?as=pdf`, 'teacher')).status).toBe(404)
   expect((await wire(`${url}?as=docx`, 'teacher')).status).toBe(400)
   expect((await wire(`${url}?planVersion=${fx.version.id}`, 'teacher')).status).toBe(404)
+
+  const aidsUrl = `${url}?as=aids`
+  expect((await wire(aidsUrl)).status).toBe(401)
+  expect((await wire(`decks/${missing}/download?as=aids`, 'teacher')).status).toBe(404)
+  expect((await wire(`${aidsUrl}&planVersion=${fx.version.id}`, 'teacher')).status).toBe(404)
+  expect((await wire(`${aidsUrl}&deckVersion=${missing}`, 'teacher')).status).toBe(404)
+  // Teachers may download aids. Replacing the stored aids still requires an administrator.
+  expect((await upload('teacher', [specFile, aidsFile({ aids: [] })], plan.id, true)).status).toBe(
+    403,
+  )
+
+  const aidsDownload = await wire(`${aidsUrl}&planVersion=${planVersion.id}`, 'teacher')
+  expect(aidsDownload.status, aidsDownload.ok ? undefined : await aidsDownload.text()).toBe(200)
+  expect(aidsDownload.headers.get('content-type')).toBe('application/zip')
+  expect(aidsDownload.headers.get('content-disposition')).toBe(
+    'attachment; filename="Biology_Cell_Structure_L1_TeacherAids.zip"',
+  )
+  expect(aidsDownload.headers.get('x-artifact-cache')).toBe('MISS')
+  const aidsBytes = Buffer.from(await aidsDownload.arrayBuffer())
+  const aidFiles = await JSZip.loadAsync(aidsBytes)
+  expect(Object.keys(aidFiles.files).sort()).toEqual([
+    'Lesson1_01_reference_sheet_Cell_structures.docx',
+    'Lesson1_TeacherNotes.docx',
+  ])
+  const cachedAids = await wire(aidsUrl, 'teacher')
+  expect(cachedAids.status).toBe(200)
+  expect(cachedAids.headers.get('x-artifact-cache')).toBe('HIT')
+  expect(Buffer.from(await cachedAids.arrayBuffer())).toEqual(aidsBytes)
+  expect((await wire(aidsUrl)).status).toBe(401)
 
   const download = async (
     kind: 'pptx' | 'pdf',
@@ -586,6 +621,14 @@ it('downloads all 21 pilot slides in both formats and caches repeated requests',
   const revisedPdf = await download('pdf', 'editor', 'MISS', revised.id)
   expect(revisedPdf.subarray(0, 5).toString()).toBe('%PDF-')
   expect(await download('pptx', 'teacher', 'HIT')).toEqual(pptx)
+  const revisedAids = await wire(`${aidsUrl}&deckVersion=${revised.id}`, 'teacher')
+  expect(revisedAids.status, revisedAids.ok ? undefined : await revisedAids.text()).toBe(200)
+  expect(revisedAids.headers.get('x-artifact-cache')).toBe('MISS')
+  const revisedZip = await JSZip.loadAsync(await revisedAids.arrayBuffer())
+  const notes = await JSZip.loadAsync(
+    await revisedZip.file('Lesson1_TeacherNotes.docx')!.async('nodebuffer'),
+  )
+  expect(await notes.file('word/document.xml')!.async('string')).toContain(title)
 
   // A changed picture under the same art id replaces the old one: one row remains, and the next
   // download is rendered again with the new picture. This container cannot see the app's upload
@@ -614,6 +657,7 @@ it('downloads all 21 pilot slides in both formats and caches repeated requests',
   const changed = await sharp(blank).png().toBuffer()
   const replaceZip = new JSZip()
   replaceZip.file('L1.spec.json', JSON.stringify(spec))
+  replaceZip.file('L1.aids.json', JSON.stringify(aids))
   for (const id of deckArtIds(spec)) {
     replaceZip.file(`art/final/${id}.png`, id === artId ? changed : image)
   }
