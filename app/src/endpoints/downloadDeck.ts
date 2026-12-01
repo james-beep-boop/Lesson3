@@ -5,7 +5,7 @@ import sharp from 'sharp'
 import { buildDeck } from '../decks'
 import { findDeckArt, readDeckArt } from '../decks/art'
 import { buildAidsZip } from '../decks/buildAids'
-import { buildReferenceFiguresPdf, referenceFigurePageIndexes } from '../decks/referenceFigures'
+import { buildReferenceFiguresPdf, selectReferenceFigureSlides } from '../decks/referenceFigures'
 import { DECK_RENDER_VERSION } from '../decks/renderVersion'
 import { deckArtIds } from '../decks/spec'
 import { readDeckAids, readDeckSpec } from '../decks/storage'
@@ -107,9 +107,9 @@ export const downloadDeckEndpoint: Endpoint = {
 
     const spec = readDeckSpec(version.spec)
     if (!isObject(spec)) throw new APIError('Could not read these slides.', 500)
-    const hasReferenceFigures = aids && referenceFigurePageIndexes(spec).length > 0
+    const referenceFigures = aids ? selectReferenceFigureSlides(spec) : undefined
     const pictures =
-      aids && !hasReferenceFigures
+      aids && !referenceFigures?.positions.length
         ? []
         : await Promise.all(
             [...deckArtIds(spec)].filter(Boolean).map(async (artId) => ({
@@ -127,19 +127,16 @@ export const downloadDeckEndpoint: Endpoint = {
       ? artifactKey({
           scope: `${slidesScope}:aids:${createHash('sha256').update(canonicalJson(aids)).digest('hex')}`,
           kind: 'zip',
-          doc: 'teacher-aids',
+          doc: 'teacher-aids-v2',
         })
       : kind === 'pdf'
-        ? artifactKey({ scope: slidesScope, kind, doc: 'slides' })
+        ? pdfKey
         : pptxKey
     const readCache = (key: string) =>
       bestEffortArtifact(payload.logger, 'read', () => getArtifact(key), null)
     const writeCache = (key: string, bytes: Buffer) =>
       bestEffortArtifact(payload.logger, 'write', () => putArtifact(key, bytes), undefined)
     const renderPptx = async () => {
-      let pptx = await readCache(pptxKey)
-      if (pptx) return pptx
-
       const art = new Map<string, Buffer>()
       for (const { artId, file } of pictures) {
         if (!file) continue
@@ -150,9 +147,15 @@ export const downloadDeckEndpoint: Endpoint = {
           file.mimeType === 'image/png' ? picture : await sharp(picture).png().toBuffer(),
         )
       }
-      pptx = await buildDeck(spec, bundleToAresData(planVersion), deck.lessonNumber, art)
+      const pptx = await buildDeck(spec, bundleToAresData(planVersion), deck.lessonNumber, art)
       await writeCache(pptxKey, pptx)
       return pptx
+    }
+    const renderPdf = async () => {
+      const pptx = (await readCache(pptxKey)) ?? (await renderPptx())
+      const pdf = await pptxToPdf(pptx)
+      await writeCache(pdfKey, pdf)
+      return pdf
     }
 
     const cached = await readCache(key)
@@ -164,13 +167,9 @@ export const downloadDeckEndpoint: Endpoint = {
         bytes = await runWithConversionSlot(async () => {
           if (aids) {
             let referenceFiguresPdf: Buffer | null = null
-            if (hasReferenceFigures) {
-              let pdf = await readCache(pdfKey)
-              if (!pdf) {
-                pdf = await pptxToPdf(await renderPptx())
-                await writeCache(pdfKey, pdf)
-              }
-              referenceFiguresPdf = await buildReferenceFiguresPdf(pdf, spec)
+            if (referenceFigures?.positions.length) {
+              const pdf = (await readCache(pdfKey)) ?? (await renderPdf())
+              referenceFiguresPdf = await buildReferenceFiguresPdf(pdf, referenceFigures)
             }
             const zip = await buildAidsZip(
               spec,
@@ -182,14 +181,7 @@ export const downloadDeckEndpoint: Endpoint = {
             await writeCache(key, zip)
             return zip
           }
-          const pptx =
-            kind === 'pdf'
-              ? ((await readCache(pptxKey)) ?? (await renderPptx()))
-              : await renderPptx()
-          if (kind === 'pptx') return pptx
-          const pdf = await pptxToPdf(pptx)
-          await writeCache(pdfKey, pdf)
-          return pdf
+          return kind === 'pptx' ? renderPptx() : renderPdf()
         })
       } catch (err) {
         payload.logger.error(

@@ -687,7 +687,7 @@ versions. It returns `<prefix>_L<n>_TeacherAids.zip`, containing `Lesson<n>_Teac
 and one Word file per handout. When a slide has a `figure`, `diagram` or `table` block, it also
 contains `ReferenceFigures.pdf` with those slides for printing. A version with no aids returns 404.
 The ZIP uses the export cache with a key that includes the deck version, deck render version, lesson
-plan version and aids content.
+plan version, aids content and the deck pictures used to generate the reference PDF.
 
 Teachers with editing access and administrators can choose **Edit slides** on the same row. The
 shared editing screen opens the Official deck version. **Save as new version** opens the saved
