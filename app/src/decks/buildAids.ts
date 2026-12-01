@@ -14,6 +14,7 @@ export async function buildAidsZip(
   data: AresDataObject,
   lessonNumber: number,
   aids: object,
+  referenceFiguresPdf?: Buffer | null,
 ): Promise<Buffer> {
   const script = join(process.cwd(), 'src/decks/vendor/generators/presentations/build_aids.js')
   const dir = await mkdtemp(join(tmpdir(), 'lesson3-aids-'))
@@ -36,6 +37,7 @@ export async function buildAidsZip(
     for (const name of (await readdir(out)).sort()) {
       zip.file(name, await readFile(join(out, name)))
     }
+    if (referenceFiguresPdf) zip.file('ReferenceFigures.pdf', referenceFiguresPdf)
     return await zip.generateAsync({ type: 'nodebuffer' })
   } finally {
     await rm(dir, { recursive: true, force: true })

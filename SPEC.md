@@ -684,8 +684,10 @@ includes the deck version, deck render version, lesson plan version and the pict
 Signed-in users can also download teacher aids with `GET /api/decks/:id/download?as=aids`.
 Like the slides download, it accepts `planVersion` and `deckVersion` and defaults to the Official
 versions. It returns `<prefix>_L<n>_TeacherAids.zip`, containing `Lesson<n>_TeacherNotes.docx`
-and one Word file per handout. A version with no aids returns 404. The ZIP uses the export cache
-with a key that includes the deck version, deck render version, lesson plan version and aids content.
+and one Word file per handout. When a slide has a `figure`, `diagram` or `table` block, it also
+contains `ReferenceFigures.pdf` with those slides for printing. A version with no aids returns 404.
+The ZIP uses the export cache with a key that includes the deck version, deck render version, lesson
+plan version and aids content.
 
 Teachers with editing access and administrators can choose **Edit slides** on the same row. The
 shared editing screen opens the Official deck version. **Save as new version** opens the saved

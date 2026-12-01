@@ -144,7 +144,28 @@ beforeAll(async () => {
   }
   const zip = new JSZip()
   zip.file('specs/Biology/1.1/L1.aids.json', JSON.stringify(aids))
-  zip.file('specs/Biology/1.1/L1.spec.json', JSON.stringify(spec))
+  const specWithTable = {
+    ...spec,
+    slides: spec.slides.map((slide, index) =>
+      index === 1
+        ? {
+            ...slide,
+            blocks: [
+              ...slide.blocks,
+              {
+                ...slide.blocks[0],
+                type: 'table',
+                rows: [
+                  ['Cell part', 'Function'],
+                  ['Nucleus', 'Controls cell activities'],
+                ],
+              },
+            ],
+          }
+        : slide,
+    ),
+  }
+  zip.file('specs/Biology/1.1/L1.spec.json', JSON.stringify(specWithTable))
   zip.file('__MACOSX/specs/Biology/1.1/._L1.spec.json', 'Finder metadata')
   zip.file('specs/Biology/1.1/._L1.spec.json', 'Finder metadata')
   zip.file(`__MACOSX/art/final/${spec.hero.art_id}.png`, 'Finder metadata')
@@ -560,7 +581,13 @@ it('downloads all 21 pilot slides and teacher aids and caches repeated requests'
   expect(Object.keys(aidFiles.files).sort()).toEqual([
     'Lesson1_01_reference_sheet_Cell_structures.docx',
     'Lesson1_TeacherNotes.docx',
+    'ReferenceFigures.pdf',
   ])
+  expect(
+    (await aidFiles.files['ReferenceFigures.pdf']!.async('nodebuffer'))
+      .subarray(0, 5)
+      .toString('latin1'),
+  ).toBe('%PDF-')
   const cachedAids = await wire(aidsUrl, 'teacher')
   expect(cachedAids.status).toBe(200)
   expect(cachedAids.headers.get('x-artifact-cache')).toBe('HIT')

@@ -139,6 +139,9 @@ The local `package.json` marks the vendored JavaScript as CommonJS.
   prints their SHA-256 hashes. Review additions to the upstream file list, update `PROVENANCE.md`,
   increment `DECK_RENDER_VERSION` and run the pilot unit test through `scripts/in-deps.sh`.
   The pilot sets `DECK_ALLOW_MISSING_ART=1` to exercise the builder's placeholder art.
+- `pdf-lib` `1.17.1` (MIT) selects the spec slides with figures, diagrams or tables from the cached
+  deck PDF and combines them as `ReferenceFigures.pdf` in the teacher-aids ZIP. It does not render
+  slides or call another PDF service route.
 
 ## Prior implementation (reference only)
 
