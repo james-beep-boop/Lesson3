@@ -1,16 +1,20 @@
 # Vendored ARES deck builder (do not edit)
 
-Source: https://github.com/markknit/cbe-generation-system branch `presentations` at `163af651` (2026-11-27). MIT licence (`LICENSE`).
+Source: https://github.com/markknit/cbe-generation-system branch `presentations` at `cd13c577` (2026-11-30), **except `config/deck_spec.schema.json`, which is still the `163af651` copy** (see below). MIT licence (`LICENSE`).
 
-⚑ **Provisional.** 163af651 was not on GitHub when this copy was made. It was taken on 2026-11-29 from Mark's checkout on the Spark (`/home/markk/ares/cbe-presentations`) as a git bundle of the 8 commits after the last pushed commit, `51033f4fd7ba8ad73441d0e0ff0d51a2a6163246` (2026-11-24). When Mark pushes, re-copy from GitHub and replace this paragraph. If he rewrote those commits, record the new hash. Changes since 51033f4: the System-A look (top phase bar, square tabs, emoji icons off unless `DECK_ICONS=1`), real light micrographs, quiz icons numbered in deck order (`quizlinks.js` `seq`/`total`), and the new teacher-aids builder `build_aids.js` (not wired into Lesson3 yet). `config/` and `deck_spec.schema.json` are unchanged.
+⚑ **Provisional.** Neither 163af651 nor cd13c577 was on GitHub when copied. Both were taken from Mark's checkout on the Spark (`/home/markk/ares/cbe-presentations`) as git bundles: 163af651 on 2026-11-29 (the 8 commits after the last pushed commit, `51033f4fd7ba8ad73441d0e0ff0d51a2a6163246`, 2026-11-24), and cd13c577 on 2026-12-01 (the 6 commits after 163af651). When Mark pushes, re-copy from GitHub and replace this paragraph. If he rewrote those commits, record the new hash.
+
+Changes since 51033f4: the System-A look (top phase bar, square tabs, emoji icons off unless `DECK_ICONS=1`), real light micrographs, quiz icons numbered in deck order (`quizlinks.js` `seq`/`total`), and the teacher-aids builder `build_aids.js`. Changes from 163af651 to cd13c577: a fixed "STOP - CHECK FOR UNDERSTANDING" slide layout for check-for-understanding slides (placeholder question until the unit's pre/post exists), the lesson-at-a-glance slide lists the big ideas and "Where the stops are", 6 more micrographs (13 in all), and `lib/art.js`'s default art folder (Lesson3 overrides `artPath`, so that default is unused).
+
+⚑ **Schema held back.** At cd13c577 upstream's `config/deck_spec.schema.json` adds two required fields, `glance.big_ideas` (1 or 2 sentences) and `slides[].cfu_about`. Lesson3 derives its stored deck fields from this schema, so adopting it needs new fields and a migration. That is a separate issue; until it lands this folder keeps the 163af651 schema, and Lesson3 refuses specs that carry the two new keys. The builder reads both as optional, so specs without them render as before.
 
 The folder **mirrors upstream's layout** because the builder finds its config, logos and quiz registry relative to its own path (`lib/theme.js`: ROOT = three levels above `lib/`). Keep that shape when moving it.
 
 - `generators/presentations/`: `build_deck.js`, `build_aids.js` (teacher notes and handouts as .docx, uses the `docx` package), `lib/`, `assets/` (Python helper scripts left out, including `ref_figures.py`).
-- `data/micrographs/final/*.jpg` and `data/micrographs/used.json`: the 7 light micrographs placed by art ids `micro_*`, with their credits. Six are CC0 (Berkshire Community College Bioscience Image Library); `micro_stomata_surface` is CC BY 4.0 (GrahamInHorsham, Wikimedia Commons), credited on the slide. Upstream's `raw/` folder and `index.json` are left out.
+- `data/micrographs/final/*.jpg` and `data/micrographs/used.json`: the 13 light micrographs placed by art ids `micro_*`, with their credits. Eight are CC0, two are public domain, `micro_stomata_surface` is CC BY 4.0, and `micro_onion_epidermis` and `micro_blood_smear` are CC BY 2.0; the builder prints each credit on the slide. Sources are in `used.json`. Upstream's `raw/` folder and `index.json` are left out.
 - `config/`: `deck_generation.yaml` (theme, phase colours, logo paths), `attribution.yaml` (footer), `deck_spec.schema.json`.
 - `data/logos/Seavuria_Logo.png`, `data/quiz_registry.json` (the quiz source files it points to are not included; a lesson with a registry entry needs them).
-- `fixtures/`: pilot spec `L1.spec.json` + `.manifest.json` (Biology SS1.1 Cell Structure) and its lesson data `Biology_Cell_Structure_data.json` from `data/outputs/v2` on the same commit.
+- `fixtures/`: pilot spec `L1.spec.json` + `.manifest.json` (Biology SS1.1 Cell Structure) and its lesson data `Biology_Cell_Structure_data.json` from `data/outputs/v2` on the same commit. `L9.spec.json` is upstream's cd13c577 sample `data/presentations_specs_biosample/Biology/SS1.1_Cell_Structure/L9.spec.json`, written under the new CFU rules (it carries `glance.big_ideas` and `cfu_about`, so Lesson3 refuses it until the schema change lands).
 - `fonts/carlito/`: Carlito TTFs (SIL OFL 1.1, see COPYRIGHT; Debian fonts-crosextra-carlito 20230309). Not from upstream: `lib/measure.js` needs them in `~/.fonts/carlito` or `/usr/share/fonts/truetype/crosextra`.
 
 Runtime npm dependencies: `pptxgenjs` (upstream ^4.0.1), `js-yaml`, `jszip`, `@napi-rs/canvas` (text measurement; prebuilt binaries, no install script).
@@ -18,6 +22,8 @@ Runtime npm dependencies: `pptxgenjs` (upstream ^4.0.1), `js-yaml`, `jszip`, `@n
 Checked 2026-11-28: `node generators/presentations/build_deck.js fixtures/Biology_Cell_Structure_data.json 1 fixtures/L1.spec.json out.pptx` builds 21 slides (the manifest says 21). The only errors are 4 missing AI illustrations, which are not in git upstream; `DECK_ALLOW_MISSING_ART=1` turns them off.
 
 Re-checked 2026-11-29 at 163af651: the same command still builds 21 slides with the same 4 missing-illustration errors. With icons off, pptxgenjs also prints `addImage() requires either 'data' or 'path' parameter!` three times for the fixture: an upstream call site still passes a null icon path. The image is skipped and the deck is unaffected.
+
+Re-checked 2026-12-01 at cd13c577: the same command, with `DECK_ALLOW_MISSING_ART=1`, builds 21 slides with 0 layout errors (the same three `addImage()` messages). ⚑ The pilot spec predates upstream's CFU rules and flags seven slides as checks for understanding. The new builder draws each of those as the fixed STOP slide, which shows a placeholder question and leaves out that slide's title, text and pictures. Specs written under the new rules flag one or two slides, with a `PLACEHOLDER CFU` text block. Older specs keep importing until the schema change lands, but their flagged slides render as STOP slides.
 
 Plan: `docs/PLAN-presentations-and-quizzes-2026-11-27.md`. Issue #516 wires this in.
 
@@ -29,18 +35,25 @@ Plan: `docs/PLAN-presentations-and-quizzes-2026-11-27.md`. Issue #516 wires this
 5f4afbd8247af38961270cf6a016459f1a33055f0caa87d91b9b401835e67fc4  ./config/deck_generation.yaml
 2c2e75cf83ba379dabafd2dad471d1e0161bdb57dcdced43da8e42d0a933999e  ./config/deck_spec.schema.json
 e6da24ca872459c84f132f17bb87c989a0cccc4bceb71d4bc0882255281e8ad9  ./data/logos/Seavuria_Logo.png
+f0cbb74d6fb3ccdbf6b5b4d647af0888b8baecdd9bfd62ffe05b754c283a505a  ./data/micrographs/final/micro_blood_smear.jpg
+fc71b443ef605358016da957aa99fc80384a8fc7d1de96f27717019bfd47ccc0  ./data/micrographs/final/micro_cheek_cell.jpg
+5ce668561e516b59363c9be59a6e6656639d04d72cbe6ab056523603bfce3e86  ./data/micrographs/final/micro_ileum_villi.jpg
 321f65a4e1fb6b615de5c5316af6f7130ec887cf4f1a2eadc24dedeb39ee6571  ./data/micrographs/final/micro_leaf_palisade.jpg
 1df1d0e820ee3ed01cc6373261f21cd297e99f5804b087006f1616876bb87ed2  ./data/micrographs/final/micro_leaf_section.jpg
+2ae25a1abf7de242a8ead2668c5ba6873f2edc37ca09bcd33eb1b39b98d340a1  ./data/micrographs/final/micro_lung_alveoli.jpg
+501c7cb84f4d7f222fa4d1c6a33aa399fbee577a60df76e19e927beae3269ab0  ./data/micrographs/final/micro_onion_epidermis.jpg
 0b9dda5144ff3c651fd0af8f78833a6f24e535a483af2ef3c25f29e587b385f6  ./data/micrographs/final/micro_phloem_sieve_plates.jpg
+93be81eb4049b1d3a10d64d2405ab611e90750027de552f71e164bfe79892bae  ./data/micrographs/final/micro_red_blood_cells.jpg
 c54add7d13b0f34bba59464a73084153a41d0eaf1a4301e6ddc1f7c3cf5cc513  ./data/micrographs/final/micro_root_hair.jpg
 6483321d7297c117c884461f9039ca6896af094c6ea50f739e7c59df6aaccb00  ./data/micrographs/final/micro_root_section.jpg
 3a798866741f6a357718a15aabe4af54f49402f218f8ae9d48bdf639653c593a  ./data/micrographs/final/micro_stomata_surface.jpg
 f50c1e2b65fcfa09a8d0a534aaba9263f640a31028ecb4a009cd2e4ddb63d481  ./data/micrographs/final/micro_xylem_vessels.jpg
-209ff4ce170a7d50ab5522c532913db852dacf7106b3450f77b1eb7692617701  ./data/micrographs/used.json
+ee0050b4a7927e0f8014a591e6fd3590e4d4b33dd84185f9f04948b8607b8999  ./data/micrographs/used.json
 bb8f1d70fc2a2921572965021e48f57c1944eeab897de21c65e4919e50416288  ./data/quiz_registry.json
 a2f732ae24898890ecc29a6504b0ae4903e7e84750936da6482620a6ee756c51  ./fixtures/Biology_Cell_Structure_data.json
 587b2906bedf29a3c614203adf0721aca58294a9fb8012399e67a0c2e3d393b9  ./fixtures/L1.manifest.json
 4e466d7295f7fc7bb7489883e61ad673f5090d07d055b8d9f16bca08fa843ab3  ./fixtures/L1.spec.json
+1a64853b9cbe8f94613a7b489893acfb6bd1a9fa2c4eb121e666328380c20a6b  ./fixtures/L9.spec.json
 207ec1cf5426235729d4a5b869377e41b6aacf17abd181480096a1a05ef80b65  ./fonts/carlito/COPYRIGHT
 bb5d20f79b82599ec72983597437373a80f2d2085fa91fc144fd74e876a594db  ./fonts/carlito/Carlito-Bold.ttf
 b32928186c119599e03ca6a1ffc680fdcb7fac95772f4b95d989cf6cd3861517  ./fonts/carlito/Carlito-BoldItalic.ttf
@@ -171,8 +184,8 @@ dfc7f3ae6ce81f13370c7c27388ba71ab06003a1ab11288807919aeb8f16feb7  ./generators/p
 ed41973f6368295c3004f7aa4d558291bf8ba9487ecfcaa37b36b2f74fd12b38  ./generators/presentations/assets/icon_web.png
 04992f5ccd7beccbdd6f5471f629fe7b03cb80aa76447d838338be53659739fd  ./generators/presentations/assets/logo_ares_trimmed.png
 2dd0de00667e8307b315bacc88407da9d00bdd142fd3f77dc6320b783c5352f8  ./generators/presentations/build_aids.js
-981e0b421ce5c47c9548edf93e6a064c0e3a3617c9e0ed4901c5c7a14b5568da  ./generators/presentations/build_deck.js
-1b1c04edd8aaccaeaf6393d52497cbcd91401be1ef9322f7464fc059e3c4f537  ./generators/presentations/lib/art.js
+0b8013163db99ada458f4626989f76719dd05a9de006546c724998aea80d8b80  ./generators/presentations/build_deck.js
+d1d1433ac5f0b0fb210c262025d793caa03e3f36abde0d80be87f3268f249fbb  ./generators/presentations/lib/art.js
 dc7cce1885d3639e7f889ea561b7c894438eb474e43427973971b670b46befda  ./generators/presentations/lib/attr.js
 da4404ebed24d9d8918d446543c66bf5d9440ba8ffa743e62ca7da68d6385471  ./generators/presentations/lib/blocks.js
 15da1ca14419893cda11e28f11a5ba2afbb23d5f702bcb342eeb67857cf28573  ./generators/presentations/lib/diagrams.js

@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { ROOT } = require('./theme');
-const DIR = process.env.DECK_ART_DIR || path.join(ROOT, 'data', 'presentations_art');
+const DIR = process.env.DECK_ART_DIR || path.join(ROOT, 'data', 'presentations_art_v5');
 function artPath(id) { const mi = microInfo(id); if (mi) return mi.path; const p = path.join(DIR, 'final', `${String(id).replace(/[^a-z0-9_]/gi, '')}.png`); return fs.existsSync(p) ? p : null; }
 // Real micrographs (rural schools have no microscopes): ids starting 'micro_', files in data/micrographs/final, credits in used.json
 const MICRO = path.join(ROOT, 'data', 'micrographs');
