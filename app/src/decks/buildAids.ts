@@ -1,0 +1,43 @@
+import { execFile } from 'node:child_process'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
+import JSZip from 'jszip'
+
+import type { AresDataObject } from '../generator'
+
+const run = promisify(execFile)
+
+export async function buildAidsZip(
+  spec: object,
+  data: AresDataObject,
+  lessonNumber: number,
+  aids: object,
+): Promise<Buffer> {
+  const script = join(process.cwd(), 'src/decks/vendor/generators/presentations/build_aids.js')
+  const dir = await mkdtemp(join(tmpdir(), 'lesson3-aids-'))
+  try {
+    await writeFile(join(dir, 'data.json'), JSON.stringify(data))
+    await writeFile(join(dir, 'spec.json'), JSON.stringify(spec))
+    await writeFile(join(dir, 'aids.json'), JSON.stringify(aids))
+    await run(
+      process.execPath,
+      [script, 'data.json', String(lessonNumber), 'spec.json', 'aids.json', 'out'],
+      {
+        cwd: dir,
+        // In dev, NODE_OPTIONS preloads a file relative to the app root.
+        env: { NODE_ENV: process.env.NODE_ENV },
+      },
+    )
+
+    const out = join(dir, 'out')
+    const zip = new JSZip()
+    for (const name of (await readdir(out)).sort()) {
+      zip.file(name, await readFile(join(out, name)))
+    }
+    return await zip.generateAsync({ type: 'nodebuffer' })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}

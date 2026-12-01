@@ -61,7 +61,7 @@ async function removeStaleTempFiles(): Promise<void> {
  */
 export function artifactKey(parts: {
   scope: string
-  kind: 'docx' | 'pdf' | 'pptx'
+  kind: 'docx' | 'pdf' | 'pptx' | 'zip'
   doc: string
 }): string {
   return [parts.scope, parts.kind, parts.doc].join('::')
