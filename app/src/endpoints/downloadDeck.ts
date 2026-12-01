@@ -5,6 +5,7 @@ import sharp from 'sharp'
 import { buildDeck } from '../decks'
 import { findDeckArt, readDeckArt } from '../decks/art'
 import { buildAidsZip } from '../decks/buildAids'
+import { buildReferenceFiguresPdf, selectReferenceFigureSlides } from '../decks/referenceFigures'
 import { DECK_RENDER_VERSION } from '../decks/renderVersion'
 import { deckArtIds } from '../decks/spec'
 import { readDeckAids, readDeckSpec } from '../decks/storage'
@@ -106,32 +107,56 @@ export const downloadDeckEndpoint: Endpoint = {
 
     const spec = readDeckSpec(version.spec)
     if (!isObject(spec)) throw new APIError('Could not read these slides.', 500)
-    const pictures = aids
-      ? []
-      : await Promise.all(
-          [...deckArtIds(spec)].filter(Boolean).map(async (artId) => ({
-            artId,
-            file: await findDeckArt(req, planId, deck.lessonNumber, artId),
-          })),
-        )
+    const referenceFigures = aids ? selectReferenceFigureSlides(spec) : undefined
+    const pictures =
+      aids && !referenceFigures?.positions.length
+        ? []
+        : await Promise.all(
+            [...deckArtIds(spec)].filter(Boolean).map(async (artId) => ({
+              artId,
+              file: await findDeckArt(req, planId, deck.lessonNumber, artId),
+            })),
+          )
     // The plan supplies lesson resources and unit context. Pictures can be updated separately
     // from the deck. Both are render inputs and must invalidate cached output when they change.
     const scope = `deck-render:${DECK_RENDER_VERSION}:deck-version:${version.id}:plan-version:${planVersionId}`
     const slidesScope = `${scope}:art:${pictures.map(({ file }) => file?.id ?? 0).join(',')}`
     const pptxKey = artifactKey({ scope: slidesScope, kind: 'pptx', doc: 'slides' })
+    const pdfKey = artifactKey({ scope: slidesScope, kind: 'pdf', doc: 'slides' })
     const key = aids
       ? artifactKey({
-          scope: `${scope}:aids:${createHash('sha256').update(canonicalJson(aids)).digest('hex')}`,
+          scope: `${slidesScope}:aids:${createHash('sha256').update(canonicalJson(aids)).digest('hex')}`,
           kind: 'zip',
-          doc: 'teacher-aids',
+          doc: 'teacher-aids-v2',
         })
       : kind === 'pdf'
-        ? artifactKey({ scope: slidesScope, kind, doc: 'slides' })
+        ? pdfKey
         : pptxKey
     const readCache = (key: string) =>
       bestEffortArtifact(payload.logger, 'read', () => getArtifact(key), null)
     const writeCache = (key: string, bytes: Buffer) =>
       bestEffortArtifact(payload.logger, 'write', () => putArtifact(key, bytes), undefined)
+    const renderPptx = async () => {
+      const art = new Map<string, Buffer>()
+      for (const { artId, file } of pictures) {
+        if (!file) continue
+        const picture = file.filename ? await readDeckArt(req, file.filename) : null
+        if (!picture) throw new Error(`Deck picture ${file.id} is missing from storage`)
+        art.set(
+          artId,
+          file.mimeType === 'image/png' ? picture : await sharp(picture).png().toBuffer(),
+        )
+      }
+      const pptx = await buildDeck(spec, bundleToAresData(planVersion), deck.lessonNumber, art)
+      await writeCache(pptxKey, pptx)
+      return pptx
+    }
+    const renderPdf = async () => {
+      const pptx = (await readCache(pptxKey)) ?? (await renderPptx())
+      const pdf = await pptxToPdf(pptx)
+      await writeCache(pdfKey, pdf)
+      return pdf
+    }
 
     const cached = await readCache(key)
     let bytes = cached
@@ -141,34 +166,22 @@ export const downloadDeckEndpoint: Endpoint = {
       try {
         bytes = await runWithConversionSlot(async () => {
           if (aids) {
+            let referenceFiguresPdf: Buffer | null = null
+            if (referenceFigures?.positions.length) {
+              const pdf = (await readCache(pdfKey)) ?? (await renderPdf())
+              referenceFiguresPdf = await buildReferenceFiguresPdf(pdf, referenceFigures)
+            }
             const zip = await buildAidsZip(
               spec,
               bundleToAresData(planVersion),
               deck.lessonNumber,
               aids,
+              referenceFiguresPdf,
             )
             await writeCache(key, zip)
             return zip
           }
-          let pptx = kind === 'pdf' ? await readCache(pptxKey) : null
-          if (!pptx) {
-            const art = new Map<string, Buffer>()
-            for (const { artId, file } of pictures) {
-              if (!file) continue
-              const picture = file.filename ? await readDeckArt(req, file.filename) : null
-              if (!picture) throw new Error(`Deck picture ${file.id} is missing from storage`)
-              art.set(
-                artId,
-                file.mimeType === 'image/png' ? picture : await sharp(picture).png().toBuffer(),
-              )
-            }
-            pptx = await buildDeck(spec, bundleToAresData(planVersion), deck.lessonNumber, art)
-            await writeCache(pptxKey, pptx)
-          }
-          if (kind === 'pptx') return pptx
-          const pdf = await pptxToPdf(pptx)
-          await writeCache(key, pdf)
-          return pdf
+          return kind === 'pptx' ? renderPptx() : renderPdf()
         })
       } catch (err) {
         payload.logger.error(

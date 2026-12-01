@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import JSZip from 'jszip'
+import { PDFArray, PDFDocument, PDFStream, type PDFPage } from 'pdf-lib'
 import sharp from 'sharp'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 
@@ -108,6 +109,16 @@ async function importedAids(result: ImportResult) {
   const id = result.decks[0]!.id
   const deck = await body<Deck>(await wire(`decks/${id}?depth=0`, 'siteAdmin'))
   return readDeckAids((await storedVersion(Number(deck.officialVersion))).aids)
+}
+
+function pageContents(page: PDFPage) {
+  const contents = page.node.Contents()
+  if (!contents) throw new Error('Expected a slide with PDF page content.')
+  const streams =
+    contents instanceof PDFArray
+      ? contents.asArray().map((ref) => page.doc.context.lookup(ref, PDFStream))
+      : [contents]
+  return streams.map((stream) => Buffer.from(stream.getContents()))
 }
 
 beforeAll(async () => {
@@ -524,8 +535,32 @@ it('downloads all 21 pilot slides and teacher aids and caches repeated requests'
   const image = await readFile(
     new URL('../../src/decks/vendor/data/logos/Seavuria_Logo.png', import.meta.url),
   )
+  const tableSlideIndex = 5
+  const specWithTable = {
+    ...spec,
+    slides: spec.slides.map((slide, index) => {
+      if (index !== tableSlideIndex) return slide
+      return {
+        ...slide,
+        blocks: [
+          {
+            type: 'table',
+            style: 'normal',
+            text: '',
+            items: [],
+            rows: [
+              ['Cell part', 'Function'],
+              ['Nucleus', 'Controls cell activities'],
+            ],
+            template: 'none',
+            labels: [],
+          },
+        ],
+      }
+    }),
+  }
   const zip = new JSZip()
-  zip.file('L1.spec.json', JSON.stringify(spec))
+  zip.file('L1.spec.json', JSON.stringify(specWithTable))
   zip.file('L1.aids.json', JSON.stringify(aids))
   for (const id of deckArtIds(spec)) zip.file(`art/final/${id}.png`, image)
   const file = new File([await zip.generateAsync({ type: 'arraybuffer' })], 'pilot.zip')
@@ -547,25 +582,6 @@ it('downloads all 21 pilot slides and teacher aids and caches repeated requests'
   expect((await upload('teacher', [specFile, aidsFile({ aids: [] })], plan.id, true)).status).toBe(
     403,
   )
-
-  const aidsDownload = await wire(`${aidsUrl}&planVersion=${planVersion.id}`, 'teacher')
-  expect(aidsDownload.status, aidsDownload.ok ? undefined : await aidsDownload.text()).toBe(200)
-  expect(aidsDownload.headers.get('content-type')).toBe('application/zip')
-  expect(aidsDownload.headers.get('content-disposition')).toBe(
-    'attachment; filename="Biology_Cell_Structure_L1_TeacherAids.zip"',
-  )
-  expect(aidsDownload.headers.get('x-artifact-cache')).toBe('MISS')
-  const aidsBytes = Buffer.from(await aidsDownload.arrayBuffer())
-  const aidFiles = await JSZip.loadAsync(aidsBytes)
-  expect(Object.keys(aidFiles.files).sort()).toEqual([
-    'Lesson1_01_reference_sheet_Cell_structures.docx',
-    'Lesson1_TeacherNotes.docx',
-  ])
-  const cachedAids = await wire(aidsUrl, 'teacher')
-  expect(cachedAids.status).toBe(200)
-  expect(cachedAids.headers.get('x-artifact-cache')).toBe('HIT')
-  expect(Buffer.from(await cachedAids.arrayBuffer())).toEqual(aidsBytes)
-  expect((await wire(aidsUrl)).status).toBe(401)
 
   const download = async (
     kind: 'pptx' | 'pdf',
@@ -597,10 +613,37 @@ it('downloads all 21 pilot slides and teacher aids and caches repeated requests'
   expect(firstSlide).not.toContain('[illustration:')
   expect(await download('pptx', 'editor', 'HIT')).toEqual(pptx)
 
-  const pdf = await download('pdf', 'teacher', 'MISS')
-  expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
-  // LibreOffice writes the page dictionaries in plain text in its PDF output.
-  expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(manifest.slideCount)
+  const aidsDownload = await wire(`${aidsUrl}&planVersion=${planVersion.id}`, 'teacher')
+  expect(aidsDownload.status, aidsDownload.ok ? undefined : await aidsDownload.text()).toBe(200)
+  expect(aidsDownload.headers.get('content-type')).toBe('application/zip')
+  expect(aidsDownload.headers.get('content-disposition')).toBe(
+    'attachment; filename="Biology_Cell_Structure_L1_TeacherAids.zip"',
+  )
+  expect(aidsDownload.headers.get('x-artifact-cache')).toBe('MISS')
+  const aidsBytes = Buffer.from(await aidsDownload.arrayBuffer())
+  const aidFiles = await JSZip.loadAsync(aidsBytes)
+  expect(Object.keys(aidFiles.files).sort()).toEqual([
+    'Lesson1_01_reference_sheet_Cell_structures.docx',
+    'Lesson1_TeacherNotes.docx',
+    'ReferenceFigures.pdf',
+  ])
+  const referencePdf = await PDFDocument.load(
+    await aidFiles.file('ReferenceFigures.pdf')!.async('nodebuffer'),
+  )
+  expect(referencePdf.getPageCount()).toBe(1)
+  const cachedAids = await wire(aidsUrl, 'teacher')
+  expect(cachedAids.status).toBe(200)
+  expect(cachedAids.headers.get('x-artifact-cache')).toBe('HIT')
+  expect(Buffer.from(await cachedAids.arrayBuffer())).toEqual(aidsBytes)
+  expect((await wire(aidsUrl)).status).toBe(401)
+
+  const pdf = await download('pdf', 'teacher', 'HIT')
+  const deckPdf = await PDFDocument.load(pdf)
+  expect(deckPdf.getPageCount()).toBe(manifest.slideCount)
+  const tableSlide = manifest.slides.filter(({ kind }) => kind === 'phase')[tableSlideIndex]!
+  expect(pageContents(referencePdf.getPage(0))).toEqual(
+    pageContents(deckPdf.getPage(tableSlide.n - 1)),
+  )
   expect(await download('pdf', 'subjectAdmin', 'HIT')).toEqual(pdf)
   expect(await download('pdf', 'siteAdmin', 'HIT')).toEqual(pdf)
   expect((await wire(`${url}?as=pdf`)).status).toBe(401)
@@ -656,7 +699,7 @@ it('downloads all 21 pilot slides and teacher aids and caches repeated requests'
   const blank = { create: { width: 8, height: 8, channels: 3 as const, background: '#2e7d32' } }
   const changed = await sharp(blank).png().toBuffer()
   const replaceZip = new JSZip()
-  replaceZip.file('L1.spec.json', JSON.stringify(spec))
+  replaceZip.file('L1.spec.json', JSON.stringify(specWithTable))
   replaceZip.file('L1.aids.json', JSON.stringify(aids))
   for (const id of deckArtIds(spec)) {
     replaceZip.file(`art/final/${id}.png`, id === artId ? changed : image)
