@@ -44,12 +44,15 @@ async function quizIcons(deck: JSZip) {
 it('numbers quiz icons in deck order when the ids are out of order across slides', async () => {
   vi.stubEnv('DECK_ALLOW_MISSING_ART', '1')
   // The quiz file lists q02 before q01, so the first icon in the deck is question 1 by place.
+  // Slides 0 and 2 are ordinary slides: since upstream cd13c577 a check-for-understanding slide uses a
+  // fixed STOP layout that draws no quiz icons, and the pilot's slide 1 is one.
   const quizSpec = {
     ...spec,
     slides: [
       { ...spec.slides[0], quiz_links: [quizUrl('q02')] },
-      { ...spec.slides[1], quiz_links: [quizUrl('q01')] },
-      ...spec.slides.slice(2),
+      spec.slides[1],
+      { ...spec.slides[2], quiz_links: [quizUrl('q01')] },
+      ...spec.slides.slice(3),
     ],
   }
   const deck = await JSZip.loadAsync(await buildDeck(quizSpec, bundle, manifest.lesson))

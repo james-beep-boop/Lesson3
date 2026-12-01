@@ -118,10 +118,11 @@ identities.
 
 ## ARES presentation builder
 
-The `presentations` commit `163af651` supplies the deck builder, assets, micrographs, schema and
-Biology 1.1 pilot. ⚑ It is **provisional**: on 2026-11-29 it existed only on Mark's Spark checkout, so it
-was copied from a git bundle (the previous pin, `51033f4fd7ba8ad73441d0e0ff0d51a2a6163246`, was the last
-pushed commit). Re-copy from GitHub when Mark pushes; `PROVENANCE.md` says how. The source and fixtures live in `app/src/decks/vendor/`.
+The `presentations` commit `cd13c577` supplies the deck builder, assets, micrographs and Biology 1.1
+pilot; the deck spec schema is still the `163af651` copy until Lesson3 adopts its two new fields
+(`glance.big_ideas`, `slides[].cfu_about`). ⚑ It is **provisional**: neither commit was on GitHub when
+copied (163af651 on 2026-11-29, cd13c577 on 2026-12-01), so both came from git bundles of Mark's Spark
+checkout (the last pushed commit is `51033f4fd7ba8ad73441d0e0ff0d51a2a6163246`). Re-copy from GitHub when Mark pushes; `PROVENANCE.md` says how. The source and fixtures live in `app/src/decks/vendor/`.
 `deckVendorProvenance.spec.ts` checks the bytes against the hashes in that directory's `PROVENANCE.md`.
 The local `package.json` marks the vendored JavaScript as CommonJS.
 

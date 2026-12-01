@@ -40,7 +40,7 @@ deploys to `test.kenyalessons.org` for now. This work goes to a **second subdoma
   (`app/src/generator/companionDocuments.ts`).
 - **Decks** (`decks`, `deck-versions`): one deck per lesson, keyed by subject-grade, sub-strand id and
   lesson number, with its own versions. Mark's builder is vendored in `app/src/decks/vendor` from
-  `markknit/cbe-generation-system` branch `presentations` at `163af651`, **provisional** because it was not pushed yet (see its `PROVENANCE.md`). The spec
+  `markknit/cbe-generation-system` branch `presentations` at `cd13c577` (schema still at `163af651` until the big-ideas/CFU fields are adopted), **provisional** because it was not pushed yet (see its `PROVENANCE.md`). The spec
   and any teacher aids are stored as native fields.
   - Import at `POST /api/decks/upload` accepts a spec with an optional `L<n>.aids.json` in repeated
     multipart `file` fields, or a ZIP with each aids file beside its spec. An aids file that names
