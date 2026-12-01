@@ -68,5 +68,65 @@
   "author": "Berkshire Community College  Bioscience Image Library",
   "page": "https://commons.wikimedia.org/wiki/File:Herbaceous_Dicot_Stem_Tangential_Section_Phloem_Plugs_in_Cucurbita_(36826668514).jpg",
   "credit": "Berkshire Community College Bioscience Image Library, CC0"
+ },
+ "micro_onion_epidermis": {
+  "w": 1280,
+  "h": 960,
+  "alt": "Light micrograph of onion epidermis stained blue-green: a layer of long, brick-shaped cells with thin cell walls and a nucleus visible in each cell.",
+  "source": "Onion_Epidermis_Cells_W_M_40x_183",
+  "licence": "CC BY 2.0",
+  "author": "loganrickert",
+  "page": "https://commons.wikimedia.org/wiki/File:Onion_Epidermis_Cells_W.M._40x_-_183.jpg",
+  "credit": "loganrickert, CC BY 2.0, Wikimedia Commons"
+ },
+ "micro_ileum_villi": {
+  "w": 1280,
+  "h": 957,
+  "alt": "Light micrograph of the small intestine (terminal ileum) cut across: finger-like villi seen in section, each with a pink-stained core and a lining of absorptive cells.",
+  "source": "Cross_section_histology_of_small_intestinal_villi_of_the_terminal_ileu",
+  "licence": "CC0",
+  "author": "Mikael H\u00e4ggstr\u00f6m",
+  "page": "https://commons.wikimedia.org/wiki/File:Cross-section_histology_of_small_intestinal_villi_of_the_terminal_ileum.jpg",
+  "credit": "Mikael H\u00e4ggstr\u00f6m, CC0"
+ },
+ "micro_blood_smear": {
+  "w": 1206,
+  "h": 804,
+  "alt": "Light micrograph of a blood smear: many pink-stained red blood cells, which have no nucleus, and one larger white blood cell with a purple-stained nucleus.",
+  "source": "Giant_Platelet_Peripheral_Blood_Smear_6032662354_",
+  "licence": "CC BY 2.0",
+  "author": "Ed Uthman from Houston, TX, USA",
+  "page": "https://commons.wikimedia.org/wiki/File:Giant_Platelet,_Peripheral_Blood_Smear_(6032662354).jpg",
+  "credit": "Ed Uthman from Houston, TX, USA, CC BY 2.0, Wikimedia Commons"
+ },
+ "micro_red_blood_cells": {
+  "w": 1216,
+  "h": 1221,
+  "alt": "Light micrograph of red blood cells: round discs with a paler centre, packed in a thin layer, with one small purple white-cell fragment at the edge.",
+  "source": "Blood_cells_090304_F_5951M_108",
+  "licence": "Public domain",
+  "author": "U.S. Air Force photo/Airman 1st Class Laura Max.",
+  "page": "https://commons.wikimedia.org/wiki/File:Blood_cells_090304-F-5951M-108.jpg",
+  "credit": "U.S. Air Force photo/Airman 1st Class Laura Max., Public domain"
+ },
+ "micro_lung_alveoli": {
+  "w": 1280,
+  "h": 691,
+  "alt": "Light micrograph of lung tissue in section: many thin-walled air spaces (alveoli) packed together, the walls stained pink and purple.",
+  "source": "lung_alveoli_cropped",
+  "licence": "Public domain",
+  "author": "Jpogi at English Wikipedia",
+  "page": "https://commons.wikimedia.org/wiki/File:Human_tertiary_bronchus_-_Respiratory_bronchiole.jpg",
+  "credit": "Jpogi at English Wikipedia, Public domain"
+ },
+ "micro_cheek_cell": {
+  "w": 775,
+  "h": 782,
+  "alt": "Light micrograph of a human cheek cell stained blue: a thin, flat cell with a cell membrane around it and a small round, darker nucleus near the middle.",
+  "source": "cheek_cells_clean",
+  "licence": "CC0",
+  "author": "Kyreb",
+  "page": "https://commons.wikimedia.org/wiki/File:Human_cheek_cells_from_science_class.jpg",
+  "credit": "Kyreb, CC0"
  }
 }

@@ -34,9 +34,11 @@ project (MIT; licence at `app/src/decks/vendor/LICENSE`; pin and SHA-256 table i
 `app/src/decks/vendor/PROVENANCE.md`). The production container keeps that grant at
 `/app/THIRD_PARTY_LICENSES/cbe-deck-builder-MIT.txt`.
 
-The light micrographs in `app/src/decks/vendor/data/micrographs/final/` are not code. Six are CC0
-(Berkshire Community College Bioscience Image Library). `micro_stomata_surface.jpg` is CC BY 4.0
-(GrahamInHorsham, Wikimedia Commons). The builder prints each photo's credit under it on the slide,
+The light micrographs in `app/src/decks/vendor/data/micrographs/final/` are not code. Eight are CC0
+(six from the Berkshire Community College Bioscience Image Library, two from Wikimedia Commons) and two
+are public domain. Three need attribution: `micro_stomata_surface.jpg` is CC BY 4.0 (GrahamInHorsham),
+`micro_onion_epidermis.jpg` is CC BY 2.0 (loganrickert) and `micro_blood_smear.jpg` is CC BY 2.0 (Ed
+Uthman), all from Wikimedia Commons. The builder prints each photo's credit under it on the slide,
 which carries the attribution with the deck. Sources and credits are in `data/micrographs/used.json`.
 
 ## Lesson-plan content is a separate question

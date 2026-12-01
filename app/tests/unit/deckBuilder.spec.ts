@@ -51,7 +51,11 @@ it('renders the pilot slide count and titles in order with placeholder art', asy
     `ARES resources for Lesson ${lessonNumber}`,
     'Where we are in the unit',
     'By the end of this lesson you can…',
-    ...spec.slides.map(({ title }) => title),
+    // Since upstream cd13c577 a check-for-understanding slide uses one fixed STOP layout in place of
+    // its title, so the old-style pilot spec (seven CFU flags) shows the banner on those slides.
+    ...spec.slides.map(({ title, check_for_understanding }) =>
+      check_for_understanding ? 'STOP - CHECK FOR UNDERSTANDING' : title,
+    ),
     `Summary Table: Lesson ${lessonNumber}`,
   ]
   expect(files).toHaveLength(manifest.slideCount)
