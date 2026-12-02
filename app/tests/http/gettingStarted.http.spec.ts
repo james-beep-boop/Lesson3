@@ -16,6 +16,15 @@ async function checklist() {
 const account = (role: RoleKey) =>
   fx.payload.findByID({ collection: 'users', id: fx.users[role].id, depth: 0 })
 
+const getUsers = (role: RoleKey, suffix: string) =>
+  fetch(url(`/api/users${suffix}`), { headers: { Authorization: `JWT ${tokens[role]}` } })
+
+async function readAccount(viewer: RoleKey, target: RoleKey) {
+  const response = await getUsers(viewer, `/${fx.users[target].id}?depth=0`)
+  expect(response.status).toBe(200)
+  return response.json()
+}
+
 const post = (action: string, role?: RoleKey, body?: object) =>
   fetch(url(`/api/getting-started/${action}`), {
     method: 'POST',
@@ -133,6 +142,10 @@ describe('getting started over HTTP', () => {
     expect((await post('read-site', 'siteAdmin')).status).toBe(200)
     expect((await account('siteAdmin')).siteWelcomeRead).toBe(true)
     expect((await account('teacher')).siteWelcomeRead).toBe(false)
+    expect(await readAccount('siteAdmin', 'siteAdmin')).toMatchObject({
+      siteWelcomeRead: true,
+      adminWelcomeDeferredAt: expect.any(String),
+    })
   })
 
   it('acknowledges the exact current grant and returns 404 for another or stale grant', async () => {
@@ -152,8 +165,38 @@ describe('getting started over HTTP', () => {
     expect((await post('read-grant', 'subjectAdmin', { subjectGradeId, grantedAt })).status).toBe(
       200,
     )
-    expect((await account('subjectAdmin')).adminGrantReads).toEqual([
-      expect.objectContaining({ subjectGradeId, grantedAt }),
-    ])
+    for (const viewer of ['siteAdmin', 'subjectAdmin'] as const) {
+      expect((await readAccount(viewer, 'subjectAdmin')).adminGrantReads).toEqual([
+        expect.objectContaining({ subjectGradeId, grantedAt }),
+      ])
+    }
+    expect(await readAccount('teacher', 'subjectAdmin')).not.toHaveProperty('adminGrantReads')
   })
+
+  it.each(['teacher', 'subjectAdmin'] as const)(
+    'keeps administrator welcome state private in the user directory for %s',
+    async (viewer) => {
+      const id = fx.users.siteAdmin.id
+      const response = await getUsers(viewer, `?depth=0&where[id][equals]=${id}`)
+      expect(response.status).toBe(200)
+      const { docs } = await response.json()
+      expect(docs).toEqual([expect.objectContaining({ id })])
+
+      const individual = await readAccount(viewer, 'siteAdmin')
+      for (const field of ['siteWelcomeRead', 'adminWelcomeDeferredAt', 'adminGrantReads']) {
+        expect(docs[0]).not.toHaveProperty(field)
+        expect(individual).not.toHaveProperty(field)
+      }
+
+      for (const field of [
+        'siteWelcomeRead',
+        'adminWelcomeDeferredAt',
+        'adminGrantReads.subjectGradeId',
+        'adminGrantReads.grantedAt',
+      ]) {
+        expect((await getUsers(viewer, `?where[${field}][exists]=true`)).status).toBe(400)
+        expect((await getUsers(viewer, `?sort=${field}`)).status).toBe(400)
+      }
+    },
+  )
 })

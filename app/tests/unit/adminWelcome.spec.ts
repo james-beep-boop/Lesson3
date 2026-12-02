@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { emailReadAccess } from '@/access'
+import { Users } from '@/collections/Users'
 import { PANEL_IDS, resolveServerPanelState } from '@/components/Manage/panelState'
 import { manageStepHref, nextSiteStep } from '@/lib/gettingStarted'
 import { unreadSubjectGrants, welcomeDeferred } from '@/lib/adminWelcome'
@@ -6,6 +8,14 @@ import { unreadSubjectGrants, welcomeDeferred } from '@/lib/adminWelcome'
 const OLD = '2026-12-01T08:00:00.000Z'
 const READ = '2026-12-01T09:00:00.000Z'
 const NEW = '2026-12-02T08:00:00.000Z'
+
+it.each(['siteWelcomeRead', 'adminWelcomeDeferredAt', 'adminGrantReads'])(
+  'protects the %s field with the self-or-Site-administrator read guard',
+  (name) => {
+    const field = Users.fields.find((field) => 'name' in field && field.name === name)
+    expect(field).toHaveProperty('access.read', emailReadAccess)
+  },
+)
 
 describe('administrator welcome eligibility', () => {
   it('shows a known new subject-grade grant, including a reappointment', () => {

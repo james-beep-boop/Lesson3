@@ -213,24 +213,25 @@ export const Users: CollectionConfig = {
     setSignInDisabledEndpoint,
   ],
   fields: [
+    // Welcome state can reveal administrator roles and grants. Keep it private like email.
     {
       name: 'siteWelcomeRead',
       type: 'checkbox',
       defaultValue: false,
       admin: { hidden: true },
-      access: { create: () => false, update: () => false },
+      access: { read: emailReadAccess, create: () => false, update: () => false },
     },
     {
       name: 'adminWelcomeDeferredAt',
       type: 'date',
       admin: { hidden: true },
-      access: { create: () => false, update: () => false },
+      access: { read: emailReadAccess, create: () => false, update: () => false },
     },
     {
       name: 'adminGrantReads',
       type: 'array',
       admin: { hidden: true },
-      access: { create: () => false, update: () => false },
+      access: { read: emailReadAccess, create: () => false, update: () => false },
       fields: [
         { name: 'subjectGradeId', type: 'number', required: true },
         { name: 'grantedAt', type: 'date', required: true },
