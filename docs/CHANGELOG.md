@@ -11,7 +11,7 @@ Concise record of delivered product changes, newest first. Detailed implementati
 ## Unreleased
 
 - Word and PDF downloads go ahead of documents waiting to be prepared for newly added lessons.
-  If the site is still preparing those documents, the download explains the wait.
+  If the site is still preparing those documents, the download explains the wait and timeout.
 - A lesson page’s **Slides** line says “These slides were made for …” when the lesson plan has since
   changed that lesson’s title. The slides still download. Decks made before this change show nothing.
 - Backups never write the unencrypted database to disk. The dump is encrypted as `pg_dump` makes it, so

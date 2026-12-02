@@ -23,7 +23,10 @@ import { Messages } from './collections/Messages'
 import { DiscussionTopics } from './collections/DiscussionTopics'
 import { DiscussionReplies } from './collections/DiscussionReplies'
 import { DiscussionParticipation } from './collections/DiscussionParticipation'
-import { generateVersionArtifactTask } from './jobs/generateVersionArtifact'
+import {
+  generateVersionArtifactTask,
+  JOB_QUEUE_PROCESSING_ORDER,
+} from './jobs/generateVersionArtifact'
 import { emailVersionArtifactTask } from './jobs/emailVersionArtifact'
 import { expireEditRecoveryTask } from './jobs/expireEditRecovery'
 import { messagePingTask } from './jobs/messagePing'
@@ -224,9 +227,10 @@ export default buildConfig({
         delete: () => false,
       },
     }),
-    // Interactive exports sort ahead of the default queue. One runner keeps both queues under
-    // the same batch limit and lets the current batch finish before claiming another.
-    processingOrder: ({ allQueues }) => (allQueues ? ['-queue', 'createdAt'] : 'createdAt'),
+    // `-queue` sorts queue names descending, so `interactive` precedes `default`. Keep this order
+    // pinned in payloadJobQueuePriority.spec.ts: adding a queue name can change priority silently.
+    // One runner keeps both queues under the same batch limit and lets the current batch finish.
+    processingOrder: ({ allQueues }) => (allQueues ? JOB_QUEUE_PROCESSING_ORDER : 'createdAt'),
     autoRun: [
       {
         cron: process.env.JOBS_AUTORUN_CRON || '*/3 * * * * *', // every 3s (6-field: leading seconds)

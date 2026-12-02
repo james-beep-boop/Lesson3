@@ -37,6 +37,7 @@ export interface GenerateVersionArtifactInput {
 
 export const GENERATE_VERSION_ARTIFACT_SLUG = 'generateVersionArtifact' as const
 export const INTERACTIVE_EXPORT_QUEUE = 'interactive'
+export const JOB_QUEUE_PROCESSING_ORDER: string[] = ['-queue', 'createdAt']
 
 export const generateVersionArtifactTask: TaskConfig<{
   input: GenerateVersionArtifactInput
@@ -168,15 +169,17 @@ export async function promotePendingExportJob(payload: Payload, job: PayloadJob)
 
 /** A requested job can still be waiting for the current batch of background work. */
 export async function isWaitingForPrewarm(payload: Payload, job: PayloadJob): Promise<boolean> {
-  if (job.processing) return job.queue === 'default'
-
   const result = await poolDb(payload).execute(sql`
-    SELECT 1 FROM "payload_jobs"
-    WHERE "task_slug" = ${GENERATE_VERSION_ARTIFACT_SLUG}
-      AND "queue" = 'default'
-      AND "processing" IS TRUE
-      AND "completed_at" IS NULL
-      AND "has_error" IS NOT TRUE
+    SELECT 1 FROM "payload_jobs" AS background
+    WHERE background."task_slug" = ${GENERATE_VERSION_ARTIFACT_SLUG}
+      AND background."queue" = 'default'
+      AND background."completed_at" IS NULL
+      AND background."has_error" IS NOT TRUE
+      AND (background."wait_until" IS NULL OR background."wait_until" <= NOW())
+      AND (
+        background."processing" IS TRUE
+        OR background."created_at" <= ${job.createdAt}
+      )
     LIMIT 1
   `)
   return rowsOf(result).length > 0

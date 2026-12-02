@@ -601,6 +601,8 @@ describe('Export endpoint (SPEC §9) — read-gated, no Official/published gate'
       fx.payload.findByID({ collection: 'payload-jobs', id, depth: 0 })
     const setProcessing = (id: number) =>
       drizzle().execute(sql`UPDATE "payload_jobs" SET "processing" = true WHERE "id" = ${id}`)
+    const clearProcessing = (id: number) =>
+      drizzle().execute(sql`UPDATE "payload_jobs" SET "processing" = false WHERE "id" = ${id}`)
     const headers = auth('teacher')
     const prepare = async (kind: 'pdf' | 'docx') => {
       const res = await fetch(url(`/api/lesson-bundle-versions/${cold.id}/export?as=${kind}`), {
@@ -635,6 +637,11 @@ describe('Export endpoint (SPEC §9) — read-gated, no Official/published gate'
       const docx = await prepare('docx')
       expect(docx.jobId).toBe(waiting.id)
       expect(await readJob(waiting.id)).toMatchObject({ queue: 'interactive', processing: false })
+      expect(await poll(docx.statusUrl)).toEqual({ state: 'preparing', backlog: true })
+
+      // The active default job can finish between status polls. Its still-queued successor keeps
+      // the backlog signal stable until the interactive request can be claimed.
+      await clearProcessing(active.id)
       expect(await poll(docx.statusUrl)).toEqual({ state: 'preparing', backlog: true })
 
       await setProcessing(waiting.id)
