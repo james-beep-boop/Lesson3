@@ -206,10 +206,25 @@ structure, and choose which version is Official for their subjects and grades.
 
 Site administrators can manage all accounts, subjects, grades, and lesson plans.
 
-- **Set up the first administrators:** if no account exists yet, the sign-in page shows a one-time
-  _Create the first Site administrator_ form. There is no default username or password. After
-  creating the first account, create and test a second Site administrator so someone can still manage
-  the site if you forget your password.
+- **Get your site ready:** if no account exists yet, the sign-in page shows a one-time
+  _Create the first Site administrator_ form. There is no default username or password.
+
+  After you create the account, a welcome checklist opens. Tick each step you have read, then choose
+  **Go to Manage**. It opens the section for the first step that still needs doing. Choose
+  **Remind me next time** to read the checklist the next time you sign in.
+  1. Create a second Site administrator in **Manage → Users → Accounts**. Sign in with it once in a
+     private window. If one password is lost, the other account gets you back in.
+  2. Check **Manage → System → Backups** to see if backups are running.
+  3. Set the **School name** in **Manage → System → Features**.
+  4. Upload the ARES lesson plans.
+  5. Download one lesson as Word and PDF. The first download after a big upload can take a few minutes.
+  6. Add your teachers in **Accounts**, or let them sign up and approve them there.
+  7. Choose one administrator per subject and grade in **Roles & Access**. They give teachers editing access.
+  8. Decide whether to keep **Discussions** on in **Features**.
+
+  The **Getting started** panel at the top of **Manage** keeps track of the work. Choose **Mark done**
+  after trying the downloads, choosing subject-grade administrators, or deciding about Discussions.
+  The site checks the other steps for you. **Hide this** removes the panel for all Site administrators.
 - **Install or update the server:** installing ARES Lesson Plans on a new school server is a job for
   the technician. They follow the instructions that come with the program. Before they hand the server
   over, they should:

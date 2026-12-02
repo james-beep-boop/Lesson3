@@ -50,6 +50,7 @@ export const BACKUP_DESTINATIONS: readonly BackupDestination[] = ['disk', 'usb',
 
 export interface BackupStatus {
   statements: BackupStatement[]
+  recentRoutineSuccessAt: string | null
   /** True when backups go to a mounted drive, which changes the action line a failure needs. */
   removable: boolean
   /** Shown under "Technical details (for the server operator)", in UTC. */
@@ -623,7 +624,23 @@ export function deriveBackupStatus(input: BackupInputs): BackupStatus {
         },
   )
 
-  return { statements, removable, technical: technicalDetails(input) }
+  const recentRoutineSuccessAt =
+    limit.kind === 'set'
+      ? latest(
+          routine.flatMap(({ lastSuccess }) => {
+            if (!lastSuccess) return []
+            const coveredAge = now.getTime() - Date.parse(lastSuccess.coversUntil)
+            const completedAge = now.getTime() - Date.parse(lastSuccess.completedAt)
+            return coveredAge >= 0 &&
+              coveredAge <= limit.ms &&
+              completedAge >= 0 &&
+              completedAge <= limit.ms
+              ? [lastSuccess.completedAt]
+              : []
+          }),
+        )
+      : null
+  return { statements, recentRoutineSuccessAt, removable, technical: technicalDetails(input) }
 }
 
 interface Attempt {
@@ -870,6 +887,7 @@ export function deriveDestinationBackupStatus(
   const common = deriveBackupStatus({ records: [], legacy: null, journal, settings, now })
   const statements = common.statements.filter((s) => s.key === 'restore')
   const technical: BackupStatus['technical'] = []
+  const recentSuccesses: string[] = []
   for (const { kind, records, legacy } of destinations) {
     const label = kind === 'disk' ? 'Disk' : kind === 'usb' ? 'USB' : 'Remote'
     if (
@@ -912,6 +930,7 @@ export function deriveDestinationBackupStatus(
       settings: destinationSettings,
       now,
     })
+    if (result.recentRoutineSuccessAt) recentSuccesses.push(result.recentRoutineSuccessAt)
     for (const statement of result.statements.filter((s) => PER_DESTINATION.has(s.key))) {
       statements.push({
         ...statement,
@@ -931,7 +950,12 @@ export function deriveDestinationBackupStatus(
   statements.push(
     ...common.statements.filter((s) => s.key !== 'restore' && !PER_DESTINATION.has(s.key)),
   )
-  return { statements, technical, removable: destinations.some((d) => d.kind === 'usb') }
+  return {
+    statements,
+    technical,
+    recentRoutineSuccessAt: latest(recentSuccesses),
+    removable: destinations.some((d) => d.kind === 'usb'),
+  }
 }
 
 export async function collectBackupStatus(now = new Date()): Promise<BackupStatus> {

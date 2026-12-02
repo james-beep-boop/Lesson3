@@ -213,6 +213,29 @@ export const Users: CollectionConfig = {
     setSignInDisabledEndpoint,
   ],
   fields: [
+    {
+      name: 'siteWelcomeRead',
+      type: 'checkbox',
+      defaultValue: false,
+      admin: { hidden: true },
+      access: { create: () => false, update: () => false },
+    },
+    {
+      name: 'adminWelcomeDeferredAt',
+      type: 'date',
+      admin: { hidden: true },
+      access: { create: () => false, update: () => false },
+    },
+    {
+      name: 'adminGrantReads',
+      type: 'array',
+      admin: { hidden: true },
+      access: { create: () => false, update: () => false },
+      fields: [
+        { name: 'subjectGradeId', type: 'number', required: true },
+        { name: 'grantedAt', type: 'date', required: true },
+      ],
+    },
     // Retain the old columns for restore compatibility; the login hook clears old lock state.
     {
       name: 'loginAttempts',

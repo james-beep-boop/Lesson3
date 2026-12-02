@@ -445,12 +445,14 @@ variant() { # file-name sql
 OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # One migration behind = the NEWEST migration undone. ⚑ Update this when a newer migration lands, or the
 # backup has a gap instead of a missing tail and the restore (rightly) refuses it as "not a prefix".
-# The newest migration adds the deck big ideas table and the CFU topic field.
-LATEST_MIGRATION='20261201_184243_deck_spec_cfu'
-ONE_MIGRATION_BEHIND="DROP TABLE deck_versions_spec_glance_big_ideas;
-ALTER TABLE deck_versions_spec_slides DROP COLUMN cfu_about;
+# The newest migration adds the administrator welcome and checklist fields.
+LATEST_MIGRATION='20261202_224231_getting_started'
+ONE_MIGRATION_BEHIND="DROP TABLE users_admin_grant_reads;
+ALTER TABLE users DROP COLUMN site_welcome_read, DROP COLUMN admin_welcome_deferred_at;
+ALTER TABLE system_settings DROP COLUMN getting_started_finished, DROP COLUMN getting_started_panel_hidden,
+  DROP COLUMN getting_started_download, DROP COLUMN getting_started_subject_admins, DROP COLUMN getting_started_discussions;
 DELETE FROM payload_migrations WHERE name = '$LATEST_MIGRATION';"
-SCHEMA_PROBE="SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'deck_versions_spec_slides' AND column_name = 'cfu_about';"
+SCHEMA_PROBE="SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'system_settings' AND column_name = 'getting_started_finished';"
 NEW="lesson3-20261002T000000Z-newer-schema.dump.age"
 variant "$OLD" "$ONE_MIGRATION_BEHIND"
 variant "$NEW" "INSERT INTO payload_migrations (name, batch) VALUES ('29991231_000000_from_the_future', 99);"
@@ -517,6 +519,7 @@ check "[checked] the schema check counted the pending migration" has "1 to apply
 check "[checked] the in-server check rendered DOCX and PDF" has "rendered PDF through Gotenberg"
 check "[checked] incoming got the migration" eq "$(sql "$INCOMING" "SELECT count(*) FROM payload_migrations WHERE name = '$LATEST_MIGRATION';")" 1
 check "[checked] incoming got its schema change" eq "$(sql "$INCOMING" "$SCHEMA_PROBE")" 1
+check "[checked] the Site administrator checklist was finished for the existing site" eq "$(sql "$INCOMING" "SELECT count(*) FROM system_settings WHERE getting_started_finished;")" 1
 check "[checked] live did NOT get the migration" eq "$(sql lesson3 "SELECT count(*) FROM payload_migrations WHERE name = '$LATEST_MIGRATION';")" 0
 check "[checked] live did NOT get the schema change" eq "$(sql lesson3 "$SCHEMA_PROBE")" 0
 check "[checked] the lock file survives the kill" test -f "$SANDBOX/out/ops/.restore.lock"

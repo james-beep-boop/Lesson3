@@ -11,6 +11,8 @@ import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
+const refresh = vi.hoisted(() => vi.fn())
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }))
 vi.mock('@payloadcms/ui', () => ({
   Button: ({ children, disabled, onClick, type }: React.ComponentProps<'button'>) => (
     <button type={type ?? 'button'} disabled={disabled} onClick={onClick}>
@@ -97,7 +99,7 @@ describe('approving the only account on the last page', () => {
   })
 
   it('returns to the remaining accounts instead of claiming the queue is empty', async () => {
-    render(<UsersPanel emailEnabled={false} initialStatus="awaiting" />)
+    render(<UsersPanel emailEnabled={false} initialStatus="awaiting" refreshChecklist />)
     await screen.findByText('Teacher 1')
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     await screen.findByText('Teacher 21')
@@ -109,6 +111,7 @@ describe('approving the only account on the last page', () => {
     await screen.findByText('Teacher 1')
     await waitFor(() => expect(screen.queryByText('Teacher 21')).toBeNull())
     expect(screen.queryByText('No accounts are waiting for approval.')).toBeNull()
+    expect(refresh).toHaveBeenCalledOnce()
     expect(screen.getAllByRole('button', { name: /^Teacher \d+/ })).toHaveLength(20)
   })
 })

@@ -5,6 +5,9 @@ import Link from 'next/link'
 import { getSession } from '@/lib/session'
 import { AppNav } from '@/components/AppNav'
 import WelcomeDialog from '@/components/WelcomeDialog'
+import AdminWelcomeDialog from '@/components/WelcomeDialog/AdminWelcomeDialog'
+import { isSiteAdmin, subjectGradeIdsByRole } from '@/access'
+import { readAdminWelcome } from '@/lib/adminWelcome'
 
 import '../app-tokens.scss'
 import '../app-chrome.scss'
@@ -30,7 +33,10 @@ export const viewport = {
 export const dynamic = 'force-dynamic'
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const { user } = await getSession()
+  const { payload, user } = await getSession()
+  const administrator =
+    isSiteAdmin(user) || subjectGradeIdsByRole(user, ['subjectAdmin']).length > 0
+  const welcome = user && administrator ? await readAdminWelcome(payload, user) : null
 
   return (
     <html lang="en">
@@ -53,7 +59,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </header>
         )}
         <main className="app-main">{children}</main>
-        {user && <WelcomeDialog user={user} />}
+        {user && !administrator && <WelcomeDialog user={user} />}
+        {user && welcome && <AdminWelcomeDialog name={user.name} welcome={welcome} />}
       </body>
     </html>
   )

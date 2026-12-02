@@ -181,12 +181,23 @@ export const SystemSettings: GlobalConfig = {
   admin: { group: 'System', hidden: true },
   versions: false,
   hooks: { beforeChange: [stampFlagChanges] },
-  // POST /api/globals/system-settings/save — the only writer on the wire (see `access.update` above).
+  // The password-confirmed writer for features and school name. Getting-started writes have their own route.
   endpoints: [saveSystemSettingsEndpoint],
   fields: [
     // This installation's worldwide id (2026-10-19, `fields/identity.ts`). Read with the rest of the
     // global (Site Administrators); never written by Save — only by the migration and the reset script.
     installationIdField,
+    {
+      name: 'gettingStarted',
+      type: 'group',
+      fields: [
+        { name: 'finished', type: 'checkbox', defaultValue: false },
+        { name: 'panelHidden', type: 'checkbox', defaultValue: false },
+        { name: 'download', type: 'checkbox', defaultValue: false },
+        { name: 'subjectAdmins', type: 'checkbox', defaultValue: false },
+        { name: 'discussions', type: 'checkbox', defaultValue: false },
+      ],
+    },
     {
       name: 'schoolName',
       type: 'text',
