@@ -55,11 +55,12 @@ deploys to `test.kenyalessons.org` for now. This work goes to a **second subdoma
   - Editing reuses the plan editing screen, drafts and version saving.
 - **Every new migration** must update `scripts/test-restore-db-stack.sh`; see `AGENTS.md` ("Writing agentd issues").
 
-**Open follow-ups (agentd issues, waiting for approval):** #533 (keep the unencrypted dump off disk during
-backups), #534 (remove deck pictures that a newer upload replaced), #535 (warn when a plan release changes
-the lesson a deck was made for).
+**Follow-ups since then, all merged:** #533 (unencrypted dump kept off disk during backups), #534 (deck
+pictures replaced by a newer upload are removed), #535 (warning when a plan release changes the lesson a deck
+was made for), and the teacher aids ZIP, button and fallback (#555, #556, #542, #561, #543, #566). No open
+issues or pull requests as of 2026-12-02. Deck work is paused until Mark pushes his final deck spec.
 
-**The R1 steps below** (deploy, delete superseded plans, upload the 80 files) now wait for the second
+**The R1 steps below** (deploy, delete superseded plans, upload the current files) now wait for the second
 subdomain, or for the operator to lift the no-deploy rule.
 
 ---
@@ -75,12 +76,13 @@ tagged or deployed. Reasoning and verification: DECISIONS 2026-11-26; SPEC §3 "
 2. List, then delete on the Rock, the plans upstream superseded: Mathematics Grade 10 (renumbered), Core
    Mathematics Grade 10 (retired: it was the main Mathematics mislabelled) and Biology Grade 10 sub-strand 1.1
    (merged into the new 1.3). Deleting is irreversible: show David the exact list first.
-3. Upload upstream's current `data/outputs/v2` exports (80 files at upstream `d201e611`). Unchanged plans report
+3. Upload upstream's current `data/outputs/v2` exports: 94 files at upstream `main` `ab056000` (2026-11-29),
+   up from 80 at `d201e611`, because the 43 Codex expansion units (General Science 16, Essential Mathematics 13,
+   Core Mathematics 14) were promoted. Re-check upstream `main` before uploading. Unchanged plans report
    "already here"; revised ones arrive as new major releases.
 
-**Open with Mark:** which General Science / Essential / Core Mathematics set is authoritative (the 43
-Codex-authored expansion bundles conform and render but are not yet promoted upstream); the real Core
-Mathematics is still to come; the extra Word documents and quiz files are outside the contract (file-storage
+**Open with Mark:** the 43 Codex-authored General Science / Essential / Core Mathematics units were promoted
+upstream on 2026-11-29 (teacher review still pending there); the extra Word documents and quiz files are outside the contract (file-storage
 phase of the Presentations plan).
 
 ---
