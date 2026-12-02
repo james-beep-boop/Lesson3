@@ -1,4 +1,4 @@
-import type { CollectionConfig } from 'payload'
+import type { CollectionAfterReadHook, CollectionConfig } from 'payload'
 import type { User } from '../payload-types'
 
 import {
@@ -54,6 +54,18 @@ import { cascadeDeleteUserRecovery } from './EditRecovery'
 import { cascadeDeleteUserMessages } from './Messages'
 import { cascadeDeleteUserParticipation } from './DiscussionParticipation'
 import { originInstallationField, worldwideIdField } from '../fields/identity'
+
+// Payload fills array fields with [] after field read access has removed them.
+const omitPrivateGrantReads: CollectionAfterReadHook<User> = async ({
+  doc,
+  overrideAccess,
+  req,
+}) => {
+  if (!overrideAccess && !(await emailReadAccess({ id: doc.id, req }))) {
+    delete doc.adminGrantReads
+  }
+  return doc
+}
 
 /**
  * Users + roles (SPEC §8).
@@ -133,6 +145,7 @@ export const Users: CollectionConfig = {
     unlock: siteAdminOnly,
   },
   hooks: {
+    afterRead: [omitPrivateGrantReads],
     // Payload's production error formatter can lose custom `APIError.data` across Next server chunks
     // when its `instanceof APIError` check sees a different constructor identity. Repair only the
     // public ACCOUNT_DISABLED marker after formatting; the real-network test pins the exact result.

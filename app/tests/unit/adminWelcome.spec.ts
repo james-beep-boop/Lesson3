@@ -1,3 +1,4 @@
+import { findByIDOperation, flattenAllFields, type PayloadRequest } from 'payload'
 import { describe, expect, it } from 'vitest'
 import { emailReadAccess } from '@/access'
 import { Users } from '@/collections/Users'
@@ -14,6 +15,50 @@ it.each(['siteWelcomeRead', 'adminWelcomeDeferredAt', 'adminGrantReads'])(
   (name) => {
     const field = Users.fields.find((field) => 'name' in field && field.name === name)
     expect(field).toHaveProperty('access.read', emailReadAccess)
+  },
+)
+
+it.each([
+  { viewer: 'another teacher', user: { id: 2 }, visible: false },
+  {
+    viewer: 'another subject-grade administrator',
+    user: { id: 3, assignments: [{ subjectGrade: 5, role: 'subjectAdmin' }] },
+    visible: false,
+  },
+  { viewer: 'the account owner', user: { id: 1 }, visible: true },
+  { viewer: 'a Site administrator', user: { id: 4, roles: ['siteAdmin'] }, visible: true },
+  { viewer: 'a trusted server read', user: null, overrideAccess: true, visible: true },
+])(
+  'applies grant acknowledgement privacy for $viewer',
+  async ({ user, overrideAccess, visible }) => {
+    const collection = {
+      config: {
+        ...Users,
+        flattenedFields: flattenAllFields({ fields: Users.fields }),
+        joins: {},
+        polymorphicJoins: [],
+      },
+    }
+    const adminGrantReads = [{ subjectGradeId: 5, grantedAt: READ }]
+    const req = {
+      user,
+      context: {},
+      payload: {
+        config: { maxDepth: 0 },
+        collections: { users: collection },
+        db: { findOne: async () => ({ id: 1, adminGrantReads }) },
+      },
+    } as unknown as PayloadRequest
+
+    const account = await findByIDOperation({
+      collection: req.payload.collections.users,
+      id: 1,
+      req,
+      depth: 0,
+      overrideAccess,
+    })
+    if (visible) expect(account).toHaveProperty('adminGrantReads', adminGrantReads)
+    else expect(account).not.toHaveProperty('adminGrantReads')
   },
 )
 
