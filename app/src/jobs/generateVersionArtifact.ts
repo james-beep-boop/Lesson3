@@ -36,6 +36,7 @@ export interface GenerateVersionArtifactInput {
 }
 
 export const GENERATE_VERSION_ARTIFACT_SLUG = 'generateVersionArtifact' as const
+export const INTERACTIVE_EXPORT_QUEUE = 'interactive'
 
 export const generateVersionArtifactTask: TaskConfig<{
   input: GenerateVersionArtifactInput
@@ -147,6 +148,38 @@ export async function findPendingExportJob(
     depth: 0,
     overrideAccess: true,
   })
+}
+
+/** Move an existing pre-warm job ahead of the backlog if the runner hasn't claimed it. */
+export async function promotePendingExportJob(payload: Payload, job: PayloadJob): Promise<void> {
+  if (job.queue !== 'default' || job.processing) return
+
+  // Recheck in the UPDATE because Payload can claim the job after the pending-job lookup.
+  await poolDb(payload).execute(sql`
+    UPDATE "payload_jobs"
+    SET "queue" = ${INTERACTIVE_EXPORT_QUEUE}
+    WHERE "id" = ${job.id}
+      AND "queue" = 'default'
+      AND "processing" IS FALSE
+      AND "completed_at" IS NULL
+      AND "has_error" IS NOT TRUE
+  `)
+}
+
+/** A requested job can still be waiting for the current batch of background work. */
+export async function isWaitingForPrewarm(payload: Payload, job: PayloadJob): Promise<boolean> {
+  if (job.processing) return job.queue === 'default'
+
+  const result = await poolDb(payload).execute(sql`
+    SELECT 1 FROM "payload_jobs"
+    WHERE "task_slug" = ${GENERATE_VERSION_ARTIFACT_SLUG}
+      AND "queue" = 'default'
+      AND "processing" IS TRUE
+      AND "completed_at" IS NULL
+      AND "has_error" IS NOT TRUE
+    LIMIT 1
+  `)
+  return rowsOf(result).length > 0
 }
 
 export const PENDING_EXPORT_JOB_UNIQUE_INDEX =

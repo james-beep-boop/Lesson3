@@ -36,6 +36,7 @@ function saveBlob(blob: Blob, filename: string): void {
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
+const BACKLOG_MESSAGE = 'The site is still preparing documents for new lessons.'
 
 async function messageFrom(res: Response, fallback: string): Promise<string> {
   try {
@@ -106,6 +107,7 @@ export async function ensureExportReady(exportUrl: string, opts: DownloadOpts = 
     throw new Error(msg)
   }
 
+  let backlog = false
   for (let i = 0; i < maxPolls; i++) {
     await sleep(cadence)
     const poll = await fetchExport(statusUrl, { credentials: 'same-origin' }, onState)
@@ -113,6 +115,7 @@ export async function ensureExportReady(exportUrl: string, opts: DownloadOpts = 
       errors?: { message?: string }[]
       state?: string
       message?: string
+      backlog?: boolean
     }
     if (body.state === 'error') {
       const msg = body.message ?? 'Export failed — please try again.'
@@ -128,10 +131,16 @@ export async function ensureExportReady(exportUrl: string, opts: DownloadOpts = 
       throw new Error(msg)
     }
     if (body.state === 'ready') return
-    // else 'preparing' → keep polling
+    const waitingForPrewarm = body.backlog === true
+    if (waitingForPrewarm !== backlog) {
+      backlog = waitingForPrewarm
+      onState('preparing', backlog ? BACKLOG_MESSAGE : undefined)
+    }
   }
 
-  const timeoutMsg = 'Export is taking longer than expected — please try again.'
+  const timeoutMsg = backlog
+    ? 'The site is busy preparing documents for newly added lessons. Try again in a few minutes.'
+    : 'Export is taking longer than expected — please try again.'
   onState('error', timeoutMsg)
   throw new Error(timeoutMsg)
 }
@@ -184,20 +193,24 @@ function deliverToTab(tab: Window | null, url: string): void {
  * one twin normally reads as an oversight — here it is the point: both call sites reach the viewport
  * meta through this function, so the pair cannot drift apart the way the two inline copies could.
  */
-function showPreparingNotice(tab: Window): void {
+const PREPARING_DOCUMENT = 'Preparing document…'
+
+function showPreparingNotice(tab: Window): HTMLParagraphElement {
   const doc = tab.document
-  doc.title = 'Preparing document…'
+  doc.title = PREPARING_DOCUMENT
   const meta = doc.createElement('meta')
   meta.name = 'viewport'
   meta.content = 'width=device-width, initial-scale=1'
   doc.head.appendChild(meta)
   const note = doc.createElement('p')
-  note.textContent = 'Preparing document…'
+  note.textContent = PREPARING_DOCUMENT
+  note.setAttribute('role', 'status')
   note.setAttribute(
     'style',
     'margin:2rem 1rem;font:400 1rem/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1a1a1a',
   )
   doc.body.appendChild(note)
+  return note
 }
 
 /**
@@ -207,12 +220,22 @@ function showPreparingNotice(tab: Window): void {
  * failure (the error is re-thrown for the caller to surface). Shared by the teacher-facing per-document
  * button (`DocButtons`) and the editor toolbar's "View as PDF" (pristine path).
  */
-export async function openPreparedPdfInNewTab(exportUrl: string, docUrl: string): Promise<void> {
+export async function openPreparedPdfInNewTab(
+  exportUrl: string,
+  docUrl: string,
+  opts: DownloadOpts = {},
+): Promise<void> {
   // Synchronous open — inside the click handler, so popup blockers allow it.
   const tab = window.open('', '_blank')
-  if (tab) showPreparingNotice(tab)
+  const note = tab ? showPreparingNotice(tab) : null
   try {
-    await ensureExportReady(exportUrl)
+    await ensureExportReady(exportUrl, {
+      ...opts,
+      onState: (state, message) => {
+        if (note && state === 'preparing') note.textContent = message ?? PREPARING_DOCUMENT
+        opts.onState?.(state, message)
+      },
+    })
     deliverToTab(tab, docUrl)
   } catch (e) {
     tab?.close()

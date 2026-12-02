@@ -45,6 +45,34 @@ describe('export client handshake', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
+  it.each([
+    [
+      true,
+      'The site is busy preparing documents for newly added lessons. Try again in a few minutes.',
+    ],
+    [undefined, 'Export is taking longer than expected — please try again.'],
+  ])('uses the latest backlog state (%s) to explain a timeout', async (backlog, timeout) => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          json({ state: 'preparing', statusUrl: '/status', retryAfterMs: 0 }, 202),
+        )
+        .mockResolvedValueOnce(json({ state: 'preparing', backlog: true }))
+        .mockResolvedValueOnce(json({ state: 'preparing', backlog })),
+    )
+    const onState = vi.fn()
+
+    await expect(ensureExportReady('/export', { onState, maxPolls: 2 })).rejects.toThrow(timeout)
+    expect(onState.mock.calls).toEqual([
+      ['preparing'],
+      ['preparing', 'The site is still preparing documents for new lessons.'],
+      ...(backlog ? [] : [['preparing', undefined]]),
+      ['error', timeout],
+    ])
+  })
+
   it('surfaces a status HTTP failure instead of polling until timeout', async () => {
     vi.stubGlobal(
       'fetch',
@@ -189,6 +217,30 @@ describe('open-in-new-tab twins: a blocked popup must surface an error, never re
       stubBrowser([tab])
       ready()
       await openPreparedPdfInNewTab('/export', '/doc.pdf')
+      expect(tab.location.replace).toHaveBeenCalledWith('/doc.pdf')
+    })
+
+    it('explains the wait in the PDF tab until the document is ready', async () => {
+      const tab = makeTab()
+      stubBrowser([tab])
+      vi.stubGlobal(
+        'fetch',
+        vi
+          .fn()
+          .mockResolvedValueOnce(
+            json({ state: 'preparing', statusUrl: '/status', retryAfterMs: 0 }, 202),
+          )
+          .mockResolvedValueOnce(json({ state: 'preparing', backlog: true }))
+          .mockImplementationOnce(() => {
+            expect(tab.document.body.children[0]?.textContent).toContain(
+              'preparing documents for new lessons',
+            )
+            return json({ state: 'ready' })
+          }),
+      )
+
+      await openPreparedPdfInNewTab('/export', '/doc.pdf')
+
       expect(tab.location.replace).toHaveBeenCalledWith('/doc.pdf')
     })
 
