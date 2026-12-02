@@ -563,10 +563,89 @@ describe('Preview-as-PDF endpoint (SPEC §5/§9) — same gate as unsaved previe
 
 describe('Export endpoint (SPEC §9) — read-gated, no Official/published gate', () => {
   const exportUrl = () => `/api/lesson-bundle-versions/${fx.version.id}/export?as=docx`
+  const statusUrl = (id: number, jobId: number) =>
+    `/api/lesson-bundle-versions/${id}/export/status?jobId=${jobId}&as=docx`
 
   it('POST prepare without auth → 401', async () => {
     const res = await fetch(url(exportUrl()), { method: 'POST' })
     expect(res.status).toBe(401)
+  })
+
+  it('GET status without auth → 401', async () => {
+    const res = await fetch(url(statusUrl(fx.version.id, 1)))
+    expect(res.status).toBe(401)
+  })
+
+  it('prepare and status for a missing version → 404', async () => {
+    const headers = auth('teacher')
+    const missing = 999999999
+    const prep = await fetch(url(`/api/lesson-bundle-versions/${missing}/export?as=docx`), {
+      method: 'POST',
+      headers,
+    })
+    const poll = await fetch(url(statusUrl(missing, 1)), { headers })
+    expect(prep.status).toBe(404)
+    expect(poll.status).toBe(404)
+  })
+
+  it('promotes waiting preparation, reports active background work, and keeps job writes private', async () => {
+    const cold = await makeColdVersion('export-priority', '8.5.0')
+    // Hold both jobs outside the live runner's claim window so the test controls their states.
+    const seed = (kind: 'pdf' | 'docx') =>
+      fx.payload.jobs.queue({
+        task: 'generateVersionArtifact',
+        input: { versionId: cold.id, kind },
+        waitUntil: new Date(Date.now() + 300_000),
+      })
+    const readJob = (id: number) =>
+      fx.payload.findByID({ collection: 'payload-jobs', id, depth: 0 })
+    const setProcessing = (id: number) =>
+      drizzle().execute(sql`UPDATE "payload_jobs" SET "processing" = true WHERE "id" = ${id}`)
+    const headers = auth('teacher')
+    const prepare = async (kind: 'pdf' | 'docx') => {
+      const res = await fetch(url(`/api/lesson-bundle-versions/${cold.id}/export?as=${kind}`), {
+        method: 'POST',
+        headers,
+      })
+      expect(res.status).toBe(202)
+      return (await res.json()) as { jobId: number; statusUrl: string }
+    }
+    const poll = async (path: string) => {
+      const res = await fetch(url(path), { headers })
+      expect(res.status).toBe(200)
+      return res.json()
+    }
+
+    const waiting = await seed('docx')
+    const active = await seed('pdf')
+    try {
+      await setProcessing(active.id)
+      const pdf = await prepare('pdf')
+      expect(pdf.jobId).toBe(active.id)
+      expect(await readJob(active.id)).toMatchObject({ queue: 'default', processing: true })
+      expect(await poll(pdf.statusUrl)).toEqual({ state: 'preparing', backlog: true })
+
+      const forbidden = await fetch(url(`/api/payload-jobs/${waiting.id}`), {
+        method: 'PATCH',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ queue: 'interactive' }),
+      })
+      expect(forbidden.status).toBe(403)
+
+      const docx = await prepare('docx')
+      expect(docx.jobId).toBe(waiting.id)
+      expect(await readJob(waiting.id)).toMatchObject({ queue: 'interactive', processing: false })
+      expect(await poll(docx.statusUrl)).toEqual({ state: 'preparing', backlog: true })
+
+      await setProcessing(waiting.id)
+      expect(await poll(docx.statusUrl)).toEqual({ state: 'preparing' })
+    } finally {
+      await fx.payload.delete({
+        collection: 'payload-jobs',
+        where: { id: { in: [waiting.id, active.id] } },
+      })
+      await fx.payload.delete({ collection: 'lesson-bundle-versions', id: cold.id })
+    }
   })
 
   it('a Teacher (read-only role) can export DOCX end-to-end → zip', async () => {

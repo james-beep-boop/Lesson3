@@ -27,9 +27,12 @@ import {
 } from '../generator/exportArtifacts'
 import {
   GENERATE_VERSION_ARTIFACT_SLUG,
+  INTERACTIVE_EXPORT_QUEUE,
   findPendingExportJob,
   isPendingExportJobConflict,
+  isWaitingForPrewarm,
   jobMatchesSpec,
+  promotePendingExportJob,
   type GenerateVersionArtifactInput,
 } from '../jobs/generateVersionArtifact'
 import { authorizeVersionExportRequest } from './exportAuth'
@@ -131,6 +134,7 @@ export const exportVersionPrepareEndpoint: Endpoint = {
         job = await req.payload.jobs.queue({
           task: GENERATE_VERSION_ARTIFACT_SLUG,
           input,
+          queue: INTERACTIVE_EXPORT_QUEUE,
           req,
         })
       } catch (error) {
@@ -141,6 +145,8 @@ export const exportVersionPrepareEndpoint: Endpoint = {
         if (!job) throw error
       }
     }
+
+    await promotePendingExportJob(req.payload, job)
 
     const statusUrl = `/api/lesson-bundle-versions/${version.id}/export/status?jobId=${job.id}&as=${kind}`
     return json({ state: 'preparing', jobId: job.id, statusUrl, retryAfterMs: 1500 }, 202)
@@ -194,6 +200,7 @@ export const exportVersionStatusEndpoint: Endpoint = {
     if (job.completedAt) {
       return json({ state: 'error', message: 'Export expired — please retry.' }, 409)
     }
-    return json({ state: 'preparing' })
+    const backlog = await isWaitingForPrewarm(req.payload, job)
+    return json(backlog ? { state: 'preparing', backlog } : { state: 'preparing' })
   },
 }

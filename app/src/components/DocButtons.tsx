@@ -24,7 +24,7 @@
  */
 import React, { useState } from 'react'
 
-import { downloadPreparedDocument, openPreparedPdfInNewTab } from './exportClient'
+import { downloadPreparedDocument, openPreparedPdfInNewTab, type ExportState } from './exportClient'
 import type { DeliverableTag } from '@/generator/exportArtifacts'
 
 type Kind = 'docx' | 'pdf'
@@ -39,7 +39,10 @@ export default function DocButtons({
   variant?: 'quiet' | 'toolbar'
 }) {
   const [busy, setBusy] = useState<Kind | null>(null)
+  const [status, setStatus] = useState<string>()
   const [error, setError] = useState<string | null>(null)
+  const onState = (state: ExportState, message?: string) =>
+    setStatus(state === 'preparing' ? message : undefined)
 
   const exportUrl = (kind: Kind) => `/api/lesson-bundle-versions/${versionId}/export?as=${kind}`
   const docUrl = (kind: Kind) =>
@@ -50,11 +53,12 @@ export default function DocButtons({
     setBusy('pdf')
     setError(null)
     try {
-      await openPreparedPdfInNewTab(exportUrl('pdf'), docUrl('pdf'))
+      await openPreparedPdfInNewTab(exportUrl('pdf'), docUrl('pdf'), { onState })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not open the PDF.')
     } finally {
       setBusy(null)
+      setStatus(undefined)
     }
   }
 
@@ -63,11 +67,12 @@ export default function DocButtons({
     setBusy('docx')
     setError(null)
     try {
-      await downloadPreparedDocument(exportUrl('docx'), docUrl('docx'))
-      setBusy(null)
+      await downloadPreparedDocument(exportUrl('docx'), docUrl('docx'), { onState })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not download the document.')
+    } finally {
       setBusy(null)
+      setStatus(undefined)
     }
   }
 
@@ -110,6 +115,11 @@ export default function DocButtons({
       >
         {busy === 'docx' ? 'Preparing…' : <>{icon}Word</>}
       </button>
+      {status && (
+        <span role="status" className="muted" style={{ maxWidth: 'min(12rem, 35vw)' }}>
+          {status}
+        </span>
+      )}
       {error && (
         <span role="alert" className="inline-error">
           {error}

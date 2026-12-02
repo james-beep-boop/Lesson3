@@ -224,10 +224,13 @@ export default buildConfig({
         delete: () => false,
       },
     }),
+    // Interactive exports sort ahead of the default queue. One runner keeps both queues under
+    // the same batch limit and lets the current batch finish before claiming another.
+    processingOrder: ({ allQueues }) => (allQueues ? ['-queue', 'createdAt'] : 'createdAt'),
     autoRun: [
       {
         cron: process.env.JOBS_AUTORUN_CRON || '*/3 * * * * *', // every 3s (6-field: leading seconds)
-        queue: 'default',
+        allQueues: true,
         limit: positiveIntEnv('JOBS_AUTORUN_LIMIT', 2),
       },
     ],

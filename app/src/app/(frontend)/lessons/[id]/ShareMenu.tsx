@@ -72,6 +72,7 @@ export default function ShareMenu({
 
   // Download-all state (was DownloadButtons): one export at a time is plenty for a menu flow.
   const [exportState, setExportState] = useState<ExportState>('idle')
+  const [exportMessage, setExportMessage] = useState<string>()
   const exporting = exportState === 'preparing' || exportState === 'downloading'
 
   // Which format the open compose form will send; `null` means the form is closed.
@@ -120,6 +121,7 @@ export default function ShareMenu({
     downloadExport(`/api/lesson-bundle-versions/${versionId}/export?as=${as}`, {
       onState: (s, message) => {
         setExportState(s)
+        setExportMessage(s === 'preparing' ? message : undefined)
         if (s === 'error' && message) setError(message)
       },
     }).catch(() => {
@@ -150,7 +152,7 @@ export default function ShareMenu({
 
   const busyText =
     exportState === 'preparing'
-      ? 'Preparing…'
+      ? (exportMessage ?? 'Preparing…')
       : exportState === 'downloading'
         ? 'Downloading…'
         : null
@@ -230,7 +232,7 @@ export default function ShareMenu({
         </div>
       )}
       {busyText && (
-        <span role="status" className="muted" aria-busy="true">
+        <span role="status" className="muted">
           {busyText}
         </span>
       )}
