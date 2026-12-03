@@ -8,6 +8,7 @@ import {
 import { findPendingExportJob } from '../../src/jobs/generateVersionArtifact'
 import { prewarmVersionArtifacts } from '../../src/jobs/prewarmVersionArtifacts'
 import { createVersionFixture, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import { deleteExportArtifacts, versionScope } from '../../src/generator/exportArtifacts'
 
 let fx: RoleFixture
 
@@ -28,18 +29,20 @@ it('finishes a teacher export before the older pre-warm jobs', async () => {
     title: 'Priority export',
   })
 
-  await prewarmVersionArtifacts({ payload }, fx.version.id)
   const readPrewarm = () =>
     Promise.all(
       (['docx', 'pdf'] as const).map((kind) =>
         findPendingExportJob(payload, { versionId: fx.version.id, kind }),
       ),
     )
-  const background = await readPrewarm()
-  const backgroundIds = background.flatMap((job) => (job ? [job.id] : []))
+  let backgroundIds: number[] = []
   let jobId: number | undefined
 
   try {
+    await prewarmVersionArtifacts({ payload }, fx.version.id)
+    const background = await readPrewarm()
+    backgroundIds = background.flatMap((job) => (job ? [job.id] : []))
+
     expect(backgroundIds).toHaveLength(2)
     expect(background).toMatchObject([
       { queue: 'default', processing: false },
@@ -72,9 +75,18 @@ it('finishes a teacher export before the older pre-warm jobs', async () => {
     expect(await status.json()).toEqual({ state: 'ready' })
     expect(await readPrewarm()).toEqual(background)
   } finally {
+    const jobIds = jobId == null ? backgroundIds : [...backgroundIds, jobId]
+    if (jobIds.length > 0) {
+      await payload.delete({
+        collection: 'payload-jobs',
+        where: { id: { in: jobIds } },
+      })
+    }
+    await deleteExportArtifacts({ scope: versionScope(requested.id), kind: 'docx' })
     await payload.delete({
-      collection: 'payload-jobs',
-      where: { id: { in: jobId == null ? backgroundIds : [...backgroundIds, jobId] } },
+      collection: 'lesson-bundle-versions',
+      id: requested.id,
+      overrideAccess: true,
     })
   }
 })

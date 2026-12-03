@@ -14,7 +14,7 @@
  */
 import { createRequire } from 'node:module'
 
-import { artifactKey, getArtifact, hasArtifact, putArtifact } from './artifactCache'
+import { artifactKey, deleteArtifact, getArtifact, hasArtifact, putArtifact } from './artifactCache'
 import { DELIVERABLE_TAGS, type DeliverableTag } from './deliverables'
 import type { GeneratedDocx } from './index'
 import { GENERATOR_RENDER_VERSION } from './renderVersion'
@@ -80,6 +80,13 @@ export const safePrefix = (raw: unknown): string =>
 
 const keyFor = (spec: ArtifactSpec, doc: string): string =>
   artifactKey({ scope: spec.scope, kind: spec.kind, doc })
+
+/** Remove a version's cached export files, used by fixture teardown after a real job run. */
+export async function deleteExportArtifacts(spec: ArtifactSpec): Promise<void> {
+  await Promise.all(
+    [...DELIVERABLE_TAGS, MANIFEST_DOC].map((doc) => deleteArtifact(keyFor(spec, doc))),
+  )
+}
 
 /** Per-deliverable filename-stem suffix — the single owner of the export naming convention. */
 const STEM_SUFFIX: Record<DeliverableTag, string> = {
