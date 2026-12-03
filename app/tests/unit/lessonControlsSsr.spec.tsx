@@ -42,6 +42,7 @@ vi.mock('@payloadcms/ui', () => ({
     id: 1,
     savedDocumentData: {
       lessonPlan: 2,
+      deck: 3,
       subjectGrade: 5,
       title: 'BIOLOGY GRADE 10: CELL STRUCTURE',
     },
@@ -114,6 +115,22 @@ describe('LessonControls server render honours the ?edit=1 intent (hydration-con
     )
     mocks.modified = false
   })
+})
+
+it('renders the presentation version picker disabled before it can handle changes', () => {
+  mocks.search = 'planVersion=2'
+  const html = renderToString(
+    <LessonControls
+      collection="deck-versions"
+      deckPlanId={2}
+      versions={[
+        { id: 1, semver: '1.0.0' },
+        { id: 4, semver: '0.9.0' },
+      ]}
+    />,
+  )
+
+  expect(html).toMatch(/<select aria-label="Presentation version" disabled=""/)
 })
 
 /**

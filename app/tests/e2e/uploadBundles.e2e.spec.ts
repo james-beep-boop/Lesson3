@@ -145,7 +145,9 @@ test.describe('ZIP upload report', () => {
     await expect(importButton).toBeDisabled()
     await password.fill('wrong password')
     await importButton.click()
-    await expect(page.getByRole('alert')).toContainText('That password is not correct.')
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText(
+      'That password is not correct.',
+    )
     await expect(replace).toBeChecked()
     await expect(importButton).toBeDisabled()
     await password.fill(fx.password)
