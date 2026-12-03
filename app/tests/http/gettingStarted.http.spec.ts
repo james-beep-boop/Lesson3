@@ -145,7 +145,7 @@ describe('getting started over HTTP', () => {
     expect((await account('siteAdmin')).adminWelcomeDeferredAt).toBeTruthy()
     expect((await account('siteAdmin')).siteWelcomeRead).toBe(false)
     expect((await post('read-site', 'siteAdmin')).status).toBe(200)
-    expect((await checklist())?.finished).toBe(true)
+    expect((await checklist())?.finished).toBe(false)
     expect((await account('siteAdmin')).siteWelcomeRead).toBe(true)
     expect((await account('teacher')).siteWelcomeRead).toBe(false)
     expect(await readAccount('siteAdmin', 'siteAdmin')).toMatchObject({

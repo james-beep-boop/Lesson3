@@ -80,8 +80,6 @@ export const gettingStartedEndpoint: Endpoint = {
         if (action === 'read-site') {
           if (!isSiteAdmin(caller)) throw new APIError('Forbidden', 403)
           data = { siteWelcomeRead: true }
-          const db = await txDb(req, { requireTransaction: true })
-          await db.execute(sql`UPDATE system_settings SET getting_started_finished = true`)
         } else if (action === 'remind') {
           if (!isSiteAdmin(caller) && !isSubjectAdminForAny(caller)) {
             throw new APIError('Forbidden', 403)

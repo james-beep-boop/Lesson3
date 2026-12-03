@@ -48,6 +48,7 @@ export const isManualSiteStep = (id: unknown): id is (typeof MANUAL_SITE_STEPS)[
   MANUAL_SITE_STEPS.some((step) => step === id)
 
 export const nextSiteStep = (facts: SiteFacts) => SITE_STEPS.find((step) => !facts[step.id])
+export const siteStepsComplete = (facts: SiteFacts) => SITE_STEPS.every(({ id }) => facts[id])
 
 export const manageStepHref = (panel?: PanelId) =>
   panel ? `/admin?open=${panel}&at=${managePanelAnchor(panel)}` : '/admin'
