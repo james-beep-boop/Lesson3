@@ -1643,6 +1643,13 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
   // the App pages.
 }
 
+// Related Manage destinations form one wrapping action row, with the same spacing as other button rows.
+.lp-admin-dash__action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--app-space-1);
+}
+
 // One logout everywhere: hide Payload's nav logout (ours lives top-right in .lp-admin-header).
 .nav__log-out {
   display: none;

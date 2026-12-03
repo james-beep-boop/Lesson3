@@ -255,8 +255,15 @@ button.user-menu__item {
   /* The nav stays a ROW of mixed-height controls (~22px links, a 44px avatar), so it wraps and keeps
      its centring while each header stacks into a column in its own stylesheet. */
   .app-nav {
+    align-self: stretch;
+    flex: 1 1 auto;
     flex-wrap: wrap;
     gap: 0.5rem 0.85rem;
+  }
+
+  /* The menu is last in the nav row. Keep it against the header's right edge when links wrap. */
+  .user-menu {
+    margin-left: auto;
   }
 
   /* ⚑ The avatar dropdown's rows are touch targets too, and were NOT (measured at 390px, 2026-08-17:
