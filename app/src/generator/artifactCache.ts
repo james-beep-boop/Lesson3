@@ -121,6 +121,13 @@ export async function putArtifact(key: string, bytes: Buffer): Promise<void> {
   await evictIfNeeded()
 }
 
+/** Remove one cached artifact. Missing entries are already clean. */
+export async function deleteArtifact(key: string): Promise<void> {
+  await fs.unlink(fileForKey(key)).catch((err: NodeJS.ErrnoException) => {
+    if (err.code !== 'ENOENT') throw err
+  })
+}
+
 /**
  * Run a cache operation best-effort: never fail the caller, but make the FIRST failure of each kind
  * visible.

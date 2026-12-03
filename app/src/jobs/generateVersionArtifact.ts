@@ -37,6 +37,7 @@ export interface GenerateVersionArtifactInput {
 
 export const GENERATE_VERSION_ARTIFACT_SLUG = 'generateVersionArtifact' as const
 export const INTERACTIVE_EXPORT_QUEUE = 'interactive'
+export const JOB_QUEUE_PROCESSING_ORDER: string[] = ['-queue', 'createdAt']
 
 export const generateVersionArtifactTask: TaskConfig<{
   input: GenerateVersionArtifactInput
