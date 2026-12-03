@@ -123,7 +123,9 @@ export function resolvedPlan(tx: UploadTransaction, plan: PlanDestination) {
   throw new Error('A plan selected for this upload was not created.')
 }
 
-export type Recognition = (file: UploadInput) => string | null | Promise<string | null>
+// A candidate error is useful even without a manifest because the file resembles this kind.
+type RecognitionResult = null | string | { candidateError: string }
+export type Recognition = (file: UploadInput) => RecognitionResult | Promise<RecognitionResult>
 export type UploadKind = {
   checks: Record<string, Recognition>
   preflight: (ctx: UploadContext, files: { file: UploadInput; kind: string }[]) => Promise<void>

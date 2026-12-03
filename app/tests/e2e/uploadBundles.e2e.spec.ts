@@ -59,7 +59,7 @@ test.describe('ZIP upload report', () => {
     const zip = new JSZip()
       .file('first.json', JSON.stringify(raw('99.browserZip1')))
       .file('broken.json', '{broken')
-      .file('invalid.json', '{}')
+      .file('invalid.json', JSON.stringify({ ...raw('99.browserZip4'), schemaVersion: '99.0.0' }))
       .file('folder/last.json', JSON.stringify(raw('99.browserZip2')))
       .file('readme.txt', 'Notes')
     await page.getByLabel('Files', { exact: true }).setInputFiles({
@@ -69,7 +69,10 @@ test.describe('ZIP upload report', () => {
     })
     await page.getByRole('button', { name: 'Check files', exact: true }).click()
     await expect(page.getByText('lessons.zip/broken.json · Not recognised')).toBeVisible()
-    await expect(page.getByText('lessons.zip/invalid.json · Not recognised')).toBeVisible()
+    const invalid = page.getByRole('listitem').filter({
+      has: page.getByText('lessons.zip/invalid.json · Not recognised', { exact: true }),
+    })
+    await expect(invalid.getByText(/schemaVersion: value "99\.0\.0"/)).toBeVisible()
     await expect(page.getByText('lessons.zip/folder/last.json · New')).toBeVisible()
     await expect(page.getByText('lessons.zip/readme.txt · Not recognised')).toBeVisible()
     await page.getByRole('button', { name: 'Import', exact: true }).click()
@@ -85,8 +88,13 @@ test.describe('ZIP upload report', () => {
     await page.getByRole('button', { name: 'Check files', exact: true }).click()
     await page.getByRole('button', { name: 'Import', exact: true }).click()
     await expect(page.getByText('Imported 2 files.', { exact: true })).toBeVisible()
-    await expect(page.getByText(/lessons.zip\/first.json: Unchanged/)).toBeVisible()
-    await expect(page.getByText(/lessons.zip\/folder\/last.json: Unchanged/)).toBeVisible()
+    const report = page.getByRole('group', { name: 'Import report' })
+    await expect(
+      report.getByText('lessons.zip/first.json · Unchanged', { exact: true }),
+    ).toBeVisible()
+    await expect(
+      report.getByText('lessons.zip/folder/last.json · Unchanged', { exact: true }),
+    ).toBeVisible()
     await page
       .getByLabel('Files', { exact: true })
       .setInputFiles({ name: 'lessons.zip', mimeType: 'application/zip', buffer: corrected })

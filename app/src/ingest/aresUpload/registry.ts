@@ -27,7 +27,8 @@ export async function recogniseFile(file: UploadInput) {
   for (const { entry, kind, check } of checks) {
     const error = await check(file)
     if (error === null) matches.push({ entry, kind })
-    else if (declared) reason = error
+    else if (typeof error === 'object') reason ??= error.candidateError
+    else if (declared !== undefined) reason = error
   }
   if (matches.length > 1) return { ambiguous: true }
   return matches[0] ? { match: matches[0] } : { reason }

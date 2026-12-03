@@ -51,6 +51,31 @@ describe('combined ARES upload recognition', () => {
     ).toBeUndefined()
   })
 
+  it.each([
+    ['an unsupported version', { schemaVersion: '99.0.0' }, /schemaVersion: value "99\.0\.0"/],
+    [
+      'a missing contract field',
+      { SUMMARY_TABLE: undefined },
+      /SUMMARY_TABLE: required field missing/,
+    ],
+    [
+      'missing learning outcomes',
+      { LESSONS: [{ ...bundle.LESSONS[0], slo: undefined }] },
+      /Lesson 1: Specific learning outcomes are missing\./,
+    ],
+  ])('reports %s in a lesson plan without a manifest', async (_label, changes, reason) => {
+    const input = file('notes.json', JSON.stringify({ ...bundle, ...changes }))
+    const result = await recogniseFile(input)
+    expect(result.match).toBeUndefined()
+    expect(result.reason).toMatch(reason)
+  })
+
+  it('omits kind-specific errors when unrelated JSON has no manifest', async () => {
+    const result = await recogniseFile(file('L1.spec.json', '{}'))
+    expect(result.match).toBeUndefined()
+    expect(result.reason).toBeUndefined()
+  })
+
   it('checks Word package contents before accepting a document name', async () => {
     const zip = new JSZip()
       .file('[Content_Types].xml', '<Types/>')
@@ -89,7 +114,9 @@ describe('combined ARES upload recognition', () => {
       new File([await zip.generateAsync({ type: 'arraybuffer' })], 'with-manifest.zip'),
     ])
     const get = (path: string) => inputs.find((entry) => entry.path === path)!
-    expect((await recogniseFile(get('default.json'))).match).toBeUndefined()
+    const wrongKind = await recogniseFile(get('default.json'))
+    expect(wrongKind.match).toBeUndefined()
+    expect(wrongKind.reason).toBe('The lesson plan fields are missing.')
     expect((await recogniseFile(get('deck.json'))).match?.kind).toBe('lesson-deck')
     expect(await recogniseFile(get('quiz.json'))).toEqual({ waiting: 'quiz' })
     expect(get('quiz.json').json).toBeUndefined()

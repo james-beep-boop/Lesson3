@@ -87,7 +87,10 @@ export const lessonPlans: UploadKind = {
         validatePlanContent(json)
         return null
       } catch (error) {
-        return error instanceof Error ? error.message : 'The lesson plan could not be read.'
+        return {
+          candidateError:
+            error instanceof Error ? error.message : 'The lesson plan could not be read.',
+        }
       }
     },
   },
