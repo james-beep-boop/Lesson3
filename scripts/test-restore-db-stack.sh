@@ -520,6 +520,7 @@ check "[checked] the in-server check rendered DOCX and PDF" has "rendered PDF th
 check "[checked] incoming got the migration" eq "$(sql "$INCOMING" "SELECT count(*) FROM payload_migrations WHERE name = '$LATEST_MIGRATION';")" 1
 check "[checked] incoming got its schema change" eq "$(sql "$INCOMING" "$SCHEMA_PROBE")" 1
 check "[checked] the Site administrator checklist was finished for the existing site" eq "$(sql "$INCOMING" "SELECT count(*) FROM system_settings WHERE getting_started_finished;")" 1
+check "[checked] existing Site administrators already read the welcome" eq "$(sql "$INCOMING" "SELECT count(*) FROM users u WHERE EXISTS (SELECT 1 FROM users_roles r WHERE r.parent_id = u.id AND r.value = 'siteAdmin') AND u.site_welcome_read;")" 1
 check "[checked] live did NOT get the migration" eq "$(sql lesson3 "SELECT count(*) FROM payload_migrations WHERE name = '$LATEST_MIGRATION';")" 0
 check "[checked] live did NOT get the schema change" eq "$(sql lesson3 "$SCHEMA_PROBE")" 0
 check "[checked] the lock file survives the kill" test -f "$SANDBOX/out/ops/.restore.lock"

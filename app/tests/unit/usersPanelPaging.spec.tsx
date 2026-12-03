@@ -78,6 +78,7 @@ describe('approving the only account on the last page', () => {
 
   beforeEach(() => {
     pending = range(1, 21)
+    refresh.mockClear()
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: string, init?: RequestInit) => {
@@ -99,7 +100,7 @@ describe('approving the only account on the last page', () => {
   })
 
   it('returns to the remaining accounts instead of claiming the queue is empty', async () => {
-    render(<UsersPanel emailEnabled={false} initialStatus="awaiting" refreshChecklist />)
+    render(<UsersPanel emailEnabled={false} initialStatus="awaiting" />)
     await screen.findByText('Teacher 1')
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     await screen.findByText('Teacher 21')
@@ -111,7 +112,7 @@ describe('approving the only account on the last page', () => {
     await screen.findByText('Teacher 1')
     await waitFor(() => expect(screen.queryByText('Teacher 21')).toBeNull())
     expect(screen.queryByText('No accounts are waiting for approval.')).toBeNull()
-    expect(refresh).toHaveBeenCalledOnce()
+    expect(refresh).not.toHaveBeenCalled()
     expect(screen.getAllByRole('button', { name: /^Teacher \d+/ })).toHaveLength(20)
   })
 })

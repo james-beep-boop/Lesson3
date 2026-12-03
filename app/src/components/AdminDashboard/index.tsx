@@ -680,7 +680,6 @@ export default async function AdminDashboard({
                   </p>
                 )}
                 <UsersPanel
-                  refreshChecklist={Boolean(panelEnabled)}
                   emailEnabled={emailEnabled}
                   // Arriving from the notice above opens the list on the approval queue; anywhere
                   // else it opens on every account, so searching for a colleague still finds them.
