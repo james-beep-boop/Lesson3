@@ -175,7 +175,6 @@ export async function isWaitingForPrewarm(payload: Payload, job: PayloadJob): Pr
       AND background."queue" = 'default'
       AND background."completed_at" IS NULL
       AND background."has_error" IS NOT TRUE
-      AND (background."wait_until" IS NULL OR background."wait_until" <= NOW())
       AND (
         background."processing" IS TRUE
         OR background."created_at" <= ${job.createdAt}
