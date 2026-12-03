@@ -1,9 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { expect, it } from 'vitest'
 
 const app = new URL('../../', import.meta.url)
+// Match guideParity.spec.ts: the deps container mounts the guide outside /app.
+const repo = process.env.LESSON3_REPO_ROOT ?? fileURLToPath(new URL('../', app))
 const oldName = /\b(?:lesson decks?|decks?)\b|\bSlides\b/i
 const internal =
   /\/(?:api\/)?decks\b|\b(?:lesson-deck|deck-(?:versions|art|spec|render|version))\b|\bdeck\.[a-z_]+/g
@@ -59,7 +62,8 @@ it('uses presentation wording in the interface and Guide', () => {
     }
     visit(source)
   }
-  const guide = readFileSync(new URL('../USER_GUIDE.md', app), 'utf8')
+  const guide = readFileSync(join(repo, 'USER_GUIDE.md'), 'utf8')
+  expect(guide).toContain('ARES Lesson Plans')
   expect(matches).toEqual([])
   expect(guide).not.toMatch(oldName)
 })
