@@ -173,6 +173,9 @@ test.describe('Catalogue (/)', () => {
   }) => {
     for (const width of [320, 390, 1280]) {
       await page.setViewportSize({ width, height: 844 })
+      // Sign out first: /login sends a signed-in user away, so a second loginAs on this page
+      // would wait forever for the email field.
+      await page.context().clearCookies()
       await loginAs(page, fx, 'teacher')
 
       for (const path of ['/', `/lessons/${fx.plan.id}`]) {
@@ -206,6 +209,7 @@ test.describe('Catalogue (/)', () => {
         }
       }
 
+      await page.context().clearCookies()
       await loginAs(page, fx, 'siteAdmin')
       await page.goto(`${BASE}/admin?open=plans`)
       await expect(page.getByRole('button', { name: 'Lesson plans', exact: true })).toHaveAttribute(
