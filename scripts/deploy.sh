@@ -92,7 +92,9 @@ echo "deploy: docker compose up -d (migrate runs first)"
 docker compose up -d --no-build
 
 echo "deploy: waiting for app readiness"
-health_url="http://127.0.0.1:3001/login"
+http_port="$(env_get LESSON3_HTTP_PORT)"
+http_port="${http_port:-3001}"
+health_url="http://127.0.0.1:${http_port}/login"
 deadline=$((SECONDS + 300))
 ready=0
 for _ in $(seq 1 60); do
