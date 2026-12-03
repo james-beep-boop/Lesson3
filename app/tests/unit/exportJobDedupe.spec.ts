@@ -3,10 +3,19 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   findPendingExportJob,
   isPendingExportJobConflict,
+  isWaitingForPrewarm,
   PENDING_EXPORT_JOB_UNIQUE_INDEX,
 } from '../../src/jobs/generateVersionArtifact'
 
 describe('pending export job dedupe', () => {
+  it('does not report background waiting after the requested job has started', async () => {
+    const execute = vi.fn()
+    const payload = { db: { drizzle: { execute } } } as never
+
+    await expect(isWaitingForPrewarm(payload, { processing: true } as never)).resolves.toBe(false)
+    expect(execute).not.toHaveBeenCalled()
+  })
+
   it('looks up the exact JSON input in SQL instead of scanning a bounded page', async () => {
     const execute = vi.fn().mockResolvedValue({ rows: [{ id: 91 }] })
     const findByID = vi.fn().mockResolvedValue({ id: 91, taskSlug: 'generateVersionArtifact' })
