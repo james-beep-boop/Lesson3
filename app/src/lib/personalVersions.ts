@@ -33,6 +33,7 @@ import { canDeleteVersionDoc } from '../access/versioning'
 import type { User } from '../payload-types'
 import { distinctIds, relId } from './relId'
 import { lessonDisplayName } from './substrand'
+import { deckSeries } from './versionSeries'
 
 /**
  * What a person may do with one saved version, decided on the server document. Shared by both of
@@ -131,4 +132,59 @@ export async function listPersonalVersions(
     createdAt: v.createdAt ?? null,
     ...versionActions(user, v, officialByPlan),
   }))
+}
+
+export async function listPersonalDeckVersions(
+  req: PayloadRequest,
+  user: User,
+): Promise<PersonalVersionRow[]> {
+  const { payload } = req
+  const { docs: versions } = await payload.find({
+    collection: deckSeries.versions,
+    overrideAccess: false,
+    user,
+    req,
+    depth: 0,
+    pagination: false,
+    sort: '-createdAt',
+    where: { author: { equals: user.id } },
+    select: {
+      deck: true,
+      semver: true,
+      subjectGrade: true,
+      author: true,
+      spec: { lesson_title_short: true },
+      createdAt: true,
+    },
+  })
+  const deckIds = distinctIds(versions.map((version) => relId(version.deck)))
+  const { docs: decks } = deckIds.length
+    ? await payload.find({
+        collection: deckSeries.parent,
+        overrideAccess: false,
+        user,
+        req,
+        depth: 0,
+        pagination: false,
+        where: { id: { in: deckIds } },
+        select: { officialVersion: true, lessonNumber: true, title: true },
+      })
+    : { docs: [] }
+  const byId = new Map(decks.map((deck) => [deck.id, deck]))
+  const officialByDeck = new Map(decks.map((deck) => [deck.id, relId(deck.officialVersion)]))
+
+  return versions.map((version) => {
+    const deckId = relId(version.deck)
+    const deck = deckId === null ? undefined : byId.get(deckId)
+    const title = version.spec?.lesson_title_short || deck?.title || 'Presentation'
+    return {
+      id: version.id,
+      lessonPlanId: null,
+      label: deck ? `Lesson ${deck.lessonNumber} · ${title}` : title,
+      semver: version.semver ?? '',
+      subjectGradeId: relId(version.subjectGrade),
+      createdAt: version.createdAt ?? null,
+      ...versionActions(user, { ...version, lessonPlan: deckId }, officialByDeck),
+    }
+  })
 }

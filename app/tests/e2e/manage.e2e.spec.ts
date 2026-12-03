@@ -280,7 +280,7 @@ test.describe('Manage page', () => {
     await page.screenshot({ path: testInfo.outputPath('teacher-landing.png'), fullPage: true })
     await expect(page.getByRole('heading', { name: 'Users', exact: true })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Roles & Access' })).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: 'Upload lesson plans' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Upload ARES files', exact: true })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Delete a plan (all versions)' })).toHaveCount(0)
     // The "Lesson plans" nav group is hidden (CSS display:none — still in the DOM, so assert
     // visibility, not count).
@@ -330,7 +330,10 @@ test.describe('Manage page', () => {
     // apply, so their panel opens on a click rather than on arrival.
     await openPanel(page, 'Users')
     await expect(page.getByRole('heading', { name: 'Roles & Access' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Upload lesson plans' })).toHaveCount(0)
+    await expect(
+      page.getByRole('link', { name: 'Upload ARES files', exact: true }),
+    ).toHaveAttribute('href', '/ares-upload')
+    await expect(page.getByRole('heading', { name: 'Presentations', exact: true })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Delete a plan (all versions)' })).toHaveCount(0)
     // ⚑ THE PAIR IS THE AUTHORIZATION STATEMENT: the box renders because they can see something in it
     // (their candidates), and the two Site-Admin operations above are absent. `exact` because
@@ -634,16 +637,24 @@ test.describe('Manage page', () => {
     // The "Lesson plans" section is a top-level panel, so its HEADING is visible while collapsed;
     // its nested panels live inside the hidden body and appear once it is opened.
     await expect(page.getByRole('heading', { name: 'Lesson plans', exact: true })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Upload lesson plans' })).toBeHidden()
+    await expect(page.locator('.lp-manage .lp-accordion > h2')).toHaveText([
+      'Users',
+      'Subjects and grades',
+      'Upload ARES files',
+      'Lesson plans',
+      'Presentations',
+      'Other files',
+      'System',
+    ])
+    await expect(
+      page.getByRole('link', { name: 'Upload ARES files', exact: true }),
+    ).toHaveAttribute('href', '/ares-upload')
     await openPanel(page, 'Lesson plans')
-    await expect(page.getByRole('heading', { name: 'Upload lesson plans' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Delete a plan (all versions)' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Set an Official version' })).toBeVisible()
-    await openPanel(page, 'Upload lesson plans')
+    await openPanel(page, 'Presentations')
     await expect(
-      (await panelRegion(page, 'Upload lesson plans')).getByRole('link', {
-        name: 'Upload ARES files',
-      }),
+      page.getByRole('heading', { name: 'Delete a presentation (all versions)' }),
     ).toBeVisible()
     const lessonPlansPanel = await panelRegion(page, 'Lesson plans')
     // Query the direct child headers so controls inside an expanded operation don't affect ordering.
@@ -652,8 +663,6 @@ test.describe('Manage page', () => {
     await expect(lessonPlansPanel.locator(':scope > .lp-accordion > h3 button')).toHaveText([
       'Your saved versions',
       'Your drafts',
-      'Upload lesson plans',
-      'Import supporting files',
       'Delete a plan (all versions)',
       'Delete individual versions',
       'Set an Official version',
@@ -1071,11 +1080,9 @@ test.describe('Manage page', () => {
           'false',
         )
       }
-      // Nested panels are never auto-opened either — including Upload, which is the frequent action
-      // and therefore the one most likely to be special-cased by a well-meaning later change.
       await openPanel(page, 'Lesson plans')
       await expect(
-        page.getByRole('button', { name: 'Upload lesson plans', exact: true }),
+        page.getByRole('button', { name: 'Delete a plan (all versions)', exact: true }),
       ).toHaveAttribute('aria-expanded', 'false')
     })
 

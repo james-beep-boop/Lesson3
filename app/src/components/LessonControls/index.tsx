@@ -1137,7 +1137,8 @@ export default function LessonControls({
         <div className="lesson-controls__group">
           {title && (
             <span className="lesson-controls__title">
-              <strong>{editing ? 'Editing:' : 'Viewing:'}</strong> {title}
+              <strong>{editing ? 'Editing:' : 'Viewing:'}</strong>{' '}
+              {isDeck ? `Presentation · ${title}` : title}
             </span>
           )}
           {/* Version status stays explicit next to the lifecycle (Codex #4): editing here Saves a
@@ -1257,7 +1258,7 @@ export default function LessonControls({
               )}
               {versions.length > 1 && (
                 <select
-                  aria-label="Deck version"
+                  aria-label="Presentation version"
                   value={String(id)}
                   onChange={(event) => {
                     const nextVersion = event.target.value

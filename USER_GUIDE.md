@@ -41,7 +41,7 @@ library rows, and on a lesson page _Versions & details_ holds the versions list 
   All for every grade. Grades 10, 11 and 12 are always offered, even before a grade has plans.
   Search and filters work together. Each strand can be folded with its heading.
 - **Pick up where you left off:** if you have unsaved work, the home page shows one link back to
-  it. _Your drafts_ in Manage lists all of it.
+  it. Find it under _Your drafts_ in _Lesson plans_ or _Presentations_ in Manage.
 - **Favorites:** click the star on a library row — or the _☆ Favorite_ button on a lesson page — to
   keep that lesson in _My favorites_. Choose _My favorites_ above the list on the home page to see
   them; search and filters apply there too. Teachers see the current Official
@@ -70,9 +70,9 @@ library rows, and on a lesson page _Versions & details_ holds the versions list 
 - **Compact Teacher Guide and Student Summary Table:** open _Share → Download one document_ on
   any lesson page. Use the guide for a unit overview and a quick reference for each lesson. Give
   students the blank table to fill in what they observed, learned and can explain.
-- **Slides** appear under _Share → Download one document_ when the lesson has slides.
+- **Presentations** appear under _Share → Download one document_ when the lesson has a presentation.
   Choose _PowerPoint_ to present them or _PDF_ to read or print them.
-- **Teacher aids (.zip)** appears beside the slide downloads when available. It contains teacher notes
+- **Teacher aids (.zip)** appears beside the presentation downloads when available. It contains teacher notes
   with answer keys, handouts to photocopy and reference figures. Teacher notes are not for projecting.
 - **Email:** choose _Share → Email all — Word_ or _Email all — PDF_ on a lesson page to send the
   generated documents (as a .zip of that format) to any email address — your own, or a colleague's. Sends are limited per
@@ -129,7 +129,8 @@ ARES Lesson Plans, not in a Word file.
   leaves the version you opened unchanged. A Subject-grade or Site administrator marks a saved
   version Official when it is ready.
 - **Find your saved versions:** *Manage → Lesson plans → Your saved versions* lists versions you
-  saved. Choose one to continue editing, or delete one you no longer need. Versions of yours that
+  saved. For presentations, open *Manage → Presentations → Your saved versions*.
+  Choose one to continue editing, or delete one you no longer need. Versions of yours that
   are Official are listed too, marked Official; they cannot be deleted.
 - **Post about these changes:** after saving a version, choose this button beside **Compare to
   Official** on your saved version. It opens a discussion with that version attached. Explain what
@@ -141,8 +142,8 @@ ARES Lesson Plans, not in a Word file.
   draft unless you choose to.
 - **Save as draft:** to stop for now, choose *Save as draft*. ARES Lesson Plans checks that your draft is
   saved, then closes the editor. A draft is kept for 30 days after you last worked on it. The
-  **Manage** tab lists your drafts under *Lesson plans → Your drafts*, with *Continue editing* and
-  *Discard*; the heading shows how many you have. To
+  **Manage** tab lists your drafts under *Your drafts* in *Lesson plans* or *Presentations*, with
+  *Continue editing* and *Discard*. The heading shows how many you have. To
   throw your changes away instead, choose *Discard changes*. Administrators: a draft holds only
   wording, not changes to lessons, phases, durations, rubrics or answer keys.
 - **Continue a draft:** when you have a draft, the *Edit* button says *Continue editing*. ARES Lesson Plans
@@ -216,7 +217,7 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
      private window. If one password is lost, the other account gets you back in.
   2. Check **Manage → System → Backups** to see if backups are running.
   3. Set the **School name** in **Manage → System → Features**.
-  4. Upload the ARES lesson plans.
+  4. Upload the ARES files.
   5. Download one lesson as Word and PDF. The first download after a big upload can take a few minutes.
   6. Add your teachers in **Accounts**, or let them sign up and approve them there.
   7. Choose one administrator per subject and grade in **Roles & Access**. They give teachers editing access.
@@ -231,32 +232,33 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
   1. create two Site administrator accounts and check that both can sign in;
   2. set the **School name**;
   3. set up backups;
-  4. upload the ARES lesson plans;
+  4. upload the ARES files;
   5. open a lesson and check that it downloads as Word and PDF.
 
   Updating the program later is also a job for the technician. Updating the program does not add new
   lesson plans: you upload those yourself (see **Upload ARES files** below).
-- **Upload ARES files:** add lesson plans, lesson decks, teacher aids, pictures and supporting
+- **Upload ARES files:** add lesson plans, presentations, teacher aids, pictures and other
   files such as Quick Checks and Answer Keys.
-  1. On a wider screen, open **Manage → Lesson plans → Upload ARES files**.
+  1. On a wider screen, open **Manage → Upload ARES files**.
   2. Choose a ZIP, a folder or individual files. For a whole release, use one ZIP up to 256 MB.
   3. Choose **Check files**. Keep the page open while the ZIP is sent. Read what each file appears
      to be and which lesson or sub-strand it is for.
-  4. Where a deck says **Check this**, choose its sub-strand and lesson. Choose **Check these
+  4. Where a presentation says **Check this**, choose its sub-strand and lesson. Choose **Check these
      choices** to see what would be saved.
   5. If new subjects or grades are listed, tick the ones to create. If a subject name looks like
      one you already use, tick it only if it is a separate subject. Then choose **Check these choices**.
-  6. Read any red warnings. Tick **Replace all N listed** to approve those replacements. A deck
+  6. Read any red warnings. Tick **Replace all N listed** to approve those replacements. A presentation
      with a version or draft saved by a person has its own box. Read what will be deleted before
      ticking it.
-  7. Choose **Import**. Check the report to see which files were saved and which need attention.
+  7. If you selected any files to replace, enter your current password.
+  8. Choose **Import**. Check the report to see which files were saved and which need attention.
 
-  A subject-grade administrator can use the same screen for decks, teacher aids and deck
-  pictures in the subjects and grades they administer. Bulk upload of plans and supporting files
+  A subject-grade administrator can use the same screen for presentations, teacher aids and
+  presentation pictures in the subjects and grades they administer. Bulk upload of plans and supporting files
   is for site administrators.
 
   Good to know:
-  - You can keep a deck spec and its teacher aids in the same folder. Keep the ARES file names
+  - You can keep a presentation file and its teacher aids in the same folder. Keep the ARES file names
     on supporting Word and PDF files so the upload can find the right lessons.
   - A new plan becomes Official as version 1.0.0. A new ARES release can take over as Official
     once you approve it. Previous plan versions stay in the history.
@@ -265,7 +267,7 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
   - After the upload, the subject-grade administrator gets a message about the uploaded releases.
     A long list ends with “…and N more”. See the full list in the upload report. A message failure
     appears in the report.
-  - A changed deck starts again at Official 1.0.0 after an approved replacement. A deck marked
+  - A changed presentation starts again at Official 1.0.0 after an approved replacement. A presentation marked
     **Unchanged** keeps all its versions.
   - A release dated earlier than the newest one already here is not imported. A file that is
     already here or a replacement you leave unticked is skipped.
@@ -277,6 +279,10 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
   Find supporting files under **Supporting documents** in the lesson catalogue. For a plan
   without an Official version, use **Set an Official version** at the bottom of Lesson plans.
   To remove plans or versions, use **Delete a plan (all versions)** or **Delete individual versions**.
+  Deleting a lesson plan also deletes its presentations.
+  To delete a presentation with all its versions and drafts, open
+  **Manage → Presentations → Delete a presentation (all versions)**.
+  To view or delete stored files such as Quick Checks, open **Manage → Other files**.
 - **Approve accounts on a site without email:** teachers who sign up cannot sign in until you approve
   them. _Manage_ shows how many are waiting; choose _Review them in Accounts_, open each account and
   choose _Approve_. You can also create an account yourself with _Manage → Users → Accounts → Create

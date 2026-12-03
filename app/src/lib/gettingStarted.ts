@@ -14,7 +14,7 @@ export const SITE_STEPS = [
     note: 'Use Manage → System → Features.',
     panel: 'system.features',
   },
-  { id: 'upload', label: 'Upload the ARES lesson plans', panel: 'plans.upload' },
+  { id: 'upload', label: 'Upload the ARES files', panel: 'upload' },
   {
     id: 'download',
     label: 'Download one lesson as Word and PDF',
@@ -39,7 +39,12 @@ export const SITE_STEPS = [
     note: 'Use Manage → System → Features.',
     panel: 'system.features',
   },
-] as const satisfies readonly { id: string; label: string; note?: string; panel: PanelId }[]
+] as const satisfies readonly {
+  id: string
+  label: string
+  note?: string
+  panel: PanelId | 'upload'
+}[]
 
 export type SiteStep = (typeof SITE_STEPS)[number]
 export type SiteFacts = Partial<Record<SiteStep['id'], string | { backupAt: string }>>
@@ -50,8 +55,11 @@ export const isManualSiteStep = (id: unknown): id is (typeof MANUAL_SITE_STEPS)[
 export const nextSiteStep = (facts: SiteFacts) => SITE_STEPS.find((step) => !facts[step.id])
 export const siteStepsComplete = (facts: SiteFacts) => SITE_STEPS.every(({ id }) => facts[id])
 
-export const manageStepHref = (panel?: PanelId) =>
-  panel ? `/admin?open=${panel}&at=${managePanelAnchor(panel)}` : '/admin'
+export function manageStepHref(panel?: PanelId | 'upload') {
+  if (!panel) return '/admin'
+  const at = managePanelAnchor(panel)
+  return panel === 'upload' ? `/admin?at=${at}` : `/admin?open=${panel}&at=${at}`
+}
 
 export interface SubjectGrant {
   subjectGradeId: number

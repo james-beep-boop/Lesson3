@@ -73,7 +73,7 @@ test('a teacher with editing access restores a slide draft and saves version 1.0
 }) => {
   test.setTimeout(90_000)
   const lessonUrl = `${BASE}/lessons/${fx.plan.id}`
-  const editLink = page.getByRole('link', { name: 'Edit Lesson 1 slides' })
+  const editLink = page.getByRole('link', { name: 'Edit Lesson 1 presentation' })
 
   await loginAs(page, fx, 'teacher')
   await page.goto(lessonUrl)
@@ -97,7 +97,12 @@ test('a teacher with editing access restores a slide draft and saves version 1.0
   await page.getByRole('button', { name: 'Save as draft' }).click()
   await expect(page.getByRole('button', { name: 'Continue editing' })).toBeVisible()
 
-  await page.reload()
+  await page.goto(`${BASE}/admin?open=plans.drafts,presentations.drafts`)
+  const presentationLink = `/admin/collections/deck-versions/${sourceId}?edit=1`
+  await expect(page.locator('#panel-presentations-drafts')).toHaveText('Your drafts (1)')
+  await expect(page.locator('#panel-plans-drafts')).toHaveText('Your drafts')
+  expect(await page.locator(`a[href="${presentationLink}"]`).count()).toBe(2)
+  await page.getByRole('link', { name: 'Continue editing' }).click()
   const prompt = restorePrompt(page)
   await expect(prompt).toContainText(newTitle)
   await prompt.getByRole('button', { name: 'Restore my draft' }).click()
@@ -107,7 +112,7 @@ test('a teacher with editing access restores a slide draft and saves version 1.0
   await page.getByRole('button', { name: 'Save as new version' }).click()
   await expect(page.locator('.lesson-controls__semver')).toHaveText('v1.0.1')
   const savedId = Number(new URL(page.url()).pathname.split('/').pop())
-  const download = `/api/decks/${deckId}/download?deckVersion=${savedId}&planVersion=${fx.version.id}`
+  const download = `/api/decks/${deckId}/download?deckVersion=${savedId}`
   await expect(page.getByRole('link', { name: 'Download PowerPoint' })).toHaveAttribute(
     'href',
     `${download}&as=pptx`,
@@ -116,6 +121,13 @@ test('a teacher with editing access restores a slide draft and saves version 1.0
     'href',
     `${download}&as=aids`,
   )
+  await page.goto(`${BASE}/admin?open=plans.mine,presentations.mine`)
+  await expect(page.locator('#panel-presentations-mine')).toHaveText('Your saved versions (1)')
+  await expect(page.locator('#panel-plans-mine')).toHaveText('Your saved versions')
+  await expect(page.getByRole('link', { name: 'Continue editing' })).toHaveAttribute(
+    'href',
+    `/admin/collections/deck-versions/${savedId}?edit=1`,
+  )
 })
 
 test('teacher aids fit at 320 px and follow the selected deck version', async ({ page }) => {
@@ -123,12 +135,12 @@ test('teacher aids fit at 320 px and follow the selected deck version', async ({
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto(`${BASE}/lessons/${fx.plan.id}`)
   await page.getByRole('button', { name: /Share/ }).click()
-  const slideRow = page.getByRole('listitem').filter({ hasText: 'Slides · Lesson 1' })
+  const slideRow = page.getByRole('listitem').filter({ hasText: 'Presentation · Lesson 1' })
   for (const name of [
-    'Download Lesson 1 slides as PDF',
-    'Download Lesson 1 slides as PowerPoint',
+    'Download Lesson 1 presentation as PDF',
+    'Download Lesson 1 presentation as PowerPoint',
     'Download Lesson 1 teacher aids as a ZIP',
-    'Edit Lesson 1 slides',
+    'Edit Lesson 1 presentation',
   ]) {
     const link = slideRow.getByRole('link', { name })
     await expect(link).toBeVisible()
@@ -144,7 +156,7 @@ test('teacher aids fit at 320 px and follow the selected deck version', async ({
   await page.goto(
     `${BASE}/admin/collections/deck-versions/${sourceId}?planVersion=${fx.version.id}`,
   )
-  const versionPicker = page.getByRole('combobox', { name: 'Deck version' })
+  const versionPicker = page.getByRole('combobox', { name: 'Presentation version' })
   const aids = page.getByRole('link', { name: 'Teacher aids (.zip)' })
   await expect(aids).toHaveAttribute(
     'href',

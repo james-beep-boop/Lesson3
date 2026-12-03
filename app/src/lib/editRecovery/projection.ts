@@ -223,7 +223,9 @@ function mapDeckGroups(
     return out
   }
   const spec = asDoc(source.spec)
-  return spec ? { ...source, spec: walk(spec, deckSpecSchema, '', 'Deck', 'Deck') } : source
+  return spec
+    ? { ...source, spec: walk(spec, deckSpecSchema, '', 'Presentation', 'Presentation') }
+    : source
 }
 
 /** Form document → capture map. Pure; ignores everything outside the prose whitelists. */

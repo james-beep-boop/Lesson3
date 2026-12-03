@@ -164,14 +164,14 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     tools is switched on, and Email all only when the site can send email.
                   </li>
                   <li>
-                    <em>Slides</em> appear under <em>Share → Download one document</em> when the
-                    lesson has slides. Choose <em>PowerPoint</em> to present them or <em>PDF</em> to
-                    read or print them.
+                    <em>Presentations</em> appear under <em>Share → Download one document</em> when
+                    the lesson has a presentation. Choose <em>PowerPoint</em> to present them or{' '}
+                    <em>PDF</em> to read or print them.
                   </li>
                   <li>
-                    <em>Teacher aids (.zip)</em> appears beside the slide downloads when available.
-                    It contains teacher notes with answer keys, handouts to photocopy and reference
-                    figures. Teacher notes are not for projecting.
+                    <em>Teacher aids (.zip)</em> appears beside the presentation downloads when
+                    available. It contains teacher notes with answer keys, handouts to photocopy and
+                    reference figures. Teacher notes are not for projecting.
                   </li>
                   <li>
                     Choose <em>Share → Message a colleague</em> to send another ARES Lesson Plans
@@ -356,9 +356,10 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </li>
                 </ol>
                 <p>
-                  Find your saved versions in <em>Manage → Lesson plans → Your saved versions</em>.
-                  Choose one to continue editing, or delete one you no longer need. Versions of
-                  yours that are Official are listed too, marked Official; they cannot be deleted.
+                  Find your saved versions in <em>Manage → Lesson plans → Your saved versions</em>
+                  or <em>Manage → Presentations → Your saved versions</em>. Choose one to continue
+                  editing, or delete one you no longer need. Versions of yours that are Official are
+                  listed too, marked Official; they cannot be deleted.
                 </p>
               </GuideAccordionPanel>
             )}
@@ -389,10 +390,11 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   To stop for now, choose <em>Save as draft</em>. ARES Lesson Plans checks that your
                   draft is saved, then closes the editor. A draft is kept for 30 days after you last
                   worked on it. The <strong>Manage</strong> tab lists your drafts under{' '}
-                  <em>Lesson plans → Your drafts</em>, with <em>Continue editing</em> and{' '}
-                  <em>Discard</em>; the heading shows how many you have. To throw your changes away
-                  instead, choose <em>Discard changes</em>. Administrators: a draft holds only
-                  wording, not changes to lessons, phases, durations, rubrics or answer keys.
+                  <em>Lesson plans → Your drafts</em> or <em>Presentations → Your drafts</em>, with{' '}
+                  <em>Continue editing</em> and <em>Discard</em>; the heading shows how many you
+                  have. To throw your changes away instead, choose <em>Discard changes</em>.
+                  Administrators: a draft holds only wording, not changes to lessons, phases,
+                  durations, rubrics or answer keys.
                 </p>
                 <ol className="guide-steps">
                   <li>
@@ -683,7 +685,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     set the <em>School name</em>;
                   </li>
                   <li>set up backups;</li>
-                  <li>upload the ARES lesson plans;</li>
+                  <li>upload the ARES files;</li>
                   <li>open a lesson and check that it downloads as Word and PDF.</li>
                 </ol>
                 <p>
@@ -778,12 +780,12 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
             {can('site-admins.upload') && (
               <GuideAccordionPanel id="site-admins.upload" title="Upload ARES files">
                 <p>
-                  Upload lesson plans, lesson decks, teacher aids, pictures and supporting files
+                  Upload lesson plans, presentations, teacher aids, pictures and other files
                   together.
                 </p>
                 <ol className="guide-steps">
                   <li>
-                    On a wider screen, open <em>Manage → Lesson plans → Upload ARES files</em>.
+                    On a wider screen, open <em>Manage → Upload ARES files</em>.
                   </li>
                   <li>
                     Choose a ZIP, a folder or individual files. For a whole release, use one ZIP up
@@ -794,7 +796,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     Read what each file appears to be and where it goes.
                   </li>
                   <li>
-                    Where a deck says <strong>Check this</strong>, choose its sub-strand and lesson.
+                    Where a presentation says <strong>Check this</strong>, choose its sub-strand and
+                    lesson.
                   </li>
                   <li>
                     Tick any new subjects and grades to create. If a subject name looks familiar,
@@ -806,16 +809,17 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </li>
                   <li>
                     Read the red warnings. <strong>Replace all N listed</strong> approves the listed
-                    replacements. A deck that would lose a version or draft saved by a person has
-                    its own box.
+                    replacements. A presentation that would lose a version or draft saved by a
+                    person has its own box.
                   </li>
+                  <li>If you selected any files to replace, enter your current password.</li>
                   <li>
                     Choose <strong>Import</strong> and read the report.
                   </li>
                 </ol>
                 <p>
-                  Subject-grade administrators can use the same screen for decks, teacher aids and
-                  pictures in the subjects and grades they administer.
+                  Subject-grade administrators can use the same screen for presentations, teacher
+                  aids and pictures in the subjects and grades they administer.
                 </p>
                 <p>Good to know:</p>
                 <ul>
@@ -890,8 +894,16 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
               <GuideAccordionPanel id="site-admins.delete" title="Delete a lesson plan">
                 <p>
                   Open <em>Manage → Lesson plans → Delete a plan (all versions)</em>. Only selected
-                  plans are removed, together with every version of each one. Confirm the selected
-                  plans and the consequences in the prompt before proceeding.
+                  plans are removed, together with their versions, presentations and other files.
+                  Confirm the selected plans and the consequences in the prompt before proceeding.
+                </p>
+                <p>
+                  Open <em>Manage → Presentations → Delete a presentation (all versions)</em> to
+                  delete a presentation and all its versions and drafts.
+                </p>
+                <p>
+                  Open <em>Manage → Other files</em> to view or delete files such as Quick Checks
+                  and answer keys.
                 </p>
               </GuideAccordionPanel>
             )}

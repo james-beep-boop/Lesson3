@@ -23,6 +23,7 @@
  * therefore load-bearing, not belt-and-braces: without it the first panel that needs a layout
  * container leaks its contents onto a page that says it is collapsed.
  */
+import Link from 'next/link'
 import React, { createContext, useContext, useEffect, useId, useRef } from 'react'
 
 import { useOpenPanels, type OpenPanels } from './useOpenPanels'
@@ -110,7 +111,7 @@ export function AccordionPanel({
   children: React.ReactNode
 }) {
   // ⚑ Rank is DERIVED from the id, never passed in. The id grammar already IS the nesting grammar
-  // (`plans.upload` is nested by construction, and `panelState` pins the two-level cap), so a
+  // (`plans.mine` is nested by construction, and `panelState` pins the two-level cap), so a
   // `level` prop would be a second statement of the same fact — one that can silently disagree.
   // Forgetting it on a nested panel produced an `<h2>` at 20px inside another `<h2>`: no type error,
   // and the E2E `getByRole('heading', { name })` queries do not assert rank, so nothing would fail.
@@ -158,6 +159,30 @@ export function AccordionPanel({
       <div className="lp-accordion__panel" id={panelId} hidden={!open}>
         {children}
       </div>
+    </section>
+  )
+}
+
+/** A top-level row that navigates directly to its screen. */
+export function ManageUploadLink() {
+  const anchor = managePanelAnchor('upload')
+  const ref = useRef<HTMLAnchorElement>(null)
+  const { target, consume } = useJumpTarget()
+  useEffect(() => {
+    if (target !== anchor || !ref.current) return
+    ref.current.focus({ preventScroll: true })
+    ref.current.scrollIntoView({ block: 'center' })
+    consume(anchor)
+  }, [anchor, consume, target])
+
+  return (
+    <section className="lp-accordion">
+      <h2 className="lp-accordion__heading lp-accordion__heading--section">
+        <Link id={anchor} ref={ref} href="/ares-upload" className="lp-accordion__trigger">
+          Upload ARES files
+          <span className="lp-accordion__marker" aria-hidden="true" />
+        </Link>
+      </h2>
     </section>
   )
 }

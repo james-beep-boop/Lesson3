@@ -240,23 +240,18 @@ test.describe('Catalogue (/)', () => {
         expect(headerStyle.flexDirection).toBe('row')
       }
 
-      const row = page.locator('.lp-admin-dash__action-row')
-      const links = [
-        page.getByRole('link', { name: 'Upload ARES files', exact: true }),
-        page.getByRole('link', { name: 'Manage supporting files', exact: true }),
-      ]
-      await expect(row).toBeVisible()
-      const rowGap = await row.evaluate((el) => getComputedStyle(el).gap)
-      expect(rowGap).toBe('8px')
-      const [first, second] = await Promise.all(links.map((link) => link.boundingBox()))
-      expect(first).not.toBeNull()
-      expect(second).not.toBeNull()
-      const sameLine = Math.abs(first!.y - second!.y) < 2
-      expect(sameLine).toBe(width > 640)
-      const measuredGap = sameLine
-        ? second!.x - first!.x - first!.width
-        : second!.y - first!.y - first!.height
-      expect(measuredGap).toBeCloseTo(8, 0)
+      const upload = page.getByRole('link', { name: 'Upload ARES files', exact: true })
+      const otherFiles = page.getByRole('button', { name: 'Other files', exact: true })
+      await expect(upload).toBeVisible()
+      await expect(otherFiles).toBeVisible()
+      const [first, second] = await Promise.all([upload.boundingBox(), otherFiles.boundingBox()])
+      expect(first!.y + first!.height).toBeLessThan(second!.y)
+      for (const row of [first!, second!]) {
+        expect(row.x).toBeGreaterThanOrEqual(0)
+        expect(row.x + row.width).toBeLessThanOrEqual(width)
+      }
+      await otherFiles.click()
+      await expect(page.getByRole('link', { name: 'View and delete other files' })).toBeVisible()
     }
   })
 
@@ -266,7 +261,7 @@ test.describe('Catalogue (/)', () => {
     await loginAs(page, fx, 'teacher')
     await page.goto(`${BASE}/lessons/${fx.plan.id}`)
     await page.getByRole('button', { name: /^Share/ }).click()
-    await expect(page.getByText('Slides · Lesson 1', { exact: true })).toHaveCount(0)
+    await expect(page.getByText('Presentation · Lesson 1', { exact: true })).toHaveCount(0)
 
     const deck = await fx.payload.create({
       collection: 'decks',
@@ -296,12 +291,12 @@ test.describe('Catalogue (/)', () => {
 
     await page.reload()
     await page.getByRole('button', { name: /^Share/ }).click()
-    await expect(page.getByText('Slides · Lesson 1', { exact: true })).toBeVisible()
+    await expect(page.getByText('Presentation · Lesson 1', { exact: true })).toBeVisible()
     for (const [label, kind] of [
       ['PowerPoint', 'pptx'],
       ['PDF', 'pdf'],
     ]) {
-      const link = page.getByRole('link', { name: `Download Lesson 1 slides as ${label}` })
+      const link = page.getByRole('link', { name: `Download Lesson 1 presentation as ${label}` })
       await expect(link).toHaveAttribute(
         'href',
         `/api/decks/${deck.id}/download?planVersion=${fx.version.id}&deckVersion=${version.id}&as=${kind}`,

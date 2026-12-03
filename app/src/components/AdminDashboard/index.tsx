@@ -9,7 +9,7 @@ import Link from 'next/link'
 import { Gutter } from '@payloadcms/ui'
 import type { AdminViewServerProps } from 'payload'
 
-import { isSiteAdmin, subjectGradeIdsByRole } from '../../access'
+import { canImportDecks, isSiteAdmin, subjectGradeIdsByRole } from '../../access'
 import { deletableVersionsWhere } from '../../access/versioning'
 import { resolveAccessSummary } from '../../lib/accessScopes'
 import { assignmentCountsBySubjectGrade, NO_ASSIGNMENTS } from '../../lib/assignmentCounts'
@@ -29,7 +29,7 @@ import { SystemFeaturesPanel } from '../Manage/SystemFeaturesPanel'
 import type { FeatureValues } from '../Manage/systemFeaturesState'
 import { SAVEABLE_FLAGS } from '../../lib/systemFlagNames'
 import { readFeaturesSettings } from '../Manage/readFeaturesSettings'
-import { AccordionPanel, AccordionProvider } from '../Manage/Accordion'
+import { AccordionPanel, AccordionProvider, ManageUploadLink } from '../Manage/Accordion'
 import { resolveServerPanelState, withAncestors, type PanelId } from '../Manage/panelState'
 import {
   SubjectsAndGradesPanel,
@@ -41,10 +41,13 @@ import { UnsavedWorkList, type UnsavedWorkItem } from '../Manage/UnsavedWorkList
 import { ClockCheck } from '../Manage/ClockCheck'
 import { listUnsavedWork } from '../../lib/editRecovery/unsavedWork'
 import {
+  listPersonalDeckVersions,
   listPersonalVersions,
+  type PersonalVersionRow,
   versionActions,
   type VersionActions,
 } from '../../lib/personalVersions'
+import { deckSeries } from '../../lib/versionSeries'
 import { captureKeptUntil } from '../../lib/editRecovery/ttl'
 import { formatDay } from '../../lib/formatDate'
 import { countAwaitingApproval } from '../../lib/awaitingApproval'
@@ -87,6 +90,7 @@ export default async function AdminDashboard({
   const siteAdmin = isSiteAdmin(user)
   const adminSgIds = subjectGradeIdsByRole(user, ['subjectAdmin'])
   const isAdmin = siteAdmin || adminSgIds.length > 0
+  const canUpload = canImportDecks(user)
 
   // The deletable-candidates scope comes from the SAME where-builder the delete access uses
   // (`deletableVersionsWhere`) — single source, so this list can never drift from what the server
@@ -119,6 +123,8 @@ export default async function AdminDashboard({
     systemSettings,
     unsavedWork,
     personalVersions,
+    personalDeckVersions,
+    decksRes,
     awaitingApproval,
     installationId,
   ] = await Promise.all([
@@ -223,6 +229,25 @@ export default async function AdminDashboard({
     user ? t.time('unsavedWork', () => listUnsavedWork(req, user)) : [],
     // ---- Your saved versions (every role): the caller's own, with per-row actions ----
     user ? t.time('personalVersions', () => listPersonalVersions(req, user)) : [],
+    user ? t.time('personalDeckVersions', () => listPersonalDeckVersions(req, user)) : [],
+    siteAdmin
+      ? t.time('decks', () =>
+          payload.find({
+            collection: deckSeries.parent,
+            overrideAccess: false,
+            user,
+            depth: 0,
+            pagination: false,
+            select: {
+              title: true,
+              lessonPlan: true,
+              subjectGrade: true,
+              lessonNumber: true,
+              substrandId: true,
+            },
+          }),
+        )
+      : null,
     // ---- Accounts awaiting approval (Site-Admin only) ----
     // A count, no identities. Only an email-less site needs it surfaced: elsewhere a new account
     // confirms its own emailed link, and nothing is waiting on an administrator.
@@ -256,6 +281,7 @@ export default async function AdminDashboard({
     // Labels for "Your drafts" and "Your saved versions" ride this lookup rather than queries of their own.
     ...unsavedWork.map((w) => w.subjectGradeId),
     ...personalVersions.map((v) => v.subjectGradeId),
+    ...personalDeckVersions.map((v) => v.subjectGradeId),
   ])
   const authorIds = distinctIds(versionDocs.map((v) => relId(v.author)))
   const officialIds = distinctIds(planDocs.map((p) => relId(p.officialVersion)))
@@ -393,6 +419,8 @@ export default async function AdminDashboard({
       keptUntil: formatDay(captureKeptUntil(capturedAt)),
     }),
   )
+  const planDrafts = unsavedRows.filter((row) => row.collection !== deckSeries.versions)
+  const deckDrafts = unsavedRows.filter((row) => row.collection === deckSeries.versions)
   const candidates: CandidateRow[] = versionDocs.flatMap((v) => {
     // Officials are not candidates (and are undeletable): only rows KNOWN to be non-Official.
     // ⚑ Fails CLOSED on an unresolvable plan (`'unknown'`). The previous version read the POPULATED
@@ -420,15 +448,19 @@ export default async function AdminDashboard({
     ]
   })
   // The caller's own versions; every action decided on the server (`lib/personalVersions.ts`).
-  const personalRows: CandidateRow[] = personalVersions.map(
-    ({ subjectGradeId, createdAt, official, officialVersionId, canDelete, canEdit, ...v }) => ({
-      ...v,
-      sgLabel: sgLabelOf(subjectGradeId),
-      authorName: null,
-      savedAt: createdAt ? formatDay(createdAt) : '',
-      ...actionFields({ official, officialVersionId, canDelete, canEdit }),
-    }),
-  )
+  const versionRows = (versions: PersonalVersionRow[]): CandidateRow[] =>
+    versions.map(
+      ({ subjectGradeId, createdAt, official, officialVersionId, canDelete, canEdit, ...v }) => ({
+        ...v,
+        sgLabel: sgLabelOf(subjectGradeId),
+        authorName: null,
+        savedAt: createdAt ? formatDay(createdAt) : '',
+        ...actionFields({ official, officialVersionId, canDelete, canEdit }),
+      }),
+    )
+
+  const personalRows = versionRows(personalVersions)
+  const personalDeckRows = versionRows(personalDeckVersions)
 
   // ---- Site-Admin panels: repair (pointerless plans) + delete lesson plans (one shared fetch) ----
   const repairPlans: { id: number; label: string }[] = []
@@ -455,6 +487,20 @@ export default async function AdminDashboard({
       if (officialId == null) repairPlans.push({ id: p.id, label })
     }
   }
+
+  const planRowsById = new Map(planRows.map((row) => [row.id, row]))
+  const deckRows: PlanRow[] = (decksRes?.docs ?? []).map((deck) => {
+    const plan = planRowsById.get(relId(deck.lessonPlan) ?? -1)
+    const grade = sgById.get(relId(deck.subjectGrade) ?? -1)
+    return {
+      id: deck.id,
+      substrandName: `Lesson ${deck.lessonNumber} · ${deck.title}`,
+      substrandId: deck.substrandId,
+      strandName: plan?.strandName ?? null,
+      subjectName: grade?.subjectName ?? UNKNOWN_SUBJECT,
+      grade: grade?.grade ?? null,
+    }
+  })
 
   // Data loading is done; the rest is React render + RSC serialisation. The two counts make a duration
   // interpretable: for a Site Admin the versions query is whole-corpus, so `candidates` can be 0 or 1
@@ -556,11 +602,13 @@ export default async function AdminDashboard({
         // always present, empty or not (Proposal B).
         !!user && 'plans.mine',
         !!user && 'plans.drafts',
-        siteAdmin && 'plans.upload',
-        siteAdmin && 'plans.import-files',
         siteAdmin && 'plans.delete',
         showCleanup && 'plans.versions',
         siteAdmin && repairPlans.length > 0 && 'plans.repair',
+        personalDeckRows.length > 0 && 'presentations.mine',
+        deckDrafts.length > 0 && 'presentations.drafts',
+        siteAdmin && 'presentations.delete',
+        isAdmin && 'other-files',
         // `systemFacts &&`, the same clause the JSX uses — the ⚑ above asks for one spelling so the
         // list can be diffed against the render by eye. It is non-null exactly when `siteAdmin` is.
         !!systemFacts && 'system.deployment',
@@ -625,20 +673,6 @@ export default async function AdminDashboard({
         </div>
       )}
 
-      {/* SECTION ORDER: people and access work first, lesson-plan operations next. One order for every
-          role; a role simply sees fewer sections (a Subject Admin gets Roles & Access plus Lesson
-          plans, a teacher with editing access only Lesson plans).
-
-          ⚑ GROUPS, NOT FLAT SECTIONS: Accounts + Roles & Access are one concern, Subjects + Subject
-          grades another, and Lesson plans holds everything about plans — the caller's own saved
-          versions and drafts first (`plans.mine`, `plans.drafts`, Proposal B 2026-10-22), then the
-          administrators' operations, including the cleanup queue at `plans.versions` (top-level until
-          the operator moved it; `docs/DECISIONS.md` 2026-08-27, and `panelState.ts` records the ids).
-
-          ⚑ DO NOT WRITE A BOX COUNT HERE. How many top-level boxes exist is DATA-dependent, not just
-          role-dependent: a Site Admin sees Users, Curriculum, Lesson plans and System, and previously
-          also saw a Candidate versions box — but only while candidates existed (`showCleanup`). Every
-          fixed count this comment has carried has gone stale, most recently by forgetting System. */}
       {/* Site Administrators only: an offline server's clock can drift years after a power cut. */}
       {siteAdmin && <ClockCheck />}
       {awaitingApproval > 0 && (
@@ -725,23 +759,8 @@ export default async function AdminDashboard({
           </AccordionPanel>
         )}
 
-        {/* Upload / Saved versions / Delete / Repair are operations on ONE noun, so they sit under a
-            single "Lesson plans" section (D7 names Lesson Plans as one of the two places nesting is
-            warranted). `AccordionPanel` derives heading rank and size from the dotted id, so the
-            hierarchy step survives without being restated per call site. Repair is last: conditional
-            and rare.
+        {canUpload && <ManageUploadLink />}
 
-            ⚑ THE PARENT IS NOT SITE-ADMIN-GATED ANY MORE, and that is the whole point of this shape.
-            It renders for anyone with at least one child available, so a teacher with editing access
-            sees "Lesson plans" containing "Your saved versions" and "Your drafts" — the box and saved
-            versions auto-opened by `initialOpen`'s first-child rule, drafts closed with their count
-            (operator decisions 2026-10-22). Each ADMIN child is therefore gated individually below;
-            the box being open to a teacher must not open the operations in it. */}
-        {/* ⚑ DERIVED FROM `availablePanels`, NOT RESTATED. `withAncestors` puts `plans` in that list
-            exactly when one of its children is present, so deriving the gate means the box and the
-            open-state vocabulary cannot disagree. `plans` has children with three different gates
-            (`siteAdmin`, `showCleanup`, `siteAdmin && repairPlans.length > 0`); hand-writing that
-            disjunction would need two edits per new child, silently required to match. */}
         {availablePanels.includes('plans') && (
           <AccordionPanel id="plans" title="Lesson plans">
             {panelEnabled && !siteFacts?.download && (
@@ -771,43 +790,16 @@ export default async function AdminDashboard({
             )}
 
             {user && (
-              <AccordionPanel id="plans.drafts" title="Your drafts" count={unsavedRows.length}>
-                <UnsavedWorkList rows={unsavedRows} />
+              <AccordionPanel id="plans.drafts" title="Your drafts" count={planDrafts.length}>
+                <UnsavedWorkList rows={planDrafts} />
               </AccordionPanel>
-            )}
-
-            {siteAdmin && (
-              <AccordionPanel id="plans.upload" title="Upload lesson plans">
-                <Link className="btn lp-btn" href="/ares-upload">
-                  Upload ARES files
-                </Link>
-              </AccordionPanel>
-            )}
-
-            {siteAdmin && (
-              <AccordionPanel id="plans.import-files" title="Import supporting files">
-                <Link className="btn lp-btn" href="/ares-upload">
-                  Upload ARES files
-                </Link>
-              </AccordionPanel>
-            )}
-
-            {isAdmin && (
-              <p className="lp-admin-dash__action-row">
-                <Link className="btn lp-btn" href="/ares-upload">
-                  Upload ARES files
-                </Link>{' '}
-                <Link className="btn lp-btn" href="/admin/collections/supporting-files">
-                  Manage supporting files
-                </Link>
-              </p>
             )}
 
             {siteAdmin && (
               <AccordionPanel id="plans.delete" title="Delete a plan (all versions)">
                 <p className="lp-manage__desc">
-                  Select the plans to delete. This removes every version and supporting file for
-                  each selected plan. This cannot be undone.
+                  Select the plans to delete. This removes all versions, presentations and other
+                  files for each selected plan. This cannot be undone.
                 </p>
                 <DeletePlansPanel rows={planRows} />
               </AccordionPanel>
@@ -852,6 +844,56 @@ export default async function AdminDashboard({
                 </ul>
               </AccordionPanel>
             )}
+          </AccordionPanel>
+        )}
+
+        {availablePanels.includes('presentations') && (
+          <AccordionPanel id="presentations" title="Presentations">
+            {personalDeckRows.length > 0 && (
+              <AccordionPanel
+                id="presentations.mine"
+                title="Your saved versions"
+                count={personalDeckRows.length}
+              >
+                <p className="lp-manage__desc">Versions you have saved, newest first.</p>
+                <CandidateList
+                  rows={personalDeckRows}
+                  collection={deckSeries.versions}
+                  emptyText=""
+                  showAuthor={false}
+                  showContinueEditing
+                  searchLabel="Search your saved presentations"
+                />
+              </AccordionPanel>
+            )}
+            {deckDrafts.length > 0 && (
+              <AccordionPanel
+                id="presentations.drafts"
+                title="Your drafts"
+                count={deckDrafts.length}
+              >
+                <UnsavedWorkList rows={deckDrafts} />
+              </AccordionPanel>
+            )}
+            {siteAdmin && (
+              <AccordionPanel
+                id="presentations.delete"
+                title="Delete a presentation (all versions)"
+              >
+                <p className="lp-manage__desc">
+                  Select the presentations to delete. This removes their saved versions and drafts.
+                </p>
+                <DeletePlansPanel rows={deckRows} collection={deckSeries.parent} />
+              </AccordionPanel>
+            )}
+          </AccordionPanel>
+        )}
+
+        {isAdmin && (
+          <AccordionPanel id="other-files" title="Other files">
+            <Link className="btn lp-btn" href="/admin/collections/supporting-files">
+              View and delete other files
+            </Link>
           </AccordionPanel>
         )}
 

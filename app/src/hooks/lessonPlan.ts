@@ -269,7 +269,7 @@ export const cascadeDeleteLessonPlanVersions: CollectionBeforeDeleteHook = async
     overrideAccess: true,
     req,
   })
-  if (decks.errors.length) throw new APIError('Could not remove this plan’s decks.', 500)
+  if (decks.errors.length) throw new APIError('Could not remove this plan’s presentations.', 500)
   const files = await req.payload.delete({
     collection: 'supporting-files',
     where: { lessonPlan: { equals: id } },

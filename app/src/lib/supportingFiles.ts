@@ -6,7 +6,7 @@ export const SUPPORTING_FILE_KINDS = [
   { value: 'student-materials', label: 'Student Materials' },
   { value: 'materials-teacher-key', label: 'Materials Teacher Key' },
   { value: 'assessment-materials', label: 'Assessment Materials' },
-  { value: 'deck-art', label: 'Deck art' },
+  { value: 'deck-art', label: 'Presentation picture' },
   { value: 'other', label: 'Other' },
 ] as const
 

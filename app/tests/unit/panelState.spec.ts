@@ -12,6 +12,7 @@
  * drive that in a browser without inventing a transitional affordance. The serialisation half is
  * pinned here; the history-entry half belongs to 2b, where the jump becomes real.
  */
+import { SITE_STEPS, manageStepHref } from '../../src/lib/gettingStarted'
 import { describe, it, expect } from 'vitest'
 
 import {
@@ -42,7 +43,7 @@ const SITE_ADMIN: readonly string[] = PANEL_IDS
 describe('parentOf', () => {
   it('reads the one level of nesting the grammar allows', () => {
     expect(parentOf('plans')).toBeNull()
-    expect(parentOf('plans.upload')).toBe('plans')
+    expect(parentOf('plans.repair')).toBe('plans')
   })
 })
 
@@ -181,7 +182,7 @@ describe('withAncestors / withoutDescendants', () => {
   })
 
   it('closing a parent leaves unrelated panels alone', () => {
-    expect(withoutDescendants(['curriculum', 'plans', 'plans.upload'], 'plans')).toEqual([
+    expect(withoutDescendants(['curriculum', 'plans', 'plans.repair'], 'plans')).toEqual([
       'curriculum',
     ])
   })
@@ -220,10 +221,25 @@ describe('initialOpen', () => {
     expect(initialOpen('?open=plans.delete', SITE_ADMIN)).toEqual(['plans', 'plans.delete'])
   })
 
+  it('targets the top-level upload row from Getting started and older Manage links', () => {
+    const upload = SITE_STEPS.find(({ id }) => id === 'upload')
+    expect(upload?.label).toBe('Upload the ARES files')
+    expect(manageStepHref(upload?.panel)).toBe('/admin?at=panel-upload')
+    expect(resolveServerPanelState({ at: 'panel-upload' }, SITE_ADMIN)).toEqual({
+      at: 'panel-upload',
+      open: [],
+    })
+    for (const panel of ['plans.upload', 'plans.import-files']) {
+      expect(resolveServerPanelState({ open: panel }, SITE_ADMIN)).toEqual({
+        at: 'panel-upload',
+        open: [],
+      })
+    }
+  })
+
   it('a role with exactly ONE top-level section gets it expanded', () => {
-    // A Site Admin whose only available child is upload (no plans, no candidates): the box opens, and
-    // the lone-child rule below opens the child too.
-    expect(initialOpen('', ['plans', 'plans.upload'])).toEqual(['plans', 'plans.upload'])
+    // The lone-child rule also opens the available operation inside the box.
+    expect(initialOpen('', ['plans', 'plans.repair'])).toEqual(['plans', 'plans.repair'])
   })
 
   /**
@@ -275,9 +291,9 @@ describe('initialOpen', () => {
   /** ⚑ ONE box with SEVERAL children opens its FIRST child (2026-10-22; until then it opened the box
    *  alone). Pinned against a fixture that is not the teacher's, so the rule is structural. */
   it('one top-level box with SEVERAL children opens its first child', () => {
-    expect(initialOpen('', ['plans', 'plans.upload', 'plans.delete'])).toEqual([
+    expect(initialOpen('', ['plans', 'plans.mine', 'plans.delete'])).toEqual([
       'plans',
-      'plans.upload',
+      'plans.mine',
     ])
   })
 

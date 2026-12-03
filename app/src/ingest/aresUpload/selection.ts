@@ -25,3 +25,7 @@ export function selectedRows(rows: UploadRow[], choices: UploadChoices) {
   }
   return selected
 }
+
+export function includesReplacement(rows: UploadRow[], selected: ReadonlySet<string>) {
+  return rows.some(({ id, status }) => status === 'replace' && selected.has(id))
+}

@@ -11,7 +11,7 @@ import {
 } from '@/ingest/aresUpload/limits'
 import type { UploadChoices, UploadReport, UploadRow } from '@/ingest/aresUpload/types'
 import type { TaxonomyKey } from '@/ingest/taxonomy'
-import { selectedRows } from '@/ingest/aresUpload/selection'
+import { includesReplacement, selectedRows } from '@/ingest/aresUpload/selection'
 import { droppedFolder } from './droppedFolder'
 
 const initialChoices: UploadChoices = { destinations: {}, replaceAll: false, replace: [] }
@@ -49,6 +49,7 @@ export function UploadForm() {
   const [paths, setPaths] = useState<string[]>()
   const [choices, setChoices] = useState<UploadChoices>(initialChoices)
   const [report, setReport] = useState<UploadReport>()
+  const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [sentPercent, setSentPercent] = useState<number>()
@@ -66,6 +67,7 @@ export function UploadForm() {
     setPendingDestinations({})
     setTaxonomy([])
     setReport(undefined)
+    setPassword('')
     setReviewNeeded(false)
     setError('')
   }
@@ -105,6 +107,7 @@ export function UploadForm() {
     form.set('choices', JSON.stringify(options))
     if (report?.checkToken) form.set('checkToken', report.checkToken)
     if (token) form.set('confirmToken', token)
+    if (action === 'import' && needsPassword) form.set('password', password)
     let staged: string | undefined
     try {
       if (action !== 'select') {
@@ -137,6 +140,7 @@ export function UploadForm() {
       }
       const response = await post(form)
       const result = await response.json().catch(() => null)
+      if (action !== 'check' && response.status === 409) setReport(undefined)
       if (!result || (!response.ok && !(action === 'check' && result.rows))) {
         throw new Error(
           result?.errors?.[0]?.message || 'The files could not be checked or imported.',
@@ -155,6 +159,7 @@ export function UploadForm() {
     setBusy(true)
     setError('')
     setReport(undefined)
+    setPassword('')
     const next: UploadChoices = {
       destinations: Object.fromEntries(
         Object.entries(pendingDestinations).filter(([, value]) => value.plan && value.lesson),
@@ -190,8 +195,8 @@ export function UploadForm() {
       setReport(result)
     } catch (error) {
       setError(error instanceof Error ? error.message : 'The files could not be imported.')
-      setReport(undefined)
     } finally {
+      setPassword('')
       setBusy(false)
     }
   }
@@ -199,6 +204,7 @@ export function UploadForm() {
   const bulk =
     report?.rows.filter(({ status, individual }) => status === 'replace' && !individual).length ?? 0
   const selected = report ? selectedRows(report.rows, choices) : new Set<string>()
+  const needsPassword = report && includesReplacement(report.rows, selected)
   const imported = report?.imported && new Set(report.imported)
   return (
     <div className="ares-upload__form">
@@ -347,7 +353,7 @@ export function UploadForm() {
                           })
                         }
                       />
-                      Replace the deck for {row.file}
+                      Replace the presentation for {row.file}
                     </label>
                   )}
                   {!imported && row.picker && (
@@ -418,11 +424,27 @@ export function UploadForm() {
                   Check these choices
                 </button>
               )}
+              {needsPassword && (
+                <label>
+                  Enter your current password to replace files
+                  <input
+                    type="password"
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                  />
+                </label>
+              )}
               <button
                 type="button"
                 className="btn btn--primary"
                 onClick={importFiles}
-                disabled={!selected.size || !report.taxonomyDecided || reviewNeeded}
+                disabled={
+                  !selected.size ||
+                  !report.taxonomyDecided ||
+                  reviewNeeded ||
+                  (needsPassword && !password.trim())
+                }
               >
                 Import
               </button>

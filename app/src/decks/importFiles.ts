@@ -69,7 +69,7 @@ async function attachAids(
   readText: () => Promise<string>,
   warnings: string[],
 ) {
-  if (!spec) throw new IngestError(`${name}: upload this file with its matching deck spec.`)
+  if (!spec) throw new IngestError(`${name}: upload this file with its matching presentation file.`)
   if (spec.aids)
     throw new IngestError(`${name}: choose one aids file for Lesson ${spec.lessonNumber}.`)
   const raw = parseJson(name, await readText())
@@ -84,19 +84,19 @@ async function attachAids(
 async function readLooseSpecs(files: File[], lessonNumber: number | undefined, warnings: string[]) {
   const specs = files.filter((file) => !isAids(file.name))
   const aids = files.filter((file) => isAids(file.name))
-  if (specs.length > 1) throw new IngestError('Choose one deck spec or one ZIP file.')
+  if (specs.length > 1) throw new IngestError('Choose one presentation file or one ZIP file.')
   const file = specs[0]
   const fileNumber = file ? lessonOf(file.name) : 0
   const orphan = aids.find(
     (aid) => !validNumber(fileNumber) || lessonOf(aid.name, aidsName) !== fileNumber,
   )
   if (orphan) {
-    throw new IngestError(`${orphan.name}: upload this file with its matching deck spec.`)
+    throw new IngestError(`${orphan.name}: upload this file with its matching presentation file.`)
   }
   if (!file || !/\.json$/i.test(file.name)) {
-    throw new IngestError('Choose a JSON deck spec or a ZIP file.')
+    throw new IngestError('Choose a JSON presentation file or a ZIP file.')
   }
-  if (file.size > MAX_FILE_BYTES) throw new IngestError('The deck spec is too large.')
+  if (file.size > MAX_FILE_BYTES) throw new IngestError('The presentation file is too large.')
   if (fileNumber && lessonNumber !== undefined && lessonNumber !== fileNumber) {
     throw new IngestError('The lesson number does not match the file name.')
   }

@@ -84,12 +84,15 @@ export const PANEL_IDS = [
   // first on purpose: it is the child `initialOpen`'s first-child rule opens for a teacher.
   'plans.mine',
   'plans.drafts',
-  'plans.upload',
-  'plans.import-files',
   'plans.delete',
   // Administrators only: other people's deletable versions, a cleanup queue ("Delete individual versions").
   'plans.versions',
   'plans.repair',
+  'presentations',
+  'presentations.mine',
+  'presentations.drafts',
+  'presentations.delete',
+  'other-files',
   'system',
   'system.features',
   'system.deployment',
@@ -104,7 +107,7 @@ export const OPEN_PARAM = 'open'
 export const AT_PARAM = 'at'
 
 /** The accordion heading target for a link to the section itself. */
-export const managePanelAnchor = (id: PanelId): string => `panel-${id.replace('.', '-')}`
+export const managePanelAnchor = (id: PanelId | 'upload'): string => `panel-${id.replace('.', '-')}`
 
 /**
  * `at` is a dynamic DOM target rather than a panel id, so it cannot use the closed vocabulary
@@ -127,11 +130,23 @@ export const subjectGradeAnchor = (subjectGradeId: number): string => `sg-${subj
 
 /** Parse a one-shot nested target from a query string, rejecting unsafe or unbounded ids. */
 export function parseAt(search: string): string | null {
-  const at = new URLSearchParams(search).get(AT_PARAM)
-  return at !== null && AT_PATTERN.test(at) ? at : null
+  const params = new URLSearchParams(search)
+  const at = params.get(AT_PARAM)
+  if (at === 'panel-plans-upload' || at === 'panel-plans-import-files') {
+    return managePanelAnchor('upload')
+  }
+  if (at !== null) return AT_PATTERN.test(at) ? at : null
+  // Bookmarks to the old upload panels now focus the single Upload ARES files link.
+  return params
+    .getAll(OPEN_PARAM)
+    .some((value) =>
+      value.split(',').some((id) => ['plans.upload', 'plans.import-files'].includes(id.trim())),
+    )
+    ? managePanelAnchor('upload')
+    : null
 }
 
-/** A panel's parent, or null for a top-level panel. `plans.upload` → `plans`. */
+/** A panel's parent, or null for a top-level panel. `plans.mine` → `plans`. */
 export function parentOf(id: string): string | null {
   const dot = id.indexOf('.')
   return dot === -1 ? null : id.slice(0, dot)
@@ -152,7 +167,7 @@ function inRenderOrder(ids: Iterable<string>): PanelId[] {
 
 /**
  * Add each open panel's ancestors. A nested panel is only meaningfully open while its parent is: a
- * hidden parent hides the whole subtree, so an `?open=plans.upload` without `plans` would render as
+ * hidden parent hides the whole subtree, so an `?open=plans.mine` without `plans` would render as
  * nothing at all and then survive in the URL as state the page does not reflect.
  */
 export function withAncestors(open: readonly string[]): PanelId[] {

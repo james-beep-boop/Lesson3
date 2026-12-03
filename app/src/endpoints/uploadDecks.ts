@@ -29,7 +29,10 @@ async function destination(req: PayloadRequest, id: number) {
   if (!plan) throw new APIError('Sub-strand not found.', 404)
   const subjectGrade = toId(plan.subjectGrade)
   if (subjectGrade == null || !isSubjectAdminFor(req.user, subjectGrade)) {
-    throw new APIError('You can upload decks only for subjects and grades you administer.', 403)
+    throw new APIError(
+      'You can upload presentations only for subjects and grades you administer.',
+      403,
+    )
   }
   return { subjectGrade, officialVersion: relId(plan.officialVersion) }
 }
@@ -38,9 +41,9 @@ export const uploadDecksEndpoint: Endpoint = {
   path: '/upload',
   method: 'post',
   handler: async (req) => {
-    if (!req.user) throw new APIError('Sign in to upload decks.', 401)
+    if (!req.user) throw new APIError('Sign in to upload presentations.', 401)
     if (!canImportDecks(req.user)) {
-      throw new APIError('Only administrators can upload decks.', 403)
+      throw new APIError('Only administrators can upload presentations.', 403)
     }
 
     assertDeclaredBodyWithin(req, MAX_ZIP_BYTES + 256 * 1024, 'The upload is too large.')
@@ -102,7 +105,7 @@ export const uploadDecksEndpoint: Endpoint = {
         const existing = await findImportDeck(req, target)
         if (existing && relId(existing.lessonPlan) !== lessonPlan) {
           throw new APIError(
-            'More than one plan uses this sub-strand ID. Choose the plan that already has the deck.',
+            'More than one plan uses this sub-strand ID. Choose the plan that already has the presentation.',
             409,
           )
         }
@@ -112,7 +115,7 @@ export const uploadDecksEndpoint: Endpoint = {
         }
         if (existing && form?.get('replace') !== 'yes') {
           throw new APIError(
-            'Select “Replace changed decks” and try again to remove the previous deck versions.',
+            'Select “Replace changed presentations” and try again to remove the previous presentation versions.',
             409,
           )
         }
@@ -146,7 +149,10 @@ export const uploadDecksEndpoint: Endpoint = {
         }
       }
       if (!isSubjectAdminFor(await refreshCaller(req), subjectGrade)) {
-        throw new APIError('You can upload decks only for subjects and grades you administer.', 403)
+        throw new APIError(
+          'You can upload presentations only for subjects and grades you administer.',
+          403,
+        )
       }
       if (shouldCommit) await commitTransaction(req)
     } catch (error) {

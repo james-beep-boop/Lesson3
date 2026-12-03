@@ -26,10 +26,10 @@ import {
   type UploadKind,
 } from './types'
 
-const refusal = 'You can upload decks only for subjects and grades you administer.'
-const deckDescription = 'This appears to be a lesson deck.'
+const refusal = 'You can upload presentations only for subjects and grades you administer.'
+const deckDescription = 'This appears to be a presentation.'
 const aidsDescription = 'This appears to be a teacher aids file.'
-const pictureDescription = 'This appears to be a deck picture.'
+const pictureDescription = 'This appears to be a presentation picture.'
 
 type Match = { plan: PlanDestination; lesson: number; manual?: boolean }
 function mayUpload(ctx: UploadContext, plan: PlanDestination) {
@@ -85,7 +85,7 @@ function matchDeck(ctx: UploadContext, file: UploadInput): Match | undefined {
     addRow(ctx, file, {
       status: 'refused',
       denied: true,
-      sentence: `This appears to be the lesson deck for ${lessonLabel(match.plan, match.lesson)}.`,
+      sentence: `This appears to be the presentation for ${lessonLabel(match.plan, match.lesson)}.`,
       detail: refusal,
     })
     return
@@ -95,7 +95,7 @@ function matchDeck(ctx: UploadContext, file: UploadInput): Match | undefined {
     status: 'check',
     sentence:
       matches.size === 1
-        ? `This appears to be the lesson deck for ${lessonLabel(match.plan, match.lesson)}, based on its lesson titles.`
+        ? `This appears to be the presentation for ${lessonLabel(match.plan, match.lesson)}, based on its lesson titles.`
         : deckDescription,
     detail,
     picker: true,
@@ -136,7 +136,7 @@ function pairAids(ctx: UploadContext, aids: UploadInput[], specs: Attempt[]) {
       addRow(ctx, file, {
         status: 'check',
         sentence: aidsDescription,
-        detail: 'Put this file beside its matching lesson deck in the same folder.',
+        detail: 'Put this file beside its matching presentation in the same folder.',
       })
     }
   }
@@ -147,7 +147,7 @@ function pairAids(ctx: UploadContext, aids: UploadInput[], specs: Attempt[]) {
         addRow(ctx, file, {
           status: 'check',
           sentence: aidsDescription,
-          detail: 'More than one teacher aids file matches this lesson deck.',
+          detail: 'More than one teacher aids file matches this presentation.',
         })
   }
 }
@@ -161,14 +161,14 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt) {
         status: row?.status === 'refused' ? 'refused' : 'check',
         sentence: aidsDescription,
         detail:
-          'This file goes with the matching lesson deck. Check that deck’s destination first.',
+          'This file goes with the matching presentation. Check that presentation’s destination first.',
       })
     }
     return
   }
   const { plan, lesson, manual } = match
   const label = lessonLabel(plan, lesson)
-  const sentence = `This appears to be the lesson deck for ${label}${manual ? ', using your choice' : ', matched by its lesson titles'}.`
+  const sentence = `This appears to be the presentation for ${label}${manual ? ', using your choice' : ', matched by its lesson titles'}.`
   const spec: DeckImportSpec = {
     raw: file.json!,
     title: file.json!.lesson_title_short as string,
@@ -197,13 +197,14 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt) {
       status: 'check',
       sentence,
       picker: true,
-      detail: 'Another plan uses this sub-strand ID and already has a deck for this lesson.',
+      detail:
+        'Another plan uses this sub-strand ID and already has a presentation for this lesson.',
     })
     if (aid)
       addRow(ctx, aid, {
         status: 'check',
         sentence: aidsDescription,
-        detail: 'Check the matching lesson deck first.',
+        detail: 'Check the matching presentation first.',
       })
     return
   }
@@ -211,7 +212,7 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt) {
   const unchanged = existing?.importFingerprint === deckImportFingerprint(spec)
   const requires = plan.from ? [plan.from] : []
   let detail = unchanged
-    ? 'The matching deck and its saved versions stay as they are.'
+    ? 'The matching presentation and its saved versions stay as they are.'
     : 'Adds version 1.0.0 as Official.'
   let individual = false
   if (existing && !unchanged) {
@@ -235,7 +236,7 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt) {
     const person = versions.filter((version) => version.author || version.semver !== '1.0.0').length
     individual = person > 0 || draftCount > 0
     const official = versions.find(({ id }) => id === relId(existing.officialVersion))?.semver
-    detail = `Replaces the deck for Lesson ${lesson} and deletes ${versions.length} saved ${versions.length === 1 ? 'version' : 'versions'}${person ? `, including ${person} saved by a person` : ''}.`
+    detail = `Replaces the presentation for Lesson ${lesson} and deletes ${versions.length} saved ${versions.length === 1 ? 'version' : 'versions'}${person ? `, including ${person} saved by a person` : ''}.`
     if (draftCount)
       detail += ` It also deletes ${draftCount} ${draftCount === 1 ? 'draft' : 'drafts'}.`
     detail += ` ${official ? `Official changes from ${official} to 1.0.0.` : 'Adds version 1.0.0 as Official.'}`
@@ -254,7 +255,7 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt) {
       sentence: `This appears to be the teacher aids file for ${label}.`,
       detail: unchanged
         ? 'The teacher aids are already here.'
-        : 'This file is saved with the matching lesson deck.',
+        : 'This file is saved with the matching presentation.',
       warnings: deckAidsWarnings(aid.json, spec.raw),
       requires: [file.id],
     })
@@ -286,7 +287,7 @@ async function checkPictures(ctx: UploadContext, pictures: UploadInput[], specs:
           ? 'refused'
           : 'check',
         sentence: pictureDescription,
-        detail: 'Include the matching lesson deck and check where it goes.',
+        detail: 'Include the matching presentation and check where it goes.',
       })
       continue
     }
@@ -343,7 +344,7 @@ async function checkPictures(ctx: UploadContext, pictures: UploadInput[], specs:
     const deletes = changes.reduce((total, entry) => total + entry.replaceIds.length, 0)
     addRow(ctx, file, {
       status: !changes.length ? 'unchanged' : deletes ? 'replace' : 'new',
-      sentence: `This appears to be the deck picture ${artId} for ${labels.join(' / ')}.`,
+      sentence: `This appears to be the presentation picture ${artId} for ${labels.join(' / ')}.`,
       detail: deletes
         ? `Deletes ${deletes} older ${deletes === 1 ? 'copy' : 'copies'} of this picture.`
         : undefined,
@@ -379,7 +380,9 @@ async function checkPictures(ctx: UploadContext, pictures: UploadInput[], specs:
 }
 
 const deckCheck = ({ json }: UploadInput) =>
-  !json ? 'The deck needs a JSON object.' : deckSpecErrors(json).slice(0, 4).join(' · ') || null
+  !json
+    ? 'The presentation needs a JSON object.'
+    : deckSpecErrors(json).slice(0, 4).join(' · ') || null
 
 export const lessonDecks: UploadKind = {
   checks: {
@@ -397,7 +400,7 @@ export const lessonDecks: UploadKind = {
         file.bytes.length > 10 * 1024 * 1024 ||
         !pictureBytes(file.bytes)
       )
-        return 'Choose a PNG, JPEG or WebP deck picture.'
+        return 'Choose a PNG, JPEG or WebP presentation picture.'
       const picture = await readImportPicture(id, file.bytes)
       if (!picture) return 'The picture could not be read.'
       file.picture = picture
@@ -425,7 +428,7 @@ export const lessonDecks: UploadKind = {
         const { plan, lesson } = spec.match!
         addRow(ctx, spec.file, {
           status: 'check',
-          sentence: `This appears to be the lesson deck for ${lessonLabel(plan, lesson)}.`,
+          sentence: `This appears to be the presentation for ${lessonLabel(plan, lesson)}.`,
           detail: 'More than one file would go to this lesson.',
           picker: true,
         })

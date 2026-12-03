@@ -133,7 +133,7 @@ export function deckAidsWarnings(aids: unknown, spec: unknown): string[] {
   )
   return aids.aids.flatMap((aid, index) =>
     isObject(aid) && typeof aid.slide === 'string' && !titles.has(aid.slide)
-      ? [`aids[${index}].slide: "${aid.slide}" is not a slide title in the deck spec`]
+      ? [`aids[${index}].slide: "${aid.slide}" is not a slide title in the presentation file`]
       : [],
   )
 }

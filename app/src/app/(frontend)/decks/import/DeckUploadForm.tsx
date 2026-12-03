@@ -61,26 +61,29 @@ export function DeckUploadForm({ plans }: { plans: { id: number; label: string }
           </select>
         </label>
         <label>
-          Deck files
+          Presentation files
           <input type="file" name="file" accept=".json,.zip" multiple required />
         </label>
         <p>
-          Choose a deck spec, such as L1.spec.json. If you also have the teacher aids file
+          Choose a presentation file, such as L1.spec.json. If you also have the teacher aids file
           L1.aids.json, select both files together.
         </p>
         <p>
-          For a ZIP, keep each aids file in the same folder as its deck spec. You can include the
-          pictures in the ZIP.
+          For a ZIP, keep each aids file in the same folder as its presentation file. You can
+          include the pictures in the ZIP.
         </p>
         <label>
           Lesson number
           <input name="lessonNumber" type="number" min={1} step={1} />
         </label>
-        <p>Fill this in if the deck spec you select on its own has no lesson number in its name.</p>
+        <p>
+          Fill this in if the presentation file you select on its own has no lesson number in its
+          name.
+        </p>
         <p>
           <strong>
-            A change to the spec or aids replaces the deck and deletes all its saved versions. The
-            new deck starts at version 1.0.0.
+            A change to the spec or aids replaces the presentation and deletes all its saved
+            versions. The new presentation starts at version 1.0.0.
           </strong>
         </p>
         <label>
@@ -92,11 +95,11 @@ export function DeckUploadForm({ plans }: { plans: { id: number; label: string }
               checked={replace}
               onChange={(event) => setReplace(event.target.checked)}
             />{' '}
-            Replace changed decks
+            Replace changed presentations
           </span>
         </label>
         <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy}>
-          {busy ? 'Uploading…' : 'Upload decks'}
+          {busy ? 'Uploading…' : 'Upload presentations'}
         </button>
       </form>
       {error && <p role="alert">{error}</p>}
