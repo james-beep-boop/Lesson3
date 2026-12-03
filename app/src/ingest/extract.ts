@@ -230,7 +230,7 @@ export function extractAresData(source: string): AresRawBundle {
  *  prototype-pollution guard. (`JSON.parse` makes `__proto__` an own data property rather
  *  than polluting the prototype, but downstream spread/assign could still mishandle it, so
  *  we reject it outright to keep parity with the `.js` extractor's contract.) */
-function assertNoProtoKeys(value: unknown): void {
+export function assertNoProtoKeys(value: unknown): void {
   if (Array.isArray(value)) {
     for (const el of value) assertNoProtoKeys(el)
   } else if (value !== null && typeof value === 'object') {

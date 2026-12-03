@@ -1,0 +1,132 @@
+import type { PayloadRequest } from 'payload'
+import type { DeckArtKey } from '../../decks/art'
+import type { DeckArtFile } from '../../decks/importFiles'
+import type { CreatedTaxonomy, IngestReport } from '../index'
+import type { AresRelease } from '../lessonManifest'
+import type { TaxonomyKey } from '../taxonomy'
+
+export type UploadChoices = {
+  taxonomy?: TaxonomyKey[]
+  destinations: Record<string, { plan: number; lesson: number }>
+  replaceAll: boolean
+  replace: string[]
+}
+
+export type UploadRow = {
+  id: string
+  file: string
+  sentence: string
+  status:
+    'new' | 'unchanged' | 'replace' | 'check' | 'unrecognised' | 'refused' | 'waiting' | 'info'
+  detail?: string
+  warnings?: string[]
+  individual?: boolean
+  picker?: boolean
+  denied?: boolean
+  requires?: string[]
+}
+
+export type UploadInput = {
+  id: string
+  file: string
+  path: string
+  set: string
+  bytes: Buffer
+  json?: Record<string, unknown>
+  picture?: DeckArtFile
+  declared?: string
+  release?: AresRelease
+  warnings: string[]
+  error?: string
+  manifest?: boolean
+}
+
+export type PlanDestination = {
+  id: number
+  official: number | null
+  from?: string
+  subjectGrade: number | null
+  subject: string
+  grade: number
+  title: string
+  substrandId: string
+  prefix: string
+  outputDir: string
+  lessons: { number: number; title: string }[]
+}
+
+export function planLabel(plan: PlanDestination) {
+  return `${plan.subject} Grade ${plan.grade} · ${[plan.substrandId, plan.title].filter(Boolean).join(' ')}`
+}
+
+export function lessonLabel(plan: PlanDestination, number?: number | null) {
+  if (number == null) return planLabel(plan)
+  const title = plan.lessons.find((lesson) => lesson.number === number)?.title
+  return `${planLabel(plan)} · Lesson ${number}${title ? `, ${title}` : ''}`
+}
+
+export type UploadReport = {
+  rows: UploadRow[]
+  plans: { id: number; label: string; lessons: PlanDestination['lessons'] }[]
+  missing: IngestReport['missing']
+  taxonomyDecided: boolean
+  checkToken: string
+  confirmToken?: string
+  imported?: string[]
+  messageWarnings?: string[]
+  created?: CreatedTaxonomy[]
+  error?: string
+}
+
+export type UploadTransaction = {
+  req: PayloadRequest
+  ids: Map<number, { plan: number; subjectGrade: number }>
+  written: string[]
+  pictures: (DeckArtKey & { replaceIds: number[] })[]
+  created: CreatedTaxonomy[]
+  messages: Pick<IngestReport, 'bundles'>
+}
+
+export type UploadContext = {
+  req: PayloadRequest
+  choices: UploadChoices
+  rows: Map<string, UploadRow>
+  plans: PlanDestination[]
+  missing: IngestReport['missing']
+  refusedSets: Map<string, string>
+  signatures: unknown[]
+  locks: { grades: number[]; plans: number[]; decks: number[]; versions: number[] }
+  missingDestination: boolean
+  write: ((tx: UploadTransaction, selected: ReadonlySet<string>) => Promise<void>)[]
+}
+
+export function addRow(ctx: UploadContext, file: UploadInput, row: Omit<UploadRow, 'id' | 'file'>) {
+  ctx.rows.set(file.id, {
+    ...row,
+    id: file.id,
+    file: file.file,
+    warnings: [...file.warnings, ...(row.warnings ?? [])],
+  })
+}
+
+export function trackPlan(ctx: UploadContext, plan: PlanDestination) {
+  if (plan.id > 0) ctx.locks.plans.push(plan.id)
+  if (plan.subjectGrade != null) ctx.locks.grades.push(plan.subjectGrade)
+}
+
+export function resolvedPlan(tx: UploadTransaction, plan: PlanDestination) {
+  const target = tx.ids.get(plan.id)
+  if (target) return target
+  if (plan.id > 0 && plan.subjectGrade != null) {
+    return { plan: plan.id, subjectGrade: plan.subjectGrade }
+  }
+  throw new Error('A plan selected for this upload was not created.')
+}
+
+// A candidate error is useful even without a manifest because the file resembles this kind.
+type RecognitionResult = null | string | { candidateError: string }
+export type Recognition = (file: UploadInput) => RecognitionResult | Promise<RecognitionResult>
+export type UploadKind = {
+  checks: Record<string, Recognition>
+  preflight: (ctx: UploadContext, files: { file: UploadInput; kind: string }[]) => Promise<void>
+}

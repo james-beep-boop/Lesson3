@@ -1,0 +1,76 @@
+import type { PayloadRequest } from 'payload'
+
+import type { Deck } from '../payload-types'
+import { deckImportFingerprint, type DeckImportSpec } from './importFiles'
+import { storeDeckAids, storeDeckSpec } from './storage'
+
+export type DeckTarget = {
+  lessonPlan: number
+  subjectGrade: number
+  substrandId: string
+  lessonNumber: number
+}
+
+export async function findImportDeck(
+  req: PayloadRequest,
+  { subjectGrade, substrandId, lessonNumber }: DeckTarget,
+) {
+  const { docs } = await req.payload.find({
+    collection: 'decks',
+    where: {
+      and: [
+        { subjectGrade: { equals: subjectGrade } },
+        { substrandId: { equals: substrandId } },
+        { lessonNumber: { equals: lessonNumber } },
+      ],
+    },
+    depth: 0,
+    limit: 1,
+    overrideAccess: true,
+    req,
+  })
+  return docs[0]
+}
+
+/** Trusted writer. The caller holds the destination locks and has approved any replacement. */
+export async function writeImportDeck(
+  req: PayloadRequest,
+  target: DeckTarget,
+  spec: DeckImportSpec,
+  existing?: Deck,
+) {
+  if (existing) {
+    await req.payload.delete({
+      collection: 'decks',
+      id: existing.id,
+      overrideAccess: true,
+      req,
+    })
+  }
+  const deck = await req.payload.create({
+    collection: 'decks',
+    data: { ...target, title: spec.title, importFingerprint: deckImportFingerprint(spec) },
+    overrideAccess: true,
+    req,
+  })
+  const version = await req.payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: deck.id,
+      subjectGrade: target.subjectGrade,
+      semver: '1.0.0',
+      spec: storeDeckSpec(spec.raw),
+      ...(spec.aids ? storeDeckAids(spec.aids) : {}),
+    } as never,
+    overrideAccess: true,
+    req,
+  })
+  await req.payload.update({
+    collection: 'decks',
+    id: deck.id,
+    data: { officialVersion: version.id },
+    overrideAccess: true,
+    req,
+  })
+  return deck.id
+}

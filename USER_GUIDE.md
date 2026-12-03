@@ -235,66 +235,48 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
   5. open a lesson and check that it downloads as Word and PDF.
 
   Updating the program later is also a job for the technician. Updating the program does not add new
-  lesson plans: you upload those yourself (see **Manage lesson plans** below).
-- **Manage lesson plans:** uploading adds new ARES lesson plans, or newer versions of ones you already
-  have. You do it in the browser; you do not need the technician.
-  1. Open **Manage → Lesson plans → Upload lesson plans**.
-  2. Choose the ARES lesson ZIP file (or the lesson plan JSON files). You do not need to unzip it.
-  3. Read the list before you confirm. It shows the lessons that will become Official, the lessons
-     waiting for the subject-grade administrator, and the files that will change nothing. Missing
-     subjects and grades appear in the same confirmation round: tick the ones to create. If a new
-     subject’s name looks like one you already have, say whether it is new or a spelling mistake. A
-     spelling mistake is not created, and its files are rejected so you can correct them.
-  4. Confirm, then read the report. It lists the files that were imported, skipped or rejected, and
-     gives the reason for each rejected file.
-  5. If files were rejected, correct them and upload the ZIP again. Files that were already imported
-     are skipped the second time.
+  lesson plans: you upload those yourself (see **Upload ARES files** below).
+- **Upload ARES files:** add lesson plans, lesson decks, teacher aids, pictures and supporting
+  files such as Quick Checks and Answer Keys.
+  1. On a wider screen, open **Manage → Lesson plans → Upload ARES files**.
+  2. Choose a ZIP, a folder or individual files. For a whole release, use one ZIP up to 256 MB.
+  3. Choose **Check files**. Keep the page open while the ZIP is sent. Read what each file appears
+     to be and which lesson or sub-strand it is for.
+  4. Where a deck says **Check this**, choose its sub-strand and lesson. Choose **Check these
+     choices** to see what would be saved.
+  5. If new subjects or grades are listed, tick the ones to create. If a subject name looks like
+     one you already use, tick it only if it is a separate subject. Then choose **Check these choices**.
+  6. Read any red warnings. Tick **Replace all N listed** to approve those replacements. A deck
+     with a version or draft saved by a person has its own box. Read what will be deleted before
+     ticking it.
+  7. Choose **Import**. Check the report to see which files were saved and which need attention.
+
+  A subject-grade administrator can use the same screen for decks, teacher aids and deck
+  pictures in the subjects and grades they administer. Bulk upload of plans and supporting files
+  is for site administrators.
 
   Good to know:
-  - Uploading newer lessons does not delete existing versions. They stay in each lesson’s history.
-  - A new lesson plan becomes Official straight away. A newer ARES release replaces an ARES Official
-    once you confirm.
-  - A teacher’s Official stays unchanged, waiting for the subject-grade administrator. They decide
-    whether to use the new release.
-  - A release dated earlier than the newest one already here is not imported. Uploading the same
-    release again changes nothing, even if a teacher has saved a version since.
-  - After the upload, each subject-grade administrator whose lessons changed gets one message from you
-    listing them. A long list ends with “…and N more”; the full list is in the upload report. If a
-    message cannot be sent, the report says so, and the lessons are still imported.
-  - Some ZIP files include a file called _LESSONS.json_. It records the ARES release date and lets the
-    program check that the files arrived undamaged.
+  - You can keep a deck spec and its teacher aids in the same folder. Keep the ARES file names
+    on supporting Word and PDF files so the upload can find the right lessons.
+  - A new plan becomes Official as version 1.0.0. A new ARES release can take over as Official
+    once you approve it. Previous plan versions stay in the history.
+  - A teacher’s Official stays unchanged, waiting for the subject-grade administrator. They
+    decide whether to use the new release.
+  - After the upload, the subject-grade administrator gets a message about the uploaded releases.
+    A long list ends with “…and N more”. See the full list in the upload report. A message failure
+    appears in the report.
+  - A changed deck starts again at Official 1.0.0 after an approved replacement. A deck marked
+    **Unchanged** keeps all its versions.
+  - A release dated earlier than the newest one already here is not imported. A file that is
+    already here or a replacement you leave unticked is skipped.
+    If the files or choices change, check them again before importing.
+  - If the program asks for an update, ask the technician to update it and try the same ZIP again.
+    If a file looks damaged, get a fresh copy. If a set is refused because its release name was
+    reused, ask ARES for a corrected set.
 
-  If the list or the report shows a problem:
-  - **The lessons need a newer program.** Ask the technician to update ARES Lesson Plans, then upload
-    the same ZIP again.
-  - **A file looks damaged.** Get a fresh copy of the ZIP and upload that instead.
-  - **The whole set is refused** because an ARES release name was reused for different lessons. Ask
-    ARES for a corrected set.
-  - **A lesson matches an older ARES release.** The list marks it before you confirm. If you do not want to import those files,
-    cancel the upload.
-  - **The list changed while you were reading it** (for example, someone else uploaded at the same
-    time). Read the new list and confirm again.
-
-  For plans with no Official version, use **Set an Official
-  version** at the bottom of Lesson plans. You can also delete selected lesson plans (with all their versions) under **Delete a plan (all versions)**, or remove
-  individual non-Official versions under **Delete individual versions**.
-- **Import supporting files:** add files such as Quick Checks, Answer Keys and Student Materials
-  to lessons that are already on the site.
-  1. Open **Manage → Lesson plans → Import supporting files**.
-  2. Choose a ZIP file or a folder of Word and PDF files. Keep the ARES file names so each file can
-     be matched to its lesson or sub-strand.
-  3. Choose **Check files**. Read **Matched** to see where the files will go. **Already here** lists
-     copies that will be skipped. **Unmatched** gives the reason each remaining file will be skipped.
-  4. Choose **Import matched files**. Open **Supporting documents** on the lesson catalogue to
-     find the new files.
-- **Subjects and grades on upload:** if an upload names a subject or grade that does not exist yet,
-  nothing is imported until you answer: the upload lists every missing subject and grade across all
-  the files, and you tick which to create. If a new subject's name looks like an existing one (for
-  example _Maths_ and _Mathematics_), you are asked whether it is a new subject or a misspelling; a
-  misspelling is not created and its files are rejected so you can correct them. A name that differs
-  from an existing subject only in capital letters or spacing is never created. You can also add
-  subjects and grades yourself under *Manage → Subjects and grades*: add the subject first, then tick
-  its grade (*+ Grade* adds a grade column from 1–12).
+  Find supporting files under **Supporting documents** in the lesson catalogue. For a plan
+  without an Official version, use **Set an Official version** at the bottom of Lesson plans.
+  To remove plans or versions, use **Delete a plan (all versions)** or **Delete individual versions**.
 - **Approve accounts on a site without email:** teachers who sign up cannot sign in until you approve
   them. _Manage_ shows how many are waiting; choose _Review them in Accounts_, open each account and
   choose _Approve_. You can also create an account yourself with _Manage → Users → Accounts → Create

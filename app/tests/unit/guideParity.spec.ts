@@ -81,15 +81,15 @@ const CLAIMS: { what: string; claim: string }[] = [
   { what: 'release date missing from an upload', claim: 'ARES release: not stated' },
   {
     what: 'long upload summary message is shortened',
-    claim: 'the full list is in the upload report',
+    claim: 'See the full list in the upload report',
   },
   {
     what: 'Combine suggestion dismissal is temporary',
     claim: 'Not now hides the suggestion until you reload the page',
   },
   {
-    what: 'combined upload confirmation',
-    claim: 'Missing subjects and grades appear in the same confirmation round',
+    what: 'replacement approval for people’s work',
+    claim: 'version or draft saved by a person',
   },
   {
     what: 'upload preserves a teacher Official',

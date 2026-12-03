@@ -1,0 +1,117 @@
+import type { PayloadRequest } from 'payload'
+
+import { isSiteAdmin, isSubjectAdminFor } from '../../access'
+import { canonicalJson } from '../../lib/canonicalJson'
+import { sha256, waitingMessage } from '../lessonManifest'
+import { loadOfficialPlans } from './plans'
+import { recogniseFile, uploadKinds } from './registry'
+import {
+  addRow,
+  planLabel,
+  type UploadChoices,
+  type UploadContext,
+  type UploadInput,
+  type UploadReport,
+} from './types'
+
+export async function checkAresUpload(
+  req: PayloadRequest,
+  inputs: UploadInput[],
+  digest: string,
+  choices: UploadChoices,
+) {
+  const ctx: UploadContext = {
+    req,
+    choices,
+    rows: new Map(),
+    plans: [],
+    missing: [],
+    refusedSets: new Map(),
+    signatures: [],
+    locks: { grades: [], plans: [], decks: [], versions: [] },
+    missingDestination: false,
+    write: [],
+  }
+  const matched = new Map<(typeof uploadKinds)[number], { file: UploadInput; kind: string }[]>()
+  for (const file of inputs) {
+    if (file.error || file.manifest) {
+      addRow(ctx, file, {
+        sentence: file.manifest
+          ? 'This is the list of files in the ARES release.'
+          : 'This file could not be checked.',
+        status: file.error ? 'refused' : 'info',
+        detail: file.error,
+      })
+      continue
+    }
+    const result = await recogniseFile(file)
+    if (result.match) {
+      const { entry, kind } = result.match
+      const group = matched.get(entry) ?? []
+      group.push({ file, kind })
+      matched.set(entry, group)
+    } else if (result.waiting) {
+      addRow(ctx, file, {
+        status: 'waiting',
+        sentence: 'This file is waiting for a program update.',
+        detail: waitingMessage(result.waiting),
+      })
+    } else {
+      addRow(ctx, file, {
+        status: result.ambiguous ? 'check' : 'unrecognised',
+        sentence: result.ambiguous
+          ? 'This file appears to match more than one kind of ARES file.'
+          : 'This file does not match a known kind of ARES file.',
+        detail: result.reason?.slice(0, 1000),
+      })
+    }
+  }
+
+  if (uploadKinds.slice(1).some((kind) => matched.has(kind))) await loadOfficialPlans(ctx)
+  for (const entry of uploadKinds) {
+    const files = matched.get(entry)
+    if (!files) continue
+    const allowed = files.filter(({ file }) => {
+      const detail = ctx.refusedSets.get(file.set)
+      if (!detail) return true
+      addRow(ctx, file, {
+        status: 'refused',
+        sentence: 'This file is part of an ARES release that could not be imported.',
+        detail,
+      })
+      return false
+    })
+    if (allowed.length) await entry.preflight(ctx, allowed)
+    // When an uploaded release will become Official, it defines the lesson numbers in that plan.
+    ctx.plans = [...new Map(ctx.plans.map((plan) => [plan.id, plan])).values()]
+  }
+  const rows = inputs.map((file) => ctx.rows.get(file.id)!)
+  const plans = rows.some(({ picker }) => picker)
+    ? ctx.plans
+        .filter(
+          (plan) =>
+            plan.substrandId &&
+            (isSiteAdmin(req.user) || isSubjectAdminFor(req.user, plan.subjectGrade ?? undefined)),
+        )
+        .map((plan) => ({ id: plan.id, label: planLabel(plan), lessons: plan.lessons }))
+        .sort((a, b) => a.label.localeCompare(b.label) || a.id - b.id)
+    : []
+  const taxonomyDecided = choices.taxonomy !== undefined || !ctx.missing.length
+  const missing = ctx.missing.map((item) => ({
+    ...item,
+    files: item.files.map((id) => ctx.rows.get(id)?.file ?? id),
+  }))
+  const checkToken = sha256(
+    canonicalJson([
+      digest,
+      rows,
+      plans,
+      missing,
+      ctx.signatures,
+      choices.taxonomy ?? null,
+      choices.destinations,
+    ]),
+  )
+  const report: UploadReport = { rows, plans, missing, taxonomyDecided, checkToken }
+  return { ctx, report }
+}

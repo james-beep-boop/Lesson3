@@ -20,7 +20,7 @@
 import { sql } from '@payloadcms/db-postgres'
 import type { PayloadRequest } from 'payload'
 
-import { rowsOf, toPositiveInt, txDb, type TxSource } from '../txDb'
+import { rowsOf, sqlIdList, toPositiveInt, txDb, type TxSource } from '../txDb'
 import { parseCombineContext, type CombineContext } from '../combine/draft'
 import { projectCapture } from './projection'
 import { deckSeries, planSeries, type VersionSeries } from '../versionSeries'
@@ -628,6 +628,23 @@ export const readCaptureMetadata = async (
  * capture of a document with no prose leaves, which restores nothing (`offerKind` treats it as none).
  */
 const holdsUnsavedWork = sql`retired_at IS NULL AND content IS NOT NULL AND content <> '{}'::jsonb`
+
+/** Deck replacement needs a count and a freshness check, without reading anyone's prose. */
+export async function deckDraftsForReplacement(req: TxSource, versions: number[]) {
+  if (!versions.length) return []
+  const db = await txDb(req)
+  // When importing, the version rows are already locked to fence new draft references. Lock
+  // existing recovery rows (including empty sessions) so they cannot gain text after this check.
+  const lock = req.transactionID ? sql`FOR UPDATE` : sql``
+  return rowsOf(
+    await db.execute(sql`
+    SELECT id, generation, revision, (${holdsUnsavedWork}) AS has_work
+    FROM edit_recovery
+    WHERE deck_version_id IN (${sqlIdList(versions)})
+    ORDER BY id ${lock}
+  `),
+  )
+}
 
 /** One of the caller's own captures, for the Manage list. ⚑ Deliberately has NO `content` field. */
 export type OwnCapture = RecoverySource & {

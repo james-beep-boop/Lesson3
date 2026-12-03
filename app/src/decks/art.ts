@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import type { Payload, PayloadRequest, Where } from 'payload'
 
-const artWhere = ({ lessonPlan, lessonNumber, artId }: DeckArtKey): Where => ({
+export const artWhere = ({ lessonPlan, lessonNumber, artId }: DeckArtKey): Where => ({
   and: [
     { lessonPlan: { equals: lessonPlan } },
     { lessonNumber: { equals: lessonNumber } },
@@ -41,7 +41,10 @@ export async function findDeckArt(
  * (a commit failure the adapter swallowed leaves the old one in place). Every upload cleans every
  * key it names, changed or not, so re-uploading the deck finishes a cleanup that was interrupted.
  */
-export async function removeReplacedDeckArt(payload: Payload, keys: DeckArtKey[]) {
+export async function removeReplacedDeckArt(
+  payload: Payload,
+  keys: (DeckArtKey & { replaceIds?: number[] })[],
+) {
   for (const key of keys) {
     try {
       const { docs } = await payload.find({
@@ -57,7 +60,13 @@ export async function removeReplacedDeckArt(payload: Payload, keys: DeckArtKey[]
       if (!newest) continue
       const { errors } = await payload.delete({
         collection: 'supporting-files',
-        where: { and: [artWhere(key), { id: { less_than: newest.id } }] },
+        where: {
+          and: [
+            artWhere(key),
+            { id: { less_than: newest.id } },
+            ...(key.replaceIds ? [{ id: { in: key.replaceIds } }] : []),
+          ],
+        },
         overrideAccess: true,
       })
       if (errors.length) throw new Error(errors.map(({ message }) => message).join('; '))

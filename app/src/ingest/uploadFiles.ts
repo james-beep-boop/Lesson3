@@ -69,7 +69,7 @@ const CENTRAL_FILE_HEADER = 0x02014b50
  * truncated, even turned negative, and a 4-byte one over 2³¹ goes negative. Reading the full value here
  * let a crafted ZIP64 locator send this count and JSZip to DIFFERENT directories: a 186 KB archive of
  * 1,001 entries counted as zero. Any offset or size field at or above 2³¹ (other than the ZIP64
- * sentinel) is refused as unreadable — a ≤ 50 MB archive never needs one — and below it the two
+ * sentinel) is refused as unreadable — an archive within the upload limits never needs one — and below it the two
  * readings are identical.
  */
 export function zipDirectoryEntries(bytes: Uint8Array, limit: number): number | null {
@@ -123,20 +123,34 @@ export function zipDirectoryEntries(bytes: Uint8Array, limit: number): number | 
 }
 
 /** Inspect the directory before JSZip allocates objects for its entries. */
-export async function openUploadZip(file: File): Promise<JSZip> {
-  if (file.size > MAX_ZIP_BYTES)
-    throw new IngestError(`Exceeds the ${MAX_ZIP_BYTES}-byte ZIP limit`)
-  const bytes = new Uint8Array(await file.arrayBuffer())
-  const records = zipDirectoryEntries(bytes, MAX_ZIP_ENTRIES)
-  if (records != null && records > MAX_ZIP_ENTRIES) {
-    throw new IngestError(`Too many ZIP entries (max ${MAX_ZIP_ENTRIES})`)
+export async function openUploadZip(
+  file: Pick<File, 'size' | 'arrayBuffer'>,
+  {
+    bytes,
+    maxBytes = MAX_ZIP_BYTES,
+    maxEntries = MAX_ZIP_ENTRIES,
+    uniquePaths = false,
+  }: {
+    bytes?: Uint8Array
+    maxBytes?: number
+    maxEntries?: number
+    uniquePaths?: boolean
+  } = {},
+): Promise<JSZip> {
+  if (file.size > maxBytes) throw new IngestError(`Exceeds the ${maxBytes}-byte ZIP limit`)
+  bytes ??= new Uint8Array(await file.arrayBuffer())
+  const records = zipDirectoryEntries(bytes, maxEntries)
+  if (records != null && records > maxEntries) {
+    throw new IngestError(`Too many ZIP entries (max ${maxEntries})`)
   }
   const unreadable = () =>
     new IngestError('Cannot read ZIP archive (invalid, corrupt, or encrypted)')
   if (records == null) throw unreadable()
   try {
     // CRC validation would inflate all entries before the byte limits apply.
-    return await JSZip.loadAsync(bytes)
+    const zip = await JSZip.loadAsync(bytes)
+    if (uniquePaths && Object.keys(zip.files).length !== records) throw unreadable()
+    return zip
   } catch {
     throw unreadable()
   }

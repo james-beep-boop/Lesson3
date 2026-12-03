@@ -689,7 +689,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 <p>
                   Updating the program later is also a job for the technician. Updating the program
                   does not add new lesson plans: you upload those yourself (see{' '}
-                  <em>Upload lesson plans</em>).
+                  <em>Upload ARES files</em>).
                 </p>
               </GuideAccordionPanel>
             )}
@@ -776,36 +776,47 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
             )}
 
             {can('site-admins.upload') && (
-              <GuideAccordionPanel id="site-admins.upload" title="Upload lesson plans">
+              <GuideAccordionPanel id="site-admins.upload" title="Upload ARES files">
                 <p>
-                  Uploading adds new ARES lesson plans, or newer versions of ones you already have.
-                  You do it in the browser; you do not need the technician.
+                  Upload lesson plans, lesson decks, teacher aids, pictures and supporting files
+                  together.
                 </p>
                 <ol className="guide-steps">
                   <li>
-                    Open <em>Manage → Lesson plans → Upload lesson plans</em>.
+                    On a wider screen, open <em>Manage → Lesson plans → Upload ARES files</em>.
                   </li>
                   <li>
-                    Choose the ARES lesson ZIP file (or the lesson plan JSON files). You do not need
-                    to unzip it.
+                    Choose a ZIP, a folder or individual files. For a whole release, use one ZIP up
+                    to 256 MB.
                   </li>
                   <li>
-                    Read the list before you confirm. It shows the lessons that will become
-                    Official, the lessons waiting for the subject-grade administrator, and the files
-                    that will change nothing. Missing subjects and grades appear in the same
-                    confirmation round: tick the ones to create. If a new subject’s name looks like
-                    one you already have, say whether it is new or a spelling mistake. A spelling
-                    mistake is not created, and its files are rejected so you can correct them.
+                    Choose <strong>Check files</strong>. Keep the page open while the ZIP is sent.
+                    Read what each file appears to be and where it goes.
                   </li>
                   <li>
-                    Confirm, then read the report. It lists the files that were imported, skipped or
-                    rejected, and gives the reason for each rejected file.
+                    Where a deck says <strong>Check this</strong>, choose its sub-strand and lesson.
                   </li>
                   <li>
-                    If files were rejected, correct them and upload the ZIP again. Files that were
-                    already imported are skipped the second time.
+                    Tick any new subjects and grades to create. If a subject name looks familiar,
+                    tick it only if it is a separate subject.
+                  </li>
+                  <li>
+                    Choose <strong>Check these choices</strong> after choosing destinations or
+                    subjects and grades.
+                  </li>
+                  <li>
+                    Read the red warnings. <strong>Replace all N listed</strong> approves the listed
+                    replacements. A deck that would lose a version or draft saved by a person has
+                    its own box.
+                  </li>
+                  <li>
+                    Choose <strong>Import</strong> and read the report.
                   </li>
                 </ol>
+                <p>
+                  Subject-grade administrators can use the same screen for decks, teacher aids and
+                  pictures in the subjects and grades they administer.
+                </p>
                 <p>Good to know:</p>
                 <ul>
                   <li>
@@ -827,8 +838,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </li>
                   <li>
                     After the upload, each subject-grade administrator whose lessons changed gets
-                    one message from you listing them. A long list ends with “…and N more”; the full
-                    list is in the upload report. If a message cannot be sent, the report says so,
+                    one message from you listing them. A long list ends with “…and N more”. See the
+                    full list in the upload report. If a message cannot be sent, the report says so,
                     and the lessons are still imported.
                   </li>
                   <li>

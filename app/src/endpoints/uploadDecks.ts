@@ -10,12 +10,11 @@ import {
 import { canImportDecks, isSubjectAdminFor, toId } from '../access'
 import { findDeckArt, readDeckArt, removeReplacedDeckArt, type DeckArtKey } from '../decks/art'
 import { deckImportFingerprint, readDeckUpload } from '../decks/importFiles'
-import { storeDeckAids, storeDeckSpec } from '../decks/storage'
+import { findImportDeck, writeImportDeck } from '../decks/importDeck'
 import { IngestError } from '../ingest/errors'
 import { MAX_ZIP_BYTES } from '../ingest/uploadFiles'
 import { relId } from '../lib/relId'
 import { lockRows } from '../lib/txDb'
-import { deckSeries } from '../lib/versionSeries'
 import { assertDeclaredBodyWithin, json, refreshCaller } from './respond'
 
 async function destination(req: PayloadRequest, id: number) {
@@ -97,24 +96,10 @@ export const uploadDecksEndpoint: Endpoint = {
       }
 
       for (const spec of input.specs) {
-        const { aids, lessonNumber, title } = spec
+        const { lessonNumber } = spec
         const fingerprint = deckImportFingerprint(spec)
-        const { docs } = await req.payload.find({
-          collection: deckSeries.parent,
-          where: {
-            and: [
-              { subjectGrade: { equals: subjectGrade } },
-              { substrandId: { equals: substrandId } },
-              { lessonNumber: { equals: lessonNumber } },
-            ],
-          },
-          depth: 0,
-          limit: 1,
-          overrideAccess: true,
-          req,
-        })
-
-        const existing = docs[0]
+        const target = { lessonPlan, subjectGrade, substrandId, lessonNumber }
+        const existing = await findImportDeck(req, target)
         if (existing && relId(existing.lessonPlan) !== lessonPlan) {
           throw new APIError(
             'More than one plan uses this sub-strand ID. Choose the plan that already has the deck.',
@@ -123,60 +108,21 @@ export const uploadDecksEndpoint: Endpoint = {
         }
         if (existing?.importFingerprint === fingerprint) {
           results.push({ id: existing.id, lessonNumber, status: 'already here' })
-        } else {
-          if (existing) {
-            if (form?.get('replace') !== 'yes') {
-              throw new APIError(
-                'Select “Replace changed decks” and try again to remove the previous deck versions.',
-                409,
-              )
-            }
-            await req.payload.delete({
-              collection: deckSeries.parent,
-              id: existing.id,
-              overrideAccess: true,
-              req,
-            })
-          }
-          const deck = await req.payload.create({
-            collection: deckSeries.parent,
-            data: {
-              lessonPlan,
-              subjectGrade,
-              substrandId,
-              lessonNumber,
-              title,
-              importFingerprint: fingerprint,
-            },
-            overrideAccess: true,
-            req,
-          })
-          const version = await req.payload.create({
-            collection: deckSeries.versions,
-            data: {
-              deck: deck.id,
-              subjectGrade,
-              semver: '1.0.0',
-              spec: storeDeckSpec(spec.raw),
-              ...(aids ? storeDeckAids(aids) : {}),
-            } as never,
-            overrideAccess: true,
-            req,
-          })
-          await req.payload.update({
-            collection: deckSeries.parent,
-            id: deck.id,
-            data: { officialVersion: version.id },
-            overrideAccess: true,
-            req,
-          })
-          results.push({
-            id: deck.id,
-            lessonNumber,
-            status: existing ? 'replaced' : 'imported',
-            semver: version.semver,
-          })
+          continue
         }
+        if (existing && form?.get('replace') !== 'yes') {
+          throw new APIError(
+            'Select “Replace changed decks” and try again to remove the previous deck versions.',
+            409,
+          )
+        }
+        const id = await writeImportDeck(req, target, spec, existing)
+        results.push({
+          id,
+          lessonNumber,
+          status: existing ? 'replaced' : 'imported',
+          semver: '1.0.0',
+        })
       }
 
       for (const spec of input.specs) {

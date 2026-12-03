@@ -242,7 +242,7 @@ test.describe('Catalogue (/)', () => {
 
       const row = page.locator('.lp-admin-dash__action-row')
       const links = [
-        page.getByRole('link', { name: 'Upload lesson decks', exact: true }),
+        page.getByRole('link', { name: 'Upload ARES files', exact: true }),
         page.getByRole('link', { name: 'Manage supporting files', exact: true }),
       ]
       await expect(row).toBeVisible()

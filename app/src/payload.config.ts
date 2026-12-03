@@ -44,6 +44,7 @@ import {
 } from './endpoints/resourceLibrary'
 import { serverTimeEndpoint } from './endpoints/serverTime'
 import { gettingStartedEndpoint } from './endpoints/gettingStarted'
+import { uploadAresFilesEndpoint } from './endpoints/uploadAresFiles'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -102,6 +103,7 @@ export default buildConfig({
     resourceLibraryFileEndpoint,
     serverTimeEndpoint,
     gettingStartedEndpoint,
+    uploadAresFilesEndpoint,
   ],
   // Absolute base URL. Setting it makes Payload add it to the CSRF allowlist, which then
   // requires cookie-auth requests to carry a matching Origin OR a `Sec-Fetch-Site` header

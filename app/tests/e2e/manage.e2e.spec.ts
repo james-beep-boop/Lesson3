@@ -641,8 +641,8 @@ test.describe('Manage page', () => {
     await expect(page.getByRole('heading', { name: 'Set an Official version' })).toBeVisible()
     await openPanel(page, 'Upload lesson plans')
     await expect(
-      page.getByText('you will be asked whether to create it', {
-        exact: false,
+      (await panelRegion(page, 'Upload lesson plans')).getByRole('link', {
+        name: 'Upload ARES files',
       }),
     ).toBeVisible()
     const lessonPlansPanel = await panelRegion(page, 'Lesson plans')
@@ -1807,36 +1807,40 @@ test.describe('Manage page', () => {
       }
     })
 
-    test('subject and upload controls fit narrow phone screens', async ({ page }) => {
+    test('the upload page gives read-only guidance and fits narrow phone screens', async ({
+      page,
+    }) => {
       await loginAs(page, 'siteAdmin')
       for (const width of [360, 390]) {
         await page.setViewportSize({ width, height: 800 })
-        for (const [panel, heading] of [
-          ['curriculum', 'Subjects and grades'],
-          ['plans.upload', 'Upload lesson plans'],
-        ]) {
+        await page.goto(`${BASE}/ares-upload`)
+        await expect(page.getByRole('heading', { name: 'Upload ARES files' })).toBeVisible()
+        await expect(
+          page.getByText('Use a wider screen to check and import the files.'),
+        ).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Check files' })).toBeHidden()
+        await expect
+          .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+          .toBe(width)
+      }
+    })
+
+    test('subject controls fit narrow phone screens', async ({ page }) => {
+      await loginAs(page, 'siteAdmin')
+      for (const width of [360, 390]) {
+        await page.setViewportSize({ width, height: 800 })
+        for (const [panel, heading] of [['curriculum', 'Subjects and grades']]) {
           await page.goto(`${BASE}/admin?open=${panel}`)
           await expect(page.getByRole('button', { name: heading, exact: true })).toHaveAttribute(
             'aria-expanded',
             'true',
           )
-          if (panel === 'plans.upload') {
-            await page.getByLabel('Lesson plan files').setInputFiles({
-              name: `${'Long lesson plan name '.repeat(6)}.json`,
-              mimeType: 'application/json',
-              buffer: Buffer.from('{}'),
-            })
-          }
           // The PAGE never scrolls sideways. The grid itself may — it sits in its own horizontal
           // scroller by design, so its cells are not held to the viewport; the controls outside it are.
           await expect
             .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
             .toBe(width)
-          const controls = page.locator(
-            panel === 'plans.upload'
-              ? '.lp-manage__upload input, .lp-manage__upload button'
-              : '.lp-sg__add-subject input, .lp-sg__add-subject button',
-          )
+          const controls = page.locator('.lp-sg__add-subject input, .lp-sg__add-subject button')
           for (const control of await controls.all()) {
             if (!(await control.isVisible())) continue
             const rect = await control.boundingBox()

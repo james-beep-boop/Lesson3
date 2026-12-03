@@ -30,7 +30,7 @@ export function releaseSummary(lines: string[]): string {
 export async function sendReleaseMessages(
   payload: Payload,
   sender: number,
-  report: IngestReport,
+  report: Pick<IngestReport, 'bundles'>,
 ): Promise<string[]> {
   const warnings: string[] = []
   const byGrade = new Map<number, typeof report.bundles>()
