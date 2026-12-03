@@ -456,7 +456,15 @@ ALTER TABLE deck_versions DROP COLUMN uid, DROP COLUMN origin_installation, DROP
 DELETE FROM payload_migrations WHERE name = '$LATEST_MIGRATION';"
 SCHEMA_PROBE="SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'deck_versions' AND column_name = 'source_version_key';"
 NEW="lesson3-20261002T000000Z-newer-schema.dump.age"
-variant "$OLD" "$ONE_MIGRATION_BEHIND"
+# Seed the old shape so the incoming restore tests the data backfill as well as the schema.
+variant "$OLD" "$ONE_MIGRATION_BEHIND
+  INSERT INTO decks (title, lesson_plan_id, subject_grade_id, substrand_id, lesson_number, import_fingerprint)
+    SELECT 'Probe deck', id, subject_grade_id, '1.1.1', 1, 'probe-import' FROM lesson_plans WHERE title = 'Probe plan A';
+  INSERT INTO deck_versions (deck_id, subject_grade_id, semver)
+    SELECT id, subject_grade_id, '1.0.0' FROM decks WHERE title = 'Probe deck';
+  INSERT INTO deck_versions (deck_id, subject_grade_id, semver, source_version_id)
+    SELECT v.deck_id, v.subject_grade_id, '1.0.1', v.id FROM deck_versions v
+    JOIN decks d ON d.id = v.deck_id WHERE d.title = 'Probe deck' AND v.semver = '1.0.0';"
 variant "$NEW" "INSERT INTO payload_migrations (name, batch) VALUES ('29991231_000000_from_the_future', 99);"
 
 # ─── The property the swap rests on, re-verified on this Postgres ────────────────────────────────────
@@ -521,8 +529,16 @@ check "[checked] the schema check counted the pending migration" has "1 to apply
 check "[checked] the in-server check rendered DOCX and PDF" has "rendered PDF through Gotenberg"
 check "[checked] incoming got the migration" eq "$(sql "$INCOMING" "SELECT count(*) FROM payload_migrations WHERE name = '$LATEST_MIGRATION';")" 1
 check "[checked] incoming got its schema change" eq "$(sql "$INCOMING" "$SCHEMA_PROBE")" 1
-check "[checked] the Site administrator checklist was finished for the existing site" eq "$(sql "$INCOMING" "SELECT count(*) FROM system_settings WHERE getting_started_finished;")" 1
-check "[checked] existing Site administrators already read the welcome" eq "$(sql "$INCOMING" "SELECT count(*) FROM users u WHERE EXISTS (SELECT 1 FROM users_roles r WHERE r.parent_id = u.id AND r.value = 'siteAdmin') AND u.site_welcome_read;")" 1
+check "[checked] incoming deck and versions got worldwide IDs and versions record their school" eq "$(sql "$INCOMING" "
+  SELECT count(*) FROM deck_versions v JOIN decks d ON d.id = v.deck_id
+  WHERE d.title = 'Probe deck' AND d.uid::uuid IS NOT NULL AND v.uid::uuid IS NOT NULL
+    AND v.origin_installation = (SELECT installation_id FROM system_settings ORDER BY id LIMIT 1);")" 2
+check "[checked] incoming version records its surviving parent's key" eq "$(sql "$INCOMING" "
+  SELECT count(*) FROM deck_versions v JOIN deck_versions p ON p.id = v.source_version_id
+  JOIN decks d ON d.id = v.deck_id
+  WHERE d.title = 'Probe deck' AND v.semver = '1.0.1' AND v.source_version_key = p.uid
+    AND ARRAY(SELECT text FROM deck_versions_texts WHERE parent_id = v.id AND path = 'lineageKeys'
+              ORDER BY \"order\") = ARRAY[p.uid];")" 1
 check "[checked] live did NOT get the migration" eq "$(sql lesson3 "SELECT count(*) FROM payload_migrations WHERE name = '$LATEST_MIGRATION';")" 0
 check "[checked] live did NOT get the schema change" eq "$(sql lesson3 "$SCHEMA_PROBE")" 0
 check "[checked] the lock file survives the kill" test -f "$SANDBOX/out/ops/.restore.lock"
@@ -530,9 +546,13 @@ restore "" --resume
 check "[checked] the kill left no lock to clear" bad_lock_message
 check "[checked] resume reverses it" eq "$(dbs)" "$BEFORE_DBS"
 dc run --rm --no-deps -T migrate >/dev/null 2>&1 || die "re-migrating live failed"
+check "re-migrating live gave the existing supporting file a worldwide ID and origin" eq "$(sql lesson3 "
+  SELECT count(*) FROM supporting_files WHERE filename = 'probe.pdf' AND uid::uuid IS NOT NULL
+    AND origin_installation = (SELECT installation_id FROM system_settings ORDER BY id LIMIT 1)
+    AND content_hash IS NULL;")" 1
 sql lesson3 "UPDATE supporting_files SET filesize = 15 WHERE filename = 'probe.pdf';" >/dev/null \
   || die "supporting file metadata update failed"
-# Re-migrating gave live a new storage key (its table was dropped above), so write its file there.
+# Give the live copy different bytes so swap and undo can tell the two files apart.
 in_files 'mkdir -p "$1"; printf "%s" "new support PDF" >"$1/probe.pdf"' "$(supporting_key lesson3)" >/dev/null \
   || die "supporting file replacement failed"
 
