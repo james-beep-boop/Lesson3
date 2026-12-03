@@ -8,12 +8,19 @@ import {
 } from '../../src/jobs/generateVersionArtifact'
 
 describe('pending export job dedupe', () => {
-  it('does not report background waiting after the requested job has started', async () => {
-    const execute = vi.fn()
+  it('distinguishes a started interactive export from a running background export', async () => {
+    const execute = vi.fn().mockResolvedValue({ rows: [{}] })
     const payload = { db: { drizzle: { execute } } } as never
 
-    await expect(isWaitingForPrewarm(payload, { processing: true } as never)).resolves.toBe(false)
+    await expect(
+      isWaitingForPrewarm(payload, { queue: 'interactive', processing: true } as never),
+    ).resolves.toBe(false)
     expect(execute).not.toHaveBeenCalled()
+
+    await expect(
+      isWaitingForPrewarm(payload, { queue: 'default', processing: true } as never),
+    ).resolves.toBe(true)
+    expect(execute).toHaveBeenCalledTimes(1)
   })
 
   it('looks up the exact JSON input in SQL instead of scanning a bounded page', async () => {

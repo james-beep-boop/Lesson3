@@ -169,9 +169,10 @@ export async function promotePendingExportJob(payload: Payload, job: PayloadJob)
 
 /** A requested job can still be waiting for the current batch of background work. */
 export async function isWaitingForPrewarm(payload: Payload, job: PayloadJob): Promise<boolean> {
-  // Once Payload has claimed the requested job, it is no longer waiting behind pre-warming,
-  // even if an older default-queue job is still pending.
-  if (job.processing) return false
+  // Once Payload has claimed the interactive job, it is no longer waiting behind pre-warming,
+  // even if an older default-queue job is still pending. A request coalesced onto a processing
+  // default job is still waiting for that background preparation to finish.
+  if (job.queue === INTERACTIVE_EXPORT_QUEUE && job.processing) return false
 
   const result = await poolDb(payload).execute(sql`
     SELECT 1 FROM "payload_jobs" AS background
