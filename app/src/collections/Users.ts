@@ -1,4 +1,4 @@
-import type { CollectionConfig } from 'payload'
+import type { CollectionAfterReadHook, CollectionConfig } from 'payload'
 import type { User } from '../payload-types'
 
 import {
@@ -54,6 +54,18 @@ import { cascadeDeleteUserRecovery } from './EditRecovery'
 import { cascadeDeleteUserMessages } from './Messages'
 import { cascadeDeleteUserParticipation } from './DiscussionParticipation'
 import { originInstallationField, worldwideIdField } from '../fields/identity'
+
+// Payload fills array fields with [] after field read access has removed them.
+const omitPrivateGrantReads: CollectionAfterReadHook<User> = async ({
+  doc,
+  overrideAccess,
+  req,
+}) => {
+  if (!overrideAccess && !(await emailReadAccess({ id: doc.id, req }))) {
+    delete doc.adminGrantReads
+  }
+  return doc
+}
 
 /**
  * Users + roles (SPEC §8).
@@ -133,6 +145,7 @@ export const Users: CollectionConfig = {
     unlock: siteAdminOnly,
   },
   hooks: {
+    afterRead: [omitPrivateGrantReads],
     // Payload's production error formatter can lose custom `APIError.data` across Next server chunks
     // when its `instanceof APIError` check sees a different constructor identity. Repair only the
     // public ACCOUNT_DISABLED marker after formatting; the real-network test pins the exact result.
@@ -213,6 +226,30 @@ export const Users: CollectionConfig = {
     setSignInDisabledEndpoint,
   ],
   fields: [
+    // Welcome state can reveal administrator roles and grants. Keep it private like email.
+    {
+      name: 'siteWelcomeRead',
+      type: 'checkbox',
+      defaultValue: false,
+      admin: { hidden: true },
+      access: { read: emailReadAccess, create: () => false, update: () => false },
+    },
+    {
+      name: 'adminWelcomeDeferredAt',
+      type: 'date',
+      admin: { hidden: true },
+      access: { read: emailReadAccess, create: () => false, update: () => false },
+    },
+    {
+      name: 'adminGrantReads',
+      type: 'array',
+      admin: { hidden: true },
+      access: { read: emailReadAccess, create: () => false, update: () => false },
+      fields: [
+        { name: 'subjectGradeId', type: 'number', required: true },
+        { name: 'grantedAt', type: 'date', required: true },
+      ],
+    },
     // Retain the old columns for restore compatibility; the login hook clears old lock state.
     {
       name: 'loginAttempts',

@@ -1,0 +1,122 @@
+.dialog:global(.modal) {
+  max-width: 38rem;
+  max-height: calc(100dvh - 2 * var(--app-space-3));
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.dialogList,
+.panelList {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.dialogList li + li,
+.panelList li + li {
+  border-top: 1px solid var(--app-border);
+}
+
+.checkRow,
+.doneRow {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.45rem 0;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+.checkRow {
+  cursor: pointer;
+}
+
+.checkRow input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  accent-color: var(--app-accent);
+}
+
+.dialogList small {
+  display: block;
+  color: var(--app-text-muted);
+  font-size: var(--app-secondary-size);
+}
+
+.doneRow {
+  color: var(--app-text-muted);
+}
+
+.actions,
+.panelHeader,
+.panelList li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+}
+
+.actions {
+  margin-top: 0.65rem;
+}
+
+.actions button,
+.textButton,
+.panelLink {
+  min-height: 44px;
+}
+
+.textButton {
+  border: 0;
+  background: transparent;
+  padding: 0.3rem 0.15rem;
+  color: var(--app-accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.panel {
+  margin-block: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--app-border);
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.panelHeader {
+  justify-content: space-between;
+}
+
+.panelHeader h2 {
+  margin: 0;
+}
+
+.progress {
+  display: block;
+  width: 100%;
+  height: 0.45rem;
+  margin-block: 0.4rem;
+  accent-color: var(--app-accent);
+}
+
+.panelLink {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 0 0.3rem;
+}
+
+.doneLine {
+  margin: 0.4rem 0 0;
+  color: var(--app-text-muted);
+}
+
+@media (max-width: 420px) {
+  .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

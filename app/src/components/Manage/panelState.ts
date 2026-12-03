@@ -103,6 +103,9 @@ export const OPEN_PARAM = 'open'
 /** The query parameter naming a nested target to reveal + focus on arrival, then scrubbed (D7a). */
 export const AT_PARAM = 'at'
 
+/** The accordion heading target for a link to the section itself. */
+export const managePanelAnchor = (id: PanelId): string => `panel-${id.replace('.', '-')}`
+
 /**
  * `at` is a dynamic DOM target rather than a panel id, so it cannot use the closed vocabulary
  * above. Keep it to the id fragment PR 4's focus consumer can safely accept; malformed values are

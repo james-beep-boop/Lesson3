@@ -12,10 +12,17 @@
  * ⚑ It used to come back on every page load unless "Don't show this again" was ticked — reported as
  * popping up relentlessly (operator, 2026-10-20). Once means once.
  */
+import { randomUUID } from 'node:crypto'
 import { test, expect, type Page } from '@playwright/test'
 
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
-import { setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import {
+  createUserVerified,
+  deleteUserFixture,
+  MARK,
+  setupRoleFixture,
+  type RoleFixture,
+} from '../helpers/fixtures'
 
 let fx: RoleFixture
 
@@ -63,4 +70,162 @@ test('W3 following one of its links closes it, and it stays closed', async ({ pa
   await page.reload()
   await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible()
   await expect(welcome(page)).toHaveCount(0)
+})
+
+test('a Site administrator can postpone, read, and continue setup on a phone', async ({
+  page,
+  browser,
+}) => {
+  const settings = await fx.payload.findGlobal({ slug: 'system-settings', depth: 0 })
+  const { totalDocs: admins } = await fx.payload.count({
+    collection: 'users',
+    where: { roles: { contains: 'siteAdmin' } },
+  })
+  const { totalDocs: plans } = await fx.payload.count({ collection: 'lesson-plans' })
+  const second = await browser.newContext()
+  let addedAdmin: number | undefined
+
+  try {
+    await fx.payload.updateGlobal({
+      slug: 'system-settings',
+      data: {
+        schoolName: 'Kisumu School',
+        gettingStarted: {
+          finished: false,
+          panelHidden: false,
+          download: false,
+          subjectAdmins: false,
+          discussions: false,
+        },
+      },
+    })
+    await page.setViewportSize({ width: 390, height: 740 })
+    await loginAs(page, fx, 'siteAdmin', { showWelcome: true })
+    const dialog = welcome(page)
+    const go = dialog.getByRole('button', { name: 'Go to Manage' })
+    await expect(go).toBeDisabled()
+    await expect(dialog.getByText('Done: Kisumu School')).toBeVisible()
+    await expect(
+      dialog.getByText(`Done: ${plans} lesson plan${plans === 1 ? '' : 's'} on this site`),
+    ).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Dismiss' })).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeVisible()
+    await expect.poll(async () => dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+    expect(
+      await dialog
+        .getByRole('checkbox')
+        .first()
+        .locator('..')
+        .evaluate((el) => el.clientHeight),
+    ).toBeGreaterThanOrEqual(44)
+
+    await dialog.getByRole('button', { name: 'Remind me next time' }).click()
+    await expect(dialog).toHaveCount(0)
+    await page.reload()
+    await expect(dialog).toHaveCount(0)
+    await page.request.post(`${BASE}/api/users/logout`)
+    await loginAs(page, fx, 'siteAdmin', { showWelcome: true })
+
+    const boxes = await dialog.getByRole('checkbox').all()
+    for (const box of boxes.slice(0, -1)) await box.check()
+    await expect(go).toBeDisabled()
+    await boxes.at(-1)!.check()
+    await expect(dialog.getByText('8 of 8 read or done')).toBeVisible()
+    await go.click()
+
+    const panel = page.getByRole('region', { name: /Getting started:/ })
+    await expect(panel).toBeVisible()
+    if (admins === 1) {
+      const accounts = page.getByRole('button', { name: 'Accounts', exact: true })
+      await expect(accounts).toHaveAttribute('aria-expanded', 'true')
+      await expect(accounts).toBeFocused()
+      await expect(
+        page.getByText(
+          'Next step: create a second Site administrator, then sign in with it once in a private window.',
+        ),
+      ).toBeVisible()
+      const admin = await createUserVerified(fx.payload, {
+        name: 'Second site administrator',
+        email: `${MARK.toLowerCase()}second-${randomUUID()}@example.com`,
+        password: fx.password,
+        roles: ['siteAdmin'],
+      })
+      addedAdmin = admin.id
+      await page.reload()
+      await expect(panel.getByText(/Done: .*Create a second Site administrator/)).toBeVisible()
+    }
+    const progress = panel.locator('progress')
+    const previouslyDone = Number(await progress.getAttribute('value'))
+    await panel
+      .getByRole('button', { name: 'Mark done: Download one lesson as Word and PDF' })
+      .click()
+    await expect(progress).toHaveAttribute('value', String(previouslyDone + 1))
+    await expect(panel.getByText(/Done: .*Download one lesson as Word and PDF/)).toBeVisible()
+
+    const anotherPage = await second.newPage()
+    await loginAs(anotherPage, fx, 'siteAdmin', { showWelcome: true })
+    await expect(welcome(anotherPage)).toHaveCount(0)
+    await anotherPage.goto(`${BASE}/admin`)
+    const otherPanel = anotherPage.getByRole('region', { name: /Getting started:/ })
+    await expect(otherPanel.getByText(/Done: .*Download one lesson as Word and PDF/)).toBeVisible()
+
+    await panel.getByRole('button', { name: 'Hide this' }).click()
+    await expect(panel).toHaveCount(0)
+    await anotherPage.reload()
+    await expect(otherPanel).toHaveCount(0)
+  } finally {
+    await second.close()
+    if (addedAdmin) await deleteUserFixture(fx.payload, addedAdmin)
+    await fx.payload.updateGlobal({
+      slug: 'system-settings',
+      data: { schoolName: settings.schoolName ?? null, gettingStarted: settings.gettingStarted },
+    })
+  }
+})
+
+test('a subject-grade administrator reads each new grant once', async ({ page }) => {
+  const dialog = page.getByRole('dialog', {
+    name: `You now look after ${fx.subject.name}, Grade 12`,
+  })
+  const account = fx.users.subjectAdmin
+  const assign = (enabled: boolean) =>
+    fx.payload.update({
+      collection: 'users',
+      id: account.id,
+      user: fx.users.siteAdmin,
+      data: {
+        assignments: enabled ? [{ subjectGrade: fx.subjectGrade.id, role: 'subjectAdmin' }] : [],
+      },
+    })
+
+  // The fixture's old grant has no date and must not show a dialog.
+  await loginAs(page, fx, 'subjectAdmin', { showWelcome: true })
+  await expect(dialog).toHaveCount(0)
+  await page.request.post(`${BASE}/api/users/logout`)
+
+  async function giveGrant() {
+    await assign(false)
+    await assign(true)
+    await loginAs(page, fx, 'subjectAdmin', { showWelcome: true })
+    const go = dialog.getByRole('button', { name: 'Go to Roles & Access' })
+    await expect(go).toBeDisabled()
+    const boxes = await dialog.getByRole('checkbox').all()
+    expect(boxes).toHaveLength(3)
+    for (const box of boxes) await box.check()
+    await expect(go).toBeEnabled()
+    await go.click()
+    await expect(page.getByRole('button', { name: 'Roles & Access', exact: true })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    await expect(dialog).toHaveCount(0)
+    await page.request.post(`${BASE}/api/users/logout`)
+  }
+
+  await giveGrant()
+  await loginAs(page, fx, 'subjectAdmin', { showWelcome: true })
+  await expect(dialog).toHaveCount(0)
+  await page.request.post(`${BASE}/api/users/logout`)
+  await giveGrant()
 })

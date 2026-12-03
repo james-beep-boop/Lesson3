@@ -48,6 +48,7 @@ import * as migration_20261129_120000_supporting_files_storage from './20261129_
 import * as migration_20261129_150000_deck_version_plan_lesson_title from './20261129_150000_deck_version_plan_lesson_title'
 import * as migration_20261130_231907_deck_version_aids from './20261130_231907_deck_version_aids'
 import * as migration_20261201_184243_deck_spec_cfu from './20261201_184243_deck_spec_cfu'
+import * as migration_20261202_224231_getting_started from './20261202_224231_getting_started'
 
 export const migrations = [
   {
@@ -299,5 +300,10 @@ export const migrations = [
     up: migration_20261201_184243_deck_spec_cfu.up,
     down: migration_20261201_184243_deck_spec_cfu.down,
     name: '20261201_184243_deck_spec_cfu',
+  },
+  {
+    up: migration_20261202_224231_getting_started.up,
+    down: migration_20261202_224231_getting_started.down,
+    name: '20261202_224231_getting_started',
   },
 ]

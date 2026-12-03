@@ -3,8 +3,8 @@ import type { Payload, PayloadRequest } from 'payload'
 import type { User } from '../../payload-types'
 
 /**
- * The stored school name, feature flags and freshness token for Manage → System → Features, read as the caller (the
- * global's own read access is Site-Administrator only). Null when the read fails.
+ * School name, features, freshness token and checklist state, read with the caller’s access.
+ * Only Site Administrators can read this global. Null when the read fails.
  *
  * ⚑ NEVER THROWS (review of #380, 2026-10-11). It is one member of the Manage page's parallel reads, and
  * an uncaught failure rejected the WHOLE page for the Site Administrator. A failure is logged and
@@ -23,7 +23,7 @@ export async function readFeaturesSettings(
       overrideAccess: false,
       user,
       req,
-      select: { features: true, schoolName: true, updatedAt: true },
+      select: { features: true, schoolName: true, updatedAt: true, gettingStarted: true },
     })
   } catch (err) {
     payload.logger.error(

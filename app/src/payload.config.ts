@@ -40,6 +40,7 @@ import {
   resourceLibraryListEndpoint,
 } from './endpoints/resourceLibrary'
 import { serverTimeEndpoint } from './endpoints/serverTime'
+import { gettingStartedEndpoint } from './endpoints/gettingStarted'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -93,7 +94,12 @@ export default buildConfig({
   // PDF_LIBRARY_DIR mount. The endpoint itself owns the filesystem boundary; no collection or
   // database row is created, and the app has no upload/delete surface.
   // Plus the Manage page's wrong-clock check (Site-Admin-only; `endpoints/serverTime.ts`).
-  endpoints: [resourceLibraryListEndpoint, resourceLibraryFileEndpoint, serverTimeEndpoint],
+  endpoints: [
+    resourceLibraryListEndpoint,
+    resourceLibraryFileEndpoint,
+    serverTimeEndpoint,
+    gettingStartedEndpoint,
+  ],
   // Absolute base URL. Setting it makes Payload add it to the CSRF allowlist, which then
   // requires cookie-auth requests to carry a matching Origin OR a `Sec-Fetch-Site` header
   // — browsers that send neither on same-origin GETs (e.g. older Safari) get bounced back
