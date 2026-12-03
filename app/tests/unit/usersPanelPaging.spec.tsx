@@ -11,6 +11,8 @@ import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
+const refresh = vi.hoisted(() => vi.fn())
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }))
 vi.mock('@payloadcms/ui', () => ({
   Button: ({ children, disabled, onClick, type }: React.ComponentProps<'button'>) => (
     <button type={type ?? 'button'} disabled={disabled} onClick={onClick}>
@@ -76,6 +78,7 @@ describe('approving the only account on the last page', () => {
 
   beforeEach(() => {
     pending = range(1, 21)
+    refresh.mockClear()
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: string, init?: RequestInit) => {
@@ -109,6 +112,7 @@ describe('approving the only account on the last page', () => {
     await screen.findByText('Teacher 1')
     await waitFor(() => expect(screen.queryByText('Teacher 21')).toBeNull())
     expect(screen.queryByText('No accounts are waiting for approval.')).toBeNull()
+    expect(refresh).not.toHaveBeenCalled()
     expect(screen.getAllByRole('button', { name: /^Teacher \d+/ })).toHaveLength(20)
   })
 })

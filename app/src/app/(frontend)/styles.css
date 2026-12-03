@@ -2739,18 +2739,6 @@ summary.strand-head::before,
   color: var(--muted);
   text-align: center;
 }
-/* Site-admin setup checklist. */
-.welcome-checklist {
-  margin: 0 0 0.9rem;
-  padding-left: 1.25rem;
-  font-size: 0.92rem;
-  display: grid;
-  gap: 0.55rem;
-}
-.welcome-checklist__note {
-  color: var(--muted);
-}
-
 /* Release provenance and the optional Advanced Combine suggestion. The look is the app-standard
    attention treatment (`.disc-notice`, above); only their own spacing and action row live here. */
 .lesson-release-notice p {

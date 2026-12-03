@@ -23,10 +23,10 @@
  * therefore load-bearing, not belt-and-braces: without it the first panel that needs a layout
  * container leaks its contents onto a page that says it is collapsed.
  */
-import React, { createContext, useContext, useId } from 'react'
+import React, { createContext, useContext, useEffect, useId, useRef } from 'react'
 
 import { useOpenPanels, type OpenPanels } from './useOpenPanels'
-import { parentOf, type PanelId } from './panelState'
+import { managePanelAnchor, parentOf, type PanelId } from './panelState'
 
 const AccordionContext = createContext<OpenPanels | null>(null)
 
@@ -40,15 +40,8 @@ function useAccordion(): OpenPanels {
  * The `?at=` jump target this page was arrived at with, for the component that owns that target to
  * scroll and focus itself. Null once consumed, and on any ordinary load.
  *
- * ⚑ DELIBERATELY NOT CONSUMED BY `AccordionPanel`, and the first draft got this wrong in a way worth
- * recording: it compared `jumpTarget` against the panel's own id. But D7a's example is
- * `?open=access&at=sg-12` — `at` names a **subject-grade group INSIDE** the Roles & Access panel,
- * not a panel. `'sg-12' === 'access'` is never true, so that effect was dead code that looked like a
- * working feature.
- *
- * The consumer is the per-subject-grade group in `RolesAccessPanel`, reached from a grant in the Users
- * panel. This stays a hook rather than a private context read because the target has to be reachable
- * from a component that is not itself an `AccordionPanel`. Do not wire scroll/focus to a panel id.
+ * Getting-started links name a panel heading. An `sg-12` target instead names a subject-grade
+ * group inside Roles & Access and is handled by that group.
  */
 const INERT_JUMP_TARGET = {
   consume: (_target: string) => undefined,
@@ -126,6 +119,16 @@ export function AccordionPanel({
   const open = isOpen(id)
   const reactId = useId()
   const panelId = `manage-panel-${reactId}`
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const { target, consume } = useJumpTarget()
+  const anchor = managePanelAnchor(id)
+  useEffect(() => {
+    const trigger = triggerRef.current
+    if (!open || target !== anchor || !trigger) return
+    trigger.focus({ preventScroll: true })
+    trigger.scrollIntoView({ block: 'center' })
+    consume(anchor)
+  }, [anchor, consume, open, target])
 
   // A top-level accordion header IS the 20px section heading it replaces; a nested one is the 18px
   // sub-region. Both come from the existing scale — see the heading-rank note in `app-tokens.scss`,
@@ -138,6 +141,8 @@ export function AccordionPanel({
       <Heading className={headingClass}>
         <button
           type="button"
+          id={anchor}
+          ref={triggerRef}
           className="lp-accordion__trigger"
           aria-expanded={open}
           aria-controls={panelId}

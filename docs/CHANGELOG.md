@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- Site administrators on a new installation get a welcome checklist, with progress shared in
+  Manage. Newly appointed subject-grade administrators get a short welcome for each new grant.
+  The site remembers which welcomes each account has read.
+
 - Word and PDF downloads go ahead of documents waiting to be prepared for newly added lessons.
   If the site is still preparing those documents, the download explains the wait.
 - A lesson page’s **Slides** line says “These slides were made for …” when the lesson plan has since

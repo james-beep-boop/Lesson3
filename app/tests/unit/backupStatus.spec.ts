@@ -903,3 +903,34 @@ describe('reading the records', () => {
     expect(flat((await keyed()).recoveryKey)).not.toContain('Password-locked')
   })
 })
+
+describe('the getting-started backup fact', () => {
+  const settings = { maxDataLoss: '1d' }
+
+  it('uses the newest recorded routine success within the freshness limit', () => {
+    expect(
+      derive({
+        settings,
+        records: [
+          record('daily', { lastSuccess: success(hoursAgo(24), hoursAgo(23)), lastAttempt: null }),
+          record('weekly', { lastSuccess: success(hoursAgo(4), hoursAgo(3)) }),
+          record('premigrate', { lastSuccess: success(hoursAgo(1)) }),
+        ],
+      }).recentRoutineSuccessAt,
+    ).toBe(hoursAgo(3))
+  })
+
+  it('requires an agreed limit and a recent routine success that holds recent work', () => {
+    const records = [
+      record('daily', { lastSuccess: success(hoursAgo(25), hoursAgo(1)) }),
+      record('weekly', { lastSuccess: success(hoursAgo(25)) }),
+      record('monthly', { lastSuccess: success(hoursAgo(-1)) }),
+      record('premigrate', { lastSuccess: success(hoursAgo(2)) }),
+    ]
+    expect(derive({ records, settings }).recentRoutineSuccessAt).toBeNull()
+    expect(
+      derive({ records: [record('daily', { lastSuccess: success(hoursAgo(1)) })] })
+        .recentRoutineSuccessAt,
+    ).toBeNull()
+  })
+})

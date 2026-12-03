@@ -1,3 +1,7 @@
+import AdminWelcomeDialog from '@/components/WelcomeDialog/AdminWelcomeDialog'
+import { GettingStartedPanel } from '@/components/Manage/GettingStartedPanel'
+import { readAdminWelcome, readSiteFacts, welcomeDeferred } from '@/lib/adminWelcome'
+import { nextSiteStep } from '@/lib/gettingStarted'
 import SchoolName from '@/components/SchoolName'
 import { schoolNameForRender } from '@/lib/systemFlags'
 import React from 'react'
@@ -581,8 +585,29 @@ export default async function AdminDashboard({
   // (`views/Root/index.js`), which is the only copy that carries the page's query.
   const { open: serverOpen, at: serverAt } = resolveServerPanelState(searchParams, availablePanels)
 
+  const panelEnabled =
+    siteAdmin &&
+    systemSettings &&
+    !systemSettings.gettingStarted?.finished &&
+    !systemSettings.gettingStarted?.panelHidden
+  const needsSiteWelcome = user && siteAdmin && !user.siteWelcomeRead && !welcomeDeferred(user)
+  const siteFacts =
+    systemSettings && !systemSettings.gettingStarted?.finished && (panelEnabled || needsSiteWelcome)
+      ? await readSiteFacts(payload, systemSettings, {
+          req,
+          planCount: plansRes?.totalDocs,
+          backupAt: backupStatus?.recentRoutineSuccessAt ?? null,
+        })
+      : undefined
+  const nextStep = panelEnabled && siteFacts ? nextSiteStep(siteFacts) : undefined
+  const adminWelcome =
+    user && isAdmin
+      ? await readAdminWelcome(payload, user, { settings: systemSettings, facts: siteFacts })
+      : null
+
   return (
     <Gutter className="lp-admin-dash lp-manage">
+      {user && adminWelcome && <AdminWelcomeDialog name={user.name} welcome={adminWelcome} />}
       {/* Just the title. The user-type line that used to sit beside it ("Manage · Site administrator")
           is gone — see the ⚑ on the `typeLabel` destructure above — and with it the `__head` flex row
           that existed only to put two elements on one baseline. The SCOPE lines below stay: those say
@@ -591,6 +616,7 @@ export default async function AdminDashboard({
           lib/accessScopes.ts. */}
       <h1 className="lp-admin-dash__title">Manage</h1>
       <SchoolName name={await schoolNameForRender(payload)} />
+      {nextStep && siteFacts && <GettingStartedPanel facts={siteFacts} />}
       {roleLines.length > 0 && (
         <div className="lp-admin-dash__identity">
           {roleLines.map((line) => (
@@ -647,6 +673,12 @@ export default async function AdminDashboard({
                   Search and manage user accounts. Use Disable sign-in when a teacher leaves — this
                   preserves their history without deleting the account.
                 </p>
+                {nextStep?.id === 'secondAdmin' && (
+                  <p className="lp-manage__desc">
+                    Next step: create a second Site administrator, then sign in with it once in a
+                    private window.
+                  </p>
+                )}
                 <UsersPanel
                   emailEnabled={emailEnabled}
                   // Arriving from the notice above opens the list on the approval queue; anywhere
@@ -714,6 +746,12 @@ export default async function AdminDashboard({
             disjunction would need two edits per new child, silently required to match. */}
         {availablePanels.includes('plans') && (
           <AccordionPanel id="plans" title="Lesson plans">
+            {panelEnabled && !siteFacts?.download && (
+              <p className="lp-manage__desc">
+                <Link href="/">Open Lessons</Link> and download one lesson as Word and PDF. Just
+                after a big upload, the first download can take a few minutes.
+              </p>
+            )}
             {/* The caller's OWN work, first, for every role (Proposal B). Subject and Site
                 Administrators get exactly what a teacher gets here; their administrative lists
                 follow. Counts are of the whole list, independent of its search box. */}
