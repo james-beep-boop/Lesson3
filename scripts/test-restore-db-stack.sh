@@ -109,7 +109,7 @@ sed -E \
   -e "s#^name: lesson3\$#name: $PROJECT#" \
   -e "s#image: ghcr.io/james-beep-boop/lesson3-migrate:.*#image: $MIGRATE_IMAGE#" \
   -e "s#image: ghcr.io/james-beep-boop/lesson3-app:.*#image: $APP_IMAGE#" \
-  -e '/^    ports:$/d' -e '/- "3001:3000"/d' \
+  -e '/^    ports:$/d' -e '/- "[^" ]*:3000"/d' \
   "$ROOT/deploy/online/compose.template.yaml" >"$SANDBOX/compose.yaml"
 grep -q "^name: $PROJECT\$" "$SANDBOX/compose.yaml" || die "sandbox compose did not take the probe project name"
 ! grep -q '3001' "$SANDBOX/compose.yaml" || die "sandbox compose still publishes a port"

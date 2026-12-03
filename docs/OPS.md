@@ -809,10 +809,20 @@ its `update.sh` and **Update to a later release** in `DEPLOYMENT.md`; do not use
 
 Use `scripts/deploy.sh` instead of a bare `docker compose up`: it pulls, takes a `premigrate-<sha>`
 snapshot, builds, then `docker compose up -d --no-build` (the one-shot `migrate` runs first), and waits
-up to five minutes for `http://127.0.0.1:3001/login`. It prints `deploy: OK` only after that probe succeeds. **No snapshot, no
+up to five minutes for `http://127.0.0.1:${LESSON3_HTTP_PORT:-3001}/login`. Set optional
+`LESSON3_HTTP_PORT` in `.env` to change the host port; the readiness check uses the same setting. It
+prints `deploy: OK` only after that probe succeeds. **No snapshot, no
 migrate:** if backups aren't configured yet it REFUSES (so a destructive migration can't run with no
 restore point). To deploy before backups are wired, run `ALLOW_UNBACKED_DEPLOY=1 scripts/deploy.sh`
 explicitly.
+
+### Running a second instance on the same host
+
+Give the second instance its own directory and `.env`. Set a unique `COMPOSE_PROJECT_NAME`, a different
+`LESSON3_HTTP_PORT` (for example `3002`), its own `BACKUP_DISK_DIR` and `BACKUP_RCLONE_REMOTE`, and
+`AUTH_TRUSTED_PROXY_CIDRS` to that project's network gateway CIDR. This keeps its containers, backups,
+published port and trusted proxy separate from the first instance. With an empty proxy list, forwarded
+client addresses from the host proxy are not trusted.
 
 **Only the images carrying app source are rebuilt** (`app`, `migrate`). `gotenberg` is rebuilt only when
 the git tree hash of `gotenberg/` differs from the one recorded on the existing image (a build label, see

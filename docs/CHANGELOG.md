@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- Deployments can set `LESSON3_HTTP_PORT` to publish and check a different host port, so a second
+  instance can deploy from its own directory without a Compose override file.
 - Site administrators on a new installation get a welcome checklist, with progress shared in
   Manage. Newly appointed subject-grade administrators get a short welcome for each new grant.
   The site remembers which welcomes each account has read.

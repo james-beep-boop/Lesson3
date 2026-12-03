@@ -31,6 +31,9 @@ run_case() {
   local tree="$1" label="$2"; shift 2
   SANDBOX="$(mktemp -d)"
   mkdir -p "$SANDBOX/home/bin" "$SANDBOX/repo"
+  if [[ -n "${TEST_ENV_PORT:-}" ]]; then
+    printf 'LESSON3_HTTP_PORT=%s\n' "$TEST_ENV_PORT" >"$SANDBOX/repo/.env"
+  fi
 
   cat >"$SANDBOX/home/bin/git" <<EOF
 #!/usr/bin/env bash
@@ -167,6 +170,11 @@ check "readiness probes the published login route" "expected a bounded HTTP read
   "$(grep -q 'curl -fsS --max-time .* http://127.0.0.1:3001/login' <<<"$CALLS" && echo 0 || echo 1)"
 check "readiness success permits deploy OK" "expected the success marker" \
   "$(grep -q 'deploy: OK at deadbee' <<<"$OUT" && echo 0 || echo 1)"
+
+# The instance's .env controls both Compose's published port and deploy.sh's readiness target.
+TEST_ENV_PORT=3002 run_case "$TREE_MATCH" "$TREE_MATCH"
+check "readiness uses LESSON3_HTTP_PORT from .env" "expected the .env port 3002" \
+  "$(grep -q 'curl -fsS --max-time .* http://127.0.0.1:3002/login' <<<"$CALLS" && echo 0 || echo 1)"
 
 # 9. An app that never serves must fail with logs instead of printing a false success marker.
 run_case "$TREE_MATCH" "$TREE_MATCH" HEALTH_FAIL=1
