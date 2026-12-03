@@ -298,6 +298,16 @@ agreed with the agentd project on 2026-11-29.
    `approved` personally, because agentd ignores that label when another account adds it. The body
    has `## Goal` and `## Acceptance criteria` sections. The scope is **one line**, for example
    `Allowed paths: a, b, c`. agentd does not read a heading followed by a list.
+4. **Allowed paths are folders, except where they are a fence.** An issue is written before anyone
+   has read the code, so a file-by-file list is a guess, and every file it misses stops the run until
+   the owner answers (#576 stopped twice on two files next to the ones listed). For ordinary feature
+   and UI work, list folders: usually `app/src/`, `app/tests/` and `docs/CHANGELOG.md`, plus
+   `USER_GUIDE.md` when the wording changes and rule 1's script when a migration is possible. Name
+   files one by one only where the path line is a real safety fence: sign-in and access rules
+   (`app/src/access/`, auth endpoints and hooks), backup and restore scripts, migrations, the
+   vendored generator and deck builder (`app/src/generator/vendor/`, `app/src/decks/vendor/`) and
+   the export and cache code whose output must stay byte-stable (`app/src/generator/`). Review
+   still checks every changed file either way.
 
 The agentd coder can run four of the checks itself, without Docker: `sh .agentd/coder-setup.sh` (once
 per worktree; it installs `app/node_modules` with Node 24) and then `sh .agentd/coder-check.sh`
