@@ -7,6 +7,7 @@ import specFixture from '../../src/decks/vendor/fixtures/L9.spec.json'
 import { readDeckAids } from '../../src/decks/storage'
 import type { UploadChoices, UploadReport } from '../../src/ingest/aresUpload/types'
 import { relId } from '../../src/lib/relId'
+import { stripIds } from '../../src/lib/stripIds'
 import { MARK, setupRoleFixture, type RoleFixture, type RoleKey } from '../helpers/fixtures'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
@@ -297,6 +298,7 @@ it('keeps saved versions with bulk approval and needs fresh separate approval if
     },
   })
   const original = await storedDeckVersion(relId(deck.officialVersion)!)
+  const spec = stripIds(original.spec) as typeof original.spec
   const save = (semver: string) =>
     fx.payload.create({
       collection: 'deck-versions',
@@ -305,7 +307,7 @@ it('keeps saved versions with bulk approval and needs fresh separate approval if
         subjectGrade: fx.subjectGrade.id,
         author: fx.users.editor.id,
         semver,
-        spec: original.spec,
+        spec: { ...spec, lesson_oneliner: `Teacher notes for version ${semver}.` },
         sourceVersion: original.id,
       },
     })
