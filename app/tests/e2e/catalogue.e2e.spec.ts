@@ -184,16 +184,23 @@ test.describe('Catalogue (/)', () => {
           header.boundingBox(),
           nav.boundingBox(),
           menu.boundingBox(),
-          header.evaluate((el) => getComputedStyle(el)),
+          header.evaluate((el) => {
+            const style = getComputedStyle(el)
+            return {
+              paddingLeft: style.paddingLeft,
+              paddingRight: style.paddingRight,
+              flexDirection: style.flexDirection,
+            }
+          }),
         ])
         expect(menuBox).not.toBeNull()
         expect(navBox).not.toBeNull()
-        expect(menuBox!.x + menuBox!.width).toBeCloseTo(navBox!.x + navBox!.width, 0)
+        const headerInnerRight =
+          headerBox!.x + headerBox!.width - parseFloat(headerStyle.paddingRight)
+        expect(menuBox!.x + menuBox!.width).toBeCloseTo(headerInnerRight, 0)
         if (width <= 640) {
-          expect(navBox!.x + navBox!.width).toBeCloseTo(
-            headerBox!.x + headerBox!.width - parseFloat(headerStyle.paddingRight),
-            0,
-          )
+          expect(navBox!.x).toBeCloseTo(headerBox!.x + parseFloat(headerStyle.paddingLeft), 0)
+          expect(navBox!.x + navBox!.width).toBeCloseTo(headerInnerRight, 0)
         } else {
           expect(headerStyle.flexDirection).toBe('row')
         }
@@ -212,14 +219,19 @@ test.describe('Catalogue (/)', () => {
         header.boundingBox(),
         nav.boundingBox(),
         menu.boundingBox(),
-        header.evaluate((el) => getComputedStyle(el)),
+        header.evaluate((el) => {
+          const style = getComputedStyle(el)
+          return {
+            paddingRight: style.paddingRight,
+            flexDirection: style.flexDirection,
+          }
+        }),
       ])
-      expect(menuBox!.x + menuBox!.width).toBeCloseTo(navBox!.x + navBox!.width, 0)
+      const headerInnerRight =
+        headerBox!.x + headerBox!.width - parseFloat(headerStyle.paddingRight)
+      expect(menuBox!.x + menuBox!.width).toBeCloseTo(headerInnerRight, 0)
       if (width <= 640) {
-        expect(navBox!.x + navBox!.width).toBeCloseTo(
-          headerBox!.x + headerBox!.width - parseFloat(headerStyle.paddingRight),
-          0,
-        )
+        expect(navBox!.x + navBox!.width).toBeCloseTo(headerInnerRight, 0)
       } else {
         expect(headerStyle.flexDirection).toBe('row')
       }
@@ -236,6 +248,7 @@ test.describe('Catalogue (/)', () => {
       expect(first).not.toBeNull()
       expect(second).not.toBeNull()
       const sameLine = Math.abs(first!.y - second!.y) < 2
+      expect(sameLine).toBe(width > 640)
       const measuredGap = sameLine
         ? second!.x - first!.x - first!.width
         : second!.y - first!.y - first!.height
