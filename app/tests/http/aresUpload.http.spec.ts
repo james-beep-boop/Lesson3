@@ -93,6 +93,15 @@ async function archive(zip: JSZip) {
   return new File([await zip.generateAsync({ type: 'arraybuffer' })], 'mixed.zip')
 }
 
+function storedDeckVersion(id: number) {
+  return fx.payload.findByID({
+    collection: 'deck-versions',
+    id,
+    depth: 0,
+    showHiddenFields: true,
+  })
+}
+
 beforeAll(async () => {
   fx = await setupRoleFixture()
   for (const role of ['siteAdmin', 'subjectAdmin', 'teacher'] as const) {
@@ -208,11 +217,7 @@ it('checks and writes a mixed batch, then skips unchanged copies', async () => {
   })
   expect(decks.map(({ lessonNumber }) => lessonNumber).sort()).toEqual([1, 9])
   const ninth = decks.find(({ lessonNumber }) => lessonNumber === 9)!
-  const version = await fx.payload.findByID({
-    collection: 'deck-versions',
-    id: relId(ninth.officialVersion)!,
-    depth: 0,
-  })
+  const version = await storedDeckVersion(relId(ninth.officialVersion)!)
   expect(version.semver).toBe('1.0.0')
   expect(readDeckAids(version.aids)).toEqual(aids)
   const { docs: supporting } = await fx.payload.find({
@@ -291,11 +296,7 @@ it('keeps saved versions with bulk approval and needs fresh separate approval if
       lessonNumber: { equals: 9 },
     },
   })
-  const original = await fx.payload.findByID({
-    collection: 'deck-versions',
-    id: relId(deck.officialVersion)!,
-    depth: 0,
-  })
+  const original = await storedDeckVersion(relId(deck.officialVersion)!)
   const save = (semver: string) =>
     fx.payload.create({
       collection: 'deck-versions',
