@@ -11,7 +11,8 @@
  * row was deleted before keys were recorded). Stable within this installation, so a merge base here
  * still works; it claims nothing anywhere else.
  *
- * The formats cannot be confused: `ares-content-v1:sha256:…`, a UUID, or `local:…`.
+ * Release fingerprints (`ares-content-v1:sha256:…` or `ares-deck-v1:sha256:…`), UUIDs and
+ * `local:…` have distinct formats.
  */
 const LOCAL_KEY_PREFIX = 'local:'
 

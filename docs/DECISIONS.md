@@ -11,6 +11,19 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-03 — The same worldwide identity rules apply to every file type
+
+Issue #594 applies the identity rules to decks, all their saved versions and supporting files.
+Every Payload collection now declares whether it is shared, local or reference data. The copy
+reset reads that declaration and a wiring test checks it against the built config.
+
+Both Official and other saved versions may be shared later, so each version carries its school
+of origin and preserves its ancestry by text keys. The key for a new ARES deck import uses a
+frozen fingerprint of the spec and teacher aids. The upload's change detector can evolve on its
+own. Supporting files use a hash of the stored bytes to identify duplicate files across schools.
+The migration recovers surviving deck ancestry using UUIDs for historical imports and leaves
+hashes blank for existing supporting files. Synchronisation is future work.
+
 ## 2026-11-29 — Decks: a deck version records the lesson title it was made for, and the lesson page warns when it changes
 
 **Trigger.** Issue 535. A deck is tied to its lesson only by sub-strand and lesson number. Mark renumbered

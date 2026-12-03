@@ -1,6 +1,6 @@
 /**
- * What on a lesson-bundle version is CONTENT and what is identity — one definition for every
- * comparison and copy of version content.
+ * What on a version is CONTENT and what is identity. Lesson plans and decks share DROP_KEYS when
+ * saving a new version.
  *
  * Moved here from `endpoints/versionEdit.ts` (2026-10-17) when Combine versions needed the same
  * answer: two copies of "which keys are metadata" would let save-as-new's no-op guard and the

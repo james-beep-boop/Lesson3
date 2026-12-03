@@ -18,8 +18,10 @@ import {
   deckFieldSplit,
   deckSpecFields,
 } from '../decks/storage'
+import { deckReleaseFingerprintField, stampDeckAncestry } from '../decks/versionIdentity'
 import { deckRecoveryEndpoints } from '../endpoints/recovery'
 import { promoteVersionEndpoint, saveVersionEndpoint } from '../endpoints/versionEdit'
+import { ancestryKeyFields, originInstallationField, worldwideIdField } from '../fields/identity'
 import { versionAuthorField, versionNumberField } from '../fields/versionMetadata'
 import { refreshMutationAuthority } from '../hooks/mutationAuthority'
 import { guardOfficialDeletion, guardVersionSubjectGrade } from '../hooks/versionSeries'
@@ -68,7 +70,7 @@ export const DeckVersions: CollectionConfig = {
         return data
       },
     ],
-    beforeChange: [enforceVersionImmutable, recordPlanLessonTitle],
+    beforeChange: [enforceVersionImmutable, recordPlanLessonTitle, stampDeckAncestry],
     // ⚑ The same delete race as plans (`decks.official_version_id` is ON DELETE SET NULL). The lock and
     // its reasoning are the ⚑ on `guardOfficialDeletion` in hooks/versionSeries.ts; no deck test pins it yet.
     beforeDelete: [guardOfficialDeletion(deckSeries), cascadeDeleteDeckVersionRecovery],
@@ -83,6 +85,10 @@ export const DeckVersions: CollectionConfig = {
     promoteVersionEndpoint(deckSeries),
   ],
   fields: [
+    worldwideIdField(),
+    originInstallationField(),
+    deckReleaseFingerprintField,
+    ...ancestryKeyFields.filter(({ name }) => name !== 'mergedFromKey'),
     {
       name: deckSeries.parentKey,
       label: 'Presentation',

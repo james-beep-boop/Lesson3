@@ -11,6 +11,7 @@ import {
 } from '../access/versioning'
 import { downloadDeckEndpoint } from '../endpoints/downloadDeck'
 import { uploadDecksEndpoint } from '../endpoints/uploadDecks'
+import { worldwideIdField } from '../fields/identity'
 import { refreshMutationAuthority } from '../hooks/mutationAuthority'
 import { deleteSeriesVersions, guardOfficialPointer } from '../hooks/versionSeries'
 import { relId } from '../lib/relId'
@@ -75,6 +76,7 @@ export const Decks: CollectionConfig = {
   },
   endpoints: [uploadDecksEndpoint, downloadDeckEndpoint],
   fields: [
+    worldwideIdField(),
     { name: 'title', type: 'text', required: true, access: fixed },
     {
       name: 'lessonPlan',

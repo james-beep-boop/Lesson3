@@ -3,6 +3,7 @@ import type { PayloadRequest } from 'payload'
 import type { Deck } from '../payload-types'
 import { deckImportFingerprint, type DeckImportSpec } from './importFiles'
 import { storeDeckAids, storeDeckSpec } from './storage'
+import { DECK_IMPORT_CONTENT } from './versionIdentity'
 
 export type DeckTarget = {
   lessonPlan: number
@@ -53,18 +54,24 @@ export async function writeImportDeck(
     overrideAccess: true,
     req,
   })
-  const version = await req.payload.create({
-    collection: 'deck-versions',
-    data: {
-      deck: deck.id,
-      subjectGrade: target.subjectGrade,
-      semver: '1.0.0',
-      spec: storeDeckSpec(spec.raw),
-      ...(spec.aids ? storeDeckAids(spec.aids) : {}),
-    } as never,
-    overrideAccess: true,
-    req,
-  })
+  const version = await req.payload
+    .create({
+      collection: 'deck-versions',
+      data: {
+        deck: deck.id,
+        subjectGrade: target.subjectGrade,
+        semver: '1.0.0',
+        spec: storeDeckSpec(spec.raw),
+        ...(spec.aids ? storeDeckAids(spec.aids) : {}),
+      } as never,
+      context: { [DECK_IMPORT_CONTENT]: { raw: spec.raw, aids: spec.aids } },
+      overrideAccess: true,
+      req,
+    })
+    .finally(() => {
+      // Payload merges context into the shared request. Later creates must not inherit it.
+      delete req.context[DECK_IMPORT_CONTENT]
+    })
   await req.payload.update({
     collection: 'decks',
     id: deck.id,

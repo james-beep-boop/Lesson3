@@ -1,4 +1,5 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import { createReadStream } from 'node:fs'
 import { extname, join } from 'node:path'
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, type Access, type CollectionConfig, type Payload } from 'payload'
@@ -10,7 +11,9 @@ import {
   subjectGradeIdsByRole,
   toId,
 } from '@/access'
+import { systemOnly } from '@/access/bundle'
 import { importSupportingFilesEndpoint } from '@/endpoints/importSupportingFiles'
+import { originInstallationField, worldwideIdField } from '@/fields/identity'
 import { isPushDatabase } from '@/lib/identity/installationId'
 import { relId } from '@/lib/relId'
 import { SUPPORTING_FILE_KINDS } from '@/lib/supportingFiles'
@@ -188,6 +191,31 @@ export const SupportingFiles: CollectionConfig = {
     ],
   },
   fields: [
+    worldwideIdField(),
+    originInstallationField(),
+    {
+      name: 'contentHash',
+      type: 'text',
+      access: { create: systemOnly, update: systemOnly },
+      admin: { hidden: true, readOnly: true },
+      hooks: {
+        beforeChange: [
+          async ({ previousValue, req }) => {
+            // Payload has already processed the upload. req.file (or its temp file)
+            // now contains the bytes Payload writes, including any image transforms.
+            const file = req.file
+            if (!file) return previousValue ?? null
+            const hash = createHash('sha256')
+            if (file.tempFilePath) {
+              for await (const chunk of createReadStream(file.tempFilePath)) hash.update(chunk)
+            } else {
+              hash.update(file.data)
+            }
+            return `sha256:${hash.digest('hex')}`
+          },
+        ],
+      },
+    },
     { name: 'title', type: 'text', required: true, maxLength: 200 },
     {
       name: 'lessonPlan',

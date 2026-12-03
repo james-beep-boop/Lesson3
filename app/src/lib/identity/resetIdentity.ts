@@ -4,7 +4,7 @@
  * A prepared database copied to a second machine would otherwise give two schools the same people,
  * lesson plans, versions, messages and posts. In one transaction this replaces:
  *   - the Installation ID, and every `originInstallation` with it;
- *   - every `uid` (users, lesson plans, versions, messages, topics, replies);
+ *   - every shared collection's `uid` (see collectionClasses.ts);
  *   - every worldwide ancestry key, mapped ONCE per distinct old key so a fork or Combine after the
  *     reset still finds its ancestors: a UUID key gets one fresh UUID wherever it appears — the version
  *     row's new `uid` when the row still exists, the same value for an ancestor with no row left;
@@ -30,25 +30,39 @@ import {
 } from 'payload'
 
 import { readInstallationId } from './installationId'
+import { collectionClasses } from './collectionClasses'
 import { poolDb, rowsOf, txDb, type DrizzleHandle as Handle } from '../txDb'
 
 export const RESET_APPLICATION_NAME = 'lesson3-identity-reset'
 
 const UUID_KEY = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
 
-/** Tables whose rows carry a `uid`, apart from versions (whose uids are mapped with their ancestry). */
-const PLAIN_UID_TABLES = [
-  'users',
-  'lesson_plans',
-  'messages',
-  'discussion_topics',
-  'discussion_replies',
-] as const
-/** Tables whose rows carry an `originInstallation`: every uid table but lesson plans. */
-const ORIGIN_TABLES = [
-  'lesson_bundle_versions',
-  ...PLAIN_UID_TABLES.filter((table) => table !== 'lesson_plans'),
-] as const
+// Payload's PostgreSQL adapter uses snake_case names for these slugs and fields.
+const sharedTables = Object.entries(collectionClasses).flatMap(([slug, classification]) =>
+  classification.kind === 'shared' ? [{ ...classification, table: slug.replaceAll('-', '_') }] : [],
+)
+const versionTables = sharedTables.flatMap((entry) =>
+  'parentKeys' in entry
+    ? [
+        {
+          table: entry.table,
+          lineageTable: `${entry.table}_texts`,
+          parentColumns: entry.parentKeys.map((key) =>
+            key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`),
+          ),
+        },
+      ]
+    : [],
+)
+
+const lineagePath = 'lineageKeys'
+const ancestryQueries = versionTables.flatMap(({ table, lineageTable, parentColumns }) => [
+  ...parentColumns.map(
+    (column) => sql`SELECT ${sql.identifier(column)} AS k FROM ${sql.identifier(table)}`,
+  ),
+  sql`SELECT text AS k FROM ${sql.identifier(lineageTable)} WHERE path = ${lineagePath}`,
+])
+const resettableKeys = sql`k ~ ${UUID_KEY} OR k LIKE 'local:%'`
 
 export interface IdentityResetReport {
   previous: string | null
@@ -73,56 +87,52 @@ async function countOtherClients(db: Handle): Promise<number> {
 
 async function countChanges(db: Handle): Promise<Record<string, number>> {
   const counts: Record<string, number> = {}
-  for (const table of ['lesson_bundle_versions', ...PLAIN_UID_TABLES]) {
+  for (const { table } of sharedTables) {
     counts[table] = await count(db, sql`SELECT count(*) AS n FROM ${sql.identifier(table)}`)
   }
   counts.ancestryKeys = await count(
     db,
     sql`SELECT count(DISTINCT k) AS n FROM (
-          SELECT source_version_key AS k FROM lesson_bundle_versions
-          UNION ALL SELECT merged_from_key FROM lesson_bundle_versions
-          UNION ALL SELECT text FROM lesson_bundle_versions_texts WHERE path = 'lineageKeys'
-        ) keys WHERE k ~ ${UUID_KEY} OR k LIKE 'local:%'`,
+          ${sql.join(ancestryQueries, sql` UNION ALL `)}
+        ) keys WHERE ${resettableKeys}`,
   )
   return counts
 }
 
 async function rewrite(db: Handle, current: string): Promise<void> {
   // node-postgres sends a parameterised query as ONE statement, so each runs on its own.
-  // One mapping per distinct UUID: every version uid, and every UUID key still referenced by ancestry
-  // (including ancestors whose rows are gone).
+  // One mapping per distinct key, including ancestors whose rows are gone.
   await db.execute(
     sql`CREATE TEMP TABLE identity_reset_map (old text PRIMARY KEY, new text NOT NULL) ON COMMIT DROP`,
   )
+  const versionUidQueries = versionTables.map(
+    ({ table }) => sql`SELECT uid AS k FROM ${sql.identifier(table)}`,
+  )
   await db.execute(sql`
     INSERT INTO identity_reset_map (old, new)
-    SELECT k, gen_random_uuid()::text FROM (
-      SELECT uid AS k FROM lesson_bundle_versions
-      UNION SELECT source_version_key FROM lesson_bundle_versions
-      UNION SELECT merged_from_key FROM lesson_bundle_versions
-      UNION SELECT text FROM lesson_bundle_versions_texts WHERE path = 'lineageKeys'
-    ) keys WHERE k ~ ${UUID_KEY}`)
-  await db.execute(
-    sql`UPDATE lesson_bundle_versions v SET uid = m.new FROM identity_reset_map m WHERE m.old = v.uid`,
-  )
-  for (const column of ['source_version_key', 'merged_from_key']) {
-    const col = sql.identifier(column)
-    await db.execute(sql`UPDATE lesson_bundle_versions v SET ${col} = m.new
-                  FROM identity_reset_map m WHERE m.old = v.${col}`)
-    await db.execute(sql`UPDATE lesson_bundle_versions
-                  SET ${col} = regexp_replace(${col}, '^local:[^:]+:', ${`local:${current}:`})
-                  WHERE ${col} LIKE 'local:%'`)
+    SELECT k, CASE WHEN k LIKE 'local:%'
+      THEN regexp_replace(k, '^local:[^:]+:', ${`local:${current}:`})
+      ELSE gen_random_uuid()::text END
+    FROM (
+      ${sql.join([...versionUidQueries, ...ancestryQueries], sql` UNION `)}
+    ) keys WHERE ${resettableKeys}`)
+  for (const { table, lineageTable, parentColumns } of versionTables) {
+    for (const column of ['uid', ...parentColumns]) {
+      const col = sql.identifier(column)
+      await db.execute(sql`UPDATE ${sql.identifier(table)} v SET ${col} = m.new
+                    FROM identity_reset_map m WHERE m.old = v.${col}`)
+    }
+    await db.execute(sql`UPDATE ${sql.identifier(lineageTable)} t SET text = m.new
+                  FROM identity_reset_map m WHERE t.path = ${lineagePath} AND m.old = t.text`)
   }
-  await db.execute(sql`UPDATE lesson_bundle_versions_texts t SET text = m.new
-                FROM identity_reset_map m WHERE t.path = 'lineageKeys' AND m.old = t.text`)
-  await db.execute(sql`UPDATE lesson_bundle_versions_texts
-                SET text = regexp_replace(text, '^local:[^:]+:', ${`local:${current}:`})
-                WHERE path = 'lineageKeys' AND text LIKE 'local:%'`)
-  for (const table of PLAIN_UID_TABLES) {
-    await db.execute(sql`UPDATE ${sql.identifier(table)} SET uid = gen_random_uuid()::text`)
-  }
-  for (const table of ORIGIN_TABLES) {
-    await db.execute(sql`UPDATE ${sql.identifier(table)} SET origin_installation = ${current}`)
+  for (const entry of sharedTables) {
+    const table = sql.identifier(entry.table)
+    if (!('parentKeys' in entry)) {
+      await db.execute(sql`UPDATE ${table} SET uid = gen_random_uuid()::text`)
+    }
+    if (entry.origin) {
+      await db.execute(sql`UPDATE ${table} SET origin_installation = ${current}`)
+    }
   }
   await db.execute(sql`UPDATE system_settings SET installation_id = ${current}`)
 }
