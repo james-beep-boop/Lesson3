@@ -28,7 +28,7 @@ it('uses presentation wording in the interface and Guide', () => {
     'src/endpoints/downloadDeck.ts',
     'src/endpoints/uploadDecks.ts',
     'src/ingest/aresUpload/decks.ts',
-    'src/lib/editRecovery/unsavedWork.ts',
+    ...sourceFiles('src/lib/editRecovery'),
   ]
   const matches: string[] = []
   for (const path of files) {

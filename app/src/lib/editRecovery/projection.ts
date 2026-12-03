@@ -334,7 +334,7 @@ export const captureAnchors = (
 }
 
 /**
- * What to call a captured key whose row the plan NO LONGER HAS.
+ * What to call a captured key whose row is no longer in the document.
  *
  * ⚑ Here rather than in the restore prompt, for the same reason {@link captureAnchors} is: these are
  * the scope literals `keyFor` mints, and a table of them living in a React component would make
@@ -345,7 +345,7 @@ export const captureAnchors = (
  * Unnumbered on purpose: there is no row left to count, so any number would be invented.
  */
 export const orphanHeading = (scope: string): string => {
-  if (scope.startsWith('deck.')) return 'No longer in this deck'
+  if (scope.startsWith('deck.')) return 'No longer in this presentation'
   return (
     {
       lesson: 'A lesson that is no longer in this plan',

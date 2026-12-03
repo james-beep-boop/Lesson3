@@ -99,6 +99,24 @@ describe('grouping the offered prose', () => {
     expect(groups[0].heading).not.toMatch(/\d/)
   })
 
+  it('labels prose from removed slides, notes and goals with the presentation heading', () => {
+    const groups = groupsOf(
+      capture({
+        'deck.slides:removed-slide': { title: 'Cell structure' },
+        'deck.slides.notes.say:removed-note': { value: 'Ask about the cell wall.' },
+        'deck.goals:removed-goal': { value: 'Identify the nucleus.' },
+      }),
+      [],
+      {},
+    )
+
+    expect(groups.map(({ heading }) => heading)).toEqual([
+      'No longer in this presentation',
+      'No longer in this presentation',
+      'No longer in this presentation',
+    ])
+  })
+
   it('is empty when nothing readable survives', () => {
     expect(groupsOf(capture({}), [], {})).toEqual([])
     expect(groupsOf(capture(null), [], {})).toEqual([])
