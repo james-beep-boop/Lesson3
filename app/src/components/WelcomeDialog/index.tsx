@@ -5,21 +5,6 @@ import Link from 'next/link'
 import Modal from '@/components/Modal'
 import { welcomeDismissedKey } from '@/lib/welcomeDismissal'
 
-interface WelcomeUser {
-  id: number
-  name: string
-  roles?: string[] | null
-  assignments?: Array<{ role: string }> | null
-}
-
-type UserRole = 'siteAdmin' | 'subjectAdmin' | 'teacher'
-
-function getRole(user: WelcomeUser): UserRole {
-  if (user.roles?.includes('siteAdmin')) return 'siteAdmin'
-  if (user.assignments?.some((a) => a.role === 'subjectAdmin')) return 'subjectAdmin'
-  return 'teacher'
-}
-
 /**
  * Shown ONCE per account on this browser (operator, 2026-10-20). It used to be remembered only when
  * "Don't show this again" was ticked, so closing it normally brought it back on every page load —
@@ -27,7 +12,7 @@ function getRole(user: WelcomeUser): UserRole {
  * following one of its links closes it too (a link moves within the same layout, which would
  * otherwise carry the open dialog onto the next page).
  */
-export default function WelcomeDialog({ user }: { user: WelcomeUser }) {
+export default function WelcomeDialog({ user }: { user: { id: number; name: string } }) {
   const [visible, setVisible] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false
     try {
@@ -36,7 +21,6 @@ export default function WelcomeDialog({ user }: { user: WelcomeUser }) {
       return true
     }
   })
-  const role = getRole(user)
 
   useEffect(() => {
     if (!visible) return
@@ -61,9 +45,7 @@ export default function WelcomeDialog({ user }: { user: WelcomeUser }) {
           if ((event.target as Element).closest('a')) dismiss()
         }}
       >
-        {role === 'teacher' && <TeacherContent />}
-        {role === 'subjectAdmin' && <SubjectAdminContent />}
-        {role === 'siteAdmin' && <SiteAdminContent />}
+        <TeacherContent />
       </div>
     </Modal>
   )
@@ -114,58 +96,6 @@ function TeacherContent() {
         <br />
         <Link href="/messages">Send a message →</Link>
       </p>
-    </>
-  )
-}
-
-function SubjectAdminContent() {
-  return (
-    <>
-      <p className="welcome-body">
-        You can edit lesson plans for your subject and grade, and manage teacher access.
-      </p>
-      <NavDemo
-        items={[
-          { label: 'Lessons', arrowLabel: 'View & edit' },
-          { label: 'Discuss' },
-          { label: 'Manage', highlight: true, arrowLabel: 'Manage teachers' },
-        ]}
-      />
-      <p className="welcome-body">
-        Under <strong>Manage</strong>, you can give teachers editing access for your subject and
-        grade.
-      </p>
-    </>
-  )
-}
-
-function SiteAdminContent() {
-  return (
-    <>
-      <p className="welcome-body">A few things to do to get started:</p>
-      <ol className="welcome-checklist">
-        <li>
-          <Link href="/guide?open=site-admins&at=site-admins.backups">
-            Commission off-server backups
-          </Link>
-          <span className="welcome-checklist__note"> — follow the Backups guide</span>
-        </li>
-        <li>
-          <Link href="/admin/collections/users">Add your teachers</Link>
-          <span className="welcome-checklist__note"> — Manage → Users</span>
-        </li>
-        <li>
-          <Link href="/admin/collections/users">Set user roles</Link>
-          <span className="welcome-checklist__note"> — give teachers advanced privileges</span>
-        </li>
-        <li>
-          <Link href="/lessons">Review your lesson plans</Link>
-          <span className="welcome-checklist__note">
-            {' '}
-            — check, update, or add new ones (individually, in groups, or as a ZIP)
-          </span>
-        </li>
-      </ol>
     </>
   )
 }

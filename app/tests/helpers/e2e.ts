@@ -10,6 +10,8 @@ import type { Page } from '@playwright/test'
 import { clearLoginTargetBudget } from './db'
 import { login } from './login'
 import type { RoleFixture, RoleKey } from './fixtures'
+import { isSiteAdmin } from '../../src/access'
+import { unreadSubjectGrants } from '../../src/lib/adminWelcome'
 import { welcomeDismissedKey } from '../../src/lib/welcomeDismissal'
 
 /** The base URL every browser spec drives. Overridden by `E2E_BASE_URL` (e.g. the Rock over Tailscale). */
@@ -61,6 +63,28 @@ export async function loginUser(
   // the pages, not the dialog; `welcomeDialog.e2e.spec.ts` tests the dialog and opts out with
   // `showWelcome`. An init script, so it holds for every navigation and reload on this page.
   if (!opts.showWelcome) {
+    const stored = await fx.payload.findByID({ collection: 'users', id: user.id, depth: 0 })
+    const grants = unreadSubjectGrants(stored)
+    const readSiteWelcome = isSiteAdmin(stored) && !stored.siteWelcomeRead
+    if (readSiteWelcome || grants.length) {
+      await fx.payload.update({
+        collection: 'users',
+        id: user.id,
+        data: {
+          ...(readSiteWelcome ? { siteWelcomeRead: true } : {}),
+          ...(grants.length
+            ? {
+                adminGrantReads: [
+                  ...(stored.adminGrantReads ?? []).filter(
+                    (row) => !grants.some((grant) => grant.subjectGradeId === row.subjectGradeId),
+                  ),
+                  ...grants,
+                ],
+              }
+            : {}),
+        },
+      })
+    }
     await page.addInitScript((storageKey) => {
       try {
         window.localStorage.setItem(storageKey, '1')

@@ -367,6 +367,15 @@ export interface LessonBundleVersion {
  */
 export interface User {
   id: number;
+  siteWelcomeRead?: boolean | null;
+  adminWelcomeDeferredAt?: string | null;
+  adminGrantReads?:
+    | {
+        subjectGradeId: number;
+        grantedAt: string;
+        id?: string | null;
+      }[]
+    | null;
   loginAttempts?: number | null;
   lockUntil?: string | null;
   resetCodeHash?: string | null;
@@ -1981,6 +1990,15 @@ export interface SubjectGradesSelect<T extends boolean = true> {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  siteWelcomeRead?: T;
+  adminWelcomeDeferredAt?: T;
+  adminGrantReads?:
+    | T
+    | {
+        subjectGradeId?: T;
+        grantedAt?: T;
+        id?: T;
+      };
   loginAttempts?: T;
   lockUntil?: T;
   resetCodeHash?: T;
@@ -2200,6 +2218,13 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
 export interface SystemSetting {
   id: number;
   installationId?: string | null;
+  gettingStarted?: {
+    finished?: boolean | null;
+    panelHidden?: boolean | null;
+    download?: boolean | null;
+    subjectAdmins?: boolean | null;
+    discussions?: boolean | null;
+  };
   schoolName?: string | null;
   /**
    * Runtime capabilities. Each one sits INSIDE a deploy-time env ceiling — a flag can never grant what the environment forbids.
@@ -2257,6 +2282,15 @@ export interface PayloadJobsStat {
  */
 export interface SystemSettingsSelect<T extends boolean = true> {
   installationId?: T;
+  gettingStarted?:
+    | T
+    | {
+        finished?: T;
+        panelHidden?: T;
+        download?: T;
+        subjectAdmins?: T;
+        discussions?: T;
+      };
   schoolName?: T;
   features?:
     | T
