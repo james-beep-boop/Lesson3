@@ -123,20 +123,33 @@ export function zipDirectoryEntries(bytes: Uint8Array, limit: number): number | 
 }
 
 /** Inspect the directory before JSZip allocates objects for its entries. */
-export async function openUploadZip(file: File): Promise<JSZip> {
+export async function openUploadZip(
+  file: File,
+  {
+    bytes,
+    maxEntries = MAX_ZIP_ENTRIES,
+    uniquePaths = false,
+  }: {
+    bytes?: Uint8Array
+    maxEntries?: number
+    uniquePaths?: boolean
+  } = {},
+): Promise<JSZip> {
   if (file.size > MAX_ZIP_BYTES)
     throw new IngestError(`Exceeds the ${MAX_ZIP_BYTES}-byte ZIP limit`)
-  const bytes = new Uint8Array(await file.arrayBuffer())
-  const records = zipDirectoryEntries(bytes, MAX_ZIP_ENTRIES)
-  if (records != null && records > MAX_ZIP_ENTRIES) {
-    throw new IngestError(`Too many ZIP entries (max ${MAX_ZIP_ENTRIES})`)
+  bytes ??= new Uint8Array(await file.arrayBuffer())
+  const records = zipDirectoryEntries(bytes, maxEntries)
+  if (records != null && records > maxEntries) {
+    throw new IngestError(`Too many ZIP entries (max ${maxEntries})`)
   }
   const unreadable = () =>
     new IngestError('Cannot read ZIP archive (invalid, corrupt, or encrypted)')
   if (records == null) throw unreadable()
   try {
     // CRC validation would inflate all entries before the byte limits apply.
-    return await JSZip.loadAsync(bytes)
+    const zip = await JSZip.loadAsync(bytes)
+    if (uniquePaths && Object.keys(zip.files).length !== records) throw unreadable()
+    return zip
   } catch {
     throw unreadable()
   }

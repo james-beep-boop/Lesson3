@@ -18,14 +18,12 @@ import { collectSystemFacts } from '../../lib/systemFacts'
 import { relId, distinctIds } from '../../lib/relId'
 import { lessonDisplayName } from '../../lib/substrand'
 import type { User } from '../../payload-types'
-import UploadBundles from '../UploadBundles'
 import { CandidateList, type CandidateRow } from './CandidateList'
 import { DeletePlansPanel, type PlanRow } from './DeletePlansPanel'
 import { buildRolesAccess } from '../../lib/editorGroups'
 import { startRenderTimings } from '../../lib/renderTimings'
 import { RolesAccessPanel } from '../Manage/RolesAccessPanel'
 import { BackupStatusPanel } from '../Manage/BackupStatusPanel'
-import ImportSupportingFiles from '../Manage/ImportSupportingFiles'
 import { SystemFactsPanel } from '../Manage/SystemFactsPanel'
 import { SystemFeaturesPanel } from '../Manage/SystemFeaturesPanel'
 import type { FeatureValues } from '../Manage/systemFeaturesState'
@@ -780,20 +778,24 @@ export default async function AdminDashboard({
 
             {siteAdmin && (
               <AccordionPanel id="plans.upload" title="Upload lesson plans">
-                <UploadBundles />
+                <Link className="btn lp-btn" href="/ares-upload">
+                  Upload ARES files
+                </Link>
               </AccordionPanel>
             )}
 
             {siteAdmin && (
               <AccordionPanel id="plans.import-files" title="Import supporting files">
-                <ImportSupportingFiles />
+                <Link className="btn lp-btn" href="/ares-upload">
+                  Upload ARES files
+                </Link>
               </AccordionPanel>
             )}
 
             {isAdmin && (
               <p className="lp-admin-dash__action-row">
-                <Link className="btn lp-btn" href="/decks/import">
-                  Upload lesson decks
+                <Link className="btn lp-btn" href="/ares-upload">
+                  Upload ARES files
                 </Link>{' '}
                 <Link className="btn lp-btn" href="/admin/collections/supporting-files">
                   Manage supporting files

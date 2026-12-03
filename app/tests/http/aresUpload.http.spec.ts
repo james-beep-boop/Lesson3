@@ -1,0 +1,352 @@
+import { readFile } from 'node:fs/promises'
+import JSZip from 'jszip'
+import { afterAll, beforeAll, expect, it } from 'vitest'
+
+import planFixture from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
+import specFixture from '../../src/decks/vendor/fixtures/L9.spec.json'
+import { readDeckAids } from '../../src/decks/storage'
+import type { UploadChoices, UploadReport } from '../../src/ingest/aresUpload/types'
+import { relId } from '../../src/lib/relId'
+import { MARK, setupRoleFixture, type RoleFixture, type RoleKey } from '../helpers/fixtures'
+import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+
+const base = process.env.E2E_BASE_URL ?? 'http://app:3000'
+const tokens: Partial<Record<RoleKey, string>> = {}
+const noChoices: UploadChoices = { destinations: {}, replace: [], replaceAll: false }
+let fx: RoleFixture
+
+const deckPath = 'Biology/SS1.1_Cell_Structure/L9.spec.json'
+const makeFile = (path: string, data: unknown) => new File([JSON.stringify(data)], path)
+const plan = (id: string, grade = fx.subjectGrade.grade, lastTitle?: string) => ({
+  ...planFixture,
+  META: {
+    ...planFixture.META,
+    subject: fx.subject.name,
+    grade,
+    substrand_id: id,
+    filePrefix: `${MARK}${id}`,
+    titleDoc: `${MARK}Cell Structure ${id} Grade ${grade}`,
+  },
+  LESSONS: planFixture.LESSONS.map((lesson, index) =>
+    index === 11 && lastTitle ? { ...lesson, title: lastTitle } : lesson,
+  ),
+})
+const aids = {
+  aids: [
+    {
+      kind: 'reference_sheet',
+      title: 'Plants',
+      slide: specFixture.slides[0].title,
+      intro: 'Compare the plant cells.',
+      sections: [],
+    },
+  ],
+}
+
+function send(
+  action: 'check' | 'select' | 'import',
+  files: File[],
+  role?: RoleKey,
+  choices = noChoices,
+  checkToken?: string,
+  confirmToken?: string,
+) {
+  const body = new FormData()
+  body.set('action', action)
+  for (const file of files) body.append('files', file)
+  body.set('choices', JSON.stringify(choices))
+  if (checkToken) body.set('checkToken', checkToken)
+  if (confirmToken) body.set('confirmToken', confirmToken)
+  return fetch(`${base}/api/ares-upload`, {
+    method: 'POST',
+    headers: role ? { Authorization: `JWT ${tokens[role]}` } : {},
+    body,
+  })
+}
+
+async function body<T>(response: Response, status = 200): Promise<T> {
+  const data = await response.json()
+  expect(response.status, JSON.stringify(data)).toBe(status)
+  return data as T
+}
+
+async function confirm(report: UploadReport, role: RoleKey, choices = noChoices) {
+  const response = await send('select', [], role, choices, report.checkToken)
+  return (await body<{ confirmToken: string }>(response)).confirmToken
+}
+
+async function importChecked(files: File[], role: RoleKey = 'siteAdmin', choices = noChoices) {
+  const report = await body<UploadReport>(await send('check', files, role, choices))
+  return body<UploadReport>(
+    await send(
+      'import',
+      files,
+      role,
+      choices,
+      report.checkToken,
+      await confirm(report, role, choices),
+    ),
+  )
+}
+
+async function archive(zip: JSZip) {
+  return new File([await zip.generateAsync({ type: 'arraybuffer' })], 'mixed.zip')
+}
+
+beforeAll(async () => {
+  fx = await setupRoleFixture()
+  for (const role of ['siteAdmin', 'subjectAdmin', 'teacher'] as const) {
+    const response = await fetch(`${base}/api/users/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: fx.users[role].email, password: fx.password }),
+    })
+    tokens[role] = (await body<{ token: string }>(response)).token
+  }
+}, 60_000)
+
+afterAll(async () => {
+  await fx?.teardown()
+})
+
+it('gates uploads before writing and refuses out-of-scope files by kind and destination', async () => {
+  const file = makeFile('plan.json', plan('1.1'))
+  expect((await send('check', [file])).status).toBe(401)
+  expect((await send('check', [file], 'teacher')).status).toBe(403)
+  const refused = await body<UploadReport>(await send('check', [file], 'subjectAdmin'), 403)
+  expect(refused.rows[0]).toMatchObject({
+    status: 'refused',
+    detail: expect.stringContaining('Only a site administrator'),
+  })
+
+  await fx.payload.create({
+    collection: 'subject-grades',
+    data: { subject: fx.subject.id, grade: 11 },
+  })
+  const otherPlan = makeFile('plan.json', plan('1.1', 11, 'Grade 11 Unit Summary'))
+  expect((await importChecked([otherPlan])).imported).toHaveLength(1)
+  const outside = makeFile('notes.json', {
+    ...specFixture,
+    unit_map_titles: [...specFixture.unit_map_titles.slice(0, 11), 'Grade 11 Unit Summary'],
+  })
+  const outsideReport = await body<UploadReport>(
+    await send('check', [outside], 'subjectAdmin'),
+    403,
+  )
+  expect(outsideReport.rows[0]).toMatchObject({
+    status: 'refused',
+    sentence: expect.stringContaining('Grade 11'),
+  })
+  const missing = { ...noChoices, destinations: { '1': { plan: 2_147_483_647, lesson: 1 } } }
+  expect((await send('check', [outside], 'siteAdmin', missing)).status).toBe(404)
+}, 60_000)
+
+it('checks and writes a mixed batch, then skips unchanged copies', async () => {
+  const lessonPlan = plan('1.1')
+  const paper = await readFile(new URL('../fixtures/pdf-library/public-wire.pdf', import.meta.url))
+  const artId = specFixture.hero.art_id
+  const logo = await readFile(
+    new URL('../../src/decks/vendor/data/logos/Seavuria_Logo.png', import.meta.url),
+  )
+  const zip = new JSZip()
+    .file(deckPath, JSON.stringify(specFixture))
+    .file('Biology/SS1.1_Cell_Structure/L9.aids.json', JSON.stringify(aids))
+    .file(
+      'Biology/SS1.1_Cell_Structure/L1.spec.json',
+      JSON.stringify({ ...pilotDeckSpec(), unit_map_titles: specFixture.unit_map_titles }),
+    )
+    .file(`pictures/${artId}.png`, logo)
+    .file('L3.spec.json', JSON.stringify(lessonPlan))
+    .file(`papers/${lessonPlan.META.filePrefix}_L9_QuickCheck.pdf`, paper)
+    .file('notes.js', 'throw new Error("never run this")')
+  const files = [await archive(zip)]
+  const before = await fx.payload.count({ collection: 'decks' })
+  const report = await body<UploadReport>(await send('check', files, 'siteAdmin'))
+  expect(report.rows).toHaveLength(7)
+  expect(report.rows.filter(({ status }) => status === 'new')).toHaveLength(6)
+  expect(report.rows.find(({ file }) => file.endsWith(deckPath))?.sentence).toContain(
+    'Lesson 9, Specialised Plant Cells',
+  )
+  expect(await fx.payload.count({ collection: 'decks' })).toEqual(before)
+  const token = await confirm(report, 'siteAdmin')
+  expect(
+    (await send('import', files, 'siteAdmin', noChoices, report.checkToken, '0'.repeat(64))).status,
+  ).toBe(409)
+  expect(
+    (
+      await send(
+        'import',
+        files,
+        'siteAdmin',
+        { ...noChoices, replaceAll: true },
+        report.checkToken,
+        token,
+      )
+    ).status,
+  ).toBe(409)
+  zip.file('notes.js', 'throw new Error("edited but still skipped")')
+  const changed = await send(
+    'import',
+    [await archive(zip)],
+    'siteAdmin',
+    noChoices,
+    report.checkToken,
+    token,
+  )
+  expect(changed.status).toBe(409)
+  expect(await changed.text()).toContain('Check the files again')
+  expect(await fx.payload.count({ collection: 'decks' })).toEqual(before)
+
+  const done = await body<UploadReport>(
+    await send('import', files, 'siteAdmin', noChoices, report.checkToken, token),
+  )
+  expect(done.imported).toHaveLength(6)
+  const { docs: decks } = await fx.payload.find({
+    collection: 'decks',
+    where: { subjectGrade: { equals: fx.subjectGrade.id } },
+    depth: 0,
+  })
+  expect(decks.map(({ lessonNumber }) => lessonNumber).sort()).toEqual([1, 9])
+  const ninth = decks.find(({ lessonNumber }) => lessonNumber === 9)!
+  const version = await fx.payload.findByID({
+    collection: 'deck-versions',
+    id: relId(ninth.officialVersion)!,
+    depth: 0,
+  })
+  expect(version.semver).toBe('1.0.0')
+  expect(readDeckAids(version.aids)).toEqual(aids)
+  const { docs: supporting } = await fx.payload.find({
+    collection: 'supporting-files',
+    where: { lessonPlan: { equals: relId(ninth.lessonPlan) } },
+    depth: 0,
+  })
+  expect(supporting).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ lessonNumber: 9, kind: 'quick-check' }),
+      expect.objectContaining({ lessonNumber: 9, kind: 'deck-art' }),
+    ]),
+  )
+  const repeated = await body<UploadReport>(await send('check', files, 'siteAdmin'))
+  expect(repeated.rows.filter(({ status }) => status === 'unchanged')).toHaveLength(6)
+}, 90_000)
+
+it('requires a choice for mismatched hints, ambiguous titles and no match, without holding the rest of the upload', async () => {
+  const initial = await body<UploadReport>(
+    await send(
+      'check',
+      [makeFile('notes.json', specFixture), makeFile('plan.json', plan('1.1'))],
+      'subjectAdmin',
+    ),
+  )
+  expect(initial.rows[0].sentence).toContain('Specialised Plant Cells')
+  expect(initial.rows.map(({ status }) => status)).toEqual(['replace', 'refused'])
+  const z = new JSZip().file(
+    'Chemistry/SS1.1_Cell_Structure/L9.spec.json',
+    JSON.stringify(specFixture),
+  )
+  const wrongPath = await body<UploadReport>(
+    await send('check', [await archive(z)], 'subjectAdmin'),
+  )
+  expect(wrongPath.rows[0]).toMatchObject({
+    status: 'check',
+    picker: true,
+    detail: expect.stringContaining('folder'),
+  })
+
+  const duplicate = makeFile('another-plan.json', plan('2.2'))
+  expect((await importChecked([duplicate])).imported).toHaveLength(1)
+  const ambiguous = await body<UploadReport>(
+    await send('check', [makeFile('notes.json', specFixture)], 'siteAdmin'),
+  )
+  expect(ambiguous.rows[0].detail).toContain('more than one destination')
+
+  const unmatched = makeFile('notes.json', {
+    ...specFixture,
+    unit_map_titles: ['An unmatched title'],
+  })
+  const other = makeFile(
+    'unrelated-plan.json',
+    plan('8.8', fx.subjectGrade.grade, 'Some other lesson'),
+  )
+  const report = await body<UploadReport>(await send('check', [unmatched, other], 'siteAdmin'))
+  expect(report.rows[0]).toMatchObject({ status: 'check', picker: true })
+  const target = report.plans.find(({ label }) => label.includes('2.2'))!
+  const choices = {
+    ...noChoices,
+    destinations: { [report.rows[0].id]: { plan: target.id, lesson: 9 } },
+  }
+  expect((await importChecked([unmatched, other], 'siteAdmin', choices)).imported).toHaveLength(2)
+}, 90_000)
+
+it('keeps saved versions with bulk approval and needs fresh separate approval if a person saves again', async () => {
+  const {
+    docs: [deck],
+  } = await fx.payload.find({
+    collection: 'decks',
+    depth: 0,
+    limit: 1,
+    where: {
+      subjectGrade: { equals: fx.subjectGrade.id },
+      substrandId: { equals: '1.1' },
+      lessonNumber: { equals: 9 },
+    },
+  })
+  const original = await fx.payload.findByID({
+    collection: 'deck-versions',
+    id: relId(deck.officialVersion)!,
+    depth: 0,
+  })
+  const save = (semver: string) =>
+    fx.payload.create({
+      collection: 'deck-versions',
+      data: {
+        deck: deck.id,
+        subjectGrade: fx.subjectGrade.id,
+        author: fx.users.editor.id,
+        semver,
+        spec: original.spec,
+        sourceVersion: original.id,
+      },
+    })
+  await save('1.0.1')
+  const changed = makeFile('notes.json', {
+    ...specFixture,
+    unit_map_titles: ['Manually placed'],
+    lesson_oneliner: 'A revised deck.',
+  })
+  const choices = {
+    ...noChoices,
+    destinations: { '1': { plan: relId(deck.lessonPlan)!, lesson: 9 } },
+  }
+  const report = await body<UploadReport>(await send('check', [changed], 'subjectAdmin', choices))
+  expect(report.rows[0]).toMatchObject({
+    status: 'replace',
+    individual: true,
+    detail: expect.stringContaining('deletes 2 saved versions, including 1 saved by a person'),
+  })
+  const bulk = { ...choices, replaceAll: true }
+  const held = await body<UploadReport>(
+    await send(
+      'import',
+      [changed],
+      'subjectAdmin',
+      bulk,
+      report.checkToken,
+      await confirm(report, 'subjectAdmin', bulk),
+    ),
+  )
+  expect(held.imported).toEqual([])
+
+  const approved = { ...choices, replace: ['1'] }
+  const confirmation = await confirm(report, 'subjectAdmin', approved)
+  await save('1.0.2')
+  expect(
+    (await send('import', [changed], 'subjectAdmin', approved, report.checkToken, confirmation))
+      .status,
+  ).toBe(409)
+  expect((await importChecked([changed], 'subjectAdmin', approved)).imported).toEqual(['1'])
+  expect(
+    (await fx.payload.count({ collection: 'deck-versions', where: { deck: { equals: deck.id } } }))
+      .totalDocs,
+  ).toBe(0)
+}, 90_000)

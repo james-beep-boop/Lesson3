@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Upload ARES files** checks lesson plans, decks, teacher aids, pictures and supporting files
+  together from a ZIP, a folder or individual files. Decks match by lesson titles. The report
+  shows each destination and warns before replacing anything, with separate approval for decks
+  that would lose work saved by a person.
+
 - Deployments can set `LESSON3_HTTP_PORT` to publish and check a different host port, so a second
   instance can deploy from its own directory without a Compose override file.
 - Site administrators on a new installation get a welcome checklist, with progress shared in

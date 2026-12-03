@@ -1,0 +1,176 @@
+import JSZip from 'jszip'
+import { describe, expect, it } from 'vitest'
+
+import bundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
+import deck from '../../src/decks/vendor/fixtures/L9.spec.json'
+import { deckLesson, hintsAgree } from '../../src/ingest/aresUpload/deckMatching'
+import { readAresUpload } from '../../src/ingest/aresUpload/inputs'
+import { recogniseFile } from '../../src/ingest/aresUpload/registry'
+import { selectedRows } from '../../src/ingest/aresUpload/selection'
+import type { PlanDestination, UploadInput, UploadRow } from '../../src/ingest/aresUpload/types'
+import { sha256 } from '../../src/ingest/lessonManifest'
+
+function file(path: string, data: string, declared?: string): UploadInput {
+  return {
+    id: '1',
+    file: path,
+    path,
+    set: 'batch',
+    bytes: Buffer.from(data),
+    warnings: [],
+    declared,
+  }
+}
+const plan: PlanDestination = {
+  id: 1,
+  official: 1,
+  subjectGrade: 1,
+  subject: 'Biology',
+  grade: 10,
+  title: 'Cell Structure',
+  substrandId: '1.1',
+  prefix: 'Biology_Cell_Structure',
+  outputDir: bundle.META.outputDir,
+  lessons: bundle.LESSONS.map(({ number, title }) => ({ number, title })),
+}
+
+describe('combined ARES upload recognition', () => {
+  it('checks the contents of renamed plans, deck specs, aids and supporting files', async () => {
+    const checks = [
+      [file('L3.spec.json', JSON.stringify(bundle)), 'lesson-plan'],
+      [file('notes.json', JSON.stringify(deck)), 'lesson-deck'],
+      [file('revised.json', '{"aids":[]}'), 'teacher-aids'],
+      [file('Biology_Cell_Structure_L9_QuickCheck.pdf', '%PDF-1.7'), 'supporting-file'],
+    ] as const
+    for (const [input, kind] of checks) expect((await recogniseFile(input)).match?.kind).toBe(kind)
+    expect(
+      (await recogniseFile(file('Biology_Cell_Structure_L9_QuickCheck.pdf', 'Not a PDF'))).match,
+    ).toBeUndefined()
+    expect(
+      (await recogniseFile(file('L1.spec.json', 'throw new Error("never execute this")'))).match,
+    ).toBeUndefined()
+  })
+
+  it('checks Word package contents before accepting a document name', async () => {
+    const zip = new JSZip()
+      .file('[Content_Types].xml', '<Types/>')
+      .file('word/document.xml', '<document/>')
+    const input = {
+      ...file('Biology_Cell_Structure_L9_AnswerKey.docx', ''),
+      bytes: await zip.generateAsync({ type: 'nodebuffer' }),
+    }
+    expect((await recogniseFile(input)).match?.kind).toBe('supporting-file')
+    zip.remove('word/document.xml')
+    input.bytes = await zip.generateAsync({ type: 'nodebuffer' })
+    expect((await recogniseFile(input)).match).toBeUndefined()
+  })
+
+  it('uses a manifest kind, validates the declared shape, and never parses an unknown kind', async () => {
+    const text = JSON.stringify(deck)
+    const zip = new JSZip()
+      .file('default.json', text)
+      .file('deck.json', text)
+      .file('quiz.json', '{broken')
+    zip.file(
+      'LESSONS.json',
+      JSON.stringify({
+        format: 1,
+        release: { id: 'test-release', date: '2026-12-01' },
+        minProgram: '1.08',
+        schemaVersion: '1.0.0',
+        files: {
+          'default.json': { sha256: sha256(text) },
+          'deck.json': { sha256: sha256(text), kind: 'lesson-deck' },
+          'quiz.json': { sha256: sha256('{broken'), kind: 'quiz' },
+        },
+      }),
+    )
+    const { inputs } = await readAresUpload([
+      new File([await zip.generateAsync({ type: 'arraybuffer' })], 'with-manifest.zip'),
+    ])
+    const get = (path: string) => inputs.find((entry) => entry.path === path)!
+    expect((await recogniseFile(get('default.json'))).match).toBeUndefined()
+    expect((await recogniseFile(get('deck.json'))).match?.kind).toBe('lesson-deck')
+    expect(await recogniseFile(get('quiz.json'))).toEqual({ waiting: 'quiz' })
+    expect(get('quiz.json').json).toBeUndefined()
+  })
+
+  it('retains a folder root for hints and reads its manifest using relative paths', async () => {
+    const source = JSON.stringify(deck)
+    const manifest = JSON.stringify({
+      format: 1,
+      release: { id: 'test-folder', date: '2026-12-01' },
+      minProgram: '1.08',
+      schemaVersion: '1.0.0',
+      files: {
+        'SS1.1_Cell_Structure/L9.spec.json': { sha256: sha256(source), kind: 'lesson-deck' },
+      },
+    })
+    const { inputs } = await readAresUpload(
+      [new File([manifest], 'LESSONS.json'), new File([source], 'L9.spec.json')],
+      ['Biology/LESSONS.json', 'Biology/SS1.1_Cell_Structure/L9.spec.json'],
+    )
+    expect(inputs).toHaveLength(2)
+    expect(inputs[1].declared).toBe('lesson-deck')
+    expect(hintsAgree(inputs[1].path, plan, 9)).toBe(true)
+  })
+})
+
+describe('deck title matching', () => {
+  it('matches Mark’s lesson 9 by all 12 titles despite letter case and punctuation', () => {
+    expect(deckLesson(deck, plan)).toBe(9)
+    const changed = {
+      ...deck,
+      unit_map_titles: deck.unit_map_titles.map((title) =>
+        title.toUpperCase().replace(/[.:-]/g, ''),
+      ),
+      lesson_title_short: 'SPECIALISED plant cells!',
+    }
+    expect(deckLesson(changed, plan)).toBe(9)
+    expect(hintsAgree('Biology/SS1.1_Cell_Structure/notes.json', plan, 9)).toBe(true)
+    expect(hintsAgree('Chemistry/SS1.1_Cell_Structure/L9.spec.json', plan, 9)).toBe(false)
+    expect(hintsAgree('Biology/SS1.1_Cell_Structure/L8.spec.json', plan, 9)).toBe(false)
+    expect(hintsAgree('other-folder/notes.json', plan, 9)).toBe(false)
+  })
+
+  it('distinguishes plans sharing a sub-strand ID and signals when the titles are ambiguous or unmatched', () => {
+    const grade11 = {
+      ...plan,
+      id: 2,
+      grade: 11,
+      outputDir: 'v2/Grade11/Biology/SS1.1_Cell_Structure',
+      lessons: plan.lessons.map((lesson, index) =>
+        index === 0 ? { ...lesson, title: 'A different first lesson' } : lesson,
+      ),
+    }
+    expect([plan, grade11].filter((target) => deckLesson(deck, target) !== null)).toEqual([plan])
+    expect(hintsAgree('Grade11/Biology/SS1.1_Cell_Structure/L9.spec.json', grade11, 9)).toBe(true)
+    expect(hintsAgree('Grade11/Biology/SS1.1_Cell_Structure/L9.spec.json', plan, 9)).toBe(false)
+    const both = [plan, { ...grade11, lessons: plan.lessons }]
+    expect(both.filter((target) => deckLesson(deck, target) !== null)).toHaveLength(2)
+    expect(
+      both.filter(
+        (target) => deckLesson({ ...deck, unit_map_titles: ['Unrelated'] }, target) !== null,
+      ),
+    ).toHaveLength(0)
+    expect(
+      deckLesson({ ...deck, unit_map_titles: [...deck.unit_map_titles].reverse() }, plan),
+    ).toBeNull()
+  })
+})
+
+it('requires separate consent for person-saved versions and skips their dependent files', () => {
+  const rows = [
+    { id: '1', status: 'new', file: 'new.json' },
+    { id: '2', status: 'replace', file: 'imported.json' },
+    { id: '3', status: 'replace', individual: true, file: 'saved.json' },
+    { id: '4', status: 'new', requires: ['3'], file: 'aids.json' },
+  ].map((row) => ({ sentence: '', ...row })) as UploadRow[]
+  expect([...selectedRows(rows, { destinations: {}, replaceAll: true, replace: [] })]).toEqual([
+    '1',
+    '2',
+  ])
+  expect([
+    ...selectedRows(rows, { destinations: {}, replaceAll: false, replace: ['3', '2'] }),
+  ]).toEqual(['1', '3', '4'])
+})

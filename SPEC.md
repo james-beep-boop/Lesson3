@@ -708,6 +708,12 @@ record, and shows nothing.
 edit-recovery rules as lesson plans. Drafts keep text on existing rows. For changes to slide
 order, timing, pictures or quiz links, save a new version.
 
+Administrators add ARES decks through **Manage → Lesson plans → Upload ARES files**. The upload
+compares the complete list of lesson titles in the deck with the plan and checks any folder and
+lesson-number hints. See §7 for how to confirm a match or choose a destination. During beta, a
+changed deck replaces its history only after explicit approval. The report counts saved versions
+and drafts that would be deleted.
+
 ### ARES release presentation (Part 1b, approved 2026-10-26)
 
 - A version with `releaseFingerprint` shows its semver and **ARES release 14 Nov 2026** (full calendar
@@ -871,7 +877,7 @@ version remains a later phase, alongside stable row identity and support for str
 
 ## 7. Upload / import
 
-- Accept only the definitive ARES JSON contract (any accepted revision, §3) and create the first version as **1.0.0 Official**.
+- Lesson plans follow the definitive ARES JSON contract (any accepted revision, §3). The first version is **1.0.0 Official**.
 - **Clean contract cutover (2026-07-19):** `schemaVersion: "1.0.0"` is intentionally re-baselined to
   the new mandatory-`resourceLinks` shape because the old Lesson3 corpus was permanently deleted before
   replacement. There is no legacy compatibility mode or backfill: a former 1.0.0 file without
@@ -884,7 +890,12 @@ version remains a later phase, alongside stable row identity and support for str
   "Area of Polygons" is now 2.5, and 2.2 is "Reflection and Congruence"), uploading the new files over the old
   set would attach new topics to unrelated plans. The procedure (operator decision 2026-11-26) is operational,
   not code: a Site Administrator deletes the superseded plans first, so the new files arrive as new plans.
-- **Two entry points, both trusted:** (1) a **dev-only CLI** (`app/scripts/ingest.ts`, `payload run`) accepting `.js` and `.json`; and (2) a **Site-Administrator-only web upload** (`POST /api/lesson-plans/upload`, `.json` exports or `.zip` archives of JSON) — a Lesson3-owned collection endpoint + a self-hiding list-view panel. **Still never teacher-facing.** *(DEVIATION 2026-06-13 from the original "never an HTTP/upload surface" rule — see `docs/DECISIONS.md`. It is now safe because uploads are never executed: `.json` → `JSON.parse`; `.js` stays CLI-only. The web surface parses JSON only; ZIP archives are read in memory and never extracted to disk. Authorization is enforced server-side in the endpoint (`isSiteAdmin`), not just by hiding the button.)*
+- **Upload surfaces.** The dev-only CLI (`app/scripts/ingest.ts`, `payload run`) accepts `.js`
+  and `.json`. **Manage → Lesson plans → Upload ARES files** uses `POST /api/ares-upload`.
+  Site administrators can bulk-upload all supported kinds. Subject-grade administrators can
+  bulk-upload decks, their teacher aids and their pictures in their assigned subject-grades.
+  Teachers cannot bulk-upload. The previous lesson plan, deck and supporting-file upload endpoints
+  remain available to scripts.
 - **Extract `.js`/`.json` data to canonical JSON. Never `require()`/execute an uploaded `.js`** (arbitrary code execution). ARES's `extract_generator_data.py` is the model for safe extraction. The `.js` path (`app/src/ingest/extract.ts` → `extractAresData`) is a static **`acorn` AST parse that evaluates ONLY pure data literals** — strings/numbers/booleans/null/arrays/objects, plus **constant folding of `+` string concatenation** (the ARES `'a\n' + 'b\n'` multi-line-prose pattern; operands are themselves evaluated as literals, so nothing dynamic slips in) — and **rejects** anything executable or dynamic (a call, identifier reference, member access, non-`+` operator, template-with-expression, spread, getter, `__proto__` key). No `require`/`vm`/`eval`/`Function`. The `.json` path (`extractAresJson`) is `JSON.parse` (no execution surface) with matching structural guards (non-object root, recursive `__proto__` rejection, required groups). Both share the same downstream pipeline. Highest-risk surface → security-reviewed (re-review the web upload before exposing it).
 - **Resolve `subjectGrade` by EXACT `(META.subject, META.grade)` match.** Nothing is ever created silently.
 - **Web upload offers to create missing taxonomy (amended 2026-10-21; supersedes "never auto-creates").** When pre-flight finds that files name a Subject or a SubjectGrade that does not exist, the upload writes nothing. It returns every missing item across the whole request (all files in all ZIPs), deduplicated and grouped as *new subject with its grades* or *new grade for an existing subject*, with the files that need each, beside the other per-file rejections. Files that need no new taxonomy also wait, so the Site Administrator makes one decision and gets one result. The Site Administrator ticks the items to create (all ticked by default) and the browser resubmits the same files with that approval list. The server re-runs pre-flight, creates only approved items that the submitted files actually need (an approval for anything else is refused), and writes the new taxonomy and the lesson plans in the same transaction, so a failed write leaves no orphan Subject or SubjectGrade. Files whose taxonomy was not approved are rejected as before; the rest import. The created Subject name and grade are exactly `META.subject` (trimmed) and `META.grade`; the dialog cannot rename them, because `META.subject` labels the printed document — a wrong name is fixed in the file. A new SubjectGrade has no Subject Administrator until one is assigned.
@@ -915,7 +926,8 @@ version remains a later phase, alongside stable row identity and support for str
   decisions run in read-only pre-flight and again inside the write transaction after the sorted
   subject-grade and plan locks, before any release is written. A conflict found under the locks
   rolls back the whole request.
-- **Bound confirmation.** An upload that would replace any existing Official returns 409 with
+- **Bound confirmation on the original lesson-plan endpoint.** An upload to
+  `POST /api/lesson-plans/upload` that would replace any existing Official returns 409 with
   `needsConfirmation`, the `official` preview and `previewToken`, writing nothing. Missing taxonomy
   and Official decisions share one round. Resubmit the same files with `confirmOfficial` equal to
   that token and the taxonomy answers. The hash binds every file's content, release, plan, current
@@ -955,43 +967,67 @@ version remains a later phase, alongside stable row identity and support for str
 - **Resource handling (§3):** validate and store the already-resolved `LESSONS[].resourceLinks` exactly;
   do not run the recommender, infer missing buckets, or silently drop unknown/malformed resource fields.
 - **Bulk import of supporting files (#514).** A Site Administrator can choose a ZIP or folder in
-  **Manage → Lesson plans → Import supporting files**. Both this screen and the operator CLI check
+  **Manage → Lesson plans → Upload ARES files**. Both this screen and the operator CLI check
   the batch before writing. Match the case-sensitive file prefix with `META.filePrefix` in each
   plan's current Official version. `<prefix>_<Kind>.docx|.pdf` attaches to the whole sub-strand.
   `<prefix>_L<n>_<Kind>.docx|.pdf` attaches to an existing lesson number in that version. The kinds
   are `QuickCheck`, `AnswerKey`, `StudentMaterials`, `MaterialsTeacherKey` and `AssessmentMaterials`.
-  A missing or ambiguous match appears in **Unmatched** with a reason. The same SHA-256 hash for
-  the same sub-strand, lesson number and kind appears in **Already here**, including files added
-  individually. After confirmation, import the matched files through the supporting-file
+  A missing or ambiguous match appears as **Check this** with a reason. On the combined screen a
+  Word or PDF file must also pass a content check for that format. The same SHA-256 hash for the
+  same sub-strand, lesson number and kind appears as **Unchanged**, including files added individually. After confirmation, import the matched files through the supporting-file
   collection. The confirmation binds the report and the bytes to import. If either changes, show
   the new report before saving. A batch takes up to 2,000 files and 200 MiB of document data.
   The operator CLI runs from `app/` with the app's database and supporting-file volume mounted at
   its `ARTIFACT_CACHE_DIR`. Run `npx payload run src/ingest/importSupportingFilesCli.ts -- <zip-or-folder>`
   to see the report. Add `--confirm <preview-token>` from that report to save the matches.
 
-### Upload lesson decks
+### Upload ARES files together
 
-In Manage, Site Administrators and Subject-grade Administrators can choose a sub-strand with an
-Official lesson plan, then upload one JSON deck spec or a ZIP for that sub-strand. Name ZIP specs
-like `L1.spec.json`. A single spec can also be assigned a lesson number on the upload form.
-Upload an optional teacher aids file, such as `L1.aids.json`, with the matching spec. In a ZIP,
-place the two files in the same folder. An aids file without a matching spec is refused. If an aid
-names a slide title missing from the spec, the upload succeeds and shows a warning.
+Choose individual files, a folder or a ZIP. Files in nested folders are included. The combined
+check reports every file once before it writes any lessons, decks or supporting files. At phone
+width the screen gives reading guidance. Use a wider screen to upload.
 
-The server checks the spec and aids against their schemas. A spec must include `glance.big_ideas`
-and give `cfu_about` on every slide marked as a check for understanding. It also checks that every
-lesson number exists in the selected plan. For a ZIP, all deck records in the upload are saved in
-one transaction.
+A root `LESSONS.json` can declare `lesson-plan`, `lesson-deck` (also `deck-spec`),
+`teacher-aids`, `deck-art`, or `supporting-file`. A declared kind still has to pass its content
+check. An omitted kind in a manifest entry means `lesson-plan`. A declared kind the program does not
+know waits for a program update without being parsed. Without a declaration, one registered content
+check must pass. The check skips files with no match or more than one kind match. Upload data never
+executes. Archive contents stay in memory and the limits above apply, with up to 2,000 files in the
+mixed batch and up to 10 MiB per deck picture. The 200 MiB expanded budget includes all file kinds.
 
-When the spec and aids match the last import, the upload reports “already here” and keeps the
-saved versions. During beta, a change to the spec or aids requires selecting **Replace changed
-decks**. This replaces the deck and all its versions with a new Official 1.0.0.
+The upload checks lesson plans first. A plan added by the same upload, or a release that will become
+Official, can also supply destinations for its decks and supporting files. A file that needs one of
+these plans is imported only when the plan is imported. An updated plan waiting for a subject-grade
+administrator keeps its current Official version as the destination for other files.
 
-A ZIP can carry PNG, JPEG or WebP pictures named for their `art_id`. Referenced pictures go in
-Supporting files as Deck art for that lesson. Deck art lookup uses the most recent matching picture
-for the lesson. Re-uploading the same picture skips a duplicate file. After an upload commits, older
-pictures for each of its `art_id`s are deleted with their files, so a rolled-back upload keeps them.
+The title list in a deck spec must match the count and order of the plan's lessons. Compare each
+short title with the matching part of the lesson title after normalising case and punctuation.
+The position of the deck's own short title gives its lesson number. If the file path supplies a
+subject, sub-strand folder, grade or lesson number, check it against that match and the plan's
+`META.outputDir`. If the titles and hints disagree, or there is no single title match, show
+**Check this**. The administrator can choose a sub-strand and lesson for that file and check
+the new choice without changing the other files.
 
+Teacher aids go with a matching deck spec in the same folder. The importer looks for matching
+titles first and falls back to the same `L<n>` when needed. An unmatched aids file is skipped.
+If an aid names a slide title missing from the spec, the report shows a warning. A valid PNG,
+JPEG or WebP named for an `art_id` referenced by a deck can be included in the same set.
+Matching picture bytes are unchanged. The report warns about older pictures that a replacement
+deletes after the new copy commits.
+
+The check labels each file **New**, **Unchanged**, **Replaces existing** or gives a reason it
+cannot be imported. Replacement warnings are red and start unticked. New plan versions follow
+the release rules above. A plan's previous Official stays in its history. During beta, a changed
+deck or aids file replaces the deck and all its saved versions with an Official 1.0.0. That line
+lists the number of versions deleted, how many were saved by a person, and any drafts also deleted.
+A line that deletes a person's saved version or draft has its own tick box. All other
+replacements use **Replace all N listed**.
+
+**Import** writes the new files and the approved replacements in one database transaction.
+Unchanged, refused and unresolved files are skipped. The signed confirmation binds the user,
+the files, the destinations, the versions seen during the check and the exact replacement
+choices. The server rechecks the decisions under the existing write locks. Changed files, choices
+or saved versions require the administrator to check the files again.
 
 ---
 

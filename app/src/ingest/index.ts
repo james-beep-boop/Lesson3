@@ -346,6 +346,7 @@ const extractDataFile = (file: string, source: string): Record<string, unknown> 
 
 type Prepared = {
   name: string
+  label?: string
   release?: AresRelease
   setId?: string
   data: IngestBundleData
@@ -361,6 +362,17 @@ type Prepared = {
   fingerprint: string
 }
 
+/** The two plan content gates shared by both upload flows and the CLI. */
+export function validatePlanContent(raw: Record<string, unknown>): IngestBundleData {
+  const data = rawToBundle(raw)
+  const problems = validateGeneratable(data)
+  if (problems.length > 0)
+    throw new IngestError(`not generatable:\n    - ${problems.join('\n    - ')}`)
+  const drift = contractDrift(raw)
+  if (drift.length > 0) throw new IngestError(`contract drift:\n    - ${drift.join('\n    - ')}`)
+  return data
+}
+
 /**
  * One ingest input: a named source plus a thunk that produces its raw bundle. `extract` is
  * a thunk (not an eagerly-parsed object) so a parse failure is caught and AGGREGATED in
@@ -371,6 +383,7 @@ type Prepared = {
  */
 export type IngestItem = {
   name: string
+  label?: string
   release?: AresRelease
   setId?: string
   warnings?: string[]
@@ -496,7 +509,7 @@ async function releasePreview(
 }
 
 /** The decisions changed under the write locks; nothing was written, ask again with these. */
-class ConfirmOfficial extends Error {
+class ConfirmOfficial extends IngestError {
   constructor(readonly official: OfficialPreview[]) {
     super('The Official preview changed before writing.')
   }
@@ -528,6 +541,7 @@ async function prepareItems(
   items: IngestItem[],
   partial: boolean,
   approvals?: TaxonomyKey[],
+  preflightReq: IngestReq = { payload },
 ): Promise<{
   prepared: Prepared[]
   rejected: IngestRejection[]
@@ -535,7 +549,6 @@ async function prepareItems(
   needsConfirmation: boolean
 }> {
   // Phase 1 — pre-flight (read-only).
-  const preflightReq: IngestReq = { payload }
   const prepared: Prepared[] = []
   const rejected: IngestRejection[] = []
   /** Web upload: validated files whose taxonomy is missing, held until classification below. */
@@ -555,23 +568,11 @@ async function prepareItems(
     }
     return hit
   }
-  for (const { name, extract, release, setId, warnings: inputWarnings = [] } of items) {
+  for (const { name, label, extract, release, setId, warnings: inputWarnings = [] } of items) {
     let inputValidated = false
     try {
       const raw = await extract()
-      const data = rawToBundle(raw)
-      const problems = validateGeneratable(data)
-      if (problems.length > 0) {
-        throw new IngestError(`not generatable:\n    - ${problems.join('\n    - ')}`)
-      }
-      // Contract drift is a HARD GATE: ARES adopted ares-contract.schema.json (checked against the
-      // revision the file's own schemaVersion names, ingest/contract.ts), so any divergence
-      // is a regression that must reject this file. Validate the RAW (UPPERCASE)
-      // object, the shape the contract describes. See docs/DECISIONS.md (warn-only → hard gate).
-      const drift = contractDrift(raw)
-      if (drift.length > 0) {
-        throw new IngestError(`contract drift:\n    - ${drift.join('\n    - ')}`)
-      }
+      const data = validatePlanContent(raw)
       inputValidated = true
       const fingerprint = releaseFingerprint(data as unknown as Record<string, unknown>)
       const resolved = await resolveTaxonomyCached(raw)
@@ -585,6 +586,7 @@ async function prepareItems(
         // A new subject-grade has no plans, so there is no re-ingest target to resolve here.
         pending.push({
           name,
+          label,
           release,
           setId,
           data,
@@ -606,6 +608,7 @@ async function prepareItems(
       )
       prepared.push({
         name,
+        label,
         release,
         setId,
         data,
@@ -713,13 +716,13 @@ async function prepareItems(
     const prior = seen.get(key)
     if (prior) {
       const error =
-        `duplicate of "${prior.name}" in this batch — both target sub-strand ` +
+        `duplicate of "${prior.label ?? prior.name}" in this batch — both target sub-strand ` +
         `${JSON.stringify(p.substrandId)} in the same subject-grade. Upload one at a time.`
       rejected.push({ file: p.name, error })
       if (partial && !duplicates.has(prior)) {
         rejected.push({
           file: prior.name,
-          error: `duplicate of "${p.name}" in this batch. Upload one at a time.`,
+          error: `duplicate of "${p.label ?? p.name}" in this batch. Upload one at a time.`,
         })
       }
       duplicates.add(prior)
@@ -764,24 +767,7 @@ export async function ingestUploadItems(
   approvals?: TaxonomyKey[],
   confirmOfficial?: string,
 ): Promise<IngestReport> {
-  const preflight = await prepareItems(payload, items, true, approvals)
-  const { rejected } = preflight
-  // A zip/directory is one set. A refused set never prevents unrelated sets' valid files.
-  const { preview: official, refused } = await releasePreview(payload, preflight.prepared, {
-    payload,
-  })
-  const refusedSets = new Set(refused.map((e) => e.setId))
-  const prepared = preflight.prepared.filter((p) => !refusedSets.has(p.setId))
-  const missing = narrowMissing(preflight.missing, prepared)
-  const base: IngestReport = {
-    bundles: [],
-    skipped: [],
-    created: [],
-    rejected,
-    missing,
-    needsConfirmation: preflight.needsConfirmation && missing.length > 0,
-    setRefused: refused.map(refusalOf),
-  }
+  const { base, prepared, official } = await checkPlanUpload({ payload }, items, approvals)
   const awaitConfirmation = (preview: OfficialPreview[], changed: boolean): IngestReport => ({
     ...base,
     needsConfirmation: true,
@@ -807,21 +793,51 @@ export async function ingestUploadItems(
   }
 }
 
+/** Trusted read-only plan pre-flight, usable on the combined upload's transaction. */
+export async function checkPlanUpload(
+  req: IngestReq,
+  items: IngestItem[],
+  approvals?: TaxonomyKey[],
+) {
+  const { payload } = req
+  const preflight = await prepareItems(payload, items, true, approvals, req)
+  const { rejected } = preflight
+  // A zip/directory is one set. A refused set never prevents unrelated sets' valid files.
+  const { preview: official, refused } = await releasePreview(payload, preflight.prepared, req)
+  const refusedSets = new Set(refused.map((e) => e.setId))
+  const prepared = preflight.prepared.filter((p) => !refusedSets.has(p.setId))
+  const missing = narrowMissing(preflight.missing, prepared)
+  const base: IngestReport = {
+    bundles: [],
+    skipped: [],
+    created: [],
+    rejected,
+    missing,
+    needsConfirmation: preflight.needsConfirmation && missing.length > 0,
+    setRefused: refused.map(refusalOf),
+  }
+  return { base, prepared, official, refused }
+}
+
 /**
  * `upload` set = the release rules (web upload and supported import): release decisions, the
  * token-bound Official confirmation and automatic Official moves. Unset = the dev CLI's atomic
  * import, which never moves an existing plan's Official.
  */
-async function writePrepared(
+export async function writePrepared(
   payload: Payload,
   preparedIn: Prepared[],
   upload?: { confirmOfficial?: string },
+  transaction?: IngestReq,
 ): Promise<
   Pick<IngestReport, 'bundles' | 'skipped' | 'created' | 'alreadyHere' | 'olderNotImported'>
 > {
   // Phase 2 — write all bundles in one transaction.
-  const req: IngestReq = { payload }
-  await initTransaction(req)
+  // Ingest writes system-owned fields, so share the transaction without the authenticated user.
+  const req: IngestReq = transaction
+    ? { payload, transactionID: transaction.transactionID }
+    : { payload }
+  if (!transaction) await initTransaction(req)
   try {
     // Approved new taxonomy first, so a failed write below leaves no orphan Subject/SubjectGrade.
     // Its advisory lock precedes the row locks below (LOCK ORDER, `lib/txDb.ts`).
@@ -1045,10 +1061,10 @@ async function writePrepared(
         warnings,
       })
     }
-    await commitTransaction(req)
+    if (!transaction) await commitTransaction(req)
     return { bundles: results, skipped, created, alreadyHere, olderNotImported }
   } catch (e) {
-    await killTransaction(req)
+    if (!transaction) await killTransaction(req)
     throw e
   }
 }

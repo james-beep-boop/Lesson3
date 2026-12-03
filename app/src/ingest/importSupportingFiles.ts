@@ -90,7 +90,7 @@ function storageDirectory(payload: Payload) {
 // Compare against the actual stored bytes, including files uploaded one at a time.
 async function storedHashes(matches: Pending[], req: IngestReq) {
   const hashes = new Set<string>()
-  if (!matches.length) return hashes
+  if (!matches.some(({ attachment }) => attachment.lessonPlan > 0)) return hashes
   const keys = new Set(
     matches.map(({ attachment: { lessonPlan, lessonNumber, kind }, input }) =>
       attachmentKey(lessonPlan, lessonNumber, kind, input.bytes.length),
@@ -99,7 +99,11 @@ async function storedHashes(matches: Pending[], req: IngestReq) {
   const { docs } = await req.payload.find({
     collection: 'supporting-files',
     where: {
-      lessonPlan: { in: [...new Set(matches.map(({ attachment }) => attachment.lessonPlan))] },
+      lessonPlan: {
+        in: [
+          ...new Set(matches.map(({ attachment }) => attachment.lessonPlan).filter((id) => id > 0)),
+        ],
+      },
       filesize: { in: [...new Set(matches.map(({ input }) => input.bytes.length))] },
     },
     select: { filename: true, filesize: true, lessonPlan: true, lessonNumber: true, kind: true },
@@ -126,14 +130,18 @@ async function storedHashes(matches: Pending[], req: IngestReq) {
   return hashes
 }
 
-async function planImport(inputs: SupportingFileInput[], req: IngestReq) {
+export async function checkSupportingFiles(
+  inputs: SupportingFileInput[],
+  req: IngestReq,
+  uploadTargets?: ReadonlyMap<string, SupportingFileTarget[]>,
+) {
   const prefixes = new Set<string>()
   for (const input of inputs) {
     if ('reason' in input) continue
     prefixes.add(input.name.prefix)
     if (input.name.literalPrefix) prefixes.add(input.name.literalPrefix)
   }
-  const targets = await targetsFor([...prefixes], req)
+  const targets = uploadTargets ?? (await targetsFor([...prefixes], req))
   const candidates = inputs.map((input): Pending | ReportRow => {
     if ('reason' in input) return { ...input, status: 'unmatched' }
     const match = matchSupportingFileName(input.name, targets)
@@ -175,10 +183,9 @@ export async function importSupportingFiles(
   confirmation?: string,
 ): Promise<SupportingFileReport> {
   const req: IngestReq = { payload }
-  const preview = await planImport(inputs, req)
+  const preview = await checkSupportingFiles(inputs, req)
   if (confirmation !== preview.report.previewToken || !preview.pending.length) return preview.report
 
-  const directory = storageDirectory(payload)
   const written: string[] = []
   let report: SupportingFileReport
   await initTransaction(req)
@@ -189,41 +196,67 @@ export async function importSupportingFiles(
       'lesson_plans',
       preview.pending.map(({ attachment }) => attachment.lessonPlan),
     )
-    const current = await planImport(inputs, req)
+    const current = await checkSupportingFiles(inputs, req)
     report = current.report
     if (confirmation === report.previewToken) {
-      for (const {
-        attachment: { lessonPlan, lessonNumber, kind },
-        input,
-      } of current.pending) {
-        const doc = await payload.create({
-          collection: 'supporting-files',
-          data: { lessonPlan, lessonNumber, kind, title: input.name.name.slice(0, 200) },
-          file: {
-            name: input.name.name,
-            mimetype: input.name.mimeType,
-            data: input.bytes,
-            size: input.bytes.length,
-          },
-          depth: 0,
-          context: { importingSupportingFiles: true },
-          overrideAccess: true,
-          req,
-        })
-        if (doc.filename) written.push(doc.filename)
+      for (const { attachment, input } of current.pending) {
+        await writeSupportingFile(req, attachment, input, written)
       }
       report.imported = written.length
     }
   } catch (error) {
     await killTransaction(req)
-    // Payload writes bytes before inserting the row. Rolling back the database leaves those bytes.
-    for (const filename of written) {
-      await rm(join(directory, filename), { force: true }).catch((err: unknown) => {
-        payload.logger.error({ err, filename }, 'Could not remove a rolled-back supporting file')
-      })
-    }
+    await removeRolledBackFiles(payload, written)
     throw error
   }
   await commitTransaction(req)
   return report
+}
+
+export async function writeSupportingFile(
+  req: IngestReq,
+  { lessonPlan, lessonNumber, kind }: Attachment,
+  input: Pending['input'],
+  written: string[],
+) {
+  await writeImportAttachment(
+    req,
+    { lessonPlan, lessonNumber, kind, title: input.name.name.slice(0, 200) },
+    {
+      name: input.name.name,
+      mimetype: input.name.mimeType,
+      data: input.bytes,
+      size: input.bytes.length,
+    },
+    written,
+  )
+}
+
+export async function writeImportAttachment(
+  req: IngestReq,
+  data: Pick<SupportingFile, 'lessonPlan' | 'lessonNumber' | 'kind' | 'title'>,
+  file: { name: string; mimetype: string; data: Buffer; size: number },
+  written: string[],
+) {
+  const doc = await req.payload.create({
+    collection: 'supporting-files',
+    data,
+    file: { ...file },
+    depth: 0,
+    context: { importingSupportingFiles: true },
+    overrideAccess: true,
+    req,
+  })
+  if (doc.filename) written.push(doc.filename)
+}
+
+export async function removeRolledBackFiles(payload: Payload, written: string[]) {
+  if (!written.length) return
+  const directory = storageDirectory(payload)
+  // Payload writes the bytes before inserting the row.
+  for (const filename of written) {
+    await rm(join(directory, filename), { force: true }).catch((err: unknown) => {
+      payload.logger.error({ err, filename }, 'Could not remove a rolled-back supporting file')
+    })
+  }
 }

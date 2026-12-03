@@ -175,17 +175,10 @@ afterAll(async () => {
   await fx?.teardown()
 })
 
-it('lists only the sub-strands the administrator can import decks for', async () => {
-  for (const role of ['subjectAdmin', 'siteAdmin'] as const) {
-    const response = await fetch(`${base}/decks/import`, {
-      headers: { Cookie: `payload-token=${tokens[role]}` },
-      redirect: 'manual',
-    })
-    expect(response.status).toBe(200)
-    const html = await response.text()
-    expect(html).toContain(`<option value="${fx.plan.id}"`)
-    expect(html.includes(`<option value="${otherPlan}"`)).toBe(role === 'siteAdmin')
-  }
+it('redirects the former deck upload page to the combined upload', async () => {
+  const response = await fetch(`${base}/decks/import`, { redirect: 'manual' })
+  expect(response.status).toBe(307)
+  expect(response.headers.get('location')).toBe('/ares-upload')
 })
 
 it('requires an administrator of the selected sub-strand to import decks', async () => {

@@ -1,0 +1,34 @@
+import { lessonDecks } from './decks'
+import { inspectJson } from './inputs'
+import { lessonPlans } from './plans'
+import { supportingFiles } from './supporting'
+import type { UploadInput, UploadKind } from './types'
+
+// Plans provide destinations for the kinds checked after them.
+export const uploadKinds: UploadKind[] = [lessonPlans, lessonDecks, supportingFiles]
+
+const recognisers = uploadKinds.flatMap((entry) =>
+  Object.entries(entry.checks).map(([kind, check]) => ({ entry, kind, check })),
+)
+
+// A declared alias uses the same checker as its kind. Detection tries that checker only once.
+const contentChecks = [
+  ...new Map([...recognisers].reverse().map((entry) => [entry.check, entry])).values(),
+]
+
+export async function recogniseFile(file: UploadInput) {
+  const { declared } = file
+  const checks =
+    declared === undefined ? contentChecks : recognisers.filter(({ kind }) => kind === declared)
+  if (!checks.length) return { waiting: declared }
+  inspectJson(file)
+  const matches = []
+  let reason: string | undefined
+  for (const { entry, kind, check } of checks) {
+    const error = await check(file)
+    if (error === null) matches.push({ entry, kind })
+    else if (declared) reason = error
+  }
+  if (matches.length > 1) return { ambiguous: true }
+  return matches[0] ? { match: matches[0] } : { reason }
+}

@@ -116,7 +116,16 @@ async function readLooseSpecs(files: File[], lessonNumber: number | undefined, w
 }
 
 const imageTypes = { png: 'image/png', jpeg: 'image/jpeg', webp: 'image/webp' } as const
-type DeckArtFile = { data: Buffer; mimetype: string; name: string; size: number }
+export type DeckArtFile = { data: Buffer; mimetype: string; name: string; size: number }
+
+export async function readImportPicture(artId: string, data: Buffer): Promise<DeckArtFile | null> {
+  const metadata = await sharp(data)
+    .metadata()
+    .catch(() => null)
+  const format = metadata?.format as keyof typeof imageTypes | undefined
+  if (!format || !Object.hasOwn(imageTypes, format)) return null
+  return { data, mimetype: imageTypes[format], name: `${artId}.${format}`, size: data.length }
+}
 
 export async function readDeckUpload(
   files: File[],
@@ -173,19 +182,9 @@ export async function readDeckUpload(
     }
     if (art.has(artId)) throw new IngestError(`The ZIP has more than one picture named ${artId}.`)
     const data = await readBoundedZipEntry(entry, budget, 10 * 1024 * 1024, 'picture')
-    const metadata = await sharp(data)
-      .metadata()
-      .catch(() => null)
-    const format = metadata?.format as keyof typeof imageTypes | undefined
-    if (!format || !Object.hasOwn(imageTypes, format)) {
-      throw new IngestError(`${fileName}: choose a PNG, JPEG, or WebP picture.`)
-    }
-    art.set(artId, {
-      data,
-      mimetype: imageTypes[format],
-      name: `${artId}.${format}`,
-      size: data.length,
-    })
+    const picture = await readImportPicture(artId, data)
+    if (!picture) throw new IngestError(`${fileName}: choose a PNG, JPEG, or WebP picture.`)
+    art.set(artId, picture)
   }
 
   return { specs, art, warnings }
