@@ -590,11 +590,12 @@ describe('Export endpoint (SPEC §9) — read-gated, no Official/published gate'
 
   it('promotes waiting preparation, reports active background work, and keeps job writes private', async () => {
     const cold = await makeColdVersion('export-priority', '8.5.0')
-    // Hold both jobs outside the live runner's claim window so the test controls their states.
-    const seed = (kind: 'pdf' | 'docx') =>
+    const queuedBackground = await makeColdVersion('export-priority-background', '8.5.1')
+    // Hold the jobs outside the live runner's claim window so the test controls their states.
+    const seed = (versionId: number, kind: 'pdf' | 'docx') =>
       fx.payload.jobs.queue({
         task: 'generateVersionArtifact',
-        input: { versionId: cold.id, kind },
+        input: { versionId, kind },
         waitUntil: new Date(Date.now() + 300_000),
       })
     const readJob = (id: number) =>
@@ -618,8 +619,9 @@ describe('Export endpoint (SPEC §9) — read-gated, no Official/published gate'
       return res.json()
     }
 
-    const waiting = await seed('docx')
-    const active = await seed('pdf')
+    const waiting = await seed(cold.id, 'docx')
+    const active = await seed(cold.id, 'pdf')
+    const successor = await seed(queuedBackground.id, 'docx')
     try {
       await setProcessing(active.id)
       const pdf = await prepare('pdf')
@@ -639,7 +641,7 @@ describe('Export endpoint (SPEC §9) — read-gated, no Official/published gate'
       expect(await readJob(waiting.id)).toMatchObject({ queue: 'interactive', processing: false })
       expect(await poll(docx.statusUrl)).toEqual({ state: 'preparing', backlog: true })
 
-      // The active default job can finish between status polls. Its still-queued successor keeps
+      // The active default job can finish between status polls. A queued default successor keeps
       // the backlog signal stable until the interactive request can be claimed.
       await clearProcessing(active.id)
       expect(await poll(docx.statusUrl)).toEqual({ state: 'preparing', backlog: true })
@@ -649,9 +651,10 @@ describe('Export endpoint (SPEC §9) — read-gated, no Official/published gate'
     } finally {
       await fx.payload.delete({
         collection: 'payload-jobs',
-        where: { id: { in: [waiting.id, active.id] } },
+        where: { id: { in: [waiting.id, active.id, successor.id] } },
       })
       await fx.payload.delete({ collection: 'lesson-bundle-versions', id: cold.id })
+      await fx.payload.delete({ collection: 'lesson-bundle-versions', id: queuedBackground.id })
     }
   })
 
