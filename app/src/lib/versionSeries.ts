@@ -13,7 +13,7 @@ export const deckSeries = {
   versions: 'deck-versions',
   parentKey: 'deck',
   table: 'decks',
-  label: 'deck',
+  label: 'presentation',
   semverIndex: 'deck_semver_idx',
 } as const
 

@@ -121,13 +121,15 @@ test('only the slides for the retitled lesson warn that the plan has changed', a
   await page.getByRole('button', { name: /Share/ }).click()
 
   for (const lessonNumber of [1, 2, 3]) {
-    await expect(page.getByText(`Slides · Lesson ${lessonNumber}`, { exact: true })).toBeVisible()
+    await expect(
+      page.getByText(`Presentation · Lesson ${lessonNumber}`, { exact: true }),
+    ).toBeVisible()
   }
-  const notices = page.getByText('These slides were made for')
+  const notices = page.getByText('This presentation was made for')
   await expect(notices).toHaveCount(1)
   await expect(notices).toHaveText(
-    `These slides were made for “${lessonTitle('Two')}”. The lesson plan has changed since.`,
+    `This presentation was made for “${lessonTitle('Two')}”. The lesson plan has changed since.`,
   )
-  const lessonTwo = page.getByRole('listitem').filter({ hasText: 'Slides · Lesson 2' })
-  await expect(lessonTwo).toContainText('These slides were made for')
+  const lessonTwo = page.getByRole('listitem').filter({ hasText: 'Presentation · Lesson 2' })
+  await expect(lessonTwo).toContainText('This presentation was made for')
 })

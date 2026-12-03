@@ -5,15 +5,18 @@ import sharp from 'sharp'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 
 import { deckArtIds } from '../../src/decks/spec'
-import { readDeckAids, readDeckSpec } from '../../src/decks/storage'
+import { readDeckAids, readDeckSpec, storeDeckSpec } from '../../src/decks/storage'
 import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import manifest from '../../src/decks/vendor/fixtures/L1.manifest.json'
 import rawPilotSpec from '../../src/decks/vendor/fixtures/L1.spec.json'
 import lessonNineSpec from '../../src/decks/vendor/fixtures/L9.spec.json'
+import { createLocalReq } from 'payload'
+import { listOwnCaptures } from '../../src/lib/editRecovery/kernel'
 import { rawToBundle } from '../../src/ingest/toBundle'
 import type { Deck, DeckVersion, SupportingFile } from '../../src/payload-types'
 import {
   createVersionFixture,
+  minimalBundleContent,
   MARK,
   setupRoleFixture,
   type RoleFixture,
@@ -280,7 +283,9 @@ it('names any aids file missing its matching spec', async () => {
       await upload('subjectAdmin', files),
       400,
     )
-    expect(result.errors[0]?.message).toBe(`${name}: upload this file with its matching deck spec.`)
+    expect(result.errors[0]?.message).toBe(
+      `${name}: upload this file with its matching presentation file.`,
+    )
   }
 })
 
@@ -313,7 +318,7 @@ it('imports a spec on its own or with a separate aids file and reports unmatched
   const added = await body<ImportResult>(await upload('siteAdmin', files, otherPlan, true))
   expect(added.decks[0]?.status).toBe('replaced')
   expect(added.warnings).toEqual([
-    'L1.aids.json: aids[0].slide: "Unmatched slide" is not a slide title in the deck spec',
+    'L1.aids.json: aids[0].slide: "Unmatched slide" is not a slide title in the presentation file',
   ])
   expect(await importedAids(added)).toEqual(mismatch)
 
@@ -559,6 +564,109 @@ it('imports the pilot with art and replaces changed decks', async () => {
     await wire(`deck-versions?where[deck][equals]=${newId}&depth=0`, 'teacher'),
   )
   expect(history.totalDocs).toBe(1)
+}, 60_000)
+
+it('allows only a Site administrator to delete a presentation with its versions and drafts', async () => {
+  const bundle = minimalBundleContent()
+  const substrandId = '99.93'
+  const plan = await fx.payload.create({
+    collection: 'lesson-plans',
+    data: { title: `${MARK}Presentation delete plan`, subjectGrade: fx.subjectGrade.id },
+  })
+  const planVersion = await fx.payload.create({
+    collection: 'lesson-bundle-versions',
+    data: {
+      ...bundle,
+      meta: { ...bundle.meta, substrand_id: substrandId },
+      lessonPlan: plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.0',
+      title: plan.title,
+    } as never,
+  })
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: plan.id,
+    data: { officialVersion: planVersion.id },
+  })
+  const presentation = await fx.payload.create({
+    collection: 'decks',
+    data: {
+      lessonPlan: plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      lessonNumber: 1,
+      substrandId,
+      title: `${MARK}Presentation to delete`,
+      importFingerprint: 'delete-test',
+    },
+  })
+  const { id: officialId } = await fx.payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: presentation.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.0',
+      spec: storeDeckSpec(spec) as DeckVersion['spec'],
+    },
+  })
+  await fx.payload.update({
+    collection: 'decks',
+    id: presentation.id,
+    data: { officialVersion: officialId },
+  })
+  const document = await version(officialId, 'editor')
+  document.spec!.lesson_oneliner = 'A saved change'
+  const saved = await body<{ id: number }>(await save(officialId, 'editor', document))
+  const recovery = `deck-versions/${saved.id}/recovery`
+  const started = await body<{ token: Token }>(
+    await wire(recovery + '/start', 'editor', { method: 'POST' }),
+  )
+  const draft = await version(saved.id, 'editor')
+  draft.spec!.lesson_oneliner = 'A private draft'
+  await body(
+    await wire(recovery, 'editor', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        generation: started.token.generation,
+        expectedRevision: started.token.revision,
+        document: draft,
+      }),
+    }),
+  )
+  const req = await createLocalReq({}, fx.payload)
+  const ownDrafts = () => listOwnCaptures(req, { userId: fx.users.editor.id })
+  const isDraft = ({
+    collection,
+    sourceVersionId,
+  }: Awaited<ReturnType<typeof ownDrafts>>[number]) =>
+    collection === 'deck-versions' && sourceVersionId === saved.id
+  expect((await ownDrafts()).some(isDraft)).toBe(true)
+
+  const path = `decks/${presentation.id}`
+  const remove = { method: 'DELETE' }
+  expect((await wire(path, undefined, remove)).status).toBe(401)
+  for (const role of ['teacher', 'editor', 'subjectAdmin'] as const) {
+    expect((await wire(path, role, remove)).status).toBe(403)
+  }
+  expect((await wire(`decks/${missing}`, 'siteAdmin', remove)).status).toBe(404)
+  const otherRecords = async () => ({
+    plans: await fx.payload.count({ collection: 'lesson-plans' }),
+    planVersions: await fx.payload.count({ collection: 'lesson-bundle-versions' }),
+    presentations: await fx.payload.count({
+      collection: 'decks',
+      where: { id: { not_equals: presentation.id } },
+    }),
+    files: await fx.payload.count({ collection: 'supporting-files' }),
+  })
+  const before = await otherRecords()
+  await body(await wire(path, 'siteAdmin', remove))
+  expect((await wire(path, 'siteAdmin')).status).toBe(404)
+  for (const id of [officialId, saved.id]) {
+    expect((await wire(`deck-versions/${id}`, 'siteAdmin')).status).toBe(404)
+  }
+  expect((await ownDrafts()).some(isDraft)).toBe(false)
+  expect(await otherRecords()).toEqual(before)
 }, 60_000)
 
 it('downloads all 21 pilot slides and teacher aids and caches repeated requests', async () => {

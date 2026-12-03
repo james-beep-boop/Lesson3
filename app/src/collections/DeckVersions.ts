@@ -30,6 +30,7 @@ const fixed = { create: systemOnly, update: systemOnly }
 
 export const DeckVersions: CollectionConfig = {
   slug: deckSeries.versions,
+  labels: { singular: 'Presentation version', plural: 'Presentation versions' },
   lockDocuments: false,
   disableDuplicate: true,
   indexes: [{ fields: [deckSeries.parentKey, 'semver'], unique: true }],
@@ -84,6 +85,7 @@ export const DeckVersions: CollectionConfig = {
   fields: [
     {
       name: deckSeries.parentKey,
+      label: 'Presentation',
       type: 'relationship',
       relationTo: deckSeries.parent,
       required: true,
@@ -108,7 +110,7 @@ export const DeckVersions: CollectionConfig = {
     },
     versionAuthorField,
     versionNumberField,
-    { name: 'spec', type: 'group', label: 'Deck', fields: deckSpecFields },
+    { name: 'spec', type: 'group', label: 'Presentation', fields: deckSpecFields },
     ...deckAidsFields,
     // Written by `recordPlanLessonTitle` (decks/planLessonTitle.ts) on create. Null for a deck made
     // before this field existed.

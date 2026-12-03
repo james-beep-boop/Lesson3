@@ -22,6 +22,7 @@ const fixed = { create: systemOnly, update: systemOnly }
 
 export const Decks: CollectionConfig = {
   slug: deckSeries.parent,
+  labels: { singular: 'Presentation', plural: 'Presentations' },
   lockDocuments: false,
   disableDuplicate: true,
   indexes: [{ fields: ['subjectGrade', 'substrandId', 'lessonNumber'], unique: true }],
@@ -38,7 +39,14 @@ export const Decks: CollectionConfig = {
     delete: lessonPlanDelete,
   },
   hooks: {
-    beforeOperation: [refreshMutationAuthority],
+    beforeOperation: [
+      ({ args, operation, overrideAccess, req }) => {
+        if (operation === 'delete' && !overrideAccess && !req.user)
+          throw new APIError('Sign in to delete a presentation.', 401)
+        return args
+      },
+      refreshMutationAuthority,
+    ],
     // ⚑ This check runs FIRST and rejects any changed lesson plan, subject-grade, sub-strand or lesson
     // number outright. That is what makes the subject-grade disjunct in `guardOfficialPointer` below a
     // backstop rather than the thing catching a move: the same argument as plans'
@@ -51,7 +59,7 @@ export const Decks: CollectionConfig = {
           if (!(field in data)) continue
           const normalize = field === 'lessonPlan' || field === 'subjectGrade' ? relId : String
           if (normalize(data[field]) !== normalize(originalDoc[field])) {
-            throw new APIError('A deck stays with the lesson it was uploaded for.', 400)
+            throw new APIError('A presentation stays with the lesson it was uploaded for.', 400)
           }
         }
         return data

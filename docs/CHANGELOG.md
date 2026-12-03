@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- Manage has one **Upload ARES files** row, separate saved versions and drafts for **Lesson plans**
+  and **Presentations**, and an **Other files** section for stored documents. Site administrators
+  can delete a presentation with all its versions and drafts. Approving a replacement in the
+  combined upload now requires your current password.
+
 - **Upload ARES files** checks lesson plans, decks, teacher aids, pictures and supporting files
   together from a ZIP, a folder or individual files. Decks match by lesson titles. The report
   shows each destination and warns before replacing anything, with separate approval for decks

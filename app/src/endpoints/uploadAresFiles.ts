@@ -11,7 +11,7 @@ import {
 import { canImportDecks, isSiteAdmin, isSubjectAdminFor } from '../access'
 import { removeReplacedDeckArt } from '../decks/art'
 import { checkAresUpload } from '../ingest/aresUpload/check'
-import { selectedRows } from '../ingest/aresUpload/selection'
+import { includesReplacement, selectedRows } from '../ingest/aresUpload/selection'
 import { readAresUpload } from '../ingest/aresUpload/inputs'
 import {
   aresDirectTooLarge,
@@ -34,6 +34,7 @@ import { MAX_SUBJECT_NAME_LENGTH, taxonomyKey } from '../ingest/taxonomy'
 import { canonicalJson } from '../lib/canonicalJson'
 import { enforceUserRateLimit } from '../lib/rateLimit'
 import { lockRows, takeAdvisoryLock } from '../lib/txDb'
+import { reauthenticate } from './reauthenticate'
 import { assertDeclaredBodyWithin, refreshCaller } from './respond'
 
 const stale = 'Check the files again. The files, choices or saved versions may have changed.'
@@ -219,6 +220,19 @@ export const uploadAresFilesEndpoint: Endpoint = {
       throw new APIError(stale, 409)
     const selected = selectedRows(report.rows, choices)
     if (!selected.size) return Response.json({ ...report, imported: [] })
+
+    if (includesReplacement(report.rows, selected)) {
+      const password = form.get('password')
+      if (
+        typeof password !== 'string' ||
+        !password.trim() ||
+        Buffer.byteLength(password) > 16 * 1024
+      )
+        throw new APIError('Enter your current password to replace files.', 400)
+      // The password is checked on the import request for these signed choices only. The select
+      // token never carries password approval, and the same check must still pass under lock.
+      await reauthenticate(req, password)
+    }
 
     const tx: UploadTransaction = {
       req,

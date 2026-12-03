@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+import { sql } from '@payloadcms/db-postgres'
 import JSZip from 'jszip'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 
@@ -7,8 +9,10 @@ import specFixture from '../../src/decks/vendor/fixtures/L9.spec.json'
 import { readDeckAids } from '../../src/decks/storage'
 import { ARES_PART_BYTES, MAX_ARES_ZIP_BYTES } from '../../src/ingest/aresUpload/limits'
 import type { UploadChoices, UploadReport } from '../../src/ingest/aresUpload/types'
+import { positiveIntEnv } from '../../src/lib/env'
 import { relId } from '../../src/lib/relId'
 import { stripIds } from '../../src/lib/stripIds'
+import { clearRateLimitBuckets, drizzleOf } from '../helpers/db'
 import { MARK, setupRoleFixture, type RoleFixture, type RoleKey } from '../helpers/fixtures'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
@@ -52,6 +56,8 @@ function send(
   choices = noChoices,
   checkToken?: string,
   confirmToken?: string,
+  password?: string,
+  client?: string,
 ) {
   const body = new FormData()
   body.set('action', action)
@@ -59,13 +65,17 @@ function send(
   body.set('choices', JSON.stringify(choices))
   if (checkToken) body.set('checkToken', checkToken)
   if (confirmToken) body.set('confirmToken', confirmToken)
-  return post(body, role)
+  if (password !== undefined) body.set('password', password)
+  return post(body, role, client)
 }
 
-function post(body: FormData, role?: RoleKey) {
+function post(body: FormData, role?: RoleKey, client?: string) {
   return fetch(`${base}/api/ares-upload`, {
     method: 'POST',
-    headers: role ? { Authorization: `JWT ${tokens[role]}` } : {},
+    headers: {
+      ...(role ? { Authorization: `JWT ${tokens[role]}` } : {}),
+      ...(client ? { 'x-forwarded-for': client } : {}),
+    },
     body,
   })
 }
@@ -375,7 +385,76 @@ it('keeps saved versions with bulk approval and needs fresh separate approval if
     (await send('import', [changed], 'subjectAdmin', approved, report.checkToken, confirmation))
       .status,
   ).toBe(409)
-  expect((await importChecked([changed], 'subjectAdmin', approved)).imported).toEqual(['1'])
+  const fresh = await body<UploadReport>(await send('check', [changed], 'subjectAdmin', approved))
+  const confirmed = await confirm(fresh, 'subjectAdmin', approved)
+  const replace = (password?: string, client?: string) =>
+    send(
+      'import',
+      [changed],
+      'subjectAdmin',
+      approved,
+      fresh.checkToken,
+      confirmed,
+      password,
+      client,
+    )
+
+  expect((await replace()).status).toBe(400)
+  expect((await replace('wrong password')).status).toBe(401)
+  expect((await storedDeckVersion(original.id)).id).toBe(original.id)
+
+  const client = '198.18.0.125'
+  const clientKey = createHash('sha256').update(client).digest('hex')
+  const email = fx.users.subjectAdmin.email
+  const targetKey = createHash('sha256').update(email.toLowerCase()).digest('hex')
+  const bucket = `login:${clientKey}:${targetKey}`
+  const windowMs = positiveIntEnv('RATE_LIMIT_LOGIN_WINDOW_MS', 3_600_000)
+  const windowStart = Math.floor(Date.now() / windowMs) * windowMs
+  const count = positiveIntEnv('RATE_LIMIT_LOGIN_MAX', 20) - 1
+  try {
+    // Leave one sign-in attempt for this account and client. A wrong upload password spends it.
+    await drizzleOf(fx.payload).execute(sql`
+      INSERT INTO rate_limit_counters (bucket_key, window_start, count)
+      VALUES (${bucket}, ${windowStart}, ${count})
+      ON CONFLICT (bucket_key) DO UPDATE SET window_start=EXCLUDED.window_start, count=EXCLUDED.count
+    `)
+    expect((await replace('wrong password', client)).status).toBe(401)
+    expect((await replace(fx.password, client)).status).toBe(429)
+    const signIn = await fetch(`${base}/api/users/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': client },
+      body: JSON.stringify({ email, password: fx.password }),
+    })
+    expect(signIn.status).toBe(429)
+  } finally {
+    await clearRateLimitBuckets(fx.payload, bucket)
+    await clearRateLimitBuckets(fx.payload, `loginClient:${clientKey}`)
+  }
+
+  expect((await body<UploadReport>(await replace(fx.password))).imported).toEqual(['1'])
+
+  const next = makeFile('notes.json', {
+    ...specFixture,
+    unit_map_titles: ['Manually placed'],
+    lesson_oneliner: 'A second revision.',
+  })
+  const nextReport = await body<UploadReport>(await send('check', [next], 'subjectAdmin', bulk))
+  expect(nextReport.rows[0]?.status).toBe('replace')
+  expect(
+    (await send('import', [next], 'subjectAdmin', bulk, nextReport.checkToken, confirmed)).status,
+  ).toBe(409)
+  expect(
+    (
+      await send(
+        'import',
+        [next],
+        'subjectAdmin',
+        bulk,
+        nextReport.checkToken,
+        await confirm(nextReport, 'subjectAdmin', bulk),
+      )
+    ).status,
+  ).toBe(400)
   expect(
     (await fx.payload.count({ collection: 'deck-versions', where: { deck: { equals: deck.id } } }))
       .totalDocs,

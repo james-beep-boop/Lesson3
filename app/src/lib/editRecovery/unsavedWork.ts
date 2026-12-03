@@ -113,7 +113,7 @@ export async function listUnsavedWork(req: PayloadRequest, user: User): Promise<
         versionId: v.id,
         ...(isDeck ? { collection: c.collection } : {}),
         label: deck
-          ? `Slides · ${deck.spec?.lesson_title_short || 'Lesson deck'}`
+          ? deck.spec?.lesson_title_short || 'Presentation'
           : lessonDisplayName(plan?.meta?.substrand_name, plan?.title),
         semver: v.semver ?? '',
         subjectGradeId: relId(v.subjectGrade),

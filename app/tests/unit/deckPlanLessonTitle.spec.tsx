@@ -89,10 +89,10 @@ describe('DocStrip slides line', () => {
       />,
     )
     expect(html).toContain(
-      'These slides were made for “Tissue”. The lesson plan has changed since.',
+      'This presentation was made for “Tissue”. The lesson plan has changed since.',
     )
-    expect(html.split('These slides were made for').length - 1).toBe(1)
-    expect(html).toContain('Slides · Lesson 1')
+    expect(html.split('This presentation was made for').length - 1).toBe(1)
+    expect(html).toContain('Presentation · Lesson 1')
     expect(html).toContain('Teacher aids (.zip)')
     expect(html.split('Teacher aids (.zip)').length - 1).toBe(1)
     expect(html).toContain('planVersion=7&amp;deckVersion=202&amp;as=aids')

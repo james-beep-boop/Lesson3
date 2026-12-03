@@ -30,21 +30,21 @@ export const downloadDeckEndpoint: Endpoint = {
   method: 'get',
   handler: async (req) => {
     const { payload, user } = req
-    if (!user) throw new APIError('Sign in to download slides.', 401)
+    if (!user) throw new APIError('Sign in to download presentations.', 401)
     const id = relId(req.routeParams?.id)
-    if (!id) throw new APIError('Slides not found.', 404)
+    if (!id) throw new APIError('Presentation not found.', 404)
     const kind = req.query?.as ?? 'pptx'
     const requestedVersion = relId(req.query?.planVersion)
     const requestedDeckVersion = relId(req.query?.deckVersion)
     if (kind !== 'pptx' && kind !== 'pdf' && kind !== 'aids') {
-      throw new APIError('Choose PowerPoint slides, PDF slides or teacher aids.', 400)
+      throw new APIError('Choose PowerPoint, PDF or teacher aids.', 400)
     }
     if (req.query?.planVersion !== undefined && !requestedVersion) {
       throw new APIError('Choose a lesson plan version.', 400)
     }
 
     if (req.query?.deckVersion !== undefined && !requestedDeckVersion) {
-      throw new APIError('Choose a deck version.', 400)
+      throw new APIError('Choose a presentation version.', 400)
     }
 
     const deck = await payload.findByID({
@@ -57,7 +57,7 @@ export const downloadDeckEndpoint: Endpoint = {
     })
     const deckVersionId = requestedDeckVersion ?? relId(deck?.officialVersion)
     const planId = relId(deck?.lessonPlan)
-    if (!deck || !deckVersionId || !planId) throw new APIError('Slides not found.', 404)
+    if (!deck || !deckVersionId || !planId) throw new APIError('Presentation not found.', 404)
 
     const plan = await findReadablePlan(payload, { id: planId, req, user })
     const planVersionId = requestedVersion ?? relId(plan?.officialVersion)
@@ -75,7 +75,7 @@ export const downloadDeckEndpoint: Endpoint = {
       findReadableVersion(payload, { id: planVersionId, req, user }),
     ])
     if (!version || relId(version.deck) !== deck.id) {
-      throw new APIError('Slides not found.', 404)
+      throw new APIError('Presentation not found.', 404)
     }
     if (
       !planVersion ||
@@ -106,7 +106,7 @@ export const downloadDeckEndpoint: Endpoint = {
     }
 
     const spec = readDeckSpec(version.spec)
-    if (!isObject(spec)) throw new APIError('Could not read these slides.', 500)
+    if (!isObject(spec)) throw new APIError('Could not read this presentation.', 500)
     const referenceFigures = aids ? selectReferenceFigureSlides(spec) : undefined
     const pictures =
       aids && !referenceFigures?.positions.length
@@ -141,7 +141,7 @@ export const downloadDeckEndpoint: Endpoint = {
       for (const { artId, file } of pictures) {
         if (!file) continue
         const picture = file.filename ? await readDeckArt(req, file.filename) : null
-        if (!picture) throw new Error(`Deck picture ${file.id} is missing from storage`)
+        if (!picture) throw new Error(`Presentation picture ${file.id} is missing from storage`)
         art.set(
           artId,
           file.mimeType === 'image/png' ? picture : await sharp(picture).png().toBuffer(),
@@ -176,7 +176,7 @@ export const downloadDeckEndpoint: Endpoint = {
                 referenceFiguresFailed = true
                 payload.logger.error(
                   { err, deckId: id, versionId: version.id },
-                  'Could not make ReferenceFigures.pdf for deck version',
+                  'Could not make ReferenceFigures.pdf for presentation version',
                 )
               }
             }
@@ -195,13 +195,13 @@ export const downloadDeckEndpoint: Endpoint = {
       } catch (err) {
         payload.logger.error(
           { err, deckId: id, versionId: version.id, kind },
-          'Deck download failed',
+          'Presentation download failed',
         )
         if (err instanceof PdfConversionError) {
-          throw new APIError('Could not make a PDF of these slides. Try again.', 502)
+          throw new APIError('Could not make a PDF of this presentation. Try again.', 502)
         }
         throw new APIError(
-          aids ? 'Could not prepare the teacher aids.' : 'Could not prepare these slides.',
+          aids ? 'Could not prepare the teacher aids.' : 'Could not prepare this presentation.',
           500,
         )
       }

@@ -658,61 +658,75 @@ resolver (`resolveMode`, today the site switch alone) decides the mode.
   including first ingest, import and Make Official. A system import has no actor; related deletions
   clear the nullable references. Existing rows are not backfilled. Submitted audit values are ignored.
 
-### Lesson decks (beta, 2026-11-28)
+### Presentations (beta)
 
-Each lesson can have one deck, keyed by subject-grade, sub-strand ID and lesson number. Decks use
+Each lesson can have one presentation, keyed by subject-grade, sub-strand ID and lesson number. Presentations use
 their own version history and Official pointer. An import starts at version 1.0.0. A save creates
 the next patch as Not Official. Site and subject-grade administrators can make a version Official
 for the subject-grades they administer.
 
-The deck spec uses nested fields. Text in the spec follows the lesson plan’s plain-text grammar. A teacher
+The presentation spec uses nested fields. Text in the spec follows the lesson plan’s plain-text grammar. A teacher
 with editing access can change slide text, the text in speaker notes, goals, key words, big ideas and
 what each check for understanding is about.
 Administrators can also change structure, phases, timing, pictures and quiz links. Answer keys
 are administrator fields. The build log, figure coverage and prompts used to make pictures are
 system fields. Quiz links store HTTP or HTTPS addresses for Kolibri.
 
-A deck version can also store teacher aids in system-only nested fields. Aid text is stored as
+A presentation version can also store teacher aids in system-only nested fields. Aid text is stored as
 given. Saving a new version from the editing screen or from a restored draft carries over the
 source version's aids.
 
-Signed-in users can download the Official deck in PowerPoint or PDF from **Share → Download one
-document → Slides** on the lesson page. The deck uses the lesson plan version open on that page.
+Signed-in users can download the Official presentation in PowerPoint or PDF from **Share → Download one
+document → Presentations** on the lesson page. The presentation uses the lesson plan version open on that page.
 The existing Gotenberg sidecar converts the PowerPoint file to PDF with one page for each slide,
 including the slides hidden during the slideshow. Both downloads use the export cache. Its key
-includes the deck version, deck render version, lesson plan version and the pictures used.
+includes the presentation version, presentation render version, lesson plan version and the pictures used.
 
 Signed-in users can also download teacher aids with `GET /api/decks/:id/download?as=aids`.
-Like the slides download, it accepts `planVersion` and `deckVersion` and defaults to the Official
+Like the presentation download, it accepts `planVersion` and `deckVersion` and defaults to the Official
 versions. It returns `<prefix>_L<n>_TeacherAids.zip`, containing `Lesson<n>_TeacherNotes.docx`
 and one Word file per handout. When a slide has a `figure`, `diagram` or `table` block, it also
 contains `ReferenceFigures.pdf` with those slides for printing. A version with no aids returns 404.
-The ZIP uses the export cache with a key that includes the deck version, deck render version, lesson
-plan version, aids content and the deck pictures used to generate the reference PDF.
+The ZIP uses the export cache with a key that includes the presentation version, presentation render version, lesson
+plan version, aids content and the presentation pictures used to generate the reference PDF.
 
-Teachers with editing access and administrators can choose **Edit slides** on the same row. The
-shared editing screen opens the Official deck version. **Save as new version** opens the saved
-version with its own PowerPoint and PDF downloads. Use the deck version list to reopen a saved
-version. Downloads from the lesson page still use the Official deck version.
+Teachers with editing access and administrators can choose **Edit presentation** on the same row. The
+shared editing screen opens the Official presentation version. **Save as new version** opens the saved
+version with its own PowerPoint and PDF downloads. Use the presentation version list to reopen a saved
+version. Downloads from the lesson page still use the Official presentation version.
 
-A deck is tied to its lesson only by sub-strand and lesson number, and a plan re-import can renumber
-or retitle lessons. So each deck version stores the title of the plan lesson it was made for, in the
+A presentation is tied to its lesson only by sub-strand and lesson number, and a plan re-import can renumber
+or retitle lessons. So each presentation version stores the title of the plan lesson it was made for, in the
 system-only field `planLessonTitle`. The title is read from the plan’s Official version when the
 version is created, whether by import or by a save. If that version’s sub-strand ID no longer
-matches the deck’s, nothing is recorded. When the lesson page’s lesson title differs from
-that record, the Slides line shows “These slides were made for “<title>”. The lesson plan has changed
-since.” Downloads still work, and nothing is blocked or deleted. A deck made before this field has no
+matches the presentation’s, nothing is recorded. When the lesson page’s lesson title differs from
+that record, the presentation row shows “This presentation was made for “<title>”. The lesson plan has changed
+since.” Downloads still work, and nothing is blocked or deleted. A presentation made before this field has no
 record, and shows nothing.
 
-**Save as draft** keeps deck text privately under **Manage → Your drafts** using the same
+**Save as draft** keeps presentation text privately under **Manage → Presentations → Your drafts** using the same
 edit-recovery rules as lesson plans. Drafts keep text on existing rows. For changes to slide
 order, timing, pictures or quiz links, save a new version.
 
-Administrators add ARES decks through **Manage → Lesson plans → Upload ARES files**. The upload
-compares the complete list of lesson titles in the deck with the plan and checks any folder and
+Administrators add ARES presentations through **Manage → Upload ARES files**. The upload
+compares the complete list of lesson titles in the presentation with the plan and checks any folder and
 lesson-number hints. See §7 for how to confirm a match or choose a destination. During beta, a
-changed deck replaces its history only after explicit approval. The report counts saved versions
+changed presentation replaces its history only after explicit approval. The report counts saved versions
 and drafts that would be deleted.
+
+### Manage by document type
+
+Manage shows the rows the signed-in person can use, in this order: **Users**,
+**Subjects and grades**, **Upload ARES files**, **Lesson plans**, **Presentations**,
+**Other files**, **System**. All Site administrators and subject-grade administrators
+can open the upload. The Getting started checklist links to that same row on a new site.
+
+The **Your saved versions** and **Your drafts** lists belong to their document type.
+Presentation lists appear when the caller has work to show. Site administrators can
+browse or search for presentations and confirm deletion. Deleting a presentation
+removes its versions and drafts. Deleting a lesson plan still removes its presentations.
+**Other files** holds the existing view and delete tools for stored files such as Quick Checks,
+answer keys and student materials.
 
 ### ARES release presentation (Part 1b, approved 2026-10-26)
 
@@ -891,10 +905,10 @@ version remains a later phase, alongside stable row identity and support for str
   set would attach new topics to unrelated plans. The procedure (operator decision 2026-11-26) is operational,
   not code: a Site Administrator deletes the superseded plans first, so the new files arrive as new plans.
 - **Upload surfaces.** The dev-only CLI (`app/scripts/ingest.ts`, `payload run`) accepts `.js`
-  and `.json`. **Manage → Lesson plans → Upload ARES files** uses `POST /api/ares-upload`.
+  and `.json`. **Manage → Upload ARES files** uses `POST /api/ares-upload`.
   Site administrators can bulk-upload all supported kinds. Subject-grade administrators can
-  bulk-upload decks, their teacher aids and their pictures in their assigned subject-grades.
-  Teachers cannot bulk-upload. The previous lesson plan, deck and supporting-file upload endpoints
+  bulk-upload presentations, their teacher aids and their pictures in their assigned subject-grades.
+  Teachers cannot bulk-upload. The previous lesson plan, presentation and supporting-file upload endpoints
   remain available to scripts.
 - **Extract `.js`/`.json` data to canonical JSON. Never `require()`/execute an uploaded `.js`** (arbitrary code execution). ARES's `extract_generator_data.py` is the model for safe extraction. The `.js` path (`app/src/ingest/extract.ts` → `extractAresData`) is a static **`acorn` AST parse that evaluates ONLY pure data literals** — strings/numbers/booleans/null/arrays/objects, plus **constant folding of `+` string concatenation** (the ARES `'a\n' + 'b\n'` multi-line-prose pattern; operands are themselves evaluated as literals, so nothing dynamic slips in) — and **rejects** anything executable or dynamic (a call, identifier reference, member access, non-`+` operator, template-with-expression, spread, getter, `__proto__` key). No `require`/`vm`/`eval`/`Function`. The `.json` path (`extractAresJson`) is `JSON.parse` (no execution surface) with matching structural guards (non-object root, recursive `__proto__` rejection, required groups). Both share the same downstream pipeline. Highest-risk surface → security-reviewed (re-review the web upload before exposing it).
 - **Resolve `subjectGrade` by EXACT `(META.subject, META.grade)` match.** Nothing is ever created silently.
@@ -967,7 +981,7 @@ version remains a later phase, alongside stable row identity and support for str
 - **Resource handling (§3):** validate and store the already-resolved `LESSONS[].resourceLinks` exactly;
   do not run the recommender, infer missing buckets, or silently drop unknown/malformed resource fields.
 - **Bulk import of supporting files (#514).** A Site Administrator can choose a ZIP or folder in
-  **Manage → Lesson plans → Upload ARES files**. Both this screen and the operator CLI check
+  **Manage → Upload ARES files**. Both this screen and the operator CLI check
   the batch before writing. Match the case-sensitive file prefix with `META.filePrefix` in each
   plan's current Official version. `<prefix>_<Kind>.docx|.pdf` attaches to the whole sub-strand.
   `<prefix>_L<n>_<Kind>.docx|.pdf` attaches to an existing lesson number in that version. The kinds
@@ -984,7 +998,7 @@ version remains a later phase, alongside stable row identity and support for str
 ### Upload ARES files together
 
 Choose individual files, a folder or a ZIP. Files in nested folders are included. The combined
-check reports every file once before it writes any lessons, decks or supporting files. At phone
+check reports every file once before it writes any lessons, presentations or supporting files. At phone
 width the screen gives reading guidance. Use a wider screen to upload.
 
 A root `LESSONS.json` can declare `lesson-plan`, `lesson-deck` (also `deck-spec`),
@@ -995,7 +1009,7 @@ check must pass. The check skips files with no match or more than one kind match
 executes. The combined upload accepts a full release in one ZIP up to 256 MiB. It allows 10,000
 directory entries per ZIP and 8,000 files per batch, of which up to 5,000 can be JSON. It checks
 the actual directory count before opening an archive and limits expanded bytes to 512 MiB across
-the batch. Individual JSON files still have a 5 MiB limit and deck pictures have a 10 MiB limit.
+the batch. Individual JSON files still have a 5 MiB limit and presentation pictures have a 10 MiB limit.
 The original upload endpoints retain their own limits.
 
 For a transfer over 64 MiB, choose one ZIP. The browser sends it in 8 MiB parts so each request
@@ -1003,36 +1017,41 @@ fits through the public site. The app keeps one in-progress transfer per adminis
 to four at a time. It verifies the part order and total size before opening the ZIP. It removes
 the temporary copy after reading it or after an hour. Interrupted transfers can be started again.
 The app never extracts the archive onto disk. The check can read the temporary ZIP but saves no
-lesson plans, decks or supporting files. Import sends the same ZIP again and checks its bytes and
+lesson plans, presentations or supporting files. Import sends the same ZIP again and checks its bytes and
 the confirmation before saving.
 
 The upload checks lesson plans first. A plan added by the same upload, or a release that will become
-Official, can also supply destinations for its decks and supporting files. A file that needs one of
+Official, can also supply destinations for its presentations and supporting files. A file that needs one of
 these plans is imported only when the plan is imported. An updated plan waiting for a subject-grade
 administrator keeps its current Official version as the destination for other files.
 
-The title list in a deck spec must match the count and order of the plan's lessons. Compare each
+The title list in a presentation spec must match the count and order of the plan's lessons. Compare each
 short title with the matching part of the lesson title after normalising case and punctuation.
-The position of the deck's own short title gives its lesson number. If the file path supplies a
+The position of the presentation's own short title gives its lesson number. If the file path supplies a
 subject, sub-strand folder, grade or lesson number, check it against that match and the plan's
 `META.outputDir`. If the titles and hints disagree, or there is no single title match, show
 **Check this**. The administrator can choose a sub-strand and lesson for that file and check
 the new choice without changing the other files.
 
-Teacher aids go with a matching deck spec in the same folder. The importer looks for matching
+Teacher aids go with a matching presentation spec in the same folder. The importer looks for matching
 titles first and falls back to the same `L<n>` when needed. An unmatched aids file is skipped.
 If an aid names a slide title missing from the spec, the report shows a warning. A valid PNG,
-JPEG or WebP named for an `art_id` referenced by a deck can be included in the same set.
+JPEG or WebP named for an `art_id` referenced by a presentation can be included in the same set.
 Matching picture bytes are unchanged. The report warns about older pictures that a replacement
 deletes after the new copy commits.
 
 The check labels each file **New**, **Unchanged**, **Replaces existing** or gives a reason it
 cannot be imported. Replacement warnings are red and start unticked. New plan versions follow
 the release rules above. A plan's previous Official stays in its history. During beta, a changed
-deck or aids file replaces the deck and all its saved versions with an Official 1.0.0. That line
+presentation or aids file replaces the presentation and all its saved versions with an Official 1.0.0. That line
 lists the number of versions deleted, how many were saved by a person, and any drafts also deleted.
 A line that deletes a person's saved version or draft has its own tick box. All other
 replacements use **Replace all N listed**.
+
+If any selected item is marked **Replaces existing**, enter your current password on the
+confirmation screen. The server uses the sign-in password check and the same rate limits.
+The check applies to the signed confirmation for that import. Imports adding only New items
+do not need a password.
 
 **Import** writes the new files and the approved replacements in one database transaction.
 Unchanged, refused and unresolved files are skipped. The signed confirmation binds the user,
@@ -1257,7 +1276,7 @@ or saved versions require the administrator to check the files again.
   Official (make-official or first ingest), both kinds are **pre-warmed** into the cache via the
   Jobs Queue, so teachers effectively read stored official PDFs/DOCX; the cache stays a disposable
   optimization, never a storage layer of record.
-- **Supporting files (2026-11-27).** Under **Manage → Lesson plans → Manage supporting files**,
+- **Other files.** Under **Manage → Other files**,
   a Site Administrator or the administrator for that subject-grade can add or remove an upload.
   Give the file a title and choose its kind and sub-strand. A lesson number attaches it to that
   lesson. Leave the number blank to attach it to the whole sub-strand. Files follow the sub-strand
@@ -1487,13 +1506,11 @@ References: Payload (`payloadcms.com/docs`), the `docx` npm package, ARES `cbe-g
 ## 13. Conventions & constraints
 
 - Manage calls the subject/grade setup area Subjects and grades, and retains at most two accordion
-  levels. Under Lesson plans, "Your saved versions" and "Your drafts" come first for every role,
-  then Upload, Delete a plan (all versions) removes selected plans
-  and all their versions, and Delete individual versions handles administrators' non-Official-version
-  cleanup. Set an Official version comes last, visible to Site administrators only when a plan has
-  no Official version selected. Before upload, explain that a matching subject and subject grade
-  must already exist and match the lesson file. Teachers retain Your saved versions.
-  System shows Features before Installation status. Existing panel ids and deep links remain stable.
+  levels. Under Lesson plans, "Your saved versions" and "Your drafts" come first, followed by
+  "Delete a plan (all versions)" and the administrators' "Delete individual versions".
+  "Set an Official version" comes last and appears for Site administrators when a plan has no
+  Official version selected. System shows Features before Installation status. Old upload panel
+  links focus the top-level Upload ARES files row.
 
 - Login and the Guide footer show the installed application version, supplied automatically by the
   release image. Source deployments identify an exact release tag or their commit; local development

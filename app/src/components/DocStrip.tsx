@@ -124,12 +124,12 @@ export default function DocStrip({
             className={madeForTitle ? 'doc-strip-item doc-strip-item--noted' : 'doc-strip-item'}
             key={id}
           >
-            <span className="doc-strip-label">Slides · Lesson {lessonNumber}</span>
+            <span className="doc-strip-label">Presentation · Lesson {lessonNumber}</span>
             <span className="doc-buttons">
               <a
                 className="btn btn--quiet btn--compact"
                 href={`${url}&as=pdf`}
-                aria-label={`Download Lesson ${lessonNumber} slides as PDF`}
+                aria-label={`Download Lesson ${lessonNumber} presentation as PDF`}
                 download
               >
                 PDF
@@ -137,7 +137,7 @@ export default function DocStrip({
               <a
                 className="btn btn--quiet btn--compact"
                 href={`${url}&as=pptx`}
-                aria-label={`Download Lesson ${lessonNumber} slides as PowerPoint`}
+                aria-label={`Download Lesson ${lessonNumber} presentation as PowerPoint`}
                 download
               >
                 PowerPoint
@@ -156,15 +156,15 @@ export default function DocStrip({
                 <a
                   className="btn btn--quiet btn--compact"
                   href={`/admin/collections/${deckSeries.versions}/${officialId}?edit=1&planVersion=${versionId}`}
-                  aria-label={`Edit Lesson ${lessonNumber} slides`}
+                  aria-label={`Edit Lesson ${lessonNumber} presentation`}
                 >
-                  Edit slides
+                  Edit presentation
                 </a>
               )}
             </span>
             {madeForTitle && (
               <span className="doc-strip-note">
-                These slides were made for “{madeForTitle}”. The lesson plan has changed since.
+                This presentation was made for “{madeForTitle}”. The lesson plan has changed since.
               </span>
             )}
           </li>

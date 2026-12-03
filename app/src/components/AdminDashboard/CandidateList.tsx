@@ -23,6 +23,7 @@ import { apiBaseFrom } from '../../lib/apiBase'
 import { matchesTokenAnd, tokenise } from '../../lib/substrand'
 import { documentLockedMessage } from '../../lib/wireError'
 import CompareToOfficialLink from '../CompareToOfficialLink'
+import { planSeries, type VersionSeries } from '../../lib/versionSeries'
 import { withUnsavedWarning } from '../EditRecovery/unsavedWarning'
 
 export interface CandidateRow {
@@ -49,6 +50,7 @@ export function CandidateList({
   showAuthor,
   showContinueEditing,
   searchLabel,
+  collection = planSeries.versions,
 }: {
   rows: CandidateRow[]
   emptyText: string
@@ -56,6 +58,7 @@ export function CandidateList({
   showContinueEditing: boolean
   /** The search box's accessible name — distinct per list, since an administrator's page has two. */
   searchLabel: string
+  collection?: VersionSeries['versions']
 }) {
   const router = useRouter()
   const { config } = useConfig()
@@ -94,14 +97,14 @@ export function CandidateList({
     const question = await withUnsavedWarning(
       `Delete “${row.label}” v${row.semver}? This cannot be undone.`,
       row.id,
-      { apiBase },
+      { apiBase, collection },
     )
     if (!window.confirm(question)) {
       setBusyId(null)
       return
     }
     try {
-      const res = await fetch(`${apiBase}/lesson-bundle-versions/${row.id}`, {
+      const res = await fetch(`${apiBase}/${collection}/${row.id}`, {
         method: 'DELETE',
         credentials: 'include',
       })
@@ -142,7 +145,7 @@ export function CandidateList({
           {shown.map((row) => {
             // Edit intent only where the caller may edit: elsewhere (a subject-grade whose editing
             // access was revoked) the title opens the version to read.
-            const href = `/admin/collections/lesson-bundle-versions/${row.id}${row.canEdit ? '?edit=1' : ''}`
+            const href = `/admin/collections/${collection}/${row.id}${row.canEdit ? '?edit=1' : ''}`
             // One metadata LINE, not a row of floating chips. The version is ordinary metadata here:
             // it used to render as `.lp-admin-list__badge`, which gave a piece of status the shape of a
             // control — exactly what the button system's "status is not a variant" rule forbids. For

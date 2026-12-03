@@ -110,13 +110,14 @@ const remove: Access = ({ req }) => {
 
 export const SupportingFiles: CollectionConfig = {
   slug: 'supporting-files',
-  labels: { singular: 'Supporting file', plural: 'Supporting files' },
+  labels: { singular: 'Other file', plural: 'Other files' },
   lockDocuments: false,
   disableDuplicate: true,
   endpoints: [importSupportingFilesEndpoint],
   admin: {
     group: 'Curriculum',
     useAsTitle: 'title',
+    baseFilter: () => ({ kind: { not_equals: 'deck-art' } }),
     defaultColumns: ['title', 'lessonPlan', 'lessonNumber', 'kind'],
     hidden: ({ user }) => !isSiteAdmin(user as User) && !isSubjectAdminForAny(user as User),
   },

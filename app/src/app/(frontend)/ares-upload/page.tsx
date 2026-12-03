@@ -19,8 +19,8 @@ export default async function AresUploadPage() {
       />
       <p>
         {isSiteAdmin(user)
-          ? 'Choose a ZIP, a folder or individual files. You can upload lesson plans, decks, teacher aids and supporting files together.'
-          : 'Choose a ZIP, a folder or individual files. You can upload lesson decks, teacher aids and deck pictures for the subjects and grades you administer.'}
+          ? 'Choose a ZIP, a folder or individual files. You can upload lesson plans, presentations, their teacher aids and pictures, and other files together.'
+          : 'Choose a ZIP, a folder or individual files. You can upload presentations, teacher aids and presentation pictures for the subjects and grades you administer.'}
       </p>
       <p className="ares-upload__phone">Use a wider screen to check and import the files.</p>
       <UploadForm />

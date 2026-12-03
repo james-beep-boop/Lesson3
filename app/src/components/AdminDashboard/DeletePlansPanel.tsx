@@ -52,7 +52,18 @@ export type PlanRow = SelectableRow
 /** The word the confirmation asks for above one plan. Compared case-insensitively, trimmed. */
 const CONFIRM_WORD = 'DELETE'
 
-export function DeletePlansPanel({ rows }: { rows: PlanRow[] }) {
+export function DeletePlansPanel({
+  rows,
+  collection = 'lesson-plans',
+}: {
+  rows: PlanRow[]
+  collection?: 'lesson-plans' | 'decks'
+}) {
+  const presentations = collection === 'decks'
+  const documents = presentations ? 'presentations' : 'lesson plans'
+  const countLabel = presentations
+    ? (n: number) => `${n} presentation${n === 1 ? '' : 's'}`
+    : planCount
   const router = useRouter()
   const { config } = useConfig()
   const [q, setQ] = useState('')
@@ -101,7 +112,7 @@ export function DeletePlansPanel({ rows }: { rows: PlanRow[] }) {
       let n = 0
       for (const id of selected) {
         setAttempt(++n)
-        const res = await fetch(`${apiBase}/lesson-plans/${id}`, {
+        const res = await fetch(`${apiBase}/${collection}/${id}`, {
           method: 'DELETE',
           credentials: 'include',
         })
@@ -116,7 +127,7 @@ export function DeletePlansPanel({ rows }: { rows: PlanRow[] }) {
         }
         removed.push(id)
       }
-      toast.success(`Deleted ${planCount(removed.length)}.`)
+      toast.success(`Deleted ${countLabel(removed.length)}.`)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Delete failed')
     } finally {
@@ -145,8 +156,8 @@ export function DeletePlansPanel({ rows }: { rows: PlanRow[] }) {
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Search lesson plans"
-          aria-label="Search lesson plans to delete"
+          placeholder={`Search ${documents}`}
+          aria-label={`Search ${documents} to delete`}
         />
         {/* Selection survives a search, so it needs a visible way out — without it an administrator
             can search, see two rows, and delete three. The count below names the discrepancy; this
@@ -175,13 +186,13 @@ export function DeletePlansPanel({ rows }: { rows: PlanRow[] }) {
 
       {hidden > 0 && (
         <p className="lp-delete-plans__hidden">
-          {planCount(hidden)} selected but not shown by this search.
+          {countLabel(hidden)} selected but not shown by this search.
         </p>
       )}
 
       {visible.length === 0 ? (
         <p className="muted">
-          {searching ? `No lesson plans match “${query}”.` : 'No lesson plans.'}
+          {searching ? `No ${documents} match “${query}”.` : `No ${documents}.`}
         </p>
       ) : searching ? (
         <ul className="lp-manage__list">
@@ -254,6 +265,10 @@ export function DeletePlansPanel({ rows }: { rows: PlanRow[] }) {
       {confirming && (
         <ConfirmDelete
           scope={deleteScope(groups, selected)}
+          documents={documents}
+          selectedPresentations={
+            presentations ? rows.filter(({ id }) => selected.has(id)) : undefined
+          }
           hidden={hidden}
           onCancel={() => setConfirming(false)}
           onConfirm={() => void onDelete()}
@@ -373,11 +388,15 @@ function PlanLine({
  */
 function ConfirmDelete({
   scope,
+  documents,
+  selectedPresentations,
   hidden,
   onCancel,
   onConfirm,
 }: {
   scope: DeleteScope
+  documents: string
+  selectedPresentations?: PlanRow[]
   hidden: number
   onCancel: () => void
   onConfirm: () => void
@@ -388,14 +407,25 @@ function ConfirmDelete({
   const needsTyped = scope.count > 1
   const ready = !needsTyped || typed.trim().toUpperCase() === CONFIRM_WORD
   return (
-    <Modal title="Delete lesson plans" onClose={onCancel} className="lp-confirm modal--plain">
-      <p>{deleteScopeSentence(scope)}</p>
+    <Modal title={`Delete ${documents}`} onClose={onCancel} className="lp-confirm modal--plain">
+      {selectedPresentations ? (
+        <>
+          <p>Delete the selected presentations and all their saved versions and drafts.</p>
+          <ul>
+            {selectedPresentations.map(({ id, substrandName }) => (
+              <li key={id}>{substrandName}</li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p>{deleteScopeSentence(scope)}</p>
+      )}
       {hidden > 0 && (
         <p className="modal__body">
           {hidden} of them {hidden === 1 ? 'is' : 'are'} not shown by the current search.
         </p>
       )}
-      {scope.kind === 'subjectGrade' && (
+      {!selectedPresentations && scope.kind === 'subjectGrade' && (
         <p className="modal__body">
           The subject grade itself stays. Once it is empty you can delete it from Subjects and
           grades.

@@ -106,6 +106,6 @@ describe('teacher aids schema', () => {
         { aids: [{ ...valid.aids[0] }, { ...valid.aids[0], slide: 'Missing slide' }] },
         { slides: [{ title: 'Inside the cell' }] },
       ),
-    ).toEqual(['aids[1].slide: "Missing slide" is not a slide title in the deck spec'])
+    ).toEqual(['aids[1].slide: "Missing slide" is not a slide title in the presentation file'])
   })
 })

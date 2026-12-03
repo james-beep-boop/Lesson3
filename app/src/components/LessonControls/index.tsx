@@ -92,6 +92,8 @@ import { initialCollapseActions } from './initialCollapse'
 import CompareToOfficialLink from '../CompareToOfficialLink'
 import { focusField, invalidFields, requestErrorMessage, rowsToReveal } from './validation'
 
+const NEVER_CHANGES = () => () => {}
+
 /** The server's error message from a failed Payload REST response, or a labelled status fallback.
  *  Shared by the Save (save-as-new) and Delete flows so their `!res.ok` branches stay in step. */
 async function errorMessage(res: Response, label: string): Promise<string> {
@@ -150,6 +152,11 @@ export default function LessonControls({
   const { user } = useAuth()
   const router = useRouter()
   const searchParams = useSearchParams()
+  const hydrated = useSyncExternalStore(
+    NEVER_CHANGES,
+    () => true,
+    () => false,
+  )
   const isDeck = collection === deckSeries.versions
   const series = isDeck ? deckSeries : planSeries
   const deckContext = isDeck ? relId(searchParams.get('planVersion')) : null
@@ -1137,7 +1144,8 @@ export default function LessonControls({
         <div className="lesson-controls__group">
           {title && (
             <span className="lesson-controls__title">
-              <strong>{editing ? 'Editing:' : 'Viewing:'}</strong> {title}
+              <strong>{editing ? 'Editing:' : 'Viewing:'}</strong>{' '}
+              {isDeck ? `Presentation · ${title}` : title}
             </span>
           )}
           {/* Version status stays explicit next to the lifecycle (Codex #4): editing here Saves a
@@ -1257,7 +1265,9 @@ export default function LessonControls({
               )}
               {versions.length > 1 && (
                 <select
-                  aria-label="Deck version"
+                  aria-label="Presentation version"
+                  // A selection made before React can handle the change will not navigate.
+                  disabled={!hydrated}
                   value={String(id)}
                   onChange={(event) => {
                     const nextVersion = event.target.value
