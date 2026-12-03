@@ -78,6 +78,8 @@ async function supportingFile() {
     collection: 'supporting-files',
     data: { lessonPlan: fx.plan.id, kind: 'quick-check', title: 'Quick check' },
     file: { name: 'quick-check.pdf', mimetype: 'application/pdf', data, size: data.length },
+    // Payload validates the sub-strand's filterOptions even with overrideAccess.
+    user: fx.users.siteAdmin,
   })
 }
 

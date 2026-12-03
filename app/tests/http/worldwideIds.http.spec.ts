@@ -406,6 +406,7 @@ describe('worldwide identities for presentations and other files', () => {
         kind: 'quick-check',
       },
       file: upload(paper),
+      user: fx.users.siteAdmin,
       overrideAccess: true,
     })
     expect(file.uid).toMatch(UUID)
@@ -419,6 +420,7 @@ describe('worldwide identities for presentations and other files', () => {
       id: file.id,
       data: { contentHash: 'arbitrary hash' },
       file: upload(replacement),
+      user: fx.users.siteAdmin,
       overrideAccess: true,
     })
     expect(replaced.uid).toBe(file.uid)
@@ -433,6 +435,7 @@ describe('worldwide identities for presentations and other files', () => {
       collection: 'supporting-files',
       id: file.id,
       data: { title: `${MARK}Renamed quick check`, contentHash: 'arbitrary hash' },
+      user: fx.users.siteAdmin,
       overrideAccess: true,
     })
     expect(renamed.contentHash).toBe(replaced.contentHash)

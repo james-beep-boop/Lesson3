@@ -22,8 +22,18 @@ function checkCollections(collections: readonly { slug: string; fields: Field[] 
         type: 'text',
       })
     }
-    if ('parentKeys' in classification) {
-      for (const key of classification.parentKeys) {
+    const parentKeys: readonly string[] =
+      'parentKeys' in classification ? classification.parentKeys : []
+    for (const parent of ['sourceVersion', 'mergedFrom']) {
+      if (field(parent)?.type === 'relationship') {
+        expect(
+          parentKeys,
+          `Add ${parent}Key to parentKeys for "${slug}" in collectionClasses.ts.`,
+        ).toContain(`${parent}Key`)
+      }
+    }
+    if (parentKeys.length) {
+      for (const key of parentKeys) {
         expect(field(key), `${slug} must record ${key}.`).toMatchObject({ type: 'text' })
       }
       expect(field('lineageKeys'), `${slug} must record ordered ancestry keys.`).toMatchObject({
@@ -53,4 +63,19 @@ describe('worldwide identity in the built Payload config', () => {
       checkCollections([...collections, { ...collections[0], slug: 'quizzes' }]),
     ).toThrow('Classify "quizzes" as shared, local or reference in collectionClasses.ts.')
   })
+
+  it.each(['sourceVersion', 'mergedFrom'])(
+    'requires a reset mapping when a shared collection has a %s relationship',
+    { timeout: 30_000 },
+    async (name) => {
+      const files = (await builtCollections()).find(({ slug }) => slug === 'supporting-files')!
+      const fields: Field[] = [
+        ...files.fields,
+        { name, type: 'relationship', relationTo: files.slug },
+      ]
+      expect(() => checkCollections([{ slug: files.slug, fields }])).toThrow(
+        `Add ${name}Key to parentKeys for "supporting-files" in collectionClasses.ts.`,
+      )
+    },
+  )
 })
