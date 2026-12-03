@@ -69,7 +69,7 @@ const CENTRAL_FILE_HEADER = 0x02014b50
  * truncated, even turned negative, and a 4-byte one over 2³¹ goes negative. Reading the full value here
  * let a crafted ZIP64 locator send this count and JSZip to DIFFERENT directories: a 186 KB archive of
  * 1,001 entries counted as zero. Any offset or size field at or above 2³¹ (other than the ZIP64
- * sentinel) is refused as unreadable — a ≤ 50 MB archive never needs one — and below it the two
+ * sentinel) is refused as unreadable — an archive within the upload limits never needs one — and below it the two
  * readings are identical.
  */
 export function zipDirectoryEntries(bytes: Uint8Array, limit: number): number | null {
@@ -124,19 +124,20 @@ export function zipDirectoryEntries(bytes: Uint8Array, limit: number): number | 
 
 /** Inspect the directory before JSZip allocates objects for its entries. */
 export async function openUploadZip(
-  file: File,
+  file: Pick<File, 'size' | 'arrayBuffer'>,
   {
     bytes,
+    maxBytes = MAX_ZIP_BYTES,
     maxEntries = MAX_ZIP_ENTRIES,
     uniquePaths = false,
   }: {
     bytes?: Uint8Array
+    maxBytes?: number
     maxEntries?: number
     uniquePaths?: boolean
   } = {},
 ): Promise<JSZip> {
-  if (file.size > MAX_ZIP_BYTES)
-    throw new IngestError(`Exceeds the ${MAX_ZIP_BYTES}-byte ZIP limit`)
+  if (file.size > maxBytes) throw new IngestError(`Exceeds the ${maxBytes}-byte ZIP limit`)
   bytes ??= new Uint8Array(await file.arrayBuffer())
   const records = zipDirectoryEntries(bytes, maxEntries)
   if (records != null && records > maxEntries) {

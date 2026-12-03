@@ -239,8 +239,9 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
 - **Upload ARES files:** add lesson plans, lesson decks, teacher aids, pictures and supporting
   files such as Quick Checks and Answer Keys.
   1. On a wider screen, open **Manage → Lesson plans → Upload ARES files**.
-  2. Choose a ZIP, a folder or individual files. You can put several kinds in one ZIP or folder.
-  3. Choose **Check files**. Read what each file appears to be and which lesson or sub-strand it is for.
+  2. Choose a ZIP, a folder or individual files. For a whole release, use one ZIP up to 256 MB.
+  3. Choose **Check files**. Keep the page open while the ZIP is sent. Read what each file appears
+     to be and which lesson or sub-strand it is for.
   4. Where a deck says **Check this**, choose its sub-strand and lesson. Choose **Check these
      choices** to see what would be saved.
   5. If new subjects or grades are listed, tick the ones to create. If a subject name looks like

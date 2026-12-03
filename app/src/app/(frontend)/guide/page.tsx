@@ -785,10 +785,13 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <li>
                     On a wider screen, open <em>Manage → Lesson plans → Upload ARES files</em>.
                   </li>
-                  <li>Choose a ZIP, a folder or individual files.</li>
                   <li>
-                    Choose <strong>Check files</strong>. Read what each file appears to be and where
-                    it goes.
+                    Choose a ZIP, a folder or individual files. For a whole release, use one ZIP up
+                    to 256 MB.
+                  </li>
+                  <li>
+                    Choose <strong>Check files</strong>. Keep the page open while the ZIP is sent.
+                    Read what each file appears to be and where it goes.
                   </li>
                   <li>
                     Where a deck says <strong>Check this</strong>, choose its sub-strand and lesson.

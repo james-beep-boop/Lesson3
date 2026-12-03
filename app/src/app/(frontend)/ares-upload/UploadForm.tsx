@@ -2,12 +2,36 @@
 
 import { useState, type DragEvent } from 'react'
 
+import {
+  ARES_PART_BYTES,
+  aresDirectTooLarge,
+  aresZipTooLarge,
+  MAX_ARES_DIRECT_BYTES,
+  MAX_ARES_ZIP_BYTES,
+} from '@/ingest/aresUpload/limits'
 import type { UploadChoices, UploadReport, UploadRow } from '@/ingest/aresUpload/types'
 import type { TaxonomyKey } from '@/ingest/taxonomy'
 import { selectedRows } from '@/ingest/aresUpload/selection'
 import { droppedFolder } from './droppedFolder'
 
 const initialChoices: UploadChoices = { destinations: {}, replaceAll: false, replace: [] }
+
+function post(form: FormData) {
+  return fetch('/api/ares-upload', { method: 'POST', body: form })
+}
+
+function zipAction(action: string, id?: string) {
+  const form = new FormData()
+  form.set('action', action)
+  if (id) form.set('stagedZip', id)
+  return form
+}
+
+async function requireZipResponse(response: Response) {
+  if (response.ok) return
+  const result = await response.json().catch(() => null)
+  throw new Error(result?.errors?.[0]?.message || 'The ZIP could not be sent. Try again.')
+}
 
 const labels: Record<UploadRow['status'], string> = {
   new: 'New',
@@ -27,6 +51,7 @@ export function UploadForm() {
   const [report, setReport] = useState<UploadReport>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [sentPercent, setSentPercent] = useState<number>()
   const [pendingDestinations, setPendingDestinations] = useState<UploadChoices['destinations']>({})
   const [taxonomy, setTaxonomy] = useState<TaxonomyKey[]>([])
   const [reviewNeeded, setReviewNeeded] = useState(false)
@@ -80,16 +105,50 @@ export function UploadForm() {
     form.set('choices', JSON.stringify(options))
     if (report?.checkToken) form.set('checkToken', report.checkToken)
     if (token) form.set('confirmToken', token)
-    if (action !== 'select') {
-      for (const file of files) form.append('files', file)
-      if (paths) form.set('paths', JSON.stringify(paths))
+    let staged: string | undefined
+    try {
+      if (action !== 'select') {
+        if (files.reduce((total, file) => total + file.size, 0) > MAX_ARES_DIRECT_BYTES) {
+          const [file] = files
+          if (files.length !== 1 || paths || !/\.zip$/i.test(file.name))
+            throw new Error(aresDirectTooLarge)
+          if (file.size > MAX_ARES_ZIP_BYTES) throw new Error(aresZipTooLarge)
+          const start = zipAction('start-zip')
+          start.set('name', file.name)
+          start.set('size', String(file.size))
+          setSentPercent(0)
+          const started = await post(start)
+          await requireZipResponse(started)
+          const { id } = (await started.json()) as { id: string }
+          staged = id
+          for (let offset = 0; offset < file.size; offset += ARES_PART_BYTES) {
+            const end = Math.min(offset + ARES_PART_BYTES, file.size)
+            const part = zipAction('zip-part', id)
+            part.set('offset', String(offset))
+            part.set('part', file.slice(offset, end))
+            await requireZipResponse(await post(part))
+            setSentPercent(Math.floor((end / file.size) * 100))
+          }
+          form.set('stagedZip', id)
+        } else {
+          for (const file of files) form.append('files', file)
+          if (paths) form.set('paths', JSON.stringify(paths))
+        }
+      }
+      const response = await post(form)
+      const result = await response.json().catch(() => null)
+      if (!result || (!response.ok && !(action === 'check' && result.rows))) {
+        throw new Error(
+          result?.errors?.[0]?.message || 'The files could not be checked or imported.',
+        )
+      }
+      return result as UploadReport
+    } catch (error) {
+      if (staged) void post(zipAction('cancel-zip', staged)).catch(() => {})
+      throw error
+    } finally {
+      setSentPercent(undefined)
     }
-    const response = await fetch('/api/ares-upload', { method: 'POST', body: form })
-    const result = await response.json().catch(() => null)
-    if (!result || (!response.ok && !(action === 'check' && result.rows))) {
-      throw new Error(result?.errors?.[0]?.message || 'The files could not be checked or imported.')
-    }
-    return result as UploadReport
   }
 
   async function check() {
@@ -192,7 +251,13 @@ export function UploadForm() {
           </button>
         )}
       </fieldset>
-      {busy && <p role="status">Please wait…</p>}
+      {busy && (
+        <p role="status">
+          {sentPercent === undefined || sentPercent === 100
+            ? 'Please wait…'
+            : `Sending ZIP file… ${sentPercent}%`}
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
 
       {report && (

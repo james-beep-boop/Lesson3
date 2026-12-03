@@ -13,13 +13,24 @@ import { removeReplacedDeckArt } from '../decks/art'
 import { checkAresUpload } from '../ingest/aresUpload/check'
 import { selectedRows } from '../ingest/aresUpload/selection'
 import { readAresUpload } from '../ingest/aresUpload/inputs'
+import {
+  aresDirectTooLarge,
+  MAX_ARES_DIRECT_BYTES,
+  MAX_ARES_FILES,
+  MAX_ARES_REQUEST_BYTES,
+} from '../ingest/aresUpload/limits'
+import {
+  appendStagedPart,
+  cancelStagedZip,
+  startStagedZip,
+  withStagedZip,
+} from '../ingest/aresUpload/stagedZip'
 import type { UploadChoices, UploadTransaction } from '../ingest/aresUpload/types'
 import { IngestError } from '../ingest/errors'
 import { removeRolledBackFiles } from '../ingest/importSupportingFiles'
 import { sendReleaseMessages } from '../ingest/releaseMessages'
 import { isObject } from '../ingest/resourceLinks'
 import { MAX_SUBJECT_NAME_LENGTH, taxonomyKey } from '../ingest/taxonomy'
-import { MAX_BODY_BYTES, MAX_FILES } from '../ingest/uploadFiles'
 import { canonicalJson } from '../lib/canonicalJson'
 import { enforceUserRateLimit } from '../lib/rateLimit'
 import { lockRows, takeAdvisoryLock } from '../lib/txDb'
@@ -50,7 +61,7 @@ function matchesToken(expected: string, given: unknown) {
 function readChoices(field: FormDataEntryValue | null): UploadChoices {
   const invalid = () => new APIError('Check the choices for these files.', 400)
   if (field === null) return { destinations: {}, replace: [], replaceAll: false }
-  if (typeof field !== 'string' || field.length > 200_000) throw invalid()
+  if (typeof field !== 'string' || field.length > 1_000_000) throw invalid()
   const raw: unknown = JSON.parse(field)
   if (!isObject(raw)) throw invalid()
   const { taxonomy, destinations, replace, replaceAll } = raw
@@ -58,8 +69,8 @@ function readChoices(field: FormDataEntryValue | null): UploadChoices {
     !isObject(destinations) ||
     !Array.isArray(replace) ||
     typeof replaceAll !== 'boolean' ||
-    Object.keys(destinations).length > MAX_FILES ||
-    replace.length > MAX_FILES
+    Object.keys(destinations).length > MAX_ARES_FILES ||
+    replace.length > MAX_ARES_FILES
   )
     throw invalid()
   const choices: UploadChoices = { destinations: {}, replace: [], replaceAll }
@@ -71,7 +82,7 @@ function readChoices(field: FormDataEntryValue | null): UploadChoices {
       !Number.isInteger(value.plan) ||
       !value.plan ||
       value.plan > 2_147_483_647 ||
-      value.plan < -2000 ||
+      value.plan < -MAX_ARES_FILES ||
       typeof value.lesson !== 'number' ||
       !Number.isSafeInteger(value.lesson) ||
       value.lesson < 1
@@ -85,7 +96,7 @@ function readChoices(field: FormDataEntryValue | null): UploadChoices {
   }
   choices.replace = [...new Set(choices.replace)].sort()
   if (taxonomy !== undefined) {
-    if (!Array.isArray(taxonomy) || taxonomy.length > MAX_FILES) throw invalid()
+    if (!Array.isArray(taxonomy) || taxonomy.length > MAX_ARES_FILES) throw invalid()
     choices.taxonomy = taxonomy
       .map((key) => {
         if (
@@ -113,10 +124,28 @@ export const uploadAresFilesEndpoint: Endpoint = {
     if (!req.user) throw new APIError('Sign in to upload ARES files.', 401)
     if (!canImportDecks(req.user))
       throw new APIError('Only administrators can upload ARES files.', 403)
-    assertDeclaredBodyWithin(req, MAX_BODY_BYTES, 'The upload is too large.')
+    assertDeclaredBodyWithin(req, MAX_ARES_REQUEST_BYTES, aresDirectTooLarge)
     const form = await req.formData?.().catch(() => null)
     if (!form) throw new APIError('Choose files or a folder to upload.', 400)
     const action = form.get('action') ?? 'check'
+    const owner = Number(req.user.id)
+    const staged = form.get('stagedZip')
+    if (action === 'start-zip') {
+      const id = await startStagedZip(owner, form.get('name'), Number(form.get('size')))
+      return Response.json({ id })
+    }
+    if (action === 'zip-part') {
+      const part = form.get('part')
+      const offset = form.get('offset')
+      if (!part || typeof part === 'string' || typeof offset !== 'string' || !/^\d+$/.test(offset))
+        throw new APIError('The ZIP part could not be read.', 400)
+      await appendStagedPart(owner, staged, Number(offset), part)
+      return new Response(null, { status: 204 })
+    }
+    if (action === 'cancel-zip') {
+      await cancelStagedZip(owner, staged)
+      return new Response(null, { status: 204 })
+    }
     if (action !== 'check' && action !== 'select' && action !== 'import')
       throw new APIError('Choose Check files or Import.', 400)
     let choices: UploadChoices
@@ -149,16 +178,23 @@ export const uploadAresFilesEndpoint: Endpoint = {
     }
 
     const files = form.getAll('files').filter((file): file is File => typeof file !== 'string')
+    if (files.reduce((total, file) => total + file.size, 0) > MAX_ARES_DIRECT_BYTES)
+      throw new APIError(aresDirectTooLarge, 413)
     let upload
     try {
       const pathField = form.get('paths')
+      if (staged !== null && (typeof staged !== 'string' || files.length || pathField !== null))
+        throw new APIError('Choose a ZIP file or a folder for this upload.', 400)
       const paths: unknown = typeof pathField === 'string' ? JSON.parse(pathField) : undefined
       if (
         paths !== undefined &&
         (!Array.isArray(paths) || paths.some((p) => typeof p !== 'string'))
       )
         throw new IngestError('Choose one folder and keep its file paths.')
-      upload = await readAresUpload(files, paths)
+      upload =
+        typeof staged === 'string'
+          ? await withStagedZip(owner, staged, (file) => readAresUpload([file]))
+          : await readAresUpload(files, paths)
     } catch (error) {
       if (error instanceof IngestError || error instanceof SyntaxError)
         throw new APIError(error.message, 400)

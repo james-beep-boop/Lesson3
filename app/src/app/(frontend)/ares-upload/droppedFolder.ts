@@ -1,3 +1,5 @@
+import { MAX_ARES_FILES } from '@/ingest/aresUpload/limits'
+
 // Directory readers return entries in batches. Keep each browser-supplied path for manifest
 // lookup and matching, just as the folder picker does with webkitRelativePath.
 export async function droppedFolder(folder: FileSystemDirectoryEntry) {
@@ -13,7 +15,8 @@ export async function droppedFolder(folder: FileSystemDirectoryEntry) {
       for (const entry of entries) {
         if (entry.isDirectory) await read(entry as FileSystemDirectoryEntry)
         if (entry.isFile) {
-          if (files.length >= 2000) throw new Error('Choose up to 2,000 files at a time.')
+          if (files.length >= MAX_ARES_FILES)
+            throw new Error(`Choose up to ${MAX_ARES_FILES} files at a time.`)
           const file = await new Promise<File>((resolve, reject) =>
             (entry as FileSystemFileEntry).file(resolve, reject),
           )

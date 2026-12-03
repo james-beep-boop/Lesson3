@@ -992,8 +992,19 @@ A root `LESSONS.json` can declare `lesson-plan`, `lesson-deck` (also `deck-spec`
 check. An omitted kind in a manifest entry means `lesson-plan`. A declared kind the program does not
 know waits for a program update without being parsed. Without a declaration, one registered content
 check must pass. The check skips files with no match or more than one kind match. Upload data never
-executes. Archive contents stay in memory and the limits above apply, with up to 2,000 files in the
-mixed batch and up to 10 MiB per deck picture. The 200 MiB expanded budget includes all file kinds.
+executes. The combined upload accepts a full release in one ZIP up to 256 MiB. It allows 10,000
+directory entries per ZIP and 8,000 files per batch, of which up to 5,000 can be JSON. It checks
+the actual directory count before opening an archive and limits expanded bytes to 512 MiB across
+the batch. Individual JSON files still have a 5 MiB limit and deck pictures have a 10 MiB limit.
+The original upload endpoints retain their own limits.
+
+For a transfer over 64 MiB, choose one ZIP. The browser sends it in 8 MiB parts so each request
+fits through the public site. The app keeps one in-progress transfer per administrator and up
+to four at a time. It verifies the part order and total size before opening the ZIP. It removes
+the temporary copy after reading it or after an hour. Interrupted transfers can be started again.
+The app never extracts the archive onto disk. The check can read the temporary ZIP but saves no
+lesson plans, decks or supporting files. Import sends the same ZIP again and checks its bytes and
+the confirmation before saving.
 
 The upload checks lesson plans first. A plan added by the same upload, or a release that will become
 Official, can also supply destinations for its decks and supporting files. A file that needs one of

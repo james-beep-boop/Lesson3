@@ -5,8 +5,19 @@ import bundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.
 import deck from '../../src/decks/vendor/fixtures/L9.spec.json'
 import { deckLesson, hintsAgree } from '../../src/ingest/aresUpload/deckMatching'
 import { readAresUpload } from '../../src/ingest/aresUpload/inputs'
+import {
+  ARES_PART_BYTES,
+  MAX_ARES_ZIP_BYTES,
+  MAX_ARES_ZIP_ENTRIES,
+} from '../../src/ingest/aresUpload/limits'
 import { recogniseFile } from '../../src/ingest/aresUpload/registry'
 import { selectedRows } from '../../src/ingest/aresUpload/selection'
+import {
+  appendStagedPart,
+  cancelStagedZip,
+  startStagedZip,
+  withStagedZip,
+} from '../../src/ingest/aresUpload/stagedZip'
 import type { PlanDestination, UploadInput, UploadRow } from '../../src/ingest/aresUpload/types'
 import { sha256 } from '../../src/ingest/lessonManifest'
 
@@ -35,6 +46,64 @@ const plan: PlanDestination = {
 }
 
 describe('combined ARES upload recognition', () => {
+  it('accepts the counts of a mixed release beyond the old ZIP and JSON limits', async () => {
+    const zip = new JSZip().file('plan.json', JSON.stringify(bundle))
+    for (let i = 0; i < 2_100; i++) zip.file(`quizzes/${i}.json`, '{}')
+    const { inputs } = await readAresUpload([
+      new File([await zip.generateAsync({ type: 'arraybuffer' })], 'release.zip'),
+    ])
+    expect(inputs).toHaveLength(2_101)
+    expect((await recogniseFile(inputs[0])).match?.kind).toBe('lesson-plan')
+  })
+
+  it('refuses ZIPs over the compressed size or actual directory limits', async () => {
+    const oversized = {
+      name: 'too-large.zip',
+      size: MAX_ARES_ZIP_BYTES + 1,
+      arrayBuffer: () => {
+        throw new Error('The file should not be read.')
+      },
+      stream: () => {
+        throw new Error('The file should not be read.')
+      },
+    }
+    await expect(readAresUpload([oversized])).rejects.toThrow('256 MB')
+    const zip = new JSZip()
+    for (let i = 0; i <= MAX_ARES_ZIP_ENTRIES; i++) zip.file(`${i}.json`, '')
+    const { inputs } = await readAresUpload([
+      new File([await zip.generateAsync({ type: 'arraybuffer' })], 'too-many.zip'),
+    ])
+    expect(inputs).toHaveLength(1)
+    expect(inputs[0].error).toContain(`Too many ZIP entries (max ${MAX_ARES_ZIP_ENTRIES})`)
+  })
+
+  it('checks complete staged bytes and removes the staging copy after they are read', async () => {
+    const zip = new JSZip().file('data.bin', Buffer.alloc(ARES_PART_BYTES, 42))
+    const file = new File([await zip.generateAsync({ type: 'arraybuffer' })], 'release.zip')
+    const id = await startStagedZip(1, file.name, file.size)
+    const first = new File([file.slice(0, ARES_PART_BYTES)], 'part')
+    const last = new File([file.slice(ARES_PART_BYTES)], 'part')
+    try {
+      const read = (zipFile: Parameters<typeof readAresUpload>[0][number]) =>
+        readAresUpload([zipFile])
+      await expect(appendStagedPart(2, id, 0, first)).rejects.toMatchObject({ status: 404 })
+      await expect(appendStagedPart(1, id, 0, last)).rejects.toMatchObject({ status: 400 })
+      await expect(appendStagedPart(1, id, ARES_PART_BYTES, first)).rejects.toMatchObject({
+        status: 409,
+      })
+      await expect(withStagedZip(1, id, read)).rejects.toMatchObject({ status: 409 })
+      await appendStagedPart(1, id, 0, first)
+      await appendStagedPart(1, id, ARES_PART_BYTES, last)
+      const staged = await withStagedZip(1, id, read)
+      expect(staged.digest).toBe((await readAresUpload([file])).digest)
+      await expect(withStagedZip(1, id, read)).rejects.toMatchObject({ status: 404 })
+    } finally {
+      await cancelStagedZip(1, id).catch((error) => {
+        if (error.status !== 404) throw error
+      })
+    }
+  })
+
   it('checks the contents of renamed plans, deck specs, aids and supporting files', async () => {
     const checks = [
       [file('L3.spec.json', JSON.stringify(bundle)), 'lesson-plan'],

@@ -1,10 +1,11 @@
 import { readFile } from 'node:fs/promises'
 import JSZip from 'jszip'
-import { afterAll, beforeAll, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it } from 'vitest'
 
 import planFixture from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import specFixture from '../../src/decks/vendor/fixtures/L9.spec.json'
 import { readDeckAids } from '../../src/decks/storage'
+import { ARES_PART_BYTES, MAX_ARES_ZIP_BYTES } from '../../src/ingest/aresUpload/limits'
 import type { UploadChoices, UploadReport } from '../../src/ingest/aresUpload/types'
 import { relId } from '../../src/lib/relId'
 import { stripIds } from '../../src/lib/stripIds'
@@ -25,7 +26,7 @@ const plan = (id: string, grade = fx.subjectGrade.grade, lastTitle?: string) => 
     subject: fx.subject.name,
     grade,
     substrand_id: id,
-    filePrefix: `${MARK}${id}`,
+    filePrefix: `${MARK}G${grade}_${id}`,
     titleDoc: `${MARK}Cell Structure ${id} Grade ${grade}`,
   },
   LESSONS: planFixture.LESSONS.map((lesson, index) =>
@@ -58,6 +59,10 @@ function send(
   body.set('choices', JSON.stringify(choices))
   if (checkToken) body.set('checkToken', checkToken)
   if (confirmToken) body.set('confirmToken', confirmToken)
+  return post(body, role)
+}
+
+function post(body: FormData, role?: RoleKey) {
   return fetch(`${base}/api/ares-upload`, {
     method: 'POST',
     headers: role ? { Authorization: `JWT ${tokens[role]}` } : {},
@@ -103,7 +108,33 @@ function storedDeckVersion(id: number) {
   })
 }
 
-beforeAll(async () => {
+async function seedDeck() {
+  const seeded = await importChecked([
+    makeFile('plan.json', plan('1.1')),
+    makeFile('L9.spec.json', specFixture),
+    makeFile('L9.aids.json', aids),
+  ])
+  expect(seeded.imported, JSON.stringify(seeded.rows)).toHaveLength(3)
+  const { docs } = await fx.payload.find({
+    collection: 'decks',
+    depth: 0,
+    where: { subjectGrade: { equals: fx.subjectGrade.id }, lessonNumber: { equals: 9 } },
+  })
+  expect(docs).toHaveLength(1)
+  return docs[0]
+}
+
+async function seedGradeElevenPlan() {
+  await fx.payload.create({
+    collection: 'subject-grades',
+    data: { subject: fx.subject.id, grade: 11 },
+  })
+  const otherPlan = makeFile('plan.json', plan('1.1', 11, 'Grade 11 Unit Summary'))
+  const seeded = await importChecked([otherPlan])
+  expect(seeded.imported, JSON.stringify(seeded.rows)).toHaveLength(1)
+}
+
+beforeEach(async () => {
   fx = await setupRoleFixture()
   for (const role of ['siteAdmin', 'subjectAdmin', 'teacher'] as const) {
     const response = await fetch(`${base}/api/users/login`, {
@@ -115,7 +146,7 @@ beforeAll(async () => {
   }
 }, 60_000)
 
-afterAll(async () => {
+afterEach(async () => {
   await fx?.teardown()
 })
 
@@ -129,12 +160,7 @@ it('gates uploads before writing and refuses out-of-scope files by kind and dest
     detail: expect.stringContaining('Only a site administrator'),
   })
 
-  await fx.payload.create({
-    collection: 'subject-grades',
-    data: { subject: fx.subject.id, grade: 11 },
-  })
-  const otherPlan = makeFile('plan.json', plan('1.1', 11, 'Grade 11 Unit Summary'))
-  expect((await importChecked([otherPlan])).imported).toHaveLength(1)
+  await seedGradeElevenPlan()
   const outside = makeFile('notes.json', {
     ...specFixture,
     unit_map_titles: [...specFixture.unit_map_titles.slice(0, 11), 'Grade 11 Unit Summary'],
@@ -152,8 +178,10 @@ it('gates uploads before writing and refuses out-of-scope files by kind and dest
 }, 60_000)
 
 it('checks and writes a mixed batch, then skips unchanged copies', async () => {
+  await seedGradeElevenPlan()
   const lessonPlan = plan('1.1')
   const paper = await readFile(new URL('../fixtures/pdf-library/public-wire.pdf', import.meta.url))
+  const paperPath = `papers/${lessonPlan.META.filePrefix}_L9_QuickCheck.pdf`
   const artId = specFixture.hero.art_id
   const logo = await readFile(
     new URL('../../src/decks/vendor/data/logos/Seavuria_Logo.png', import.meta.url),
@@ -167,13 +195,23 @@ it('checks and writes a mixed batch, then skips unchanged copies', async () => {
     )
     .file(`pictures/${artId}.png`, logo)
     .file('L3.spec.json', JSON.stringify(lessonPlan))
-    .file(`papers/${lessonPlan.META.filePrefix}_L9_QuickCheck.pdf`, paper)
+    .file(paperPath, paper)
     .file('notes.js', 'throw new Error("never run this")')
   const files = [await archive(zip)]
   const before = await fx.payload.count({ collection: 'decks' })
   const report = await body<UploadReport>(await send('check', files, 'siteAdmin'))
-  expect(report.rows).toHaveLength(7)
-  expect(report.rows.filter(({ status }) => status === 'new')).toHaveLength(6)
+  expect(
+    Object.fromEntries(report.rows.map(({ file, status }) => [file, status])),
+    JSON.stringify(report.rows, null, 2),
+  ).toEqual({
+    [`mixed.zip/${deckPath}`]: 'new',
+    'mixed.zip/Biology/SS1.1_Cell_Structure/L9.aids.json': 'new',
+    'mixed.zip/Biology/SS1.1_Cell_Structure/L1.spec.json': 'new',
+    [`mixed.zip/pictures/${artId}.png`]: 'new',
+    'mixed.zip/L3.spec.json': 'new',
+    [`mixed.zip/${paperPath}`]: 'new',
+    'mixed.zip/notes.js': 'unrecognised',
+  })
   expect(report.rows.find(({ file }) => file.endsWith(deckPath))?.sentence).toContain(
     'Lesson 9, Specialised Plant Cells',
   )
@@ -237,6 +275,7 @@ it('checks and writes a mixed batch, then skips unchanged copies', async () => {
 }, 90_000)
 
 it('requires a choice for mismatched hints, ambiguous titles and no match, without holding the rest of the upload', async () => {
+  await seedDeck()
   const initial = await body<UploadReport>(
     await send(
       'check',
@@ -285,18 +324,7 @@ it('requires a choice for mismatched hints, ambiguous titles and no match, witho
 }, 90_000)
 
 it('keeps saved versions with bulk approval and needs fresh separate approval if a person saves again', async () => {
-  const {
-    docs: [deck],
-  } = await fx.payload.find({
-    collection: 'decks',
-    depth: 0,
-    limit: 1,
-    where: {
-      subjectGrade: { equals: fx.subjectGrade.id },
-      substrandId: { equals: '1.1' },
-      lessonNumber: { equals: 9 },
-    },
-  })
+  const deck = await seedDeck()
   const original = await storedDeckVersion(relId(deck.officialVersion)!)
   const spec = stripIds(original.spec) as typeof original.spec
   const save = (semver: string) =>
@@ -353,3 +381,47 @@ it('keeps saved versions with bulk approval and needs fresh separate approval if
       .totalDocs,
   ).toBe(0)
 }, 90_000)
+
+it('checks a release larger than 100 MB in bounded parts and rejects incomplete or oversized transfers', async () => {
+  const zip = new JSZip()
+    .file('plan.json', JSON.stringify(plan('1.1')))
+    .file('release-padding.bin', Buffer.alloc(101 * 1024 * 1024), { compression: 'STORE' })
+  for (let i = 0; i < 2_100; i++) zip.file(`quizzes/${i}.json`, '{}')
+  const file = await archive(zip)
+  expect(file.size).toBeGreaterThan(100 * 1024 * 1024)
+
+  const start = new FormData()
+  start.set('action', 'start-zip')
+  start.set('name', file.name)
+  start.set('size', String(MAX_ARES_ZIP_BYTES + 1))
+  expect((await post(start)).status).toBe(401)
+  expect((await post(start, 'teacher')).status).toBe(403)
+  const oversized = await post(start, 'siteAdmin')
+  expect(oversized.status).toBe(413)
+  expect(await oversized.text()).toContain('256 MB')
+
+  start.set('size', String(file.size))
+  const { id } = await body<{ id: string }>(await post(start, 'siteAdmin'))
+  const check = new FormData()
+  check.set('action', 'check')
+  check.set('stagedZip', id)
+  expect((await post(check, 'subjectAdmin')).status).toBe(404)
+  expect((await post(check, 'siteAdmin')).status).toBe(409)
+  const part = new FormData()
+  part.set('action', 'zip-part')
+  part.set('stagedZip', id)
+  part.set('offset', String(ARES_PART_BYTES))
+  part.set('part', file.slice(0, ARES_PART_BYTES))
+  expect((await post(part, 'siteAdmin')).status).toBe(409)
+  for (let offset = 0; offset < file.size; offset += ARES_PART_BYTES) {
+    part.set('offset', String(offset))
+    part.set('part', file.slice(offset, offset + ARES_PART_BYTES))
+    expect((await post(part, 'siteAdmin')).status).toBe(204)
+  }
+  const before = await fx.payload.count({ collection: 'lesson-plans' })
+  const report = await body<UploadReport>(await post(check, 'siteAdmin'))
+  expect(report.rows).toHaveLength(2_102)
+  expect(report.rows[0]).toMatchObject({ file: 'mixed.zip/plan.json', status: 'new' })
+  expect(await fx.payload.count({ collection: 'lesson-plans' })).toEqual(before)
+  expect((await post(check, 'siteAdmin')).status).toBe(404)
+}, 120_000)
