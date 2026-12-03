@@ -168,6 +168,81 @@ test.describe('Catalogue (/)', () => {
     await expect(request).toBeVisible()
   })
 
+  test('phone header keeps the avatar at the right edge and Manage actions keep their row gap', async ({
+    page,
+  }) => {
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ width, height: 844 })
+      await loginAs(page, fx, 'teacher')
+
+      for (const path of ['/', `/lessons/${fx.plan.id}`]) {
+        await page.goto(`${BASE}${path}`)
+        const header = page.locator('.app-header')
+        const nav = header.locator('.app-nav')
+        const menu = nav.locator('.user-menu')
+        const [headerBox, navBox, menuBox, headerStyle] = await Promise.all([
+          header.boundingBox(),
+          nav.boundingBox(),
+          menu.boundingBox(),
+          header.evaluate((el) => getComputedStyle(el)),
+        ])
+        expect(menuBox).not.toBeNull()
+        expect(navBox).not.toBeNull()
+        expect(menuBox!.x + menuBox!.width).toBeCloseTo(navBox!.x + navBox!.width, 0)
+        if (width <= 640) {
+          expect(navBox!.x + navBox!.width).toBeCloseTo(
+            headerBox!.x + headerBox!.width - parseFloat(headerStyle.paddingRight),
+            0,
+          )
+        } else {
+          expect(headerStyle.flexDirection).toBe('row')
+        }
+      }
+
+      await loginAs(page, fx, 'siteAdmin')
+      await page.goto(`${BASE}/admin?open=plans`)
+      await expect(page.getByRole('button', { name: 'Lesson plans', exact: true })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      )
+      const header = page.locator('.lp-admin-header')
+      const nav = header.locator('.app-nav')
+      const menu = nav.locator('.user-menu')
+      const [headerBox, navBox, menuBox, headerStyle] = await Promise.all([
+        header.boundingBox(),
+        nav.boundingBox(),
+        menu.boundingBox(),
+        header.evaluate((el) => getComputedStyle(el)),
+      ])
+      expect(menuBox!.x + menuBox!.width).toBeCloseTo(navBox!.x + navBox!.width, 0)
+      if (width <= 640) {
+        expect(navBox!.x + navBox!.width).toBeCloseTo(
+          headerBox!.x + headerBox!.width - parseFloat(headerStyle.paddingRight),
+          0,
+        )
+      } else {
+        expect(headerStyle.flexDirection).toBe('row')
+      }
+
+      const row = page.locator('.lp-admin-dash__action-row')
+      const links = [
+        page.getByRole('link', { name: 'Upload lesson decks', exact: true }),
+        page.getByRole('link', { name: 'Manage supporting files', exact: true }),
+      ]
+      await expect(row).toBeVisible()
+      const rowGap = await row.evaluate((el) => getComputedStyle(el).gap)
+      expect(rowGap).toBe('8px')
+      const [first, second] = await Promise.all(links.map((link) => link.boundingBox()))
+      expect(first).not.toBeNull()
+      expect(second).not.toBeNull()
+      const sameLine = Math.abs(first!.y - second!.y) < 2
+      const measuredGap = sameLine
+        ? second!.x - first!.x - first!.width
+        : second!.y - first!.y - first!.height
+      expect(measuredGap).toBeCloseTo(8, 0)
+    }
+  })
+
   test('lesson page lists both slide downloads when the lesson has an Official deck', async ({
     page,
   }) => {

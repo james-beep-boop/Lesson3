@@ -791,7 +791,7 @@ export default async function AdminDashboard({
             )}
 
             {isAdmin && (
-              <p>
+              <p className="lp-admin-dash__action-row">
                 <Link className="btn lp-btn" href="/decks/import">
                   Upload lesson decks
                 </Link>{' '}
