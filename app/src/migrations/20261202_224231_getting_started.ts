@@ -29,7 +29,11 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
   UPDATE "users"
     SET "site_welcome_read" = true
     WHERE EXISTS (SELECT 1 FROM "system_settings" WHERE "getting_started_finished" = true)
-      AND "roles" @> '["siteAdmin"]'::jsonb;
+      AND EXISTS (
+        SELECT 1 FROM "users_roles"
+        WHERE "users_roles"."parent_id" = "users"."id"
+          AND "users_roles"."value" = 'siteAdmin'
+      );
 
   -- Existing subject-grade administrators only see the dialog when they receive a new grant.
   INSERT INTO "users_admin_grant_reads" ("_order", "_parent_id", "id", "subject_grade_id", "granted_at")
