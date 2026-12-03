@@ -426,9 +426,8 @@ describe('worldwide identities for presentations and other files', () => {
     expect(replaced.uid).toBe(file.uid)
     expect(replaced.originInstallation).toBe(file.originInstallation)
     expect(replaced.contentHash).not.toBe(file.contentHash)
-    const response = await get(`/api/supporting-files/file/${replaced.filename}`, 'teacher')
-    expect(response.status).toBe(200)
-    expect(replaced.contentHash).toBe(hash(Buffer.from(await response.arrayBuffer())))
+    // This file was written by the test's own Payload, whose storage folder is not the running
+    // app's, so it cannot be fetched over the wire. Compare against the bytes that were stored.
     expect(replaced.contentHash).toBe(hash(replacement))
 
     const renamed = await fx.payload.update({
