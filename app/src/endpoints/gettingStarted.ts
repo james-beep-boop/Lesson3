@@ -6,11 +6,12 @@ import {
   type Endpoint,
 } from 'payload'
 
-import { isSiteAdmin, subjectGradeIdsByRole } from '@/access'
+import { isSiteAdmin, isSubjectAdminForAny } from '@/access'
 import { subjectAdminGrants } from '@/lib/adminWelcome'
 import { isManualSiteStep, type SubjectGrant } from '@/lib/gettingStarted'
 import { relId } from '@/lib/relId'
-import { lockRows, takeAdvisoryLock } from '@/lib/txDb'
+import { lockRows, takeAdvisoryLock, txDb } from '@/lib/txDb'
+import { sql } from '@payloadcms/db-postgres'
 import type { User } from '@/payload-types'
 
 import {
@@ -36,7 +37,7 @@ export const gettingStartedEndpoint: Endpoint = {
       assertSiteAdmin(req)
     } else if (action === 'read-grant' || action === 'remind') {
       const caller = req.user as User
-      if (!isSiteAdmin(caller) && !subjectGradeIdsByRole(caller, ['subjectAdmin']).length) {
+      if (!isSiteAdmin(caller) && !isSubjectAdminForAny(caller)) {
         throw new APIError('Forbidden', 403)
       }
     } else {
@@ -60,21 +61,18 @@ export const gettingStartedEndpoint: Endpoint = {
       if (sitePanel) {
         await takeAdvisoryLock(req, 'systemSettings')
         await reassertSiteAdmin(req)
-        const { gettingStarted } = await req.payload.findGlobal({
-          slug: 'system-settings',
-          depth: 0,
-          req,
-        })
-        const key = isManualSiteStep(item) ? item : 'panelHidden'
-        if (!gettingStarted?.[key] && !gettingStarted?.finished) {
-          await req.payload.updateGlobal({
-            slug: 'system-settings',
-            data: { gettingStarted: { ...gettingStarted, [key]: true } },
-            depth: 0,
-            overrideAccess: true,
-            req,
-          })
-        }
+        const column =
+          action === 'hide'
+            ? 'getting_started_panel_hidden'
+            : {
+                download: 'getting_started_download',
+                subjectAdmins: 'getting_started_subject_admins',
+                discussions: 'getting_started_discussions',
+              }[item as 'download' | 'subjectAdmins' | 'discussions']
+        const db = await txDb(req, { requireTransaction: true })
+        await db.execute(
+          sql`UPDATE system_settings SET ${sql.identifier(column)} = true WHERE getting_started_finished IS NOT TRUE`,
+        )
       } else {
         await lockRows(req, 'users', [Number(req.user.id)])
         const caller = await refreshCaller(req)
@@ -83,7 +81,7 @@ export const gettingStartedEndpoint: Endpoint = {
           if (!isSiteAdmin(caller)) throw new APIError('Forbidden', 403)
           data = { siteWelcomeRead: true }
         } else if (action === 'remind') {
-          if (!isSiteAdmin(caller) && !subjectGradeIdsByRole(caller, ['subjectAdmin']).length) {
+          if (!isSiteAdmin(caller) && !isSubjectAdminForAny(caller)) {
             throw new APIError('Forbidden', 403)
           }
           data = { adminWelcomeDeferredAt: new Date().toISOString() }

@@ -119,6 +119,8 @@ describe('getting started over HTTP', () => {
   })
 
   it('records independent panel changes and hides the panel site-wide', async () => {
+    const beforeUpdatedAt = (await fx.payload.findGlobal({ slug: 'system-settings', depth: 0 }))
+      .updatedAt
     const responses = await Promise.all([
       post('mark-done', 'siteAdmin', { item: 'download' }),
       post('mark-done', 'siteAdmin', { item: 'subjectAdmins' }),
@@ -133,13 +135,17 @@ describe('getting started over HTTP', () => {
       subjectAdmins: true,
       discussions: true,
     })
+    expect((await fx.payload.findGlobal({ slug: 'system-settings', depth: 0 })).updatedAt).toBe(
+      beforeUpdatedAt,
+    )
   })
 
-  it('records a reminder and completion on the signed-in account only', async () => {
+  it('records reminders per account and completes the site welcome', async () => {
     expect((await post('remind', 'siteAdmin')).status).toBe(200)
     expect((await account('siteAdmin')).adminWelcomeDeferredAt).toBeTruthy()
     expect((await account('siteAdmin')).siteWelcomeRead).toBe(false)
     expect((await post('read-site', 'siteAdmin')).status).toBe(200)
+    expect((await checklist())?.finished).toBe(false)
     expect((await account('siteAdmin')).siteWelcomeRead).toBe(true)
     expect((await account('teacher')).siteWelcomeRead).toBe(false)
     expect(await readAccount('siteAdmin', 'siteAdmin')).toMatchObject({

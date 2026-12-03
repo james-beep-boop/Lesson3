@@ -6,7 +6,7 @@ import { getSession } from '@/lib/session'
 import { AppNav } from '@/components/AppNav'
 import WelcomeDialog from '@/components/WelcomeDialog'
 import AdminWelcomeDialog from '@/components/WelcomeDialog/AdminWelcomeDialog'
-import { isSiteAdmin, subjectGradeIdsByRole } from '@/access'
+import { isSiteAdmin, isSubjectAdminForAny } from '@/access'
 import { readAdminWelcome } from '@/lib/adminWelcome'
 
 import '../app-tokens.scss'
@@ -34,9 +34,16 @@ export const dynamic = 'force-dynamic'
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { payload, user } = await getSession()
-  const administrator =
-    isSiteAdmin(user) || subjectGradeIdsByRole(user, ['subjectAdmin']).length > 0
-  const welcome = user && administrator ? await readAdminWelcome(payload, user) : null
+  const administrator = isSiteAdmin(user) || isSubjectAdminForAny(user)
+  let welcome = null
+  if (user && administrator) {
+    try {
+      welcome = await readAdminWelcome(payload, user)
+    } catch (error) {
+      // Losing a welcome reminder must not take down the page.
+      console.error('Could not read administrator welcome state', error)
+    }
+  }
 
   return (
     <html lang="en">

@@ -3,7 +3,12 @@ import type { Payload, PayloadRequest } from 'payload'
 import { isSiteAdmin } from '@/access'
 import type { SystemSetting, User } from '@/payload-types'
 import { collectBackupStatus } from './backupStatus'
-import type { AdminWelcome, SiteFacts, SubjectGrant } from './gettingStarted'
+import {
+  siteStepsComplete,
+  type AdminWelcome,
+  type SiteFacts,
+  type SubjectGrant,
+} from './gettingStarted'
 import { relId } from './relId'
 
 type Settings = Pick<SystemSetting, 'gettingStarted' | 'schoolName'>
@@ -96,6 +101,7 @@ export async function readAdminWelcome(
         (await readSiteFacts(payload, settings, {
           backupAt: collectBackupStatus().then((status) => status.recentRoutineSuccessAt),
         }))
+      if (siteStepsComplete(facts)) return null
       return { kind: 'site', facts }
     }
   }

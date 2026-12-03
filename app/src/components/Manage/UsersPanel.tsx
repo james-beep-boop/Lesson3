@@ -1,7 +1,5 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
-
 /** Lazy Site-Admin user directory and account actions (design PR 2b). */
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Button, toast, useConfig } from '@payloadcms/ui'
@@ -420,16 +418,13 @@ export const pageWithinRange = (response: UserSearchResponse): number | null =>
 export function UsersPanel({
   emailEnabled = true,
   initialStatus = '',
-  refreshChecklist = false,
 }: {
   /** False on a site without SMTP: unverified accounts wait for this administrator's approval. */
   emailEnabled?: boolean
   /** `'awaiting'` when the administrator arrived from the "waiting for your approval" notice. */
   initialStatus?: UserSearchStatus | ''
-  refreshChecklist?: boolean
 }) {
   const words = unverifiedWords(emailEnabled)
-  const router = useRouter()
   // ⚑ The panel's OWN id, which stopped being `users` in the 2026-08-18 regrouping — `users` is now
   // the group this panel sits inside. Keying the lazy gate on the parent would defeat the whole
   // optimisation in the quietest possible way: opening the group would fetch, even though the panel
@@ -583,10 +578,7 @@ export function UsersPanel({
               user={user}
               apiBase={apiBase}
               emailEnabled={emailEnabled}
-              onChanged={() => {
-                if (refreshChecklist) router.refresh()
-                return load()
-              }}
+              onChanged={load}
             />
           ))}
         </ul>
