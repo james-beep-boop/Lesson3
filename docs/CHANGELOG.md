@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- Presentations, their saved versions and supporting files now have worldwide IDs for future
+  sharing between schools. Presentation versions keep their history when a parent is deleted.
+  Supporting files uploaded or replaced from now on record a hash of the stored bytes.
+
 - Manage has one **Upload ARES files** row, separate saved versions and drafts for **Lesson plans**
   and **Presentations**, and an **Other files** section for stored documents. Site administrators
   can delete a presentation with all its versions and drafts. Approving a replacement in the

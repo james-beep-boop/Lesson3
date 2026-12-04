@@ -131,11 +131,14 @@ JSON.
   fields. Any supported development extraction path must still produce and validate the complete JSON
   contract; uploaded code is never executed.
 - **`summaryTablePrompt` (in `LESSONS`) and `SUMMARY_TABLE.lessons` are distinct content** serving different documents — not duplicates. Both are edited; label each by the document it feeds.
-- **Worldwide identity (added 2026-10-19, extended 2026-10-29; foundations only).** Local serial ids mean
-  nothing on another machine, so every lesson plan, version, user, message, discussion topic and reply
-  also carries a UUID `uid`, every version created from an ARES upload a release fingerprint, and each
-  installation an id (`fields/identity.ts`). Nothing reads them yet; they exist so a later school
-  network does not need repairs on machines nobody can reach.
+- **Worldwide identity (2026-10-19, extended 2026-10-29 and 2026-12-03).** The list in
+  `lib/identity/collectionClasses.ts` classifies every collection.
+  - **Shared.** Users, lesson plans, lesson plan versions, decks, deck versions, supporting files,
+    messages, discussion topics and replies carry a UUID `uid`. Every saved version can be shared,
+    whether it is Official or a teacher's saved candidate. Sync between schools is future work.
+  - **Local.** Favourites, private drafts, discussion participation and Payload's own records stay
+    on the school installation.
+  - **Reference.** Subjects use their name. Subject-grades use the subject name and integer grade.
   - `uid` is generated on create by a field hook — never accepted from a caller, trusted writers
     included — and never changes; the database enforces NOT NULL and UNIQUE. A person's `uid` is read
     like their email (themselves and Site Administrators); a plan's or version's by anyone who can read it.
@@ -148,17 +151,33 @@ JSON.
   - The installation id lives with the site settings, shows on Manage → System, survives a restore of
     the school's own backup, and must be replaced (`scripts/reset-installation-id.ts`) when a prepared
     database is copied to set up another school (OPS).
-  - **Origin (2026-10-29):** every user, version, message, topic and reply records the installation
-    that created it (`originInstallation`), stamped on create and never changed. A create fails if the
-    installation id cannot be read. A person's origin is read like their uid.
-  - **Ancestry by worldwide key (2026-10-29):** alongside the local `sourceVersion`, `mergedFrom` and
-    `lineage`, a version records `sourceVersionKey`, `mergedFromKey` and `lineageKeys`, aligned
+  - Shared records store the school that created them in `originInstallation`. The system stamps it
+    on create and fails the create if the installation id cannot be read. A person's origin is read
+    like their uid. The two series parents use natural keys and have no origin field. A lesson plan
+    uses the subject-grade and sub-strand. A deck adds the lesson number.
+  - Alongside the local `sourceVersion`, `mergedFrom` and `lineage`, a lesson plan version records
+    `sourceVersionKey`, `mergedFromKey` and `lineageKeys`, aligned
     index-for-index with `lineage` (same order, same cap). A key is the ancestor's release fingerprint
     if it has one, else its uid; `local:<installation>:<serial>` names an ancestor deleted before keys
     existed. Keys are plain text, so they survive the ancestor's deletion. Combine still finds its base
     by local ids; switching it to keys is later work (`lib/identity/ancestorKey.ts`).
-  - **The copy reset replaces every identity at once** (`lib/identity/resetIdentity.ts`): installation
-    id, origins, every uid, and every ancestry key, each distinct old key mapped once; fingerprints stay.
+  - A deck version can have one parent. On create it records the parent's release fingerprint
+    or uid in `sourceVersionKey`. Its `lineageKeys`
+    append that key to the parent's list and keep the newest 2,000 entries, oldest first. These text
+    keys survive deletion. The migration recovers the surviving chain and uses uids for historical
+    deck imports whose original upload JSON is unavailable.
+  - New deck imports carry an `ares-deck-v1:sha256:<hex>` fingerprint over the original deck spec
+    and teacher-aids JSON. The canonical input uses explicit null for a missing aids file. The same
+    spec with and without aids therefore yields different fingerprints. V1 is frozen and any new
+    rules need a new format. The upload's change detector is separate. A confirmed replacement
+    deletes the local deck and its versions and creates a new 1.0.0 with its own fingerprint and
+    no parent. Copies already shared with other schools are unaffected by the local delete.
+  - A supporting file records `contentHash` as `sha256:<hex>` of the stored bytes whenever its
+    file is uploaded or replaced. Schools can use it to recognise identical bytes they already
+    have. Files uploaded before this change may retain a null hash.
+  - The copy reset replaces the installation id, all shared uids and origins, and every local or UUID
+    ancestry key in one transaction (`lib/identity/resetIdentity.ts`). Each distinct old key maps once,
+    including an ancestor whose row is gone. Release fingerprints and supporting-file hashes stay.
     It refuses while any other client is connected to the database.
 
 ### ARES resource links (mandatory lesson data; resolved upstream)

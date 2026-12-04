@@ -10,6 +10,8 @@ import { readDeckAids } from '../../src/decks/storage'
 import { ARES_PART_BYTES, MAX_ARES_ZIP_BYTES } from '../../src/ingest/aresUpload/limits'
 import type { UploadChoices, UploadReport } from '../../src/ingest/aresUpload/types'
 import { positiveIntEnv } from '../../src/lib/env'
+import { deckReleaseFingerprint } from '../../src/lib/identity/deckReleaseFingerprint'
+import { readInstallationId } from '../../src/lib/identity/installationId'
 import { relId } from '../../src/lib/relId'
 import { stripIds } from '../../src/lib/stripIds'
 import { clearRateLimitBuckets, drizzleOf } from '../helpers/db'
@@ -22,6 +24,7 @@ const noChoices: UploadChoices = { destinations: {}, replace: [], replaceAll: fa
 let fx: RoleFixture
 
 const deckPath = 'Biology/SS1.1_Cell_Structure/L9.spec.json'
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const makeFile = (path: string, data: unknown) => new File([JSON.stringify(data)], path)
 const plan = (id: string, grade = fx.subjectGrade.grade, lastTitle?: string) => ({
   ...planFixture,
@@ -268,6 +271,11 @@ it('checks and writes a mixed batch, then skips unchanged copies', async () => {
   const ninth = decks.find(({ lessonNumber }) => lessonNumber === 9)!
   const version = await storedDeckVersion(relId(ninth.officialVersion)!)
   expect(version.semver).toBe('1.0.0')
+  const originInstallation = await readInstallationId(fx.payload)
+  expect(ninth.uid).toMatch(uuid)
+  expect(version.uid).toMatch(uuid)
+  expect(version.originInstallation).toBe(originInstallation)
+  expect(version.releaseFingerprint).toBe(deckReleaseFingerprint(specFixture, aids))
   expect(readDeckAids(version.aids)).toEqual(aids)
   const { docs: supporting } = await fx.payload.find({
     collection: 'supporting-files',
@@ -276,7 +284,13 @@ it('checks and writes a mixed batch, then skips unchanged copies', async () => {
   })
   expect(supporting).toEqual(
     expect.arrayContaining([
-      expect.objectContaining({ lessonNumber: 9, kind: 'quick-check' }),
+      expect.objectContaining({
+        lessonNumber: 9,
+        kind: 'quick-check',
+        uid: expect.stringMatching(uuid),
+        originInstallation,
+        contentHash: `sha256:${createHash('sha256').update(paper).digest('hex')}`,
+      }),
       expect.objectContaining({ lessonNumber: 9, kind: 'deck-art' }),
     ]),
   )
@@ -432,6 +446,19 @@ it('keeps saved versions with bulk approval and needs fresh separate approval if
   }
 
   expect((await body<UploadReport>(await replace(fx.password))).imported).toEqual(['1'])
+  const { docs: replacements } = await fx.payload.find({
+    collection: 'decks',
+    where: { lessonPlan: { equals: relId(deck.lessonPlan) }, lessonNumber: { equals: 9 } },
+    depth: 0,
+  })
+  expect(replacements).toHaveLength(1)
+  const root = await storedDeckVersion(relId(replacements[0].officialVersion)!)
+  expect(root.semver).toBe('1.0.0')
+  expect(root.releaseFingerprint).toMatch(/^ares-deck-v1:sha256:[0-9a-f]{64}$/)
+  expect(root.releaseFingerprint).not.toBe(original.releaseFingerprint)
+  expect(relId(root.sourceVersion)).toBeNull()
+  expect(root.sourceVersionKey).toBeFalsy()
+  expect(root.lineageKeys ?? []).toEqual([])
 
   const next = makeFile('notes.json', {
     ...specFixture,

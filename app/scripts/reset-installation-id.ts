@@ -3,8 +3,9 @@
  * ANOTHER school. Never after restoring a school's own backup: that must keep its identity.
  * (docs/OPS.md, "Prepare a machine for another school"; `src/lib/identity/resetIdentity.ts`)
  *
- * Gives the installation a new id and every person, lesson plan, saved version, message and forum
- * post a new worldwide id. Stop the app first; the reset refuses while anything else is connected.
+ * Gives the installation and every shared record a new worldwide id. This includes lesson plans,
+ * decks, their saved versions, supporting files, people, messages and forum posts. Stop the app
+ * first; the reset refuses while anything else is connected.
  * Run from the deployment directory through the `migrate` service:
  *
  *   docker compose stop app

@@ -461,6 +461,9 @@ export interface Subject {
  */
 export interface SupportingFile {
   id: number;
+  uid?: string | null;
+  originInstallation?: string | null;
+  contentHash?: string | null;
   title: string;
   lessonPlan: number | LessonPlan;
   /**
@@ -491,6 +494,7 @@ export interface SupportingFile {
  */
 export interface Deck {
   id: number;
+  uid?: string | null;
   title: string;
   lessonPlan: number | LessonPlan;
   subjectGrade: number | SubjectGrade;
@@ -507,6 +511,11 @@ export interface Deck {
  */
 export interface DeckVersion {
   id: number;
+  uid?: string | null;
+  originInstallation?: string | null;
+  releaseFingerprint?: string | null;
+  sourceVersionKey?: string | null;
+  lineageKeys?: string[] | null;
   deck: number | Deck;
   subjectGrade: number | SubjectGrade;
   sourceVersion?: (number | null) | DeckVersion;
@@ -1493,6 +1502,9 @@ export interface LessonBundleVersionsSelect<T extends boolean = true> {
  * via the `definition` "supporting-files_select".
  */
 export interface SupportingFilesSelect<T extends boolean = true> {
+  uid?: T;
+  originInstallation?: T;
+  contentHash?: T;
   title?: T;
   lessonPlan?: T;
   lessonNumber?: T;
@@ -1512,6 +1524,7 @@ export interface SupportingFilesSelect<T extends boolean = true> {
  * via the `definition` "decks_select".
  */
 export interface DecksSelect<T extends boolean = true> {
+  uid?: T;
   title?: T;
   lessonPlan?: T;
   subjectGrade?: T;
@@ -1527,6 +1540,11 @@ export interface DecksSelect<T extends boolean = true> {
  * via the `definition` "deck-versions_select".
  */
 export interface DeckVersionsSelect<T extends boolean = true> {
+  uid?: T;
+  originInstallation?: T;
+  releaseFingerprint?: T;
+  sourceVersionKey?: T;
+  lineageKeys?: T;
   deck?: T;
   subjectGrade?: T;
   sourceVersion?: T;
