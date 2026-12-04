@@ -2,11 +2,13 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { sql } from '@payloadcms/db-postgres'
 import JSZip from 'jszip'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { createLocalReq } from 'payload'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import planFixture from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import specFixture from '../../src/decks/vendor/fixtures/L9.spec.json'
 import { readDeckAids } from '../../src/decks/storage'
+import { uploadAresFilesEndpoint } from '../../src/endpoints/uploadAresFiles'
 import { ARES_PART_BYTES, MAX_ARES_ZIP_BYTES } from '../../src/ingest/aresUpload/limits'
 import type { UploadChoices, UploadReport } from '../../src/ingest/aresUpload/types'
 import { positiveIntEnv } from '../../src/lib/env'
@@ -163,9 +165,75 @@ afterEach(async () => {
   await fx?.teardown()
 })
 
+it('returns sign-in guidance without a cookie and logs only upload sign-in diagnostics', async () => {
+  const message =
+    'Your sign-in was not accepted for this upload. Sign out, sign in again, and retry.'
+  const response = await send('check', [])
+  expect(await body(response, 401)).toMatchObject({ errors: [{ message }] })
+
+  // The HTTP server runs in another process. Capture the handler's logger here.
+  const warn = vi.spyOn(fx.payload.logger, 'warn').mockImplementation(() => {})
+  try {
+    const reject = async (headers: Headers) => {
+      const req = await createLocalReq({ req: { headers } }, fx.payload)
+      await expect(uploadAresFilesEndpoint.handler(req)).rejects.toMatchObject({
+        message,
+        status: 401,
+      })
+    }
+    await reject(new Headers())
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      {
+        tokenCookiePresent: false,
+        tokenCookieCount: 0,
+        origin: null,
+        secFetchSite: null,
+        originInCsrf: false,
+        unverifiedTokenClaims: [],
+      },
+      'ARES upload sign-in rejected',
+    )
+
+    warn.mockClear()
+    const now = Math.floor(Date.now() / 1000)
+    const email = 'private@example.test'
+    const sid = 'private-session'
+    const token = (claims: object) =>
+      ['header', Buffer.from(JSON.stringify(claims)).toString('base64url'), 'signature'].join('.')
+    const expired = token({ exp: now - 600, email, sid })
+    const future = token({ exp: now + 600, email })
+    const malformed = '%invalid'
+    const name = `${fx.payload.config.cookiePrefix}-token`
+    const origin = fx.payload.config.csrf[0] ?? 'https://upload.example.test'
+    await reject(
+      new Headers({
+        Cookie: `${name}=${expired}; unrelated=${expired}; ${name}=${future}; ${name}=${malformed}`,
+        Origin: origin,
+        'Sec-Fetch-Site': 'same-origin',
+      }),
+    )
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      {
+        tokenCookiePresent: true,
+        tokenCookieCount: 3,
+        origin,
+        secFetchSite: 'same-origin',
+        originInCsrf: fx.payload.config.csrf.includes(origin),
+        unverifiedTokenClaims: [
+          { expiresInSeconds: expect.closeTo(-600, -1), sidPresent: true },
+          { expiresInSeconds: expect.closeTo(600, -1), sidPresent: false },
+          null,
+        ],
+      },
+      'ARES upload sign-in rejected',
+    )
+  } finally {
+    warn.mockRestore()
+  }
+})
+
 it('gates uploads before writing and refuses out-of-scope files by kind and destination', async () => {
   const file = makeFile('plan.json', plan('1.1'))
-  expect((await send('check', [file])).status).toBe(401)
   expect((await send('check', [file], 'teacher')).status).toBe(403)
   const refused = await body<UploadReport>(await send('check', [file], 'subjectAdmin'), 403)
   expect(refused.rows[0]).toMatchObject({

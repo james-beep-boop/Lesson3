@@ -1,6 +1,14 @@
 'use client'
 
-import { useState, type DragEvent } from 'react'
+import {
+  Fragment,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type MouseEvent,
+  type SyntheticEvent,
+} from 'react'
 
 import {
   ARES_PART_BYTES,
@@ -44,7 +52,21 @@ const labels: Record<UploadRow['status'], string> = {
   info: 'For information',
 }
 
+const summaryLabels = [
+  ['new', 'new'],
+  ['unchanged', 'unchanged'],
+  ['replace', 'replace existing', 'replaces existing'],
+  ['check', 'to check'],
+  ['unrecognised', 'not recognised'],
+  ['refused', 'refused'],
+  ['waiting', 'waiting for a program update'],
+  ['info', 'for information'],
+] as const
+
 export function UploadForm() {
+  const filesInput = useRef<HTMLInputElement>(null)
+  const folderInput = useRef<HTMLInputElement>(null)
+  const previousSelection = useRef<FileList | null>(null)
   const [files, setFiles] = useState<File[]>([])
   const [paths, setPaths] = useState<string[]>()
   const [choices, setChoices] = useState<UploadChoices>(initialChoices)
@@ -57,7 +79,11 @@ export function UploadForm() {
   const [taxonomy, setTaxonomy] = useState<TaxonomyKey[]>([])
   const [reviewNeeded, setReviewNeeded] = useState(false)
 
-  function choose(next: File[], folderPaths?: string[]) {
+  function choose(next: File[], source?: HTMLInputElement, folderPaths?: string[]) {
+    previousSelection.current = null
+    for (const input of [filesInput.current, folderInput.current]) {
+      if (input && input !== source) input.value = ''
+    }
     setFiles(next)
     setPaths(
       folderPaths ??
@@ -70,6 +96,32 @@ export function UploadForm() {
     setPassword('')
     setReviewNeeded(false)
     setError('')
+  }
+
+  function chooseFromInput(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget
+    choose(Array.from(input.files ?? []), input)
+  }
+
+  function openPicker(event: MouseEvent<HTMLInputElement>) {
+    const input = event.currentTarget
+    if (!input.files?.length) return
+    // Let choosing the same file again fire change, and keep the selection if the picker is closed.
+    const previous = new DataTransfer()
+    for (const file of input.files) previous.items.add(file)
+    previousSelection.current = previous.files
+    input.value = ''
+  }
+
+  function cancelPicker(event: SyntheticEvent<HTMLInputElement>) {
+    if (previousSelection.current) event.currentTarget.files = previousSelection.current
+    previousSelection.current = null
+  }
+
+  const pickerHandlers = {
+    onChange: chooseFromInput,
+    onClick: openPicker,
+    onCancelCapture: cancelPicker,
   }
 
   async function drop(event: DragEvent<HTMLDivElement>) {
@@ -89,7 +141,7 @@ export function UploadForm() {
     setBusy(true)
     try {
       const result = await droppedFolder(folder as FileSystemDirectoryEntry)
-      choose(result.files, result.paths)
+      choose(result.files, undefined, result.paths)
     } catch (error) {
       setError(error instanceof Error ? error.message : 'The folder could not be read.')
     } finally {
@@ -206,31 +258,29 @@ export function UploadForm() {
   const selected = report ? selectedRows(report.rows, choices) : new Set<string>()
   const needsPassword = report && includesReplacement(report.rows, selected)
   const imported = report?.imported && new Set(report.imported)
+  const statusCounts = new Map<UploadRow['status'], number>()
+  for (const { status } of report?.rows ?? []) {
+    statusCounts.set(status, (statusCounts.get(status) ?? 0) + 1)
+  }
+  const summary = summaryLabels.filter(([status]) => statusCounts.has(status))
   return (
     <div className="ares-upload__form">
       <fieldset disabled={busy} className="ares-upload__fields">
         <legend>Choose what to upload</legend>
         <label>
           Files
-          <input
-            type="file"
-            multiple
-            onChange={(event) => {
-              choose(Array.from(event.currentTarget.files ?? []))
-              event.currentTarget.value = ''
-            }}
-          />
+          <input type="file" multiple ref={filesInput} {...pickerHandlers} />
         </label>
         <label>
           Folder
           <input
             type="file"
             multiple
-            ref={(input) => input?.setAttribute('webkitdirectory', '')}
-            onChange={(event) => {
-              choose(Array.from(event.currentTarget.files ?? []))
-              event.currentTarget.value = ''
+            ref={(input) => {
+              folderInput.current = input
+              input?.setAttribute('webkitdirectory', '')
             }}
+            {...pickerHandlers}
           />
         </label>
         <div
@@ -312,6 +362,67 @@ export function UploadForm() {
                 </label>
               ))}
             </div>
+          )}
+          {!imported && (
+            <>
+              <p>
+                {report.rows.length} {report.rows.length === 1 ? 'file' : 'files'}
+                {summary.length > 0 && ': '}
+                {summary.map(([status, label, singular = label], index) => {
+                  const count = statusCounts.get(status)
+                  return (
+                    <Fragment key={status}>
+                      {index > 0 && ', '}
+                      <span className={status === 'replace' ? 'ares-upload__replace' : undefined}>
+                        {count} {count === 1 ? singular : label}
+                      </span>
+                    </Fragment>
+                  )
+                })}
+                .
+              </p>
+              {(!report.taxonomyDecided || reviewNeeded) && (
+                <button type="button" className="btn" onClick={check}>
+                  Check these choices
+                </button>
+              )}
+              {bulk > 0 && (
+                <label className="ares-upload__choice ares-upload__replace">
+                  <input
+                    type="checkbox"
+                    checked={choices.replaceAll}
+                    onChange={(event) =>
+                      setChoices({ ...choices, replaceAll: event.target.checked })
+                    }
+                  />
+                  Replace all {bulk} listed
+                </label>
+              )}
+              {needsPassword && (
+                <label>
+                  Enter your current password to replace files
+                  <input
+                    type="password"
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                  />
+                </label>
+              )}
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={importFiles}
+                disabled={
+                  !selected.size ||
+                  !report.taxonomyDecided ||
+                  reviewNeeded ||
+                  (needsPassword && !password.trim())
+                }
+              >
+                Import
+              </button>
+            </>
           )}
           <ul className="ares-upload__rows">
             {report.rows.map((row) => {
@@ -405,51 +516,6 @@ export function UploadForm() {
               )
             })}
           </ul>
-          {!imported && (
-            <>
-              {bulk > 0 && (
-                <label className="ares-upload__choice ares-upload__replace">
-                  <input
-                    type="checkbox"
-                    checked={choices.replaceAll}
-                    onChange={(event) =>
-                      setChoices({ ...choices, replaceAll: event.target.checked })
-                    }
-                  />
-                  Replace all {bulk} listed
-                </label>
-              )}
-              {(!report.taxonomyDecided || reviewNeeded) && (
-                <button type="button" className="btn" onClick={check}>
-                  Check these choices
-                </button>
-              )}
-              {needsPassword && (
-                <label>
-                  Enter your current password to replace files
-                  <input
-                    type="password"
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                  />
-                </label>
-              )}
-              <button
-                type="button"
-                className="btn btn--primary"
-                onClick={importFiles}
-                disabled={
-                  !selected.size ||
-                  !report.taxonomyDecided ||
-                  reviewNeeded ||
-                  (needsPassword && !password.trim())
-                }
-              >
-                Import
-              </button>
-            </>
-          )}
         </fieldset>
       )}
     </div>
