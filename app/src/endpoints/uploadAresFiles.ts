@@ -40,6 +40,51 @@ import { assertDeclaredBodyWithin, refreshCaller } from './respond'
 const stale = 'Check the files again. The files, choices or saved versions may have changed.'
 const tokenPattern = /^[a-f0-9]{64}$/
 
+function unverifiedCookieClaims(value: string, now: number) {
+  try {
+    const parts = decodeURI(value).split('.')
+    if (parts.length !== 3 || !parts[1]) return null
+    const claims: unknown = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'))
+    if (!isObject(claims)) return null
+    const { exp } = claims
+    return {
+      expiresInSeconds: typeof exp === 'number' && Number.isFinite(exp) ? exp - now : null,
+      sidPresent: Object.hasOwn(claims, 'sid'),
+    }
+  } catch {
+    return null
+  }
+}
+
+function logRejectedSignIn(req: PayloadRequest) {
+  const { cookiePrefix, csrf } = req.payload.config
+  const cookieName = `${cookiePrefix}-token`
+  // Keep duplicates. Payload's cookie parser collapses them to a single value.
+  const cookies = (req.headers.get('Cookie') ?? '').split(';').flatMap((cookie) => {
+    const [name, ...value] = cookie.split('=')
+    return name.trim() === cookieName && value.length ? [value.join('=')] : []
+  })
+  const origin = req.headers.get('Origin')
+  const secFetchSite = req.headers.get('Sec-Fetch-Site')
+  const now = Math.floor(Date.now() / 1000)
+  req.payload.logger.warn(
+    {
+      tokenCookiePresent: cookies.length > 0,
+      tokenCookieCount: cookies.length,
+      // Only log browser-shaped values from these headers.
+      origin:
+        origin && origin !== 'null' && URL.parse(origin)?.origin !== origin ? 'invalid' : origin,
+      secFetchSite:
+        secFetchSite && !['same-origin', 'same-site', 'cross-site', 'none'].includes(secFetchSite)
+          ? 'invalid'
+          : secFetchSite,
+      originInCsrf: origin !== null && csrf.includes(origin),
+      unverifiedTokenClaims: cookies.map((cookie) => unverifiedCookieClaims(cookie, now)),
+    },
+    'ARES upload sign-in rejected',
+  )
+}
+
 function sign(req: PayloadRequest, ...data: unknown[]) {
   return createHmac('sha256', req.payload.secret)
     .update(canonicalJson(['ares-upload', req.user?.id, ...data]))
@@ -122,7 +167,13 @@ export const uploadAresFilesEndpoint: Endpoint = {
   path: '/ares-upload',
   method: 'post',
   handler: async (req) => {
-    if (!req.user) throw new APIError('Sign in to upload ARES files.', 401)
+    if (!req.user) {
+      logRejectedSignIn(req)
+      throw new APIError(
+        'Your sign-in was not accepted for this upload. Sign out, sign in again, and retry.',
+        401,
+      )
+    }
     if (!canImportDecks(req.user))
       throw new APIError('Only administrators can upload ARES files.', 403)
     assertDeclaredBodyWithin(req, MAX_ARES_REQUEST_BYTES, aresDirectTooLarge)

@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Upload ARES files** keeps your selection visible and puts the file counts and **Import** above
+  the check results. If the upload refuses your sign-in, it tells you how to retry and records
+  details to help trace the refusal without logging your sign-in token.
+
 - Manage shows **Your saved versions** and **Your drafts** under **Presentations** even when they
   are empty. Administrators can delete individual versions they are allowed to remove. Site
   administrators can also find presentations that need an Official version.

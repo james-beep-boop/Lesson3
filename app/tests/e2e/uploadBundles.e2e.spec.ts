@@ -62,12 +62,27 @@ test.describe('ZIP upload report', () => {
       .file('invalid.json', JSON.stringify({ ...raw('99.browserZip4'), schemaVersion: '99.0.0' }))
       .file('folder/last.json', JSON.stringify(raw('99.browserZip2')))
       .file('readme.txt', 'Notes')
-    await page.getByLabel('Files', { exact: true }).setInputFiles({
+    const filesInput = page.getByLabel('Files', { exact: true })
+    await filesInput.setInputFiles({
       name: 'lessons.zip',
       mimeType: 'application/zip',
       buffer: await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }),
     })
+    await expect(filesInput).toHaveValue(/lessons\.zip$/)
+    await expect(page.getByLabel('Folder', { exact: true })).toHaveValue('')
+    await expect(page.getByText('1 file selected.', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Check files', exact: true }).click()
+    const checkReport = page.getByRole('group', { name: 'Check the files' })
+    const summaryText = '5 files: 2 new, 3 not recognised.'
+    const summary = checkReport.getByText(summaryText, { exact: true })
+    const importButton = checkReport.getByRole('button', { name: 'Import', exact: true })
+    const firstRow = checkReport.getByText('lessons.zip/first.json · New', { exact: true })
+    await expect(importButton).toHaveCount(1)
+    await expect(summary.or(importButton).or(firstRow)).toHaveText([
+      summaryText,
+      'Import',
+      'lessons.zip/first.json · New',
+    ])
     await expect(page.getByText('lessons.zip/broken.json · Not recognised')).toBeVisible()
     const invalid = page.getByRole('listitem').filter({
       has: page.getByText('lessons.zip/invalid.json · Not recognised', { exact: true }),
@@ -100,11 +115,30 @@ test.describe('ZIP upload report', () => {
       .setInputFiles({ name: 'lessons.zip', mimeType: 'application/zip', buffer: corrected })
     await page.getByRole('button', { name: 'Check files', exact: true }).click()
     await expect(page.getByText('lessons.zip/invalid.json · Unchanged')).toBeVisible()
+    await expect(checkReport.getByText('5 files: 4 unchanged, 1 not recognised.')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeDisabled()
     await page.screenshot({ path: testInfo.outputPath('unchanged-upload.png'), fullPage: true })
 
+    const openedPicker = page.waitForEvent('filechooser')
+    await filesInput.click()
+    await openedPicker
+    await filesInput.dispatchEvent('cancel')
+    await expect(filesInput).toHaveValue(/lessons\.zip$/)
+    await expect(checkReport).toBeVisible()
+
+    const reopenedPicker = page.waitForEvent('filechooser')
+    await filesInput.click()
+    const picker = await reopenedPicker
+    await picker.setFiles({
+      name: 'lessons.zip',
+      mimeType: 'application/zip',
+      buffer: corrected,
+    })
+    await expect(filesInput).toHaveValue(/lessons\.zip$/)
+    await expect(checkReport).toHaveCount(0)
+
     // A completed all-invalid attempt replaces the earlier successes with its own report.
-    await page.getByLabel('Files', { exact: true }).setInputFiles({
+    await filesInput.setInputFiles({
       name: 'bad.zip',
       mimeType: 'application/zip',
       buffer: await new JSZip().file('bad.json', '{').generateAsync({ type: 'nodebuffer' }),
@@ -142,6 +176,21 @@ test.describe('ZIP upload report', () => {
     await replace.check()
     const password = page.getByLabel('Enter your current password to replace files')
     const importButton = page.getByRole('button', { name: 'Import', exact: true })
+    const replacementCount = page.getByText('1 replaces existing', { exact: true })
+    await expect(replacementCount).toHaveClass('ares-upload__replace')
+    await expect(
+      replacementCount
+        .or(page.getByText('Replace all 1 listed', { exact: true }))
+        .or(page.getByText('Enter your current password to replace files', { exact: true }))
+        .or(importButton)
+        .or(page.getByText('release.json · Replaces existing', { exact: true })),
+    ).toHaveText([
+      '1 replaces existing',
+      'Replace all 1 listed',
+      'Enter your current password to replace files',
+      'Import',
+      'release.json · Replaces existing',
+    ])
     await expect(importButton).toBeDisabled()
     await password.fill('wrong password')
     await importButton.click()
@@ -152,8 +201,11 @@ test.describe('ZIP upload report', () => {
     await expect(importButton).toBeDisabled()
     await password.fill(fx.password)
     await importButton.click()
-    await expect(page.getByText('Imported 1 file.', { exact: true })).toBeVisible()
-    await expect(page.getByText('release.json · Imported')).toBeVisible()
+    await expect(
+      page
+        .getByText('Imported 1 file.', { exact: true })
+        .or(page.getByText('release.json · Imported', { exact: true })),
+    ).toHaveText(['Imported 1 file.', 'release.json · Imported'])
     await page.screenshot({ path: testInfo.outputPath('release-imported.png'), fullPage: true })
   })
 
@@ -197,12 +249,17 @@ test.describe('ZIP upload report', () => {
       exact: false,
     })
     const newGrade = confirm.getByRole('checkbox', { name: `Create ${fx.subject.name} Grade 9` })
+    const checkChoices = confirm.getByRole('button', { name: 'Check these choices' })
+    const importButton = confirm.getByRole('button', { name: 'Import', exact: true })
     await expect(newSubject).not.toBeChecked()
     await expect(newGrade).toBeChecked()
-    await expect(confirm.getByRole('button', { name: 'Import', exact: true })).toBeDisabled()
+    await expect(importButton).toBeDisabled()
+    await expect(
+      checkChoices.or(confirm.getByText('Replace all 1 listed', { exact: true })).or(importButton),
+    ).toHaveText(['Check these choices', 'Replace all 1 listed', 'Import'])
     await page.screenshot({ path: testInfo.outputPath('confirm-taxonomy.png'), fullPage: true })
     await newSubject.check()
-    await confirm.getByRole('button', { name: 'Check these choices' }).click()
+    await checkChoices.click()
     await page.getByRole('checkbox', { name: 'Replace all 1 listed' }).check()
     await page.getByLabel('Enter your current password to replace files').fill(fx.password)
     await page.getByRole('button', { name: 'Import', exact: true }).click()
@@ -233,10 +290,14 @@ test.describe('ZIP upload report', () => {
     for (const name of names) {
       await copyFile(pdf, join(folder, name))
     }
-    await page.goto(`${BASE}/ares-upload`)
+    const filesInput = page.getByLabel('Files', { exact: true })
     const folderInput = page.getByLabel('Folder', { exact: true })
+    await expect(filesInput).toHaveValue(/lessons\.json$/)
     await expect(folderInput).toHaveAttribute('webkitdirectory', '')
     await folderInput.setInputFiles(folder)
+    await expect(folderInput).not.toHaveValue('')
+    await expect(filesInput).toHaveValue('')
+    await expect(page.getByText('3 files selected.', { exact: true })).toBeVisible()
     const check = page.getByRole('button', { name: 'Check files' })
     await check.click()
     await expect(page.getByText(/_L1_(QuickCheck|AnswerKey)\.pdf · New/)).toHaveCount(2)
@@ -247,5 +308,16 @@ test.describe('ZIP upload report', () => {
     await check.click()
     await expect(page.getByText(/_L1_(QuickCheck|AnswerKey)\.pdf · Unchanged/)).toHaveCount(2)
     await expect(page.getByText(unmatched, { exact: false })).toBeVisible()
+
+    const dataTransfer = await page.evaluateHandle(() => {
+      const transfer = new DataTransfer()
+      transfer.items.add(new File(['{}'], 'dropped.json'))
+      return transfer
+    })
+    await page.locator('.ares-upload__drop').dispatchEvent('drop', { dataTransfer })
+    await expect(folderInput).toHaveValue('')
+    await expect(filesInput).toHaveValue('')
+    await expect(page.getByText('1 file selected.', { exact: true })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Check the files' })).toHaveCount(0)
   })
 })
