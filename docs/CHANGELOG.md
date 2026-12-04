@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- Manage shows **Your saved versions** and **Your drafts** under **Presentations** even when they
+  are empty. Administrators can delete individual versions they are allowed to remove. Site
+  administrators can also find presentations that need an Official version.
+
 - Presentations, their saved versions and supporting files now have worldwide IDs for future
   sharing between schools. Presentation versions keep their history when a parent is deleted.
   Supporting files uploaded or replaced from now on record a hash of the stored bytes.
