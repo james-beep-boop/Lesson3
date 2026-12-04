@@ -221,6 +221,14 @@ describe('initialOpen', () => {
     expect(initialOpen('?open=plans.delete', SITE_ADMIN)).toEqual(['plans', 'plans.delete'])
   })
 
+  it('opens presentation cleanup and repair in render order', () => {
+    expect(initialOpen('?open=presentations.repair,presentations.versions', SITE_ADMIN)).toEqual([
+      'presentations',
+      'presentations.versions',
+      'presentations.repair',
+    ])
+  })
+
   it('targets the top-level upload row from Getting started and older Manage links', () => {
     const upload = SITE_STEPS.find(({ id }) => id === 'upload')
     expect(upload?.label).toBe('Upload the ARES files')
@@ -242,18 +250,18 @@ describe('initialOpen', () => {
     expect(initialOpen('', ['plans', 'plans.repair'])).toEqual(['plans', 'plans.repair'])
   })
 
-  /**
-   * ⚑ THE TEACHER CASE, and the reason nesting their panel is acceptable. Their only top-level id is
-   * the GROUP, so without the lone-child exception they would click once more to reveal the one thing
-   * they came for, inside a box named for operations they cannot perform — the same demotion the
-   * exception was written to prevent for the Subject Administrator. This pins that it covers them too.
-   */
   it('a teacher with editing access lands on their saved versions, with drafts closed', () => {
     // Proposal B (operator decisions 2026-10-22): saved versions open, drafts never open by default.
-    expect(initialOpen('', ['plans', 'plans.mine', 'plans.drafts'])).toEqual([
-      'plans',
-      'plans.mine',
-    ])
+    expect(
+      initialOpen('', [
+        'plans',
+        'plans.mine',
+        'plans.drafts',
+        'presentations',
+        'presentations.mine',
+        'presentations.drafts',
+      ]),
+    ).toEqual(['plans', 'plans.mine'])
   })
 
   it('"first" is first on the page, whatever order `available` arrives in', () => {

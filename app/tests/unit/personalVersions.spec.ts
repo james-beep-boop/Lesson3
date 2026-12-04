@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { PayloadRequest } from 'payload'
 
 import { listPersonalVersions } from '../../src/lib/personalVersions'
+import { deckSeries } from '../../src/lib/versionSeries'
 import type { User } from '../../src/payload-types'
 
 const user = {
@@ -72,5 +73,34 @@ describe('listPersonalVersions', () => {
     const { req } = reqWith([{ id: 9, officialVersion: null }])
     const [row] = await listPersonalVersions(req, user)
     expect(row).toMatchObject({ official: 'no', officialVersionId: null, canDelete: true })
+  })
+
+  it('uses a presentation’s own Official pointer and version title', async () => {
+    const presentation = { id: 9, officialVersion: 40, lessonNumber: 2, title: 'Fractions' }
+    const find = vi.fn(async ({ collection }: { collection: string }) => ({
+      docs:
+        collection === 'deck-versions'
+          ? [
+              {
+                id: 40,
+                deck: presentation.id,
+                subjectGrade: 3,
+                author: 7,
+                semver: '1.0.0',
+                spec: { lesson_title_short: 'Equal parts' },
+              },
+            ]
+          : [presentation],
+    }))
+    const req = { payload: { find } } as unknown as PayloadRequest
+    const [row] = await listPersonalVersions(req, user, deckSeries)
+    expect(find.mock.calls.map(([query]) => query.collection)).toEqual(['deck-versions', 'decks'])
+    expect(row).toMatchObject({
+      label: 'Lesson 2 · Equal parts',
+      lessonPlanId: null,
+      official: 'yes',
+      officialVersionId: null,
+      canDelete: false,
+    })
   })
 })

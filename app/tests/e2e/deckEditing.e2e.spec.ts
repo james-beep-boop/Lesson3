@@ -5,6 +5,7 @@ import type { DeckVersion } from '../../src/payload-types'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { restorePrompt } from '../helpers/editRecoveryUi'
 import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import { panelRegion } from '../helpers/manageUi'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
 const spec = pilotDeckSpec()
@@ -168,4 +169,79 @@ test('teacher aids fit at 320 px and follow the selected deck version', async ({
     `/api/decks/${deckId}/download?deckVersion=${withoutAidsId}&planVersion=${fx.version.id}&as=pdf`,
   )
   await expect(aids).toHaveCount(0)
+})
+
+test('a subject-grade administrator can delete another person’s non-Official presentation version', async ({
+  page,
+}) => {
+  const version = await fx.payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: deckId,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.1.0',
+      author: fx.users.editor.id,
+      spec: storeDeckSpec(spec) as DeckVersion['spec'],
+    },
+  })
+  await loginAs(page, fx, 'subjectAdmin')
+  await page.goto(`${BASE}/admin?open=presentations.versions`)
+  const presentations = await panelRegion(page, 'Presentations')
+  await expect(presentations.locator(':scope > .lp-accordion > h3 button')).toHaveText([
+    'Your saved versions',
+    'Your drafts',
+    'Delete individual versions',
+  ])
+  const cleanup = await panelRegion(page, 'Delete individual versions')
+  await expect(cleanup).toBeVisible()
+  const candidate = cleanup.getByRole('listitem').filter({ hasText: 'Version 1.1.0' })
+  await expect(candidate).toContainText(fx.users.editor.name)
+  await expect(candidate.getByRole('link')).toHaveAttribute(
+    'href',
+    `/admin/collections/deck-versions/${version.id}?edit=1`,
+  )
+  await expect(cleanup.getByRole('listitem').filter({ hasText: 'Version 1.0.0' })).toHaveCount(0)
+
+  page.once('dialog', (dialog) => dialog.accept())
+  const [response] = await Promise.all([
+    page.waitForResponse(
+      (res) =>
+        res.request().method() === 'DELETE' &&
+        new URL(res.url()).pathname === `/api/deck-versions/${version.id}`,
+    ),
+    candidate.getByRole('button', { name: 'Delete', exact: true }).click(),
+  ])
+  expect(response.ok()).toBe(true)
+  await expect(candidate).toHaveCount(0)
+  await expect(cleanup.getByRole('listitem').filter({ hasText: 'Version 0.9.0' })).toBeVisible()
+})
+
+test('a Site administrator can find a presentation missing its Official version', async ({
+  page,
+}) => {
+  const presentation = await fx.payload.create({
+    collection: 'decks',
+    data: {
+      title: `${MARK}Presentation without an Official version`,
+      lessonPlan: fx.plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      substrandId: fx.version.meta!.substrand_id!,
+      lessonNumber: 2,
+      importFingerprint: 'presentation-repair-test',
+    },
+  })
+  await loginAs(page, fx, 'siteAdmin')
+  await page.goto(`${BASE}/admin?open=presentations.repair`)
+  const presentations = await panelRegion(page, 'Presentations')
+  await expect(presentations.locator(':scope > .lp-accordion > h3 button')).toHaveText([
+    'Your saved versions',
+    'Your drafts',
+    'Delete a presentation (all versions)',
+    'Delete individual versions',
+    'Set an Official version',
+  ])
+  const repair = await panelRegion(page, 'Set an Official version')
+  await expect(
+    repair.getByRole('link', { name: `Lesson 2 · ${presentation.title}` }),
+  ).toHaveAttribute('href', `/admin/collections/decks/${presentation.id}`)
 })

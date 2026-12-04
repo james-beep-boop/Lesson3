@@ -26,14 +26,14 @@
  * Subject-grade LABELS are left to the caller, as `listUnsavedWork` does: Manage already resolves
  * subject-grades for its other rows.
  */
-import type { PayloadRequest } from 'payload'
+import type { PayloadRequest, Where } from 'payload'
 
 import { isEditorFor } from '../access'
 import { canDeleteVersionDoc } from '../access/versioning'
 import type { User } from '../payload-types'
 import { distinctIds, relId } from './relId'
 import { lessonDisplayName } from './substrand'
-import { deckSeries } from './versionSeries'
+import { planSeries, type VersionSeries } from './versionSeries'
 
 /**
  * What a person may do with one saved version, decided on the server document. Shared by both of
@@ -51,17 +51,12 @@ export interface VersionActions {
   canEdit: boolean
 }
 
-/** plan id → its Official version id, or null for a plan with no Official pointer. */
-export type OfficialByPlan = ReadonlyMap<number, number | null>
-
 /** `v` must carry `author` and `subjectGrade` — see the ⚑ on projection in this file's header. */
-export function versionActions(
+function versionActions(
   user: User,
-  v: { id: number; lessonPlan?: unknown; subjectGrade?: unknown; author?: unknown },
-  officialByPlan: OfficialByPlan,
+  v: { id: number; subjectGrade?: unknown; author?: unknown },
+  officialId: number | null | undefined,
 ): VersionActions {
-  const planId = relId(v.lessonPlan)
-  const officialId = planId == null ? undefined : officialByPlan.get(planId)
   const official = officialId === undefined ? 'unknown' : officialId === v.id ? 'yes' : 'no'
   return {
     official,
@@ -81,110 +76,93 @@ export interface PersonalVersionRow extends VersionActions {
   createdAt: string | null
 }
 
-export async function listPersonalVersions(
+/** The projected version read shared by the personal lists and administrator cleanup queues. */
+export async function findSeriesVersions(
   req: PayloadRequest,
   user: User,
-): Promise<PersonalVersionRow[]> {
-  const { payload } = req
-  const { docs: versions } = await payload.find({
-    collection: 'lesson-bundle-versions',
+  series: VersionSeries,
+  where: Where,
+) {
+  const { docs } = await req.payload.find({
+    collection: series.versions,
     overrideAccess: false,
     user,
     req,
     depth: 0,
     pagination: false,
     sort: '-createdAt',
-    where: { author: { equals: user.id } },
+    where,
     select: {
-      title: true,
       semver: true,
       subjectGrade: true,
-      lessonPlan: true,
       author: true,
-      meta: { substrand_name: true },
       createdAt: true,
+      ...(series.versions === planSeries.versions
+        ? ({ lessonPlan: true, title: true, meta: { substrand_name: true } } as const)
+        : ({ deck: true, spec: { lesson_title_short: true } } as const)),
     },
   })
-  if (versions.length === 0) return []
-
-  const planIds = distinctIds(versions.map((v) => relId(v.lessonPlan)))
-  const { docs: plans } =
-    planIds.length === 0
-      ? { docs: [] }
-      : await payload.find({
-          collection: 'lesson-plans',
-          overrideAccess: false,
-          user,
-          req,
-          depth: 0,
-          pagination: false,
-          where: { id: { in: planIds } },
-          select: { officialVersion: true },
-        })
-  const officialByPlan = new Map(plans.map((p) => [p.id, relId(p.officialVersion)]))
-
-  return versions.map((v) => ({
-    id: v.id,
-    lessonPlanId: relId(v.lessonPlan),
-    label: lessonDisplayName(v.meta?.substrand_name, v.title),
-    semver: v.semver ?? '',
-    subjectGradeId: relId(v.subjectGrade),
-    createdAt: v.createdAt ?? null,
-    ...versionActions(user, v, officialByPlan),
+  return docs.map((v) => ({
+    ...v,
+    parentId: relId('lessonPlan' in v ? v.lessonPlan : 'deck' in v ? v.deck : null),
   }))
 }
 
-export async function listPersonalDeckVersions(
+type SeriesVersion = Awaited<ReturnType<typeof findSeriesVersions>>[number]
+
+export async function findSeriesParents(
   req: PayloadRequest,
   user: User,
-): Promise<PersonalVersionRow[]> {
-  const { payload } = req
-  const { docs: versions } = await payload.find({
-    collection: deckSeries.versions,
+  series: VersionSeries,
+  versions: SeriesVersion[],
+) {
+  const ids = distinctIds(versions.map((v) => v.parentId))
+  if (ids.length === 0) return []
+  const { docs } = await req.payload.find({
+    collection: series.parent,
     overrideAccess: false,
     user,
     req,
     depth: 0,
     pagination: false,
-    sort: '-createdAt',
-    where: { author: { equals: user.id } },
+    where: { id: { in: ids } },
     select: {
-      deck: true,
-      semver: true,
-      subjectGrade: true,
-      author: true,
-      spec: { lesson_title_short: true },
-      createdAt: true,
+      officialVersion: true,
+      ...(series.parent !== planSeries.parent && ({ lessonNumber: true, title: true } as const)),
     },
   })
-  const deckIds = distinctIds(versions.map((version) => relId(version.deck)))
-  const { docs: decks } = deckIds.length
-    ? await payload.find({
-        collection: deckSeries.parent,
-        overrideAccess: false,
-        user,
-        req,
-        depth: 0,
-        pagination: false,
-        where: { id: { in: deckIds } },
-        select: { officialVersion: true, lessonNumber: true, title: true },
-      })
-    : { docs: [] }
-  const byId = new Map(decks.map((deck) => [deck.id, deck]))
-  const officialByDeck = new Map(decks.map((deck) => [deck.id, relId(deck.officialVersion)]))
+  return docs
+}
 
-  return versions.map((version) => {
-    const deckId = relId(version.deck)
-    const deck = deckId === null ? undefined : byId.get(deckId)
-    const title = version.spec?.lesson_title_short || deck?.title || 'Presentation'
-    return {
-      id: version.id,
-      lessonPlanId: null,
-      label: deck ? `Lesson ${deck.lessonNumber} · ${title}` : title,
-      semver: version.semver ?? '',
-      subjectGradeId: relId(version.subjectGrade),
-      createdAt: version.createdAt ?? null,
-      ...versionActions(user, { ...version, lessonPlan: deckId }, officialByDeck),
-    }
-  })
+export function seriesVersionRow(
+  user: User,
+  v: SeriesVersion,
+  parent?: { officialVersion?: unknown; lessonNumber?: number; title?: string },
+): PersonalVersionRow {
+  const isPlan = 'lessonPlan' in v
+  const title = isPlan
+    ? lessonDisplayName(v.meta?.substrand_name, v.title)
+    : ('spec' in v && v.spec?.lesson_title_short) || parent?.title || 'Presentation'
+  return {
+    id: v.id,
+    lessonPlanId: isPlan ? v.parentId : null,
+    label: parent?.lessonNumber != null ? `Lesson ${parent.lessonNumber} · ${title}` : title,
+    semver: v.semver ?? '',
+    subjectGradeId: relId(v.subjectGrade),
+    createdAt: v.createdAt ?? null,
+    ...versionActions(user, v, parent ? relId(parent.officialVersion) : undefined),
+  }
+}
+
+export async function listPersonalVersions(
+  req: PayloadRequest,
+  user: User,
+  series: VersionSeries = planSeries,
+): Promise<PersonalVersionRow[]> {
+  const versions = await findSeriesVersions(req, user, series, { author: { equals: user.id } })
+  const parents = await findSeriesParents(req, user, series, versions)
+  const byId = new Map(parents.map((parent) => [parent.id, parent]))
+  return versions.map((v) =>
+    seriesVersionRow(user, v, v.parentId == null ? undefined : byId.get(v.parentId)),
+  )
 }

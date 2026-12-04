@@ -92,6 +92,8 @@ export const PANEL_IDS = [
   'presentations.mine',
   'presentations.drafts',
   'presentations.delete',
+  'presentations.versions',
+  'presentations.repair',
   'other-files',
   'system',
   'system.features',
@@ -258,44 +260,25 @@ export function serialiseOpen(pathname: string, search: string, open: readonly s
  * `useState` an implementer typed first — the round-5 lesson).
  *
  *   1. A valid `?open=` wins outright: a deep link or a reload restores exactly what was open.
- *   2. Otherwise, a role seeing exactly ONE top-level section gets it expanded, so nobody clicks to
- *      reveal their only panel (a teacher with editing access sees only Lesson plans).
- *   3. Otherwise nothing is open. Multi-section roles start collapsed — that IS the redesign; the
- *      operator's brief was that the page grows long and unwieldy.
+ *   2. Otherwise, open the sole top-level section and its first available child.
+ *   3. With only Lesson plans and Presentations available, open Lesson plans and Your saved
+ *      versions, preserving the teacher's landing from Proposal B.
+ *   4. Other multi-section pages start collapsed.
  *
- * ⚑ Nested panels are NEVER auto-opened — with ONE exception, added 2026-08-18 when the top level was
- * regrouped into boxes, and it is rule 2 restated one level down rather than a new idea: when a role's
- * single top-level panel opens, its FIRST available child opens too.
- *
- * ⚑ "FIRST", NOT "ONLY" (Proposal B, operator decision 2026-10-22). Until then it read "if it has
- * exactly one child". Bringing a teacher's drafts into Lesson plans gave their one box two children
- * (`plans.mine`, `plans.drafts`), and "exactly one" would have closed both, putting their saved
- * versions behind a click. The operator chose saved versions open and drafts closed. "First child"
- * gives that structurally — `plans.mine` is first in `PANEL_IDS` — with no role check, and agrees with
- * the old rule wherever there is one child. Drafts never open on the strength of existing (decided).
- *
- * Without it the regrouping quietly demoted the Subject Administrator. Their only panel is Roles &
- * Access; it used to be top-level, so rule 2 opened it and they landed on their work. Once it became
- * `users.access` their only top-level id is the GROUP, so rule 2 opened a box containing a single
- * collapsed row — one more click than before, to reveal the one thing they came for, inside a box
- * labelled for accounts they cannot administer. The general rule and the exception say the same thing:
- * nobody clicks to reveal their only panel. (Since Proposal B a Subject Administrator always has two
- * boxes, Users and Lesson plans with their own work, so they land all-closed — operator decision
- * 2026-10-22, the plan's Q7. Teachers with editing access are now the rule's only beneficiaries.)
- *
- * It stays deliberately narrow: it applies only when a role has ONE top-level box, which no
- * administrator has, so their subtrees are unchanged. "First" is checked against `available` — the
- * role gate — not against `PANEL_IDS`, because the question is what THIS caller can see.
+ * Proposal B (2026-10-22) puts saved versions first and leaves drafts closed on arrival.
  */
 export function initialOpen(search: string, available: readonly string[]): PanelId[] {
   const fromUrl = parseOpen(search, available)
   if (fromUrl.length > 0) return fromUrl
   const topLevel = available.filter((id) => parentOf(id) === null)
-  if (topLevel.length !== 1) return []
-  const children = available.filter((id) => parentOf(id) === topLevel[0])
+  const onlyDocumentSections =
+    topLevel.length === 2 && topLevel.includes('plans') && topLevel.includes('presentations')
+  const section = onlyDocumentSections ? 'plans' : topLevel.length === 1 ? topLevel[0] : null
+  if (!section) return []
+  const children = available.filter((id) => parentOf(id) === section)
   // `inRenderOrder`, so "first" means first on the page whatever order `available` arrived in.
   const [first] = inRenderOrder(children)
-  return inRenderOrder(first ? [topLevel[0], first] : topLevel)
+  return inRenderOrder(first ? [section, first] : [section])
 }
 
 /**

@@ -333,7 +333,7 @@ test.describe('Manage page', () => {
     await expect(
       page.getByRole('link', { name: 'Upload ARES files', exact: true }),
     ).toHaveAttribute('href', '/ares-upload')
-    await expect(page.getByRole('heading', { name: 'Presentations', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Presentations', exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Delete a plan (all versions)' })).toHaveCount(0)
     // ⚑ THE PAIR IS THE AUTHORIZATION STATEMENT: the box renders because they can see something in it
     // (their candidates), and the two Site-Admin operations above are absent. `exact` because
@@ -343,6 +343,34 @@ test.describe('Manage page', () => {
     await expect(page.getByRole('heading', { name: 'Subjects', exact: true })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Subject grades', exact: true })).toHaveCount(0)
   })
+
+  for (const [role, label] of [
+    ['editor', 'a teacher with editing access'],
+    ['subjectAdmin', 'a subject-grade administrator'],
+    ['siteAdmin', 'a Site administrator'],
+  ] as const) {
+    test(`${label} sees Presentations when they have no presentation work`, async ({ page }) => {
+      await loginAs(page, role)
+      await page.goto(`${BASE}/admin?open=presentations.mine,presentations.drafts`)
+      const presentations = await panelRegion(page, 'Presentations')
+      const personalHeadings = ['Your saved versions', 'Your drafts']
+      await expect(presentations.locator(':scope > .lp-accordion > h3 button')).toHaveText(
+        role === 'siteAdmin'
+          ? [...personalHeadings, 'Delete a presentation (all versions)']
+          : personalHeadings,
+      )
+      await expect(await panelRegion(page, 'Your saved versions')).toContainText(
+        'You have no saved versions yet. Open a presentation, choose Edit, then save your changes.',
+      )
+      await expect(await panelRegion(page, 'Your drafts')).toContainText('You have no drafts.')
+      if (role === 'siteAdmin') {
+        await openPanel(page, 'Delete a presentation (all versions)')
+        await expect(await panelRegion(page, 'Delete a presentation (all versions)')).toContainText(
+          'This cannot be undone.',
+        )
+      }
+    })
+  }
 
   /**
    * Proposal B (operator decisions 2026-10-22): every role's own versions and drafts inside Lesson
@@ -1047,8 +1075,9 @@ test.describe('Manage page', () => {
      * that route, so a second sign-in inside one test hangs until the 30s timeout. The first draft
      * covered both roles in a single test and failed in CI for exactly that reason.
      */
-    test('a Teacher with editing access has their only section expanded', async ({ page }) => {
-      // Lesson plans is their whole page; its first child, Your saved versions, opens with it.
+    test('a Teacher with editing access lands on their saved lesson-plan versions', async ({
+      page,
+    }) => {
       await loginAs(page, 'editor')
       await page.goto(`${BASE}/admin`)
       await expect(page.getByRole('button', { name: /^Your saved versions/ })).toHaveAttribute(
@@ -1952,9 +1981,8 @@ test.describe('Manage page', () => {
     await page.goto(`${BASE}/admin`)
 
     // ⚑ WAIT FOR THE ACCORDION'S MOUNT SCRUB BEFORE TOUCHING THE MENU, and note that this role is the
-    // only one that has a scrub to wait for. `initialOpen` auto-opens the sole top-level panel when a
-    // role has exactly one — and ALSO its first available child — and a Teacher with editing access
-    // sees only Lesson plans, so a bare `/admin` rewrites the address bar to
+    // only one that has a scrub to wait for. `initialOpen` opens Lesson plans and Your saved
+    // versions when the two document sections are all the caller can see. A bare `/admin` rewrites the address bar to
     // `?open=plans,plans.mine` shortly after load, while a Site Admin (several panels) gets `[]`
     // and no rewrite at all.
     //
