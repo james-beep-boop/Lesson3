@@ -3,7 +3,6 @@ import { GettingStartedPanel } from '@/components/Manage/GettingStartedPanel'
 import { ReviewSetupItemsButton } from '@/components/Manage/ReviewSetupItemsButton'
 import titleStyles from '@/components/Manage/manageTitle.module.css'
 import { readAdminWelcome, readSiteFacts, welcomeDeferred } from '@/lib/adminWelcome'
-import { nextSiteStep } from '@/lib/gettingStarted'
 import SchoolName from '@/components/SchoolName'
 import { schoolNameForRender } from '@/lib/systemFlags'
 import React from 'react'
@@ -700,7 +699,6 @@ export default async function AdminDashboard({
           backupAt: backupStatus?.recentRoutineSuccessAt ?? null,
         })
       : undefined
-  const nextStep = panelEnabled && siteFacts ? nextSiteStep(siteFacts) : undefined
   const adminWelcome =
     user && isAdmin
       ? await readAdminWelcome(payload, user, { settings: systemSettings, facts: siteFacts })
@@ -719,12 +717,10 @@ export default async function AdminDashboard({
         <h1 className="lp-admin-dash__title">Manage</h1>
         {siteAdmin &&
           systemSettings?.gettingStarted?.panelHidden &&
-          !systemSettings.gettingStarted.finished &&
-          siteFacts &&
-          nextSiteStep(siteFacts) && <ReviewSetupItemsButton />}
+          !systemSettings.gettingStarted.finished && <ReviewSetupItemsButton />}
       </div>
       <SchoolName name={await schoolNameForRender(payload)} />
-      {nextStep && siteFacts && <GettingStartedPanel facts={siteFacts} />}
+      {panelEnabled && siteFacts && <GettingStartedPanel facts={siteFacts} />}
       {roleLines.length > 0 && (
         <div className="lp-admin-dash__identity">
           {roleLines.map((line) => (
@@ -767,7 +763,7 @@ export default async function AdminDashboard({
                   Search and manage user accounts. Use Disable sign-in when a teacher leaves — this
                   preserves their history without deleting the account.
                 </p>
-                {nextStep?.id === 'secondAdmin' && (
+                {panelEnabled && !siteFacts?.secondAdmin && (
                   <p className="lp-manage__desc">
                     Next step: create a second Site administrator, then sign in with it once in a
                     private window.

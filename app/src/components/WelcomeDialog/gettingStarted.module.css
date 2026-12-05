@@ -17,8 +17,7 @@
   border-top: 1px solid var(--app-border);
 }
 
-.checkRow,
-.doneRow {
+.checkRow {
   display: grid;
   grid-template-columns: 1.25rem minmax(0, 1fr);
   align-items: center;
@@ -26,9 +25,6 @@
   padding: 0.45rem 0;
   min-height: 44px;
   box-sizing: border-box;
-}
-
-.checkRow {
   cursor: pointer;
 }
 
@@ -45,8 +41,19 @@
   font-size: var(--app-secondary-size);
 }
 
-.doneRow {
-  color: var(--app-text-muted);
+.stepRow {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.45rem 0;
+  box-sizing: border-box;
+}
+
+/* The open circle or check mark that leads each Manage row. Fixed width keeps the labels aligned. */
+.stepMark {
+  flex-shrink: 0;
+  width: 1.25rem;
+  text-align: center;
 }
 
 .actions,
@@ -104,14 +111,15 @@
 
 .panelLink {
   display: inline-flex;
+  flex: 1 1 auto;
   flex-wrap: wrap;
   align-content: center;
   gap: 0 0.3rem;
 }
 
-.doneLine {
-  margin: 0.4rem 0 0;
-  color: var(--app-text-muted);
+/* Mark done sits at the right of its row; on a narrow screen it wraps and stays at the right. */
+.rowAction {
+  margin-left: auto;
 }
 
 @media (max-width: 420px) {

@@ -210,22 +210,26 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
 - **Get your site ready:** if no account exists yet, the sign-in page shows a one-time
   _Create the first Site administrator_ form. There is no default username or password.
 
-  After you create the account, a welcome checklist opens. Tick each step you have read, then choose
-  **Go to Manage**. It opens the section for the first step that still needs doing. Choose
-  **Remind me next time** to read the checklist the next time you sign in.
+  After you create the account, a short welcome lists the seven steps that get your site ready.
+  Choose **Go to Manage** to open Manage at the top, with the **Getting started** panel visible. You
+  do not need to finish any step first. Choose **Remind me next time** to see the welcome again the
+  next time you sign in.
   1. Create a second Site administrator in **Manage → Users → Accounts**. Sign in with it once in a
      private window. If one password is lost, the other account gets you back in.
   2. Check **Manage → System → Backups** to see if backups are running.
   3. Set the **School name** in **Manage → System → Features**.
   4. Upload the ARES files.
-  5. Download one lesson as Word and PDF. The first download after a big upload can take a few minutes.
+  5. Test Word and PDF downloads: download one lesson as Word and PDF. The first download after a big
+     upload can take a few minutes.
   6. Add your teachers in **Accounts**, or let them sign up and approve them there.
-  7. Choose one administrator per subject and grade in **Roles & Access**. They give teachers editing access.
-  8. Decide whether to keep **Discussions** on in **Features**.
+  7. Assign subject-grade administrators: choose one per subject and grade in **Roles & Access**. They
+     give teachers editing access.
 
-  The **Getting started** panel at the top of **Manage** keeps track of the work. Choose **Mark done**
-  after trying the downloads, choosing subject-grade administrators, or deciding about Discussions.
-  The site checks the other steps for you. **Hide this** removes the panel for all Site administrators.
+  The **Getting started** panel at the top of **Manage** lists the same seven steps. An open circle
+  means a step is not done yet, and a check mark means it is done; finished steps stay in the list.
+  Choose **Mark done** after testing the downloads or assigning subject-grade administrators. The
+  site checks the other steps for you. The panel stays at **7 of 7 done** until you choose **Hide
+  this**, which removes it for all Site administrators. **Review setup items** brings it back.
 - **Install or update the server:** installing ARES Lesson Plans on a new school server is a job for
   the technician. They follow the instructions that come with the program. Before they hand the server
   over, they should:
