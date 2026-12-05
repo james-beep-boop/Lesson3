@@ -58,6 +58,16 @@ if [[ "\$1 \$2" == "image inspect" ]]; then
   [[ "$label" == "NOIMAGE" ]] && exit 1
   echo "$label"; exit 0
 fi
+if [[ "\$1 \$2 \$3" == "compose logs app" ]]; then
+  tail_count=106
+  if [[ "\$4" == "--tail" ]]; then tail_count="\$5"; fi
+  {
+    if [[ "\${BOOT_REFUSAL:-}" == 1 ]]; then
+      echo 'app-1 | refusing to boot. Set ALLOW_FIRST_USER_BOOTSTRAP=1 for one boot.'
+    fi
+    printf 'app-1 | startup log %s\n' {001..105}
+  } | tail -n "\$tail_count" >&2
+fi
 exit 0
 EOF
   cat >"$SANDBOX/home/bin/curl" <<EOF
@@ -179,10 +189,18 @@ check "readiness uses LESSON3_HTTP_PORT from .env" "expected the .env port 3002"
 # 9. An app that never serves must fail with logs instead of printing a false success marker.
 run_case "$TREE_MATCH" "$TREE_MATCH" HEALTH_FAIL=1
 check "readiness failure aborts" "expected non-zero exit" "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
-check "readiness failure prints app and migration logs" "expected diagnostic Compose logs" \
-  "$(grep -q 'compose logs app migrate --tail 100' <<<"$CALLS" && echo 0 || echo 1)"
+check "readiness failure prints the last 20 app log lines when there is no boot refusal" \
+  "expected only app log lines 086 to 105" \
+  "$(grep -q 'startup log 086$' <<<"$OUT" && grep -q 'startup log 105$' <<<"$OUT" &&
+     ! grep -q 'startup log 085$' <<<"$OUT" && echo 0 || echo 1)"
 check "readiness failure never prints deploy OK" "unexpected success marker" \
   "$(! grep -q 'deploy: OK' <<<"$OUT" && echo 0 || echo 1)"
+
+run_case "$TREE_MATCH" "$TREE_MATCH" HEALTH_FAIL=1 BOOT_REFUSAL=1
+check "readiness failure prints the boot refusal even with newer app logs" \
+  "expected the refusal and its fix in place of the log tail" \
+  "$([[ $EXIT -ne 0 ]] && grep -q 'refusing to boot.*ALLOW_FIRST_USER_BOOTSTRAP=1' <<<"$OUT" &&
+     ! grep -q 'startup log' <<<"$OUT" && echo 0 || echo 1)"
 
 echo
 printf 'deploy.sh branches: %d passed, %d failed\n' "$pass" "$fail"

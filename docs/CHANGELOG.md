@@ -10,6 +10,9 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- If the site cannot start, visitors see **This site isn't ready yet**. A deploy that fails its
+  readiness check prints the startup refusal from the app log or the last 20 app log lines.
+
 - **Upload ARES files** groups the check results by file kind and shows the lesson plan format.
   It tells you which copies are already here and identical. The **Import** button shows how many
   files it will import or why it is unavailable. **Manage → System → Features** lists the tools
