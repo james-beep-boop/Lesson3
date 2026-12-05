@@ -82,6 +82,7 @@ describe('getting started over HTTP', () => {
   const panelActions = [
     ['mark-done', { item: 'download' }],
     ['hide', undefined],
+    ['show', undefined],
   ] as const
 
   it('returns 401 for signed-out writes', async () => {
@@ -138,6 +139,15 @@ describe('getting started over HTTP', () => {
     expect((await fx.payload.findGlobal({ slug: 'system-settings', depth: 0 })).updatedAt).toBe(
       beforeUpdatedAt,
     )
+  })
+
+  it('lets a Site administrator bring back a hidden setup panel', async () => {
+    expect((await post('hide', 'siteAdmin')).status).toBe(200)
+    expect(await checklist()).toMatchObject({ finished: false, panelHidden: true })
+
+    const response = await post('show', 'siteAdmin')
+    expect(response.status).toBe(200)
+    expect(await checklist()).toMatchObject({ finished: false, panelHidden: false })
   })
 
   it('records reminders per account and completes the site welcome', async () => {
