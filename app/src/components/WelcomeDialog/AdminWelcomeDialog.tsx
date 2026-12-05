@@ -2,8 +2,7 @@
 
 import { useState } from 'react'
 import Modal from '@/components/Modal'
-import { LocalTime } from '@/components/Manage/LocalTime'
-import { manageStepHref, nextSiteStep, SITE_STEPS, type AdminWelcome } from '@/lib/gettingStarted'
+import { manageStepHref, SITE_STEPS, type AdminWelcome } from '@/lib/gettingStarted'
 import { saveGettingStarted } from './saveGettingStarted'
 import styles from './gettingStarted.module.css'
 
@@ -39,10 +38,7 @@ export default function AdminWelcomeDialog({
   if (dismissed) return null
 
   const site = welcome.kind === 'site'
-  const steps = site
-    ? SITE_STEPS.map((step) => ({ ...step, fact: welcome.facts[step.id] }))
-    : SUBJECT_STEPS.map((step) => ({ ...step, fact: undefined }))
-  const count = steps.filter(({ id, fact }) => fact || checked.includes(id)).length
+  const count = SUBJECT_STEPS.filter(({ id }) => checked.includes(id)).length
 
   async function submit(remind: boolean) {
     setSaving(true)
@@ -53,7 +49,7 @@ export default function AdminWelcomeDialog({
         setDismissed(true)
       } else if (site) {
         await saveGettingStarted('read-site')
-        window.location.replace(manageStepHref(nextSiteStep(welcome.facts)?.panel))
+        window.location.replace(manageStepHref())
       } else {
         await saveGettingStarted('read-grant', welcome.grant)
         window.location.replace(manageStepHref('users.access'))
@@ -71,65 +67,48 @@ export default function AdminWelcomeDialog({
       onClose={() => {}}
       className={styles.dialog}
     >
-      {site && (
+      {site ? (
         <>
-          <p>Read each step to get your site ready.</p>
-          <p aria-live="polite">
-            {count} of {steps.length} read or done
-          </p>
+          <p>These seven steps get your site ready. Manage shows your progress.</p>
+          <ul className={styles.dialogList}>
+            {SITE_STEPS.map(({ id, label }) => (
+              <li key={id} className={styles.stepRow}>
+                {label}
+              </li>
+            ))}
+          </ul>
         </>
-      )}
-      <ul className={styles.dialogList}>
-        {steps.map((step) => {
-          const { id, label, fact } = step
-          return (
+      ) : (
+        <ul className={styles.dialogList}>
+          {SUBJECT_STEPS.map(({ id, label, note }) => (
             <li key={id}>
-              {fact ? (
-                <div className={styles.doneRow}>
-                  <span aria-hidden="true">✓</span>
-                  <span>
-                    <s>{label}</s>
-                    <small>
-                      Done:{' '}
-                      {typeof fact === 'string' ? (
-                        fact
-                      ) : (
-                        <>
-                          last backup <LocalTime at={fact.backupAt} />
-                        </>
-                      )}
-                    </small>
-                  </span>
-                </div>
-              ) : (
-                <label className={styles.checkRow}>
-                  <input
-                    type="checkbox"
-                    checked={checked.includes(id)}
-                    onChange={(event) =>
-                      setChecked(
-                        event.target.checked
-                          ? [...checked, id]
-                          : checked.filter((value) => value !== id),
-                      )
-                    }
-                  />
-                  <span>
-                    {label}
-                    {'note' in step && <small>{step.note}</small>}
-                  </span>
-                </label>
-              )}
+              <label className={styles.checkRow}>
+                <input
+                  type="checkbox"
+                  checked={checked.includes(id)}
+                  onChange={(event) =>
+                    setChecked(
+                      event.target.checked
+                        ? [...checked, id]
+                        : checked.filter((value) => value !== id),
+                    )
+                  }
+                />
+                <span>
+                  {label}
+                  <small>{note}</small>
+                </span>
+              </label>
             </li>
-          )
-        })}
-      </ul>
+          ))}
+        </ul>
+      )}
       {error && <p role="alert">{error}</p>}
       <div className={styles.actions}>
         <button
           type="button"
           className="btn btn--primary btn--style-primary"
-          disabled={saving || count !== steps.length}
+          disabled={saving || (!site && count !== SUBJECT_STEPS.length)}
           onClick={() => void submit(false)}
         >
           {site ? 'Go to Manage' : 'Go to Roles & Access'}

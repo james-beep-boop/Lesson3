@@ -11,6 +11,11 @@
  *
  * ⚑ It used to come back on every page load unless "Don't show this again" was ticked — reported as
  * popping up relentlessly (operator, 2026-10-20). Once means once.
+ *
+ * The Site administrator welcome is an introduction: seven plain steps and an immediate "Go to Manage".
+ * Its Manage checklist keeps finished rows in place, and stays at 7 of 7 until someone hides it. The
+ * 7-of-7 state needs a real backup record on the server, which these browser tests cannot create, so
+ * that view is covered by `tests/unit/gettingStartedPanel.spec.tsx` instead.
  */
 import { randomUUID } from 'node:crypto'
 import { test, expect, type Page } from '@playwright/test'
@@ -35,6 +40,16 @@ test.afterAll(async () => {
 })
 
 const welcome = (page: Page) => page.getByRole('dialog', { name: /^Welcome, / })
+
+const STEP_LABELS = [
+  'Create a second Site admin',
+  'Check that backups are running',
+  'Set the school name',
+  'Upload the ARES files',
+  'Test Word and PDF downloads',
+  'Add your teachers',
+  'Assign subject-grade admins',
+]
 
 test('W1 a new account sees it once, and closing it keeps it away', async ({ page }) => {
   await loginAs(page, fx, 'teacher', { showWelcome: true })
@@ -72,7 +87,7 @@ test('W3 following one of its links closes it, and it stays closed', async ({ pa
   await expect(welcome(page)).toHaveCount(0)
 })
 
-test('a Site administrator can postpone, read, and continue setup on a phone', async ({
+test('a Site administrator reads a short welcome and works through setup on a phone', async ({
   page,
   browser,
 }) => {
@@ -81,7 +96,6 @@ test('a Site administrator can postpone, read, and continue setup on a phone', a
     collection: 'users',
     where: { roles: { contains: 'siteAdmin' } },
   })
-  const { totalDocs: plans } = await fx.payload.count({ collection: 'lesson-plans' })
   const second = await browser.newContext()
   let addedAdmin: number | undefined
 
@@ -103,22 +117,23 @@ test('a Site administrator can postpone, read, and continue setup on a phone', a
     await loginAs(page, fx, 'siteAdmin', { showWelcome: true })
     const dialog = welcome(page)
     const go = dialog.getByRole('button', { name: 'Go to Manage' })
-    await expect(go).toBeDisabled()
-    await expect(dialog.getByText('Done: Kisumu School')).toBeVisible()
-    await expect(
-      dialog.getByText(`Done: ${plans} lesson plan${plans === 1 ? '' : 's'} on this site`),
-    ).toBeVisible()
+
+    // A short introduction: the seven labels, one line each, no checkboxes and no read count.
+    const items = dialog.getByRole('listitem')
+    await expect(items).toHaveText(STEP_LABELS)
+    await expect(dialog.getByRole('checkbox')).toHaveCount(0)
+    await expect(dialog.getByText(/read or done/)).toHaveCount(0)
+    await expect(go).toBeEnabled()
     await expect(dialog.getByRole('button', { name: 'Dismiss' })).toHaveCount(0)
+    for (const height of await items.evaluateAll((els) =>
+      els.map((el) => el.getBoundingClientRect().height),
+    )) {
+      // A 44px row holds one line; a wrapped label would be about 52px or more.
+      expect(height).toBeLessThan(50)
+    }
     await page.keyboard.press('Escape')
     await expect(dialog).toBeVisible()
     await expect.poll(async () => dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
-    expect(
-      await dialog
-        .getByRole('checkbox')
-        .first()
-        .locator('..')
-        .evaluate((el) => el.clientHeight),
-    ).toBeGreaterThanOrEqual(44)
 
     await dialog.getByRole('button', { name: 'Remind me next time' }).click()
     await expect(dialog).toHaveCount(0)
@@ -127,23 +142,30 @@ test('a Site administrator can postpone, read, and continue setup on a phone', a
     await page.request.post(`${BASE}/api/users/logout`)
     await loginAs(page, fx, 'siteAdmin', { showWelcome: true })
 
-    const boxes = await dialog.getByRole('checkbox').all()
-    for (const box of boxes.slice(0, -1)) await box.check()
-    await expect(go).toBeDisabled()
-    await boxes.at(-1)!.check()
-    await expect(dialog.getByText('8 of 8 read or done')).toBeVisible()
+    // Go to Manage acknowledges the welcome and opens Manage at the top, with the checklist visible.
+    await expect(dialog).toBeVisible()
     await go.click()
-
+    await expect(page).toHaveURL(/\/admin(\?|$)/)
+    await expect(welcome(page)).toHaveCount(0)
     const panel = page.getByRole('region', { name: /Getting started:/ })
     await expect(panel).toBeVisible()
+    const rows = panel.getByRole('listitem')
+    await expect(rows).toHaveCount(7)
+    for (const [index, label] of STEP_LABELS.entries()) {
+      await expect(rows.nth(index)).toContainText(label)
+    }
+    await expect(
+      panel.getByRole('button', { name: 'Mark done: Test Word and PDF downloads' }),
+    ).toBeVisible()
+    await expect(
+      panel.getByRole('button', { name: 'Mark done: Assign subject-grade admins' }),
+    ).toBeVisible()
+    await expect(panel.getByRole('button', { name: /^Mark done/ })).toHaveCount(2)
+    await expect(panel.getByRole('button', { name: 'Hide this' })).toBeVisible()
+
     if (admins === 1) {
-      const accounts = page.getByRole('button', { name: 'Accounts', exact: true })
-      await expect(accounts).toHaveAttribute('aria-expanded', 'true')
-      await expect(accounts).toBeFocused()
       await expect(
-        page.getByText(
-          'Next step: create a second Site administrator, then sign in with it once in a private window.',
-        ),
+        panel.getByRole('link', { name: 'Not done: Create a second Site admin' }),
       ).toBeVisible()
       const admin = await createUserVerified(fx.payload, {
         name: 'Second site administrator',
@@ -153,22 +175,33 @@ test('a Site administrator can postpone, read, and continue setup on a phone', a
       })
       addedAdmin = admin.id
       await page.reload()
-      await expect(panel.getByText(/Done: .*Create a second Site administrator/)).toBeVisible()
+      await expect(
+        panel.getByRole('link', { name: 'Done: Create a second Site admin' }),
+      ).toBeVisible()
     }
+
+    // A manual step is marked done in place: the row keeps its place and link, loses its button,
+    // and the count moves on.
     const progress = panel.locator('progress')
     const previouslyDone = Number(await progress.getAttribute('value'))
-    await panel
-      .getByRole('button', { name: 'Mark done: Download one lesson as Word and PDF' })
-      .click()
+    const download = panel.getByRole('button', { name: 'Mark done: Test Word and PDF downloads' })
+    expect((await download.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await download.click()
     await expect(progress).toHaveAttribute('value', String(previouslyDone + 1))
-    await expect(panel.getByText(/Done: .*Download one lesson as Word and PDF/)).toBeVisible()
+    await expect(
+      panel.getByRole('link', { name: 'Done: Test Word and PDF downloads' }),
+    ).toBeVisible()
+    await expect(rows.nth(4)).toContainText('Test Word and PDF downloads')
+    await expect(download).toHaveCount(0)
 
     const anotherPage = await second.newPage()
     await loginAs(anotherPage, fx, 'siteAdmin', { showWelcome: true })
     await expect(welcome(anotherPage)).toHaveCount(0)
     await anotherPage.goto(`${BASE}/admin`)
     const otherPanel = anotherPage.getByRole('region', { name: /Getting started:/ })
-    await expect(otherPanel.getByText(/Done: .*Download one lesson as Word and PDF/)).toBeVisible()
+    await expect(
+      otherPanel.getByRole('link', { name: 'Done: Test Word and PDF downloads' }),
+    ).toBeVisible()
 
     await panel.getByRole('button', { name: 'Hide this' }).click()
     await expect(panel).toHaveCount(0)
