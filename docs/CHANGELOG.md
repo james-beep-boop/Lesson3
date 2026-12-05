@@ -10,6 +10,9 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- Site administrators can bring back a hidden Getting started panel with **Review setup items** on
+  Manage while checklist items remain.
+
 - **Upload ARES files** groups the check results by file kind and shows the lesson plan format.
   It tells you which copies are already here and identical. The **Import** button shows how many
   files it will import or why it is unavailable. **Manage → System → Features** lists the tools

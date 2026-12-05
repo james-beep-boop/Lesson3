@@ -174,6 +174,12 @@ test('a Site administrator can postpone, read, and continue setup on a phone', a
     await expect(panel).toHaveCount(0)
     await anotherPage.reload()
     await expect(otherPanel).toHaveCount(0)
+    const review = anotherPage.getByRole('button', { name: 'Review setup items' })
+    await expect(review).toBeVisible()
+    await expect(anotherPage.getByRole('heading', { name: 'Manage' })).toBeVisible()
+    await review.click()
+    await expect(otherPanel).toBeVisible()
+    await expect(review).toHaveCount(0)
   } finally {
     await second.close()
     if (addedAdmin) await deleteUserFixture(fx.payload, addedAdmin)
@@ -202,6 +208,8 @@ test('a subject-grade administrator reads each new grant once', async ({ page })
   // The fixture's old grant has no date and must not show a dialog.
   await loginAs(page, fx, 'subjectAdmin', { showWelcome: true })
   await expect(dialog).toHaveCount(0)
+  await page.goto(`${BASE}/admin`)
+  await expect(page.getByRole('button', { name: 'Review setup items' })).toHaveCount(0)
   await page.request.post(`${BASE}/api/users/logout`)
 
   async function giveGrant() {
