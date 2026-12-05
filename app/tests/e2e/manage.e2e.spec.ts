@@ -750,7 +750,9 @@ test.describe('Manage page', () => {
 
     // An open top-level header is the pale blue of the approved open-row reference, driven off
     // `aria-expanded` rather than a class, so there is no second open/closed source to drift from the
-    // attribute. The body under it stays white.
+    // attribute. The body under it stays white. The pointer is moved off first: a header under the
+    // pointer shows its deeper hover blue, and this asserts the resting colour.
+    await page.mouse.move(0, 0)
     await expect(
       page
         .locator(
@@ -1238,6 +1240,8 @@ test.describe('Manage page', () => {
         await page.goto(`${BASE}/admin`)
         await expectFlatTopLevelRows(page, width)
         await openPanel(page, 'Subjects and grades')
+        // The pointer is still over the header it just opened (hover is a deeper blue); move it off first.
+        await page.mouse.move(0, 0)
         await expect(
           page.getByRole('button', { name: 'Subjects and grades', exact: true }),
         ).toHaveCSS('background-color', 'rgb(218, 236, 252)')
@@ -1268,6 +1272,8 @@ test.describe('Manage page', () => {
         await page.setViewportSize({ width, height: 900 })
         await page.goto(`${BASE}/admin`)
         await openPanel(page, 'Users')
+        // The pointer is still over the header it just opened (hover is a deeper blue); move it off first.
+        await page.mouse.move(0, 0)
         await expectFlatTopLevelRows(page, width)
         await expect(page.getByRole('button', { name: 'Users', exact: true })).toHaveCSS(
           'background-color',
