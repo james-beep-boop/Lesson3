@@ -1,5 +1,7 @@
 import AdminWelcomeDialog from '@/components/WelcomeDialog/AdminWelcomeDialog'
 import { GettingStartedPanel } from '@/components/Manage/GettingStartedPanel'
+import { ReviewSetupItemsButton } from '@/components/Manage/ReviewSetupItemsButton'
+import titleStyles from '@/components/Manage/manageTitle.module.css'
 import { readAdminWelcome, readSiteFacts, welcomeDeferred } from '@/lib/adminWelcome'
 import { nextSiteStep } from '@/lib/gettingStarted'
 import SchoolName from '@/components/SchoolName'
@@ -689,7 +691,9 @@ export default async function AdminDashboard({
     !systemSettings.gettingStarted?.panelHidden
   const needsSiteWelcome = user && siteAdmin && !user.siteWelcomeRead && !welcomeDeferred(user)
   const siteFacts =
-    systemSettings && !systemSettings.gettingStarted?.finished && (panelEnabled || needsSiteWelcome)
+    systemSettings &&
+    !systemSettings.gettingStarted?.finished &&
+    (panelEnabled || needsSiteWelcome || (siteAdmin && systemSettings.gettingStarted?.panelHidden))
       ? await readSiteFacts(payload, systemSettings, {
           req,
           planCount: plansRes?.totalDocs,
@@ -711,7 +715,14 @@ export default async function AdminDashboard({
           something no other surface does. Copy rationale:
           docs/DESIGN-user-model-language-2026-07-29.md; why a site admin has no scope line: the ⚑ in
           lib/accessScopes.ts. */}
-      <h1 className="lp-admin-dash__title">Manage</h1>
+      <div className={titleStyles.row}>
+        <h1 className="lp-admin-dash__title">Manage</h1>
+        {siteAdmin &&
+          systemSettings?.gettingStarted?.panelHidden &&
+          !systemSettings.gettingStarted.finished &&
+          siteFacts &&
+          nextSiteStep(siteFacts) && <ReviewSetupItemsButton />}
+      </div>
       <SchoolName name={await schoolNameForRender(payload)} />
       {nextStep && siteFacts && <GettingStartedPanel facts={siteFacts} />}
       {roleLines.length > 0 && (
