@@ -2795,6 +2795,11 @@ summary.strand-head::before,
   margin-block: 0.25rem;
 }
 
+/* The import receipt's summary is the filename size (body text), set under the h2 heading above it. */
+.ares-upload__summary {
+  font-size: 1rem;
+}
+
 .ares-upload__replace {
   color: #a21d25;
 }

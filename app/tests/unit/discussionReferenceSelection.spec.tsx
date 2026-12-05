@@ -21,7 +21,9 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-describe.each(['topic', 'reply'] as const)('%s lesson reference selection', (kind) => {
+// Each test renders the discussion form: about 1 second alone, so allow more than the default 5 seconds under load.
+const slow = { timeout: 15000 }
+describe.each(['topic', 'reply'] as const)('%s lesson reference selection', slow, (kind) => {
   function openComposer() {
     const view = render(
       kind === 'topic' ? (

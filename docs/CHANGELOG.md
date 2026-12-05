@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Upload ARES files** clears the file choice after an import, so you can choose the same file
+  again. The import report is a box that says how many lesson plans, presentations, teacher aids,
+  pictures and other files were saved. The saved filenames are behind **View file details**.
+  Files that were not saved, and any warnings, stay visible under the report.
+
 - Manage's top-level sections are one flat white list for Site administrators and subject-grade
   administrators, with a thin line under each row and no boxes. An open section's header is pale
   blue, and its contents stay on white. Every row is a full-width tap target, at least 44 pixels

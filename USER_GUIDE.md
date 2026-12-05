@@ -255,7 +255,13 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
      with a version or draft saved by a person has its own box. Read what will be deleted before
      ticking it.
   7. If you selected any files to replace, enter your current password.
-  8. Choose **Import**. Check the report to see which files were saved and which need attention.
+  8. Choose **Import**. The import report says how many lesson plans, presentations, teacher aids,
+     pictures and other files were saved. Files that were not saved, and any warnings, stay listed
+     under the report. Choose **View file details** to see the names of the saved files.
+
+  After an import the file choice is cleared, so the **Check files** button waits for new files.
+  Choose files again for the next batch. The report stays on the screen until you choose
+  **Check files**.
 
   A subject-grade administrator can use the same screen for presentations, teacher aids and
   presentation pictures in the subjects and grades they administer. Bulk upload of plans and supporting files
