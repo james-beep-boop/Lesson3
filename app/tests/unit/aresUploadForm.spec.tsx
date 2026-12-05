@@ -219,3 +219,186 @@ it('explains why import is disabled and counts eligible files when enabled', asy
   fireEvent.change(screen.getByLabelText('Sub-strand'), { target: { value: '42' } })
   expect(button('Check these choices first').disabled).toBe(true)
 })
+
+// Serves each request by its form action, so one test can script the whole check-and-import flow.
+function serve(handlers: Record<string, () => Response>) {
+  const request = vi.fn(async (_url: string, init: RequestInit) => {
+    const action = (init.body as FormData).get('action') as string
+    return handlers[action]()
+  })
+  vi.stubGlobal('fetch', request)
+  return request
+}
+
+async function checkFiles(...names: string[]) {
+  choose(screen.getByLabelText<HTMLInputElement>('Files'), ...names)
+  fireEvent.click(screen.getByRole('button', { name: 'Check files' }))
+  await screen.findByRole('group', { name: 'Check the files' })
+}
+
+const plan = {
+  id: '1',
+  file: 'plan.json',
+  kind: 'lesson-plan',
+  format: '1.1.0',
+  status: 'new',
+  sentence: 'Add a lesson plan.',
+} as const
+
+const checkedPlan: UploadReport = {
+  rows: [{ ...plan }],
+  plans: [],
+  missing: [],
+  taxonomyDecided: true,
+  checkToken: 'checked',
+}
+
+it('resets the picker after an import and keeps the receipt with its file details collapsed', async () => {
+  serve({
+    check: () => Response.json(checkedPlan),
+    select: () => Response.json({ confirmToken: 'confirmed' }),
+    import: () => Response.json({ ...checkedPlan, imported: ['1'] }),
+  })
+  render(<UploadForm />)
+  await checkFiles('plan.json')
+  fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }))
+
+  const heading = await screen.findByRole('heading', { name: 'Import report:' })
+  const receipt = heading.closest('fieldset')!
+  expect(receipt.contains(screen.getByText('Imported 1 lesson plan.'))).toBe(true)
+  expect(screen.queryByRole('heading', { name: 'Lesson plans' })).toBeNull()
+  const files = screen.getByLabelText<HTMLInputElement>('Files')
+  const folder = screen.getByLabelText<HTMLInputElement>('Folder')
+  expect(files.value).toBe('')
+  expect(folder.value).toBe('')
+  expect(screen.queryByText(/file selected\./)).toBeNull()
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Check files' }).disabled).toBe(true)
+
+  const details = screen.getByText('View file details').closest('details')!
+  expect(details.hasAttribute('open')).toBe(false)
+  expect(within(details).getByText('plan.json')).toBeTruthy()
+})
+
+it('shows problems outside the details in a mixed result and counts the imported files by kind', async () => {
+  const mixed: UploadReport = {
+    rows: [
+      {
+        id: '1',
+        file: 'plan.json',
+        kind: 'lesson-plan',
+        format: '1.1.0',
+        status: 'new',
+        sentence: 'Add a lesson plan.',
+        warnings: ['plan.json has no teacher aids.'],
+      },
+      {
+        id: '2',
+        file: 'aid.json',
+        kind: 'teacher-aids',
+        status: 'new',
+        sentence: 'Add teacher aids.',
+      },
+      { id: '3', file: 'picture.png', kind: 'deck-art', status: 'new', sentence: 'Add a picture.' },
+      {
+        id: '4',
+        file: 'slides.json',
+        kind: 'lesson-deck',
+        status: 'check',
+        sentence: 'Check which lesson this presentation is for.',
+      },
+      { id: '5', file: 'notes.txt', status: 'unrecognised', sentence: 'Not a known ARES file.' },
+    ],
+    plans: [],
+    missing: [],
+    taxonomyDecided: true,
+    checkToken: 'checked',
+  }
+  serve({
+    check: () => Response.json(mixed),
+    select: () => Response.json({ confirmToken: 'confirmed' }),
+    import: () => Response.json({ ...mixed, imported: ['1', '2', '3'] }),
+  })
+  render(<UploadForm />)
+  await checkFiles('plan.json', 'aid.json', 'picture.png', 'slides.json', 'notes.txt')
+  fireEvent.click(screen.getByRole('button', { name: 'Import 3 files' }))
+
+  await screen.findByRole('heading', { name: 'Import report:' })
+  expect(
+    screen.getByText('Imported 1 lesson plan, 1 teacher aid and 1 presentation picture.'),
+  ).toBeTruthy()
+  const details = screen.getByText('View file details').closest('details')!
+  expect(
+    within(details)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+  ).toEqual(['plan.json', 'aid.json', 'picture.png'])
+  for (const visible of [
+    screen.getByText('plan.json has no teacher aids.'),
+    screen.getByText('slides.json · Check this'),
+    screen.getByText('notes.txt · Not recognised'),
+  ]) {
+    expect(details.contains(visible)).toBe(false)
+  }
+  expect(screen.queryByText('Found 5 files:')).toBeNull()
+})
+
+it('starts a fresh check when the same file is chosen again after an import', async () => {
+  const request = serve({
+    check: () => Response.json(checkedPlan),
+    select: () => Response.json({ confirmToken: 'confirmed' }),
+    import: () => Response.json({ ...checkedPlan, imported: ['1'] }),
+  })
+  render(<UploadForm />)
+  await checkFiles('plan.json')
+  fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }))
+  await screen.findByRole('heading', { name: 'Import report:' })
+  const files = screen.getByLabelText<HTMLInputElement>('Files')
+  expect(files.value).toBe('')
+
+  choose(files, 'plan.json')
+  expect(screen.getByText('1 file selected.')).toBeTruthy()
+  // The receipt stays until the next check starts.
+  expect(screen.getByRole('heading', { name: 'Import report:' })).toBeTruthy()
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Check files' }).disabled).toBe(
+    false,
+  )
+
+  fireEvent.click(screen.getByRole('button', { name: 'Check files' }))
+  await screen.findByRole('group', { name: 'Check the files' })
+  expect(screen.queryByRole('heading', { name: 'Import report:' })).toBeNull()
+  const checkForm = (request.mock.calls[3][1] as RequestInit).body as FormData
+  expect(checkForm.get('action')).toBe('check')
+  expect(checkForm.get('checkToken')).toBeNull()
+})
+
+it('keeps the selection and the error when an import fails, so the same import can be retried', async () => {
+  let imports = 0
+  serve({
+    check: () => Response.json(checkedPlan),
+    select: () => Response.json({ confirmToken: 'confirmed' }),
+    import: () => {
+      imports += 1
+      return imports === 1
+        ? Response.json(
+            { errors: [{ message: 'The import did not finish. Try again.' }] },
+            { status: 500 },
+          )
+        : Response.json({ ...checkedPlan, imported: ['1'] })
+    },
+  })
+  render(<UploadForm />)
+  await checkFiles('plan.json')
+  fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }))
+
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'The import did not finish. Try again.',
+  )
+  expect(screen.getByLabelText<HTMLInputElement>('Files').value).toMatch(/plan\.json$/)
+  expect(screen.getByText('1 file selected.')).toBeTruthy()
+  expect(screen.getByRole('group', { name: 'Check the files' })).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }))
+  await screen.findByRole('heading', { name: 'Import report:' })
+  expect(screen.getByLabelText<HTMLInputElement>('Files').value).toBe('')
+  expect(imports).toBe(2)
+})

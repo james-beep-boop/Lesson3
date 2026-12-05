@@ -2,12 +2,17 @@
 import { copyFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import JSZip from 'jszip'
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { MARK, minimalResourceLinks, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 
 let fx: RoleFixture
+
+// The imported filenames sit behind **View file details**, collapsed until someone opens them.
+async function openFileDetails(page: Page) {
+  await page.getByText('View file details', { exact: true }).click()
+}
 
 const raw = (id: string, subject = fx.subject.name, grade = fx.subjectGrade.grade) => ({
   schemaVersion: '1.0.0',
@@ -93,7 +98,8 @@ test.describe('ZIP upload report', () => {
     await expect(page.getByText('lessons.zip/folder/last.json · New')).toBeVisible()
     await expect(page.getByText('lessons.zip/readme.txt · Not recognised')).toBeVisible()
     await importButton.click()
-    await expect(page.getByText('Imported 2 files.', { exact: true })).toBeVisible()
+    await expect(page.getByText('Imported 2 lesson plans.', { exact: true })).toBeVisible()
+    await expect(page.getByText('lessons.zip/broken.json · Not recognised')).toBeVisible()
     await page.screenshot({ path: testInfo.outputPath('mixed-upload.png'), fullPage: true })
 
     zip.file('broken.json', JSON.stringify(raw('99.browserZip3')))
@@ -104,8 +110,10 @@ test.describe('ZIP upload report', () => {
       .setInputFiles({ name: 'lessons.zip', mimeType: 'application/zip', buffer: corrected })
     await page.getByRole('button', { name: 'Check files', exact: true }).click()
     await importButton.click()
-    await expect(page.getByText('Imported 2 files.', { exact: true })).toBeVisible()
-    const report = page.getByRole('group', { name: 'Import report' })
+    await expect(page.getByText('Imported 2 lesson plans.', { exact: true })).toBeVisible()
+    const report = page.getByRole('group').filter({
+      has: page.getByRole('heading', { name: 'Import report:', exact: true }),
+    })
     await expect(
       report.getByText('lessons.zip/first.json · Already here, identical', { exact: true }),
     ).toBeVisible()
@@ -172,7 +180,7 @@ test.describe('ZIP upload report', () => {
     await page.getByLabel('Files', { exact: true }).setInputFiles(file())
     await page.getByRole('button', { name: 'Check files', exact: true }).click()
     await page.getByRole('button', { name: 'Import 1 file', exact: true }).click()
-    await expect(page.getByText('Imported 1 file.', { exact: true })).toBeVisible()
+    await expect(page.getByText('Imported 1 lesson plan.', { exact: true })).toBeVisible()
     content.LESSONS[0].slo.purpose = 'New ARES release purpose'
     await page.getByLabel('Files', { exact: true }).setInputFiles(file())
     await page.getByRole('button', { name: 'Check files', exact: true }).click()
@@ -209,15 +217,17 @@ test.describe('ZIP upload report', () => {
     await expect(page.getByRole('main').getByRole('alert')).toHaveText(
       'That password is not correct.',
     )
+    // A failed import keeps the selection, so the same import can be retried.
     await expect(replace).toBeChecked()
+    await expect(page.getByText('1 file selected.', { exact: true })).toBeVisible()
     await expect(passwordNeeded).toBeDisabled()
     await password.fill(fx.password)
     await importButton.click()
+    await expect(page.getByText('Imported 1 lesson plan.', { exact: true })).toBeVisible()
+    await openFileDetails(page)
     await expect(
-      page
-        .getByText('Imported 1 file.', { exact: true })
-        .or(page.getByText('release.json · Imported', { exact: true })),
-    ).toHaveText(['Imported 1 file.', 'release.json · Imported'])
+      page.getByRole('list', { name: 'Imported files' }).getByText('release.json', { exact: true }),
+    ).toBeVisible()
     await page.screenshot({ path: testInfo.outputPath('release-imported.png'), fullPage: true })
   })
 
@@ -234,7 +244,7 @@ test.describe('ZIP upload report', () => {
     })
     await page.getByRole('button', { name: 'Check files', exact: true }).click()
     await page.getByRole('button', { name: 'Import 1 file', exact: true }).click()
-    await expect(page.getByText('Imported 1 file.', { exact: true })).toBeVisible()
+    await expect(page.getByText('Imported 1 lesson plan.', { exact: true })).toBeVisible()
     updating.LESSONS[0].slo.purpose = 'Updated in the combined confirmation round'
     const before = await fx.payload.count({ collection: 'lesson-bundle-versions' })
     // A new subject that shares the fixture's long MARK prefix with `${MARK}Biology` — so it is
@@ -275,9 +285,11 @@ test.describe('ZIP upload report', () => {
     await page.getByRole('checkbox', { name: 'Replace all 1 listed' }).check()
     await page.getByLabel('Enter your current password to replace files').fill(fx.password)
     await page.getByRole('button', { name: 'Import 4 files', exact: true }).click()
-    await expect(page.getByText('Imported 4 files.', { exact: true })).toBeVisible()
-    await expect(page.getByText('new.zip/geo-a.json · Imported')).toBeVisible()
-    await expect(page.getByText('new.zip/bio.json · Imported')).toBeVisible()
+    await expect(page.getByText('Imported 4 lesson plans.', { exact: true })).toBeVisible()
+    await openFileDetails(page)
+    const imported = page.getByRole('list', { name: 'Imported files' })
+    await expect(imported.getByText('new.zip/geo-a.json', { exact: true })).toBeVisible()
+    await expect(imported.getByText('new.zip/bio.json', { exact: true })).toBeVisible()
   })
 
   test('checks a folder before importing supporting files', async ({ page }, testInfo) => {
@@ -292,7 +304,7 @@ test.describe('ZIP upload report', () => {
     })
     await page.getByRole('button', { name: 'Check files', exact: true }).click()
     await page.getByRole('button', { name: 'Import 1 file', exact: true }).click()
-    await expect(page.getByText('Imported 1 file.', { exact: true })).toBeVisible()
+    await expect(page.getByText('Imported 1 lesson plan.', { exact: true })).toBeVisible()
 
     const folder = testInfo.outputPath('worksheets')
     await mkdir(folder, { recursive: true })
@@ -316,7 +328,9 @@ test.describe('ZIP upload report', () => {
     await expect(page.getByText(unmatched, { exact: false })).toBeVisible()
 
     await page.getByRole('button', { name: 'Import 2 files', exact: true }).click()
-    await expect(page.getByText('Imported 2 files.', { exact: true })).toBeVisible()
+    await expect(page.getByText('Imported 2 other files.', { exact: true })).toBeVisible()
+    // The picker is empty after an import, so the folder is chosen again for the next check.
+    await folderInput.setInputFiles(folder)
     await check.click()
     await expect(
       page.getByText(/_L1_(QuickCheck|AnswerKey)\.pdf · Already here, identical/),
@@ -333,5 +347,66 @@ test.describe('ZIP upload report', () => {
     await expect(filesInput).toHaveValue('')
     await expect(page.getByText('1 file selected.', { exact: true })).toBeVisible()
     await expect(page.getByRole('group', { name: 'Check the files' })).toHaveCount(0)
+  })
+
+  test('resets the picker after an import, keeps the receipt collapsed, and checks a file chosen again', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await loginAs(page, fx, 'siteAdmin')
+    await page.goto(`${BASE}/ares-upload`)
+    const plan = () => ({
+      name: 'receipt.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(raw('99.receiptPicker'))),
+    })
+    const filesInput = page.getByLabel('Files', { exact: true })
+    const folderInput = page.getByLabel('Folder', { exact: true })
+    const check = page.getByRole('button', { name: 'Check files', exact: true })
+    const receiptHeading = page.getByRole('heading', { name: 'Import report:', exact: true })
+    await filesInput.setInputFiles([
+      plan(),
+      { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Notes') },
+    ])
+    await check.click()
+    await page.getByRole('button', { name: 'Import 1 file', exact: true }).click()
+
+    await expect(receiptHeading).toBeVisible()
+    await expect(page.getByText('Imported 1 lesson plan.', { exact: true })).toBeVisible()
+    // Files that were not imported stay visible without opening the details.
+    await expect(page.getByText('notes.txt · Not recognised', { exact: true })).toBeVisible()
+    const imported = page.getByRole('list', { name: 'Imported files' })
+    const details = page.locator('details', { hasText: 'View file details' })
+    await expect(details).toHaveJSProperty('open', false)
+    await expect(imported).toBeHidden()
+    await openFileDetails(page)
+    await expect(details).toHaveJSProperty('open', true)
+    await expect(imported.getByText('receipt.json', { exact: true })).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('receipt-desktop.png'), fullPage: true })
+    // Phones hide the upload form, receipt included, and point to a wider screen.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(
+      page.getByText('Use a wider screen to check and import the files.', { exact: true }),
+    ).toBeVisible()
+    await expect(receiptHeading).toBeHidden()
+    await page.setViewportSize({ width: 1280, height: 900 })
+
+    // The picker is empty, so choosing the same file again opens it and starts a new check.
+    await expect(filesInput).toHaveValue('')
+    await expect(folderInput).toHaveValue('')
+    await expect(page.getByText(/file selected\./)).toHaveCount(0)
+    await expect(check).toBeDisabled()
+    const picker = page.waitForEvent('filechooser')
+    await filesInput.click()
+    await (await picker).setFiles(plan())
+    await expect(page.getByText('1 file selected.', { exact: true })).toBeVisible()
+    await expect(check).toBeEnabled()
+    // The receipt stays until the next check starts.
+    await expect(receiptHeading).toBeVisible()
+    await check.click()
+    await expect(receiptHeading).toHaveCount(0)
+    await expect(
+      page.getByText('receipt.json · Already here, identical', { exact: true }),
+    ).toBeVisible()
   })
 })
