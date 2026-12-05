@@ -70,16 +70,47 @@ const groupLabels = [
   ['supporting-file', 'Other files'],
 ] as const
 
+// The singular and plural names the import receipt gives each kind, in groupLabels order.
+const kindNouns: Record<string, [singular: string, plural: string]> = {
+  'lesson-plan': ['lesson plan', 'lesson plans'],
+  'lesson-deck': ['presentation', 'presentations'],
+  'teacher-aids': ['teacher aid', 'teacher aids'],
+  'deck-art': ['presentation picture', 'presentation pictures'],
+  'supporting-file': ['other file', 'other files'],
+}
+
+function groupKey(row: UploadRow) {
+  const kind = row.status === 'refused' ? undefined : row.kind
+  if (kind === 'deck-spec') return 'lesson-deck'
+  return kind ?? (row.status === 'info' ? 'supporting-file' : '')
+}
+
+// The receipt's summary counts the files the import confirmed, by kind.
+function importSummary(rows: UploadRow[]) {
+  const counts = new Map<string, number>()
+  for (const row of rows) {
+    const key = groupKey(row)
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  const parts = Object.entries(kindNouns).flatMap(([key, [singular, plural]]) => {
+    const count = counts.get(key)
+    return count ? [`${count} ${count === 1 ? singular : plural}`] : []
+  })
+  if (parts.length < 2) return `Imported ${parts[0] ?? '0 files'}.`
+  return `Imported ${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}.`
+}
+
+// After an import the receipt shows only what needs attention: files that were not imported, and
+// warnings on files that were. The imported filenames are in the disclosure.
+function receiptRows(rows: UploadRow[], imported: Set<string>) {
+  return rows.filter(({ id, warnings }) => !imported.has(id) || warnings?.length)
+}
+
 function groupRows(rows: UploadRow[]) {
   const groups = new Map<string, UploadRow[]>(groupLabels.map(([kind]) => [kind, []]))
   const unmatched: UploadRow[] = []
   for (const row of rows) {
-    const kind = row.status === 'refused' ? undefined : row.kind
-    const key =
-      kind === 'deck-spec'
-        ? 'lesson-deck'
-        : (kind ?? (row.status === 'info' ? 'supporting-file' : ''))
-    const group = groups.get(key) ?? unmatched
+    const group = groups.get(groupKey(row)) ?? unmatched
     group.push(row)
   }
   return [
@@ -141,22 +172,28 @@ export function UploadForm() {
   const [taxonomy, setTaxonomy] = useState<TaxonomyKey[]>([])
   const [reviewNeeded, setReviewNeeded] = useState(false)
 
-  function choose(next: File[], source?: HTMLInputElement, folderPaths?: string[]) {
+  // Empties both pickers and forgets the choices made for the files they held.
+  function clearPicker(source?: HTMLInputElement) {
     previousSelection.current = null
     for (const input of [filesInput.current, folderInput.current]) {
       if (input && input !== source) input.value = ''
     }
+    setChoices(initialChoices)
+    setPendingDestinations({})
+    setTaxonomy([])
+    setReviewNeeded(false)
+  }
+
+  function choose(next: File[], source?: HTMLInputElement, folderPaths?: string[]) {
+    clearPicker(source)
     setFiles(next)
     setPaths(
       folderPaths ??
         (next[0]?.webkitRelativePath ? next.map((file) => file.webkitRelativePath) : undefined),
     )
-    setChoices(initialChoices)
-    setPendingDestinations({})
-    setTaxonomy([])
-    setReport(undefined)
+    // An import's receipt stays until the next check starts.
+    if (!report?.imported) setReport(undefined)
     setPassword('')
-    setReviewNeeded(false)
     setError('')
   }
 
@@ -219,7 +256,8 @@ export function UploadForm() {
     const form = new FormData()
     form.set('action', action)
     form.set('choices', JSON.stringify(options))
-    if (report?.checkToken) form.set('checkToken', report.checkToken)
+    // A new check starts without the last check's token.
+    if (action !== 'check' && report?.checkToken) form.set('checkToken', report.checkToken)
     if (token) form.set('confirmToken', token)
     if (action === 'import' && needsPassword) form.set('password', password)
     let staged: string | undefined
@@ -307,6 +345,10 @@ export function UploadForm() {
       const { confirmToken } = await send('select', choices)
       const result = await send('import', choices, confirmToken)
       setReport(result)
+      // The import happened, so the selection is spent. A failed import keeps it for a retry.
+      clearPicker()
+      setFiles([])
+      setPaths(undefined)
     } catch (error) {
       setError(error instanceof Error ? error.message : 'The files could not be imported.')
     } finally {
@@ -320,7 +362,10 @@ export function UploadForm() {
   const selected = report ? selectedRows(report.rows, choices) : new Set<string>()
   const needsPassword = report && includesReplacement(report.rows, selected)
   const imported = report?.imported && new Set(report.imported)
-  const groups = groupRows(report?.rows ?? [])
+  const importedRows = report && imported ? report.rows.filter(({ id }) => imported.has(id)) : []
+  const groups = groupRows(
+    report ? (imported ? receiptRows(report.rows, imported) : report.rows) : [],
+  )
   const choicesNeedCheck = report && (!report.taxonomyDecided || reviewNeeded)
   const importDisabledReason = choicesNeedCheck
     ? 'Check these choices first'
@@ -384,12 +429,9 @@ export function UploadForm() {
 
       {report && (
         <fieldset disabled={busy} className="ares-upload__fields">
-          <legend>{imported ? 'Import report' : 'Check the files'}</legend>
-          {imported && (
-            <p role="status">
-              Imported {imported.size} {imported.size === 1 ? 'file' : 'files'}.
-            </p>
-          )}
+          {/* After an import there is no legend: the box's border runs above the heading inside it. */}
+          {imported ? <h2>Import report:</h2> : <legend>Check the files</legend>}
+          {imported && <p role="status">{importSummary(importedRows)}</p>}
           {report.created && report.created.length > 0 && (
             <ul aria-label="Created subjects and grades">
               {report.created.map(({ subject, grade }) => (
@@ -484,7 +526,7 @@ export function UploadForm() {
           )}
           {groups.map(({ heading, rows }) => (
             <section key={heading}>
-              <h2>{heading}</h2>
+              {!imported && <h2>{heading}</h2>}
               <ul className="ares-upload__rows">
                 {rows.map((row) => {
                   const choice = pendingDestinations[row.id]
@@ -588,6 +630,16 @@ export function UploadForm() {
               </ul>
             </section>
           ))}
+          {imported && (
+            <details>
+              <summary>View file details</summary>
+              <ul aria-label="Imported files">
+                {importedRows.map(({ id, file }) => (
+                  <li key={id}>{file}</li>
+                ))}
+              </ul>
+            </details>
+          )}
         </fieldset>
       )}
     </div>
