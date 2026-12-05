@@ -1,7 +1,7 @@
 import { wireErrorMessage } from '@/lib/wireError'
 
 export async function saveGettingStarted(
-  action: 'read-site' | 'read-grant' | 'remind' | 'hide' | 'mark-done',
+  action: 'read-site' | 'read-grant' | 'remind' | 'hide' | 'show' | 'mark-done',
   body?: object,
 ): Promise<void> {
   const response = await fetch(`/api/getting-started/${action}`, {

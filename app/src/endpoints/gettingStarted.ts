@@ -30,7 +30,7 @@ export const gettingStartedEndpoint: Endpoint = {
     if (!req.user) throw new APIError('Unauthorized', 401)
 
     const action = req.routeParams?.action
-    const sitePanel = action === 'hide' || action === 'mark-done'
+    const sitePanel = action === 'hide' || action === 'show' || action === 'mark-done'
     const siteOnly = sitePanel || action === 'read-site'
 
     if (siteOnly) {
@@ -62,7 +62,7 @@ export const gettingStartedEndpoint: Endpoint = {
         await takeAdvisoryLock(req, 'systemSettings')
         await reassertSiteAdmin(req)
         const column =
-          action === 'hide'
+          action === 'hide' || action === 'show'
             ? 'getting_started_panel_hidden'
             : {
                 download: 'getting_started_download',
@@ -71,7 +71,7 @@ export const gettingStartedEndpoint: Endpoint = {
               }[item as 'download' | 'subjectAdmins' | 'discussions']
         const db = await txDb(req, { requireTransaction: true })
         await db.execute(
-          sql`UPDATE system_settings SET ${sql.identifier(column)} = true WHERE getting_started_finished IS NOT TRUE`,
+          sql`UPDATE system_settings SET ${sql.identifier(column)} = ${action !== 'show'} WHERE getting_started_finished IS NOT TRUE`,
         )
       } else {
         await lockRows(req, 'users', [Number(req.user.id)])
