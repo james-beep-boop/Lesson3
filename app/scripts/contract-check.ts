@@ -8,7 +8,7 @@
  *
  * Run:  cd app && npx tsx scripts/contract-check.ts
  */
-import { contractDrift } from '../src/ingest/contract'
+import { contractDrift, SUPPORTED_SCHEMA_VERSIONS } from '../src/ingest/contract'
 import { RESOURCE_PHASE_KEYS } from '../src/ingest/resourceLinks'
 
 let passed = 0
@@ -201,14 +201,17 @@ check(
   has(contractDrift(noVersion), 'schemaVersion: required field missing'),
 )
 
-const wrongVersion = conforming()
-wrongVersion.schemaVersion = '2.0.0'
-check(
-  'unsupported schemaVersion is rejected, naming every supported version',
-  has(contractDrift(wrongVersion), 'not in allowed [1.0.0, 1.1.0]'),
-)
+for (const schemaVersion of ['0.9.0', '2.0.0']) {
+  check(
+    `unsupported schemaVersion ${schemaVersion} is rejected, naming every supported version`,
+    has(
+      contractDrift({ ...conforming(), schemaVersion }),
+      `schemaVersion: value "${schemaVersion}" not in allowed [${SUPPORTED_SCHEMA_VERSIONS.join(', ')}]`,
+    ),
+  )
+}
 
-// ---- One schema per contract revision, chosen by the file's own schemaVersion (R0 1.0.0, R1 1.1.0) ----
+// ---- One schema per contract revision, chosen by the file's own schemaVersion ----
 const row3 = { criterion: 'Clarity', excellent: '4', proficient: '3', developing: '2' }
 const row4 = { ...row3, belowExpectations: '1' }
 const withRubric = (version: string, rows: Record<string, string>[]) => {
@@ -242,6 +245,23 @@ check(
 check(
   '1.1.0 without a rubric conforms (rubric stays optional)',
   contractDrift({ ...conforming(), schemaVersion: '1.1.0' }).length === 0,
+)
+
+const r2Content = withRubric('1.2.0', [row4])
+const r2IdsMissing = contractDrift(r2Content)
+check(
+  '1.2.0 requires a unit ID and a lesson ID',
+  has(r2IdsMissing, 'META.unitId: required field missing') &&
+    has(r2IdsMissing, 'LESSONS[0].lessonId: required field missing'),
+)
+const r2 = {
+  ...r2Content,
+  META: { ...r2Content.META, unitId: 'ARES-U-00000001' },
+  LESSONS: r2Content.LESSONS.map((lesson) => ({ ...lesson, lessonId: 'ARES-L-00000001' })),
+}
+check(
+  '1.2.0 with permanent IDs and four rubric levels conforms (R2)',
+  contractDrift(r2).length === 0,
 )
 
 // Empty UNIT object (bio_1_4 case) → missing-required, NOT silently accepted.
