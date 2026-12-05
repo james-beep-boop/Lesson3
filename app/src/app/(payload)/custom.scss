@@ -148,8 +148,8 @@ body {
   // The separator's own comment had predicted its death precisely ("If a wrapper is ever introduced
   // this fails loudly — all rules vanish"), and that is exactly what was MEASURED on the live page
   // before the change was written: `0px, 1px, 1px` became `0px, 0px, 0px`. It moved to the panel
-  // wrapper then, and on 2026-08-18 it went away entirely — see `⚑ THE BOX REPLACED THE SEPARATOR` in
-  // `.lp-accordion` below, which is the current account. Do not grep for a `~` rule; there is none.
+  // wrapper then, and on 2026-08-18 it went away entirely (the boxes replaced it). Since issue 613 the
+  // rule is back on the top-level rows: see `⚑ FLAT LIST` in `.lp-accordion` below, the current account.
   //
   // Keeping the type rules "in case a plain section returns" was the first instinct and it was wrong:
   // two separator mechanisms in one file with only one live means the next reader has to grep to
@@ -172,6 +172,11 @@ body {
 // interaction, and borrows type from `.lp-admin-dash__section` / `__subsection` values via the same
 // tokens rather than inventing a parallel scale.
 .lp-accordion {
+  // The fill of an OPEN top-level header (issue 613). Sampled from the approved open-row reference
+  // (open-row-color.png, a #daecfc sky blue). The accent tints in `--app-accent` come out greyer at the
+  // same lightness, so this is the sampled value, kept to this one accordion rather than a shared token.
+  --lp-open-header: #daecfc;
+
   // ⚑ THIS GUARD IS LOAD-BEARING, not defensive. `[hidden]`'s `display: none` is a UA-stylesheet rule,
   // so ANY class on the same element that declares a `display` value beats it and the panel renders in
   // full while `aria-expanded` says it is closed. Measured on this page (2026-08-17): a bare
@@ -184,125 +189,48 @@ body {
     display: none;
   }
 
-  // ⚑ THE BOX REPLACED THE SEPARATOR (operator decision 2026-08-18). Top-level panels used to be held
-  // apart by a hairline `border-top` on `.lp-admin-dash > & ~ &` — itself inherited from
-  // `.lp-admin-dash__section ~ __section`. Each top-level panel is now a bordered container, and the
-  // space between them is margin. The old rule is GONE rather than kept beside this one: a hairline
-  // between two bordered boxes renders as a third line, and this file already argues (see the ⚑ in
-  // `.lp-admin-dash`) that two separator mechanisms with one live means the next reader has to grep to
-  // learn which.
+  // ⚑ FLAT LIST (issue 613, 2026-12-05). The top-level sections are one white list with a hairline under
+  // each row, as in the approved flat-list mockup. They used to be bordered boxes with a filled header,
+  // so every closed row carried its own grey fill inside an outline and the page read as a stack of
+  // cards. Now the only separator is the rule under each row, and the last rule closes the list.
   //
-  // The border is the affordance. A closed panel was a bare 20px heading with a 7px triangle, i.e. an
-  // 8-character hit target that read as a page heading rather than a control; the box says "all of
-  // this is clickable", which the full-width `__trigger` has been true of since D7.
-  //
-  // Scoped with the CHILD combinator, so "top-level" stays STRUCTURAL rather than a flag anyone has to
-  // remember to pass: nested panels (Upload / Delete / Repair) live inside their parent's `__panel` and
-  // are deliberately left unboxed — boxes inside boxes are the decoration this page does not want, and
-  // the pre-accordion rule said the same thing about sub-headings. ⚑ Like its predecessor it fails
-  // LOUDLY rather than quietly: introduce a wrapper between `.lp-admin-dash` and its panels and every
-  // panel loses its border at once, which manage.e2e.spec.ts asserts.
+  // ⚑ THE RULE IS ON THE SECTION, not the trigger, so it also sits under an open body: the row (header
+  // and the content it owns) is one unit between two rules. Scoped with the CHILD combinator, so
+  // "top-level" stays STRUCTURAL: nested panels (Upload / Delete / Repair) keep their unruled rows.
   .lp-admin-dash > & {
-    // ⚑ PAYLOAD'S OWN EDGE VALUES, not ours (2026-08-19). The version editor's collapsible rows —
-    // which are Payload's `Collapsible` element, reached through a config flag rather than written
-    // here — use `--theme-elevation-200` with a hover step to `300`, and `$style-radius-m`. Matching
-    // them is why this page now reads as part of the admin instead of as a visitor to it.
-    //
-    // ⚑ THE SEAM TO PAYLOAD'S DESIGN SYSTEM IS DECLARED ONCE, HERE. `--style-radius-m` is Payload's
-    // own variable (`:root`, its `app.scss`), so the curve TRACKS their system instead of restating a
-    // number that would silently diverge on the next upgrade. The fallback is its current value: an
-    // unknown custom property computes to 0 and the box would go square.
-    //
-    // It is aliased rather than spelled at each use because the header inside this box needs the same
-    // curve, and two `var(--style-radius-m, 4px)` call sites mean two fallbacks kept identical by eye —
-    // the drift `app-tokens.scss` exists to prevent. ⚑ It must NOT live in `app-tokens.scss` itself:
-    // that file is shared with the frontend, where no Payload variable exists and it would silently
-    // resolve to the fallback everywhere. Admin-scoped alias, admin-only dependency.
-    //
-    // The button system's own radius is deliberately NOT used here: this is admin chrome, not a control.
-    --lp-panel-radius: var(--style-radius-m, 4px);
-    border: 1px solid var(--theme-elevation-200);
-    border-radius: var(--lp-panel-radius);
+    border-bottom: 1px solid var(--app-border);
 
-    // Same as Payload's: the edge firms up under the pointer. Scoped to the container rather than the
-    // header, which is what `Collapsible` does too — so an open panel darkens while you read it, and
-    // that consistency is the point.
-    &:hover {
-      border-color: var(--theme-elevation-300);
-    }
-
-    // Reaches THROUGH the heading because the trigger is its only child — the heading carries the type
-    // scale, the trigger carries the geometry. Spelled as literals rather than `&__heading`, which Sass
-    // cannot interpolate here (the parent selector is compound).
-    //
-    // ⚑ This was two nested levels until 2026-08-19: the outer one existed solely to cancel the
-    // heading's leading margin, and the spacing refactor that moved that gap onto the row deleted its
-    // only declaration. An empty pass-through block plus a comment explaining a declaration that is no
-    // longer there is how a reader ends up diffing history to understand a rule.
+    // Literals rather than `&__heading`, which Sass cannot interpolate here (the parent selector is
+    // compound). The heading carries the 20px step; the trigger carries the geometry.
     > .lp-accordion__heading > .lp-accordion__trigger {
-      // ⚑ A PERSISTENT FILL ON THE HEADER, matching `Collapsible__toggle-wrap` in the version editor
-      // (`--theme-elevation-50`, hover `--theme-elevation-100`). Operator decision 2026-08-19, taken
-      // from a rendered comparison rather than a description: the band is what made the editor's rows
-      // read as a tidy list instead of a stack of headings.
-      //
-      // ⚑ TOP LEVEL ONLY, and that is the design decision inside the design decision. Filling BOTH
-      // levels is what the editor does, and it is wrong here: its rows are SIBLINGS the user can
-      // reorder, while these are a HIERARCHY (`plans.upload` is subordinate to `plans`). Banding both
-      // identically would flatten the 20/18 type step that exists to express that depth — spending
-      // the type scale to signal nesting and then contradicting it with colour. Nested triggers keep
-      // the transparent-with-hover treatment from the base rule above.
-      background: var(--app-surface-soft);
+      // A full-width row with the label inset from the rule. The 12px block gives rows of about 55px
+      // (measured on the static harness, desktop and phone), so a phone clears the 44px floor on the
+      // row's own padding, with the touch block as the guarantee rather than the thing doing the work.
+      padding: var(--app-space-2) var(--app-space-3);
+      // The row is 100% wide (base rule) and now carries inline padding. Without border-box the padding
+      // is added on top, and the row runs past the list by 2 × 16px. Set here rather than relied on from
+      // a global reset, which the admin does not load.
+      box-sizing: border-box;
+      // A square full-width fill: a rounded corner on a row that spans the column reads as a cut-off pill.
+      border-radius: 0;
 
-      &:hover {
-        background: var(--theme-elevation-100);
-      }
-
-      // ⚑ THE FILL FORCES THE RADIUS TO MATCH THE BOX. While the header was transparent its inherited
-      // 6px button-system curve was invisible; filled, a 6px fill inside a 4px border shows as the
-      // colour bulging past the corner. Same variable as the container, exactly as Payload's
-      // toggle-wrap uses the same `$style-radius-m` as its collapsible. Via the alias declared on the
-      // box above, so the two curves cannot drift apart.
-      border-radius: var(--lp-panel-radius);
-
-      // ⚑ 8px BLOCK, 16px INLINE — matching the density of Payload's collapsible rows (`base(0.4)`
-      // / `base(0.8)` against a 20px baseline). Measured before: a 64px row, against ~40px in the
-      // version editor, and at four boxes that difference is what made this page read as a stack of
-      // large headings rather than as a list. Now ~47px.
-      //
-      // ⚑ `padding-inline` ONLY. The 8px BLOCK value stays owned by the base `&__trigger` rule below,
-      // which already sets `padding: var(--app-space-1) 0` for every disclosure row at either level.
-      // Restating it here would silently untether top-level row height from that rule: change the base
-      // and nested rows would move while these four did not — and the height arithmetic above is
-      // exactly what depends on them agreeing.
-      padding-inline: var(--app-space-3);
-
-      // ⚑ The focus ring turns INSIDE-OUT here, and only here. Every other control in the admin sets
-      // `outline-offset: var(--app-btn-focus-ring-offset)` — a ring 2px OUTSIDE the control, which
-      // reads correctly against a page background. This trigger is flush to its container's border,
-      // so an outward ring is drawn on top of that border and reads as a thickened box rather than
-      // as focus. Same TOKEN, negated, so it still tracks any change to the ring's geometry.
-      &:focus-visible {
-        outline-offset: calc(var(--app-btn-focus-ring-offset) * -1);
-      }
-
-      // Open: the header separates from the panel body it now owns, and its bottom corners square
-      // off so the hover fill stops following a curve the box no longer has there. State comes from
-      // `aria-expanded` — the attribute React already sets — so no `--open` class exists to disagree
-      // with it.
+      // ⚑ OPEN IS A PALE BLUE HEADER. `aria-expanded` is the only source of truth (no `--open` class to
+      // disagree with it). Hover on an open header deepens the same blue, so the three states stay
+      // distinct: hover is a grey fill, open is blue with a rotated marker, and focus is the accent ring.
       &[aria-expanded='true'] {
-        border-bottom: 1px solid var(--theme-elevation-100);
-        border-end-start-radius: 0;
-        border-end-end-radius: 0;
+        background: var(--lp-open-header);
+      }
+      &[aria-expanded='true']:hover {
+        background: color-mix(in srgb, var(--lp-open-header) 90%, var(--app-accent));
       }
     }
 
+    // The body stays on white, and the open state lives in the header alone. It keeps the padding it
+    // already had, so its hierarchy is unchanged.
     > .lp-accordion__panel {
       padding: var(--app-space-3);
+      background: var(--app-surface);
     }
-  }
-
-  .lp-admin-dash > & + & {
-    margin-block-start: var(--app-space-2);
   }
 
   // ⚑ NO MARGIN HERE, and that is the point (2026-08-19). This rule used to carry
@@ -414,8 +342,7 @@ body {
   // 24px belongs to the `<h3>` one level further in, so the rule has to reach it: `> :first-child`
   // matched something that was never the offender and quietly left the gap in place.
   // Sibling nested panels are held apart by the ROW, not by its heading. `+` means "between", so the
-  // first row needs no exemption and the last draws no trailing space — the same shape as the
-  // top-level `.lp-admin-dash > & + &` rule above, one level in.
+  // first row needs no exemption and the last draws no trailing space.
   //
   // ⚑ `&:not(:first-child)` WAS CONSIDERED AND NOT TAKEN (2026-08-19 review). It states the invariant
   // more generally — "a row that is not the first thing in the body" rather than "a row preceded by
