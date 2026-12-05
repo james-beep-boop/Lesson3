@@ -26,7 +26,8 @@ afterEach(() => {
   flags.forumEnabled = true
 })
 
-describe('role-aware guide content', () => {
+// Each test renders the whole guide: 1 to 2 seconds alone, so the default 5 seconds can time out under suite load.
+describe('role-aware guide content', { timeout: 15000 }, () => {
   const roles = [
     ['Teacher', user()],
     ['Teacher with editing access', user({ assignments: [{ subjectGrade: 10, role: 'editor' }] })],
