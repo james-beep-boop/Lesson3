@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { payloadStartupResponse } from '@/app/siteUnavailable'
+import { publicLibraryBootRefusal } from '@/lib/publicLibrary'
+import { firstUserBootRefusal } from '@/lib/publicPosture'
 
 const { getPayload } = vi.hoisted(() => ({ getPayload: vi.fn() }))
 vi.mock('payload', () => ({ getPayload }))
@@ -8,17 +10,33 @@ vi.mock('@payload-config', () => ({ default: {} }))
 
 afterEach(() => vi.restoreAllMocks())
 
+const publicUrl = 'https://public.example.test'
+const databaseUrl = 'postgres://db-user:fixture-password@postgres/db'
+const token = 'fixture-startup-token'
+const firstUserRefusal = firstUserBootRefusal({
+  serverUrl: publicUrl,
+  userCount: 0,
+  allowBootstrap: false,
+})
+
 describe('Payload startup response', () => {
   it('lets the page render when Payload initializes', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     getPayload.mockResolvedValueOnce({})
     await expect(payloadStartupResponse()).resolves.toBeUndefined()
+    expect(log).not.toHaveBeenCalled()
   })
 
   it.each([
-    ['a boot refusal', 'refusing to boot with the public URL https://public.example.test'],
-    ['a database error', 'Cannot connect to postgres://db-user:fixture-password@postgres/db'],
-  ])('keeps details in the log for %s', async (_cause, detail) => {
-    const error = new Error(detail)
+    [
+      'a database error with nested causes',
+      new Error(`Cannot connect to ${databaseUrl}`, {
+        cause: new Error('The database driver failed', { cause: new Error(token) }),
+      }),
+    ],
+    ['a lookalike boot refusal', new Error(`${firstUserRefusal} Connection: ${databaseUrl}`)],
+    ['a rejected string', `Startup rejected the token ${token}`],
+  ])('keeps the 503 and log generic for %s', async (_label, error) => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     getPayload.mockRejectedValueOnce(error)
 
@@ -27,9 +45,36 @@ describe('Payload startup response', () => {
     expect(response?.headers.get('cache-control')).toBe('no-store')
     const html = await response?.text()
     expect(html).toContain("<h1>This site isn't ready yet</h1>")
-    expect(html).not.toContain(detail)
-    expect(html).not.toContain('fixture-password')
-    expect(html).not.toContain('https://public.example.test')
-    expect(log).toHaveBeenCalledWith('Payload initialization failed', error)
+    expect(html).not.toMatch(
+      /Cannot connect|fixture-password|fixture-startup-token|refusing to boot/,
+    )
+    expect(log.mock.calls).toEqual([['Payload initialization failed']])
+  })
+
+  it.each([
+    ['first-user setup', firstUserRefusal, 'ALLOW_FIRST_USER_BOOTSTRAP=1'],
+    [
+      'public discovery',
+      publicLibraryBootRefusal({ enabled: true, serverUrl: undefined }),
+      'Set SERVER_URL',
+    ],
+    [
+      'missing secret',
+      'PAYLOAD_SECRET is required in production (refusing to boot with an empty secret).',
+      'PAYLOAD_SECRET is required in production',
+    ],
+  ])('logs the fixed guidance for the %s refusal', async (_label, message, guidance) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    getPayload.mockRejectedValueOnce(new Error(message ?? undefined, { cause: new Error(token) }))
+
+    const response = await payloadStartupResponse()
+    expect(response?.status).toBe(503)
+    const html = await response?.text()
+    expect(html).toContain("<h1>This site isn't ready yet</h1>")
+    expect(html).not.toContain(guidance)
+    expect(html).not.toContain(token)
+    expect(log.mock.calls).toEqual([[message]])
+    expect(message).toContain('refusing to boot')
+    expect(message).toContain(guidance)
   })
 })

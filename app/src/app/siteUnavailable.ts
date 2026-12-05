@@ -1,3 +1,14 @@
+import { publicLibraryBootRefusal } from '@/lib/publicLibrary'
+import { firstUserBootRefusal } from '@/lib/publicPosture'
+
+// Match the full refusal and log only the trusted message from this list. Other errors can
+// contain credentials in their message, stack or nested causes.
+const bootRefusalMessages = [
+  firstUserBootRefusal({ serverUrl: 'https://example.test', userCount: 0, allowBootstrap: false }),
+  publicLibraryBootRefusal({ enabled: true, serverUrl: undefined }),
+  'PAYLOAD_SECRET is required in production (refusing to boot with an empty secret).',
+]
+
 // This document has no dependencies on the app renderer, Payload or the database.
 const unavailablePage = `<!doctype html>
 <html lang="en">
@@ -34,7 +45,9 @@ export async function payloadStartupResponse(): Promise<Response | undefined> {
     ])
     await getPayload({ config })
   } catch (error) {
-    console.error('Payload initialization failed', error)
+    const message = error instanceof Error ? error.message : undefined
+    const refusal = bootRefusalMessages.find((knownMessage) => knownMessage === message)
+    console.error(refusal ?? 'Payload initialization failed')
     return new Response(unavailablePage, {
       status: 503,
       headers: {
