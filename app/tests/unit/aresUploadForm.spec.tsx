@@ -265,7 +265,10 @@ it('resets the picker after an import and keeps the receipt with its file detail
 
   const heading = await screen.findByRole('heading', { name: 'Import report:' })
   const receipt = heading.closest('fieldset')!
-  expect(receipt.contains(screen.getByText('Imported 1 lesson plan.'))).toBe(true)
+  const summary = screen.getByText('Imported 1 lesson plan.')
+  expect(receipt.contains(summary)).toBe(true)
+  // The summary takes the filename size, set in the stylesheet, not the h2 heading's default.
+  expect(summary.className).toBe('ares-upload__summary')
   expect(screen.queryByRole('heading', { name: 'Lesson plans' })).toBeNull()
   const files = screen.getByLabelText<HTMLInputElement>('Files')
   const folder = screen.getByLabelText<HTMLInputElement>('Folder')

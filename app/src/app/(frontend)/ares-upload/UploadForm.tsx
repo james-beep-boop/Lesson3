@@ -431,7 +431,11 @@ export function UploadForm() {
         <fieldset disabled={busy} className="ares-upload__fields">
           {/* After an import there is no legend: the box's border runs above the heading inside it. */}
           {imported ? <h2>Import report:</h2> : <legend>Check the files</legend>}
-          {imported && <p role="status">{importSummary(importedRows)}</p>}
+          {imported && (
+            <p role="status" className="ares-upload__summary">
+              {importSummary(importedRows)}
+            </p>
+          )}
           {report.created && report.created.length > 0 && (
             <ul aria-label="Created subjects and grades">
               {report.created.map(({ subject, grade }) => (
