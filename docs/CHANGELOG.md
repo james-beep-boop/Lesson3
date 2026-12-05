@@ -10,6 +10,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- The Site administrator welcome is a short introduction to the seven setup steps, and **Go to
+  Manage** is available straight away. Manage's **Getting started** panel uses the same steps and
+  shows an open circle or a check mark for each one, with **Mark done** on the download and
+  subject-grade administrator steps. It stays at **7 of 7 done** until someone chooses **Hide
+  this**. The Discussions step is removed; the Discussions setting itself is unchanged.
+
 - If the site cannot start, visitors see **This site isn't ready yet**. A deploy that fails its
   readiness check prints the startup refusal from the app log or the last 20 app log lines.
 

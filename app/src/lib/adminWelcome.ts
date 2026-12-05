@@ -40,7 +40,6 @@ export async function readSiteFacts(
     facts.teachers = teachers === 1 ? '1 other account' : `${teachers} other accounts`
   if (settings.gettingStarted?.download) facts.download = 'Marked done'
   if (settings.gettingStarted?.subjectAdmins) facts.subjectAdmins = 'Marked done'
-  if (settings.gettingStarted?.discussions) facts.discussions = 'Marked done'
   return facts
 }
 

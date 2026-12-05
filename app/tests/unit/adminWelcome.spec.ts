@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { emailReadAccess } from '@/access'
 import { Users } from '@/collections/Users'
 import { PANEL_IDS, resolveServerPanelState } from '@/components/Manage/panelState'
-import { manageStepHref, nextSiteStep, siteStepsComplete } from '@/lib/gettingStarted'
+import { manageStepHref, SITE_STEPS, siteStepsComplete } from '@/lib/gettingStarted'
 import { unreadSubjectGrants, welcomeDeferred } from '@/lib/adminWelcome'
 
 const OLD = '2026-12-01T08:00:00.000Z'
@@ -101,6 +101,19 @@ describe('administrator welcome eligibility', () => {
 })
 
 describe('getting-started links', () => {
+  it('lists the seven setup steps in order, without a Discussions step', () => {
+    expect(SITE_STEPS.map(({ label }) => label)).toEqual([
+      'Create a second Site admin',
+      'Check that backups are running',
+      'Set the school name',
+      'Upload the ARES files',
+      'Test Word and PDF downloads',
+      'Add your teachers',
+      'Assign subject-grade admins',
+    ])
+    expect(SITE_STEPS.map(({ id }) => id)).not.toContain('discussions')
+  })
+
   it('considers the site setup complete only when every checklist step has a fact', () => {
     expect(siteStepsComplete({ secondAdmin: '2 Site administrators' })).toBe(false)
     expect(
@@ -112,18 +125,16 @@ describe('getting-started links', () => {
         download: 'Marked done',
         teachers: '1 other account',
         subjectAdmins: 'Marked done',
-        discussions: 'Marked done',
       }),
     ).toBe(true)
   })
 
-  it('opens both the first unfinished section and its parent and targets the section heading', () => {
-    const next = nextSiteStep({ secondAdmin: '2 Site administrators', backups: { backupAt: NEW } })
-    expect(next?.id).toBe('schoolName')
-    const link = new URL(manageStepHref(next?.panel), 'https://example.test')
+  it('links each step to its Manage section and targets the section heading', () => {
+    const link = new URL(manageStepHref(SITE_STEPS[2].panel), 'https://example.test')
     expect(resolveServerPanelState(Object.fromEntries(link.searchParams), PANEL_IDS)).toEqual({
       open: ['system', 'system.features'],
       at: 'panel-system-features',
     })
+    expect(manageStepHref()).toBe('/admin')
   })
 })

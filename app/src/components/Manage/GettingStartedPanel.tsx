@@ -6,6 +6,10 @@ import { isManualSiteStep, manageStepHref, SITE_STEPS, type SiteFacts } from '@/
 import { saveGettingStarted } from '@/components/WelcomeDialog/saveGettingStarted'
 import styles from '@/components/WelcomeDialog/gettingStarted.module.css'
 
+// The Back link's neutral, compact treatment. Manage is an admin view, so it uses the `lp-btn`
+// spellings of `btn--quiet` and `btn--compact`; those carry the 44px phone target too.
+const CONTROL = 'btn lp-btn lp-btn--quiet lp-btn--compact'
+
 export function GettingStartedPanel({ facts }: { facts: SiteFacts }) {
   const router = useRouter()
   const [saved, setSaved] = useState<SiteFacts>({})
@@ -13,9 +17,8 @@ export function GettingStartedPanel({ facts }: { facts: SiteFacts }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const current = { ...facts, ...saved }
-  const done = SITE_STEPS.filter(({ id }) => current[id])
-  const remaining = SITE_STEPS.filter(({ id }) => !current[id])
-  if (hidden || !remaining.length) return null
+  const doneCount = SITE_STEPS.filter(({ id }) => current[id]).length
+  if (hidden) return null
 
   async function save(item?: (typeof SITE_STEPS)[number]['id']) {
     setSaving(true)
@@ -40,48 +43,51 @@ export function GettingStartedPanel({ facts }: { facts: SiteFacts }) {
     <section className={styles.panel} aria-labelledby="getting-started-heading">
       <div className={styles.panelHeader}>
         <h2 id="getting-started-heading">
-          Getting started: {done.length} of {SITE_STEPS.length} done
+          Getting started: {doneCount} of {SITE_STEPS.length} done
         </h2>
-        <button
-          type="button"
-          className={styles.textButton}
-          disabled={saving}
-          onClick={() => void save()}
-        >
+        <button type="button" className={CONTROL} disabled={saving} onClick={() => void save()}>
           Hide this
         </button>
       </div>
       <progress
         className={styles.progress}
-        value={done.length}
+        value={doneCount}
         max={SITE_STEPS.length}
         aria-labelledby="getting-started-heading"
       />
       <ul className={styles.panelList}>
-        {remaining.map(({ id, label, panel }, index) => (
-          <li key={id}>
-            {/* Same-page deep links need a fresh render to open and focus the named panel. */}
-            <a className={styles.panelLink} href={manageStepHref(panel)}>
-              {label}
-              {index === 0 ? ' (next)' : ''}
-            </a>
-            {isManualSiteStep(id) && (
-              <button
-                type="button"
-                className={styles.textButton}
-                aria-label={`Mark done: ${label}`}
-                disabled={saving}
-                onClick={() => void save(id)}
+        {SITE_STEPS.map(({ id, label, panel }) => {
+          const done = Boolean(current[id])
+          return (
+            <li key={id}>
+              {/* Same-page deep links need a fresh render to open and focus the named panel. The name
+                  is set whole: the link is a flex row, where a visually hidden status span would run
+                  into the label with no space between them. */}
+              <a
+                className={styles.panelLink}
+                href={manageStepHref(panel)}
+                aria-label={`${done ? 'Done' : 'Not done'}: ${label}`}
               >
-                Mark done
-              </button>
-            )}
-          </li>
-        ))}
+                <span aria-hidden="true" className={styles.stepMark}>
+                  {done ? '✓' : '○'}
+                </span>
+                {label}
+              </a>
+              {isManualSiteStep(id) && !done && (
+                <button
+                  type="button"
+                  className={`${CONTROL} ${styles.rowAction}`}
+                  aria-label={`Mark done: ${label}`}
+                  disabled={saving}
+                  onClick={() => void save(id)}
+                >
+                  Mark done
+                </button>
+              )}
+            </li>
+          )
+        })}
       </ul>
-      {done.length > 0 && (
-        <p className={styles.doneLine}>Done: {done.map(({ label }) => label).join(' · ')}</p>
-      )}
       {error && <p role="alert">{error}</p>}
     </section>
   )
