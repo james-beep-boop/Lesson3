@@ -10,6 +10,7 @@ import {
   versionUpdateGrantForFormRenderOnly,
 } from '../access/versionImmutability'
 import { canEditStructure, systemOnly } from '../access/bundle'
+import { aresIdentityField } from '../fields/aresIdentity'
 import { versionAuthorField, versionNumberField } from '../fields/versionMetadata'
 import {
   enforceBundleVersionGeneratable,
@@ -155,6 +156,9 @@ export const LessonBundleVersions: CollectionConfig = {
     originInstallationField(),
     aresReleaseField('aresReleaseId'),
     aresReleaseField('aresReleaseDate'),
+    // A named R2 release can bind IDs to an existing version without changing its original release.
+    aresIdentityField('aresIdentityReleaseId'),
+    aresIdentityField('aresIdentityReleaseDate'),
     {
       // ⚑ IDENTITY, NOT CONTENT — and it was a control that could not do what it offered. Save
       // sets both this and `subjectGrade` FROM THE SOURCE version and discards whatever the form

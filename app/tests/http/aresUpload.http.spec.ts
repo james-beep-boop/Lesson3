@@ -9,7 +9,10 @@ import planFixture from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_
 import specFixture from '../../src/decks/vendor/fixtures/L9.spec.json'
 import { readDeckAids } from '../../src/decks/storage'
 import { uploadAresFilesEndpoint } from '../../src/endpoints/uploadAresFiles'
+import { bundleToAresData } from '../../src/generator/adapter'
+import { contractDrift } from '../../src/ingest/contract'
 import { ARES_PART_BYTES, MAX_ARES_ZIP_BYTES } from '../../src/ingest/aresUpload/limits'
+import { sha256 } from '../../src/ingest/lessonManifest'
 import type { UploadChoices, UploadReport } from '../../src/ingest/aresUpload/types'
 import { positiveIntEnv } from '../../src/lib/env'
 import { deckReleaseFingerprint } from '../../src/lib/identity/deckReleaseFingerprint'
@@ -163,6 +166,113 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await fx?.teardown()
+})
+
+it('submits a checked R2 identity-only update and keeps the same Official and saved content', async () => {
+  await fx.payload.create({
+    collection: 'subject-grades',
+    data: { subject: fx.subject.id, grade: 11 },
+  })
+  const example = plan('99.606', 11)
+  const legacy = { ...example, FINAL_EXPLANATION: null, SUMMARY_TABLE: null }
+  const load = async () => {
+    const { docs } = await fx.payload.find({
+      collection: 'lesson-plans',
+      depth: 0,
+      where: { title: { equals: legacy.META.titleDoc } },
+    })
+    expect(docs).toHaveLength(1)
+    const plan = docs[0]
+    const version = await fx.payload.findByID({
+      collection: 'lesson-bundle-versions',
+      id: relId(plan.officialVersion)!,
+      depth: 0,
+    })
+    return { plan, version }
+  }
+  const initial = await importChecked([makeFile('old.json', legacy)])
+  expect(initial.imported).toHaveLength(1)
+  const before = await load()
+  const download = async () => {
+    const response = await fetch(
+      `${base}/api/lesson-bundle-versions/${before.version.id}/ares-export`,
+      {
+        headers: { Authorization: `JWT ${tokens.teacher}` },
+      },
+    )
+    return body<{ schemaVersion: string; META: object; LESSONS: object[] }>(response)
+  }
+  const oldJson = await download()
+  expect(oldJson.schemaVersion).toBe('1.1.0')
+  expect(contractDrift(oldJson)).toEqual([])
+  const r2 = {
+    ...oldJson,
+    schemaVersion: '1.2.0',
+    META: { ...oldJson.META, unitId: 'ARES-U-B1010606' },
+    LESSONS: oldJson.LESSONS.map((row, index) => ({
+      ...row,
+      lessonId: `ARES-L-B101${String(index + 1).padStart(4, '0')}`,
+    })),
+  }
+  const json = JSON.stringify(r2)
+  const manifest = {
+    format: 1,
+    release: { id: 'R2 published', date: '2026-12-04' },
+    schemaVersion: '1.2.0',
+    minProgram: '1.08',
+    files: { 'r2.json': { sha256: sha256(json), kind: 'lesson-plan' } },
+  }
+  const file = await archive(
+    new JSZip().file('LESSONS.json', JSON.stringify(manifest)).file('r2.json', json),
+  )
+  const report = await importChecked([file])
+  expect(report.rows.find((row) => row.file.includes('r2.json'))).toMatchObject({
+    status: 'new',
+    detail: 'Saves the ARES IDs on version 1.0.0.',
+  })
+  expect(report.imported).toHaveLength(1)
+  const after = await load()
+  expect(after.plan.id).toBe(before.plan.id)
+  expect(after.plan.officialVersion).toBe(before.plan.officialVersion)
+  expect(after.plan.aresUnitId).toBe(r2.META.unitId)
+  expect(after.plan.aresLessons?.map((row) => row.lessonId)).toEqual(
+    r2.LESSONS.map((row) => row.lessonId),
+  )
+  expect(after.version).toMatchObject({
+    id: before.version.id,
+    semver: before.version.semver,
+    releaseFingerprint: before.version.releaseFingerprint,
+    updatedAt: before.version.updatedAt,
+  })
+  expect(bundleToAresData(after.version)).toEqual(bundleToAresData(before.version))
+  expect(await download()).toEqual(r2)
+  const repeat = await importChecked([file])
+  expect(repeat.imported).toEqual([])
+  expect(repeat.rows.find((row) => row.file.includes('r2.json'))?.status).toBe('unchanged')
+  const changed = JSON.stringify({
+    ...r2,
+    META: { ...r2.META, titleDoc: 'Different release content' },
+  })
+  const changedManifest = {
+    ...manifest,
+    files: { 'r2.json': { ...manifest.files['r2.json'], sha256: sha256(changed) } },
+  }
+  const conflict = await archive(
+    new JSZip().file('LESSONS.json', JSON.stringify(changedManifest)).file('r2.json', changed),
+  )
+  const refused = await body<UploadReport>(await send('check', [conflict], 'siteAdmin'))
+  expect(refused.rows.find((row) => row.file.includes('r2.json'))).toMatchObject({
+    status: 'refused',
+    detail: expect.stringContaining('its contents differ'),
+  })
+  expect(
+    (
+      await fx.payload.count({
+        collection: 'lesson-bundle-versions',
+        where: { lessonPlan: { equals: after.plan.id } },
+      })
+    ).totalDocs,
+  ).toBe(1)
 })
 
 it('returns sign-in guidance without a cookie and logs only upload sign-in diagnostics', async () => {

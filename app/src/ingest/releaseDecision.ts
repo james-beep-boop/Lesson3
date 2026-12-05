@@ -1,6 +1,7 @@
 import { canonicalJson } from '../lib/canonicalJson'
 import { compareSemver } from '../lib/semver'
 import { sha256, type AresRelease } from './lessonManifest'
+import type { AresPlanIdentity } from './planIdentity'
 
 export type ReleaseVersion = {
   id: number
@@ -8,11 +9,14 @@ export type ReleaseVersion = {
   releaseFingerprint?: string | null
   aresReleaseId?: string | null
   aresReleaseDate?: string | null
+  aresIdentityReleaseId?: string | null
+  aresIdentityReleaseDate?: string | null
 }
 export type ReleaseDecision = {
   action: 'new' | 'alreadyHere' | 'olderNotImported' | 'conflict'
   version?: ReleaseVersion
   olderContent?: ReleaseVersion
+  newestDate?: string
 }
 /** Identity before age: a reused id can never be disguised as an older release. */
 export function decideRelease(
@@ -24,15 +28,24 @@ export function decideRelease(
     .filter((v) => v.releaseFingerprint)
     .sort((a, b) => compareSemver(b.semver, a.semver))
   if (release) {
-    const sameId = releases.filter((v) => v.aresReleaseId === release.id)
+    const sameId = releases.filter(
+      (v) => v.aresReleaseId === release.id || v.aresIdentityReleaseId === release.id,
+    )
     const conflict = sameId.find((v) => v.releaseFingerprint !== fingerprint)
     if (conflict) return { action: 'conflict', version: conflict }
     if (sameId[0]) return { action: 'alreadyHere', version: sameId[0] }
     const newestDated = releases
-      .filter((v) => v.aresReleaseDate)
-      .sort((a, b) => b.aresReleaseDate!.localeCompare(a.aresReleaseDate!))[0]
-    if (newestDated && release.date < newestDated.aresReleaseDate!)
-      return { action: 'olderNotImported', version: newestDated }
+      .map((version) => ({
+        version,
+        date: [version.aresReleaseDate ?? '', version.aresIdentityReleaseDate ?? ''].sort()[1],
+      }))
+      .sort((a, b) => b.date.localeCompare(a.date))[0]
+    if (newestDated && release.date < newestDated.date)
+      return {
+        action: 'olderNotImported',
+        version: newestDated.version,
+        newestDate: newestDated.date,
+      }
   } else {
     if (releases[0]?.releaseFingerprint === fingerprint)
       return { action: 'alreadyHere', version: releases[0] }
@@ -54,6 +67,8 @@ export type OfficialPreview = {
   willMove: boolean
   reason: string
   olderContent: string | null
+  identity?: AresPlanIdentity
+  adoption?: { id: number; semver: string; release?: AresRelease }
 }
 export const officialDecision = (
   official: ReleaseVersion | undefined,

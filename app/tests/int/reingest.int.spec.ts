@@ -133,6 +133,40 @@ async function officialOf(planId: number): Promise<number | null> {
 }
 
 describe('re-ingest (SPEC §7)', () => {
+  it('the atomic CLI binds R2 IDs to identical saved content and refuses conflicting changes', async () => {
+    const legacy = rawBundle('97.r2', 'CLI identity')
+    const [created] = await ingestItems(payload, [item('legacy.json', legacy)])
+    const official = await officialOf(created.id)
+    const identity = {
+      ...legacy,
+      schemaVersion: '1.2.0',
+      META: { ...(legacy.META as object), unitId: 'ARES-U-00000097' },
+      LESSONS: (legacy.LESSONS as object[]).map((row) => ({ ...row, lessonId: 'ARES-L-00000097' })),
+    }
+    const [bound] = await ingestItems(payload, [item('r2.json', identity)])
+    expect(bound).toMatchObject({ id: created.id, action: 'identified', semver: '1.0.0' })
+    expect(await ingestItems(payload, [item('r2.json', identity)])).toEqual([])
+    await expect(
+      ingestItems(payload, [
+        item('valid.json', rawBundle('97.r2-valid', 'Valid peer')),
+        item('conflict.json', {
+          ...identity,
+          LESSONS: identity.LESSONS.map((row) => ({ ...row, lessonId: 'ARES-L-00000098' })),
+        }),
+      ]),
+    ).rejects.toThrow('conflict.json: ARES ID conflict')
+    expect(await officialOf(created.id)).toBe(official)
+    expect(await versionsOf(created.id)).toEqual(['1.0.0'])
+    expect(
+      (
+        await payload.count({
+          collection: 'lesson-plans',
+          where: { title: { equals: `${MARK}Valid peer` } },
+        })
+      ).totalDocs,
+    ).toBe(0)
+  })
+
   it('first upload creates a new plan at 1.0.0 Official', async () => {
     const [r] = await ingestItems(payload, [item('a.json', rawBundle('97.1', 'First'))])
     expect(r.action).toBe('created')

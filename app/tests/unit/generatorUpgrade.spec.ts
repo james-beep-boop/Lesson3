@@ -20,6 +20,9 @@ import {
 } from '../../src/generator/index'
 import { PHASE_VALUES } from '../../src/fields/phases'
 import { RESOURCE_PHASE_KEYS } from '../../src/ingest/resourceLinks'
+import { rawToBundle } from '../../src/ingest/toBundle'
+import { bundleToAresData } from '../../src/generator/adapter'
+import type { LessonBundleVersion } from '../../src/payload-types'
 
 const require = createRequire(import.meta.url)
 const bridge = require('../../src/generator/vendor/aresResources.js') as {
@@ -124,6 +127,32 @@ async function parts(buffer: Buffer | null) {
   }
 }
 const count = (haystack: string, needle: string) => haystack.split(needle).length - 1
+
+it('R2 IDs leave the generator input and lesson sequence document content unchanged', async () => {
+  const raw = data()
+  const legacy = bundleToAresData(rawToBundle({ ...raw }) as LessonBundleVersion)
+  const identified = bundleToAresData(
+    rawToBundle({
+      ...raw,
+      META: { ...(raw.META as object), unitId: 'ARES-U-00000606' },
+      LESSONS: raw.LESSONS.map((row, index) => ({
+        ...(row as object),
+        lessonId: `ARES-L-0000060${index + 1}`,
+      })),
+    }) as LessonBundleVersion,
+  )
+  expect(identified).toEqual(legacy)
+  const [before, after] = await Promise.all([
+    generateLessonSequenceDocx(legacy).then(parts),
+    generateLessonSequenceDocx(identified).then(parts),
+  ])
+  // docx assigns random relationship IDs for hyperlinks. Compare XML and targets with those IDs removed.
+  const normalize = ({ xml, rels }: Awaited<ReturnType<typeof parts>>) => ({
+    xml: xml.replace(/r:id="[^"]+"/g, 'r:id=""'),
+    rels: rels.replace(/ Id="[^"]+"/g, ' Id=""'),
+  })
+  expect(normalize(after)).toEqual(normalize(before))
+})
 
 describe('student document vs teacher key', () => {
   it('the student document carries no exemplar answers and keeps the writing space', async () => {

@@ -6,10 +6,11 @@
  * names. ⚑ ONE SCHEMA FILE PER REVISION, chosen by `schemaVersion` (2026-11-26):
  *   - `ares-contract.schema.json` — the CURRENT upstream contract, copied byte-verbatim from
  *     `markknit/cbe-generation-system` (pin and hash in `generator/vendor/PROVENANCE.md`; a unit test
- *     recomputes the hash). Revision R1, `schemaVersion` 1.1.0: rubric rows carry `belowExpectations`.
+ *     recomputes the hash). Revision R2, `schemaVersion` 1.2.0: permanent unit and lesson IDs.
+ *   - `ares-contract-1.1.0.schema.json` — revision R1, frozen: rubric rows carry `belowExpectations`.
  *   - `ares-contract-1.0.0.schema.json` — revision R0, frozen. Lesson plans exported before R1 (and
  *     every Lesson3 export made before this change) are still accepted.
- * A later revision R2 is a new upstream file in the first slot, with the old one frozen beside it. It returns a list of human-readable DRIFT messages (`[]` = conforms). Ingest treats drift
+ * It returns a list of human-readable DRIFT messages (`[]` = conforms). Ingest treats drift
  * as a HARD GATE — any divergence fails pre-flight and nothing is written (see `ingestItems` in
  * ingest/index.ts; the warn-only → hard-gate promotion is recorded in docs/DECISIONS.md). See also
  * docs/ARES-DATA-REQUEST.md.
@@ -22,6 +23,7 @@
  * It is matched by a DB-less gate (scripts/contract-check.ts) so the hand-rolled logic is proven.
  */
 import schemaR0Json from './ares-contract-1.0.0.schema.json'
+import schemaR1Json from './ares-contract-1.1.0.schema.json'
 import schemaJson from './ares-contract.schema.json'
 
 export type Schema = {
@@ -40,17 +42,18 @@ export type Schema = {
 
 const CURRENT = schemaJson as unknown as Schema
 const R0 = schemaR0Json as unknown as Schema
+const R1 = schemaR1Json as unknown as Schema
 
 /** Every accepted revision, keyed by the single `schemaVersion` its own enum allows. */
 const SCHEMAS: ReadonlyMap<string, Schema> = new Map(
-  [R0, CURRENT].map((s) => [String(s.properties!.schemaVersion!.enum![0]), s]),
+  [R0, R1, CURRENT].map((s) => [String(s.properties!.schemaVersion!.enum![0]), s]),
 )
 
-/** The contract versions this program accepts, oldest first (e.g. `['1.0.0', '1.1.0']`). */
+/** The contract versions this program accepts, oldest first. */
 export const SUPPORTED_SCHEMA_VERSIONS: readonly string[] = [...SCHEMAS.keys()]
 
-/** The version Lesson3 writes when it exports a lesson plan (the current upstream revision). */
-export const CURRENT_SCHEMA_VERSION: string = String(CURRENT.properties!.schemaVersion!.enum![0])
+export const R2_SCHEMA_VERSION = schemaJson.properties.schemaVersion.enum[0]!
+export const LEGACY_EXPORT_SCHEMA_VERSION = schemaR1Json.properties.schemaVersion.enum[0]!
 
 /**
  * The schema a raw object is checked against. A missing or unknown `schemaVersion` is checked
@@ -192,7 +195,35 @@ function walk(
  * (each `path: reason`); an empty array means the object conforms.
  */
 export function contractDrift(raw: unknown): string[] {
-  return schemaDrift(raw, schemaFor(raw), hintForKey)
+  const result = schemaDrift(raw, schemaFor(raw), hintForKey)
+  const bundle = raw as { schemaVersion?: unknown; LESSONS?: unknown } | null
+  if (bundle?.schemaVersion === R2_SCHEMA_VERSION && Array.isArray(bundle.LESSONS)) {
+    const first = new Map<string, number>()
+    bundle.LESSONS.forEach((lesson, index) => {
+      const id: unknown = lesson?.lessonId
+      if (typeof id !== 'string') return
+      const previous = first.get(id)
+      if (previous === undefined) first.set(id, index)
+      else result.push(`LESSONS[${index}].lessonId: duplicate ${id} (also in LESSONS[${previous}])`)
+    })
+  }
+  return result
+}
+
+const unitIdPattern = new RegExp(schemaJson.properties.META.properties.unitId.pattern)
+const lessonIdPattern = new RegExp(schemaJson.properties.LESSONS.items.properties.lessonId.pattern)
+
+export function hasCompleteAresIdentity(
+  unitId: string | null | undefined,
+  lessonIds: (string | null | undefined)[],
+): unitId is string {
+  return (
+    typeof unitId === 'string' &&
+    unitIdPattern.test(unitId) &&
+    lessonIds.length > 0 &&
+    new Set(lessonIds).size === lessonIds.length &&
+    lessonIds.every((id) => typeof id === 'string' && lessonIdPattern.test(id))
+  )
 }
 
 /** Validate an upstream schema with the supported vocabulary and optional application hints. */

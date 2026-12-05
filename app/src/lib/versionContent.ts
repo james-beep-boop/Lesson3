@@ -24,6 +24,8 @@ export const DROP_KEYS = new Set([
   'lineageKeys',
   'aresReleaseId',
   'aresReleaseDate',
+  'aresIdentityReleaseId',
+  'aresIdentityReleaseDate',
   'semver',
   'sourceVersion',
   'mergedFrom',

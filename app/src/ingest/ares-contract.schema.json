@@ -2,22 +2,23 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/james-beep-boop/Lesson3/main/app/src/ingest/ares-contract.schema.json",
   "title": "ARES CBE Lesson Bundle",
-  "description": "CONTRACT REVISION R1 (2026-11-09): FINAL_EXPLANATION.rubric rows now require a fourth level, belowExpectations; see CONTRACT_CHANGELOG.md for every change, in order. Definitive Lesson3 production interchange contract for current ARES JSON outputs. schemaVersion 1.0.0 is intentionally re-baselined after the former corpus was deleted. Every lesson includes a complete lesson-level resourceLinks map. All prose strings use the shared grammar: '\\n' starts a new paragraph; a line beginning '- ' is a bullet; no inline markup.",
+  "description": "CONTRACT REVISION R2 (2026-12-04): permanent IDs, META.unitId and LESSONS[].lessonId are now required (coordination issue 23). R1 (2026-11-09): FINAL_EXPLANATION.rubric rows require a fourth level, belowExpectations; see CONTRACT_CHANGELOG.md for every change, in order. Definitive Lesson3 production interchange contract for current ARES JSON outputs. schemaVersion 1.0.0 is intentionally re-baselined after the former corpus was deleted. Every lesson includes a complete lesson-level resourceLinks map. All prose strings use the shared grammar: '\\n' starts a new paragraph; a line beginning '- ' is a bullet; no inline markup.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "META", "UNIT", "LESSONS", "FINAL_EXPLANATION", "SUMMARY_TABLE"],
   "properties": {
     "schemaVersion": {
       "type": "string",
-      "enum": ["1.1.0"],
-      "description": "Contract version. 1.1.0 = revision R1 (2026-11-09: rubric rows require belowExpectations; see CONTRACT_CHANGELOG.md). 1.0.0 (R0) files are no longer accepted. Former files without resourceLinks are unsupported."
+      "enum": ["1.2.0"],
+      "description": "Contract version. 1.2.0 = revision R2 (2026-12-04: permanent unitId / lessonId). 1.1.0 = revision R1 (2026-11-09: rubric rows require belowExpectations; see CONTRACT_CHANGELOG.md). 1.0.0 (R0) files are no longer accepted. Former files without resourceLinks are unsupported."
     },
 
     "META": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["subject", "grade", "substrand_id", "substrand_name", "titleDoc"],
+      "required": ["unitId", "subject", "grade", "substrand_id", "substrand_name", "titleDoc"],
       "properties": {
+        "unitId": { "type": "string", "pattern": "^ARES-U-[0-9A-HJKMNP-TV-Z]{8}$", "description": "Permanent unit (sub-strand) ID, minted once by P1, never changed or reused. Subject, grade, substrand_id and lesson numbers say where the unit sits today and may change; this does not." },
         "subject": { "type": "string" },
         "grade": { "type": "integer" },
         "substrand_id": { "type": "string", "description": "e.g. \"2.2\". Part of the stable bundle key (subject + grade + substrand_id)." },
@@ -63,8 +64,9 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["number", "title", "duration", "slo", "resourceLinks", "framework", "summaryTablePrompt"],
+        "required": ["lessonId", "number", "title", "duration", "slo", "resourceLinks", "framework", "summaryTablePrompt"],
         "properties": {
+          "lessonId": { "type": "string", "pattern": "^ARES-L-[0-9A-HJKMNP-TV-Z]{8}$", "description": "Permanent lesson ID, minted once by P1, never changed or reused. On a renumbering the lesson keeps it; on a split the main part keeps it; on a merge the surviving lesson keeps it." },
           "number": { "type": "integer", "minimum": 1 },
           "title": { "type": "string" },
           "duration": { "type": "string", "description": "Per-lesson, e.g. \"40 minutes\"." },

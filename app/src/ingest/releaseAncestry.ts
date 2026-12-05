@@ -14,11 +14,11 @@ export function releaseMajor(row: Pick<ReleaseRow, 'semver' | 'author' | 'second
 }
 
 /** Same-plan rows only, read under the ingest lock. Never use Official or the latest teacher patch. */
-export function latestRelease(rows: ReleaseRow[], substrandId: string): ReleaseRow | null {
+export function latestRelease(rows: ReleaseRow[], substrandId: string | null): ReleaseRow | null {
   return rows.reduce<ReleaseRow | null>((latest, row) => {
     const major = releaseMajor(row)
     return major != null &&
-      row.substrandId?.trim() === substrandId &&
+      (substrandId === null || row.substrandId?.trim() === substrandId) &&
       (!latest || major > releaseMajor(latest)!)
       ? row
       : latest

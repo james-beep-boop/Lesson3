@@ -7,6 +7,7 @@ import { PHASE_OPTIONS } from './phases'
 import { FRAMEWORK_PROSE_LABELS } from '../lib/frameworkProse'
 import type { User } from '../payload-types'
 import { isSafeHttpUrl, RESOURCE_PHASE_KEYS } from '../ingest/resourceLinks'
+import { aresIdentityField } from './aresIdentity'
 
 /**
  * Shared lesson-plan CONTENT fields (SPEC §3) — the structured sub-strand bundle that generates
@@ -191,6 +192,7 @@ export const lessonPlanDetailFields: Field[] = [
     label: 'Document settings',
     access: { update: canEditStructure },
     fields: [
+      aresIdentityField('unitId'),
       // META identity (META_IDENTITY_KEYS in hooks/fieldSplit.ts — the single source) is
       // Site-Admin-only corruption repair, never curation (2026-07-05): subject/grade only label the
       // printed document (the plan's subjectGrade relationship is the categorization truth), and
@@ -283,6 +285,7 @@ export const lessonEditableContentFields: Field[] = [
     // completeness gate (validateGeneratable) is the create-time authority.
     minRows: 1,
     fields: [
+      aresIdentityField('lessonId'),
       {
         name: 'number',
         type: 'number',

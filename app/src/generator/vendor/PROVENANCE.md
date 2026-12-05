@@ -20,10 +20,10 @@ commit label alone, are the acceptance proof for this pin.
   Observe resources (Lesson3's controlled vocabulary already prevents one). `docx_kit.js` and `attribution.js`
   are byte-identical to the previous pin.
   **Previous pins:** `f83db61` (2026-10-08), `b3743ff` (2026-10-07), `6591146` (2026-10-06), `a546ee3` (2026-09-19).
-- **Upload contract:** `ingest/ares-contract.schema.json` is upstream's `ares-contract.schema.json` from the same
-  commit, byte-verbatim (hash below; `tests/unit/ingestContract.spec.ts` recomputes it). The R0 schema it
-  replaced is kept, frozen, as `ingest/ares-contract-1.0.0.schema.json`; ingest picks the schema by the file's
-  `schemaVersion`.
+- **Upload contract:** `ingest/ares-contract.schema.json` is upstream's R2 schema from
+  `8e4a90517c839db7730130d6d5d3d152a364779c` (2026-12-04), copied byte for byte. R0 and R1 are
+  frozen as `ingest/ares-contract-1.0.0.schema.json` and `ingest/ares-contract-1.1.0.schema.json`.
+  R1 came from the library commit above. Ingest checks each file against its own `schemaVersion`.
 - **Mirror tag:** none created for this local change. Create one only as a separately approved
   upstream-repository operation.
 
@@ -58,7 +58,8 @@ gap without changing the authorship or provenance of the byte-pristine library f
 | `lib/docx_kit.js` | `generators/lib/docx_kit.js` | `3359cf217a07975b276907ecb2628970ef0b8981b509c67e1bc37a686486cfbd` |
 | `lib/attribution.js` | `generators/lib/attribution.js` | `7ac867b861ea1be8f6cfe8590cf7171c94b5536cc828c4d29983bd6abe6f9288` |
 | `lib/lesson_contract.js` | `generators/lib/lesson_contract.js` | `79d3c06ec7a2bf066a87dd0f4feb0739c979a9bd400c310a6a33fb9a2411c354` |
-| `ingest/ares-contract.schema.json` | `ares-contract.schema.json` | `6a103c32ea4ef00dd919f73918e45cb0dbc7c597cb768f0a77d45ed93063e501` |
+| `ingest/ares-contract.schema.json` | `ares-contract.schema.json` | `b0a96f1cea6847c126dd4faba8a445138b19240aa6d7b5c929456792feefd9fe` |
+| `ingest/ares-contract-1.1.0.schema.json` | `ares-contract.schema.json` (R1) | `6a103c32ea4ef00dd919f73918e45cb0dbc7c597cb768f0a77d45ed93063e501` |
 | `vendor/config/attribution.upstream.yaml` | `config/attribution.yaml` | `0f20f7dba14508f7eeb74b78bf82d4b38657d06801f97a33109669d8ebe4649c` |
 
 `tests/unit/vendorProvenance.spec.ts` recomputes these hashes from the files on disk, so this table cannot

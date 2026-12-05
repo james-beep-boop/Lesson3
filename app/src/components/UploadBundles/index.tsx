@@ -27,7 +27,7 @@ type UploadResult = {
   title: string
   semver: string
   official: boolean
-  action: 'created' | 'revised'
+  action: 'created' | 'revised' | 'identified'
   warnings: string[]
   reason?: string
 }
@@ -388,8 +388,13 @@ export default function UploadBundles() {
         <ul style={{ margin: '0.75rem 0 0', paddingLeft: '1.25rem', fontSize: '0.85rem' }}>
           {results.map((r, i) => (
             <li key={`${r.id}-${i}`}>
-              {r.file} · {r.action === 'revised' ? 'Revised' : 'New'} · #{r.id} · {r.title} (
-              {r.semver}, {r.official ? 'Official' : 'Not Official'})
+              {r.file} ·{' '}
+              {r.action === 'identified'
+                ? 'ARES IDs saved'
+                : r.action === 'revised'
+                  ? 'Revised'
+                  : 'New'}{' '}
+              · #{r.id} · {r.title} ({r.semver}, {r.official ? 'Official' : 'Not Official'})
               {!r.official && r.reason && <span> · {r.reason}</span>}
               {r.warnings.length > 0 && (
                 <span style={{ color: 'var(--theme-warning-600, #a60)' }}>

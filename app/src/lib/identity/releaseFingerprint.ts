@@ -18,6 +18,7 @@
  * copied from, v1:
  *   - covers exactly `title`, `meta`, `unit`, `lessons`, `finalExplanation`, `summaryTable`;
  *   - drops every `id` key (Payload row ids differ per installation);
+ *   - excludes R2 unit and lesson IDs (upstream identity, outside release content);
  *   - drops `null`, `''`, empty arrays and objects with nothing left (Payload pads optional fields);
  *   - treats a resource record whose every value is empty, `false` or `0` as absent (Payload pads an
  *     ARES `null` video/reading with empty columns, including booleans and numbers);
@@ -69,6 +70,11 @@ const numbered = (rows: unknown): unknown =>
     ? rows.map((row, index) => (isPlainObject(row) ? { ...row, number: index + 1 } : row))
     : rows
 
+const withoutKey = (value: unknown, key: string) =>
+  isPlainObject(value)
+    ? Object.fromEntries(Object.entries(value).filter(([k]) => k !== key))
+    : value
+
 /** Keys sorted at every level; arrays keep their order. Frozen with the format. */
 const serialise = (value: unknown): string => {
   if (Array.isArray(value)) return `[${value.map(serialise).join(',')}]`
@@ -86,9 +92,13 @@ export function releaseFingerprintInput(bundle: Record<string, unknown>): string
   return serialise(
     normalise({
       title: bundle.title,
-      meta: bundle.meta,
+      meta: withoutKey(bundle.meta, 'unitId'),
       unit: bundle.unit,
-      lessons: numbered(bundle.lessons),
+      lessons: numbered(
+        Array.isArray(bundle.lessons)
+          ? bundle.lessons.map((row) => withoutKey(row, 'lessonId'))
+          : bundle.lessons,
+      ),
       finalExplanation: bundle.finalExplanation,
       summaryTable: isPlainObject(summary)
         ? { ...summary, lessons: numbered(summary.lessons) }

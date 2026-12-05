@@ -236,8 +236,16 @@ describe('row arrays with non-object members are refused, not crashed on', () =>
 describe('ARES contract fields nobody may edit', () => {
   const source = () => ({
     subjectGrade: 7,
-    meta: { titleDoc: 'title', outputDir: 'out/7.1' },
-    lessons: [{ id: 'L1', title: 'one', substrand: '7.1 Cells', aresKeywords: 'cell, membrane' }],
+    meta: { titleDoc: 'title', outputDir: 'out/7.1', unitId: 'ARES-U-00000071' },
+    lessons: [
+      {
+        id: 'L1',
+        title: 'one',
+        substrand: '7.1 Cells',
+        aresKeywords: 'cell, membrane',
+        lessonId: 'ARES-L-00000071',
+      },
+    ],
   })
   const subjectAdmin = {
     id: 5,
@@ -259,14 +267,27 @@ describe('ARES contract fields nobody may edit', () => {
     ['a Site Admin', siteAdmin],
   ])('%s cannot change them, but still edits the rest', (_who, user) => {
     const out = splitAs(user, {
-      meta: { titleDoc: 'new title', outputDir: 'HOSTILE' },
-      lessons: [{ id: 'L1', title: 'new', substrand: 'HOSTILE', aresKeywords: 'HOSTILE' }],
+      meta: { titleDoc: 'new title', outputDir: 'HOSTILE', unitId: 'ARES-U-00000072' },
+      lessons: [
+        {
+          id: 'L1',
+          title: 'new',
+          substrand: 'HOSTILE',
+          aresKeywords: 'HOSTILE',
+          lessonId: 'ARES-L-00000072',
+        },
+      ],
     })
-    expect(out.meta).toMatchObject({ titleDoc: 'new title', outputDir: 'out/7.1' })
+    expect(out.meta).toMatchObject({
+      titleDoc: 'new title',
+      outputDir: 'out/7.1',
+      unitId: 'ARES-U-00000071',
+    })
     expect(out.lessons[0]).toMatchObject({
       title: 'new',
       substrand: '7.1 Cells',
       aresKeywords: 'cell, membrane',
+      lessonId: 'ARES-L-00000071',
     })
   })
 
@@ -274,10 +295,16 @@ describe('ARES contract fields nobody may edit', () => {
     const out = splitAs(subjectAdmin, {
       lessons: [
         source().lessons[0],
-        { title: 'copy', substrand: '7.1 Cells', aresKeywords: 'INVENTED' },
+        {
+          title: 'copy',
+          substrand: '7.1 Cells',
+          aresKeywords: 'INVENTED',
+          lessonId: 'ARES-L-00000071',
+        },
       ],
     })
     expect(out.lessons[1].substrand).toBe('7.1 Cells')
     expect(out.lessons[1]).not.toHaveProperty('aresKeywords')
+    expect(out.lessons[1]).not.toHaveProperty('lessonId')
   })
 })
