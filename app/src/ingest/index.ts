@@ -29,7 +29,7 @@ import path from 'node:path'
 
 import { commitTransaction, initTransaction, killTransaction } from 'payload'
 import { lockRows, takeAdvisoryLock } from '../lib/txDb'
-import type { CollectionSlug, Payload, PayloadRequest } from 'payload'
+import type { Payload, PayloadRequest } from 'payload'
 
 import { contractDrift } from './contract'
 import { IngestError } from './errors'
@@ -45,11 +45,25 @@ import {
   officialDecision,
   previewToken,
   type OfficialPreview,
+  type ReleaseVersion,
 } from './releaseDecision'
 import { prewarmVersionArtifacts } from '../jobs/prewarmVersionArtifacts'
 import { relId } from '../lib/relId'
+import type { LessonBundleVersion } from '../payload-types'
 import { latestRelease, type ReleaseRow } from './releaseAncestry'
 import { withReleaseFingerprint } from './releaseFingerprintContext'
+import {
+  adoptVersionIdentity,
+  checkIdentityAdoption,
+  incomingIdentity,
+  missingLessonId,
+  newLessonBindings,
+  refuseMissingLesson,
+  resolvePlanBinding,
+  sameLessonIds,
+  type AresPlanIdentity,
+  type PlanBinding,
+} from './planIdentity'
 import {
   classifyMissingTaxonomy,
   MAX_SUBJECT_NAME_LENGTH,
@@ -62,8 +76,8 @@ import {
 /** A minimal Local-API request carrier (no user = trusted system path). */
 /** A minimal Local-API request carrier — also the shape `prewarmVersionArtifacts` accepts. */
 export type IngestReq = Partial<PayloadRequest> & { payload: Payload }
-const LESSON_PLANS = 'lesson-plans' as CollectionSlug
-const LESSON_BUNDLE_VERSIONS = 'lesson-bundle-versions' as CollectionSlug
+const LESSON_PLANS = 'lesson-plans'
+const LESSON_BUNDLE_VERSIONS = 'lesson-bundle-versions'
 
 export interface IngestResult {
   file: string
@@ -72,9 +86,9 @@ export interface IngestResult {
   subjectGrade: number
   semver: string
   official: boolean
-  /** 'created' = new lesson plan at 1.0.0 Official; 'revised' = next-major version of an existing
-   *  plan (SPEC §7). Web/supported import may move an ARES Official after confirmation. */
-  action: 'created' | 'revised'
+  /** 'identified' saves IDs on a retained version. A new plan starts at Official 1.0.0.
+   * A revision creates the next major and may become Official after confirmation (SPEC §7). */
+  action: 'created' | 'revised' | 'identified'
   /** Non-blocking deliverable warnings (e.g. missing FINAL_EXPLANATION / SUMMARY_TABLE). */
   warnings: string[]
   outcome?: 'officialMoved' | 'officialKept'
@@ -127,6 +141,7 @@ async function findExistingPlan(
   subjectGrade: number,
   substrandId: string,
   req: IngestReq,
+  initialName?: string,
 ): Promise<number | null> {
   if (!substrandId) return null
   const { docs } = await payload.find({
@@ -144,24 +159,26 @@ async function findExistingPlan(
     },
     depth: 0,
     pagination: false,
-    select: { lessonPlan: true, meta: { substrand_id: true } },
+    select: { lessonPlan: true, meta: { substrand_id: true, substrand_name: true } },
     req,
   })
+  const matching = docs.filter((d) => d.meta?.substrand_id?.trim() === substrandId)
   const planIds = [
-    ...new Set(
-      docs
-        .filter((d) => {
-          const stored = (d as { meta?: { substrand_id?: unknown } }).meta?.substrand_id
-          return typeof stored === 'string' && stored.trim() === substrandId
-        })
-        .map((d) => relId((d as { lessonPlan?: unknown }).lessonPlan))
-        .filter((id): id is number => id != null),
-    ),
+    ...new Set(matching.map((d) => relId(d.lessonPlan)).filter((id): id is number => id != null)),
   ]
   if (planIds.length > 1) {
     throw new IngestError(
       `sub-strand ${JSON.stringify(substrandId)} matches ${planIds.length} existing lesson plans ` +
         `(#${planIds.join(', #')}) in this subject-grade — resolve the duplicate before re-ingesting.`,
+    )
+  }
+  if (
+    planIds.length &&
+    initialName !== undefined &&
+    (!initialName || !matching.some((d) => d.meta?.substrand_name?.trim() === initialName))
+  ) {
+    throw new IngestError(
+      `The saved plan at sub-strand ${substrandId} has a different name. Check which plan belongs to this ARES unit ID before uploading again.`,
     )
   }
   return planIds[0] ?? null
@@ -357,19 +374,43 @@ type Prepared = {
   substrandId: string
   /** Existing plan to attach to as the next major (SPEC §7 re-ingest), or null to create a new one. */
   existingPlanId: number | null
+  binding: PlanBinding | null
+  identity: AresPlanIdentity | null
   warnings: string[]
   /** `releaseFingerprint(data)`, computed once: the release decision and the create both use it. */
   fingerprint: string
 }
 
+async function resolvePreparedBinding(
+  req: IngestReq,
+  p: Pick<Prepared, 'subjectGrade' | 'substrandId' | 'data' | 'identity'>,
+) {
+  return resolvePlanBinding(req, p.identity, p.subjectGrade, async () => {
+    if (p.subjectGrade == null) return null
+    const name = (p.data.meta as { substrand_name?: string }).substrand_name?.trim()
+    return findExistingPlan(
+      req.payload,
+      p.subjectGrade,
+      p.substrandId,
+      req,
+      p.identity ? (name ?? '') : undefined,
+    )
+  })
+}
+
 /** The two plan content gates shared by both upload flows and the CLI. */
 export function validatePlanContent(raw: Record<string, unknown>): IngestBundleData {
+  const drift = contractDrift(raw)
   const data = rawToBundle(raw)
   const problems = validateGeneratable(data)
-  if (problems.length > 0)
-    throw new IngestError(`not generatable:\n    - ${problems.join('\n    - ')}`)
-  const drift = contractDrift(raw)
-  if (drift.length > 0) throw new IngestError(`contract drift:\n    - ${drift.join('\n    - ')}`)
+  if (drift.length > 0 || problems.length > 0) {
+    throw new IngestError(
+      [
+        ...(drift.length ? [`contract drift:\n    - ${drift.join('\n    - ')}`] : []),
+        ...(problems.length ? [`not generatable:\n    - ${problems.join('\n    - ')}`] : []),
+      ].join('\n'),
+    )
+  }
   return data
 }
 
@@ -418,10 +459,14 @@ async function releasePreview(
   payload: Payload,
   prepared: Prepared[],
   req: IngestReq,
-): Promise<{ preview: OfficialPreview[]; refused: LessonSetRefused[] }> {
+): Promise<{
+  preview: OfficialPreview[]
+  refused: LessonSetRefused[]
+  rejected: { item: Prepared; error: string }[]
+}> {
   // Initial 1.0.0 creation replaces no Official, so only existing plans belong in the preview.
   const existing = prepared.filter((p) => p.existingPlanId != null)
-  if (existing.length === 0) return { preview: [], refused: [] }
+  if (existing.length === 0) return { preview: [], refused: [], rejected: [] }
   const planIds = [...new Set(existing.map((p) => p.existingPlanId!))]
   const { docs: plans } = await payload.find({
     collection: 'lesson-plans',
@@ -445,6 +490,11 @@ async function releasePreview(
       releaseFingerprint: true,
       aresReleaseId: true,
       aresReleaseDate: true,
+      aresIdentityReleaseId: true,
+      aresIdentityReleaseDate: true,
+      ...(existing.some((p) => p.identity)
+        ? { meta: { unitId: true }, lessons: { lessonId: true } }
+        : {}),
     },
   })
   const officialOf = new Map(plans.map((plan) => [plan.id, relId(plan.officialVersion)]))
@@ -456,11 +506,12 @@ async function releasePreview(
     else historyOf.set(plan, [v])
   }
   const refused = new Map<string | undefined, LessonSetRefused>()
+  const rejected: { item: Prepared; error: string }[] = []
   const entries: { setId?: string; entry: OfficialPreview }[] = []
   for (const p of existing) {
     const planId = p.existingPlanId!
     const history = historyOf.get(planId) ?? []
-    const decision = decideRelease(history, p.fingerprint, p.release)
+    let decision = decideRelease(history, p.fingerprint, p.release)
     if (decision.action === 'conflict') {
       // The set's first conflict names it, as the report has always done.
       if (!refused.has(p.setId))
@@ -472,6 +523,16 @@ async function releasePreview(
           ),
         )
       continue
+    }
+    let adoption: OfficialPreview['adoption']
+    if (p.identity) {
+      try {
+        ;({ decision, adoption } = await previewIdentity(req, p, p.identity, history, decision))
+      } catch (error) {
+        if (!(error instanceof IngestError)) throw error
+        rejected.push({ item: p, error: error.message })
+        continue
+      }
     }
     const official = history.find((v) => v.id === officialOf.get(planId))
     const move = officialDecision(official)
@@ -491,13 +552,15 @@ async function releasePreview(
         fingerprint: p.fingerprint,
         decision: decision.action,
         willMove: decision.action === 'new' && move.willMove,
-        reason:
-          decision.action === 'alreadyHere'
+        reason: adoption
+          ? `Saves the ARES IDs on version ${adoption.semver}.`
+          : decision.action === 'alreadyHere'
             ? `Unchanged — ARES release already here, version ${decision.version!.semver}`
             : decision.action === 'olderNotImported'
-              ? `Older than the release already here (${p.release!.date} is older than ${decision.version!.aresReleaseDate}).`
+              ? `Older than the release already here (${p.release!.date} is older than ${decision.newestDate}).`
               : move.reason,
         olderContent: decision.olderContent?.semver ?? null,
+        ...(p.identity ? { identity: p.identity, adoption } : {}),
       },
     })
   }
@@ -505,7 +568,69 @@ async function releasePreview(
     // A refused set contributes nothing, including files decided before its conflict was found.
     preview: entries.filter((e) => !refused.has(e.setId)).map((e) => e.entry),
     refused: [...refused.values()],
+    rejected,
   }
+}
+
+async function previewIdentity(
+  req: IngestReq,
+  p: Prepared,
+  identity: AresPlanIdentity,
+  history: (ReleaseVersion & Pick<LessonBundleVersion, 'meta' | 'lessons'>)[],
+  decision: ReturnType<typeof decideRelease>,
+) {
+  const equal = history.filter((v) => v.releaseFingerprint === p.fingerprint && v.meta?.unitId)
+  const missing = missingLessonId(p.binding, identity)
+  if (missing) {
+    // A retained snapshot can be shared after later releases add lessons. Its exact verified
+    // content and IDs are still recognised, without treating absent rows as a retirement.
+    for (const candidate of history.filter((v) => sameLessonIds(v, identity))) {
+      const saved = candidate.releaseFingerprint
+        ? candidate
+        : await req.payload.findByID({
+            collection: 'lesson-bundle-versions',
+            id: candidate.id,
+            depth: 0,
+            req,
+          })
+      if ((saved.releaseFingerprint ?? releaseFingerprint({ ...saved })) === p.fingerprint)
+        return { decision: { action: 'alreadyHere' as const, version: saved } }
+    }
+    refuseMissingLesson(missing)
+  }
+  // The fingerprint deliberately cannot detect an exchange of IDs on otherwise identical rows.
+  if (equal.length && !equal.some((v) => sameLessonIds(v, identity))) {
+    throw new IngestError(
+      'The lesson IDs do not match the same content already saved. Check the ID on each lesson in the upstream file.',
+    )
+  }
+  // An R2 file can add identity to the latest release even if a manifest calls it a new release.
+  // Remember that manifest's ID and date so future uploads honour its release ID and age.
+  let adoptionRelease: AresRelease | undefined
+  if (decision.action === 'new') {
+    const withoutManifest = decideRelease(history, p.fingerprint)
+    const same = history.find((v) => v.id === withoutManifest.version?.id)
+    if (withoutManifest.action === 'alreadyHere' && same && !same.meta?.unitId) {
+      decision = withoutManifest
+      adoptionRelease = p.release
+    }
+  }
+  if (decision.action === 'alreadyHere') {
+    const version = history.find((v) => v.id === decision.version!.id)!
+    if (!version.meta?.unitId) {
+      await checkIdentityAdoption(req, version.id, p.fingerprint)
+      return {
+        decision,
+        adoption: { id: version.id, semver: version.semver, release: adoptionRelease },
+      }
+    }
+    if (!sameLessonIds(version, identity)) {
+      throw new IngestError(
+        'The lesson IDs do not match this saved release. Check the ID on each lesson in the upstream file.',
+      )
+    }
+  }
+  return { decision }
 }
 
 /** The decisions changed under the write locks; nothing was written, ask again with these. */
@@ -552,7 +677,7 @@ async function prepareItems(
   const prepared: Prepared[] = []
   const rejected: IngestRejection[] = []
   /** Web upload: validated files whose taxonomy is missing, held until classification below. */
-  const pending: (Omit<Prepared, 'subjectGrade' | 'existingPlanId'> & {
+  const pending: (Omit<Prepared, 'subjectGrade' | 'existingPlanId' | 'binding'> & {
     subjectExists: boolean
   })[] = []
   // Memoize taxonomy resolution across the batch: a directory of sub-strands is typically all one
@@ -579,45 +704,31 @@ async function prepareItems(
       const taxonomy = { subject: resolved.subject, grade: resolved.grade }
       const substrandId = substrandIdOf(raw)
       const subjectGrade = resolved.subjectGradeId
-      if (subjectGrade == null) {
-        if (!partial) {
-          throw new IngestError(await missingTaxonomyMessage(payload, resolved, preflightReq))
-        }
-        // A new subject-grade has no plans, so there is no re-ingest target to resolve here.
-        pending.push({
-          name,
-          label,
-          release,
-          setId,
-          data,
-          taxonomy,
-          substrandId,
-          warnings: [...inputWarnings, ...deliverableWarnings(data)],
-          fingerprint,
-          subjectExists: resolved.subjectId != null,
-        })
-        continue
-      }
-      // Re-ingest resolution (SPEC §7): the existing plan to attach to as a new major, or null to
-      // create a new plan. >1 match (legacy duplicates) throws inside findExistingPlan.
-      const existingPlanId = await findExistingPlan(
-        payload,
-        subjectGrade,
-        substrandId,
-        preflightReq,
-      )
-      prepared.push({
+      const candidate = {
         name,
         label,
         release,
         setId,
         data,
-        subjectGrade,
         taxonomy,
         substrandId,
-        existingPlanId,
         warnings: [...inputWarnings, ...deliverableWarnings(data)],
         fingerprint,
+        identity: incomingIdentity(data),
+      }
+      const binding = await resolvePreparedBinding(preflightReq, { ...candidate, subjectGrade })
+      if (subjectGrade == null) {
+        if (!partial) {
+          throw new IngestError(await missingTaxonomyMessage(payload, resolved, preflightReq))
+        }
+        pending.push({ ...candidate, subjectExists: resolved.subjectId != null })
+        continue
+      }
+      prepared.push({
+        ...candidate,
+        subjectGrade,
+        binding,
+        existingPlanId: binding?.id ?? null,
       })
     } catch (e) {
       // Missing taxonomy and ambiguous identities are input rejections. An unexpected database
@@ -655,16 +766,9 @@ async function prepareItems(
           continue
         }
         const { subjectExists: _, ...rest } = p
-        prepared.push({
-          ...rest,
-          subjectGrade: again.subjectGradeId,
-          existingPlanId: await findExistingPlan(
-            payload,
-            again.subjectGradeId,
-            p.substrandId,
-            preflightReq,
-          ),
-        })
+        const candidate = { ...rest, subjectGrade: again.subjectGradeId }
+        const binding = await resolvePreparedBinding(preflightReq, candidate)
+        prepared.push({ ...candidate, binding, existingPlanId: binding?.id ?? null })
       } catch (e) {
         if (!(e instanceof IngestError)) throw e
         rejected.push({ file: p.name, error: e.message })
@@ -700,7 +804,7 @@ async function prepareItems(
         rejected.push({ file: p.name, error: declinedMessage(item) })
         continue
       }
-      prepared.push({ ...p, subjectGrade: null, existingPlanId: null })
+      prepared.push({ ...p, subjectGrade: null, existingPlanId: null, binding: null })
     }
   }
   const needsConfirmation = !approvals && missing.length > 0
@@ -708,29 +812,7 @@ async function prepareItems(
   // Reject every member of an ambiguous group on web uploads; never choose an arbitrary winner.
   // Keyed by the exact (subject, grade) names, which map 1:1 to a subject-grade, so files awaiting
   // new taxonomy are checked too.
-  const seen = new Map<string, Prepared>()
-  const duplicates = new Set<Prepared>()
-  for (const p of prepared) {
-    if (!p.substrandId) continue
-    const key = `${taxonomyKey(p.taxonomy)}::${p.substrandId}`
-    const prior = seen.get(key)
-    if (prior) {
-      const error =
-        `duplicate of "${prior.label ?? prior.name}" in this batch — both target sub-strand ` +
-        `${JSON.stringify(p.substrandId)} in the same subject-grade. Upload one at a time.`
-      rejected.push({ file: p.name, error })
-      if (partial && !duplicates.has(prior)) {
-        rejected.push({
-          file: prior.name,
-          error: `duplicate of "${p.label ?? p.name}" in this batch. Upload one at a time.`,
-        })
-      }
-      duplicates.add(prior)
-      duplicates.add(p)
-    } else {
-      seen.set(key, p)
-    }
-  }
+  const duplicates = rejectDuplicates(prepared, rejected, partial)
   const kept = prepared.filter((p) => !duplicates.has(p))
   if (needsConfirmation) missing = narrowMissing(missing, kept)
   return {
@@ -741,10 +823,53 @@ async function prepareItems(
   }
 }
 
+function rejectDuplicates(prepared: Prepared[], rejected: IngestRejection[], partial: boolean) {
+  const seen = new Map<string, Prepared>()
+  const duplicates = new Set<Prepared>()
+  for (const p of prepared) {
+    const keys = [
+      ...(p.substrandId && !p.binding?.aresUnitId
+        ? [
+            `sub-strand ${JSON.stringify(p.substrandId)} in ${p.taxonomy.subject} Grade ${p.taxonomy.grade}`,
+          ]
+        : []),
+      ...(p.existingPlanId == null ? [] : [`saved plan #${p.existingPlanId}`]),
+      ...(p.identity ? [p.identity.unitId, ...p.identity.lessonIds] : []),
+    ]
+    for (const key of keys) {
+      const prior = seen.get(key)
+      if (!prior) {
+        seen.set(key, p)
+        continue
+      }
+      const reject = (file: Prepared, other: Prepared) => {
+        if (duplicates.has(file)) return
+        rejected.push({
+          file: file.name,
+          error: `duplicate of "${other.label ?? other.name}" in this batch for ${key}. Check the files and upload again.`,
+        })
+        duplicates.add(file)
+      }
+      reject(p, prior)
+      if (partial) reject(prior, p)
+    }
+  }
+  return duplicates
+}
+
 /** Atomic CLI entry: any pre-flight failure prevents all writes. Trusted callers only. */
 export async function ingestItems(payload: Payload, items: IngestItem[]): Promise<IngestResult[]> {
   if (items.length === 0) throw new IngestError('No bundles to ingest.')
   const { prepared, rejected } = await prepareItems(payload, items, false)
+  const identityPreview = await releasePreview(
+    payload,
+    prepared.filter((p) => p.identity),
+    { payload },
+  )
+  rejected.push(
+    ...identityPreview.rejected.map(({ item, error }) => ({ file: item.name, error })),
+    ...identityPreview.refused.map(refusalOf),
+  )
   if (rejected.length > 0) {
     throw new IngestError(
       `Pre-flight failed (${rejected.length}/${items.length} file(s)); nothing was written:\n  - ` +
@@ -803,9 +928,17 @@ export async function checkPlanUpload(
   const preflight = await prepareItems(payload, items, true, approvals, req)
   const { rejected } = preflight
   // A zip/directory is one set. A refused set never prevents unrelated sets' valid files.
-  const { preview: official, refused } = await releasePreview(payload, preflight.prepared, req)
+  const {
+    preview: official,
+    refused,
+    rejected: identityRejected,
+  } = await releasePreview(payload, preflight.prepared, req)
+  rejected.push(...identityRejected.map(({ item, error }) => ({ file: item.name, error })))
   const refusedSets = new Set(refused.map((e) => e.setId))
-  const prepared = preflight.prepared.filter((p) => !refusedSets.has(p.setId))
+  const rejectedItems = new Set(identityRejected.map((e) => e.item))
+  const prepared = preflight.prepared.filter(
+    (p) => !refusedSets.has(p.setId) && !rejectedItems.has(p),
+  )
   const missing = narrowMissing(preflight.missing, prepared)
   const base: IngestReport = {
     bundles: [],
@@ -839,6 +972,7 @@ export async function writePrepared(
     : { payload }
   if (!transaction) await initTransaction(req)
   try {
+    if (preparedIn.some((p) => p.identity)) await takeAdvisoryLock(req, 'aresPlanIdentity')
     // Approved new taxonomy first, so a failed write below leaves no orphan Subject/SubjectGrade.
     // Its advisory lock precedes the row locks below (LOCK ORDER, `lib/txDb.ts`).
     const toCreate = [
@@ -865,25 +999,37 @@ export async function writePrepared(
       req.transactionID,
       prepared.map((p) => p.subjectGrade),
     )
-    // LOCK ORDER: taxonomy advisory → sorted subject-grades → sorted plans. Re-resolve even
+    // LOCK ORDER: R2 identity → taxonomy advisory → sorted subject-grades → sorted plans. Re-resolve even
     // known plans after the subject-grade lock; no preview or id survives as a write authority.
-    for (const p of prepared)
-      p.existingPlanId = await findExistingPlan(payload, p.subjectGrade, p.substrandId, req)
+    for (const p of prepared) {
+      p.binding = await resolvePreparedBinding(req, p)
+      p.existingPlanId = p.binding?.id ?? null
+    }
     await lockRows(
       req,
       'lesson_plans',
       prepared.flatMap((p) => (p.existingPlanId == null ? [] : [p.existingPlanId])),
     )
-    const { preview: official, refused } = upload
-      ? await releasePreview(payload, prepared, req)
-      : { preview: [], refused: [] }
+    for (const p of prepared) {
+      p.binding = await resolvePreparedBinding(req, p)
+      if ((p.binding?.id ?? null) !== p.existingPlanId)
+        throw new IngestError(`The plan for ${p.label ?? p.name} changed. Check the upload again.`)
+    }
+    const duplicates: IngestRejection[] = []
+    rejectDuplicates(prepared, duplicates, false)
+    if (duplicates[0]) throw new IngestError(duplicates[0].error)
+    const {
+      preview: official,
+      refused,
+      rejected,
+    } = await releasePreview(payload, upload ? prepared : prepared.filter((p) => p.identity), req)
+    if (rejected[0]) throw new IngestError(rejected[0].error)
     if (refused[0]) throw refused[0]
     if (upload && confirmationRequired(official, upload.confirmOfficial))
       throw new ConfirmOfficial(official)
     // Only existing plans receiving a release need ancestry. Read their metadata together, after
     // the locks and confirmation checks, rather than once per file in the write loop. A preceding
-    // write cannot change a later file's predecessor: duplicate sub-strand identities are rejected,
-    // and latestRelease only considers rows with the incoming file's own sub-strand identity.
+    // write cannot change a later file's predecessor because the batch targets each plan once.
     const revisionPlanIds = [
       ...new Set(
         prepared.flatMap((p) => {
@@ -938,8 +1084,47 @@ export async function writePrepared(
       release,
       fingerprint,
       existingPlanId,
+      binding,
+      identity,
     } of prepared) {
       const decision = official.find((o) => o.file === name && o.plan === existingPlanId)
+      const newBindings = identity ? newLessonBindings(binding, identity) : null
+      const bindingUpdate = identity
+        ? { aresUnitId: identity.unitId, ...(newBindings ? { aresLessons: newBindings } : {}) }
+        : {}
+      if (
+        existingPlanId != null &&
+        identity &&
+        (!decision || decision.adoption || decision.decision === 'new') &&
+        (!binding?.aresUnitId || newBindings)
+      ) {
+        await payload.update({
+          collection: 'lesson-plans',
+          id: existingPlanId,
+          data: bindingUpdate,
+          req,
+        })
+      }
+      if (decision?.adoption && identity) {
+        await adoptVersionIdentity(
+          req,
+          decision.adoption.id,
+          fingerprint,
+          identity,
+          decision.adoption.release,
+        )
+        results.push({
+          file: name,
+          id: decision.plan,
+          title: data.title,
+          subjectGrade,
+          semver: decision.adoption.semver,
+          official: decision.currentOfficial === decision.adoption.id,
+          action: 'identified',
+          warnings,
+        })
+        continue
+      }
       if (decision && decision.decision !== 'new') {
         const issue = { file: name, error: decision.reason }
         skipped.push(issue)
@@ -952,7 +1137,10 @@ export async function writePrepared(
         // The preview computed it from this plan's history under the same locks.
         const semver =
           decision?.incomingSemver ?? (await nextMajorForPlan(payload, existingPlanId, req))
-        const predecessor = latestRelease(ancestryByPlan.get(existingPlanId) ?? [], substrandId)
+        const predecessor = latestRelease(
+          ancestryByPlan.get(existingPlanId) ?? [],
+          binding?.aresUnitId ? null : substrandId,
+        )
         const version = await withReleaseFingerprint(
           req,
           fingerprint,
@@ -970,7 +1158,8 @@ export async function writePrepared(
             }),
           release,
         )
-        if (decision?.willMove) {
+        const movesOfficial = Boolean(upload && decision?.willMove)
+        if (movesOfficial) {
           await payload.update({
             collection: LESSON_PLANS,
             id: existingPlanId,
@@ -986,8 +1175,8 @@ export async function writePrepared(
           title: data.title,
           subjectGrade,
           semver,
-          official: decision?.willMove ?? false,
-          outcome: decision?.willMove ? 'officialMoved' : 'officialKept',
+          official: movesOfficial,
+          outcome: movesOfficial ? 'officialMoved' : 'officialKept',
           previousSemver: decision?.previousSemver,
           reason: decision?.reason,
           releaseDate: release?.date ?? null,
@@ -1017,6 +1206,7 @@ export async function writePrepared(
         data: {
           title: data.title,
           subjectGrade,
+          ...bindingUpdate,
         } as never,
         overrideAccess: true, // explicit: caller access is `() => false` (see the note above)
         req,

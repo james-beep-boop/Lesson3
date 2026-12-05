@@ -16,11 +16,15 @@ import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 import { findReadableVersion } from '../lib/readBundle'
 import { bundleToAresData, hasContent } from '../generator/adapter'
 import { safePrefix } from '../generator/exportArtifacts'
-import { CURRENT_SCHEMA_VERSION } from '../ingest/contract'
-import type { User } from '../payload-types'
+import {
+  hasCompleteAresIdentity,
+  LEGACY_EXPORT_SCHEMA_VERSION,
+  R2_SCHEMA_VERSION,
+} from '../ingest/contract'
+import type { LessonBundleVersion, User } from '../payload-types'
 
 /**
- * Always export the CURRENT contract (R1, 1.1.0), whose rubric rows require `belowExpectations`. A plan
+ * Both export revisions require `belowExpectations`. A plan
  * imported under 1.0.0 has no fourth level: it exports as an empty string — exactly what it prints (a blank
  * column) and what its release fingerprint already ignores — so re-importing the file changes nothing.
  */
@@ -34,6 +38,26 @@ function withFourRubricLevels(fe: unknown): unknown {
       ...row,
       belowExpectations: typeof row.belowExpectations === 'string' ? row.belowExpectations : '',
     })),
+  }
+}
+
+export function bundleToAresJson(version: LessonBundleVersion) {
+  const raw = bundleToAresData(version)
+  const unitId = version.meta?.unitId
+  const lessonIds = (version.lessons ?? []).map((lesson) => lesson.lessonId)
+  const verified = hasCompleteAresIdentity(unitId, lessonIds)
+  return {
+    schemaVersion: verified ? R2_SCHEMA_VERSION : LEGACY_EXPORT_SCHEMA_VERSION,
+    META: verified ? { ...(raw.META as object), unitId } : raw.META,
+    UNIT: hasContent(raw.UNIT) ? raw.UNIT : null,
+    LESSONS: verified
+      ? (raw.LESSONS as Record<string, unknown>[]).map((lesson, index) => ({
+          ...lesson,
+          lessonId: lessonIds[index],
+        }))
+      : raw.LESSONS,
+    FINAL_EXPLANATION: withFourRubricLevels(raw.FINAL_EXPLANATION) ?? null,
+    SUMMARY_TABLE: raw.SUMMARY_TABLE ?? null,
   }
 }
 
@@ -57,16 +81,7 @@ export const aresExportEndpoint: Endpoint = {
     // for FE/ST — rather than a nullish check on version.unit, because Payload can pad a
     // technically-present unit record with all-null fields that clean() collapses to all-empty
     // strings, producing UNIT: {} that fails contract validation on import.
-    const raw = bundleToAresData(version)
-    const aresData = {
-      schemaVersion: CURRENT_SCHEMA_VERSION,
-      META: raw.META,
-      UNIT: hasContent(raw.UNIT) ? raw.UNIT : null,
-      LESSONS: raw.LESSONS,
-      FINAL_EXPLANATION: withFourRubricLevels(raw.FINAL_EXPLANATION) ?? null,
-      SUMMARY_TABLE: raw.SUMMARY_TABLE ?? null,
-    }
-    const body = JSON.stringify(aresData, null, 2)
+    const body = JSON.stringify(bundleToAresJson(version), null, 2)
     const prefix = safePrefix(version.meta?.filePrefix)
     const filename = `${prefix}.json`
 

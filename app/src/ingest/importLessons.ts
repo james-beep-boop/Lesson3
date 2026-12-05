@@ -80,7 +80,9 @@ export async function importLessons(
       if (!report.needsConfirmation) {
         for (const b of report.bundles) {
           io.print(
-            `${b.file}: imported ${b.semver}, ${b.official ? 'Official' : 'waiting for the subject-grade administrator'}.`,
+            b.action === 'identified'
+              ? `${b.file}: saved the ARES IDs on version ${b.semver}.`
+              : `${b.file}: imported ${b.semver}, ${b.official ? 'Official' : 'waiting for the subject-grade administrator'}.`,
           )
           for (const warning of b.warnings) io.print(`${b.file}: ${warning}`)
         }

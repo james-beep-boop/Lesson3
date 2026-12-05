@@ -220,6 +220,8 @@ export const ADVISORY_LOCKS = {
   /** Upload-approved Subject/SubjectGrade creation — `ingest/index.ts` (`createApprovedTaxonomy`).
    *  Classifier is ASCII "TAXO". */
   taxonomyCreate: { classifier: 1413568591, key: 1 },
+  /** R2 IDs are global across subject-grades. Acquire before taxonomy and row locks. */
+  aresPlanIdentity: { classifier: 1095910739, key: 1 },
 } as const
 export type AdvisoryLockName = keyof typeof ADVISORY_LOCKS
 

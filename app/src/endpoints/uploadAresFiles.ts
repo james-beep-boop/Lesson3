@@ -295,6 +295,8 @@ export const uploadAresFilesEndpoint: Endpoint = {
     }
     if (!(await initTransaction(req))) throw new Error('The ARES upload needs its own transaction.')
     try {
+      if (report.rows.some((row) => row.kind === 'lesson-plan' && selected.has(row.id)))
+        await takeAdvisoryLock(req, 'aresPlanIdentity')
       if (report.missing.length) await takeAdvisoryLock(req, 'taxonomyCreate')
       await lockRows(req, 'subject_grades', ctx.locks.grades)
       await lockRows(req, 'lesson_plans', ctx.locks.plans)

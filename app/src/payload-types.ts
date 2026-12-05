@@ -166,6 +166,13 @@ export interface UserAuthOperations {
 export interface LessonPlan {
   id: number;
   uid?: string | null;
+  aresUnitId?: string | null;
+  aresLessons?:
+    | {
+        lessonId: string;
+        id?: string | null;
+      }[]
+    | null;
   officialChangedAt?: string | null;
   officialChangedFrom?: (number | null) | LessonBundleVersion;
   officialChangedBy?: (number | null) | User;
@@ -197,6 +204,8 @@ export interface LessonBundleVersion {
   originInstallation?: string | null;
   aresReleaseId?: string | null;
   aresReleaseDate?: string | null;
+  aresIdentityReleaseId?: string | null;
+  aresIdentityReleaseDate?: string | null;
   lessonPlan: number | LessonPlan;
   sourceVersion?: (number | null) | LessonBundleVersion;
   mergedFrom?: (number | null) | LessonBundleVersion;
@@ -209,6 +218,7 @@ export interface LessonBundleVersion {
   subjectGrade: number | SubjectGrade;
   title: string;
   meta?: {
+    unitId?: string | null;
     /**
      * Shown in the generated document.
      */
@@ -250,6 +260,7 @@ export interface LessonBundleVersion {
   };
   lessons?:
     | {
+        lessonId?: string | null;
         number?: number | null;
         title?: string | null;
         duration?: string | null;
@@ -1314,6 +1325,13 @@ export interface PayloadMigration {
  */
 export interface LessonPlansSelect<T extends boolean = true> {
   uid?: T;
+  aresUnitId?: T;
+  aresLessons?:
+    | T
+    | {
+        lessonId?: T;
+        id?: T;
+      };
   officialChangedAt?: T;
   officialChangedFrom?: T;
   officialChangedBy?: T;
@@ -1335,6 +1353,8 @@ export interface LessonBundleVersionsSelect<T extends boolean = true> {
   originInstallation?: T;
   aresReleaseId?: T;
   aresReleaseDate?: T;
+  aresIdentityReleaseId?: T;
+  aresIdentityReleaseDate?: T;
   lessonPlan?: T;
   sourceVersion?: T;
   mergedFrom?: T;
@@ -1349,6 +1369,7 @@ export interface LessonBundleVersionsSelect<T extends boolean = true> {
   meta?:
     | T
     | {
+        unitId?: T;
         subject?: T;
         grade?: T;
         substrand_id?: T;
@@ -1384,6 +1405,7 @@ export interface LessonBundleVersionsSelect<T extends boolean = true> {
   lessons?:
     | T
     | {
+        lessonId?: T;
         number?: T;
         title?: T;
         duration?: T;

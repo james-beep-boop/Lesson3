@@ -99,7 +99,9 @@ async function readVersion(
       id,
       user,
       req,
-      ...(identityOnly ? { select: { lessonPlan: true, subjectGrade: true } } : {}),
+      ...(identityOnly
+        ? { select: { lessonPlan: true, subjectGrade: true, meta: { unitId: true } } }
+        : {}),
     })) as Snapshot | null
   }
   try {
@@ -333,6 +335,14 @@ export const saveVersionEndpoint = (
           }
           if (!isEditorFor(callerAfterLock, toId(parent.subjectGrade))) {
             throw new APIError('Not allowed', 403)
+          }
+          if (
+            series === planSeries &&
+            label === 'source' &&
+            ((parent.meta as { unitId?: string | null } | undefined)?.unitId ?? null) !==
+              ((source.meta as { unitId?: string | null } | undefined)?.unitId ?? null)
+          ) {
+            throw new APIError('This version received ARES IDs. Reload it before saving.', 409)
           }
         }
         // overrideAccess: authorship was just enforced via the field-split (same trust model as fork); this

@@ -29,14 +29,20 @@ const run = async () => {
   const results = await ingestPaths(payload, paths)
 
   const createdN = results.filter((r) => r.action === 'created').length
-  const revisedN = results.length - createdN
+  const revisedN = results.filter((r) => r.action === 'revised').length
+  const identifiedN = results.length - createdN - revisedN
   console.log(
     `Ingested ${results.length} file(s): ${createdN} new (Official 1.0.0), ` +
-      `${revisedN} revised (next major, Not Official — promote via Make Official):`,
+      `${revisedN} revised (next major, Not Official), ${identifiedN} with ARES IDs saved:`,
   )
   let warningCount = 0
   for (const r of results) {
-    const label = r.action === 'revised' ? 'revised → Not Official' : 'new → Official'
+    const label =
+      r.action === 'identified'
+        ? 'saved ARES IDs'
+        : r.action === 'revised'
+          ? 'revised → Not Official'
+          : 'new → Official'
     console.log(
       `  ${r.file} → plan ${r.id} · "${r.title}" · SG ${r.subjectGrade} · ${r.semver} · ${label}`,
     )

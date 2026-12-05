@@ -21,7 +21,7 @@
  * whitelist stays decoupled from any one collection's identity/version metadata.
  */
 import type { CollectionBeforeChangeHook } from 'payload'
-import { Forbidden } from 'payload'
+import { APIError, Forbidden } from 'payload'
 
 import type { User } from '@/payload-types'
 import { isSiteAdmin, isSubjectAdminFor, toId } from '../access'
@@ -235,19 +235,33 @@ const LESSON_ARES_KEYS = ['substrand', 'aresKeywords'] as const
 
 export const preserveStoredAresFields = (data: Doc, originalDoc: Doc): void => {
   const origMeta = (originalDoc.meta ?? {}) as Doc
-  if (isObject(data.meta)) {
-    const meta: Doc = { ...data.meta }
-    if ('outputDir' in origMeta) meta.outputDir = origMeta.outputDir
-    else delete meta.outputDir
+  if (isObject(data.meta) || origMeta.unitId) {
+    const meta: Doc = { ...(isObject(data.meta) ? data.meta : origMeta) }
+    for (const key of ['outputDir', 'unitId']) {
+      if (key in origMeta) meta[key] = origMeta[key]
+      else delete meta[key]
+    }
     data.meta = meta
   }
   if (!Array.isArray(data.lessons)) return
   const originalLessons = storedRows(originalDoc.lessons) as Doc[]
   const originals = new Map(originalLessons.map((lesson) => [lesson.id, lesson] as const))
+  const used = new Set<unknown>()
   data.lessons = data.lessons.map((lesson: unknown) => {
     if (!isObject(lesson)) return lesson
     const out: Doc = { ...lesson }
     const original = originals.get(out.id)
+    // A duplicate in the form gets a new row id. It cannot inherit the permanent id.
+    if (original?.lessonId) {
+      if (used.has(original.lessonId))
+        throw new APIError(
+          'The same ARES lesson appears twice. Reload the version and try again.',
+          400,
+        )
+      used.add(original.lessonId)
+    }
+    if (original && 'lessonId' in original) out.lessonId = original.lessonId
+    else delete out.lessonId
     for (const key of LESSON_ARES_KEYS) {
       if (original) {
         if (key in original) out[key] = original[key]

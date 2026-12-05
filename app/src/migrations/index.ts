@@ -50,6 +50,7 @@ import * as migration_20261130_231907_deck_version_aids from './20261130_231907_
 import * as migration_20261201_184243_deck_spec_cfu from './20261201_184243_deck_spec_cfu'
 import * as migration_20261202_224231_getting_started from './20261202_224231_getting_started'
 import * as migration_20261203_211001_deck_worldwide_identity from './20261203_211001_deck_worldwide_identity'
+import * as migration_20261205_040000_ares_r2_identity from './20261205_040000_ares_r2_identity'
 
 export const migrations = [
   {
@@ -311,5 +312,10 @@ export const migrations = [
     up: migration_20261203_211001_deck_worldwide_identity.up,
     down: migration_20261203_211001_deck_worldwide_identity.down,
     name: '20261203_211001_deck_worldwide_identity',
+  },
+  {
+    up: migration_20261205_040000_ares_r2_identity.up,
+    down: migration_20261205_040000_ares_r2_identity.down,
+    name: '20261205_040000_ares_r2_identity',
   },
 ]

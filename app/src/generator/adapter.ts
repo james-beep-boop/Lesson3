@@ -53,7 +53,7 @@ function clean(value: unknown): unknown {
   if (typeof value === 'object') {
     const out: Record<string, unknown> = {}
     for (const [key, v] of Object.entries(value)) {
-      if (key === 'id') continue
+      if (key === 'id' || key === 'unitId' || key === 'lessonId') continue
       if (key === 'resourceLinks') {
         out[key] = toAresResourceLinks(v)
         continue

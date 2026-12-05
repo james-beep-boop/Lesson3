@@ -104,19 +104,23 @@ Sub-strand bundle
 Authoritative Lesson3 upload schema: `app/src/ingest/ares-contract.schema.json`, aligned to the
 current generated ARES JSON artifacts (see `docs/EXTERNAL-DEPENDENCIES.md`).
 
-**Contract revisions (2026-11-26).** ARES numbers its contract revisions (R0 = `schemaVersion` 1.0.0, R1 =
-1.1.0; upstream `CONTRACT_CHANGELOG.md`). Lesson3 keeps **one schema file per accepted revision** and checks
-each upload against the revision its own `schemaVersion` names: `ares-contract.schema.json` is the current
-revision, copied byte-verbatim from upstream (pin and hash in `generator/vendor/PROVENANCE.md`), and
-`ares-contract-1.0.0.schema.json` is R0, frozen. Both are accepted while upstream's corpus is mixed (operator
-decision 2026-11-26, at upstream's request). **R1** adds one required rubric-row key, `belowExpectations`
+**Contract revisions.** ARES numbers its contract revisions R0 (1.0.0), R1 (1.1.0) and R2 (1.2.0).
+Lesson3 keeps **one schema file per accepted revision** and checks each upload against the revision
+its own `schemaVersion` names. `ares-contract.schema.json` is R2, copied byte for byte from upstream.
+The provenance record gives the source commit and checksum. The frozen R0 and R1 schemas are
+`ares-contract-1.0.0.schema.json` and `ares-contract-1.1.0.schema.json`. **R1** adds one required
+rubric-row key, `belowExpectations`
 (Kenya's CBE scale has four levels: Exceeds (4) = `excellent`, Meets (3) = `proficient`, Approaches (2) =
 `developing`, Below (1) = `belowExpectations`; the old keys keep their names). A plan stored under 1.0.0 is
-**tolerated, not migrated**: it keeps three levels, prints a blank fourth column, and gains the fourth level
-only from upstream's own 1.1.0 re-release. Lesson3 never invents text for it. Lesson3's JSON export always
-writes the current revision; a missing fourth level exports as `""`, which re-imports unchanged. Upstream's prose schema
-is useful provenance, but it is not the enforceable downstream contract when it differs from emitted
-JSON.
+kept with its original three levels and prints a blank fourth column. A missing fourth level
+exports as `""`, which keeps the same release fingerprint.
+
+**R2** adds `META.unitId` for the whole sub-strand and a distinct `LESSONS[].lessonId` for every
+lesson. Lesson3 stores the unit ID on the plan and records the verified IDs on each applicable
+saved version and lesson row. Saving a version carries forward the IDs of its source rows, including
+reordered rows. New rows have no upstream ID. Only a version with a unit ID and verified IDs on
+every lesson exports as 1.2.0. Other versions export as 1.1.0. Word and PDF use the same generator
+input as before.
 
 **Generates up to six documents per bundle**, in Word and PDF. Every bundle produces the Lesson Plan (`*_CBE_LessonSequence`), the Compact Teacher Guide (`*_CompactTeacherGuide`) and the Student Summary Table (`*_StudentSummaryTable`). The guide opens with a unit overview and starts each lesson on a fresh page. The student table lists the lessons and leaves three columns blank for learners to fill. `FINAL_EXPLANATION` supplies both its student document (`*_FinalExplanation`) and the corresponding marking key (`*_FinalExplanation_TeacherKey`). `SUMMARY_TABLE` supplies the filled Summary Table (`*_SummaryTable`). All regenerate from the one bundle.
 
@@ -915,14 +919,16 @@ version remains a later phase, alongside stable row identity and support for str
   the new mandatory-`resourceLinks` shape because the old Lesson3 corpus was permanently deleted before
   replacement. There is no legacy compatibility mode or backfill: a former 1.0.0 file without
   `LESSONS[].resourceLinks` fails pre-flight. Any later contract change after this baseline is live must
-  receive a new schema version. **The first such change is R1 (`schemaVersion` 1.1.0, 2026-11-26), accepted
-  beside 1.0.0 — see §3 "Contract revisions".** The optional `LESSONS.json` manifest's `schemaVersion` may name
-  either accepted version.
-- **Sub-strand renumbering is not detected.** A release is matched to its plan by `(subjectGrade,
-  META.substrand_id)` only. When upstream renumbers sub-strands (Mathematics Grade 10, 2026-11-23: old 2.2
-  "Area of Polygons" is now 2.5, and 2.2 is "Reflection and Congruence"), uploading the new files over the old
-  set would attach new topics to unrelated plans. The procedure (operator decision 2026-11-26) is operational,
-  not code: a Site Administrator deletes the superseded plans first, so the new files arrive as new plans.
+  receive a new schema version. The optional `LESSONS.json` manifest can name any revision accepted in §3.
+- **Plan and lesson IDs.** R2 resolves a known unit ID first, so moving a sub-strand number within its
+  subject-grade keeps the same plan. The subject-grade is fixed. An initial R2 binding can use the legacy
+  match `(subjectGrade, META.substrand_id)` when it identifies one plan and the sub-strand name agrees.
+  Legacy files can still update plans awaiting their first IDs. An identified plan requires its unit
+  ID, and each previously bound lesson keeps its own ID across renumbering or reordering. A lesson ID
+  belongs to one plan, and the plan retains that ownership after individual versions are deleted.
+  Adding a lesson is allowed when the existing IDs are present. An exact copy of a retained verified
+  version can be shared again after later releases add lessons. A conflict tells the administrator
+  which IDs to check. Uploads check the IDs before writing and again under the transaction locks.
 - **Upload surfaces.** The dev-only CLI (`app/scripts/ingest.ts`, `payload run`) accepts `.js`
   and `.json`. **Manage → Upload ARES files** uses `POST /api/ares-upload`.
   Site administrators can bulk-upload all supported kinds. Subject-grade administrators can
@@ -938,7 +944,7 @@ version remains a later phase, alongside stable row identity and support for str
 - **Upload/import creates version 1.0.0 as Official.** Later edits create additional Not Official versions by default. Site Admins and matching Subject Admins can make any retained version Official; doing so only moves the official pointer and does not duplicate content.
 - **ARES releases (Part 1a, approved 2026-10-26).** The optional root `LESSONS.json` describes
   one ZIP or supported-import directory: `format: 1`, `release: {id, date}` (calendar `YYYY-MM-DD`),
-  `schemaVersion: "1.0.0"`, `minProgram` (numeric program version) and `files` mapping relative paths
+  a supported `schemaVersion`, `minProgram` (numeric program version) and `files` mapping relative paths
   to `{sha256, kind?}`. Missing kind means `lesson-plan`. Unknown kinds wait for a program update
   without parsing. Unsupported format, contract or minimum program, or a malformed manifest refuses
   that set. Missing/unlisted files warn. A checksum mismatch warns "Looks damaged" and still validates
@@ -949,9 +955,14 @@ version remains a later phase, alongside stable row identity and support for str
   the plan's newest dated ARES release is not imported; equal dates are allowed. Without a manifest,
   compare only with the latest ARES release's fingerprint. Teacher saves never suppress a release.
   Without a manifest, content equal to an older ARES release is flagged in the confirmation preview
-  (with one, a new release id may deliberately restore older content). Versions are never
-  overwritten. The existing `(subjectGrade, META.substrand_id)` identity selects the plan; ambiguous
-  existing plans and duplicate files in a batch are rejected. An empty sub-strand id creates a new plan.
+  (with one, a new release id may deliberately restore older content). Unit and lesson IDs are outside
+  the `ares-content-v1` fingerprint. When R2 supplies IDs for identical latest release content or
+  matches the same named release, the upload can bind those IDs to that saved version after proving
+  the lesson mapping. This keeps its version number, content, timestamps and Official selection.
+  The saved version keeps its original release details and records the R2 manifest's release ID
+  and date when the IDs arrive under a new release name. Repeating the upload reports that the
+  release is already here. Duplicate identities in a batch
+  are refused. A legacy file with an empty sub-strand ID has no legacy match.
 - **Official on import.** A new plan starts at 1.0.0 Official. A new release of an existing plan uses
   the next whole major across all its versions. If its current Official has a release fingerprint,
   import moves Official to the new release and pre-warms artifacts; a teacher Official or absent

@@ -81,6 +81,23 @@ describe('release identity', () => {
       decideRelease([a, b], 'A', { id: 'January', date: '2027-01-01' }).olderContent,
     ).toBeUndefined()
   })
+  it('keeps the original release name and honours the manifest that supplied IDs', () => {
+    const identityManifest = { id: 'R2', date: '2026-12-04' }
+    const adopted = {
+      ...a,
+      aresIdentityReleaseId: identityManifest.id,
+      aresIdentityReleaseDate: identityManifest.date,
+    }
+    expect(decideRelease([adopted], 'A', identityManifest).action).toBe('alreadyHere')
+    expect(decideRelease([adopted], 'Changed', identityManifest).action).toBe('conflict')
+    expect(
+      decideRelease([adopted], 'A', { id: a.aresReleaseId, date: a.aresReleaseDate }).action,
+    ).toBe('alreadyHere')
+    expect(decideRelease([adopted], 'B', { id: 'Dec 1', date: '2026-12-01' })).toMatchObject({
+      action: 'olderNotImported',
+      newestDate: identityManifest.date,
+    })
+  })
   it('moves an ARES Official and waits for a teacher Official or missing Official', () => {
     expect(officialDecision(a).willMove).toBe(true)
     expect(officialDecision(teacher).willMove).toBe(false)

@@ -142,6 +142,15 @@ export const lessonPlans: UploadKind = {
       trackPlan(ctx, destination)
       ctx.signatures.push([destination.id, destination.subjectGrade])
       const description = `This appears to be the lesson plan for ${planLabel(destination)}.`
+      if (decision?.adoption) {
+        addRow(ctx, file, {
+          status: 'new',
+          sentence: description,
+          detail: decision.reason,
+          warnings: plan.warnings,
+        })
+        continue
+      }
       if (decision && decision.decision !== 'new') {
         addRow(ctx, file, {
           status: 'unchanged',

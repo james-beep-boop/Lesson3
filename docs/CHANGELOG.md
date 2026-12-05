@@ -21,6 +21,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
   files it will import or why it is unavailable. **Manage → System → Features** lists the tools
   the **Advanced tools** switch shows and where to find them.
 
+- **Upload ARES files** accepts lesson plans in format 1.2.0, alongside 1.0.0 and 1.1.0.
+  Permanent IDs keep plans and lessons identifiable when upstream changes their numbers.
+  An identical upload can save the IDs on the existing version. **Download as JSON** includes
+  the IDs in format 1.2.0 when the saved version has them for all lessons.
+
 - **Upload ARES files** keeps your selection visible and puts the file counts and **Import** above
   the check results. If the upload refuses your sign-in, it tells you how to retry and records
   details to help trace the refusal without logging your sign-in token.

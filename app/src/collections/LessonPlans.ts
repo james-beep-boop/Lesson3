@@ -7,7 +7,7 @@ import {
   lessonPlanRead,
   lessonPlanUpdate,
 } from '../access/versioning'
-import { canEditStructure } from '../access/bundle'
+import { canEditStructure, systemOnly } from '../access/bundle'
 import { siteAdminField } from '../access'
 import {
   cascadeDeleteLessonPlanVersions,
@@ -21,6 +21,7 @@ import { uploadBundlesEndpoint } from '../endpoints/uploadBundles'
 import { requestEditingEndpoint } from '../endpoints/requestEditing'
 import { officialChangeFields } from '../fields/officialChange'
 import { worldwideIdField } from '../fields/identity'
+import { aresIdentityField } from '../fields/aresIdentity'
 import { refreshMutationAuthority } from '../hooks/mutationAuthority'
 
 export const LessonPlans: CollectionConfig = {
@@ -67,6 +68,15 @@ export const LessonPlans: CollectionConfig = {
   ],
   fields: [
     worldwideIdField(),
+    { ...aresIdentityField('aresUnitId'), unique: true },
+    {
+      name: 'aresLessons',
+      type: 'array',
+      admin: { hidden: true, readOnly: true },
+      access: { create: systemOnly, update: systemOnly },
+      // Keep ownership even when a saved version is deleted.
+      fields: [{ ...aresIdentityField('lessonId'), required: true, unique: true }],
+    },
     ...officialChangeFields,
     {
       name: 'title',

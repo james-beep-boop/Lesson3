@@ -10,6 +10,7 @@ import {
 } from '../helpers/fixtures'
 import { relId } from '../../src/lib/relId'
 import { sha256 } from '../../src/ingest/lessonManifest'
+import { contractDrift } from '../../src/ingest/contract'
 
 let fx: RoleFixture
 const tokens: Partial<Record<RoleKey, string>> = {}
@@ -99,6 +100,125 @@ describe('ARES release upload', () => {
     for (const role of ['teacher', 'editor', 'subjectAdmin'] as RoleKey[])
       expect((await post(files, role, 'forged')).status).toBe(403)
     expect(await fx.payload.count({ collection: 'lesson-bundle-versions' })).toEqual(before)
+  })
+  it('round trips R2 and keeps permanent lesson IDs when lessons and sub-strands are renumbered', async () => {
+    const source = raw('99.r2', 'R2 lessons')
+    const unitId = 'ARES-U-00000606'
+    const firstId = 'ARES-L-00000601'
+    const secondId = 'ARES-L-00000602'
+    const identified = {
+      ...source,
+      schemaVersion: '1.2.0',
+      META: { ...source.META, unitId },
+      LESSONS: [
+        { ...source.LESSONS[0], lessonId: firstId },
+        { ...source.LESSONS[0], number: 2, title: 'Second lesson', lessonId: secondId },
+      ],
+    }
+    const upload = (data: unknown, confirmation?: string) =>
+      post([new File([JSON.stringify(data)], 'r2.json')], 'siteAdmin', confirmation)
+    const download = (version: number, role?: RoleKey) =>
+      fetch(`${base}/api/lesson-bundle-versions/${version}/ares-export`, {
+        headers: role ? { Authorization: `JWT ${tokens[role]}` } : {},
+      })
+    const readPlan = (id: number) =>
+      fx.payload.findByID({ collection: 'lesson-plans', id, depth: 0 })
+    const first = await upload(identified)
+    expect(first.status).toBe(200)
+    const { id } = (await first.json()).bundles[0]
+    const original = relId((await readPlan(id)).officialVersion)!
+    expect((await download(original)).status).toBe(401)
+    expect((await download(999_999_999, 'teacher')).status).toBe(404)
+    const response = await download(original, 'teacher')
+    expect(response.status).toBe(200)
+    const exported = await response.json()
+    expect(contractDrift(exported)).toEqual([])
+    expect(exported).toMatchObject(identified)
+    const repeated = await upload(exported)
+    expect(repeated.status).toBe(200)
+    expect((await repeated.json()).alreadyHere).toHaveLength(1)
+
+    const reordered = {
+      ...identified,
+      META: { ...identified.META, substrand_id: '99.r2-moved' },
+      LESSONS: [...identified.LESSONS]
+        .reverse()
+        .map((row, index) => ({ ...row, number: index + 1 })),
+    }
+    const check = await upload(reordered)
+    expect(check.status).toBe(409)
+    const { previewToken } = await check.json()
+    const changed = await upload(reordered, previewToken)
+    expect(changed.status).toBe(200)
+    expect((await changed.json()).bundles[0]).toMatchObject({ id, semver: '2.0.0', official: true })
+    const official = relId((await readPlan(id)).officialVersion)!
+    expect(await (await download(official, 'teacher')).json()).toMatchObject(reordered)
+    const stored = await fx.payload.findByID({
+      collection: 'lesson-bundle-versions',
+      id: official,
+      depth: 0,
+    })
+    expect(relId(stored.sourceVersion)).toBe(original)
+
+    // Admins can edit these lessons, but a save uses the source's IDs and row membership.
+    const body = new FormData()
+    body.set(
+      'data',
+      JSON.stringify({
+        ...stored,
+        meta: { ...stored.meta, unitId: 'ARES-U-00000607' },
+        lessons: stored.lessons!.map((row) => ({
+          ...row,
+          overview: 'Edited',
+          lessonId: 'ARES-L-00000607',
+        })),
+      }),
+    )
+    const saved = await fetch(`${base}/api/lesson-bundle-versions/${official}/save-as-new`, {
+      method: 'POST',
+      headers: { Authorization: `JWT ${tokens.siteAdmin}` },
+      body,
+    })
+    expect(saved.status).toBe(200)
+    const savedJson = await (await download((await saved.json()).id, 'teacher')).json()
+    expect(savedJson.META.unitId).toBe(unitId)
+    expect(savedJson.LESSONS.map((row: { lessonId: string }) => row.lessonId)).toEqual([
+      secondId,
+      firstId,
+    ])
+    expect(contractDrift(savedJson)).toEqual([])
+
+    const withoutOneLesson = { ...reordered, LESSONS: reordered.LESSONS.slice(0, 1) }
+    const otherUnit = {
+      ...identified,
+      META: { ...identified.META, unitId: 'ARES-U-00000608', substrand_id: '99.reused' },
+    }
+    const swappedIds = {
+      ...reordered,
+      LESSONS: reordered.LESSONS.map((row, index) => ({
+        ...row,
+        lessonId: reordered.LESSONS[1 - index].lessonId,
+      })),
+    }
+    for (const [file, reason] of [
+      [withoutOneLesson, `missing saved lesson ID ${firstId}`],
+      [otherUnit, `already belongs to unit ${unitId}`],
+      [swappedIds, 'lesson IDs do not match'],
+      [source, 'Upload the 1.2.0 file'],
+    ] as const) {
+      const refused = await upload(file)
+      expect(refused.status).toBe(422)
+      expect((await refused.json()).rejected[0].error).toContain(reason)
+    }
+    expect(relId((await readPlan(id)).officialVersion)).toBe(official)
+    expect(
+      (
+        await fx.payload.count({
+          collection: 'lesson-bundle-versions',
+          where: { lessonPlan: { equals: id } },
+        })
+      ).totalDocs,
+    ).toBe(3)
   })
   it('previews, rejects missing/forged/stale tokens, confirms and messages once', async () => {
     const first = await post([await archive('99.releaseWire', 'A', 'Nov')], 'siteAdmin')

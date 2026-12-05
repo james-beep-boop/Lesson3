@@ -151,12 +151,18 @@ if ((await payload.count({ collection: 'users' })).totalDocs === 0) {
     name: 'Probe admin', email: 'probe-admin@restore.test', password: 'probe-only-1234', roles: ['siteAdmin'],
   } as never)
 }
-const plan = await payload.create({ collection: 'lesson-plans', data: { title, subjectGrade: sg.id }, overrideAccess: true })
+const unitId = 'ARES-U-00000606'
+const lessonId = 'ARES-L-00000606'
+const identified = title === 'Probe plan A'
+const plan = await payload.create({ collection: 'lesson-plans', data: { title, subjectGrade: sg.id,
+  ...(identified ? { aresUnitId: unitId, aresLessons: [{ lessonId }] } : {}) }, overrideAccess: true })
 const content = minimalBundleContent()
 const version = await payload.create({
   collection: 'lesson-bundle-versions',
   data: { lessonPlan: plan.id, subjectGrade: sg.id, semver: '1.0.0', title: `${title} v1.0.0`, ...content,
-    meta: { ...content.meta, subject: 'Biology', grade: 10, substrand_name: title } } as never,
+    meta: { ...content.meta, subject: 'Biology', grade: 10, substrand_name: title,
+      ...(identified ? { unitId } : {}) },
+    lessons: content.lessons.map((lesson) => ({ ...lesson, ...(identified ? { lessonId } : {}) })) } as never,
   overrideAccess: true,
 })
 await payload.update({ collection: 'lesson-plans', id: plan.id, data: { officialVersion: version.id }, overrideAccess: true })
@@ -287,6 +293,14 @@ restore "" --local-file "$SANDBOX/disk-backups/daily/$B1" --into probe_disk_chec
 check "disk copy restores through the real drill" has "RESTORE DRILL PASSED"
 check "disk restore holds the supporting PDF" eq "$(supporting_bytes probe_disk_check)" "supporting PDF"
 check "disk restore holds plan A" eq "$(sql probe_disk_check 'SELECT count(*) FROM lesson_plans;')" 1
+check "disk restore retains the unit and lesson IDs on plan A and its Official version" eq "$(sql probe_disk_check "
+  SELECT count(*) FROM lesson_plans p
+  JOIN lesson_plans_ares_lessons ids ON ids._parent_id = p.id
+  JOIN lesson_bundle_versions v ON v.id = p.official_version_id
+  JOIN lesson_bundle_versions_lessons l ON l._parent_id = v.id
+  WHERE p.title = 'Probe plan A' AND p.ares_unit_id = 'ARES-U-00000606'
+    AND v.meta_unit_id = p.ares_unit_id AND ids.lesson_id = 'ARES-L-00000606'
+    AND l.lesson_id = ids.lesson_id;")" 1
 sql postgres 'DROP DATABASE probe_disk_check;' >/dev/null
 restore "" --local-file "$SANDBOX/backups/daily/$B1" --into probe_remote_check
 check "remote copy restores through the real drill" has "RESTORE DRILL PASSED"
@@ -446,25 +460,35 @@ variant() { # file-name sql
 OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # One migration behind = the NEWEST migration undone. ⚑ Update this when a newer migration lands, or the
 # backup has a gap instead of a missing tail and the restore (rightly) refuses it as "not a prefix".
-# The newest migration adds worldwide identity to decks, deck versions and supporting files.
-LATEST_MIGRATION='20261203_211001_deck_worldwide_identity'
-ONE_MIGRATION_BEHIND="DROP TABLE deck_versions_texts;
-ALTER TABLE supporting_files DROP COLUMN uid, DROP COLUMN origin_installation, DROP COLUMN content_hash;
-ALTER TABLE decks DROP COLUMN uid;
-ALTER TABLE deck_versions DROP COLUMN uid, DROP COLUMN origin_installation, DROP COLUMN release_fingerprint,
-  DROP COLUMN source_version_key;
+# The newest migration adds the upstream unit and lesson ID fields.
+LATEST_MIGRATION='20261205_040000_ares_r2_identity'
+ONE_MIGRATION_BEHIND="DROP TABLE lesson_plans_ares_lessons;
+ALTER TABLE lesson_plans DROP COLUMN ares_unit_id;
+ALTER TABLE lesson_bundle_versions DROP COLUMN meta_unit_id,
+  DROP COLUMN ares_identity_release_id, DROP COLUMN ares_identity_release_date;
+ALTER TABLE lesson_bundle_versions_lessons DROP COLUMN lesson_id;
 DELETE FROM payload_migrations WHERE name = '$LATEST_MIGRATION';"
-SCHEMA_PROBE="SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'deck_versions' AND column_name = 'source_version_key';"
+SCHEMA_PROBE="SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public'
+  AND (table_name, column_name) IN (('lesson_plans', 'ares_unit_id'),
+    ('lesson_bundle_versions', 'meta_unit_id'), ('lesson_bundle_versions_lessons', 'lesson_id'));"
 NEW="lesson3-20261002T000000Z-newer-schema.dump.age"
-# Seed the old shape so the incoming restore tests the data backfill as well as the schema.
+# Pre-existing deck identity and ancestry must also survive the additive migration.
 variant "$OLD" "$ONE_MIGRATION_BEHIND
-  INSERT INTO decks (title, lesson_plan_id, subject_grade_id, substrand_id, lesson_number, import_fingerprint)
-    SELECT 'Probe deck', id, subject_grade_id, '1.1.1', 1, 'probe-import' FROM lesson_plans WHERE title = 'Probe plan A';
-  INSERT INTO deck_versions (deck_id, subject_grade_id, semver)
-    SELECT id, subject_grade_id, '1.0.0' FROM decks WHERE title = 'Probe deck';
-  INSERT INTO deck_versions (deck_id, subject_grade_id, semver, source_version_id)
-    SELECT v.deck_id, v.subject_grade_id, '1.0.1', v.id FROM deck_versions v
-    JOIN decks d ON d.id = v.deck_id WHERE d.title = 'Probe deck' AND v.semver = '1.0.0';"
+  INSERT INTO decks (title, lesson_plan_id, subject_grade_id, substrand_id, lesson_number, import_fingerprint, uid)
+    SELECT 'Probe deck', id, subject_grade_id, '1.1.1', 1, 'probe-import', gen_random_uuid()::text
+    FROM lesson_plans WHERE title = 'Probe plan A';
+  INSERT INTO deck_versions (deck_id, subject_grade_id, semver, uid, origin_installation)
+    SELECT id, subject_grade_id, '1.0.0', gen_random_uuid()::text,
+      (SELECT installation_id FROM system_settings ORDER BY id LIMIT 1)
+    FROM decks WHERE title = 'Probe deck';
+  WITH child AS (
+    INSERT INTO deck_versions (deck_id, subject_grade_id, semver, source_version_id, uid, origin_installation, source_version_key)
+      SELECT v.deck_id, v.subject_grade_id, '1.0.1', v.id, gen_random_uuid()::text, v.origin_installation, v.uid
+      FROM deck_versions v JOIN decks d ON d.id = v.deck_id WHERE d.title = 'Probe deck' AND v.semver = '1.0.0'
+      RETURNING id, source_version_key
+  )
+  INSERT INTO deck_versions_texts (\"order\", parent_id, path, text)
+    SELECT 1, id, 'lineageKeys', source_version_key FROM child;"
 variant "$NEW" "INSERT INTO payload_migrations (name, batch) VALUES ('29991231_000000_from_the_future', 99);"
 
 # ─── The property the swap rests on, re-verified on this Postgres ────────────────────────────────────
@@ -528,8 +552,14 @@ check "[checked] the run reached the confirmation" eq "$(state)" checked
 check "[checked] the schema check counted the pending migration" has "1 to apply"
 check "[checked] the in-server check rendered DOCX and PDF" has "rendered PDF through Gotenberg"
 check "[checked] incoming got the migration" eq "$(sql "$INCOMING" "SELECT count(*) FROM payload_migrations WHERE name = '$LATEST_MIGRATION';")" 1
-check "[checked] incoming got its schema change" eq "$(sql "$INCOMING" "$SCHEMA_PROBE")" 1
-check "[checked] incoming deck and versions got worldwide IDs and versions record their school" eq "$(sql "$INCOMING" "
+check "[checked] incoming got its schema change" eq "$(sql "$INCOMING" "$SCHEMA_PROBE")" 3
+check "[checked] saved lesson content and Official survive without guessed IDs" eq "$(sql "$INCOMING" "
+  SELECT count(*) FROM lesson_plans p JOIN lesson_bundle_versions v ON v.id = p.official_version_id
+  JOIN lesson_bundle_versions_lessons l ON l._parent_id = v.id
+  WHERE p.title = 'Probe plan A' AND v.semver = '1.0.0' AND l.slo_purpose = 'Understand the fixture.'
+    AND p.ares_unit_id IS NULL AND v.meta_unit_id IS NULL AND l.lesson_id IS NULL
+    AND NOT EXISTS (SELECT FROM lesson_plans_ares_lessons);")" 1
+check "[checked] incoming deck and versions keep worldwide IDs and their school" eq "$(sql "$INCOMING" "
   SELECT count(*) FROM deck_versions v JOIN decks d ON d.id = v.deck_id
   WHERE d.title = 'Probe deck' AND d.uid::uuid IS NOT NULL AND v.uid::uuid IS NOT NULL
     AND v.origin_installation = (SELECT installation_id FROM system_settings ORDER BY id LIMIT 1);")" 2
@@ -546,7 +576,7 @@ restore "" --resume
 check "[checked] the kill left no lock to clear" bad_lock_message
 check "[checked] resume reverses it" eq "$(dbs)" "$BEFORE_DBS"
 dc run --rm --no-deps -T migrate >/dev/null 2>&1 || die "re-migrating live failed"
-check "re-migrating live gave the existing supporting file a worldwide ID and origin" eq "$(sql lesson3 "
+check "re-migrating live kept the supporting file's worldwide ID and origin" eq "$(sql lesson3 "
   SELECT count(*) FROM supporting_files WHERE filename = 'probe.pdf' AND uid::uuid IS NOT NULL
     AND origin_installation = (SELECT installation_id FROM system_settings ORDER BY id LIMIT 1)
     AND content_hash IS NULL;")" 1

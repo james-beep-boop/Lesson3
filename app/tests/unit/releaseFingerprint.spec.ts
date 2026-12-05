@@ -54,6 +54,16 @@ describe('ares-content-v1 test vector (frozen)', () => {
     expect(releaseFingerprintInput(upload())).toBe(CANONICAL)
     expect(releaseFingerprint(upload())).toBe(FINGERPRINT)
   })
+  it('keeps the frozen fingerprint when R2 adds or changes permanent IDs', () => {
+    const legacy = upload()
+    expect(
+      releaseFingerprint({
+        ...legacy,
+        meta: { ...legacy.meta, unitId: 'ARES-U-12345678' },
+        lessons: legacy.lessons.map((row) => ({ ...row, lessonId: 'ARES-L-00000001' })),
+      }),
+    ).toBe(FINGERPRINT)
+  })
 })
 
 describe('the same release gives the same fingerprint as uploaded and as stored', () => {
