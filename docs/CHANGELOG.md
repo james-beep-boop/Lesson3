@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Upload ARES files** groups the check results by file kind and shows the lesson plan format.
+  It tells you which copies are already here and identical. The **Import** button shows how many
+  files it will import or why it is unavailable. **Manage → System → Features** lists the tools
+  the **Advanced tools** switch shows and where to find them.
+
 - **Upload ARES files** keeps your selection visible and puts the file counts and **Import** above
   the check results. If the upload refuses your sign-in, it tells you how to retry and records
   details to help trace the refusal without logging your sign-in token.

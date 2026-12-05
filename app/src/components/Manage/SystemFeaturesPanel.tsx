@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button, useConfig } from '@payloadcms/ui'
 
+import { ADVANCED_ACTIONS, type AdvancedAction } from '../../lib/advancedTools'
 import { MAX_SCHOOL_NAME_LENGTH } from '../../lib/schoolName'
 import { apiBaseFrom } from '../../lib/apiBase'
 import { wireErrorMessage } from '../../lib/wireError'
@@ -32,6 +33,12 @@ const SWITCHES: Record<SaveableFlag, { name: string; label: string; description?
     description:
       'Shows additional editing and sharing tools. It does not change anyone’s permissions.',
   },
+}
+const ADVANCED_TOOL_DESCRIPTIONS: Record<AdvancedAction, string> = {
+  combineVersions: 'Combine versions (in the editor’s More menu)',
+  showDetails: 'Show details (in the editor’s More menu)',
+  downloadJson: 'Download as JSON (in a lesson’s Share menu)',
+  emailDocuments: 'Email all (in a lesson’s Share menu, when email is set up)',
 }
 const change = (flag: SaveableFlag, enabled: boolean) =>
   `switch ${SWITCHES[flag].name} ${enabled ? 'on' : 'off'}`
@@ -186,6 +193,13 @@ export function SystemFeaturesPanel({ initial }: { initial: FeaturesSnapshot }) 
           )}
           {SWITCHES[flag].description && (
             <span className="lp-manage__fact-description">{SWITCHES[flag].description}</span>
+          )}
+          {flag === 'advancedTools' && (
+            <ul className="lp-manage__fact-description" aria-label="Tools shown in Advanced mode">
+              {ADVANCED_ACTIONS.map((action) => (
+                <li key={action}>{ADVANCED_TOOL_DESCRIPTIONS[action]}</li>
+              ))}
+            </ul>
           )}
         </div>
       ))}

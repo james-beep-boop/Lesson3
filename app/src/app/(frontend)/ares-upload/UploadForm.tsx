@@ -43,7 +43,7 @@ async function requireZipResponse(response: Response) {
 
 const labels: Record<UploadRow['status'], string> = {
   new: 'New',
-  unchanged: 'Unchanged',
+  unchanged: 'Already here, identical',
   replace: 'Replaces existing',
   check: 'Check this',
   unrecognised: 'Not recognised',
@@ -54,14 +54,76 @@ const labels: Record<UploadRow['status'], string> = {
 
 const summaryLabels = [
   ['new', 'new'],
-  ['unchanged', 'unchanged'],
+  ['unchanged', 'already here and identical'],
   ['replace', 'replace existing', 'replaces existing'],
+  ['older', 'older and skipped'],
   ['check', 'to check'],
-  ['unrecognised', 'not recognised'],
-  ['refused', 'refused'],
   ['waiting', 'waiting for a program update'],
   ['info', 'for information'],
 ] as const
+
+const groupLabels = [
+  ['lesson-plan', 'Lesson plans'],
+  ['lesson-deck', 'Presentations'],
+  ['teacher-aids', 'Teacher aids'],
+  ['deck-art', 'Presentation pictures'],
+  ['supporting-file', 'Other files'],
+] as const
+
+function groupRows(rows: UploadRow[]) {
+  const groups = new Map<string, UploadRow[]>(groupLabels.map(([kind]) => [kind, []]))
+  const unmatched: UploadRow[] = []
+  for (const row of rows) {
+    const kind = row.status === 'refused' ? undefined : row.kind
+    const key =
+      kind === 'deck-spec'
+        ? 'lesson-deck'
+        : (kind ?? (row.status === 'info' ? 'supporting-file' : ''))
+    const group = groups.get(key) ?? unmatched
+    group.push(row)
+  }
+  return [
+    ...groupLabels.map(([key, heading]) => ({ heading, rows: groups.get(key)! })),
+    {
+      heading: unmatched.some(({ status }) => status === 'refused')
+        ? 'Not recognised or refused'
+        : 'Not recognised',
+      rows: unmatched,
+    },
+  ].filter(({ rows }) => rows.length)
+}
+
+function GroupSummary({ heading, rows }: { heading: string; rows: UploadRow[] }) {
+  const formats = [
+    ...new Set(
+      rows.flatMap(({ format, status }) => (format && status !== 'refused' ? [format] : [])),
+    ),
+  ].sort()
+  const statusCounts = new Map<string, number>()
+  for (const row of rows) {
+    const status = row.olderRelease ? 'older' : row.status
+    statusCounts.set(status, (statusCounts.get(status) ?? 0) + 1)
+  }
+  const summary = summaryLabels.filter(([status]) => statusCounts.has(status))
+  return (
+    <li>
+      {heading}: {rows.length}
+      {formats.length > 0 && ` (format${formats.length === 1 ? '' : 's'} ${formats.join(', ')})`}
+      {summary.length > 0 && ': '}
+      {summary.map(([status, label, singular = label], index) => {
+        const count = statusCounts.get(status)
+        return (
+          <Fragment key={status}>
+            {index > 0 && ', '}
+            <span className={status === 'replace' ? 'ares-upload__replace' : undefined}>
+              {count} {count === 1 ? singular : label}
+            </span>
+          </Fragment>
+        )
+      })}
+    </li>
+  )
+}
 
 export function UploadForm() {
   const filesInput = useRef<HTMLInputElement>(null)
@@ -258,11 +320,15 @@ export function UploadForm() {
   const selected = report ? selectedRows(report.rows, choices) : new Set<string>()
   const needsPassword = report && includesReplacement(report.rows, selected)
   const imported = report?.imported && new Set(report.imported)
-  const statusCounts = new Map<UploadRow['status'], number>()
-  for (const { status } of report?.rows ?? []) {
-    statusCounts.set(status, (statusCounts.get(status) ?? 0) + 1)
-  }
-  const summary = summaryLabels.filter(([status]) => statusCounts.has(status))
+  const groups = groupRows(report?.rows ?? [])
+  const choicesNeedCheck = report && (!report.taxonomyDecided || reviewNeeded)
+  const importDisabledReason = choicesNeedCheck
+    ? 'Check these choices first'
+    : !selected.size
+      ? 'Nothing to import'
+      : needsPassword && !password.trim()
+        ? 'Enter your password to import'
+        : undefined
   return (
     <div className="ares-upload__form">
       <fieldset disabled={busy} className="ares-upload__fields">
@@ -336,6 +402,18 @@ export function UploadForm() {
           {report.messageWarnings?.map((warning) => (
             <p key={warning}>{warning}</p>
           ))}
+          {!imported && (
+            <>
+              <p>
+                Found {report.rows.length} {report.rows.length === 1 ? 'file' : 'files'}:
+              </p>
+              <ul aria-label="Files found">
+                {groups.map((group) => (
+                  <GroupSummary key={group.heading} {...group} />
+                ))}
+              </ul>
+            </>
+          )}
           {!report.taxonomyDecided && (
             <div>
               <p>Tick the subjects and grades to create with these lesson plans.</p>
@@ -365,23 +443,7 @@ export function UploadForm() {
           )}
           {!imported && (
             <>
-              <p>
-                {report.rows.length} {report.rows.length === 1 ? 'file' : 'files'}
-                {summary.length > 0 && ': '}
-                {summary.map(([status, label, singular = label], index) => {
-                  const count = statusCounts.get(status)
-                  return (
-                    <Fragment key={status}>
-                      {index > 0 && ', '}
-                      <span className={status === 'replace' ? 'ares-upload__replace' : undefined}>
-                        {count} {count === 1 ? singular : label}
-                      </span>
-                    </Fragment>
-                  )
-                })}
-                .
-              </p>
-              {(!report.taxonomyDecided || reviewNeeded) && (
+              {choicesNeedCheck && (
                 <button type="button" className="btn" onClick={check}>
                   Check these choices
                 </button>
@@ -413,109 +475,119 @@ export function UploadForm() {
                 type="button"
                 className="btn btn--primary"
                 onClick={importFiles}
-                disabled={
-                  !selected.size ||
-                  !report.taxonomyDecided ||
-                  reviewNeeded ||
-                  (needsPassword && !password.trim())
-                }
+                disabled={Boolean(importDisabledReason)}
               >
-                Import
+                {importDisabledReason ??
+                  `Import ${selected.size} ${selected.size === 1 ? 'file' : 'files'}`}
               </button>
             </>
           )}
-          <ul className="ares-upload__rows">
-            {report.rows.map((row) => {
-              const choice = pendingDestinations[row.id]
-              const plan = report.plans.find(({ id }) => id === choice?.plan)
-              return (
-                <li
-                  key={row.id}
-                  className={row.status === 'replace' ? 'ares-upload__replace' : undefined}
-                >
-                  <strong>
-                    {row.file} · {imported?.has(row.id) ? 'Imported' : labels[row.status]}
-                  </strong>
-                  <p>{row.sentence}</p>
-                  {row.detail && <p>{row.detail}</p>}
-                  {row.warnings?.map((warning, index) => (
-                    <p key={index}>{warning}</p>
-                  ))}
-                  {!imported && row.requires?.length && row.status !== 'unchanged' ? (
-                    <p>
-                      Imports with{' '}
-                      {row.requires
-                        .map((id) => report.rows.find((other) => other.id === id)?.file)
-                        .join(' and ')}
-                      .
-                    </p>
-                  ) : null}
-                  {!imported && row.individual && (
-                    <label className="ares-upload__choice">
-                      <input
-                        type="checkbox"
-                        checked={choices.replace.includes(row.id)}
-                        onChange={(event) =>
-                          setChoices({
-                            ...choices,
-                            replace: event.target.checked
-                              ? [...choices.replace, row.id]
-                              : choices.replace.filter((id) => id !== row.id),
-                          })
-                        }
-                      />
-                      Replace the presentation for {row.file}
-                    </label>
-                  )}
-                  {!imported && row.picker && (
-                    <div className="ares-upload__destination">
-                      <label>
-                        Sub-strand
-                        <select
-                          value={choice?.plan || ''}
-                          onChange={(event) => {
-                            setPendingDestinations({
-                              ...pendingDestinations,
-                              [row.id]: { plan: Number(event.target.value), lesson: 0 },
-                            })
-                            setReviewNeeded(true)
-                          }}
-                        >
-                          <option value="">Choose a sub-strand</option>
-                          {report.plans.map(({ id, label }) => (
-                            <option key={id} value={id}>
-                              {label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label>
-                        Lesson
-                        <select
-                          value={choice?.lesson || ''}
-                          disabled={!plan}
-                          onChange={(event) => {
-                            setPendingDestinations({
-                              ...pendingDestinations,
-                              [row.id]: { plan: choice.plan, lesson: Number(event.target.value) },
-                            })
-                            setReviewNeeded(true)
-                          }}
-                        >
-                          <option value="">Choose a lesson</option>
-                          {plan?.lessons.map(({ number, title }) => (
-                            <option key={number} value={number}>
-                              {number}. {title}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    </div>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
+          {groups.map(({ heading, rows }) => (
+            <section key={heading}>
+              <h2>{heading}</h2>
+              <ul className="ares-upload__rows">
+                {rows.map((row) => {
+                  const choice = pendingDestinations[row.id]
+                  const plan = report.plans.find(({ id }) => id === choice?.plan)
+                  return (
+                    <li
+                      key={row.id}
+                      className={row.status === 'replace' ? 'ares-upload__replace' : undefined}
+                    >
+                      <strong>
+                        {row.file} ·{' '}
+                        {imported?.has(row.id)
+                          ? 'Imported'
+                          : row.olderRelease
+                            ? 'Older release, skipped'
+                            : labels[row.status]}
+                      </strong>
+                      {row.format && ` · format ${row.format}`}
+                      <p>{row.sentence}</p>
+                      {row.detail && <p>{row.detail}</p>}
+                      {row.warnings?.map((warning, index) => (
+                        <p key={index}>{warning}</p>
+                      ))}
+                      {!imported && row.requires?.length && row.status !== 'unchanged' ? (
+                        <p>
+                          Imports with{' '}
+                          {row.requires
+                            .map((id) => report.rows.find((other) => other.id === id)?.file)
+                            .join(' and ')}
+                          .
+                        </p>
+                      ) : null}
+                      {!imported && row.individual && (
+                        <label className="ares-upload__choice">
+                          <input
+                            type="checkbox"
+                            checked={choices.replace.includes(row.id)}
+                            onChange={(event) =>
+                              setChoices({
+                                ...choices,
+                                replace: event.target.checked
+                                  ? [...choices.replace, row.id]
+                                  : choices.replace.filter((id) => id !== row.id),
+                              })
+                            }
+                          />
+                          Replace the presentation for {row.file}
+                        </label>
+                      )}
+                      {!imported && row.picker && (
+                        <div className="ares-upload__destination">
+                          <label>
+                            Sub-strand
+                            <select
+                              value={choice?.plan || ''}
+                              onChange={(event) => {
+                                setPendingDestinations({
+                                  ...pendingDestinations,
+                                  [row.id]: { plan: Number(event.target.value), lesson: 0 },
+                                })
+                                setReviewNeeded(true)
+                              }}
+                            >
+                              <option value="">Choose a sub-strand</option>
+                              {report.plans.map(({ id, label }) => (
+                                <option key={id} value={id}>
+                                  {label}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label>
+                            Lesson
+                            <select
+                              value={choice?.lesson || ''}
+                              disabled={!plan}
+                              onChange={(event) => {
+                                setPendingDestinations({
+                                  ...pendingDestinations,
+                                  [row.id]: {
+                                    plan: choice.plan,
+                                    lesson: Number(event.target.value),
+                                  },
+                                })
+                                setReviewNeeded(true)
+                              }}
+                            >
+                              <option value="">Choose a lesson</option>
+                              {plan?.lessons.map(({ number, title }) => (
+                                <option key={number} value={number}>
+                                  {number}. {title}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                        </div>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          ))}
         </fieldset>
       )}
     </div>

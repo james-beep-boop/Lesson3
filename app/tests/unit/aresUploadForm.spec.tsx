@@ -52,16 +52,53 @@ it('keeps the active picker populated and clears both pickers on drop', () => {
 it('puts the summary and actions above the checked files and clears the report on a new choice', async () => {
   const report: UploadReport = {
     rows: [
-      { id: '1', file: 'plan.json', status: 'new', sentence: 'Add a lesson plan.' },
-      { id: '2', file: 'same.json', status: 'unchanged', sentence: 'Keep the saved plan.' },
-      { id: '3', file: 'update.json', status: 'replace', sentence: 'Update the saved plan.' },
       {
         id: '4',
         file: 'slides.json',
+        kind: 'deck-spec',
         status: 'replace',
         sentence: 'Replace the presentation.',
         individual: true,
       },
+      { id: '5', file: 'aid.json', kind: 'teacher-aids', status: 'new', sentence: '' },
+      {
+        id: '1',
+        file: 'plan.json',
+        kind: 'lesson-plan',
+        format: '1.1.0',
+        status: 'new',
+        sentence: 'Add a lesson plan.',
+      },
+      { id: '6', file: 'picture.png', kind: 'deck-art', status: 'new', sentence: '' },
+      { id: '7', file: 'worksheet.pdf', kind: 'supporting-file', status: 'new', sentence: '' },
+      {
+        id: '2',
+        file: 'same.json',
+        kind: 'lesson-plan',
+        format: '1.0.0',
+        status: 'unchanged',
+        sentence: 'Keep the saved plan.',
+      },
+      {
+        id: '3',
+        file: 'update.json',
+        kind: 'lesson-plan',
+        format: '1.1.0',
+        status: 'replace',
+        sentence: 'Update the saved plan.',
+      },
+      { id: '8', file: 'notes.txt', status: 'unrecognised', sentence: '' },
+      { id: '9', file: 'refused.pdf', kind: 'supporting-file', status: 'refused', sentence: '' },
+      {
+        id: '10',
+        file: 'older.json',
+        kind: 'lesson-plan',
+        format: '1.0.0',
+        status: 'unchanged',
+        olderRelease: true,
+        sentence: '',
+      },
+      { id: '11', file: 'more-slides.json', kind: 'lesson-deck', status: 'new', sentence: '' },
     ],
     plans: [],
     missing: [
@@ -81,15 +118,58 @@ it('puts the summary and actions above the checked files and clears the report o
   const replaceAll = checked.getByRole('checkbox', { name: 'Replace all 1 listed' })
   fireEvent.click(replaceAll)
   const password = checked.getByLabelText('Enter your current password to replace files')
-  const importButton = checked.getByRole<HTMLButtonElement>('button', { name: 'Import' })
-  const firstRow = checked.getAllByRole('listitem')[0]
+  const importButton = checked.getByRole<HTMLButtonElement>('button', {
+    name: 'Check these choices first',
+  })
+  const firstRow = checked.getByText('plan.json · New')
 
   expect(importButton.disabled).toBe(true)
   expect(importButton.compareDocumentPosition(firstRow)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-  const replacements = checked.getByText('2 replace existing')
-  expect(replacements.classList.contains('ares-upload__replace')).toBe(true)
-  const summary = replacements.parentElement!
-  expect(summary.textContent).toBe('4 files: 1 new, 1 unchanged, 2 replace existing.')
+  expect(checked.getByText('Found 11 files:')).toBeTruthy()
+  const summary = checked.getByRole('list', { name: 'Files found' })
+  for (const replacement of within(summary).getAllByText('1 replaces existing')) {
+    expect(replacement.classList.contains('ares-upload__replace')).toBe(true)
+  }
+  expect(
+    within(summary)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+  ).toEqual([
+    'Lesson plans: 4 (formats 1.0.0, 1.1.0): 1 new, 1 already here and identical, 1 replaces existing, 1 older and skipped',
+    'Presentations: 2: 1 new, 1 replaces existing',
+    'Teacher aids: 1: 1 new',
+    'Presentation pictures: 1: 1 new',
+    'Other files: 1: 1 new',
+    'Not recognised or refused: 2',
+  ])
+  const headings = checked.getAllByRole('heading')
+  expect(headings.map((heading) => heading.textContent)).toEqual([
+    'Lesson plans',
+    'Presentations',
+    'Teacher aids',
+    'Presentation pictures',
+    'Other files',
+    'Not recognised or refused',
+  ])
+  const rows = headings.map((heading) =>
+    within(heading.parentElement!)
+      .getAllByRole('listitem')
+      .map((item) => item.querySelector('strong')?.textContent),
+  )
+  expect(rows).toEqual([
+    [
+      'plan.json · New',
+      'same.json · Already here, identical',
+      'update.json · Replaces existing',
+      'older.json · Older release, skipped',
+    ],
+    ['slides.json · Replaces existing', 'more-slides.json · New'],
+    ['aid.json · New'],
+    ['picture.png · New'],
+    ['worksheet.pdf · New'],
+    ['notes.txt · Not recognised', 'refused.pdf · Refused'],
+  ])
+  expect(checked.queryByText(/unchanged/i)).toBeNull()
   const ordered = [summary, checkChoices, replaceAll, password, importButton]
   for (const [index, next] of ordered.slice(1).entries()) {
     expect(ordered[index].compareDocumentPosition(next)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
@@ -99,4 +179,43 @@ it('puts the summary and actions above the checked files and clears the report o
 
   choose(files, 'more.zip')
   expect(screen.queryByRole('group', { name: 'Check the files' })).toBeNull()
+})
+
+it('explains why import is disabled and counts eligible files when enabled', async () => {
+  const report: UploadReport = {
+    rows: [
+      {
+        id: '1',
+        file: 'slides.json',
+        kind: 'lesson-deck',
+        status: 'replace',
+        sentence: 'Replace the presentation.',
+        picker: true,
+      },
+    ],
+    plans: [{ id: 42, label: 'Grade 9 Biology', lessons: [{ number: 1, title: 'Cells' }] }],
+    missing: [],
+    taxonomyDecided: true,
+    checkToken: 'checked',
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json(report)),
+  )
+  render(<UploadForm />)
+  choose(screen.getByLabelText<HTMLInputElement>('Files'), 'slides.json')
+  fireEvent.click(screen.getByRole('button', { name: 'Check files' }))
+  const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name })
+  await screen.findByRole('button', { name: 'Nothing to import' })
+  expect(button('Nothing to import').disabled).toBe(true)
+
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Replace all 1 listed' }))
+  const password = screen.getByLabelText('Enter your current password to replace files')
+  fireEvent.change(password, { target: { value: ' ' } })
+  expect(button('Enter your password to import').disabled).toBe(true)
+  fireEvent.change(password, { target: { value: 'password-for-test' } })
+  expect(button('Import 1 file').disabled).toBe(false)
+
+  fireEvent.change(screen.getByLabelText('Sub-strand'), { target: { value: '42' } })
+  expect(button('Check these choices first').disabled).toBe(true)
 })

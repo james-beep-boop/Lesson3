@@ -111,7 +111,12 @@ describe('combined ARES upload recognition', () => {
       [file('revised.json', '{"aids":[]}'), 'teacher-aids'],
       [file('Biology_Cell_Structure_L9_QuickCheck.pdf', '%PDF-1.7'), 'supporting-file'],
     ] as const
-    for (const [input, kind] of checks) expect((await recogniseFile(input)).match?.kind).toBe(kind)
+    for (const [input, kind] of checks) {
+      expect((await recogniseFile(input)).match).toMatchObject({
+        kind,
+        format: kind === 'lesson-plan' ? bundle.schemaVersion : undefined,
+      })
+    }
     expect(
       (await recogniseFile(file('Biology_Cell_Structure_L9_QuickCheck.pdf', 'Not a PDF'))).match,
     ).toBeUndefined()

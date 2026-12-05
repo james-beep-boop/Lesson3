@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { ADVANCED_ACTIONS, type AdvancedAction } from '../../src/lib/advancedTools'
 
 const refresh = vi.hoisted(() => vi.fn())
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }))
@@ -41,6 +42,22 @@ function openSave(label = 'Discussions enabled') {
   fireEvent.click(screen.getByLabelText(label))
   fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 }
+
+it('lists every advanced action under the switch, with its menu and email requirement', () => {
+  const expected: Record<AdvancedAction, string> = {
+    combineVersions: 'Combine versions (in the editor’s More menu)',
+    showDetails: 'Show details (in the editor’s More menu)',
+    downloadJson: 'Download as JSON (in a lesson’s Share menu)',
+    emailDocuments: 'Email all (in a lesson’s Share menu, when email is set up)',
+  }
+  render(<SystemFeaturesPanel initial={INITIAL} />)
+  const list = screen.getByRole('list', { name: 'Tools shown in Advanced mode' })
+  expect(
+    within(list)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+  ).toEqual(ADVANCED_ACTIONS.map((action) => expected[action]))
+})
 
 describe('System Features Save', () => {
   it('never writes when toggled or when confirmation is cancelled', () => {

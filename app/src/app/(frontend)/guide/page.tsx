@@ -814,7 +814,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </li>
                   <li>If you selected any files to replace, enter your current password.</li>
                   <li>
-                    Choose <strong>Import</strong> and read the report.
+                    Choose <strong>Import N files</strong> and read the report.
                   </li>
                 </ol>
                 <p>

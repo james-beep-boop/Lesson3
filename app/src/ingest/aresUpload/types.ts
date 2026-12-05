@@ -15,6 +15,8 @@ export type UploadChoices = {
 export type UploadRow = {
   id: string
   file: string
+  kind?: string
+  format?: string
   sentence: string
   status:
     'new' | 'unchanged' | 'replace' | 'check' | 'unrecognised' | 'refused' | 'waiting' | 'info'
@@ -24,6 +26,11 @@ export type UploadRow = {
   picker?: boolean
   denied?: boolean
   requires?: string[]
+  olderRelease?: true
+}
+
+type CheckedRow = Omit<UploadRow, 'kind' | 'format' | 'olderRelease'> & {
+  display?: Pick<UploadRow, 'detail' | 'olderRelease'>
 }
 
 export type UploadInput = {
@@ -90,7 +97,7 @@ export type UploadTransaction = {
 export type UploadContext = {
   req: PayloadRequest
   choices: UploadChoices
-  rows: Map<string, UploadRow>
+  rows: Map<string, CheckedRow>
   plans: PlanDestination[]
   missing: IngestReport['missing']
   refusedSets: Map<string, string>
@@ -100,7 +107,11 @@ export type UploadContext = {
   write: ((tx: UploadTransaction, selected: ReadonlySet<string>) => Promise<void>)[]
 }
 
-export function addRow(ctx: UploadContext, file: UploadInput, row: Omit<UploadRow, 'id' | 'file'>) {
+export function addRow(
+  ctx: UploadContext,
+  file: UploadInput,
+  row: Omit<CheckedRow, 'id' | 'file'>,
+) {
   ctx.rows.set(file.id, {
     ...row,
     id: file.id,

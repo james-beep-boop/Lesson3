@@ -12,6 +12,7 @@ import {
   type UploadContext,
   type UploadInput,
   type UploadReport,
+  type UploadRow,
 } from './types'
 
 export async function checkAresUpload(
@@ -33,6 +34,7 @@ export async function checkAresUpload(
     write: [],
   }
   const matched = new Map<(typeof uploadKinds)[number], { file: UploadInput; kind: string }[]>()
+  const recognised = new Map<string, Pick<UploadRow, 'kind' | 'format'>>()
   for (const file of inputs) {
     if (file.error || file.manifest) {
       addRow(ctx, file, {
@@ -46,7 +48,8 @@ export async function checkAresUpload(
     }
     const result = await recogniseFile(file)
     if (result.match) {
-      const { entry, kind } = result.match
+      const { entry, kind, format } = result.match
+      recognised.set(file.id, { kind, format })
       const group = matched.get(entry) ?? []
       group.push({ file, kind })
       matched.set(entry, group)
@@ -104,7 +107,8 @@ export async function checkAresUpload(
   const checkToken = sha256(
     canonicalJson([
       digest,
-      rows,
+      // Keep report wording and file kind out of the existing confirmation data.
+      rows.map(({ display: _display, ...row }) => row),
       plans,
       missing,
       ctx.signatures,
@@ -112,6 +116,12 @@ export async function checkAresUpload(
       choices.destinations,
     ]),
   )
-  const report: UploadReport = { rows, plans, missing, taxonomyDecided, checkToken }
+  const report: UploadReport = {
+    rows: rows.map(({ display, ...row }) => ({ ...row, ...recognised.get(row.id), ...display })),
+    plans,
+    missing,
+    taxonomyDecided,
+    checkToken,
+  }
   return { ctx, report }
 }
