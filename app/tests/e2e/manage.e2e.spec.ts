@@ -19,8 +19,8 @@
  *   3. Repair — a pointerless plan appears in the Site-Admin Repair section (clean name, links to
  *      the plan form).
  *   4. Delete a plan (all versions) — search → select → delete removes the plan.
- *   5. Section separators — the CSS-only rules between main sections (purely visual, so nothing else
- *      here would fail if they broke).
+ *   5. The flat top-level list — the CSS-only rule under each row, the pale blue open header and the
+ *      44px phone tap targets (purely visual, so nothing else here would fail if they broke).
  *
  * HOW IT RUNS (like the http suite: needs a running app + a seedable DB; Playwright is dev-only, not
  * in the Rock container gate). Seeds the shared MARK-tagged self-cleaning role fixture via the Local
@@ -707,27 +707,19 @@ test.describe('Manage page', () => {
     await openPanel(page, 'Set an Official version')
     await expect(page.locator('.lp-manage__list a', { hasText: POINTERLESS_TITLE })).toBeVisible()
 
-    // Panel boxes (2026-08-18) — the same invariant this block has always pinned, one property along.
-    // It began as section separators from `__section ~ __section` (2026-08-04), whose own comment
-    // predicted that a wrapper element would silently drop every rule; the accordion was that wrapper
-    // and did exactly that (measured: `0px, 1px, 1px` → `0px, 0px, 0px`), so it moved to
-    // `.lp-admin-dash > .lp-accordion ~ .lp-accordion` (2026-08-17). The hairline is now GONE: each
-    // top-level panel is a bordered box, and the space between boxes is margin.
-    //
-    // ⚑ SO THE POLARITY FLIPPED, and that is the point of re-reading this rather than patching it. The
-    // old assertion was "the FIRST panel has no top border" — the box makes that false by design, and
-    // an assertion that still passed after this change would have been pinning nothing. What is
-    // structural now: EVERY top-level panel is boxed (the rule hangs off the child combinator, so
-    // introducing a wrapper drops all of them at once), and nested panels are not.
+    // The top-level list is FLAT (issue 613, 2026-12-05): one white list with a rule under each row, and
+    // no box. The rule sits on the SECTION, so it also closes an open row, and it is asserted on every
+    // top-level row rather than one, because the defect it guards (a box or a fill on one row) is per row.
     const panels = page.locator('.lp-admin-dash > .lp-accordion')
     const count = await panels.count()
     expect(count).toBeGreaterThan(1)
     for (let i = 0; i < count; i++) {
-      await expect(panels.nth(i)).toHaveCSS('border-top-width', '1px')
+      await expect(panels.nth(i)).toHaveCSS('border-bottom-width', '1px')
+      await expect(panels.nth(i)).toHaveCSS('border-top-width', '0px')
+      await expect(panels.nth(i)).toHaveCSS('border-radius', '0px')
     }
-    // …and nested panels (Upload / Delete / Repair) stay unboxed, matching the pre-accordion rule that
-    // only main sections carried a line of their own. Boxes inside boxes are the decoration the visual
-    // system rules out.
+    // …and nested panels (Upload / Delete / Repair) carry no rule of their own: boxes and rules inside
+    // the flat list are the decoration the visual system rules out.
     await expect(page.locator('.lp-accordion .lp-accordion').first()).toHaveCSS(
       'border-top-width',
       '0px',
@@ -756,16 +748,18 @@ test.describe('Manage page', () => {
       await expect(nestedHeadings.nth(i)).toHaveCSS('margin-top', '0px')
     }
 
-    // The open panel's header carries the divider that separates it from the body it now owns, driven
-    // off `aria-expanded` rather than a class — so this also pins that there is no second source of
-    // open/closed truth to drift from the attribute.
+    // An open top-level header is the pale blue of the approved open-row reference, driven off
+    // `aria-expanded` rather than a class, so there is no second open/closed source to drift from the
+    // attribute. The body under it stays white. The pointer is moved off first: a header under the
+    // pointer shows its deeper hover blue, and this asserts the resting colour.
+    await page.mouse.move(0, 0)
     await expect(
       page
         .locator(
           '.lp-admin-dash > .lp-accordion > * > .lp-accordion__trigger[aria-expanded="true"]',
         )
         .first(),
-    ).toHaveCSS('border-bottom-width', '1px')
+    ).toHaveCSS('background-color', 'rgb(218, 236, 252)')
     // And a bordered list never closes with its own divider (that plus a section rule reads as a
     // table edge).
     //
@@ -1203,6 +1197,104 @@ test.describe('Manage page', () => {
       // The control keeps focus across the toggle — a disclosure that drops the user at the top of
       // the document on every press is unusable by keyboard.
       await expect(trigger).toBeFocused()
+    })
+
+    /**
+     * Issue 613: the top-level list is flat, and on a phone every row is a full-width tap target of at
+     * least 44 CSS px. Each role is checked at desktop and phone widths, with one login per test (the
+     * file's rule): changing the viewport and reloading does not sign in again. The row is the control,
+     * so the box measured is the row's own box, not its text's.
+     */
+    const TOP_LEVEL_ROW =
+      '.lp-admin-dash > .lp-accordion > .lp-accordion__heading > .lp-accordion__trigger'
+
+    async function expectFlatTopLevelRows(page: Page, width: number): Promise<void> {
+      const rows = page.locator(TOP_LEVEL_ROW)
+      const count = await rows.count()
+      expect(count, `top-level rows at ${width}px`).toBeGreaterThan(1)
+      for (let i = 0; i < count; i++) {
+        const row = rows.nth(i)
+        const box = await row.boundingBox()
+        const section = await row.locator('xpath=ancestor::section[1]').boundingBox()
+        expect(box, `top-level row ${i} is rendered at ${width}px`).not.toBeNull()
+        if (width <= 640) {
+          expect(
+            box!.height,
+            `top-level row ${i} is a 44px tap target at ${width}px`,
+          ).toBeGreaterThanOrEqual(44)
+        }
+        // Full width: the row fills its list, so the inline padding does not push it past the list.
+        expect(
+          box!.width,
+          `top-level row ${i} fills its list at ${width}px`,
+        ).toBeGreaterThanOrEqual(section!.width - 1)
+      }
+    }
+
+    test('Site Admin: the flat list holds at desktop and phone widths', async ({
+      page,
+    }, testInfo) => {
+      await loginAs(page, 'siteAdmin')
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 900 })
+        await page.goto(`${BASE}/admin`)
+        await expectFlatTopLevelRows(page, width)
+        await openPanel(page, 'Subjects and grades')
+        // The pointer is still over the header it just opened (hover is a deeper blue); move it off first.
+        await page.mouse.move(0, 0)
+        await expect(
+          page.getByRole('button', { name: 'Subjects and grades', exact: true }),
+        ).toHaveCSS('background-color', 'rgb(218, 236, 252)')
+        await expect(await panelRegion(page, 'Subjects and grades')).toHaveCSS(
+          'background-color',
+          'rgb(255, 255, 255)',
+        )
+        // Upload ARES files is a navigation row, not a disclosure: a link to its page.
+        await expect(
+          page.getByRole('link', { name: 'Upload ARES files', exact: true }),
+        ).toHaveAttribute('href', '/ares-upload')
+        await testInfo.attach(`manage-site-admin-${width}px`, {
+          body: await page.screenshot({ fullPage: true }),
+          contentType: 'image/png',
+        })
+      }
+      // The keyboard activates the navigation row.
+      await page.getByRole('link', { name: 'Upload ARES files', exact: true }).focus()
+      await page.keyboard.press('Enter')
+      await expect(page).toHaveURL(/\/ares-upload$/)
+    })
+
+    test('Subject Admin: the flat list holds at desktop and phone widths', async ({
+      page,
+    }, testInfo) => {
+      await loginAs(page, 'subjectAdmin')
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 900 })
+        await page.goto(`${BASE}/admin`)
+        await openPanel(page, 'Users')
+        // The pointer is still over the header it just opened (hover is a deeper blue); move it off first.
+        await page.mouse.move(0, 0)
+        await expectFlatTopLevelRows(page, width)
+        await expect(page.getByRole('button', { name: 'Users', exact: true })).toHaveCSS(
+          'background-color',
+          'rgb(218, 236, 252)',
+        )
+        await expect(await panelRegion(page, 'Users')).toHaveCSS(
+          'background-color',
+          'rgb(255, 255, 255)',
+        )
+        // The Upload row is a link, so it has no disclosure state to get wrong.
+        await expect(
+          page.getByRole('link', { name: 'Upload ARES files', exact: true }),
+        ).toHaveAttribute('href', '/ares-upload')
+        await expect(
+          page.getByRole('button', { name: 'Upload ARES files', exact: true }),
+        ).toHaveCount(0)
+        await testInfo.attach(`manage-subject-admin-${width}px`, {
+          body: await page.screenshot({ fullPage: true }),
+          contentType: 'image/png',
+        })
+      }
     })
 
     /**

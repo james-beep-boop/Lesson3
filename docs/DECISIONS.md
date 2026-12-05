@@ -17114,3 +17114,4 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-05, #611: Keep files already here and identical listed under the receipt? — Yes <!-- agentd #611 q:7554ec9f70705786 -->
 - 2026-12-05, #611: Raise the timeout on the users panel paging test from 5 to 15 seconds? — Yes <!-- agentd #611 q:4a6c376526ff1f9c -->
 - 2026-12-05, #611: Give the render-heavy unit tests a longer timeout too, such as the guide access spec? — Yes <!-- agentd #611 q:02cabfcc80a87d9b -->
+- 2026-12-05, #613: Closed section rows: keep the current › or use the mockup's ⌄? — Keep current › <!-- agentd #613 q:4a67012ca787570d -->
