@@ -824,6 +824,13 @@ Give the second instance its own directory and `.env`. Set a unique `COMPOSE_PRO
 published port and trusted proxy separate from the first instance. With an empty proxy list, forwarded
 client addresses from the host proxy are not trusted.
 
+A public instance with an empty database needs a restored backup or one deliberate setup start.
+Keep the new instance private during setup. After the first deploy has run the migrations, add
+`ALLOW_FIRST_USER_BOOTSTRAP=1` to its `.env` and run
+`docker compose up -d --no-deps --force-recreate app` from its directory. Create the first Site
+Administrator at `/login`. Remove the line from `.env` and run
+`docker compose up -d --no-deps --force-recreate app` again before opening the site to visitors.
+
 **Only the images carrying app source are rebuilt** (`app`, `migrate`). `gotenberg` is rebuilt only when
 the git tree hash of `gotenberg/` differs from the one recorded on the existing image (a build label, see
 `docker-compose.yml`) — the script prints which branch it took. Because the comparison is against the
@@ -1155,13 +1162,13 @@ limits + IdleLogout are the compensating controls); Subject-Admin uniqueness = g
    Postgres limiter (which stays; it's the inner wall). Start conservative (e.g. Caddy
    `rate_limit`/nginx `limit_req` ~10 r/s per IP with burst, tighter on `/api/users/login` and
    `/api/users/forgot-password`) and tune from logs.
-3. **Seed users BEFORE DNS points at the box.** On an empty DB, Payload's unauthenticated
-   first-register hands Site Admin to the FIRST visitor (verified live 2026-07-05). ✓ The app now
-   REFUSES to boot with `SERVER_URL` set and zero users. Either restore a backup first, create the
-   administrator while unexposed (boot without `SERVER_URL`, use the one-time setup form at `/login`,
-   then set it), or run ONE deliberate bootstrap boot with `ALLOW_FIRST_USER_BOOTSTRAP=1`, complete
-   `/login` setup immediately, and unset it afterwards. Do not put a human password in `.env`;
-   `/admin/create-first-user` redirects to this same supported setup entry point.
+3. **Create an administrator before opening the site to visitors.** A public instance with an
+   empty database needs a restored backup or one deliberate setup start. Keep the site private
+   during setup. Add `ALLOW_FIRST_USER_BOOTSTRAP=1` to `.env` and run
+   `docker compose up -d --no-deps --force-recreate app`. Create the first Site Administrator at
+   `/login`. Remove the line from `.env` and run
+   `docker compose up -d --no-deps --force-recreate app` again before opening the site to visitors.
+   You can also create the administrator at `/login` on a private instance before setting `SERVER_URL`.
 4. **Set `SERVER_URL=https://…` in `.env`** → strict CSRF (Payload Origin/Sec-Fetch allowlist,
    Codex #1) + ✓ Secure auth cookies derive automatically (lib/publicPosture.ts). Note the
    documented trade-off: browsers that send neither Origin nor Sec-Fetch-Site on same-origin

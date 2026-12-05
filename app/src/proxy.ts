@@ -45,8 +45,15 @@
  * route handler, where the 404 boundary lives (DECISIONS 2026-10-21).
  */
 import { NextResponse, type NextRequest } from 'next/server'
+import { payloadStartupResponse } from './app/siteUnavailable'
 
-export function proxy(request: NextRequest): NextResponse {
+export async function proxy(request: NextRequest): Promise<Response> {
+  // Resolve startup before Next starts streaming the document and commits its HTTP status.
+  if (request.method === 'GET' || request.method === 'HEAD') {
+    const unavailable = await payloadStartupResponse()
+    if (unavailable) return unavailable
+  }
+
   const nonceBytes = new Uint8Array(16)
   crypto.getRandomValues(nonceBytes)
   const nonce = btoa(String.fromCharCode(...nonceBytes))

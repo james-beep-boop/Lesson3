@@ -13,6 +13,9 @@ import { clearRateLimitBuckets } from '../helpers/db.js'
 import { deleteUserFixture } from '../helpers/fixtures.js'
 import { login, url } from '../helpers/httpWire.js'
 
+const publicApp = 'http://public-empty:3000'
+const publicOrigin = 'https://public-empty.example.test'
+
 const postJson = (path: string, body: unknown) =>
   fetch(url(path), {
     method: 'POST',
@@ -50,6 +53,37 @@ afterAll(async () => {
   } finally {
     await clearRateLimitBuckets(payload, `%${RUN}%`)
   }
+})
+
+describe('public startup with an empty database', () => {
+  it.each(['/login', '/', '/admin', '/guide'])('serves a plain 503 at %s', async (path) => {
+    const response = await fetch(`${publicApp}${path}`, { redirect: 'manual' })
+    expect(response.status).toBe(503)
+    expect(response.headers.get('content-type')).toMatch(/^text\/html\b/)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    const html = await response.text()
+    expect(html).toContain("<h1>This site isn't ready yet</h1>")
+    expect(html).toContain('docker compose logs app')
+    expect(html).toContain('Going public')
+    expect(html).not.toMatch(
+      /<form\b|first-register|refusing to boot|SERVER_URL|ALLOW_FIRST_USER_BOOTSTRAP|Error:|public-empty\.example\.test/i,
+    )
+  })
+
+  it('still refuses first-register after the page requests', async () => {
+    const response = await fetch(`${publicApp}/api/users/first-register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: publicOrigin },
+      body: JSON.stringify({ ...candidates[0], name: 'Public bootstrap probe' }),
+    })
+    const registration = (await response.json()) as { user?: { id: number } }
+    if (registration.user) await deleteUserFixture(payload, registration.user.id)
+    expect(response.status).toBe(500)
+    expect(registration).toEqual({ message: 'There was an error initializing Payload' })
+    await expect(
+      payload.count({ collection: 'users', overrideAccess: true }),
+    ).resolves.toMatchObject({ totalDocs: 0 })
+  })
 })
 
 describe('offline first-user bootstrap', () => {
@@ -152,11 +186,13 @@ describe('offline first-user bootstrap', () => {
     })
     expect(second.status).toBe(403)
 
-    const loginPage = await fetch(url('/login'))
-    expect(loginPage.status).toBe(200)
-    const html = await loginPage.text()
-    expect(html).toContain('Sign in')
-    expect(html).toContain('Forgot password?')
-    expect(html).not.toContain('Create Site administrator')
+    for (const loginUrl of [url('/login'), `${publicApp}/login`]) {
+      const loginPage = await fetch(loginUrl)
+      expect(loginPage.status).toBe(200)
+      const html = await loginPage.text()
+      expect(html).toContain('Sign in')
+      expect(html).toContain('Forgot password?')
+      expect(html).not.toContain('Create Site administrator')
+    }
   })
 })

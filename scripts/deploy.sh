@@ -110,7 +110,9 @@ for _ in $(seq 1 60); do
 done
 
 if [[ "$ready" != 1 ]]; then
-  docker compose logs app migrate --tail 100 >&2 || true
+  if ! docker compose logs app 2>&1 | grep -F 'refusing to boot' | tail -n 20 >&2; then
+    docker compose logs app --tail 20 >&2 || true
+  fi
   die "app did not become ready at $health_url within five minutes"
 fi
 

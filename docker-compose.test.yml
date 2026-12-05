@@ -44,3 +44,16 @@ services:
       interval: 2s
       timeout: 5s
       retries: 60
+
+  # Wire test for public startup refusal. Shares the disposable HTTP test DB with the private app.
+  # The first-user spec checks this server before it creates the first user on the private app.
+  public-empty:
+    extends:
+      file: docker-compose.yml
+      service: app
+    ports: !reset []
+    environment:
+      SERVER_URL: https://public-empty.example.test
+      ALLOW_FIRST_USER_BOOTSTRAP: ""
+      PUBLIC_LIBRARY_ENABLED: "0"
+      JOBS_AUTORUN_CRON: "0 0 1 1 *"

@@ -10,6 +10,9 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- If the site cannot start, visitors see **This site isn't ready yet**. A deploy that fails its
+  readiness check prints the startup refusal from the app log or the last 20 app log lines.
+
 - Site administrators can bring back a hidden Getting started panel with **Review setup items** on
   Manage while checklist items remain.
 
