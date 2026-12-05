@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Upload ARES files** shows **Importing…** on the **Import** button while the files are saved,
+  and the separate **Please wait…** line is gone during an import. Screen readers hear
+  "Importing…" once. A failed import puts the button back with the files still chosen.
+  **Check files** is unchanged, including its ZIP progress percentage.
+
 - **Upload ARES files** clears the file choice after an import, so you can choose the same file
   again. The import report is a box that says how many lesson plans, presentations, teacher aids,
   pictures and other files were saved. The saved filenames are behind **View file details**.
