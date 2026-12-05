@@ -17112,3 +17112,4 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-02, #576: Is the shorter waiting message acceptable without “Yours is next.”? — Yes <!-- agentd #576 q:ff98c137484d984f -->
 - 2026-12-05, #611: Should the import receipt also show on phones? — No <!-- agentd #611 q:7f091876f2e56ce9 -->
 - 2026-12-05, #611: Keep files already here and identical listed under the receipt? — Yes <!-- agentd #611 q:7554ec9f70705786 -->
+- 2026-12-05, #611: Raise the timeout on the users panel paging test from 5 to 15 seconds? — Yes <!-- agentd #611 q:4a6c376526ff1f9c -->

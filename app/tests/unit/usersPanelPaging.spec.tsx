@@ -114,5 +114,6 @@ describe('approving the only account on the last page', () => {
     expect(screen.queryByText('No accounts are waiting for approval.')).toBeNull()
     expect(refresh).not.toHaveBeenCalled()
     expect(screen.getAllByRole('button', { name: /^Teacher \d+/ })).toHaveLength(20)
-  })
+    // Renders two pages of accounts and waits on each. The default 5 seconds timed out once on a loaded CI run.
+  }, 15000)
 })
