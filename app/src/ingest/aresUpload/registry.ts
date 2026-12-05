@@ -31,5 +31,9 @@ export async function recogniseFile(file: UploadInput) {
     else if (declared !== undefined) reason = error
   }
   if (matches.length > 1) return { ambiguous: true }
-  return matches[0] ? { match: matches[0] } : { reason }
+  const match = matches[0]
+  if (!match) return { reason }
+  const version = file.json?.schemaVersion
+  const format = match.kind === 'lesson-plan' && typeof version === 'string' ? version : undefined
+  return { match: { ...match, format } }
 }

@@ -148,6 +148,10 @@ export const lessonPlans: UploadKind = {
           sentence: description,
           detail: decision.reason,
           warnings: plan.warnings,
+          display:
+            decision.decision === 'olderNotImported'
+              ? { olderRelease: true }
+              : { detail: decision.reason.replace(/^Unchanged — /, '') },
         })
         continue
       }
