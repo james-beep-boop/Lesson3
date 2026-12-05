@@ -1199,59 +1199,96 @@ test.describe('Manage page', () => {
 
     /**
      * Issue 613: the top-level list is flat, and on a phone every row is a full-width tap target of at
-     * least 44 CSS px. Measured at 390px, where the ≤640px touch block applies. The row is the control,
+     * least 44 CSS px. Each role is checked at desktop and phone widths, with one login per test (the
+     * file's rule): changing the viewport and reloading does not sign in again. The row is the control,
      * so the box measured is the row's own box, not its text's.
      */
-    test('Site Admin: every top-level row is full-width and at least 44px tall on a phone', async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width: 390, height: 844 })
-      await loginAs(page, 'siteAdmin')
-      await page.goto(`${BASE}/admin`)
-      const rows = page.locator(
-        '.lp-admin-dash > .lp-accordion > .lp-accordion__heading > .lp-accordion__trigger',
-      )
+    const TOP_LEVEL_ROW =
+      '.lp-admin-dash > .lp-accordion > .lp-accordion__heading > .lp-accordion__trigger'
+
+    async function expectFlatTopLevelRows(page: Page, width: number): Promise<void> {
+      const rows = page.locator(TOP_LEVEL_ROW)
       const count = await rows.count()
-      expect(count).toBeGreaterThan(3)
+      expect(count, `top-level rows at ${width}px`).toBeGreaterThan(1)
       for (let i = 0; i < count; i++) {
         const row = rows.nth(i)
         const box = await row.boundingBox()
         const section = await row.locator('xpath=ancestor::section[1]').boundingBox()
-        expect(box, `top-level row ${i} is rendered`).not.toBeNull()
-        expect(box!.height, `top-level row ${i} is a 44px tap target`).toBeGreaterThanOrEqual(44)
+        expect(box, `top-level row ${i} is rendered at ${width}px`).not.toBeNull()
+        if (width <= 640) {
+          expect(
+            box!.height,
+            `top-level row ${i} is a 44px tap target at ${width}px`,
+          ).toBeGreaterThanOrEqual(44)
+        }
         // Full width: the row fills its list, so the inline padding does not push it past the list.
-        expect(box!.width, `top-level row ${i} fills its list`).toBeGreaterThanOrEqual(
-          section!.width - 1,
-        )
+        expect(
+          box!.width,
+          `top-level row ${i} fills its list at ${width}px`,
+        ).toBeGreaterThanOrEqual(section!.width - 1)
       }
-      // Upload ARES files is a navigation row, not a disclosure: a link to its page, and the keyboard
-      // activates it.
-      const upload = page.getByRole('link', { name: 'Upload ARES files', exact: true })
-      await expect(upload).toHaveAttribute('href', '/ares-upload')
-      await upload.focus()
+    }
+
+    test('Site Admin: the flat list holds at desktop and phone widths', async ({
+      page,
+    }, testInfo) => {
+      await loginAs(page, 'siteAdmin')
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 900 })
+        await page.goto(`${BASE}/admin`)
+        await expectFlatTopLevelRows(page, width)
+        await openPanel(page, 'Subjects and grades')
+        await expect(
+          page.getByRole('button', { name: 'Subjects and grades', exact: true }),
+        ).toHaveCSS('background-color', 'rgb(218, 236, 252)')
+        await expect(await panelRegion(page, 'Subjects and grades')).toHaveCSS(
+          'background-color',
+          'rgb(255, 255, 255)',
+        )
+        // Upload ARES files is a navigation row, not a disclosure: a link to its page.
+        await expect(
+          page.getByRole('link', { name: 'Upload ARES files', exact: true }),
+        ).toHaveAttribute('href', '/ares-upload')
+        await testInfo.attach(`manage-site-admin-${width}px`, {
+          body: await page.screenshot({ fullPage: true }),
+          contentType: 'image/png',
+        })
+      }
+      // The keyboard activates the navigation row.
+      await page.getByRole('link', { name: 'Upload ARES files', exact: true }).focus()
       await page.keyboard.press('Enter')
       await expect(page).toHaveURL(/\/ares-upload$/)
     })
 
-    test('Subject Admin: an open top-level header is pale blue and its body stays white', async ({
+    test('Subject Admin: the flat list holds at desktop and phone widths', async ({
       page,
-    }) => {
+    }, testInfo) => {
       await loginAs(page, 'subjectAdmin')
-      await page.goto(`${BASE}/admin`)
-      await openPanel(page, 'Users')
-      await expect(page.getByRole('button', { name: 'Users', exact: true })).toHaveCSS(
-        'background-color',
-        'rgb(218, 236, 252)',
-      )
-      await expect(await panelRegion(page, 'Users')).toHaveCSS(
-        'background-color',
-        'rgb(255, 255, 255)',
-      )
-      // The Upload row is a link, so it has no disclosure state to get wrong.
-      await expect(page.getByRole('link', { name: 'Upload ARES files', exact: true })).toBeVisible()
-      await expect(
-        page.getByRole('button', { name: 'Upload ARES files', exact: true }),
-      ).toHaveCount(0)
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 900 })
+        await page.goto(`${BASE}/admin`)
+        await openPanel(page, 'Users')
+        await expectFlatTopLevelRows(page, width)
+        await expect(page.getByRole('button', { name: 'Users', exact: true })).toHaveCSS(
+          'background-color',
+          'rgb(218, 236, 252)',
+        )
+        await expect(await panelRegion(page, 'Users')).toHaveCSS(
+          'background-color',
+          'rgb(255, 255, 255)',
+        )
+        // The Upload row is a link, so it has no disclosure state to get wrong.
+        await expect(
+          page.getByRole('link', { name: 'Upload ARES files', exact: true }),
+        ).toHaveAttribute('href', '/ares-upload')
+        await expect(
+          page.getByRole('button', { name: 'Upload ARES files', exact: true }),
+        ).toHaveCount(0)
+        await testInfo.attach(`manage-subject-admin-${width}px`, {
+          body: await page.screenshot({ fullPage: true }),
+          contentType: 'image/png',
+        })
+      }
     })
 
     /**
