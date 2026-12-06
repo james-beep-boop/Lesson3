@@ -257,7 +257,7 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
      ticking it.
   7. If you selected any files to replace, enter your current password.
   8. Choose **Import**. The import report says how many lesson plans, presentations, teacher aids,
-     pictures and other files were saved. Files that were not saved, and any warnings, stay listed
+     pictures and supporting documents were saved. Files that were not saved, and any warnings, stay listed
      under the report. Choose **View file details** to see the names of the saved files.
 
   After an import the file choice is cleared, so the **Check files** button waits for new files.

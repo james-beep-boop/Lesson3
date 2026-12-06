@@ -17,8 +17,13 @@ Concise record of delivered product changes, newest first. Detailed implementati
   keyboard, and on a phone it is a full-width tap target at least 44 pixels tall.
 
 - Manage's **Other files** is now **Supporting documents**, and its action is **View and delete
-  supporting documents**. The collection page it opens has the same name. Links and stored files are
-  unchanged.
+  supporting documents**. The collection page it opens has the same name. The import report calls
+  these files **Supporting documents** too. Links and stored files are unchanged.
+
+- **Upload ARES files** shows **Importing…** on the **Import** button while the files are saved,
+  and the separate **Please wait…** line is gone during an import. Screen readers hear
+  "Importing…" once. A failed import puts the button back with the files still chosen.
+  **Check files** is unchanged, including its ZIP progress percentage.
 
 - **Upload ARES files** clears the file choice after an import, so you can choose the same file
   again. The import report is a box that says how many lesson plans, presentations, teacher aids,

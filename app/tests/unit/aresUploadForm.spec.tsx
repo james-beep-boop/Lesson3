@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { UploadForm } from '@/app/(frontend)/ares-upload/UploadForm'
-import type { UploadReport } from '@/ingest/aresUpload/types'
+import type { UploadReport, UploadRow } from '@/ingest/aresUpload/types'
 
 function transferFiles(...names: string[]) {
   const transfer = new DataTransfer()
@@ -139,7 +139,7 @@ it('puts the summary and actions above the checked files and clears the report o
     'Presentations: 2: 1 new, 1 replaces existing',
     'Teacher aids: 1: 1 new',
     'Presentation pictures: 1: 1 new',
-    'Other files: 1: 1 new',
+    'Supporting documents: 1: 1 new',
     'Not recognised or refused: 2',
   ])
   const headings = checked.getAllByRole('heading')
@@ -148,7 +148,7 @@ it('puts the summary and actions above the checked files and clears the report o
     'Presentations',
     'Teacher aids',
     'Presentation pictures',
-    'Other files',
+    'Supporting documents',
     'Not recognised or refused',
   ])
   const rows = headings.map((heading) =>
@@ -221,7 +221,7 @@ it('explains why import is disabled and counts eligible files when enabled', asy
 })
 
 // Serves each request by its form action, so one test can script the whole check-and-import flow.
-function serve(handlers: Record<string, () => Response>) {
+function serve(handlers: Record<string, () => Response | Promise<Response>>) {
   const request = vi.fn(async (_url: string, init: RequestInit) => {
     const action = (init.body as FormData).get('action') as string
     return handlers[action]()
@@ -345,6 +345,39 @@ it('shows problems outside the details in a mixed result and counts the imported
   expect(screen.queryByText('Found 5 files:')).toBeNull()
 })
 
+// The receipt names the kind the way the Manage row does: "Supporting documents", singular for one.
+it.each([1, 2])('names %i imported supporting document(s) on the receipt', async (count) => {
+  const files: UploadRow[] = Array.from({ length: count }, (_, index) => ({
+    id: String(index + 1),
+    file: `support-${index + 1}.pdf`,
+    kind: 'supporting-file',
+    status: 'new',
+    sentence: 'Add a supporting document.',
+  }))
+  const report: UploadReport = {
+    rows: files,
+    plans: [],
+    missing: [],
+    taxonomyDecided: true,
+    checkToken: 'checked',
+  }
+  serve({
+    check: () => Response.json(report),
+    select: () => Response.json({ confirmToken: 'confirmed' }),
+    import: () => Response.json({ ...report, imported: files.map(({ id }) => id) }),
+  })
+  render(<UploadForm />)
+  await checkFiles(...files.map(({ file }) => file))
+  fireEvent.click(
+    screen.getByRole('button', { name: `Import ${count} ${count === 1 ? 'file' : 'files'}` }),
+  )
+
+  await screen.findByRole('heading', { name: 'Import report:' })
+  expect(
+    screen.getByText(`Imported ${count} supporting ${count === 1 ? 'document' : 'documents'}.`),
+  ).toBeTruthy()
+})
+
 it('starts a fresh check when the same file is chosen again after an import', async () => {
   const request = serve({
     check: () => Response.json(checkedPlan),
@@ -399,9 +432,39 @@ it('keeps the selection and the error when an import fails, so the same import c
   expect(screen.getByLabelText<HTMLInputElement>('Files').value).toMatch(/plan\.json$/)
   expect(screen.getByText('1 file selected.')).toBeTruthy()
   expect(screen.getByRole('group', { name: 'Check the files' })).toBeTruthy()
+  const retry = screen.getByRole<HTMLButtonElement>('button', { name: 'Import 1 file' })
+  expect(retry.disabled).toBe(false)
+  expect(screen.queryByText('Importing…')).toBeNull()
 
-  fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }))
+  fireEvent.click(retry)
   await screen.findByRole('heading', { name: 'Import report:' })
   expect(screen.getByLabelText<HTMLInputElement>('Files').value).toBe('')
   expect(imports).toBe(2)
+})
+
+it('shows Importing… on the button and a screen-reader status while the import is pending', async () => {
+  const pending: { finish?: (response: Response) => void } = {}
+  serve({
+    check: () => Response.json(checkedPlan),
+    select: () => Response.json({ confirmToken: 'confirmed' }),
+    import: () =>
+      new Promise<Response>((resolve) => {
+        pending.finish = resolve
+      }),
+  })
+  render(<UploadForm />)
+  await checkFiles('plan.json')
+  fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }))
+
+  await waitFor(() => expect(pending.finish).toBeDefined())
+  const importing = screen.getByRole<HTMLButtonElement>('button', { name: 'Importing…' })
+  expect(importing.disabled).toBe(true)
+  expect(screen.queryByRole('button', { name: 'Import 1 file' })).toBeNull()
+  expect(screen.getByText('Importing…', { selector: 'p' }).getAttribute('role')).toBe('status')
+  expect(screen.queryByText('Please wait…')).toBeNull()
+
+  pending.finish!(Response.json({ ...checkedPlan, imported: ['1'] }))
+  await screen.findByRole('heading', { name: 'Import report:' })
+  expect(screen.queryByText('Importing…')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Importing…' })).toBeNull()
 })

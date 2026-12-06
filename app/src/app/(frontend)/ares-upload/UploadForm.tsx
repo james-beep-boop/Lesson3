@@ -67,7 +67,7 @@ const groupLabels = [
   ['lesson-deck', 'Presentations'],
   ['teacher-aids', 'Teacher aids'],
   ['deck-art', 'Presentation pictures'],
-  ['supporting-file', 'Other files'],
+  ['supporting-file', 'Supporting documents'],
 ] as const
 
 // The singular and plural names the import receipt gives each kind, in groupLabels order.
@@ -76,7 +76,7 @@ const kindNouns: Record<string, [singular: string, plural: string]> = {
   'lesson-deck': ['presentation', 'presentations'],
   'teacher-aids': ['teacher aid', 'teacher aids'],
   'deck-art': ['presentation picture', 'presentation pictures'],
-  'supporting-file': ['other file', 'other files'],
+  'supporting-file': ['supporting document', 'supporting documents'],
 }
 
 function groupKey(row: UploadRow) {
@@ -169,6 +169,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [importing, setImporting] = useState(false)
   const [sentPercent, setSentPercent] = useState<number>()
   const [pendingDestinations, setPendingDestinations] = useState<UploadChoices['destinations']>({})
   const [taxonomy, setTaxonomy] = useState<TaxonomyKey[]>([])
@@ -342,6 +343,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
 
   async function importFiles() {
     setBusy(true)
+    setImporting(true)
     setError('')
     try {
       const { confirmToken } = await send('select', choices)
@@ -356,6 +358,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
     } finally {
       setPassword('')
       setBusy(false)
+      setImporting(false)
     }
   }
 
@@ -422,7 +425,12 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
           </button>
         )}
       </fieldset>
-      {busy && (
+      {importing && (
+        <p role="status" className="visually-hidden">
+          Importing…
+        </p>
+      )}
+      {busy && !importing && (
         <p role="status">
           {sentPercent === undefined || sentPercent === 100
             ? 'Please wait…'
@@ -525,10 +533,12 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
                 type="button"
                 className="btn btn--primary lp-btn btn--style-primary"
                 onClick={importFiles}
-                disabled={Boolean(importDisabledReason)}
+                disabled={importing || Boolean(importDisabledReason)}
               >
-                {importDisabledReason ??
-                  `Import ${selected.size} ${selected.size === 1 ? 'file' : 'files'}`}
+                {importing
+                  ? 'Importing…'
+                  : (importDisabledReason ??
+                    `Import ${selected.size} ${selected.size === 1 ? 'file' : 'files'}`)}
               </button>
             </>
           )}
