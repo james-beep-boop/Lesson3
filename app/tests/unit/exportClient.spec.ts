@@ -95,6 +95,84 @@ describe('export client handshake', () => {
     expect(updates.at(-1)).toEqual(['error', SESSION_ENDED_MESSAGE])
   })
 
+  // Headers arrived, then the body could not be read: broken off, or not JSON (a proxy's HTML page).
+  const unreadable = {
+    'broken off': (status: number) =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.error(new TypeError('network error'))
+          },
+        }),
+        { status },
+      ),
+    'not JSON': (status: number) => new Response('<html>Gateway</html>', { status }),
+  }
+
+  it.each(
+    Object.entries(unreadable).flatMap(([kind, make]) => [
+      [kind, 200, make],
+      [kind, 202, make],
+    ]),
+  )(
+    'an unreadable prepare body (%s, %i) is a visible server error',
+    async (_kind, status, make) => {
+      const fetchMock = vi.fn().mockResolvedValueOnce(make(status))
+      vi.stubGlobal('fetch', fetchMock)
+      const updates: Array<[ExportState, string | undefined]> = []
+
+      await expect(
+        ensureExportReady('/export', {
+          onState: (state, message) => updates.push([state, message]),
+        }),
+      ).rejects.toThrow(SERVER_ERROR_MESSAGE)
+      expect(updates).toEqual([
+        ['preparing', undefined],
+        ['error', SERVER_ERROR_MESSAGE],
+      ])
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it.each(Object.entries(unreadable))(
+    'an unreadable status body (%s) stops polling with a server error',
+    async (_kind, make) => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(
+          json({ state: 'preparing', statusUrl: '/status', retryAfterMs: 0 }, 202),
+        )
+        .mockResolvedValueOnce(make(200))
+        .mockResolvedValue(json({ state: 'preparing' }))
+      vi.stubGlobal('fetch', fetchMock)
+      const updates: Array<[ExportState, string | undefined]> = []
+
+      await expect(
+        ensureExportReady('/export', {
+          onState: (state, message) => updates.push([state, message]),
+          maxPolls: 5,
+        }),
+      ).rejects.toThrow(SERVER_ERROR_MESSAGE)
+      expect(updates.at(-1)).toEqual(['error', SERVER_ERROR_MESSAGE])
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+    },
+  )
+
+  it('keeps the export job’s own message for a failed status reply', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          json({ state: 'preparing', statusUrl: '/status', retryAfterMs: 0 }, 202),
+        )
+        .mockResolvedValueOnce(
+          json({ state: 'error', message: 'Export expired — please retry.' }, 409),
+        ),
+    )
+    await expect(ensureExportReady('/export')).rejects.toThrow('Export expired — please retry.')
+  })
+
   it('moves a ZIP download to a visible error when the final GET loses the network', async () => {
     vi.stubGlobal(
       'fetch',

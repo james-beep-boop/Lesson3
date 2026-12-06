@@ -67,16 +67,18 @@ async function fetchExport(
 }
 
 /**
- * The file body of a 200. A transfer that breaks off after the headers (a dropped connection partway
- * through a ZIP) reports through `onState` like every other failure: the Download all buttons show
- * errors and re-enable themselves from `onState` alone.
+ * The body of a successful response: the prepare/status JSON or the file itself. A body that cannot
+ * be read after the headers arrived (a dropped connection partway through, a reply that is not JSON)
+ * reports through `onState` like every other failure: the Download all buttons show errors and
+ * re-enable themselves from `onState` alone. Without this an unreadable status reply looked like a
+ * job still running, and the buttons stayed disabled for the whole polling budget.
  */
-async function readFile(
-  res: Response,
+async function readOrFail<T>(
+  read: Promise<T>,
   onState: NonNullable<DownloadOpts['onState']>,
-): Promise<Blob> {
+): Promise<T> {
   try {
-    return await res.blob()
+    return await read
   } catch {
     onState('error', SERVER_ERROR_MESSAGE)
     throw new Error(SERVER_ERROR_MESSAGE)
@@ -110,7 +112,7 @@ export async function ensureExportReady(exportUrl: string, opts: DownloadOpts = 
     throw new Error(msg)
   }
 
-  const prepBody = (await prep.json().catch(() => ({}))) as {
+  const prepBody = (await readOrFail(prep.json(), onState)) as {
     state?: string
     statusUrl?: string
     retryAfterMs?: number
@@ -132,17 +134,24 @@ export async function ensureExportReady(exportUrl: string, opts: DownloadOpts = 
   for (let i = 0; i < maxPolls; i++) {
     await sleep(cadence)
     const poll = await fetchExport(statusUrl, { credentials: 'same-origin' }, onState)
-    // `undefined` marks an unreadable body, which `failureMessage` names as a server-side failure.
-    const body = (await poll.json().catch(() => undefined)) as
-      | { errors?: { message?: string }[]; state?: string; message?: string; backlog?: boolean }
-      | undefined
-    if (body?.state === 'error') {
-      const msg = body.message ?? EXPORT_FAILED
+    if (!poll.ok) {
+      // `undefined` marks an unreadable body, which `failureMessage` names as a server-side failure.
+      const body = (await poll.json().catch(() => undefined)) as
+        { errors?: { message?: string }[]; state?: string; message?: string } | undefined
+      const msg =
+        body?.state === 'error' && body.message
+          ? body.message
+          : failureMessage(poll.status, body, EXPORT_FAILED)
       onState('error', msg)
       throw new Error(msg)
     }
-    if (!poll.ok) {
-      const msg = failureMessage(poll.status, body, EXPORT_FAILED)
+    const body = (await readOrFail(poll.json(), onState)) as {
+      state?: string
+      message?: string
+      backlog?: boolean
+    } | null
+    if (body?.state === 'error') {
+      const msg = body.message ?? EXPORT_FAILED
       onState('error', msg)
       throw new Error(msg)
     }
@@ -338,7 +347,7 @@ export async function downloadPreparedDocument(
     onState('error', msg)
     throw new Error(msg)
   }
-  saveBlob(await readFile(dl, onState), filenameFrom(dl, 'lesson-plan.docx'))
+  saveBlob(await readOrFail(dl.blob(), onState), filenameFrom(dl, 'lesson-plan.docx'))
   onState('idle')
 }
 
@@ -375,6 +384,6 @@ export async function downloadExport(exportUrl: string, opts: DownloadOpts = {})
     onState('error', msg)
     throw new Error(msg)
   }
-  saveBlob(await readFile(dl, onState), filenameFrom(dl, 'export.zip'))
+  saveBlob(await readOrFail(dl.blob(), onState), filenameFrom(dl, 'export.zip'))
   onState('idle')
 }

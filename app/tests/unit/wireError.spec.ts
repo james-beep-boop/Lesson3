@@ -223,6 +223,22 @@ describe('readBody: the headers arrived, then the body failed', () => {
     expect(caughtErrorMessage(caught, FALLBACK)).toBe(SERVER_ERROR_MESSAGE)
   })
 
+  it.each([
+    [
+      'AbortSignal.timeout',
+      new DOMException('The operation was aborted due to timeout', 'TimeoutError'),
+    ],
+    ['a timeout Error', Object.assign(new Error('signal timed out'), { name: 'TimeoutError' })],
+  ])(
+    'a body still arriving when %s fires → server error, not "can’t reach the server"',
+    async (_kind, timeout) => {
+      const caught = await readBody(Promise.reject(timeout)).catch((e: unknown) => e)
+      const message = caughtErrorMessage(caught, FALLBACK)
+      expect(message).toBe(SERVER_ERROR_MESSAGE)
+      expectPlain(message)
+    },
+  )
+
   it('lets the caller’s own abort through so its handling still runs', async () => {
     const abort = new DOMException('The operation was aborted.', 'AbortError')
     await expect(readBody(Promise.reject(abort))).rejects.toBe(abort)

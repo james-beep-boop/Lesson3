@@ -120,15 +120,16 @@ export async function wireErrorMessage(response: Response, fallback: string): Pr
  * The browser rejects a body that breaks off mid-transfer with a `TypeError` — the same class `fetch`
  * uses when no response arrives at all — so without this {@link caughtErrorMessage} would say the
  * server could not be reached. A response did arrive; its body could not be read, which is
- * {@link SERVER_ERROR_MESSAGE}. A caller's own abort or timeout passes through unchanged so its
+ * {@link SERVER_ERROR_MESSAGE}. That includes an `AbortSignal.timeout` firing while the body is still
+ * arriving: the server answered, so "can't reach the server" would be wrong. Only a caller's own
+ * cancellation (`AbortError`, e.g. a newer search replacing this one) passes through unchanged so its
  * handling still runs.
  */
 export async function readBody<T>(read: Promise<T>): Promise<T> {
   try {
     return await read
   } catch (error) {
-    if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError'))
-      throw error
+    if (error instanceof Error && error.name === 'AbortError') throw error
     throw new Error(SERVER_ERROR_MESSAGE)
   }
 }

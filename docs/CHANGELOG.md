@@ -18,8 +18,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
   are now full sentences, such as "Couldn't save your changes. Please try again." When the server
   gives a specific reason, that reason is still shown. The exceptions are an ended session, which
   always says to sign in again (a wrong password at a password check still says so), and short labels
-  such as "Not allowed", which give way to the permission sentence. If a ZIP download breaks off
-  partway, Download all now shows an error and can be tried again; before, it stayed disabled. A
+  such as "Not allowed", which give way to the permission sentence. If a ZIP download, or a reply
+  while Download all is preparing, breaks off partway, Download all now shows an error at once and can
+  be tried again; before, it stayed disabled or kept waiting until it timed out. A reply that arrives
+  but stalls until a Manage action times out now says something went wrong rather than that the server
+  could not be reached. A
   dropped folder that can't be read says to check that it is still connected. Sign-in and
   password-reset messages have not changed.
 
