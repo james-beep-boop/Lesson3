@@ -26,7 +26,7 @@ export const secondaryDeliverables = (tags: DeliverableTag[]): DeliverableTag[] 
 export const DELIVERABLE_LABELS: Record<DeliverableTag, string> = {
   lessonSequence: 'Lesson plan',
   finalExplanation: 'Final explanation',
-  teacherKey: 'Teacher key — not for students',
+  teacherKey: 'Teacher Key',
   summaryTable: 'Summary table',
   compactTeacherGuide: 'Compact Teacher Guide',
   studentSummaryTable: 'Student Summary Table',

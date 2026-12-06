@@ -142,23 +142,39 @@ describe('button system', () => {
     }
   })
 
-  it('gives the phone touch target enough specificity to beat --compact', () => {
-    // A REAL shipped defect, found 2026-07-31 and fixed with this guard. The ≤640px rule was written
-    // `.btn { min-height: 44px }` (0-1-0), but `.btn.btn--compact { min-height: 26px }` is (0-2-0)
-    // and a media query adds NO specificity — so compact won at every width. Measured on the
-    // deployed site: the catalogue's PDF / Word / versions pills were 26px at 390px, while the
-    // stylesheet comment asserted they were 44px. Nothing in the source revealed it; only a browser
-    // did. The touch block must therefore restate `.btn.btn--compact` at equal specificity.
-    // Asserted INDEPENDENTLY, not "both in the same rule": two separate rules inside the media block
-    // are an equally valid implementation, and coupling them would fail a correct alternative.
+  it('keeps compact controls at their 26px desktop size on phones too (issue 621)', () => {
+    // Owner decision 2026-12-05, reversing the 2026-07-31 restatement of `.btn.btn--compact` in the
+    // ≤640px touch rule. That rule made compact controls 44×44 in phone portrait, but phone landscape is
+    // wider than 640px, so the catalogue and Share PDF/Word pills and the catalogue versions chip changed
+    // size when the phone turned. Compact is now one size everywhere; full-size `.btn` keeps 44px.
     const reached = allRules
       .filter((r) => r.body.includes('--app-btn-touch-min-height'))
       .flatMap((r) => r.selectors)
-    expect(reached, 'expected a ≤640px .btn touch-target rule').toContain('.btn')
-    expect(
-      reached,
-      '.btn.btn--compact must ALSO get the touch target — a bare .btn (0-1-0) loses to .btn.btn--compact (0-2-0)',
-    ).toContain('.btn.btn--compact')
+    expect(reached, 'full-size buttons keep the ≤640px touch target').toContain('.btn')
+
+    const pill = '<button class="btn btn--quiet btn--compact doc-buttons__word"></button>'
+    const compacts: Record<string, Element> = {
+      'catalogue PDF/Word pill': shape(`<span class="doc-buttons">${pill}</span>`)
+        .firstElementChild as Element,
+      'Share-menu PDF/Word pill': shape(
+        `<div class="share-menu"><div class="share-menu__docs"><ul class="doc-strip">` +
+          `<li class="doc-strip-item"><span class="doc-buttons">${pill}</span></li></ul></div></div>`,
+      ).querySelector('.btn') as Element,
+      'catalogue versions chip': shape(
+        '<span class="substrand-versions"><button class="btn btn--quiet btn--compact"></button></span>',
+      ).firstElementChild as Element,
+    }
+    // A bare `.btn` (0-1-0) may match, because `.btn.btn--compact` (0-2-0) outranks it. Any longer
+    // selector reaching a compact control would be a phone-only size again.
+    for (const [name, el] of Object.entries(compacts)) {
+      for (const sel of reached) {
+        if (sel !== '.btn') expect(el.matches(sel), `${name} reached by "${sel}"`).toBe(false)
+      }
+    }
+    // The compact rule undoes the touch rule's 44px min-width, which it outranks; height stays 26px.
+    expect(bodyOf('.btn.btn--compact')).toMatch(/min-width:\s*auto/)
+    expect(bodyOf('.btn.btn--compact')).toMatch(/min-height:\s*var\(--app-btn-compact-min-height\)/)
+    expect(tokens).toMatch(/--app-btn-compact-min-height:\s*26px/)
   })
 
   it('hides the phone Word controls with selectors that WIN, not ones that tie', () => {

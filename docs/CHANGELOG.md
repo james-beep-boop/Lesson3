@@ -10,6 +10,21 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- iPhone Safari keeps the intended text size when you turn the phone. Lesson headings, Discussions
+  titles and Manage text no longer grow in landscape. Pinch zoom still works.
+
+- Small buttons, such as the catalogue and Share **PDF**/**Word** buttons, the catalogue versions
+  button, Manage's **Remove** and **Mark done**, and the lesson editor's **Back**, are the same size
+  on a computer and on a phone in either direction. Manage's section headers stay 44 pixels tall on
+  phones.
+
+- The lesson **Share** menu is wider. In **Download one document** each name is on the left and
+  its buttons are on the right, even when a name or a presentation notice wraps. The menu stays on
+  screen beside the **Share** button.
+
+- The answer document is now called **Teacher Key** everywhere. The Guide still says it has the
+  exemplar answers and is not for students. The documents and their filenames are unchanged.
+
 - **Manage** shows each section as an **activity card**: a rounded box with a thin outline, with a small
   gap between boxes. Its arrow sits on the left of a blue, underlined label. An open section has a
   pale-blue header, and the sections inside it are indented under it with a light line between them. Each

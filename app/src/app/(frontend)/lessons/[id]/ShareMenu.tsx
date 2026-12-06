@@ -83,19 +83,31 @@ export default function ShareMenu({
 
   // ⚑ WHICH EDGE THE PANEL HANGS FROM. Share ▾ is the last button on the action row, which sits at
   // the right (interface refinement 2026-11-10), so the panel opens leftwards from the button's
-  // right edge (`.share-menu` is `right: 0`). A panel hung from the left edge ran off the right of a
-  // phone screen. If the row wraps and Share lands at the START of a line, opening leftwards would
-  // run off the other side instead, so the panel is measured before paint and flipped to open
-  // rightwards. The cleanup resets it, so every opening measures afresh.
+  // right edge (`.share-menu` is `right: 0`). If the row wraps and Share lands at the START of a
+  // line, that would run off the other side, so the panel is measured before paint and hung from
+  // the button's left edge instead. If neither edge fits, it is kept inside the gutters.
+  // ⚑ MEASURED AGAINST `clientWidth`, NOT `100vw` (issue 621 review): `100vw` includes a classic
+  // scrollbar, so a 288px panel at 320px started at x=-1 and the old "flip when left < 0" rule then
+  // ran it far off the right. Both edges are checked, and the width is clamped to the usable width
+  // minus the phone gutters. The cleanup resets it, so every opening measures afresh.
   const panelRef = useRef<HTMLDivElement>(null)
-  const [opensRightward, setOpensRightward] = useState(false)
+  const [placement, setPlacement] = useState<React.CSSProperties>()
   useLayoutEffect(() => {
-    if (!open || !panelRef.current) return
-    if (panelRef.current.getBoundingClientRect().left < 0) setOpensRightward(true)
-    return () => setOpensRightward(false)
+    const panel = panelRef.current
+    const wrap = wrapRef.current
+    if (!open || !panel || !wrap) return
+    const viewport = document.documentElement.clientWidth
+    const gutter =
+      parseFloat(getComputedStyle(panel).getPropertyValue('--app-content-pad-sm')) || 16
+    const maxWidth = viewport - 2 * gutter
+    const width = Math.min(panel.offsetWidth, maxWidth)
+    const { left, right } = wrap.getBoundingClientRect()
+    let start = right - width // hang from Share's right edge
+    if (start < 0) start = left // …or from its left edge
+    if (start + width > viewport) start = Math.max(gutter, viewport - gutter - width) // …or fit
+    setPlacement({ left: start - left, right: 'auto', maxWidth })
+    return () => setPlacement(undefined)
   }, [open])
-  const panelClass = opensRightward ? 'share-menu share-menu--rightward' : 'share-menu'
-
   // Outside click / Escape close the panel (same behaviour as the user menu's disclosure).
   useEffect(() => {
     if (!open) return
@@ -172,7 +184,7 @@ export default function ShareMenu({
         Share ▾
       </button>
       {open && (
-        <div className={panelClass} ref={panelRef}>
+        <div className="share-menu" ref={panelRef} style={placement}>
           {/* Hidden at phone width with the per-document Word buttons — see `styles.css`. A .zip of
               .docx files is the least useful thing a phone can be handed. */}
           <button

@@ -185,7 +185,8 @@ test('a Site administrator reads a short welcome and works through setup on a ph
     const progress = panel.locator('progress')
     const previouslyDone = Number(await progress.getAttribute('value'))
     const download = panel.getByRole('button', { name: 'Mark done: Test Word and PDF downloads' })
-    expect((await download.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    // A compact control: 26px at every width, phones included (owner decision 2026-12-05, issue 621).
+    expect((await download.boundingBox())?.height ?? 0).toBeCloseTo(26, 0)
     await download.click()
     await expect(progress).toHaveAttribute('value', String(previouslyDone + 1))
     await expect(
