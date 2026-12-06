@@ -6,21 +6,29 @@ import { manageStepHref, SITE_STEPS, type AdminWelcome } from '@/lib/gettingStar
 import { saveGettingStarted } from './saveGettingStarted'
 import styles from './gettingStarted.module.css'
 
+// Each note is a list of lines; every line is its own block (a <small> element) under the label.
 const SUBJECT_STEPS = [
   {
     id: 'access',
     label: 'Give editing access to teachers who will adapt lessons',
-    note: 'Use Manage → Users → Roles & Access. Everyone else can still read and download lessons.',
+    notes: [
+      'Use Manage → Users → Roles & Access.',
+      'Everyone else can still read and download lessons.',
+    ],
   },
   {
     id: 'official',
     label: 'Choose which version of each lesson is Official',
-    note: 'Teachers download the Official version. If a teacher’s version is Official, a new ARES release waits for you to decide.',
+    notes: [
+      'Teachers download the Official version. After teachers edit lessons, only you can designate a newly edited version as the official one.',
+    ],
   },
   {
     id: 'messages',
     label: 'Watch your messages',
-    note: 'Teachers ask you there for editing access. The site tells you when new lessons arrive.',
+    notes: [
+      'Teachers will ask you for editing access by messaging you. A blue number at the top right of the page next to your profile icon notifies you of a new message. Be sure to check them.',
+    ],
   },
 ] as const
 
@@ -80,7 +88,7 @@ export default function AdminWelcomeDialog({
         </>
       ) : (
         <ul className={styles.dialogList}>
-          {SUBJECT_STEPS.map(({ id, label, note }) => (
+          {SUBJECT_STEPS.map(({ id, label, notes }) => (
             <li key={id}>
               <label className={styles.checkRow}>
                 <input
@@ -96,7 +104,9 @@ export default function AdminWelcomeDialog({
                 />
                 <span>
                   {label}
-                  <small>{note}</small>
+                  {notes.map((note) => (
+                    <small key={note}>{note}</small>
+                  ))}
                 </span>
               </label>
             </li>
