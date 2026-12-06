@@ -280,7 +280,9 @@ test.describe('Manage page', () => {
     await page.screenshot({ path: testInfo.outputPath('teacher-landing.png'), fullPage: true })
     await expect(page.getByRole('heading', { name: 'Users', exact: true })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Roles & Access' })).toHaveCount(0)
-    await expect(page.getByRole('link', { name: 'Upload ARES files', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Upload ARES files', exact: true })).toHaveCount(
+      0,
+    )
     await expect(page.getByRole('heading', { name: 'Delete a plan (all versions)' })).toHaveCount(0)
     // The "Lesson plans" nav group is hidden (CSS display:none — still in the DOM, so assert
     // visibility, not count).
@@ -331,8 +333,8 @@ test.describe('Manage page', () => {
     await openPanel(page, 'Users')
     await expect(page.getByRole('heading', { name: 'Roles & Access' })).toBeVisible()
     await expect(
-      page.getByRole('link', { name: 'Upload ARES files', exact: true }),
-    ).toHaveAttribute('href', '/ares-upload')
+      page.getByRole('button', { name: 'Upload ARES files', exact: true }),
+    ).toHaveAttribute('aria-expanded', 'false')
     await expect(page.getByRole('heading', { name: 'Presentations', exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Delete a plan (all versions)' })).toHaveCount(0)
     // ⚑ THE PAIR IS THE AUTHORIZATION STATEMENT: the box renders because they can see something in it
@@ -668,15 +670,15 @@ test.describe('Manage page', () => {
     await expect(page.locator('.lp-manage .lp-accordion > h2')).toHaveText([
       'Users',
       'Subjects and grades',
-      'Upload ARES files',
       'Lesson plans',
       'Presentations',
-      'Other files',
+      'Supporting documents',
+      'Upload ARES files',
       'System',
     ])
     await expect(
-      page.getByRole('link', { name: 'Upload ARES files', exact: true }),
-    ).toHaveAttribute('href', '/ares-upload')
+      page.getByRole('button', { name: 'Upload ARES files', exact: true }),
+    ).toHaveAttribute('aria-expanded', 'false')
     await openPanel(page, 'Lesson plans')
     await expect(page.getByRole('heading', { name: 'Delete a plan (all versions)' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Set an Official version' })).toBeVisible()
@@ -1249,19 +1251,27 @@ test.describe('Manage page', () => {
           'background-color',
           'rgb(255, 255, 255)',
         )
-        // Upload ARES files is a navigation row, not a disclosure: a link to its page.
+        // Upload ARES files is a disclosure like the other top-level rows; its form opens in place.
         await expect(
-          page.getByRole('link', { name: 'Upload ARES files', exact: true }),
-        ).toHaveAttribute('href', '/ares-upload')
+          page.getByRole('button', { name: 'Upload ARES files', exact: true }),
+        ).toHaveAttribute('aria-expanded', 'false')
         await testInfo.attach(`manage-site-admin-${width}px`, {
           body: await page.screenshot({ fullPage: true }),
           contentType: 'image/png',
         })
       }
-      // The keyboard activates the navigation row.
-      await page.getByRole('link', { name: 'Upload ARES files', exact: true }).focus()
+      // The keyboard expands the row in place, on the same page, and the picker is then reachable.
+      await page.setViewportSize({ width: 1280, height: 900 })
+      const uploadRow = page.getByRole('button', { name: 'Upload ARES files', exact: true })
+      await uploadRow.focus()
       await page.keyboard.press('Enter')
-      await expect(page).toHaveURL(/\/ares-upload$/)
+      await expect(uploadRow).toHaveAttribute('aria-expanded', 'true')
+      await expect(page).toHaveURL(/\/admin(\?|$)/)
+      await expect(page.getByLabel('Files', { exact: true })).toBeVisible()
+      // The same row closes again with Space; the form stays mounted, so only the row's state changes.
+      await uploadRow.focus()
+      await page.keyboard.press(' ')
+      await expect(uploadRow).toHaveAttribute('aria-expanded', 'false')
     })
 
     test('Subject Admin: the flat list holds at desktop and phone widths', async ({
@@ -1283,13 +1293,10 @@ test.describe('Manage page', () => {
           'background-color',
           'rgb(255, 255, 255)',
         )
-        // The Upload row is a link, so it has no disclosure state to get wrong.
-        await expect(
-          page.getByRole('link', { name: 'Upload ARES files', exact: true }),
-        ).toHaveAttribute('href', '/ares-upload')
+        // The Upload row is a disclosure, the same as the other top-level rows.
         await expect(
           page.getByRole('button', { name: 'Upload ARES files', exact: true }),
-        ).toHaveCount(0)
+        ).toHaveAttribute('aria-expanded', 'false')
         await testInfo.attach(`manage-subject-admin-${width}px`, {
           body: await page.screenshot({ fullPage: true }),
           contentType: 'image/png',

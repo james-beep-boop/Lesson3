@@ -23,7 +23,6 @@
  * therefore load-bearing, not belt-and-braces: without it the first panel that needs a layout
  * container leaks its contents onto a page that says it is collapsed.
  */
-import Link from 'next/link'
 import React, { createContext, useContext, useEffect, useId, useRef } from 'react'
 
 import { useOpenPanels, type OpenPanels } from './useOpenPanels'
@@ -159,30 +158,6 @@ export function AccordionPanel({
       <div className="lp-accordion__panel" id={panelId} hidden={!open}>
         {children}
       </div>
-    </section>
-  )
-}
-
-/** A top-level row that navigates directly to its screen. */
-export function ManageUploadLink() {
-  const anchor = managePanelAnchor('upload')
-  const ref = useRef<HTMLAnchorElement>(null)
-  const { target, consume } = useJumpTarget()
-  useEffect(() => {
-    if (target !== anchor || !ref.current) return
-    ref.current.focus({ preventScroll: true })
-    ref.current.scrollIntoView({ block: 'center' })
-    consume(anchor)
-  }, [anchor, consume, target])
-
-  return (
-    <section className="lp-accordion">
-      <h2 className="lp-accordion__heading lp-accordion__heading--section">
-        <Link id={anchor} ref={ref} href="/ares-upload" className="lp-accordion__trigger">
-          Upload ARES files
-          <span className="lp-accordion__marker" aria-hidden="true" />
-        </Link>
-      </h2>
     </section>
   )
 }

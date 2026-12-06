@@ -94,7 +94,12 @@ export const PANEL_IDS = [
   'presentations.delete',
   'presentations.versions',
   'presentations.repair',
+  // Supporting documents: the label changed in 2026-12, the id did not, because it is a bookmark.
   'other-files',
+  // Upload ARES files, an expandable row since 2026-12 (it was a link to /ares-upload). Always after
+  // `other-files` and before `system`: Site administrators see System below it, and subject-grade
+  // administrators, who have no System, get it as the last row.
+  'upload',
   'system',
   'system.features',
   'system.deployment',
@@ -138,7 +143,7 @@ export function parseAt(search: string): string | null {
     return managePanelAnchor('upload')
   }
   if (at !== null) return AT_PATTERN.test(at) ? at : null
-  // Bookmarks to the old upload panels now focus the single Upload ARES files link.
+  // Bookmarks to the old upload panels now open and focus the single Upload ARES files row.
   return params
     .getAll(OPEN_PARAM)
     .some((value) =>
@@ -300,8 +305,14 @@ export function resolveServerPanelState(
     for (const one of Array.isArray(value) ? value : [value]) params.append(key, one)
   }
   const search = params.toString()
+  const open = initialOpen(search, available)
+  const at = parseAt(search)
+  // A jump target opens the panel it names as well as focusing it. The setup checklist and the old
+  // upload links point at a closed Upload ARES files row, and focus on a row inside a closed panel
+  // would have nothing to land on.
+  const target = PANEL_IDS.find((id) => managePanelAnchor(id) === at)
   return {
-    open: initialOpen(search, available),
-    at: parseAt(search),
+    open: target && available.includes(target) ? withAncestors([...open, target]) : open,
+    at,
   }
 }

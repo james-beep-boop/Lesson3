@@ -30,7 +30,9 @@ import { SystemFeaturesPanel } from '../Manage/SystemFeaturesPanel'
 import type { FeatureValues } from '../Manage/systemFeaturesState'
 import { SAVEABLE_FLAGS } from '../../lib/systemFlagNames'
 import { readFeaturesSettings } from '../Manage/readFeaturesSettings'
-import { AccordionPanel, AccordionProvider, ManageUploadLink } from '../Manage/Accordion'
+import { AccordionPanel, AccordionProvider } from '../Manage/Accordion'
+import { UploadForm } from '@/app/(frontend)/ares-upload/UploadForm'
+import { UploadIntro } from '@/app/(frontend)/ares-upload/UploadIntro'
 import { resolveServerPanelState, withAncestors, type PanelId } from '../Manage/panelState'
 import {
   SubjectsAndGradesPanel,
@@ -661,6 +663,7 @@ export default async function AdminDashboard({
         siteAdmin && 'curriculum',
         ...seriesPanels.flatMap(({ panels }) => panels.map(({ id }) => id)),
         isAdmin && 'other-files',
+        canUpload && 'upload',
         // `systemFacts &&`, the same clause the JSX uses — the ⚑ above asks for one spelling so the
         // list can be diffed against the render by eye. It is non-null exactly when `siteAdmin` is.
         !!systemFacts && 'system.deployment',
@@ -817,8 +820,6 @@ export default async function AdminDashboard({
           </AccordionPanel>
         )}
 
-        {canUpload && <ManageUploadLink />}
-
         {seriesPanels.map(
           ({ id, title, panels }) =>
             panels.length > 0 && (
@@ -839,10 +840,21 @@ export default async function AdminDashboard({
         )}
 
         {isAdmin && (
-          <AccordionPanel id="other-files" title="Other files">
+          <AccordionPanel id="other-files" title="Supporting documents">
             <Link className="btn lp-btn" href="/admin/collections/supporting-files">
-              View and delete other files
+              View and delete supporting documents
             </Link>
+          </AccordionPanel>
+        )}
+
+        {/* ⚑ Between Supporting documents and System, so it is the last row for a subject-grade
+            administrator, who has no System. Its form stays mounted while the row is closed (the
+            `hidden` panel), so a picked file, a check in progress and the receipt all survive a
+            collapse and reopen. */}
+        {canUpload && (
+          <AccordionPanel id="upload" title="Upload ARES files">
+            <UploadIntro siteAdmin={siteAdmin} />
+            <UploadForm headingLevel="h3" />
           </AccordionPanel>
         )}
 

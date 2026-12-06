@@ -113,7 +113,7 @@ const remove: Access = ({ req }) => {
 
 export const SupportingFiles: CollectionConfig = {
   slug: 'supporting-files',
-  labels: { singular: 'Other file', plural: 'Other files' },
+  labels: { singular: 'Supporting document', plural: 'Supporting documents' },
   lockDocuments: false,
   disableDuplicate: true,
   endpoints: [importSupportingFilesEndpoint],

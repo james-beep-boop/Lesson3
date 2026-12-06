@@ -4,6 +4,7 @@
 @use '../app-tokens';
 @use '../app-chrome';
 @use '../app-dialog';
+@use '../app-ares-upload';
 
 // ONE rem root across both surfaces (2026-07-31, docs/DESIGN-visual-system-2026-07-31.md §3.1).
 // Payload's own default is ~13px; this was 15px from 2026-07-12 until 2026-07-31, which left every

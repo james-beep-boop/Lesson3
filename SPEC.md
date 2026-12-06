@@ -740,16 +740,21 @@ and drafts that would be deleted.
 ### Manage by document type
 
 Manage shows the rows the signed-in person can use, in this order: **Users**,
-**Subjects and grades**, **Upload ARES files**, **Lesson plans**, **Presentations**,
-**Other files**, **System**. All Site administrators and subject-grade administrators
-can open the upload. The Getting started checklist links to that same row on a new site.
+**Subjects and grades**, **Lesson plans**, **Presentations**, **Supporting documents**,
+**Upload ARES files**, **System**. **Upload ARES files** is an accordion row like the others, and
+its form opens in place with its picker, check, receipt and any import in progress kept while the row
+is closed. `/ares-upload` still opens the same form on its own page. Subject-grade administrators,
+who have no **System**, see **Upload ARES files** as the last row. All Site administrators and
+subject-grade administrators can open the upload. The Getting started checklist links to that same
+row on a new site.
 
 The **Your saved versions** and **Your drafts** lists belong to their document type.
 Presentation lists appear when the caller has work to show. Site administrators can
 browse or search for presentations and confirm deletion. Deleting a presentation
 removes its versions and drafts. Deleting a lesson plan still removes its presentations.
-**Other files** holds the existing view and delete tools for stored files such as Quick Checks,
-answer keys and student materials.
+**Supporting documents** holds the existing view and delete tools (**View and delete supporting
+documents**) for stored files such as Quick Checks, answer keys and student materials. The collection
+page it opens has the same name.
 
 ### ARES release presentation (Part 1b, approved 2026-10-26)
 
@@ -1306,7 +1311,7 @@ or saved versions require the administrator to check the files again.
   Official (make-official or first ingest), both kinds are **pre-warmed** into the cache via the
   Jobs Queue, so teachers effectively read stored official PDFs/DOCX; the cache stays a disposable
   optimization, never a storage layer of record.
-- **Other files.** Under **Manage → Other files**,
+- **Supporting documents.** Under **Manage → Supporting documents**,
   a Site Administrator or the administrator for that subject-grade can add or remove an upload.
   Give the file a title and choose its kind and sub-strand. A lesson number attaches it to that
   lesson. Leave the number blank to attach it to the whole sub-strand. Files follow the sub-strand
@@ -1540,7 +1545,7 @@ References: Payload (`payloadcms.com/docs`), the `docx` npm package, ARES `cbe-g
   "Delete a plan (all versions)" and the administrators' "Delete individual versions".
   "Set an Official version" comes last and appears for Site administrators when a plan has no
   Official version selected. System shows Features before Installation status. Old upload panel
-  links focus the top-level Upload ARES files row.
+  links open and focus the top-level Upload ARES files row.
 
 - Login and the Guide footer show the installed application version, supplied automatically by the
   release image. Source deployments identify an exact release tag or their commit; local development

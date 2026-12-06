@@ -156,7 +156,9 @@ function GroupSummary({ heading, rows }: { heading: string; rows: UploadRow[] })
   )
 }
 
-export function UploadForm() {
+// `headingLevel` ranks the receipt's headings under the page's own heading: h2 on the direct upload
+// page, h3 inside the Manage row, whose title is already an h2.
+export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h2' | 'h3' }) {
   const filesInput = useRef<HTMLInputElement>(null)
   const folderInput = useRef<HTMLInputElement>(null)
   const previousSelection = useRef<FileList | null>(null)
@@ -408,9 +410,11 @@ export function UploadForm() {
           )}
         </div>
         {(!report || imported) && (
+          // `lp-btn` and `btn--style-primary` opt these buttons into Manage's button system
+          // (custom.scss). The frontend page ignores both, and styles them with `btn--primary`.
           <button
             type="button"
-            className="btn btn--primary"
+            className="btn btn--primary lp-btn btn--style-primary"
             disabled={!files.length}
             onClick={check}
           >
@@ -430,7 +434,7 @@ export function UploadForm() {
       {report && (
         <fieldset disabled={busy} className="ares-upload__fields">
           {/* After an import there is no legend: the box's border runs above the heading inside it. */}
-          {imported ? <h2>Import report:</h2> : <legend>Check the files</legend>}
+          {imported ? <Heading>Import report:</Heading> : <legend>Check the files</legend>}
           {imported && (
             <p role="status" className="ares-upload__summary">
               {importSummary(importedRows)}
@@ -490,7 +494,7 @@ export function UploadForm() {
           {!imported && (
             <>
               {choicesNeedCheck && (
-                <button type="button" className="btn" onClick={check}>
+                <button type="button" className="btn lp-btn" onClick={check}>
                   Check these choices
                 </button>
               )}
@@ -519,7 +523,7 @@ export function UploadForm() {
               )}
               <button
                 type="button"
-                className="btn btn--primary"
+                className="btn btn--primary lp-btn btn--style-primary"
                 onClick={importFiles}
                 disabled={Boolean(importDisabledReason)}
               >
@@ -530,7 +534,7 @@ export function UploadForm() {
           )}
           {groups.map(({ heading, rows }) => (
             <section key={heading}>
-              {!imported && <h2>{heading}</h2>}
+              {!imported && <Heading>{heading}</Heading>}
               <ul className="ares-upload__rows">
                 {rows.map((row) => {
                   const choice = pendingDestinations[row.id]

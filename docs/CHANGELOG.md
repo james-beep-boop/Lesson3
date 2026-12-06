@@ -10,6 +10,16 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Upload ARES files** on Manage opens its form in place, not on another page. It sits above
+  **System** for Site administrators and is the last row for subject-grade administrators. A file
+  you have chosen, a check in progress and the import report stay as they are when you close the row
+  and open it again. The direct `/ares-upload` page still works. The row can be opened with the
+  keyboard, and on a phone it is a full-width tap target at least 44 pixels tall.
+
+- Manage's **Other files** is now **Supporting documents**, and its action is **View and delete
+  supporting documents**. The collection page it opens has the same name. Links and stored files are
+  unchanged.
+
 - **Upload ARES files** clears the file choice after an import, so you can choose the same file
   again. The import report is a box that says how many lesson plans, presentations, teacher aids,
   pictures and other files were saved. The saved filenames are behind **View file details**.
