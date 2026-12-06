@@ -11,10 +11,12 @@ import {
   failureMessage,
   NETWORK_ERROR_MESSAGE,
   NO_PERMISSION_MESSAGE,
+  readBody,
   SERVER_ERROR_MESSAGE,
   SESSION_ENDED_MESSAGE,
   TOO_LARGE_MESSAGE,
   wireErrorMessage,
+  WRONG_PASSWORD_MESSAGE,
 } from '@/lib/wireError'
 
 const FALLBACK = "Couldn't save your changes. Please try again."
@@ -60,8 +62,6 @@ describe('wireErrorMessage: a failed Response', () => {
   })
 
   it.each([
-    [401, 'Unauthorized', SESSION_ENDED_MESSAGE],
-    [401, 'Unauthorized, you must be logged in to make this request.', SESSION_ENDED_MESSAGE],
     [403, 'You are not allowed to perform this action.', NO_PERMISSION_MESSAGE],
     [403, 'Forbidden', NO_PERMISSION_MESSAGE],
     [500, 'Something went wrong.', SERVER_ERROR_MESSAGE],
@@ -70,9 +70,44 @@ describe('wireErrorMessage: a failed Response', () => {
     expect(await wireErrorMessage(payloadError(status, stock), FALLBACK)).toBe(expected)
   })
 
+  // Every 401 a signed-out request can get, stock or custom: the session ended, so say so.
+  it.each([
+    'Unauthorized',
+    'Unauthorized, you must be logged in to make this request.',
+    'Your sign-in was not accepted for this upload. Sign out, sign in again, and retry.',
+    'Sign in to download this file.',
+    'Sign in to upload presentations.',
+  ])('401 "%s" → your session has ended', async (own) => {
+    expect(await wireErrorMessage(payloadError(401, own), FALLBACK)).toBe(SESSION_ENDED_MESSAGE)
+  })
+
+  it('401 from a custom endpoint’s `error` field → your session has ended', async () => {
+    const res = Response.json({ error: 'You must be signed in.' }, { status: 401 })
+    expect(await wireErrorMessage(res, FALLBACK)).toBe(SESSION_ENDED_MESSAGE)
+  })
+
+  it('401 for a wrong password at a password confirmation keeps that guidance', async () => {
+    expect(await wireErrorMessage(payloadError(401, WRONG_PASSWORD_MESSAGE), FALLBACK)).toBe(
+      'That password is not correct.',
+    )
+  })
+
+  // Terse labels and raw exception texts are not explanations: the plain sentence replaces them.
+  it.each([
+    [403, 'Not allowed', NO_PERMISSION_MESSAGE],
+    [403, 'Forbidden — Site administrator only', NO_PERMISSION_MESSAGE],
+    [500, 'Internal Server Error', SERVER_ERROR_MESSAGE],
+    [500, 'connect ECONNREFUSED 127.0.0.1:5432', SERVER_ERROR_MESSAGE],
+    [503, 'Service Unavailable', SERVER_ERROR_MESSAGE],
+  ])('%i with the terse "%s" → the plain sentence', async (status, terse, expected) => {
+    const message = await wireErrorMessage(payloadError(status, terse), FALLBACK)
+    expect(message).toBe(expected)
+    expectPlain(message)
+  })
+
   it.each([
     [403, 'Only the subject administrator can grant editing access.'],
-    [401, 'That password is not correct.'],
+    [403, 'Versions are immutable — save your changes as a new version instead.'],
     [503, 'No administrator is available to receive the request.'],
     [400, 'Enter a name.'],
     [404, 'That lesson plan no longer exists.'],
@@ -122,6 +157,16 @@ describe('wireErrorMessage: a failed Response', () => {
     },
   )
 
+  // The headers alone decide these, so a body that stalls on a weak connection cannot hold them up.
+  it.each([
+    [423, DOCUMENT_LOCKED_MESSAGE],
+    [413, TOO_LARGE_MESSAGE],
+  ])('%i answers before reading a body that never finishes', async (status, expected) => {
+    const stalled = new Response(new ReadableStream({ start() {} }), { status })
+    expect(await wireErrorMessage(stalled, FALLBACK)).toBe(expected)
+    expect(stalled.bodyUsed).toBe(false)
+  })
+
   it('a proxy’s 413 HTML page still names the file size', async () => {
     expect(await wireErrorMessage(html(413), FALLBACK)).toBe(TOO_LARGE_MESSAGE)
   })
@@ -140,6 +185,47 @@ describe('failureMessage: a body the caller already read', () => {
     expect(failureMessage(404, undefined, FALLBACK)).toBe(SERVER_ERROR_MESSAGE)
     expect(failureMessage(404, {}, FALLBACK)).toBe(FALLBACK)
     expect(failureMessage(404, { errors: [{ message: 'Gone.' }] }, FALLBACK)).toBe('Gone.')
+  })
+})
+
+describe('readBody: the headers arrived, then the body failed', () => {
+  const brokenOff = () =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.error(new TypeError('network error'))
+        },
+      }),
+    )
+
+  it('returns the body when it reads', async () => {
+    expect(await readBody(Response.json({ ok: 1 }).json())).toEqual({ ok: 1 })
+  })
+
+  it.each([
+    ['json', (res: Response) => res.json()],
+    ['blob', (res: Response) => res.blob()],
+    ['text', (res: Response) => res.text()],
+  ])(
+    'a %s body that breaks off → server error, not "can’t reach the server"',
+    async (_kind, read) => {
+      const caught = await readBody(read(brokenOff())).catch((e: unknown) => e)
+      const message = caughtErrorMessage(caught, FALLBACK)
+      expect(message).toBe(SERVER_ERROR_MESSAGE)
+      expectPlain(message)
+    },
+  )
+
+  it('a Safari-style TypeError from the body read → server error', async () => {
+    const caught = await readBody(Promise.reject(new TypeError('Load failed'))).catch(
+      (e: unknown) => e,
+    )
+    expect(caughtErrorMessage(caught, FALLBACK)).toBe(SERVER_ERROR_MESSAGE)
+  })
+
+  it('lets the caller’s own abort through so its handling still runs', async () => {
+    const abort = new DOMException('The operation was aborted.', 'AbortError')
+    await expect(readBody(Promise.reject(abort))).rejects.toBe(abort)
   })
 })
 

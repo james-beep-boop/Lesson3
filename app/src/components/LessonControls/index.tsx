@@ -48,7 +48,12 @@ import { DELIVERABLE_LABELS } from '../../generator/deliverables'
 import { versionDeliverables } from '../../generator/adapter'
 import type { DeliverableTag } from '../../generator/exportArtifacts'
 import type { SystemFlags } from '../../lib/systemFlags'
-import { caughtErrorMessage, failureMessage } from '../../lib/wireError'
+import {
+  caughtErrorMessage,
+  failureMessage,
+  fixedStatusMessage,
+  readBody,
+} from '../../lib/wireError'
 import type { User } from '../../payload-types'
 import { openGeneratedPdfInNewTab, openPreparedPdfInNewTab } from '../exportClient'
 import { EditRecoveryIndicator } from '../EditRecovery/Indicator'
@@ -98,6 +103,9 @@ const NEVER_CHANGES = () => () => {}
  *  reason of a 400 validation error rather than only the first. Shared by the Save (save-as-new) and
  *  Delete flows so their `!res.ok` branches stay in step. */
 async function errorMessage(res: Response, fallback: string): Promise<string> {
+  // A lock (423) is named on the headers alone, before a body that may stall on a weak connection.
+  const fixed = fixedStatusMessage(res.status)
+  if (fixed) return fixed
   const body: unknown = await res.json().catch(() => undefined)
   const message = failureMessage(res.status, body, fallback)
   return res.status === 400 ? requestErrorMessage(body, message) : message
@@ -913,7 +921,10 @@ export default function LessonControls({
         }
         throw new Error(await errorMessage(res, SAVE_FAILED))
       }
-      const out = (await res.json()) as { adminUrl: string; recoveryToken?: RecoveryToken }
+      const out = (await readBody(res.json())) as {
+        adminUrl: string
+        recoveryToken?: RecoveryToken
+      }
       // Retirement advances the token one last time; adopt it rather than keeping the pair we sent.
       recovery.adoptToken(out.recoveryToken)
       // Navigate CLIENT-SIDE (router.push), not a full-page load. Payload's LeaveWithoutSaving guard

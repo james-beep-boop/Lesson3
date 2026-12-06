@@ -4,6 +4,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { UploadForm } from '@/app/(frontend)/ares-upload/UploadForm'
 import type { UploadReport, UploadRow } from '@/ingest/aresUpload/types'
+import { MAX_ARES_FILES } from '@/ingest/aresUpload/limits'
+import { FOLDER_READ_FAILED } from '@/app/(frontend)/ares-upload/droppedFolder'
 
 function transferFiles(...names: string[]) {
   const transfer = new DataTransfer()
@@ -47,6 +49,55 @@ it('keeps the active picker populated and clears both pickers on drop', () => {
   expect(screen.getByRole('status').textContent).toBe('2 files selected.')
   expect(files.value).toBe('')
   expect(folder.value).toBe('')
+})
+
+/** A dropped folder whose reader hands back `batch` once, or fails with `failure`. */
+function dropFolder(read: { batch?: FileSystemEntry[]; failure?: unknown }) {
+  let served = false
+  const folder = {
+    isDirectory: true,
+    isFile: false,
+    createReader: () => ({
+      readEntries: (ok: (entries: FileSystemEntry[]) => void, fail: (e: unknown) => void) => {
+        if (read.failure) return fail(read.failure)
+        ok(served ? [] : (read.batch ?? []))
+        served = true
+      },
+    }),
+  }
+  fireEvent.drop(screen.getByText('You can also drop a ZIP or folder here.'), {
+    dataTransfer: { items: [{ webkitGetAsEntry: () => folder }], files: [] },
+  })
+}
+
+it.each([
+  [
+    'a drive pulled mid-read',
+    new DOMException('A requested file could not be found.', 'NotFoundError'),
+  ],
+  ['a folder the browser may not open', new DOMException('Access denied.', 'SecurityError')],
+  ['an old-style FileError', { name: 'NotReadableError', code: 1 }],
+])(
+  'a folder read that fails (%s) says what to do, not the browser text',
+  async (_name, failure) => {
+    render(<UploadForm />)
+    dropFolder({ failure })
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe(FOLDER_READ_FAILED)
+  },
+)
+
+it('a dropped folder with too many files keeps the file-count guidance', async () => {
+  const file = {
+    isDirectory: false,
+    isFile: true,
+    fullPath: '/f/plan.json',
+    file: (ok: (f: File) => void) => ok(new File(['{}'], 'plan.json')),
+  } as unknown as FileSystemEntry
+  render(<UploadForm />)
+  dropFolder({ batch: Array.from({ length: MAX_ARES_FILES + 1 }, () => file) })
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toBe(`Choose up to ${MAX_ARES_FILES} files at a time.`)
 })
 
 it('puts the summary and actions above the checked files and clears the report on a new choice', async () => {

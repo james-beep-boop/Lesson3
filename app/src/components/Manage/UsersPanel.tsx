@@ -21,7 +21,7 @@ import {
   type UserSearchStatus,
   type UserSearchType,
 } from '../../lib/userSearchContract'
-import { caughtErrorMessage, wireErrorMessage } from '../../lib/wireError'
+import { caughtErrorMessage, readBody, wireErrorMessage } from '../../lib/wireError'
 import { usePanelJump, usePanelOpen } from './Accordion'
 import { subjectGradeAnchor } from './panelState'
 import { PersonIdentity } from './PersonIdentity'
@@ -135,7 +135,7 @@ function UserRow({
       throw new Error(
         await wireErrorMessage(response, "Couldn't change that account. Please try again."),
       )
-    return (await response.json()) as Record<string, unknown>
+    return (await readBody(response.json())) as Record<string, unknown>
   }
 
   const saveProfile = (event: React.FormEvent) => {
@@ -475,7 +475,7 @@ export function UsersPanel({
         signal: controller.signal,
       })
       if (!response.ok) throw new Error(await wireErrorMessage(response, LOAD_USERS_FAILED))
-      const body = (await response.json()) as UserSearchResponse
+      const body = (await readBody(response.json())) as UserSearchResponse
       const lastPage = pageWithinRange(body)
       if (lastPage !== null) {
         // The list shrank under us — the last row of the last page was approved or deleted. Move to

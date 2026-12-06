@@ -8,6 +8,7 @@ import {
   openPreparedPdfInNewTab,
   type ExportState,
 } from '@/components/exportClient'
+import { SERVER_ERROR_MESSAGE, SESSION_ENDED_MESSAGE } from '@/lib/wireError'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -89,8 +90,9 @@ describe('export client handshake', () => {
       ensureExportReady('/export', {
         onState: (state, message) => updates.push([state, message]),
       }),
-    ).rejects.toThrow('Your session has expired.')
-    expect(updates.at(-1)).toEqual(['error', 'Your session has expired.'])
+    ).rejects.toThrow(SESSION_ENDED_MESSAGE)
+    // Every 401 says the plain sign-in sentence, whatever the endpoint wrote.
+    expect(updates.at(-1)).toEqual(['error', SESSION_ENDED_MESSAGE])
   })
 
   it('moves a ZIP download to a visible error when the final GET loses the network', async () => {
@@ -111,7 +113,43 @@ describe('export client handshake', () => {
     expect(updates.map(([state]) => state)).toEqual(['preparing', 'downloading', 'error'])
     expect(updates.at(-1)?.[1]).toContain('Check your connection')
   })
+
+  // ShareMenu re-enables Download all and shows the alert from `onState` alone.
+  it.each([
+    ['downloadExport', () => downloadExport('/export', { onState: record })],
+    [
+      'downloadPreparedDocument',
+      () => downloadPreparedDocument('/export', '/doc', { onState: record }),
+    ],
+  ])(
+    '%s moves to a visible error when the file body breaks off mid-transfer',
+    async (_name, run) => {
+      updates.length = 0
+      const brokenOff = new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.error(new TypeError('network error'))
+          },
+        }),
+        { status: 200 },
+      )
+      vi.stubGlobal(
+        'fetch',
+        vi
+          .fn()
+          .mockResolvedValueOnce(json({ state: 'ready' }))
+          .mockResolvedValueOnce(brokenOff),
+      )
+
+      await expect(run()).rejects.toThrow(SERVER_ERROR_MESSAGE)
+      expect(updates.map(([state]) => state)).toEqual(['preparing', 'downloading', 'error'])
+      expect(updates.at(-1)?.[1]).toBe(SERVER_ERROR_MESSAGE)
+    },
+  )
 })
+
+const updates: Array<[ExportState, string | undefined]> = []
+const record = (state: ExportState, message?: string) => updates.push([state, message])
 
 /**
  * The two "open a PDF in a new tab" twins. These exist because the divergence between them has

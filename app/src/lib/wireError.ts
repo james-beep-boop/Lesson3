@@ -13,8 +13,10 @@
  *   is down, and callers throw `new Error(await wireErrorMessage(…))` for the other case.
  *
  * Server messages are kept wherever they say something specific: Payload serialises a thrown
- * `APIError` as `{ errors: [{ message }] }` and Lesson3's endpoints write those for people. Only the
- * framework's generic placeholders are replaced, because they say nothing a teacher can act on.
+ * `APIError` as `{ errors: [{ message }] }` and Lesson3's endpoints write those for people. The
+ * exceptions: every 401 says the session ended (bar a wrong password at a password confirmation), and
+ * a 403 or 5xx keeps only a message that is a full sentence, so stock or terse labels (`Forbidden`,
+ * `Not allowed`) give way to the plain sentence for their status.
  *
  * Sign-in and reset-password do NOT use this: they branch on status codes on purpose so that no
  * message reveals whether an account exists.
@@ -36,26 +38,41 @@ export const SERVER_ERROR_MESSAGE = 'Something went wrong on our side. Please tr
 export const DOCUMENT_LOCKED_MESSAGE =
   'Someone is editing this right now. Try again in a few minutes.'
 
-/** {@link DOCUMENT_LOCKED_MESSAGE} for a 423, otherwise null so the caller's own handling runs. */
-export const documentLockedMessage = (response: Response): string | null =>
-  response.status === 423 ? DOCUMENT_LOCKED_MESSAGE : null
+/**
+ * The fixed sentence for a status whose meaning does not depend on the body (423, 413), or null.
+ * Callers check it before reading the body, so the message appears as soon as the headers arrive
+ * even when the body then stalls on a weak connection.
+ */
+export const fixedStatusMessage = (status: number): string | null =>
+  status === 423 ? DOCUMENT_LOCKED_MESSAGE : status === 413 ? TOO_LARGE_MESSAGE : null
 
 /**
- * Payload's and HTTP's stock texts for 401, 403 and 500 (installed `@payloadcms/translations` en and
+ * The one 401 that does not mean the session ended: a password confirmation (Manage → System
+ * features Save, ARES import) that got the wrong password. `endpoints/reauthenticate.ts` throws this
+ * exact text, so a 401 carrying it is shown as is and every other 401 says to sign in again.
+ */
+export const WRONG_PASSWORD_MESSAGE = 'That password is not correct.'
+
+/**
+ * Payload's and HTTP's stock texts for 403 and 500 (installed `@payloadcms/translations` en and
  * `routeError`). They name the status, not the reason, so the plain sentence for that status replaces
- * them. Anything else the server sent — "That password is not correct.", "No administrator is available
- * to receive the request." — is specific and kept.
+ * them.
  */
 const GENERIC_SERVER_MESSAGES = new Set([
   'Something went wrong.',
   'An unknown error has occurred.',
   'An error has occurred.',
-  'Unauthorized',
-  'Unauthorized, you must be logged in to make this request.',
   'You are not allowed to perform this action.',
-  'Forbidden',
-  'Internal Server Error',
 ])
+
+/**
+ * Whether a 403 or 5xx message explains itself. Lesson3's own explanations are full sentences ("No
+ * administrator is available to receive the request."); terse labels such as `Not allowed`,
+ * `Forbidden — Site administrator only` or `Internal Server Error` are not, and neither is a raw
+ * exception text, so those get the plain sentence for their status instead.
+ */
+const isSpecific = (message: string): boolean =>
+  !GENERIC_SERVER_MESSAGES.has(message) && /[.!?]$/.test(message.trim())
 
 /** The server's own message: Payload's `errors[0].message`, or a custom endpoint's `error`/`message`. */
 function serverMessage(body: unknown): string | undefined {
@@ -77,11 +94,11 @@ function serverMessage(body: unknown): string | undefined {
  * `undefined` when it could not be parsed (an HTML page from a proxy, a truncated reply).
  */
 export function failureMessage(status: number, body: unknown, fallback: string): string {
-  if (status === 423) return DOCUMENT_LOCKED_MESSAGE
-  if (status === 413) return TOO_LARGE_MESSAGE
+  const fixed = fixedStatusMessage(status)
+  if (fixed) return fixed
   const own = serverMessage(body)
-  const specific = own && !GENERIC_SERVER_MESSAGES.has(own) ? own : undefined
-  if (status === 401) return specific ?? SESSION_ENDED_MESSAGE
+  if (status === 401) return own === WRONG_PASSWORD_MESSAGE ? own : SESSION_ENDED_MESSAGE
+  const specific = own && isSpecific(own) ? own : undefined
   if (status === 403) return specific ?? NO_PERMISSION_MESSAGE
   if (status >= 500 || body === undefined) return specific ?? SERVER_ERROR_MESSAGE
   return own ?? fallback
@@ -92,14 +109,35 @@ export function failureMessage(status: number, body: unknown, fallback: string):
  * Never throws: an unparseable body is still a failure the user needs named.
  */
 export async function wireErrorMessage(response: Response, fallback: string): Promise<string> {
+  const fixed = fixedStatusMessage(response.status)
+  if (fixed) return fixed
   const body: unknown = await response.json().catch(() => undefined)
   return failureMessage(response.status, body, fallback)
 }
 
 /**
+ * Read the body of a response whose headers already arrived, e.g. `await readBody(res.json())`.
+ * The browser rejects a body that breaks off mid-transfer with a `TypeError` — the same class `fetch`
+ * uses when no response arrives at all — so without this {@link caughtErrorMessage} would say the
+ * server could not be reached. A response did arrive; its body could not be read, which is
+ * {@link SERVER_ERROR_MESSAGE}. A caller's own abort or timeout passes through unchanged so its
+ * handling still runs.
+ */
+export async function readBody<T>(read: Promise<T>): Promise<T> {
+  try {
+    return await read
+  } catch (error) {
+    if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError'))
+      throw error
+    throw new Error(SERVER_ERROR_MESSAGE)
+  }
+}
+
+/**
  * The message for a caught error. `fetch` rejects with a `TypeError` when no response arrives (the
  * text differs per browser), and with a `TimeoutError` when an `AbortSignal.timeout` fires; both mean
- * the server could not be reached. A `SyntaxError` is a body that could not be read — a captive portal's
+ * the server could not be reached. (A body that fails after the headers arrived goes through
+ * {@link readBody} first.) A `SyntaxError` is a body that could not be parsed — a captive portal's
  * HTML page in place of JSON. Any other `Error` carries a message the App wrote (usually from
  * {@link wireErrorMessage}) and is shown as is.
  */

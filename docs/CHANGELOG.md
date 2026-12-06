@@ -16,8 +16,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
   a missing permission, a file that is too large and a server fault each have their own sentence.
   No message ends in a status number such as "(500)" any more. Short messages such as "Save failed"
   are now full sentences, such as "Couldn't save your changes. Please try again." When the server
-  gives a specific reason, that reason is still shown. Sign-in and password-reset messages have not
-  changed.
+  gives a specific reason, that reason is still shown. The exceptions are an ended session, which
+  always says to sign in again (a wrong password at a password check still says so), and short labels
+  such as "Not allowed", which give way to the permission sentence. If a ZIP download breaks off
+  partway, Download all now shows an error and can be tried again; before, it stayed disabled. A
+  dropped folder that can't be read says to check that it is still connected. Sign-in and
+  password-reset messages have not changed.
 
 - **The browser-tab icon is now a white bold A on a rounded blue tile** (the accent blue, `#1f5fa8`). It
   is the same on every App page, including the sign-in page, and on the Manage pages and the editor. It

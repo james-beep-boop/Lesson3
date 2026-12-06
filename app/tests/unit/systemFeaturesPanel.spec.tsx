@@ -114,17 +114,22 @@ describe('System Features Save', () => {
     expect((screen.getByLabelText('Discussions enabled') as HTMLInputElement).checked).toBe(true)
   })
 
-  it.each([401, 429])(
-    'shows the server’s %s refusal, clears the password and keeps the pending change',
-    async (status) => {
+  // A wrong password is the one 401 that keeps the server's words; a signed-out 401 says so plainly.
+  it.each([
+    [401, 'That password is not correct.', 'That password is not correct.'],
+    [401, 'Unauthorized', 'Your session has ended. Please sign in again.'],
+    [429, 'Plain refusal.', 'Plain refusal.'],
+  ])(
+    'shows the %s refusal "%s", clears the password and keeps the pending change',
+    async (status, message, expected) => {
       vi.stubGlobal(
         'fetch',
-        vi.fn(async () => Response.json({ errors: [{ message: 'Plain refusal' }] }, { status })),
+        vi.fn(async () => Response.json({ errors: [{ message }] }, { status })),
       )
       openSave()
       fireEvent.change(screen.getByLabelText('Your password'), { target: { value: 'wrong' } })
       fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
-      await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Plain refusal'))
+      await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(expected))
       expect((screen.getByLabelText('Your password') as HTMLInputElement).value).toBe('')
       expect(refresh).not.toHaveBeenCalled()
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))

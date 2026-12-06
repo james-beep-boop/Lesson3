@@ -7,7 +7,13 @@
  * Reports progress so the UI can show "Preparing…". Same-origin fetch carries the auth cookie, so
  * both requests still see `req.user`.
  */
-import { failureMessage, NETWORK_ERROR_MESSAGE, wireErrorMessage } from '../lib/wireError'
+import {
+  failureMessage,
+  NETWORK_ERROR_MESSAGE,
+  readBody,
+  SERVER_ERROR_MESSAGE,
+  wireErrorMessage,
+} from '../lib/wireError'
 
 export type ExportState = 'idle' | 'preparing' | 'downloading' | 'error'
 
@@ -57,6 +63,23 @@ async function fetchExport(
     const msg = NETWORK_ERROR_MESSAGE
     onState('error', msg)
     throw new Error(msg)
+  }
+}
+
+/**
+ * The file body of a 200. A transfer that breaks off after the headers (a dropped connection partway
+ * through a ZIP) reports through `onState` like every other failure: the Download all buttons show
+ * errors and re-enable themselves from `onState` alone.
+ */
+async function readFile(
+  res: Response,
+  onState: NonNullable<DownloadOpts['onState']>,
+): Promise<Blob> {
+  try {
+    return await res.blob()
+  } catch {
+    onState('error', SERVER_ERROR_MESSAGE)
+    throw new Error(SERVER_ERROR_MESSAGE)
   }
 }
 
@@ -264,7 +287,7 @@ export async function openGeneratedPdfInNewTab(url: string, body: FormData): Pro
     const res = await fetch(url, { method: 'POST', body, credentials: 'same-origin' })
     if (!res.ok)
       throw new Error(await messageFrom(res, "Couldn't prepare the PDF. Please try again."))
-    const blobUrl = URL.createObjectURL(await res.blob())
+    const blobUrl = URL.createObjectURL(await readBody(res.blob()))
     try {
       deliverToTab(tab, blobUrl)
     } catch (e) {
@@ -315,7 +338,7 @@ export async function downloadPreparedDocument(
     onState('error', msg)
     throw new Error(msg)
   }
-  saveBlob(await dl.blob(), filenameFrom(dl, 'lesson-plan.docx'))
+  saveBlob(await readFile(dl, onState), filenameFrom(dl, 'lesson-plan.docx'))
   onState('idle')
 }
 
@@ -333,7 +356,7 @@ export async function downloadVersionJson(
   })
   if (!res.ok)
     throw new Error(await messageFrom(res, "Couldn't download the JSON file. Please try again."))
-  saveBlob(await res.blob(), filenameFrom(res, fallbackFilename))
+  saveBlob(await readBody(res.blob()), filenameFrom(res, fallbackFilename))
 }
 
 /**
@@ -352,6 +375,6 @@ export async function downloadExport(exportUrl: string, opts: DownloadOpts = {})
     onState('error', msg)
     throw new Error(msg)
   }
-  saveBlob(await dl.blob(), filenameFrom(dl, 'export.zip'))
+  saveBlob(await readFile(dl, onState), filenameFrom(dl, 'export.zip'))
   onState('idle')
 }

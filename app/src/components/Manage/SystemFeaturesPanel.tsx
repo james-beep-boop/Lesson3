@@ -95,14 +95,13 @@ export function SystemFeaturesPanel({ initial }: { initial: FeaturesSnapshot }) 
         signal: AbortSignal.timeout(30_000),
       })
       if (!response.ok) {
+        // A wrong password is the server's own 401 message; every other 401 means signed out.
         const fallback =
-          response.status === 401
-            ? 'Your password could not be confirmed. Check it and try again.'
-            : response.status === 409
-              ? 'Settings changed since you loaded them. Reload before saving.'
-              : response.status === 429
-                ? 'Too many attempts. Wait before trying again.'
-                : "Couldn't save the settings. Please try again."
+          response.status === 409
+            ? 'Settings changed since you loaded them. Reload before saving.'
+            : response.status === 429
+              ? 'Too many attempts. Wait before trying again.'
+              : "Couldn't save the settings. Please try again."
         setError(await wireErrorMessage(response, fallback))
         if (response.status === 409 || response.status >= 500) setNeedsReload(true)
         return
