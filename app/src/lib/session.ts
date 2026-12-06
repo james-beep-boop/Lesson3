@@ -8,7 +8,7 @@
  */
 import { cache } from 'react'
 import { headers as nextHeaders } from 'next/headers'
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { getPayload, type Payload } from 'payload'
 import config from '@payload-config'
 
@@ -26,5 +26,16 @@ export const getSession = cache(async (): Promise<{ payload: Payload; user: User
 export async function requireUser(): Promise<{ payload: Payload; user: User }> {
   const { payload, user } = await getSession()
   if (!user) redirect('/login')
+  return { payload, user }
+}
+
+/**
+ * For a page about ONE private item (a lesson plan, a comparison, a discussion): a signed-out visitor
+ * gets the not-found page, which offers Sign in (issue 631). It looks the same whether the item exists
+ * or was deleted, so a link never tells a signed-out visitor which items exist.
+ */
+export async function requireUserOrNotFound(): Promise<{ payload: Payload; user: User }> {
+  const { payload, user } = await getSession()
+  if (!user) notFound()
   return { payload, user }
 }

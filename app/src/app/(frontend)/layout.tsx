@@ -4,6 +4,8 @@ import Link from 'next/link'
 
 import { getSession } from '@/lib/session'
 import { AppNav } from '@/components/AppNav'
+import AppMain from '@/components/AppMain'
+import SiteShellBoundary from '@/components/SiteShellBoundary'
 import WelcomeDialog from '@/components/WelcomeDialog'
 import AdminWelcomeDialog from '@/components/WelcomeDialog/AdminWelcomeDialog'
 import { isSiteAdmin, isSubjectAdminForAny } from '@/access'
@@ -35,7 +37,21 @@ export const viewport = {
 // `next build` tries to prerender and hits the DB at build time (no DB → build fails).
 export const dynamic = 'force-dynamic'
 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        {/* A failure in the shell (the header above all) shows a friendly error page, not a blank
+            one. It must sit outside the work it guards, hence the split (issue 631). */}
+        <SiteShellBoundary>
+          <SiteShell>{children}</SiteShell>
+        </SiteShellBoundary>
+      </body>
+    </html>
+  )
+}
+
+async function SiteShell({ children }: { children: React.ReactNode }) {
   const { payload, user } = await getSession()
   const administrator = isSiteAdmin(user) || isSubjectAdminForAny(user)
   let welcome = null
@@ -49,29 +65,27 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   }
 
   return (
-    <html lang="en">
-      <body>
-        {/* Header only for signed-in users; the logged-out /login route is a clean splash that
-            supplies its own branding.
-            ⚑ This conditional makes the layout's SHAPE depend on auth state, and Next's client
-            router caches layout segments across soft navigations — so a `router.push`/`replace`
-            into the app from a logged-out route reuses the headerless shell. Auth transitions must
-            therefore be full document navigations (`window.location.replace`), as in LoginForm /
-            ResetPasswordForm. See DECISIONS.md 2026-08-03 before adding a third one. */}
-        {user && (
-          <header className="app-header">
-            <Link href="/" className="brand">
-              ARES Lesson Plans
-            </Link>
-            {/* The ONE shared nav (Lessons · [Manage] · Guide · avatar). The admin surface renders the
-                same <AppNav> via admin.components.header, so the two match exactly. */}
-            <AppNav user={user} watchNavigation />
-          </header>
-        )}
-        <main className="app-main">{children}</main>
-        {user && !administrator && <WelcomeDialog user={user} />}
-        {user && welcome && <AdminWelcomeDialog name={user.name} welcome={welcome} />}
-      </body>
-    </html>
+    <>
+      {/* Header only for signed-in users; the logged-out /login route is a clean splash that
+          supplies its own branding.
+          ⚑ This conditional makes the layout's SHAPE depend on auth state, and Next's client
+          router caches layout segments across soft navigations — so a `router.push`/`replace`
+          into the app from a logged-out route reuses the headerless shell. Auth transitions must
+          therefore be full document navigations (`window.location.replace`), as in LoginForm /
+          ResetPasswordForm. See DECISIONS.md 2026-08-03 before adding a third one. */}
+      {user && (
+        <header className="app-header">
+          <Link href="/" className="brand">
+            ARES Lesson Plans
+          </Link>
+          {/* The ONE shared nav (Lessons · [Manage] · Guide · avatar). The admin surface renders the
+             same <AppNav> via admin.components.header, so the two match exactly. */}
+          <AppNav user={user} watchNavigation />
+        </header>
+      )}
+      <AppMain>{children}</AppMain>
+      {user && !administrator && <WelcomeDialog user={user} />}
+      {user && welcome && <AdminWelcomeDialog name={user.name} welcome={welcome} />}
+    </>
   )
 }

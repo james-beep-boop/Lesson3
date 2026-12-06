@@ -2,7 +2,7 @@ import { releaseVersionLabel } from '@/lib/aresReleasePresentation'
 import React from 'react'
 import { notFound } from 'next/navigation'
 
-import { requireUser } from '@/lib/session'
+import { requireUserOrNotFound } from '@/lib/session'
 import { findReadablePlan, findReadableVersions } from '@/lib/readBundle'
 import { relId } from '@/lib/relId'
 import { resolveRequestedVersion } from '@/lib/requestedVersion'
@@ -71,7 +71,7 @@ export default async function CompareView({
 }) {
   const { id } = await params
   const sp = await searchParams
-  const { payload, user } = await requireUser()
+  const { payload, user } = await requireUserOrNotFound()
 
   const plan = await findReadablePlan(payload, { id, user })
   if (!plan) notFound()

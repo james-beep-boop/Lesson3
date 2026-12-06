@@ -15,7 +15,7 @@ import { getSession } from '@/lib/session'
 export default async function NotFound() {
   const { user } = await getSession()
   return (
-    <section className="status-page">
+    <section>
       <PageHeader title="We can't find that page." />
       <p>The link may be wrong, or the lesson plan may have been removed.</p>
       <div className="status-page__actions">

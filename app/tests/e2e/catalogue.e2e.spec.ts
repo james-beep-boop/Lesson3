@@ -1,5 +1,5 @@
 /**
- * Catalogue coverage (`/` — the browse page every role shares, `app/(frontend)/(catalogue)/page.tsx`), which had
+ * Catalogue coverage (`/` — the browse page every role shares, `app/(frontend)/page.tsx`), which had
  * NONE before this. Runs exactly like `manage.e2e.spec.ts` — see its header.
  *
  * ⚑ Written BEFORE the `depth: 0` perf rewrite of that page, which is the point: the rewrite turns every

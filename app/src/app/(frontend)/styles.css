@@ -2795,20 +2795,8 @@ summary.strand-head::before,
   margin-top: var(--app-space-4);
 }
 
-/* The loading placeholder (components/PagePlaceholder.tsx, issue 631): grey bars, no motion. It stays
-   hidden for its first 300ms, so a page that arrives quickly never flashes it. A visibility switch,
-   not a fade, so there is nothing to tone down for prefers-reduced-motion. */
-.page-placeholder {
-  animation: page-placeholder-show 0s linear 300ms both;
-}
-@keyframes page-placeholder-show {
-  from {
-    visibility: hidden;
-  }
-  to {
-    visibility: visible;
-  }
-}
+/* The loading placeholder (components/PagePlaceholder.tsx, shown by AppMain.tsx, issue 631): grey bars
+   and no motion, so there is nothing to tone down for prefers-reduced-motion. */
 .page-placeholder__title,
 .page-placeholder__bar {
   border-radius: var(--radius);
