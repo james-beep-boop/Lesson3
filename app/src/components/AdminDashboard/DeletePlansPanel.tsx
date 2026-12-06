@@ -32,7 +32,7 @@ import { Button, toast, useConfig } from '@payloadcms/ui'
 import Modal from '../Modal'
 import { apiBaseFrom } from '../../lib/apiBase'
 import { curriculumContextLabel, filterRows, groupLessons, orderLessons } from '../../lib/substrand'
-import { caughtErrorMessage, wireErrorMessage } from '../../lib/wireError'
+import { caughtErrorMessage, responseErrorMessage } from '../../lib/wireError'
 import {
   deleteScope,
   deleteScopeSentence,
@@ -118,7 +118,7 @@ export function DeletePlansPanel({
           credentials: 'include',
         })
         if (!res.ok) {
-          const msg = await wireErrorMessage(res, deleteFailed)
+          const msg = await responseErrorMessage(res, deleteFailed)
           throw new Error(
             removed.length > 0
               ? `Deleted ${countLabel(removed.length)}, then stopped. ${msg}`

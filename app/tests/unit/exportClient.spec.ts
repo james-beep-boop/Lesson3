@@ -3,13 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   downloadExport,
   downloadPreparedDocument,
-  downloadVersionJson,
   ensureExportReady,
   openGeneratedPdfInNewTab,
   openPreparedPdfInNewTab,
   type ExportState,
 } from '@/components/exportClient'
-import { NO_PERMISSION_MESSAGE, SERVER_ERROR_MESSAGE, SESSION_ENDED_MESSAGE } from '@/lib/wireError'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -91,104 +89,8 @@ describe('export client handshake', () => {
       ensureExportReady('/export', {
         onState: (state, message) => updates.push([state, message]),
       }),
-    ).rejects.toThrow(SESSION_ENDED_MESSAGE)
-    // Every 401 says the plain sign-in sentence, whatever the endpoint wrote.
-    expect(updates.at(-1)).toEqual(['error', SESSION_ENDED_MESSAGE])
-  })
-
-  // Headers arrived, then the body could not be read: broken off, or not JSON (a proxy's HTML page).
-  const unreadable = {
-    'broken off': (status: number) =>
-      new Response(
-        new ReadableStream({
-          start(controller) {
-            controller.error(new TypeError('network error'))
-          },
-        }),
-        { status },
-      ),
-    'not JSON': (status: number) => new Response('<html>Gateway</html>', { status }),
-  }
-
-  it.each(
-    Object.entries(unreadable).flatMap(([kind, make]) => [
-      [kind, 200, make],
-      [kind, 202, make],
-    ]),
-  )(
-    'an unreadable prepare body (%s, %i) is a visible server error',
-    async (_kind, status, make) => {
-      const fetchMock = vi.fn().mockResolvedValueOnce(make(status))
-      vi.stubGlobal('fetch', fetchMock)
-      const updates: Array<[ExportState, string | undefined]> = []
-
-      await expect(
-        ensureExportReady('/export', {
-          onState: (state, message) => updates.push([state, message]),
-        }),
-      ).rejects.toThrow(SERVER_ERROR_MESSAGE)
-      expect(updates).toEqual([
-        ['preparing', undefined],
-        ['error', SERVER_ERROR_MESSAGE],
-      ])
-      expect(fetchMock).toHaveBeenCalledTimes(1)
-    },
-  )
-
-  // Issue #632 changes words only: an unreadable status reply is still treated as "not ready yet".
-  it.each(Object.entries(unreadable))(
-    'an unreadable status body (%s) keeps polling, and the next ready reply succeeds',
-    async (_kind, make) => {
-      const fetchMock = vi
-        .fn()
-        .mockResolvedValueOnce(
-          json({ state: 'preparing', statusUrl: '/status', retryAfterMs: 0 }, 202),
-        )
-        .mockResolvedValueOnce(make(200))
-        .mockResolvedValueOnce(json({ state: 'ready' }))
-      vi.stubGlobal('fetch', fetchMock)
-      const states: ExportState[] = []
-
-      await ensureExportReady('/export', { onState: (state) => states.push(state) })
-      expect(states).toEqual(['preparing'])
-      expect(fetchMock).toHaveBeenCalledTimes(3)
-    },
-  )
-
-  it.each([
-    [409, 'Export expired — please retry.', 'Export expired — please retry.'],
-    [404, 'Export job not found.', 'Export job not found.'],
-    [502, 'Export failed — please try again.', SERVER_ERROR_MESSAGE],
-  ])('a %i export-job error reply says "%s" as "%s"', async (status, message, expected) => {
-    vi.stubGlobal(
-      'fetch',
-      vi
-        .fn()
-        .mockResolvedValueOnce(
-          json({ state: 'preparing', statusUrl: '/status', retryAfterMs: 0 }, 202),
-        )
-        .mockResolvedValueOnce(json({ state: 'error', message }, status)),
-    )
-    const updates: Array<[ExportState, string | undefined]> = []
-    await expect(
-      ensureExportReady('/export', {
-        onState: (state, msg) => updates.push([state, msg]),
-      }),
-    ).rejects.toThrow(expected)
-    expect(updates.at(-1)).toEqual(['error', expected])
-  })
-
-  it('an unreadable failed status reply is a server error', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi
-        .fn()
-        .mockResolvedValueOnce(
-          json({ state: 'preparing', statusUrl: '/status', retryAfterMs: 0 }, 202),
-        )
-        .mockResolvedValueOnce(unreadable['not JSON'](502)),
-    )
-    await expect(ensureExportReady('/export')).rejects.toThrow(SERVER_ERROR_MESSAGE)
+    ).rejects.toThrow('Your session has expired.')
+    expect(updates.at(-1)).toEqual(['error', 'Your session has expired.'])
   })
 
   it('moves a ZIP download to a visible error when the final GET loses the network', async () => {
@@ -205,64 +107,11 @@ describe('export client handshake', () => {
       downloadExport('/export', {
         onState: (state, message) => updates.push([state, message]),
       }),
-    ).rejects.toThrow("Can't reach the server")
+    ).rejects.toThrow('Could not reach the export service')
     expect(updates.map(([state]) => state)).toEqual(['preparing', 'downloading', 'error'])
-    expect(updates.at(-1)?.[1]).toContain('Check your connection')
+    expect(updates.at(-1)?.[1]).toContain('check your connection')
   })
-
-  // ShareMenu re-enables Download all and shows the alert from `onState` alone.
-  it.each([
-    ['downloadExport', () => downloadExport('/export', { onState: record })],
-    [
-      'downloadPreparedDocument',
-      () => downloadPreparedDocument('/export', '/doc', { onState: record }),
-    ],
-  ])(
-    '%s rejects with the server sentence when the file body breaks off mid-transfer',
-    async (_name, run) => {
-      updates.length = 0
-      const brokenOff = new Response(
-        new ReadableStream({
-          start(controller) {
-            controller.error(new TypeError('network error'))
-          },
-        }),
-        { status: 200 },
-      )
-      vi.stubGlobal(
-        'fetch',
-        vi
-          .fn()
-          .mockResolvedValueOnce(json({ state: 'ready' }))
-          .mockResolvedValueOnce(brokenOff),
-      )
-
-      await expect(run()).rejects.toThrow(SERVER_ERROR_MESSAGE)
-      // Text only (#632): the buttons' state after a broken-off transfer is unchanged.
-      expect(updates.map(([state]) => state)).toEqual(['preparing', 'downloading'])
-    },
-  )
-
-  // A body that never finishes: rejecting must not wait for it.
-  const stalled = (status: number) => new Response(new ReadableStream({ start() {} }), { status })
-
-  it.each([
-    [401, SESSION_ENDED_MESSAGE],
-    [403, NO_PERMISSION_MESSAGE],
-    [404, "Couldn't download the JSON file. Please try again."],
-    [500, SERVER_ERROR_MESSAGE],
-    [503, SERVER_ERROR_MESSAGE],
-  ])(
-    'Download as JSON rejects on a %i as soon as the headers arrive, saying "%s"',
-    async (status, expected) => {
-      vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(stalled(status)))
-      await expect(downloadVersionJson(7, 'plan.json')).rejects.toThrow(expected)
-    },
-  )
 })
-
-const updates: Array<[ExportState, string | undefined]> = []
-const record = (state: ExportState, message?: string) => updates.push([state, message])
 
 /**
  * The two "open a PDF in a new tab" twins. These exist because the divergence between them has

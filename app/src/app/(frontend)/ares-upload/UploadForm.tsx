@@ -20,7 +20,7 @@ import {
 import type { UploadChoices, UploadReport, UploadRow } from '@/ingest/aresUpload/types'
 import type { TaxonomyKey } from '@/ingest/taxonomy'
 import { includesReplacement, selectedRows } from '@/ingest/aresUpload/selection'
-import { caughtErrorMessage, failureMessage, readBody, wireErrorMessage } from '@/lib/wireError'
+import { caughtErrorMessage, failureMessage, readBody, responseErrorMessage } from '@/lib/wireError'
 import { droppedFolder, FOLDER_READ_FAILED, TooManyFilesError } from './droppedFolder'
 
 const initialChoices: UploadChoices = { destinations: {}, replaceAll: false, replace: [] }
@@ -38,7 +38,9 @@ function zipAction(action: string, id?: string) {
 
 async function requireZipResponse(response: Response) {
   if (response.ok) return
-  throw new Error(await wireErrorMessage(response, "Couldn't send the ZIP file. Please try again."))
+  throw new Error(
+    await responseErrorMessage(response, "Couldn't send the ZIP file. Please try again."),
+  )
 }
 
 const labels: Record<UploadRow['status'], string> = {

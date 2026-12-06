@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest'
 import {
   caughtErrorMessage,
   DOCUMENT_LOCKED_MESSAGE,
+  documentLockedMessage,
   failureMessage,
   NETWORK_ERROR_MESSAGE,
   NO_PERMISSION_MESSAGE,
@@ -16,6 +17,7 @@ import {
   SESSION_ENDED_MESSAGE,
   statusMessage,
   TOO_LARGE_MESSAGE,
+  responseErrorMessage,
   wireErrorMessage,
   WRONG_PASSWORD_MESSAGE,
 } from '@/lib/wireError'
@@ -46,7 +48,7 @@ function expectPlain(message: string) {
   expect(message).toMatch(/[.!?]$/)
 }
 
-describe('wireErrorMessage: a failed Response', () => {
+describe('responseErrorMessage: a failed Response', () => {
   it.each([
     [401, SESSION_ENDED_MESSAGE],
     [403, NO_PERMISSION_MESSAGE],
@@ -57,7 +59,7 @@ describe('wireErrorMessage: a failed Response', () => {
     [503, SERVER_ERROR_MESSAGE],
     [504, SERVER_ERROR_MESSAGE],
   ])('%i with no server message → its plain sentence', async (status, expected) => {
-    const message = await wireErrorMessage(payloadError(status), FALLBACK)
+    const message = await responseErrorMessage(payloadError(status), FALLBACK)
     expect(message).toBe(expected)
     expectPlain(message)
   })
@@ -68,7 +70,7 @@ describe('wireErrorMessage: a failed Response', () => {
     [500, 'Something went wrong.', SERVER_ERROR_MESSAGE],
     [500, 'An unknown error has occurred.', SERVER_ERROR_MESSAGE],
   ])('%i with Payload’s stock text "%s" → the plain sentence', async (status, stock, expected) => {
-    expect(await wireErrorMessage(payloadError(status, stock), FALLBACK)).toBe(expected)
+    expect(await responseErrorMessage(payloadError(status, stock), FALLBACK)).toBe(expected)
   })
 
   // Every 401 a signed-out request can get, stock or custom: the session ended, so say so.
@@ -79,16 +81,16 @@ describe('wireErrorMessage: a failed Response', () => {
     'Sign in to download this file.',
     'Sign in to upload presentations.',
   ])('401 "%s" → your session has ended', async (own) => {
-    expect(await wireErrorMessage(payloadError(401, own), FALLBACK)).toBe(SESSION_ENDED_MESSAGE)
+    expect(await responseErrorMessage(payloadError(401, own), FALLBACK)).toBe(SESSION_ENDED_MESSAGE)
   })
 
   it('401 from a custom endpoint’s `error` field → your session has ended', async () => {
     const res = Response.json({ error: 'You must be signed in.' }, { status: 401 })
-    expect(await wireErrorMessage(res, FALLBACK)).toBe(SESSION_ENDED_MESSAGE)
+    expect(await responseErrorMessage(res, FALLBACK)).toBe(SESSION_ENDED_MESSAGE)
   })
 
   it('401 for a wrong password at a password confirmation keeps that guidance', async () => {
-    expect(await wireErrorMessage(payloadError(401, WRONG_PASSWORD_MESSAGE), FALLBACK)).toBe(
+    expect(await responseErrorMessage(payloadError(401, WRONG_PASSWORD_MESSAGE), FALLBACK)).toBe(
       'That password is not correct.',
     )
   })
@@ -105,7 +107,7 @@ describe('wireErrorMessage: a failed Response', () => {
     [503, 'Service Unavailable', SERVER_ERROR_MESSAGE],
     [504, 'Gateway Timeout', SERVER_ERROR_MESSAGE],
   ])('%i with the terse "%s" → the plain sentence', async (status, terse, expected) => {
-    const message = await wireErrorMessage(payloadError(status, terse), FALLBACK)
+    const message = await responseErrorMessage(payloadError(status, terse), FALLBACK)
     expect(message).toBe(expected)
     expectPlain(message)
   })
@@ -123,7 +125,7 @@ describe('wireErrorMessage: a failed Response', () => {
     [409, 'Someone else changed this account. Reload and try again.'],
     [429, 'You have sent too many messages today.'],
   ])('%i keeps the server’s own message', async (status, own) => {
-    expect(await wireErrorMessage(payloadError(status, own), FALLBACK)).toBe(own)
+    expect(await responseErrorMessage(payloadError(status, own), FALLBACK)).toBe(own)
   })
 
   it('reads a custom endpoint’s `error` string too', async () => {
@@ -131,7 +133,7 @@ describe('wireErrorMessage: a failed Response', () => {
       { error: 'Email is not configured on this installation.' },
       { status: 503 },
     )
-    expect(await wireErrorMessage(res, FALLBACK)).toBe(
+    expect(await responseErrorMessage(res, FALLBACK)).toBe(
       'Email is not configured on this installation.',
     )
   })
@@ -139,7 +141,7 @@ describe('wireErrorMessage: a failed Response', () => {
   it.each([413, 423])(
     '%i always says its own sentence, whatever the server sent',
     async (status) => {
-      const message = await wireErrorMessage(
+      const message = await responseErrorMessage(
         payloadError(status, 'locked by another user'),
         FALLBACK,
       )
@@ -151,7 +153,7 @@ describe('wireErrorMessage: a failed Response', () => {
   it.each([400, 404, 409, 422])(
     '%i with a readable body but no message → the caller’s fallback, no status',
     async (status) => {
-      const message = await wireErrorMessage(payloadError(status), FALLBACK)
+      const message = await responseErrorMessage(payloadError(status), FALLBACK)
       expect(message).toBe(FALLBACK)
       expectPlain(message)
     },
@@ -160,7 +162,7 @@ describe('wireErrorMessage: a failed Response', () => {
   it.each([400, 404, 500, 502])(
     '%i with an unreadable (HTML) body → server error',
     async (status) => {
-      const message = await wireErrorMessage(html(status), FALLBACK)
+      const message = await responseErrorMessage(html(status), FALLBACK)
       expect(message).toBe(SERVER_ERROR_MESSAGE)
       expectPlain(message)
     },
@@ -170,22 +172,78 @@ describe('wireErrorMessage: a failed Response', () => {
   it.each([
     [423, DOCUMENT_LOCKED_MESSAGE],
     [413, TOO_LARGE_MESSAGE],
-  ])('%i answers before reading a body that never finishes', async (status, expected) => {
-    const stalled = new Response(new ReadableStream({ start() {} }), { status })
-    expect(await wireErrorMessage(stalled, FALLBACK)).toBe(expected)
-    expect(stalled.bodyUsed).toBe(false)
+  ])('%i is its fixed sentence whatever the body says', async (status, expected) => {
+    const res = payloadError(status, 'Document locked by another user')
+    expect(await responseErrorMessage(res, FALLBACK)).toBe(expected)
   })
 
   it('a proxy’s 413 HTML page still names the file size', async () => {
-    expect(await wireErrorMessage(html(413), FALLBACK)).toBe(TOO_LARGE_MESSAGE)
+    expect(await responseErrorMessage(html(413), FALLBACK)).toBe(TOO_LARGE_MESSAGE)
   })
 
   it('never appends a status to the fallback (the old "Update failed (500)")', async () => {
     for (const status of [400, 401, 403, 404, 409, 413, 422, 423, 429, 500, 502, 503]) {
       for (const res of [payloadError(status), html(status)]) {
-        expectPlain(await wireErrorMessage(res, FALLBACK))
+        expectPlain(await responseErrorMessage(res, FALLBACK))
       }
     }
+  })
+})
+
+describe('responseErrorMessage settles when the body does, as every caller did before #632', () => {
+  it.each([413, 423, 401, 500])('a %i waits for its body to be read', async (status) => {
+    let finish!: () => void
+    const res = new Response(
+      new ReadableStream({
+        start(controller) {
+          finish = () => controller.close()
+        },
+      }),
+      { status },
+    )
+    let settled = false
+    const pending = responseErrorMessage(res, FALLBACK).then((message) => {
+      settled = true
+      return message
+    })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(settled).toBe(false)
+    finish()
+    expectPlain(await pending)
+  })
+
+  it('documentLockedMessage names a lock from the headers alone', () => {
+    expect(documentLockedMessage(new Response(null, { status: 423 }))).toBe(DOCUMENT_LOCKED_MESSAGE)
+    expect(documentLockedMessage(new Response(null, { status: 409 }))).toBeNull()
+  })
+})
+
+describe('Payload’s own diagnostics are not reasons', () => {
+  it.each([
+    ['errors[0]', { errors: [{ message: 'There was an error initializing Payload' }] }],
+    ['a top-level message', { message: 'There was an error initializing Payload.' }],
+    ['formatErrors’ unknown', { errors: [{ message: 'An unknown error occurred.' }] }],
+  ])('a 500 carrying it in %s → the server sentence', async (_where, body) => {
+    const message = await responseErrorMessage(Response.json(body, { status: 500 }), FALLBACK)
+    expect(message).toBe(SERVER_ERROR_MESSAGE)
+  })
+
+  it('a 403 "You are not allowed to access this page." → the permission sentence', async () => {
+    const res = payloadError(403, 'You are not allowed to access this page.')
+    expect(await responseErrorMessage(res, FALLBACK)).toBe(NO_PERMISSION_MESSAGE)
+  })
+})
+
+// The Discussion screens keep their messages: #632 leaves them out of scope.
+describe('wireErrorMessage: the original helper, unchanged for Discussions', () => {
+  it('keeps the server’s message, even Payload’s stock text', async () => {
+    expect(
+      await wireErrorMessage(payloadError(500, 'Something went wrong.'), 'Could not post'),
+    ).toBe('Something went wrong.')
+  })
+
+  it('falls back with the status when there is no message', async () => {
+    expect(await wireErrorMessage(html(502), 'Could not post')).toBe('Could not post (502)')
   })
 })
 

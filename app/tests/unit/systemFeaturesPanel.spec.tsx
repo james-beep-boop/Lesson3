@@ -171,6 +171,24 @@ describe('System Features Save', () => {
       () => Response.json({ errors: [{ message: 'The database is busy.' }] }, { status: 503 }),
       'The database is busy. Reload the settings before saving again.',
     ],
+    [
+      '503 whose reason asks to try again',
+      () =>
+        Response.json(
+          { errors: [{ message: 'Sign-in is busy — please try again shortly.' }] },
+          { status: 503 },
+        ),
+      'Sign-in is busy. Reload the settings before saving again.',
+    ],
+    [
+      '502 whose reason is followed by "Try again in a moment."',
+      () =>
+        Response.json(
+          { errors: [{ message: 'Downloads are busy. Try again in a moment.' }] },
+          { status: 502 },
+        ),
+      'Downloads are busy. Reload the settings before saving again.',
+    ],
   ])('after a %s the alert says to reload', async (_case, reply, expected) => {
     vi.stubGlobal(
       'fetch',

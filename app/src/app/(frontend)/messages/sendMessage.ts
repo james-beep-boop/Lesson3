@@ -1,4 +1,4 @@
-import { wireErrorMessage } from '@/lib/wireError'
+import { responseErrorMessage } from '@/lib/wireError'
 
 /**
  * The one place the compose and reply flows share: POST a message via Payload's default REST
@@ -36,5 +36,5 @@ export async function sendMessage(input: {
           }),
     }),
   })
-  if (!res.ok) throw new Error(await wireErrorMessage(res, SEND_FAILED))
+  if (!res.ok) throw new Error(await responseErrorMessage(res, SEND_FAILED))
 }

@@ -183,10 +183,7 @@ describe('moderation controls', () => {
     fireEvent.click(confirmButton('Pin'))
     await waitFor(() => expect(confirmButton('Reload')).toBeTruthy())
     expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Pin' })).toBeNull()
-    // Payload's stock "Something went wrong." becomes the plain sentence (issue #632).
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Something went wrong on our side. Please try again.',
-    )
+    expect(screen.getByRole('alert').textContent).toContain('Something went wrong.')
     // A 500 can follow a committed write: after closing, nothing may be retried without a reload.
     fireEvent.click(confirmButton('Cancel'))
     expect(screen.queryByRole('dialog')).toBeNull()

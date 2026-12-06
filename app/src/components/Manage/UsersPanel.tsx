@@ -21,7 +21,7 @@ import {
   type UserSearchStatus,
   type UserSearchType,
 } from '../../lib/userSearchContract'
-import { caughtErrorMessage, readBody, wireErrorMessage } from '../../lib/wireError'
+import { caughtErrorMessage, readBody, responseErrorMessage } from '../../lib/wireError'
 import { usePanelJump, usePanelOpen } from './Accordion'
 import { subjectGradeAnchor } from './panelState'
 import { PersonIdentity } from './PersonIdentity'
@@ -114,7 +114,7 @@ function UserRow({
     })
     if (!response.ok)
       throw new Error(
-        await wireErrorMessage(response, "Couldn't save that change. Please try again."),
+        await responseErrorMessage(response, "Couldn't save that change. Please try again."),
       )
     toast.success(success)
     await onChanged()
@@ -133,7 +133,7 @@ function UserRow({
     })
     if (!response.ok)
       throw new Error(
-        await wireErrorMessage(response, "Couldn't change that account. Please try again."),
+        await responseErrorMessage(response, "Couldn't change that account. Please try again."),
       )
     return (await readBody(response.json())) as Record<string, unknown>
   }
@@ -217,7 +217,7 @@ function UserRow({
       })
       if (!response.ok)
         throw new Error(
-          await wireErrorMessage(response, "Couldn't delete that account. Please try again."),
+          await responseErrorMessage(response, "Couldn't delete that account. Please try again."),
         )
       toast.success(`Deleted ${personLabel(user)}.`)
       await onChanged()
@@ -474,7 +474,7 @@ export function UsersPanel({
         credentials: 'include',
         signal: controller.signal,
       })
-      if (!response.ok) throw new Error(await wireErrorMessage(response, LOAD_USERS_FAILED))
+      if (!response.ok) throw new Error(await responseErrorMessage(response, LOAD_USERS_FAILED))
       const body = (await readBody(response.json())) as UserSearchResponse
       const lastPage = pageWithinRange(body)
       if (lastPage !== null) {

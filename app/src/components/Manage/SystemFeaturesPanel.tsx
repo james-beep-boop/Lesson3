@@ -8,7 +8,7 @@ import { Button, useConfig } from '@payloadcms/ui'
 import { ADVANCED_ACTIONS, type AdvancedAction } from '../../lib/advancedTools'
 import { MAX_SCHOOL_NAME_LENGTH } from '../../lib/schoolName'
 import { apiBaseFrom } from '../../lib/apiBase'
-import { wireErrorMessage } from '../../lib/wireError'
+import { responseErrorMessage } from '../../lib/wireError'
 import Modal from '../Modal'
 import { SAVEABLE_FLAGS, type SaveableFlag } from '../../lib/systemFlagNames'
 import {
@@ -54,6 +54,15 @@ const describe = (changes: SettingsChanges) =>
   )
 
 /** School name and the saveable switches share the password-confirmed Save. */
+/**
+ * A failure's reason without its retry instruction ("Please try again.", "— please try again
+ * shortly."): after a 409 or a server fault Save stays disabled, so reloading is the only next step.
+ */
+const withoutRetry = (message: string): string =>
+  message
+    .replace(/(?:^|[.!?]\s+|\s*[—–-]\s*)(?:please\s+)?try again\b[^.!?]*[.!?]?\s*$/i, '')
+    .replace(/[\s.!?,;:—–-]+$/, '') || 'The settings were not saved'
+
 export function SystemFeaturesPanel({ initial }: { initial: FeaturesSnapshot }) {
   const { config } = useConfig()
   const router = useRouter()
@@ -102,7 +111,7 @@ export function SystemFeaturesPanel({ initial }: { initial: FeaturesSnapshot }) 
             : response.status === 429
               ? 'Too many attempts. Wait before trying again.'
               : "Couldn't save the settings. Please try again."
-        const message = await wireErrorMessage(response, fallback)
+        const message = await responseErrorMessage(response, fallback)
         if (response.status === 409 || response.status >= 500) {
           setNeedsReload(true)
           // Save is now disabled until a reload, so the message must say to reload, whatever the
@@ -112,7 +121,7 @@ export function SystemFeaturesPanel({ initial }: { initial: FeaturesSnapshot }) 
               ? message
               : response.status === 409
                 ? fallback
-                : `${message.replace(/\s*Please try again\.$/, '')} Reload the settings before saving again.`,
+                : `${withoutRetry(message)}. Reload the settings before saving again.`,
           )
         } else setError(message)
         return

@@ -32,7 +32,6 @@ import { secondaryDeliverables } from '@/generator/deliverables'
 import type { DeliverableTag } from '@/generator/exportArtifacts'
 import EmailModal, { type EmailFormat } from './EmailModal'
 import { showsAction, type InterfaceMode } from '@/lib/advancedTools'
-import { caughtErrorMessage } from '@/lib/wireError'
 
 export default function ShareMenu({
   planId,
@@ -161,7 +160,7 @@ export default function ShareMenu({
     downloadVersionJson(versionId, filename)
       .then(() => setOpen(false))
       .catch((e: unknown) => {
-        setError(caughtErrorMessage(e, "Couldn't download the JSON file. Please try again."))
+        setError(e instanceof Error ? e.message : 'Could not download JSON.')
       })
       .finally(() => setJsonBusy(false))
   }

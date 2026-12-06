@@ -26,7 +26,7 @@ import { assignmentAction } from '../../lib/assignmentRoles'
 import { grantRoleLabel } from '../../lib/userSearchContract'
 import { matchesTokenAnd, tokenise } from '../../lib/substrand'
 import { personLabel, type WidgetUser } from '../../lib/widgetUser'
-import { caughtErrorMessage, wireErrorMessage } from '../../lib/wireError'
+import { caughtErrorMessage, responseErrorMessage } from '../../lib/wireError'
 import type { RolesAccess, RolesAccessGroup } from '../../lib/editorGroups'
 import { useJumpTarget } from './Accordion'
 import { subjectGradeAnchor } from './panelState'
@@ -136,7 +136,7 @@ export function RolesAccessPanel({
         // every control in the panel disabled and no way out but a reload.
         signal: AbortSignal.timeout(15_000),
       })
-      if (!res.ok) throw new Error(await wireErrorMessage(res, UPDATE_FAILED))
+      if (!res.ok) throw new Error(await responseErrorMessage(res, UPDATE_FAILED))
       toast.success(okMsg)
       router.refresh()
     } catch (e) {

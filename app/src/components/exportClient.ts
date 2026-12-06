@@ -7,15 +7,6 @@
  * Reports progress so the UI can show "Preparing…". Same-origin fetch carries the auth cookie, so
  * both requests still see `req.user`.
  */
-import {
-  failureMessage,
-  NETWORK_ERROR_MESSAGE,
-  readBody,
-  SERVER_ERROR_MESSAGE,
-  statusMessage,
-  wireErrorMessage,
-} from '../lib/wireError'
-
 export type ExportState = 'idle' | 'preparing' | 'downloading' | 'error'
 
 interface DownloadOpts {
@@ -46,11 +37,15 @@ function saveBlob(blob: Blob, filename: string): void {
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 const BACKLOG_MESSAGE = 'The site is still preparing documents for new lessons.'
-const EXPORT_FAILED = 'Export failed — please try again.'
 
-/** Reads a clone, so a caller can still read the body after asking for its message. */
-const messageFrom = (res: Response, fallback: string): Promise<string> =>
-  wireErrorMessage(res.clone(), fallback)
+async function messageFrom(res: Response, fallback: string): Promise<string> {
+  try {
+    const body = (await res.clone().json()) as { errors?: { message?: string }[]; message?: string }
+    return body.errors?.[0]?.message ?? body.message ?? fallback
+  } catch {
+    return fallback
+  }
+}
 
 /** Turn transport failures into the same visible error state as HTTP/job failures. */
 async function fetchExport(
@@ -61,26 +56,9 @@ async function fetchExport(
   try {
     return await fetch(input, init)
   } catch {
-    const msg = NETWORK_ERROR_MESSAGE
+    const msg = 'Could not reach the export service — check your connection and try again.'
     onState('error', msg)
     throw new Error(msg)
-  }
-}
-
-/**
- * The body of a successful prepare reply. An unreadable one was already a failure reported through
- * `onState` (no status URL); this names it as a server fault. (A file body that breaks off goes
- * through `readBody` instead and only rejects, leaving the buttons' state as it was.)
- */
-async function readOrFail<T>(
-  read: Promise<T>,
-  onState: NonNullable<DownloadOpts['onState']>,
-): Promise<T> {
-  try {
-    return await read
-  } catch {
-    onState('error', SERVER_ERROR_MESSAGE)
-    throw new Error(SERVER_ERROR_MESSAGE)
   }
 }
 
@@ -106,12 +84,12 @@ export async function ensureExportReady(exportUrl: string, opts: DownloadOpts = 
     throw new Error(msg)
   }
   if (prep.status !== 200 && prep.status !== 202) {
-    const msg = await messageFrom(prep, EXPORT_FAILED)
+    const msg = await messageFrom(prep, `Export failed (${prep.status}).`)
     onState('error', msg)
     throw new Error(msg)
   }
 
-  const prepBody = (await readOrFail(prep.json(), onState)) as {
+  const prepBody = (await prep.json().catch(() => ({}))) as {
     state?: string
     statusUrl?: string
     retryAfterMs?: number
@@ -124,7 +102,7 @@ export async function ensureExportReady(exportUrl: string, opts: DownloadOpts = 
   const cadence = prepBody.retryAfterMs ?? 1500
   const statusUrl = prepBody.statusUrl
   if (!statusUrl) {
-    const msg = EXPORT_FAILED
+    const msg = 'Export failed — please try again.'
     onState('error', msg)
     throw new Error(msg)
   }
@@ -133,25 +111,27 @@ export async function ensureExportReady(exportUrl: string, opts: DownloadOpts = 
   for (let i = 0; i < maxPolls; i++) {
     await sleep(cadence)
     const poll = await fetchExport(statusUrl, { credentials: 'same-origin' }, onState)
-    // An unreadable body is `undefined`. On a failed reply `failureMessage` names it as a server
-    // fault; on a successful one the loop keeps polling, as it always has.
-    const body = (await poll.json().catch(() => undefined)) as
-      | { errors?: { message?: string }[]; state?: string; message?: string; backlog?: boolean }
-      | undefined
+    const body = (await poll.json().catch(() => ({}))) as {
+      errors?: { message?: string }[]
+      state?: string
+      message?: string
+      backlog?: boolean
+    }
+    if (body.state === 'error') {
+      const msg = body.message ?? 'Export failed — please try again.'
+      onState('error', msg)
+      throw new Error(msg)
+    }
     if (!poll.ok) {
-      // Includes the job's own `state: 'error'` replies (404, 409, 502): a specific reason such as
-      // "Export expired — please retry." is kept, the stock 502 text becomes the server sentence.
-      const msg = failureMessage(poll.status, body, EXPORT_FAILED)
+      const msg =
+        body.errors?.[0]?.message ??
+        body.message ??
+        `Could not check export status (${poll.status}).`
       onState('error', msg)
       throw new Error(msg)
     }
-    if (body?.state === 'error') {
-      const msg = body.message ?? EXPORT_FAILED
-      onState('error', msg)
-      throw new Error(msg)
-    }
-    if (body?.state === 'ready') return
-    const waitingForPrewarm = body?.backlog === true
+    if (body.state === 'ready') return
+    const waitingForPrewarm = body.backlog === true
     if (waitingForPrewarm !== backlog) {
       backlog = waitingForPrewarm
       onState('preparing', backlog ? BACKLOG_MESSAGE : undefined)
@@ -290,8 +270,8 @@ export async function openGeneratedPdfInNewTab(url: string, body: FormData): Pro
   try {
     const res = await fetch(url, { method: 'POST', body, credentials: 'same-origin' })
     if (!res.ok)
-      throw new Error(await messageFrom(res, "Couldn't prepare the PDF. Please try again."))
-    const blobUrl = URL.createObjectURL(await readBody(res.blob()))
+      throw new Error(await messageFrom(res, `Could not prepare the PDF (${res.status}).`))
+    const blobUrl = URL.createObjectURL(await res.blob())
     try {
       deliverToTab(tab, blobUrl)
     } catch (e) {
@@ -342,7 +322,7 @@ export async function downloadPreparedDocument(
     onState('error', msg)
     throw new Error(msg)
   }
-  saveBlob(await readBody(dl.blob()), filenameFrom(dl, 'lesson-plan.docx'))
+  saveBlob(await dl.blob(), filenameFrom(dl, 'lesson-plan.docx'))
   onState('idle')
 }
 
@@ -358,11 +338,8 @@ export async function downloadVersionJson(
   const res = await fetch(`/api/lesson-bundle-versions/${versionId}/ares-export`, {
     credentials: 'same-origin',
   })
-  if (!res.ok)
-    // From the status alone: the button frees itself as soon as the headers arrive, not when a stalled
-    // body finishes.
-    throw new Error(statusMessage(res.status, "Couldn't download the JSON file. Please try again."))
-  saveBlob(await readBody(res.blob()), filenameFrom(res, fallbackFilename))
+  if (!res.ok) throw new Error(`Could not download JSON (${res.status}).`)
+  saveBlob(await res.blob(), filenameFrom(res, fallbackFilename))
 }
 
 /**
@@ -381,6 +358,6 @@ export async function downloadExport(exportUrl: string, opts: DownloadOpts = {})
     onState('error', msg)
     throw new Error(msg)
   }
-  saveBlob(await readBody(dl.blob()), filenameFrom(dl, 'export.zip'))
+  saveBlob(await dl.blob(), filenameFrom(dl, 'export.zip'))
   onState('idle')
 }

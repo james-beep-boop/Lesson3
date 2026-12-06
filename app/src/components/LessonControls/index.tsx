@@ -50,8 +50,8 @@ import type { DeliverableTag } from '../../generator/exportArtifacts'
 import type { SystemFlags } from '../../lib/systemFlags'
 import {
   caughtErrorMessage,
+  documentLockedMessage,
   failureMessage,
-  fixedStatusMessage,
   readBody,
 } from '../../lib/wireError'
 import type { User } from '../../payload-types'
@@ -103,9 +103,6 @@ const NEVER_CHANGES = () => () => {}
  *  reason of a 400 validation error rather than only the first. Shared by the Save (save-as-new) and
  *  Delete flows so their `!res.ok` branches stay in step. */
 async function errorMessage(res: Response, fallback: string): Promise<string> {
-  // A lock (423) is named on the headers alone, before a body that may stall on a weak connection.
-  const fixed = fixedStatusMessage(res.status)
-  if (fixed) return fixed
   const body: unknown = await res.json().catch(() => undefined)
   const message = failureMessage(res.status, body, fallback)
   return res.status === 400 ? requestErrorMessage(body, message) : message
@@ -976,7 +973,8 @@ export default function LessonControls({
         method: 'DELETE',
         credentials: 'same-origin',
       })
-      if (!res.ok) throw new Error(await errorMessage(res, DELETE_FAILED))
+      if (!res.ok)
+        throw new Error(documentLockedMessage(res) ?? (await errorMessage(res, DELETE_FAILED)))
       // Cross-root-layout navigation (admin → frontend), so Next gives the shared Back Link a full
       // page load automatically.
       window.location.assign(isDeck ? backHref : planId != null ? `/lessons/${planId}` : '/')

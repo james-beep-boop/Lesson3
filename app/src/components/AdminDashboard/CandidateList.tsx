@@ -21,7 +21,11 @@ import { Button, toast, useConfig } from '@payloadcms/ui'
 
 import { apiBaseFrom } from '../../lib/apiBase'
 import { matchesTokenAnd, tokenise } from '../../lib/substrand'
-import { caughtErrorMessage, wireErrorMessage } from '../../lib/wireError'
+import {
+  caughtErrorMessage,
+  documentLockedMessage,
+  responseErrorMessage,
+} from '../../lib/wireError'
 import CompareToOfficialLink from '../CompareToOfficialLink'
 import { planSeries, type VersionSeries } from '../../lib/versionSeries'
 import { withUnsavedWarning } from '../EditRecovery/unsavedWarning'
@@ -110,7 +114,10 @@ export function CandidateList({
         method: 'DELETE',
         credentials: 'include',
       })
-      if (!res.ok) throw new Error(await wireErrorMessage(res, DELETE_FAILED))
+      if (!res.ok)
+        throw new Error(
+          documentLockedMessage(res) ?? (await responseErrorMessage(res, DELETE_FAILED)),
+        )
       toast.success(`Deleted “${row.label}” v${row.semver}.`)
       router.refresh()
     } catch (e) {

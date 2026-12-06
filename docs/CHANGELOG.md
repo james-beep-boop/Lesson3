@@ -21,8 +21,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
   such as "Not allowed", which give way to the permission sentence. When Manage → System features
   needs a reload before saving, its message always says so. A reply that arrives but stalls until a
   Manage action times out now says something went wrong rather than that the server could not be
-  reached. A dropped folder that can't be read says to check that it is still connected. Sign-in and
-  password-reset messages have not changed.
+  reached. A dropped folder that can't be read says to check that it is still connected. The
+  favourite star says to check the connection when offline, rather than always suggesting signing in
+  again. Sign-in and password-reset messages, Download all and Download as JSON, and the Discussion
+  screens have not changed.
 
 - **Friendly "not found", "something went wrong" and loading pages.** A wrong link, an unknown address,
   a deleted lesson plan or a missing discussion now shows "We can't find that page." inside the normal

@@ -15,7 +15,7 @@ import { useRouter } from 'next/navigation'
 
 import { withUnsavedWarning } from '@/components/EditRecovery/unsavedWarning'
 import Modal from '@/components/Modal'
-import { caughtErrorMessage, wireErrorMessage } from '@/lib/wireError'
+import { caughtErrorMessage, responseErrorMessage } from '@/lib/wireError'
 import {
   editingAvailableAtWidth,
   EDITING_WIDER_SCREEN_BODY,
@@ -88,7 +88,7 @@ export default function EditActions({
         `/api/lesson-bundle-versions/${versionId}/make-official?deletePrevious=${deletePrevious}${expected}`,
         { method: 'POST', credentials: 'same-origin' },
       )
-      if (!res.ok) throw new Error(await wireErrorMessage(res, MARK_OFFICIAL_FAILED))
+      if (!res.ok) throw new Error(await responseErrorMessage(res, MARK_OFFICIAL_FAILED))
       router.refresh()
       setBusy(null)
     } catch (e) {

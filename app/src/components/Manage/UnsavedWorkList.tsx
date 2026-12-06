@@ -30,7 +30,7 @@ import { planSeries } from '../../lib/versionSeries'
 import { apiBaseFrom } from '../../lib/apiBase'
 import { CAPTURE_TTL_DAYS } from '../../lib/editRecovery/ttl'
 import type { UnsavedWorkRow } from '../../lib/editRecovery/unsavedWork'
-import { caughtErrorMessage, wireErrorMessage } from '../../lib/wireError'
+import { caughtErrorMessage, responseErrorMessage } from '../../lib/wireError'
 
 /** A server row with its dates pre-formatted (so hydration cannot disagree) and its label resolved. */
 export type UnsavedWorkItem = Omit<UnsavedWorkRow, 'capturedAt' | 'subjectGradeId'> & {
@@ -71,7 +71,7 @@ export function UnsavedWorkList({ rows }: { rows: UnsavedWorkItem[] }) {
           expectedRevision: row.token.revision,
         }),
       })
-      if (!res.ok) throw new Error(await wireErrorMessage(res, DISCARD_FAILED))
+      if (!res.ok) throw new Error(await responseErrorMessage(res, DISCARD_FAILED))
       toast.success(`Discarded your draft of “${row.label}”.`)
       router.refresh()
     } catch (e) {
