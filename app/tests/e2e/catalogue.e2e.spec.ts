@@ -168,6 +168,94 @@ test.describe('Catalogue (/)', () => {
     await expect(request).toBeVisible()
   })
 
+  // Issue 621: compact controls are one size at every width and orientation, and the Share menu is
+  // ~312px, inside both screen edges, aligned with its trigger, with each document's buttons in a
+  // right-aligned column beside its label. The editor's action row is longer, so it covers a wrapped
+  // bar too; the editor also gets the catalogue's compact versions chip.
+  test('compact controls stay 26px and the Share menu fits beside its trigger at every width', async ({
+    page,
+  }) => {
+    const sizes = [
+      { width: 320, height: 640 },
+      { width: 390, height: 844 },
+      { width: 844, height: 390 }, // phone landscape
+      { width: 1280, height: 800 },
+    ]
+    for (const role of ['teacher', 'editor'] as const) {
+      await page.context().clearCookies()
+      await loginAs(page, fx, role)
+      for (const size of sizes) {
+        const at = `${role} at ${size.width}×${size.height}`
+        await page.setViewportSize(size)
+
+        await page.goto(`${BASE}/`)
+        const compacts = rowFor(page).locator('.btn.btn--compact')
+        await expect(compacts.first()).toBeVisible()
+        if (role === 'editor')
+          await expect(rowFor(page).locator('.substrand-versions .btn')).toBeVisible()
+        for (const box of await compacts.evaluateAll((els) =>
+          els
+            .filter((el) => el.getClientRects().length > 0)
+            .map((el) => el.getBoundingClientRect().height),
+        )) {
+          expect(box, `catalogue compact control, ${at}`).toBeCloseTo(26, 0)
+        }
+
+        await page.goto(`${BASE}/lessons/${fx.plan.id}`)
+        const share = page.getByRole('button', { name: 'Share ▾' })
+        // The full-size trigger keeps its size: 38px, and the 44px touch target on a ≤640px screen.
+        const shareBox = (await share.boundingBox())!
+        expect(shareBox.height, `Share trigger, ${at}`).toBeCloseTo(size.width <= 640 ? 44 : 38, 0)
+        await share.click()
+        const menu = page.locator('.share-menu')
+        await expect(menu).toBeVisible()
+        const m = (await menu.boundingBox())!
+        expect(m.x, `menu left edge, ${at}`).toBeGreaterThanOrEqual(0)
+        expect(m.x + m.width, `menu right edge, ${at}`).toBeLessThanOrEqual(size.width)
+        expect(m.width, `menu width, ${at}`).toBeCloseTo(Math.min(312, size.width - 32), 0)
+        const rightward = (await menu.getAttribute('class'))!.includes('share-menu--rightward')
+        if (rightward) expect(m.x, `menu left-aligned to Share, ${at}`).toBeCloseTo(shareBox.x, 0)
+        else
+          expect(m.x + m.width, `menu right-aligned to Share, ${at}`).toBeCloseTo(
+            shareBox.x + shareBox.width,
+            0,
+          )
+
+        const rows = menu.locator('.doc-strip-item')
+        await expect(rows.filter({ hasText: 'Teacher Key' })).toHaveCount(1)
+        for (const row of await rows.all()) {
+          const [r, label, buttons] = await Promise.all([
+            row.boundingBox(),
+            row.locator('.doc-strip-label').boundingBox(),
+            row.locator('.doc-buttons').boundingBox(),
+          ])
+          const name = `${await row.locator('.doc-strip-label').innerText()}, ${at}`
+          expect(buttons!.x, `buttons beside the label: ${name}`).toBeGreaterThanOrEqual(
+            label!.x + label!.width - 1,
+          )
+          expect(buttons!.x + buttons!.width, `buttons right-aligned: ${name}`).toBeCloseTo(
+            r!.x + r!.width,
+            0,
+          )
+          for (const h of await row
+            .locator('.btn')
+            .evaluateAll((els) =>
+              els
+                .filter((el) => el.getClientRects().length > 0)
+                .map((el) => el.getBoundingClientRect().height),
+            )) {
+            expect(h, `Share compact button: ${name}`).toBeCloseTo(26, 0)
+          }
+        }
+        // Word downloads keep their phone-width rule.
+        await expect(menu.getByRole('button', { name: 'Word', exact: true }).first()).toBeVisible({
+          visible: size.width > 640,
+        })
+        await page.keyboard.press('Escape')
+      }
+    }
+  })
+
   test('phone header keeps the avatar at the right edge and Manage actions keep their row gap', async ({
     page,
   }) => {

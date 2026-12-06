@@ -10,6 +10,19 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- iPhone Safari keeps the intended text size when you turn the phone. Lesson headings, Discussions
+  titles and Manage text no longer grow in landscape. Pinch zoom still works.
+
+- Small buttons, such as the catalogue and Share **PDF**/**Word** buttons and the catalogue
+  versions button, are the same size on a computer and on a phone in either direction.
+
+- The lesson **Share** menu is wider. In **Download one document** each name is on the left and
+  its buttons are on the right, even when a name or a presentation notice wraps. The menu stays on
+  screen beside the **Share** button.
+
+- The answer document is now called **Teacher Key** everywhere. The Guide still says it has the
+  exemplar answers and is not for students. The documents and their filenames are unchanged.
+
 - **Upload ARES files** on Manage opens its form in place, not on another page. It sits above
   **System** for Site administrators and is the last row for subject-grade administrators. A file
   you have chosen, a check in progress and the import report stay as they are when you close the row

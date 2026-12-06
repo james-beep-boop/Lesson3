@@ -35,10 +35,8 @@ import Link from 'next/link'
  * decorative, `aria-label` carries the real announcement, and it pulled the control toward looking
  * like history navigation.
  *
- * ⚑ `btn--compact` IS SAFE AT PHONE WIDTH because `styles.css` restates `.btn.btn--compact` inside its
- * ≤640px block, lifting it back to the 44px touch target in BOTH dimensions. That restatement is
- * load-bearing (#179/#180) — compact is a desktop density, and without it this control would ship at
- * 26px on the phone it was shortened for.
+ * `btn--compact` is the same 26px at every width and orientation (owner decision 2026-12-05, issue
+ * 621). Before that, `styles.css` lifted compact controls to 44px on phones in portrait only.
  */
 export default function PageBackLink({
   href,

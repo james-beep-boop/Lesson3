@@ -54,11 +54,10 @@ library rows, and on a lesson page _Versions & details_ holds the versions list 
   plan has more than one version, it is called *Versions & details* and also holds the versions list
   and *Compare*. Anyone can inspect details, including in Standard mode.
   Missing provenance says *Not recorded*; a referenced record you cannot read says *Unavailable*.
-- **Student document and Teacher key:** the _Final explanation_ you download has blank answer space
-  and no answers, so it is the one to give to students. The _Teacher key — not for students_ has the
-  same questions with the exemplar answers: the Teacher key has the exemplar answers and is not for
-  students. It appears beside the Final explanation, wherever one exists, and travels with _Download
-  all_ and _Email all_.
+- **Student document and Teacher Key:** the _Final explanation_ you download has blank answer space
+  and no answers, so it is the one to give to students. The _Teacher Key_ has the same questions with
+  the exemplar answers and is not for students. It appears beside the Final explanation, wherever one
+  exists, and travels with _Download all_ and _Email all_.
 - **Open or download a document:** on the home page, each lesson row has a _PDF_ button (opens in a
   new tab) and a _Word_ button (downloads its `.docx` — on a phone, Word is available by email
   instead) for the lesson plan, with any Final

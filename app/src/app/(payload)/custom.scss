@@ -33,6 +33,13 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
+// ⚑ Its own @supports block, as in styles.css (issue 621): the production build drops the prefixed
+// form from the rule above, which left iOS WebKit at `auto`. This block survives the build.
+@supports (-webkit-text-size-adjust: 100%) {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+}
 
 // The product font, on every admin page (2026-07-31). `--app-ui-font` is the frontend's stack; until
 // now the admin only applied it to `.btn`, so body copy fell through to Payload's own stack and the
