@@ -8,12 +8,14 @@ const state = vi.hoisted(() => ({
   search: vi.fn(),
   loadThread: vi.fn(),
 }))
-vi.mock('../../src/lib/session', () => ({
-  requireUser: async () => ({
+vi.mock('../../src/lib/session', () => {
+  const session = async () => ({
     payload: {},
     user: { id: 4, roles: state.admin ? ['siteAdmin'] : [] },
-  }),
-}))
+  })
+  // The thread page uses the second: signed out, it is the not-found page (issue 631).
+  return { requireUser: session, requireUserOrNotFound: session }
+})
 vi.mock('../../src/lib/discussionPages', () => ({
   requireForum: async () => state.enabled,
   listPageParam: () => 1,

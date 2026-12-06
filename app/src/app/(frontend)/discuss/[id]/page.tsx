@@ -12,7 +12,7 @@ import PageHeader from '@/components/PageHeader'
 import { markRangeFor, postAnchor } from '@/lib/discussionPaging'
 import { loadThread, requireForum, type PostView } from '@/lib/discussionPages'
 import { relId } from '@/lib/relId'
-import { requireUser } from '@/lib/session'
+import { requireUserOrNotFound } from '@/lib/session'
 
 /**
  * One discussion: the opening post, then replies oldest to newest, 50 a page (§16.5, 4a).
@@ -28,7 +28,7 @@ export default async function ThreadPage({
   params: Promise<{ id: string }>
   searchParams: Promise<{ page?: string }>
 }) {
-  const { payload, user } = await requireUser()
+  const { payload, user } = await requireUserOrNotFound()
   const forumEnabled = await requireForum(payload, user)
   const moderator = isSiteAdmin(user)
   const topicId = relId((await params).id)

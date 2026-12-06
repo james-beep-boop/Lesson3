@@ -2,7 +2,7 @@ import React from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
-import { requireUser } from '@/lib/session'
+import { requireUserOrNotFound } from '@/lib/session'
 import { isEditorFor, isSubjectAdminFor, toId } from '@/access'
 import { findReadablePlan, findReadableVersion, findReadableVersions } from '@/lib/readBundle'
 import { distinctIds, relId } from '@/lib/relId'
@@ -53,7 +53,7 @@ export default async function LessonView({
 }) {
   const { id } = await params
   const sp = await searchParams
-  const { payload, user } = await requireUser()
+  const { payload, user } = await requireUserOrNotFound()
 
   // Access-gated plan read; not-visible → 404. Real DB/runtime errors propagate.
   const plan = await findReadablePlan(payload, { id, user })
