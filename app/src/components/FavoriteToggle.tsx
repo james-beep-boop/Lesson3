@@ -14,7 +14,7 @@
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
 
-import { caughtErrorMessage, readBody, statusMessage } from '../lib/wireError'
+import { caughtErrorMessage, statusMessage } from '../lib/wireError'
 
 const FAVORITE_FAILED = "Couldn't update your favorites. Please try again."
 
@@ -73,7 +73,7 @@ export default function FavoriteToggle({
           body: JSON.stringify({ version: versionId }),
         })
         if (!res.ok) throw new Error(statusMessage(res.status, FAVORITE_FAILED))
-        const body = (await readBody(res.json())) as { doc?: { id?: number } }
+        const body = (await res.json()) as { doc?: { id?: number } }
         setFavoriteId(body.doc?.id ?? null)
       }
       router.refresh()

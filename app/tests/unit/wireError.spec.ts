@@ -11,6 +11,7 @@ import {
   documentLockedMessage,
   failureMessage,
   NETWORK_ERROR_MESSAGE,
+  passwordFailureMessage,
   NO_PERMISSION_MESSAGE,
   readBody,
   SERVER_ERROR_MESSAGE,
@@ -89,10 +90,59 @@ describe('responseErrorMessage: a failed Response', () => {
     expect(await responseErrorMessage(res, FALLBACK)).toBe(SESSION_ENDED_MESSAGE)
   })
 
-  it('401 for a wrong password at a password confirmation keeps that guidance', async () => {
+  it('the shared 401 is always the session sentence, even with the wrong-password text', async () => {
     expect(await responseErrorMessage(payloadError(401, WRONG_PASSWORD_MESSAGE), FALLBACK)).toBe(
-      'That password is not correct.',
+      SESSION_ENDED_MESSAGE,
     )
+  })
+
+  // Only a prompt that asked for the password names a wrong one.
+  it.each([
+    [401, { errors: [{ message: WRONG_PASSWORD_MESSAGE }] }, WRONG_PASSWORD_MESSAGE],
+    [401, { errors: [{ message: 'Unauthorized' }] }, SESSION_ENDED_MESSAGE],
+    [401, undefined, SESSION_ENDED_MESSAGE],
+    [500, { errors: [{ message: WRONG_PASSWORD_MESSAGE }] }, WRONG_PASSWORD_MESSAGE],
+    [503, undefined, SERVER_ERROR_MESSAGE],
+    [
+      400,
+      { errors: [{ message: 'Enter your password to save settings.' }] },
+      'Enter your password to save settings.',
+    ],
+  ])('passwordFailureMessage(%i, %j) → "%s"', (status, body, expected) => {
+    expect(passwordFailureMessage(status, body, FALLBACK)).toBe(expected)
+  })
+
+  // A rate limiter's page is not a server fault: the caller's "wait" guidance stays.
+  it.each([
+    ['an HTML page', () => html(429)],
+    ['an empty body', () => new Response(null, { status: 429 })],
+  ])('an unreadable 429 (%s) keeps the caller’s fallback', async (_kind, reply) => {
+    const wait = 'Too many attempts. Wait before trying again.'
+    expect(await responseErrorMessage(reply(), wait)).toBe(wait)
+  })
+
+  // Technical diagnostics are not reasons, whatever their capitals.
+  it.each([
+    [500, 'TypeError: Failed to fetch'],
+    [500, 'Error: connect ECONNREFUSED 127.0.0.1:5432'],
+    [502, 'getaddrinfo ENOTFOUND db'],
+    [500, "Cannot read properties of undefined (reading 'id')"],
+    [503, 'fetch failed'],
+    [500, 'socket hang up'],
+    [403, 'ReferenceError: user is not defined'],
+  ])('%i with the diagnostic "%s" → the plain sentence', async (status, text) => {
+    const message = await responseErrorMessage(payloadError(status, text), FALLBACK)
+    expect(message).toBe(status === 403 ? NO_PERMISSION_MESSAGE : SERVER_ERROR_MESSAGE)
+    expectPlain(message)
+  })
+
+  // Reasons written for people are kept, whatever their capitals.
+  it.each([
+    [403, 'only the subject administrator can grant access.'],
+    [503, 'the PDF library is unavailable.'],
+    [500, 'Version has no lesson plan'],
+  ])('%i keeps the reason "%s"', async (status, reason) => {
+    expect(await responseErrorMessage(payloadError(status, reason), FALLBACK)).toBe(reason)
   })
 
   // Terse labels and raw exception texts are not explanations: the plain sentence replaces them.
@@ -356,25 +406,6 @@ describe('caughtErrorMessage: something threw', () => {
     expect(caughtErrorMessage(new Error(DOCUMENT_LOCKED_MESSAGE), FALLBACK)).toBe(
       DOCUMENT_LOCKED_MESSAGE,
     )
-  })
-
-  // The export driver (left as it is by #632) still words failures with a bare status code.
-  it.each([
-    ['Export failed (502).', SERVER_ERROR_MESSAGE],
-    ['Could not prepare the PDF (502).', SERVER_ERROR_MESSAGE],
-    ['Could not check export status (500).', SERVER_ERROR_MESSAGE],
-    ['Could not download JSON (401).', SESSION_ENDED_MESSAGE],
-    ['Export failed (403).', NO_PERMISSION_MESSAGE],
-    ['Export failed (413).', TOO_LARGE_MESSAGE],
-    ['Export failed (404).', FALLBACK],
-    [
-      'Could not reach the export service — check your connection and try again.',
-      NETWORK_ERROR_MESSAGE,
-    ],
-  ])('the export driver’s "%s" → "%s"', (text, expected) => {
-    const message = caughtErrorMessage(new Error(text), FALLBACK)
-    expect(message).toBe(expected)
-    expectPlain(message)
   })
 
   it('a message the App wrote that happens to hold a number is kept', () => {

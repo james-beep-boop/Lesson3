@@ -20,7 +20,12 @@ import {
 import type { UploadChoices, UploadReport, UploadRow } from '@/ingest/aresUpload/types'
 import type { TaxonomyKey } from '@/ingest/taxonomy'
 import { includesReplacement, selectedRows } from '@/ingest/aresUpload/selection'
-import { caughtErrorMessage, failureMessage, readBody, responseErrorMessage } from '@/lib/wireError'
+import {
+  caughtErrorMessage,
+  passwordFailureMessage,
+  readBody,
+  responseErrorMessage,
+} from '@/lib/wireError'
 import { droppedFolder, FOLDER_READ_FAILED, TooManyFilesError } from './droppedFolder'
 
 const initialChoices: UploadChoices = { destinations: {}, replaceAll: false, replace: [] }
@@ -300,7 +305,8 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
       if (action !== 'check' && response.status === 409) setReport(undefined)
       if (!result || (!response.ok && !(action === 'check' && result.rows))) {
         throw new Error(
-          failureMessage(
+          // The import step asks for the password, so a wrong one is named as such.
+          passwordFailureMessage(
             response.status,
             result,
             "Couldn't check or import the files. Please try again.",

@@ -24,7 +24,6 @@
  */
 import React, { useState } from 'react'
 
-import { caughtErrorMessage } from '../lib/wireError'
 import { downloadPreparedDocument, openPreparedPdfInNewTab, type ExportState } from './exportClient'
 import type { DeliverableTag } from '@/generator/exportArtifacts'
 
@@ -56,7 +55,7 @@ export default function DocButtons({
     try {
       await openPreparedPdfInNewTab(exportUrl('pdf'), docUrl('pdf'), { onState })
     } catch (e) {
-      setError(caughtErrorMessage(e, "Couldn't open the PDF. Please try again."))
+      setError(e instanceof Error ? e.message : 'Could not open the PDF.')
     } finally {
       setBusy(null)
       setStatus(undefined)
@@ -70,7 +69,7 @@ export default function DocButtons({
     try {
       await downloadPreparedDocument(exportUrl('docx'), docUrl('docx'), { onState })
     } catch (e) {
-      setError(caughtErrorMessage(e, "Couldn't download the document. Please try again."))
+      setError(e instanceof Error ? e.message : 'Could not download the document.')
     } finally {
       setBusy(null)
       setStatus(undefined)

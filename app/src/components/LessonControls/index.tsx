@@ -48,12 +48,7 @@ import { DELIVERABLE_LABELS } from '../../generator/deliverables'
 import { versionDeliverables } from '../../generator/adapter'
 import type { DeliverableTag } from '../../generator/exportArtifacts'
 import type { SystemFlags } from '../../lib/systemFlags'
-import {
-  caughtErrorMessage,
-  documentLockedMessage,
-  failureMessage,
-  readBody,
-} from '../../lib/wireError'
+import { caughtErrorMessage, documentLockedMessage, failureMessage } from '../../lib/wireError'
 import type { User } from '../../payload-types'
 import { openGeneratedPdfInNewTab, openPreparedPdfInNewTab } from '../exportClient'
 import { EditRecoveryIndicator } from '../EditRecovery/Indicator'
@@ -110,7 +105,6 @@ async function errorMessage(res: Response, fallback: string): Promise<string> {
 
 const SAVE_FAILED = "Couldn't save your changes. Please try again."
 const DELETE_FAILED = "Couldn't delete this version. Please try again."
-const PDF_FAILED = "Couldn't open the PDF. Please try again."
 
 /** Why "Save as draft" stayed in the editor. Each names what the teacher can do next. */
 const DRAFT_FAILED: Record<Extract<KeepResult, { kind: 'notKept' }>['reason'], string> = {
@@ -918,10 +912,7 @@ export default function LessonControls({
         }
         throw new Error(await errorMessage(res, SAVE_FAILED))
       }
-      const out = (await readBody(res.json())) as {
-        adminUrl: string
-        recoveryToken?: RecoveryToken
-      }
+      const out = (await res.json()) as { adminUrl: string; recoveryToken?: RecoveryToken }
       // Retirement advances the token one last time; adopt it rather than keeping the pair we sent.
       recovery.adoptToken(out.recoveryToken)
       // Navigate CLIENT-SIDE (router.push), not a full-page load. Payload's LeaveWithoutSaving guard
@@ -1041,7 +1032,7 @@ export default function LessonControls({
     } catch (e) {
       // Inline, in the toolbar's existing role="alert" — NOT a raw JSON body rendered as a new tab,
       // which is what every error on this endpoint used to look like.
-      setMsg(caughtErrorMessage(e, PDF_FAILED))
+      setMsg(e instanceof Error ? e.message : 'Could not open the PDF.')
     } finally {
       setPdfBusy(false)
     }

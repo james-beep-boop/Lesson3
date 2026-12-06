@@ -14,9 +14,10 @@
  *
  * Server messages are kept wherever they say something specific: Payload serialises a thrown
  * `APIError` as `{ errors: [{ message }] }` and Lesson3's endpoints write those for people. The
- * exceptions: every 401 says the session ended (bar a wrong password at a password confirmation), and
- * a 403 or 5xx keeps only a message that gives a reason, so stock labels (`Forbidden`, `Not allowed`,
- * `Internal Server Error`) give way to the plain sentence for their status.
+ * exceptions: every 401 says the session ended (a password prompt that knows a password was asked
+ * for uses {@link passwordFailureMessage}), and a 403 or 5xx keeps only a message that gives a reason,
+ * so stock labels (`Forbidden`, `Not allowed`, `Internal Server Error`) and technical diagnostics give
+ * way to the plain sentence for their status.
  *
  * Sign-in and reset-password do NOT use this: they branch on status codes on purpose so that no
  * message reveals whether an account exists.
@@ -50,9 +51,9 @@ export const documentLockedMessage = (response: Response): string | null =>
   response.status === 423 ? DOCUMENT_LOCKED_MESSAGE : null
 
 /**
- * The one 401 that does not mean the session ended: a password confirmation (Manage → System
- * features Save, ARES import) that got the wrong password. `endpoints/reauthenticate.ts` throws this
- * exact text, so a 401 carrying it is shown as is and every other 401 says to sign in again.
+ * What `endpoints/reauthenticate.ts` throws, with a 401, when a password confirmation (Manage →
+ * System features Save, ARES import) got the wrong password. Only those prompts show it; see
+ * {@link passwordFailureMessage}.
  */
 export const WRONG_PASSWORD_MESSAGE = 'That password is not correct.'
 
@@ -82,15 +83,29 @@ const GENERIC_SERVER_MESSAGES = new Set([
 ])
 
 /**
- * Whether a 403 or 5xx message gives a reason. Anything but a stock text does ("No administrator is
- * available to receive the request.", "Forbidden — Site administrator only"), except a raw exception
- * text such as `connect ECONNREFUSED 127.0.0.1:5432`: those start in lower case, and the messages
- * Lesson3 writes for people never do.
+ * Technical diagnostics rather than reasons written for people: an exception's name and text
+ * (`TypeError: Failed to fetch`, `Cannot read properties of undefined`), a system error code
+ * (`connect ECONNREFUSED 127.0.0.1:5432`), a browser's network text, or an address and port.
+ */
+const TECHNICAL_PATTERNS = [
+  /^\s*\w*(?:Error|Exception)\b/,
+  /\bE[A-Z]{3,}\b/,
+  /\b(?:failed to fetch|fetch failed|load failed|networkerror|socket hang up)\b/i,
+  /\b(?:cannot read propert|is not a function|is not defined|unexpected token)/i,
+  /\b\d{1,3}(?:\.\d{1,3}){3}\b|\blocalhost\b|:\d{2,5}\b/i,
+]
+
+/**
+ * Whether a 403 or 5xx message gives a reason. Anything but a stock text or a technical diagnostic
+ * does, whatever its capitals or final punctuation ("No administrator is available to receive the
+ * request.", "Forbidden — Site administrator only", "only the subject administrator can grant
+ * access.").
  */
 const isSpecific = (message: string): boolean => {
   const text = message.trim()
   return (
-    !GENERIC_SERVER_MESSAGES.has(text.replace(/[.!?]+$/, '').toLowerCase()) && /^[A-Z"“]/.test(text)
+    !GENERIC_SERVER_MESSAGES.has(text.replace(/[.!?]+$/, '').toLowerCase()) &&
+    !TECHNICAL_PATTERNS.some((pattern) => pattern.test(text))
   )
 }
 
@@ -112,16 +127,31 @@ function serverMessage(body: unknown): string | undefined {
 /**
  * The message for a failed response whose body has already been read. `body` is the parsed JSON, or
  * `undefined` when it could not be parsed (an HTML page from a proxy, a truncated reply).
+ *
+ * An unreadable 429 is the exception to "unreadable means a server fault": a rate-limiting proxy's
+ * page is not a fault, and "Please try again" while the limit holds is wrong, so the caller's own
+ * fallback (which says to wait) is kept.
  */
 export function failureMessage(status: number, body: unknown, fallback: string): string {
   const fixed = fixedStatusMessage(status)
   if (fixed) return fixed
+  if (status === 401) return SESSION_ENDED_MESSAGE
   const own = serverMessage(body)
-  if (status === 401) return own === WRONG_PASSWORD_MESSAGE ? own : SESSION_ENDED_MESSAGE
   const specific = own && isSpecific(own) ? own : undefined
   if (status === 403) return specific ?? NO_PERMISSION_MESSAGE
-  if (status >= 500 || body === undefined) return specific ?? SERVER_ERROR_MESSAGE
+  if (status >= 500 || (body === undefined && status !== 429))
+    return specific ?? SERVER_ERROR_MESSAGE
   return own ?? fallback
+}
+
+/**
+ * {@link failureMessage} at a prompt that asked for the user's password: a 401 carrying
+ * {@link WRONG_PASSWORD_MESSAGE} says the password was wrong; any other 401 still means signed out.
+ */
+export function passwordFailureMessage(status: number, body: unknown, fallback: string): string {
+  return status === 401 && serverMessage(body) === WRONG_PASSWORD_MESSAGE
+    ? WRONG_PASSWORD_MESSAGE
+    : failureMessage(status, body, fallback)
 }
 
 /**
@@ -173,32 +203,18 @@ export async function readBody<T>(read: Promise<T>): Promise<T> {
   }
 }
 
-/** A message ending in a bare HTTP status, such as `Export failed (502).` */
-const STATUS_SUFFIX = /\(([1-5]\d\d)\)[.!]?\s*$/
-
-/** The export driver's own wording for a `fetch` that threw: the network sentence replaces it. */
-const EXPORT_UNREACHABLE =
-  'Could not reach the export service — check your connection and try again.'
-
 /**
  * The message for a caught error. `fetch` rejects with a `TypeError` when no response arrives (the
  * text differs per browser), and with a `TimeoutError` when an `AbortSignal.timeout` fires; both mean
  * the server could not be reached. (A body that fails after the headers arrived goes through
  * {@link readBody} first.) A `SyntaxError` is a body that could not be parsed — a captive portal's
  * HTML page in place of JSON. Any other `Error` carries a message the App wrote (usually from
- * {@link responseErrorMessage}) and is shown as is, unless it ends in a bare status code: the export
- * driver (`components/exportClient.ts`, left as it is by #632) still throws `Export failed (502).` and
- * `Could not prepare the PDF (502).`, so the status is turned into its plain sentence here, where
- * the message is shown. Its dropped-connection text becomes {@link NETWORK_ERROR_MESSAGE} likewise.
+ * {@link responseErrorMessage}) and is shown as is.
  */
 export function caughtErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof TypeError) return NETWORK_ERROR_MESSAGE
   if (error instanceof Error && error.name === 'TimeoutError') return NETWORK_ERROR_MESSAGE
   if (error instanceof SyntaxError) return SERVER_ERROR_MESSAGE
-  if (error instanceof Error && error.message) {
-    if (error.message === EXPORT_UNREACHABLE) return NETWORK_ERROR_MESSAGE
-    const status = STATUS_SUFFIX.exec(error.message)?.[1]
-    return status ? statusMessage(Number(status), fallback) : error.message
-  }
+  if (error instanceof Error && error.message) return error.message
   return fallback
 }

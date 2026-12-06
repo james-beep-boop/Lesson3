@@ -23,8 +23,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
   Manage action times out now says something went wrong rather than that the server could not be
   reached. A dropped folder that can't be read says to check that it is still connected. The
   favourite star says to check the connection when offline, rather than always suggesting signing in
-  again. Sign-in and password-reset messages, Download all and Download as JSON, and the Discussion
-  screens have not changed.
+  again. Sign-in and password-reset messages, Download all and Download as JSON, the PDF and Word
+  buttons and the editor's PDF preview, and the Discussion screens have not changed.
 
 - **The subject-grade administrator's welcome notes are reworded.** The first step's note is two
   lines: "Use Manage → Users → Roles & Access." and "Everyone else can still read and download lessons."

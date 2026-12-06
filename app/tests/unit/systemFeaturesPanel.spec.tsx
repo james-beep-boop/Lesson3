@@ -119,12 +119,18 @@ describe('System Features Save', () => {
     [401, 'That password is not correct.', 'That password is not correct.'],
     [401, 'Unauthorized', 'Your session has ended. Please sign in again.'],
     [429, 'Plain refusal.', 'Plain refusal.'],
+    // A rate-limiting proxy's page: still told to wait, not that the server failed.
+    [429, null, 'Too many attempts. Wait before trying again.'],
   ])(
     'shows the %s refusal "%s", clears the password and keeps the pending change',
     async (status, message, expected) => {
       vi.stubGlobal(
         'fetch',
-        vi.fn(async () => Response.json({ errors: [{ message }] }, { status })),
+        vi.fn(async () =>
+          message === null
+            ? new Response('<html>Too Many Requests</html>', { status })
+            : Response.json({ errors: [{ message }] }, { status }),
+        ),
       )
       openSave()
       fireEvent.change(screen.getByLabelText('Your password'), { target: { value: 'wrong' } })

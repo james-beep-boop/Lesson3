@@ -8,7 +8,7 @@ import { Button, useConfig } from '@payloadcms/ui'
 import { ADVANCED_ACTIONS, type AdvancedAction } from '../../lib/advancedTools'
 import { MAX_SCHOOL_NAME_LENGTH } from '../../lib/schoolName'
 import { apiBaseFrom } from '../../lib/apiBase'
-import { responseErrorMessage } from '../../lib/wireError'
+import { passwordFailureMessage } from '../../lib/wireError'
 import Modal from '../Modal'
 import { SAVEABLE_FLAGS, type SaveableFlag } from '../../lib/systemFlagNames'
 import {
@@ -111,7 +111,8 @@ export function SystemFeaturesPanel({ initial }: { initial: FeaturesSnapshot }) 
             : response.status === 429
               ? 'Too many attempts. Wait before trying again.'
               : "Couldn't save the settings. Please try again."
-        const message = await responseErrorMessage(response, fallback)
+        const body: unknown = await response.json().catch(() => undefined)
+        const message = passwordFailureMessage(response.status, body, fallback)
         if (response.status === 409 || response.status >= 500) {
           setNeedsReload(true)
           // Save is now disabled until a reload, so the message must say to reload, whatever the

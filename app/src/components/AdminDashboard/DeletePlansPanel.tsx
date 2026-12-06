@@ -119,11 +119,7 @@ export function DeletePlansPanel({
         })
         if (!res.ok) {
           const msg = await responseErrorMessage(res, deleteFailed)
-          throw new Error(
-            removed.length > 0
-              ? `Deleted ${countLabel(removed.length)}, then stopped. ${msg}`
-              : msg,
-          )
+          throw new Error(removed.length > 0 ? `${msg} (after deleting ${removed.length})` : msg)
         }
         removed.push(id)
       }
