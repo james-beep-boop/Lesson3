@@ -89,6 +89,7 @@ export default function Composer({
           {about && (
             <p className="msg-compose__about">
               About: <strong>{about.title}</strong>{' '}
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- existing plain link, kept as is; the rule flags every internal <a> since the [...missing] catch-all route (issue 631) */}
               <a href="/messages" className="msg-compose__clear">
                 (clear)
               </a>

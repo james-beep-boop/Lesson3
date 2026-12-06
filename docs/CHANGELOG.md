@@ -19,12 +19,20 @@ Concise record of delivered product changes, newest first. Detailed implementati
   gives a specific reason, that reason is still shown. The exceptions are an ended session, which
   always says to sign in again (a wrong password at a password check still says so), and short labels
   such as "Not allowed", which give way to the permission sentence. When Manage → System features
-  needs a reload before saving, its message always says so. If a ZIP download breaks off partway,
-  Download all now shows an error and can be tried again; before, it stayed disabled. A reply that arrives
-  but stalls until a Manage action times out now says something went wrong rather than that the server
-  could not be reached. A
-  dropped folder that can't be read says to check that it is still connected. Sign-in and
+  needs a reload before saving, its message always says so. A reply that arrives but stalls until a
+  Manage action times out now says something went wrong rather than that the server could not be
+  reached. A dropped folder that can't be read says to check that it is still connected. Sign-in and
   password-reset messages have not changed.
+
+- **Friendly "not found", "something went wrong" and loading pages.** A wrong link, an unknown address,
+  a deleted lesson plan or a missing discussion now shows "We can't find that page." inside the normal
+  site header, with **Back to lesson plans**; the page is still a 404. Signed out, a link to a lesson
+  plan, a comparison or a discussion shows the same page with **Sign in**, whether or not the item
+  exists, instead of going straight to the sign-in page. An unexpected server error shows "Something
+  went wrong on our side." with **Try again**, which loads the page afresh, and **Back to lesson plans**,
+  and never the error's details; this also covers a failure in the site header. When the lesson plans
+  list, a lesson or a comparison takes longer than about a third of a second to open, grey placeholder
+  bars stand in for the page. All of it works offline. The Manage pages are unchanged.
 
 - **The browser-tab icon is now a white bold A on a rounded blue tile** (the accent blue, `#1f5fa8`). It
   is the same on every App page, including the sign-in page, and on the Manage pages and the editor. It

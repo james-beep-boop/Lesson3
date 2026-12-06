@@ -118,6 +118,14 @@ export function failureMessage(status: number, body: unknown, fallback: string):
 }
 
 /**
+ * The message from the status alone, for a caller that rejects as soon as the headers arrive and
+ * does not wait for the body. The server's own words are not available, so the fallback stands in
+ * for them.
+ */
+export const statusMessage = (status: number, fallback: string): string =>
+  failureMessage(status, {}, fallback)
+
+/**
  * The message for a failed `Response`, or the caller's fallback when the server gave no reason.
  * Never throws: an unparseable body is still a failure the user needs named.
  */

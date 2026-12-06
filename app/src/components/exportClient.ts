@@ -12,6 +12,7 @@ import {
   NETWORK_ERROR_MESSAGE,
   readBody,
   SERVER_ERROR_MESSAGE,
+  statusMessage,
   wireErrorMessage,
 } from '../lib/wireError'
 
@@ -67,9 +68,9 @@ async function fetchExport(
 }
 
 /**
- * The body of a successful prepare reply or file download. These were already failures when the body
- * could not be read (no status URL; no file); this names them as a server fault and reports through
- * `onState` like every other failure, so the Download all buttons show it and re-enable themselves.
+ * The body of a successful prepare reply. An unreadable one was already a failure reported through
+ * `onState` (no status URL); this names it as a server fault. (A file body that breaks off goes
+ * through `readBody` instead and only rejects, leaving the buttons' state as it was.)
  */
 async function readOrFail<T>(
   read: Promise<T>,
@@ -341,7 +342,7 @@ export async function downloadPreparedDocument(
     onState('error', msg)
     throw new Error(msg)
   }
-  saveBlob(await readOrFail(dl.blob(), onState), filenameFrom(dl, 'lesson-plan.docx'))
+  saveBlob(await readBody(dl.blob()), filenameFrom(dl, 'lesson-plan.docx'))
   onState('idle')
 }
 
@@ -358,7 +359,9 @@ export async function downloadVersionJson(
     credentials: 'same-origin',
   })
   if (!res.ok)
-    throw new Error(await messageFrom(res, "Couldn't download the JSON file. Please try again."))
+    // From the status alone: the button frees itself as soon as the headers arrive, not when a stalled
+    // body finishes.
+    throw new Error(statusMessage(res.status, "Couldn't download the JSON file. Please try again."))
   saveBlob(await readBody(res.blob()), filenameFrom(res, fallbackFilename))
 }
 
@@ -378,6 +381,6 @@ export async function downloadExport(exportUrl: string, opts: DownloadOpts = {})
     onState('error', msg)
     throw new Error(msg)
   }
-  saveBlob(await readOrFail(dl.blob(), onState), filenameFrom(dl, 'export.zip'))
+  saveBlob(await readBody(dl.blob()), filenameFrom(dl, 'export.zip'))
   onState('idle')
 }

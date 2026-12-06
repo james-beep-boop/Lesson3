@@ -14,6 +14,7 @@ import {
   readBody,
   SERVER_ERROR_MESSAGE,
   SESSION_ENDED_MESSAGE,
+  statusMessage,
   TOO_LARGE_MESSAGE,
   wireErrorMessage,
   WRONG_PASSWORD_MESSAGE,
@@ -193,6 +194,22 @@ describe('failureMessage: a body the caller already read', () => {
     expect(failureMessage(404, undefined, FALLBACK)).toBe(SERVER_ERROR_MESSAGE)
     expect(failureMessage(404, {}, FALLBACK)).toBe(FALLBACK)
     expect(failureMessage(404, { errors: [{ message: 'Gone.' }] }, FALLBACK)).toBe('Gone.')
+  })
+})
+
+describe('statusMessage: from the status alone', () => {
+  it.each([
+    [401, SESSION_ENDED_MESSAGE],
+    [403, NO_PERMISSION_MESSAGE],
+    [413, TOO_LARGE_MESSAGE],
+    [423, DOCUMENT_LOCKED_MESSAGE],
+    [404, FALLBACK],
+    [500, SERVER_ERROR_MESSAGE],
+    [502, SERVER_ERROR_MESSAGE],
+  ])('%i → "%s", with no status number', (status, expected) => {
+    const message = statusMessage(status, FALLBACK)
+    expect(message).toBe(expected)
+    expectPlain(message)
   })
 })
 

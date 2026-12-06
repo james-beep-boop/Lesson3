@@ -3,12 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   downloadExport,
   downloadPreparedDocument,
+  downloadVersionJson,
   ensureExportReady,
   openGeneratedPdfInNewTab,
   openPreparedPdfInNewTab,
   type ExportState,
 } from '@/components/exportClient'
-import { SERVER_ERROR_MESSAGE, SESSION_ENDED_MESSAGE } from '@/lib/wireError'
+import { NO_PERMISSION_MESSAGE, SERVER_ERROR_MESSAGE, SESSION_ENDED_MESSAGE } from '@/lib/wireError'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -217,7 +218,7 @@ describe('export client handshake', () => {
       () => downloadPreparedDocument('/export', '/doc', { onState: record }),
     ],
   ])(
-    '%s moves to a visible error when the file body breaks off mid-transfer',
+    '%s rejects with the server sentence when the file body breaks off mid-transfer',
     async (_name, run) => {
       updates.length = 0
       const brokenOff = new Response(
@@ -237,8 +238,25 @@ describe('export client handshake', () => {
       )
 
       await expect(run()).rejects.toThrow(SERVER_ERROR_MESSAGE)
-      expect(updates.map(([state]) => state)).toEqual(['preparing', 'downloading', 'error'])
-      expect(updates.at(-1)?.[1]).toBe(SERVER_ERROR_MESSAGE)
+      // Text only (#632): the buttons' state after a broken-off transfer is unchanged.
+      expect(updates.map(([state]) => state)).toEqual(['preparing', 'downloading'])
+    },
+  )
+
+  // A body that never finishes: rejecting must not wait for it.
+  const stalled = (status: number) => new Response(new ReadableStream({ start() {} }), { status })
+
+  it.each([
+    [401, SESSION_ENDED_MESSAGE],
+    [403, NO_PERMISSION_MESSAGE],
+    [404, "Couldn't download the JSON file. Please try again."],
+    [500, SERVER_ERROR_MESSAGE],
+    [503, SERVER_ERROR_MESSAGE],
+  ])(
+    'Download as JSON rejects on a %i as soon as the headers arrive, saying "%s"',
+    async (status, expected) => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(stalled(status)))
+      await expect(downloadVersionJson(7, 'plan.json')).rejects.toThrow(expected)
     },
   )
 })
