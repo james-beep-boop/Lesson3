@@ -26,7 +26,9 @@ export default function Tour({
   finishLabel: string
   onClose: () => void
 }) {
-  const [index, setIndex] = useState(0)
+  const [current, setIndex] = useState(0)
+  // A refresh can shorten the list (discussions switched off mid-replay): stay on the last step.
+  const index = Math.min(current, steps.length - 1)
   const moved = useRef(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
 

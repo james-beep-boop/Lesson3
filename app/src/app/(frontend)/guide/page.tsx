@@ -9,7 +9,7 @@ import RolesChart from '@/components/Guide/RolesChart'
 import { computeGuideAvailablePanels } from '@/components/Guide/availability'
 import { resolveGuidePanelState, type GuidePanelId } from '@/components/Guide/panelState'
 import TakeTourAgain from '@/components/WelcomeDialog/TakeTourAgain'
-import { loadEditingTourGrants, replayTourScopeIds } from '@/lib/editingTour'
+import { loadEditingTourGrantsOrNone, replayTourScopeIds } from '@/lib/editingTour'
 import { requireUser } from '@/lib/session'
 import { systemFlagsForRender } from '@/lib/systemFlags'
 
@@ -21,7 +21,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
   const [{ payload, user }, params] = await Promise.all([requireUser(), searchParams])
   const [flags, tourGrants] = await Promise.all([
     systemFlagsForRender(payload),
-    loadEditingTourGrants(payload, replayTourScopeIds(user)),
+    // Best effort: a failed read replays the teacher tour alone rather than losing the Guide.
+    loadEditingTourGrantsOrNone(payload, replayTourScopeIds(user)),
   ])
   const available = computeGuideAvailablePanels(user, flags)
   const { open, focusTarget } = resolveGuidePanelState(params, available)

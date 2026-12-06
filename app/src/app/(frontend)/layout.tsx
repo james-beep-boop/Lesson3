@@ -12,7 +12,7 @@ import { isSiteAdmin, isSubjectAdminForAny } from '@/access'
 import { readAdminWelcome } from '@/lib/adminWelcome'
 import {
   editingTourScopeIds,
-  loadEditingTourGrants,
+  loadEditingTourGrantsOrNone,
   type EditingTourGrant,
 } from '@/lib/editingTour'
 import { systemFlagsForRender } from '@/lib/systemFlags'
@@ -74,10 +74,7 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
     const [{ forumEnabled }, editingGrants] = await Promise.all([
       systemFlagsForRender(payload),
       // Losing the editing-access tour must not take down the page either; it shows another time.
-      loadEditingTourGrants(payload, editingTourScopeIds(user)).catch((error) => {
-        console.error('Could not read editing access for the tour', error)
-        return []
-      }),
+      loadEditingTourGrantsOrNone(payload, editingTourScopeIds(user)),
     ])
     tour = { forumEnabled, editingGrants }
   }

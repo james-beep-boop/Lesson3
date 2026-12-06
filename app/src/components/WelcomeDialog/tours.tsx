@@ -128,7 +128,9 @@ export function teacherSteps({
           <Row>
             <Ctl faded>Overview</Ctl>
             <Ctl faded>Lessons</Ctl>
-            <Ctl hi>1</Ctl>
+            <Ctl hi caption="Or jump to it">
+              1
+            </Ctl>
             <Ctl faded>2</Ctl>
             <Ctl faded>3</Ctl>
             <Ctl faded>4</Ctl>
@@ -178,7 +180,7 @@ export function teacherSteps({
         <>
           <Row>
             <Ctl faded>Cell Structure</Ctl>
-            <Ctl kind="btn" hi>
+            <Ctl kind="btn" hi caption="Tap to keep it">
               ☆ Favorite
             </Ctl>
           </Row>
@@ -186,7 +188,7 @@ export function teacherSteps({
             <Ctl kind="tab" faded>
               All lesson plans
             </Ctl>
-            <Ctl kind="tab" hi>
+            <Ctl kind="tab" hi caption="Find them here">
               My favorites
             </Ctl>
           </Row>
@@ -218,7 +220,7 @@ export function teacherSteps({
       diagram: (
         <>
           <Nav name={name} forumEnabled={forumEnabled} hi="initials" caption="2 unread" badge="2" />
-          <Ctl kind="menu" hi badge="2">
+          <Ctl kind="menu" hi badge="2" caption="Then Messages">
             Messages
           </Ctl>
         </>
@@ -323,7 +325,7 @@ export function editingSteps(grants: EditingTourGrant[]): TourStep[] {
       diagram: (
         <>
           <Row>
-            <Ctl kind="btn" hi>
+            <Ctl kind="btn" hi caption="Your draft">
               Continue editing
             </Ctl>
           </Row>
@@ -345,9 +347,12 @@ export function editingSteps(grants: EditingTourGrant[]): TourStep[] {
       ),
       diagram: (
         <>
-          <p className="tour-line">
-            Lesson version 1.0.0 · <span className="tour-ctl tour-ctl--hi">Official</span>
-          </p>
+          <Row>
+            <span className="tour-line">Lesson version 1.0.0 ·</span>
+            <Ctl hi caption="What teachers download">
+              Official
+            </Ctl>
+          </Row>
           <p className="tour-line">Lesson version 1.0.1 · yours</p>
         </>
       ),

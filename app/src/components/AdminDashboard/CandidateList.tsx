@@ -28,6 +28,7 @@ import {
 } from '../../lib/wireError'
 import CompareToOfficialLink from '../CompareToOfficialLink'
 import { planSeries, type VersionSeries } from '../../lib/versionSeries'
+import { editVersionHref } from '../../lib/editVersionHref'
 import { withUnsavedWarning } from '../EditRecovery/unsavedWarning'
 
 export interface CandidateRow {
@@ -147,7 +148,11 @@ export function CandidateList({
           {shown.map((row) => {
             // Edit intent only where the caller may edit: elsewhere (a subject-grade whose editing
             // access was revoked) the title opens the version to read.
-            const href = `/admin/collections/${collection}/${row.id}${row.canEdit ? '?edit=1' : ''}`
+            const href = editVersionHref({
+              collection,
+              versionId: row.id,
+              edit: row.canEdit,
+            })
             // One metadata LINE, not a row of floating chips. The version is ordinary metadata here:
             // it used to render as `.lp-admin-list__badge`, which gave a piece of status the shape of a
             // control — exactly what the button system's "status is not a variant" rule forbids. For

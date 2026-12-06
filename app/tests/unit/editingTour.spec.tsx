@@ -6,11 +6,17 @@
  */
 import React from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Payload } from 'payload'
 
 import WelcomeDialog from '@/components/WelcomeDialog'
 import TakeTourAgain from '@/components/WelcomeDialog/TakeTourAgain'
-import { editingTourScopeIds, replayTourScopeIds } from '@/lib/editingTour'
+import { editingSteps, teacherSteps } from '@/components/WelcomeDialog/tours'
+import {
+  editingTourScopeIds,
+  loadEditingTourGrantsOrNone,
+  replayTourScopeIds,
+} from '@/lib/editingTour'
 import { editingTourSeenKey, welcomeDismissedKey } from '@/lib/welcomeDismissal'
 import type { User } from '@/payload-types'
 
@@ -169,5 +175,62 @@ describe('Take the tour again', () => {
     expect(line()).toBe('Welcome, Brian Otieno! · Step 1 of 7')
     for (let i = 0; i < 6; i++) next()
     expect(screen.getByRole('button', { name: 'Start browsing' })).toBeTruthy()
+  })
+})
+
+describe('diagrams', () => {
+  it.each([
+    ['teacher tour, discussions on', teacherSteps({ name: user.name, forumEnabled: true })],
+    ['teacher tour, discussions off', teacherSteps({ name: user.name, forumEnabled: false })],
+    ['editing-access tour, one subject-grade', editingSteps([biology])],
+    ['editing-access tour, several', editingSteps([biology, chemistry, physics])],
+  ])('puts an arrow and a caption under every highlighted control: %s', (_label, steps) => {
+    for (const step of steps) {
+      const { container, unmount } = render(<div>{step.diagram}</div>)
+      const highlights = [...container.querySelectorAll('.tour-ctl--hi')]
+      expect(highlights.length, step.heading).toBeGreaterThan(0)
+      for (const hi of highlights) {
+        const arrow = hi.parentElement!.querySelector(':scope > .welcome-nav-arrow')
+        expect(arrow?.textContent ?? '', `${step.heading}: ${hi.textContent}`).toMatch(/^↑\S/)
+      }
+      unmount()
+    }
+  })
+})
+
+describe('when the steps change under an open tour', () => {
+  it('stays on the last step when a refresh drops the Discuss step mid-replay', () => {
+    const { rerender } = render(<TakeTourAgain name={user.name} forumEnabled editingGrants={[]} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Take the tour again' }))
+    for (let i = 0; i < 6; i++) next()
+    expect(line()).toBe('Welcome, Brian Otieno! · Step 7 of 7')
+    rerender(<TakeTourAgain name={user.name} forumEnabled={false} editingGrants={[]} />)
+    expect(line()).toBe('Welcome, Brian Otieno! · Step 6 of 6')
+    expect(heading()).toBe('Want to adapt a lesson?')
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(line()).toBe('Welcome, Brian Otieno! · Step 5 of 6')
+  })
+})
+
+describe('reading the subject-grades for the tour', () => {
+  const payloadWith = (find: () => Promise<unknown>) => ({ find }) as unknown as Payload
+
+  it('names the subject-grades in the order given', async () => {
+    const docs = [
+      { id: 22, grade: 11, subject: { name: 'Chemistry' } },
+      { id: 21, grade: 10, subject: { name: 'Biology' } },
+    ]
+    const payload = payloadWith(async () => ({ docs }))
+    expect(await loadEditingTourGrantsOrNone(payload, [21, 22])).toEqual([biology, chemistry])
+  })
+
+  it('names none, rather than failing the page, when the read fails', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const payload = payloadWith(async () => {
+      throw new Error('database unavailable')
+    })
+    await expect(loadEditingTourGrantsOrNone(payload, [21])).resolves.toEqual([])
+    expect(error).toHaveBeenCalled()
+    error.mockRestore()
   })
 })

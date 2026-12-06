@@ -26,6 +26,7 @@ import { SUPPORTING_FILE_KINDS, type SupportingFileLink } from '@/lib/supporting
 import type { Deck } from '@/payload-types'
 import { relId } from '@/lib/relId'
 import { deckSeries } from '@/lib/versionSeries'
+import { editVersionHref } from '@/lib/editVersionHref'
 
 /**
  * A deck offered as Slides on a lesson page. `madeForTitle` is set only when the lesson plan has since
@@ -155,7 +156,11 @@ export default function DocStrip({
               {canEditDecks && officialId != null && (
                 <a
                   className="btn btn--quiet btn--compact"
-                  href={`/admin/collections/${deckSeries.versions}/${officialId}?edit=1&planVersion=${versionId}`}
+                  href={editVersionHref({
+                    collection: deckSeries.versions,
+                    versionId: officialId,
+                    planVersion: versionId,
+                  })}
                   aria-label={`Edit Lesson ${lessonNumber} presentation`}
                 >
                   Edit presentation

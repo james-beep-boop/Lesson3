@@ -53,3 +53,16 @@ export async function loadEditingTourGrants(
   )
   return ids.flatMap((id) => byId.get(id) ?? [])
 }
+
+/**
+ * `loadEditingTourGrants`, best effort: a failed read logs and names no subject-grades, so the page
+ * (the site shell or the Guide) still renders and the tour shows another time.
+ */
+export const loadEditingTourGrantsOrNone = (
+  payload: Payload,
+  ids: number[],
+): Promise<EditingTourGrant[]> =>
+  loadEditingTourGrants(payload, ids).catch((error) => {
+    console.error('Could not read editing access for the tour', error)
+    return []
+  })
