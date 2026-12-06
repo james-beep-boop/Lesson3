@@ -14,6 +14,7 @@ import { lessonDisplayName, type LessonRow } from '@/lib/substrand'
 import { versionCountsByPlan } from '@/lib/versionCounts'
 import { findPersonalFavorites } from '@/lib/personalFavorites'
 import { listUnsavedWork } from '@/lib/editRecovery/unsavedWork'
+import { editVersionHref } from '@/lib/editVersionHref'
 import type { SupportingFileLink } from '@/lib/supportingFiles'
 
 /**
@@ -96,7 +97,7 @@ export default async function BrowsePage({
   const resume = newest
     ? {
         label: newest.label,
-        href: `/admin/collections/${newest.collection ?? 'lesson-bundle-versions'}/${newest.versionId}?edit=1`,
+        href: editVersionHref({ collection: newest.collection, versionId: newest.versionId }),
         restorable: newest.restorable,
       }
     : null
