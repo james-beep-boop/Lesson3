@@ -15,8 +15,8 @@
  * Server messages are kept wherever they say something specific: Payload serialises a thrown
  * `APIError` as `{ errors: [{ message }] }` and Lesson3's endpoints write those for people. The
  * exceptions: every 401 says the session ended (bar a wrong password at a password confirmation), and
- * a 403 or 5xx keeps only a message that is a full sentence, so stock or terse labels (`Forbidden`,
- * `Not allowed`) give way to the plain sentence for their status.
+ * a 403 or 5xx keeps only a message that gives a reason, so stock labels (`Forbidden`, `Not allowed`,
+ * `Internal Server Error`) give way to the plain sentence for their status.
  *
  * Sign-in and reset-password do NOT use this: they branch on status codes on purpose so that no
  * message reveals whether an account exists.
@@ -54,25 +54,38 @@ export const fixedStatusMessage = (status: number): string | null =>
 export const WRONG_PASSWORD_MESSAGE = 'That password is not correct.'
 
 /**
- * Payload's and HTTP's stock texts for 403 and 500 (installed `@payloadcms/translations` en and
- * `routeError`). They name the status, not the reason, so the plain sentence for that status replaces
- * them.
+ * Texts that name a status rather than a reason, compared without case or a final full stop:
+ * Payload's stock texts for 403 and 500 (installed `@payloadcms/translations` en and `routeError`),
+ * HTTP reason phrases, Lesson3's own bare `Forbidden` / `Not allowed` labels, and the export job's
+ * stock failure (`endpoints/exportVersion.ts`, 502). The plain sentence for the status replaces them.
  */
 const GENERIC_SERVER_MESSAGES = new Set([
-  'Something went wrong.',
-  'An unknown error has occurred.',
-  'An error has occurred.',
-  'You are not allowed to perform this action.',
+  'something went wrong',
+  'an unknown error has occurred',
+  'an error has occurred',
+  'you are not allowed to perform this action',
+  'forbidden',
+  'not allowed',
+  'unauthorized',
+  'internal server error',
+  'bad gateway',
+  'service unavailable',
+  'gateway timeout',
+  'export failed — please try again',
 ])
 
 /**
- * Whether a 403 or 5xx message explains itself. Lesson3's own explanations are full sentences ("No
- * administrator is available to receive the request."); terse labels such as `Not allowed`,
- * `Forbidden — Site administrator only` or `Internal Server Error` are not, and neither is a raw
- * exception text, so those get the plain sentence for their status instead.
+ * Whether a 403 or 5xx message gives a reason. Anything but a stock text does ("No administrator is
+ * available to receive the request.", "Forbidden — Site administrator only"), except a raw exception
+ * text such as `connect ECONNREFUSED 127.0.0.1:5432`: those start in lower case, and the messages
+ * Lesson3 writes for people never do.
  */
-const isSpecific = (message: string): boolean =>
-  !GENERIC_SERVER_MESSAGES.has(message) && /[.!?]$/.test(message.trim())
+const isSpecific = (message: string): boolean => {
+  const text = message.trim()
+  return (
+    !GENERIC_SERVER_MESSAGES.has(text.replace(/[.!?]+$/, '').toLowerCase()) && /^[A-Z"“]/.test(text)
+  )
+}
 
 /** The server's own message: Payload's `errors[0].message`, or a custom endpoint's `error`/`message`. */
 function serverMessage(body: unknown): string | undefined {

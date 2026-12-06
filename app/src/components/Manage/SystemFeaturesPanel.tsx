@@ -102,8 +102,19 @@ export function SystemFeaturesPanel({ initial }: { initial: FeaturesSnapshot }) 
             : response.status === 429
               ? 'Too many attempts. Wait before trying again.'
               : "Couldn't save the settings. Please try again."
-        setError(await wireErrorMessage(response, fallback))
-        if (response.status === 409 || response.status >= 500) setNeedsReload(true)
+        const message = await wireErrorMessage(response, fallback)
+        if (response.status === 409 || response.status >= 500) {
+          setNeedsReload(true)
+          // Save is now disabled until a reload, so the message must say to reload, whatever the
+          // body held (an empty or HTML 409 reads as a server fault, and "try again" would mislead).
+          setError(
+            /reload/i.test(message)
+              ? message
+              : response.status === 409
+                ? fallback
+                : `${message.replace(/\s*Please try again\.$/, '')} Reload the settings before saving again.`,
+          )
+        } else setError(message)
         return
       }
       const result = await response.json()

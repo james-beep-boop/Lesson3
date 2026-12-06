@@ -95,10 +95,14 @@ describe('wireErrorMessage: a failed Response', () => {
   // Terse labels and raw exception texts are not explanations: the plain sentence replaces them.
   it.each([
     [403, 'Not allowed', NO_PERMISSION_MESSAGE],
-    [403, 'Forbidden — Site administrator only', NO_PERMISSION_MESSAGE],
+    [403, 'Forbidden.', NO_PERMISSION_MESSAGE],
+    [403, 'not allowed', NO_PERMISSION_MESSAGE],
     [500, 'Internal Server Error', SERVER_ERROR_MESSAGE],
     [500, 'connect ECONNREFUSED 127.0.0.1:5432', SERVER_ERROR_MESSAGE],
+    [502, 'Bad Gateway', SERVER_ERROR_MESSAGE],
+    [502, 'Export failed — please try again.', SERVER_ERROR_MESSAGE],
     [503, 'Service Unavailable', SERVER_ERROR_MESSAGE],
+    [504, 'Gateway Timeout', SERVER_ERROR_MESSAGE],
   ])('%i with the terse "%s" → the plain sentence', async (status, terse, expected) => {
     const message = await wireErrorMessage(payloadError(status, terse), FALLBACK)
     expect(message).toBe(expected)
@@ -108,6 +112,10 @@ describe('wireErrorMessage: a failed Response', () => {
   it.each([
     [403, 'Only the subject administrator can grant editing access.'],
     [403, 'Versions are immutable — save your changes as a new version instead.'],
+    // A reason without a final full stop is still a reason: it names the role that is needed.
+    [403, 'Forbidden — Site administrator only'],
+    [500, 'Version has no lesson plan'],
+    [502, 'Could not make a PDF of this presentation. Try again.'],
     [503, 'No administrator is available to receive the request.'],
     [400, 'Enter a name.'],
     [404, 'That lesson plan no longer exists.'],

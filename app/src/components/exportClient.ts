@@ -67,11 +67,9 @@ async function fetchExport(
 }
 
 /**
- * The body of a successful response: the prepare/status JSON or the file itself. A body that cannot
- * be read after the headers arrived (a dropped connection partway through, a reply that is not JSON)
- * reports through `onState` like every other failure: the Download all buttons show errors and
- * re-enable themselves from `onState` alone. Without this an unreadable status reply looked like a
- * job still running, and the buttons stayed disabled for the whole polling budget.
+ * The body of a successful prepare reply or file download. These were already failures when the body
+ * could not be read (no status URL; no file); this names them as a server fault and reports through
+ * `onState` like every other failure, so the Download all buttons show it and re-enable themselves.
  */
 async function readOrFail<T>(
   read: Promise<T>,
@@ -134,22 +132,18 @@ export async function ensureExportReady(exportUrl: string, opts: DownloadOpts = 
   for (let i = 0; i < maxPolls; i++) {
     await sleep(cadence)
     const poll = await fetchExport(statusUrl, { credentials: 'same-origin' }, onState)
+    // An unreadable body is `undefined`. On a failed reply `failureMessage` names it as a server
+    // fault; on a successful one the loop keeps polling, as it always has.
+    const body = (await poll.json().catch(() => undefined)) as
+      | { errors?: { message?: string }[]; state?: string; message?: string; backlog?: boolean }
+      | undefined
     if (!poll.ok) {
-      // `undefined` marks an unreadable body, which `failureMessage` names as a server-side failure.
-      const body = (await poll.json().catch(() => undefined)) as
-        { errors?: { message?: string }[]; state?: string; message?: string } | undefined
-      const msg =
-        body?.state === 'error' && body.message
-          ? body.message
-          : failureMessage(poll.status, body, EXPORT_FAILED)
+      // Includes the job's own `state: 'error'` replies (404, 409, 502): a specific reason such as
+      // "Export expired — please retry." is kept, the stock 502 text becomes the server sentence.
+      const msg = failureMessage(poll.status, body, EXPORT_FAILED)
       onState('error', msg)
       throw new Error(msg)
     }
-    const body = (await readOrFail(poll.json(), onState)) as {
-      state?: string
-      message?: string
-      backlog?: boolean
-    } | null
     if (body?.state === 'error') {
       const msg = body.message ?? EXPORT_FAILED
       onState('error', msg)
