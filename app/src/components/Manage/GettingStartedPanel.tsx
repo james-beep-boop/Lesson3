@@ -7,7 +7,7 @@ import { saveGettingStarted } from '@/components/WelcomeDialog/saveGettingStarte
 import styles from '@/components/WelcomeDialog/gettingStarted.module.css'
 
 // The Back link's neutral, compact treatment. Manage is an admin view, so it uses the `lp-btn`
-// spellings of `btn--quiet` and `btn--compact`; those carry the 44px phone target too.
+// spellings of `btn--quiet` and `btn--compact`; compact stays 26px at every width (issue 621).
 const CONTROL = 'btn lp-btn lp-btn--quiet lp-btn--compact'
 
 export function GettingStartedPanel({ facts }: { facts: SiteFacts }) {

@@ -54,3 +54,22 @@ test('a dark-mode device gets the light admin, and Back is readable', async ({ p
   const contrast = (light + 0.05) / (dark + 0.05)
   expect(contrast, `Back ink ${color} on ${background}`).toBeGreaterThanOrEqual(4.5)
 })
+
+test('the editor’s compact Back is 26px on a phone in portrait and landscape, and on desktop', async ({
+  page,
+}) => {
+  // Owner decision 2026-12-05 (issue 621): compact controls are one size at every width. Before, the
+  // ≤640px rule made Back 44px in portrait only, so it changed size when the phone turned.
+  await loginAs(page, fx, 'editor')
+  for (const size of [
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+    { width: 1280, height: 800 },
+  ]) {
+    await page.setViewportSize(size)
+    await page.goto(`${BASE}/admin/collections/lesson-bundle-versions/${fx.version.id}`)
+    const back = page.getByRole('link', { name: 'Back to lesson' })
+    await expect(back).toBeVisible()
+    expect((await back.boundingBox())!.height, `Back at ${size.width}px`).toBeCloseTo(26, 0)
+  }
+})
