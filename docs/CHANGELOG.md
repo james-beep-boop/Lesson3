@@ -10,6 +10,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **The browser-tab icon is now a white bold A on a rounded blue tile** (the accent blue, `#1f5fa8`). It
+  is the same on every App page, including the sign-in page, and on the Manage pages and the editor. It
+  replaces Payload's default light and dark favicons. The icon is served from this site, so it works
+  offline. A browser that asks for `/favicon.ico` directly gets the same mark. The page titles, the header
+  and the in-page logos are unchanged.
+
 - **Manage** shows each section as an **activity card**: a rounded box with a thin outline, with a small
   gap between boxes. Its arrow sits on the left of a blue, underlined label. An open section has a
   pale-blue header, and the sections inside it are indented under it with a light line between them. Each
