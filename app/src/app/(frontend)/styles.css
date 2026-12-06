@@ -1290,9 +1290,10 @@ summary.strand-head::before,
      group" — if Share ▾ ever leads the group again, move the two declarations back. */
 }
 /* Hangs from Share ▾'s RIGHT edge and opens leftwards: Share is the last button on a row that sits
-   at the right, so a left-hung panel ran off a phone screen (2026-11-10). ShareMenu.tsx flips it to
-   `--rightward` when Share wraps to the start of a line. The max-width keeps either direction inside
-   a phone's gutters.
+   at the right, so a left-hung panel ran off a phone screen (2026-11-10). ShareMenu.tsx measures it
+   before paint: it hangs from Share's left edge when Share wraps to the start of a line, and is kept
+   inside the gutters when neither edge fits. It also sets the real max-width from `clientWidth`; the
+   `100vw` one here is only the fallback, because `100vw` includes a classic scrollbar.
    About 312px wide where there is room (issue 621, the approved phone preview): wide enough for a
    document name and its buttons on one line. A fixed width, not a min-width, so a long label wraps
    inside the menu instead of widening it. */
@@ -1309,10 +1310,6 @@ summary.strand-head::before,
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
-}
-.share-menu.share-menu--rightward {
-  right: auto;
-  left: 0;
 }
 .share-menu button,
 .share-menu a {

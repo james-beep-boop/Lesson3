@@ -13,8 +13,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 - iPhone Safari keeps the intended text size when you turn the phone. Lesson headings, Discussions
   titles and Manage text no longer grow in landscape. Pinch zoom still works.
 
-- Small buttons, such as the catalogue and Share **PDF**/**Word** buttons and the catalogue
-  versions button, are the same size on a computer and on a phone in either direction.
+- Small buttons, such as the catalogue and Share **PDF**/**Word** buttons, the catalogue versions
+  button, Manage's **Remove** and **Mark done**, and the lesson editor's **Back**, are the same size
+  on a computer and on a phone in either direction. Manage's section headers stay 44 pixels tall on
+  phones.
 
 - The lesson **Share** menu is wider. In **Download one document** each name is on the left and
   its buttons are on the right, even when a name or a presentation notice wraps. The menu stays on

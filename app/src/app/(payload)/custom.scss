@@ -2329,26 +2329,10 @@ a.btn.lp-btn {
     min-height: var(--app-btn-touch-min-height);
   }
 
-  // ⚑ COMPACT MUST BE RESTATED HERE, and at a specificity that beats its own base rule. This is the
-  // #179 defect exactly: `.btn.lp-btn--compact` is (0-3-0), the touch rule above is (0-2-0), and a
-  // MEDIA QUERY ADDS NO SPECIFICITY — so without this block the compact Remove would stay 26px on a
-  // phone while the stylesheet claimed a 44px target. Compact is a DESKTOP density; on a phone the
-  // row has room and the target wins.
-  // ⚑ THE EDITOR BAR'S SCOPE IS IN THIS LIST TOO, added 2026-08-29 with the compact Back. That
-  // control is `.collection-edit--… .lesson-controls-wrap .btn` and carries no `.lp-btn`, so neither
-  // selector below reached it — it would have shipped at 26px on a phone while this block claimed a
-  // 44px target, which is #179 exactly, one scope over.
-  .collection-edit--lesson-bundle-versions .lesson-controls-wrap .btn.lp-btn--compact,
-  .collection-edit--deck-versions .lesson-controls-wrap .btn.lp-btn--compact,
-  .lp-modal .btn.lp-btn--compact,
-  .btn.lp-btn.lp-btn--compact {
-    min-height: var(--app-btn-touch-min-height);
-    // WIDTH too — #180's finding, which the first draft of this rule dropped while claiming parity
-    // with the frontend. WCAG 2.5.5 asks for 44 in BOTH dimensions, and `min-height` alone leaves the
-    // width riding on the label: today `Remove` measures 68px and passes by accident, but a shorter
-    // one (`×`, `Undo`) would not. Same token, same reasoning as `styles.css`'s compact override.
-    min-width: var(--app-btn-touch-min-height);
-  }
+  // ⚑ COMPACT IS NOT RESTATED HERE (owner decision 2026-12-05, issue 621, reversing #179/#180 on this
+  // surface as `styles.css` does). Compact controls such as Manage's Remove and the editor's Back keep
+  // 26px on phones in portrait and landscape. Each compact base selector is the matching touch selector
+  // above plus `.lp-btn--compact`, one class more specific, so it wins without help here.
 
   // Mirror the frontend's phone header (2026-07-31). The admin header had NO mobile rule at all: it
   // stayed a single row and simply let the brand wrap, measuring 56px against the frontend's stacked

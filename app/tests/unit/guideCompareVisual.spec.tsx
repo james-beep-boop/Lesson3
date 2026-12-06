@@ -413,24 +413,28 @@ describe('admin button-system scope coverage', () => {
     }
   })
 
-  it('lifts the admin compact size to the touch target, outranking its own base rule', () => {
-    // #179 EXACTLY, on the surface that had not implemented compact yet. `.btn.lp-btn--compact`
-    // sets 26px at (0-3-0); the shared touch rule is (0-2-0) and a MEDIA QUERY ADDS NO SPECIFICITY,
-    // so without a restatement at ≥(0-3-0) the compact Remove stays 26px on a phone while the
-    // stylesheet claims 44px. Measured after the fix: 26px at 1280, 44px at 390.
-    const compact = mobileRules.find((r) => r.selectors.includes('.btn.lp-btn.lp-btn--compact'))
-    expect(
-      compact,
-      '.btn.lp-btn.lp-btn--compact must restate the touch target inside the ≤640px block',
-    ).toBeDefined()
-    expect(compact!.body).toMatch(/min-height:\s*var\(--app-btn-touch-min-height\)/)
-    // BOTH dimensions — 2.5.5 asks for 44 square, and `min-height` alone leaves the width riding on
-    // the label (#180). The frontend's compact override sets both; this one omitted min-width while
-    // its comment claimed parity with it.
-    expect(
-      compact!.body,
-      'the admin compact override must set min-width too, like the frontend it claims parity with',
-    ).toMatch(/min-width:\s*var\(--app-btn-touch-min-height\)/)
+  it('keeps admin compact controls at 26px on phones, outranking the touch rule (issue 621)', () => {
+    // Owner decision 2026-12-05, reversing the #179/#180 restatement here as on the frontend. Manage's
+    // Remove and the editor's Back were 44px in phone portrait and 26px in landscape (wider than
+    // 640px), so they changed size when the phone turned. Compact is now one size everywhere; the
+    // accordion headers and full-size buttons keep 44px (the set-equality test above).
+    const touchRules = mobileRules.filter((r) => r.body.includes('var(--app-btn-touch-min-height)'))
+    const reachesCompact = touchRules.flatMap((r) => r.selectors).filter((s) => /--compact/.test(s))
+    expect(reachesCompact, 'no ≤640px rule may lift a compact control to 44px').toEqual([])
+
+    // The compact base wins without help only if each of its selectors is a touch selector plus
+    // `.lp-btn--compact`, one class more specific than the touch rule that also matches.
+    const compactBase = adminRules.find(
+      (r) => !r.media && r.selectors.includes('.btn.lp-btn.lp-btn--compact'),
+    )
+    expect(compactBase, 'the admin compact base rule').toBeDefined()
+    expect(compactBase!.body).toMatch(/min-height:\s*var\(--app-btn-compact-min-height\)/)
+    const touch = scopeListFor('--app-btn-touch-min-height')
+    for (const sel of compactBase!.selectors) {
+      expect(touch, `${sel} must extend a touch selector by one class`).toContain(
+        sel.replace(/\.lp-btn--compact$/, ''),
+      )
+    }
   })
 
   it('keeps a one-line Manage row horizontal at ≤640px', () => {
