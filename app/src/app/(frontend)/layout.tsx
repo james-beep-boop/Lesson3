@@ -8,6 +8,7 @@ import WelcomeDialog from '@/components/WelcomeDialog'
 import AdminWelcomeDialog from '@/components/WelcomeDialog/AdminWelcomeDialog'
 import { isSiteAdmin, isSubjectAdminForAny } from '@/access'
 import { readAdminWelcome } from '@/lib/adminWelcome'
+import { SITE_ICONS } from '@/app/siteIcons'
 
 import '../app-tokens.scss'
 import '../app-chrome.scss'
@@ -18,6 +19,7 @@ import '../app-ares-upload.scss'
 export const generateMetadata = async () => ({
   ...(await schoolPageMetadata()),
   description: 'Find, edit and print lesson plans.',
+  icons: SITE_ICONS,
 })
 
 // Explicit mobile viewport (was relying on Next's implicit default). The App is reading-first on a

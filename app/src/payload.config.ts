@@ -45,6 +45,7 @@ import {
 import { serverTimeEndpoint } from './endpoints/serverTime'
 import { gettingStartedEndpoint } from './endpoints/gettingStarted'
 import { uploadAresFilesEndpoint } from './endpoints/uploadAresFiles'
+import { SITE_ICONS } from './app/siteIcons'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -132,10 +133,12 @@ export default buildConfig({
     // ('all') switched to dark on a dark-mode device, so the site flipped between themes page to page.
     theme: 'light',
     // Brand the admin as "ARES Lesson Plans": titleSuffix sets the browser tab; the Icon
-    // graphic replaces the nav mark. (The login-page Logo graphic is gone — /admin/login now
-    // redirects to the single frontend login, so it was never seen.)
+    // graphic replaces the nav mark. `icons` replaces Payload's default light and dark favicons
+    // with the same tab icon the App uses (see app/siteIcons.ts). (The login-page Logo graphic is
+    // gone — /admin/login now redirects to the single frontend login, so it was never seen.)
     meta: {
       titleSuffix: ' — ARES Lesson Plans',
+      icons: SITE_ICONS,
     },
     components: {
       graphics: {

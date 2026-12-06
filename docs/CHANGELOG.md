@@ -10,6 +10,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **The browser-tab icon is now a white bold A on a rounded blue tile** (the accent blue, `#1f5fa8`). It
+  is the same on every App page, including the sign-in page, and on the Manage pages and the editor. It
+  replaces Payload's default light and dark favicons. The icon is served from this site, so it works
+  offline. A browser that asks for `/favicon.ico` directly gets the same mark. The page titles, the header
+  and the in-page logos are unchanged.
+
 - iPhone Safari keeps the intended text size when you turn the phone. Lesson headings, Discussions
   titles and Manage text no longer grow in landscape. Pinch zoom still works.
 
