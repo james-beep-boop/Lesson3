@@ -1,0 +1,95 @@
+'use client'
+
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import Modal from '@/components/Modal'
+
+export interface TourStep {
+  /** The tour's title, shown in the step line: `<tour> · Step N of M`. */
+  tour: string
+  heading: string
+  body: ReactNode
+  /** A drawn miniature of the real controls. Hidden from screen readers; the body stands alone. */
+  diagram: ReactNode
+}
+
+/**
+ * A step-through inside the welcome Modal (issue 634): a grey step line, a heading, a sentence or two,
+ * a drawn diagram, step dots, and Skip tour / Back / Next. ×, Escape, Skip tour, the last button and
+ * following a link inside all close it. Back and Next move focus to the new step's heading.
+ */
+export default function Tour({
+  steps,
+  finishLabel,
+  onClose,
+}: {
+  steps: TourStep[]
+  finishLabel: string
+  onClose: () => void
+}) {
+  const [index, setIndex] = useState(0)
+  const moved = useRef(false)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => {
+    if (moved.current) headingRef.current?.focus()
+  }, [index])
+
+  const go = (to: number) => {
+    moved.current = true
+    setIndex(to)
+  }
+
+  const step = steps[index]
+  const last = index === steps.length - 1
+  const line = `${step.tour} · Step ${index + 1} of ${steps.length}`
+
+  return (
+    <Modal title={line} onClose={onClose} className="modal--welcome modal--plain modal--tour">
+      <button className="welcome-close" onClick={onClose} aria-label="Dismiss">
+        ×
+      </button>
+      <p className="visually-hidden" aria-live="polite">
+        {line}
+      </p>
+      <div
+        onClick={(event) => {
+          if ((event.target as Element).closest('a')) onClose()
+        }}
+      >
+        <h3 ref={headingRef} tabIndex={-1} className="tour-heading">
+          {step.heading}
+        </h3>
+        <p className="welcome-body">{step.body}</p>
+        <div className="tour-diagram" aria-hidden="true">
+          {step.diagram}
+        </div>
+      </div>
+      <div className="tour-dots" aria-hidden="true">
+        {steps.map((s, i) => (
+          <span key={i} className={`tour-dot${i === index ? ' tour-dot--current' : ''}`} />
+        ))}
+      </div>
+      <div className="tour-footer">
+        {!last && (
+          <button type="button" className="tour-skip" onClick={onClose}>
+            Skip tour
+          </button>
+        )}
+        <span className="tour-footer__nav">
+          {index > 0 && (
+            <button type="button" className="btn" onClick={() => go(index - 1)}>
+              Back
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn btn--primary"
+            onClick={last ? onClose : () => go(index + 1)}
+          >
+            {last ? finishLabel : 'Next'}
+          </button>
+        </span>
+      </div>
+    </Modal>
+  )
+}

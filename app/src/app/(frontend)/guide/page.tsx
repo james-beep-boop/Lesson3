@@ -8,6 +8,8 @@ import { GuideAccordion, GuideAccordionPanel } from '@/components/Guide/Accordio
 import RolesChart from '@/components/Guide/RolesChart'
 import { computeGuideAvailablePanels } from '@/components/Guide/availability'
 import { resolveGuidePanelState, type GuidePanelId } from '@/components/Guide/panelState'
+import TakeTourAgain from '@/components/WelcomeDialog/TakeTourAgain'
+import { loadEditingTourGrants, replayTourScopeIds } from '@/lib/editingTour'
 import { requireUser } from '@/lib/session'
 import { systemFlagsForRender } from '@/lib/systemFlags'
 
@@ -17,7 +19,11 @@ type UserGuidePageProps = {
 
 export default async function UserGuidePage({ searchParams }: UserGuidePageProps) {
   const [{ payload, user }, params] = await Promise.all([requireUser(), searchParams])
-  const available = computeGuideAvailablePanels(user, await systemFlagsForRender(payload))
+  const [flags, tourGrants] = await Promise.all([
+    systemFlagsForRender(payload),
+    loadEditingTourGrants(payload, replayTourScopeIds(user)),
+  ])
+  const available = computeGuideAvailablePanels(user, flags)
   const { open, focusTarget } = resolveGuidePanelState(params, available)
   const can = (id: GuidePanelId) => available.includes(id)
 
@@ -35,6 +41,13 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
           how the roles fit together, open{' '}
           {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- existing plain link, kept as is; the rule flags every internal <a> since the [...missing] catch-all route (issue 631) */}
           <a href="/guide?at=role-notes">Role notes</a>.
+        </p>
+        <p>
+          <TakeTourAgain
+            name={user.name}
+            forumEnabled={flags.forumEnabled}
+            editingGrants={tourGrants}
+          />
         </p>
         <p>
           Use <strong>Lessons</strong> to find plans, a <strong>lesson page</strong> to read and

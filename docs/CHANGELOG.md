@@ -10,6 +10,17 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **The teacher welcome is a short guided tour.** It steps through seven short screens: find, open,
+  download, favorites, Discuss, Messages and asking for editing access. Each screen has a drawn
+  picture of the real buttons, with the one it is about highlighted. The Discuss screen is left out
+  while discussions are switched off. It still shows once per account on each browser. It now has
+  **Skip tour**, **Back** and **Next**, and ends with **Start browsing**. A Teacher who is given
+  editing access sees a second four-screen tour on a later page load, once for each subject-grade:
+  how to start editing, a version or a draft, picking up a draft, and who makes a version Official.
+  Several new subject-grades get one tour that names them all. Administrators keep their own welcome
+  and do not get either tour. **Take the tour again** at the top of the Guide replays the tours at
+  any time. It works offline and fits a 320px phone.
+
 - **Error messages are plain sentences that say what to do next.** If the connection drops, the
   reader site and Manage now say "Can't reach the server. Check your connection and try again."
   instead of the browser's own text, such as "Failed to fetch" or "Load failed". An ended session,
@@ -259,6 +270,7 @@ Concise record of delivered product changes, newest first. Detailed implementati
   reset replaces it, the code is dead); only a keyed hash is stored. New public endpoint `POST /api/users/redeem-reset-code`
   (uniform failures, 400 ms floor, per-client limit `RATE_LIMIT_RESET_CODE_CLIENT_*`) and migration
   `20261101_002353_reset_code` (three hidden columns on `users`).
+
 ## v1.12 (2026-10-29)
 
 - Worldwide identity, part 2 (PR #488). Nothing changes on screen or in exports. Messages, forum
@@ -471,7 +483,7 @@ No database migration since v1.03. Payload stays on 3.91.0.
   - a restore that is still provisional;
   - **"Full recovery: Not yet tested"**, until a recovery onto another machine has been shown to work.
 
-  The three backup rows left *Installation status*. `scripts/backup-db.sh` now keeps one record per
+  The three backup rows left _Installation status_. `scripts/backup-db.sh` now keeps one record per
   stream, `out/ops/backup/<stream>.json`, including the last failure and a short history, and never
   runs two backups at once. ⚑ **New, optional server settings:** `BACKUP_MAX_DATA_LOSS`,
   `RECOVERY_TARGET_TIME`, `BACKUP_RECOVERY_CONTACT`, `BACKUP_KEY_HELD_BY`. Each school's limits read
@@ -607,10 +619,10 @@ No database migration since v1.03. Payload stays on 3.91.0.
   safety checks stay in place. Plan A+ document-time address rewriting remains separate.
 
 - Restoring an unfinished combination keeps the other version when the comparison is only briefly
-  unavailable (for example after many requests): it offers *Retry combination* instead of turning
+  unavailable (for example after many requests): it offers _Retry combination_ instead of turning
   the draft into an ordinary one.
 
-- The editor's *Back* button is readable in dark mode again (its text had turned near-white on its
+- The editor's _Back_ button is readable in dark mode again (its text had turned near-white on its
   light background, so it looked blank on phones and computers set to dark mode).
 
 - Combine recovery fixes: retry failed comparisons/application, keep prose backups independent of
@@ -635,9 +647,9 @@ No database migration since v1.03. Payload stays on 3.91.0.
   a schema migration and backfill; the Combine screen is
   a subsequent change.
 
-- The draft prompt's middle button is now *Exit edit mode*: it leaves the editor and keeps the draft
-  for next time (previously *Decide later*, where typing replaced the draft). The administrator
-  warning on *Save as draft* is shorter.
+- The draft prompt's middle button is now _Exit edit mode_: it leaves the editor and keeps the draft
+  for next time (previously _Decide later_, where typing replaced the draft). The administrator
+  warning on _Save as draft_ is shorter.
 
 - Further authorization audit: native account changes, Official promotions and version deletions
   re-check authority after their lock waits. Save re-checks both editing and structural/deletion
@@ -655,11 +667,11 @@ No database migration since v1.03. Payload stays on 3.91.0.
   no longer lets the editor overwrite that draft; the draft warning on delete can no longer leave Save
   stuck; and the restore drill accepts a backup of a new installation with no lesson plans yet.
 
-- Drafts: the editor's buttons are now *Save as new version*, *Save as draft* and *Discard changes*.
-  *Save as draft* keeps changes privately without a new version, confirms they are saved, and closes
-  the editor; *Discard changes* (formerly Cancel) now really deletes the draft after asking. Edit
-  reads *Continue editing* when you have a draft. The **Manage** tab lists *Your Drafts* with their
-  kept-until date (30 days), *Continue editing* and *Discard*. Deleting a version warns when it would
+- Drafts: the editor's buttons are now _Save as new version_, _Save as draft_ and _Discard changes_.
+  _Save as draft_ keeps changes privately without a new version, confirms they are saved, and closes
+  the editor; _Discard changes_ (formerly Cancel) now really deletes the draft after asking. Edit
+  reads _Continue editing_ when you have a draft. The **Manage** tab lists _Your Drafts_ with their
+  kept-until date (30 days), _Continue editing_ and _Discard_. Deleting a version warns when it would
   discard someone's draft (a count only, shown to people who may delete it). "Draft" now means this
   private, unnumbered work; numbered saves stay "versions". No migration. SPEC §5 "Drafts";
   DECISIONS 2026-10-17.
@@ -778,7 +790,7 @@ even when names repeat or an archive understates its entry count.
 
 ### Documents
 
-- **Tables render in more places.** A Markdown table in a Final Explanation's *instructions*, a lesson's
+- **Tables render in more places.** A Markdown table in a Final Explanation's _instructions_, a lesson's
   overview, or any of the four lesson-framework columns now prints as a real table instead of raw `| a | b |`
   text. Five assessments (Chemicals of Life, Acids and Bases, Statistics I, Linear Motion, Properties of
   Waves) were affected; they are corrected on the next export. Where such a field also contains a web
@@ -1017,7 +1029,7 @@ Phone reading and sharing improved. Generated tables wrap instead of clipping un
 wide, page titles scale with the screen, the favourite control sits in a stable place at a readable
 size, and the "Preparing document…" notice is legible. Share now offers **Email all — Word** and
 **Email all — PDF**, mirroring the two download entries; emailing had silently sent Word only, though
-the endpoint had always accepted either format. On a phone the Word *downloads* are gone — reading and
+the endpoint had always accepted either format. On a phone the Word _downloads_ are gone — reading and
 printing are the PDF's job, and Word travels by email — while every larger screen, Windows tablets
 included, is unchanged. Downloading a Word document no longer navigates the page it was requested from.
 
@@ -1072,8 +1084,8 @@ greyed, and the SubjectGrade delete guard stopped suggesting "move them to anoth
 affordance that no longer exists.
 
 **The version editor also opens on the lesson content.** Administrator-only identity — the document
-title, META and the sub-strand overview — moved into one collapsed panel, *Plan and sub-strand
-details*. Teachers never saw META or the overview (a role condition already hid both); what they had
+title, META and the sub-strand overview — moved into one collapsed panel, _Plan and sub-strand
+details_. Teachers never saw META or the overview (a role condition already hid both); what they had
 was a disabled title field, now gone. The panel is a Payload `collapsible`, which carries no name and
 therefore no data key: the regenerated types show a key reorder and nothing else, so no migration and
 no render-version bump. No generator field was deleted, renamed, derived or revalued.
@@ -1099,9 +1111,9 @@ paragraph. Cleared fields are now listed, and each listed change is shown word b
 red/green vocabulary as version compare.
 
 A change the diff engine cannot draw is now **named** rather than rendered as a blank row, and the
-three statements are distinguished because they mean different things: *Emptied* where the field would
-be cleared, *Paragraph breaks changed* where only the line breaks moved (real — `\n` is a paragraph in
-the editor's grammar, and the generated document changes), and *Spacing only* where nothing visible
+three statements are distinguished because they mean different things: _Emptied_ where the field would
+be cleared, _Paragraph breaks changed_ where only the line breaks moved (real — `\n` is a paragraph in
+the editor's grammar, and the generated document changes), and _Spacing only_ where nothing visible
 differs. Dialog buttons also joined the app's button system by construction: the shared `Modal` emits
 its own scope class, replacing a per-button opt-in that had been silently forgotten twice.
 
@@ -1184,7 +1196,7 @@ Two corrections matter more than the feature. **The Save endpoint became the sol
 system-settings** (#268): other paths could reach that document, which made a settings write an
 unaudited side channel. And the vocabulary was fixed once, properly (#269): **there is no Editor user
 type.** There are three user types — Teacher, Subject-grade administrator, Site administrator — and a
-teacher who can edit holds *editing access*, a per-subject-grade capability, not a fourth account
+teacher who can edit holds _editing access_, a per-subject-grade capability, not a fourth account
 class. The user-facing surface was cleaned and is now guarded; the stored identifiers (`'editor'`,
 `isEditorFor`, the `assign-editor` route) deliberately keep their names, because renaming a stored enum
 and a URL buys nothing.
@@ -1192,7 +1204,7 @@ and a URL buys nothing.
 ## 2026-08-20 — a Subject Administrator may hand over, not take away (MERGED #258, #259; DEPLOYED)
 
 **D6a is asymmetric, and deliberately so.** A Subject-grade administrator may hand administration to
-somebody who *already* holds editing access in that subject-grade — which, given the one-per-subject
+somebody who _already_ holds editing access in that subject-grade — which, given the one-per-subject
 -grade limit and the auto-demote cascade, demotes the actor in the same transaction — and may **not**
 remove an administrator, their own row included. Vacating is Site-Admin-only, and a Site administrator
 is the only route back.
@@ -1200,7 +1212,7 @@ is the only route back.
 Enforced server-side in `enforceAssignmentScope`, covering the generic `PATCH /api/users/:id` and not
 only the dedicated routes. Forward-only: grants written under the previous symmetric behaviour stay
 valid. Assignment rows now carry system-written `grantedBy`/`grantedAt`, so an irreversible handover
-has an answer in the data — a null means *unknown*, never *nobody*. ⚑ Do not "restore" the symmetric
+has an answer in the data — a null means _unknown_, never _nobody_. ⚑ Do not "restore" the symmetric
 rule on the strength of an older comment: SPEC §8 is canonical and `docs/DECISIONS.md` 2026-08-20 has
 the reasoning.
 
@@ -1220,7 +1232,7 @@ tell two identical display names apart before granting access.
 ## 2026-08-15 — a field-split hole, three request ceilings, and the deps wrapper (MERGED #223–#238; DEPLOYED)
 
 **The security fix is the reason this entry exists.** Field-level permissions kept a teacher with
-editing access out of admin-only *fields*, but not out of whole content *groups*: a crafted write could
+editing access out of admin-only _fields_, but not out of whole content _groups_: a crafted write could
 delete an entire group past the field split (#227). Closed, with wire-level tests.
 
 Also: request bodies gained ceilings that are read from one place and pinned against drift (#226,
@@ -1488,7 +1500,7 @@ Merged to `main` from `chore/env-template-parity` (squash). No deploy required �
   `docs/DESIGN-working-drafts.md`, reasoning in `DECISIONS.md`. Five provisions of the July draft did not
   survive review against the code (top-level content keys, hard deletion, last-write-wins, a staleness
   check that cannot fire, and an unqualified durability promise). `draft` is now a **reserved word**
-  (SPEC §13) — it already means an unofficial *saved version*, so the feature is "edit recovery".
+  (SPEC §13) — it already means an unofficial _saved version_, so the feature is "edit recovery".
   `AGENTS.md`'s native-nested-fields rule is narrowed to the content of record, admitting one documented
   JSON exception.
 
@@ -1522,7 +1534,7 @@ tsc clean; unit **365/365**; int **5/5** on the taxonomy spec; lint 0 errors; `a
 ⚑ **Correction to the previous entry, which overstated the severity.** It said "four new HIGH
 advisories". The real split is **two high and four medium**: `undici` GHSA-4cwx-7wf7-3272 (high) plus
 four medium `undici` advisories, and `fast-uri` GHSA-7p8r-x3mc-p8w7 (high). npm's audit summary counts
-affected *packages* with severity propagated up the dependency chain (`undici`, `fast-uri`, `ajv`,
+affected _packages_ with severity propagated up the dependency chain (`undici`, `fast-uri`, `ajv`,
 `payload` → "4 high"), which is not an advisory count. The chosen patch versions were still correct.
 
 ⚑ **And the npm bump did not fix the path that matters.** `undici` ships twice: the npm package, and a
@@ -1537,12 +1549,13 @@ Exploitability here was limited — the call targets the trusted Gotenberg sidec
 retries or attacker-controlled origin — but "limited" is not "patched", and the fix is a pin bump.
 
 **Tests made honest:**
+
 - The rejected-update case asserted only `grade`. It now captures the whole row before and compares
   `grade`, `subject` **and** `displayName` after — `displayName` is rebuilt by `beforeChange`, which
-  runs *after* `beforeValidate`, so "the guard threw but the derived title already moved" is a shape
+  runs _after_ `beforeValidate`, so "the guard threw but the derived title already moved" is a shape
   worth excluding rather than assuming.
-- `toId(sg.subject as never)` dropped the cast. `toId` is typed for a subject-*grade* reference
-  (`number | SubjectGrade`); this is a *subject* reference (`number | Subject`) — structurally
+- `toId(sg.subject as never)` dropped the cast. `toId` is typed for a subject-_grade_ reference
+  (`number | SubjectGrade`); this is a _subject_ reference (`number | Subject`) — structurally
   different, which is precisely what `as never` hid. Normalised inline, the same way the collection
   hook narrows that field, rather than widening a shared authz helper to suit a test.
 
@@ -1553,12 +1566,12 @@ retries or attacker-controlled origin — but "limited" is not "patched", and th
   reports a **false mismatch**. Demonstrated on real history: #181 (app code) and #183 (docs only)
   share the app tree `bc97756…` while their SHAs differ. Now `git rev-parse HEAD:app` on both sides —
   a content hash of `app/`, symmetric by construction and immune to docs commits. (Note
-  `git rev-parse --short HEAD -- app` does *not* work: the pathspec is ignored.)
+  `git rev-parse --short HEAD -- app` does _not_ work: the pathspec is ignored.)
 - **A test name that overclaimed is now true.** "still allows a legitimate move" only did a successful
-  *create* plus a rejected update — the guard could have been rejecting every update and it would have
+  _create_ plus a rejected update — the guard could have been rejecting every update and it would have
   passed. It now performs a real update and checks `displayName` follows.
 - **…and that exposed a hole:** deleting the guard's self-exclusion left even the strengthened test
-  green, because a move to a *free* grade finds no clash. The case it protects is **re-saving a row
+  green, because a move to a _free_ grade finds no clash. The case it protects is **re-saving a row
   unchanged** (it collides with itself) — i.e. an operator pressing Save. Now covered, and it fails
   when the exclusion is removed.
 - `docs/NEXT-SESSION.md` credited the duplicate-error fix to #186; it was #187.
@@ -1571,7 +1584,7 @@ tsc clean; unit **365/365**; int **5/5** on the taxonomy spec; lint 0 errors; sa
   threw a bare `Error`, which Payload returns as a generic 500 — so the one hook that exists to give an
   operator a readable message instead of an opaque constraint violation was itself opaque, for its whole
   life. Now an `APIError(…, 400)`: the form shows **"Grade 10 already exists for that subject."**
-  Pinned by two integration cases asserting the status *and* the string, since the guard's blocking
+  Pinned by two integration cases asserting the status _and_ the string, since the guard's blocking
   behaviour is identical either way and no behavioural test could see the difference.
 - **The reported "stale subject" on that form is still unreproduced** across three navigation paths and
   was not patched speculatively — but the above is the likely cause: a save that fails with no
@@ -1619,7 +1632,7 @@ tsc clean; unit **365/365**; int **10/10** on the access spec; lint 0 errors; sa
   Subject Admin (pinned so SPEC §8 and the code cannot drift apart again).
 - **The freshness token is required again.** `toWidgetUser` accepted `updatedAt?: unknown`, so an
   omitted value became the string `"undefined"` — a token that never matches, making the stale-page
-  409 guard fail *open*. Now typed `string`.
+  409 guard fail _open_. Now typed `string`.
 - `EditorsGroup` was declared in two places (it type-checked, since the shapes matched); now declared
   once in `lib/` and re-exported.
 
@@ -1711,7 +1724,7 @@ unstyled `<select>`s at 31.19px. `Remove` read as bare text beside a bordered `D
   control cannot join a system it is invisible to.
 - **Manage's controls now opt in with `.lp-btn`.** The first cut of this fix extended a list of
   container scopes; a `/simplify` pass showed that list had grown to one entry per control across
-  *three* rules, and that the third had been left un-extended in the same commit that documented the
+  _three_ rules, and that the third had been left un-extended in the same commit that documented the
   rule. One class replaces all of it. The version editor keeps its container scope, where the
   original "don't restyle Payload's in-form buttons" constraint genuinely applies.
 - **The Editors picker and the delete-plans search** take the button system's geometry while keeping
@@ -1724,7 +1737,7 @@ unstyled `<select>`s at 31.19px. `Remove` read as bare text beside a bordered `D
 Result: **one geometry across 16 of 17 controls** at desktop, and **all 16 at 44px** at 390px with
 no overflow. The version editor's seven controls are unchanged.
 
-Guarded by tests asserting that the geometry block and the ≤640px touch block list the *same*
+Guarded by tests asserting that the geometry block and the ≤640px touch block list the _same_
 scopes — the drift that let these controls sit outside the system since 2026-07-31. The guards were
 confirmed to fail against the pre-fix stylesheet, and one of them caught a duplicate rule the fix
 itself had introduced.
@@ -1764,9 +1777,9 @@ unfixed stylesheet); lint 0 errors; sass compiles.
 
 - **#172 (deployed)** — **PR B**, completing the wider-screen-affordance arc from #163 and finishing
   [`docs/DESIGN-button-system-2026-07-30.md`](DESIGN-button-system-2026-07-30.md) §4. Edit renders at
-  every width; below 640px pressing it opens a dialog — *"Editing needs a wider screen. You can still
+  every width; below 640px pressing it opens a dialog — _"Editing needs a wider screen. You can still
   view this lesson here. To edit, rotate your device, widen the window, or open the lesson on a larger
-  screen."* — instead of unlocking the form (version editor) or navigating to it (lesson page). The
+  screen."_ — instead of unlocking the form (version editor) or navigating to it (lesson page). The
   copy leads with what still WORKS; the previous wording named only the remedy. The standing notice is
   removed from both surfaces along with the ≤640px rules that hid Edit, which retires the overlap class
   #165/#166/#167 each patched — that text was what competed for space in the narrow bar. The check runs
@@ -1800,7 +1813,7 @@ The root defect: **`.btn` never declared `background`**, so `<button class="btn"
   admin root is 15px vs the frontend's 16px). Four emphases (standard / primary / quiet / danger) on
   two densities (page-level / compact); emphasis carries meaning, so a filled **accent** background
   and weight 600 mean primary. Every state specified, not just default and hover: keyboard focus
-  gains an offset ring *on top of* the fill, and disabled/busy are stated explicitly instead of with
+  gains an offset ring _on top of_ the fill, and disabled/busy are stated explicitly instead of with
   `opacity`. `.compare-link`, `.versions-chip`, `.page-back` and `.btn-doc` collapse onto `.btn`.
   Favorite becomes an ordinary outlined button whose star fills when selected. Back reads "Back"
   everywhere with the destination in `aria-label`. Official/Not Official stop being pills and become

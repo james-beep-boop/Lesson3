@@ -1,101 +1,69 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
-import Modal from '@/components/Modal'
-import { welcomeDismissedKey } from '@/lib/welcomeDismissal'
+import type { EditingTourGrant } from '@/lib/editingTour'
+import { editingTourSeenKey, welcomeDismissedKey } from '@/lib/welcomeDismissal'
+import Tour from './Tour'
+import { EDITING_FINISH, editingSteps, TEACHER_FINISH, teacherSteps } from './tours'
+
+type Due = { kind: 'teacher' } | { kind: 'editing'; grants: EditingTourGrant[] } | null
 
 /**
- * Shown ONCE per account on this browser (operator, 2026-10-20). It used to be remembered only when
- * "Don't show this again" was ticked, so closing it normally brought it back on every page load —
- * reported as popping up relentlessly. It is now recorded as seen the moment it appears, and
- * following one of its links closes it too (a link moves within the same layout, which would
- * otherwise carry the open dialog onto the next page).
+ * Which tour this page load shows, if any (issue 634). The teacher tour comes first, once per account
+ * on this browser; the editing-access tour waits for a later page load, and then names every
+ * subject-grade it has not been shown for. Unreadable storage shows the teacher tour, as before.
  */
-export default function WelcomeDialog({ user }: { user: { id: number; name: string } }) {
-  const [visible, setVisible] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false
-    try {
-      return !localStorage.getItem(welcomeDismissedKey(user.id))
-    } catch {
-      return true
-    }
-  })
+function dueTour(userId: number, grants: EditingTourGrant[]): Due {
+  if (typeof window === 'undefined') return null
+  try {
+    if (!localStorage.getItem(welcomeDismissedKey(userId))) return { kind: 'teacher' }
+    const unseen = grants.filter((g) => !localStorage.getItem(editingTourSeenKey(userId, g.id)))
+    return unseen.length ? { kind: 'editing', grants: unseen } : null
+  } catch {
+    return { kind: 'teacher' }
+  }
+}
+
+/**
+ * The welcome tours for a Teacher, with or without editing access. Administrators keep their own
+ * checklist dialogs and never get this (the layout leaves it out for them).
+ *
+ * Shown ONCE (operator, 2026-10-20): a tour is recorded as seen the moment it appears, not when it is
+ * closed, so a reload never brings it back. Following a link inside closes it too (a link moves within
+ * the same layout, which would otherwise carry the open dialog onto the next page).
+ */
+export default function WelcomeDialog({
+  user,
+  forumEnabled,
+  editingGrants,
+}: {
+  user: { id: number; name: string }
+  forumEnabled: boolean
+  /** The user's editing-access subject-grades; empty for a Teacher without editing access. */
+  editingGrants: EditingTourGrant[]
+}) {
+  const [due, setDue] = useState<Due>(() => dueTour(user.id, editingGrants))
 
   useEffect(() => {
-    if (!visible) return
+    if (!due) return
     try {
-      localStorage.setItem(welcomeDismissedKey(user.id), '1')
+      if (due.kind === 'teacher') localStorage.setItem(welcomeDismissedKey(user.id), '1')
+      else for (const g of due.grants) localStorage.setItem(editingTourSeenKey(user.id, g.id), '1')
     } catch {
       // Storage quota or policy failure: it may show again next time; nothing else to do.
     }
-  }, [visible, user.id])
+  }, [due, user.id])
 
-  const dismiss = () => setVisible(false)
+  if (!due) return null
+  const close = () => setDue(null)
 
-  if (!visible) return null
-
-  return (
-    <Modal title={`Welcome, ${user.name}!`} onClose={dismiss} className="modal--welcome">
-      <button className="welcome-close" onClick={dismiss} aria-label="Dismiss">
-        ×
-      </button>
-      <div
-        onClick={(event) => {
-          if ((event.target as Element).closest('a')) dismiss()
-        }}
-      >
-        <TeacherContent />
-      </div>
-    </Modal>
-  )
-}
-
-interface NavItem {
-  label: string
-  highlight?: boolean
-  arrowLabel?: string
-}
-
-function NavDemo({ items }: { items: NavItem[] }) {
-  return (
-    <div className="welcome-nav-demo" aria-hidden="true">
-      {items.map((item) => (
-        <div key={item.label} className="welcome-nav-col">
-          <span className={`welcome-nav-chip${item.highlight ? ' welcome-nav-chip--active' : ''}`}>
-            {item.label}
-          </span>
-          {item.arrowLabel && (
-            <span className="welcome-nav-arrow">
-              <span>↑</span>
-              {item.arrowLabel}
-            </span>
-          )}
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function TeacherContent() {
-  return (
-    <>
-      <p className="welcome-body">
-        You can browse, search, and download lesson plans. Star the ones you use, and they wait for
-        you under <strong>My favorites</strong>.
-      </p>
-      <NavDemo
-        items={[
-          { label: 'Lessons', highlight: true, arrowLabel: 'Browse here' },
-          { label: 'Discuss', arrowLabel: 'Comment on lessons' },
-        ]}
-      />
-      <p className="welcome-body">
-        To edit lesson plans, message your <strong>subject or site administrator</strong> for
-        permission.
-        <br />
-        <Link href="/messages">Send a message →</Link>
-      </p>
-    </>
+  return due.kind === 'teacher' ? (
+    <Tour
+      steps={teacherSteps({ name: user.name, forumEnabled })}
+      finishLabel={TEACHER_FINISH}
+      onClose={close}
+    />
+  ) : (
+    <Tour steps={editingSteps(due.grants)} finishLabel={EDITING_FINISH} onClose={close} />
   )
 }

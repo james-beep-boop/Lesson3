@@ -8,3 +8,13 @@
  */
 export const welcomeDismissedKey = (userId: number | string): string =>
   `welcome-dismissed-${userId}`
+
+/**
+ * The browser-storage key that records the editing-access tour as seen, per account and per
+ * subject-grade (issue 634). Kept here beside `welcomeDismissedKey` for the same reason: the browser-test
+ * sign-in helper pre-dismisses it with this exact spelling.
+ */
+export const editingTourSeenKey = (
+  userId: number | string,
+  subjectGradeId: number | string,
+): string => `editing-tour-seen-${userId}-${subjectGradeId}`

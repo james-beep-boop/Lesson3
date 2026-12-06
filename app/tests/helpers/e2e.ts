@@ -12,7 +12,7 @@ import { login } from './login'
 import type { RoleFixture, RoleKey } from './fixtures'
 import { isSiteAdmin } from '../../src/access'
 import { unreadSubjectGrants } from '../../src/lib/adminWelcome'
-import { welcomeDismissedKey } from '../../src/lib/welcomeDismissal'
+import { editingTourSeenKey, welcomeDismissedKey } from '../../src/lib/welcomeDismissal'
 
 /** The base URL every browser spec drives. Overridden by `E2E_BASE_URL` (e.g. the Rock over Tailscale). */
 export const E2E_BASE = (process.env.E2E_BASE_URL ?? 'http://localhost:3000').replace(/\/$/, '')
@@ -85,13 +85,26 @@ export async function loginUser(
         },
       })
     }
-    await page.addInitScript((storageKey) => {
+    // The editing-access tour (issue 634) is the same kind of modal, remembered per subject-grade.
+    // Every subject-grade that exists, not only the user's grants now: some specs grant editing
+    // access after signing in, and the next page load would otherwise open the tour over the page.
+    const { docs: subjectGrades } = await fx.payload.find({
+      collection: 'subject-grades',
+      depth: 0,
+      pagination: false,
+      select: {},
+    })
+    const storageKeys = [
+      welcomeDismissedKey(user.id),
+      ...subjectGrades.map((sg) => editingTourSeenKey(user.id, sg.id)),
+    ]
+    await page.addInitScript((keys) => {
       try {
-        window.localStorage.setItem(storageKey, '1')
+        for (const key of keys) window.localStorage.setItem(key, '1')
       } catch {
         // Storage disabled: the dialog would show, and the spec will say so on its first click.
       }
-    }, welcomeDismissedKey(user.id))
+    }, storageKeys)
   }
   await login({ page, serverURL: E2E_BASE, user: { email: user.email, password: fx.password } })
 }
