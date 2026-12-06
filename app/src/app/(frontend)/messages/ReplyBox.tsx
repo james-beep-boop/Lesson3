@@ -9,6 +9,7 @@
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
 
+import { caughtErrorMessage } from '@/lib/wireError'
 import { sendMessage } from './sendMessage'
 
 export default function ReplyBox({
@@ -41,7 +42,7 @@ export default function ReplyBox({
       setOpen(false)
       router.refresh()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not send the reply.')
+      setError(caughtErrorMessage(e, "Couldn't send the reply. Please try again."))
     }
     setBusy(false)
   }

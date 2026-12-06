@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import Modal from '@/components/Modal'
 import { manageStepHref, SITE_STEPS, type AdminWelcome } from '@/lib/gettingStarted'
-import { saveGettingStarted } from './saveGettingStarted'
+import { caughtErrorMessage } from '@/lib/wireError'
+import { CHECKLIST_SAVE_FAILED, saveGettingStarted } from './saveGettingStarted'
 import styles from './gettingStarted.module.css'
 
 // Each note is a list of lines; every line is its own block (a <small> element) under the label.
@@ -63,7 +64,7 @@ export default function AdminWelcomeDialog({
         window.location.replace(manageStepHref('users.access'))
       }
     } catch (error) {
-      setError((error as Error).message)
+      setError(caughtErrorMessage(error, CHECKLIST_SAVE_FAILED))
     } finally {
       setSaving(false)
     }

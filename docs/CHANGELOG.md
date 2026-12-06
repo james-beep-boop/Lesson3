@@ -10,6 +10,21 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Error messages are plain sentences that say what to do next.** If the connection drops, the
+  reader site and Manage now say "Can't reach the server. Check your connection and try again."
+  instead of the browser's own text, such as "Failed to fetch" or "Load failed". An ended session,
+  a missing permission, a file that is too large and a server fault each have their own sentence.
+  No message ends in a status number such as "(500)" any more. Short messages such as "Save failed"
+  are now full sentences, such as "Couldn't save your changes. Please try again." When the server
+  gives a specific reason, that reason is still shown. The exceptions are an ended session, which
+  always says to sign in again (a wrong password at a password check still says so), and short labels
+  such as "Not allowed", which give way to the permission sentence. When Manage → System features
+  needs a reload before saving, its message always says so. A dropped folder that can't be read says
+  to check that it is still connected. The favourite star says to check the connection when offline,
+  rather than always suggesting signing in again. Sign-in and password-reset messages, Download all
+  and Download as JSON, the PDF and Word buttons and the editor's PDF preview, and the Discussion
+  screens have not changed.
+
 - **The subject-grade administrator's welcome notes are reworded.** The first step's note is two
   lines: "Use Manage → Users → Roles & Access." and "Everyone else can still read and download lessons."
   The Official step says that only the administrator can make a newly edited version Official. The

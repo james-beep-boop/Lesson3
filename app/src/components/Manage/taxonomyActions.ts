@@ -16,7 +16,7 @@
  * `beforeValidate` throws a 400 reading "Grade N already exists for that subject." Those messages
  * exist and were, until now, only reachable through Payload's native table. A panel that swallowed
  * them into "Delete failed" would leave the guards technically working and practically useless —
- * which is why every path here routes through `wireErrorMessage`, and why the design doc specifies
+ * which is why every path here routes through `responseErrorMessage`, and why the design doc specifies
  * "surface the existing 409 guard messages rather than implementing new guards".
  */
 import { useState } from 'react'
@@ -24,7 +24,7 @@ import { useRouter } from 'next/navigation'
 import { toast, useConfig } from '@payloadcms/ui'
 
 import { apiBaseFrom } from '../../lib/apiBase'
-import { wireErrorMessage } from '../../lib/wireError'
+import { caughtErrorMessage, responseErrorMessage } from '../../lib/wireError'
 
 type TaxonomyCollection = 'subjects' | 'subject-grades'
 
@@ -74,7 +74,7 @@ export function useTaxonomyActions(collection: TaxonomyCollection): TaxonomyActi
     setError(null)
     try {
       const response = await request()
-      if (!response.ok) throw new Error(await wireErrorMessage(response, fallback))
+      if (!response.ok) throw new Error(await responseErrorMessage(response, fallback))
       toast.success(success)
       // The lists are server-loaded (D11: only Users is lazy), so a refresh is what re-renders them —
       // and it also re-renders the OTHER panel, which matters here: renaming a subject rewrites every
@@ -82,7 +82,7 @@ export function useTaxonomyActions(collection: TaxonomyCollection): TaxonomyActi
       router.refresh()
       return true
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : fallback
+      const message = caughtErrorMessage(caught, fallback)
       setError(message)
       toast.error(message)
       return false
@@ -105,10 +105,20 @@ export function useTaxonomyActions(collection: TaxonomyCollection): TaxonomyActi
     busy,
     error,
     create: (data, success) =>
-      run('create', () => send('', 'POST', data), success, 'Could not create'),
+      run('create', () => send('', 'POST', data), success, "Couldn't create it. Please try again."),
     rename: (id, data, success) =>
-      run('save', () => send(`/${id}`, 'PATCH', data), success, 'Could not save'),
+      run(
+        'save',
+        () => send(`/${id}`, 'PATCH', data),
+        success,
+        "Couldn't save your changes. Please try again.",
+      ),
     remove: (id, success) =>
-      run('delete', () => send(`/${id}`, 'DELETE'), success, 'Could not delete'),
+      run(
+        'delete',
+        () => send(`/${id}`, 'DELETE'),
+        success,
+        "Couldn't delete it. Please try again.",
+      ),
   }
 }

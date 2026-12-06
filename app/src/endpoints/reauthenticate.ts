@@ -6,6 +6,7 @@ import {
   type PayloadRequest,
 } from 'payload'
 import { withLoginCapacity } from '../lib/loginProtection'
+import { WRONG_PASSWORD_MESSAGE } from '../lib/wireError'
 import type { User } from '../payload-types'
 
 /** The session id a freshly minted Payload JWT carries — the token never leaves this module. */
@@ -54,7 +55,7 @@ export async function reauthenticate(req: PayloadRequest, password: string): Pro
   } catch (err) {
     // Reword only credential failures; throttling, overload and disabled-account guidance survive.
     if (err instanceof AuthenticationError) {
-      throw new APIError('That password is not correct.', 401)
+      throw new APIError(WRONG_PASSWORD_MESSAGE, 401)
     }
     throw err
   }

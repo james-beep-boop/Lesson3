@@ -270,4 +270,39 @@ describe('save snapshot lifecycle', () => {
       )
     },
   )
+
+  // Issue #632: a status label the shared helper set aside must not return through the 400 field
+  // formatter, and real field reasons still come through it.
+  it.each([
+    [{ errors: [{ message: '400 Bad Request' }] }, "Couldn't save your changes. Please try again."],
+    [{ errors: [{ message: 'Bad Request' }] }, "Couldn't save your changes. Please try again."],
+    [{}, "Couldn't save your changes. Please try again."],
+    [
+      {
+        errors: [
+          {
+            message: 'The following field is invalid: overview',
+            data: { errors: [{ path: 'overview', message: 'Write an overview.' }] },
+          },
+        ],
+      },
+      'Write an overview.',
+    ],
+  ])('a 400 save with %j says "%s"', async (body, expected) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        Promise.resolve(
+          url.includes('save-as-new')
+            ? Response.json(body, { status: 400 })
+            : Response.json({ officialVersion: 99 }),
+        ),
+      ),
+    )
+    render(<LessonControls />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save as new version' }))
+    const text = (await screen.findByRole('alert')).textContent ?? ''
+    expect(text).toContain(expected)
+    expect(text).not.toMatch(/\b400\b|Bad Request/)
+  })
 })

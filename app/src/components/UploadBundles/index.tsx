@@ -19,6 +19,7 @@ import React, { useRef, useState } from 'react'
 import { Button, toast, useAuth, useConfig } from '@payloadcms/ui'
 import type { OfficialPreview } from '../../ingest/releaseDecision'
 import OfficialPreviewList from './OfficialPreviewList'
+import { caughtErrorMessage, failureMessage } from '../../lib/wireError'
 import { useRouter } from 'next/navigation'
 
 type UploadResult = {
@@ -54,6 +55,8 @@ type UploadReport = {
   warnings?: FileIssue[]
   messageWarnings?: string[]
 }
+
+const UPLOAD_FAILED = "Couldn't upload those files. Please try again."
 
 const keyOf = (t: TaxonomyKey) => `${t.subject}::${t.grade}`
 const filesLabel = (n: number) => `${n} file${n === 1 ? '' : 's'}`
@@ -114,9 +117,10 @@ export default function UploadBundles() {
         body: form,
         credentials: 'include',
       })
-      const json = (await res.json()) as UploadReport
+      // `undefined` when the body is not JSON — a proxy's 413 or 502 page — so it is named plainly.
+      const json = (await res.json().catch(() => undefined)) as UploadReport | undefined
       // Missing subjects/grades: nothing was written. Keep the files and ask.
-      if (res.status === 409 && json.needsConfirmation && Array.isArray(json.missing)) {
+      if (res.status === 409 && json?.needsConfirmation && Array.isArray(json.missing)) {
         setReport(json)
         setMissing(json.missing)
         // Plainly new items start ticked; a similar-named subject starts unticked until answered.
@@ -126,11 +130,12 @@ export default function UploadBundles() {
       }
       // A completed report can have no successes (422), or both imports and rejections (200).
       if (
+        !json ||
         !Array.isArray(json.bundles) ||
         !Array.isArray(json.rejected) ||
         (res.status !== 200 && res.status !== 422)
       ) {
-        toast.error(json.error || json.errors?.[0]?.message || `Upload failed (${res.status})`)
+        toast.error(failureMessage(res.status, json, UPLOAD_FAILED))
         return
       }
       setReport(json)
@@ -150,7 +155,7 @@ export default function UploadBundles() {
       if (inputRef.current) inputRef.current.value = ''
       if (json.count > 0) router.refresh() // reflect the new lesson plans in the list
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Upload failed')
+      toast.error(caughtErrorMessage(e, UPLOAD_FAILED))
     } finally {
       setBusy(false)
     }

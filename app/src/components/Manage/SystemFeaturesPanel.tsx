@@ -8,7 +8,7 @@ import { Button, useConfig } from '@payloadcms/ui'
 import { ADVANCED_ACTIONS, type AdvancedAction } from '../../lib/advancedTools'
 import { MAX_SCHOOL_NAME_LENGTH } from '../../lib/schoolName'
 import { apiBaseFrom } from '../../lib/apiBase'
-import { wireErrorMessage } from '../../lib/wireError'
+import { passwordFailureMessage } from '../../lib/wireError'
 import Modal from '../Modal'
 import { SAVEABLE_FLAGS, type SaveableFlag } from '../../lib/systemFlagNames'
 import {
@@ -54,6 +54,15 @@ const describe = (changes: SettingsChanges) =>
   )
 
 /** School name and the saveable switches share the password-confirmed Save. */
+/**
+ * A failure's reason without its retry instruction ("Please try again.", "— please try again
+ * shortly."): after a 409 or a server fault Save stays disabled, so reloading is the only next step.
+ */
+const withoutRetry = (message: string): string =>
+  message
+    .replace(/(?:^|[.!?]\s+|\s*[—–-]\s*)(?:please\s+)?try again\b[^.!?]*[.!?]?\s*$/i, '')
+    .replace(/[\s.!?,;:—–-]+$/, '') || 'The settings were not saved'
+
 export function SystemFeaturesPanel({ initial }: { initial: FeaturesSnapshot }) {
   const { config } = useConfig()
   const router = useRouter()
@@ -95,16 +104,32 @@ export function SystemFeaturesPanel({ initial }: { initial: FeaturesSnapshot }) 
         signal: AbortSignal.timeout(30_000),
       })
       if (!response.ok) {
+        // A wrong password is the server's own 401 message; every other 401 means signed out.
         const fallback =
-          response.status === 401
-            ? 'Your password could not be confirmed. Check it and try again.'
-            : response.status === 409
-              ? 'Settings changed since you loaded them. Reload before saving.'
-              : response.status === 429
-                ? 'Too many attempts. Wait before trying again.'
-                : 'Could not save settings'
-        setError(await wireErrorMessage(response, fallback))
-        if (response.status === 409 || response.status >= 500) setNeedsReload(true)
+          response.status === 409
+            ? 'Settings changed since you loaded them. Reload before saving.'
+            : response.status === 429
+              ? 'Too many attempts. Wait before trying again.'
+              : "Couldn't save the settings. Please try again."
+        const body: unknown = await response.json().catch(() => undefined)
+        // A rate limiter's page is not a server fault: keep the wait guidance when it can't be read.
+        const message = passwordFailureMessage(
+          response.status,
+          response.status === 429 ? (body ?? {}) : body,
+          fallback,
+        )
+        if (response.status === 409 || response.status >= 500) {
+          setNeedsReload(true)
+          // Save is now disabled until a reload, so the message must say to reload, whatever the
+          // body held (an empty or HTML 409 reads as a server fault, and "try again" would mislead).
+          setError(
+            /reload/i.test(message)
+              ? message
+              : response.status === 409
+                ? fallback
+                : `${withoutRetry(message)}. Reload the settings before saving again.`,
+          )
+        } else setError(message)
         return
       }
       const result = await response.json()

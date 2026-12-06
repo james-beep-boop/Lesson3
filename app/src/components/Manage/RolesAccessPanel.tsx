@@ -26,7 +26,7 @@ import { assignmentAction } from '../../lib/assignmentRoles'
 import { grantRoleLabel } from '../../lib/userSearchContract'
 import { matchesTokenAnd, tokenise } from '../../lib/substrand'
 import { personLabel, type WidgetUser } from '../../lib/widgetUser'
-import { wireErrorMessage } from '../../lib/wireError'
+import { caughtErrorMessage, responseErrorMessage } from '../../lib/wireError'
 import type { RolesAccess, RolesAccessGroup } from '../../lib/editorGroups'
 import { useJumpTarget } from './Accordion'
 import { subjectGradeAnchor } from './panelState'
@@ -56,6 +56,8 @@ import { PersonIdentity } from './PersonIdentity'
  * already says the wording lives there rather than inline "because a third hand-written copy on a
  * third surface is exactly what the vocabulary sweep was cleaning up".
  */
+const UPDATE_FAILED = "Couldn't save that change. Please try again."
+
 const SUBJECT_ADMIN = grantRoleLabel('subjectAdmin')
 
 export function RolesAccessPanel({
@@ -134,11 +136,11 @@ export function RolesAccessPanel({
         // every control in the panel disabled and no way out but a reload.
         signal: AbortSignal.timeout(15_000),
       })
-      if (!res.ok) throw new Error(await wireErrorMessage(res, 'Update failed'))
+      if (!res.ok) throw new Error(await responseErrorMessage(res, UPDATE_FAILED))
       toast.success(okMsg)
       router.refresh()
     } catch (e) {
-      const message = e instanceof Error ? e.message : 'Update failed'
+      const message = caughtErrorMessage(e, UPDATE_FAILED)
       setError(message)
       toast.error(message)
     } finally {

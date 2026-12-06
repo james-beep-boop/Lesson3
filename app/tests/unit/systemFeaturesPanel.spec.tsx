@@ -114,23 +114,100 @@ describe('System Features Save', () => {
     expect((screen.getByLabelText('Discussions enabled') as HTMLInputElement).checked).toBe(true)
   })
 
-  it.each([401, 429])(
-    'shows the server’s %s refusal, clears the password and keeps the pending change',
-    async (status) => {
+  // A wrong password is the one 401 that keeps the server's words; a signed-out 401 says so plainly.
+  it.each([
+    [401, 'That password is not correct.', 'That password is not correct.'],
+    [401, 'Unauthorized', 'Your session has ended. Please sign in again.'],
+    [429, 'Plain refusal.', 'Plain refusal.'],
+    // A rate-limiting proxy's page: still told to wait, not that the server failed.
+    [429, null, 'Too many attempts. Wait before trying again.'],
+  ])(
+    'shows the %s refusal "%s", clears the password and keeps the pending change',
+    async (status, message, expected) => {
       vi.stubGlobal(
         'fetch',
-        vi.fn(async () => Response.json({ errors: [{ message: 'Plain refusal' }] }, { status })),
+        vi.fn(async () =>
+          message === null
+            ? new Response('<html>Too Many Requests</html>', { status })
+            : Response.json({ errors: [{ message }] }, { status }),
+        ),
       )
       openSave()
       fireEvent.change(screen.getByLabelText('Your password'), { target: { value: 'wrong' } })
       fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
-      await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Plain refusal'))
+      await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(expected))
       expect((screen.getByLabelText('Your password') as HTMLInputElement).value).toBe('')
       expect(refresh).not.toHaveBeenCalled()
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
       expect(screen.getByText('Unsaved change: switch Discussions off.')).toBeTruthy()
     },
   )
+
+  // Save stays disabled until a reload after a 409 or a server fault, so the alert must say to reload
+  // whatever the body held.
+  it.each([
+    [
+      '409 with an empty body',
+      () => new Response(null, { status: 409 }),
+      'Settings changed since you loaded them. Reload before saving.',
+    ],
+    [
+      '409 with an HTML page',
+      () => new Response('<html>Conflict</html>', { status: 409 }),
+      'Settings changed since you loaded them. Reload before saving.',
+    ],
+    [
+      '409 with the server’s message',
+      () =>
+        Response.json(
+          {
+            errors: [{ message: 'Settings changed since you loaded them — reload before saving.' }],
+          },
+          { status: 409 },
+        ),
+      'Settings changed since you loaded them — reload before saving.',
+    ],
+    [
+      '500 with no body',
+      () => new Response(null, { status: 500 }),
+      'Something went wrong on our side. Reload the settings before saving again.',
+    ],
+    [
+      '503 with a specific reason',
+      () => Response.json({ errors: [{ message: 'The database is busy.' }] }, { status: 503 }),
+      'The database is busy. Reload the settings before saving again.',
+    ],
+    [
+      '503 whose reason asks to try again',
+      () =>
+        Response.json(
+          { errors: [{ message: 'Sign-in is busy — please try again shortly.' }] },
+          { status: 503 },
+        ),
+      'Sign-in is busy. Reload the settings before saving again.',
+    ],
+    [
+      '502 whose reason is followed by "Try again in a moment."',
+      () =>
+        Response.json(
+          { errors: [{ message: 'Downloads are busy. Try again in a moment.' }] },
+          { status: 502 },
+        ),
+      'Downloads are busy. Reload the settings before saving again.',
+    ],
+  ])('after a %s the alert says to reload', async (_case, reply, expected) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reply()),
+    )
+    openSave()
+    fireEvent.change(screen.getByLabelText('Your password'), { target: { value: 'secret' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Reload settings' })).toBeTruthy(),
+    )
+    expect(screen.getByRole('alert').textContent).toBe(expected)
+  })
 
   it.each(['stale', 'lost response'])(
     'requires a reload after %s instead of blindly resubmitting',

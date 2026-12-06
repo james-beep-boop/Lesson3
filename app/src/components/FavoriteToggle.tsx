@@ -14,6 +14,10 @@
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
 
+import { caughtErrorMessage, statusMessage } from '../lib/wireError'
+
+const FAVORITE_FAILED = "Couldn't update your favorites. Please try again."
+
 export default function FavoriteToggle({
   versionId,
   favoriteId: initialFavoriteId,
@@ -59,7 +63,7 @@ export default function FavoriteToggle({
           method: 'DELETE',
           credentials: 'same-origin',
         })
-        if (!res.ok) throw new Error()
+        if (!res.ok) throw new Error(statusMessage(res.status, FAVORITE_FAILED))
         setFavoriteId(null)
       } else {
         const res = await fetch('/api/favorites', {
@@ -68,16 +72,18 @@ export default function FavoriteToggle({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ version: versionId }),
         })
-        if (!res.ok) throw new Error()
+        if (!res.ok) throw new Error(statusMessage(res.status, FAVORITE_FAILED))
         const body = (await res.json()) as { doc?: { id?: number } }
         setFavoriteId(body.doc?.id ?? null)
       }
       router.refresh()
-    } catch {
+    } catch (e) {
       // Surface the failure instead of looking unresponsive (GPT review 2026-07-17): the star was
       // never optimistically flipped (state changes only after a 2xx), so there is nothing to roll
-      // back — just tell the user. The usual cause is an expired session. role="alert" announces it.
-      setError('Couldn’t update favorite — you may need to sign in again.')
+      // back — just tell the user why: offline, signed out, or a server fault (issue #632). The
+      // message comes from the status alone, so the star frees itself as soon as the headers arrive.
+      // role="alert" announces it.
+      setError(caughtErrorMessage(e, FAVORITE_FAILED))
     }
     setBusy(false)
   }

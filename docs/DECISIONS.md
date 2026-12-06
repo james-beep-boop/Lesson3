@@ -17117,3 +17117,4 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-05, #613: Closed section rows: keep the current › or use the mockup's ⌄? — Keep current › <!-- agentd #613 q:4a67012ca787570d -->
 - 2026-12-05, #617: Should the upload receipt's "Other files" heading also become "Supporting documents"? — Yes <!-- agentd #617 q:19949f6f8bbc1231 -->
 - 2026-12-05, #621: Should small buttons in Manage and the lesson editor also stay 26px on phones, like the catalogue ones? — Yes <!-- agentd #621 q:a0179aa5dd11e802 -->
+- 2026-12-06, #632: When the server gives a specific reason with a 5xx error (e.g. 'No administrator is available to receive the request.'), show that reason instead of the general 'Something went wrong on our side'? — Yes <!-- agentd #632 q:1432a76dff5ae475 -->

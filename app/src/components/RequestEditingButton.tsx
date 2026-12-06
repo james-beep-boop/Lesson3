@@ -7,6 +7,9 @@
  * subject-grade per day — a repeat click surfaces its friendly 429 message.
  */
 import React, { useState } from 'react'
+import { caughtErrorMessage, responseErrorMessage } from '../lib/wireError'
+
+const SEND_FAILED = "Couldn't send the request. Please try again."
 
 export default function RequestEditingButton({ planId }: { planId: number | string }) {
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle')
@@ -21,13 +24,10 @@ export default function RequestEditingButton({ planId }: { planId: number | stri
         method: 'POST',
         credentials: 'same-origin',
       })
-      if (!res.ok) {
-        const body = (await res.json().catch(() => ({}))) as { errors?: { message?: string }[] }
-        throw new Error(body.errors?.[0]?.message ?? 'Could not send the request.')
-      }
+      if (!res.ok) throw new Error(await responseErrorMessage(res, SEND_FAILED))
       setState('sent')
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not send the request.')
+      setError(caughtErrorMessage(e, SEND_FAILED))
       setState('idle')
     }
   }

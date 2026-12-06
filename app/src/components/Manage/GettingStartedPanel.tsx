@@ -3,7 +3,11 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { isManualSiteStep, manageStepHref, SITE_STEPS, type SiteFacts } from '@/lib/gettingStarted'
-import { saveGettingStarted } from '@/components/WelcomeDialog/saveGettingStarted'
+import {
+  CHECKLIST_SAVE_FAILED,
+  saveGettingStarted,
+} from '@/components/WelcomeDialog/saveGettingStarted'
+import { caughtErrorMessage } from '@/lib/wireError'
 import styles from '@/components/WelcomeDialog/gettingStarted.module.css'
 
 // The Back link's neutral, compact treatment. Manage is an admin view, so it uses the `lp-btn`
@@ -33,7 +37,7 @@ export function GettingStartedPanel({ facts }: { facts: SiteFacts }) {
       }
       router.refresh()
     } catch (error) {
-      setError((error as Error).message)
+      setError(caughtErrorMessage(error, CHECKLIST_SAVE_FAILED))
     } finally {
       setSaving(false)
     }

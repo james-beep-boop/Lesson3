@@ -20,7 +20,8 @@ import {
 import type { UploadChoices, UploadReport, UploadRow } from '@/ingest/aresUpload/types'
 import type { TaxonomyKey } from '@/ingest/taxonomy'
 import { includesReplacement, selectedRows } from '@/ingest/aresUpload/selection'
-import { droppedFolder } from './droppedFolder'
+import { caughtErrorMessage, passwordFailureMessage, responseErrorMessage } from '@/lib/wireError'
+import { droppedFolder, FOLDER_READ_FAILED, TooManyFilesError } from './droppedFolder'
 
 const initialChoices: UploadChoices = { destinations: {}, replaceAll: false, replace: [] }
 
@@ -37,8 +38,9 @@ function zipAction(action: string, id?: string) {
 
 async function requireZipResponse(response: Response) {
   if (response.ok) return
-  const result = await response.json().catch(() => null)
-  throw new Error(result?.errors?.[0]?.message || 'The ZIP could not be sent. Try again.')
+  throw new Error(
+    await responseErrorMessage(response, "Couldn't send the ZIP file. Please try again."),
+  )
 }
 
 const labels: Record<UploadRow['status'], string> = {
@@ -245,7 +247,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
       const result = await droppedFolder(folder as FileSystemDirectoryEntry)
       choose(result.files, undefined, result.paths)
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'The folder could not be read.')
+      setError(error instanceof TooManyFilesError ? error.message : FOLDER_READ_FAILED)
     } finally {
       setBusy(false)
     }
@@ -294,11 +296,16 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
         }
       }
       const response = await post(form)
-      const result = await response.json().catch(() => null)
+      const result = await response.json().catch(() => undefined)
       if (action !== 'check' && response.status === 409) setReport(undefined)
       if (!result || (!response.ok && !(action === 'check' && result.rows))) {
         throw new Error(
-          result?.errors?.[0]?.message || 'The files could not be checked or imported.',
+          // The import step asks for the password, so a wrong one is named as such.
+          passwordFailureMessage(
+            response.status,
+            result,
+            "Couldn't check or import the files. Please try again.",
+          ),
         )
       }
       return result as UploadReport
@@ -335,7 +342,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
         )
       setReviewNeeded(false)
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'The files could not be checked.')
+      setError(caughtErrorMessage(error, "Couldn't check the files. Please try again."))
     } finally {
       setBusy(false)
     }
@@ -354,7 +361,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
       setFiles([])
       setPaths(undefined)
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'The files could not be imported.')
+      setError(caughtErrorMessage(error, "Couldn't import the files. Please try again."))
     } finally {
       setPassword('')
       setBusy(false)
