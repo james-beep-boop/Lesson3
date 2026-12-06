@@ -10,6 +10,14 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Friendly "not found", "something went wrong" and loading pages.** A wrong link, an unknown address,
+  a deleted lesson plan or a missing discussion now shows "We can't find that page." inside the normal
+  site header, with **Back to lesson plans** (or **Sign in** when signed out); the page is still a 404.
+  An unexpected server error shows "Something went wrong on our side." with **Try again** and **Back to
+  lesson plans**, and never the error's details; this also covers a failure in the site header. While
+  the lesson plans list, a lesson or a comparison loads, grey placeholder bars appear (only if loading
+  takes longer than about a third of a second). All of it works offline. The Manage pages are unchanged.
+
 - **The browser-tab icon is now a white bold A on a rounded blue tile** (the accent blue, `#1f5fa8`). It
   is the same on every App page, including the sign-in page, and on the Manage pages and the editor. It
   replaces Payload's default light and dark favicons. The icon is served from this site, so it works

@@ -2786,3 +2786,46 @@ summary.strand-head::before,
     display: none;
   }
 }
+
+/* "Not found" and "Something went wrong" pages ((frontend)/not-found.tsx and error.tsx, issue 631). */
+.status-page__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--app-space-2);
+  margin-top: var(--app-space-4);
+}
+
+/* The loading placeholder (components/PagePlaceholder.tsx, issue 631): grey bars, no motion. It stays
+   hidden for its first 300ms, so a page that arrives quickly never flashes it. A visibility switch,
+   not a fade, so there is nothing to tone down for prefers-reduced-motion. */
+.page-placeholder {
+  animation: page-placeholder-show 0s linear 300ms both;
+}
+@keyframes page-placeholder-show {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+.page-placeholder__title,
+.page-placeholder__bar {
+  border-radius: var(--radius);
+  background: var(--line);
+}
+.page-placeholder__title {
+  width: min(24rem, 70%);
+  height: var(--app-page-title-size);
+  margin-bottom: var(--app-space-4);
+}
+.page-placeholder__bar {
+  height: 1rem;
+  margin-bottom: var(--app-space-2);
+}
+.page-placeholder__bar:nth-child(even) {
+  width: 85%;
+}
+.page-placeholder__bar:last-child {
+  width: 60%;
+}

@@ -50,7 +50,7 @@ describe('personal favorites query contract', () => {
 // Pin both consumers too: a correct helper left unused would leave the original defect intact.
 describe('personal favorites frontend wiring', () => {
   it.each([
-    ['browse', 'page.tsx', ['user']],
+    ['browse', '(catalogue)/page.tsx', ['user']],
     ['detail', 'lessons/[id]/page.tsx', ['user', 'versionId: selectedId']],
   ])('%s uses the shared query with the session user', (_label, file, properties) => {
     const path = new URL(`../../src/app/(frontend)/${file}`, import.meta.url)

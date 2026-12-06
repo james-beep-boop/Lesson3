@@ -32,7 +32,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
         <p>
           Choose a task below to see the steps. You’ll only see instructions for tasks you can do.
           Some editing and administrator tasks are limited to particular subjects and grades. To see
-          how the roles fit together, open <a href="/guide?at=role-notes">Role notes</a>.
+          how the roles fit together, open{' '}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- existing plain link, kept as is; the rule flags every internal <a> since the [...missing] catch-all route (issue 631) */}
+          <a href="/guide?at=role-notes">Role notes</a>.
         </p>
         <p>
           Use <strong>Lessons</strong> to find plans, a <strong>lesson page</strong> to read and

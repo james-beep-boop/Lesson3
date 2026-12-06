@@ -122,6 +122,7 @@ export function UserMenu({
           <div className="user-menu__name">{loginName}</div>
           <DisplayNameForm userId={userId} displayName={displayName} />
           {/* Cross-surface (admin → frontend) → a plain <a>, like the rest of the nav. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- existing plain link, kept as is; the rule flags every internal <a> since the [...missing] catch-all route (issue 631) */}
           <a className="user-menu__item" href="/messages">
             Messages
             {unread > 0 && <span className="user-menu__badge">{unread}</span>}
