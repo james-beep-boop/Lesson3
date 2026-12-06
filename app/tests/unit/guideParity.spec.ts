@@ -170,8 +170,8 @@ const CLAIMS: { what: string; claim: string }[] = [
     // ⚑ Added 2026-10-07 with the student/teacher split. Until then the single Final explanation printed
     // the exemplar answers under a "Student Assessment Document" title — handing it out gave students the
     // answers. The new split only helps if teachers know which document is which.
-    what: 'the Teacher key carries the answers and must not be given to students',
-    claim: 'the Teacher key has the exemplar answers and is not for students',
+    what: 'the Teacher Key carries the answers and must not be given to students',
+    claim: 'the exemplar answers and is not for students',
   },
   // Role notes chart (2026-11-10): the worked example's rules, stated identically under both charts.
   {

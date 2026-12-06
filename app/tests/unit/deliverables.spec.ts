@@ -61,8 +61,9 @@ describe('versionDeliverables mirrors bundleToAresData (T2 strip contract)', () 
     expect(secondaryDeliverables(tags)).toEqual(supporting)
   })
 
-  it('the key has its own, unmistakable label', () => {
-    expect(DELIVERABLE_LABELS.teacherKey).toMatch(/teacher key/i)
-    expect(DELIVERABLE_LABELS.teacherKey).toMatch(/not for students/i)
+  it('the key is labelled Teacher Key everywhere it is offered (issue 621)', () => {
+    // The Share menu, catalogue rows and editor preview all read this one label. The warning that the
+    // key holds the answers lives in the Guide, not in the button label.
+    expect(DELIVERABLE_LABELS.teacherKey).toBe('Teacher Key')
   })
 })
