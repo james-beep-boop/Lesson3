@@ -167,6 +167,7 @@ export function UploadForm() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [importing, setImporting] = useState(false)
   const [sentPercent, setSentPercent] = useState<number>()
   const [pendingDestinations, setPendingDestinations] = useState<UploadChoices['destinations']>({})
   const [taxonomy, setTaxonomy] = useState<TaxonomyKey[]>([])
@@ -340,6 +341,7 @@ export function UploadForm() {
 
   async function importFiles() {
     setBusy(true)
+    setImporting(true)
     setError('')
     try {
       const { confirmToken } = await send('select', choices)
@@ -354,6 +356,7 @@ export function UploadForm() {
     } finally {
       setPassword('')
       setBusy(false)
+      setImporting(false)
     }
   }
 
@@ -418,7 +421,12 @@ export function UploadForm() {
           </button>
         )}
       </fieldset>
-      {busy && (
+      {importing && (
+        <p role="status" className="visually-hidden">
+          Importing…
+        </p>
+      )}
+      {busy && !importing && (
         <p role="status">
           {sentPercent === undefined || sentPercent === 100
             ? 'Please wait…'
@@ -521,10 +529,12 @@ export function UploadForm() {
                 type="button"
                 className="btn btn--primary"
                 onClick={importFiles}
-                disabled={Boolean(importDisabledReason)}
+                disabled={importing || Boolean(importDisabledReason)}
               >
-                {importDisabledReason ??
-                  `Import ${selected.size} ${selected.size === 1 ? 'file' : 'files'}`}
+                {importing
+                  ? 'Importing…'
+                  : (importDisabledReason ??
+                    `Import ${selected.size} ${selected.size === 1 ? 'file' : 'files'}`)}
               </button>
             </>
           )}
