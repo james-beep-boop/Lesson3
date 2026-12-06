@@ -130,9 +130,9 @@ export function AccordionPanel({
     consume(anchor)
   }, [anchor, consume, open, target])
 
-  // A top-level accordion header IS the 20px section heading it replaces; a nested one is the 18px
-  // sub-region. Both come from the existing scale — see the heading-rank note in `app-tokens.scss`,
-  // which makes that a rule rather than a preference.
+  // A top-level header is an activity card's label, and a nested one is a sub-region. Both are the 18px step
+  // of the existing scale; they differ in weight and in the card around the top-level one (issue 619). See
+  // the heading-rank note in `app-tokens.scss`, which makes that a rule rather than a preference.
   const Heading = nested ? 'h3' : 'h2'
   const headingClass = `lp-accordion__heading${nested ? '' : ' lp-accordion__heading--section'}`
 

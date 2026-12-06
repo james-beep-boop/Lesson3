@@ -149,8 +149,9 @@ body {
   // The separator's own comment had predicted its death precisely ("If a wrapper is ever introduced
   // this fails loudly — all rules vanish"), and that is exactly what was MEASURED on the live page
   // before the change was written: `0px, 1px, 1px` became `0px, 0px, 0px`. It moved to the panel
-  // wrapper then, and on 2026-08-18 it went away entirely (the boxes replaced it). Since issue 613 the
-  // rule is back on the top-level rows: see `⚑ FLAT LIST` in `.lp-accordion` below, the current account.
+  // wrapper then, and on 2026-08-18 it went away entirely (the boxes replaced it). Issue 613 put a rule back
+  // under each top-level row, and issue 619 replaced those rules with cards: see `⚑ ACTIVITY CARDS` in
+  // `.lp-accordion` below, the current account.
   //
   // Keeping the type rules "in case a plain section returns" was the first instinct and it was wrong:
   // two separator mechanisms in one file with only one live means the next reader has to grep to
@@ -168,15 +169,18 @@ body {
 // (Page width now comes from .lp-admin-dash == the shared --app-content-width; the former 46rem cap
 // here was overriding it and is dropped — descriptive text is capped per-element below instead.)
 // Manage accordion (D7/D7a, src/components/Manage/Accordion.tsx). A disclosure LIST: several panels
-// may be open at once. Sizes come from the EXISTING scale — a top-level accordion header IS the 20px
-// section heading it replaces, a nested one is the 18px sub-region — so this block sets structure and
-// interaction, and borrows type from `.lp-admin-dash__section` / `__subsection` values via the same
-// tokens rather than inventing a parallel scale.
+// may be open at once. Sizes come from the EXISTING scale: a top-level header is an activity card's label
+// and a nested one is a sub-region, both on the 18px step (issue 619 moved the card label down from 20px).
+// So this block sets structure and interaction and takes its type from the same tokens, rather than
+// inventing a parallel scale.
 .lp-accordion {
   // The fill of an OPEN top-level header (issue 613). Sampled from the approved open-row reference
   // (open-row-color.png, a #daecfc sky blue). The accent tints in `--app-accent` come out greyer at the
   // same lightness, so this is the sampled value, kept to this one accordion rather than a shared token.
   --lp-open-header: #daecfc;
+  // The outer corner radius of a top-level card. The header inside it is one pixel smaller, because the
+  // outline takes one pixel of the card's edge.
+  --lp-card-radius: 8px;
 
   // ⚑ THIS GUARD IS LOAD-BEARING, not defensive. `[hidden]`'s `display: none` is a UA-stylesheet rule,
   // so ANY class on the same element that declares a `display` value beats it and the panel renders in
@@ -190,36 +194,38 @@ body {
     display: none;
   }
 
-  // ⚑ FLAT LIST (issue 613, 2026-12-05). The top-level sections are one white list with a hairline under
-  // each row, as in the approved flat-list mockup. They used to be bordered boxes with a filled header,
-  // so every closed row carried its own grey fill inside an outline and the page read as a stack of
-  // cards. Now the only separator is the rule under each row, and the last rule closes the list.
+  // ⚑ ACTIVITY CARDS (issue 619, 2026-12-05). Each top-level section is its own compact card: a thin
+  // neutral outline, rounded corners and a white surface, with a small gap between cards. This replaces
+  // the flat list of issue 613, which drew one rule per row and no outline.
   //
-  // ⚑ THE RULE IS ON THE SECTION, not the trigger, so it also sits under an open body: the row (header
-  // and the content it owns) is one unit between two rules. Scoped with the CHILD combinator, so
-  // "top-level" stays STRUCTURAL: nested panels (Upload / Delete / Repair) keep their unruled rows.
+  // ⚑ THE CARD IS THE SECTION, so the outline, radius and surface sit on `.lp-accordion` and the header
+  // fills the card's inside. Scoped with the CHILD combinator, so "top-level" stays STRUCTURAL: nested
+  // panels (Upload / Delete / Repair) are not boxed, and their rules are below.
   .lp-admin-dash > & {
-    border-bottom: 1px solid var(--app-border);
+    border: 1px solid var(--app-border);
+    border-radius: var(--lp-card-radius);
+    background: var(--app-surface);
 
     // Literals rather than `&__heading`, which Sass cannot interpolate here (the parent selector is
-    // compound). The heading carries the 20px step; the trigger carries the geometry.
+    // compound). The heading carries the 18px label; the trigger carries the geometry.
     > .lp-accordion__heading > .lp-accordion__trigger {
-      // A full-width row with the label inset from the rule. The 12px block gives rows of about 55px
-      // (measured on the static harness, desktop and phone), so a phone clears the 44px floor on the
-      // row's own padding, with the touch block as the guarantee rather than the thing doing the work.
+      // The row's own padding gives it the 44px floor (see `&__trigger`), so the label has room on a phone.
       padding: var(--app-space-2) var(--app-space-3);
       // The row is 100% wide (base rule) and now carries inline padding. Without border-box the padding
-      // is added on top, and the row runs past the list by 2 × 16px. Set here rather than relied on from
+      // is added on top, and the row runs past the card by 2 × 16px. Set here rather than relied on from
       // a global reset, which the admin does not load.
       box-sizing: border-box;
-      // A square full-width fill: a rounded corner on a row that spans the column reads as a cut-off pill.
-      border-radius: 0;
+      // One pixel inside the card's outline, so a hover fill follows the card's curve.
+      border-radius: calc(var(--lp-card-radius) - 1px);
 
       // ⚑ OPEN IS A PALE BLUE HEADER. `aria-expanded` is the only source of truth (no `--open` class to
       // disagree with it). Hover on an open header deepens the same blue, so the three states stay
       // distinct: hover is a grey fill, open is blue with a rotated marker, and focus is the accent ring.
+      // The header's bottom edge meets the body, so only its top corners are rounded.
       &[aria-expanded='true'] {
         background: var(--lp-open-header);
+        border-bottom-left-radius: 0;
+        border-bottom-right-radius: 0;
       }
       &[aria-expanded='true']:hover {
         background: color-mix(in srgb, var(--lp-open-header) 90%, var(--app-accent));
@@ -232,6 +238,13 @@ body {
       padding: var(--app-space-3);
       background: var(--app-surface);
     }
+  }
+
+  // The gap belongs to the card below it. `+` means "between", so the first card needs none and the last
+  // draws no trailing space. Written as its own rule because `& + &` inside `.lp-admin-dash > &` would
+  // repeat the whole compound selector on both sides of the `+`.
+  .lp-admin-dash > & + & {
+    margin-block-start: var(--app-space-2);
   }
 
   // ⚑ NO MARGIN HERE, and that is the point (2026-08-19). This rule used to carry
@@ -247,13 +260,17 @@ body {
   // below), so there is nothing to exempt and a border can wrap a nested row without exposing it.
   &__heading {
     margin: 0;
-    font-size: var(--app-list-heading-size); // nested default (18px)
-    font-weight: 600;
+    // Nested default: the 18px sub-region step (app-tokens.scss, 2026-08-04: Upload / Delete / Repair under
+    // Lesson plans are 18). A nested row is subordinate by its indent, its rule and a lighter weight, not by
+    // a smaller size, so it stays on the rank the settled scale gives a sub-region.
+    font-size: var(--app-list-heading-size);
+    font-weight: 500;
     color: var(--app-text);
 
-    // Top-level: the 20px page-section step. Same value the heading it replaces used.
+    // Top-level: the card label, at the heading weight. Smaller than the old 20px section heading.
     &--section {
-      font-size: var(--app-section-title-size);
+      font-size: var(--app-list-heading-size);
+      font-weight: 600;
     }
   }
 
@@ -265,12 +282,21 @@ body {
     align-items: center;
     gap: var(--app-space-2);
     width: 100%;
-    padding: var(--app-space-1) 0;
+    // ⚑ 44px at EVERY width, not only on a phone (WCAG 2.5.5, issue 619). The row is the control, so its
+    // whole box is the target. A nested row has no card to fill, so this is what makes it a 44px row too.
+    min-height: var(--app-btn-touch-min-height);
+    padding: var(--app-space-2) 0;
     border: 0;
     background: none;
-    color: inherit;
+    // A disclosure label is the app's link colour (the frontend's `a` rule uses the same `--app-accent`),
+    // underlined. Set here because the admin does not load the frontend's `a` rule.
+    color: var(--app-accent);
+    text-decoration: underline;
     font: inherit;
     text-align: left;
+    // A long title wraps inside the row; a word that cannot wrap breaks rather than pushing the row wider
+    // than its card, which would scroll the page sideways on a phone.
+    overflow-wrap: anywhere;
     cursor: pointer;
     // So the hover fill below follows the same curve as the box the top-level trigger sits in. On a
     // nested trigger (no box, no inline padding) it softens the fill's leading corners.
@@ -279,10 +305,10 @@ body {
     // A FILL on hover, not only an ink shift. The ink shift alone was invisible on a 20px 600-weight
     // heading — the thing it was meant to say ("this responds to the pointer") never arrived. Both
     // levels take it: a nested disclosure is the same kind of control as a top-level one, and giving
-    // only one of them a hover state is the two-idioms problem in miniature.
+    // only one of them a hover state is the two-idioms problem in miniature. The label stays the link
+    // colour, so the fill is the only thing hover changes.
     &:hover {
       background: var(--app-surface-soft);
-      color: var(--theme-elevation-800);
     }
 
     // Keyboard focus must be visible on a control that carries no border or fill of its own. Same
@@ -303,19 +329,14 @@ body {
   // inline SVG. Rotates rather than swapping glyphs, so the two states are one element and cannot
   // drift apart.
   //
-  // ⚑ It MOVED to the trailing edge (2026-08-18) and `order` is why the markup did not have to. The
-  // span is still authored first in `Accordion.tsx`, immediately after the comment explaining that it
-  // is decorative; `order: 1` puts it last visually while the DOM — and therefore the accessible name
-  // of the button — stays exactly the title. Reordering the JSX instead would have been a source change
-  // to achieve a purely visual result, and would have put a decorative span between the title and the
-  // end of the button for anything reading the DOM directly.
+  // ⚑ On the LEADING edge (issue 619, 2026-12-05), immediately left of the label, as in the catalogue's
+  // rows. It was on the trailing edge from 2026-08-18 to here. The span is the first child in
+  // `Accordion.tsx`, so with no `order` it is first in the flex row too: the markup and the accessible
+  // name of the button (the title alone) are unchanged, and nothing had to be reordered in the JSX.
   //
-  // The marker survived the box rather than being dropped for it: with several panels legitimately open
-  // at once (a disclosure LIST, per this file's header), the only visual answer to "which of these is
-  // open" would otherwise be the length of the box.
+  // It stays visible when several panels are open at once (a disclosure LIST, per this file's header):
+  // the rotation is the only signal of which ones are showing, so it must not be lost on a narrow row.
   &__marker {
-    order: 1;
-    margin-inline-start: auto;
     flex-shrink: 0;
     width: 8px;
     height: 8px;
@@ -352,8 +373,16 @@ body {
   // Kept `+` because the two compile identically today, because it mirrors the top-level rule, and
   // because what the gap should be under an intro paragraph is a design decision, not a defect to
   // pre-empt. ⚑ If a group body ever gains one, make that decision rather than adding a third rule.
+  // ⚑ NESTED ROWS (issue 619) are indented under their card and divided by one light rule, not spaced by
+  // a gap. The card body already has 16px of padding, and this adds one more 16px, so a row's label starts
+  // about 33px in from the outline, close to the mockup. The rule belongs to the row below it (`+`), so
+  // the first row opens flush under its header and the last draws no trailing line. Two levels at most
+  // (`panelState`), so there is no third indent to set.
+  &__panel > & {
+    margin-inline-start: var(--app-space-3);
+  }
   &__panel > & + & {
-    margin-block-start: var(--app-space-4);
+    border-top: 1px solid var(--app-border);
   }
 
   // Prose and widgets that open a panel bring their own top margin, which would add to the panel's
@@ -2294,14 +2323,10 @@ a.btn.lp-btn {
 // kept in step by hand. The form controls beside them take the same target, because a 31px select
 // next to a 44px button is the mismatch this pass exists to remove.
 //
-// ⚑ `.lp-accordion__trigger` joins the FORM-CONTROL half of this list, not the button system. A
-// disclosure heading is not a button-system control — it has no fill, border or button geometry, and
-// giving it one would make a page section look like an action. What it does share is the phone touch
-// target: it is the primary control on Manage at 375px, so it belongs in the ONE list that decides
-// what gets a touch target, for the same "one list, not two kept in step by hand" reason as the rest.
-// (An earlier draft of this note justified the placement by what `guideCompareVisual.spec.ts` happened
-// to read. That was backwards — the test was order-dependent and has been fixed to find this rule by
-// intent instead. Placement is a stylesheet decision; a guard should observe it, not dictate it.)
+// ⚑ `.lp-accordion__trigger` is NOT in this list (issue 619). Its 44px minimum is on its base rule, at
+// every width, because a card header is the primary control on Manage on a desktop too, not only at
+// 375px. A disclosure heading is not a button-system control, so it does not belong in the
+// button-geometry half of this file.
 @media (max-width: 640px) {
   .lp-manage__select,
   .lp-admin-list__search,
@@ -2317,8 +2342,7 @@ a.btn.lp-btn {
   .btn.lp-btn,
   .lp-manage__select,
   .lp-admin-list__search,
-  .lp-users__input,
-  .lp-accordion__trigger {
+  .lp-users__input {
     min-height: var(--app-btn-touch-min-height);
   }
 
