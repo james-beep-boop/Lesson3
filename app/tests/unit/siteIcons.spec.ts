@@ -1,15 +1,13 @@
 /**
  * The tab icon is the same self-hosted mark on both surfaces, and Payload's own favicons are gone.
  *
- * ⚑ WHAT THIS PINS: the App's layout and `admin.meta` in payload.config.ts both take SITE_ICONS, every
- * URL in it is a real file in app/public with the MIME type it declares, and the bundled raster files
- * are the sizes the browser asks for (32 px PNG for a 16 CSS px tab at 2x; 16, 32 and 48 px inside
- * favicon.ico). The icon must not depend on an external font or image, so the SVG is checked for
- * neither text nor a remote reference.
+ * ⚑ WHAT THIS PINS: every URL in SITE_ICONS is a real file in app/public with the MIME type it declares,
+ * and the bundled raster files are the sizes the browser asks for (32 px PNG for a 16 CSS px tab at 2x;
+ * 16, 32 and 48 px inside favicon.ico). The icon must not depend on an external font or image, so the
+ * SVG is checked for neither text nor a remote reference.
  *
- * ⚑ WHY SOURCE SCANS FOR THE TWO WIRING POINTS: importing the frontend layout pulls in the session and
- * database, and payload.config.ts boots Payload. The property is "these two places pass SITE_ICONS",
- * which a source check states exactly, the same approach as `tests/unit/resetLinkNotLogged.spec.ts`.
+ * ⚑ WHAT THIS DOES NOT PIN: that the Dashboard and the App actually declare these icons, and that the
+ * URLs answer over HTTP. Those need the built server and are checked in `tests/http/siteIcons.http.spec.ts`.
  */
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -74,16 +72,5 @@ describe('SITE_ICONS', () => {
     expect(svg).toMatch(/<rect[^>]*rx="7"/)
     expect(svg).toContain('fill="#fff"')
     expect(svg).not.toMatch(/<text|font-family|@import|href=|url\(/)
-  })
-})
-
-describe('where the icon is declared', () => {
-  it('the App layout puts SITE_ICONS in its metadata, so every App page inherits it', () => {
-    expect(readText('src/app/(frontend)/layout.tsx')).toMatch(/icons:\s*SITE_ICONS/)
-  })
-
-  it('the Payload admin takes SITE_ICONS in admin.meta, replacing Payload default favicons', () => {
-    const config = readText('src/payload.config.ts')
-    expect(config).toMatch(/meta:\s*\{[^}]*icons:\s*SITE_ICONS/s)
   })
 })
