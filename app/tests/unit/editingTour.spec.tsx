@@ -198,6 +198,16 @@ describe('diagrams', () => {
   })
 })
 
+describe('button order', () => {
+  // The lesson page shows Edit (or Request editing access), then PDF, then Share ▾.
+  it('draws Edit, then PDF, then Share on the first step, with Edit highlighted', () => {
+    const { container } = render(<div>{editingSteps([biology])[0].diagram}</div>)
+    const buttons = [...container.querySelectorAll('.tour-ctl--btn')]
+    expect(buttons.map((el) => el.textContent)).toEqual(['Edit', '⤓ PDF', 'Share ▾'])
+    expect(buttons[0].classList.contains('tour-ctl--hi')).toBe(true)
+  })
+})
+
 describe('when the steps change under an open tour', () => {
   it('stays on the last step when a refresh drops the Discuss step mid-replay', () => {
     const { rerender } = render(<TakeTourAgain name={user.name} forumEnabled editingGrants={[]} />)

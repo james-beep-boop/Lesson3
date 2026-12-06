@@ -2754,6 +2754,10 @@ summary.strand-head::before,
 .modal--tour .modal__content {
   padding: 0.4rem 1.25rem 0;
 }
+.tour-intro {
+  margin: 0 0 0.75rem;
+  font-size: 0.92rem;
+}
 .tour-heading {
   margin: 0 0 0.4rem;
   font-size: 1.1rem;
@@ -2779,6 +2783,11 @@ summary.strand-head::before,
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 0.4rem 0.6rem;
+  /* Full width, so a control at the end can sit at the right-hand edge (the initials). */
+  width: 100%;
+}
+.tour-row--nowrap {
+  flex-wrap: nowrap;
 }
 /* A control and its arrow and caption: one unit, so wrapping never separates them. */
 .tour-col {
@@ -2791,6 +2800,16 @@ summary.strand-head::before,
 .tour-col--wide {
   align-items: flex-start;
   align-self: stretch;
+}
+/* The initials at the right-hand end of a row. Their caption ("2 unread") can be wider than the circle,
+   so both are aligned to the right, and the circle stays at the edge. */
+.tour-col--end {
+  margin-left: auto;
+  align-items: flex-end;
+}
+.tour-col--end .welcome-nav-arrow {
+  align-items: flex-end;
+  text-align: right;
 }
 .tour-faded {
   opacity: 0.45;
@@ -2811,6 +2830,14 @@ summary.strand-head::before,
 }
 .tour-ctl--input {
   color: var(--muted);
+}
+/* A lesson number, as the lesson page's jump links draw it: accent text in a thin box (`.doc-nav__lesson`). */
+.tour-ctl--num {
+  min-width: 1.45rem;
+  padding: 0.15rem 0.45rem;
+  text-align: center;
+  border: 1px solid var(--line);
+  color: var(--accent);
 }
 .tour-ctl--row {
   display: block;

@@ -19,7 +19,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
   how to start editing, a version or a draft, picking up a draft, and who makes a version Official.
   Several new subject-grades get one tour that names them all. Administrators keep their own welcome
   and do not get either tour. **Take the tour again** at the top of the Guide replays the tours at
-  any time. It works offline and fits a 320px phone.
+  any time. It works offline and fits a 320px phone. The first screen opens with a short
+  introduction; the lesson-number picture shows three numbers on one line, the initials sit at the
+  right-hand end of the drawn navigation, and the drawn buttons follow the lesson page's order (PDF,
+  then Share).
 
 - Internal clean-up: every link that opens a version in the editor is now built in one place, so a
   change to its address cannot drift between screens. No change to what teachers or technicians see.

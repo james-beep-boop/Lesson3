@@ -22,19 +22,22 @@ function Ctl({
   kind = 'chip',
   hi = false,
   faded = false,
+  end = false,
   caption,
   badge,
 }: {
   children: ReactNode
-  kind?: 'chip' | 'btn' | 'input' | 'avatar' | 'row' | 'menu' | 'tab'
+  kind?: 'chip' | 'btn' | 'input' | 'avatar' | 'row' | 'menu' | 'tab' | 'num'
   hi?: boolean
   faded?: boolean
+  /** At the right-hand end of a row, as the initials are in the real header. */
+  end?: boolean
   caption?: string
   badge?: string
 }) {
   return (
     <span
-      className={`tour-col${kind === 'row' ? ' tour-col--wide' : ''}${faded ? ' tour-faded' : ''}`}
+      className={`tour-col${kind === 'row' ? ' tour-col--wide' : ''}${faded ? ' tour-faded' : ''}${end ? ' tour-col--end' : ''}`}
     >
       <span className={`tour-ctl tour-ctl--${kind}${hi ? ' tour-ctl--hi' : ''}`}>
         {children}
@@ -50,7 +53,10 @@ function Ctl({
   )
 }
 
-const Row = ({ children }: { children: ReactNode }) => <div className="tour-row">{children}</div>
+/** A row of controls. `nowrap` keeps them on one line, however narrow the phone. */
+const Row = ({ children, nowrap = false }: { children: ReactNode; nowrap?: boolean }) => (
+  <div className={`tour-row${nowrap ? ' tour-row--nowrap' : ''}`}>{children}</div>
+)
 
 /** The top navigation, every item faded except the highlighted one. */
 function Nav({
@@ -72,6 +78,7 @@ function Nav({
       kind={kind}
       hi={hi === key}
       faded={hi !== key}
+      end={kind === 'avatar'}
       caption={hi === key ? caption : undefined}
       badge={hi === key ? badge : undefined}
     >
@@ -101,6 +108,8 @@ export function teacherSteps({
   const steps: (TourStep | false)[] = [
     {
       tour,
+      intro:
+        "Here's a quick tour of the main things you can do. It takes about a minute, and you can skip it at any time.",
       heading: 'Find a lesson plan',
       body: (
         <>
@@ -125,15 +134,16 @@ export function teacherSteps({
       body: 'A lesson plan holds a whole unit. Each part starts closed, so tap a part to open it, or jump straight to a lesson by its number.',
       diagram: (
         <>
-          <Row>
-            <Ctl faded>Overview</Ctl>
-            <Ctl faded>Lessons</Ctl>
-            <Ctl hi caption="Or jump to it">
+          <Row nowrap>
+            <Ctl kind="num" hi caption="Or jump to it">
               1
             </Ctl>
-            <Ctl faded>2</Ctl>
-            <Ctl faded>3</Ctl>
-            <Ctl faded>4</Ctl>
+            <Ctl kind="num" faded>
+              2
+            </Ctl>
+            <Ctl kind="num" faded>
+              3
+            </Ctl>
           </Row>
           <Ctl kind="row" faded>
             ▸ Unit overview
@@ -156,11 +166,11 @@ export function teacherSteps({
       diagram: (
         <>
           <Row>
-            <Ctl kind="btn" faded>
-              Share ▾
-            </Ctl>
             <Ctl kind="btn" hi caption="Download">
               ⤓ PDF
+            </Ctl>
+            <Ctl kind="btn" faded>
+              Share ▾
             </Ctl>
           </Row>
           <p className="tour-note">On a computer you&apos;ll also see a Word download.</p>
@@ -247,6 +257,9 @@ export function teacherSteps({
           <Ctl kind="btn" faded>
             ⤓ PDF
           </Ctl>
+          <Ctl kind="btn" faded>
+            Share ▾
+          </Ctl>
         </Row>
       ),
     },
@@ -282,10 +295,10 @@ export function editingSteps(grants: EditingTourGrant[]): TourStep[] {
             Edit
           </Ctl>
           <Ctl kind="btn" faded>
-            Share ▾
+            ⤓ PDF
           </Ctl>
           <Ctl kind="btn" faded>
-            ⤓ PDF
+            Share ▾
           </Ctl>
         </Row>
       ),

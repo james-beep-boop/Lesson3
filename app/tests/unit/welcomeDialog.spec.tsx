@@ -2,7 +2,9 @@
 /**
  * The teacher welcome tour (issue 634): its steps in order, with the owner's wording, the Discuss step
  * left out while discussions are off, the last step's buttons, every way of closing it, focus on the
- * step heading after Next and Back, and "shown once" (recorded as seen when it appears).
+ * step heading after Next and Back, and "shown once" (recorded as seen when it appears). Issue 640 adds
+ * the introduction on step 1, the three lesson numbers, the initials at the right of the drawn nav, and
+ * PDF drawn before Share.
  */
 import React from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -12,6 +14,9 @@ import WelcomeDialog from '@/components/WelcomeDialog'
 import { welcomeDismissedKey } from '@/lib/welcomeDismissal'
 
 const user = { id: 7, name: 'Amina Odhiambo' }
+
+const INTRO =
+  "Here's a quick tour of the main things you can do. It takes about a minute, and you can skip it at any time."
 
 const STEPS = [
   [
@@ -52,16 +57,43 @@ function renderTour(forumEnabled = true) {
   return render(<WelcomeDialog user={user} forumEnabled={forumEnabled} editingGrants={[]} />)
 }
 
-/** Walks the tour to its end, collecting each step's line, heading, body and bold words. */
+/**
+ * Walks the tour to its end, collecting per step: the step line, the introduction (or null), the
+ * heading, the body and its bold words, the lesson-number boxes, the buttons its diagram draws (in
+ * order), and whether its top navigation ends with the initials.
+ */
 function walk() {
-  const seen: { line: string; heading: string; body: string; bold: string[] }[] = []
+  const seen: {
+    line: string
+    intro: string | null
+    heading: string
+    body: string
+    bold: string[]
+    numbers: string[]
+    buttons: string[]
+    initialsAtEnd: boolean | null
+  }[] = []
   for (;;) {
     const body = document.querySelector('.welcome-body')!
+    const navRow = document.querySelector('.tour-diagram .tour-row')
+    const avatarCol = navRow?.querySelector('.tour-ctl--avatar')?.closest('.tour-col') ?? null
     seen.push({
       line: screen.getByRole('heading', { level: 2 }).textContent!,
+      intro: document.querySelector('.tour-intro')?.textContent ?? null,
       heading: heading().textContent!,
       body: body.textContent!,
       bold: Array.from(body.querySelectorAll('strong'), (b) => b.textContent!),
+      numbers: Array.from(
+        document.querySelectorAll('.tour-row--nowrap .tour-ctl'),
+        (el) => el.textContent!,
+      ),
+      buttons: Array.from(
+        document.querySelectorAll('.tour-diagram .tour-ctl--btn'),
+        (el) => el.textContent!,
+      ),
+      initialsAtEnd: avatarCol
+        ? navRow!.lastElementChild === avatarCol && avatarCol.classList.contains('tour-col--end')
+        : null,
     })
     if (!screen.queryByRole('button', { name: 'Next' })) return seen
     next()
@@ -90,6 +122,80 @@ describe('teacher welcome tour', () => {
     ])
   })
 
+  it('opens with a short introduction on step 1 only, in body text above the heading', () => {
+    renderTour()
+    const seen = walk()
+    expect(seen.map(({ intro }) => intro)).toEqual([INTRO, null, null, null, null, null, null])
+  })
+
+  it('keeps the introduction out of the grey step line and above the heading', () => {
+    renderTour()
+    const intro = document.querySelector('.tour-intro')!
+    expect(intro.textContent).toBe(INTRO)
+    expect(intro.closest('.modal__title')).toBeNull()
+    expect(intro.compareDocumentPosition(heading()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('draws the three lesson numbers in one row: 1 highlighted with a caption, 2 and 3 faded', () => {
+    renderTour()
+    next()
+    expect(document.querySelectorAll('.tour-row--nowrap')).toHaveLength(1)
+    const boxes = Array.from(document.querySelectorAll('.tour-row--nowrap .tour-ctl'))
+    expect(boxes.map((el) => el.textContent)).toEqual(['1', '2', '3'])
+    expect(boxes.every((el) => el.classList.contains('tour-ctl--num'))).toBe(true)
+    expect(boxes[0].classList.contains('tour-ctl--hi')).toBe(true)
+    expect(boxes[0].parentElement!.querySelector('.welcome-nav-arrow')!.textContent).toBe(
+      '↑Or jump to it',
+    )
+    expect(boxes[1].parentElement!.classList.contains('tour-faded')).toBe(true)
+    expect(boxes[2].parentElement!.classList.contains('tour-faded')).toBe(true)
+    // The old top row (Overview, Lessons) is gone.
+    expect(document.querySelector('.tour-diagram')!.textContent).not.toContain('Overview')
+  })
+
+  it('draws the buttons in the lesson page order: PDF before Share, and Request editing access first', () => {
+    renderTour()
+    const seen = walk()
+    expect(seen.map(({ buttons }) => buttons)).toEqual([
+      [],
+      [],
+      ['⤓ PDF', 'Share ▾'],
+      ['☆ Favorite'],
+      [],
+      [],
+      ['Request editing access', '⤓ PDF', 'Share ▾'],
+    ])
+    expect(seen.map(({ numbers }) => numbers)).toEqual([[], ['1', '2', '3'], [], [], [], [], []])
+  })
+
+  it('puts the highlighted PDF first and faded Share after it on the download step', () => {
+    renderTour()
+    walk()
+    // Back to step 3 (download), from the last step.
+    for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(heading().textContent).toBe('Download to print or share')
+    const [pdf, share] = Array.from(document.querySelectorAll('.tour-diagram .tour-ctl--btn'))
+    expect(pdf.textContent).toBe('⤓ PDF')
+    expect(pdf.classList.contains('tour-ctl--hi')).toBe(true)
+    expect(share.textContent).toBe('Share ▾')
+    expect(share.parentElement!.classList.contains('tour-faded')).toBe(true)
+  })
+
+  it('puts the initials at the right-hand end of each drawn navigation row', () => {
+    renderTour()
+    const seen = walk()
+    // Find a lesson plan, Discuss and Messages draw the top navigation; the others draw no initials.
+    expect(seen.map(({ initialsAtEnd }) => initialsAtEnd)).toEqual([
+      true,
+      null,
+      null,
+      null,
+      true,
+      true,
+      null,
+    ])
+  })
+
   it('leaves out the Discuss step when discussions are off, and counts six', () => {
     renderTour(false)
     const seen = walk()
@@ -100,6 +206,14 @@ describe('teacher welcome tour', () => {
     expect(seen[5].line).toBe('Welcome, Amina Odhiambo! · Step 6 of 6')
     // The drawn nav follows the real one: no Discuss either.
     expect(document.querySelector('.tour-diagram')!.textContent).not.toContain('Discuss')
+    expect(seen.map(({ initialsAtEnd }) => initialsAtEnd)).toEqual([
+      true,
+      null,
+      null,
+      null,
+      true,
+      null,
+    ])
   })
 
   it('offers Skip tour and Next on step 1, adds Back from step 2, and ends with Start browsing', () => {
