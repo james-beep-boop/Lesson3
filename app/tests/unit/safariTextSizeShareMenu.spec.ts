@@ -1,21 +1,24 @@
 /**
- * Issue 621, stylesheet half (the browser half is in `tests/e2e/catalogue.e2e.spec.ts`, and the
- * production-build half in `tests/http/safariTextSize.http.spec.ts`).
+ * Issue 621, stylesheet half (the browser half is in `tests/e2e/compactShareSafari.e2e.spec.ts`, and
+ * the served-production half in `tests/http/safariTextSize.http.spec.ts`).
  *
  *  - iOS Safari text sizing. Next.js 16.4.6 / Turbopack drops `-webkit-text-size-adjust` from a rule
  *    that also has the standard declaration, so iOS WebKit stayed at `auto` and inflated headings in
  *    phone landscape. Both shared stylesheets now repeat the prefixed form in its own `@supports`
  *    block, which survives the build. The standard declaration stays, and neither uses `none`.
+ *    The last describe below runs Next's own CSS minifier over the two sheets with Next's default
+ *    browser targets, so a regression that the build would reintroduce fails here, with no server.
  *  - The lesson Share menu is ~312px wide, clamped to the screen with gutters, and each document row
  *    is a grid: label left, buttons in a right-aligned column, notices underneath.
  */
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import postcss from 'postcss'
 import * as sass from 'sass'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const frontendCss = readFileSync(resolve(here, '../../src/app/(frontend)/styles.css'), 'utf8')
@@ -87,4 +90,61 @@ describe('lesson Share menu layout (issue 621)', () => {
     expect(rules['.share-menu .doc-strip-label']['overflow-wrap']).toBe('anywhere')
     expect(rules['.share-menu .doc-strip-note']['grid-column']).toBe('1 / -1')
   })
+})
+
+// Next's bundled Lightning CSS, the minifier its production build runs. These are internal modules
+// (no public API), so the test fails loudly if a Next upgrade moves them.
+const require = createRequire(import.meta.url)
+type Lightning = {
+  transform(options: {
+    filename: string
+    code: Buffer
+    minify: boolean
+    targets: Record<string, number>
+  }): { code: Uint8Array }
+}
+const swc = require('next/dist/build/swc') as {
+  loadBindings(): Promise<void>
+  getBindingsSync(): { css: { lightning: Lightning } }
+}
+const MODERN_TARGETS: string[] = require('next/dist/shared/lib/modern-browserslist-target')
+
+/** Lightning CSS takes `{ browser: major << 16 | minor << 8 | patch }`, the lowest version per browser. */
+function lightningTargets(list: string[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const entry of list) {
+    const [name, version] = entry.split(' ')
+    const [major, minor = 0, patch = 0] = version.split('.').map(Number)
+    const digit = (major << 16) | (minor << 8) | patch
+    if (out[name] == null || digit < out[name]) out[name] = digit
+  }
+  return out
+}
+
+describe('production CSS minifier keeps the iOS Safari declaration (issue 621)', () => {
+  let lightning: Lightning
+  beforeAll(async () => {
+    await swc.loadBindings()
+    lightning = swc.getBindingsSync().css.lightning
+  })
+
+  for (const [surface, css] of [
+    ['frontend styles.css', frontendCss],
+    ['admin custom.scss', adminCss],
+  ] as const) {
+    it(`${surface} keeps both 100% declarations after minifying with Next's targets`, () => {
+      const out = lightning.transform({
+        filename: surface,
+        code: Buffer.from(css),
+        minify: true,
+        targets: lightningTargets(MODERN_TARGETS),
+      })
+      const minified = Buffer.from(out.code).toString()
+      // `[{;]` anchors each declaration to its rule, as in the served-CSS spec. The prefixed form
+      // must survive too: iOS WebKit reads only that one.
+      expect(minified).toMatch(/[{;]-webkit-text-size-adjust:100%/)
+      expect(minified).toMatch(/[{;]text-size-adjust:100%/)
+      expect(minified).not.toMatch(/text-size-adjust:none/)
+    })
+  }
 })

@@ -7,9 +7,11 @@
  * makes an Official version that has one (and a filled Summary Table).
  *
  * ⚑ The heading check runs in Chromium, which has no iOS text autosizing, so it guards against CSS
- * that changes heading sizes by width or orientation. It cannot show the iOS Safari fix itself; that
- * needs iOS WebKit (the owner checks it on an iPhone). `tests/http/safariTextSize.http.spec.ts`
- * checks that the production CSS keeps the declaration iOS WebKit reads.
+ * that changes heading sizes by width or orientation. It cannot show the iOS Safari fix itself, and
+ * no test here can: that needs iOS WebKit, which the owner checks on an iPhone. The declaration iOS
+ * WebKit reads is guarded where it can be: `tests/unit/safariTextSizeShareMenu.spec.ts` runs Next's
+ * production CSS minifier over both shared stylesheets, and `tests/http/safariTextSize.http.spec.ts`
+ * checks the served production CSS (that one needs the running app and Postgres).
  */
 import { test, expect, type Page } from '@playwright/test'
 
