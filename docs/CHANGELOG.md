@@ -26,6 +26,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
   again. Sign-in and password-reset messages, Download all and Download as JSON, and the Discussion
   screens have not changed.
 
+- **The subject-grade administrator's welcome notes are reworded.** The first step's note is two
+  lines: "Use Manage → Users → Roles & Access." and "Everyone else can still read and download lessons."
+  The Official step says that only the administrator can make a newly edited version Official. The
+  messages step says where teachers ask for editing access and where the new-message number shows. The
+  Site Administrator welcome is unchanged.
+
 - **Friendly "not found", "something went wrong" and loading pages.** A wrong link, an unknown address,
   a deleted lesson plan or a missing discussion now shows "We can't find that page." inside the normal
   site header, with **Back to lesson plans**; the page is still a 404. Signed out, a link to a lesson

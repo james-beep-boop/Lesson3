@@ -358,6 +358,30 @@ describe('caughtErrorMessage: something threw', () => {
     )
   })
 
+  // The export driver (left as it is by #632) still words failures with a bare status code.
+  it.each([
+    ['Export failed (502).', SERVER_ERROR_MESSAGE],
+    ['Could not prepare the PDF (502).', SERVER_ERROR_MESSAGE],
+    ['Could not check export status (500).', SERVER_ERROR_MESSAGE],
+    ['Could not download JSON (401).', SESSION_ENDED_MESSAGE],
+    ['Export failed (403).', NO_PERMISSION_MESSAGE],
+    ['Export failed (413).', TOO_LARGE_MESSAGE],
+    ['Export failed (404).', FALLBACK],
+    [
+      'Could not reach the export service — check your connection and try again.',
+      NETWORK_ERROR_MESSAGE,
+    ],
+  ])('the export driver’s "%s" → "%s"', (text, expected) => {
+    const message = caughtErrorMessage(new Error(text), FALLBACK)
+    expect(message).toBe(expected)
+    expectPlain(message)
+  })
+
+  it('a message the App wrote that happens to hold a number is kept', () => {
+    const own = 'Version 3 (draft) was deleted.'
+    expect(caughtErrorMessage(new Error(own), FALLBACK)).toBe(own)
+  })
+
   it.each([undefined, null, 'oops', { message: 42 }, new Error('')])(
     'anything else → the fallback (%s)',
     (thrown) => {

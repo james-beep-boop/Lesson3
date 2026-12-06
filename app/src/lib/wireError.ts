@@ -173,18 +173,32 @@ export async function readBody<T>(read: Promise<T>): Promise<T> {
   }
 }
 
+/** A message ending in a bare HTTP status, such as `Export failed (502).` */
+const STATUS_SUFFIX = /\(([1-5]\d\d)\)[.!]?\s*$/
+
+/** The export driver's own wording for a `fetch` that threw: the network sentence replaces it. */
+const EXPORT_UNREACHABLE =
+  'Could not reach the export service — check your connection and try again.'
+
 /**
  * The message for a caught error. `fetch` rejects with a `TypeError` when no response arrives (the
  * text differs per browser), and with a `TimeoutError` when an `AbortSignal.timeout` fires; both mean
  * the server could not be reached. (A body that fails after the headers arrived goes through
  * {@link readBody} first.) A `SyntaxError` is a body that could not be parsed — a captive portal's
  * HTML page in place of JSON. Any other `Error` carries a message the App wrote (usually from
- * {@link responseErrorMessage}) and is shown as is.
+ * {@link responseErrorMessage}) and is shown as is, unless it ends in a bare status code: the export
+ * driver (`components/exportClient.ts`, left as it is by #632) still throws `Export failed (502).` and
+ * `Could not prepare the PDF (502).`, so the status is turned into its plain sentence here, where
+ * the message is shown. Its dropped-connection text becomes {@link NETWORK_ERROR_MESSAGE} likewise.
  */
 export function caughtErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof TypeError) return NETWORK_ERROR_MESSAGE
   if (error instanceof Error && error.name === 'TimeoutError') return NETWORK_ERROR_MESSAGE
   if (error instanceof SyntaxError) return SERVER_ERROR_MESSAGE
-  if (error instanceof Error && error.message) return error.message
+  if (error instanceof Error && error.message) {
+    if (error.message === EXPORT_UNREACHABLE) return NETWORK_ERROR_MESSAGE
+    const status = STATUS_SUFFIX.exec(error.message)?.[1]
+    return status ? statusMessage(Number(status), fallback) : error.message
+  }
   return fallback
 }
