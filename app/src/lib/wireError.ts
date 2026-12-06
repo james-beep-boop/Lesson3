@@ -137,12 +137,22 @@ const HTTP_REASON_PHRASES = new Set([
 ])
 
 /**
+ * A short text that starts or ends with a status code: `502 Proxy Error`, `HTTP/1.1 503 Backend
+ * fetch failed`, `Upstream error (504)`. Proxies and stock servers word these freely, so the shape is
+ * matched rather than a list. A reason with a number inside it ("Enter at most 200 characters.") does
+ * not start or end with one.
+ */
+const CODE_AT_EDGE =
+  /^\s*(?:http(?:\/\d(?:\.\d)?)?\s+)?(?:error\s+)?[1-5]\d\d\b|\b[1-5]\d\d\)?[.!]?\s*$/i
+
+/**
  * Whether a message only names a status, with or without its number: `502 Bad Gateway`, `Bad
- * Gateway (502)`, `HTTP 503 Service Unavailable`, `Error 500`, `404`. A proxy or a stock server
- * writes these; they say nothing the status does not, so the message is treated as absent. A reason
- * that happens to hold a number ("Enter at most 200 characters.") is not a label and is kept.
+ * Gateway (502)`, `HTTP 503 Service Unavailable`, `502 Proxy Error`, `Error 500`, `404`, `Bad
+ * Request`. A proxy or a stock server writes these; they say nothing the status does not, so the
+ * message is treated as absent.
  */
 const isStatusLabel = (message: string): boolean => {
+  if (CODE_AT_EDGE.test(message) && message.trim().split(/\s+/).length <= 6) return true
   const core = message
     .toLowerCase()
     .replace(/\b(?:http(?:\/\d(?:\.\d)?)?|status|code)\b|\b[1-5]\d\d\b/g, ' ')
@@ -153,8 +163,12 @@ const isStatusLabel = (message: string): boolean => {
   return core === '' || HTTP_REASON_PHRASES.has(core)
 }
 
-/** The server's own message: Payload's `errors[0].message`, or a custom endpoint's `error`/`message`. */
-function serverMessage(body: unknown): string | undefined {
+/**
+ * The server's own message: Payload's `errors[0].message`. A 5xx may also give its reason in a custom
+ * endpoint's top-level `error`/`message` ("Email is not configured on this installation."); a 4xx's
+ * top-level text is not taken as a reason — it is usually an upstream proxy's or policy layer's.
+ */
+function serverMessage(body: unknown, status: number): string | undefined {
   if (!body || typeof body !== 'object') return undefined
   const { errors, error, message } = body as {
     errors?: unknown
@@ -162,7 +176,8 @@ function serverMessage(body: unknown): string | undefined {
     message?: unknown
   }
   const first = Array.isArray(errors) ? (errors[0] as { message?: unknown } | undefined) : undefined
-  for (const candidate of [first?.message, error, message]) {
+  const candidates = status >= 500 ? [first?.message, error, message] : [first?.message]
+  for (const candidate of candidates) {
     if (typeof candidate === 'string' && candidate.trim()) return candidate
   }
   return undefined
@@ -171,21 +186,16 @@ function serverMessage(body: unknown): string | undefined {
 /**
  * The message for a failed response whose body has already been read. `body` is the parsed JSON, or
  * `undefined` when it could not be parsed (an HTML page from a proxy, a truncated reply).
- *
- * An unreadable 429 is the exception to "unreadable means a server fault": a rate-limiting proxy's
- * page is not a fault, and "Please try again" while the limit holds is wrong, so the caller's own
- * fallback (which says to wait) is kept.
  */
 export function failureMessage(status: number, body: unknown, fallback: string): string {
   const fixed = fixedStatusMessage(status)
   if (fixed) return fixed
   if (status === 401) return SESSION_ENDED_MESSAGE
-  const message = serverMessage(body)
+  const message = serverMessage(body, status)
   const own = message && !isStatusLabel(message) ? message : undefined
   const specific = own && isSpecific(own) ? own : undefined
   if (status === 403) return specific ?? NO_PERMISSION_MESSAGE
-  if (status >= 500 || (body === undefined && status !== 429))
-    return specific ?? SERVER_ERROR_MESSAGE
+  if (status >= 500 || body === undefined) return specific ?? SERVER_ERROR_MESSAGE
   return own ?? fallback
 }
 
@@ -194,7 +204,7 @@ export function failureMessage(status: number, body: unknown, fallback: string):
  * {@link WRONG_PASSWORD_MESSAGE} says the password was wrong; any other 401 still means signed out.
  */
 export function passwordFailureMessage(status: number, body: unknown, fallback: string): string {
-  return status === 401 && serverMessage(body) === WRONG_PASSWORD_MESSAGE
+  return status === 401 && serverMessage(body, status) === WRONG_PASSWORD_MESSAGE
     ? WRONG_PASSWORD_MESSAGE
     : failureMessage(status, body, fallback)
 }
@@ -230,29 +240,10 @@ export async function wireErrorMessage(response: Response, fallback: string): Pr
 }
 
 /**
- * Read the body of a response whose headers already arrived, e.g. `await readBody(res.json())`.
- * The browser rejects a body that breaks off mid-transfer with a `TypeError` — the same class `fetch`
- * uses when no response arrives at all — so without this {@link caughtErrorMessage} would say the
- * server could not be reached. A response did arrive; its body could not be read, which is
- * {@link SERVER_ERROR_MESSAGE}. That includes an `AbortSignal.timeout` firing while the body is still
- * arriving: the server answered, so "can't reach the server" would be wrong. Only a caller's own
- * cancellation (`AbortError`, e.g. a newer search replacing this one) passes through unchanged so its
- * handling still runs.
- */
-export async function readBody<T>(read: Promise<T>): Promise<T> {
-  try {
-    return await read
-  } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') throw error
-    throw new Error(SERVER_ERROR_MESSAGE)
-  }
-}
-
-/**
  * The message for a caught error. `fetch` rejects with a `TypeError` when no response arrives (the
  * text differs per browser), and with a `TimeoutError` when an `AbortSignal.timeout` fires; both mean
- * the server could not be reached. (A body that fails after the headers arrived goes through
- * {@link readBody} first.) A `SyntaxError` is a body that could not be parsed — a captive portal's
+ * the server could not be reached. A body that fails after the headers arrived rejects the same way
+ * and is named the same (issue #632 leaves interrupted transfers to their call sites). A `SyntaxError` is a body that could not be parsed — a captive portal's
  * HTML page in place of JSON. Any other `Error` carries a message the App wrote (usually from
  * {@link responseErrorMessage}) and is shown as is.
  */

@@ -112,7 +112,12 @@ export function SystemFeaturesPanel({ initial }: { initial: FeaturesSnapshot }) 
               ? 'Too many attempts. Wait before trying again.'
               : "Couldn't save the settings. Please try again."
         const body: unknown = await response.json().catch(() => undefined)
-        const message = passwordFailureMessage(response.status, body, fallback)
+        // A rate limiter's page is not a server fault: keep the wait guidance when it can't be read.
+        const message = passwordFailureMessage(
+          response.status,
+          response.status === 429 ? (body ?? {}) : body,
+          fallback,
+        )
         if (response.status === 409 || response.status >= 500) {
           setNeedsReload(true)
           // Save is now disabled until a reload, so the message must say to reload, whatever the

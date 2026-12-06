@@ -100,7 +100,9 @@ const NEVER_CHANGES = () => () => {}
 async function errorMessage(res: Response, fallback: string): Promise<string> {
   const body: unknown = await res.json().catch(() => undefined)
   const message = failureMessage(res.status, body, fallback)
-  return res.status === 400 ? requestErrorMessage(body, message) : message
+  // Field reasons only when the helper accepted the server's own message: a status label it set
+  // aside ("400 Bad Request") must not come back through the formatter.
+  return res.status === 400 && message !== fallback ? requestErrorMessage(body, message) : message
 }
 
 const SAVE_FAILED = "Couldn't save your changes. Please try again."

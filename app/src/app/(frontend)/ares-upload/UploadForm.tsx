@@ -20,12 +20,7 @@ import {
 import type { UploadChoices, UploadReport, UploadRow } from '@/ingest/aresUpload/types'
 import type { TaxonomyKey } from '@/ingest/taxonomy'
 import { includesReplacement, selectedRows } from '@/ingest/aresUpload/selection'
-import {
-  caughtErrorMessage,
-  passwordFailureMessage,
-  readBody,
-  responseErrorMessage,
-} from '@/lib/wireError'
+import { caughtErrorMessage, passwordFailureMessage, responseErrorMessage } from '@/lib/wireError'
 import { droppedFolder, FOLDER_READ_FAILED, TooManyFilesError } from './droppedFolder'
 
 const initialChoices: UploadChoices = { destinations: {}, replaceAll: false, replace: [] }
@@ -284,7 +279,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
           setSentPercent(0)
           const started = await post(start)
           await requireZipResponse(started)
-          const { id } = (await readBody(started.json())) as { id: string }
+          const { id } = (await started.json()) as { id: string }
           staged = id
           for (let offset = 0; offset < file.size; offset += ARES_PART_BYTES) {
             const end = Math.min(offset + ARES_PART_BYTES, file.size)

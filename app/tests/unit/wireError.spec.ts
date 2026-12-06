@@ -13,7 +13,6 @@ import {
   NETWORK_ERROR_MESSAGE,
   passwordFailureMessage,
   NO_PERMISSION_MESSAGE,
-  readBody,
   SERVER_ERROR_MESSAGE,
   SESSION_ENDED_MESSAGE,
   statusMessage,
@@ -112,13 +111,43 @@ describe('responseErrorMessage: a failed Response', () => {
     expect(passwordFailureMessage(status, body, FALLBACK)).toBe(expected)
   })
 
-  // A rate limiter's page is not a server fault: the caller's "wait" guidance stays.
+  // An unreadable 429 is an unreadable body like any other; a screen with wait guidance keeps it
+  // itself (System features).
+  it('an unreadable 429 → the server sentence', async () => {
+    expect(await responseErrorMessage(html(429), FALLBACK)).toBe(SERVER_ERROR_MESSAGE)
+  })
+
+  // A 4xx's reason is Payload's errors[0].message only; a 5xx may also use a top-level field.
   it.each([
-    ['an HTML page', () => html(429)],
-    ['an empty body', () => new Response(null, { status: 429 })],
-  ])('an unreadable 429 (%s) keeps the caller’s fallback', async (_kind, reply) => {
-    const wait = 'Too many attempts. Wait before trying again.'
-    expect(await responseErrorMessage(reply(), wait)).toBe(wait)
+    [403, { message: 'Access denied by upstream policy.' }, NO_PERMISSION_MESSAGE],
+    [403, { error: 'Blocked by the school firewall.' }, NO_PERMISSION_MESSAGE],
+    [404, { message: 'No such route.' }, FALLBACK],
+    [409, { error: 'Conflict detected upstream.' }, FALLBACK],
+    [
+      403,
+      { errors: [{ message: 'Only teachers can request editing access.' }] },
+      'Only teachers can request editing access.',
+    ],
+    [
+      503,
+      { error: 'Email is not configured on this installation.' },
+      'Email is not configured on this installation.',
+    ],
+    [500, { message: 'The PDF library is unavailable.' }, 'The PDF library is unavailable.'],
+  ])('%i %j → "%s"', async (status, body, expected) => {
+    expect(await responseErrorMessage(Response.json(body, { status }), FALLBACK)).toBe(expected)
+  })
+
+  // Status labels are matched by shape, not only by a list of reason phrases.
+  it.each([
+    '502 Proxy Error',
+    'HTTP/1.1 503 Backend fetch failed',
+    'Upstream error (504)',
+    'Error 502: upstream timed out',
+    '500 - Server Fault',
+  ])('a 502 labelled "%s" → the server sentence', async (label) => {
+    const message = await responseErrorMessage(payloadError(502, label), FALLBACK)
+    expect(message).toBe(SERVER_ERROR_MESSAGE)
   })
 
   // Technical diagnostics are not reasons, whatever their capitals.
@@ -346,63 +375,6 @@ describe('statusMessage: from the status alone', () => {
     const message = statusMessage(status, FALLBACK)
     expect(message).toBe(expected)
     expectPlain(message)
-  })
-})
-
-describe('readBody: the headers arrived, then the body failed', () => {
-  const brokenOff = () =>
-    new Response(
-      new ReadableStream({
-        start(controller) {
-          controller.error(new TypeError('network error'))
-        },
-      }),
-    )
-
-  it('returns the body when it reads', async () => {
-    expect(await readBody(Response.json({ ok: 1 }).json())).toEqual({ ok: 1 })
-  })
-
-  it.each([
-    ['json', (res: Response) => res.json()],
-    ['blob', (res: Response) => res.blob()],
-    ['text', (res: Response) => res.text()],
-  ])(
-    'a %s body that breaks off → server error, not "can’t reach the server"',
-    async (_kind, read) => {
-      const caught = await readBody(read(brokenOff())).catch((e: unknown) => e)
-      const message = caughtErrorMessage(caught, FALLBACK)
-      expect(message).toBe(SERVER_ERROR_MESSAGE)
-      expectPlain(message)
-    },
-  )
-
-  it('a Safari-style TypeError from the body read → server error', async () => {
-    const caught = await readBody(Promise.reject(new TypeError('Load failed'))).catch(
-      (e: unknown) => e,
-    )
-    expect(caughtErrorMessage(caught, FALLBACK)).toBe(SERVER_ERROR_MESSAGE)
-  })
-
-  it.each([
-    [
-      'AbortSignal.timeout',
-      new DOMException('The operation was aborted due to timeout', 'TimeoutError'),
-    ],
-    ['a timeout Error', Object.assign(new Error('signal timed out'), { name: 'TimeoutError' })],
-  ])(
-    'a body still arriving when %s fires → server error, not "can’t reach the server"',
-    async (_kind, timeout) => {
-      const caught = await readBody(Promise.reject(timeout)).catch((e: unknown) => e)
-      const message = caughtErrorMessage(caught, FALLBACK)
-      expect(message).toBe(SERVER_ERROR_MESSAGE)
-      expectPlain(message)
-    },
-  )
-
-  it('lets the caller’s own abort through so its handling still runs', async () => {
-    const abort = new DOMException('The operation was aborted.', 'AbortError')
-    await expect(readBody(Promise.reject(abort))).rejects.toBe(abort)
   })
 })
 

@@ -19,12 +19,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
   gives a specific reason, that reason is still shown. The exceptions are an ended session, which
   always says to sign in again (a wrong password at a password check still says so), and short labels
   such as "Not allowed", which give way to the permission sentence. When Manage → System features
-  needs a reload before saving, its message always says so. A reply that arrives but stalls until a
-  Manage action times out now says something went wrong rather than that the server could not be
-  reached. A dropped folder that can't be read says to check that it is still connected. The
-  favourite star says to check the connection when offline, rather than always suggesting signing in
-  again. Sign-in and password-reset messages, Download all and Download as JSON, the PDF and Word
-  buttons and the editor's PDF preview, and the Discussion screens have not changed.
+  needs a reload before saving, its message always says so. A dropped folder that can't be read says
+  to check that it is still connected. The favourite star says to check the connection when offline,
+  rather than always suggesting signing in again. Sign-in and password-reset messages, Download all
+  and Download as JSON, the PDF and Word buttons and the editor's PDF preview, and the Discussion
+  screens have not changed.
 
 - **The subject-grade administrator's welcome notes are reworded.** The first step's note is two
   lines: "Use Manage → Users → Roles & Access." and "Everyone else can still read and download lessons."
