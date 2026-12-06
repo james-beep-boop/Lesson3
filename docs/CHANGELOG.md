@@ -10,6 +10,9 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- Internal clean-up: every link that opens a version in the editor is now built in one place, so a
+  change to its address cannot drift between screens. No change to what teachers or technicians see.
+
 - **Error messages are plain sentences that say what to do next.** If the connection drops, the
   reader site and Manage now say "Can't reach the server. Check your connection and try again."
   instead of the browser's own text, such as "Failed to fetch" or "Load failed". An ended session,

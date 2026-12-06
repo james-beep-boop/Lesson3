@@ -27,6 +27,7 @@ import { useRouter } from 'next/navigation'
 import { Button, toast, useConfig } from '@payloadcms/ui'
 
 import { planSeries } from '../../lib/versionSeries'
+import { editVersionHref } from '../../lib/editVersionHref'
 import { apiBaseFrom } from '../../lib/apiBase'
 import { CAPTURE_TTL_DAYS } from '../../lib/editRecovery/ttl'
 import type { UnsavedWorkRow } from '../../lib/editRecovery/unsavedWork'
@@ -95,7 +96,7 @@ export function UnsavedWorkList({ rows }: { rows: UnsavedWorkItem[] }) {
       ) : (
         <ul className="lp-manage__list">
           {rows.map((row) => {
-            const href = `/admin/collections/${versionPath(row)}?edit=1`
+            const href = editVersionHref({ collection: row.collection, versionId: row.versionId })
             const meta = [
               row.sgLabel,
               `Based on version ${row.semver}`,

@@ -16,6 +16,7 @@ import { useRouter } from 'next/navigation'
 import { withUnsavedWarning } from '@/components/EditRecovery/unsavedWarning'
 import Modal from '@/components/Modal'
 import { caughtErrorMessage, responseErrorMessage } from '@/lib/wireError'
+import { editVersionHref } from '@/lib/editVersionHref'
 import {
   editingAvailableAtWidth,
   EDITING_WIDER_SCREEN_BODY,
@@ -59,8 +60,7 @@ export default function EditActions({
       return
     }
     const m = /^#lesson-(\d+)$/.exec(window.location.hash)
-    const lessonParam = m ? `&lesson=${m[1]}` : ''
-    router.push(`/admin/collections/lesson-bundle-versions/${versionId}?edit=1${lessonParam}`)
+    router.push(editVersionHref({ versionId, lesson: m?.[1] }))
   }
 
   const onMakeOfficial = async () => {
