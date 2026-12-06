@@ -140,6 +140,15 @@ for (const width of [320, 360]) {
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
       ).toBeLessThanOrEqual(0)
+      // The three lesson numbers stay on one line: the same top edge, so none has wrapped below.
+      const numbers = dialog.locator('.tour-row--nowrap .tour-ctl')
+      if (await numbers.count()) {
+        expect(await numbers.count()).toBe(3)
+        const tops = await numbers.evaluateAll((els) =>
+          els.map((el) => Math.round(el.getBoundingClientRect().top)),
+        )
+        expect(new Set(tops).size).toBe(1)
+      }
       const primary = dialog.getByRole('button', { name: /^(Next|Start browsing)$/ })
       await expect(primary).toBeInViewport()
     })
