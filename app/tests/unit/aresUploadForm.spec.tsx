@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { UploadForm } from '@/app/(frontend)/ares-upload/UploadForm'
-import type { UploadReport } from '@/ingest/aresUpload/types'
+import type { UploadReport, UploadRow } from '@/ingest/aresUpload/types'
 
 function transferFiles(...names: string[]) {
   const transfer = new DataTransfer()
@@ -139,7 +139,7 @@ it('puts the summary and actions above the checked files and clears the report o
     'Presentations: 2: 1 new, 1 replaces existing',
     'Teacher aids: 1: 1 new',
     'Presentation pictures: 1: 1 new',
-    'Other files: 1: 1 new',
+    'Supporting documents: 1: 1 new',
     'Not recognised or refused: 2',
   ])
   const headings = checked.getAllByRole('heading')
@@ -148,7 +148,7 @@ it('puts the summary and actions above the checked files and clears the report o
     'Presentations',
     'Teacher aids',
     'Presentation pictures',
-    'Other files',
+    'Supporting documents',
     'Not recognised or refused',
   ])
   const rows = headings.map((heading) =>
@@ -343,6 +343,39 @@ it('shows problems outside the details in a mixed result and counts the imported
     expect(details.contains(visible)).toBe(false)
   }
   expect(screen.queryByText('Found 5 files:')).toBeNull()
+})
+
+// The receipt names the kind the way the Manage row does: "Supporting documents", singular for one.
+it.each([1, 2])('names %i imported supporting document(s) on the receipt', async (count) => {
+  const files: UploadRow[] = Array.from({ length: count }, (_, index) => ({
+    id: String(index + 1),
+    file: `support-${index + 1}.pdf`,
+    kind: 'supporting-file',
+    status: 'new',
+    sentence: 'Add a supporting document.',
+  }))
+  const report: UploadReport = {
+    rows: files,
+    plans: [],
+    missing: [],
+    taxonomyDecided: true,
+    checkToken: 'checked',
+  }
+  serve({
+    check: () => Response.json(report),
+    select: () => Response.json({ confirmToken: 'confirmed' }),
+    import: () => Response.json({ ...report, imported: files.map(({ id }) => id) }),
+  })
+  render(<UploadForm />)
+  await checkFiles(...files.map(({ file }) => file))
+  fireEvent.click(
+    screen.getByRole('button', { name: `Import ${count} ${count === 1 ? 'file' : 'files'}` }),
+  )
+
+  await screen.findByRole('heading', { name: 'Import report:' })
+  expect(
+    screen.getByText(`Imported ${count} supporting ${count === 1 ? 'document' : 'documents'}.`),
+  ).toBeTruthy()
 })
 
 it('starts a fresh check when the same file is chosen again after an import', async () => {

@@ -332,7 +332,7 @@ test.describe('ZIP upload report', () => {
     await expect(page.getByText(unmatched, { exact: false })).toBeVisible()
 
     await page.getByRole('button', { name: 'Import 2 files', exact: true }).click()
-    await expect(page.getByText('Imported 2 other files.', { exact: true })).toBeVisible()
+    await expect(page.getByText('Imported 2 supporting documents.', { exact: true })).toBeVisible()
     // The picker is empty after an import, so the folder is chosen again for the next check.
     await folderInput.setInputFiles(folder)
     await check.click()

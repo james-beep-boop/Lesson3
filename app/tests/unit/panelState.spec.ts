@@ -229,20 +229,40 @@ describe('initialOpen', () => {
     ])
   })
 
-  it('targets the top-level upload row from Getting started and older Manage links', () => {
+  it('opens and targets the upload row from Getting started and older Manage links', () => {
     const upload = SITE_STEPS.find(({ id }) => id === 'upload')
     expect(upload?.label).toBe('Upload the ARES files')
     expect(manageStepHref(upload?.panel)).toBe('/admin?at=panel-upload')
     expect(resolveServerPanelState({ at: 'panel-upload' }, SITE_ADMIN)).toEqual({
       at: 'panel-upload',
-      open: [],
+      open: ['upload'],
     })
     for (const panel of ['plans.upload', 'plans.import-files']) {
       expect(resolveServerPanelState({ open: panel }, SITE_ADMIN)).toEqual({
         at: 'panel-upload',
-        open: [],
+        open: ['upload'],
       })
     }
+  })
+
+  it('opens the upload row on a deep link, and never for a role that cannot see it', () => {
+    expect(initialOpen('?open=upload', SITE_ADMIN)).toEqual(['upload'])
+    // A teacher is never offered the row, so the jump opens nothing and names no hidden panel.
+    const TEACHER = ['plans', 'plans.mine', 'plans.drafts']
+    expect(resolveServerPanelState({ at: 'panel-upload' }, TEACHER)).toEqual({
+      at: 'panel-upload',
+      open: ['plans', 'plans.mine'],
+    })
+  })
+
+  it('places the upload row after Supporting documents and before System, with the rest in order', () => {
+    const ids = [...PANEL_IDS]
+    const upload = ids.indexOf('upload')
+    expect(ids[upload - 1]).toBe('other-files')
+    expect(ids[upload + 1]).toBe('system')
+    // A subject-grade administrator has no System, so Supporting documents is followed by nothing.
+    const SUBJECT_ADMIN = ids.filter((id) => id !== 'system' && !id.startsWith('system.'))
+    expect(SUBJECT_ADMIN[SUBJECT_ADMIN.length - 1]).toBe('upload')
   })
 
   it('a role with exactly ONE top-level section gets it expanded', () => {

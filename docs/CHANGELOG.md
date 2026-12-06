@@ -10,6 +10,16 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Upload ARES files** on Manage opens its form in place, not on another page. It sits above
+  **System** for Site administrators and is the last row for subject-grade administrators. A file
+  you have chosen, a check in progress and the import report stay as they are when you close the row
+  and open it again. The direct `/ares-upload` page still works. The row can be opened with the
+  keyboard, and on a phone it is a full-width tap target at least 44 pixels tall.
+
+- Manage's **Other files** is now **Supporting documents**, and its action is **View and delete
+  supporting documents**. The collection page it opens has the same name. The import report calls
+  these files **Supporting documents** too. Links and stored files are unchanged.
+
 - **Upload ARES files** shows **Importing…** on the **Import** button while the files are saved,
   and the separate **Please wait…** line is gone during an import. Screen readers hear
   "Importing…" once. A failed import puts the button back with the files still chosen.

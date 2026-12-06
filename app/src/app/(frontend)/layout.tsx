@@ -13,6 +13,7 @@ import '../app-tokens.scss'
 import '../app-chrome.scss'
 import '../app-dialog.scss'
 import './styles.css'
+import '../app-ares-upload.scss'
 
 export const generateMetadata = async () => ({
   ...(await schoolPageMetadata()),

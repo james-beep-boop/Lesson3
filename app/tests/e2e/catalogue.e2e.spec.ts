@@ -240,18 +240,27 @@ test.describe('Catalogue (/)', () => {
         expect(headerStyle.flexDirection).toBe('row')
       }
 
-      const upload = page.getByRole('link', { name: 'Upload ARES files', exact: true })
-      const otherFiles = page.getByRole('button', { name: 'Other files', exact: true })
+      const upload = page.getByRole('button', { name: 'Upload ARES files', exact: true })
+      const supportingDocuments = page.getByRole('button', {
+        name: 'Supporting documents',
+        exact: true,
+      })
       await expect(upload).toBeVisible()
-      await expect(otherFiles).toBeVisible()
-      const [first, second] = await Promise.all([upload.boundingBox(), otherFiles.boundingBox()])
+      await expect(supportingDocuments).toBeVisible()
+      // Supporting documents sits above Upload ARES files, which is directly above System.
+      const [first, second] = await Promise.all([
+        supportingDocuments.boundingBox(),
+        upload.boundingBox(),
+      ])
       expect(first!.y + first!.height).toBeLessThan(second!.y)
       for (const row of [first!, second!]) {
         expect(row.x).toBeGreaterThanOrEqual(0)
         expect(row.x + row.width).toBeLessThanOrEqual(width)
       }
-      await otherFiles.click()
-      await expect(page.getByRole('link', { name: 'View and delete other files' })).toBeVisible()
+      await supportingDocuments.click()
+      await expect(
+        page.getByRole('link', { name: 'View and delete supporting documents' }),
+      ).toBeVisible()
     }
   })
 

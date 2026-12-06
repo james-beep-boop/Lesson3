@@ -243,7 +243,8 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
   lesson plans: you upload those yourself (see **Upload ARES files** below).
 - **Upload ARES files:** add lesson plans, presentations, teacher aids, pictures and other
   files such as Quick Checks and Answer Keys.
-  1. On a wider screen, open **Manage → Upload ARES files**.
+  1. On a wider screen, open **Manage** and choose **Upload ARES files** to expand it. It is the row
+     above **System**, or the last row if you administer a subject grade but not the whole site.
   2. Choose a ZIP, a folder or individual files. For a whole release, use one ZIP up to 256 MB.
   3. Choose **Check files**. Keep the page open while the ZIP is sent. Read what each file appears
      to be and which lesson or sub-strand it is for.
@@ -256,7 +257,7 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
      ticking it.
   7. If you selected any files to replace, enter your current password.
   8. Choose **Import**. The import report says how many lesson plans, presentations, teacher aids,
-     pictures and other files were saved. Files that were not saved, and any warnings, stay listed
+     pictures and supporting documents were saved. Files that were not saved, and any warnings, stay listed
      under the report. Choose **View file details** to see the names of the saved files.
 
   After an import the file choice is cleared, so the **Check files** button waits for new files.
@@ -292,7 +293,8 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
   Deleting a lesson plan also deletes its presentations.
   To delete a presentation with all its versions and drafts, open
   **Manage → Presentations → Delete a presentation (all versions)**.
-  To view or delete stored files such as Quick Checks, open **Manage → Other files**.
+  To view or delete stored files such as Quick Checks, open **Manage → Supporting documents** and
+  choose **View and delete supporting documents**.
 - **Approve accounts on a site without email:** teachers who sign up cannot sign in until you approve
   them. _Manage_ shows how many are waiting; choose _Review them in Accounts_, open each account and
   choose _Approve_. You can also create an account yourself with _Manage → Users → Accounts → Create

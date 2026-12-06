@@ -785,7 +785,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 </p>
                 <ol className="guide-steps">
                   <li>
-                    On a wider screen, open <em>Manage → Upload ARES files</em>.
+                    On a wider screen, open <em>Manage</em> and choose <em>Upload ARES files</em> to
+                    expand it.
                   </li>
                   <li>
                     Choose a ZIP, a folder or individual files. For a whole release, use one ZIP up
@@ -902,8 +903,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   delete a presentation and all its versions and drafts.
                 </p>
                 <p>
-                  Open <em>Manage → Other files</em> to view or delete files such as Quick Checks
-                  and answer keys.
+                  Open <em>Manage → Supporting documents</em> and choose{' '}
+                  <em>View and delete supporting documents</em> to view or delete files such as
+                  Quick Checks and answer keys.
                 </p>
               </GuideAccordionPanel>
             )}
