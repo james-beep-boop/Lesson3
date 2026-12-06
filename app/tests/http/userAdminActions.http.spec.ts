@@ -25,9 +25,10 @@ import {
   type RoleFixture,
   type RoleKey,
 } from '../helpers/fixtures.js'
-import { clearLoginTargetBudget, drizzleOf } from '../helpers/db.js'
+import { clearLoginTargetBudget, drizzleOf, rateLimitWindowStart } from '../helpers/db.js'
 import { stillPendingAfterWindow, whileLockHeld } from '../helpers/rowLocks.js'
 import { ADVISORY_LOCKS } from '../../src/lib/txDb.js'
+import { positiveIntEnv } from '../../src/lib/env'
 // `HTTP_BASE`/`url`/`login` from the shared wire helper — its own docblock records that it exists
 // because the third copy had drifted, and its `login` throws with the address and status on failure
 // (a hand-rolled one dies inside `beforeAll` on a proxy HTML page with no clue which account).
@@ -37,6 +38,7 @@ import { ACCOUNT_DISABLED_CODE, type ErrorWire } from '../../src/errors/AccountD
 
 const ROLES: RoleKey[] = ['siteAdmin', 'subjectAdmin', 'editor', 'teacher']
 const ADMIN_RESET_MAX = Number(process.env.RATE_LIMIT_ADMIN_RESET_LINK_MAX) || 30
+const ADMIN_RESET_WINDOW_MS = positiveIntEnv('RATE_LIMIT_ADMIN_RESET_LINK_WINDOW_MS', 3_600_000)
 
 let fx: RoleFixture
 const token: Record<string, string> = {}
@@ -296,6 +298,9 @@ describe('happy paths', () => {
 
 describe('admin reset-link rate limit', () => {
   it('returns 429 with Retry-After when the dedicated admin exhausts its own budget', async () => {
+    // The loop must finish inside one window: a rollover resets the count and no 429 would come. Wait
+    // for a window with room first. The loop is about one fetch pair per request; 90s is ample.
+    await rateLimitWindowStart(ADMIN_RESET_WINDOW_MS, 90_000)
     let blocked: Response | undefined
     for (let i = 0; i <= ADMIN_RESET_MAX; i++) {
       const res = await fetch(url(`/api/users/${targetId}/reveal-reset-link`), {

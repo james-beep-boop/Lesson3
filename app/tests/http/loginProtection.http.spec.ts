@@ -1,9 +1,8 @@
 import { createHash, pbkdf2Sync } from 'node:crypto'
-import { setTimeout as delay } from 'node:timers/promises'
 import { beforeAll, afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { sql } from '@payloadcms/db-postgres'
 import { positiveIntEnv } from '../../src/lib/env'
-import { clearRateLimitBuckets, drizzleOf } from '../helpers/db'
+import { clearRateLimitBuckets, drizzleOf, rateLimitWindowStart } from '../helpers/db'
 import { MARK, createUserVerified, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { HTTP_BASE } from '../helpers/httpWire'
 
@@ -25,13 +24,6 @@ const send = (email: string, password: string, client = A, base = HTTP_BASE) =>
     },
     body: JSON.stringify({ email, password }),
   })
-
-async function rateLimitWindowStart(windowMs: number, timeNeededMs: number): Promise<number> {
-  // A rollover clears the count. Wait for the next window if there is too little time to finish.
-  const remainingMs = windowMs - (Date.now() % windowMs)
-  if (remainingMs < timeNeededMs) await delay(remainingMs + 1)
-  return Math.floor(Date.now() / windowMs) * windowMs
-}
 
 beforeAll(async () => {
   fx = await setupRoleFixture()

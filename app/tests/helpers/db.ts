@@ -11,6 +11,7 @@
  * they are left as a landing place rather than rewritten in passing.
  */
 import { createHash } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 import type { Payload } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 
@@ -34,6 +35,24 @@ export async function clearRateLimitBuckets(payload: Payload, likePattern: strin
   await drizzleOf(payload).execute(
     sql`DELETE FROM "rate_limit_counters" WHERE "bucket_key" LIKE ${likePattern};`,
   )
+}
+
+/**
+ * The start of the rate-limit window the app is in now, after waiting for a new one if the current
+ * window has less than `timeNeededMs` left.
+ *
+ * ⚑ WHY: the limiter is a fixed window (`src/lib/rateLimit.ts`). A rollover resets the count to 1, so a
+ * test that sends more requests than the cap across a boundary never sees a 429. That made
+ * `userAdminActions` fail once in CI (2026-12-06) when its loop straddled the hour. Callers that need
+ * the whole loop inside one window call this first and keep `timeNeededMs` above the loop's duration.
+ */
+export async function rateLimitWindowStart(
+  windowMs: number,
+  timeNeededMs: number,
+): Promise<number> {
+  const remainingMs = windowMs - (Date.now() % windowMs)
+  if (remainingMs < timeNeededMs) await delay(remainingMs + 1)
+  return Math.floor(Date.now() / windowMs) * windowMs
 }
 
 /** Remove this test target's hashed login keys, including trusted Local-API client counters. */
