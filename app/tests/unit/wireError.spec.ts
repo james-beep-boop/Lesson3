@@ -136,6 +136,32 @@ describe('responseErrorMessage: a failed Response', () => {
     expectPlain(message)
   })
 
+  // A label that only names the status, with or without its number, is no reason at all.
+  it.each([
+    [502, { message: '502 Bad Gateway' }, SERVER_ERROR_MESSAGE],
+    [502, { errors: [{ message: 'Bad Gateway (502)' }] }, SERVER_ERROR_MESSAGE],
+    [503, { error: 'HTTP 503 Service Unavailable' }, SERVER_ERROR_MESSAGE],
+    [500, { message: 'HTTP/1.1 500 Internal Server Error' }, SERVER_ERROR_MESSAGE],
+    [500, { errors: [{ message: 'Error 500' }] }, SERVER_ERROR_MESSAGE],
+    [504, { message: '504' }, SERVER_ERROR_MESSAGE],
+    [403, { message: '403 Forbidden' }, NO_PERMISSION_MESSAGE],
+    [404, { message: '404 Not Found' }, FALLBACK],
+    [400, { errors: [{ message: 'Bad Request' }] }, FALLBACK],
+    [409, { message: 'Status code 409' }, FALLBACK],
+  ])('%i with the status label %j → "%s"', async (status, body, expected) => {
+    const message = await responseErrorMessage(Response.json(body, { status }), FALLBACK)
+    expect(message).toBe(expected)
+    expectPlain(message)
+  })
+
+  it.each([
+    [400, 'Enter at most 200 characters.'],
+    [503, 'No administrator is available to receive the request.'],
+    [409, 'Version 1.0.2 was changed by someone else.'],
+  ])('%i keeps a reason that holds a number: "%s"', async (status, reason) => {
+    expect(await responseErrorMessage(payloadError(status, reason), FALLBACK)).toBe(reason)
+  })
+
   // Reasons written for people are kept, whatever their capitals.
   it.each([
     [403, 'only the subject administrator can grant access.'],
@@ -301,7 +327,9 @@ describe('failureMessage: a body the caller already read', () => {
   it('treats `undefined` as unreadable and a parsed object as readable', () => {
     expect(failureMessage(404, undefined, FALLBACK)).toBe(SERVER_ERROR_MESSAGE)
     expect(failureMessage(404, {}, FALLBACK)).toBe(FALLBACK)
-    expect(failureMessage(404, { errors: [{ message: 'Gone.' }] }, FALLBACK)).toBe('Gone.')
+    expect(
+      failureMessage(404, { errors: [{ message: 'That lesson plan was deleted.' }] }, FALLBACK),
+    ).toBe('That lesson plan was deleted.')
   })
 })
 

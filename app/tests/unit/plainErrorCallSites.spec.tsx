@@ -34,6 +34,11 @@ const failures: [string, () => Promise<Response>, string][] = [
     SERVER_ERROR_MESSAGE,
   ],
   [
+    'a JSON 502 whose only message is "502 Bad Gateway"',
+    () => Promise.resolve(Response.json({ message: '502 Bad Gateway' }, { status: 502 })),
+    SERVER_ERROR_MESSAGE,
+  ],
+  [
     'a proxy’s 502 page',
     () => Promise.resolve(new Response('<html>Bad gateway</html>', { status: 502 })),
     SERVER_ERROR_MESSAGE,

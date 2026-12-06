@@ -109,6 +109,50 @@ const isSpecific = (message: string): boolean => {
   )
 }
 
+/** HTTP reason phrases, in the form {@link isStatusLabel} compares them. */
+const HTTP_REASON_PHRASES = new Set([
+  'bad request',
+  'unauthorized',
+  'payment required',
+  'forbidden',
+  'not found',
+  'method not allowed',
+  'not acceptable',
+  'request timeout',
+  'conflict',
+  'gone',
+  'payload too large',
+  'content too large',
+  'request entity too large',
+  'unsupported media type',
+  'unprocessable entity',
+  'unprocessable content',
+  'locked',
+  'too many requests',
+  'internal server error',
+  'not implemented',
+  'bad gateway',
+  'service unavailable',
+  'gateway timeout',
+])
+
+/**
+ * Whether a message only names a status, with or without its number: `502 Bad Gateway`, `Bad
+ * Gateway (502)`, `HTTP 503 Service Unavailable`, `Error 500`, `404`. A proxy or a stock server
+ * writes these; they say nothing the status does not, so the message is treated as absent. A reason
+ * that happens to hold a number ("Enter at most 200 characters.") is not a label and is kept.
+ */
+const isStatusLabel = (message: string): boolean => {
+  const core = message
+    .toLowerCase()
+    .replace(/\b(?:http(?:\/\d(?:\.\d)?)?|status|code)\b|\b[1-5]\d\d\b/g, ' ')
+    .replace(/[()[\]:.!?,—–-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^error\b\s*/, '')
+  return core === '' || HTTP_REASON_PHRASES.has(core)
+}
+
 /** The server's own message: Payload's `errors[0].message`, or a custom endpoint's `error`/`message`. */
 function serverMessage(body: unknown): string | undefined {
   if (!body || typeof body !== 'object') return undefined
@@ -136,7 +180,8 @@ export function failureMessage(status: number, body: unknown, fallback: string):
   const fixed = fixedStatusMessage(status)
   if (fixed) return fixed
   if (status === 401) return SESSION_ENDED_MESSAGE
-  const own = serverMessage(body)
+  const message = serverMessage(body)
+  const own = message && !isStatusLabel(message) ? message : undefined
   const specific = own && isSpecific(own) ? own : undefined
   if (status === 403) return specific ?? NO_PERMISSION_MESSAGE
   if (status >= 500 || (body === undefined && status !== 429))
