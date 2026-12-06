@@ -15,7 +15,10 @@ const user = (overrides: Partial<User> = {}): User =>
   ({ id: 1, roles: [], assignments: [], ...overrides }) as User
 
 async function renderGuide(currentUser: User) {
-  session.requireUser.mockResolvedValue({ user: currentUser })
+  session.requireUser.mockResolvedValue({
+    payload: { find: async () => ({ docs: [] }) },
+    user: currentUser,
+  })
   const page = await UserGuidePage({ searchParams: Promise.resolve({}) })
   return render(page)
 }
@@ -145,5 +148,22 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     expect(
       screen.getByRole('button', { name: 'Backups and recovery for server operators' }),
     ).not.toBeNull()
+  })
+
+  it('offers Take the tour again, adding the editing-access steps where the user may edit', async () => {
+    const find = vi.fn(async () => ({
+      docs: [{ id: 10, subject: { name: 'Biology' }, grade: 10 }],
+    }))
+    session.requireUser.mockResolvedValue({
+      payload: { find },
+      user: user({ name: 'Amina', assignments: [{ subjectGrade: 10, role: 'editor' }] }),
+    })
+    render(await UserGuidePage({ searchParams: Promise.resolve({}) }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Take the tour again' }))
+    expect(screen.getByRole('dialog', { name: 'Welcome, Amina! · Step 1 of 11' })).not.toBeNull()
+    expect(find).toHaveBeenCalledWith(
+      expect.objectContaining({ collection: 'subject-grades', where: { id: { in: [10] } } }),
+    )
   })
 })

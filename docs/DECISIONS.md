@@ -17118,3 +17118,4 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-05, #617: Should the upload receipt's "Other files" heading also become "Supporting documents"? — Yes <!-- agentd #617 q:19949f6f8bbc1231 -->
 - 2026-12-05, #621: Should small buttons in Manage and the lesson editor also stay 26px on phones, like the catalogue ones? — Yes <!-- agentd #621 q:a0179aa5dd11e802 -->
 - 2026-12-06, #632: When the server gives a specific reason with a 5xx error (e.g. 'No administrator is available to receive the request.'), show that reason instead of the general 'Something went wrong on our side'? — Yes <!-- agentd #632 q:1432a76dff5ae475 -->
+- 2026-12-06, #634: On the Guide, should a Site administrator who holds no subject-grade also get the editing tour from "Take the tour again" (titled just "You can edit lesson plans")? — No <!-- agentd #634 q:a06724ad3ff5867d -->

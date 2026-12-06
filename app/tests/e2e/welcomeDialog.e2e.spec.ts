@@ -6,8 +6,13 @@
  * it, so pre-dismissing everywhere else does not leave the dialog untested:
  *
  *   W1  a new account sees it once: after closing it, it does not come back
- *   W2  it is not shown again even if it was never closed (it counts as seen when it appears)
- *   W3  following one of its links closes it, and it stays closed on the next page
+ *   W2  it is not shown again even if it was never closed (it counts as seen when it appears); a
+ *       Teacher with editing access gets the editing-access tour on the next page load, once
+ *   W3  walking the tour to its end, then following its Guide link, closes it for good
+ *   W4  every step fits a 320px and a 360px phone with no sideways scrolling, buttons reachable
+ *   W5  "Take the tour again" on the Guide replays it and changes nothing stored
+ *
+ * Since issue 634 the welcome is a short guided tour: `<title> · Step N of M`, Back / Next, Skip tour.
  *
  * ⚑ It used to come back on every page load unless "Don't show this again" was ticked — reported as
  * popping up relentlessly (operator, 2026-10-20). Once means once.
@@ -70,20 +75,99 @@ test('W1 a new account sees it once, and closing it keeps it away', async ({ pag
 test('W2 it is not shown again even when it was never closed', async ({ page }) => {
   await loginAs(page, fx, 'editor', { showWelcome: true })
   await expect(welcome(page)).toBeVisible()
+  // Never in the same page load as the teacher tour.
+  await expect(page.getByRole('dialog')).toHaveCount(1)
 
+  // The editing-access tour waits for the next page load, then is shown once too.
+  await page.reload()
+  await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible()
+  await expect(welcome(page)).toHaveCount(0)
+  const editing = page.getByRole('dialog', { name: /^You can now edit .* · Step 1 of 4$/ })
+  await expect(editing).toBeVisible()
+  await expect(editing.getByRole('heading', { name: 'Start editing' })).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+/** Clicks Next until the last step, checking each step on the way; returns the number of steps. */
+async function walkToEnd(page: Page, check: () => Promise<void> = async () => {}) {
+  let steps = 1
+  await check()
+  while (await welcome(page).getByRole('button', { name: 'Next' }).count()) {
+    await welcome(page).getByRole('button', { name: 'Next' }).click()
+    steps += 1
+    await expect(welcome(page)).toHaveAccessibleName(new RegExp(`· Step ${steps} of \\d+$`))
+    await check()
+  }
+  return steps
+}
+
+test('W3 walking the tour to its end, then following its Guide link, closes it', async ({
+  page,
+}) => {
+  // Each test has a fresh browser, so this account's first visit is new again here.
+  await loginAs(page, fx, 'teacher', { showWelcome: true })
+  const dialog = welcome(page)
+  await expect(dialog.getByRole('heading', { name: 'Find a lesson plan' })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Back' })).toHaveCount(0)
+
+  const steps = await walkToEnd(page)
+  // Seven steps, or six while discussions are switched off.
+  expect([6, 7]).toContain(steps)
+  await expect(dialog).toHaveAccessibleName(new RegExp(`· Step ${steps} of ${steps}$`))
+  await expect(dialog.getByRole('heading', { name: 'Want to adapt a lesson?' })).toBeFocused()
+  await expect(dialog.getByRole('button', { name: 'Skip tour' })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Start browsing' })).toBeVisible()
+
+  await dialog.getByRole('link', { name: 'Guide' }).click()
+  await expect(page).toHaveURL(/\/guide/)
+  await expect(welcome(page)).toHaveCount(0)
   await page.reload()
   await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible()
   await expect(welcome(page)).toHaveCount(0)
 })
 
-test('W3 following one of its links closes it, and it stays closed', async ({ page }) => {
-  // Each test has a fresh browser, so this account's first visit is new again here.
-  await loginAs(page, fx, 'teacher', { showWelcome: true })
-  await welcome(page).getByRole('link', { name: 'Send a message →' }).click()
-  await expect(page).toHaveURL(/\/messages/)
+for (const width of [320, 360]) {
+  test(`W4 every step fits a ${width}px phone without sideways scrolling`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 568 })
+    await loginAs(page, fx, 'teacher', { showWelcome: true })
+    const dialog = welcome(page)
+    await expect(dialog).toBeVisible()
+    await walkToEnd(page, async () => {
+      expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      ).toBeLessThanOrEqual(0)
+      const primary = dialog.getByRole('button', { name: /^(Next|Start browsing)$/ })
+      await expect(primary).toBeInViewport()
+    })
+    await dialog.getByRole('button', { name: 'Start browsing' }).click()
+    await expect(welcome(page)).toHaveCount(0)
+  })
+}
+
+test('W5 Take the tour again on the Guide replays it and changes nothing stored', async ({
+  page,
+}) => {
+  await loginAs(page, fx, 'teacher')
+  await page.goto(`${BASE}/guide`)
   await expect(welcome(page)).toHaveCount(0)
-  await page.reload()
-  await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible()
+  const stored = () => page.evaluate(() => JSON.stringify({ ...window.localStorage }))
+  const before = await stored()
+
+  await page.getByRole('button', { name: 'Take the tour again' }).click()
+  await expect(welcome(page)).toHaveAccessibleName(/· Step 1 of \d+$/)
+  await walkToEnd(page)
+  await welcome(page).getByRole('button', { name: 'Start browsing' }).click()
+  await expect(welcome(page)).toHaveCount(0)
+  expect(await stored()).toBe(before)
+
+  // Escape closes it like ×.
+  await page.getByRole('button', { name: 'Take the tour again' }).click()
+  await expect(welcome(page)).toBeVisible()
+  await page.keyboard.press('Escape')
   await expect(welcome(page)).toHaveCount(0)
 })
 
