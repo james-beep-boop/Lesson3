@@ -1,3 +1,5 @@
+import { wireErrorMessage } from '@/lib/wireError'
+
 /**
  * The one place the compose and reply flows share: POST a message via Payload's default REST
  * (`POST /api/messages`) — `sender` is stamped server-side and the daily cap is enforced there.
@@ -6,6 +8,8 @@
  * shape or error parsing, and keeps the "a version only rides WITH its plan" rule (the server rejects a
  * lone version) in a single place.
  */
+export const SEND_FAILED = "Couldn't send the message. Please try again."
+
 export async function sendMessage(input: {
   recipient: number
   body: string
@@ -32,10 +36,5 @@ export async function sendMessage(input: {
           }),
     }),
   })
-  if (!res.ok) {
-    const payload = (await res.json().catch(() => null)) as {
-      errors?: { message?: string }[]
-    } | null
-    throw new Error(payload?.errors?.[0]?.message ?? 'Could not send the message.')
-  }
+  if (!res.ok) throw new Error(await wireErrorMessage(res, SEND_FAILED))
 }

@@ -32,7 +32,7 @@ import { Button, toast, useConfig } from '@payloadcms/ui'
 import Modal from '../Modal'
 import { apiBaseFrom } from '../../lib/apiBase'
 import { curriculumContextLabel, filterRows, groupLessons, orderLessons } from '../../lib/substrand'
-import { documentLockedMessage } from '../../lib/wireError'
+import { caughtErrorMessage, wireErrorMessage } from '../../lib/wireError'
 import {
   deleteScope,
   deleteScopeSentence,
@@ -64,6 +64,7 @@ export function DeletePlansPanel({
   const countLabel = presentations
     ? (n: number) => `${n} presentation${n === 1 ? '' : 's'}`
     : planCount
+  const deleteFailed = `Couldn't delete the selected ${documents}. Please try again.`
   const router = useRouter()
   const { config } = useConfig()
   const [q, setQ] = useState('')
@@ -117,19 +118,18 @@ export function DeletePlansPanel({
           credentials: 'include',
         })
         if (!res.ok) {
-          const json = (await res.json().catch(() => null)) as {
-            errors?: { message: string }[]
-          } | null
-          const msg =
-            documentLockedMessage(res) ??
-            (json?.errors?.[0]?.message || `Delete failed (${res.status})`)
-          throw new Error(removed.length > 0 ? `${msg} (after deleting ${removed.length})` : msg)
+          const msg = await wireErrorMessage(res, deleteFailed)
+          throw new Error(
+            removed.length > 0
+              ? `Deleted ${countLabel(removed.length)}, then stopped. ${msg}`
+              : msg,
+          )
         }
         removed.push(id)
       }
       toast.success(`Deleted ${countLabel(removed.length)}.`)
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Delete failed')
+      toast.error(caughtErrorMessage(e, deleteFailed))
     } finally {
       // Refresh regardless — some may have committed before a mid-batch failure, so the list must
       // reflect reality. Drop exactly the deleted ids from the selection (full success → clears it;

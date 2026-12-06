@@ -1,5 +1,7 @@
 import { wireErrorMessage } from '@/lib/wireError'
 
+export const CHECKLIST_SAVE_FAILED = "Couldn't save your checklist. Please try again."
+
 export async function saveGettingStarted(
   action: 'read-site' | 'read-grant' | 'remind' | 'hide' | 'show' | 'mark-done',
   body?: object,
@@ -10,6 +12,5 @@ export async function saveGettingStarted(
       ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
       : {}),
   })
-  if (!response.ok)
-    throw new Error(await wireErrorMessage(response, 'Could not save your checklist. Try again.'))
+  if (!response.ok) throw new Error(await wireErrorMessage(response, CHECKLIST_SAVE_FAILED))
 }

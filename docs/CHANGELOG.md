@@ -10,6 +10,15 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Error messages are plain sentences that say what to do next.** If the connection drops, the
+  reader site and Manage now say "Can't reach the server. Check your connection and try again."
+  instead of the browser's own text, such as "Failed to fetch" or "Load failed". An ended session,
+  a missing permission, a file that is too large and a server fault each have their own sentence.
+  No message ends in a status number such as "(500)" any more. Short messages such as "Save failed"
+  are now full sentences, such as "Couldn't save your changes. Please try again." When the server
+  gives a specific reason, that reason is still shown. Sign-in and password-reset messages have not
+  changed.
+
 - **The browser-tab icon is now a white bold A on a rounded blue tile** (the accent blue, `#1f5fa8`). It
   is the same on every App page, including the sign-in page, and on the Manage pages and the editor. It
   replaces Payload's default light and dark favicons. The icon is served from this site, so it works

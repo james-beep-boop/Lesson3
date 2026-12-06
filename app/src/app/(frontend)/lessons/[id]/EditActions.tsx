@@ -15,11 +15,14 @@ import { useRouter } from 'next/navigation'
 
 import { withUnsavedWarning } from '@/components/EditRecovery/unsavedWarning'
 import Modal from '@/components/Modal'
+import { caughtErrorMessage, wireErrorMessage } from '@/lib/wireError'
 import {
   editingAvailableAtWidth,
   EDITING_WIDER_SCREEN_BODY,
   EDITING_WIDER_SCREEN_TITLE,
 } from '@/lib/editingViewport'
+
+const MARK_OFFICIAL_FAILED = "Couldn't mark this version Official. Please try again."
 
 export default function EditActions({
   versionId,
@@ -85,14 +88,11 @@ export default function EditActions({
         `/api/lesson-bundle-versions/${versionId}/make-official?deletePrevious=${deletePrevious}${expected}`,
         { method: 'POST', credentials: 'same-origin' },
       )
-      if (!res.ok) {
-        const body = (await res.json().catch(() => ({}))) as { errors?: { message?: string }[] }
-        throw new Error(body.errors?.[0]?.message ?? 'Could not mark Official.')
-      }
+      if (!res.ok) throw new Error(await wireErrorMessage(res, MARK_OFFICIAL_FAILED))
       router.refresh()
       setBusy(null)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not mark Official.')
+      setError(caughtErrorMessage(e, MARK_OFFICIAL_FAILED))
       setBusy(null)
     }
   }

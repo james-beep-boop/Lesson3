@@ -102,7 +102,7 @@ export function SystemFeaturesPanel({ initial }: { initial: FeaturesSnapshot }) 
               ? 'Settings changed since you loaded them. Reload before saving.'
               : response.status === 429
                 ? 'Too many attempts. Wait before trying again.'
-                : 'Could not save settings'
+                : "Couldn't save the settings. Please try again."
         setError(await wireErrorMessage(response, fallback))
         if (response.status === 409 || response.status >= 500) setNeedsReload(true)
         return

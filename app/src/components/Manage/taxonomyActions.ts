@@ -24,7 +24,7 @@ import { useRouter } from 'next/navigation'
 import { toast, useConfig } from '@payloadcms/ui'
 
 import { apiBaseFrom } from '../../lib/apiBase'
-import { wireErrorMessage } from '../../lib/wireError'
+import { caughtErrorMessage, wireErrorMessage } from '../../lib/wireError'
 
 type TaxonomyCollection = 'subjects' | 'subject-grades'
 
@@ -82,7 +82,7 @@ export function useTaxonomyActions(collection: TaxonomyCollection): TaxonomyActi
       router.refresh()
       return true
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : fallback
+      const message = caughtErrorMessage(caught, fallback)
       setError(message)
       toast.error(message)
       return false
@@ -105,10 +105,20 @@ export function useTaxonomyActions(collection: TaxonomyCollection): TaxonomyActi
     busy,
     error,
     create: (data, success) =>
-      run('create', () => send('', 'POST', data), success, 'Could not create'),
+      run('create', () => send('', 'POST', data), success, "Couldn't create it. Please try again."),
     rename: (id, data, success) =>
-      run('save', () => send(`/${id}`, 'PATCH', data), success, 'Could not save'),
+      run(
+        'save',
+        () => send(`/${id}`, 'PATCH', data),
+        success,
+        "Couldn't save your changes. Please try again.",
+      ),
     remove: (id, success) =>
-      run('delete', () => send(`/${id}`, 'DELETE'), success, 'Could not delete'),
+      run(
+        'delete',
+        () => send(`/${id}`, 'DELETE'),
+        success,
+        "Couldn't delete it. Please try again.",
+      ),
   }
 }

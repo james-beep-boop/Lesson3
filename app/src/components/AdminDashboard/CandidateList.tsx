@@ -21,7 +21,7 @@ import { Button, toast, useConfig } from '@payloadcms/ui'
 
 import { apiBaseFrom } from '../../lib/apiBase'
 import { matchesTokenAnd, tokenise } from '../../lib/substrand'
-import { documentLockedMessage } from '../../lib/wireError'
+import { caughtErrorMessage, wireErrorMessage } from '../../lib/wireError'
 import CompareToOfficialLink from '../CompareToOfficialLink'
 import { planSeries, type VersionSeries } from '../../lib/versionSeries'
 import { withUnsavedWarning } from '../EditRecovery/unsavedWarning'
@@ -43,6 +43,8 @@ export interface CandidateRow {
   canDelete: boolean
   canEdit: boolean
 }
+
+const DELETE_FAILED = "Couldn't delete that version. Please try again."
 
 export function CandidateList({
   rows,
@@ -108,18 +110,11 @@ export function CandidateList({
         method: 'DELETE',
         credentials: 'include',
       })
-      if (!res.ok) {
-        const locked = documentLockedMessage(res)
-        if (locked) throw new Error(locked)
-        const json = (await res.json().catch(() => null)) as {
-          errors?: { message: string }[]
-        } | null
-        throw new Error(json?.errors?.[0]?.message || `Delete failed (${res.status})`)
-      }
+      if (!res.ok) throw new Error(await wireErrorMessage(res, DELETE_FAILED))
       toast.success(`Deleted “${row.label}” v${row.semver}.`)
       router.refresh()
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Delete failed')
+      toast.error(caughtErrorMessage(e, DELETE_FAILED))
     } finally {
       setBusyId(null)
     }

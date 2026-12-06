@@ -2,7 +2,11 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { saveGettingStarted } from '@/components/WelcomeDialog/saveGettingStarted'
+import {
+  CHECKLIST_SAVE_FAILED,
+  saveGettingStarted,
+} from '@/components/WelcomeDialog/saveGettingStarted'
+import { caughtErrorMessage } from '@/lib/wireError'
 import styles from '@/components/WelcomeDialog/gettingStarted.module.css'
 
 export function ReviewSetupItemsButton() {
@@ -17,7 +21,7 @@ export function ReviewSetupItemsButton() {
       await saveGettingStarted('show')
       router.refresh()
     } catch (error) {
-      setError((error as Error).message)
+      setError(caughtErrorMessage(error, CHECKLIST_SAVE_FAILED))
     } finally {
       setSaving(false)
     }

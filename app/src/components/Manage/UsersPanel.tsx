@@ -21,7 +21,7 @@ import {
   type UserSearchStatus,
   type UserSearchType,
 } from '../../lib/userSearchContract'
-import { wireErrorMessage } from '../../lib/wireError'
+import { caughtErrorMessage, wireErrorMessage } from '../../lib/wireError'
 import { usePanelJump, usePanelOpen } from './Accordion'
 import { subjectGradeAnchor } from './panelState'
 import { PersonIdentity } from './PersonIdentity'
@@ -32,6 +32,8 @@ import { ResetLinkQr } from './ResetLinkQr'
  * own emailed link and an administrator's verify is a repair; without email (an offline school
  * server) nobody else can, so it is the administrator's approval — and the words say so.
  */
+const LOAD_USERS_FAILED = "Couldn't load the list of users. Please try again."
+
 const unverifiedWords = (emailEnabled: boolean) =>
   emailEnabled
     ? {
@@ -94,7 +96,7 @@ function UserRow({
     try {
       await work()
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : `${label} failed`
+      const message = caughtErrorMessage(caught, "Couldn't make that change. Please try again.")
       setError(message)
       toast.error(message)
     } finally {
@@ -110,7 +112,10 @@ function UserRow({
       body: JSON.stringify(data),
       signal: AbortSignal.timeout(15_000),
     })
-    if (!response.ok) throw new Error(await wireErrorMessage(response, 'Update failed'))
+    if (!response.ok)
+      throw new Error(
+        await wireErrorMessage(response, "Couldn't save that change. Please try again."),
+      )
     toast.success(success)
     await onChanged()
   }
@@ -126,7 +131,10 @@ function UserRow({
       body: JSON.stringify({ expectedUpdatedAt: user.updatedAt, ...data }),
       signal: AbortSignal.timeout(15_000),
     })
-    if (!response.ok) throw new Error(await wireErrorMessage(response, 'Account action failed'))
+    if (!response.ok)
+      throw new Error(
+        await wireErrorMessage(response, "Couldn't change that account. Please try again."),
+      )
     return (await response.json()) as Record<string, unknown>
   }
 
@@ -207,7 +215,10 @@ function UserRow({
         credentials: 'include',
         signal: AbortSignal.timeout(15_000),
       })
-      if (!response.ok) throw new Error(await wireErrorMessage(response, 'Delete failed'))
+      if (!response.ok)
+        throw new Error(
+          await wireErrorMessage(response, "Couldn't delete that account. Please try again."),
+        )
       toast.success(`Deleted ${personLabel(user)}.`)
       await onChanged()
     })
@@ -463,7 +474,7 @@ export function UsersPanel({
         credentials: 'include',
         signal: controller.signal,
       })
-      if (!response.ok) throw new Error(await wireErrorMessage(response, 'Could not load users'))
+      if (!response.ok) throw new Error(await wireErrorMessage(response, LOAD_USERS_FAILED))
       const body = (await response.json()) as UserSearchResponse
       const lastPage = pageWithinRange(body)
       if (lastPage !== null) {
@@ -476,7 +487,7 @@ export function UsersPanel({
       setResult(body)
     } catch (caught) {
       if (caught instanceof DOMException && caught.name === 'AbortError') return
-      setError(caught instanceof Error ? caught.message : 'Could not load users')
+      setError(caughtErrorMessage(caught, LOAD_USERS_FAILED))
     } finally {
       if (request.current === controller) {
         request.current = null

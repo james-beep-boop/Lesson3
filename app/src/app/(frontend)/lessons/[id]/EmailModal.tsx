@@ -21,6 +21,7 @@
 import React, { useState } from 'react'
 
 import Modal from '@/components/Modal'
+import { caughtErrorMessage, wireErrorMessage } from '@/lib/wireError'
 
 /** The deliverable kind, per SPEC §10's `(version, document, kind)`. */
 export type EmailFormat = 'docx' | 'pdf'
@@ -63,13 +64,11 @@ export default function EmailModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ to: addr }),
       })
-      if (!res.ok) {
-        const body = (await res.json().catch(() => ({}))) as { errors?: { message?: string }[] }
-        throw new Error(body.errors?.[0]?.message ?? 'Could not send the email.')
-      }
+      if (!res.ok)
+        throw new Error(await wireErrorMessage(res, "Couldn't send the email. Please try again."))
       onSent(addr)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not send the email.')
+      setError(caughtErrorMessage(err, "Couldn't send the email. Please try again."))
       setSending(false)
     }
   }

@@ -11,7 +11,8 @@ import { useRouter } from 'next/navigation'
 
 import FormField from '@/components/FormField'
 import PageHeader from '@/components/PageHeader'
-import { sendMessage } from './sendMessage'
+import { caughtErrorMessage } from '@/lib/wireError'
+import { SEND_FAILED, sendMessage } from './sendMessage'
 
 export default function Composer({
   roster,
@@ -50,7 +51,7 @@ export default function Composer({
     } catch (err) {
       setNote({
         kind: 'error',
-        text: err instanceof Error ? err.message : 'Could not send the message.',
+        text: caughtErrorMessage(err, SEND_FAILED),
       })
     }
     setBusy(false)

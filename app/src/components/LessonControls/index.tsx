@@ -48,7 +48,7 @@ import { DELIVERABLE_LABELS } from '../../generator/deliverables'
 import { versionDeliverables } from '../../generator/adapter'
 import type { DeliverableTag } from '../../generator/exportArtifacts'
 import type { SystemFlags } from '../../lib/systemFlags'
-import { documentLockedMessage } from '../../lib/wireError'
+import { caughtErrorMessage, failureMessage } from '../../lib/wireError'
 import type { User } from '../../payload-types'
 import { openGeneratedPdfInNewTab, openPreparedPdfInNewTab } from '../exportClient'
 import { EditRecoveryIndicator } from '../EditRecovery/Indicator'
@@ -94,12 +94,18 @@ import { focusField, invalidFields, requestErrorMessage, rowsToReveal } from './
 
 const NEVER_CHANGES = () => () => {}
 
-/** The server's error message from a failed Payload REST response, or a labelled status fallback.
- *  Shared by the Save (save-as-new) and Delete flows so their `!res.ok` branches stay in step. */
-async function errorMessage(res: Response, label: string): Promise<string> {
-  const body: unknown = await res.json().catch(() => null)
-  return requestErrorMessage(body, `${label} failed (${res.status})`)
+/** The plain message for a failed Payload REST response (`failureMessage`), keeping every field
+ *  reason of a 400 validation error rather than only the first. Shared by the Save (save-as-new) and
+ *  Delete flows so their `!res.ok` branches stay in step. */
+async function errorMessage(res: Response, fallback: string): Promise<string> {
+  const body: unknown = await res.json().catch(() => undefined)
+  const message = failureMessage(res.status, body, fallback)
+  return res.status === 400 ? requestErrorMessage(body, message) : message
 }
+
+const SAVE_FAILED = "Couldn't save your changes. Please try again."
+const DELETE_FAILED = "Couldn't delete this version. Please try again."
+const PDF_FAILED = "Couldn't open the PDF. Please try again."
 
 /** Why "Save as draft" stayed in the editor. Each names what the teacher can do next. */
 const DRAFT_FAILED: Record<Extract<KeepResult, { kind: 'notKept' }>['reason'], string> = {
@@ -557,7 +563,7 @@ export default function LessonControls({
         setCombineFailure('restore')
         setMsg(DRAFT_COMPARISON_FAILED)
       } else {
-        setMsg(e instanceof Error ? e.message : 'Could not restore those changes')
+        setMsg(caughtErrorMessage(e, "Couldn't restore those changes. Please try again."))
       }
       recovery.keepOffer()
     } finally {
@@ -905,7 +911,7 @@ export default function LessonControls({
             )
           }
         }
-        throw new Error(await errorMessage(res, 'Save'))
+        throw new Error(await errorMessage(res, SAVE_FAILED))
       }
       const out = (await res.json()) as { adminUrl: string; recoveryToken?: RecoveryToken }
       // Retirement advances the token one last time; adopt it rather than keeping the pair we sent.
@@ -925,7 +931,7 @@ export default function LessonControls({
       const nextQuery = suggestion ? `?draftCombineWith=${suggestion.id}` : versionQuery
       router.push(out.adminUrl + nextQuery)
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : 'Save failed')
+      setMsg(caughtErrorMessage(e, SAVE_FAILED))
       setSaving(false)
       setProcessing(false)
       saveInFlight.current = false
@@ -959,13 +965,12 @@ export default function LessonControls({
         method: 'DELETE',
         credentials: 'same-origin',
       })
-      if (!res.ok)
-        throw new Error(documentLockedMessage(res) ?? (await errorMessage(res, 'Delete')))
+      if (!res.ok) throw new Error(await errorMessage(res, DELETE_FAILED))
       // Cross-root-layout navigation (admin → frontend), so Next gives the shared Back Link a full
       // page load automatically.
       window.location.assign(isDeck ? backHref : planId != null ? `/lessons/${planId}` : '/')
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : 'Delete failed')
+      setMsg(caughtErrorMessage(e, DELETE_FAILED))
       setSaving(false)
     }
   }
@@ -1027,7 +1032,7 @@ export default function LessonControls({
     } catch (e) {
       // Inline, in the toolbar's existing role="alert" — NOT a raw JSON body rendered as a new tab,
       // which is what every error on this endpoint used to look like.
-      setMsg(e instanceof Error ? e.message : 'Could not open the PDF.')
+      setMsg(caughtErrorMessage(e, PDF_FAILED))
     } finally {
       setPdfBusy(false)
     }

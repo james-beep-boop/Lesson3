@@ -107,9 +107,9 @@ describe('export client handshake', () => {
       downloadExport('/export', {
         onState: (state, message) => updates.push([state, message]),
       }),
-    ).rejects.toThrow('Could not reach the export service')
+    ).rejects.toThrow("Can't reach the server")
     expect(updates.map(([state]) => state)).toEqual(['preparing', 'downloading', 'error'])
-    expect(updates.at(-1)?.[1]).toContain('check your connection')
+    expect(updates.at(-1)?.[1]).toContain('Check your connection')
   })
 })
 

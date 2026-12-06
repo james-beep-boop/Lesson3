@@ -1,0 +1,193 @@
+/**
+ * Plain-language error messages (issue #632): every failed request a teacher or administrator sees
+ * becomes a sentence that says what happened and what to do next — never the browser's raw TypeError
+ * text and never a bare status code such as "(500)".
+ */
+import { describe, expect, it } from 'vitest'
+
+import {
+  caughtErrorMessage,
+  DOCUMENT_LOCKED_MESSAGE,
+  failureMessage,
+  NETWORK_ERROR_MESSAGE,
+  NO_PERMISSION_MESSAGE,
+  SERVER_ERROR_MESSAGE,
+  SESSION_ENDED_MESSAGE,
+  TOO_LARGE_MESSAGE,
+  wireErrorMessage,
+} from '@/lib/wireError'
+
+const FALLBACK = "Couldn't save your changes. Please try again."
+
+const payloadError = (status: number, message?: string) =>
+  Response.json(message === undefined ? {} : { errors: [{ message }] }, { status })
+const html = (status: number) =>
+  new Response('<html><body>Bad gateway</body></html>', {
+    status,
+    headers: { 'content-type': 'text/html' },
+  })
+
+/** The texts browsers put on the TypeError `fetch` rejects with when no response arrives. */
+const BROWSER_NETWORK_TEXTS = [
+  'Failed to fetch',
+  'Load failed',
+  'NetworkError when attempting to fetch resource.',
+  'fetch failed',
+]
+
+/** Nothing a person reads may carry a status code or a JavaScript error name. */
+function expectPlain(message: string) {
+  expect(message).not.toMatch(/\b[1-5]\d\d\b/)
+  expect(message).not.toMatch(/TypeError|SyntaxError|TimeoutError|Failed to fetch|Load failed/)
+  expect(message).not.toMatch(/NetworkError|fetch failed/)
+  expect(message).toMatch(/[.!?]$/)
+}
+
+describe('wireErrorMessage: a failed Response', () => {
+  it.each([
+    [401, SESSION_ENDED_MESSAGE],
+    [403, NO_PERMISSION_MESSAGE],
+    [413, TOO_LARGE_MESSAGE],
+    [423, DOCUMENT_LOCKED_MESSAGE],
+    [500, SERVER_ERROR_MESSAGE],
+    [502, SERVER_ERROR_MESSAGE],
+    [503, SERVER_ERROR_MESSAGE],
+    [504, SERVER_ERROR_MESSAGE],
+  ])('%i with no server message → its plain sentence', async (status, expected) => {
+    const message = await wireErrorMessage(payloadError(status), FALLBACK)
+    expect(message).toBe(expected)
+    expectPlain(message)
+  })
+
+  it.each([
+    [401, 'Unauthorized', SESSION_ENDED_MESSAGE],
+    [401, 'Unauthorized, you must be logged in to make this request.', SESSION_ENDED_MESSAGE],
+    [403, 'You are not allowed to perform this action.', NO_PERMISSION_MESSAGE],
+    [403, 'Forbidden', NO_PERMISSION_MESSAGE],
+    [500, 'Something went wrong.', SERVER_ERROR_MESSAGE],
+    [500, 'An unknown error has occurred.', SERVER_ERROR_MESSAGE],
+  ])('%i with Payload’s stock text "%s" → the plain sentence', async (status, stock, expected) => {
+    expect(await wireErrorMessage(payloadError(status, stock), FALLBACK)).toBe(expected)
+  })
+
+  it.each([
+    [403, 'Only the subject administrator can grant editing access.'],
+    [401, 'That password is not correct.'],
+    [503, 'No administrator is available to receive the request.'],
+    [400, 'Enter a name.'],
+    [404, 'That lesson plan no longer exists.'],
+    [409, 'Someone else changed this account. Reload and try again.'],
+    [429, 'You have sent too many messages today.'],
+  ])('%i keeps the server’s own message', async (status, own) => {
+    expect(await wireErrorMessage(payloadError(status, own), FALLBACK)).toBe(own)
+  })
+
+  it('reads a custom endpoint’s `error` string too', async () => {
+    const res = Response.json(
+      { error: 'Email is not configured on this installation.' },
+      { status: 503 },
+    )
+    expect(await wireErrorMessage(res, FALLBACK)).toBe(
+      'Email is not configured on this installation.',
+    )
+  })
+
+  it.each([413, 423])(
+    '%i always says its own sentence, whatever the server sent',
+    async (status) => {
+      const message = await wireErrorMessage(
+        payloadError(status, 'locked by another user'),
+        FALLBACK,
+      )
+      expect(message).not.toBe('locked by another user')
+      expectPlain(message)
+    },
+  )
+
+  it.each([400, 404, 409, 422])(
+    '%i with a readable body but no message → the caller’s fallback, no status',
+    async (status) => {
+      const message = await wireErrorMessage(payloadError(status), FALLBACK)
+      expect(message).toBe(FALLBACK)
+      expectPlain(message)
+    },
+  )
+
+  it.each([400, 404, 500, 502])(
+    '%i with an unreadable (HTML) body → server error',
+    async (status) => {
+      const message = await wireErrorMessage(html(status), FALLBACK)
+      expect(message).toBe(SERVER_ERROR_MESSAGE)
+      expectPlain(message)
+    },
+  )
+
+  it('a proxy’s 413 HTML page still names the file size', async () => {
+    expect(await wireErrorMessage(html(413), FALLBACK)).toBe(TOO_LARGE_MESSAGE)
+  })
+
+  it('never appends a status to the fallback (the old "Update failed (500)")', async () => {
+    for (const status of [400, 401, 403, 404, 409, 413, 422, 423, 429, 500, 502, 503]) {
+      for (const res of [payloadError(status), html(status)]) {
+        expectPlain(await wireErrorMessage(res, FALLBACK))
+      }
+    }
+  })
+})
+
+describe('failureMessage: a body the caller already read', () => {
+  it('treats `undefined` as unreadable and a parsed object as readable', () => {
+    expect(failureMessage(404, undefined, FALLBACK)).toBe(SERVER_ERROR_MESSAGE)
+    expect(failureMessage(404, {}, FALLBACK)).toBe(FALLBACK)
+    expect(failureMessage(404, { errors: [{ message: 'Gone.' }] }, FALLBACK)).toBe('Gone.')
+  })
+})
+
+describe('caughtErrorMessage: something threw', () => {
+  it.each(BROWSER_NETWORK_TEXTS)('fetch’s TypeError "%s" → can’t reach the server', (text) => {
+    const message = caughtErrorMessage(new TypeError(text), FALLBACK)
+    expect(message).toBe(NETWORK_ERROR_MESSAGE)
+    expectPlain(message)
+  })
+
+  it('an AbortSignal.timeout firing → can’t reach the server', () => {
+    const timeout = new DOMException('The operation was aborted due to timeout', 'TimeoutError')
+    expect(caughtErrorMessage(timeout, FALLBACK)).toBe(NETWORK_ERROR_MESSAGE)
+  })
+
+  it('an unreadable success body (a captive portal’s HTML) → server error, not the parser text', () => {
+    let parseError: unknown
+    try {
+      JSON.parse('<html>')
+    } catch (e) {
+      parseError = e
+    }
+    const message = caughtErrorMessage(parseError, FALLBACK)
+    expect(message).toBe(SERVER_ERROR_MESSAGE)
+    expectPlain(message)
+  })
+
+  it('keeps a message the App wrote and threw', () => {
+    expect(caughtErrorMessage(new Error(DOCUMENT_LOCKED_MESSAGE), FALLBACK)).toBe(
+      DOCUMENT_LOCKED_MESSAGE,
+    )
+  })
+
+  it.each([undefined, null, 'oops', { message: 42 }, new Error('')])(
+    'anything else → the fallback (%s)',
+    (thrown) => {
+      expect(caughtErrorMessage(thrown, FALLBACK)).toBe(FALLBACK)
+    },
+  )
+})
+
+describe('the plain sentences themselves', () => {
+  it.each([
+    NETWORK_ERROR_MESSAGE,
+    SESSION_ENDED_MESSAGE,
+    NO_PERMISSION_MESSAGE,
+    TOO_LARGE_MESSAGE,
+    SERVER_ERROR_MESSAGE,
+    DOCUMENT_LOCKED_MESSAGE,
+  ])('"%s" is plain', (message) => expectPlain(message))
+})

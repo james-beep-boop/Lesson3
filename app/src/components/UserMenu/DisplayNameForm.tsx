@@ -20,6 +20,9 @@
  * is correctly authorised for self-edit, and the server stays the authority regardless.
  */
 import React, { useState } from 'react'
+import { caughtErrorMessage, wireErrorMessage } from '../../lib/wireError'
+
+const NAME_SAVE_FAILED = "Couldn't save your name. Please try again."
 
 export function DisplayNameForm({
   userId,
@@ -78,12 +81,7 @@ export function DisplayNameForm({
         // Without a bound, one lost connection leaves Save and Cancel disabled forever.
         signal: AbortSignal.timeout(15_000),
       })
-      if (!res.ok) {
-        const json = (await res.json().catch(() => null)) as {
-          errors?: { message: string }[]
-        } | null
-        throw new Error(json?.errors?.[0]?.message || `Could not save (${res.status})`)
-      }
+      if (!res.ok) throw new Error(await wireErrorMessage(res, NAME_SAVE_FAILED))
       // A full reload rather than `router.refresh()`: the name is rendered by BOTH root layouts (the
       // frontend header and the admin header) and this component is shared by both, so there is no
       // single router whose refresh updates every surface the name appears on.
@@ -94,9 +92,7 @@ export function DisplayNameForm({
       setError(
         timedOut
           ? 'Saving took too long — please try again.'
-          : err instanceof Error
-            ? err.message
-            : 'Could not save',
+          : caughtErrorMessage(err, NAME_SAVE_FAILED),
       )
       setSaving(false)
     }
