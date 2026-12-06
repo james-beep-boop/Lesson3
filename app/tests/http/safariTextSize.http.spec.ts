@@ -24,12 +24,18 @@ afterAll(async () => {
   await fx?.teardown()
 })
 
-/** Every stylesheet the page links, concatenated. */
+/**
+ * Every stylesheet the page links, concatenated. Redirects are refused: a rejected admin request
+ * would otherwise land on the frontend login and be checked with the frontend's CSS. The admin
+ * request authenticates with `Authorization: JWT …`, like the rest of `tests/http` (no CSRF origin
+ * check applies to token auth).
+ */
 async function servedCss(path: string, token?: string): Promise<string> {
   const res = await fetch(url(path), {
-    headers: token ? { Cookie: `payload-token=${token}` } : {},
+    redirect: 'manual',
+    headers: token ? { Authorization: `JWT ${token}` } : {},
   })
-  expect(res.status, `${path} status`).toBe(200)
+  expect(res.status, `${path} status (a redirect means the page was not served)`).toBe(200)
   const html = await res.text()
   const hrefs = [...html.matchAll(/<link[^>]+rel="stylesheet"[^>]*>/g)]
     .map((m) => /href="([^"]+)"/.exec(m[0])?.[1])
@@ -51,12 +57,16 @@ const STANDARD = /[{;]\s*text-size-adjust\s*:\s*100%/
 
 describe('production CSS keeps the iOS Safari text-size declaration', () => {
   // `/admin/login` redirects to the frontend `/login`, so the admin surface needs a signed-in request.
-  for (const [surface, path, signedIn] of [
-    ['frontend (styles.css)', '/login', false],
-    ['admin (custom.scss)', '/admin', true],
+  // Each surface's CSS must also carry a class only its own stylesheet defines, so a page from the
+  // other surface cannot pass for it.
+  for (const [surface, path, signedIn, own, other] of [
+    ['frontend (styles.css)', '/login', false, '.share-menu', '.lp-accordion__trigger'],
+    ['admin (custom.scss)', '/admin', true, '.lp-accordion__trigger', '.share-menu'],
   ] as const) {
     it(`${surface}: prefixed and standard 100% both served`, async () => {
       const css = await servedCss(path, signedIn ? adminToken : undefined)
+      expect(css, `${surface} serves its own stylesheet`).toContain(own)
+      expect(css, `${surface} does not serve the other surface's stylesheet`).not.toContain(other)
       expect(css).toMatch(PREFIXED)
       expect(css).toMatch(STANDARD)
       expect(css).not.toMatch(/text-size-adjust\s*:\s*none/)

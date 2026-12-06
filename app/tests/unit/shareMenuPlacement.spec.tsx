@@ -8,7 +8,7 @@
  */
 import React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => (
@@ -112,6 +112,56 @@ describe('ShareMenu — panel placement', () => {
       cleanup()
       vi.restoreAllMocks()
     }
+  })
+
+  it('re-places the open panel when the viewport changes, without reopening (review)', () => {
+    // Each case: open at one size, then turn the phone (or resize the window) with Share still open.
+    for (const [from, to] of [
+      // Landscape → 320px portrait, Share ending at 304: the landscape limit allowed 312px, so the
+      // panel started at x=-8.
+      [
+        { viewport: 844, left: 740, right: 820 },
+        { viewport: 320, left: 220, right: 304 },
+      ],
+      // Portrait → landscape: the panel widens to 312px and stays on Share's right edge.
+      [
+        { viewport: 320, left: 220, right: 304 },
+        { viewport: 844, left: 740, right: 820 },
+      ],
+      // Desktop → narrow, Share wrapped to the start of a line: hangs from its left edge.
+      [
+        { viewport: 1280, left: 1180, right: 1264 },
+        { viewport: 390, left: GUTTER, right: GUTTER + 84 },
+      ],
+    ]) {
+      layout(from)
+      render(<ShareMenu planId={1} versionId={2} />)
+      toggle()
+      vi.restoreAllMocks()
+      layout(to)
+      act(() => {
+        window.dispatchEvent(new Event('resize'))
+      })
+      const e = edges(to.left)
+      const at = `${from.viewport}px → ${to.viewport}px`
+      expect(panel().style.maxWidth, at).toBe(`${to.viewport - 2 * GUTTER}px`)
+      expect(e.left, at).toBeGreaterThanOrEqual(GUTTER)
+      expect(e.right, at).toBeLessThanOrEqual(to.viewport - GUTTER)
+      const width = Math.min(PANEL, to.viewport - 2 * GUTTER)
+      if (to.right - width >= 0) expect(e.right, at).toBe(to.right)
+      else expect(e.left, at).toBe(to.left)
+      cleanup()
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('stops listening for resizes once closed', () => {
+    const remove = vi.spyOn(window, 'removeEventListener')
+    layout({ viewport: 390, left: 290, right: 374 })
+    render(<ShareMenu planId={1} versionId={2} />)
+    toggle()
+    toggle()
+    expect(remove).toHaveBeenCalledWith('resize', expect.any(Function))
   })
 
   it('measures afresh on every opening', () => {

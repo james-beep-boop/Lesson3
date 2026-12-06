@@ -91,11 +91,19 @@ async function checkShareMenu(page: Page, at: string, width: number) {
   expect(m.x, `menu left edge, ${at}`).toBeGreaterThanOrEqual(0)
   expect(m.x + m.width, `menu right edge, ${at}`).toBeLessThanOrEqual(usable)
   expect(m.width, `menu width, ${at}`).toBeCloseTo(Math.min(312, usable - 2 * GUTTER), 0)
-  // Hung from Share's right edge, else its left edge, else inside the gutters.
-  const right = Math.abs(m.x + m.width - (t.x + t.width)) < 1
-  const left = Math.abs(m.x - t.x) < 1
-  const gutters = m.x >= GUTTER - 1 && m.x + m.width <= usable - GUTTER + 1
-  expect(right || left || gutters, `menu aligned with Share, ${at}`).toBe(true)
+  // Hung from Share's right edge when that fits, else from its left edge when that fits; the gutter
+  // fallback is accepted only when both would overflow the screen.
+  const shareRight = t.x + t.width
+  if (shareRight - m.width >= 0) {
+    expect(m.x + m.width, `menu hangs from Share's right edge, ${at}`).toBeCloseTo(shareRight, 0)
+  } else if (t.x + m.width <= usable) {
+    expect(m.x, `menu hangs from Share's left edge, ${at}`).toBeCloseTo(t.x, 0)
+  } else {
+    expect(m.x, `menu inside the left gutter, ${at}`).toBeGreaterThanOrEqual(GUTTER - 1)
+    expect(m.x + m.width, `menu inside the right gutter, ${at}`).toBeLessThanOrEqual(
+      usable - GUTTER + 1,
+    )
+  }
 
   const rows = menu.locator('.doc-strip-item')
   await expect(rows.filter({ hasText: 'Teacher Key' })).toHaveCount(1)
