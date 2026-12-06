@@ -85,6 +85,34 @@ describe('first Site administrator welcome', () => {
 })
 
 describe('subject-grade administrator welcome', () => {
+  it('gives each step its new note, with the first step split into two separate lines', () => {
+    render(<AdminWelcomeDialog name="Amina" welcome={subject} />)
+    const notesByStep = screen.getAllByRole('checkbox').map((box) =>
+      Array.from(box.closest('label')!.querySelectorAll('small'), (line) => ({
+        tag: line.tagName,
+        text: line.textContent,
+      })),
+    )
+    expect(notesByStep).toEqual([
+      [
+        { tag: 'SMALL', text: 'Use Manage → Users → Roles & Access.' },
+        { tag: 'SMALL', text: 'Everyone else can still read and download lessons.' },
+      ],
+      [
+        {
+          tag: 'SMALL',
+          text: 'Teachers download the Official version. After teachers edit lessons, only you can designate a newly edited version as the official one.',
+        },
+      ],
+      [
+        {
+          tag: 'SMALL',
+          text: 'Teachers will ask you for editing access by messaging you. A blue number at the top right of the page next to your profile icon notifies you of a new message. Be sure to check them.',
+        },
+      ],
+    ])
+  })
+
   it('keeps its three checkboxes, and Go to Roles & Access waits until all are ticked', async () => {
     render(<AdminWelcomeDialog name="Amina" welcome={subject} />)
     expect(
