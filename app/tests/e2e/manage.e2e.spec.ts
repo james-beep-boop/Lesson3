@@ -19,8 +19,9 @@
  *   3. Repair — a pointerless plan appears in the Site-Admin Repair section (clean name, links to
  *      the plan form).
  *   4. Delete a plan (all versions) — search → select → delete removes the plan.
- *   5. The flat top-level list — the CSS-only rule under each row, the pale blue open header and the
- *      44px phone tap targets (purely visual, so nothing else here would fail if they broke).
+ *   5. The activity cards — each top-level section an outlined card with its marker on the left, the
+ *      pale blue open header, indented nested rows and 44px header targets at every width (purely
+ *      visual, so nothing else here would fail if they broke).
  *
  * HOW IT RUNS (like the http suite: needs a running app + a seedable DB; Playwright is dev-only, not
  * in the Rock container gate). Seeds the shared MARK-tagged self-cleaning role fixture via the Local
@@ -709,40 +710,36 @@ test.describe('Manage page', () => {
     await openPanel(page, 'Set an Official version')
     await expect(page.locator('.lp-manage__list a', { hasText: POINTERLESS_TITLE })).toBeVisible()
 
-    // The top-level list is FLAT (issue 613, 2026-12-05): one white list with a rule under each row, and
-    // no box. The rule sits on the SECTION, so it also closes an open row, and it is asserted on every
-    // top-level row rather than one, because the defect it guards (a box or a fill on one row) is per row.
+    // The top-level sections are ACTIVITY CARDS (issue 619, 2026-12-05): each one an outlined, rounded
+    // white card, with a gap between cards. Asserted on EVERY card, not one, because the defect it guards
+    // (a card that loses its outline or radius) is per card.
     const panels = page.locator('.lp-admin-dash > .lp-accordion')
     const count = await panels.count()
     expect(count).toBeGreaterThan(1)
     for (let i = 0; i < count; i++) {
+      await expect(panels.nth(i)).toHaveCSS('border-top-width', '1px')
       await expect(panels.nth(i)).toHaveCSS('border-bottom-width', '1px')
-      await expect(panels.nth(i)).toHaveCSS('border-top-width', '0px')
-      await expect(panels.nth(i)).toHaveCSS('border-radius', '0px')
+      await expect(panels.nth(i)).toHaveCSS('border-radius', '8px')
+      await expect(panels.nth(i)).toHaveCSS('background-color', 'rgb(255, 255, 255)')
     }
-    // …and nested panels (Upload / Delete / Repair) carry no rule of their own: boxes and rules inside
-    // the flat list are the decoration the visual system rules out.
+    // Nested panels (Upload / Delete / Repair) are not boxed themselves, and the first nested row has no
+    // rule above it.
     await expect(page.locator('.lp-accordion .lp-accordion').first()).toHaveCSS(
       'border-top-width',
       '0px',
     )
-    // ⚑ THE ROW OWNS THE GAP BETWEEN NESTED PANELS, NOT ITS HEADING (2026-08-19). This is the one
-    // assertion standing between that refactor and its own undoing, and it is here because the same
-    // rule caused two visible defects in a single day: ~40px of dead air at the top of every open box,
-    // and — in a rejected mockup that bordered nested rows — an unfilled white stripe above rows 2 and
-    // 3 while row 1 was clean. Both were patched by zeroing one more first child, which fixes a row at
-    // a time and leaves the rest latent.
-    //
-    // A heading's margin ESCAPES its `<section>` (no border, no padding to stop it collapsing through),
-    // so a margin there is spacing that belongs to the row but cannot be wrapped by it. The pair below
-    // pins both halves: 24px between sibling ROWS, and nothing on the heading. Purely visual, so
-    // nothing else in this file would notice if it regressed — which is exactly why it is asserted.
+    // ⚑ NESTED ROWS ARE INDENTED AND DIVIDED, NOT SPACED (issue 619). A row is indented 16px under its
+    // card, and a light rule sits between sibling rows, with no gap above the second row. The heading
+    // margin is still zero: a heading's margin escapes its `<section>`, so spacing belongs to the row.
+    // Each is asserted over every nested row, because the defect it guards is per row.
     const nestedPanels = page.locator('.lp-accordion .lp-accordion')
-    await expect(nestedPanels.nth(1)).toHaveCSS('margin-top', '24px')
-    // ⚑ The heading half is asserted over EVERY nested heading, not one. The defect it guards was
-    // per-row (a stripe above rows 2 and 3 while row 1 was clean), and `margin: 0` on `&__heading` is
-    // now a universal rule — checking a single element would understate what the refactor established
-    // and would pass on a regression that spared row 2. Same shape as the all-panels border loop above.
+    const nestedCount = await nestedPanels.count()
+    expect(nestedCount).toBeGreaterThan(1)
+    for (let i = 0; i < nestedCount; i++) {
+      await expect(nestedPanels.nth(i)).toHaveCSS('margin-left', '16px')
+    }
+    await expect(nestedPanels.nth(1)).toHaveCSS('border-top-width', '1px')
+    await expect(nestedPanels.nth(1)).toHaveCSS('margin-top', '0px')
     const nestedHeadings = nestedPanels.locator('.lp-accordion__heading')
     const headingCount = await nestedHeadings.count()
     expect(headingCount).toBeGreaterThan(1)
@@ -1202,45 +1199,52 @@ test.describe('Manage page', () => {
     })
 
     /**
-     * Issue 613: the top-level list is flat, and on a phone every row is a full-width tap target of at
-     * least 44 CSS px. Each role is checked at desktop and phone widths, with one login per test (the
-     * file's rule): changing the viewport and reloading does not sign in again. The row is the control,
-     * so the box measured is the row's own box, not its text's.
+     * Issue 619: the top-level sections are activity cards. Each header is a full-width control of at
+     * least 44 CSS px at EVERY width, with its grey disclosure marker on the LEFT of a link-coloured
+     * label. Each role is checked at desktop and phone widths, with one login per test (the file's
+     * rule): changing the viewport and reloading does not sign in again. The header is the control, so
+     * the box measured is the header's own box, not its text's.
      */
     const TOP_LEVEL_ROW =
       '.lp-admin-dash > .lp-accordion > .lp-accordion__heading > .lp-accordion__trigger'
 
-    async function expectFlatTopLevelRows(page: Page, width: number): Promise<void> {
+    async function expectActivityCardRows(page: Page, width: number): Promise<void> {
       const rows = page.locator(TOP_LEVEL_ROW)
       const count = await rows.count()
       expect(count, `top-level rows at ${width}px`).toBeGreaterThan(1)
       for (let i = 0; i < count; i++) {
         const row = rows.nth(i)
         const box = await row.boundingBox()
-        const section = await row.locator('xpath=ancestor::section[1]').boundingBox()
+        const card = await row.locator('xpath=ancestor::section[1]').boundingBox()
         expect(box, `top-level row ${i} is rendered at ${width}px`).not.toBeNull()
-        if (width <= 640) {
-          expect(
-            box!.height,
-            `top-level row ${i} is a 44px tap target at ${width}px`,
-          ).toBeGreaterThanOrEqual(44)
-        }
-        // Full width: the row fills its list, so the inline padding does not push it past the list.
+        expect(
+          box!.height,
+          `top-level row ${i} is a 44px target at ${width}px`,
+        ).toBeGreaterThanOrEqual(44)
+        // Full width: the header fills its card inside the 1px outline on each side.
         expect(
           box!.width,
-          `top-level row ${i} fills its list at ${width}px`,
-        ).toBeGreaterThanOrEqual(section!.width - 1)
+          `top-level row ${i} fills its card at ${width}px`,
+        ).toBeGreaterThanOrEqual(card!.width - 3)
+        // The marker is the header's first child and sits in its leading third, not at the right edge.
+        const marker = row.locator(':scope > .lp-accordion__marker')
+        const mb = await marker.boundingBox()
+        expect(mb, `top-level row ${i} has a leading marker at ${width}px`).not.toBeNull()
+        expect(
+          mb!.x - box!.x,
+          `top-level row ${i}'s marker is on the left at ${width}px`,
+        ).toBeLessThan(box!.width / 3)
       }
     }
 
-    test('Site Admin: the flat list holds at desktop and phone widths', async ({
+    test('Site Admin: the activity cards hold at desktop and phone widths', async ({
       page,
     }, testInfo) => {
       await loginAs(page, 'siteAdmin')
       for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: 900 })
         await page.goto(`${BASE}/admin`)
-        await expectFlatTopLevelRows(page, width)
+        await expectActivityCardRows(page, width)
         await openPanel(page, 'Subjects and grades')
         // The pointer is still over the header it just opened (hover is a deeper blue); move it off first.
         await page.mouse.move(0, 0)
@@ -1274,7 +1278,7 @@ test.describe('Manage page', () => {
       await expect(uploadRow).toHaveAttribute('aria-expanded', 'false')
     })
 
-    test('Subject Admin: the flat list holds at desktop and phone widths', async ({
+    test('Subject Admin: the activity cards hold at desktop and phone widths', async ({
       page,
     }, testInfo) => {
       await loginAs(page, 'subjectAdmin')
@@ -1284,7 +1288,7 @@ test.describe('Manage page', () => {
         await openPanel(page, 'Users')
         // The pointer is still over the header it just opened (hover is a deeper blue); move it off first.
         await page.mouse.move(0, 0)
-        await expectFlatTopLevelRows(page, width)
+        await expectActivityCardRows(page, width)
         await expect(page.getByRole('button', { name: 'Users', exact: true })).toHaveCSS(
           'background-color',
           'rgb(218, 236, 252)',
