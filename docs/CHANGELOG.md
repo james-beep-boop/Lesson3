@@ -10,6 +10,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Manage** shows each section as an **activity card**: a rounded box with a thin outline, with a small
+  gap between boxes. Its arrow sits on the left of a blue, underlined label. An open section has a
+  pale-blue header, and the sections inside it are indented under it with a light line between them. Each
+  header is at least 44 pixels tall on every screen size. Site administrators and subject-grade
+  administrators see the same design, and the order of the sections is unchanged.
+
 - **Upload ARES files** on Manage opens its form in place, not on another page. It sits above
   **System** for Site administrators and is the last row for subject-grade administrators. A file
   you have chosen, a check in progress and the import report stay as they are when you close the row
