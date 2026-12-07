@@ -14,7 +14,6 @@ import { uploadDecksEndpoint } from '../endpoints/uploadDecks'
 import { worldwideIdField } from '../fields/identity'
 import { refreshMutationAuthority } from '../hooks/mutationAuthority'
 import { deleteSeriesVersions, guardOfficialPointer } from '../hooks/versionSeries'
-import { prewarmOfficialDeck } from '../jobs/prewarmDeckArtifacts'
 import { relId } from '../lib/relId'
 import { lockRows } from '../lib/txDb'
 import { deckSeries } from '../lib/versionSeries'
@@ -68,8 +67,6 @@ export const Decks: CollectionConfig = {
       },
       guardOfficialPointer(deckSeries),
     ],
-    // A new Official version's slides are rendered in the background (issue 653).
-    afterChange: [prewarmOfficialDeck],
     beforeDelete: [
       async ({ id, req }) => {
         await lockRows(req, deckSeries.table, [Number(id)])
