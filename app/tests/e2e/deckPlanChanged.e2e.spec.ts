@@ -122,7 +122,9 @@ test('only the slides for the retitled lesson warn that the plan has changed', a
   for (const lessonNumber of [1, 2, 3]) {
     const button = page.getByRole('button', { name: `Lesson ${lessonNumber} presentation` })
     await button.click()
-    const menu = page.locator(`details[data-lesson="${lessonNumber}"] .share-menu`)
+    const menu = page.locator(
+      `details[data-lesson="${lessonNumber}"] + .presentation-menu .share-menu`,
+    )
     await expect(menu).toBeVisible()
     const notice = menu.getByText('This presentation was made for')
     if (lessonNumber === 2) {

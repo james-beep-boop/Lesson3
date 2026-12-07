@@ -65,7 +65,7 @@ export default function ShareMenu({
   // one-sided half of that move.
   const supporting = secondaryDeliverables(deliverables)
   // Open/close, outside click, Escape and the panel's placement: shared with the Presentation menu.
-  const { open, setOpen, wrapRef, panelRef } = useAnchoredMenu()
+  const { open, setOpen, wrapRef, triggerRef, panelRef } = useAnchoredMenu()
 
   // Download-all state (was DownloadButtons): one export at a time is plenty for a menu flow.
   const [exportState, setExportState] = useState<ExportState>('idle')
@@ -125,6 +125,7 @@ export default function ShareMenu({
   return (
     <span className="share-wrap" ref={wrapRef}>
       <button
+        ref={triggerRef}
         type="button"
         className="btn"
         aria-expanded={open}

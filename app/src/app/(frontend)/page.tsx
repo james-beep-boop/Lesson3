@@ -59,7 +59,7 @@ export default async function BrowsePage({
   // SAME helper as Manage's "Your drafts", so ownership, expiry, readable-source and editing-access
   // checks all apply. It returns before any query for someone with editing access nowhere.
   // The last is every Official presentation, for the row's "· N presentations" (issue 652): one query
-  // for the whole catalogue, counted per plan and sub-strand as the lesson page finds them.
+  // for the whole catalogue, counted per plan and sub-strand, the lesson page's deck query.
   const [
     { docs: plans },
     { docs: favorites },
@@ -102,7 +102,7 @@ export default async function BrowsePage({
         user,
         depth: 0,
         pagination: false,
-        select: { lessonPlan: true, substrandId: true, lessonNumber: true },
+        select: { lessonPlan: true, substrandId: true },
       }),
     ),
   ])
@@ -152,8 +152,7 @@ export default async function BrowsePage({
     lessonPlan: true,
     meta: { substrand_id: true, substrand_name: true },
     unit: { strand: true },
-    // Count via length — no lesson bodies. `number` tells which presentations the lesson page shows.
-    lessons: { id: true, number: true },
+    lessons: { id: true }, // count via length — no lesson bodies
     // ⚑ The two OPTIONAL deliverable groups, pulled WHOLE to derive two booleans per row via
     // `versionDeliverables` — and now the single largest cost in this query. Removing them measures
     // `officialVersions` 518–548ms → 281–291ms and the render 608–651ms → 378–384ms: ~240ms, ~38% of
@@ -270,11 +269,7 @@ export default async function BrowsePage({
       substrandName: lessonDisplayName(v.meta?.substrand_name, v.title),
       strandName: v.unit?.strand ?? null,
       lessonCount: Array.isArray(v.lessons) ? v.lessons.length : 0,
-      presentationCount: presentationCount(
-        planId,
-        v.meta?.substrand_id,
-        Array.isArray(v.lessons) ? v.lessons.map(({ number }) => number) : [],
-      ),
+      presentationCount: presentationCount(planId, v.meta?.substrand_id),
       status: 'published',
       deliverables: versionDeliverables(v),
       supportingFiles: supportingFilesByPlan.get(planId),

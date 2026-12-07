@@ -19,6 +19,7 @@ vi.mock('next/navigation', () => ({
 }))
 
 import PresentationMenu, {
+  PresentationButtonSpace,
   PresentationList,
   type SlideDeck,
 } from '@/app/(frontend)/lessons/[id]/PresentationMenu'
@@ -33,16 +34,19 @@ afterEach(() => {
 
 const deck: SlideDeck = { id: 101, lessonNumber: 2, officialVersion: 202, semver: '1.0.2' }
 
-/** The menu inside a lesson's summary, as the lesson page renders it. */
+/** A lesson row with its menu beside the summary, as the lesson page renders it. */
 function renderRow(props: { deck?: SlideDeck; canEdit?: boolean } = {}) {
   render(
-    <details className="doc-disclosure">
-      <summary className="doc-disclosure__title">
-        Lesson 2: Tissues
-        <PresentationMenu planVersionId={7} deck={props.deck ?? deck} canEdit={props.canEdit} />
-      </summary>
-      <div>Lesson body</div>
-    </details>,
+    <div className="doc-disclosure-row">
+      <details className="doc-disclosure">
+        <summary className="doc-disclosure__title">
+          <span className="presentation-list__title">Lesson 2: Tissues</span>
+          <PresentationButtonSpace />
+        </summary>
+        <div>Lesson body</div>
+      </details>
+      <PresentationMenu planVersionId={7} deck={props.deck ?? deck} canEdit={props.canEdit} />
+    </div>,
   )
   return document.querySelector('details') as HTMLDetailsElement
 }
@@ -117,11 +121,53 @@ describe('Presentation menu on a lesson row', () => {
     expect(details.open).toBe(false)
   })
 
+  it('keeps the button and links out of the summary, which holds only a hidden copy of the button', () => {
+    const details = renderRow()
+    const summary = details.querySelector('summary')!
+    expect(summary.querySelector('button, a')).toBeNull()
+    const space = summary.querySelector('.presentation-menu__space')!
+    expect(space.getAttribute('aria-hidden')).toBe('true')
+    expect(within(summary).queryByRole('button')).toBeNull()
+    expect(details.nextElementSibling?.classList.contains('presentation-menu')).toBe(true)
+  })
+
   it('closes on Escape', () => {
     renderRow()
     openMenu()
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(document.querySelector('.share-menu')).toBeNull()
+  })
+
+  it('puts focus back on its button when Escape closes it from any item inside', () => {
+    renderRow({ deck: { ...deck, hasAids: true }, canEdit: true })
+    const button = screen.getByRole('button', { name: 'Lesson 2 presentation' })
+    for (const name of [
+      'Edit presentation',
+      'Download — PDF',
+      'Download — PowerPoint',
+      'Download teacher aids (.zip)',
+    ]) {
+      const panel = openMenu()
+      within(panel).getByRole('link', { name }).focus()
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+      expect(document.querySelector('.share-menu')).toBeNull()
+      expect(document.activeElement).toBe(button)
+    }
+  })
+
+  it('leaves focus alone when Escape closes it while focus is elsewhere', () => {
+    render(
+      <>
+        <input aria-label="Search" />
+        <PresentationMenu planVersionId={7} deck={deck} />
+      </>,
+    )
+    openMenu()
+    const search = screen.getByRole('textbox', { name: 'Search' })
+    search.focus()
+    fireEvent.keyDown(search, { key: 'Escape' })
+    expect(document.querySelector('.share-menu')).toBeNull()
+    expect(document.activeElement).toBe(search)
   })
 })
 
@@ -166,6 +212,34 @@ describe('Share menu', () => {
     expect(panel.textContent).toContain('Download one document')
     expect(panel.textContent).not.toMatch(/presentation/i)
   })
+
+  it('puts focus back on Share ▾ when Escape closes it from an item inside', () => {
+    render(
+      <ShareMenu
+        planId={1}
+        versionId={7}
+        deliverables={['lessonSequence', 'finalExplanation', 'summaryTable']}
+      />,
+    )
+    const share = screen.getByRole('button', { name: 'Share ▾' })
+    const items = () => [
+      ...(document.querySelector('.share-menu') as HTMLElement).querySelectorAll<HTMLElement>(
+        'a, button',
+      ),
+    ]
+    fireEvent.click(share)
+    const count = items().length
+    expect(count).toBeGreaterThan(1)
+    for (let i = 0; i < count; i++) {
+      if (!document.querySelector('.share-menu')) fireEvent.click(share)
+      const item = items()[i]
+      item.focus()
+      expect(document.activeElement).toBe(item)
+      fireEvent.keyDown(item, { key: 'Escape' })
+      expect(document.querySelector('.share-menu')).toBeNull()
+      expect(document.activeElement).toBe(share)
+    }
+  })
 })
 
 describe('catalogue row count', () => {
@@ -201,32 +275,33 @@ describe('catalogue row count', () => {
 
 describe('catalogue presentation count', () => {
   const count = presentationCounter([
-    { planId: 1, substrandId: '1.1', lessonNumber: 1 },
-    { planId: 1, substrandId: '1.1', lessonNumber: 3 },
-    // A lesson the plan's version no longer has.
-    { planId: 1, substrandId: '1.1', lessonNumber: 4 },
+    { planId: 1, substrandId: '1.1' },
+    { planId: 1, substrandId: '1.1' },
+    // A lesson the plan's latest version no longer has still matches the lesson page's query.
+    { planId: 1, substrandId: ' 1.1 ' },
     // The same plan under an older sub-strand ID.
-    { planId: 1, substrandId: '1.9', lessonNumber: 2 },
+    { planId: 1, substrandId: '1.9' },
     // Another plan.
-    { planId: 2, substrandId: '1.1', lessonNumber: 2 },
+    { planId: 2, substrandId: '1.1' },
     // No sub-strand, or no plan: the lesson page never finds these.
-    { planId: 3, substrandId: '  ', lessonNumber: 1 },
-    { planId: null, substrandId: '1.1', lessonNumber: 2 },
+    { planId: 3, substrandId: '  ' },
+    { planId: 3, substrandId: null },
+    { planId: null, substrandId: '1.1' },
   ])
 
-  it('counts only presentations for lessons the version has, in its plan and sub-strand', () => {
-    expect(count(1, '1.1', [1, 2, 3])).toBe(2)
-    expect(count(1, ' 1.1 ', [1, 2, 3, 4])).toBe(3)
-    expect(count(1, '1.1', [2])).toBe(0)
-    expect(count(1, '1.9', [1, 2])).toBe(1)
-    expect(count(2, '1.1', [1, 2])).toBe(1)
-    expect(count(1, '1.2', [1, 2, 3])).toBe(0)
+  it('counts every Official presentation with the plan and sub-strand of the row', () => {
+    expect(count(1, '1.1')).toBe(3)
+    expect(count(1, ' 1.1 ')).toBe(3)
+    expect(count(1, '1.9')).toBe(1)
+    expect(count(2, '1.1')).toBe(1)
+    expect(count(1, '1.2')).toBe(0)
+    expect(count(4, '1.1')).toBe(0)
   })
 
-  it('counts nothing for a version with no sub-strand ID or no lessons', () => {
-    expect(count(3, '', [1])).toBe(0)
-    expect(count(3, null, [1])).toBe(0)
-    expect(count(1, '1.1', [])).toBe(0)
-    expect(count(1, '1.1', [null, undefined])).toBe(0)
+  it('counts nothing for a version with no sub-strand ID', () => {
+    expect(count(3, '')).toBe(0)
+    expect(count(3, '  ')).toBe(0)
+    expect(count(3, null)).toBe(0)
+    expect(count(3, undefined)).toBe(0)
   })
 })

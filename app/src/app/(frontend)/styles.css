@@ -1596,18 +1596,34 @@ summary.strand-head::before,
 .doc-disclosure > .doc-preview {
   padding: 0.9rem;
 }
-/* Presentation ▾ on a lesson's row (issue 652): pushed to the right, and the title wraps beside it.
-   Its menu is a `.share-menu` inside the bold summary, so the menu's text is set back to normal weight
-   and the arrow cursor. Without Edit presentation the downloads open the panel, so their group drops
-   its top rule. At phone width the button shows a slides icon instead of the word. */
-.doc-disclosure__title .presentation-menu,
+/* Presentation ▾ on a lesson's row (issue 652): on the right, and the title wraps beside it. The
+   menu is the `<details>`'s sibling, not inside its summary (PresentationMenu.tsx says why), so it is
+   laid over the right end of the summary: in a band as tall as a one-line summary, inset by the
+   summary's border and padding. The summary keeps an invisible copy of the button
+   (`.presentation-menu__space`) where the real one lies, so the title wraps before it. Only the button
+   and its panel take clicks; the rest of the band is the summary's. Without Edit presentation the
+   downloads open the panel, so their group drops its top rule. At phone width the button shows a
+   slides icon instead of the word. */
+.doc-disclosure-row {
+  position: relative;
+}
+.doc-disclosure-row > .presentation-menu {
+  position: absolute;
+  top: 1px;
+  right: calc(1px + 0.9rem);
+  height: var(--app-btn-touch-min-height);
+  pointer-events: none;
+}
+.doc-disclosure-row > .presentation-menu > * {
+  pointer-events: auto;
+}
+.doc-disclosure__title .presentation-menu__space,
 .presentation-list .presentation-menu {
   flex-shrink: 0;
   margin-left: auto;
 }
-.presentation-menu .share-menu {
-  font-weight: normal;
-  cursor: default;
+.presentation-menu__space {
+  visibility: hidden;
 }
 /* A long word in a lesson title, or in the older title a presentation was made for, breaks rather
    than pushing the row or the menu past the edge of a phone. */

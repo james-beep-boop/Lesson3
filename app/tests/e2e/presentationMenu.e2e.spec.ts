@@ -4,9 +4,11 @@
  * A three-lesson plan has Official presentations for lessons 1 and 3, and a presentation without an
  * Official version for lesson 2 (which must not count or show). It also keeps an Official
  * presentation for a lesson 4 the plan does not have (as after a re-import that dropped a lesson):
- * the lesson page has no row for it, so the catalogue must not count it. The role fixture's own
- * one-lesson plan has none. Lessons 1 and 3 have titles with long unbroken words, and lesson 1's
- * slides were made for an older title with one, for the phone-width check. The plan goes through `ingestItems`, as an upload does, so its lessons are numbered.
+ * the lesson page has no row for it, but it matches the page's deck query (plan and sub-strand), so
+ * the catalogue counts it. The role fixture's own one-lesson plan has none. Lessons 1 and 3 have
+ * titles with long unbroken words, and lesson 1's slides were made for an older title with one, for
+ * the phone-width check. The plan goes through `ingestItems`, as an upload does, so its lessons are
+ * numbered.
  */
 import { expect, test, type Page } from '@playwright/test'
 
@@ -124,6 +126,9 @@ test.afterAll(async () => {
 })
 
 const lessonRow = (page: Page, n: number) => page.locator(`details[data-lesson="${n}"]`)
+/** A lesson with a presentation: its `<details>` and, beside it, the menu. */
+const presentationRow = (page: Page, n: number) =>
+  page.locator(`.doc-disclosure-row:has(> details[data-lesson="${n}"])`)
 const menuButton = (page: Page, n: number) =>
   page.getByRole('button', { name: `Lesson ${n} presentation` })
 
@@ -134,7 +139,7 @@ test('the catalogue counts Official presentations, and says nothing for a plan w
   await page.goto(`${BASE}/`)
   await expect(
     page.locator('.substrand-row', { hasText: SUBSTRAND_NAME }).locator('.substrand-count'),
-  ).toHaveText('3 lessons · 2 presentations')
+  ).toHaveText('3 lessons · 3 presentations')
   await expect(
     page.locator('.substrand-row', { hasText: `${MARK}Sub-strand` }).locator('.substrand-count'),
   ).toHaveText('1 lesson')
@@ -148,21 +153,29 @@ test('a teacher without editing access gets the downloads from the lesson row, n
 
   // Lessons 1 and 3 have the button; lesson 2 (no Official version) and the other rows do not.
   await expect(page.getByRole('button', { name: /^Lesson \d+ presentation$/ })).toHaveCount(2)
-  for (const [n, count] of [
-    [1, 1],
-    [2, 0],
-    [3, 1],
-  ]) {
-    await expect(lessonRow(page, n).locator('.presentation-menu')).toHaveCount(count)
+  // The menu is beside each summary, not inside it; the summary holds only its hidden copy.
+  for (const n of [1, 3]) {
+    await expect(presentationRow(page, n).locator('> .presentation-menu')).toHaveCount(1)
+    await expect(lessonRow(page, n).locator('summary button, summary a')).toHaveCount(0)
   }
+  await expect(page.locator('.doc-disclosures > details[data-lesson="2"]')).toHaveCount(1)
   await expect(page.locator('.presentation-menu')).toHaveCount(2)
+  await expect(page.locator('.doc-disclosure-row')).toHaveCount(2)
 
   const row = lessonRow(page, 3)
   const isOpen = () => row.evaluate((el) => (el as HTMLDetailsElement).open)
   expect(await isOpen()).toBe(false)
+  // The button sits on the summary's row, at its right end.
+  const [buttonBox, summaryBox] = await Promise.all([
+    menuButton(page, 3).boundingBox(),
+    row.locator('summary').boundingBox(),
+  ])
+  expect(buttonBox!.y).toBeGreaterThanOrEqual(summaryBox!.y)
+  expect(buttonBox!.y + buttonBox!.height).toBeLessThanOrEqual(summaryBox!.y + summaryBox!.height)
+  expect(summaryBox!.x + summaryBox!.width - (buttonBox!.x + buttonBox!.width)).toBeLessThan(24)
   await menuButton(page, 3).click()
   await expect(menuButton(page, 3)).toHaveAttribute('aria-expanded', 'true')
-  const menu = row.locator('.share-menu')
+  const menu = presentationRow(page, 3).locator('.share-menu')
   await expect(menu).toBeVisible()
   // The section did not open.
   expect(await isOpen()).toBe(false)
@@ -185,6 +198,17 @@ test('a teacher without editing access gets the downloads from the lesson row, n
   await expect(menu).toHaveCount(0)
   expect(await isOpen()).toBe(false)
 
+  // From the keyboard: Escape from a link inside puts focus back on the button.
+  await menuButton(page, 3).focus()
+  await page.keyboard.press('Enter')
+  await expect(menu).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(menu.getByRole('link', { name: 'Download — PDF' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+  await expect(menuButton(page, 3)).toBeFocused()
+  expect(await isOpen()).toBe(false)
+
   // The Share menu no longer lists presentations.
   await page.getByRole('button', { name: /^Share/ }).click()
   const share = page.locator('.export-bar .share-menu')
@@ -196,7 +220,7 @@ test('a teacher with editing access opens the editor from Edit presentation', as
   await loginAs(page, fx, 'editor')
   await page.goto(`${BASE}/lessons/${planId}`)
   await menuButton(page, 1).click()
-  const menu = lessonRow(page, 1).locator('.share-menu')
+  const menu = presentationRow(page, 1).locator('.share-menu')
   await expect(menu.getByRole('link')).toHaveText([
     'Edit presentation',
     'Download — PDF',
@@ -232,7 +256,7 @@ test('at phone width the button is a slides icon and nothing overflows sideways'
   await expect(button.locator('svg')).toBeVisible()
   await expect(button.locator('.presentation-menu__word')).toBeHidden()
   await button.click()
-  const menu = lessonRow(page, 1).locator('.share-menu')
+  const menu = presentationRow(page, 1).locator('.share-menu')
   const note = menu.getByText('This presentation was made for')
   await expect(note).toContainText(OLD_TITLE)
   for (const element of [button, note, ...(await menu.getByRole('link').all())]) {

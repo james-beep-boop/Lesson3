@@ -138,7 +138,7 @@ test('teacher aids fit at 320 px and follow the selected deck version', async ({
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto(`${BASE}/lessons/${fx.plan.id}`)
   await page.getByRole('button', { name: 'Lesson 1 presentation' }).click()
-  const menu = page.locator('details[data-lesson="1"] .share-menu')
+  const menu = page.locator('details[data-lesson="1"] + .presentation-menu .share-menu')
   for (const name of [
     'Download — PDF',
     'Download — PowerPoint',

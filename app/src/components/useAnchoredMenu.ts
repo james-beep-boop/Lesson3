@@ -5,7 +5,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 /**
  * The open/close and placement behaviour of the lesson page's `.share-wrap` / `.share-menu` panels:
  * the Share menu and each lesson's Presentation menu (issue 652). One copy, so the two menus cannot
- * drift apart. Put `wrapRef` on the `.share-wrap` and `panelRef` on the `.share-menu`.
+ * drift apart. Put `wrapRef` on the `.share-wrap`, `triggerRef` on its button and `panelRef` on the
+ * `.share-menu`.
  *
  * APG disclosure pattern (the app standard since D6): an aria-expanded button + a toggled panel in
  * plain tab order — not menu ARIA. Outside-click and Escape close it.
@@ -13,6 +14,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 export function useAnchoredMenu() {
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLSpanElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
 
   // ⚑ WHICH EDGE THE PANEL HANGS FROM. Share ▾ is the last button on the action row, which sits at
   // the right (interface refinement 2026-11-10), so the panel opens leftwards from the button's
@@ -51,14 +53,18 @@ export function useAnchoredMenu() {
     window.addEventListener('resize', place)
     return () => window.removeEventListener('resize', place)
   }, [open])
-  // Outside click / Escape close the panel (same behaviour as the user menu's disclosure).
+  // Outside click / Escape close the panel (same behaviour as the user menu's disclosure). Escape
+  // from inside the panel puts focus back on its button: the focused item is about to disappear, and
+  // focus would otherwise fall to the page, losing a keyboard user's place.
   useEffect(() => {
     if (!open) return
     const onDocClick = (e: MouseEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false)
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
+      if (e.key !== 'Escape') return
+      if (panelRef.current?.contains(document.activeElement)) triggerRef.current?.focus()
+      setOpen(false)
     }
     document.addEventListener('mousedown', onDocClick)
     document.addEventListener('keydown', onKey)
@@ -68,5 +74,5 @@ export function useAnchoredMenu() {
     }
   }, [open])
 
-  return { open, setOpen, wrapRef, panelRef }
+  return { open, setOpen, wrapRef, triggerRef, panelRef }
 }

@@ -18,8 +18,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
   Download — PowerPoint, and Download teacher aids (.zip) when there are aids. The grey line at the
   bottom names the presentation and its version. Choosing the button does not open or close the
   lesson. Presentations are no longer listed in the Share menu. If a lesson plan cannot be shown, its
-  presentations are still listed under the message, each with the same button. The home page count
-  leaves out a presentation for a lesson the plan no longer has.
+  presentations are still listed under the message, each with the same button. Pressing Escape in
+  this menu or the Share menu puts the keyboard back on the button that opened it.
 
 - **Rebuilding a presentation version gives the same file.** A PowerPoint or teacher aids download
   carries the presentation version's creation date, not the build time, so rebuilding the same

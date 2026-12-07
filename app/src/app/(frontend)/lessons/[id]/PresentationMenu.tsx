@@ -10,9 +10,12 @@
  * (only for people who can edit this subject-grade), the PDF and PowerPoint downloads, and the
  * teacher aids when this version has them. The footer names the presentation and its version.
  *
- * ⚑ IT SITS INSIDE THE LESSON'S `<summary>`, so a click on it would also open or close the section.
- * The wrapper cancels the click's default action, which is that toggle. Links are left alone: their
- * default action is the download or the editor, and the link handles the click before the summary.
+ * ⚑ IT IS NOT INSIDE THE LESSON'S `<summary>` (issue 652 review). A summary is a button to assistive
+ * technology, and browsers may hide the roles of what it contains, so a button and links inside it
+ * could be missed. The menu is the `<details>`'s next sibling, laid over the right end of the summary
+ * row by CSS (`.doc-disclosure-row`), and the summary holds a hidden copy of the button
+ * (`PresentationButtonSpace`) so the title wraps before it. Being outside the summary, a click on it
+ * cannot open or close the section.
  */
 import React from 'react'
 
@@ -56,6 +59,29 @@ function SlidesIcon() {
   )
 }
 
+/** The button's face: the slides icon at phone width, the word elsewhere (CSS picks one). */
+function ButtonFace() {
+  return (
+    <>
+      <SlidesIcon />
+      <span className="presentation-menu__word">Presentation ▾</span>
+    </>
+  )
+}
+
+/**
+ * An invisible copy of the Presentation ▾ button, inside the lesson's summary, where the real one
+ * is laid over it. It takes the same width at every screen and text size, so the title wraps before
+ * the button rather than running under it. Hidden from assistive technology.
+ */
+export function PresentationButtonSpace() {
+  return (
+    <span className="btn btn--quiet btn--compact presentation-menu__space" aria-hidden="true">
+      <ButtonFace />
+    </span>
+  )
+}
+
 export default function PresentationMenu({
   planVersionId,
   deck,
@@ -67,7 +93,7 @@ export default function PresentationMenu({
   /** The caller may edit this subject-grade (the page's `canEdit`). */
   canEdit?: boolean
 }) {
-  const { open, setOpen, wrapRef, panelRef } = useAnchoredMenu()
+  const { open, setOpen, wrapRef, triggerRef, panelRef } = useAnchoredMenu()
   const { id, lessonNumber, madeForTitle, hasAids, semver } = deck
   const officialId = relId(deck.officialVersion)
   const deckQuery = officialId == null ? '' : `&deckVersion=${officialId}`
@@ -75,23 +101,16 @@ export default function PresentationMenu({
   const name = `Lesson ${lessonNumber} presentation`
 
   return (
-    <span
-      className="share-wrap presentation-menu"
-      ref={wrapRef}
-      onClick={(e) => {
-        // Keep the section as it was (see the ⚑ above).
-        if (!(e.target as Element).closest('a')) e.preventDefault()
-      }}
-    >
+    <span className="share-wrap presentation-menu" ref={wrapRef}>
       <button
+        ref={triggerRef}
         type="button"
         className="btn btn--quiet btn--compact"
         aria-expanded={open}
         aria-label={name}
         onClick={() => setOpen((v) => !v)}
       >
-        <SlidesIcon />
-        <span className="presentation-menu__word">Presentation ▾</span>
+        <ButtonFace />
       </button>
       {open && (
         <div className="share-menu" ref={panelRef}>

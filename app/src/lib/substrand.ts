@@ -100,36 +100,23 @@ export interface LessonRow extends CurriculumRow {
 }
 
 /**
- * The catalogue's presentation count (issue 652), counted as the lesson page shows them: decks of
- * the same plan and sub-strand as its deck query, and only for lessons this version has. A deck kept
- * for a lesson that a later version dropped has no row on the lesson page, so it is not counted.
- * `decks` are the Official ones the caller can read; `planId` is already resolved (`relId`).
+ * The catalogue's presentation count (issue 652): the Official decks the lesson page's deck query
+ * finds for a plan, i.e. those with the same plan and sub-strand. `decks` are the Official ones the
+ * caller can read; `planId` is already resolved (`relId`).
  */
 export function presentationCounter(
-  decks: readonly {
-    planId: number | null
-    substrandId?: string | null
-    lessonNumber: number
-  }[],
-): (
-  planId: number,
-  substrandId: string | null | undefined,
-  lessonNumbers: readonly (number | null | undefined)[],
-) => number {
+  decks: readonly { planId: number | null; substrandId?: string | null }[],
+): (planId: number, substrandId: string | null | undefined) => number {
   const key = (planId: number, substrandId: string) => `${planId} ${substrandId}`
-  const lessonsByKey = new Map<string, Set<number>>()
-  for (const { planId, substrandId, lessonNumber } of decks) {
+  const counts = new Map<string, number>()
+  for (const { planId, substrandId } of decks) {
     const sub = substrandId?.trim()
     if (planId === null || !sub) continue
-    const lessons = lessonsByKey.get(key(planId, sub))
-    if (lessons) lessons.add(lessonNumber)
-    else lessonsByKey.set(key(planId, sub), new Set([lessonNumber]))
+    counts.set(key(planId, sub), (counts.get(key(planId, sub)) ?? 0) + 1)
   }
-  return (planId, substrandId, lessonNumbers) => {
+  return (planId, substrandId) => {
     const sub = substrandId?.trim()
-    const lessons = sub ? lessonsByKey.get(key(planId, sub)) : undefined
-    if (!lessons) return 0
-    return new Set(lessonNumbers.filter((n): n is number => n != null && lessons.has(n))).size
+    return sub ? (counts.get(key(planId, sub)) ?? 0) : 0
   }
 }
 

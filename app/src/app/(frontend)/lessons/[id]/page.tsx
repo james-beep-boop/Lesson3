@@ -16,7 +16,11 @@ import EditActions from './EditActions'
 import { hasUnsavedWork } from '@/lib/editRecovery/kernel'
 import { planSeries } from '@/lib/versionSeries'
 import ShareMenu from './ShareMenu'
-import PresentationMenu, { PresentationList, type SlideDeck } from './PresentationMenu'
+import PresentationMenu, {
+  PresentationButtonSpace,
+  PresentationList,
+  type SlideDeck,
+} from './PresentationMenu'
 import DocButtons from '@/components/DocButtons'
 import { PRIMARY_DELIVERABLE } from '@/generator/deliverables'
 import FavoriteToggle from '@/components/FavoriteToggle'
@@ -373,7 +377,7 @@ export default async function LessonView({
         <div className="doc-disclosures">
           {disclosures.map((d) => {
             const deck = d.lessonNumber != null ? deckByLesson.get(d.lessonNumber) : undefined
-            return (
+            const disclosure = (
               <details key={d.id} id={d.id} className="doc-disclosure" data-lesson={d.lessonNumber}>
                 <summary className="doc-disclosure__title">
                   {/* Only a lesson with a presentation gets the button; every other row is as before.
@@ -382,7 +386,7 @@ export default async function LessonView({
                   {deck ? (
                     <>
                       <span className="presentation-list__title">{d.title}</span>
-                      <PresentationMenu planVersionId={selectedId} deck={deck} canEdit={canEdit} />
+                      <PresentationButtonSpace />
                     </>
                   ) : (
                     d.title
@@ -390,6 +394,14 @@ export default async function LessonView({
                 </summary>
                 <div className="doc-preview" dangerouslySetInnerHTML={{ __html: d.html }} />
               </details>
+            )
+            if (!deck) return disclosure
+            // The menu sits beside the summary, not in it (see PresentationMenu.tsx).
+            return (
+              <div key={d.id} className="doc-disclosure-row">
+                {disclosure}
+                <PresentationMenu planVersionId={selectedId} deck={deck} canEdit={canEdit} />
+              </div>
             )
           })}
           <DisclosureLinks />
