@@ -202,6 +202,13 @@ afterAll(async () => {
 
 it('deck import: one prewarm per new Official presentation, none for the same upload, one for a new picture', async () => {
   const both = { 1: spec, 9: lessonNineSpec }
+  // Every picture changed so far. Each upload sends them all again: a picture left out would go
+  // back to the default one, which is itself a new picture for the lesson that names it.
+  const pictures: Record<string, Buffer> = {}
+  const uploadPicture = async (artId: string, colour: string) => {
+    pictures[artId] = await png(colour)
+    return uploadDecks(await deckUploadZip(both, pictures))
+  }
   let before = await lastJobId(payload)
   expect(await uploadDecks(await deckUploadZip(both))).toEqual(['imported', 'imported'])
   const official = await officialVersions(plan)
@@ -219,8 +226,7 @@ it('deck import: one prewarm per new Official presentation, none for the same up
   for (const [index, artId] of ninthOnly.slice(0, 2).entries()) {
     await runQueuedPrewarms()
     before = await lastJobId(payload)
-    const picture = await png(index ? '#1565c0' : '#2e7d32')
-    expect(await uploadDecks(await deckUploadZip(both, { [artId]: picture }))).toEqual([
+    expect(await uploadPicture(artId, index ? '#1565c0' : '#2e7d32')).toEqual([
       'already here',
       'already here',
     ])
@@ -229,7 +235,7 @@ it('deck import: one prewarm per new Official presentation, none for the same up
 
   // A version whose job is still waiting is not queued twice.
   before = await lastJobId(payload)
-  await uploadDecks(await deckUploadZip(both, { [ninthOnly[0]!]: await png('#c62828') }))
+  await uploadPicture(ninthOnly[0]!, '#c62828')
   expect(await deckPrewarmsSince(payload, before)).toEqual([])
 
   // Lesson 9's Official becomes a saved version that shows another picture in place of the first
@@ -274,8 +280,7 @@ it('deck import: one prewarm per new Official presentation, none for the same up
     ] as const) {
       await runQueuedPrewarms()
       before = await lastJobId(payload)
-      const statuses = await uploadDecks(await deckUploadZip(both, { [artId]: await png(colour) }))
-      expect(statuses).toEqual(['already here', 'already here'])
+      expect(await uploadPicture(artId, colour)).toEqual(['already here', 'already here'])
       expect(await deckPrewarmsSince(payload, before), artId).toEqual(expected)
     }
   } finally {
@@ -330,8 +335,20 @@ it('queues the new Official when an administrator moves the pointer outside the 
 }, 60_000)
 
 it('Upload ARES files: one prewarm per new Official presentation, none for the same files, one for a new picture', async () => {
+  // Lesson titles of this test's own: the plan in `beforeAll` and plans from other files share the
+  // fixture's, and a presentation whose titles match more than one plan waits for a choice.
+  const tag = `${MARK}ARES prewarm`
+  const titles = lessonNineSpec.unit_map_titles.map((title) => `${tag} ${title}`)
+  const ninth = {
+    ...lessonNineSpec,
+    unit_map_titles: titles,
+    lesson_title_short: `${tag} ${lessonNineSpec.lesson_title_short}`,
+  }
+  expect(titles).toContain(ninth.lesson_title_short)
+  expect(titles).toHaveLength(planFixture.LESSONS.length)
   const lessonPlan = {
     ...planFixture,
+    LESSONS: planFixture.LESSONS.map((lesson, index) => ({ ...lesson, title: titles[index]! })),
     META: {
       ...planFixture.META,
       subject: fx.subject.name,
@@ -345,7 +362,7 @@ it('Upload ARES files: one prewarm per new Official presentation, none for the s
   const release = async (pictures: string[]) => {
     const zip = new JSZip()
       .file('plan.json', JSON.stringify(lessonPlan))
-      .file('L9.spec.json', JSON.stringify(lessonNineSpec))
+      .file('L9.spec.json', JSON.stringify(ninth))
     for (const artId of pictures) zip.file(`pictures/${artId}.png`, await png('#777777'))
     return [new File([await zip.generateAsync({ type: 'arraybuffer' })], 'release.zip')]
   }
