@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Rebuilding a presentation version gives the same file.** A PowerPoint or teacher aids download carries the presentation version's creation date, not the build time, so rebuilding the same version gives identical bytes; cached decks are rebuilt once.
+
 - **Administrators meet the tour first.** A Site administrator or subject-grade administrator who has
   not yet seen the tour on this browser gets the teacher tour before the administrator's welcome
   checklist. The checklist follows as soon as the tour closes, in the same visit, and the two are never
