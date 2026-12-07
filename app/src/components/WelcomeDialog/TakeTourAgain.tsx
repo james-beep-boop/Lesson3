@@ -14,10 +14,13 @@ export default function TakeTourAgain({
   name,
   forumEnabled,
   editingGrants,
+  canEdit,
 }: {
   name: string
   forumEnabled: boolean
   editingGrants: EditingTourGrant[]
+  /** Already able to edit somewhere (an administrator, or a Teacher with editing access). */
+  canEdit: boolean
 }) {
   const [open, setOpen] = useState(false)
   const editing = editingGrants.length > 0
@@ -29,7 +32,7 @@ export default function TakeTourAgain({
       {open && (
         <Tour
           steps={[
-            ...teacherSteps({ name, forumEnabled }),
+            ...teacherSteps({ name, forumEnabled, canEdit }),
             ...(editing ? editingSteps(editingGrants) : []),
           ]}
           finishLabel={editing ? EDITING_FINISH : TEACHER_FINISH}

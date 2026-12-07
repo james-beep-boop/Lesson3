@@ -18,9 +18,11 @@
  * popping up relentlessly (operator, 2026-10-20). Once means once.
  *
  * The Site administrator welcome is an introduction: seven plain steps and an immediate "Go to Manage".
- * Its Manage checklist keeps finished rows in place, and stays at 7 of 7 until someone hides it. The
- * 7-of-7 state needs a real backup record on the server, which these browser tests cannot create, so
- * that view is covered by `tests/unit/gettingStartedPanel.spec.tsx` instead.
+ * Since issue 642 an administrator meets the teacher tour first, and the checklist appears once it
+ * closes (the two are never on screen together). Its Manage checklist keeps finished rows in place, and
+ * stays at 7 of 7 until someone hides it. The 7-of-7 state needs a real backup record on the server,
+ * which these browser tests cannot create, so that view is covered by
+ * `tests/unit/gettingStartedPanel.spec.tsx` instead.
  */
 import { randomUUID } from 'node:crypto'
 import { test, expect, type Page } from '@playwright/test'
@@ -208,6 +210,9 @@ test('a Site administrator reads a short welcome and works through setup on a ph
     })
     await page.setViewportSize({ width: 390, height: 740 })
     await loginAs(page, fx, 'siteAdmin', { showWelcome: true })
+    // The teacher tour comes first; the checklist waits until it is closed.
+    await expect(welcome(page)).toHaveAccessibleName(/· Step 1 of \d+$/)
+    await welcome(page).getByRole('button', { name: 'Skip tour' }).click()
     const dialog = welcome(page)
     const go = dialog.getByRole('button', { name: 'Go to Manage' })
 
@@ -290,6 +295,8 @@ test('a Site administrator reads a short welcome and works through setup on a ph
 
     const anotherPage = await second.newPage()
     await loginAs(anotherPage, fx, 'siteAdmin', { showWelcome: true })
+    // A new browser shows the tour first; once it is closed, the setup checklist stays away.
+    await anotherPage.getByRole('button', { name: 'Skip tour' }).click()
     await expect(welcome(anotherPage)).toHaveCount(0)
     await anotherPage.goto(`${BASE}/admin`)
     const otherPanel = anotherPage.getByRole('region', { name: /Getting started:/ })
@@ -363,4 +370,36 @@ test('a subject-grade administrator reads each new grant once', async ({ page })
   await expect(dialog).toHaveCount(0)
   await page.request.post(`${BASE}/api/users/logout`)
   await giveGrant()
+})
+
+test('an administrator meets the tour first, then the checklist once it closes', async ({
+  page,
+}) => {
+  // A grant made now is unread, so the checklist is due as soon as the tour has closed.
+  const account = fx.users.subjectAdmin
+  await fx.payload.update({
+    collection: 'users',
+    id: account.id,
+    user: fx.users.siteAdmin,
+    data: { assignments: [] },
+  })
+  await fx.payload.update({
+    collection: 'users',
+    id: account.id,
+    user: fx.users.siteAdmin,
+    data: { assignments: [{ subjectGrade: fx.subjectGrade.id, role: 'subjectAdmin' }] },
+  })
+
+  await loginAs(page, fx, 'subjectAdmin', { showWelcome: true })
+  const tour = welcome(page)
+  await expect(tour).toHaveAccessibleName(/· Step 1 of \d+$/)
+  const checklist = page.getByRole('dialog', {
+    name: `You now look after ${fx.subject.name}, Grade 12`,
+  })
+  await expect(checklist).toHaveCount(0)
+
+  await tour.getByRole('button', { name: 'Skip tour' }).click()
+  await expect(tour).toHaveCount(0)
+  await expect(checklist).toBeVisible()
+  await expect(checklist.getByRole('button', { name: 'Go to Roles & Access' })).toBeDisabled()
 })

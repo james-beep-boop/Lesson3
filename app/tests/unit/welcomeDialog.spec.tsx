@@ -11,6 +11,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import WelcomeDialog from '@/components/WelcomeDialog'
+import type { AdminWelcome } from '@/lib/gettingStarted'
 import { welcomeDismissedKey } from '@/lib/welcomeDismissal'
 
 const user = { id: 7, name: 'Amina Odhiambo' }
@@ -51,10 +52,19 @@ const STEPS = [
 
 const dialog = () => screen.queryByRole('dialog')
 const heading = () => screen.getByRole('heading', { level: 3 })
+const line = () => screen.getByRole('heading', { level: 2 }).textContent
 const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }))
 
-function renderTour(forumEnabled = true) {
-  return render(<WelcomeDialog user={user} forumEnabled={forumEnabled} editingGrants={[]} />)
+function renderTour(forumEnabled = true, canEdit = false) {
+  return render(
+    <WelcomeDialog
+      user={user}
+      forumEnabled={forumEnabled}
+      editingGrants={[]}
+      canEdit={canEdit}
+      checklist={null}
+    />,
+  )
 }
 
 /**
@@ -283,5 +293,76 @@ describe('teacher welcome tour', () => {
     first.unmount()
     renderTour()
     expect(dialog()).toBeNull()
+  })
+})
+
+const ADAPT = 'Want to adapt a lesson?'
+const site: AdminWelcome = { kind: 'site', facts: {} }
+const checklistDialog = () => screen.queryByRole('dialog', { name: 'Welcome, Amina Odhiambo!' })
+
+function renderAdmin(checklist: AdminWelcome | null = site) {
+  return render(
+    <WelcomeDialog user={user} forumEnabled editingGrants={[]} canEdit checklist={checklist} />,
+  )
+}
+
+describe('step 7 of the teacher tour', () => {
+  it('is kept for a Teacher without editing access', () => {
+    renderTour(true, false)
+    expect(walk().at(-1)!.heading).toBe(ADAPT)
+  })
+
+  it('is left out for someone who can already edit, so the tour ends on Messages', () => {
+    renderTour(true, true)
+    const seen = walk()
+    expect(seen.map(({ heading }) => heading)).toEqual(
+      STEPS.map(([title]) => title).filter((title) => title !== ADAPT),
+    )
+    expect(seen.at(-1)!.line).toBe('Welcome, Amina Odhiambo! · Step 6 of 6')
+    expect(screen.getByRole('button', { name: 'Start browsing' })).toBeTruthy()
+  })
+
+  it('counts five steps when it is left out and discussions are off', () => {
+    renderTour(false, true)
+    expect(walk().at(-1)!.line).toBe('Welcome, Amina Odhiambo! · Step 5 of 5')
+  })
+})
+
+describe('administrators', () => {
+  it('shows the teacher tour first, then the checklist once the tour closes, in the same visit', () => {
+    renderAdmin()
+    expect(line()).toBe('Welcome, Amina Odhiambo! · Step 1 of 6')
+    expect(checklistDialog()).toBeNull()
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }))
+    expect(checklistDialog()).not.toBeNull()
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Go to Manage' })).toBeTruthy()
+    expect(localStorage.getItem(welcomeDismissedKey(user.id))).toBe('1')
+  })
+
+  it('walks to the end of the tour before the checklist, which follows Start browsing', () => {
+    renderAdmin()
+    const seen = walk()
+    expect(seen.map(({ heading }) => heading)).not.toContain(ADAPT)
+    expect(checklistDialog()).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Start browsing' }))
+    expect(checklistDialog()).not.toBeNull()
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+  })
+
+  it('shows the checklist straight away once the tour has been seen', () => {
+    localStorage.setItem(welcomeDismissedKey(user.id), '1')
+    renderAdmin()
+    expect(screen.queryByRole('dialog', { name: /· Step / })).toBeNull()
+    expect(checklistDialog()).not.toBeNull()
+    expect(screen.getByRole('button', { name: 'Go to Manage' })).toBeTruthy()
+  })
+
+  it('shows neither dialog when the tour has been seen and no checklist is due', () => {
+    localStorage.setItem(welcomeDismissedKey(user.id), '1')
+    renderAdmin(null)
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

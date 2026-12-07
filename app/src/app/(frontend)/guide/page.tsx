@@ -9,7 +9,11 @@ import RolesChart from '@/components/Guide/RolesChart'
 import { computeGuideAvailablePanels } from '@/components/Guide/availability'
 import { resolveGuidePanelState, type GuidePanelId } from '@/components/Guide/panelState'
 import TakeTourAgain from '@/components/WelcomeDialog/TakeTourAgain'
-import { loadEditingTourGrantsOrNone, replayTourScopeIds } from '@/lib/editingTour'
+import {
+  canEditSomewhere,
+  loadEditingTourGrantsOrNone,
+  replayTourScopeIds,
+} from '@/lib/editingTour'
 import { requireUser } from '@/lib/session'
 import { systemFlagsForRender } from '@/lib/systemFlags'
 
@@ -48,6 +52,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
             name={user.name}
             forumEnabled={flags.forumEnabled}
             editingGrants={tourGrants}
+            canEdit={canEditSomewhere(user)}
           />
         </p>
         <p>
