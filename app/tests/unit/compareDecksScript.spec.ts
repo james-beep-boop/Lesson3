@@ -16,6 +16,8 @@ let dir: string
 
 async function deck(slide7: string, created = '2026-01-05T08:00:00Z') {
   const zip = new JSZip()
+  zip.file('[Content_Types].xml', '<Types/>')
+  zip.file('ppt/presentation.xml', '<p:presentation/>')
   zip.file(
     'docProps/core.xml',
     `<cp:coreProperties><dcterms:created xsi:type="dcterms:W3CDTF">${created}</dcterms:created></cp:coreProperties>`,
@@ -51,6 +53,11 @@ beforeAll(async () => {
   write('same/L1.pptx', original)
   write('restamped/L1.pptx', await deck('<p>Cells</p>', '2026-09-01T10:00:00Z'))
   write('broken.pptx', 'not a zip')
+  const readme = new JSZip().file('readme.txt', 'hello')
+  write('readme.pptx', await readme.generateAsync({ type: 'nodebuffer' }))
+  // A folder named like a deck is not one.
+  write('same/archive.pptx/inside.txt', 'x')
+  write('restamped/archive.pptx/inside.txt', 'x')
 })
 
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
@@ -76,6 +83,11 @@ it('exits 2 for a missing file or one that is not a presentation', () => {
   expect(broken.status).toBe(2)
   expect(broken.out).toContain('deck B is not a PPTX (ZIP) file')
 
+  const readme = path.join(dir, 'readme.pptx')
+  const notPowerPoint = run(readme, readme)
+  expect(notPowerPoint.status).toBe(2)
+  expect(notPowerPoint.out).toContain('deck A is not a PowerPoint file')
+
   expect(run(path.join(dir, 'a/L1.pptx')).status).toBe(2)
 }, 60_000)
 
@@ -92,7 +104,7 @@ it('compares two folders by file name and summarises the result', () => {
   expect(status).toBe(1)
 }, 60_000)
 
-it('exits 0 when every deck in both folders matches', () => {
+it('exits 0 when every deck in both folders matches, skipping folders named like decks', () => {
   const { status, out } = run(path.join(dir, 'same'), path.join(dir, 'restamped'))
   expect(out.trim().split('\n')).toEqual(['L1.pptx: same', '1 same, 0 different'])
   expect(status).toBe(0)

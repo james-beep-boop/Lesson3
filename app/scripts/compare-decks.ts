@@ -31,7 +31,11 @@ async function compareFiles(a: string, b: string): Promise<DeckDifference[]> {
 }
 
 async function compareFolders(a: string, b: string): Promise<number> {
-  const decks = (dir: string) => readdirSync(dir).filter((name) => /\.pptx$/i.test(name))
+  // Only files: a subfolder named like a deck (archive.pptx) is not one. statSync follows links.
+  const decks = (dir: string) =>
+    readdirSync(dir).filter(
+      (name) => /\.pptx$/i.test(name) && statSync(path.join(dir, name)).isFile(),
+    )
   const inA = new Set(decks(a))
   const inB = new Set(decks(b))
   const names = [...new Set([...inA, ...inB])].sort((x, y) =>

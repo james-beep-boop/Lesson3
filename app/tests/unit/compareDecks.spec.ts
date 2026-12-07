@@ -135,3 +135,95 @@ it('refuses a file that is not a presentation', async () => {
     'deck B is not a PPTX (ZIP) file',
   )
 })
+
+async function withParts(deck: Buffer, parts: Record<string, string | Buffer>) {
+  const zip = await JSZip.loadAsync(deck)
+  for (const [name, content] of Object.entries(parts)) zip.file(name, content)
+  return zip.generateAsync({ type: 'nodebuffer' })
+}
+
+it('refuses a ZIP that is not a PowerPoint package', async () => {
+  const readme = await new JSZip().file('readme.txt', 'hello').generateAsync({ type: 'nodebuffer' })
+  await expect(compareDecks(readme, readme)).rejects.toThrow(
+    'deck A is not a PowerPoint file: no [Content_Types].xml or ppt/presentation.xml',
+  )
+  const wordFile = await new JSZip()
+    .file('[Content_Types].xml', '<Types/>')
+    .file('word/document.xml', '<w:document/>')
+    .generateAsync({ type: 'nodebuffer' })
+  await expect(compareDecks(base, wordFile)).rejects.toThrow(
+    'deck B is not a PowerPoint file: no ppt/presentation.xml',
+  )
+})
+
+it('refuses an archive whose checksum does not match its contents', async () => {
+  const damaged = Buffer.from(base)
+  // Damage the first entry's CRC in its central-directory record and its local header; data intact.
+  const centralDirectory = damaged.readUInt32LE(damaged.lastIndexOf('PK\x05\x06') + 16)
+  const localHeader = damaged.readUInt32LE(centralDirectory + 42)
+  damaged.writeUInt32LE(damaged.readUInt32LE(centralDirectory + 16) ^ 1, centralDirectory + 16)
+  damaged.writeUInt32LE(damaged.readUInt32LE(localHeader + 14) ^ 1, localHeader + 14)
+  await expect(compareDecks(base, damaged)).rejects.toThrow('deck B is not a PPTX (ZIP) file')
+})
+
+it('ignores the stamp only in the created and modified elements themselves', async () => {
+  const core = await part(base, 'docProps/core.xml')
+  const withCore = (edit: (xml: string) => string) =>
+    withParts(base, { 'docProps/core.xml': edit(core) })
+  const insert = (extra: string) =>
+    withCore((xml) => xml.replace('</dc:title>', `</dc:title>${extra}`))
+  const looksLikeStamp = (value: string) =>
+    `<dcterms:created xsi:type="dcterms:W3CDTF">${value}</dcterms:created>`
+  const coreDiffers = [{ part: 'docProps/core.xml', kind: 'content' }]
+
+  // Stamp-shaped text inside a comment, CDATA section or processing instruction is still compared.
+  for (const wrap of [
+    (stamp: string) => `<!-- ${stamp} -->`,
+    (stamp: string) => `<dc:subject><![CDATA[${stamp}]]></dc:subject>`,
+    (stamp: string) => `<?note ${stamp}?>`,
+  ]) {
+    const draft = await insert(wrap(looksLikeStamp('draft')))
+    const approved = await insert(wrap(looksLikeStamp('approved')))
+    expect((await compareDecks(draft, approved)).differences).toEqual(coreDiffers)
+  }
+
+  // An attribute holding `>` neither hides the attribute nor stops the stamp being ignored.
+  const stamped = (type: string, value: string) =>
+    withCore((xml) =>
+      xml.replace(/<dcterms:created[^>]*>[^<]*</, `<dcterms:created xsi:type="${type}">${value}<`),
+    )
+  expect(
+    (await compareDecks(await stamped('a>b', '2026-01-01'), await stamped('a>b', '2027-02-02')))
+      .same,
+  ).toBe(true)
+  expect(
+    (await compareDecks(await stamped('a>b', '2026-01-01'), await stamped('a>c', '2026-01-01')))
+      .differences,
+  ).toEqual(coreDiffers)
+})
+
+it('ignores the stamp in a UTF-16 core.xml, whatever its byte order', async () => {
+  const core = await part(base, 'docProps/core.xml')
+  const restamped = (xml: string) =>
+    xml.replace(/(<dcterms:(created|modified)[^>]*>)[^<]*/g, '$12027-02-02T00:00:00Z')
+  const retitled = (xml: string) => xml.replace(/<dc:title>[^<]*</, '<dc:title>Another<')
+  const encodings = {
+    'UTF-16LE with a byte-order mark': (xml: string) => Buffer.from(`﻿${xml}`, 'utf16le'),
+    'UTF-16BE with a byte-order mark': (xml: string) => Buffer.from(`﻿${xml}`, 'utf16le').swap16(),
+    'UTF-16LE without one': (xml: string) => Buffer.from(xml, 'utf16le'),
+  }
+  for (const [name, encode] of Object.entries(encodings)) {
+    const deck = (xml: string) => withParts(base, { 'docProps/core.xml': encode(xml) })
+    const original = await deck(core)
+    expect((await compareDecks(original, await deck(restamped(core)))).same, name).toBe(true)
+    expect((await compareDecks(original, await deck(retitled(core)))).differences, name).toEqual([
+      { part: 'docProps/core.xml', kind: 'content' },
+    ])
+  }
+
+  // A part that does not survive decoding unchanged is refused, not compared without its last byte.
+  const odd = Buffer.concat([Buffer.from(`﻿${core}`, 'utf16le'), Buffer.from([0x41])])
+  await expect(
+    compareDecks(base, await withParts(base, { 'docProps/core.xml': odd })),
+  ).rejects.toThrow('could not be read exactly')
+})
