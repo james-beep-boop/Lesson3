@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Developer tool: compare two presentations by content.** `npx tsx scripts/compare-decks.ts <a> <b>`
+  (two `.pptx` files or two folders) uses `compareDecks` to compare every part's uncompressed contents,
+  ignoring only the build time in `docProps/core.xml` and the ZIP entry dates, so a Lesson3 deck can be
+  checked against the ARES deck built from the same inputs. No change to the app.
 - **Administrators meet the tour first.** A Site administrator or subject-grade administrator who has
   not yet seen the tour on this browser gets the teacher tour before the administrator's welcome
   checklist. The checklist follows as soon as the tour closes, in the same visit, and the two are never
