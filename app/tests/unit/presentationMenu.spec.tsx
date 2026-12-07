@@ -1,0 +1,377 @@
+// @vitest-environment jsdom
+/**
+ * Presentations on the lesson plan page and in the catalogue (issue 652): each lesson row's
+ * Presentation ▾ menu, the Share menu without presentation rows, and the catalogue's
+ * "· N presentations". The browser half (layout, phone width, the real summary toggle) is
+ * tests/e2e/presentationMenu.e2e.spec.ts.
+ */
+import React from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+
+vi.mock('next/link', () => ({
+  default: ({ href, children }: { href: string; children: React.ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
+}))
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
+}))
+
+import PresentationMenu, {
+  PresentationButtonSpace,
+  PresentationList,
+  type SlideDeck,
+} from '@/app/(frontend)/lessons/[id]/PresentationMenu'
+import ShareMenu from '@/app/(frontend)/lessons/[id]/ShareMenu'
+import LibraryBrowser from '@/app/(frontend)/LibraryBrowser'
+import { presentationCounter, type LessonRow } from '@/lib/substrand'
+
+afterEach(() => {
+  cleanup()
+  window.history.replaceState(null, '', '/')
+})
+
+const deck: SlideDeck = { id: 101, lessonNumber: 2, officialVersion: 202, semver: '1.0.2' }
+
+/** A lesson row with its menu beside the summary, as the lesson page renders it. */
+function renderRow(props: { deck?: SlideDeck; canEdit?: boolean } = {}) {
+  render(
+    <div className="doc-disclosure-row">
+      <PresentationMenu planVersionId={7} deck={props.deck ?? deck} canEdit={props.canEdit} />
+      <details className="doc-disclosure">
+        <summary className="doc-disclosure__title">
+          <span className="presentation-list__title">Lesson 2: Tissues</span>
+          <PresentationButtonSpace />
+        </summary>
+        <div>
+          Lesson body <a href="https://ares.example/resource">A resource link</a>
+        </div>
+      </details>
+    </div>,
+  )
+  return document.querySelector('details') as HTMLDetailsElement
+}
+
+const openMenu = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Lesson 2 presentation' }))
+  return document.querySelector('.share-menu') as HTMLElement
+}
+const items = (panel: HTMLElement) =>
+  within(panel)
+    .getAllByRole('link')
+    .map((link) => [link.textContent, link.getAttribute('href')])
+
+describe('Presentation menu on a lesson row', () => {
+  it('gives a teacher without editing access the downloads and no Edit presentation', () => {
+    renderRow()
+    const panel = openMenu()
+    const download = '/api/decks/101/download?planVersion=7&deckVersion=202'
+    expect(items(panel)).toEqual([
+      ['Download — PDF', `${download}&as=pdf`],
+      ['Download — PowerPoint', `${download}&as=pptx`],
+    ])
+    expect(panel.textContent).toContain(
+      'Everything here acts on the Lesson 2 presentation (1.0.2).',
+    )
+    expect(panel.textContent).not.toContain('This presentation was made for')
+  })
+
+  it('puts Edit presentation first for someone who can edit, and adds aids only when they exist', () => {
+    renderRow({ deck: { ...deck, hasAids: true }, canEdit: true })
+    const panel = openMenu()
+    expect(items(panel).map(([text]) => text)).toEqual([
+      'Edit presentation',
+      'Download — PDF',
+      'Download — PowerPoint',
+      'Download teacher aids (.zip)',
+    ])
+    expect(
+      within(panel).getByRole('link', { name: 'Edit presentation' }).getAttribute('href'),
+    ).toBe('/admin/collections/deck-versions/202?edit=1&planVersion=7')
+    expect(
+      within(panel)
+        .getByRole('link', { name: 'Download teacher aids (.zip)' })
+        .getAttribute('href'),
+    ).toBe('/api/decks/101/download?planVersion=7&deckVersion=202&as=aids')
+  })
+
+  it('shows the older-lesson-title note inside the menu', () => {
+    renderRow({ deck: { ...deck, madeForTitle: 'Tissue' } })
+    expect(openMenu().textContent).toContain(
+      'This presentation was made for “Tissue”. The lesson plan has changed since.',
+    )
+  })
+
+  it('opens and closes without opening or closing the lesson section', () => {
+    const details = renderRow()
+    const button = screen.getByRole('button', { name: 'Lesson 2 presentation' })
+    // Control: the summary itself still toggles the section.
+    fireEvent.click(details.querySelector('summary')!)
+    expect(details.open).toBe(true)
+    fireEvent.click(details.querySelector('summary')!)
+    expect(details.open).toBe(false)
+
+    fireEvent.click(button)
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+    expect(details.open).toBe(false)
+    // A click on the menu's own text (the footer) does not toggle it either.
+    fireEvent.click(document.querySelector('.share-menu__note')!)
+    expect(details.open).toBe(false)
+    fireEvent.click(button)
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    expect(details.open).toBe(false)
+  })
+
+  it('keeps the button and links out of the summary, which holds only a hidden copy of the button', () => {
+    const details = renderRow()
+    const summary = details.querySelector('summary')!
+    expect(summary.querySelector('button, a')).toBeNull()
+    const space = summary.querySelector('.presentation-menu__space')!
+    expect(space.getAttribute('aria-hidden')).toBe('true')
+    expect(within(summary).queryByRole('button')).toBeNull()
+    expect(details.previousElementSibling?.classList.contains('presentation-menu')).toBe(true)
+  })
+
+  it('closes when focus moves outside it, from the button or from any item inside', () => {
+    const details = renderRow({ deck: { ...deck, hasAids: true }, canEdit: true })
+    details.open = true
+    const button = screen.getByRole('button', { name: 'Lesson 2 presentation' })
+    const summary = details.querySelector('summary')!
+    summary.tabIndex = 0 // jsdom does not make a summary focusable
+    const resource = screen.getByRole('link', { name: 'A resource link' })
+    const names = [
+      'Edit presentation',
+      'Download — PDF',
+      'Download — PowerPoint',
+      'Download teacher aids (.zip)',
+    ]
+    for (const [from, to] of [
+      ...names.map((name) => [name, summary] as const),
+      ...names.map((name) => [name, resource] as const),
+      [null, summary] as const,
+    ]) {
+      const panel = openMenu()
+      const start = from ? within(panel).getByRole('link', { name: from }) : button
+      start.focus()
+      expect(document.querySelector('.share-menu')).not.toBeNull()
+      act(() => to.focus())
+      expect(document.querySelector('.share-menu')).toBeNull()
+      expect(button.getAttribute('aria-expanded')).toBe('false')
+    }
+  })
+
+  it('stays open while focus moves between its button and its items', () => {
+    renderRow({ canEdit: true })
+    const button = screen.getByRole('button', { name: 'Lesson 2 presentation' })
+    const panel = openMenu()
+    for (const name of ['Edit presentation', 'Download — PDF', 'Download — PowerPoint']) {
+      within(panel).getByRole('link', { name }).focus()
+      expect(document.querySelector('.share-menu')).toBe(panel)
+    }
+    button.focus()
+    expect(document.querySelector('.share-menu')).toBe(panel)
+  })
+
+  it('closes on Escape', () => {
+    renderRow()
+    openMenu()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(document.querySelector('.share-menu')).toBeNull()
+  })
+
+  it('puts focus back on its button when Escape closes it from any item inside', () => {
+    renderRow({ deck: { ...deck, hasAids: true }, canEdit: true })
+    const button = screen.getByRole('button', { name: 'Lesson 2 presentation' })
+    for (const name of [
+      'Edit presentation',
+      'Download — PDF',
+      'Download — PowerPoint',
+      'Download teacher aids (.zip)',
+    ]) {
+      const panel = openMenu()
+      within(panel).getByRole('link', { name }).focus()
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+      expect(document.querySelector('.share-menu')).toBeNull()
+      expect(document.activeElement).toBe(button)
+    }
+  })
+
+  it('leaves focus alone when Escape closes it while focus is elsewhere', () => {
+    render(
+      <>
+        <input aria-label="Search" />
+        <PresentationMenu planVersionId={7} deck={deck} />
+      </>,
+    )
+    openMenu()
+    const search = screen.getByRole('textbox', { name: 'Search' })
+    search.focus()
+    fireEvent.keyDown(search, { key: 'Escape' })
+    expect(document.querySelector('.share-menu')).toBeNull()
+    expect(document.activeElement).toBe(search)
+  })
+})
+
+describe('Presentation list when the lesson preview could not be made', () => {
+  it('gives each presentation its own row with the same menu', () => {
+    render(
+      <PresentationList
+        planVersionId={7}
+        decks={[deck, { id: 103, lessonNumber: 4, officialVersion: 204, semver: '2.0.0' }]}
+      />,
+    )
+    const rows = [...document.querySelectorAll('.presentation-list > li')]
+    expect(rows.map((row) => row.querySelector('.presentation-list__title')?.textContent)).toEqual([
+      'Lesson 2',
+      'Lesson 4',
+    ])
+    fireEvent.click(screen.getByRole('button', { name: 'Lesson 4 presentation' }))
+    const panel = document.querySelector('.share-menu') as HTMLElement
+    expect(items(panel)).toEqual([
+      ['Download — PDF', '/api/decks/103/download?planVersion=7&deckVersion=204&as=pdf'],
+      ['Download — PowerPoint', '/api/decks/103/download?planVersion=7&deckVersion=204&as=pptx'],
+    ])
+  })
+
+  it('renders nothing when there are no presentations', () => {
+    render(<PresentationList planVersionId={7} decks={[]} />)
+    expect(document.querySelector('.presentation-list')).toBeNull()
+  })
+})
+
+describe('Share menu', () => {
+  it('lists the supporting documents and no presentation rows', () => {
+    render(
+      <ShareMenu
+        planId={1}
+        versionId={7}
+        deliverables={['lessonSequence', 'finalExplanation', 'summaryTable']}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Share ▾' }))
+    const panel = document.querySelector('.share-menu') as HTMLElement
+    expect(panel.textContent).toContain('Download one document')
+    expect(panel.textContent).not.toMatch(/presentation/i)
+  })
+
+  it('closes when focus moves outside it, from Share ▾ or from any item inside', () => {
+    render(
+      <>
+        <ShareMenu
+          planId={1}
+          versionId={7}
+          deliverables={['lessonSequence', 'finalExplanation', 'summaryTable']}
+        />
+        <button type="button">Next control</button>
+      </>,
+    )
+    const share = screen.getByRole('button', { name: 'Share ▾' })
+    const next = screen.getByRole('button', { name: 'Next control' })
+    fireEvent.click(share)
+    const count = (document.querySelector('.share-menu') as HTMLElement).querySelectorAll(
+      'a, button',
+    ).length
+    for (let i = -1; i < count; i++) {
+      if (!document.querySelector('.share-menu')) fireEvent.click(share)
+      const panel = document.querySelector('.share-menu') as HTMLElement
+      const start = i < 0 ? share : panel.querySelectorAll<HTMLElement>('a, button')[i]
+      start.focus()
+      expect(document.querySelector('.share-menu')).toBe(panel)
+      act(() => next.focus())
+      expect(document.querySelector('.share-menu')).toBeNull()
+    }
+  })
+
+  it('puts focus back on Share ▾ when Escape closes it from an item inside', () => {
+    render(
+      <ShareMenu
+        planId={1}
+        versionId={7}
+        deliverables={['lessonSequence', 'finalExplanation', 'summaryTable']}
+      />,
+    )
+    const share = screen.getByRole('button', { name: 'Share ▾' })
+    const items = () => [
+      ...(document.querySelector('.share-menu') as HTMLElement).querySelectorAll<HTMLElement>(
+        'a, button',
+      ),
+    ]
+    fireEvent.click(share)
+    const count = items().length
+    expect(count).toBeGreaterThan(1)
+    for (let i = 0; i < count; i++) {
+      if (!document.querySelector('.share-menu')) fireEvent.click(share)
+      const item = items()[i]
+      item.focus()
+      expect(document.activeElement).toBe(item)
+      fireEvent.keyDown(item, { key: 'Escape' })
+      expect(document.querySelector('.share-menu')).toBeNull()
+      expect(document.activeElement).toBe(share)
+    }
+  })
+})
+
+describe('catalogue row count', () => {
+  const row = (id: number, lessonCount: number, presentationCount?: number): LessonRow => ({
+    id,
+    subjectName: 'Biology',
+    grade: 10,
+    substrandId: `1.${id}`,
+    substrandName: `Plan ${id}`,
+    strandName: 'Science',
+    lessonCount,
+    presentationCount,
+  })
+
+  it('adds the Official presentation count, singular or plural, and nothing when there are none', () => {
+    render(
+      <LibraryBrowser
+        rows={[row(1, 9, 9), row(2, 3, 1), row(3, 1, 0), row(4, 4)]}
+        pinnedRows={[]}
+        favPairs={[]}
+        initial={{ q: '', subject: '', grade: '' }}
+      />,
+    )
+    const counts = [...document.querySelectorAll('.substrand-count')].map((el) => el.textContent)
+    expect(counts).toEqual([
+      '9 lessons · 9 presentations',
+      '3 lessons · 1 presentation',
+      '1 lesson',
+      '4 lessons',
+    ])
+  })
+})
+
+describe('catalogue presentation count', () => {
+  const count = presentationCounter([
+    { planId: 1, substrandId: '1.1' },
+    { planId: 1, substrandId: '1.1' },
+    // A lesson the plan's latest version no longer has still matches the lesson page's query.
+    { planId: 1, substrandId: ' 1.1 ' },
+    // The same plan under an older sub-strand ID.
+    { planId: 1, substrandId: '1.9' },
+    // Another plan.
+    { planId: 2, substrandId: '1.1' },
+    // No sub-strand, or no plan: the lesson page never finds these.
+    { planId: 3, substrandId: '  ' },
+    { planId: 3, substrandId: null },
+    { planId: null, substrandId: '1.1' },
+  ])
+
+  it('counts every Official presentation with the plan and sub-strand of the row', () => {
+    expect(count(1, '1.1')).toBe(3)
+    expect(count(1, ' 1.1 ')).toBe(3)
+    expect(count(1, '1.9')).toBe(1)
+    expect(count(2, '1.1')).toBe(1)
+    expect(count(1, '1.2')).toBe(0)
+    expect(count(4, '1.1')).toBe(0)
+  })
+
+  it('counts nothing for a version with no sub-strand ID', () => {
+    expect(count(3, '')).toBe(0)
+    expect(count(3, '  ')).toBe(0)
+    expect(count(3, null)).toBe(0)
+    expect(count(3, undefined)).toBe(0)
+  })
+})

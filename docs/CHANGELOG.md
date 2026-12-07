@@ -10,6 +10,17 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Presentations are easy to find.** On the home page a lesson plan's row now says how many
+  presentations it has, for example "9 lessons · 9 presentations" (nothing extra when it has none).
+  On the lesson plan page, each lesson with a presentation has a **Presentation ▾** button at the
+  right of its row; on a phone it shows a small picture of a screen. It opens a menu like Share's:
+  Edit presentation (only for people who can edit that subject and grade), Download — PDF,
+  Download — PowerPoint, and Download teacher aids (.zip) when there are aids. The grey line at the
+  bottom names the presentation and its version. Choosing the button does not open or close the
+  lesson. Presentations are no longer listed in the Share menu. If a lesson plan cannot be shown, its
+  presentations are still listed under the message, each with the same button. Pressing Escape in
+  this menu or the Share menu puts the keyboard back on the button that opened it.
+
 - **Developer tool: compare two presentations by content.** `npx tsx scripts/compare-decks.ts <a> <b>`
   (two `.pptx` files or two folders) uses `compareDecks` to compare every part's uncompressed contents,
   ignoring only the build time in `docProps/core.xml` and the ZIP entry dates, so a Lesson3 deck can be

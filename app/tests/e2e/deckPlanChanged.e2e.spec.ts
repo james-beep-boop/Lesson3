@@ -1,7 +1,7 @@
 /**
  * Issue 535 end to end: a plan import, a deck upload through the deck import endpoint, a plan re-import
- * that retitles lesson 2 and is made Official, then the lesson page's Share menu. Only the lesson 2
- * slides warn that they were made for another lesson title.
+ * that retitles lesson 2 and is made Official, then each lesson's Presentation menu on the lesson
+ * page. Only the lesson 2 slides warn that they were made for another lesson title.
  *
  * The plan goes through `ingestItems`, the shared core of the plan upload endpoint and the CLI, so
  * the re-import arrives as 2.0.0 Not Official, as it does in the app. An administrator then makes it
@@ -118,18 +118,23 @@ test('only the slides for the retitled lesson warn that the plan has changed', a
   test.setTimeout(90_000)
   await loginAs(page, fx, 'teacher')
   await page.goto(`${BASE}/lessons/${planId}`)
-  await page.getByRole('button', { name: /Share/ }).click()
 
   for (const lessonNumber of [1, 2, 3]) {
-    await expect(
-      page.getByText(`Presentation · Lesson ${lessonNumber}`, { exact: true }),
-    ).toBeVisible()
+    const button = page.getByRole('button', { name: `Lesson ${lessonNumber} presentation` })
+    await button.click()
+    const menu = page.locator(
+      `.doc-disclosure-row:has(> details[data-lesson="${lessonNumber}"]) .share-menu`,
+    )
+    await expect(menu).toBeVisible()
+    const notice = menu.getByText('This presentation was made for')
+    if (lessonNumber === 2) {
+      await expect(notice).toHaveText(
+        `This presentation was made for “${lessonTitle('Two')}”. The lesson plan has changed since.`,
+      )
+    } else {
+      await expect(notice).toHaveCount(0)
+    }
+    await button.click()
+    await expect(menu).toHaveCount(0)
   }
-  const notices = page.getByText('This presentation was made for')
-  await expect(notices).toHaveCount(1)
-  await expect(notices).toHaveText(
-    `This presentation was made for “${lessonTitle('Two')}”. The lesson plan has changed since.`,
-  )
-  const lessonTwo = page.getByRole('listitem').filter({ hasText: 'Presentation · Lesson 2' })
-  await expect(lessonTwo).toContainText('This presentation was made for')
 })

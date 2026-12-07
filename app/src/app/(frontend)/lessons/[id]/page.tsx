@@ -16,6 +16,11 @@ import EditActions from './EditActions'
 import { hasUnsavedWork } from '@/lib/editRecovery/kernel'
 import { planSeries } from '@/lib/versionSeries'
 import ShareMenu from './ShareMenu'
+import PresentationMenu, {
+  PresentationButtonSpace,
+  PresentationList,
+  type SlideDeck,
+} from './PresentationMenu'
 import DocButtons from '@/components/DocButtons'
 import { PRIMARY_DELIVERABLE } from '@/generator/deliverables'
 import FavoriteToggle from '@/components/FavoriteToggle'
@@ -201,7 +206,7 @@ export default async function LessonView({
   const [madeFor, { docs: deckVersions }] = await Promise.all([
     changedPlanLessonTitles(payload, shownDecks, selectedVersion?.lessons ?? []),
     // Read the system-only field for the Official versions of decks the caller can read.
-    // Only its presence is passed to the Share menu.
+    // Only its presence, and the version number, are passed to the Presentation menus.
     deckVersionIds.length
       ? payload.find({
           collection: 'deck-versions',
@@ -210,21 +215,26 @@ export default async function LessonView({
           pagination: false,
           overrideAccess: true,
           showHiddenFields: true,
-          select: { aids: true },
+          select: { aids: true, semver: true },
         })
       : { docs: [] },
   ])
-  const versionsWithAids = new Set(
-    deckVersions.filter(({ aids }) => aids?.length).map(({ id }) => id),
+  const deckVersionById = new Map(deckVersions.map((version) => [version.id, version]))
+  // lesson number → its presentation, for the Presentation ▾ on that lesson's row (issue 652).
+  const deckByLesson = new Map<number, SlideDeck>(
+    shownDecks.map((deck) => {
+      const deckVersion = deckVersionById.get(relId(deck.officialVersion) ?? -1)
+      return [
+        deck.lessonNumber,
+        {
+          ...deck,
+          hasAids: !!deckVersion?.aids?.length,
+          semver: deckVersion?.semver ?? null,
+          madeForTitle: madeFor.get(deck.id) ?? null,
+        },
+      ]
+    }),
   )
-  const slideDecks = shownDecks.map((deck) => {
-    const deckOfficialId = relId(deck.officialVersion)
-    return {
-      ...deck,
-      hasAids: deckOfficialId != null && versionsWithAids.has(deckOfficialId),
-      madeForTitle: madeFor.get(deck.id) ?? null,
-    }
-  })
 
   return (
     <article className="lesson">
@@ -321,8 +331,6 @@ export default async function LessonView({
             versionId={selectedId}
             semver={selected.semver}
             deliverables={deliverables}
-            slideDecks={slideDecks}
-            canEditDecks={canEdit}
             canDiscuss={forumEnabled}
             smtpEnabled={!!process.env.SMTP_HOST?.trim()}
             mode={mode}
@@ -356,15 +364,47 @@ export default async function LessonView({
       </div>
 
       {viewError ? (
-        <p className="muted">{viewError}</p>
+        <>
+          <p className="muted">{viewError}</p>
+          {/* The presentations do not depend on the preview, so they stay reachable without it. */}
+          <PresentationList
+            planVersionId={selectedId}
+            decks={[...deckByLesson.values()]}
+            canEdit={canEdit}
+          />
+        </>
       ) : (
         <div className="doc-disclosures">
-          {disclosures.map((d) => (
-            <details key={d.id} id={d.id} className="doc-disclosure" data-lesson={d.lessonNumber}>
-              <summary className="doc-disclosure__title">{d.title}</summary>
-              <div className="doc-preview" dangerouslySetInnerHTML={{ __html: d.html }} />
-            </details>
-          ))}
+          {disclosures.map((d) => {
+            const deck = d.lessonNumber != null ? deckByLesson.get(d.lessonNumber) : undefined
+            const disclosure = (
+              <details key={d.id} id={d.id} className="doc-disclosure" data-lesson={d.lessonNumber}>
+                <summary className="doc-disclosure__title">
+                  {/* Only a lesson with a presentation gets the button; every other row is as before.
+                      Its title is then a span that can shrink and break inside a long word, so the
+                      button never pushes the row wider than the page. */}
+                  {deck ? (
+                    <>
+                      <span className="presentation-list__title">{d.title}</span>
+                      <PresentationButtonSpace />
+                    </>
+                  ) : (
+                    d.title
+                  )}
+                </summary>
+                <div className="doc-preview" dangerouslySetInnerHTML={{ __html: d.html }} />
+              </details>
+            )
+            if (!deck) return disclosure
+            // The menu sits beside the summary, not in it, and comes first so that it is next to the
+            // summary in tab order even when the lesson is open (see PresentationMenu.tsx).
+            return (
+              <div key={d.id} className="doc-disclosure-row">
+                <PresentationMenu planVersionId={selectedId} deck={deck} canEdit={canEdit} />
+                {disclosure}
+              </div>
+            )
+          })}
           <DisclosureLinks />
         </div>
       )}

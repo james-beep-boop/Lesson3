@@ -10,7 +10,7 @@ import { versionDeliverables } from '@/generator/adapter'
 import { isEditorFor } from '@/access'
 import type { User } from '@/payload-types'
 import LibraryBrowser from './LibraryBrowser'
-import { lessonDisplayName, type LessonRow } from '@/lib/substrand'
+import { lessonDisplayName, presentationCounter, type LessonRow } from '@/lib/substrand'
 import { versionCountsByPlan } from '@/lib/versionCounts'
 import { findPersonalFavorites } from '@/lib/personalFavorites'
 import { listUnsavedWork } from '@/lib/editRecovery/unsavedWork'
@@ -58,12 +58,15 @@ export default async function BrowsePage({
   // The fourth is the "Pick up where you left off" row: the caller's own unsaved work, through the
   // SAME helper as Manage's "Your drafts", so ownership, expiry, readable-source and editing-access
   // checks all apply. It returns before any query for someone with editing access nowhere.
+  // The last is every Official presentation, for the row's "· N presentations" (issue 652): one query
+  // for the whole catalogue, counted per plan and sub-strand, the lesson page's deck query.
   const [
     { docs: plans },
     { docs: favorites },
     versionCountByPlan,
     unsavedWork,
     { docs: supportingFiles },
+    { docs: officialDecks },
   ] = await Promise.all([
     t.time('plans', () =>
       payload.find({
@@ -89,6 +92,17 @@ export default async function BrowsePage({
         pagination: false,
         sort: 'title',
         select: { lessonPlan: true, title: true, kind: true, lessonNumber: true, filename: true },
+      }),
+    ),
+    t.time('presentations', () =>
+      payload.find({
+        collection: 'decks',
+        where: { officialVersion: { exists: true } },
+        overrideAccess: false,
+        user,
+        depth: 0,
+        pagination: false,
+        select: { lessonPlan: true, substrandId: true },
       }),
     ),
   ])
@@ -233,6 +247,10 @@ export default async function BrowsePage({
     else supportingFilesByPlan.set(id, [link])
   }
 
+  const presentationCount = presentationCounter(
+    officialDecks.map(({ lessonPlan, ...deck }) => ({ ...deck, planId: relId(lessonPlan) })),
+  )
+
   // ONE row builder. The two lists differ only in the pinned suffix and the direct `?version=` link, so
   // the pinned caller decorates the finished row rather than the builder taking a mode flag — every
   // shared field is still written exactly once, which is the property the two old builders lacked.
@@ -251,6 +269,7 @@ export default async function BrowsePage({
       substrandName: lessonDisplayName(v.meta?.substrand_name, v.title),
       strandName: v.unit?.strand ?? null,
       lessonCount: Array.isArray(v.lessons) ? v.lessons.length : 0,
+      presentationCount: presentationCount(planId, v.meta?.substrand_id),
       status: 'published',
       deliverables: versionDeliverables(v),
       supportingFiles: supportingFilesByPlan.get(planId),

@@ -1,0 +1,304 @@
+/**
+ * Issue 652: presentations get a visible home on the lesson plan page and a count in the catalogue.
+ *
+ * A three-lesson plan has Official presentations for lessons 1 and 3, and a presentation without an
+ * Official version for lesson 2 (which must not count or show). It also keeps an Official
+ * presentation for a lesson 4 the plan does not have (as after a re-import that dropped a lesson):
+ * the lesson page has no row for it, but it matches the page's deck query (plan and sub-strand), so
+ * the catalogue counts it. The role fixture's own one-lesson plan has none. Lessons 1 and 3 have
+ * titles with long unbroken words, and lesson 1's slides were made for an older title with one, for
+ * the phone-width check. The plan goes through `ingestItems`, as an upload does, so its lessons are
+ * numbered.
+ */
+import { expect, test, type Page } from '@playwright/test'
+
+import { storeDeckSpec } from '../../src/decks/storage'
+import { ingestItems } from '../../src/ingest/index'
+import type { DeckVersion } from '../../src/payload-types'
+import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
+import { MARK, minimalResourceLinks, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+
+const spec = pilotDeckSpec()
+const SUBSTRAND_ID = '98.6'
+/** The plan's visible name, as a real one reads. Its stored title (`titleDoc`) carries `MARK`, which is
+ *  what the fixture's teardown matches; a `MARK` in the visible name would be a run longer than a
+ *  phone is wide, and the width checks below would measure the fixture rather than the page. */
+const SUBSTRAND_NAME = 'Cells and their presentations'
+/** Long unbroken words, from one that just fits a phone row on its own to longer ones. */
+const LONG_TITLES: Record<number, string> = {
+  1: 'Hydrochlorofluorocarbons',
+  3: `Pneumonoultramicroscopicsilicovolcanoconiosis${'x'.repeat(20)}`,
+}
+const OLD_TITLE = `Older${'y'.repeat(50)}`
+
+let fx: RoleFixture
+let planId: number
+let planVersionId: number
+/** lesson number → the deck id and its Official version id, for the lessons that have one. */
+const decks = new Map<number, { id: number; versionId: number }>()
+
+/** A contract-valid raw ARES bundle for the fixture's subject-grade (the reingest suite's shape). */
+function rawBundle(lessonCount: number): Record<string, unknown> {
+  return {
+    schemaVersion: '1.0.0',
+    META: {
+      subject: `${MARK}Biology`,
+      grade: 12,
+      substrand_id: SUBSTRAND_ID,
+      substrand_name: SUBSTRAND_NAME,
+      titleDoc: `${MARK}Presentations plan`,
+    },
+    UNIT: null,
+    LESSONS: Array.from({ length: lessonCount }, (_, index) => ({
+      number: index + 1,
+      title: LONG_TITLES[index + 1] ?? `${MARK}Lesson title ${index + 1}`,
+      duration: '40 minutes',
+      slo: { purpose: 'p', knowledge: 'k', skills: 's', attitudes: 'a', keyInquiry: 'q' },
+      framework: [
+        {
+          phase: 'Predict Phase',
+          learnerExperience: 'x',
+          teacherMoves: 'y',
+          sensemakingStrategy: 'z',
+          formativeAssessment: 'w',
+        },
+      ],
+      summaryTablePrompt: { observed: 'o', learned: 'l', explained: 'e' },
+      resourceLinks: minimalResourceLinks(),
+    })),
+    FINAL_EXPLANATION: null,
+    SUMMARY_TABLE: null,
+  }
+}
+
+async function createDeck(lessonNumber: number, official: boolean) {
+  const deck = await fx.payload.create({
+    collection: 'decks',
+    data: {
+      title: `${MARK}Lesson ${lessonNumber} deck`,
+      lessonPlan: planId,
+      subjectGrade: fx.subjectGrade.id,
+      substrandId: SUBSTRAND_ID,
+      lessonNumber,
+      importFingerprint: `presentation-menu-${lessonNumber}`,
+    },
+  })
+  const version = await fx.payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: deck.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.2',
+      spec: storeDeckSpec(spec) as DeckVersion['spec'],
+    },
+  })
+  if (!official) return
+  await fx.payload.update({
+    collection: 'decks',
+    id: deck.id,
+    data: { officialVersion: version.id },
+  })
+  decks.set(lessonNumber, { id: deck.id, versionId: version.id })
+}
+
+test.beforeAll(async () => {
+  test.setTimeout(120_000)
+  fx = await setupRoleFixture()
+  const [imported] = await ingestItems(fx.payload, [
+    { name: 'presentations.json', extract: () => rawBundle(3) },
+  ])
+  planId = imported.id
+  const plan = await fx.payload.findByID({ collection: 'lesson-plans', id: planId, depth: 0 })
+  planVersionId = plan.officialVersion as number
+  await createDeck(1, true)
+  await createDeck(2, false)
+  await createDeck(3, true)
+  await createDeck(4, true)
+  // As if lesson 1's slides were made before the lesson was retitled (issue 535). The field is
+  // written only by a hook on create, so it is set on the row directly.
+  await fx.payload.db.updateOne({
+    collection: 'deck-versions',
+    id: decks.get(1)!.versionId,
+    data: { planLessonTitle: OLD_TITLE },
+  })
+})
+
+test.afterAll(async () => {
+  await fx?.teardown()
+})
+
+const lessonRow = (page: Page, n: number) => page.locator(`details[data-lesson="${n}"]`)
+/** A lesson with a presentation: its `<details>` and, beside it, the menu. */
+const presentationRow = (page: Page, n: number) =>
+  page.locator(`.doc-disclosure-row:has(> details[data-lesson="${n}"])`)
+const menuButton = (page: Page, n: number) =>
+  page.getByRole('button', { name: `Lesson ${n} presentation` })
+
+test('the catalogue counts Official presentations, and says nothing for a plan with none', async ({
+  page,
+}) => {
+  await loginAs(page, fx, 'teacher')
+  await page.goto(`${BASE}/`)
+  await expect(
+    page.locator('.substrand-row', { hasText: SUBSTRAND_NAME }).locator('.substrand-count'),
+  ).toHaveText('3 lessons · 3 presentations')
+  await expect(
+    page.locator('.substrand-row', { hasText: `${MARK}Sub-strand` }).locator('.substrand-count'),
+  ).toHaveText('1 lesson')
+})
+
+test('a teacher without editing access gets the downloads from the lesson row, not Edit', async ({
+  page,
+}) => {
+  await loginAs(page, fx, 'teacher')
+  await page.goto(`${BASE}/lessons/${planId}`)
+
+  // Lessons 1 and 3 have the button; lesson 2 (no Official version) and the other rows do not.
+  await expect(page.getByRole('button', { name: /^Lesson \d+ presentation$/ })).toHaveCount(2)
+  // The menu is beside each summary, not inside it; the summary holds only its hidden copy.
+  for (const n of [1, 3]) {
+    await expect(presentationRow(page, n).locator('> .presentation-menu')).toHaveCount(1)
+    await expect(lessonRow(page, n).locator('summary button, summary a')).toHaveCount(0)
+  }
+  await expect(page.locator('.doc-disclosures > details[data-lesson="2"]')).toHaveCount(1)
+  await expect(page.locator('.presentation-menu')).toHaveCount(2)
+  await expect(page.locator('.doc-disclosure-row')).toHaveCount(2)
+
+  const row = lessonRow(page, 3)
+  const isOpen = () => row.evaluate((el) => (el as HTMLDetailsElement).open)
+  expect(await isOpen()).toBe(false)
+  // The button sits on the summary's row, at its right end.
+  const [buttonBox, summaryBox] = await Promise.all([
+    menuButton(page, 3).boundingBox(),
+    row.locator('summary').boundingBox(),
+  ])
+  expect(buttonBox!.y).toBeGreaterThanOrEqual(summaryBox!.y)
+  expect(buttonBox!.y + buttonBox!.height).toBeLessThanOrEqual(summaryBox!.y + summaryBox!.height)
+  expect(summaryBox!.x + summaryBox!.width - (buttonBox!.x + buttonBox!.width)).toBeLessThan(24)
+  await menuButton(page, 3).click()
+  await expect(menuButton(page, 3)).toHaveAttribute('aria-expanded', 'true')
+  const menu = presentationRow(page, 3).locator('.share-menu')
+  await expect(menu).toBeVisible()
+  // The section did not open.
+  expect(await isOpen()).toBe(false)
+
+  const { id, versionId } = decks.get(3)!
+  const download = `/api/decks/${id}/download?planVersion=${planVersionId}&deckVersion=${versionId}`
+  await expect(menu.getByRole('link')).toHaveText(['Download — PDF', 'Download — PowerPoint'])
+  await expect(menu.getByRole('link', { name: 'Download — PDF' })).toHaveAttribute(
+    'href',
+    `${download}&as=pdf`,
+  )
+  await expect(menu.getByRole('link', { name: 'Download — PowerPoint' })).toHaveAttribute(
+    'href',
+    `${download}&as=pptx`,
+  )
+  await expect(menu).toContainText('Everything here acts on the Lesson 3 presentation (1.0.2).')
+
+  // Closing it leaves the section shut too.
+  await menuButton(page, 3).click()
+  await expect(menu).toHaveCount(0)
+  expect(await isOpen()).toBe(false)
+
+  // From the keyboard: Escape from a link inside puts focus back on the button.
+  await menuButton(page, 3).focus()
+  await page.keyboard.press('Enter')
+  await expect(menu).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(menu.getByRole('link', { name: 'Download — PDF' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+  await expect(menuButton(page, 3)).toBeFocused()
+  expect(await isOpen()).toBe(false)
+
+  // Focus leaving the menu closes it, so an open panel never covers the next row's button: Tab past
+  // the last download (to the lesson's summary), or Shift+Tab back before the button.
+  const summary = row.locator('summary')
+  for (const [n, keys] of [
+    [1, ['Tab', 'Tab', 'Tab']],
+    [3, ['Tab', 'Tab', 'Tab']],
+    [1, ['Shift+Tab']],
+    [3, ['Shift+Tab']],
+  ] as const) {
+    await menuButton(page, n).focus()
+    await page.keyboard.press('Enter')
+    const panel = presentationRow(page, n).locator('.share-menu')
+    await expect(panel).toBeVisible()
+    for (const key of keys) await page.keyboard.press(key)
+    await expect(panel).toHaveCount(0)
+    if (keys.length > 1) await expect(lessonRow(page, n).locator('summary')).toBeFocused()
+  }
+
+  // The button is next to its summary in tab order even with the lesson open, not after the lesson.
+  await summary.click()
+  expect(await isOpen()).toBe(true)
+  await summary.focus()
+  await page.keyboard.press('Shift+Tab')
+  await expect(menuButton(page, 3)).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(summary).toBeFocused()
+  await summary.click()
+  expect(await isOpen()).toBe(false)
+
+  // The Share menu no longer lists presentations.
+  await page.getByRole('button', { name: /^Share/ }).click()
+  const share = page.locator('.export-bar .share-menu')
+  await expect(share).toBeVisible()
+  await expect(share).not.toContainText(/presentation/i)
+})
+
+test('a teacher with editing access opens the editor from Edit presentation', async ({ page }) => {
+  await loginAs(page, fx, 'editor')
+  await page.goto(`${BASE}/lessons/${planId}`)
+  await menuButton(page, 1).click()
+  const menu = presentationRow(page, 1).locator('.share-menu')
+  await expect(menu.getByRole('link')).toHaveText([
+    'Edit presentation',
+    'Download — PDF',
+    'Download — PowerPoint',
+  ])
+  expect(await lessonRow(page, 1).evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false)
+  await menu.getByRole('link', { name: 'Edit presentation' }).click()
+  await expect(page).toHaveURL(
+    new RegExp(`/admin/collections/deck-versions/${decks.get(1)!.versionId}\\?`),
+  )
+})
+
+test('at phone width the button is a slides icon and nothing overflows sideways', async ({
+  page,
+}) => {
+  const width = 320
+  await loginAs(page, fx, 'editor')
+  await page.setViewportSize({ width, height: 800 })
+  await page.goto(`${BASE}/lessons/${planId}`)
+  // Long words in the titles break, so each button stays inside the row.
+  for (const n of [1, 3]) {
+    await expect(lessonRow(page, n).locator('summary')).toContainText(LONG_TITLES[n])
+    const { left, right } = await menuButton(page, n).evaluate((el) => {
+      const { left, right } = el.getBoundingClientRect()
+      return { left, right }
+    })
+    expect(left).toBeGreaterThanOrEqual(0)
+    expect(right).toBeLessThanOrEqual(width)
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+
+  const button = menuButton(page, 1)
+  await expect(button.locator('svg')).toBeVisible()
+  await expect(button.locator('.presentation-menu__word')).toBeHidden()
+  await button.click()
+  const menu = presentationRow(page, 1).locator('.share-menu')
+  const note = menu.getByText('This presentation was made for')
+  await expect(note).toContainText(OLD_TITLE)
+  for (const element of [button, note, ...(await menu.getByRole('link').all())]) {
+    await expect(element).toBeVisible()
+    const { left, right } = await element.evaluate((el) => {
+      const { left, right } = el.getBoundingClientRect()
+      return { left, right }
+    })
+    expect(left).toBeGreaterThanOrEqual(0)
+    expect(right).toBeLessThanOrEqual(width)
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+})

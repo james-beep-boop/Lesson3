@@ -78,6 +78,8 @@ export interface CurriculumRow {
 export interface LessonRow extends CurriculumRow {
   id: number | string
   lessonCount: number
+  /** Official presentations for this plan (issue 652); the catalogue row adds "· N presentations". */
+  presentationCount?: number
   status?: 'draft' | 'published'
   /** Official version's semver (e.g. "1.0.0"); only the admin Manage view sets/uses this. */
   semver?: string
@@ -95,6 +97,27 @@ export interface LessonRow extends CurriculumRow {
   pinnedSemver?: string
   /** Overrides the row's link target (used by pinned-favorite rows: /lessons/{id}?version=X). */
   href?: string
+}
+
+/**
+ * The catalogue's presentation count (issue 652): the Official decks the lesson page's deck query
+ * finds for a plan, i.e. those with the same plan and sub-strand. `decks` are the Official ones the
+ * caller can read; `planId` is already resolved (`relId`).
+ */
+export function presentationCounter(
+  decks: readonly { planId: number | null; substrandId?: string | null }[],
+): (planId: number, substrandId: string | null | undefined) => number {
+  const key = (planId: number, substrandId: string) => `${planId} ${substrandId}`
+  const counts = new Map<string, number>()
+  for (const { planId, substrandId } of decks) {
+    const sub = substrandId?.trim()
+    if (planId === null || !sub) continue
+    counts.set(key(planId, sub), (counts.get(key(planId, sub)) ?? 0) + 1)
+  }
+  return (planId, substrandId) => {
+    const sub = substrandId?.trim()
+    return sub ? (counts.get(key(planId, sub)) ?? 0) : 0
+  }
 }
 
 // Both group types state their row parameter EXPLICITLY at every use site. A default of `LessonRow`

@@ -88,7 +88,6 @@ describe('lesson Share menu layout (issue 621)', () => {
     expect(buttons['justify-content']).toBe('flex-end')
     expect(buttons['flex-wrap']).toBe('wrap')
     expect(rules['.share-menu .doc-strip-label']['overflow-wrap']).toBe('anywhere')
-    expect(rules['.share-menu .doc-strip-note']['grid-column']).toBe('1 / -1')
   })
 })
 

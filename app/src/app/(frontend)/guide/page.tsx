@@ -188,14 +188,15 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     tools is switched on, and Email all only when the site can send email.
                   </li>
                   <li>
-                    <em>Presentations</em> appear under <em>Share → Download one document</em> when
-                    the lesson has a presentation. Choose <em>PowerPoint</em> to present them or{' '}
-                    <em>PDF</em> to read or print them.
+                    When a lesson has a presentation, its row on the lesson page has a{' '}
+                    <em>Presentation</em> button (a small picture of a screen on a phone). Choose
+                    it, then <em>Download — PowerPoint</em> to present or <em>Download — PDF</em> to
+                    read or print. Choosing the button does not open the lesson.
                   </li>
                   <li>
-                    <em>Teacher aids (.zip)</em> appears beside the presentation downloads when
-                    available. It contains teacher notes with answer keys, handouts to photocopy and
-                    reference figures. Teacher notes are not for projecting.
+                    <em>Teacher aids (.zip)</em> appears in the same menu when available. It
+                    contains teacher notes with answer keys, handouts to photocopy and reference
+                    figures. Teacher notes are not for projecting.
                   </li>
                   <li>
                     Choose <em>Share → Message a colleague</em> to send another ARES Lesson Plans

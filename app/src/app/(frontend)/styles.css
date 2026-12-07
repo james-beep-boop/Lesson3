@@ -510,18 +510,6 @@ summary.strand-head::before,
   color: var(--muted);
   font-size: 0.85rem;
 }
-/* The Slides row's "made for another lesson" notice (issue 535) takes its own line under the
-   buttons, and breaks inside a long word, so it never pushes the row wider than the Share menu. */
-.doc-strip-item--noted {
-  flex-wrap: wrap;
-}
-.doc-strip-note {
-  flex-basis: 100%;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: var(--muted);
-  font-size: 0.85rem;
-}
 .doc-buttons {
   display: inline-flex;
   align-items: center;
@@ -1385,7 +1373,7 @@ summary.strand-head::before,
    `.doc-strip-item { flex-wrap: wrap }` let the buttons wrap onto their own line, where
    `space-between` put them at the LEFT. Here the label takes the left column and wraps; the buttons
    take a right column of at most 60% (more only if one button is wider), wrap inside it, and stay
-   right-aligned. A presentation notice spans both columns underneath. */
+   right-aligned. */
 .share-menu .doc-strip-item {
   display: grid;
   grid-template-columns: minmax(0, 1fr) fit-content(60%);
@@ -1400,9 +1388,6 @@ summary.strand-head::before,
   flex-wrap: wrap;
   justify-content: flex-end;
   justify-self: end;
-}
-.share-menu .doc-strip-note {
-  grid-column: 1 / -1;
 }
 /* Only the flattening is undone — display/width/border-WIDTH (`.share-menu button` sets
    `border: 0`) and the radius/centering. Padding and border COLOUR stay the button system's
@@ -1610,6 +1595,77 @@ summary.strand-head::before,
 }
 .doc-disclosure > .doc-preview {
   padding: 0.9rem;
+}
+/* Presentation ▾ on a lesson's row (issue 652): on the right, and the title wraps beside it. The
+   menu is the `<details>`'s sibling, not inside its summary (PresentationMenu.tsx says why), so it is
+   laid over the right end of the summary: in a band as tall as a one-line summary, inset by the
+   summary's border and padding. The summary keeps an invisible copy of the button
+   (`.presentation-menu__space`) where the real one lies, so the title wraps before it. Only the button
+   and its panel take clicks; the rest of the band is the summary's. Without Edit presentation the
+   downloads open the panel, so their group drops its top rule. At phone width the button shows a
+   slides icon instead of the word. */
+.doc-disclosure-row {
+  position: relative;
+}
+.doc-disclosure-row > .presentation-menu {
+  position: absolute;
+  top: 1px;
+  right: calc(1px + 0.9rem);
+  height: var(--app-btn-touch-min-height);
+  pointer-events: none;
+}
+.doc-disclosure-row > .presentation-menu > * {
+  pointer-events: auto;
+}
+.doc-disclosure__title .presentation-menu__space,
+.presentation-list .presentation-menu {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.presentation-menu__space {
+  visibility: hidden;
+}
+/* A long word in a lesson title, or in the older title a presentation was made for, breaks rather
+   than pushing the row or the menu past the edge of a phone. */
+.presentation-list__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.presentation-menu .share-menu__note {
+  overflow-wrap: anywhere;
+}
+/* When the lesson preview could not be made, each presentation still has a row of its own. */
+.presentation-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.presentation-list > li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0.9rem;
+  background: var(--bg-soft);
+  border-radius: var(--radius);
+}
+.presentation-menu .share-menu__docs:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.presentation-menu__icon {
+  display: none;
+}
+@media (max-width: 640px) {
+  .presentation-menu__icon {
+    display: block;
+  }
+  .presentation-menu__word {
+    display: none;
+  }
 }
 
 /* Each of the three documents on the Compare page (Lesson Sequence / Final Explanation / Summary
