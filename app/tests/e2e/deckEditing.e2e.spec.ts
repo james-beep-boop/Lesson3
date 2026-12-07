@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 import { storeDeckSpec } from '../../src/decks/storage'
 import type { DeckVersion } from '../../src/payload-types'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
-import { restorePrompt } from '../helpers/editRecoveryUi'
+import { indicator, restorePrompt } from '../helpers/editRecoveryUi'
 import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { panelRegion } from '../helpers/manageUi'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
@@ -185,13 +185,38 @@ test('a teacher with editing access edits a presentation on a phone', async ({ p
   await page.getByRole('link', { name: 'Edit presentation' }).click()
   await expect(page).toHaveURL(new RegExp(`/admin/collections/deck-versions/${sourceId}\\?`))
   await expect(page.getByRole('dialog', { name: 'Editing needs a wider screen' })).toHaveCount(0)
+  // The draft indicator renders only once the browser has started the edit session, so the page
+  // is hydrated and the editor has stopped settling before the slide list is tapped.
+  await expect(indicator(page)).toBeVisible()
 
   // The slide list is a sideways strip above the fields, and the fields can be typed into.
   const list = page.getByRole('navigation', { name: 'Slide list' })
   await list.getByRole('button', { name: `3 · ${spec.slides[2]!.title}` }).click()
-  const strip = await list.boundingBox()
-  const fields = await page.locator('.slide-editor__fields').boundingBox()
-  expect(strip!.y + strip!.height).toBeLessThanOrEqual(fields!.y)
+  await expect(
+    page.getByRole('heading', { name: `Slide 3 · ${spec.slides[2]!.title}` }),
+  ).toBeVisible()
+  // Measured in ONE frame: two separate `boundingBox()` calls can straddle a scroll, and then
+  // compare positions from two different scroll offsets.
+  const layout = await page.evaluate(() => {
+    const box = (selector: string) => {
+      const rect = document.querySelector(selector)!.getBoundingClientRect()
+      return { top: Math.round(rect.top), bottom: Math.round(rect.bottom) }
+    }
+    const entries = [...document.querySelectorAll('.slide-editor__entry')].map(
+      (entry) => entry.getBoundingClientRect().top,
+    )
+    return {
+      strip: box('.slide-editor__list'),
+      fields: box('.slide-editor__fields'),
+      sideways: entries.length > 1 && entries.every((top) => Math.abs(top - entries[0]!) < 1),
+      scrollY: Math.round(window.scrollY),
+    }
+  })
+  const seen = JSON.stringify(layout)
+  expect(layout.sideways, `slide list entries share one row: ${seen}`).toBe(true)
+  expect(layout.strip.bottom, `slide list sits above the fields: ${seen}`).toBeLessThanOrEqual(
+    layout.fields.top,
+  )
   const say = page.locator('#field-spec__slides__2__notes__say__0__value')
   const newNote = 'Give each pair one minute to agree.'
   await say.fill(newNote)

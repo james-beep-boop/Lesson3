@@ -2964,11 +2964,14 @@ body:has(.lesson-controls-wrap--editing) .collection-edit--deck-versions {
   // ⚑ `relative`, NOT `static`. Payload draws the bar's backdrop as `::before`/`::after` with
   // `position: absolute; inset: 0`. A static bar does not contain them, so they spread over the whole
   // editor below it and swallow every click there (the slide strip of the presentation editor, which
-  // is editable at phone width, issue 655). Relative still scrolls away with the page.
+  // is editable at phone width, issue 655). Relative still scrolls away with the page. `top: 0`
+  // because Payload's own phone rule gives the bar `top: -2.8 × base` for its sticky offset; on a
+  // relative bar that would draw it 56px higher than its place, over the header above it.
   .collection-edit--lesson-bundle-versions,
   .collection-edit--deck-versions {
     .doc-controls {
       position: relative;
+      top: 0;
     }
     #field-title,
     #field-finalExplanation,
