@@ -4,10 +4,15 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import JSZip from 'jszip'
+import { PDFDocument } from 'pdf-lib'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { buildDeck } from '../../src/decks'
 import { buildAidsZip } from '../../src/decks/buildAids'
+import {
+  buildReferenceFiguresPdf,
+  selectReferenceFigureSlides,
+} from '../../src/decks/referenceFigures'
 import bundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import manifest from '../../src/decks/vendor/fixtures/L1.manifest.json'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
@@ -141,25 +146,55 @@ it('changes nothing but the two dates and the ZIP entry dates of the builder out
   ).toBe(true)
 }, 60_000)
 
+const aids = {
+  aids: [
+    {
+      kind: 'reference_sheet',
+      title: 'Cell structures',
+      slide: spec.slides[0]!.title,
+      intro: 'Use this sheet to compare cells.',
+      sections: [{ heading: 'Compare', text: 'Plant cells have a wall.', lines: 2 }],
+      answers: ['A plant cell has a cell wall.'],
+    },
+  ],
+}
+
+/** The same slide pages as a deck PDF, with the dates and producer of a given conversion time. */
+async function deckPdf(clock: string): Promise<Buffer> {
+  const pdf = await PDFDocument.create({ updateMetadata: false })
+  for (let page = 0; page < 9; page++) pdf.addPage([960 + page, 540])
+  pdf.setProducer('LibreOffice')
+  pdf.setCreationDate(new Date(clock))
+  pdf.setModificationDate(new Date(clock))
+  return Buffer.from(await pdf.save())
+}
+
+/** ReferenceFigures.pdf as the download makes it, from a deck PDF and at a given wall-clock time. */
+async function referenceFigures(clock: string, deckClock: string): Promise<Buffer> {
+  const selection = selectReferenceFigureSlides({
+    slides: [{ blocks: [{ type: 'figure' }] }, { blocks: [] }, { blocks: [{ type: 'table' }] }],
+  })
+  const source = await deckPdf(deckClock)
+  return at(clock, () => buildReferenceFiguresPdf(source, selection))
+}
+
 it('gives the same teacher aids bytes for the same version date', async () => {
-  const aids = {
-    aids: [
-      {
-        kind: 'reference_sheet',
-        title: 'Cell structures',
-        slide: spec.slides[0]!.title,
-        intro: 'Use this sheet to compare cells.',
-        sections: [{ heading: 'Compare', text: 'Plant cells have a wall.', lines: 2 }],
-        answers: ['A plant cell has a cell wall.'],
-      },
-    ],
-  }
-  const figures = Buffer.from('%PDF-1.7 reference figures')
+  // pdf-lib stamps ReferenceFigures.pdf with the time it was made, and the deck PDF it copies from
+  // carries its own conversion time.
+  const figures = [
+    await referenceFigures('2026-12-06T10:00:01.250Z', '2026-12-01T08:00:00Z'),
+    await referenceFigures('2026-12-06T10:00:06.750Z', '2026-12-01T08:00:00Z'),
+    await referenceFigures('2027-07-19T23:59:58Z', '2027-07-19T23:59:00Z'),
+  ]
+  expect(new Set(figures.map(sha256)).size).toBe(3)
+
   // The aids builder runs in its own process on the real clock. Its documents record the time to
   // the millisecond, so two builds always differ unless the wrapper fixes the dates.
-  const first = await buildAidsZip(spec, bundle, lesson, aids, versionDate, figures)
-  const second = await buildAidsZip(spec, bundle, lesson, aids, versionDate, figures)
-  expect(sha256(second)).toBe(sha256(first))
+  const zips = []
+  for (const pdf of figures)
+    zips.push(await buildAidsZip(spec, bundle, lesson, aids, versionDate, pdf))
+  expect(new Set(zips.map(sha256)).size).toBe(1)
+  const first = zips[0]!
 
   const stamp = dosStamp(versionDate)
   const outer = zipEntries(first)
@@ -182,4 +217,12 @@ it('gives the same teacher aids bytes for the same version date', async () => {
       '<dcterms:modified xsi:type="dcterms:W3CDTF">2026-03-04T05:06:08.123Z<',
     ])
   }
+
+  const pdf = await PDFDocument.load(await zip.file('ReferenceFigures.pdf')!.async('nodebuffer'), {
+    updateMetadata: false,
+  })
+  expect(pdf.getPageCount()).toBe(2)
+  expect(pdf.getPages().map((page) => page.getWidth())).toEqual([965, 967])
+  expect(pdf.getCreationDate()?.toISOString()).toBe('2026-03-04T05:06:08.000Z')
+  expect(pdf.getModificationDate()?.toISOString()).toBe('2026-03-04T05:06:08.000Z')
 }, 60_000)

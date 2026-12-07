@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import JSZip from 'jszip'
+import { PDFDocument } from 'pdf-lib'
 
 import type { AresDataObject } from '../generator'
 import { normaliseOfficeZip } from '.'
@@ -44,10 +45,20 @@ export async function buildAidsZip(
       })
     }
     if (referenceFiguresPdf) {
-      zip.file('ReferenceFigures.pdf', referenceFiguresPdf, { date: timestamp })
+      zip.file('ReferenceFigures.pdf', await stampPdf(referenceFiguresPdf, timestamp), {
+        date: timestamp,
+      })
     }
     return await zip.generateAsync({ type: 'nodebuffer' })
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+}
+
+/** pdf-lib records when a PDF was made; replace both dates so the bytes depend only on `timestamp`. */
+async function stampPdf(bytes: Buffer, timestamp: Date): Promise<Buffer> {
+  const pdf = await PDFDocument.load(bytes, { updateMetadata: false })
+  pdf.setCreationDate(timestamp)
+  pdf.setModificationDate(timestamp)
+  return Buffer.from(await pdf.save())
 }
