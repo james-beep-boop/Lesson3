@@ -1138,9 +1138,6 @@ summary.strand-head::before,
   margin-top: 0;
   font-size: var(--app-page-title-size);
   font-weight: 700;
-  /* A word longer than a phone is wide breaks rather than pushing the page sideways (issue 652:
-     the lesson page's phone check found a plan name doing so at 320px). */
-  overflow-wrap: anywhere;
 }
 /* Muted subject · grade line under the clean lesson title (the shouty stored title stays inside the
    generated document preview). */

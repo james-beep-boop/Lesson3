@@ -12,10 +12,15 @@
  *
  * ⚑ IT IS NOT INSIDE THE LESSON'S `<summary>` (issue 652 review). A summary is a button to assistive
  * technology, and browsers may hide the roles of what it contains, so a button and links inside it
- * could be missed. The menu is the `<details>`'s next sibling, laid over the right end of the summary
- * row by CSS (`.doc-disclosure-row`), and the summary holds a hidden copy of the button
+ * could be missed. The menu is the `<details>`'s sibling, laid over the right end of the summary row
+ * by CSS (`.doc-disclosure-row`), and the summary holds a hidden copy of the button
  * (`PresentationButtonSpace`) so the title wraps before it. Being outside the summary, a click on it
  * cannot open or close the section.
+ *
+ * ⚑ IT COMES BEFORE THE `<details>`, so the keyboard reaches it right before the lesson's summary.
+ * After the `<details>` it was reached only after everything inside an open lesson (its resource
+ * links). It cannot sit between the summary and the lesson: that is inside the `<details>`, which
+ * hides it while the lesson is closed.
  */
 import React from 'react'
 

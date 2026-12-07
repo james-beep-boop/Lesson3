@@ -55,11 +55,18 @@ export function useAnchoredMenu() {
   }, [open])
   // Outside click / Escape close the panel (same behaviour as the user menu's disclosure). Escape
   // from inside the panel puts focus back on its button: the focused item is about to disappear, and
-  // focus would otherwise fall to the page, losing a keyboard user's place.
+  // focus would otherwise fall to the page, losing a keyboard user's place. Focus moving to anything
+  // outside the button and panel (Tab past the last item, Shift+Tab before the button) closes it too:
+  // an open panel left behind would cover the next lesson row's Presentation button while it has
+  // focus. A click on the panel's own text moves focus to nothing, so it keeps the panel open.
   useEffect(() => {
     if (!open) return
+    const isOutside = (e: Event) => !!wrapRef.current && !wrapRef.current.contains(e.target as Node)
     const onDocClick = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false)
+      if (isOutside(e)) setOpen(false)
+    }
+    const onFocusIn = (e: FocusEvent) => {
+      if (isOutside(e)) setOpen(false)
     }
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
@@ -68,9 +75,11 @@ export function useAnchoredMenu() {
     }
     document.addEventListener('mousedown', onDocClick)
     document.addEventListener('keydown', onKey)
+    document.addEventListener('focusin', onFocusIn)
     return () => {
       document.removeEventListener('mousedown', onDocClick)
       document.removeEventListener('keydown', onKey)
+      document.removeEventListener('focusin', onFocusIn)
     }
   }, [open])
 

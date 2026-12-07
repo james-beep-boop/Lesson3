@@ -19,8 +19,7 @@ Concise record of delivered product changes, newest first. Detailed implementati
   bottom names the presentation and its version. Choosing the button does not open or close the
   lesson. Presentations are no longer listed in the Share menu. If a lesson plan cannot be shown, its
   presentations are still listed under the message, each with the same button. Pressing Escape in
-  this menu or the Share menu puts the keyboard back on the button that opened it. A page title
-  with a word too long for a phone now breaks instead of pushing the page sideways.
+  this menu or the Share menu puts the keyboard back on the button that opened it.
 
 - **Developer tool: compare two presentations by content.** `npx tsx scripts/compare-decks.ts <a> <b>`
   (two `.pptx` files or two folders) uses `compareDecks` to compare every part's uncompressed contents,

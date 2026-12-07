@@ -7,7 +7,7 @@
  */
 import React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => (
@@ -38,14 +38,16 @@ const deck: SlideDeck = { id: 101, lessonNumber: 2, officialVersion: 202, semver
 function renderRow(props: { deck?: SlideDeck; canEdit?: boolean } = {}) {
   render(
     <div className="doc-disclosure-row">
+      <PresentationMenu planVersionId={7} deck={props.deck ?? deck} canEdit={props.canEdit} />
       <details className="doc-disclosure">
         <summary className="doc-disclosure__title">
           <span className="presentation-list__title">Lesson 2: Tissues</span>
           <PresentationButtonSpace />
         </summary>
-        <div>Lesson body</div>
+        <div>
+          Lesson body <a href="https://ares.example/resource">A resource link</a>
+        </div>
       </details>
-      <PresentationMenu planVersionId={7} deck={props.deck ?? deck} canEdit={props.canEdit} />
     </div>,
   )
   return document.querySelector('details') as HTMLDetailsElement
@@ -128,7 +130,47 @@ describe('Presentation menu on a lesson row', () => {
     const space = summary.querySelector('.presentation-menu__space')!
     expect(space.getAttribute('aria-hidden')).toBe('true')
     expect(within(summary).queryByRole('button')).toBeNull()
-    expect(details.nextElementSibling?.classList.contains('presentation-menu')).toBe(true)
+    expect(details.previousElementSibling?.classList.contains('presentation-menu')).toBe(true)
+  })
+
+  it('closes when focus moves outside it, from the button or from any item inside', () => {
+    const details = renderRow({ deck: { ...deck, hasAids: true }, canEdit: true })
+    details.open = true
+    const button = screen.getByRole('button', { name: 'Lesson 2 presentation' })
+    const summary = details.querySelector('summary')!
+    summary.tabIndex = 0 // jsdom does not make a summary focusable
+    const resource = screen.getByRole('link', { name: 'A resource link' })
+    const names = [
+      'Edit presentation',
+      'Download — PDF',
+      'Download — PowerPoint',
+      'Download teacher aids (.zip)',
+    ]
+    for (const [from, to] of [
+      ...names.map((name) => [name, summary] as const),
+      ...names.map((name) => [name, resource] as const),
+      [null, summary] as const,
+    ]) {
+      const panel = openMenu()
+      const start = from ? within(panel).getByRole('link', { name: from }) : button
+      start.focus()
+      expect(document.querySelector('.share-menu')).not.toBeNull()
+      act(() => to.focus())
+      expect(document.querySelector('.share-menu')).toBeNull()
+      expect(button.getAttribute('aria-expanded')).toBe('false')
+    }
+  })
+
+  it('stays open while focus moves between its button and its items', () => {
+    renderRow({ canEdit: true })
+    const button = screen.getByRole('button', { name: 'Lesson 2 presentation' })
+    const panel = openMenu()
+    for (const name of ['Edit presentation', 'Download — PDF', 'Download — PowerPoint']) {
+      within(panel).getByRole('link', { name }).focus()
+      expect(document.querySelector('.share-menu')).toBe(panel)
+    }
+    button.focus()
+    expect(document.querySelector('.share-menu')).toBe(panel)
   })
 
   it('closes on Escape', () => {
@@ -211,6 +253,34 @@ describe('Share menu', () => {
     const panel = document.querySelector('.share-menu') as HTMLElement
     expect(panel.textContent).toContain('Download one document')
     expect(panel.textContent).not.toMatch(/presentation/i)
+  })
+
+  it('closes when focus moves outside it, from Share ▾ or from any item inside', () => {
+    render(
+      <>
+        <ShareMenu
+          planId={1}
+          versionId={7}
+          deliverables={['lessonSequence', 'finalExplanation', 'summaryTable']}
+        />
+        <button type="button">Next control</button>
+      </>,
+    )
+    const share = screen.getByRole('button', { name: 'Share ▾' })
+    const next = screen.getByRole('button', { name: 'Next control' })
+    fireEvent.click(share)
+    const count = (document.querySelector('.share-menu') as HTMLElement).querySelectorAll(
+      'a, button',
+    ).length
+    for (let i = -1; i < count; i++) {
+      if (!document.querySelector('.share-menu')) fireEvent.click(share)
+      const panel = document.querySelector('.share-menu') as HTMLElement
+      const start = i < 0 ? share : panel.querySelectorAll<HTMLElement>('a, button')[i]
+      start.focus()
+      expect(document.querySelector('.share-menu')).toBe(panel)
+      act(() => next.focus())
+      expect(document.querySelector('.share-menu')).toBeNull()
+    }
   })
 
   it('puts focus back on Share ▾ when Escape closes it from an item inside', () => {

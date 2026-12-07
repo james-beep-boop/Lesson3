@@ -396,11 +396,12 @@ export default async function LessonView({
               </details>
             )
             if (!deck) return disclosure
-            // The menu sits beside the summary, not in it (see PresentationMenu.tsx).
+            // The menu sits beside the summary, not in it, and comes first so that it is next to the
+            // summary in tab order even when the lesson is open (see PresentationMenu.tsx).
             return (
               <div key={d.id} className="doc-disclosure-row">
-                {disclosure}
                 <PresentationMenu planVersionId={selectedId} deck={deck} canEdit={canEdit} />
+                {disclosure}
               </div>
             )
           })}

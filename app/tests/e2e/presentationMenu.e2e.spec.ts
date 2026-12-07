@@ -21,7 +21,10 @@ import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
 const spec = pilotDeckSpec()
 const SUBSTRAND_ID = '98.6'
-const SUBSTRAND_NAME = `${MARK}Presentations plan`
+/** The plan's visible name, as a real one reads. Its stored title (`titleDoc`) carries `MARK`, which is
+ *  what the fixture's teardown matches; a `MARK` in the visible name would be a run longer than a
+ *  phone is wide, and the width checks below would measure the fixture rather than the page. */
+const SUBSTRAND_NAME = 'Cells and their presentations'
 /** Long unbroken words, from one that just fits a phone row on its own to longer ones. */
 const LONG_TITLES: Record<number, string> = {
   1: 'Hydrochlorofluorocarbons',
@@ -209,6 +212,35 @@ test('a teacher without editing access gets the downloads from the lesson row, n
   await expect(menuButton(page, 3)).toBeFocused()
   expect(await isOpen()).toBe(false)
 
+  // Focus leaving the menu closes it, so an open panel never covers the next row's button: Tab past
+  // the last download (to the lesson's summary), or Shift+Tab back before the button.
+  const summary = row.locator('summary')
+  for (const [n, keys] of [
+    [1, ['Tab', 'Tab', 'Tab']],
+    [3, ['Tab', 'Tab', 'Tab']],
+    [1, ['Shift+Tab']],
+    [3, ['Shift+Tab']],
+  ] as const) {
+    await menuButton(page, n).focus()
+    await page.keyboard.press('Enter')
+    const panel = presentationRow(page, n).locator('.share-menu')
+    await expect(panel).toBeVisible()
+    for (const key of keys) await page.keyboard.press(key)
+    await expect(panel).toHaveCount(0)
+    if (keys.length > 1) await expect(lessonRow(page, n).locator('summary')).toBeFocused()
+  }
+
+  // The button is next to its summary in tab order even with the lesson open, not after the lesson.
+  await summary.click()
+  expect(await isOpen()).toBe(true)
+  await summary.focus()
+  await page.keyboard.press('Shift+Tab')
+  await expect(menuButton(page, 3)).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(summary).toBeFocused()
+  await summary.click()
+  expect(await isOpen()).toBe(false)
+
   // The Share menu no longer lists presentations.
   await page.getByRole('button', { name: /^Share/ }).click()
   const share = page.locator('.export-bar .share-menu')
@@ -250,10 +282,6 @@ test('at phone width the button is a slides icon and nothing overflows sideways'
     expect(left).toBeGreaterThanOrEqual(0)
     expect(right).toBeLessThanOrEqual(width)
   }
-  // The plan's name has a run longer than the screen ("…5e6f_Presentations"): the heading breaks it.
-  const heading = page.getByRole('heading', { level: 1 })
-  await expect(heading).toContainText(SUBSTRAND_NAME)
-  expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
 
   const button = menuButton(page, 1)
