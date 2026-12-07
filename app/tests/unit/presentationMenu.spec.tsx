@@ -18,10 +18,13 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
 }))
 
-import PresentationMenu, { type SlideDeck } from '@/app/(frontend)/lessons/[id]/PresentationMenu'
+import PresentationMenu, {
+  PresentationList,
+  type SlideDeck,
+} from '@/app/(frontend)/lessons/[id]/PresentationMenu'
 import ShareMenu from '@/app/(frontend)/lessons/[id]/ShareMenu'
 import LibraryBrowser from '@/app/(frontend)/LibraryBrowser'
-import type { LessonRow } from '@/lib/substrand'
+import { presentationCounter, type LessonRow } from '@/lib/substrand'
 
 afterEach(() => {
   cleanup()
@@ -122,6 +125,33 @@ describe('Presentation menu on a lesson row', () => {
   })
 })
 
+describe('Presentation list when the lesson preview could not be made', () => {
+  it('gives each presentation its own row with the same menu', () => {
+    render(
+      <PresentationList
+        planVersionId={7}
+        decks={[deck, { id: 103, lessonNumber: 4, officialVersion: 204, semver: '2.0.0' }]}
+      />,
+    )
+    const rows = [...document.querySelectorAll('.presentation-list > li')]
+    expect(rows.map((row) => row.querySelector('.presentation-list__title')?.textContent)).toEqual([
+      'Lesson 2',
+      'Lesson 4',
+    ])
+    fireEvent.click(screen.getByRole('button', { name: 'Lesson 4 presentation' }))
+    const panel = document.querySelector('.share-menu') as HTMLElement
+    expect(items(panel)).toEqual([
+      ['Download — PDF', '/api/decks/103/download?planVersion=7&deckVersion=204&as=pdf'],
+      ['Download — PowerPoint', '/api/decks/103/download?planVersion=7&deckVersion=204&as=pptx'],
+    ])
+  })
+
+  it('renders nothing when there are no presentations', () => {
+    render(<PresentationList planVersionId={7} decks={[]} />)
+    expect(document.querySelector('.presentation-list')).toBeNull()
+  })
+})
+
 describe('Share menu', () => {
   it('lists the supporting documents and no presentation rows', () => {
     render(
@@ -166,5 +196,37 @@ describe('catalogue row count', () => {
       '1 lesson',
       '4 lessons',
     ])
+  })
+})
+
+describe('catalogue presentation count', () => {
+  const count = presentationCounter([
+    { planId: 1, substrandId: '1.1', lessonNumber: 1 },
+    { planId: 1, substrandId: '1.1', lessonNumber: 3 },
+    // A lesson the plan's version no longer has.
+    { planId: 1, substrandId: '1.1', lessonNumber: 4 },
+    // The same plan under an older sub-strand ID.
+    { planId: 1, substrandId: '1.9', lessonNumber: 2 },
+    // Another plan.
+    { planId: 2, substrandId: '1.1', lessonNumber: 2 },
+    // No sub-strand, or no plan: the lesson page never finds these.
+    { planId: 3, substrandId: '  ', lessonNumber: 1 },
+    { planId: null, substrandId: '1.1', lessonNumber: 2 },
+  ])
+
+  it('counts only presentations for lessons the version has, in its plan and sub-strand', () => {
+    expect(count(1, '1.1', [1, 2, 3])).toBe(2)
+    expect(count(1, ' 1.1 ', [1, 2, 3, 4])).toBe(3)
+    expect(count(1, '1.1', [2])).toBe(0)
+    expect(count(1, '1.9', [1, 2])).toBe(1)
+    expect(count(2, '1.1', [1, 2])).toBe(1)
+    expect(count(1, '1.2', [1, 2, 3])).toBe(0)
+  })
+
+  it('counts nothing for a version with no sub-strand ID or no lessons', () => {
+    expect(count(3, '', [1])).toBe(0)
+    expect(count(3, null, [1])).toBe(0)
+    expect(count(1, '1.1', [])).toBe(0)
+    expect(count(1, '1.1', [null, undefined])).toBe(0)
   })
 })

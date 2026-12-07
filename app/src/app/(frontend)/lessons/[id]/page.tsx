@@ -16,7 +16,7 @@ import EditActions from './EditActions'
 import { hasUnsavedWork } from '@/lib/editRecovery/kernel'
 import { planSeries } from '@/lib/versionSeries'
 import ShareMenu from './ShareMenu'
-import PresentationMenu, { type SlideDeck } from './PresentationMenu'
+import PresentationMenu, { PresentationList, type SlideDeck } from './PresentationMenu'
 import DocButtons from '@/components/DocButtons'
 import { PRIMARY_DELIVERABLE } from '@/generator/deliverables'
 import FavoriteToggle from '@/components/FavoriteToggle'
@@ -360,7 +360,15 @@ export default async function LessonView({
       </div>
 
       {viewError ? (
-        <p className="muted">{viewError}</p>
+        <>
+          <p className="muted">{viewError}</p>
+          {/* The presentations do not depend on the preview, so they stay reachable without it. */}
+          <PresentationList
+            planVersionId={selectedId}
+            decks={[...deckByLesson.values()]}
+            canEdit={canEdit}
+          />
+        </>
       ) : (
         <div className="doc-disclosures">
           {disclosures.map((d) => {
@@ -368,10 +376,16 @@ export default async function LessonView({
             return (
               <details key={d.id} id={d.id} className="doc-disclosure" data-lesson={d.lessonNumber}>
                 <summary className="doc-disclosure__title">
-                  {d.title}
-                  {/* Only a lesson with a presentation gets the button; every other row is as before. */}
-                  {deck && (
-                    <PresentationMenu planVersionId={selectedId} deck={deck} canEdit={canEdit} />
+                  {/* Only a lesson with a presentation gets the button; every other row is as before.
+                      Its title is then a span that can shrink and break inside a long word, so the
+                      button never pushes the row wider than the page. */}
+                  {deck ? (
+                    <>
+                      <span className="presentation-list__title">{d.title}</span>
+                      <PresentationMenu planVersionId={selectedId} deck={deck} canEdit={canEdit} />
+                    </>
+                  ) : (
+                    d.title
                   )}
                 </summary>
                 <div className="doc-preview" dangerouslySetInnerHTML={{ __html: d.html }} />

@@ -133,3 +133,30 @@ export default function PresentationMenu({
     </span>
   )
 }
+
+/**
+ * Every presentation in a list of its own, one row per lesson. The lesson page shows it when the
+ * lesson preview could not be made: there are then no lesson rows to carry the buttons, but the
+ * downloads and the editor do not need the preview.
+ */
+export function PresentationList({
+  planVersionId,
+  decks,
+  canEdit = false,
+}: {
+  planVersionId: number
+  decks: SlideDeck[]
+  canEdit?: boolean
+}) {
+  if (!decks.length) return null
+  return (
+    <ul className="presentation-list">
+      {decks.map((deck) => (
+        <li key={deck.id}>
+          <span className="presentation-list__title">Lesson {deck.lessonNumber}</span>
+          <PresentationMenu planVersionId={planVersionId} deck={deck} canEdit={canEdit} />
+        </li>
+      ))}
+    </ul>
+  )
+}

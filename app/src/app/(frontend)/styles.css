@@ -1600,13 +1600,40 @@ summary.strand-head::before,
    Its menu is a `.share-menu` inside the bold summary, so the menu's text is set back to normal weight
    and the arrow cursor. Without Edit presentation the downloads open the panel, so their group drops
    its top rule. At phone width the button shows a slides icon instead of the word. */
-.doc-disclosure__title .presentation-menu {
+.doc-disclosure__title .presentation-menu,
+.presentation-list .presentation-menu {
   flex-shrink: 0;
   margin-left: auto;
 }
 .presentation-menu .share-menu {
   font-weight: normal;
   cursor: default;
+}
+/* A long word in a lesson title, or in the older title a presentation was made for, breaks rather
+   than pushing the row or the menu past the edge of a phone. */
+.presentation-list__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.presentation-menu .share-menu__note {
+  overflow-wrap: anywhere;
+}
+/* When the lesson preview could not be made, each presentation still has a row of its own. */
+.presentation-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.presentation-list > li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0.9rem;
+  background: var(--bg-soft);
+  border-radius: var(--radius);
 }
 .presentation-menu .share-menu__docs:first-child {
   margin-top: 0;

@@ -10,7 +10,7 @@ import { versionDeliverables } from '@/generator/adapter'
 import { isEditorFor } from '@/access'
 import type { User } from '@/payload-types'
 import LibraryBrowser from './LibraryBrowser'
-import { lessonDisplayName, type LessonRow } from '@/lib/substrand'
+import { lessonDisplayName, presentationCounter, type LessonRow } from '@/lib/substrand'
 import { versionCountsByPlan } from '@/lib/versionCounts'
 import { findPersonalFavorites } from '@/lib/personalFavorites'
 import { listUnsavedWork } from '@/lib/editRecovery/unsavedWork'
@@ -102,7 +102,7 @@ export default async function BrowsePage({
         user,
         depth: 0,
         pagination: false,
-        select: { lessonPlan: true, substrandId: true },
+        select: { lessonPlan: true, substrandId: true, lessonNumber: true },
       }),
     ),
   ])
@@ -152,7 +152,8 @@ export default async function BrowsePage({
     lessonPlan: true,
     meta: { substrand_id: true, substrand_name: true },
     unit: { strand: true },
-    lessons: { id: true }, // count via length — no lesson bodies
+    // Count via length — no lesson bodies. `number` tells which presentations the lesson page shows.
+    lessons: { id: true, number: true },
     // ⚑ The two OPTIONAL deliverable groups, pulled WHOLE to derive two booleans per row via
     // `versionDeliverables` — and now the single largest cost in this query. Removing them measures
     // `officialVersions` 518–548ms → 281–291ms and the render 608–651ms → 378–384ms: ~240ms, ~38% of
@@ -247,16 +248,9 @@ export default async function BrowsePage({
     else supportingFilesByPlan.set(id, [link])
   }
 
-  /** `${plan id} ${sub-strand id}` → how many Official presentations the lesson page will show. */
-  const presentationKey = (planId: number, substrandId: string | null | undefined) =>
-    `${planId} ${substrandId?.trim() ?? ''}`
-  const presentationCounts = new Map<string, number>()
-  for (const { lessonPlan, substrandId } of officialDecks) {
-    const planId = relId(lessonPlan)
-    if (planId === null) continue
-    const key = presentationKey(planId, substrandId)
-    presentationCounts.set(key, (presentationCounts.get(key) ?? 0) + 1)
-  }
+  const presentationCount = presentationCounter(
+    officialDecks.map(({ lessonPlan, ...deck }) => ({ ...deck, planId: relId(lessonPlan) })),
+  )
 
   // ONE row builder. The two lists differ only in the pinned suffix and the direct `?version=` link, so
   // the pinned caller decorates the finished row rather than the builder taking a mode flag — every
@@ -276,7 +270,11 @@ export default async function BrowsePage({
       substrandName: lessonDisplayName(v.meta?.substrand_name, v.title),
       strandName: v.unit?.strand ?? null,
       lessonCount: Array.isArray(v.lessons) ? v.lessons.length : 0,
-      presentationCount: presentationCounts.get(presentationKey(planId, v.meta?.substrand_id)) ?? 0,
+      presentationCount: presentationCount(
+        planId,
+        v.meta?.substrand_id,
+        Array.isArray(v.lessons) ? v.lessons.map(({ number }) => number) : [],
+      ),
       status: 'published',
       deliverables: versionDeliverables(v),
       supportingFiles: supportingFilesByPlan.get(planId),

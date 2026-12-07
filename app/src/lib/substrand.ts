@@ -99,6 +99,40 @@ export interface LessonRow extends CurriculumRow {
   href?: string
 }
 
+/**
+ * The catalogue's presentation count (issue 652), counted as the lesson page shows them: decks of
+ * the same plan and sub-strand as its deck query, and only for lessons this version has. A deck kept
+ * for a lesson that a later version dropped has no row on the lesson page, so it is not counted.
+ * `decks` are the Official ones the caller can read; `planId` is already resolved (`relId`).
+ */
+export function presentationCounter(
+  decks: readonly {
+    planId: number | null
+    substrandId?: string | null
+    lessonNumber: number
+  }[],
+): (
+  planId: number,
+  substrandId: string | null | undefined,
+  lessonNumbers: readonly (number | null | undefined)[],
+) => number {
+  const key = (planId: number, substrandId: string) => `${planId} ${substrandId}`
+  const lessonsByKey = new Map<string, Set<number>>()
+  for (const { planId, substrandId, lessonNumber } of decks) {
+    const sub = substrandId?.trim()
+    if (planId === null || !sub) continue
+    const lessons = lessonsByKey.get(key(planId, sub))
+    if (lessons) lessons.add(lessonNumber)
+    else lessonsByKey.set(key(planId, sub), new Set([lessonNumber]))
+  }
+  return (planId, substrandId, lessonNumbers) => {
+    const sub = substrandId?.trim()
+    const lessons = sub ? lessonsByKey.get(key(planId, sub)) : undefined
+    if (!lessons) return 0
+    return new Set(lessonNumbers.filter((n): n is number => n != null && lessons.has(n))).size
+  }
+}
+
 // Both group types state their row parameter EXPLICITLY at every use site. A default of `LessonRow`
 // would have saved one word in one file, at the price of making a caller-agnostic container read as
 // "of LessonRow, probably" — the wrong direction of dependency for the type whose whole point is that

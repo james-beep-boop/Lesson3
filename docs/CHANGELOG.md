@@ -17,7 +17,9 @@ Concise record of delivered product changes, newest first. Detailed implementati
   Edit presentation (only for people who can edit that subject and grade), Download — PDF,
   Download — PowerPoint, and Download teacher aids (.zip) when there are aids. The grey line at the
   bottom names the presentation and its version. Choosing the button does not open or close the
-  lesson. Presentations are no longer listed in the Share menu.
+  lesson. Presentations are no longer listed in the Share menu. If a lesson plan cannot be shown, its
+  presentations are still listed under the message, each with the same button. The home page count
+  leaves out a presentation for a lesson the plan no longer has.
 
 - **The tour's drawings are readable on a computer.** On screens 900px wide and up the welcome tour is
   wider and its drawings are drawn at the page's own size, so the menu, lesson bar, buttons and

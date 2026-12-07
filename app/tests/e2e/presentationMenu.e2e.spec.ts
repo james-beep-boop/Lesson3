@@ -2,8 +2,11 @@
  * Issue 652: presentations get a visible home on the lesson plan page and a count in the catalogue.
  *
  * A three-lesson plan has Official presentations for lessons 1 and 3, and a presentation without an
- * Official version for lesson 2 (which must not count or show). The role fixture's own one-lesson
- * plan has none. The plan goes through `ingestItems`, as an upload does, so its lessons are numbered.
+ * Official version for lesson 2 (which must not count or show). It also keeps an Official
+ * presentation for a lesson 4 the plan does not have (as after a re-import that dropped a lesson):
+ * the lesson page has no row for it, so the catalogue must not count it. The role fixture's own
+ * one-lesson plan has none. Lessons 1 and 3 have titles with long unbroken words, and lesson 1's
+ * slides were made for an older title with one, for the phone-width check. The plan goes through `ingestItems`, as an upload does, so its lessons are numbered.
  */
 import { expect, test, type Page } from '@playwright/test'
 
@@ -17,6 +20,12 @@ import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 const spec = pilotDeckSpec()
 const SUBSTRAND_ID = '98.6'
 const SUBSTRAND_NAME = `${MARK}Presentations plan`
+/** Long unbroken words, from one that just fits a phone row on its own to longer ones. */
+const LONG_TITLES: Record<number, string> = {
+  1: 'Hydrochlorofluorocarbons',
+  3: `Pneumonoultramicroscopicsilicovolcanoconiosis${'x'.repeat(20)}`,
+}
+const OLD_TITLE = `Older${'y'.repeat(50)}`
 
 let fx: RoleFixture
 let planId: number
@@ -38,7 +47,7 @@ function rawBundle(lessonCount: number): Record<string, unknown> {
     UNIT: null,
     LESSONS: Array.from({ length: lessonCount }, (_, index) => ({
       number: index + 1,
-      title: `${MARK}Lesson title ${index + 1}`,
+      title: LONG_TITLES[index + 1] ?? `${MARK}Lesson title ${index + 1}`,
       duration: '40 minutes',
       slo: { purpose: 'p', knowledge: 'k', skills: 's', attitudes: 'a', keyInquiry: 'q' },
       framework: [
@@ -100,6 +109,14 @@ test.beforeAll(async () => {
   await createDeck(1, true)
   await createDeck(2, false)
   await createDeck(3, true)
+  await createDeck(4, true)
+  // As if lesson 1's slides were made before the lesson was retitled (issue 535). The field is
+  // written only by a hook on create, so it is set on the row directly.
+  await fx.payload.db.updateOne({
+    collection: 'deck-versions',
+    id: decks.get(1)!.versionId,
+    data: { planLessonTitle: OLD_TITLE },
+  })
 })
 
 test.afterAll(async () => {
@@ -199,12 +216,26 @@ test('at phone width the button is a slides icon and nothing overflows sideways'
   await loginAs(page, fx, 'editor')
   await page.setViewportSize({ width, height: 800 })
   await page.goto(`${BASE}/lessons/${planId}`)
+  // Long words in the titles break, so each button stays inside the row.
+  for (const n of [1, 3]) {
+    await expect(lessonRow(page, n).locator('summary')).toContainText(LONG_TITLES[n])
+    const { left, right } = await menuButton(page, n).evaluate((el) => {
+      const { left, right } = el.getBoundingClientRect()
+      return { left, right }
+    })
+    expect(left).toBeGreaterThanOrEqual(0)
+    expect(right).toBeLessThanOrEqual(width)
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+
   const button = menuButton(page, 1)
   await expect(button.locator('svg')).toBeVisible()
   await expect(button.locator('.presentation-menu__word')).toBeHidden()
   await button.click()
   const menu = lessonRow(page, 1).locator('.share-menu')
-  for (const element of [button, ...(await menu.getByRole('link').all())]) {
+  const note = menu.getByText('This presentation was made for')
+  await expect(note).toContainText(OLD_TITLE)
+  for (const element of [button, note, ...(await menu.getByRole('link').all())]) {
     await expect(element).toBeVisible()
     const { left, right } = await element.evaluate((el) => {
       const { left, right } = el.getBoundingClientRect()
