@@ -78,6 +78,36 @@ it('gathers the parts about the lesson, without any slide', () => {
   })
 })
 
+it('names every field, numbering the rows of a list that is its own section', () => {
+  const sections = entrySections(fields, 'deck', true)
+  const spec = pilotDeckSpec()
+  const lists: [string, unknown[]][] = [
+    ['Purpose', spec.purpose],
+    ['Before class', spec.before_class],
+    ['Goals', spec.goals],
+  ]
+  for (const [name, list] of lists) {
+    const count = list.length
+    expect(count, name).toBeGreaterThan(1)
+    expect(labels(sections, name, true)).toEqual(
+      Array.from({ length: count }, (_, index) => `${name} ${index + 1}`),
+    )
+  }
+  expect(labels(sections, 'Key words', true)).toEqual(
+    expect.arrayContaining(['Key words 1 · Word', 'Key words 2 · Definition']),
+  )
+  // A list of one row is named by its heading alone.
+  const one = formState(storeDeckSpec({ ...spec, goals: ['Only goal'] }))
+  expect(labels(entrySections(one, 'deck', true), 'Goals', true)).toEqual(['Goals'])
+  // No field anywhere is left without a name.
+  for (const entry of ['deck' as const, ...spec.slides.map((_, index) => index)]) {
+    for (const admin of [false, true]) {
+      const all = entrySections(fields, entry, admin).flatMap((section) => section.fields)
+      expect(all.filter(({ label }) => !label.trim()).map(({ path }) => path)).toEqual([])
+    }
+  }
+})
+
 it('previews the slide with its words, without builder icon names', () => {
   const preview = slidePreview(fields, 0)
   expect(preview.title).toBe('Listen: Amina cuts her finger')

@@ -1775,9 +1775,11 @@ body:has(.lesson-controls-wrap--editing) .collection-edit--deck-versions {
   }
   &__slide {
     aspect-ratio: 16 / 9;
-    // Above the fields it stays small, so the notes being edited keep most of the screen.
-    max-height: 28vh;
-    overflow: hidden;
+    // Above the fields it stays small, so the notes being edited keep most of the screen. The cap
+    // is on the width, so the box keeps its 16:9 shape.
+    max-width: calc(28vh * 16 / 9);
+    // A slide with more than fits scrolls inside the box rather than being cut off.
+    overflow-y: auto;
     padding: 4% 5%;
     border: 1px solid var(--theme-elevation-200);
     border-radius: var(--style-radius-s);
@@ -1881,7 +1883,7 @@ body:has(.lesson-controls-wrap--editing) .collection-edit--deck-versions {
   }
   // Beside the fields, and still in view while the speaker notes scroll.
   .slide-editor__slide {
-    max-height: none;
+    max-width: none;
   }
   .slide-editor__preview {
     order: 2;

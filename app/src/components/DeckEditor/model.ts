@@ -102,18 +102,21 @@ export const slideName = (fields: FormState, index: number, prefix = 'spec'): st
 
 /**
  * The label of a field, from its path below the entry: `blocks.1.items.0.value` reads
- * "Block 2 · Item 1". An index is shown only when its list has more than one entry.
+ * "Block 2 · Item 1". An index is shown only when its list has more than one entry. A list whose
+ * name is the section heading (About this lesson's `goals.1.value`) is named again with its
+ * number: "Goals 2". Empty when nothing below the heading names the field.
  */
 function leafLabel(fields: FormState, base: string, relative: string[]): string {
   const parts: string[] = []
   relative.forEach((part, index) => {
     if (/^\d+$/.test(part)) {
       const list = [base, ...relative.slice(0, index)].join('.')
-      const owner = relative[index - 1]
+      const owner = index ? relative[index - 1]! : base.split('.').at(-1)!
       const n = Number(part) + 1
       if (owner === 'cells') parts.push(`cell ${n}`)
       else if ((fields[list]?.rows?.length ?? 0) > 1 || owner === 'rows' || owner === 'blocks') {
-        parts[parts.length - 1] = `${parts.at(-1)} ${n}`
+        if (index) parts[parts.length - 1] = `${parts.at(-1)} ${n}`
+        else parts.push(`${label(owner)} ${n}`)
       }
     } else if (part !== 'value' && part !== 'cells') parts.push(label(part))
   })
@@ -153,7 +156,7 @@ export function entrySections(
       value: state.value,
       numeric: type === 'integer' || type === 'number',
       takesIcon: takesIcon(fields, path),
-      label: rest.length ? leafLabel(fields, restBase, rest) : heading,
+      label: (rest.length && leafLabel(fields, restBase, rest)) || heading,
     }
     sections.set(heading, [...(sections.get(heading) ?? []), leaf])
   }

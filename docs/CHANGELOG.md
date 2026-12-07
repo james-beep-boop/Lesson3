@@ -25,10 +25,14 @@ Concise record of delivered product changes, newest first. Detailed implementati
   Before this, administrators could change everything, and a teacher's change to a locked value was
   silently dropped. A pure link check (`decks/linkCheck.ts`) then compares the new version with the
   one it was edited from and refuses the save if the slide count, order or phases, whether a slide
-  is a check for understanding, a block's type, template, figure or picture, the cover picture, or a
-  slide's resources or quiz links would change. Making a presentation Official (or writing its
-  Official pointer directly) runs the same check, so a version saved before this change cannot move
-  a link. Presentations can be edited at phone width, where the slide list is a sideways strip;
+  is a check for understanding, a block's type, template, figure, picture or order, the cover
+  picture, a slide's resources or quiz links, or a resource's match setting (which decides whether
+  it is a link on the teacher-only resources slide) would change. Making a presentation Official
+  (or writing its Official pointer directly) runs the same check against the ARES import the
+  version descends from (or the current Official when that chain is broken), so no version saved
+  before this change, nor any later copy of one, can move a link. Text boxes in About this lesson's
+  lists are named by row ("Goals 2"), and the Quick preview scrolls when a slide holds more than
+  its 16:9 box shows. Presentations can be edited at phone width, where the slide list is a sideways strip;
   lesson plans keep the wider-screen rule. At phone width the version editor's control bar is now
   `position: relative` rather than `static`: Payload's backdrop layers on the bar are absolutely
   positioned, and a static bar let them spread over the editor and block every click below it.

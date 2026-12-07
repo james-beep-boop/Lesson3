@@ -625,7 +625,22 @@ it('imports the pilot with art and replaces changed decks', async () => {
   expect(
     (await body<Deck>(await wire(`decks/${first.id}?depth=0`, 'teacher'))).officialVersion,
   ).toBe(official)
-  await fx.payload.delete({ collection: 'deck-versions', id: moved.id })
+  // A words-only save from that older version keeps its moved link. Make Official compares with
+  // the ARES import at the start of the chain, not the direct source, so it is still refused; and
+  // once the older version is deleted, it is compared with the current Official.
+  const olderDoc = await version(moved.id)
+  olderDoc.aids = []
+  olderDoc.spec!.lesson_title_short = 'Saved from the older version'
+  const inherited = await body<{ id: number }>(await save(moved.id, 'subjectAdmin', olderDoc))
+  for (const deleteOlder of [false, true]) {
+    if (deleteOlder) await fx.payload.delete({ collection: 'deck-versions', id: moved.id })
+    const refusal = await body<{ errors: { message: string }[] }>(
+      await promote(inherited.id, 'siteAdmin'),
+      400,
+    )
+    expect(refusal.errors[0]?.message).toContain(phaseChange)
+  }
+  await fx.payload.delete({ collection: 'deck-versions', id: inherited.id })
 
   await body(await promote(adminCopy.id, 'subjectAdmin'))
   const current = await body<Deck>(await wire(`decks/${first.id}?depth=0`, 'teacher'))

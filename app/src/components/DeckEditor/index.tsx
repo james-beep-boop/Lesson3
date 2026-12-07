@@ -100,7 +100,8 @@ function Preview({ fields, entry }: { fields: FormState; entry: DeckEntry }) {
       <p className="slide-editor__preview-label">
         Quick preview <span>(an approximation of the slide)</span>
       </p>
-      <div className="slide-editor__slide" data-testid="quick-preview">
+      {/* Focusable, so a keyboard can scroll a slide that holds more than the box shows. */}
+      <div className="slide-editor__slide" data-testid="quick-preview" tabIndex={0}>
         {slide.title && <h3 className="slide-editor__slide-title">{slide.title}</h3>}
         {slide.subtitle && <p className="slide-editor__slide-subtitle">{slide.subtitle}</p>}
         {slide.blocks.map((block, index) => (

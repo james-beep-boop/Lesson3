@@ -158,6 +158,18 @@ test('a teacher with editing access edits slide 3’s notes in the slide list an
 
   const preview = page.getByTestId('quick-preview')
   await expect(preview).toContainText(spec.slides[2]!.title)
+  // A slide holding more than the 16:9 box shows scrolls inside it, and the box keeps its shape.
+  const longTitle = Array.from({ length: 80 }, (_, i) => `Word${i}`).join(' ')
+  await page.locator('#field-spec__slides__2__title').fill(longTitle)
+  await expect(preview).toContainText('Word79')
+  const box = await preview.evaluate((element) => ({
+    ratio: element.getBoundingClientRect().width / element.getBoundingClientRect().height,
+    overflows: element.scrollHeight > element.clientHeight,
+    overflowY: getComputedStyle(element).overflowY,
+  }))
+  expect(box.ratio, JSON.stringify(box)).toBeCloseTo(16 / 9, 1)
+  expect(box.overflows, JSON.stringify(box)).toBe(true)
+  expect(box.overflowY).toBe('auto')
   const typedTitle = 'Talk to the person beside you'
   await page.locator('#field-spec__slides__2__title').fill(typedTitle)
   await expect(preview).toContainText(typedTitle)
@@ -217,6 +229,11 @@ test('a teacher with editing access edits a presentation on a phone', async ({ p
   expect(layout.strip.bottom, `slide list sits above the fields: ${seen}`).toBeLessThanOrEqual(
     layout.fields.top,
   )
+  // Above the fields the preview is kept small by its width, so it stays 16:9.
+  const shape = await page
+    .getByTestId('quick-preview')
+    .evaluate((element) => element.getBoundingClientRect())
+  expect(shape.width / shape.height, JSON.stringify(shape)).toBeCloseTo(16 / 9, 1)
   const say = page.locator('#field-spec__slides__2__notes__say__0__value')
   const newNote = 'Give each pair one minute to agree.'
   await say.fill(newNote)

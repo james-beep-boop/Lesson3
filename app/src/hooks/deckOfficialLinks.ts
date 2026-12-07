@@ -6,10 +6,14 @@ import type { DeckVersion } from '../payload-types'
 
 /**
  * The link check (decks/linkCheck.ts) on every move of a presentation's Official pointer by a
- * signed-in caller: Make Official and a direct `PATCH /api/decks/:id`. The new Official version is
- * compared with the version it was edited from, or, when that version has been deleted since, with
- * the current Official. A version edited from nothing (an ARES import) is not compared: its
- * structure is ARES's. System writes (imports, fixtures) are trusted, as everywhere else.
+ * signed-in caller: Make Official and a direct `PATCH /api/decks/:id`. Structure only comes from
+ * ARES, so the new Official version is compared with the ARES import it descends from: the end of
+ * its `sourceVersion` chain, when that version is an import (it has a `releaseFingerprint`, which
+ * only an import gets). Comparing with the import, not the direct source, also catches a link
+ * change made by an older edit further up the chain. When the chain ends anywhere else (a version
+ * whose source was deleted, or an import made before fingerprints existed), the version is
+ * compared with the current Official instead. An import itself is not compared: its structure is
+ * ARES's. System writes (imports, fixtures) are trusted, as everywhere else.
  *
  * Save as new version refuses the same changes when it saves; this catches a version saved before
  * that rule existed (owner decision 2026-12-07), when administrators could still change structure.
@@ -34,14 +38,27 @@ export const checkOfficialDeckLinks: CollectionBeforeValidateHook = async ({
           depth: 0,
           overrideAccess: true,
           disableErrors: true,
+          showHiddenFields: true,
           req,
         })) as DeckVersion | null)
   const candidate = await read(next)
-  // A missing version is refused by `guardOfficialPointer`; an import has no source to compare.
-  if (!candidate?.sourceVersionKey) return data
-  const source = (await read(relId(candidate.sourceVersion))) ?? (await read(current))
-  if (!source) return data
-  const changes = deckLinkChanges(source.spec, candidate.spec)
+  // A missing version is refused by `guardOfficialPointer`.
+  if (!candidate) return data
+
+  // Back along the `sourceVersion` chain to where it starts.
+  let root = candidate
+  const seen = new Set([candidate.id])
+  let parent = await read(relId(root.sourceVersion))
+  while (parent && !seen.has(parent.id)) {
+    seen.add(parent.id)
+    root = parent
+    parent = await read(relId(root.sourceVersion))
+  }
+  const imported = Boolean(root.releaseFingerprint)
+  if (imported && root.id === candidate.id) return data
+  const reference = imported ? root : await read(current)
+  if (!reference) return data
+  const changes = deckLinkChanges(reference.spec, candidate.spec)
   if (changes.length) throw new APIError(deckLinkChangeMessage(changes), 400)
   return data
 }

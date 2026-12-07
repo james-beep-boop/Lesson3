@@ -28,6 +28,23 @@ const slideLinks = (slide: Row) => ({
 const yesNo = (value: boolean) => (value ? 'yes' : 'no')
 
 /**
+ * Whether the same rows come in another order, judged by row id. Only when both lists carry the
+ * same full set of ids (a save from its source keeps them); two saved versions have their own ids,
+ * so there order is judged by values instead.
+ */
+function movedById(before: Row[], after: Row[]): boolean {
+  const ids = (list: Row[]) => list.map((row) => (typeof row.id === 'string' ? row.id : ''))
+  const a = ids(before)
+  const b = ids(after)
+  if (a.includes('') || b.includes('') || !same([...a].sort(), [...b].sort())) return false
+  return !same(a, b)
+}
+
+/** The teacher-only resources slide: each resource's match setting decides whether it is a link. */
+const resourceNotes = (spec: Row) =>
+  rows(doc(spec.glance).resource_notes).map((note) => [blank(note.key), blank(note.match)])
+
+/**
  * What a save would change among the things that decide where links and pictures land, as plain
  * phrases ("slide 3's phase (explain → model)"); empty when none of them change. Both arguments
  * are a deck version's stored `spec`, the version edited from first.
@@ -35,9 +52,11 @@ const yesNo = (value: boolean) => (value ? 'yes' : 'no')
  * Compared: the slide count and order and each slide's `phase` (upstream `lib/quizlinks.js` spreads
  * a phase's questions across that phase's slides), whether a slide is a check for understanding
  * (the builder draws those without resource or quiz links), each slide's quiz links and
- * `resources` keys, each block's type, template, figure and picture, and the cover picture. Order
- * is judged by those values, not row ids, because each saved version has its own row ids: slides
- * whose values are the same set in another order have moved. The field split (`deckFieldSplit`)
+ * `resources` keys, each block's type, template, figure and picture, the cover picture, and each
+ * resource's match setting (the builder drops the hyperlinks of a `do_not_use` resource on the
+ * teacher-only resources slide). Order is judged by row id when both snapshots carry the same ids
+ * (a save compared with its source), and otherwise by those values, because each saved version
+ * has its own row ids: slides whose values are the same set in another order have moved. The field split (`deckFieldSplit`)
  * already refuses every one of these changes; this is the backstop that proves no saved or
  * Official version moves or loses a link.
  */
@@ -47,14 +66,23 @@ export function deckLinkChanges(before: unknown, after: unknown): string[] {
   const changes: string[] = []
   if (blank(doc(a.hero).art_id) !== blank(doc(b.hero).art_id)) changes.push('the cover picture')
 
-  const slidesA = rows(a.slides).map(slideLinks)
-  const slidesB = rows(b.slides).map(slideLinks)
+  if (!same(resourceNotes(a), resourceNotes(b))) {
+    changes.push("the resources' match settings (which resources are links)")
+  }
+
+  const rowsA = rows(a.slides)
+  const rowsB = rows(b.slides)
+  const slidesA = rowsA.map(slideLinks)
+  const slidesB = rowsB.map(slideLinks)
   if (slidesA.length !== slidesB.length) {
     changes.push(`the number of slides (${slidesA.length} → ${slidesB.length})`)
     return changes
   }
   const sorted = (slides: typeof slidesA) => slides.map((slide) => canonicalJson(slide)).sort()
-  if (!same(slidesA, slidesB) && same(sorted(slidesA), sorted(slidesB))) {
+  if (
+    movedById(rowsA, rowsB) ||
+    (!same(slidesA, slidesB) && same(sorted(slidesA), sorted(slidesB)))
+  ) {
     changes.push('the order of the slides')
     return changes
   }
@@ -74,6 +102,10 @@ export function deckLinkChanges(before: unknown, after: unknown): string[] {
     if (!same(slide.resources, other.resources)) changes.push(`${name}'s resources`)
     if (slide.blocks.length !== other.blocks.length) {
       changes.push(`${name}'s blocks`)
+      return
+    }
+    if (movedById(rows(rowsA[index]!.blocks), rows(rowsB[index]!.blocks))) {
+      changes.push(`the order of ${name}'s blocks`)
       return
     }
     slide.blocks.forEach((block, blockIndex) => {

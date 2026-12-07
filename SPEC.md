@@ -372,13 +372,18 @@ generic validation heading (operator correction 2026-10-23).
   `fieldShape.ts` states the rule, and `deckFieldSplit` (`decks/storage.ts`) enforces it on every
   save: a locked value that differs, or a changed array, is refused with a 403 naming the field.
   Before the save is written, `deckLinkChanges` (`decks/linkCheck.ts`) compares the new snapshot
-  with the version it was edited from, and refuses the save if the slide count, order or phases,
-  whether a slide is a check for understanding, a block's type, template, figure or picture, the
-  cover picture, or a slide's resources or quiz links would change. The same check runs when a
-  signed-in caller moves a presentation's Official pointer (Make Official or a direct write to
-  `decks.officialVersion`): the new Official is compared with the version it was edited from (the
-  current Official when that one was deleted), so a version saved before this rule cannot move a
-  link either. With the rule above it never fires; it is the backstop that no link moves.
+  with the version it was edited from, and refuses the save if the slide count, order (by row id
+  when both carry the same ids, otherwise by these values) or phases, whether a slide is a check
+  for understanding, a block's type, template, figure, picture or order, the cover picture, a
+  slide's resources or quiz links, or a resource's match setting (`glance.resource_notes` key and
+  `match`: a `do_not_use` resource loses its hyperlinks on the teacher-only resources slide) would
+  change. The same check runs when a signed-in caller moves a presentation's Official pointer
+  (Make Official or a direct write to `decks.officialVersion`): the new Official is compared with
+  the ARES import at the start of its `sourceVersion` chain (an import has a `releaseFingerprint`),
+  so a link change made by any older version in that chain is caught; when the chain ends anywhere
+  else (a deleted source, or an import made before fingerprints), with the current Official. A
+  version saved before this rule cannot move a link either. With the rule above it never fires; it
+  is the backstop that no link moves.
 - **`SUMMARY_TABLE.lessons[].title` is Subject-Admin-only (amended 2026-08-23):** it was rendered as teacher prose and listed in `SUMMARY_LESSON_PROSE`, so the implementation was wider than the teacher grant above, which names only `{observed, learned, explained}`. Mirroring it from the lesson title would be tidier still, but that changes generator input and is a separate decision.
 
 > **Vocabulary note.** Editing is a *capability*, not a user type. It is presented as **"editing

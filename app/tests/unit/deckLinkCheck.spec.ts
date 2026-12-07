@@ -101,7 +101,14 @@ it('refuses each change that could move or drop a link or picture', () => {
       (spec) => void (spec.slides[1]!.quiz_links = [{ value: 'https://q' }]),
     ],
     ["slide 1's blocks", (spec) => void spec.slides[0]!.blocks.pop()],
-    ["slide 1, block 1's type", (spec) => void spec.slides[0]!.blocks.reverse()],
+    ["the order of slide 1's blocks", (spec) => void spec.slides[0]!.blocks.reverse()],
+    [
+      "slide 1, block 1's type",
+      (spec) => {
+        newRowIds(spec)
+        spec.slides[0]!.blocks.reverse()
+      },
+    ],
     ["slide 1, block 2's type", (spec) => void (spec.slides[0]!.blocks[1]!.type = 'numbered')],
     [
       "slide 2, block 2's template",
@@ -112,6 +119,57 @@ it('refuses each change that could move or drop a link or picture', () => {
     ['the cover picture', (spec) => void (spec.hero.art_id = 'other')],
   ]
   for (const [change, edit] of cases) expect(changes(edit)[0], change).toBe(change)
+})
+
+it("refuses a change to a resource's match setting, which decides whether it is a link", () => {
+  const cases: ((notes: Doc[]) => void)[] = [
+    (notes) => void (notes[0]!.match = 'do_not_use'),
+    (notes) => void (notes[1]!.match = 'best_match'),
+    (notes) => void (notes[0]!.key = 'other.video'),
+    (notes) => void notes.pop(),
+    (notes) => void notes.reverse(),
+  ]
+  for (const edit of cases) {
+    expect(
+      changes((spec) => edit((spec.glance as { resource_notes: Doc[] }).resource_notes)),
+    ).toEqual(["the resources' match settings (which resources are links)"])
+  }
+  expect(
+    changes(
+      (spec) =>
+        void ((spec.glance as { resource_notes: Doc[] }).resource_notes[0]!.note = 'A new note'),
+    ),
+  ).toEqual([])
+})
+
+it('refuses a reorder of rows whose compared values are the same, by their row ids', () => {
+  // Slides 3 and 4 (and slide 3's blocks 1 and 2) alike in everything the check compares.
+  const alike = (): Spec => {
+    const spec = stored()
+    const blocks = spec.slides[2]!.blocks
+    blocks[1] = { ...structuredClone(blocks[0]!), id: 'slide-2-block-1' }
+    spec.slides[3] = { ...structuredClone(spec.slides[2]!), id: 'slide-3', title: 'Other title' }
+    spec.slides[3]!.blocks.forEach((block, index) => (block.id = `slide-3-block-${index}`))
+    return spec
+  }
+  const swapped = (edit: (spec: Spec) => void) => {
+    const after = alike()
+    edit(after)
+    return deckLinkChanges(alike(), after)
+  }
+  expect(
+    swapped((spec) => void ([spec.slides[2], spec.slides[3]] = [spec.slides[3]!, spec.slides[2]!])),
+  ).toEqual(['the order of the slides'])
+  expect(swapped((spec) => void spec.slides[2]!.blocks.reverse())).toEqual([
+    "the order of slide 3's blocks",
+  ])
+  // Without shared row ids the same swap looks like two edited titles, which is allowed.
+  expect(
+    swapped((spec) => {
+      newRowIds(spec)
+      ;[spec.slides[2], spec.slides[3]] = [spec.slides[3]!, spec.slides[2]!]
+    }),
+  ).toEqual([])
 })
 
 it('names every change in one plain message', () => {

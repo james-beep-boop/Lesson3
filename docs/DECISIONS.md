@@ -28,14 +28,20 @@ questions across that phase's slides), so any structural edit in Lesson3 could m
    with a 403 naming the field, where a teacher's change used to be quietly put back. Empty values
    (`null`, `''`, `false`, missing) count as equal, because Payload's form posts them in any of those forms.
 3. **A separate link check as backstop.** `deckLinkChanges` (`decks/linkCheck.ts`) is one pure
-   function comparing the saved snapshot with its source (slide count, order by row id and phase;
-   each block's type, template, figure and picture; the cover picture; each slide's resources and
-   quiz links; also whether a slide is a check for understanding, since the builder draws those
-   without resource or quiz links). It compares by position, not row ids, because every saved version
-   has its own row ids: the same slides in another order count as a reorder. It runs in `save-as-new`
-   and on every move of the Official pointer by a signed-in caller (Make Official, or a direct write
-   to `decks.officialVersion`), comparing the new Official with the version it was edited from, or
-   with the current Official when that one has been deleted. Imports and other system writes are
+   function comparing the saved snapshot with its source (slide count, order and phase; each
+   block's type, template, figure, picture and order; the cover picture; each slide's resources and
+   quiz links; each resource's match setting, since the builder drops a `do_not_use` resource's
+   hyperlinks on the teacher-only resources slide; also whether a slide is a check for
+   understanding, since the builder draws those without resource or quiz links). Order is judged by
+   row id when both snapshots carry the same ids (a save and its source), and otherwise by position,
+   because every saved version has its own row ids: the same slides in another order count as a
+   reorder. It runs in `save-as-new` and on every move of the Official pointer by a signed-in caller
+   (Make Official, or a direct write to `decks.officialVersion`). There the new Official is compared
+   with the ARES import its `sourceVersion` chain starts from (marked by its `releaseFingerprint`),
+   not its direct source, so a link change made further up the chain before this rule is still
+   caught. When the chain ends elsewhere (a deleted source, or an import older than fingerprints)
+   it is compared with the current Official instead, which may refuse an old import that differs
+   from it: loud, and fixed by uploading the ARES file again. Imports and other system writes are
    trusted. Under decision 1 it never fires.
 4. **The slide-by-slide editor edits Payload's form state** (a custom Field component on the `spec`
    group), so Save as new version, drafts and restoring a draft work unchanged. Its locks are the
