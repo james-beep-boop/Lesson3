@@ -7,10 +7,10 @@ import { AppNav } from '@/components/AppNav'
 import AppMain from '@/components/AppMain'
 import SiteShellBoundary from '@/components/SiteShellBoundary'
 import WelcomeDialog from '@/components/WelcomeDialog'
-import AdminWelcomeDialog from '@/components/WelcomeDialog/AdminWelcomeDialog'
 import { isSiteAdmin, isSubjectAdminForAny } from '@/access'
 import { readAdminWelcome } from '@/lib/adminWelcome'
 import {
+  canEditSomewhere,
   editingTourScopeIds,
   loadEditingTourGrantsOrNone,
   type EditingTourGrant,
@@ -69,14 +69,20 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
       console.error('Could not read administrator welcome state', error)
     }
   }
-  let tour: { forumEnabled: boolean; editingGrants: EditingTourGrant[] } | null = null
-  if (user && !administrator) {
+  // Every signed-in user gets the teacher tour first (issue 642). The editing-access tour names no
+  // subject-grades for an administrator (`editingTourScopeIds`), who gets their checklist after the tour.
+  let tour: {
+    forumEnabled: boolean
+    editingGrants: EditingTourGrant[]
+    canEdit: boolean
+  } | null = null
+  if (user) {
     const [{ forumEnabled }, editingGrants] = await Promise.all([
       systemFlagsForRender(payload),
       // Losing the editing-access tour must not take down the page either; it shows another time.
       loadEditingTourGrantsOrNone(payload, editingTourScopeIds(user)),
     ])
-    tour = { forumEnabled, editingGrants }
+    tour = { forumEnabled, editingGrants, canEdit: canEditSomewhere(user) }
   }
 
   return (
@@ -99,8 +105,7 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
         </header>
       )}
       <AppMain>{children}</AppMain>
-      {user && tour && <WelcomeDialog user={user} {...tour} />}
-      {user && welcome && <AdminWelcomeDialog name={user.name} welcome={welcome} />}
+      {user && tour && <WelcomeDialog user={user} {...tour} checklist={welcome} />}
     </>
   )
 }

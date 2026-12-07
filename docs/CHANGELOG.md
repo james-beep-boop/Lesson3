@@ -10,6 +10,14 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Administrators meet the tour first.** A Site administrator or subject-grade administrator who has
+  not yet seen the tour on this browser gets the teacher tour before the administrator's welcome
+  checklist. The checklist follows as soon as the tour closes, in the same visit, and the two are never
+  on screen together. The tour's last step, "Want to adapt a lesson?", is left out for anyone who can
+  already edit (administrators and Teachers with editing access), so the tour ends on Messages with
+  **Start browsing**; Teachers without editing access still see that step. Administrators still do not
+  get the editing-access tour. **Take the tour again** on the Guide follows the same rule.
+
 - **The teacher welcome is a short guided tour.** It steps through seven short screens: find, open,
   download, favorites, Discuss, Messages and asking for editing access. Each screen has a drawn
   picture of the real buttons, with the one it is about highlighted. The Discuss screen is left out
@@ -17,8 +25,9 @@ Concise record of delivered product changes, newest first. Detailed implementati
   **Skip tour**, **Back** and **Next**, and ends with **Start browsing**. A Teacher who is given
   editing access sees a second four-screen tour on a later page load, once for each subject-grade:
   how to start editing, a version or a draft, picking up a draft, and who makes a version Official.
-  Several new subject-grades get one tour that names them all. Administrators keep their own welcome
-  and do not get either tour. **Take the tour again** at the top of the Guide replays the tours at
+  Several new subject-grades get one tour that names them all. Administrators get the teacher tour
+  too, before their own welcome, and never the editing-access tour (see above). **Take the tour again**
+  at the top of the Guide replays the tours at
   any time. It works offline and fits a 320px phone. The first screen opens with a short
   introduction; the lesson-number picture shows three numbers on one line, the initials sit at the
   right-hand end of the drawn navigation, and the drawn buttons follow the lesson page's order (PDF,

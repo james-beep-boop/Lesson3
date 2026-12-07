@@ -97,12 +97,18 @@ function Nav({
 
 export const teacherTourTitle = (name: string) => `Welcome, ${name}!`
 
+/**
+ * The teacher tour's steps. `canEdit` (an administrator, or a Teacher with editing access) leaves out
+ * the last step, "Want to adapt a lesson?", which is about asking for editing access (issue 642).
+ */
 export function teacherSteps({
   name,
   forumEnabled,
+  canEdit,
 }: {
   name: string
   forumEnabled: boolean
+  canEdit: boolean
 }): TourStep[] {
   const tour = teacherTourTitle(name)
   const steps: (TourStep | false)[] = [
@@ -236,7 +242,7 @@ export function teacherSteps({
         </>
       ),
     },
-    {
+    !canEdit && {
       tour,
       heading: 'Want to adapt a lesson?',
       body: (

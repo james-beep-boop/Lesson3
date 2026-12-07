@@ -3,6 +3,8 @@
  * The editing-access tour (issue 634): shown once per subject-grade to a Teacher newly given editing
  * access, several new grants named in one tour, never to an administrator, never in the same page load
  * as the teacher tour, and "Take the tour again" on the Guide, which runs both and stores nothing.
+ * Issue 642: an administrator gets the teacher tour too (checked in welcomeDialog.spec.tsx); the teacher
+ * tour's "Want to adapt a lesson?" step is left out for anyone who can already edit.
  */
 import React from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -13,6 +15,7 @@ import WelcomeDialog from '@/components/WelcomeDialog'
 import TakeTourAgain from '@/components/WelcomeDialog/TakeTourAgain'
 import { editingSteps, teacherSteps } from '@/components/WelcomeDialog/tours'
 import {
+  canEditSomewhere,
   editingTourScopeIds,
   loadEditingTourGrantsOrNone,
   replayTourScopeIds,
@@ -32,7 +35,13 @@ const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }))
 
 function show(editingGrants: (typeof biology)[], forumEnabled = true) {
   return render(
-    <WelcomeDialog user={user} forumEnabled={forumEnabled} editingGrants={editingGrants} />,
+    <WelcomeDialog
+      user={user}
+      forumEnabled={forumEnabled}
+      editingGrants={editingGrants}
+      canEdit={editingGrants.length > 0}
+      checklist={null}
+    />,
   )
 }
 
@@ -115,7 +124,8 @@ describe('editing-access tour', () => {
   it('waits for a later page load when the teacher tour is due too', () => {
     localStorage.clear()
     const first = show([biology])
-    expect(line()).toBe('Welcome, Brian Otieno! · Step 1 of 7')
+    // Someone with editing access has no "Want to adapt a lesson?" step: six teacher steps.
+    expect(line()).toBe('Welcome, Brian Otieno! · Step 1 of 6')
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }))
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -124,6 +134,17 @@ describe('editing-access tour', () => {
 
     show([biology])
     expect(line()).toBe('You can now edit Biology · Grade 10 · Step 1 of 4')
+  })
+
+  it('counts a user who can edit anywhere as able to edit, and an administrator too', () => {
+    const editor = { assignments: [{ subjectGrade: 21, role: 'editor' }] } as User
+    const subjectAdmin = { assignments: [{ subjectGrade: 22, role: 'subjectAdmin' }] } as User
+    const siteAdmin = { roles: ['siteAdmin'], assignments: [] } as unknown as User
+    const teacher = { assignments: [] } as unknown as User
+    expect(canEditSomewhere(editor)).toBe(true)
+    expect(canEditSomewhere(subjectAdmin)).toBe(true)
+    expect(canEditSomewhere(siteAdmin)).toBe(true)
+    expect(canEditSomewhere(teacher)).toBe(false)
   })
 
   it('is not offered to administrators', () => {
@@ -150,16 +171,19 @@ describe('editing-access tour', () => {
 describe('Take the tour again', () => {
   it('runs the teacher tour then the editing-access tour as one sequence, storing nothing', () => {
     localStorage.clear()
-    render(<TakeTourAgain name={user.name} forumEnabled={false} editingGrants={[biology]} />)
+    render(
+      <TakeTourAgain name={user.name} forumEnabled={false} editingGrants={[biology]} canEdit />,
+    )
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Take the tour again' }))
-    expect(line()).toBe('Welcome, Brian Otieno! · Step 1 of 10')
-    for (let i = 0; i < 5; i++) next()
-    expect(line()).toBe('Welcome, Brian Otieno! · Step 6 of 10')
-    expect(heading()).toBe('Want to adapt a lesson?')
+    // Discussions off and no "Want to adapt a lesson?" step: five teacher steps, then four editing ones.
+    expect(line()).toBe('Welcome, Brian Otieno! · Step 1 of 9')
+    for (let i = 0; i < 4; i++) next()
+    expect(line()).toBe('Welcome, Brian Otieno! · Step 5 of 9')
+    expect(heading()).toBe('Message someone directly')
     expect(screen.getByRole('button', { name: 'Next' })).toBeTruthy()
     next()
-    expect(line()).toBe('You can now edit Biology · Grade 10 · Step 7 of 10')
+    expect(line()).toBe('You can now edit Biology · Grade 10 · Step 6 of 9')
     expect(heading()).toBe('Start editing')
     next()
     next()
@@ -170,18 +194,35 @@ describe('Take the tour again', () => {
   })
 
   it('runs the teacher tour alone for someone without editing access', () => {
-    render(<TakeTourAgain name={user.name} forumEnabled editingGrants={[]} />)
+    render(<TakeTourAgain name={user.name} forumEnabled editingGrants={[]} canEdit={false} />)
     fireEvent.click(screen.getByRole('button', { name: 'Take the tour again' }))
     expect(line()).toBe('Welcome, Brian Otieno! · Step 1 of 7')
     for (let i = 0; i < 6; i++) next()
     expect(screen.getByRole('button', { name: 'Start browsing' })).toBeTruthy()
   })
+
+  it('replays the teacher tour for an administrator without step 7, and no editing tour', () => {
+    render(<TakeTourAgain name={user.name} forumEnabled editingGrants={[]} canEdit />)
+    fireEvent.click(screen.getByRole('button', { name: 'Take the tour again' }))
+    expect(line()).toBe('Welcome, Brian Otieno! · Step 1 of 6')
+    for (let i = 0; i < 5; i++) next()
+    expect(heading()).toBe('Message someone directly')
+    expect(line()).toBe('Welcome, Brian Otieno! · Step 6 of 6')
+    fireEvent.click(screen.getByRole('button', { name: 'Start browsing' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
 })
 
 describe('diagrams', () => {
   it.each([
-    ['teacher tour, discussions on', teacherSteps({ name: user.name, forumEnabled: true })],
-    ['teacher tour, discussions off', teacherSteps({ name: user.name, forumEnabled: false })],
+    [
+      'teacher tour, discussions on',
+      teacherSteps({ name: user.name, forumEnabled: true, canEdit: false }),
+    ],
+    [
+      'teacher tour, discussions off',
+      teacherSteps({ name: user.name, forumEnabled: false, canEdit: false }),
+    ],
     ['editing-access tour, one subject-grade', editingSteps([biology])],
     ['editing-access tour, several', editingSteps([biology, chemistry, physics])],
   ])('puts an arrow and a caption under every highlighted control: %s', (_label, steps) => {
@@ -210,11 +251,15 @@ describe('button order', () => {
 
 describe('when the steps change under an open tour', () => {
   it('stays on the last step when a refresh drops the Discuss step mid-replay', () => {
-    const { rerender } = render(<TakeTourAgain name={user.name} forumEnabled editingGrants={[]} />)
+    const { rerender } = render(
+      <TakeTourAgain name={user.name} forumEnabled editingGrants={[]} canEdit={false} />,
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Take the tour again' }))
     for (let i = 0; i < 6; i++) next()
     expect(line()).toBe('Welcome, Brian Otieno! · Step 7 of 7')
-    rerender(<TakeTourAgain name={user.name} forumEnabled={false} editingGrants={[]} />)
+    rerender(
+      <TakeTourAgain name={user.name} forumEnabled={false} editingGrants={[]} canEdit={false} />,
+    )
     expect(line()).toBe('Welcome, Brian Otieno! · Step 6 of 6')
     expect(heading()).toBe('Want to adapt a lesson?')
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
