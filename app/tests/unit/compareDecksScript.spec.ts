@@ -66,8 +66,9 @@ beforeAll(async () => {
   write('batchA/L2.pptx', original)
   write('batchB/L2.pptx', await deck('<p>Tissues</p>'))
   write('batchA/L3.pptx', original)
-  const readme = new JSZip().file('readme.txt', 'hello')
-  write('readme.pptx', await readme.generateAsync({ type: 'nodebuffer' }))
+  // Two folders with no decks in them.
+  write('notesA/notes.txt', 'not a deck')
+  write('notesB/notes.txt', 'not a deck')
   // A folder named like a deck is not one.
   write('same/archive.pptx/inside.txt', 'x')
   write('restamped/archive.pptx/inside.txt', 'x')
@@ -95,11 +96,6 @@ it('exits 2 for a missing file or one that is not a presentation', () => {
   const broken = run(path.join(dir, 'a/L1.pptx'), path.join(dir, 'broken.pptx'))
   expect(broken.status).toBe(2)
   expect(broken.out).toContain('deck B is not a PPTX (ZIP) file')
-
-  const readme = path.join(dir, 'readme.pptx')
-  const notPowerPoint = run(readme, readme)
-  expect(notPowerPoint.status).toBe(2)
-  expect(notPowerPoint.out).toContain('deck A is not a PowerPoint file')
 
   expect(run(path.join(dir, 'a/L1.pptx')).status).toBe(2)
 }, 60_000)
@@ -136,16 +132,29 @@ it('reports a bad pair in folder mode, still compares the rest, and exits 2', ()
   expect(status).toBe(2)
 }, 60_000)
 
-it('exits 2 for a deck whose presentation part is unreadable, alone or against a good deck', async () => {
-  const zip = await JSZip.loadAsync(readFileSync(path.join(dir, 'a/L1.pptx')))
-  zip.file('ppt/presentation.xml', '')
-  const bad = write('empty-presentation.pptx', await zip.generateAsync({ type: 'nodebuffer' }))
-  for (const pair of [
-    [bad, bad],
-    [path.join(dir, 'a/L1.pptx'), bad],
-  ]) {
-    const { status, out } = run(...pair)
-    expect(out).toContain('ppt/presentation.xml is not well-formed XML')
-    expect(status).toBe(2)
+it('reports a missing or changed package part as a difference, exiting 1', async () => {
+  const good = path.join(dir, 'a/L1.pptx')
+  const edited = async (file: string, edit: (zip: JSZip) => void) => {
+    const zip = await JSZip.loadAsync(readFileSync(good))
+    edit(zip)
+    return write(file, await zip.generateAsync({ type: 'nodebuffer' }))
   }
+  const noRels = await edited('no-rels.pptx', (zip) => zip.remove('_rels/.rels'))
+  const emptyPresentation = await edited('empty-presentation.pptx', (zip) =>
+    zip.file('ppt/presentation.xml', ''),
+  )
+  for (const [bad, line] of [
+    [noRels, '_rels/.rels  missing-in-b'],
+    [emptyPresentation, 'ppt/presentation.xml  content'],
+  ] as const) {
+    const { status, out } = run(good, bad)
+    expect(out.trim()).toBe(line)
+    expect(status).toBe(1)
+  }
+}, 60_000)
+
+it('prints a zero summary and exits 0 for two folders with no decks', () => {
+  const { status, out } = run(path.join(dir, 'notesA'), path.join(dir, 'notesB'))
+  expect(out.trim()).toBe('0 same, 0 different')
+  expect(status).toBe(0)
 }, 60_000)

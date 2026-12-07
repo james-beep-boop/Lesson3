@@ -8,9 +8,11 @@
  * Two folders: pairs the `.pptx` files with the same name, compares each pair, lists files found on
  * one side only, and ends with a summary such as "12 same, 1 different, 2 only in A".
  *
- * Exit 0 when everything matches, 1 when anything differs or is on one side only, 2 on a bad or
- * missing file or folder. In folder mode a bad pair is listed as unreadable and the other pairs and
- * the summary are still printed, then the exit is 2. What counts as the same deck is `compareDecks` (src/decks/compareDecks.ts).
+ * Exit 0 when everything matches, 1 when anything differs or is on one side only, 2 on a missing
+ * file or folder or a file JSZip cannot read. In folder mode such a pair is listed as unreadable,
+ * the other pairs and the summary are still printed, and the exit is 2. Two folders with no decks
+ * print "0 same, 0 different" and exit 0. What counts as the same deck is `compareDecks`
+ * (src/decks/compareDecks.ts).
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
@@ -42,7 +44,6 @@ async function compareFolders(a: string, b: string): Promise<number> {
   const names = [...new Set([...inA, ...inB])].sort((x, y) =>
     x.localeCompare(y, 'en', { numeric: true }),
   )
-  if (names.length === 0) throw new Error(`no .pptx files in ${a} or ${b}`)
   const counts = { same: 0, different: 0, onlyA: 0, onlyB: 0, unreadable: 0 }
   for (const name of names) {
     if (!inB.has(name)) {
