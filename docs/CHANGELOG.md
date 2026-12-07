@@ -21,7 +21,7 @@ Concise record of delivered product changes, newest first. Detailed implementati
   or an upload changes a picture an Official presentation's slides use, a new background job
   (`prewarmDeckArtifacts`, migration `20261207_050000`) prepares its PowerPoint and PDF on the same
   queue as the lesson-plan prewarm. Teachers go first: before each render, if a teacher's download or
-  preview is converting or a teacher's export is waiting, the job puts itself back on the queue for
+  preview is converting or a teacher's export is waiting or running, the job puts itself back on the queue for
   a few seconds later and stops, so it never holds up the teacher's work.
 
 - **Presentations are easy to find.** On the home page a lesson plan's row now says how many

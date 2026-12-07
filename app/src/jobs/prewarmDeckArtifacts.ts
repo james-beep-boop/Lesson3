@@ -18,7 +18,8 @@
  * waits for this queue; the job deliberately does NOT take one of the request conversion slots
  * (`runWithConversionSlot`), so background work can never make a teacher's click answer "Downloads
  * are busy". Instead, before each render the job steps aside when a teacher's work is waiting: a
- * request holding a conversion slot, or an `interactive` export job not yet claimed. It then queues
+ * request holding a conversion slot, or an unfinished `interactive` export job (waiting or running).
+ * It then queues
  * itself again a few seconds later and ends at once, rather than waiting inside the runner's batch:
  * Payload claims no new job until the whole batch has finished, so a waiting prewarm would hold up
  * the teacher's export behind it. A PowerPoint already rendered stays cached, so the retry only does
@@ -59,14 +60,15 @@ export const PREWARM_DEFER_MS = 5_000
 
 /**
  * True while a teacher's work should go first: a request is converting, or an `interactive` export
- * job is waiting to be claimed.
+ * job is unfinished, whether still waiting or already claimed. A claimed export can run in the same
+ * batch as this job and still be building its Word file; converting now would put this job's slides
+ * ahead of its PDF in LibreOffice, which converts one file at a time.
  */
 async function teacherWorkWaiting(payload: Payload): Promise<boolean> {
   if (requestConversionsActive()) return true
   const waiting = await poolDb(payload).execute(sql`
     SELECT 1 FROM "payload_jobs"
     WHERE "queue" = ${INTERACTIVE_EXPORT_QUEUE}
-      AND "processing" IS FALSE
       AND "completed_at" IS NULL
       AND "has_error" IS NOT TRUE
     LIMIT 1

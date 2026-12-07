@@ -2,7 +2,8 @@
  * Issue 653: a teacher's work goes before background presentation prewarm. Requests render inside
  * the request, and interactive exports wait for the runner's current batch, so a prewarm job must not
  * hold its place in that batch while teachers wait. Before each render it checks for a request
- * conversion or an unclaimed `interactive` job; if either is there it queues itself again a few
+ * conversion or an unfinished `interactive` job (waiting or already running beside it in the same
+ * batch); if either is there it queues itself again a few
  * seconds later and ends at once, rendering nothing more.
  *
  * It also renders the version it is given even if the deck's Official pointer reads differently:
@@ -33,11 +34,24 @@ afterEach(() => {
   file.mockImplementation(async () => Buffer.from('slides'))
 })
 
-/** A payload whose deck version 7 is Official (or not) and whose job table has `interactive` jobs. */
+type Job = { queue: string; processing: boolean; completed: boolean; error: boolean }
+const exportJob = (state: Partial<Job> = {}): Job => ({
+  queue: 'interactive',
+  processing: false,
+  completed: false,
+  error: false,
+  ...state,
+})
+
+/**
+ * A payload whose deck version 7 is Official (or not) and whose job table holds `jobs`. The fake
+ * answers the priority query by the conditions it names, so a query that leaves out running jobs
+ * (or counts finished ones) gives a different answer.
+ */
 function fakePayload({
   official = 7,
-  interactive = (): boolean => false,
-}: { official?: number; interactive?: () => boolean } = {}) {
+  jobs = () => [],
+}: { official?: number; jobs?: () => Job[] } = {}) {
   const records: Record<string, Record<string, unknown>> = {
     'deck-versions': { id: 7, deck: 3, createdAt: '2026-12-07T00:00:00.000Z', spec: {} },
     decks: { id: 3, officialVersion: official, lessonPlan: 5, substrandId: '1.1', lessonNumber: 1 },
@@ -46,7 +60,16 @@ function fakePayload({
   }
   const execute = vi.fn(async (query: unknown) => {
     const { text } = renderSql(query)
-    if (text.includes('"queue" =')) return { rows: interactive() ? [{ '?column?': 1 }] : [] }
+    if (text.includes('"queue" =')) {
+      const match = jobs().filter(
+        (job) =>
+          job.queue === 'interactive' &&
+          (!text.includes('"processing" IS FALSE') || !job.processing) &&
+          (!text.includes('"completed_at" IS NULL') || !job.completed) &&
+          (!text.includes('"has_error" IS NOT TRUE') || !job.error),
+      )
+      return { rows: match.map(() => ({ '?column?': 1 })) }
+    }
     return { rows: [] } // no prewarm job waiting
   })
   const queue = vi.fn(async (_args: Record<string, unknown>) => ({ id: 1 }))
@@ -95,11 +118,25 @@ describe('background presentation renders step aside for teachers', () => {
     expect(delay).toBeLessThan(PREWARM_DEFER_MS + 1_000)
   })
 
-  it('renders nothing and comes back later while an interactive export waits to be claimed', async () => {
-    const payload = fakePayload({ interactive: () => true })
+  it.each([
+    ['waits to be claimed', exportJob()],
+    ['is already running beside it', exportJob({ processing: true })],
+  ])('renders nothing and comes back later while an interactive export %s', async (_, job) => {
+    const payload = fakePayload({ jobs: () => [job] })
     await run(payload)
     expect(file).not.toHaveBeenCalled()
     expect(payload.jobs.queue).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['a finished interactive export', exportJob({ processing: true, completed: true })],
+    ['a failed interactive export', exportJob({ error: true })],
+    ['a background job on the default queue', exportJob({ queue: 'default', processing: true })],
+  ])('goes on rendering beside %s', async (_, job) => {
+    const payload = fakePayload({ jobs: () => [job] })
+    await run(payload)
+    expect(file.mock.calls.map(([kind]) => kind)).toEqual(['pptx', 'pdf'])
+    expect(payload.jobs.queue).not.toHaveBeenCalled()
   })
 
   it('stops after the PowerPoint when a teacher starts waiting, and leaves the PDF for later', async () => {
@@ -108,7 +145,7 @@ describe('background presentation renders step aside for teachers', () => {
       teacher = true // a teacher's export arrives while the PowerPoint renders
       return Buffer.from('slides')
     })
-    const payload = fakePayload({ interactive: () => teacher })
+    const payload = fakePayload({ jobs: () => (teacher ? [exportJob({ processing: true })] : []) })
     await run(payload)
     expect(file.mock.calls.map(([kind]) => kind)).toEqual(['pptx'])
     expect(payload.jobs.queue).toHaveBeenCalledTimes(1)
