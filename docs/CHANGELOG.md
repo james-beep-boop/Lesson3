@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Developer tool: compare two presentations by content.** `npx tsx scripts/compare-decks.ts <a> <b>`
+  (two `.pptx` files or two folders) uses `compareDecks` to compare every part's uncompressed contents,
+  ignoring only the build time in `docProps/core.xml` and the ZIP entry dates, so a Lesson3 deck can be
+  checked against the ARES deck built from the same inputs. No change to the app.
+
 - **Rebuilding a presentation version gives the same file.** A PowerPoint or teacher aids download
   carries the presentation version's creation date, not the build time, so rebuilding the same
   version gives identical bytes; cached decks are rebuilt once.
