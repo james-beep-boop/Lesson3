@@ -52,10 +52,60 @@ const systemFields = new Set([
   'slides.blocks.art_prompt',
 ])
 
+const notesLeaf = (path: string) => /(?:^|\.)(?:notes|\w+_notes)\.(.+)$/.exec(path)?.[1]
+
 export function visibility(path: string): Visibility {
   if (systemFields.has(path)) return 'system'
-  const notesLeaf = /(?:^|\.)(?:notes|\w+_notes)\.(.+)$/.exec(path)?.[1]
-  return prose.has(path) || (notesLeaf != null && notesProse.has(notesLeaf)) ? 'prose' : 'structure'
+  const leaf = notesLeaf(path)
+  return prose.has(path) || (leaf != null && notesProse.has(leaf)) ? 'prose' : 'structure'
+}
+
+/** The structure values an administrator may still change (owner decision 2026-12-07). */
+const adminFields = new Set([
+  'slides.minutes',
+  'unit_map_minutes',
+  'goals_minutes',
+  'safety.minutes',
+])
+
+/**
+ * Who may change a presentation field (SPEC §5, owner decision 2026-12-07). Words are for everyone
+ * with editing access; answer keys and the listed minutes are for administrators; everything else
+ * is fixed for every role, because structure only arrives from ARES. No role may add, remove or
+ * reorder an array entry. Lesson plans do not use this.
+ */
+export function deckFieldAccess(path: string): 'everyone' | 'admin' | 'nobody' | 'hidden' {
+  const role = visibility(path)
+  if (role === 'system') return 'hidden'
+  if (role === 'prose') return 'everyone'
+  return adminFields.has(path) || notesLeaf(path) === 'answer_key.value' ? 'admin' : 'nobody'
+}
+
+export const mayEditDeckField = (path: string, admin: boolean): boolean => {
+  const access = deckFieldAccess(path)
+  return access === 'everyone' || (admin && access === 'admin')
+}
+
+/** `slides.notes.say.value` for `slides.2.notes.say.0.value` (a path inside `spec`). */
+export const deckSchemaPath = (path: string): string =>
+  path
+    .split('.')
+    .filter((part) => !/^\d+$/.test(part))
+    .join('.')
+
+/** "Slide 3 › blocks 2 › type" for `slides.2.blocks.1.type`, for messages people read. */
+export function describeDeckPath(path: string): string {
+  const parts = path.split('.')
+  const out: string[] = []
+  parts.forEach((part, index) => {
+    if (/^\d+$/.test(part)) {
+      const owner = parts[index - 1]
+      const n = Number(part) + 1
+      if (owner === 'cells') out.push(`cell ${n}`)
+      else out[out.length - 1] = owner === 'slides' ? `Slide ${n}` : `${out.at(-1)} ${n}`
+    } else if (part !== 'value' && part !== 'cells') out.push(part.replace(/_/g, ' '))
+  })
+  return out.join(' › ')
 }
 
 export function rowSchema(items: Schema): { name?: string; schema: Schema } {

@@ -10,6 +10,7 @@ import {
   lessonBundleVersionDelete,
   lessonBundleVersionRead,
 } from '../access/versioning'
+import { deckLinkChangeMessage, deckLinkChanges } from '../decks/linkCheck'
 import { recordPlanLessonTitle } from '../decks/planLessonTitle'
 import {
   comparableDeckContent,
@@ -81,6 +82,10 @@ export const DeckVersions: CollectionConfig = {
       policy: deckFieldSplit,
       validate: deckFieldErrors,
       compare: comparableDeckContent,
+      refuse: (source, merged) => {
+        const changes = deckLinkChanges(source.spec, merged.spec)
+        return changes.length ? deckLinkChangeMessage(changes) : null
+      },
     }),
     promoteVersionEndpoint(deckSeries),
   ],
@@ -116,7 +121,14 @@ export const DeckVersions: CollectionConfig = {
     },
     versionAuthorField,
     versionNumberField,
-    { name: 'spec', type: 'group', label: 'Presentation', fields: deckSpecFields },
+    {
+      name: 'spec',
+      type: 'group',
+      label: 'Presentation',
+      fields: deckSpecFields,
+      // The slide-by-slide editor (issue 655) in place of the long nested form.
+      admin: { components: { Field: '@/components/DeckEditor#default' } },
+    },
     ...deckAidsFields,
     // Written by `recordPlanLessonTitle` (decks/planLessonTitle.ts) on create. Null for a deck made
     // before this field existed.

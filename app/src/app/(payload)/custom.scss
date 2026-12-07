@@ -1693,6 +1693,221 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
   }
 }
 
+// The slide-by-slide presentation editor (components/DeckEditor, issue 655): slide list | fields |
+// quick preview on a wide screen; the preview moves above the fields when narrower, and the list
+// becomes a sideways strip at phone width. The editor gets a wider column than the 960px page shell,
+// because three columns do not fit in it.
+body:has(.lesson-controls-wrap--editing) .collection-edit--deck-versions {
+  max-width: 1280px;
+}
+.slide-editor {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+
+  &__list {
+    position: sticky;
+    top: calc(var(--slide-editor-top, 0px) + 0.5rem);
+    max-height: calc(100vh - var(--slide-editor-top, 0px) - 1rem);
+    overflow-y: auto;
+    ol {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+  }
+  &__entry {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid transparent;
+    border-radius: var(--style-radius-s);
+    background: none;
+    color: var(--theme-elevation-800);
+    font: inherit;
+    font-size: var(--app-secondary-size);
+    text-align: left;
+    cursor: pointer;
+    &:hover {
+      background: var(--theme-elevation-50);
+    }
+    &[aria-current='true'] {
+      border-color: var(--app-accent);
+      background: color-mix(in srgb, var(--app-accent) 8%, transparent);
+      font-weight: 600;
+    }
+  }
+  &__thumb {
+    flex: none;
+    width: 2.4rem;
+    aspect-ratio: 16 / 9;
+    border: 1px solid var(--theme-elevation-200);
+    border-radius: 2px;
+    background: var(--theme-elevation-50);
+  }
+  &__main {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-width: 0;
+  }
+  &__preview {
+    position: sticky;
+    top: var(--slide-editor-top, 0px);
+    z-index: 1;
+    padding-bottom: 0.5rem;
+    background: var(--theme-bg);
+  }
+  &__preview-label {
+    margin: 0 0 0.35rem;
+    font-size: var(--app-secondary-size);
+    font-weight: 600;
+    span {
+      font-weight: 400;
+      color: var(--app-text-muted);
+    }
+  }
+  &__slide {
+    aspect-ratio: 16 / 9;
+    // Above the fields it stays small, so the notes being edited keep most of the screen.
+    max-height: 28vh;
+    overflow: hidden;
+    padding: 4% 5%;
+    border: 1px solid var(--theme-elevation-200);
+    border-radius: var(--style-radius-s);
+    background: #fff;
+    color: #1a1a1a;
+    font-size: 0.8rem;
+    line-height: 1.35;
+    p,
+    ul,
+    ol {
+      margin: 0 0 0.4rem;
+    }
+    table {
+      border-collapse: collapse;
+      font-size: 0.75rem;
+    }
+    td {
+      border: 1px solid #ccc;
+      padding: 0.15rem 0.35rem;
+    }
+  }
+  &__slide-block {
+    margin-bottom: 0.5rem;
+  }
+  &__slide-title {
+    margin: 0 0 0.25rem;
+    font-size: 1.15rem;
+  }
+  &__slide-subtitle {
+    color: #555;
+  }
+  &__slide-picture {
+    display: inline-block;
+    padding: 0.5rem 1rem;
+    border: 1px dashed #aaa;
+    color: #666;
+  }
+  &__fields {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-width: 0;
+  }
+  &__heading {
+    margin: 0;
+    font-size: var(--app-list-heading-size);
+  }
+  &__section {
+    margin: 0;
+    padding: 0.75rem 1rem 1rem;
+    border: 1px solid var(--theme-elevation-150);
+    border-radius: var(--style-radius-s);
+    legend {
+      padding: 0 0.35rem;
+      font-weight: 600;
+    }
+  }
+  &__field {
+    margin-bottom: 0.75rem;
+    textarea,
+    input {
+      width: 100%;
+      padding: 0.5rem 0.65rem;
+      border: 1px solid var(--app-border);
+      border-radius: var(--style-radius-s);
+      font: inherit;
+      line-height: var(--app-line-height);
+    }
+    textarea {
+      resize: vertical;
+      field-sizing: content;
+      min-height: 3.2rem;
+    }
+    input {
+      max-width: 8rem;
+    }
+  }
+  &__locked-list {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0.2rem 0.75rem;
+    margin: 0.5rem 0 0;
+    font-size: var(--app-secondary-size);
+  }
+  &__locked {
+    display: contents;
+    dt {
+      color: var(--app-text-muted);
+    }
+    dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+@media (min-width: 1200px) {
+  .slide-editor__main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    align-items: start;
+  }
+  // Beside the fields, and still in view while the speaker notes scroll.
+  .slide-editor__slide {
+    max-height: none;
+  }
+  .slide-editor__preview {
+    order: 2;
+    top: calc(var(--slide-editor-top, 0px) + 0.5rem);
+  }
+}
+@media (max-width: 640px) {
+  .slide-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .slide-editor__list {
+    position: static;
+    max-height: none;
+    overflow-x: auto;
+    ol {
+      flex-direction: row;
+    }
+    li {
+      flex: none;
+    }
+  }
+  .slide-editor__entry {
+    white-space: nowrap;
+  }
+}
+
 // "Hide details" (LessonControls, 2026-07-17; DEFAULT INVERTED 2026-07-28): collapse the
 // right-hand sidebar so the editor opens with the full width for the lesson plan itself. The rules
 // mirror Payload's OWN empty-sidebar collapse exactly (installed @payloadcms/ui

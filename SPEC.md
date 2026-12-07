@@ -355,6 +355,22 @@ generic validation heading (operator correction 2026-10-23).
 - **Site Admin only (amended 2026-07-05):** `META.subject`, `META.grade`, `META.substrand_id` — corruption-repair fields, not curation. Subject/grade only label the printed document (the plan's `subjectGrade` relationship is the categorization truth, fixed at ingest), and `substrand_id` is the re-ingest matching key (§7) — a wrong edit silently redirects future re-uploads. A Subject Admin's submitted values are preserved from the source (`hooks/fieldSplit.ts`); the fields render read-only for them.
 - **System (never editable):** `LESSONS[].resourceLinks`; `LESSONS[].number` (set by order); `SUMMARY_TABLE.lessons[].number`.
 - **Stored faithfully, but never editable by anyone (amended 2026-08-23):** `META.outputDir`, `LESSONS[].substrand`, `LESSONS[].aresKeywords`. These are ARES contract data the generator receives verbatim, so they are stored losslessly — but *editing* them cannot change anything observable, which made them controls the system does not honour. `outputDir` is described by the contract itself as "not consumed downstream" (its only upstream reader is the CLI's file-writing path, which Lesson3 does not use). `substrand`/`aresKeywords` are arguments to `getAllPhaseResources()`, and Lesson3's bridge is positional — it takes each lesson's already-resolved `resourceLinks` in order and ignores the arguments. ⚑ Hidden and read-only, **not** protected by field-level `access`: these are optional subfields inside open arrays, where Payload field access nulls the value instead of retaining it (DECISIONS 2026-07-04). The whitelist in `hooks/fieldSplit.ts` is the write-time authority, and it is secure by default. Administrators pass through that whitelist, so `preserveStoredAresFields` in the same file restores these three from the source for every role (operator decision 2026-10-29).
+- **Presentations (owner decision 2026-12-07):** presentation structure is fixed for every role;
+  lesson plans are unchanged. Words on slides and in speaker notes (`visibility() === 'prose'` in
+  `app/src/decks/fieldShape.ts`) are editable by a teacher with editing access and by
+  administrators. `notes.answer_key` (in any notes group), `slides.minutes`, `unit_map_minutes`,
+  `goals_minutes` and `safety.minutes` are editable by subject-grade and Site administrators only
+  (read-only for teachers). Everything else marked `structure` (phase, layout and type,
+  `check_for_understanding`, block types, templates, figures, timers, resources, quiz links …) is
+  read-only for **every** role, and no role may add, remove, duplicate or reorder any array entry
+  (slides, blocks, list items, table rows, key words, glance rows …). `system` fields stay hidden.
+  Structure arrives only from ARES, in a new file through Upload ARES files. `deckFieldAccess` in
+  `fieldShape.ts` states the rule, and `deckFieldSplit` (`decks/storage.ts`) enforces it on every
+  save: a locked value that differs, or a changed array, is refused with a 403 naming the field.
+  Before the save is written, `deckLinkChanges` (`decks/linkCheck.ts`) compares the new snapshot
+  with the version it was edited from, and refuses the save if the slide count, order or phases,
+  a block's type, template, figure or picture, the cover picture, or a slide's resources or quiz
+  links would change. With the rule above it never fires; it is the backstop that no link moves.
 - **`SUMMARY_TABLE.lessons[].title` is Subject-Admin-only (amended 2026-08-23):** it was rendered as teacher prose and listed in `SUMMARY_LESSON_PROSE`, so the implementation was wider than the teacher grant above, which names only `{observed, learned, explained}`. Mirroring it from the lesson title would be tidier still, but that changes generator input and is a separate decision.
 
 > **Vocabulary note.** Editing is a *capability*, not a user type. It is presented as **"editing
@@ -690,10 +706,18 @@ for the subject-grades they administer.
 
 The presentation spec uses nested fields. Text in the spec follows the lesson plan’s plain-text grammar. A teacher
 with editing access can change slide text, the text in speaker notes, goals, key words, big ideas and
-what each check for understanding is about.
-Administrators can also change structure, phases, timing, pictures and quiz links. Answer keys
-are administrator fields. The build log, figure coverage and prompts used to make pictures are
-system fields. Quiz links store HTTP or HTTPS addresses for Kolibri.
+what each check for understanding is about. Administrators can also change answer keys and minutes.
+Nobody can change the rest of the structure (phases, slide order, timing notes, pictures, quiz
+links) or add, remove or reorder anything (§5, owner decision 2026-12-07). The build log, figure
+coverage and prompts used to make pictures are system fields. Quiz links store HTTP or HTTPS
+addresses for Kolibri.
+
+The editing screen is slide by slide: a list on the left with **Deck-wide** and then one entry per
+slide ("3 · Root hair cell"), the selected entry's fields in the middle (for a slide, grouped as
+**On the slide** and **Speaker notes**, with locked values shown as plain text), and a **Quick
+preview** of the slide beside them on a wide screen (above them when narrower). The preview is a
+simplified HTML approximation that follows typing after a short pause. At phone width the list is
+a sideways strip above the fields.
 
 A presentation version can also store teacher aids in system-only nested fields. Aid text is stored as
 given. Saving a new version from the editing screen or from a restored draft carries over the
@@ -728,8 +752,8 @@ since.” Downloads still work, and nothing is blocked or deleted. A presentatio
 record, and shows nothing.
 
 **Save as draft** keeps presentation text privately under **Manage → Presentations → Your drafts** using the same
-edit-recovery rules as lesson plans. Drafts keep text on existing rows. For changes to slide
-order, timing, pictures or quiz links, save a new version.
+edit-recovery rules as lesson plans. Drafts keep text on existing rows. For an administrator's
+changes to answer keys or minutes, save a new version.
 
 Administrators add ARES presentations through **Manage → Upload ARES files**. The upload
 compares the complete list of lesson titles in the presentation with the plan and checks any folder and

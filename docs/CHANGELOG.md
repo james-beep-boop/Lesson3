@@ -10,6 +10,24 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Presentations are edited slide by slide, and their structure is fixed.** *Edit presentation* now
+  opens a slide list on the left (first "Deck-wide" for the title, one-liner, purpose, before class,
+  goals, key words, safety, glance, summary and their notes, then "3 · Root hair cell" for each
+  slide), the selected entry's fields in the middle, and a "Quick preview" of the slide beside them
+  (above them on narrower screens; a sideways strip of slides at phone width). A slide's fields are
+  grouped as "On the slide" and "Speaker notes"; text boxes grow with their text, a builder icon
+  name in front of a line stays hidden and kept, and locked values show as plain text. The preview
+  is a simplified HTML approximation that follows typing after a short pause. Every role may change
+  the words; administrators may also change answer keys and `slides.minutes`, `unit_map_minutes`,
+  `goals_minutes` and `safety.minutes`; nobody may change the rest of the structure or add, remove,
+  duplicate or reorder anything. The server enforces this on every save (`deckFieldSplit`): a
+  locked value that differs, or a changed list, is refused with a 403 that names the field.
+  Before this, administrators could change everything, and a teacher's change to a locked value was
+  silently dropped. A pure link check (`decks/linkCheck.ts`) then compares the new version with the
+  one it was edited from and refuses the save if the slide count, order or phases, a block's type,
+  template, figure or picture, the cover picture, or a slide's resources or quiz links would change.
+  Drafts still keep text only. Lesson plans are unchanged.
+
 - **Download every presentation in a lesson plan at once.** When a lesson plan version has Official
   presentations, its Share menu adds "Download all presentations — PDF (.zip)" and "Download all
   presentations — PowerPoint (.zip)" under the other download-all rows. The ZIP holds each lesson's

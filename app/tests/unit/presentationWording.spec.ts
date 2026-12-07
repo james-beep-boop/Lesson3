@@ -48,10 +48,14 @@ it('uses presentation wording in the interface and Guide', () => {
       ) {
         const text = node.text.trim()
         // Keep stored kinds, field keys, routes and the downloaded filenames. A slide
-        // inside a presentation is still a slide, including in the slide editing fields.
+        // inside a presentation is still a slide, including in the slide editing fields. The
+        // slide list's first entry is "Deck-wide", the name the owner's plan gives it (issue 655).
         const words = text
           .replace(internal, '')
-          .replace(/Slides\.\s*$|^doc-strip-label$|^deck\.?$|^decks$|^(?:spec\.)?slides$/g, '')
+          .replace(
+            /Slides\.\s*$|^doc-strip-label$|^deck\.?$|^decks$|^(?:spec\.)?slides$|^Deck-wide$/g,
+            '',
+          )
           .replace(/changes to slide order|slide order, timing|slide titles?/gi, '')
         if (oldName.test(words)) {
           const { line } = source.getLineAndCharacterOfPosition(node.getStart(source))

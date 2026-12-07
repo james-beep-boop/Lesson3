@@ -11,6 +11,34 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-07 — Presentation structure is fixed for every role; lesson plans unchanged
+
+**Trigger.** Issue 655 (owner-approved plan "Presentations in Lesson3: decisions", 2026-12-07). Quiz
+links and pictures land by slide position and phase (upstream `lib/quizlinks.js` spreads a phase's
+questions across that phase's slides), so any structural edit in Lesson3 could move or drop a link.
+
+**Decisions.**
+1. **Who may change what in a presentation** (SPEC §5): words on slides and in speaker notes, everyone
+   with editing access; `notes.answer_key` in any notes group, `slides.minutes`, `unit_map_minutes`,
+   `goals_minutes` and `safety.minutes`, administrators only; everything else, nobody. No role may add,
+   remove, duplicate or reorder an array entry. Structure arrives only from ARES, as a new file through
+   Upload ARES files. Lesson-plan administrators keep structural editing.
+2. **Refuse, don't restore.** The presentation split (`deckFieldSplit` in `decks/storage.ts`) now runs
+   for every signed-in role. A value the role may not change that differs from the source is refused
+   with a 403 naming the field, where a teacher's change used to be quietly put back. Empty values
+   (`null`, `''`, `false`, missing) count as equal, because Payload's form posts them in any of those forms.
+3. **A separate link check as backstop.** `deckLinkChanges` (`decks/linkCheck.ts`) is one pure
+   function comparing the saved snapshot with its source (slide count, order by row id and phase;
+   each block's type, template, figure and picture; the cover picture; each slide's resources and
+   quiz links). It runs in `save-as-new` before the row ids are stripped, which is the only path that
+   writes a presentation version derived from another. Under decision 1 it never fires.
+4. **The slide-by-slide editor edits Payload's form state** (a custom Field component on the `spec`
+   group), so Save as new version, drafts and restoring a draft work unchanged. Its locks are the
+   same `deckFieldAccess` rule the server uses, but only the server is the boundary.
+
+**Not decided here:** whether `summary.minutes` should join the administrator list (the owner's table
+names only the four minutes fields above, so it stays fixed).
+
 ## 2026-12-03 — The same worldwide identity rules apply to every file type
 
 Issue #594 applies the identity rules to decks, all their saved versions and supporting files.

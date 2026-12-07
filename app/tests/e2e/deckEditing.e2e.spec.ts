@@ -89,12 +89,11 @@ test('a teacher with editing access restores a slide draft and saves version 1.0
   await presentationMenu.click()
   await editLink.click()
   await expect(page).toHaveURL(new RegExp(`/admin/collections/deck-versions/${sourceId}\\?`))
-  const showSlides = page.locator('#field-spec__slides').getByRole('button', { name: 'Show All' })
+  const firstSlide = page
+    .getByRole('navigation', { name: 'Slide list' })
+    .getByRole('button', { name: `1 · ${spec.slides[0]!.title}` })
   const title = page.locator('#field-spec__slides__0__title')
-  await showSlides.click()
-  await expect(
-    page.locator('#field-spec__slides').getByRole('button', { name: 'Add Slide' }),
-  ).toBeHidden()
+  await firstSlide.click()
   const newTitle = 'A closer look at cells'
   await title.fill(newTitle)
   await page.getByRole('button', { name: 'Save as draft' }).click()
@@ -110,7 +109,7 @@ test('a teacher with editing access restores a slide draft and saves version 1.0
   await expect(prompt).toContainText(newTitle)
   await prompt.getByRole('button', { name: 'Restore my draft' }).click()
   await expect(prompt).toBeHidden()
-  if (!(await title.isVisible())) await showSlides.click()
+  if (!(await title.isVisible())) await firstSlide.click()
   await expect(title).toHaveValue(newTitle)
   await page.getByRole('button', { name: 'Save as new version' }).click()
   await expect(page.locator('.lesson-controls__semver')).toHaveText('v1.0.1')
@@ -131,6 +130,76 @@ test('a teacher with editing access restores a slide draft and saves version 1.0
     'href',
     `/admin/collections/deck-versions/${savedId}?edit=1`,
   )
+})
+
+test('a teacher with editing access edits slide 3’s notes in the slide list and saves them', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await loginAs(page, fx, 'editor')
+  await page.goto(`${BASE}/lessons/${fx.plan.id}`)
+  await page.getByRole('button', { name: 'Lesson 1 presentation' }).click()
+  await page.getByRole('link', { name: 'Edit presentation' }).click()
+  await expect(page).toHaveURL(new RegExp(`/admin/collections/deck-versions/${sourceId}\\?`))
+
+  const list = page.getByRole('navigation', { name: 'Slide list' })
+  await expect(list.getByRole('button')).toHaveCount(spec.slides.length + 1)
+  await expect(list.getByRole('button').first()).toHaveText('Deck-wide')
+  await list.getByRole('button', { name: `3 · ${spec.slides[2]!.title}` }).click()
+  await expect(
+    page.getByRole('heading', { name: `Slide 3 · ${spec.slides[2]!.title}` }),
+  ).toBeVisible()
+  await expect(page.locator('#field-spec__slides__0__title')).toHaveCount(0)
+  // Phase is structure: shown as a locked value, not a control.
+  await expect(page.locator('#field-spec__slides__2__phase')).toHaveCount(0)
+  await expect(page.getByRole('group', { name: 'On the slide' })).toContainText(
+    spec.slides[2]!.phase,
+  )
+
+  const preview = page.getByTestId('quick-preview')
+  await expect(preview).toContainText(spec.slides[2]!.title)
+  const typedTitle = 'Talk to the person beside you'
+  await page.locator('#field-spec__slides__2__title').fill(typedTitle)
+  await expect(preview).toContainText(typedTitle)
+  await expect(page.getByText('Quick preview', { exact: false }).first()).toBeVisible()
+
+  const notes = page.getByRole('group', { name: 'Speaker notes' })
+  const say = notes.locator('#field-spec__slides__2__notes__say__0__value')
+  const newNote = 'Ask each pair to agree on one idea before they share it.'
+  await say.fill(newNote)
+  await page.getByRole('button', { name: 'Save as new version' }).click()
+  await expect(page).not.toHaveURL(new RegExp(`/deck-versions/${sourceId}\\?`))
+  const savedId = Number(new URL(page.url()).pathname.split('/').pop())
+  const saved = await fx.payload.findByID({ collection: 'deck-versions', id: savedId, depth: 0 })
+  expect(saved.spec?.slides?.[2]?.notes?.say?.[0]?.value).toBe(newNote)
+  expect(saved.spec?.slides?.[2]?.title).toBe(typedTitle)
+  expect(saved.spec?.slides?.[2]?.phase).toBe(spec.slides[2]!.phase)
+})
+
+test('no role is offered a way to add, remove or move slides or their parts', async ({ page }) => {
+  for (const role of ['editor', 'subjectAdmin', 'siteAdmin'] as const) {
+    await page.context().clearCookies()
+    await loginAs(page, fx, role)
+    await page.goto(`${BASE}/admin/collections/deck-versions/${sourceId}?edit=1`)
+    const list = page.getByRole('navigation', { name: 'Slide list' })
+    await expect(list.getByRole('button').first()).toBeVisible()
+    for (let entry = 0; entry < 3; entry++) {
+      await list.getByRole('button').nth(entry).click()
+      const editor = page.locator('.slide-editor')
+      await expect(
+        editor.getByRole('button', { name: /add|remove|delete|duplicate|move|copy|paste/i }),
+      ).toHaveCount(0)
+      await expect(
+        page.locator('.array-actions, .array-field__add-row, .collapsible__drag'),
+      ).toHaveCount(0)
+    }
+    // Administrators may change answer keys and minutes; a teacher with editing access sees them locked.
+    await list.getByRole('button', { name: `2 · ${spec.slides[1]!.title}` }).click()
+    const minutes = page.locator('#field-spec__slides__1__minutes')
+    const answerKey = page.locator('#field-spec__slides__1__notes__answer_key__0__value')
+    await expect(minutes).toHaveCount(role === 'editor' ? 0 : 1)
+    await expect(answerKey).toHaveCount(role === 'editor' ? 0 : 1)
+  }
 })
 
 test('teacher aids fit at 320 px and follow the selected deck version', async ({ page }) => {

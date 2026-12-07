@@ -1517,6 +1517,15 @@ export default function LessonControls({
               <dt>Formatting is plain text</dt>
               <dd>Bold, italics, and underlining are not supported.</dd>
             </div>
+            {isDeck && (
+              <div className="help-rows__row">
+                <dt>Only the words can change</dt>
+                <dd>
+                  Pick a slide in the list, then edit the words on it and in its speaker notes.
+                  Everything else, such as pictures and links, comes only from ARES.
+                </dd>
+              </div>
+            )}
             {!isDeck && (
               <div className="help-rows__row">
                 <dt>Insert a link</dt>
@@ -1549,7 +1558,7 @@ export default function LessonControls({
                 <dt>Only prose is backed up while you type</dt>
                 <dd>
                   {isDeck
-                    ? 'Save a new version to keep changes to slide order, timing, pictures or quiz links.'
+                    ? 'Save a new version to keep changes to minutes and answer keys.'
                     : 'Structural changes and answer keys are not.'}
                 </dd>
               </div>
