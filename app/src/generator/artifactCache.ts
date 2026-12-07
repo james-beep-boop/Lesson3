@@ -141,6 +141,17 @@ export async function putArtifactStream(key: string, source: Readable): Promise<
   await storeAtomically(key, (tmp) => pipeline(source, createWriteStream(tmp)))
 }
 
+/**
+ * Thrown instead of storing an entry larger than the whole cache. Eviction would remove it again at
+ * once (after first evicting everything else), so a caller would report it stored when it is gone.
+ */
+export class ArtifactTooLargeError extends Error {
+  constructor(readonly size: number) {
+    super(`A ${size}-byte artifact is larger than the ${MAX_BYTES}-byte artifact cache.`)
+    this.name = 'ArtifactTooLargeError'
+  }
+}
+
 async function storeAtomically(key: string, write: (tmp: string) => Promise<void>): Promise<void> {
   await fs.mkdir(CACHE_DIR, { recursive: true })
   staleTempCleanup ??= removeStaleTempFiles()
@@ -151,6 +162,8 @@ async function storeAtomically(key: string, write: (tmp: string) => Promise<void
   const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`
   try {
     await write(tmp)
+    const { size } = await fs.stat(tmp)
+    if (size > MAX_BYTES) throw new ArtifactTooLargeError(size)
     await fs.rename(tmp, file)
   } finally {
     // rename removes the temp on success; unlink closes interrupted-write leaks on failure.

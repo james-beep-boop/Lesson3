@@ -22,6 +22,7 @@ import JSZip from 'jszip'
 
 import { DECK_RENDER_VERSION, deckVersionRenderer } from '../decks/renderVersion'
 import {
+  ArtifactTooLargeError,
   artifactKey,
   hasArtifact,
   openArtifact,
@@ -170,6 +171,12 @@ export const preparePlanDecksEndpoint: Endpoint = {
       req.payload.logger.error({ err, planVersionId, kind }, 'All-presentations download failed')
       if (err instanceof PdfConversionError) {
         throw new APIError('Could not make a PDF of these presentations. Try again.', 502)
+      }
+      if (err instanceof ArtifactTooLargeError) {
+        throw new APIError(
+          'These presentations are too large to download together. Download each one from its lesson’s Presentation menu.',
+          507,
+        )
       }
       throw new APIError('Could not prepare these presentations.', 500)
     }

@@ -75,8 +75,34 @@ describe('streamed artifact cache entries', () => {
   afterEach(async () => {
     if (priorCacheDir === undefined) delete process.env.ARTIFACT_CACHE_DIR
     else process.env.ARTIFACT_CACHE_DIR = priorCacheDir
+    delete process.env.ARTIFACT_CACHE_MAX_BYTES
     await fs.rm(cacheDir, { recursive: true, force: true })
   })
+
+  it.each([
+    ['a stream', 'putArtifactStream'],
+    ['bytes', 'putArtifact'],
+  ] as const)(
+    'refuses %s larger than the whole cache, keeping what was there, and stores one that fits',
+    async (_, put) => {
+      process.env.ARTIFACT_CACHE_MAX_BYTES = '1000'
+      const cache = await import('../../src/generator/artifactCache')
+      const store = (key: string, bytes: Buffer) =>
+        put === 'putArtifact'
+          ? cache.putArtifact(key, bytes)
+          : cache.putArtifactStream(key, Readable.from([bytes]))
+      await cache.putArtifact('other', Buffer.alloc(10))
+
+      const error = await store('zip', Buffer.alloc(1001)).catch((err: unknown) => err)
+      expect(error).toBeInstanceOf(cache.ArtifactTooLargeError)
+      expect(await cache.openArtifact('zip')).toBeNull()
+      expect(await cache.hasArtifact('other')).toBe(true) // nothing was evicted for it
+      expect((await fs.readdir(cacheDir)).filter((name) => name.endsWith('.tmp'))).toEqual([])
+
+      await store('zip', Buffer.alloc(990))
+      expect((await cache.openArtifact('zip'))?.size).toBe(990)
+    },
+  )
 
   it('stores a stream and opens it again as a stream with its size; a miss is null', async () => {
     const { openArtifact, putArtifactStream } = await import('../../src/generator/artifactCache')

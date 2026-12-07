@@ -189,13 +189,28 @@ async function officialVersionsUsing(payload: Payload, pictures: DeckArtKey[]): 
 }
 
 /**
- * Decks `afterChange`: prewarm the new Official version whenever a signed-in write moves the pointer,
- * the counterpart of the lesson plans' `prewarmOfficialArtifacts`. This runs inside the write's
- * transaction, before the pointer commits; that is safe because the job renders the version it is
- * given without re-checking the pointer (see the top of this file).
+ * Set in a Decks write's `context` by a caller that queues the prewarm itself after its commit
+ * (deck import, Upload ARES files, make-official), so the hook below does not queue it as well.
+ * Payload merges `context` into the shared request, so the caller removes it after the write.
  */
-export const prewarmOfficialDeck: CollectionAfterChangeHook = async ({ doc, previousDoc, req }) => {
-  if (!req.user) return doc
+export const PREWARM_AFTER_COMMIT = 'prewarmDeckAfterCommit'
+
+/**
+ * Decks `afterChange`: prewarm the new Official version whenever a signed-in write moves the pointer,
+ * the counterpart of the lesson plans' `prewarmOfficialArtifacts`, for writes with no post-commit
+ * enqueue of their own, such as the admin form. This runs inside the write's transaction, before the
+ * pointer commits; the job renders the version it is given without re-checking the pointer (see the
+ * top of this file). A caller that queues after its commit sets `PREWARM_AFTER_COMMIT`: a new
+ * version is not readable until then, so a job claimed early would skip and the version would take
+ * two queue entries.
+ */
+export const prewarmOfficialDeck: CollectionAfterChangeHook = async ({
+  doc,
+  previousDoc,
+  req,
+  context,
+}) => {
+  if (!req.user || context?.[PREWARM_AFTER_COMMIT]) return doc
   const id = relId((doc as { officialVersion?: unknown }).officialVersion)
   const before = relId((previousDoc as { officialVersion?: unknown } | undefined)?.officialVersion)
   if (id != null && id !== before) await prewarmDeckArtifacts(req.payload, { versions: [id] })

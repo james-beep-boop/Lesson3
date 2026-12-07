@@ -14,8 +14,14 @@ vi.mock('../../src/decks/renderVersion', () => ({
   deckVersionRenderer: vi.fn(async () => ({ file })),
 }))
 
-import { prewarmDeckArtifactsTask } from '../../src/jobs/prewarmDeckArtifacts'
+import { writeImportDeck } from '../../src/decks/importDeck'
+import {
+  PREWARM_AFTER_COMMIT,
+  prewarmDeckArtifactsTask,
+  prewarmOfficialDeck,
+} from '../../src/jobs/prewarmDeckArtifacts'
 import { runWithConversionSlot } from '../../src/lib/conversionLimit'
+import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
 afterEach(() => {
   file.mockClear()
@@ -89,5 +95,60 @@ describe('presentation prewarm job', () => {
   ])('renders nothing when %s', async (_, change) => {
     await run(fakePayload(change as Records))
     expect(rendered()).toEqual([])
+  })
+})
+
+describe('the Decks hook leaves post-commit prewarms to their callers', () => {
+  const hookPayload = () => ({
+    db: { drizzle: { execute: vi.fn(async () => ({ rows: [] })) } },
+    jobs: { queue: vi.fn(async () => ({ id: 1 })) },
+    logger: { error: vi.fn() },
+  })
+  const move = async (context: Record<string, unknown>, user: unknown = { id: 1 }) => {
+    const payload = hookPayload()
+    await prewarmOfficialDeck({
+      doc: { officialVersion: 8 },
+      previousDoc: { officialVersion: 7 },
+      req: { user, payload },
+      context,
+    } as never)
+    return payload.jobs.queue.mock.calls.map((call) => (call as unknown[])[0])
+  }
+
+  it('queues the new Official for a signed-in write such as the admin form', async () => {
+    expect(await move({})).toEqual([{ task: 'prewarmDeckArtifacts', input: { deckVersionId: 8 } }])
+  })
+
+  it.each([
+    ['a caller that queues after its commit', { [PREWARM_AFTER_COMMIT]: true }, { id: 1 }],
+    ['a system write with no user', {}, null],
+  ])('queues nothing for %s', async (_, context, user) => {
+    expect(await move(context, user)).toEqual([])
+  })
+
+  it('deck import tells the hook to skip, and leaves the request context clean', async () => {
+    const updates: { collection: string; context?: Record<string, unknown> }[] = []
+    const req = {
+      context: {} as Record<string, unknown>,
+      payload: {
+        create: vi.fn(async ({ collection }: { collection: string }) => ({
+          id: collection === 'decks' ? 3 : 8,
+        })),
+        update: vi.fn(async (args: (typeof updates)[number]) => {
+          updates.push(args)
+          Object.assign(req.context, args.context) // as Payload merges it
+        }),
+      },
+    }
+    const spec = { title: 'L1', raw: pilotDeckSpec(), lessonNumber: 1, artIds: new Set<string>() }
+    const target = { lessonPlan: 5, subjectGrade: 2, substrandId: '1.1', lessonNumber: 1 }
+    expect(await writeImportDeck(req as never, target, spec as never)).toEqual({
+      deckId: 3,
+      versionId: 8,
+    })
+    expect(updates.map(({ collection, context }) => [collection, context])).toEqual([
+      ['decks', { [PREWARM_AFTER_COMMIT]: true }],
+    ])
+    expect(req.context).toEqual({})
   })
 })

@@ -19,7 +19,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
   limit), then a `GET` downloads it and never renders (409 if not prepared). Both follow the same
   sign-in and read rules as a single download, and the prepare uses the same rate limit and
   conversion slot. The ZIP is built one presentation at a time straight into the cache and served
-  from the cache as a stream, so neither step holds every presentation in memory. All three share
+  from the cache as a stream, so neither step holds every presentation in memory. A ZIP larger
+  than the whole artifact cache is refused with a message to download each presentation from its
+  lesson, rather than reported ready and then evicted; the cache no longer stores any entry larger
+  than itself. All three share
   one deck render function and its cache. After an upload adds or changes Official presentations, or
   a presentation version is made Official (by Make official or by an administrator changing the
   Official pointer), or an upload changes a picture an Official presentation's slides use, a new
