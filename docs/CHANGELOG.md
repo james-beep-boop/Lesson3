@@ -10,6 +10,24 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Email, message and discuss a presentation, like a lesson plan.** Each lesson's Presentation ▾
+  menu adds, below the downloads: Email — PDF… and Email — PowerPoint… (when email is set up and
+  Advanced tools is on, as for the Share menu's Email items), Message a colleague, and Start a forum
+  discussion… (while the forum is on). The Share menu adds "Email all presentations — PDF (.zip)…" in
+  its email group. Both use the lesson-plan email flow, its compose form, rate limits, recipient
+  checks and job (`emailVersionArtifact`), through `POST /api/decks/:id/email` and
+  `POST /api/lesson-plan-presentations/:planVersionId/email`, each with the same read rules as the
+  matching download. A presentation file under 5 MB is attached; one of 5 MB or more is not: the
+  email says it was too large and carries a sign-in link (`EMAIL_ATTACHMENT_LIMIT_BYTES`). Messages
+  and discussion topics and replies can now reference a presentation version (`?deckVersion=` on
+  `/messages` and `/discuss/new`) instead of a lesson version, never both. The server checks the
+  reader may read it and writes its label, for example "Chemicals of Life · Lesson 1 presentation
+  (1.0.2)"; the presentation version's author is invited to a discussion about it. Following a
+  presentation reference opens the lesson plan page at that lesson with its Presentation menu open
+  on that version; one that cannot be followed is said on the page. Lesson-plan email, messages and
+  discussions are unchanged. Migration `20261207_120000_presentation_references` adds the three
+  nullable columns.
+
 - **Download every presentation in a lesson plan at once.** When a lesson plan version has Official
   presentations, its Share menu adds "Download all presentations — PDF (.zip)" and "Download all
   presentations — PowerPoint (.zip)" under the other download-all rows. The ZIP holds each lesson's

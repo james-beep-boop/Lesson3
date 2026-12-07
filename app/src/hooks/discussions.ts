@@ -20,14 +20,9 @@ import type {
   PayloadRequest,
 } from 'payload'
 
-import {
-  insertParticipation,
-  refLabelFor,
-  requireJoinedAtSeq,
-  requireSubmissionKey,
-} from '../lib/discussions'
+import { insertParticipation, requireJoinedAtSeq, requireSubmissionKey } from '../lib/discussions'
 import { consumeRateLimit } from '../lib/rateLimit'
-import { findReadableVersion } from '../lib/readBundle'
+import { chooseReference, findReferenceTarget } from '../lib/referenceTarget'
 import { relId } from '../lib/relId'
 import { lockRows, lockUserForReference, rowsOf, txDb } from '../lib/txDb'
 import type { User } from '../payload-types'
@@ -35,31 +30,41 @@ import type { User } from '../payload-types'
 type Data = Record<string, unknown>
 type PostCollection = 'discussion-topics' | 'discussion-replies'
 
-/** Server-derived reference fields for a client-supplied `refVersion` (or none). */
+type ReferenceFields = {
+  refVersion: number | null
+  refDeckVersion: number | null
+  refPlan: number | null
+  refLabel: string | null
+}
+
+/**
+ * Server-derived reference fields for a client-supplied `refVersion` or `refDeckVersion` (or none).
+ * A post references at most one of the two (issue 654); both are read the same way, as the caller.
+ */
 async function resolveReference(
   req: PayloadRequest,
-  refVersion: unknown,
+  data: Data,
   user: User,
-): Promise<{ refVersion: number | null; refPlan: number | null; refLabel: string | null }> {
-  if (refVersion == null || refVersion === '') {
-    return { refVersion: null, refPlan: null, refLabel: null }
-  }
-  const id = relId(refVersion)
-  if (id == null) throw new APIError('The referenced lesson version is not available.', 400)
-  // `findReadableVersion` answers null only for "you cannot see it" (404/403) and rethrows real faults —
-  // the distinction `validateContextLink` in collections/Messages.ts learned the hard way. The projection
-  // matters: a version carries the whole lesson bundle, and the label needs five fields.
-  const version = await findReadableVersion(req.payload, {
-    id,
-    user,
-    req,
-    select: { lessonPlan: true, title: true, semver: true, meta: { substrand_name: true } },
-  })
-  if (!version) throw new APIError('The referenced lesson version is not available.', 400)
+): Promise<ReferenceFields> {
+  const none = { refVersion: null, refDeckVersion: null, refPlan: null, refLabel: null }
+  const reference = chooseReference(data.refVersion, data.refDeckVersion)
+  if (!reference) return none
+  const unavailable =
+    reference.kind === 'version'
+      ? 'The referenced lesson version is not available.'
+      : 'The referenced presentation is not available.'
+  const id = relId(reference.value)
+  if (id == null) throw new APIError(unavailable, 400)
+  // `findReferenceTarget` answers null only for "you cannot see it" (404/403) and rethrows real faults —
+  // the distinction `validateContextLink` in hooks/messageReference.ts learned the hard way. It projects:
+  // a version carries the whole lesson bundle, and the label needs a few fields.
+  const target = await findReferenceTarget(req.payload, { kind: reference.kind, id, user, req })
+  if (!target) throw new APIError(unavailable, 400)
   return {
-    refVersion: version.id,
-    refPlan: relId(version.lessonPlan),
-    refLabel: refLabelFor(version),
+    ...none,
+    [reference.kind === 'version' ? 'refVersion' : 'refDeckVersion']: target.id,
+    refPlan: target.planId,
+    refLabel: target.label,
   }
 }
 
@@ -103,7 +108,7 @@ async function stampAuthenticatedCreate(
     ...data,
     submissionKey,
     author: user.id,
-    ...(await resolveReference(req, data.refVersion, user)),
+    ...(await resolveReference(req, data, user)),
   }
 }
 
@@ -126,11 +131,18 @@ export const joinTopicParticipants: CollectionAfterChangeHook = async ({ doc, op
   if (authorId != null)
     await insertParticipation(req, { userId: authorId, topicId, lastReadSeq: 0 })
 
-  const refVersionId = relId(doc.refVersion)
-  if (refVersionId != null) {
+  // The referenced version's author, of either kind: a lesson plan or a presentation version.
+  const lessonVersionId = relId(doc.refVersion)
+  const deckVersionId = relId(doc.refDeckVersion)
+  const referenced =
+    lessonVersionId != null
+      ? { collection: 'lesson-bundle-versions' as const, id: lessonVersionId }
+      : deckVersionId != null
+        ? { collection: 'deck-versions' as const, id: deckVersionId }
+        : null
+  if (referenced) {
     const version = await req.payload.findByID({
-      collection: 'lesson-bundle-versions',
-      id: refVersionId,
+      ...referenced,
       depth: 0,
       overrideAccess: true,
       disableErrors: true,
@@ -302,7 +314,7 @@ export const rejectContentEdits =
 
 /** Content every post has; the topic adds its title, a reply its thread and position. */
 const POST_SCALARS = ['body', 'submissionKey', 'refLabel']
-const POST_RELATIONSHIPS = ['author', 'refVersion', 'refPlan']
+const POST_RELATIONSHIPS = ['author', 'refVersion', 'refDeckVersion', 'refPlan']
 export const TOPIC_CONTENT_FIELDS = {
   scalar: ['title', ...POST_SCALARS],
   relationships: POST_RELATIONSHIPS,

@@ -70,6 +70,7 @@ describe('Presentation menu on a lesson row', () => {
     expect(items(panel)).toEqual([
       ['Download — PDF', `${download}&as=pdf`],
       ['Download — PowerPoint', `${download}&as=pptx`],
+      ['Message a colleague', '/messages?deckVersion=202'],
     ])
     expect(panel.textContent).toContain(
       'Everything here acts on the Lesson 2 presentation (1.0.2).',
@@ -85,6 +86,7 @@ describe('Presentation menu on a lesson row', () => {
       'Download — PDF',
       'Download — PowerPoint',
       'Download teacher aids (.zip)',
+      'Message a colleague',
     ])
     expect(
       within(panel).getByRole('link', { name: 'Edit presentation' }).getAttribute('href'),
@@ -231,6 +233,7 @@ describe('Presentation list when the lesson preview could not be made', () => {
     expect(items(panel)).toEqual([
       ['Download — PDF', '/api/decks/103/download?planVersion=7&deckVersion=204&as=pdf'],
       ['Download — PowerPoint', '/api/decks/103/download?planVersion=7&deckVersion=204&as=pptx'],
+      ['Message a colleague', '/messages?deckVersion=204'],
     ])
   })
 

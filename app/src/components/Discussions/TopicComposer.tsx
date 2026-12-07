@@ -9,7 +9,7 @@ import React, { useState } from 'react'
 import { MAX_BODY_LENGTH, MAX_TITLE_LENGTH } from '@/lib/discussionText'
 import FormField from '@/components/FormField'
 import { ComposerActions, PLAIN_TEXT_HINT } from './ComposerParts'
-import ReferencePicker, { type ChosenReference } from './ReferencePicker'
+import ReferencePicker, { referenceData, type ChosenReference } from './ReferencePicker'
 import { useComposer } from './useComposer'
 
 export default function TopicComposer({
@@ -33,7 +33,7 @@ export default function TopicComposer({
       data: {
         title: title.trim(),
         body: body.trim(),
-        ...(reference ? { refVersion: reference.versionId } : {}),
+        ...referenceData(reference),
       },
     })
   }

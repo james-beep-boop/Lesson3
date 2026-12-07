@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { APIError, type Endpoint } from 'payload'
+import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 
 import { buildAidsZip } from '../decks/buildAids'
 import { buildReferenceFiguresPdf, selectReferenceFigureSlides } from '../decks/referenceFigures'
@@ -16,6 +16,68 @@ import { enforceUserRateLimit } from '../lib/rateLimit'
 import { findReadablePlan, findReadableVersion } from '../lib/readBundle'
 import { relId } from '../lib/relId'
 
+/**
+ * The presentation version a request names, with the lesson plan version it is shown with: the
+ * deck (`:id`), `?deckVersion=` (default its Official version) and `?planVersion=` (default the plan's
+ * Official version), each read with the caller's access. Shared by the download and by the email of
+ * one presentation (`emailVersion.ts`, issue 654), so both refuse exactly the same requests.
+ */
+export async function authorizeDeckRequest(req: PayloadRequest) {
+  const { payload, user } = req
+  if (!user) throw new APIError('Sign in to download presentations.', 401)
+  const id = relId(req.routeParams?.id)
+  if (!id) throw new APIError('Presentation not found.', 404)
+  const requestedVersion = relId(req.query?.planVersion)
+  const requestedDeckVersion = relId(req.query?.deckVersion)
+  if (req.query?.planVersion !== undefined && !requestedVersion) {
+    throw new APIError('Choose a lesson plan version.', 400)
+  }
+
+  if (req.query?.deckVersion !== undefined && !requestedDeckVersion) {
+    throw new APIError('Choose a presentation version.', 400)
+  }
+
+  const deck = await payload.findByID({
+    collection: 'decks',
+    id,
+    depth: 0,
+    overrideAccess: false,
+    disableErrors: true,
+    req,
+  })
+  const deckVersionId = requestedDeckVersion ?? relId(deck?.officialVersion)
+  const planId = relId(deck?.lessonPlan)
+  if (!deck || !deckVersionId || !planId) throw new APIError('Presentation not found.', 404)
+
+  const plan = await findReadablePlan(payload, { id: planId, req, user })
+  const planVersionId = requestedVersion ?? relId(plan?.officialVersion)
+  if (!plan || !planVersionId) throw new APIError('Lesson plan not found.', 404)
+
+  const [version, planVersion] = await Promise.all([
+    payload.findByID({
+      collection: 'deck-versions',
+      id: deckVersionId,
+      depth: 0,
+      overrideAccess: false,
+      disableErrors: true,
+      req,
+    }),
+    findReadableVersion(payload, { id: planVersionId, req, user }),
+  ])
+  if (!version || relId(version.deck) !== deck.id) {
+    throw new APIError('Presentation not found.', 404)
+  }
+  if (
+    !planVersion ||
+    relId(planVersion.lessonPlan) !== planId ||
+    planVersion.meta?.substrand_id?.trim() !== deck.substrandId ||
+    !planVersion.lessons?.some(({ number }) => number === deck.lessonNumber)
+  ) {
+    throw new APIError('This lesson is missing from that lesson plan version.', 404)
+  }
+  return { deck, version, planVersion, planId }
+}
+
 export const downloadDeckEndpoint: Endpoint = {
   path: '/:id/download',
   method: 'get',
@@ -25,57 +87,10 @@ export const downloadDeckEndpoint: Endpoint = {
     const id = relId(req.routeParams?.id)
     if (!id) throw new APIError('Presentation not found.', 404)
     const kind = req.query?.as ?? 'pptx'
-    const requestedVersion = relId(req.query?.planVersion)
-    const requestedDeckVersion = relId(req.query?.deckVersion)
     if (kind !== 'pptx' && kind !== 'pdf' && kind !== 'aids') {
       throw new APIError('Choose PowerPoint, PDF or teacher aids.', 400)
     }
-    if (req.query?.planVersion !== undefined && !requestedVersion) {
-      throw new APIError('Choose a lesson plan version.', 400)
-    }
-
-    if (req.query?.deckVersion !== undefined && !requestedDeckVersion) {
-      throw new APIError('Choose a presentation version.', 400)
-    }
-
-    const deck = await payload.findByID({
-      collection: 'decks',
-      id,
-      depth: 0,
-      overrideAccess: false,
-      disableErrors: true,
-      req,
-    })
-    const deckVersionId = requestedDeckVersion ?? relId(deck?.officialVersion)
-    const planId = relId(deck?.lessonPlan)
-    if (!deck || !deckVersionId || !planId) throw new APIError('Presentation not found.', 404)
-
-    const plan = await findReadablePlan(payload, { id: planId, req, user })
-    const planVersionId = requestedVersion ?? relId(plan?.officialVersion)
-    if (!plan || !planVersionId) throw new APIError('Lesson plan not found.', 404)
-
-    const [version, planVersion] = await Promise.all([
-      payload.findByID({
-        collection: 'deck-versions',
-        id: deckVersionId,
-        depth: 0,
-        overrideAccess: false,
-        disableErrors: true,
-        req,
-      }),
-      findReadableVersion(payload, { id: planVersionId, req, user }),
-    ])
-    if (!version || relId(version.deck) !== deck.id) {
-      throw new APIError('Presentation not found.', 404)
-    }
-    if (
-      !planVersion ||
-      relId(planVersion.lessonPlan) !== planId ||
-      planVersion.meta?.substrand_id?.trim() !== deck.substrandId ||
-      !planVersion.lessons?.some(({ number }) => number === deck.lessonNumber)
-    ) {
-      throw new APIError('This lesson is missing from that lesson plan version.', 404)
-    }
+    const { deck, version, planVersion, planId } = await authorizeDeckRequest(req)
 
     let aids: ReturnType<typeof readDeckAids> | undefined
     if (kind === 'aids') {

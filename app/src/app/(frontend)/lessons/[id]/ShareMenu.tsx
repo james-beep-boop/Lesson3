@@ -6,7 +6,8 @@
  * Documents line was removed; the primary Lesson plan moved OUT to the action bar 2026-08-30, so
  * this is no longer the page's only home for downloads and the docblock no longer claims to be):
  * Download all as Word/PDF .zips (SPEC §9 two-phase export → `downloadExport`), every presentation
- * as one PDF or PowerPoint .zip when the version has any (issue 653), a per-document
+ * as one PDF or PowerPoint .zip when the version has any (issue 653) and emailed as one PDF .zip
+ * (issue 654), a per-document
  * PDF/Word list for the SUPPORTING documents (a DocStrip — same known-good buttons as the
  * catalogue rows; the Lesson plan's own pair lives on the action bar outside this menu), Email…
  * (SPEC §10 — the compose form is the composed `EmailModal`), and Message a colleague (§10
@@ -35,6 +36,7 @@ import type { DeliverableTag } from '@/generator/exportArtifacts'
 import EmailModal, { type EmailFormat } from './EmailModal'
 import { showsAction, type InterfaceMode } from '@/lib/advancedTools'
 import { downloadFile } from '@/components/exportClient'
+import { EMAIL_ATTACHMENT_LIMIT_TEXT } from '@/lib/emailAddress'
 
 export default function ShareMenu({
   planId,
@@ -79,6 +81,8 @@ export default function ShareMenu({
 
   // Which format the open compose form will send; `null` means the form is closed.
   const [emailFormat, setEmailFormat] = useState<EmailFormat | null>(null)
+  // The form sends every presentation as one .zip instead of the lesson plan (issue 654).
+  const [emailPresentations, setEmailPresentations] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [jsonBusy, setJsonBusy] = useState(false)
@@ -126,10 +130,11 @@ export default function ShareMenu({
       .finally(() => setJsonBusy(false))
   }
 
-  const openEmail = (format: EmailFormat) => {
+  const openEmail = (format: EmailFormat, presentations = false) => {
     setOpen(false)
     setNote(null)
     setError(null)
+    setEmailPresentations(presentations)
     setEmailFormat(format)
   }
 
@@ -217,6 +222,11 @@ export default function ShareMenu({
               <button type="button" onClick={() => openEmail('pdf')}>
                 Email all — PDF (.zip)…
               </button>
+              {hasPresentations && (
+                <button type="button" onClick={() => openEmail('pdf', true)}>
+                  Email all presentations — PDF (.zip)…
+                </button>
+              )}
             </>
           )}
           {/* Internal messaging handoff (§10): prefills compose with this plan+version as the link. */}
@@ -250,9 +260,26 @@ export default function ShareMenu({
         <EmailModal
           versionId={versionId}
           format={emailFormat}
+          {...(emailPresentations
+            ? {
+                url: `/api/lesson-plan-presentations/${versionId}/email`,
+                title: 'Email all presentations — PDF',
+                description: (
+                  <>
+                    Send every presentation in this lesson plan (a .zip of PDF files) to any email
+                    address — your own, or a colleague&apos;s. If the .zip is{' '}
+                    {EMAIL_ATTACHMENT_LIMIT_TEXT} or more, the email carries a sign-in link instead.
+                  </>
+                ),
+              }
+            : {})}
           onClose={() => setEmailFormat(null)}
           onSent={(addr) => {
-            setNote(`Sending ${emailFormat === 'pdf' ? 'PDF' : 'Word'} to ${addr}…`)
+            setNote(
+              emailPresentations
+                ? `Sending the presentations (PDF) to ${addr}…`
+                : `Sending ${emailFormat === 'pdf' ? 'PDF' : 'Word'} to ${addr}…`,
+            )
             setEmailFormat(null)
           }}
         />

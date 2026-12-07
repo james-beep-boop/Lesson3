@@ -4,7 +4,12 @@ import { notFound } from 'next/navigation'
 
 import { requireUserOrNotFound } from '@/lib/session'
 import { isEditorFor, isSubjectAdminFor, toId } from '@/access'
-import { findReadablePlan, findReadableVersion, findReadableVersions } from '@/lib/readBundle'
+import {
+  findReadablePlan,
+  findReadableVersion,
+  findReadableVersions,
+  nullOnNotVisible,
+} from '@/lib/readBundle'
 import { distinctIds, relId } from '@/lib/relId'
 import { resolveRequestedVersion } from '@/lib/requestedVersion'
 import { lessonDisplayName } from '@/lib/substrand'
@@ -54,7 +59,7 @@ export default async function LessonView({
   searchParams,
 }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ version?: string | string[] }>
+  searchParams: Promise<{ version?: string | string[]; presentation?: string | string[] }>
 }) {
   const { id } = await params
   const sp = await searchParams
@@ -192,7 +197,33 @@ export default async function LessonView({
   // cache entry is untouched. The jump nav is built from the same split, so every chip has a target.
   const { disclosures, nav: navItems } = readingDisclosures(sections)
   const lessonNumbers = new Set(disclosures.map(({ lessonNumber }) => lessonNumber))
-  const shownDecks = decks.filter((deck) => viewError || lessonNumbers.has(deck.lessonNumber))
+  const pageDecks = decks.filter((deck) => viewError || lessonNumbers.has(deck.lessonNumber))
+  // A presentation reference (a message, a discussion or an email link, issue 654) lands here with
+  // `?presentation=<presentation version id>#lesson-<n>`: that lesson's Presentation menu opens on
+  // the referenced version. One the reader cannot read, or that is not a presentation of a lesson on
+  // this page, is said, not swallowed.
+  const askedPresentation = sp.presentation != null && sp.presentation !== ''
+  const referencedId = askedPresentation ? relId(sp.presentation) : null
+  const referenced =
+    referencedId != null
+      ? await payload
+          .findByID({
+            collection: 'deck-versions',
+            id: referencedId,
+            overrideAccess: false,
+            user,
+            depth: 0,
+            select: { deck: true },
+          })
+          .catch(nullOnNotVisible)
+      : null
+  const referencedDeckId = referenced
+    ? pageDecks.find((deck) => deck.id === relId(referenced.deck))?.id
+    : undefined
+  const presentationUnavailable = askedPresentation && referencedDeckId == null
+  const shownDecks = pageDecks.map((deck) =>
+    referenced && deck.id === referencedDeckId ? { ...deck, officialVersion: referenced.id } : deck,
+  )
   // A slide set made for a lesson title the plan has since changed carries that title (issue 535).
   // The version list above does not load lessons, so read this version's titles when it has slides.
   const selectedVersion = shownDecks.length
@@ -235,6 +266,14 @@ export default async function LessonView({
       ]
     }),
   )
+
+  // The Share menu's switches, which its email, messaging and forum items share with each lesson's
+  // Presentation menu (issue 654).
+  const sharing = {
+    smtpEnabled: !!process.env.SMTP_HOST?.trim(),
+    mode,
+    canDiscuss: forumEnabled,
+  }
 
   return (
     <article className="lesson">
@@ -331,8 +370,8 @@ export default async function LessonView({
             versionId={selectedId}
             semver={selected.semver}
             deliverables={deliverables}
-            canDiscuss={forumEnabled}
-            smtpEnabled={!!process.env.SMTP_HOST?.trim()}
+            canDiscuss={sharing.canDiscuss}
+            smtpEnabled={sharing.smtpEnabled}
             hasPresentations={shownDecks.length > 0}
             mode={mode}
           />
@@ -364,6 +403,12 @@ export default async function LessonView({
         )}
       </div>
 
+      {presentationUnavailable && (
+        <p className="muted" role="status">
+          The presentation you followed is no longer available on this lesson plan.
+        </p>
+      )}
+
       {viewError ? (
         <>
           <p className="muted">{viewError}</p>
@@ -372,6 +417,8 @@ export default async function LessonView({
             planVersionId={selectedId}
             decks={[...deckByLesson.values()]}
             canEdit={canEdit}
+            sharing={sharing}
+            openDeckId={referencedDeckId}
           />
         </>
       ) : (
@@ -401,7 +448,13 @@ export default async function LessonView({
             // summary in tab order even when the lesson is open (see PresentationMenu.tsx).
             return (
               <div key={d.id} className="doc-disclosure-row">
-                <PresentationMenu planVersionId={selectedId} deck={deck} canEdit={canEdit} />
+                <PresentationMenu
+                  planVersionId={selectedId}
+                  deck={deck}
+                  canEdit={canEdit}
+                  sharing={sharing}
+                  initiallyOpen={deck.id === referencedDeckId}
+                />
                 {disclosure}
               </div>
             )

@@ -1,0 +1,300 @@
+/**
+ * Issue 654, in-process: messages and discussion posts reference a presentation version exactly as they
+ * reference a lesson version. The reference, its plan and its label are written by the server (a
+ * client's label is ignored); the presentation version's author is invited to a discussion about it; a
+ * post or message holds one reference, never both; and a presentation version the caller cannot read
+ * cannot be referenced, messaged or emailed.
+ *
+ * In-process on purpose, like `presentationsZip.int.spec.ts`: every signed-in user may read every
+ * presentation, so "cannot read" is made by narrowing the read rule of this process for one test,
+ * which a running app cannot be asked to do. Requires a DB.
+ */
+import { createLocalReq, type Access, type Endpoint, type Payload, type Where } from 'payload'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+import { storeDeckSpec } from '../../src/decks/storage'
+import { emailDeckEndpoint, emailPlanDecksEndpoint } from '../../src/endpoints/emailVersion'
+import { loadThread } from '../../src/lib/discussionPages'
+import { presentationHref } from '../../src/lib/lessonReference'
+import { relId } from '../../src/lib/relId'
+import type { DeckVersion, User } from '../../src/payload-types'
+import { clearPostingCaps, createTopicAs } from '../helpers/discussions'
+import {
+  MARK,
+  minimalBundleContent,
+  setForumEnabled,
+  setupRoleFixture,
+  type RoleFixture,
+  type RoleKey,
+} from '../helpers/fixtures'
+import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+
+let fx: RoleFixture
+let payload: Payload
+let planVersionId: number
+/** lesson number → its presentation and Official presentation version. */
+const decks = new Map<number, { id: number; versionId: number }>()
+let label: string
+/** The recipients this file queues email for: its jobs are removed afterwards. */
+const SENT_TO = ['hidden-one', 'hidden-all'].map(
+  (name) => `${MARK.toLowerCase()}${name}@example.com`,
+)
+
+/** Run `fn` while the caller's read access also hides one row of `collection`. */
+async function hidden<T>(collection: 'deck-versions', id: number, fn: () => Promise<T>) {
+  const access = payload.collections[collection].config.access
+  const read = access.read as Access
+  access.read = async (args) => {
+    const allowed = await read(args)
+    if (!allowed) return false
+    const hide: Where = { id: { not_equals: id } }
+    return allowed === true ? hide : { and: [allowed, hide] }
+  }
+  try {
+    return await fn()
+  } finally {
+    access.read = read
+  }
+}
+
+const as = (role: RoleKey) => ({ user: fx.users[role] as User, overrideAccess: false })
+
+const message = (role: RoleKey, data: Record<string, unknown>) =>
+  payload.create({
+    collection: 'messages',
+    data: { recipient: fx.users.editor.id, body: `${MARK}About the slides`, ...data } as never,
+    ...as(role),
+  })
+
+/** Call an endpoint in this process as `role`, with `{ to }` as its JSON body. */
+async function email(
+  endpoint: Endpoint,
+  role: RoleKey,
+  { id, query, to }: { id: number; query: Record<string, string>; to: string },
+) {
+  const req = await createLocalReq(
+    { user: { ...fx.users[role], collection: 'users' } as never },
+    payload,
+  )
+  Object.assign(req, {
+    headers: new Headers(),
+    json: async () => ({ to }),
+    routeParams: { id: String(id) },
+    query,
+  })
+  return endpoint.handler(req)
+}
+
+/** The email job queued for `to`, if any. No job runner runs in this process, so it stays. */
+async function emailJob(to: string) {
+  const { docs } = await payload.find({
+    collection: 'payload-jobs',
+    where: { taskSlug: { equals: 'emailVersionArtifact' } },
+    pagination: false,
+    depth: 0,
+    overrideAccess: true,
+  })
+  return docs.find((job) => (job.input as { to?: string }).to === to)
+}
+
+/** With SMTP "set up" for this process only: the endpoint then queues rather than answering 503. */
+async function withSmtp<T>(fn: () => Promise<T>) {
+  const before = process.env.SMTP_HOST
+  process.env.SMTP_HOST = 'smtp.invalid'
+  try {
+    return await fn()
+  } finally {
+    if (before === undefined) delete process.env.SMTP_HOST
+    else process.env.SMTP_HOST = before
+  }
+}
+
+beforeAll(async () => {
+  fx = await setupRoleFixture()
+  payload = fx.payload
+  await setForumEnabled(payload, true)
+  const content = minimalBundleContent()
+  const lesson = content.lessons[0]!
+  planVersionId = (
+    await payload.create({
+      collection: 'lesson-bundle-versions',
+      data: {
+        ...content,
+        lessons: [1, 2].map((number) => ({ ...lesson, number })),
+        lessonPlan: fx.plan.id,
+        subjectGrade: fx.subjectGrade.id,
+        semver: '1.0.5',
+        title: `${MARK}Two lessons`,
+      } as never,
+    })
+  ).id
+  for (const lessonNumber of [1, 2]) {
+    const deck = await payload.create({
+      collection: 'decks',
+      data: {
+        title: `${MARK}Lesson ${lessonNumber} deck`,
+        lessonPlan: fx.plan.id,
+        subjectGrade: fx.subjectGrade.id,
+        substrandId: content.meta.substrand_id,
+        lessonNumber,
+        importFingerprint: `${MARK}references-${lessonNumber}`,
+      },
+    })
+    const version = await payload.create({
+      collection: 'deck-versions',
+      data: {
+        deck: deck.id,
+        subjectGrade: fx.subjectGrade.id,
+        semver: '1.0.2',
+        author: fx.users.editor.id,
+        spec: storeDeckSpec(pilotDeckSpec()) as DeckVersion['spec'],
+      },
+    })
+    await payload.update({
+      collection: 'decks',
+      id: deck.id,
+      data: { officialVersion: version.id },
+    })
+    decks.set(lessonNumber, { id: deck.id, versionId: version.id })
+  }
+  label = `${content.meta.substrand_name} · Lesson 1 presentation (1.0.2)`
+}, 60_000)
+
+afterAll(async () => {
+  if (!fx) return
+  await clearPostingCaps(payload, Object.values(fx.users))
+  for (const to of SENT_TO) {
+    const job = await emailJob(to)
+    if (job) await payload.delete({ collection: 'payload-jobs', id: job.id, overrideAccess: true })
+  }
+  await fx.teardown()
+})
+
+describe('messages', () => {
+  it('store the presentation, its plan and the server’s label; a client label is ignored', async () => {
+    const versionId = decks.get(1)!.versionId
+    const doc = await message('teacher', { deckVersion: versionId, versionLabel: 'forged' })
+    expect(relId(doc.deckVersion)).toBe(versionId)
+    expect(relId(doc.lessonPlan)).toBe(fx.plan.id)
+    expect(relId(doc.version)).toBeNull()
+    expect(doc.versionLabel).toBe(label)
+  })
+
+  it('hold one reference: a lesson version and a presentation together are refused', async () => {
+    await expect(
+      message('teacher', {
+        lessonPlan: fx.plan.id,
+        version: fx.version.id,
+        deckVersion: decks.get(1)!.versionId,
+      }),
+    ).rejects.toMatchObject({ status: 400 })
+  })
+
+  it('cannot reference a presentation version the sender cannot read', async () => {
+    const versionId = decks.get(1)!.versionId
+    const before = await payload.count({ collection: 'messages', overrideAccess: true })
+    await hidden('deck-versions', versionId, async () => {
+      await expect(message('teacher', { deckVersion: versionId })).rejects.toMatchObject({
+        status: 400,
+      })
+    })
+    expect(await payload.count({ collection: 'messages', overrideAccess: true })).toEqual(before)
+  })
+})
+
+describe('discussions', () => {
+  it('store the server’s reference, invite its author, and link to the lesson row', async () => {
+    const { versionId } = decks.get(1)!
+    const topic = await createTopicAs(payload, fx.users.teacher, {
+      refDeckVersion: versionId,
+      refLabel: 'forged',
+      refPlan: 999_999,
+    })
+    expect(relId(topic.refDeckVersion)).toBe(versionId)
+    expect(relId(topic.refVersion)).toBeNull()
+    expect(relId(topic.refPlan)).toBe(fx.plan.id)
+    expect(topic.refLabel).toBe(label)
+
+    const { docs } = await payload.find({
+      collection: 'discussion-participation',
+      where: { topic: { equals: topic.id } },
+      overrideAccess: true,
+      depth: 0,
+    })
+    const markers = new Map(docs.map((row) => [relId(row.user), row.lastReadSeq]))
+    expect(markers.get(fx.users.teacher.id)).toBe(0)
+    expect(markers.get(fx.users.editor.id), 'the presentation version’s author').toBe(-1)
+
+    const thread = await loadThread(payload, fx.users.teacher, topic.id, undefined)
+    expect(thread.opening.reference).toEqual({
+      label,
+      lessonHref: presentationHref(fx.plan.id, 1, versionId),
+      compareHref: null,
+      presentation: true,
+    })
+    // Unreadable now: the label stays and there is no link at all.
+    await hidden('deck-versions', versionId, async () => {
+      const after = await loadThread(payload, fx.users.teacher, topic.id, undefined)
+      expect(after.opening.reference).toEqual({
+        label,
+        lessonHref: null,
+        compareHref: null,
+        presentation: true,
+      })
+    })
+  })
+
+  it('a topic holds one reference: a lesson version and a presentation together are refused', async () => {
+    await expect(
+      createTopicAs(payload, fx.users.teacher, {
+        refVersion: fx.version.id,
+        refDeckVersion: decks.get(1)!.versionId,
+      }),
+    ).rejects.toMatchObject({ status: 400 })
+  })
+
+  it('cannot reference a presentation version the author cannot read', async () => {
+    const versionId = decks.get(1)!.versionId
+    await hidden('deck-versions', versionId, async () => {
+      await expect(
+        createTopicAs(payload, fx.users.teacher, { refDeckVersion: versionId }),
+      ).rejects.toMatchObject({ status: 400 })
+    })
+  })
+})
+
+describe('email', () => {
+  it('cannot send a presentation version the caller cannot read', async () => {
+    const { id, versionId } = decks.get(1)!
+    const to = SENT_TO[0]!
+    const query = { planVersion: String(planVersionId), deckVersion: String(versionId), as: 'pdf' }
+    await withSmtp(() =>
+      hidden('deck-versions', versionId, async () => {
+        await expect(email(emailDeckEndpoint, 'teacher', { id, query, to })).rejects.toMatchObject({
+          status: 404,
+        })
+      }),
+    )
+    expect(await emailJob(to)).toBeUndefined()
+    // Readable again: queued, naming that version and the plan version it is shown with.
+    const response = await withSmtp(() => email(emailDeckEndpoint, 'teacher', { id, query, to }))
+    expect(response.status).toBe(202)
+    expect((await emailJob(to))?.input).toMatchObject({
+      versionId: planVersionId,
+      deckVersionId: versionId,
+      kind: 'pdf',
+    })
+  })
+
+  it('leaves out of all presentations the ones the caller cannot read', async () => {
+    const to = SENT_TO[1]!
+    const send = () =>
+      email(emailPlanDecksEndpoint, 'teacher', { id: planVersionId, query: { as: 'pdf' }, to })
+    const response = await withSmtp(() => hidden('deck-versions', decks.get(2)!.versionId, send))
+    expect(response.status).toBe(202)
+    expect((await emailJob(to))?.input).toMatchObject({
+      versionId: planVersionId,
+      deckVersionIds: [decks.get(1)!.versionId],
+    })
+  })
+})

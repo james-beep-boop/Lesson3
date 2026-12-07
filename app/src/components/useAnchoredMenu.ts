@@ -11,8 +11,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
  * APG disclosure pattern (the app standard since D6): an aria-expanded button + a toggled panel in
  * plain tab order — not menu ARIA. Outside-click and Escape close it.
  */
-export function useAnchoredMenu() {
-  const [open, setOpen] = useState(false)
+export function useAnchoredMenu(initiallyOpen = false) {
+  // Open on arrival when a link asked for this menu (a presentation reference, issue 654).
+  const [open, setOpen] = useState(initiallyOpen)
   const wrapRef = useRef<HTMLSpanElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
 

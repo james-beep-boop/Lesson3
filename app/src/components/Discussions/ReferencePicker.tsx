@@ -17,9 +17,22 @@ import { refLabelFor } from '@/lib/discussionText'
 import { lessonSearchPath, lessonVersionsPath } from './referencePickerQueries'
 
 export interface ChosenReference {
+  /** The lesson plan version's id, or the presentation version's when `presentation` is set. */
   versionId: number
   label: string
+  /** A presentation version (issue 654). It arrives only as a prefill; the picker chooses lessons. */
+  presentation?: boolean
 }
+
+/** The post's reference field for a chosen reference: one of the two kinds, never both. */
+export const referenceData = (
+  reference: ChosenReference | null,
+): { refVersion?: number; refDeckVersion?: number } =>
+  !reference
+    ? {}
+    : reference.presentation
+      ? { refDeckVersion: reference.versionId }
+      : { refVersion: reference.versionId }
 
 interface PlanHit {
   id: number
@@ -119,7 +132,10 @@ export default function ReferencePicker({
   if (value) {
     return (
       <div className="disc-picker">
-        <span className="disc-picker__label">Lesson reference:</span> <strong>{value.label}</strong>{' '}
+        <span className="disc-picker__label">
+          {value.presentation ? 'Presentation reference:' : 'Lesson reference:'}
+        </span>{' '}
+        <strong>{value.label}</strong>{' '}
         <button
           type="button"
           className="btn btn--quiet btn--compact"

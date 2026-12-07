@@ -35,13 +35,14 @@ import { enforceUserRateLimit } from '../lib/rateLimit'
 import { findReadablePlan, findReadableVersion } from '../lib/readBundle'
 import { relId } from '../lib/relId'
 import { json } from './respond'
+import type { Deck, DeckVersion, LessonBundleVersion } from '../payload-types'
 
 /**
- * The ZIP the caller may have for this plan version: what goes in it and its cache key. Every
- * deck's render scope names its deck version, this plan version, its pictures and
- * DECK_RENDER_VERSION, so any change to what is inside gives a new key.
+ * The Official presentations the caller may have for this plan version (`:id`), in lesson order, read
+ * with the caller's access: the plan version, its plan, the decks and each deck version. Shared by the
+ * ZIP download and the email of all presentations (`emailVersion.ts`, issue 654).
  */
-async function planDeckZip(req: PayloadRequest) {
+export async function readablePlanDecks(req: PayloadRequest) {
   const { payload, user } = req
   if (!user) throw new APIError('Sign in to download presentations.', 401)
   const planVersionId = relId(req.routeParams?.id)
@@ -93,7 +94,28 @@ async function planDeckZip(req: PayloadRequest) {
     return version ? [{ deck, version }] : []
   })
   if (!entries.length) throw new APIError('This lesson plan has no presentations.', 404)
+  return { planVersion, planId, kind, entries }
+}
 
+/**
+ * The ZIP of these presentations, in the order given: its renderers and its cache key. Every deck's
+ * render scope names its deck version, this plan version, its pictures and DECK_RENDER_VERSION, so
+ * any change to what is inside gives a new key. The caller has checked read access.
+ */
+export async function planDeckZipFor(
+  req: PayloadRequest,
+  {
+    planVersion,
+    planId,
+    kind,
+    entries,
+  }: {
+    planVersion: LessonBundleVersion
+    planId: number
+    kind: 'pptx' | 'pdf'
+    entries: { deck: Deck; version: DeckVersion }[]
+  },
+) {
   const prefix = safePrefix(planVersion.meta?.filePrefix)
   const renderers = await Promise.all(
     entries.map(async ({ deck, version }) => ({
@@ -120,6 +142,25 @@ async function planDeckZip(req: PayloadRequest) {
     planVersionId: planVersion.id,
     filename: `${prefix}_Slides_${kind}.zip`,
   }
+}
+
+/** The ZIP the caller may have for this plan version. */
+async function planDeckZip(req: PayloadRequest) {
+  return planDeckZipFor(req, await readablePlanDecks(req))
+}
+
+/** Write the ZIP into the artifact cache, rendering each presentation the cache does not have. */
+export async function writePlanDeckZip({
+  key,
+  kind,
+  renderers,
+}: Pick<Awaited<ReturnType<typeof planDeckZipFor>>, 'key' | 'kind' | 'renderers'>) {
+  const entries = renderers.map(({ name, renderer }) => ({
+    name,
+    date: renderer.timestamp,
+    bytes: () => renderer.file(kind),
+  }))
+  await putArtifactStream(key, zipStream(entries))
 }
 
 /**
@@ -149,7 +190,8 @@ export const preparePlanDecksEndpoint: Endpoint = {
   path: '/lesson-plan-presentations/:id',
   method: 'post',
   handler: async (req) => {
-    const { key, kind, renderers, planVersionId } = await planDeckZip(req)
+    const zip = await planDeckZip(req)
+    const { key, kind, planVersionId } = zip
     const ready = (cache: 'HIT' | 'MISS') =>
       json({ state: 'ready' }, 200, { 'X-Artifact-Cache': cache })
     if (await hasArtifact(key)) return ready('HIT')
@@ -159,12 +201,7 @@ export const preparePlanDecksEndpoint: Endpoint = {
     let built: boolean | null
     try {
       built = await runWithConversionSlot(async () => {
-        const entries = renderers.map(({ name, renderer }) => ({
-          name,
-          date: renderer.timestamp,
-          bytes: () => renderer.file(kind),
-        }))
-        await putArtifactStream(key, zipStream(entries))
+        await writePlanDeckZip(zip)
         return true
       })
     } catch (err) {

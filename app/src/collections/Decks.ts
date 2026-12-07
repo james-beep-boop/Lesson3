@@ -10,6 +10,7 @@ import {
   lessonPlanUpdate,
 } from '../access/versioning'
 import { downloadDeckEndpoint } from '../endpoints/downloadDeck'
+import { emailDeckEndpoint } from '../endpoints/emailVersion'
 import { uploadDecksEndpoint } from '../endpoints/uploadDecks'
 import { worldwideIdField } from '../fields/identity'
 import { refreshMutationAuthority } from '../hooks/mutationAuthority'
@@ -77,7 +78,7 @@ export const Decks: CollectionConfig = {
       },
     ],
   },
-  endpoints: [uploadDecksEndpoint, downloadDeckEndpoint],
+  endpoints: [uploadDecksEndpoint, downloadDeckEndpoint, emailDeckEndpoint],
   fields: [
     worldwideIdField(),
     { name: 'title', type: 'text', required: true, access: fixed },

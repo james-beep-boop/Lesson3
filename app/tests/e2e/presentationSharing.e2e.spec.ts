@@ -1,0 +1,195 @@
+/**
+ * Issue 654 in a real browser: from a lesson's Presentation menu, Message a colleague and Start a forum
+ * discussion arrive with the presentation reference shown, and following that reference opens the
+ * lesson plan page with that lesson's Presentation menu open. A reference the reader can no longer
+ * follow is said on the page.
+ *
+ * A two-lesson plan (through `ingestItems`, so its lessons are numbered) has an Official presentation
+ * for lesson 1, saved by the Teacher with editing access.
+ */
+import { expect, test, type Page } from '@playwright/test'
+
+import { storeDeckSpec } from '../../src/decks/storage'
+import { ingestItems } from '../../src/ingest/index'
+import type { DeckVersion } from '../../src/payload-types'
+import { clearPostingCaps } from '../helpers/discussions'
+import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
+import {
+  MARK,
+  minimalResourceLinks,
+  setForumEnabled,
+  setupRoleFixture,
+  type RoleFixture,
+} from '../helpers/fixtures'
+import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+
+const SUBSTRAND_ID = '98.654'
+const SUBSTRAND_NAME = 'Shared presentations'
+const LABEL = `${SUBSTRAND_NAME} · Lesson 1 presentation (1.0.2)`
+
+let fx: RoleFixture
+let planId: number
+let deckVersionId: number
+
+function rawBundle(): Record<string, unknown> {
+  return {
+    schemaVersion: '1.0.0',
+    META: {
+      subject: `${MARK}Biology`,
+      grade: 12,
+      substrand_id: SUBSTRAND_ID,
+      substrand_name: SUBSTRAND_NAME,
+      titleDoc: `${MARK}Sharing plan`,
+    },
+    UNIT: null,
+    LESSONS: [1, 2].map((number) => ({
+      number,
+      title: `${MARK}Lesson title ${number}`,
+      duration: '40 minutes',
+      slo: { purpose: 'p', knowledge: 'k', skills: 's', attitudes: 'a', keyInquiry: 'q' },
+      framework: [
+        {
+          phase: 'Predict Phase',
+          learnerExperience: 'x',
+          teacherMoves: 'y',
+          sensemakingStrategy: 'z',
+          formativeAssessment: 'w',
+        },
+      ],
+      summaryTablePrompt: { observed: 'o', learned: 'l', explained: 'e' },
+      resourceLinks: minimalResourceLinks(),
+    })),
+    FINAL_EXPLANATION: null,
+    SUMMARY_TABLE: null,
+  }
+}
+
+const menuButton = (page: Page) => page.getByRole('button', { name: 'Lesson 1 presentation' })
+
+/** Open lesson 1's Presentation menu on the lesson page and follow `item`. */
+async function fromPresentationMenu(page: Page, item: string) {
+  await page.goto(`${BASE}/lessons/${planId}`)
+  await menuButton(page).click()
+  await page.locator('.share-menu').getByRole('link', { name: item }).click()
+}
+
+/** Follow the presentation reference (it opens a new tab) and check where it lands. */
+async function followReference(page: Page) {
+  const [landing] = await Promise.all([
+    page.context().waitForEvent('page'),
+    page.getByRole('link', { name: `${LABEL}, opens in a new tab` }).click(),
+  ])
+  await landing.waitForLoadState()
+  expect(new URL(landing.url()).pathname).toBe(`/lessons/${planId}`)
+  expect(new URL(landing.url()).searchParams.get('presentation')).toBe(String(deckVersionId))
+  expect(new URL(landing.url()).hash).toBe('#lesson-1')
+  await expect(menuButton(landing)).toHaveAttribute('aria-expanded', 'true')
+  await expect(landing.locator('.share-menu')).toContainText(
+    'Everything here acts on the Lesson 1 presentation (1.0.2).',
+  )
+  // Scrolled to that lesson's row, which is opened.
+  await expect(landing.locator('details#lesson-1')).toHaveAttribute('open', '')
+  await expect(landing.locator('details#lesson-1')).toBeInViewport()
+  await landing.close()
+}
+
+test.describe('Presentation menu: message and discuss a presentation', () => {
+  test.beforeAll(async () => {
+    test.setTimeout(120_000)
+    fx = await setupRoleFixture()
+    await setForumEnabled(fx.payload, true)
+    const [imported] = await ingestItems(fx.payload, [
+      { name: 'sharing.json', extract: () => rawBundle() },
+    ])
+    planId = imported.id
+    const deck = await fx.payload.create({
+      collection: 'decks',
+      data: {
+        title: `${MARK}Lesson 1 deck`,
+        lessonPlan: planId,
+        subjectGrade: fx.subjectGrade.id,
+        substrandId: SUBSTRAND_ID,
+        lessonNumber: 1,
+        importFingerprint: `${MARK}presentation-sharing`,
+      },
+    })
+    deckVersionId = (
+      await fx.payload.create({
+        collection: 'deck-versions',
+        data: {
+          deck: deck.id,
+          subjectGrade: fx.subjectGrade.id,
+          semver: '1.0.2',
+          author: fx.users.editor.id,
+          spec: storeDeckSpec(pilotDeckSpec()) as DeckVersion['spec'],
+        },
+      })
+    ).id
+    await fx.payload.update({
+      collection: 'decks',
+      id: deck.id,
+      data: { officialVersion: deckVersionId },
+    })
+  })
+
+  test.afterAll(async () => {
+    if (!fx) return
+    await clearPostingCaps(fx.payload, Object.values(fx.users))
+    await fx.teardown()
+  })
+
+  test('Message a colleague arrives with the presentation, and the reference opens its menu', async ({
+    browser,
+  }) => {
+    const sender = await browser.newPage()
+    const recipient = await browser.newPage()
+    try {
+      await loginAs(sender, fx, 'teacher')
+      await fromPresentationMenu(sender, 'Message a colleague')
+      await sender.waitForURL(new RegExp(`/messages\\?deckVersion=${deckVersionId}$`))
+      await expect(sender.locator('.msg-compose__about')).toContainText(`About: ${LABEL}`)
+      await sender
+        .getByRole('combobox', { name: 'To', exact: true })
+        .selectOption(String(fx.users.editor.id))
+      await sender
+        .getByRole('textbox', { name: 'Message', exact: true })
+        .fill(`${MARK}Look at these slides`)
+      await sender.getByRole('button', { name: 'Send', exact: true }).click()
+      await expect(sender.getByRole('status')).toHaveText('Message sent.')
+
+      await loginAs(recipient, fx, 'editor')
+      await recipient.goto(`${BASE}/messages`)
+      const received = recipient.locator('.msg', { hasText: `${MARK}Look at these slides` })
+      await expect(received.locator('.lesson-reference')).toContainText(`Presentation: ${LABEL}`)
+      await followReference(recipient)
+    } finally {
+      await Promise.all([sender.close(), recipient.close()])
+    }
+  })
+
+  test('Start a forum discussion arrives with the presentation, and the reference opens its menu', async ({
+    page,
+  }) => {
+    await loginAs(page, fx, 'teacher')
+    await fromPresentationMenu(page, 'Start a forum discussion…')
+    await page.waitForURL(new RegExp(`/discuss/new\\?deckVersion=${deckVersionId}$`))
+    await expect(page.locator('.disc-picker')).toContainText(`Presentation reference: ${LABEL}`)
+    await page.getByLabel('Title').fill(`${MARK}About the lesson 1 slides`)
+    await page.getByLabel('Post', { exact: true }).fill('Is slide 3 too busy?')
+    await page.getByRole('button', { name: 'Post', exact: true }).click()
+    await page.waitForURL(/\/discuss\/\d+$/)
+    await expect(page.locator('.lesson-reference').first()).toContainText(`Presentation: ${LABEL}`)
+    await followReference(page)
+  })
+
+  test('a presentation reference the reader cannot follow is said on the page', async ({
+    page,
+  }) => {
+    await loginAs(page, fx, 'teacher')
+    await page.goto(`${BASE}/lessons/${planId}?presentation=2147483647#lesson-1`)
+    await expect(page.getByRole('status').filter({ hasText: 'presentation' })).toHaveText(
+      'The presentation you followed is no longer available on this lesson plan.',
+    )
+    await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'false')
+  })
+})

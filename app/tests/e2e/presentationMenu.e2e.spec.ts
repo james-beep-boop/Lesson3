@@ -185,7 +185,15 @@ test('a teacher without editing access gets the downloads from the lesson row, n
 
   const { id, versionId } = decks.get(3)!
   const download = `/api/decks/${id}/download?planVersion=${planVersionId}&deckVersion=${versionId}`
-  await expect(menu.getByRole('link')).toHaveText(['Download — PDF', 'Download — PowerPoint'])
+  await expect(menu.locator('.share-menu__docs').getByRole('link')).toHaveText([
+    'Download — PDF',
+    'Download — PowerPoint',
+  ])
+  // Below the downloads, the Share menu's items for this presentation (issue 654).
+  await expect(menu.getByRole('link', { name: 'Message a colleague' })).toHaveAttribute(
+    'href',
+    `/messages?deckVersion=${versionId}`,
+  )
   await expect(menu.getByRole('link', { name: 'Download — PDF' })).toHaveAttribute(
     'href',
     `${download}&as=pdf`,
@@ -259,8 +267,8 @@ test('a teacher with editing access opens the editor from Edit presentation', as
   await page.goto(`${BASE}/lessons/${planId}`)
   await menuButton(page, 1).click()
   const menu = presentationRow(page, 1).locator('.share-menu')
-  await expect(menu.getByRole('link')).toHaveText([
-    'Edit presentation',
+  await expect(menu.getByRole('link').first()).toHaveText('Edit presentation')
+  await expect(menu.locator('.share-menu__docs').getByRole('link')).toHaveText([
     'Download — PDF',
     'Download — PowerPoint',
   ])

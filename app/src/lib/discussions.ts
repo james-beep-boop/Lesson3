@@ -132,10 +132,18 @@ export const postFields = (): Field[] => [
   // Client-generated per composer; validated, never generated here (hooks/discussions.ts).
   { name: 'submissionKey', type: 'text' },
   {
-    // The only client-supplied reference. Nullable: deleting the version clears it (`SET NULL`).
+    // A client-supplied reference. Nullable: deleting the version clears it (`SET NULL`).
     name: 'refVersion',
     type: 'relationship',
     relationTo: 'lesson-bundle-versions',
+    maxDepth: 0,
+  },
+  {
+    // Or a presentation version instead (issue 654). A post holds at most one of the two; both are
+    // client-supplied and server-checked the same way (hooks/discussions.ts `resolveReference`).
+    name: 'refDeckVersion',
+    type: 'relationship',
+    relationTo: 'deck-versions',
     maxDepth: 0,
   },
   {
