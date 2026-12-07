@@ -129,8 +129,9 @@ export default function DocButtons({
   )
 }
 
-/** Decorative download arrow (tray + arrow), drawn in the button's own text colour. */
-function DownloadIcon() {
+/** Decorative download arrow (tray + arrow), drawn in the button's own text colour. The welcome tour's
+ *  drawn toolbar uses it too, so its miniature buttons carry the same arrow. */
+export function DownloadIcon() {
   return (
     <svg
       className="btn__icon"

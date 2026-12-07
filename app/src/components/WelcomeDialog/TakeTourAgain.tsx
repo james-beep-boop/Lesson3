@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import type { UserTypeLabel } from '@/access'
 import type { EditingTourGrant } from '@/lib/editingTour'
 import Tour from './Tour'
 import { EDITING_FINISH, editingSteps, TEACHER_FINISH, teacherSteps } from './tours'
@@ -13,11 +14,17 @@ import { EDITING_FINISH, editingSteps, TEACHER_FINISH, teacherSteps } from './to
 export default function TakeTourAgain({
   name,
   forumEnabled,
+  showManage,
+  typeLabel,
   editingGrants,
   canEdit,
 }: {
   name: string
   forumEnabled: boolean
+  /** The header shows Manage to this user; the tour's drawn top menu does too. */
+  showManage: boolean
+  /** The first line of this user's account menu, drawn on the Messages step. */
+  typeLabel: UserTypeLabel
   editingGrants: EditingTourGrant[]
   /** Already able to edit somewhere (an administrator, or a Teacher with editing access). */
   canEdit: boolean
@@ -32,7 +39,7 @@ export default function TakeTourAgain({
       {open && (
         <Tour
           steps={[
-            ...teacherSteps({ name, forumEnabled, canEdit }),
+            ...teacherSteps({ name, canEdit, header: { forumEnabled, showManage, typeLabel } }),
             ...(editing ? editingSteps(editingGrants) : []),
           ]}
           finishLabel={editing ? EDITING_FINISH : TEACHER_FINISH}
