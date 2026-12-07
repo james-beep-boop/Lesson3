@@ -2773,6 +2773,29 @@ summary.strand-head::before,
 .modal--tour .modal__content {
   padding: 0.4rem 1.25rem 0;
 }
+/* On a computer (900px and up) the dialog is wider and the drawings are drawn at the page's own size (see
+   `.tour-diagram`, below), so their text is the page's text. Phones keep the narrower dialog and scale. */
+@media (min-width: 900px) {
+  .modal--tour {
+    max-width: 44rem;
+  }
+  .tour-footer .btn--primary {
+    /* Wide enough for "Start browsing", so Next keeps its place on every step. */
+    min-width: 9.5rem;
+  }
+}
+/* Every step is drawn one on top of another in a single grid cell, so the dialog is as tall as the
+   tallest step and does not jump between steps. Only the current step is shown; the others are inert. */
+.tour-stack {
+  display: grid;
+}
+.tour-step {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.tour-step[inert] {
+  visibility: hidden;
+}
 .tour-intro {
   margin: 0 0 0.75rem;
   font-size: 0.92rem;
@@ -2802,6 +2825,11 @@ summary.strand-head::before,
   font-size: 0.85rem;
   pointer-events: none;
 }
+@media (min-width: 900px) {
+  .tour-diagram {
+    --tour-scale: 1;
+  }
+}
 .tour-row {
   display: flex;
   flex-wrap: wrap;
@@ -2822,7 +2850,7 @@ summary.strand-head::before,
   align-self: stretch;
 }
 .tour-faded {
-  opacity: 0.45;
+  opacity: 0.65;
 }
 /* Look-alike boxes, for the diagrams that do not copy a real control (search, sections, editing). */
 .tour-ctl {
@@ -2896,6 +2924,15 @@ summary.strand-head::before,
   padding: calc(var(--app-header-pad-block) * var(--tour-scale)) 0.7rem;
   border-radius: var(--radius) var(--radius) 0 0;
 }
+/* A drawing that ends in the band (panel 5) closes at the band: the negative margin lets the band fill the
+   drawing's bottom padding, and its own bottom padding is the gap under the caption, as the drawing's
+   sides have. No empty strip shows beneath it. */
+.tour-diagram > .tour-band:last-child {
+  margin-bottom: -0.6rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 0;
+  border-radius: var(--radius);
+}
 /* A highlighted word (a menu item, Messages, the star) gets room around it; the negative margin keeps
    the real spacing. */
 .tour-diagram .tour-app-nav__link.tour-ctl--hi,
@@ -2931,15 +2968,16 @@ summary.strand-head::before,
     display: none;
   }
 }
-/* The action row sits at the right as one group: a first button (Edit, Request editing access) stays
-   beside PDF · Word · Share instead of at the far left, where the page's `margin-left: auto` on the
-   output group would leave it (issue 644, review R1). */
+/* The action row is laid out as the lesson page's: a first button (Edit, Request editing access) at the
+   left, and PDF · Word · Share pushed to the right by the page's `margin-left: auto` on the output group.
+   Only the margin is reset, because the page's bar carries a margin of its own. */
 .tour-diagram .tour-export-bar {
-  justify-content: flex-end;
   margin: 0;
 }
-.tour-diagram .tour-export-bar .tour-doc-buttons--toolbar {
-  margin-left: 0;
+/* The caption under a first button at the left (Edit) is as wide as the button or its text, so it is not
+   centred past the drawing's left edge. */
+.tour-diagram .tour-export-bar .welcome-nav-arrow {
+  width: auto;
 }
 /* The open account menu, in the page's own look, hanging under the initials at the right. Its caption
    sits on its left; centred, it is level with Messages, the middle of the menu's three rows. */
@@ -3004,9 +3042,13 @@ summary.strand-head::before,
   padding: 0.6rem 0 1rem;
   background: var(--app-surface);
 }
+/* The footer's nav row is as tall as Skip tour (44px), which the last step does not show, so the footer
+   and the dialog keep one height on every step. */
 .tour-footer__nav {
   display: flex;
+  align-items: center;
   gap: 0.5rem;
+  min-height: 44px;
   margin-left: auto;
 }
 .tour-skip,
