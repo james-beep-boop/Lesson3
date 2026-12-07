@@ -7,7 +7,13 @@ import { AppNav } from '@/components/AppNav'
 import AppMain from '@/components/AppMain'
 import SiteShellBoundary from '@/components/SiteShellBoundary'
 import WelcomeDialog from '@/components/WelcomeDialog'
-import { isSiteAdmin, isSubjectAdminForAny } from '@/access'
+import {
+  canUseAdminPanel,
+  isSiteAdmin,
+  isSubjectAdminForAny,
+  userTypeLabel,
+  type UserTypeLabel,
+} from '@/access'
 import { readAdminWelcome } from '@/lib/adminWelcome'
 import {
   canEditSomewhere,
@@ -73,6 +79,8 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
   // subject-grades for an administrator (`editingTourScopeIds`), who gets their checklist after the tour.
   let tour: {
     forumEnabled: boolean
+    showManage: boolean
+    typeLabel: UserTypeLabel
     editingGrants: EditingTourGrant[]
     canEdit: boolean
   } | null = null
@@ -82,7 +90,14 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
       // Losing the editing-access tour must not take down the page either; it shows another time.
       loadEditingTourGrantsOrNone(payload, editingTourScopeIds(user)),
     ])
-    tour = { forumEnabled, editingGrants, canEdit: canEditSomewhere(user) }
+    // The drawn top menu shows what the real header shows this user (`AppNav`, issue 644).
+    tour = {
+      forumEnabled,
+      showManage: canUseAdminPanel(user),
+      typeLabel: userTypeLabel(user),
+      editingGrants,
+      canEdit: canEditSomewhere(user),
+    }
   }
 
   return (

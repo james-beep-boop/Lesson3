@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import type { UserTypeLabel } from '@/access'
 import type { EditingTourGrant } from '@/lib/editingTour'
 import type { AdminWelcome } from '@/lib/gettingStarted'
 import { editingTourSeenKey, welcomeDismissedKey } from '@/lib/welcomeDismissal'
@@ -41,12 +42,18 @@ function dueTour(userId: number, grants: EditingTourGrant[]): Due | undefined {
 export default function WelcomeDialog({
   user,
   forumEnabled,
+  showManage,
+  typeLabel,
   editingGrants,
   canEdit,
   checklist,
 }: {
   user: { id: number; name: string }
   forumEnabled: boolean
+  /** The header shows Manage to this user; the tour's drawn top menu does too. */
+  showManage: boolean
+  /** The first line of this user's account menu, drawn on the Messages step. */
+  typeLabel: UserTypeLabel
   /** The user's editing-access subject-grades; empty for a Teacher without editing access. */
   editingGrants: EditingTourGrant[]
   /** Already able to edit somewhere: step 7 of the teacher tour is left out (issue 642). */
@@ -72,7 +79,11 @@ export default function WelcomeDialog({
   if (due) {
     return due.kind === 'teacher' ? (
       <Tour
-        steps={teacherSteps({ name: user.name, forumEnabled, canEdit })}
+        steps={teacherSteps({
+          name: user.name,
+          canEdit,
+          header: { forumEnabled, showManage, typeLabel },
+        })}
         finishLabel={TEACHER_FINISH}
         onClose={close}
       />

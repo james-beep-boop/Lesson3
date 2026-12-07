@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import Link from 'next/link'
 
 import type { EditingTourGrant } from '@/lib/editingTour'
+import type { UserTypeLabel } from '@/access'
+import { DownloadIcon } from '@/components/DocButtons'
 import { initials } from '@/lib/initials'
 import { subjectGradeLabel } from '@/lib/substrand'
 import type { TourStep } from './Tour'
@@ -16,82 +18,178 @@ import type { TourStep } from './Tour'
 export const TEACHER_FINISH = 'Start browsing'
 export const EDITING_FINISH = 'Got it'
 
-/** A drawn control. `hi` is the one the step is about; `faded` are its neighbours. */
+/** The ↑ arrow and grey caption under a highlighted control. */
+const Caption = ({ text }: { text: string }) => (
+  <span className="welcome-nav-arrow">
+    <span>↑</span>
+    {text}
+  </span>
+)
+
+/** A drawn control in a look-alike box, for the diagrams that do not copy a real page control. */
 function Ctl({
   children,
   kind = 'chip',
   hi = false,
   faded = false,
-  end = false,
   caption,
-  badge,
 }: {
   children: ReactNode
-  kind?: 'chip' | 'btn' | 'input' | 'avatar' | 'row' | 'menu' | 'tab' | 'num'
+  kind?: 'chip' | 'btn' | 'input' | 'row'
   hi?: boolean
   faded?: boolean
-  /** At the right-hand end of a row, as the initials are in the real header. */
-  end?: boolean
   caption?: string
-  badge?: string
 }) {
   return (
     <span
-      className={`tour-col${kind === 'row' ? ' tour-col--wide' : ''}${faded ? ' tour-faded' : ''}${end ? ' tour-col--end' : ''}`}
+      className={`tour-col${kind === 'row' ? ' tour-col--wide' : ''}${faded ? ' tour-faded' : ''}`}
     >
-      <span className={`tour-ctl tour-ctl--${kind}${hi ? ' tour-ctl--hi' : ''}`}>
-        {children}
-        {badge && <span className="tour-badge">{badge}</span>}
-      </span>
-      {caption && (
-        <span className="welcome-nav-arrow">
-          <span>↑</span>
-          {caption}
-        </span>
-      )}
+      <span className={`tour-ctl tour-ctl--${kind}${hi ? ' tour-ctl--hi' : ''}`}>{children}</span>
+      {caption && <Caption text={caption} />}
     </span>
   )
 }
 
-/** A row of controls. `nowrap` keeps them on one line, however narrow the phone. */
-const Row = ({ children, nowrap = false }: { children: ReactNode; nowrap?: boolean }) => (
-  <div className={`tour-row${nowrap ? ' tour-row--nowrap' : ''}`}>{children}</div>
-)
+/**
+ * A drawn control in the real control's own classes (issue 644), so the miniature cannot drift from
+ * the page. A control the page draws once (nav, account menu, lesson bar, action row) uses its class's
+ * `tour-` twin (`tour-app-nav`), which the stylesheets give the same rules: the real class names the
+ * page's one control, and a page-wide lookup of it must not find the drawing too. Static markup only: a `<span>`, or an `<a>` with no address where the real rule styles
+ * `a` (the lesson bar); nothing here can be focused or followed. `hi` is the control the step is
+ * about; only it takes a caption.
+ */
+function Real({
+  className = '',
+  hi = false,
+  faded = false,
+  caption,
+  anchor = false,
+  children,
+}: {
+  className?: string
+  hi?: boolean
+  faded?: boolean
+  caption?: string
+  anchor?: boolean
+  children: ReactNode
+}) {
+  const classes = `${className}${hi ? ' tour-ctl--hi' : ''}${faded ? ' tour-faded' : ''}`.trim()
+  const control = anchor ? (
+    <a className={classes}>{children}</a>
+  ) : (
+    <span className={classes}>{children}</span>
+  )
+  if (!caption) return control
+  return (
+    <span className="tour-col">
+      {control}
+      <Caption text={caption} />
+    </span>
+  )
+}
 
-/** The top navigation, every item faded except the highlighted one. */
-function Nav({
+/** A row of look-alike controls. */
+const Row = ({ children }: { children: ReactNode }) => <div className="tour-row">{children}</div>
+
+/** What the real header shows this user: the same conditions `AppNav` applies. */
+export interface TourHeader {
+  /** Discussions are on, so the header shows Discuss. */
+  forumEnabled: boolean
+  /** The header shows Manage (`canUseAdminPanel`). */
+  showManage: boolean
+  /** The account menu's first line (`userTypeLabel`). */
+  typeLabel: UserTypeLabel
+}
+
+/**
+ * The top menu as the real header draws it (`AppNav`, `UserMenu`): a grey band with the items at the
+ * right, Lessons · [Discuss] · [Manage] · Guide, then the initials. Every item is faded except the
+ * highlighted one. `lead` is a caption at the band's left that points along it (the Messages step).
+ * The band copies the header's look (`.tour-band`) but not its `.app-header` class, and the menu uses
+ * the `tour-` twins of `.app-nav*` and `.user-menu*` (see `Real`).
+ */
+function TopMenu({
   name,
-  forumEnabled,
+  header,
   hi,
   caption,
+  lead,
   badge,
 }: {
   name: string
-  forumEnabled: boolean
+  header: TourHeader
   hi: 'Lessons' | 'Discuss' | 'initials'
-  caption: string
+  caption?: string
+  lead?: string
   badge?: string
 }) {
-  const item = (label: string, key: typeof hi | 'Guide', kind: 'chip' | 'avatar' = 'chip') => (
-    <Ctl
-      key={key}
-      kind={kind}
-      hi={hi === key}
-      faded={hi !== key}
-      end={kind === 'avatar'}
-      caption={hi === key ? caption : undefined}
-      badge={hi === key ? badge : undefined}
+  const item = (label: 'Lessons' | 'Discuss' | 'Manage' | 'Guide') => (
+    <Real
+      key={label}
+      className="tour-app-nav__link"
+      hi={hi === label}
+      faded={hi !== label}
+      caption={hi === label ? caption : undefined}
     >
       {label}
-    </Ctl>
+    </Real>
   )
   return (
-    <Row>
-      {item('Lessons', 'Lessons')}
-      {forumEnabled && item('Discuss', 'Discuss')}
-      {item('Guide', 'Guide')}
-      {item(initials(name), 'initials', 'avatar')}
-    </Row>
+    <div className="tour-band">
+      {lead && <span className="tour-lead">{lead}</span>}
+      <div className="tour-app-nav tour-mini">
+        {item('Lessons')}
+        {header.forumEnabled && item('Discuss')}
+        {header.showManage && item('Manage')}
+        {item('Guide')}
+        <span className={`tour-user-menu${hi === 'initials' ? '' : ' tour-faded'}`}>
+          <Real className="tour-user-menu__avatar" hi={hi === 'initials'}>
+            {initials(name)}
+            {badge && <span className="tour-user-menu__avatar-badge">{badge}</span>}
+          </Real>
+        </span>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The lesson page's action row (`.export-bar`, drawn as its twin `.tour-export-bar`): an optional first button (Edit, or Request editing
+ * access), then PDF (filled), Word and Share ▾, as `DocButtons` (toolbar) and `ShareMenu` draw them,
+ * all right-aligned together (the tour's CSS). On a phone Word hides by the page's own rule.
+ */
+function Toolbar({ lead, hi, caption }: { lead?: string; hi: 'lead' | 'PDF'; caption: string }) {
+  return (
+    <div className="tour-export-bar tour-mini">
+      {lead && (
+        <Real
+          className="btn"
+          hi={hi === 'lead'}
+          faded={hi !== 'lead'}
+          caption={hi === 'lead' ? caption : undefined}
+        >
+          {lead}
+        </Real>
+      )}
+      <span className="doc-buttons tour-doc-buttons--toolbar">
+        <Real
+          className="btn btn--primary"
+          hi={hi === 'PDF'}
+          faded={hi !== 'PDF'}
+          caption={hi === 'PDF' ? caption : undefined}
+        >
+          <DownloadIcon />
+          PDF
+        </Real>
+        <span className="btn doc-buttons__word tour-faded">
+          <DownloadIcon />
+          Word
+        </span>
+      </span>
+      <span className="share-wrap tour-faded">
+        <span className="btn">Share ▾</span>
+      </span>
+    </div>
   )
 }
 
@@ -100,22 +198,25 @@ export const teacherTourTitle = (name: string) => `Welcome, ${name}!`
 /**
  * The teacher tour's steps. `canEdit` (an administrator, or a Teacher with editing access) leaves out
  * the last step, "Want to adapt a lesson?", which is about asking for editing access (issue 642).
+ * `header` draws the top menu as this user's real header shows it (issue 644).
  */
 export function teacherSteps({
   name,
-  forumEnabled,
   canEdit,
+  header,
 }: {
   name: string
-  forumEnabled: boolean
   canEdit: boolean
+  header: TourHeader
 }): TourStep[] {
   const tour = teacherTourTitle(name)
   const steps: (TourStep | false)[] = [
     {
       tour,
-      intro:
-        "Here's a quick tour of the main things you can do. It takes about a minute, and you can skip it at any time.",
+      intro: {
+        heading: 'Guided Tour:',
+        body: "Here's a quick tour of the main things you can do. It takes about a minute, and you can skip it at any time.",
+      },
       heading: 'Find a lesson plan',
       body: (
         <>
@@ -125,7 +226,7 @@ export function teacherSteps({
       ),
       diagram: (
         <>
-          <Nav name={name} forumEnabled={forumEnabled} hi="Lessons" caption="Start here" />
+          <TopMenu name={name} header={header} hi="Lessons" caption="Start here" />
           <Row>
             <Ctl kind="input">Search lesson plans</Ctl>
             <Ctl kind="input">All subjects ▾</Ctl>
@@ -140,17 +241,27 @@ export function teacherSteps({
       body: 'A lesson plan holds a whole unit. Each part starts closed, so tap a part to open it, or jump straight to a lesson by its number.',
       diagram: (
         <>
-          <Row nowrap>
-            <Ctl kind="num" hi caption="Or jump to it">
+          {/* The lesson page's jump bar (`.doc-nav`). Lesson 4 drops out where the row would wrap. */}
+          <div className="tour-doc-nav tour-mini">
+            <Real anchor faded>
+              Overview
+            </Real>
+            <Real className="tour-doc-nav__label" faded>
+              Lessons
+            </Real>
+            <Real className="tour-doc-nav__lesson" anchor hi caption="Or jump to it">
               1
-            </Ctl>
-            <Ctl kind="num" faded>
+            </Real>
+            <Real className="tour-doc-nav__lesson" anchor faded>
               2
-            </Ctl>
-            <Ctl kind="num" faded>
+            </Real>
+            <Real className="tour-doc-nav__lesson" anchor faded>
               3
-            </Ctl>
-          </Row>
+            </Real>
+            <Real className="tour-doc-nav__lesson tour-lesson-last" anchor faded>
+              4
+            </Real>
+          </div>
           <Ctl kind="row" faded>
             ▸ Unit overview
           </Ctl>
@@ -171,15 +282,10 @@ export function teacherSteps({
       ),
       diagram: (
         <>
-          <Row>
-            <Ctl kind="btn" hi caption="Download">
-              ⤓ PDF
-            </Ctl>
-            <Ctl kind="btn" faded>
-              Share ▾
-            </Ctl>
-          </Row>
-          <p className="tour-note">On a computer you&apos;ll also see a Word download.</p>
+          <Toolbar hi="PDF" caption="Download" />
+          <p className="tour-note tour-word-note">
+            On a computer you&apos;ll also see a Word download.
+          </p>
         </>
       ),
     },
@@ -188,30 +294,39 @@ export function teacherSteps({
       heading: 'Keep your favorites close',
       body: (
         <>
-          Tap <strong>Favorite</strong> on any lesson plan you use. They wait for you under{' '}
+          Tap the star to favorite a lesson plan. They wait for you under{' '}
           <strong>My favorites</strong> on the Lessons page.
         </>
       ),
       diagram: (
-        <>
-          <Row>
-            <Ctl faded>Cell Structure</Ctl>
-            <Ctl kind="btn" hi caption="Tap to keep it">
-              ☆ Favorite
-            </Ctl>
-          </Row>
-          <Row>
-            <Ctl kind="tab" faded>
-              All lesson plans
-            </Ctl>
-            <Ctl kind="tab" hi caption="Find them here">
-              My favorites
-            </Ctl>
-          </Row>
-        </>
+        // One catalogue row under its strand, as `LibraryBrowser` draws it.
+        <div className="tour-mini">
+          <div className="strand-head tour-faded">Strand 1: Cell Biology and Biodiversity</div>
+          <div className="substrand-list">
+            <div className="substrand-row">
+              <div className="substrand-main">
+                <span className="substrand-link tour-faded">
+                  <span className="substrand-num">1.2</span>
+                  <span className="substrand-name">Chemicals of Life</span>
+                </span>
+                <span className="substrand-count tour-faded">9 lessons</span>
+                <span className="substrand-actions">
+                  <Real className="fav-toggle fav-toggle--label-mobile" hi caption="Tap the star">
+                    <span className="fav-toggle__star">☆</span>
+                    <span className="fav-toggle__label">Favorite</span>
+                  </Real>
+                  <span className="doc-buttons tour-faded">
+                    <span className="btn btn--quiet btn--compact">PDF</span>
+                    <span className="btn btn--quiet btn--compact doc-buttons__word">Word</span>
+                  </span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
       ),
     },
-    forumEnabled && {
+    header.forumEnabled && {
       tour,
       heading: 'Join group discussions',
       body: (
@@ -220,9 +335,7 @@ export function teacherSteps({
           Everyone can read and reply.
         </>
       ),
-      diagram: (
-        <Nav name={name} forumEnabled={forumEnabled} hi="Discuss" caption="Group discussions" />
-      ),
+      diagram: <TopMenu name={name} header={header} hi="Discuss" caption="Group discussions" />,
     },
     {
       tour,
@@ -235,10 +348,22 @@ export function teacherSteps({
       ),
       diagram: (
         <>
-          <Nav name={name} forumEnabled={forumEnabled} hi="initials" caption="2 unread" badge="2" />
-          <Ctl kind="menu" hi badge="2" caption="Then Messages">
-            Messages
-          </Ctl>
+          <TopMenu name={name} header={header} hi="initials" lead="Tap your initials →" badge="2" />
+          {/* The open account menu, hanging under the initials, as `UserMenu` draws it, without the
+              email address or the display-name form. Its caption sits on its left, level with Messages. */}
+          <div className="tour-menu">
+            <span className="tour-lead">2 new messages →</span>
+            <div className="tour-user-menu__dropdown tour-mini">
+              <span className="tour-user-menu__type">{header.typeLabel}</span>
+              <span className="tour-user-menu__item">
+                <Real className="tour-menu-hi" hi>
+                  Messages
+                  <span className="tour-user-menu__badge">2</span>
+                </Real>
+              </span>
+              <span className="tour-user-menu__logout tour-faded">Log Out</span>
+            </div>
+          </div>
         </>
       ),
     },
@@ -256,17 +381,7 @@ export function teacherSteps({
         </>
       ),
       diagram: (
-        <Row>
-          <Ctl kind="btn" hi caption="Asks your administrator">
-            Request editing access
-          </Ctl>
-          <Ctl kind="btn" faded>
-            ⤓ PDF
-          </Ctl>
-          <Ctl kind="btn" faded>
-            Share ▾
-          </Ctl>
-        </Row>
+        <Toolbar lead="Request editing access" hi="lead" caption="Asks your administrator" />
       ),
     },
   ]
@@ -295,19 +410,7 @@ export function editingSteps(grants: EditingTourGrant[]): TourStep[] {
           phone.
         </>
       ),
-      diagram: (
-        <Row>
-          <Ctl kind="btn" hi caption="On the lesson page">
-            Edit
-          </Ctl>
-          <Ctl kind="btn" faded>
-            ⤓ PDF
-          </Ctl>
-          <Ctl kind="btn" faded>
-            Share ▾
-          </Ctl>
-        </Row>
-      ),
+      diagram: <Toolbar lead="Edit" hi="lead" caption="On the lesson page" />,
     },
     {
       tour,
