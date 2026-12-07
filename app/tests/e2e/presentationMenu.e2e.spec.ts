@@ -250,6 +250,10 @@ test('at phone width the button is a slides icon and nothing overflows sideways'
     expect(left).toBeGreaterThanOrEqual(0)
     expect(right).toBeLessThanOrEqual(width)
   }
+  // The plan's name has a run longer than the screen ("…5e6f_Presentations"): the heading breaks it.
+  const heading = page.getByRole('heading', { level: 1 })
+  await expect(heading).toContainText(SUBSTRAND_NAME)
+  expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
 
   const button = menuButton(page, 1)
