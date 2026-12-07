@@ -34,8 +34,13 @@ hopefully with mostly the same code."
    `emailVersionArtifact` task takes `deckVersionId` or `deckVersionIds`; for the ZIP it is given the
    versions the endpoint checked, so it sends nothing the caller could not read.
 4. **5 MB applies to presentations only** (`EMAIL_ATTACHMENT_LIMIT_BYTES`). At or above it there is no
-   attachment and the email links to the presentation (or, for the ZIP, to the lesson plan version).
-   Lesson-plan email is unchanged.
+   attachment and the email links to each presentation version it was to hold, one line per lesson,
+   never to "the plan's presentations", which may have changed by the time it is read. Each link is
+   `/login?next=<presentation link>` (`lib/signInReturn.ts`, only this site's own paths), so a
+   signed-out reader lands on it after signing in; the not-found page's Sign in returns to the page
+   too. The ZIP is built in memory only until it reaches the limit and is not written to the artifact
+   cache, so its size never fails the job. A presentation removed before the job runs is named as
+   missing in the email. Lesson-plan email is unchanged.
 5. **The Presentation menu's compose form says "Sending…" itself.** The menu sits over the lesson row
    and has no status line beside it, so `EmailModal` shows the queued note when the caller gives no
    `onSent`.
@@ -17149,3 +17154,4 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-06, #632: When the server gives a specific reason with a 5xx error (e.g. 'No administrator is available to receive the request.'), show that reason instead of the general 'Something went wrong on our side'? — Yes <!-- agentd #632 q:1432a76dff5ae475 -->
 - 2026-12-06, #634: On the Guide, should a Site administrator who holds no subject-grade also get the editing tour from "Take the tour again" (titled just "You can edit lesson plans")? — No <!-- agentd #634 q:a06724ad3ff5867d -->
 - 2026-12-07, #653: Every signed-in user can read every lesson plan and presentation version, so a request test can't show one being refused. Is the in-process test (which hides a version just for that test) enough? — Yes <!-- agentd #653 q:03c8f8f168950331 -->
+- 2026-12-07, #654: A presentation link opens the lesson plan's Official version, with the menu on that presentation. OK? — Yes <!-- agentd #654 q:7f3179987932c035 -->

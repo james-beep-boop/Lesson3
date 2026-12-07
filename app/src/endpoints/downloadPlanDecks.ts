@@ -149,18 +149,20 @@ async function planDeckZip(req: PayloadRequest) {
   return planDeckZipFor(req, await readablePlanDecks(req))
 }
 
-/** Write the ZIP into the artifact cache, rendering each presentation the cache does not have. */
-export async function writePlanDeckZip({
-  key,
-  kind,
-  renderers,
-}: Pick<Awaited<ReturnType<typeof planDeckZipFor>>, 'key' | 'kind' | 'renderers'>) {
-  const entries = renderers.map(({ name, renderer }) => ({
+type PlanDeckZip = Awaited<ReturnType<typeof planDeckZipFor>>
+
+/** The ZIP's entries for `zipStream`: each presentation's file, rendered or read from the cache. */
+export function planDeckZipEntries({ kind, renderers }: Pick<PlanDeckZip, 'kind' | 'renderers'>) {
+  return renderers.map(({ name, renderer }) => ({
     name,
     date: renderer.timestamp,
     bytes: () => renderer.file(kind),
   }))
-  await putArtifactStream(key, zipStream(entries))
+}
+
+/** Write the ZIP into the artifact cache, rendering each presentation the cache does not have. */
+export async function writePlanDeckZip(zip: Pick<PlanDeckZip, 'key' | 'kind' | 'renderers'>) {
+  await putArtifactStream(zip.key, zipStream(planDeckZipEntries(zip)))
 }
 
 /**

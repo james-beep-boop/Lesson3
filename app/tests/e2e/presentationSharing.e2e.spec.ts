@@ -11,6 +11,8 @@ import { expect, test, type Page } from '@playwright/test'
 
 import { storeDeckSpec } from '../../src/decks/storage'
 import { ingestItems } from '../../src/ingest/index'
+import { presentationHref } from '../../src/lib/lessonReference'
+import { signInHref } from '../../src/lib/signInReturn'
 import type { DeckVersion } from '../../src/payload-types'
 import { clearPostingCaps } from '../helpers/discussions'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
@@ -73,13 +75,8 @@ async function fromPresentationMenu(page: Page, item: string) {
   await page.locator('.share-menu').getByRole('link', { name: item }).click()
 }
 
-/** Follow the presentation reference (it opens a new tab) and check where it lands. */
-async function followReference(page: Page) {
-  const [landing] = await Promise.all([
-    page.context().waitForEvent('page'),
-    page.getByRole('link', { name: `${LABEL}, opens in a new tab` }).click(),
-  ])
-  await landing.waitForLoadState()
+/** Lesson 1's Presentation menu is open on the referenced version, its row opened and in view. */
+async function expectPresentationMenuOpen(landing: Page) {
   expect(new URL(landing.url()).pathname).toBe(`/lessons/${planId}`)
   expect(new URL(landing.url()).searchParams.get('presentation')).toBe(String(deckVersionId))
   expect(new URL(landing.url()).hash).toBe('#lesson-1')
@@ -87,9 +84,25 @@ async function followReference(page: Page) {
   await expect(landing.locator('.share-menu')).toContainText(
     'Everything here acts on the Lesson 1 presentation (1.0.2).',
   )
-  // Scrolled to that lesson's row, which is opened.
   await expect(landing.locator('details#lesson-1')).toHaveAttribute('open', '')
   await expect(landing.locator('details#lesson-1')).toBeInViewport()
+}
+
+/** Sign in as the teacher on the sign-in page `page` is showing. */
+async function signInHere(page: Page) {
+  await page.locator('input[type="email"]').fill(fx.users.teacher.email)
+  await page.locator('input[type="password"]').fill(fx.password)
+  await page.locator('button[type="submit"]').click()
+}
+
+/** Follow the presentation reference (it opens a new tab) and check where it lands. */
+async function followReference(page: Page) {
+  const [landing] = await Promise.all([
+    page.context().waitForEvent('page'),
+    page.getByRole('link', { name: `${LABEL}, opens in a new tab` }).click(),
+  ])
+  await landing.waitForLoadState()
+  await expectPresentationMenuOpen(landing)
   await landing.close()
 }
 
@@ -180,6 +193,30 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await page.waitForURL(/\/discuss\/\d+$/)
     await expect(page.locator('.lesson-reference').first()).toContainText(`Presentation: ${LABEL}`)
     await followReference(page)
+  })
+
+  test('signed out, an emailed presentation link opens the presentation after signing in', async ({
+    page,
+  }) => {
+    // Signed in once so the Welcome dialog is dismissed for this page, then signed out.
+    await loginAs(page, fx, 'teacher')
+    await page.context().clearCookies()
+    // The link a too-large email carries (jobs/emailVersionArtifact.ts).
+    await page.goto(`${BASE}${signInHref(presentationHref(planId, 1, deckVersionId))}`)
+    await signInHere(page)
+    await page.waitForURL(new RegExp(`/lessons/${planId}\\?presentation=`))
+    await expectPresentationMenuOpen(page)
+  })
+
+  test('signed out, the lesson page’s Sign in comes back to the presentation', async ({ page }) => {
+    await loginAs(page, fx, 'teacher')
+    await page.context().clearCookies()
+    await page.goto(`${BASE}${presentationHref(planId, 1, deckVersionId)}`)
+    await page.getByRole('link', { name: 'Sign in' }).click()
+    await page.waitForURL(/\/login\?next=/)
+    await signInHere(page)
+    await page.waitForURL(new RegExp(`/lessons/${planId}\\?presentation=`))
+    await expectPresentationMenuOpen(page)
   })
 
   test('a presentation reference the reader cannot follow is said on the page', async ({

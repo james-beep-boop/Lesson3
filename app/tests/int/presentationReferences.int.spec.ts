@@ -7,13 +7,15 @@
  *
  * In-process on purpose, like `presentationsZip.int.spec.ts`: every signed-in user may read every
  * presentation, so "cannot read" is made by narrowing the read rule of this process for one test,
- * which a running app cannot be asked to do. Requires a DB.
+ * which a running app cannot be asked to do. The email requests go through Payload's REST router with
+ * SMTP set for this process, so the routes' 202 is tested here even where the HTTP suite's app has no
+ * SMTP. Requires a DB.
  */
-import { createLocalReq, type Access, type Endpoint, type Payload, type Where } from 'payload'
+import { handleEndpoints, type Access, type Payload, type Where } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { storeDeckSpec } from '../../src/decks/storage'
-import { emailDeckEndpoint, emailPlanDecksEndpoint } from '../../src/endpoints/emailVersion'
+import config from '../../src/payload.config.js'
 import { loadThread } from '../../src/lib/discussionPages'
 import { presentationHref } from '../../src/lib/lessonReference'
 import { relId } from '../../src/lib/relId'
@@ -36,7 +38,7 @@ let planVersionId: number
 const decks = new Map<number, { id: number; versionId: number }>()
 let label: string
 /** The recipients this file queues email for: its jobs are removed afterwards. */
-const SENT_TO = ['hidden-one', 'hidden-all'].map(
+const SENT_TO = ['hidden-one', 'hidden-all', 'route-anon'].map(
   (name) => `${MARK.toLowerCase()}${name}@example.com`,
 )
 
@@ -66,24 +68,33 @@ const message = (role: RoleKey, data: Record<string, unknown>) =>
     ...as(role),
   })
 
-/** Call an endpoint in this process as `role`, with `{ to }` as its JSON body. */
-async function email(
-  endpoint: Endpoint,
-  role: RoleKey,
-  { id, query, to }: { id: number; query: Record<string, string>; to: string },
-) {
-  const req = await createLocalReq(
-    { user: { ...fx.users[role], collection: 'users' } as never },
-    payload,
-  )
-  Object.assign(req, {
-    headers: new Headers(),
-    json: async () => ({ to }),
-    routeParams: { id: String(id) },
-    query,
+/**
+ * POST `{ to }` to `path` as `role` (or signed out) through Payload's REST router, the one the app's
+ * `/api/[...slug]` route hands every request to, with a real sign-in token. So the route, the
+ * session and the endpoint run as in production, with SMTP set up for this process (`withSmtp`),
+ * which the HTTP suite's running app cannot be asked to have.
+ */
+async function postApi(path: string, role: RoleKey | null, to: string) {
+  const headers = new Headers({ 'Content-Type': 'application/json' })
+  if (role) {
+    const { token } = await payload.login({
+      collection: 'users',
+      data: { email: fx.users[role].email, password: fx.password },
+    })
+    headers.set('Authorization', `JWT ${token}`)
+  }
+  const request = new Request(`http://localhost/api${path}`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ to }),
   })
-  return endpoint.handler(req)
+  return handleEndpoints({ config, request })
 }
+
+const deckEmailPath = (id: number, query: Record<string, string>) =>
+  `/decks/${id}/email?${new URLSearchParams(query)}`
+const allEmailPath = (planVersion: number, as = 'pdf') =>
+  `/lesson-plan-presentations/${planVersion}/email?as=${as}`
 
 /** The email job queued for `to`, if any. No job runner runs in this process, so it stays. */
 async function emailJob(to: string) {
@@ -270,14 +281,12 @@ describe('email', () => {
     const query = { planVersion: String(planVersionId), deckVersion: String(versionId), as: 'pdf' }
     await withSmtp(() =>
       hidden('deck-versions', versionId, async () => {
-        await expect(email(emailDeckEndpoint, 'teacher', { id, query, to })).rejects.toMatchObject({
-          status: 404,
-        })
+        expect((await postApi(deckEmailPath(id, query), 'teacher', to)).status).toBe(404)
       }),
     )
     expect(await emailJob(to)).toBeUndefined()
     // Readable again: queued, naming that version and the plan version it is shown with.
-    const response = await withSmtp(() => email(emailDeckEndpoint, 'teacher', { id, query, to }))
+    const response = await withSmtp(() => postApi(deckEmailPath(id, query), 'teacher', to))
     expect(response.status).toBe(202)
     expect((await emailJob(to))?.input).toMatchObject({
       versionId: planVersionId,
@@ -288,13 +297,23 @@ describe('email', () => {
 
   it('leaves out of all presentations the ones the caller cannot read', async () => {
     const to = SENT_TO[1]!
-    const send = () =>
-      email(emailPlanDecksEndpoint, 'teacher', { id: planVersionId, query: { as: 'pdf' }, to })
+    const send = () => postApi(allEmailPath(planVersionId), 'subjectAdmin', to)
     const response = await withSmtp(() => hidden('deck-versions', decks.get(2)!.versionId, send))
     expect(response.status).toBe(202)
     expect((await emailJob(to))?.input).toMatchObject({
       versionId: planVersionId,
       deckVersionIds: [decks.get(1)!.versionId],
     })
+  })
+
+  it('signed out, both routes refuse with 401 and queue nothing', async () => {
+    const to = SENT_TO[2]!
+    const { id, versionId } = decks.get(1)!
+    const query = { planVersion: String(planVersionId), deckVersion: String(versionId), as: 'pdf' }
+    await withSmtp(async () => {
+      expect((await postApi(deckEmailPath(id, query), null, to)).status).toBe(401)
+      expect((await postApi(allEmailPath(planVersionId), null, to)).status).toBe(401)
+    })
+    expect(await emailJob(to)).toBeUndefined()
   })
 })

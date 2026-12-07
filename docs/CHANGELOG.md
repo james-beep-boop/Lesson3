@@ -18,7 +18,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
   checks and job (`emailVersionArtifact`), through `POST /api/decks/:id/email` and
   `POST /api/lesson-plan-presentations/:planVersionId/email`, each with the same read rules as the
   matching download. A presentation file under 5 MB is attached; one of 5 MB or more is not: the
-  email says it was too large and carries a sign-in link (`EMAIL_ATTACHMENT_LIMIT_BYTES`). Messages
+  email says it was too large and carries a sign-in link to each presentation version it was to
+  hold (`EMAIL_ATTACHMENT_LIMIT_BYTES`); a ZIP is built only up to that size and never cached by an
+  email, and a presentation removed before sending is named as missing. Signing in now returns to
+  the page a link was for: `/login?next=<path>` (this site's paths only), used by those email links
+  and by the not-found page's Sign in button. Messages
   and discussion topics and replies can now reference a presentation version (`?deckVersion=` on
   `/messages` and `/discuss/new`) instead of a lesson version, never both. The server checks the
   reader may read it and writes its label, for example "Chemicals of Life · Lesson 1 presentation

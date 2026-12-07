@@ -17,8 +17,12 @@
  * render path as their downloads (`decks/renderVersion.ts`, `endpoints/downloadPlanDecks.ts`).
  * `versionId` is then the lesson plan version the slides are shown with. Slides can be large, so a
  * file of `EMAIL_ATTACHMENT_LIMIT_BYTES` or more is not attached: the email says it was too large and
- * carries a sign-in link to the presentation instead. A lesson plan email is unchanged.
+ * carries a sign-in link to each presentation version it was to hold (`/login?next=`, so a
+ * signed-out reader lands on it after signing in). The ZIP is built in memory only up to that limit
+ * and never written to the artifact cache, so a large set cannot fail on the cache's size. A lesson
+ * plan email is unchanged.
  */
+import type { Readable } from 'node:stream'
 import type { PayloadRequest, TaskConfig } from 'payload'
 
 import {
@@ -32,14 +36,18 @@ import {
 } from '../generator/exportArtifacts'
 import { generateFromVersionSnapshot } from '../generator/generateForVersion'
 import { docxToPdf } from '../generator/docxToPdf'
-import { EMAIL_ATTACHMENT_LIMIT_BYTES, sanitizeEmailHeaderText } from '../lib/emailAddress'
+import {
+  EMAIL_ATTACHMENT_LIMIT_BYTES,
+  EMAIL_ATTACHMENT_LIMIT_TEXT,
+  sanitizeEmailHeaderText,
+} from '../lib/emailAddress'
 import { captureException } from '../lib/errorTracking'
 import { deckVersionRenderer } from '../decks/renderVersion'
-import { openArtifact } from '../generator/artifactCache'
-import { planDeckZipFor, writePlanDeckZip } from '../endpoints/downloadPlanDecks'
+import { planDeckZipEntries, planDeckZipFor, zipStream } from '../endpoints/downloadPlanDecks'
 import { emailLinkBase } from '../lib/emailLinkBase'
 import { presentationHref } from '../lib/lessonReference'
 import { findReferenceTarget } from '../lib/referenceTarget'
+import { signInHref } from '../lib/signInReturn'
 import { relId } from '../lib/relId'
 import type { LessonBundleVersion } from '../payload-types'
 
@@ -145,7 +153,28 @@ export const emailVersionArtifactTask: TaskConfig<{
   },
 }
 
-/** One presentation, or all of a plan version's as one ZIP: attached when small, else a link. */
+/**
+ * Read `stream` into memory while it stays under `limit` bytes; null (and the stream stopped) once it
+ * reaches it. A ZIP too large to attach is never needed whole, so it is never held or cached whole.
+ */
+export async function readBelow(stream: Readable, limit: number): Promise<Buffer | null> {
+  const chunks: Buffer[] = []
+  let size = 0
+  for await (const chunk of stream) {
+    size += (chunk as Buffer).length
+    if (size >= limit) return null // leaving the loop destroys the stream
+    chunks.push(chunk as Buffer)
+  }
+  return Buffer.concat(chunks)
+}
+
+/** A sign-in link that opens `path` (`lib/signInReturn.ts`), so a signed-out reader still gets there. */
+const signInLink = (path: string) => `${emailLinkBase()}${signInHref(path)}`
+
+/**
+ * One presentation, or all of a plan version's as one ZIP: attached when under the limit, else a
+ * sign-in link to each presentation version sent, so the reader opens exactly what was sent.
+ */
 async function emailPresentations(req: PayloadRequest, input: EmailVersionArtifactInput) {
   const { payload } = req
   const { versionId, kind, to, requestedByUserId, requestedByName } = input
@@ -165,9 +194,13 @@ async function emailPresentations(req: PayloadRequest, input: EmailVersionArtifa
 
   let subject: string
   let intro: string
-  let href: string
   let filename: string
-  let file: { size: number; bytes: () => Promise<Buffer> }
+  /** The file, or null when it is too large to attach. */
+  let content: Buffer | null
+  /** What the reader opens instead of a file too large to attach: one line per presentation. */
+  let links: string[]
+  /** Said in the email when some of the requested presentations no longer exist. */
+  let missingNote = ''
   if (input.deckVersionId != null) {
     const deckVersionId = input.deckVersionId
     const version = await payload.findByID({
@@ -193,9 +226,9 @@ async function emailPresentations(req: PayloadRequest, input: EmailVersionArtifa
       sanitizeEmailHeaderText(target?.label) || `Lesson ${deck.lessonNumber} presentation`
     subject = `Presentation: ${label}`
     intro = `${requestedByName} sent you a presentation from ARES Lesson Plans.\n\n${label} (${format})`
-    href = presentationHref(planId, deck.lessonNumber, deckVersionId)
     filename = `${prefix}_L${deck.lessonNumber}_Slides.${kind}`
-    file = { size: bytes.length, bytes: async () => bytes }
+    content = bytes.length < EMAIL_ATTACHMENT_LIMIT_BYTES ? bytes : null
+    links = [signInLink(presentationHref(planId, deck.lessonNumber, deckVersionId))]
   } else {
     // The versions the endpoint checked the caller could read, in lesson order, as it listed them.
     const ids = input.deckVersionIds ?? []
@@ -217,39 +250,38 @@ async function emailPresentations(req: PayloadRequest, input: EmailVersionArtifa
       return version && deck ? [{ deck, version }] : []
     })
     if (!entries.length) throw new Error('None of the presentations to email exist any more')
-    const zip = await planDeckZipFor(req, { planVersion, planId, kind, entries })
-    let cached = await openArtifact(zip.key)
-    if (!cached) {
-      await writePlanDeckZip(zip)
-      cached = await openArtifact(zip.key)
+    // A presentation removed after the email was requested is said, not silently left out.
+    const missing = ids.length - entries.length
+    if (missing) {
+      missingNote =
+        `\n\n${missing} of the ${ids.length} presentations could not be included: ` +
+        `${missing === 1 ? 'it was' : 'they were'} removed after this email was requested.`
     }
-    if (!cached) throw new Error('presentations ZIP missing after it was written')
-    const { stream, size } = cached
+    const zip = await planDeckZipFor(req, { planVersion, planId, kind, entries })
     const title = sanitizeEmailHeaderText(planVersion.title) || 'Lesson plan'
     subject = `Presentations: ${title}`
     intro =
       `${requestedByName} sent you the presentations of a lesson plan from ARES Lesson Plans.\n\n` +
       `${title}\nVersion ${planVersion.semver ?? ''} (${format})`
-    href = `/lessons/${planId}?version=${planVersion.id}`
     filename = zip.filename
-    // Read only when it will be attached; a large ZIP is never held in memory.
-    file = {
-      size,
-      bytes: async () => Buffer.concat(await stream.toArray()),
-    }
-    if (size >= EMAIL_ATTACHMENT_LIMIT_BYTES) stream.destroy()
+    content = await readBelow(zipStream(planDeckZipEntries(zip)), EMAIL_ATTACHMENT_LIMIT_BYTES)
+    links = entries.map(
+      ({ deck, version }) =>
+        `Lesson ${deck.lessonNumber} presentation (${version.semver ?? '?'}): ` +
+        signInLink(presentationHref(planId, deck.lessonNumber, version.id)),
+    )
   }
 
-  const attach = file.size < EMAIL_ATTACHMENT_LIMIT_BYTES
-  const megabytes = (file.size / (1024 * 1024)).toFixed(1)
+  const tooLarge = `The file ${filename} is too large to attach (${EMAIL_ATTACHMENT_LIMIT_TEXT} or more).`
   await payload.sendEmail({
     to,
     subject,
-    text: attach
-      ? `${intro}\n\nIt is attached as ${filename}.`
-      : `${intro}\n\nThe file ${filename} is too large to attach (${megabytes} MB). ` +
-        `Sign in to open it: ${emailLinkBase()}${href}`,
-    ...(attach ? { attachments: [{ filename, content: await file.bytes() }] } : {}),
+    text: content
+      ? `${intro}\n\nIt is attached as ${filename}.${missingNote}`
+      : links.length === 1
+        ? `${intro}\n\n${tooLarge} Sign in to open it: ${links[0]}${missingNote}`
+        : `${intro}\n\n${tooLarge} Sign in to open each presentation:\n\n${links.join('\n')}${missingNote}`,
+    ...(content ? { attachments: [{ filename, content }] } : {}),
   })
   payload.logger.info(
     {
@@ -259,7 +291,7 @@ async function emailPresentations(req: PayloadRequest, input: EmailVersionArtifa
       to,
       kind,
       requestedByUserId,
-      attached: attach,
+      attached: !!content,
     },
     'emailVersionArtifact sent',
   )

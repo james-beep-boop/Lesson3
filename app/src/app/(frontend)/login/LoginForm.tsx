@@ -35,7 +35,14 @@ export function signInErrorMessage(
   return 'Invalid email or password.'
 }
 
-export function LoginForm({ emailEnabled = true }: { emailEnabled?: boolean }) {
+export function LoginForm({
+  emailEnabled = true,
+  next = '/',
+}: {
+  emailEnabled?: boolean
+  /** Where to go once signed in: a checked path of this site (`lib/signInReturn.ts`). */
+  next?: string
+}) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -68,7 +75,7 @@ export function LoginForm({ emailEnabled = true }: { emailEnabled?: boolean }) {
       // ONE document navigation, not `router.replace('/')` + `router.refresh()` — that pair rendered
       // the catalogue TWICE, and dropping just the `refresh()` would land a logged-out header.
       // `replace`, not `assign`: keeps Back off /login. See DECISIONS.md 2026-08-03.
-      window.location.replace('/')
+      window.location.replace(next)
     } catch {
       setError('Sign-in failed — please try again.')
     } finally {

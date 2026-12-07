@@ -268,7 +268,8 @@ export default function ShareMenu({
                   <>
                     Send every presentation in this lesson plan (a .zip of PDF files) to any email
                     address — your own, or a colleague&apos;s. If the .zip is{' '}
-                    {EMAIL_ATTACHMENT_LIMIT_TEXT} or more, the email carries a sign-in link instead.
+                    {EMAIL_ATTACHMENT_LIMIT_TEXT} or more, the email carries a sign-in link to each
+                    presentation instead.
                   </>
                 ),
               }

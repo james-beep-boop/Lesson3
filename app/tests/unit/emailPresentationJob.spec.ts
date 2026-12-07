@@ -1,45 +1,44 @@
 /**
  * Issue 654: the email job sends presentations like a lesson plan, but a file of
  * EMAIL_ATTACHMENT_LIMIT_BYTES (5 MB) or more goes as a sign-in link to the presentation, with no
- * attachment. One presentation and the all-presentations ZIP both follow the rule. The render path and
- * the artifact cache are faked: the job's own decisions are under test, not the slides.
+ * attachment. One presentation and the all-presentations ZIP both follow the rule. The render path is
+ * faked; the ZIP is the real one (`zipStream`), so its size is the real size. The links go through
+ * sign-in (`/login?next=`) and name each presentation version sent, never "whatever is Official now".
  */
-import { Readable } from 'node:stream'
+import JSZip from 'jszip'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const slides = { size: 1024 }
-const file = vi.fn(async (_kind: 'pptx' | 'pdf') => Buffer.alloc(slides.size, 1))
+/** Bytes per lesson number's rendered file. */
+const slides = new Map<number, number>()
+const sizeOf = (lesson: number) => slides.get(lesson) ?? 1024
+const rendered: number[] = []
 vi.mock('../../src/decks/renderVersion', () => ({
-  deckVersionRenderer: vi.fn(async () => ({ file })),
+  deckVersionRenderer: vi.fn(async (_req: unknown, { lessonNumber }: { lessonNumber: number }) => ({
+    slidesScope: `slides-${lessonNumber}`,
+    timestamp: new Date('2026-12-07T00:00:00Z'),
+    file: async (_kind: 'pptx' | 'pdf') => {
+      rendered.push(lessonNumber)
+      return Buffer.alloc(sizeOf(lessonNumber), lessonNumber)
+    },
+  })),
+  DECK_RENDER_VERSION: 'test',
 }))
 
-const cache: { zip: { stream: Readable; size: number } | null } = { zip: null }
-const openArtifact = vi.fn(async () => cache.zip)
+/** Nothing is written to (or read from) the artifact cache by an email. */
+const putArtifactStream = vi.fn()
 vi.mock('../../src/generator/artifactCache', () => ({
-  openArtifact: () => openArtifact(),
-}))
-
-const writePlanDeckZip = vi.fn(async () => {})
-const planDeckZipFor = vi.fn(async () => ({
-  key: 'zip-key',
-  kind: 'pdf',
-  renderers: [],
-  planVersionId: 11,
-  filename: 'Cells_Slides_pdf.zip',
-}))
-vi.mock('../../src/endpoints/downloadPlanDecks', () => ({
-  planDeckZipFor: () => planDeckZipFor(),
-  writePlanDeckZip: () => writePlanDeckZip(),
+  artifactKey: () => 'zip-key',
+  putArtifactStream: (...args: unknown[]) => putArtifactStream(...args),
+  openArtifact: vi.fn(),
+  hasArtifact: vi.fn(),
+  ArtifactTooLargeError: class extends Error {},
 }))
 
 import { emailVersionArtifactTask } from '../../src/jobs/emailVersionArtifact'
 import { EMAIL_ATTACHMENT_LIMIT_BYTES } from '../../src/lib/emailAddress'
 
 const LIMIT = EMAIL_ATTACHMENT_LIMIT_BYTES
-const records: Record<string, Record<string, unknown>> = {
-  'deck-versions': { id: 7, deck: 3, semver: '1.0.2', createdAt: '2026-12-07T00:00:00Z', spec: {} },
-  decks: { id: 3, lessonPlan: 5, lessonNumber: 2 },
-  'lesson-plans': { id: 5, title: 'BIOLOGY GRADE 10: CELLS', officialVersion: 11 },
+const plan = {
   'lesson-bundle-versions': {
     id: 11,
     lessonPlan: 5,
@@ -47,14 +46,33 @@ const records: Record<string, Record<string, unknown>> = {
     semver: '1.0.0',
     meta: { substrand_name: 'Cells', filePrefix: 'Cells' },
   },
+  'lesson-plans': { id: 5, title: 'BIOLOGY GRADE 10: CELLS', officialVersion: 11 },
 }
+/** Presentation version id → its version and its presentation (lesson number = deck id - 1). */
+const deckVersions = [7, 8, 9].map((id) => ({
+  id,
+  deck: id - 4,
+  semver: `1.0.${id - 5}`,
+  createdAt: '2026-12-07T00:00:00Z',
+  spec: {},
+}))
+const decks = [3, 4, 5].map((id) => ({ id, lessonPlan: 5, lessonNumber: id - 1 }))
 
+type Where = { id?: { in?: number[] } }
 function fakePayload() {
   return {
-    findByID: vi.fn(async ({ collection }: { collection: string }) => records[collection]),
-    find: vi.fn(async ({ collection }: { collection: string }) => ({
-      docs: [records[collection]],
-    })),
+    findByID: vi.fn(async ({ collection, id }: { collection: string; id: number }) =>
+      collection === 'deck-versions'
+        ? deckVersions.find((v) => v.id === id)
+        : collection === 'decks'
+          ? decks.find((d) => d.id === id)
+          : plan[collection as keyof typeof plan],
+    ),
+    find: vi.fn(async ({ collection, where }: { collection: string; where?: Where }) => {
+      const ids = where?.id?.in ?? []
+      const rows = collection === 'deck-versions' ? deckVersions : decks
+      return { docs: rows.filter((row) => ids.includes(row.id)) }
+    }),
     sendEmail: vi.fn(async (_message: Record<string, unknown>) => {}),
     logger: { info: vi.fn(), error: vi.fn() },
   }
@@ -86,17 +104,19 @@ beforeEach(() => {
 })
 afterEach(() => {
   delete process.env.ADMIN_URL
-  file.mockClear()
-  openArtifact.mockClear()
-  writePlanDeckZip.mockClear()
-  cache.zip = null
+  slides.clear()
+  rendered.length = 0
+  putArtifactStream.mockClear()
 })
+
+/** The sign-in link that opens presentation version `id` of lesson `n` once signed in. */
+const linkTo = (n: number, id: number) =>
+  `https://lessons.example/login?next=${encodeURIComponent(`/lessons/5?presentation=${id}#lesson-${n}`)}`
 
 describe('emailing one presentation', () => {
   it.each([1024, LIMIT - 1])('attaches a %i-byte file under the limit', async (size) => {
-    slides.size = size
+    slides.set(2, size)
     const mail = await run({ deckVersionId: 7 })
-    expect(file).toHaveBeenCalledWith('pdf')
     expect(mail.subject).toBe('Presentation: Cells · Lesson 2 presentation (1.0.2)')
     expect(mail.attachments).toHaveLength(1)
     expect(mail.attachments![0]!.filename).toBe('Cells_L2_Slides.pdf')
@@ -108,14 +128,11 @@ describe('emailing one presentation', () => {
   it.each([LIMIT, LIMIT * 3])(
     'sends a %i-byte file as a sign-in link to the presentation, with no attachment',
     async (size) => {
-      slides.size = size
+      slides.set(2, size)
       const mail = await run({ deckVersionId: 7, kind: 'pptx' })
-      expect(file).toHaveBeenCalledWith('pptx')
       expect(mail.attachments).toBeUndefined()
-      expect(mail.text).toContain('Cells_L2_Slides.pptx is too large to attach')
-      expect(mail.text).toContain(
-        'Sign in to open it: https://lessons.example/lessons/5?presentation=7#lesson-2',
-      )
+      expect(mail.text).toContain('Cells_L2_Slides.pptx is too large to attach (5 MB or more).')
+      expect(mail.text).toContain(`Sign in to open it: ${linkTo(2, 7)}`)
     },
   )
 
@@ -132,30 +149,71 @@ describe('emailing one presentation', () => {
 })
 
 describe('emailing all presentations as one ZIP', () => {
-  const zipOf = (size: number) => {
-    const stream = Readable.from([Buffer.alloc(size, 2)])
-    cache.zip = { stream, size }
-    return stream
-  }
-
-  it('attaches a ZIP under the limit, making it first when the cache has none', async () => {
-    openArtifact.mockImplementationOnce(async () => null)
-    zipOf(2048)
-    const mail = await run({ deckVersionIds: [7] })
-    expect(writePlanDeckZip).toHaveBeenCalledTimes(1)
+  it('attaches a ZIP under the limit, holding each presentation sent, in lesson order', async () => {
+    const mail = await run({ deckVersionIds: [7, 8] })
     expect(mail.subject).toBe('Presentations: Cells')
-    expect(mail.attachments?.map(({ filename, content }) => [filename, content.length])).toEqual([
-      ['Cells_Slides_pdf.zip', 2048],
-    ])
+    expect(mail.attachments?.map(({ filename }) => filename)).toEqual(['Cells_Slides_pdf.zip'])
+    const zip = await JSZip.loadAsync(mail.attachments![0]!.content)
+    expect(Object.keys(zip.files)).toEqual(['Cells_L2_Slides.pdf', 'Cells_L3_Slides.pdf'])
+    expect(mail.text).toContain('It is attached as Cells_Slides_pdf.zip.')
+    expect(putArtifactStream).not.toHaveBeenCalled()
   })
 
-  it('sends a ZIP of 5 MB or more as a link to the lesson plan version, never read into memory', async () => {
-    const stream = zipOf(LIMIT)
-    const mail = await run({ deckVersionIds: [7] })
-    expect(writePlanDeckZip).not.toHaveBeenCalled()
-    expect(mail.attachments).toBeUndefined()
-    expect(mail.text).toContain('Cells_Slides_pdf.zip is too large to attach')
-    expect(mail.text).toContain('Sign in to open it: https://lessons.example/lessons/5?version=11')
-    expect(stream.destroyed).toBe(true)
+  it.each([
+    ['one file over the limit', [LIMIT + 1, 1024, 1024]],
+    ['files together over the limit', [LIMIT / 2, LIMIT / 2, 1024]],
+    ['files whose ZIP reaches the limit only with its headers', [LIMIT - 100, 50, 50]],
+  ])(
+    'sends %s as a sign-in link to each presentation version sent, without caching the ZIP',
+    async (_, sizes) => {
+      sizes.forEach((size, index) => slides.set(index + 2, size))
+      const mail = await run({ deckVersionIds: [7, 8, 9] })
+      expect(mail.attachments).toBeUndefined()
+      expect(mail.text).toContain('Cells_Slides_pdf.zip is too large to attach (5 MB or more).')
+      expect(mail.text).toContain(
+        'Sign in to open each presentation:\n\n' +
+          [
+            `Lesson 2 presentation (1.0.2): ${linkTo(2, 7)}`,
+            `Lesson 3 presentation (1.0.3): ${linkTo(3, 8)}`,
+            `Lesson 4 presentation (1.0.4): ${linkTo(4, 9)}`,
+          ].join('\n'),
+      )
+      // Pinned to the versions sent: never "the plan's presentations", which may have changed.
+      expect(mail.text).not.toContain('version=11')
+      expect(putArtifactStream).not.toHaveBeenCalled()
+    },
+  )
+
+  it('stops building the ZIP once it reaches the limit', async () => {
+    slides.set(2, LIMIT + 1)
+    await run({ deckVersionIds: [7, 8, 9] })
+    expect(rendered).not.toContain(4)
+  })
+
+  it.each([
+    [[7, 1234, 9], 1, 'it was'],
+    [[1234, 8, 5678], 2, 'they were'],
+  ])('says which part of %j is missing: %i not included', async (ids, missing, verb) => {
+    const mail = await run({ deckVersionIds: ids })
+    expect(mail.attachments).toHaveLength(1)
+    expect(mail.text).toContain(
+      `${missing} of the 3 presentations could not be included: ${verb} removed after this email was requested.`,
+    )
+  })
+
+  it('says nothing is missing when every presentation is there', async () => {
+    const mail = await run({ deckVersionIds: [7, 8, 9] })
+    expect(mail.text).not.toContain('could not be included')
+  })
+
+  it('fails, sending nothing, when none of them exists any more', async () => {
+    const payload = fakePayload()
+    await expect(
+      (emailVersionArtifactTask.handler as (args: never) => Promise<unknown>)({
+        input: { versionId: 11, kind: 'pdf', to: 'a@example.com', deckVersionIds: [1234] },
+        req: { payload },
+      } as never),
+    ).rejects.toThrow(/None of the presentations/)
+    expect(payload.sendEmail).not.toHaveBeenCalled()
   })
 })

@@ -12,7 +12,10 @@
  * .spec.ts`, the approach approved for issue 653). The forum's posting gate is the one 403 here.
  *
  * Like the lesson-plan email tests (`endpoints.http.spec.ts`), the 202 runs only where SMTP is set up
- * and the 503 only where it is not; every recipient is unique to this file, so the shared per-address
+ * and the 503 only where it is not. CI's running app has no SMTP, so the 202 of both routes is also
+ * asserted in `tests/int/presentationReferences.int.spec.ts`, through Payload's REST router (the one
+ * `/api/[...slug]` uses) with a real sign-in token and SMTP set for that process. Every recipient is
+ * unique to this file, so the shared per-address
  * budget of the other email tests is untouched. Each user may send 10 emails a day (refusals count),
  * so the two endpoints are called by different users.
  */

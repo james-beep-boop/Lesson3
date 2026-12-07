@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 
 import { getSession } from '@/lib/session'
+import { safeReturnPath } from '@/lib/signInReturn'
 import { hasRegisteredUsers } from '@/lib/firstUserBootstrap'
 import { isPublicLibraryEnabled } from '@/lib/publicLibrary'
 import { FirstUserForm } from './FirstUserForm'
@@ -46,9 +47,15 @@ function LoginIntro({
   )
 }
 
-export default async function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[] }>
+}) {
+  // `?next=` returns a signed-in reader to the page a link was for (issue 654), never off the site.
+  const next = safeReturnPath((await searchParams).next) ?? '/'
   const { payload, user } = await getSession()
-  if (user) redirect('/')
+  if (user) redirect(next)
   // One settings read carries both the school name and the forum flag (lib/systemFlags.ts); no
   // signed-out request has to be built for the flag, and nothing else from the row reaches the page.
   const [{ schoolName, flags }, initialized] = await Promise.all([
@@ -89,7 +96,7 @@ export default async function LoginPage() {
           <section className="login-panel" aria-labelledby="login-panel-title">
             <h2 id="login-panel-title">Sign in</h2>
             <p className="login-panel__welcome">Welcome to your lesson library.</p>
-            <LoginForm emailEnabled={emailEnabled} />
+            <LoginForm emailEnabled={emailEnabled} next={next} />
             <p className="login-links">
               <Link href="/signup">Sign up</Link>
               <Link href="/forgot-password">Forgot password?</Link>
