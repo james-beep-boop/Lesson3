@@ -29,7 +29,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
   slide's resources or quiz links would change. Making a presentation Official (or writing its
   Official pointer directly) runs the same check, so a version saved before this change cannot move
   a link. Presentations can be edited at phone width, where the slide list is a sideways strip;
-  lesson plans keep the wider-screen rule. Builder icon names are recognised only where the builder
+  lesson plans keep the wider-screen rule. At phone width the version editor's control bar is now
+  `position: relative` rather than `static`: Payload's backdrop layers on the bar are absolutely
+  positioned, and a static bar let them spread over the editor and block every click below it.
+  Builder icon names are recognised only where the builder
   reads them (catalogued names in list items and callout text), so a column heading such as
   "Claim :: …" stays editable. Drafts still keep text only. Lesson plans are unchanged.
 

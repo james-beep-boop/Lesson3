@@ -84,7 +84,7 @@ describe('pickCurrentSection', () => {
   })
 
   it('treats a non-sticky toolbar (threshold 0) as the viewport top', () => {
-    // Below 640px `.doc-controls` is static, so the measured bottom collapses to 0.
+    // Below 640px `.doc-controls` is not sticky, so the measured bottom collapses to 0.
     const positions = [
       { key: 'lessons-row-0', top: -10 },
       { key: 'lessons-row-1', top: 10 },
@@ -112,7 +112,7 @@ describe('crossingLine', () => {
     expect(crossingLine(105, 105)).toBe(105)
   })
 
-  // Below 640px the bar is `position: static` (bottom collapses to 0) and the margin shrinks to 1rem.
+  // Below 640px the bar is not sticky (bottom collapses to 0) and the margin shrinks to 1rem.
   it('still yields the landing line on mobile, where the toolbar is not sticky', () => {
     expect(crossingLine(0, 16)).toBe(16)
   })

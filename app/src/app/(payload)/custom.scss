@@ -2961,10 +2961,14 @@ body:has(.lesson-controls-wrap--editing) .collection-edit--deck-versions {
   // phone breakpoint let the bar scroll away with the page instead (the frontend lesson page keeps a
   // sticky jump nav for READING; this is the editor). Field scroll-margins shrink to match — with no
   // sticky toolbar there is nothing to clear.
+  // ⚑ `relative`, NOT `static`. Payload draws the bar's backdrop as `::before`/`::after` with
+  // `position: absolute; inset: 0`. A static bar does not contain them, so they spread over the whole
+  // editor below it and swallow every click there (the slide strip of the presentation editor, which
+  // is editable at phone width, issue 655). Relative still scrolls away with the page.
   .collection-edit--lesson-bundle-versions,
   .collection-edit--deck-versions {
     .doc-controls {
-      position: static;
+      position: relative;
     }
     #field-title,
     #field-finalExplanation,
