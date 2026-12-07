@@ -30,14 +30,24 @@ questions across that phase's slides), so any structural edit in Lesson3 could m
 3. **A separate link check as backstop.** `deckLinkChanges` (`decks/linkCheck.ts`) is one pure
    function comparing the saved snapshot with its source (slide count, order by row id and phase;
    each block's type, template, figure and picture; the cover picture; each slide's resources and
-   quiz links). It runs in `save-as-new` before the row ids are stripped, which is the only path that
-   writes a presentation version derived from another. Under decision 1 it never fires.
+   quiz links; also whether a slide is a check for understanding, since the builder draws those
+   without resource or quiz links). It compares by position, not row ids, because every saved version
+   has its own row ids: the same slides in another order count as a reorder. It runs in `save-as-new`
+   and on every move of the Official pointer by a signed-in caller (Make Official, or a direct write
+   to `decks.officialVersion`), comparing the new Official with the version it was edited from, or
+   with the current Official when that one has been deleted. Imports and other system writes are
+   trusted. Under decision 1 it never fires.
 4. **The slide-by-slide editor edits Payload's form state** (a custom Field component on the `spec`
    group), so Save as new version, drafts and restoring a draft work unchanged. Its locks are the
    same `deckFieldAccess` rule the server uses, but only the server is the boundary.
 
-**Not decided here:** whether `summary.minutes` should join the administrator list (the owner's table
-names only the four minutes fields above, so it stays fixed).
+5. **`summary.minutes` stays fixed** for every role (owner answer 2026-12-07).
+6. **The slide list's first entry is "About this lesson"** (owner answer 2026-12-07), not the plan's
+   working name "Deck-wide".
+7. **Presentations can be edited at phone width.** The 2026-07-28 rule (editing only above 640px)
+   was made for the lesson plan's framework table and long body; the slide editor has a phone layout
+   instead (the list becomes a sideways strip), so `editingAvailableAtWidth(width, presentation)`
+   exempts presentations. Lesson plans keep the rule.
 
 ## 2026-12-03 — The same worldwide identity rules apply to every file type
 
@@ -17148,3 +17158,5 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-06, #632: When the server gives a specific reason with a 5xx error (e.g. 'No administrator is available to receive the request.'), show that reason instead of the general 'Something went wrong on our side'? — Yes <!-- agentd #632 q:1432a76dff5ae475 -->
 - 2026-12-06, #634: On the Guide, should a Site administrator who holds no subject-grade also get the editing tour from "Take the tour again" (titled just "You can edit lesson plans")? — No <!-- agentd #634 q:a06724ad3ff5867d -->
 - 2026-12-07, #653: Every signed-in user can read every lesson plan and presentation version, so a request test can't show one being refused. Is the in-process test (which hides a version just for that test) enough? — Yes <!-- agentd #653 q:03c8f8f168950331 -->
+- 2026-12-07, #655: Should administrators also be able to change the Summary's minutes (summary.minutes)? — No <!-- agentd #655 q:e9ed657010fc9d53 -->
+- 2026-12-07, #655: Keep the label "Deck-wide" for the first entry in the slide list? — "About this lesson" <!-- agentd #655 q:b05fcab36100939a -->

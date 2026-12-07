@@ -15,7 +15,9 @@ import { useAllFormFields, useAuth, useDocumentInfo, useField } from '@payloadcm
 
 import { isSubjectAdminFor, toId } from '../../access'
 import type { User } from '../../payload-types'
+import { iconPrefix } from '../../decks/fieldShape'
 import {
+  ABOUT_ENTRY,
   entrySections,
   slideCount,
   slideName,
@@ -35,28 +37,26 @@ const rowsFor = (text: string) =>
     text.split('\n').reduce((sum, line) => sum + 1 + Math.floor(line.length / 80), 0),
   )
 
-// Builder text may start with an icon name ("people :: Turn to your partner"). The box shows the
-// words; the icon name is written back in front of them (and the server keeps it in any case).
-const ICON_PREFIX = /^\s*[a-z0-9_]+\s*::\s*/i
-
 function EditableText({ leaf, readOnly }: { leaf: DeckLeaf; readOnly: boolean }) {
   const { value, setValue, disabled } = useField<string | number | null>({ path: leaf.path })
   const id = fieldId(leaf.path)
-  const numeric = typeof leaf.value === 'number'
   const stored = value == null ? '' : String(value)
-  const icon = numeric ? '' : (ICON_PREFIX.exec(stored)?.[0] ?? '')
+  // Builder text may start with a catalogued icon name ("people :: Turn to your partner"). The box
+  // shows the words; the icon name is written back in front of them (the server keeps it anyway).
+  const icon = leaf.takesIcon ? iconPrefix(stored) : ''
   const text = stored.slice(icon.length)
   return (
     <div className="slide-editor__field">
       <label className="field-label" htmlFor={id}>
         {leaf.label}
       </label>
-      {numeric ? (
+      {leaf.numeric ? (
         <input
           id={id}
           type="number"
           min={0}
-          value={text}
+          step={1}
+          value={stored}
           disabled={readOnly || disabled}
           onChange={(event) =>
             setValue(event.target.value === '' ? null : Number(event.target.value))
@@ -105,7 +105,17 @@ function Preview({ fields, entry }: { fields: FormState; entry: DeckEntry }) {
         {slide.subtitle && <p className="slide-editor__slide-subtitle">{slide.subtitle}</p>}
         {slide.blocks.map((block, index) => (
           <div key={index} className="slide-editor__slide-block">
-            {block.text && <p>{block.text}</p>}
+            {block.text.map((part, i) =>
+              part.list ? (
+                <ul key={i}>
+                  {part.items.map((item, j) => (
+                    <li key={j}>{item}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p key={i}>{part.text}</p>
+              ),
+            )}
             {block.items.length > 0 &&
               (block.type === 'numbered' ? (
                 <ol>
@@ -176,13 +186,13 @@ export default function DeckEditor({ path, readOnly = false }: GroupFieldClientP
   const slides = slideCount(fields, path)
   const selected = entry !== 'deck' && entry >= slides ? 'deck' : entry
   const entries: { key: DeckEntry; name: string }[] = [
-    { key: 'deck', name: 'Deck-wide' },
+    { key: 'deck', name: ABOUT_ENTRY },
     ...Array.from({ length: slides }, (_, index) => ({
       key: index,
       name: slideName(fields, index, path),
     })),
   ]
-  const heading = entries.find(({ key }) => key === selected)?.name ?? 'Deck-wide'
+  const heading = entries.find(({ key }) => key === selected)?.name ?? ABOUT_ENTRY
 
   return (
     <div className="slide-editor" ref={root}>
@@ -207,7 +217,7 @@ export default function DeckEditor({ path, readOnly = false }: GroupFieldClientP
         <Preview fields={previewFields} entry={selected} />
         <div className="slide-editor__fields">
           <h2 className="slide-editor__heading">
-            {selected === 'deck' ? 'Deck-wide' : `Slide ${heading}`}
+            {selected === 'deck' ? ABOUT_ENTRY : `Slide ${heading}`}
           </h2>
           {entrySections(fields, selected, admin, path).map((section) => {
             const editable = section.fields.filter((leaf) => leaf.editable)

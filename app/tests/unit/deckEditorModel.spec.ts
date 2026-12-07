@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 
 import {
   entrySections,
+  proseParts,
   slideName,
   slidePreview,
   type DeckSection,
@@ -52,7 +53,7 @@ it('lets an administrator edit answer keys and minutes, and nothing else structu
   expect(labels(sections, 'On the slide', false)).toContain('Phase')
 })
 
-it('gathers the deck-wide parts, without any slide', () => {
+it('gathers the parts about the lesson, without any slide', () => {
   const sections = entrySections(fields, 'deck', false)
   expect(sections.map(({ heading }) => heading)).toEqual(
     expect.arrayContaining([
@@ -85,4 +86,39 @@ it('previews the slide with its words, without builder icon names', () => {
   expect(preview.blocks[1]!.items.join('')).not.toContain('::')
   const typed = { ...fields, 'spec.slides.0.title': { value: 'Typed title' } }
   expect(slidePreview(typed, 0).title).toBe('Typed title')
+})
+
+it('skips an empty list, which Payload holds as 0 with no rows, rather than showing it as a value', () => {
+  expect(fields['spec.slides.2.notes.answer_key']).toEqual({ value: 0 })
+  const sections = entrySections(fields, 2, false)
+  const all = sections.flatMap((section) => section.fields)
+  expect(all.some(({ path }) => /\.answer_key$/.test(path))).toBe(false)
+  expect(labels(sections, 'Speaker notes', false)).toEqual([])
+})
+
+it('marks number fields by the schema and icon fields by their block type', () => {
+  const all = entrySections(fields, 9, true).flatMap((section) => section.fields)
+  const leaf = (path: string) => all.find((field) => field.path === path)!
+  expect(leaf('spec.slides.9.minutes')).toMatchObject({ numeric: true, editable: true })
+  expect(leaf('spec.slides.9.title')).toMatchObject({ numeric: false, takesIcon: false })
+  expect(leaf('spec.slides.9.blocks.0.items.0.value').takesIcon).toBe(true) // columns
+  expect(leaf('spec.slides.9.blocks.1.text').takesIcon).toBe(true) // callout
+  expect(leaf('spec.slides.9.blocks.0.text').takesIcon).toBe(false)
+})
+
+it('splits prose into paragraphs and "- " bullet runs', () => {
+  expect(proseParts('First.\n- one\n- two\n\nLast.')).toEqual([
+    { list: false, text: 'First.' },
+    { list: true, items: ['one', 'two'] },
+    { list: false, text: 'Last.' },
+  ])
+  expect(proseParts('')).toEqual([])
+})
+
+it('keeps a column heading in the preview and drops only catalogued icon names', () => {
+  const columns = slidePreview(fields, 9).blocks[0]!
+  expect(columns.type).toBe('columns')
+  expect(columns.items[0]).toMatch(/^Yellow :: /)
+  const text = { ...fields, 'spec.slides.1.blocks.0.text': { value: 'eyes :: Look' } }
+  expect(slidePreview(text, 1).blocks[0]!.text).toEqual([{ list: false, text: 'eyes :: Look' }])
 })

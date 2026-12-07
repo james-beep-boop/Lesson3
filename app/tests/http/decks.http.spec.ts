@@ -584,6 +584,49 @@ it('imports the pilot with art and replaces changed decks', async () => {
       })
     ).status,
   ).toBe(403)
+
+  // Making a version Official runs the link check against the version it was edited from, so a
+  // version saved before structure was fixed cannot move a link: neither through Make Official
+  // nor through a direct write to the pointer.
+  const firstPhase = spec.slides[0]!.phase
+  const otherPhase = firstPhase === 'model' ? 'explain' : 'model'
+  const moved = await fx.payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: first.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.3',
+      sourceVersion: official,
+      spec: storeDeckSpec({
+        ...spec,
+        slides: spec.slides.map((slide, index) =>
+          index ? slide : { ...slide, phase: otherPhase },
+        ),
+      }) as DeckVersion['spec'],
+    },
+  })
+  const phaseChange = `slide 1's phase (${firstPhase} → ${otherPhase})`
+  for (const role of ['subjectAdmin', 'siteAdmin'] as const) {
+    const refusal = await body<{ errors: { message: string }[] }>(
+      await promote(moved.id, role),
+      400,
+    )
+    expect(refusal.errors[0]?.message).toContain(phaseChange)
+  }
+  const patched = await body<{ errors: { message: string }[] }>(
+    await wire(`decks/${first.id}`, 'siteAdmin', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ officialVersion: moved.id }),
+    }),
+    400,
+  )
+  expect(patched.errors[0]?.message).toContain(phaseChange)
+  expect(
+    (await body<Deck>(await wire(`decks/${first.id}?depth=0`, 'teacher'))).officialVersion,
+  ).toBe(official)
+  await fx.payload.delete({ collection: 'deck-versions', id: moved.id })
+
   await body(await promote(adminCopy.id, 'subjectAdmin'))
   const current = await body<Deck>(await wire(`decks/${first.id}?depth=0`, 'teacher'))
   expect(current.officialVersion).toBe(adminCopy.id)

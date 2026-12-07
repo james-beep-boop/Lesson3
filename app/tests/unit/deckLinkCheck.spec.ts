@@ -9,6 +9,7 @@ type Block = Doc & { type: string; template: string; figure: string; art_id?: st
 type Slide = Doc & {
   id: string
   phase: string
+  check_for_understanding: boolean
   title: string
   resources: Doc[]
   quiz_links?: Doc[]
@@ -37,6 +38,14 @@ function changes(edit: (spec: Spec) => void): string[] {
   return deckLinkChanges(stored(), after)
 }
 
+/** The same spec as another saved version stores it: every row has a new id. */
+function newRowIds(spec: Spec) {
+  spec.slides.forEach((slide, index) => {
+    slide.id = `saved-${index}`
+    slide.blocks.forEach((block, blockIndex) => (block.id = `saved-${index}-${blockIndex}`))
+  })
+}
+
 it('passes a change to words only', () => {
   expect(
     changes((spec) => {
@@ -45,6 +54,16 @@ it('passes a change to words only', () => {
       spec.lesson_title_short = 'A new lesson title'
     }),
   ).toEqual([])
+})
+
+it('compares two saved versions, whose row ids differ, by what is at each position', () => {
+  expect(changes(newRowIds)).toEqual([])
+  expect(
+    changes((spec) => {
+      newRowIds(spec)
+      spec.slides[5]!.phase = 'model'
+    }),
+  ).toEqual(["slide 6's phase (explain → model)"])
 })
 
 it('refuses each change that could move or drop a link or picture', () => {
@@ -58,6 +77,21 @@ it('refuses each change that could move or drop a link or picture', () => {
       'the order of the slides',
       (spec) => void ([spec.slides[0], spec.slides[1]] = [spec.slides[1]!, spec.slides[0]!]),
     ],
+    [
+      'the order of the slides',
+      (spec) => {
+        newRowIds(spec)
+        spec.slides.reverse()
+      },
+    ],
+    [
+      'whether slide 1 is a check for understanding (no → yes)',
+      (spec) => void (spec.slides[0]!.check_for_understanding = true),
+    ],
+    [
+      'whether slide 2 is a check for understanding (yes → no)',
+      (spec) => void (spec.slides[1]!.check_for_understanding = false),
+    ],
     ["slide 6's phase (explain → model)", (spec) => void (spec.slides[5]!.phase = 'model')],
     ["slide 1's resources", (spec) => void (spec.slides[0]!.resources = [])],
     ["slide 1's resources", (spec) => void (spec.slides[0]!.resources[0]!.value = 'microscope')],
@@ -67,7 +101,7 @@ it('refuses each change that could move or drop a link or picture', () => {
       (spec) => void (spec.slides[1]!.quiz_links = [{ value: 'https://q' }]),
     ],
     ["slide 1's blocks", (spec) => void spec.slides[0]!.blocks.pop()],
-    ["slide 1's blocks", (spec) => void spec.slides[0]!.blocks.reverse()],
+    ["slide 1, block 1's type", (spec) => void spec.slides[0]!.blocks.reverse()],
     ["slide 1, block 2's type", (spec) => void (spec.slides[0]!.blocks[1]!.type = 'numbered')],
     [
       "slide 2, block 2's template",
@@ -77,7 +111,6 @@ it('refuses each change that could move or drop a link or picture', () => {
     ["slide 1, block 1's picture", (spec) => void (spec.slides[0]!.blocks[0]!.art_id = 'other')],
     ['the cover picture', (spec) => void (spec.hero.art_id = 'other')],
   ]
-  // Swapping two slides also changes what sits at each position, so only the first change is fixed.
   for (const [change, edit] of cases) expect(changes(edit)[0], change).toBe(change)
 })
 
@@ -88,6 +121,6 @@ it('names every change in one plain message', () => {
   })
   expect(found).toEqual(['the cover picture', "slide 6's phase (explain → model)"])
   expect(deckLinkChangeMessage(found)).toBe(
-    "This save would change the cover picture, slide 6's phase (explain → model). These decide where links and pictures appear, so only a new file from ARES can change them. Nothing was saved.",
+    "This would change the cover picture, slide 6's phase (explain → model). These decide where links and pictures appear, so only a new file from ARES can change them. Nothing was changed.",
   )
 })

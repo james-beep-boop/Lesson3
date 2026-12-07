@@ -55,15 +55,15 @@ afterEach(() => {
 const editor = () => render(<DeckEditor {...({ path: 'spec' } as GroupFieldClientProps)} />)
 const list = () => within(screen.getByRole('navigation', { name: 'Slide list' }))
 
-it('lists Deck-wide and then every slide by number and title', () => {
+it('lists About this lesson and then every slide by number and title', () => {
   editor()
   const entries = list().getAllByRole('button')
   expect(entries.map((entry) => entry.textContent)).toEqual([
-    'Deck-wide',
+    'About this lesson',
     ...spec.slides.map((slide, index) => `${index + 1} · ${slide.title}`),
   ])
   expect(entries[0]).toHaveProperty('ariaCurrent', 'true')
-  expect(screen.getByRole('heading', { name: 'Deck-wide' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'About this lesson' })).toBeTruthy()
   const title = within(screen.getByRole('group', { name: 'Title' })).getByLabelText('Title')
   expect((title as HTMLTextAreaElement).value).toBe(spec.lesson_title_short)
 })
@@ -126,4 +126,63 @@ it('shows the words of builder text without its icon name, and keeps the icon na
   expect(form.state['spec.slides.2.blocks.0.items.0.value']?.value).toBe(
     `${icon}Turn to the person beside you`,
   )
+})
+
+it('keeps a minutes box a number box while it is cleared and retyped', () => {
+  form.user = administrator
+  editor()
+  fireEvent.click(list().getByRole('button', { name: `2 · ${spec.slides[1]!.title}` }))
+  const minutes = screen.getByLabelText('Minutes') as HTMLInputElement
+  expect(minutes.type).toBe('number')
+  fireEvent.change(minutes, { target: { value: '' } })
+  expect(form.state['spec.slides.1.minutes']?.value).toBeNull()
+  expect(screen.getByLabelText('Minutes')).toBe(minutes)
+  expect(minutes.type).toBe('number')
+  fireEvent.change(minutes, { target: { value: '12' } })
+  expect(form.state['spec.slides.1.minutes']?.value).toBe(12)
+})
+
+it('shows text before :: as words unless it is a catalogued icon in a field the builder reads icons in', () => {
+  // Slide 10's columns hold "Heading :: text"; the heading is words to edit, not an icon.
+  const column = 'spec.slides.9.blocks.0.items.0.value'
+  const heading = String(form.state[column]?.value)
+  expect(heading).toMatch(/^Yellow :: /)
+  form.set('spec.slides.2.blocks.0.items.1.value', 'Claim :: Which cell is it?')
+  form.set('spec.slides.1.blocks.0.text', 'people :: Talk to your partner')
+  editor()
+
+  fireEvent.click(list().getByRole('button', { name: `10 · ${spec.slides[9]!.title}` }))
+  const columnBox = screen.getByLabelText('Block 1 · Item 1') as HTMLTextAreaElement
+  expect(columnBox.value).toBe(heading)
+  fireEvent.change(columnBox, { target: { value: 'Claim :: Which cell is it?' } })
+  expect(form.state[column]?.value).toBe('Claim :: Which cell is it?')
+
+  fireEvent.click(list().getByRole('button', { name: `3 · ${spec.slides[2]!.title}` }))
+  expect((screen.getByLabelText('Block 1 · Item 2') as HTMLTextAreaElement).value).toBe(
+    'Claim :: Which cell is it?',
+  )
+  // A text block is not read for icons, so a catalogued name there is words too.
+  fireEvent.click(list().getByRole('button', { name: `2 · ${spec.slides[1]!.title}` }))
+  expect((screen.getByLabelText('Block 1 · Text') as HTMLTextAreaElement).value).toBe(
+    'people :: Talk to your partner',
+  )
+})
+
+it('draws "- " lines in block text as bullets in the quick preview', () => {
+  vi.useFakeTimers()
+  editor()
+  fireEvent.click(list().getByRole('button', { name: `2 · ${spec.slides[1]!.title}` }))
+  fireEvent.change(screen.getByLabelText('Block 1 · Text'), {
+    target: { value: 'Look closely.\n- Observe the shape\n- Label the cell' },
+  })
+  act(() => {
+    vi.advanceTimersByTime(300)
+  })
+  const preview = screen.getByTestId('quick-preview')
+  const items = within(preview)
+    .getAllByRole('listitem')
+    .map((item) => item.textContent)
+  expect(items).toEqual(expect.arrayContaining(['Observe the shape', 'Label the cell']))
+  expect(within(preview).getByText('Look closely.').tagName).toBe('P')
+  expect(preview.textContent).not.toContain('- Observe')
 })

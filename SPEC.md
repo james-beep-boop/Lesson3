@@ -336,6 +336,10 @@ remain outside this scope. System-owned ARES `resourceLinks` remain unchanged.
 ### Editing surface — a wider-screen affordance; 640px or narrower is view-only (decided 2026-07-28)
 
 Lesson-content editing is offered only at **viewport width > 640px** (i.e. blocked **at 640px or narrower**). The primary editing surface is inexpensive Kenyan laptops (**1280×800 is common and must stay editable even when the window is not maximised**); tablets are secondary; **phones are explicitly not an editing device** — the framework table and a ~3350px lesson body do not fit, and keeping phone editing would mean owning unbuilt mobile-reflow work indefinitely. At 640px or narrower the lesson page's **Edit** button, the version editor's **Edit / Save / Cancel**, and the `?edit=1` deep-link intent are all unavailable, replaced by a short *notice* that names the remedy (rotate / widen / larger screen) so the absence is explained, not read as a bug or a lost role.
+- **Presentations are the exception (issue 655, 2026-12-07).** A presentation is edited only
+  through its words, slide by slide, and the slide editor has a phone layout (the slide list becomes
+  a sideways strip above the fields), so Edit presentation and `?edit=1` work at every width.
+  Lesson plans keep the rule above.
 - **This is progressive disclosure, NOT an authorization boundary.** Viewport is not a device class: a landscape phone or "request desktop site" clears 640px, and that is fine — bypassing it just yields the cramped editor. Server-side RBAC is untouched and **no endpoint gets a viewport check**. The notice names *screen space*, not a device, for the same reason (a split-screen tablet can be blocked; a landscape phone can pass).
 - **Everything else stays at every width:** viewing, both previews, downloads/exports, Share, email, messaging, favorites, version history, **Make Official**, **Delete** ("editing needs room, deleting does not"), user administration incl. promote/demote, guide, auth. The boundary is the lesson-content editor, not `/admin`.
 - **Behaviour:** at 640px or narrower, **new edit intent is neutralised on initial load** (a mount-time JS guard; needed because `?edit=1` seeds `editing` during SSR, so CSS alone can't decide the mode without a hydration mismatch). **An edit session already underway is not cancelled when the viewport is resized** — the guard evaluates once on load, never on resize, so a user who narrows the window mid-edit keeps Save/Cancel. The CSS button↔notice swap is cosmetic; the guard is what decides edit mode.
@@ -360,7 +364,7 @@ generic validation heading (operator correction 2026-10-23).
   `app/src/decks/fieldShape.ts`) are editable by a teacher with editing access and by
   administrators. `notes.answer_key` (in any notes group), `slides.minutes`, `unit_map_minutes`,
   `goals_minutes` and `safety.minutes` are editable by subject-grade and Site administrators only
-  (read-only for teachers). Everything else marked `structure` (phase, layout and type,
+  (read-only for teachers; `summary.minutes` stays fixed, owner answer 2026-12-07). Everything else marked `structure` (phase, layout and type,
   `check_for_understanding`, block types, templates, figures, timers, resources, quiz links …) is
   read-only for **every** role, and no role may add, remove, duplicate or reorder any array entry
   (slides, blocks, list items, table rows, key words, glance rows …). `system` fields stay hidden.
@@ -369,8 +373,12 @@ generic validation heading (operator correction 2026-10-23).
   save: a locked value that differs, or a changed array, is refused with a 403 naming the field.
   Before the save is written, `deckLinkChanges` (`decks/linkCheck.ts`) compares the new snapshot
   with the version it was edited from, and refuses the save if the slide count, order or phases,
-  a block's type, template, figure or picture, the cover picture, or a slide's resources or quiz
-  links would change. With the rule above it never fires; it is the backstop that no link moves.
+  whether a slide is a check for understanding, a block's type, template, figure or picture, the
+  cover picture, or a slide's resources or quiz links would change. The same check runs when a
+  signed-in caller moves a presentation's Official pointer (Make Official or a direct write to
+  `decks.officialVersion`): the new Official is compared with the version it was edited from (the
+  current Official when that one was deleted), so a version saved before this rule cannot move a
+  link either. With the rule above it never fires; it is the backstop that no link moves.
 - **`SUMMARY_TABLE.lessons[].title` is Subject-Admin-only (amended 2026-08-23):** it was rendered as teacher prose and listed in `SUMMARY_LESSON_PROSE`, so the implementation was wider than the teacher grant above, which names only `{observed, learned, explained}`. Mirroring it from the lesson title would be tidier still, but that changes generator input and is a separate decision.
 
 > **Vocabulary note.** Editing is a *capability*, not a user type. It is presented as **"editing
@@ -712,12 +720,12 @@ links) or add, remove or reorder anything (§5, owner decision 2026-12-07). The 
 coverage and prompts used to make pictures are system fields. Quiz links store HTTP or HTTPS
 addresses for Kolibri.
 
-The editing screen is slide by slide: a list on the left with **Deck-wide** and then one entry per
+The editing screen is slide by slide: a list on the left with **About this lesson** and then one entry per
 slide ("3 · Root hair cell"), the selected entry's fields in the middle (for a slide, grouped as
 **On the slide** and **Speaker notes**, with locked values shown as plain text), and a **Quick
 preview** of the slide beside them on a wide screen (above them when narrower). The preview is a
 simplified HTML approximation that follows typing after a short pause. At phone width the list is
-a sideways strip above the fields.
+a sideways strip above the fields, and presentations can be edited there (§5).
 
 A presentation version can also store teacher aids in system-only nested fields. Aid text is stored as
 given. Saving a new version from the editing screen or from a restored draft carries over the

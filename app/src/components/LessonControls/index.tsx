@@ -294,10 +294,11 @@ export default function LessonControls({
   //     first render would diverge from the server's `?edit=1` markup (a hydration mismatch).
   // A once-on-mount sync from an external system (the viewport) is exactly what an effect is for, so
   // the set-state-in-effect warning does not apply.
+  // A presentation is exempt: its slide editor has a phone layout (issue 655).
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (!editingAvailableAtWidth(window.innerWidth)) setEditIntent(false)
-  }, [])
+    if (!editingAvailableAtWidth(window.innerWidth, isDeck)) setEditIntent(false)
+  }, [isDeck])
 
   // Close the "View as PDF ▾" menu on outside click / Escape (APG disclosure pattern, matching UserMenu).
   useEffect(() => {
@@ -694,7 +695,7 @@ export default function LessonControls({
   // instead of unlocking the form. The once-on-mount guard elsewhere in this file still neutralises
   // a hand-typed `?edit=1`, so this is the second half of one rule, not a duplicate of it.
   const onEdit = () => {
-    if (!editingAvailableAtWidth(window.innerWidth)) {
+    if (!editingAvailableAtWidth(window.innerWidth, isDeck)) {
       setTooNarrow(true)
       return
     }

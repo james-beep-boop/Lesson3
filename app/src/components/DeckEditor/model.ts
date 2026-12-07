@@ -1,8 +1,18 @@
 import type { FormState } from 'payload'
 
-import { deckFieldAccess, deckSchemaPath, mayEditDeckField } from '../../decks/fieldShape'
+import {
+  blockFieldTakesIcon,
+  deckFieldAccess,
+  deckFieldType,
+  deckSchemaPath,
+  iconPrefix,
+  mayEditDeckField,
+} from '../../decks/fieldShape'
 
-/** `'deck'` is the Deck-wide entry; a number is a slide's index. */
+/** The list's first entry, for the parts of a presentation that are not on one slide. */
+export const ABOUT_ENTRY = 'About this lesson'
+
+/** `'deck'` is the About this lesson entry; a number is a slide's index. */
 export type DeckEntry = 'deck' | number
 
 export type DeckLeaf = {
@@ -11,6 +21,10 @@ export type DeckLeaf = {
   /** Whether this caller may change it; otherwise it shows as a locked value. */
   editable: boolean
   value: unknown
+  /** A number in the schema (minutes): edited in a number box whatever it holds now. */
+  numeric: boolean
+  /** Builder text whose catalogued icon name the box hides and keeps. */
+  takesIcon: boolean
 }
 
 export type DeckSection = { heading: string; fields: DeckLeaf[] }
@@ -57,9 +71,22 @@ const label = (name: string) => {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
-/** A container (group or array) carries rows or opts out of form data; a leaf does neither. */
-const isContainer = (state: FormState[string]) =>
-  Array.isArray(state.rows) || state.disableFormData === true
+// A list's own form entry is not a field, whatever Payload holds for it (an empty list has no rows
+// and the value 0), so leaves are told apart by the schema, not by the form state.
+const isLeaf = (type: string | undefined) => type != null && type !== 'array' && type !== 'object'
+
+/** Whether a form path is a block's items or text, of a block type the builder reads icons in. */
+function takesIcon(fields: FormState, path: string): boolean {
+  const match = /^(.*\.blocks\.\d+)\.(?:(items)\.\d+\.value|(text))$/.exec(path)
+  if (!match) return false
+  return blockFieldTakesIcon(fields[`${match[1]}.type`]?.value, match[2] ? 'items' : 'text')
+}
+
+/** Builder text without the catalogued icon name it may start with. */
+const withoutIcon = (value: unknown, icon: boolean) => {
+  const text = String(value ?? '')
+  return icon ? text.slice(iconPrefix(text).length) : text
+}
 
 const SLIDES = 'slides'
 
@@ -104,12 +131,12 @@ export function entrySections(
   const base = entry === 'deck' ? prefix : `${prefix}.${SLIDES}.${entry}`
   const sections = new Map<string, DeckLeaf[]>()
   for (const [path, state] of Object.entries(fields)) {
-    if (!path.startsWith(`${base}.`) || isContainer(state)) continue
+    if (!path.startsWith(`${base}.`)) continue
     if (entry === 'deck' && path.startsWith(slides)) continue
     const relative = path.slice(base.length + 1).split('.')
-    if (relative.at(-1) === 'id') continue
     const schemaPath = deckSchemaPath(path.slice(prefix.length + 1))
-    if (deckFieldAccess(schemaPath) === 'hidden') continue
+    const type = deckFieldType(schemaPath)
+    if (!isLeaf(type) || deckFieldAccess(schemaPath) === 'hidden') continue
     let heading: string
     let rest = relative
     if (entry === 'deck') {
@@ -124,6 +151,8 @@ export function entrySections(
       path,
       editable: mayEditDeckField(schemaPath, admin),
       value: state.value,
+      numeric: type === 'integer' || type === 'number',
+      takesIcon: takesIcon(fields, path),
       label: rest.length ? leafLabel(fields, restBase, rest) : heading,
     }
     sections.set(heading, [...(sections.get(heading) ?? []), leaf])
@@ -131,15 +160,30 @@ export function entrySections(
   return [...sections].map(([heading, leaves]) => ({ heading, fields: leaves }))
 }
 
-export type PreviewBlock = { type: string; text: string; items: string[]; rows: string[][] }
+/** A paragraph, or a run of `- ` lines drawn as one bulleted list (the prose grammar). */
+export type ProsePart = { list: false; text: string } | { list: true; items: string[] }
+
+export function proseParts(text: string): ProsePart[] {
+  const parts: ProsePart[] = []
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue
+    const bullet = /^\s*- (.*)$/.exec(line)
+    const last = parts.at(-1)
+    if (!bullet) parts.push({ list: false, text: line })
+    else if (last?.list) last.items.push(bullet[1]!)
+    else parts.push({ list: true, items: [bullet[1]!] })
+  }
+  return parts
+}
+
+export type PreviewBlock = { type: string; text: ProsePart[]; items: string[]; rows: string[][] }
 export type SlidePreview = { title: string; subtitle: string; blocks: PreviewBlock[] }
 
-// Builder text may start with an icon name ("microscope :: Look closely"); the preview shows words.
-const words = (value: unknown) => String(value ?? '').replace(/^\s*[a-z0-9_]+\s*::\s*/i, '')
+const words = (value: unknown) => String(value ?? '')
 
 const count = (fields: FormState, path: string) => fields[path]?.rows?.length ?? 0
 
-/** What the quick preview draws for an entry: the title slide for Deck-wide. */
+/** What the quick preview draws for an entry: the title slide for About this lesson. */
 export function slidePreview(fields: FormState, entry: DeckEntry, prefix = 'spec'): SlidePreview {
   if (entry === 'deck') {
     return {
@@ -152,9 +196,11 @@ export function slidePreview(fields: FormState, entry: DeckEntry, prefix = 'spec
   const blocks: PreviewBlock[] = []
   for (let b = 0; b < count(fields, `${slide}.blocks`); b++) {
     const block = `${slide}.blocks.${b}`
+    const type = String(fields[`${block}.type`]?.value ?? 'text')
     const items: string[] = []
     for (let i = 0; i < count(fields, `${block}.items`); i++) {
-      items.push(words(fields[`${block}.items.${i}.value`]?.value))
+      const item = fields[`${block}.items.${i}.value`]?.value
+      items.push(withoutIcon(item, blockFieldTakesIcon(type, 'items')))
     }
     const rows: string[][] = []
     for (let r = 0; r < count(fields, `${block}.rows`); r++) {
@@ -165,8 +211,10 @@ export function slidePreview(fields: FormState, entry: DeckEntry, prefix = 'spec
       rows.push(cells)
     }
     blocks.push({
-      type: String(fields[`${block}.type`]?.value ?? 'text'),
-      text: words(fields[`${block}.text`]?.value),
+      type,
+      text: proseParts(
+        withoutIcon(fields[`${block}.text`]?.value, blockFieldTakesIcon(type, 'text')),
+      ),
       items,
       rows,
     })

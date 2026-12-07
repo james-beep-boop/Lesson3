@@ -1,5 +1,6 @@
 import type { Schema } from '../ingest/contract'
-import { deckSchemaNode } from './spec'
+import { deckSchemaNode, deckSpecSchema } from './spec'
+import icons from './vendor/generators/presentations/assets/emoji/catalogue.json'
 
 type Visibility = 'prose' | 'structure' | 'system'
 
@@ -125,3 +126,40 @@ export function nativeProperties(schema: Schema, path: string): Record<string, S
     ? { ...properties, art_id: stringNode, art_prompt: stringNode }
     : properties
 }
+
+/**
+ * The schema type of a stored field inside `spec`, from its schema path (`slides.minutes` →
+ * `integer`, `slides.notes.answer_key` → `array`); undefined for a path the schema does not have.
+ */
+export function deckFieldType(path: string): string | undefined {
+  let node: Schema = deckSpecSchema
+  let at = ''
+  for (const part of path.split('.')) {
+    let parent = deckSchemaNode(node)
+    if (parent.type === 'array') parent = rowSchema(parent.items!).schema
+    const entry = Object.entries(nativeProperties(parent, at)).find(
+      ([key]) => nativeName(key) === part,
+    )
+    if (!entry) return undefined
+    at = at ? `${at}.${entry[0]}` : entry[0]
+    node = entry[1]
+  }
+  const type = deckSchemaNode(node).type
+  return Array.isArray(type) ? type.find((name) => name !== 'null') : type
+}
+
+/**
+ * The icon name in front of builder text ("people :: Turn to your partner" → "people :: "), or ''.
+ * Only a catalogued name counts, as in the builder's `parseIcon` (vendor `lib/icons.js`); anything
+ * else before `::` is words, such as a column heading ("Claim :: Which cell is it?").
+ */
+export function iconPrefix(value: unknown): string {
+  if (typeof value !== 'string') return ''
+  const match = /^\s*([a-z0-9_]+)\s*::\s*/.exec(value)
+  return match && Object.hasOwn(icons, match[1]!) ? match[0] : ''
+}
+
+/** The block fields the builder reads an icon from: list items of these types, a callout's text. */
+const iconItemBlocks = new Set(['bullets', 'numbered', 'tiles', 'columns'])
+export const blockFieldTakesIcon = (blockType: unknown, field: 'items' | 'text'): boolean =>
+  field === 'items' ? iconItemBlocks.has(String(blockType)) : blockType === 'callout'

@@ -27,3 +27,12 @@ describe('editingAvailableAtWidth', () => {
     expect(MOBILE_EDIT_MAX_WIDTH).toBe(640)
   })
 })
+
+describe('editingAvailableAtWidth for a presentation', () => {
+  it('is available at every width, because the slide editor has a phone layout', () => {
+    expect(editingAvailableAtWidth(320, true)).toBe(true)
+    expect(editingAvailableAtWidth(390, true)).toBe(true)
+    expect(editingAvailableAtWidth(1280, true)).toBe(true)
+    expect(editingAvailableAtWidth(390, false)).toBe(false)
+  })
+})

@@ -11,7 +11,7 @@ Concise record of delivered product changes, newest first. Detailed implementati
 ## Unreleased
 
 - **Presentations are edited slide by slide, and their structure is fixed.** *Edit presentation* now
-  opens a slide list on the left (first "Deck-wide" for the title, one-liner, purpose, before class,
+  opens a slide list on the left (first "About this lesson" for the title, one-liner, purpose, before class,
   goals, key words, safety, glance, summary and their notes, then "3 · Root hair cell" for each
   slide), the selected entry's fields in the middle, and a "Quick preview" of the slide beside them
   (above them on narrower screens; a sideways strip of slides at phone width). A slide's fields are
@@ -24,9 +24,14 @@ Concise record of delivered product changes, newest first. Detailed implementati
   locked value that differs, or a changed list, is refused with a 403 that names the field.
   Before this, administrators could change everything, and a teacher's change to a locked value was
   silently dropped. A pure link check (`decks/linkCheck.ts`) then compares the new version with the
-  one it was edited from and refuses the save if the slide count, order or phases, a block's type,
-  template, figure or picture, the cover picture, or a slide's resources or quiz links would change.
-  Drafts still keep text only. Lesson plans are unchanged.
+  one it was edited from and refuses the save if the slide count, order or phases, whether a slide
+  is a check for understanding, a block's type, template, figure or picture, the cover picture, or a
+  slide's resources or quiz links would change. Making a presentation Official (or writing its
+  Official pointer directly) runs the same check, so a version saved before this change cannot move
+  a link. Presentations can be edited at phone width, where the slide list is a sideways strip;
+  lesson plans keep the wider-screen rule. Builder icon names are recognised only where the builder
+  reads them (catalogued names in list items and callout text), so a column heading such as
+  "Claim :: …" stays editable. Drafts still keep text only. Lesson plans are unchanged.
 
 - **Download every presentation in a lesson plan at once.** When a lesson plan version has Official
   presentations, its Share menu adds "Download all presentations — PDF (.zip)" and "Download all

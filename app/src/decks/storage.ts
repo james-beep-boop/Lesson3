@@ -13,16 +13,17 @@ import { canonicalJson } from '../lib/canonicalJson'
 import { deckAidsSchema } from './aids'
 import { deckSchemaNode, deckSpecErrors, deckSpecSchema } from './spec'
 import {
+  blockFieldTakesIcon,
   blocksPath,
   deckFieldAccess,
   describeDeckPath,
+  iconPrefix,
   mayEditDeckField,
   nativeName,
   nativeProperties,
   rowSchema,
   visibility,
 } from './fieldShape'
-import icons from './vendor/generators/presentations/assets/emoji/catalogue.json'
 
 type Doc = FieldSplitDoc
 
@@ -257,15 +258,18 @@ function overlayDeckEdits(
   }
 
   // Some builder text starts with an icon name. Preserve the artwork when editing that text.
-  const iconItems = ['bullets', 'numbered', 'tiles', 'columns'].includes(String(source.type))
-  if (path === blocksPath && iconItems && Array.isArray(out.items)) {
+  if (
+    path === blocksPath &&
+    blockFieldTakesIcon(source.type, 'items') &&
+    Array.isArray(out.items)
+  ) {
     const previous = source.items as Doc[]
     out.items = (out.items as Doc[]).map((row, index) => ({
       ...row,
       value: preserveIcon(previous[index]?.value, row.value),
     }))
   }
-  if (path === blocksPath && source.type === 'callout') {
+  if (path === blocksPath && blockFieldTakesIcon(source.type, 'text')) {
     out.text = preserveIcon(source.text, out.text)
   }
   return out
@@ -275,11 +279,7 @@ const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 
 function preserveIcon(before: unknown, edited: unknown): unknown {
   if (typeof before !== 'string' || typeof edited !== 'string' || before === edited) return edited
-  const prefix = (value: string) => {
-    const match = /^\s*([a-z0-9_]+)\s*::\s*/.exec(value)
-    return match && Object.hasOwn(icons, match[1]!) ? match[0] : ''
-  }
-  return prefix(before) + edited.slice(prefix(edited).length)
+  return iconPrefix(before) + edited.slice(iconPrefix(edited).length)
 }
 
 export const deckFieldSplit: FieldSplitPolicy = {

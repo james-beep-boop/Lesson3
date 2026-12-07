@@ -144,7 +144,7 @@ test('a teacher with editing access edits slide 3’s notes in the slide list an
 
   const list = page.getByRole('navigation', { name: 'Slide list' })
   await expect(list.getByRole('button')).toHaveCount(spec.slides.length + 1)
-  await expect(list.getByRole('button').first()).toHaveText('Deck-wide')
+  await expect(list.getByRole('button').first()).toHaveText('About this lesson')
   await list.getByRole('button', { name: `3 · ${spec.slides[2]!.title}` }).click()
   await expect(
     page.getByRole('heading', { name: `Slide 3 · ${spec.slides[2]!.title}` }),
@@ -174,6 +174,32 @@ test('a teacher with editing access edits slide 3’s notes in the slide list an
   expect(saved.spec?.slides?.[2]?.notes?.say?.[0]?.value).toBe(newNote)
   expect(saved.spec?.slides?.[2]?.title).toBe(typedTitle)
   expect(saved.spec?.slides?.[2]?.phase).toBe(spec.slides[2]!.phase)
+})
+
+test('a teacher with editing access edits a presentation on a phone', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await loginAs(page, fx, 'editor')
+  await page.goto(`${BASE}/lessons/${fx.plan.id}`)
+  await page.getByRole('button', { name: 'Lesson 1 presentation' }).click()
+  await page.getByRole('link', { name: 'Edit presentation' }).click()
+  await expect(page).toHaveURL(new RegExp(`/admin/collections/deck-versions/${sourceId}\\?`))
+  await expect(page.getByRole('dialog', { name: 'Editing needs a wider screen' })).toHaveCount(0)
+
+  // The slide list is a sideways strip above the fields, and the fields can be typed into.
+  const list = page.getByRole('navigation', { name: 'Slide list' })
+  await list.getByRole('button', { name: `3 · ${spec.slides[2]!.title}` }).click()
+  const strip = await list.boundingBox()
+  const fields = await page.locator('.slide-editor__fields').boundingBox()
+  expect(strip!.y + strip!.height).toBeLessThanOrEqual(fields!.y)
+  const say = page.locator('#field-spec__slides__2__notes__say__0__value')
+  const newNote = 'Give each pair one minute to agree.'
+  await say.fill(newNote)
+  await page.getByRole('button', { name: 'Save as new version' }).click()
+  await expect(page).not.toHaveURL(new RegExp(`/deck-versions/${sourceId}\\?`))
+  const savedId = Number(new URL(page.url()).pathname.split('/').pop())
+  const saved = await fx.payload.findByID({ collection: 'deck-versions', id: savedId, depth: 0 })
+  expect(saved.spec?.slides?.[2]?.notes?.say?.[0]?.value).toBe(newNote)
 })
 
 test('no role is offered a way to add, remove or move slides or their parts', async ({ page }) => {
