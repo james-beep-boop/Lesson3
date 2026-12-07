@@ -100,9 +100,24 @@ async function expectActionRow(dialog: Locator, labels: string[], lead: number) 
   const bar = await row.boundingBox()
   expect(bar!.x + bar!.width - rects[rects.length - 1].right).toBeLessThan(2)
   if (lead > 0) {
-    expect(rects[0].left - bar!.x, `${labels[0]} at the left`).toBeLessThan(16)
+    // The first button is in the row's left half, not pushed right with the group; its caption is
+    // centred under it, so the button itself can sit a little in from the row's edge.
+    expect(rects[0].right - bar!.x, `${labels[0]} in the left half`).toBeLessThan(bar!.width / 2)
     expect(rects[lead].left - rects[lead - 1].right, `${labels[lead - 1]} apart`).toBeGreaterThan(
       16,
+    )
+    // Its caption stays inside the drawing, not past the drawing's left edge.
+    // The caption's text, not its box: a caption with no width still draws its text past the box.
+    const drawing = await dialog.locator('.tour-step:not([inert]) .tour-diagram').boundingBox()
+    const captionText = await dialog
+      .locator('.tour-step:not([inert]) .tour-export-bar .welcome-nav-arrow')
+      .evaluate((el) => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        return range.getBoundingClientRect().left
+      })
+    expect(captionText, `${labels[0]} caption inside the drawing`).toBeGreaterThanOrEqual(
+      drawing!.x,
     )
   }
 }
