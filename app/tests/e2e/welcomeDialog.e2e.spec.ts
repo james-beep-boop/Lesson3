@@ -11,6 +11,7 @@
  *   W3  walking the tour to its end, then following its Guide link, closes it for good
  *   W4  every step fits a 320px and a 360px phone with no sideways scrolling, buttons reachable
  *   W5  "Take the tour again" on the Guide replays it and changes nothing stored
+ *   W6  on a computer the drawn top menu, lesson bar and download buttons sit as on the real page
  *
  * Since issue 634 the welcome is a short guided tour: `<title> · Step N of M`, Back / Next, Skip tour.
  *
@@ -25,7 +26,7 @@
  * `tests/unit/gettingStartedPanel.spec.tsx` instead.
  */
 import { randomUUID } from 'node:crypto'
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import {
@@ -74,7 +75,31 @@ test('W1 a new account sees it once, and closing it keeps it away', async ({ pag
   await expect(welcome(page)).toHaveCount(0)
 })
 
+/**
+ * The drawn action row in `dialog` holds `labels` left to right, right-aligned as one group: Share at
+ * the row's right edge, and each button close to the next (the page's 0.6rem gap, scaled), so a first
+ * button such as Edit is not left alone at the far left (review R1).
+ */
+async function expectActionRowAtRight(dialog: Locator, labels: string[]) {
+  const buttons = dialog.locator('.tour-export-bar .btn')
+  await expect(buttons).toHaveText(labels)
+  const rects = await buttons.evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect()
+      return { left: r.left, right: r.right }
+    }),
+  )
+  for (let i = 1; i < rects.length; i += 1) {
+    const gap = rects[i].left - rects[i - 1].right
+    expect(gap, `${labels[i - 1]} to ${labels[i]}`).toBeGreaterThan(0)
+    expect(gap, `${labels[i - 1]} to ${labels[i]}`).toBeLessThan(16)
+  }
+  const bar = await dialog.locator('.tour-export-bar').boundingBox()
+  expect(bar!.x + bar!.width - rects[rects.length - 1].right).toBeLessThan(2)
+}
+
 test('W2 it is not shown again even when it was never closed', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
   await loginAs(page, fx, 'editor', { showWelcome: true })
   await expect(welcome(page)).toBeVisible()
   // Never in the same page load as the teacher tour.
@@ -87,15 +112,23 @@ test('W2 it is not shown again even when it was never closed', async ({ page }) 
   const editing = page.getByRole('dialog', { name: /^You can now edit .* · Step 1 of 4$/ })
   await expect(editing).toBeVisible()
   await expect(editing.getByRole('heading', { name: 'Start editing' })).toBeVisible()
+  // On a computer: Edit, PDF, Word, Share, right-aligned together.
+  await expectActionRowAtRight(editing, ['Edit', 'PDF', 'Word', 'Share ▾'])
 
   await page.reload()
   await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
-/** Clicks Next until the last step, checking each step on the way; returns the number of steps. */
+/**
+ * Clicks Next from the current step to the last, checking each step on the way; returns the number of
+ * steps. It counts on from the step the tour is on, so a test can start the walk part-way through.
+ */
 async function walkToEnd(page: Page, check: () => Promise<void> = async () => {}) {
-  let steps = 1
+  const line = await welcome(page).locator('[aria-live="polite"]').textContent()
+  const current = / · Step (\d+) of \d+$/.exec(line ?? '')
+  expect(current, `the tour's step line: ${line}`).not.toBeNull()
+  let steps = Number(current![1])
   await check()
   while (await welcome(page).getByRole('button', { name: 'Next' }).count()) {
     await welcome(page).getByRole('button', { name: 'Next' }).click()
@@ -142,15 +175,6 @@ for (const width of [320, 360]) {
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
       ).toBeLessThanOrEqual(0)
-      // The three lesson numbers stay on one line: the same top edge, so none has wrapped below.
-      const numbers = dialog.locator('.tour-row--nowrap .tour-ctl')
-      if (await numbers.count()) {
-        expect(await numbers.count()).toBe(3)
-        const tops = await numbers.evaluateAll((els) =>
-          els.map((el) => Math.round(el.getBoundingClientRect().top)),
-        )
-        expect(new Set(tops).size).toBe(1)
-      }
       const primary = dialog.getByRole('button', { name: /^(Next|Start browsing)$/ })
       await expect(primary).toBeInViewport()
     })
@@ -158,6 +182,64 @@ for (const width of [320, 360]) {
     await expect(welcome(page)).toHaveCount(0)
   })
 }
+
+/** The rectangle of the one element `selector` (optionally holding `text`) in the open tour. */
+const box = async (page: Page, selector: string, text?: string) => {
+  const rect = await welcome(page).locator(selector, { hasText: text }).boundingBox()
+  expect(rect, selector).not.toBeNull()
+  return { left: rect!.x, right: rect!.x + rect!.width, top: rect!.y, width: rect!.width }
+}
+
+test('W6 on a computer the drawn menu, lesson bar and downloads sit as on the page', async ({
+  page,
+}) => {
+  // Desktop is where the diagrams must match the real page (owner, 2026-12-07, issue 644).
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await loginAs(page, fx, 'teacher', { showWelcome: true })
+  const dialog = welcome(page)
+  const next = () => dialog.getByRole('button', { name: 'Next' }).click()
+
+  // Step 1: the top menu sits at the right of its grey band, the initials at the far right.
+  await expect(dialog.getByRole('heading', { name: 'Guided Tour:' })).toBeVisible()
+  const band = await box(page, '.tour-band')
+  const initials = await box(page, '.tour-band .tour-user-menu__avatar')
+  const lessons = await box(page, '.tour-band .tour-app-nav__link', 'Lessons')
+  // Inside the band's right padding (0.7rem), and nothing after the circle.
+  expect(band.right - initials.right).toBeGreaterThanOrEqual(0)
+  expect(band.right - initials.right).toBeLessThan(16)
+  expect(lessons.left + lessons.width / 2).toBeGreaterThan(band.left + band.width / 2)
+  expect(initials.left).toBeGreaterThan(lessons.right)
+
+  // Step 2: Overview, Lessons, then the number boxes 1 to 4, all on one line.
+  await next()
+  await expect(dialog.getByRole('heading', { name: 'Open a lesson plan' })).toBeVisible()
+  const numbers = dialog.locator('.tour-doc-nav__lesson')
+  await expect(numbers).toHaveText(['1', '2', '3', '4'])
+  const tops = await numbers.evaluateAll((els) =>
+    els.map((el) => Math.round(el.getBoundingClientRect().top)),
+  )
+  expect(new Set(tops).size).toBe(1)
+
+  // Step 3: PDF, Word, Share, left to right, at the right of the row.
+  await next()
+  await expect(dialog.getByRole('heading', { name: 'Download to print or share' })).toBeVisible()
+  const buttons = dialog.locator('.tour-export-bar .btn')
+  await expect(buttons).toHaveText(['PDF', 'Word', 'Share ▾'])
+  for (const button of await buttons.all()) await expect(button).toBeVisible()
+  const lefts = await buttons.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left))
+  expect(lefts).toEqual([...lefts].sort((a, b) => a - b))
+  const bar = await box(page, '.tour-export-bar')
+  const share = await box(page, '.tour-export-bar .share-wrap .btn')
+  expect(bar.right - share.right).toBeLessThan(2)
+  await expectActionRowAtRight(dialog, ['PDF', 'Word', 'Share ▾'])
+  // The note about Word is for phones only.
+  await expect(dialog.locator('.tour-word-note')).toBeHidden()
+
+  // The last step: Request editing access beside the downloads, not at the far left.
+  await walkToEnd(page)
+  await expect(dialog.getByRole('heading', { name: 'Want to adapt a lesson?' })).toBeVisible()
+  await expectActionRowAtRight(dialog, ['Request editing access', 'PDF', 'Word', 'Share ▾'])
+})
 
 test('W5 Take the tour again on the Guide replays it and changes nothing stored', async ({
   page,
