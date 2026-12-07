@@ -69,9 +69,11 @@ library rows, and on a lesson page _Versions & details_ holds the versions list 
 - **Compact Teacher Guide and Student Summary Table:** open _Share → Download one document_ on
   any lesson page. Use the guide for a unit overview and a quick reference for each lesson. Give
   students the blank table to fill in what they observed, learned and can explain.
-- **Presentations** appear under _Share → Download one document_ when the lesson has a presentation.
-  Choose _PowerPoint_ to present them or _PDF_ to read or print them.
-- **Teacher aids (.zip)** appears beside the presentation downloads when available. It contains teacher notes
+- **Presentations:** when a lesson has a presentation, its row on the lesson page has a
+  _Presentation_ button (a small picture of a screen on a phone). Choose it, then
+  _Download — PowerPoint_ to present or _Download — PDF_ to read or print. Choosing the button does
+  not open the lesson.
+- **Teacher aids (.zip)** appears in the same menu when available. It contains teacher notes
   with answer keys, handouts to photocopy and reference figures. Teacher notes are not for projecting.
 - **Email:** choose _Share → Email all — Word_ or _Email all — PDF_ on a lesson page to send the
   generated documents (as a .zip of that format) to any email address — your own, or a colleague's. Sends are limited per

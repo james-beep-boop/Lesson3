@@ -267,10 +267,11 @@ test.describe('Catalogue (/)', () => {
   test('lesson page lists both slide downloads when the lesson has an Official deck', async ({
     page,
   }) => {
+    const presentationMenu = page.getByRole('button', { name: 'Lesson 1 presentation' })
     await loginAs(page, fx, 'teacher')
     await page.goto(`${BASE}/lessons/${fx.plan.id}`)
-    await page.getByRole('button', { name: /^Share/ }).click()
-    await expect(page.getByText('Presentation · Lesson 1', { exact: true })).toHaveCount(0)
+    await expect(page.locator('details[data-lesson="1"]')).toBeVisible()
+    await expect(presentationMenu).toHaveCount(0)
 
     const deck = await fx.payload.create({
       collection: 'decks',
@@ -299,20 +300,17 @@ test.describe('Catalogue (/)', () => {
     })
 
     await page.reload()
-    await page.getByRole('button', { name: /^Share/ }).click()
-    await expect(page.getByText('Presentation · Lesson 1', { exact: true })).toBeVisible()
+    await presentationMenu.click()
     for (const [label, kind] of [
       ['PowerPoint', 'pptx'],
       ['PDF', 'pdf'],
     ]) {
-      const link = page.getByRole('link', { name: `Download Lesson 1 presentation as ${label}` })
+      const link = page.getByRole('link', { name: `Download — ${label}` })
       await expect(link).toHaveAttribute(
         'href',
         `/api/decks/${deck.id}/download?planVersion=${fx.version.id}&deckVersion=${version.id}&as=${kind}`,
       )
     }
-    await expect(
-      page.getByRole('link', { name: 'Download Lesson 1 teacher aids as a ZIP' }),
-    ).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Download teacher aids (.zip)' })).toHaveCount(0)
   })
 })

@@ -1,15 +1,11 @@
-// @vitest-environment jsdom
 /**
- * The plan-changed notice on the lesson page's Slides line, and the choice of which decks get it
- * (issue 535). The recorded title itself is written by the database hook and is covered by
- * tests/int/deckPlanLessonTitle.int.spec.ts.
+ * The choice of which decks get the lesson page's plan-changed notice (issue 535). The notice itself
+ * is in tests/unit/presentationMenu.spec.tsx. The recorded title is written by the database hook and
+ * is covered by tests/int/deckPlanLessonTitle.int.spec.ts.
  */
-import React from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import type { Payload } from 'payload'
 import { describe, expect, it } from 'vitest'
 
-import DocStrip from '../../src/components/DocStrip'
 import { changedPlanLessonTitles } from '../../src/decks/planLessonTitle'
 
 const decks = [
@@ -67,36 +63,5 @@ describe('changedPlanLessonTitles', () => {
       lessons.slice(0, 2),
     )
     expect([...changed]).toEqual([[103, 'Organs']])
-  })
-})
-
-describe('DocStrip slides line', () => {
-  it('shows the notice only beside a deck made for a title the plan has since changed', () => {
-    const html = renderToStaticMarkup(
-      <DocStrip
-        versionId={7}
-        tags={[]}
-        slideDecks={[
-          { id: 101, lessonNumber: 1, officialVersion: 201, madeForTitle: null },
-          {
-            id: 102,
-            lessonNumber: 2,
-            officialVersion: 202,
-            madeForTitle: 'Tissue',
-            hasAids: true,
-          },
-        ]}
-      />,
-    )
-    expect(html).toContain(
-      'This presentation was made for “Tissue”. The lesson plan has changed since.',
-    )
-    expect(html.split('This presentation was made for').length - 1).toBe(1)
-    expect(html).toContain('Presentation · Lesson 1')
-    expect(html).toContain('Teacher aids (.zip)')
-    expect(html.split('Teacher aids (.zip)').length - 1).toBe(1)
-    expect(html).toContain('planVersion=7&amp;deckVersion=202&amp;as=aids')
-    expect(html).not.toContain('decks/101/download?planVersion=7&amp;deckVersion=201&amp;as=aids')
-    expect(html).toContain('planVersion=7&amp;deckVersion=201&amp;as=pptx')
   })
 })
