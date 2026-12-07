@@ -20,8 +20,11 @@
  * dev. EVICTION: oldest-first by mtime once total size exceeds `ARTIFACT_CACHE_MAX_BYTES`.
  */
 import { createHash, randomUUID } from 'node:crypto'
-import { promises as fs } from 'node:fs'
+import { createWriteStream, promises as fs } from 'node:fs'
+import type { FileHandle } from 'node:fs/promises'
 import path from 'node:path'
+import type { Readable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 
 import { positiveIntEnv } from '../lib/env'
 
@@ -99,10 +102,57 @@ export async function getArtifact(key: string): Promise<Buffer | null> {
 }
 
 /**
+ * Open a cached artifact as a stream, for entries too large to read into memory (the lesson plan's
+ * all-presentations ZIP). The open handle keeps the bytes readable even if eviction removes the
+ * file meanwhile. Null on a miss. A read also refreshes mtime, like `getArtifact`.
+ */
+export async function openArtifact(
+  key: string,
+): Promise<{ stream: Readable; size: number } | null> {
+  const file = fileForKey(key)
+  let handle: FileHandle
+  try {
+    handle = await fs.open(file, 'r')
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return null
+    throw err
+  }
+  try {
+    const { size } = await handle.stat()
+    const now = new Date()
+    void fs.utimes(file, now, now).catch(() => {})
+    return { stream: handle.createReadStream(), size }
+  } catch (err) {
+    await handle.close()
+    throw err
+  }
+}
+
+/**
  * Store bytes under a key. Atomic (temp file + rename) so a concurrent reader never sees a
  * half-written artifact. Evicts oldest entries afterwards if over the size cap.
  */
 export async function putArtifact(key: string, bytes: Buffer): Promise<void> {
+  await storeAtomically(key, (tmp) => fs.writeFile(tmp, bytes))
+}
+
+/** `putArtifact` for a stream: the bytes go to disk as they arrive, never all in memory. */
+export async function putArtifactStream(key: string, source: Readable): Promise<void> {
+  await storeAtomically(key, (tmp) => pipeline(source, createWriteStream(tmp)))
+}
+
+/**
+ * Thrown instead of storing an entry larger than the whole cache. Eviction would remove it again at
+ * once (after first evicting everything else), so a caller would report it stored when it is gone.
+ */
+export class ArtifactTooLargeError extends Error {
+  constructor(readonly size: number) {
+    super(`A ${size}-byte artifact is larger than the ${MAX_BYTES}-byte artifact cache.`)
+    this.name = 'ArtifactTooLargeError'
+  }
+}
+
+async function storeAtomically(key: string, write: (tmp: string) => Promise<void>): Promise<void> {
   await fs.mkdir(CACHE_DIR, { recursive: true })
   staleTempCleanup ??= removeStaleTempFiles()
   await staleTempCleanup
@@ -111,7 +161,9 @@ export async function putArtifact(key: string, bytes: Buffer): Promise<void> {
   // cold exports) must not share a temp path and clobber each other's write before rename.
   const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`
   try {
-    await fs.writeFile(tmp, bytes)
+    await write(tmp)
+    const { size } = await fs.stat(tmp)
+    if (size > MAX_BYTES) throw new ArtifactTooLargeError(size)
     await fs.rename(tmp, file)
   } finally {
     // rename removes the temp on success; unlink closes interrupted-write leaks on failure.

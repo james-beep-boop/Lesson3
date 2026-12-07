@@ -1,3 +1,129 @@
+import type { PayloadRequest } from 'payload'
+import sharp from 'sharp'
+
+import { buildDeck } from '.'
+import { findDeckArt, readDeckArt } from './art'
+import { deckArtIds } from './spec'
+import { readDeckSpec } from './storage'
+import { bundleToAresData } from '../generator/adapter'
+import {
+  artifactKey,
+  bestEffortArtifact,
+  getArtifact,
+  putArtifact,
+} from '../generator/artifactCache'
+import { pptxToPdf } from '../generator/docxToPdf'
+import { isObject } from '../ingest/resourceLinks'
+import type { DeckVersion, LessonBundleVersion } from '../payload-types'
+
 /** Increment when the builder or its inputs of record would render a fixed deck differently. */
 // 5: the deck and aids files carry the version's creation date, not the build time.
 export const DECK_RENDER_VERSION = 5 // ARES presentations @ cd13c577 (provisional, unpushed; schema still 163af651)
+
+export type DeckPicture = { artId: string; file: Awaited<ReturnType<typeof findDeckArt>> }
+
+/** The stored picture for each art id the spec names, for the deck's lesson. */
+export function findDeckPictures(
+  req: PayloadRequest,
+  planId: number,
+  lessonNumber: number,
+  spec: Record<string, unknown>,
+): Promise<DeckPicture[]> {
+  return Promise.all(
+    [...deckArtIds(spec)].filter(Boolean).map(async (artId) => ({
+      artId,
+      file: await findDeckArt(req, planId, lessonNumber, artId),
+    })),
+  )
+}
+
+/**
+ * The one render path for a deck version's slides, shared by the single download, the
+ * all-presentations ZIP and the background prewarm job. It reads and writes the artifact cache;
+ * the caller has already checked that the caller may read the deck and plan versions.
+ */
+export function deckRenderer(
+  req: PayloadRequest,
+  {
+    versionId,
+    createdAt,
+    planVersion,
+    lessonNumber,
+    spec,
+    pictures,
+  }: {
+    versionId: number
+    createdAt: string
+    planVersion: LessonBundleVersion
+    lessonNumber: number
+    spec: Record<string, unknown>
+    pictures: DeckPicture[]
+  },
+) {
+  const { payload } = req
+  // The plan supplies lesson resources and unit context. Pictures can be updated separately
+  // from the deck. Both are render inputs and must invalidate cached output when they change.
+  const scope = `deck-render:${DECK_RENDER_VERSION}:deck-version:${versionId}:plan-version:${planVersion.id}`
+  const slidesScope = `${scope}:art:${pictures.map(({ file }) => file?.id ?? 0).join(',')}`
+  const pptxKey = artifactKey({ scope: slidesScope, kind: 'pptx', doc: 'slides' })
+  const pdfKey = artifactKey({ scope: slidesScope, kind: 'pdf', doc: 'slides' })
+  // A rebuild of the same version gives the same bytes: the files carry the version's own date.
+  const timestamp = new Date(createdAt)
+  const readCache = (key: string) =>
+    bestEffortArtifact(payload.logger, 'read', () => getArtifact(key), null)
+  const writeCache = (key: string, bytes: Buffer) =>
+    bestEffortArtifact(payload.logger, 'write', () => putArtifact(key, bytes), undefined)
+  const renderPptx = async () => {
+    const art = new Map<string, Buffer>()
+    for (const { artId, file } of pictures) {
+      if (!file) continue
+      const picture = file.filename ? await readDeckArt(req, file.filename) : null
+      if (!picture) throw new Error(`Presentation picture ${file.id} is missing from storage`)
+      art.set(
+        artId,
+        file.mimeType === 'image/png' ? picture : await sharp(picture).png().toBuffer(),
+      )
+    }
+    const pptx = await buildDeck(spec, bundleToAresData(planVersion), lessonNumber, timestamp, art)
+    await writeCache(pptxKey, pptx)
+    return pptx
+  }
+  const renderPdf = async () => {
+    const pptx = (await readCache(pptxKey)) ?? (await renderPptx())
+    const pdf = await pptxToPdf(pptx)
+    await writeCache(pdfKey, pdf)
+    return pdf
+  }
+  /** The cached file, or a fresh render that is then cached. */
+  const file = async (kind: 'pptx' | 'pdf') =>
+    (await readCache(kind === 'pdf' ? pdfKey : pptxKey)) ??
+    (kind === 'pdf' ? renderPdf() : renderPptx())
+  return { slidesScope, pptxKey, pdfKey, timestamp, readCache, writeCache, file }
+}
+
+/** A renderer for a stored deck version, with its pictures looked up. Same checks as above. */
+export async function deckVersionRenderer(
+  req: PayloadRequest,
+  {
+    planId,
+    lessonNumber,
+    version,
+    planVersion,
+  }: {
+    planId: number
+    lessonNumber: number
+    version: Pick<DeckVersion, 'id' | 'createdAt' | 'spec'>
+    planVersion: LessonBundleVersion
+  },
+) {
+  const spec = readDeckSpec(version.spec)
+  if (!isObject(spec)) throw new Error(`Presentation version ${version.id} could not be read`)
+  return deckRenderer(req, {
+    versionId: version.id,
+    createdAt: version.createdAt,
+    planVersion,
+    lessonNumber,
+    spec,
+    pictures: await findDeckPictures(req, planId, lessonNumber, spec),
+  })
+}

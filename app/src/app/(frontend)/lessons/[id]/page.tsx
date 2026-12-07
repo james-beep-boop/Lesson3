@@ -333,6 +333,7 @@ export default async function LessonView({
             deliverables={deliverables}
             canDiscuss={forumEnabled}
             smtpEnabled={!!process.env.SMTP_HOST?.trim()}
+            hasPresentations={shownDecks.length > 0}
             mode={mode}
           />
         </div>

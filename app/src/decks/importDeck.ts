@@ -4,6 +4,7 @@ import type { Deck } from '../payload-types'
 import { deckImportFingerprint, type DeckImportSpec } from './importFiles'
 import { storeDeckAids, storeDeckSpec } from './storage'
 import { DECK_IMPORT_CONTENT } from './versionIdentity'
+import { PREWARM_AFTER_COMMIT } from '../jobs/prewarmDeckArtifacts'
 
 export type DeckTarget = {
   lessonPlan: number
@@ -33,7 +34,10 @@ export async function findImportDeck(
   return docs[0]
 }
 
-/** Trusted writer. The caller holds the destination locks and has approved any replacement. */
+/**
+ * Trusted writer. The caller holds the destination locks and has approved any replacement.
+ * Returns the new deck and its Official version, which the caller prewarms after its commit.
+ */
 export async function writeImportDeck(
   req: PayloadRequest,
   target: DeckTarget,
@@ -72,12 +76,18 @@ export async function writeImportDeck(
       // Payload merges context into the shared request. Later creates must not inherit it.
       delete req.context[DECK_IMPORT_CONTENT]
     })
-  await req.payload.update({
-    collection: 'decks',
-    id: deck.id,
-    data: { officialVersion: version.id },
-    overrideAccess: true,
-    req,
-  })
-  return deck.id
+  // The caller prewarms the new version after its commit, not the Decks hook before it.
+  await req.payload
+    .update({
+      collection: 'decks',
+      id: deck.id,
+      data: { officialVersion: version.id },
+      context: { [PREWARM_AFTER_COMMIT]: true },
+      overrideAccess: true,
+      req,
+    })
+    .finally(() => {
+      delete req.context[PREWARM_AFTER_COMMIT]
+    })
+  return { deckId: deck.id, versionId: version.id }
 }

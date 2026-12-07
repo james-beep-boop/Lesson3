@@ -34,7 +34,8 @@ import { lockRows } from '../lib/txDb'
 import { relId } from '../lib/relId'
 import { stripIds } from '../lib/stripIds'
 import { findReadableVersion, nullOnNotVisible } from '../lib/readBundle'
-import { planSeries, type VersionSeries } from '../lib/versionSeries'
+import { deckSeries, planSeries, type VersionSeries } from '../lib/versionSeries'
+import { PREWARM_AFTER_COMMIT, prewarmDeckArtifacts } from '../jobs/prewarmDeckArtifacts'
 import { generatableFieldErrors } from '../ingest/validateGeneratable'
 // `comparableContent` is the no-op guard's canonical form: applied identically to the merged
 // submission and the source, so ONE definition decides what counts as "the same content".
@@ -524,14 +525,20 @@ export const promoteVersionEndpoint = (series: VersionSeries): Endpoint => ({
       }
 
       // Field access (`canSetOfficialVersion`) + `validateOfficialVersionPointer` gate/validate this.
-      await req.payload.update({
-        collection: series.parent,
-        id: planId,
-        data: { officialVersion: version.id } as never,
-        req,
-        overrideAccess: false,
-        user: req.user,
-      })
+      // A presentation's new Official is prewarmed below, after the commit, not by the Decks hook.
+      await req.payload
+        .update({
+          collection: series.parent,
+          id: planId,
+          data: { officialVersion: version.id } as never,
+          context: { [PREWARM_AFTER_COMMIT]: true },
+          req,
+          overrideAccess: false,
+          user: req.user,
+        })
+        .finally(() => {
+          delete req.context[PREWARM_AFTER_COMMIT]
+        })
 
       // The previous Official is now non-Official → deletable (and only now). Skip if it is the one we
       // just promoted or there was none.
@@ -556,6 +563,10 @@ export const promoteVersionEndpoint = (series: VersionSeries): Endpoint => ({
         throw new APIError('Not allowed', 403)
       }
       if (shouldCommit) await commitTransaction(req)
+      // Queued here, once committed, for a presentation (issue 653; the Decks hook is told to skip).
+      if (shouldCommit && series === deckSeries) {
+        await prewarmDeckArtifacts(req.payload, { versions: [Number(version.id)] })
+      }
       return json({ ok: true, officialVersion: version.id, previousOfficialId, previousDeleted })
     } catch (e) {
       await killTransaction(req)

@@ -1,22 +1,13 @@
 import { createHash } from 'node:crypto'
 import { APIError, type Endpoint } from 'payload'
-import sharp from 'sharp'
 
-import { buildDeck } from '../decks'
-import { findDeckArt, readDeckArt } from '../decks/art'
 import { buildAidsZip } from '../decks/buildAids'
 import { buildReferenceFiguresPdf, selectReferenceFigureSlides } from '../decks/referenceFigures'
-import { DECK_RENDER_VERSION } from '../decks/renderVersion'
-import { deckArtIds } from '../decks/spec'
+import { deckRenderer, findDeckPictures } from '../decks/renderVersion'
 import { readDeckAids, readDeckSpec } from '../decks/storage'
 import { bundleToAresData } from '../generator/adapter'
-import {
-  artifactKey,
-  bestEffortArtifact,
-  getArtifact,
-  putArtifact,
-} from '../generator/artifactCache'
-import { PdfConversionError, PPTX_MIME, pptxToPdf } from '../generator/docxToPdf'
+import { artifactKey } from '../generator/artifactCache'
+import { PdfConversionError, PPTX_MIME } from '../generator/docxToPdf'
 import { mimeFor, safePrefix } from '../generator/exportArtifacts'
 import { isObject } from '../ingest/resourceLinks'
 import { canonicalJson } from '../lib/canonicalJson'
@@ -111,18 +102,18 @@ export const downloadDeckEndpoint: Endpoint = {
     const pictures =
       aids && !referenceFigures?.positions.length
         ? []
-        : await Promise.all(
-            [...deckArtIds(spec)].filter(Boolean).map(async (artId) => ({
-              artId,
-              file: await findDeckArt(req, planId, deck.lessonNumber, artId),
-            })),
-          )
-    // The plan supplies lesson resources and unit context. Pictures can be updated separately
-    // from the deck. Both are render inputs and must invalidate cached output when they change.
-    const scope = `deck-render:${DECK_RENDER_VERSION}:deck-version:${version.id}:plan-version:${planVersionId}`
-    const slidesScope = `${scope}:art:${pictures.map(({ file }) => file?.id ?? 0).join(',')}`
-    const pptxKey = artifactKey({ scope: slidesScope, kind: 'pptx', doc: 'slides' })
-    const pdfKey = artifactKey({ scope: slidesScope, kind: 'pdf', doc: 'slides' })
+        : await findDeckPictures(req, planId, deck.lessonNumber, spec)
+    const { slidesScope, pptxKey, pdfKey, timestamp, readCache, writeCache, file } = deckRenderer(
+      req,
+      {
+        versionId: version.id,
+        createdAt: version.createdAt,
+        planVersion,
+        lessonNumber: deck.lessonNumber,
+        spec,
+        pictures,
+      },
+    )
     const key = aids
       ? artifactKey({
           scope: `${slidesScope}:aids:${createHash('sha256').update(canonicalJson(aids)).digest('hex')}`,
@@ -132,39 +123,6 @@ export const downloadDeckEndpoint: Endpoint = {
       : kind === 'pdf'
         ? pdfKey
         : pptxKey
-    // A rebuild of the same version gives the same bytes: the files carry the version's own date.
-    const timestamp = new Date(version.createdAt)
-    const readCache = (key: string) =>
-      bestEffortArtifact(payload.logger, 'read', () => getArtifact(key), null)
-    const writeCache = (key: string, bytes: Buffer) =>
-      bestEffortArtifact(payload.logger, 'write', () => putArtifact(key, bytes), undefined)
-    const renderPptx = async () => {
-      const art = new Map<string, Buffer>()
-      for (const { artId, file } of pictures) {
-        if (!file) continue
-        const picture = file.filename ? await readDeckArt(req, file.filename) : null
-        if (!picture) throw new Error(`Presentation picture ${file.id} is missing from storage`)
-        art.set(
-          artId,
-          file.mimeType === 'image/png' ? picture : await sharp(picture).png().toBuffer(),
-        )
-      }
-      const pptx = await buildDeck(
-        spec,
-        bundleToAresData(planVersion),
-        deck.lessonNumber,
-        timestamp,
-        art,
-      )
-      await writeCache(pptxKey, pptx)
-      return pptx
-    }
-    const renderPdf = async () => {
-      const pptx = (await readCache(pptxKey)) ?? (await renderPptx())
-      const pdf = await pptxToPdf(pptx)
-      await writeCache(pdfKey, pdf)
-      return pdf
-    }
 
     const cached = await readCache(key)
     let bytes = cached
@@ -178,7 +136,7 @@ export const downloadDeckEndpoint: Endpoint = {
             let referenceFiguresFailed = false
             if (referenceFigures?.positions.length) {
               try {
-                const pdf = (await readCache(pdfKey)) ?? (await renderPdf())
+                const pdf = await file('pdf')
                 referenceFiguresPdf = await buildReferenceFiguresPdf(pdf, referenceFigures)
               } catch (err) {
                 referenceFiguresFailed = true
@@ -199,7 +157,7 @@ export const downloadDeckEndpoint: Endpoint = {
             if (!referenceFiguresFailed) await writeCache(key, zip)
             return zip
           }
-          return kind === 'pptx' ? renderPptx() : renderPdf()
+          return file(kind === 'pptx' ? 'pptx' : 'pdf')
         })
       } catch (err) {
         payload.logger.error(

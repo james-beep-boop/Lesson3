@@ -361,3 +361,34 @@ export async function downloadExport(exportUrl: string, opts: DownloadOpts = {})
   saveBlob(await dl.blob(), filenameFrom(dl, 'export.zip'))
   onState('idle')
 }
+
+/**
+ * Download a file the server prepares within one request (the lesson plan's all-presentations ZIP):
+ * a same-origin **POST** prepares it (the step that renders and counts against the export limit,
+ * so it is CSRF-guarded like the export prepare), then a **GET** fetches the prepared file.
+ * `onState` stays at 'preparing' until the file arrives, then the file is saved like the export
+ * .zips.
+ */
+export async function downloadFile(url: string, opts: DownloadOpts = {}): Promise<void> {
+  const { onState = () => {} } = opts
+  onState('preparing')
+  const failed = async (res: Response) => {
+    const msg = await messageFrom(res, `The download failed (${res.status}).`)
+    onState('error', msg)
+    return new Error(msg)
+  }
+  const prepared = await fetchExport(url, { method: 'POST', credentials: 'same-origin' }, onState)
+  if (prepared.status !== 200) throw await failed(prepared)
+  const res = await fetchExport(url, { credentials: 'same-origin' }, onState)
+  if (res.status !== 200) throw await failed(res)
+  let blob: Blob
+  try {
+    blob = await res.blob()
+  } catch (err) {
+    // The connection dropped part-way through the file: leave the busy state with a message.
+    onState('error', 'The download was interrupted. Try again.')
+    throw err
+  }
+  saveBlob(blob, filenameFrom(res, 'presentations.zip'))
+  onState('idle')
+}

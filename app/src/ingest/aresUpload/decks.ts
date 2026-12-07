@@ -263,12 +263,13 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt) {
     ctx.write.push(async (tx, selected) => {
       if (!selected.has(file.id)) return
       const target = resolvedPlan(tx, plan)
-      await writeImportDeck(
+      const { versionId } = await writeImportDeck(
         tx.req,
         { ...key, lessonPlan: target.plan, subjectGrade: target.subjectGrade },
         spec,
         existing,
       )
+      tx.deckVersions.push(versionId)
     })
 }
 
@@ -361,7 +362,7 @@ async function checkPictures(ctx: UploadContext, pictures: UploadInput[], specs:
       if (!selected.has(file.id)) return
       for (const { plan, key, same, replaceIds } of changes) {
         const { plan: lessonPlan } = resolvedPlan(tx, plan)
-        if (!same)
+        if (!same) {
           await writeImportAttachment(
             tx.req,
             {
@@ -373,6 +374,8 @@ async function checkPictures(ctx: UploadContext, pictures: UploadInput[], specs:
             picture,
             tx.written,
           )
+          tx.deckPictureChanges.push({ ...key, lessonPlan })
+        }
         if (replaceIds.length) tx.pictures.push({ ...key, lessonPlan, replaceIds })
       }
     })

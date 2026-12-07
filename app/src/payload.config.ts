@@ -31,6 +31,7 @@ import { emailVersionArtifactTask } from './jobs/emailVersionArtifact'
 import { expireEditRecoveryTask } from './jobs/expireEditRecovery'
 import { messagePingTask } from './jobs/messagePing'
 import { passwordResetEmailTask } from './jobs/passwordResetEmail'
+import { prewarmDeckArtifactsTask } from './jobs/prewarmDeckArtifacts'
 import { isSiteAdmin } from './access'
 import { applyGeneratedSurfacePolicy } from './access/generatedSurfaces'
 import { isPublicLibraryEnabled, publicLibraryBootRefusal } from './lib/publicLibrary'
@@ -45,6 +46,7 @@ import {
 import { serverTimeEndpoint } from './endpoints/serverTime'
 import { gettingStartedEndpoint } from './endpoints/gettingStarted'
 import { uploadAresFilesEndpoint } from './endpoints/uploadAresFiles'
+import { downloadPlanDecksEndpoint, preparePlanDecksEndpoint } from './endpoints/downloadPlanDecks'
 import { SITE_ICONS } from './app/siteIcons'
 
 const filename = fileURLToPath(import.meta.url)
@@ -98,13 +100,17 @@ export default buildConfig({
   // Read-only proof-of-concept library: authenticated users may list/serve PDFs from the one
   // PDF_LIBRARY_DIR mount. The endpoint itself owns the filesystem boundary; no collection or
   // database row is created, and the app has no upload/delete surface.
-  // Plus the Manage page's wrong-clock check (Site-Admin-only; `endpoints/serverTime.ts`).
+  // Plus the Manage page's wrong-clock check (Site-Admin-only; `endpoints/serverTime.ts`), and the
+  // lesson plan page's all-presentations ZIP (`endpoints/downloadPlanDecks.ts`: POST prepares, GET
+  // downloads).
   endpoints: [
     resourceLibraryListEndpoint,
     resourceLibraryFileEndpoint,
     serverTimeEndpoint,
     gettingStartedEndpoint,
     uploadAresFilesEndpoint,
+    preparePlanDecksEndpoint,
+    downloadPlanDecksEndpoint,
   ],
   // Absolute base URL. Setting it makes Payload add it to the CSRF allowlist, which then
   // requires cookie-auth requests to carry a matching Origin OR a `Sec-Fetch-Site` header
@@ -206,6 +212,7 @@ export default buildConfig({
       expireEditRecoveryTask,
       messagePingTask,
       passwordResetEmailTask,
+      prewarmDeckArtifactsTask,
     ],
     // LOCK DOWN the job surface (Payload's defaults are permissive). Without this, the
     // `run` endpoint defaults to `() => true` (callable UNAUTHENTICATED), and `queue`/`cancel`

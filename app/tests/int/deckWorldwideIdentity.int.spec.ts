@@ -63,7 +63,7 @@ async function imported(lessonNumber: number, aids?: Record<string, unknown>) {
         lessonNumber,
       },
       { title: spec.lesson_title_short, raw: spec, artIds: deckArtIds(spec), lessonNumber, aids },
-    ),
+    ).then(({ deckId }) => deckId),
   )
   const root = await readVersion(relId(deck.officialVersion)!)
   // Use the same request to ensure import context does not leak into a later create.

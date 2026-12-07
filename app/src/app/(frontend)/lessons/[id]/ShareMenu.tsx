@@ -5,7 +5,8 @@
  * documents (declutter L2, 2026-07-15; per-document downloads folded in 2026-07-17 when the page's
  * Documents line was removed; the primary Lesson plan moved OUT to the action bar 2026-08-30, so
  * this is no longer the page's only home for downloads and the docblock no longer claims to be):
- * Download all as Word/PDF .zips (SPEC §9 two-phase export → `downloadExport`), a per-document
+ * Download all as Word/PDF .zips (SPEC §9 two-phase export → `downloadExport`), every presentation
+ * as one PDF or PowerPoint .zip when the version has any (issue 653), a per-document
  * PDF/Word list for the SUPPORTING documents (a DocStrip — same known-good buttons as the
  * catalogue rows; the Lesson plan's own pair lives on the action bar outside this menu), Email…
  * (SPEC §10 — the compose form is the composed `EmailModal`), and Message a colleague (§10
@@ -33,6 +34,7 @@ import { secondaryDeliverables } from '@/generator/deliverables'
 import type { DeliverableTag } from '@/generator/exportArtifacts'
 import EmailModal, { type EmailFormat } from './EmailModal'
 import { showsAction, type InterfaceMode } from '@/lib/advancedTools'
+import { downloadFile } from '@/components/exportClient'
 
 export default function ShareMenu({
   planId,
@@ -41,6 +43,7 @@ export default function ShareMenu({
   deliverables = [],
   canDiscuss = false,
   smtpEnabled = false,
+  hasPresentations = false,
   mode = 'standard',
 }: {
   planId: number
@@ -53,6 +56,8 @@ export default function ShareMenu({
   canDiscuss?: boolean
   /** Hide email-a-doc when SMTP is not configured — mirrors the server-side gate in emailVersion.ts. */
   smtpEnabled?: boolean
+  /** The version has Official presentations: offer them all as one .zip (issue 653). */
+  hasPresentations?: boolean
   /** Standard / Advanced tools (2026-10-20): Download as JSON and Email all are advanced. */
   mode?: InterfaceMode
 }) {
@@ -79,11 +84,24 @@ export default function ShareMenu({
   const [jsonBusy, setJsonBusy] = useState(false)
 
   const onDownloadAll = (as: 'docx' | 'pdf') => {
+    startDownload((opts) =>
+      downloadExport(`/api/lesson-bundle-versions/${versionId}/export?as=${as}`, opts),
+    )
+  }
+  // Every Official presentation shown on the page, as one .zip (issue 653).
+  const onDownloadPresentations = (as: 'pdf' | 'pptx') =>
+    startDownload((opts) =>
+      downloadFile(`/api/lesson-plan-presentations/${versionId}?as=${as}`, opts),
+    )
+  // The download-all rows share one busy state: one export at a time, shown as "Preparing…".
+  const startDownload = (
+    download: (opts: { onState: (s: ExportState, message?: string) => void }) => Promise<void>,
+  ) => {
     if (exporting) return
     setOpen(false)
     setNote(null)
     setError(null)
-    downloadExport(`/api/lesson-bundle-versions/${versionId}/export?as=${as}`, {
+    download({
       onState: (s, message) => {
         setExportState(s)
         setExportMessage(s === 'preparing' ? message : undefined)
@@ -156,6 +174,24 @@ export default function ShareMenu({
             <button type="button" disabled={jsonBusy} onClick={onDownloadJson}>
               {jsonBusy ? 'Downloading…' : 'Download as JSON'}
             </button>
+          )}
+          {hasPresentations && (
+            <>
+              <button
+                type="button"
+                disabled={exporting}
+                onClick={() => onDownloadPresentations('pdf')}
+              >
+                Download all presentations — PDF (.zip)
+              </button>
+              <button
+                type="button"
+                disabled={exporting}
+                onClick={() => onDownloadPresentations('pptx')}
+              >
+                Download all presentations — PowerPoint (.zip)
+              </button>
+            </>
           )}
           {/* Per-document downloads (2026-07-17, replacing the page's Documents line; narrowed to
               the SUPPORTING documents 2026-08-30 — see `supporting` above): one row per document,
