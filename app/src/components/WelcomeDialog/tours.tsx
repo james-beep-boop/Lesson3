@@ -151,8 +151,8 @@ function TopMenu({
 
 /**
  * The lesson page's action row (`.export-bar`): an optional first button (Edit, or Request editing
- * access) at the left, then PDF (filled), Word and Share ▾ at the right, as `DocButtons` (toolbar) and
- * `ShareMenu` draw them. On a phone Word hides by the page's own rule.
+ * access), then PDF (filled), Word and Share ▾, as `DocButtons` (toolbar) and `ShareMenu` draw them,
+ * all right-aligned together (the tour's CSS). On a phone Word hides by the page's own rule.
  */
 function Toolbar({ lead, hi, caption }: { lead?: string; hi: 'lead' | 'PDF'; caption: string }) {
   return (

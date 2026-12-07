@@ -26,7 +26,7 @@
  * `tests/unit/gettingStartedPanel.spec.tsx` instead.
  */
 import { randomUUID } from 'node:crypto'
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import {
@@ -75,7 +75,31 @@ test('W1 a new account sees it once, and closing it keeps it away', async ({ pag
   await expect(welcome(page)).toHaveCount(0)
 })
 
+/**
+ * The drawn action row in `dialog` holds `labels` left to right, right-aligned as one group: Share at
+ * the row's right edge, and each button close to the next (the page's 0.6rem gap, scaled), so a first
+ * button such as Edit is not left alone at the far left (review R1).
+ */
+async function expectActionRowAtRight(dialog: Locator, labels: string[]) {
+  const buttons = dialog.locator('.export-bar .btn')
+  await expect(buttons).toHaveText(labels)
+  const rects = await buttons.evaluateAll((els) =>
+    els.map((el) => {
+      const r = el.getBoundingClientRect()
+      return { left: r.left, right: r.right }
+    }),
+  )
+  for (let i = 1; i < rects.length; i += 1) {
+    const gap = rects[i].left - rects[i - 1].right
+    expect(gap, `${labels[i - 1]} to ${labels[i]}`).toBeGreaterThan(0)
+    expect(gap, `${labels[i - 1]} to ${labels[i]}`).toBeLessThan(16)
+  }
+  const bar = await dialog.locator('.export-bar').boundingBox()
+  expect(bar!.x + bar!.width - rects[rects.length - 1].right).toBeLessThan(2)
+}
+
 test('W2 it is not shown again even when it was never closed', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
   await loginAs(page, fx, 'editor', { showWelcome: true })
   await expect(welcome(page)).toBeVisible()
   // Never in the same page load as the teacher tour.
@@ -88,6 +112,8 @@ test('W2 it is not shown again even when it was never closed', async ({ page }) 
   const editing = page.getByRole('dialog', { name: /^You can now edit .* · Step 1 of 4$/ })
   await expect(editing).toBeVisible()
   await expect(editing.getByRole('heading', { name: 'Start editing' })).toBeVisible()
+  // On a computer: Edit, PDF, Word, Share, right-aligned together.
+  await expectActionRowAtRight(editing, ['Edit', 'PDF', 'Word', 'Share ▾'])
 
   await page.reload()
   await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible()
@@ -199,8 +225,14 @@ test('W6 on a computer the drawn menu, lesson bar and downloads sit as on the pa
   const bar = await box(page, '.export-bar')
   const share = await box(page, '.export-bar .share-wrap .btn')
   expect(bar.right - share.right).toBeLessThan(2)
+  await expectActionRowAtRight(dialog, ['PDF', 'Word', 'Share ▾'])
   // The note about Word is for phones only.
   await expect(dialog.locator('.tour-word-note')).toBeHidden()
+
+  // The last step: Request editing access beside the downloads, not at the far left.
+  await walkToEnd(page)
+  await expect(dialog.getByRole('heading', { name: 'Want to adapt a lesson?' })).toBeVisible()
+  await expectActionRowAtRight(dialog, ['Request editing access', 'PDF', 'Word', 'Share ▾'])
 })
 
 test('W5 Take the tour again on the Guide replays it and changes nothing stored', async ({

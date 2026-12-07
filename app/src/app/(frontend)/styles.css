@@ -2855,17 +2855,11 @@ summary.strand-head::before,
   font-size: var(--app-body-size);
 }
 /* Captions keep the diagram's caption size inside a scaled miniature, and take no width there, so the
-   highlighted control keeps the real spacing to its neighbours; the text spreads evenly around it.
-   The action row's first button (Edit) keeps a full-width caption, which would otherwise run off the
-   diagram's left edge. */
+   highlighted control keeps the real spacing to its neighbours; the text spreads evenly around it. */
 .tour-mini .welcome-nav-arrow {
   width: 0;
   white-space: nowrap;
   font-size: calc(0.72rem / var(--tour-scale));
-}
-.tour-mini.export-bar > .tour-col:first-child > .welcome-nav-arrow {
-  width: auto;
-  white-space: normal;
 }
 /* Line the controls up by their text, so a caption hangs below its control without lifting it. */
 .tour-diagram :is(.app-nav, .doc-nav, .export-bar, .doc-buttons) {
@@ -2914,8 +2908,15 @@ summary.strand-head::before,
     display: none;
   }
 }
+/* The action row sits at the right as one group: a first button (Edit, Request editing access) stays
+   beside PDF · Word · Share instead of at the far left, where the page's `margin-left: auto` on the
+   output group would leave it (issue 644, review R1). */
 .tour-diagram .export-bar {
+  justify-content: flex-end;
   margin: 0;
+}
+.tour-diagram .export-bar .doc-buttons--toolbar {
+  margin-left: 0;
 }
 /* The open account menu, in the page's own look, hanging under the initials at the right. Its caption
    sits on its left; centred, it is level with Messages, the middle of the menu's three rows. */

@@ -17,7 +17,7 @@ Concise record of delivered product changes, newest first. Detailed implementati
   download row shows PDF, Word and Share at the right. The favorites screen draws a real catalogue
   row with its star. The Messages screen draws the open account menu under your initials. The first
   screen starts with a **Guided Tour:** heading. The editing tour's first screen draws Edit, PDF,
-  Word and Share the same way.
+  Word and Share the same way, all together at the right; so does the "Request editing access" row.
 
 - **Administrators meet the tour first.** A Site administrator or subject-grade administrator who has
   not yet seen the tour on this browser gets the teacher tour before the administrator's welcome

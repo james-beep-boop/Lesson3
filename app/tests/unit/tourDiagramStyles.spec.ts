@@ -7,6 +7,7 @@
  *  2. The "Word on a computer" note shows at exactly the width where the page's own rule hides Word.
  *  3. The drawing takes no pointer events, so the real hover rules (a filled `.btn`, an underlined menu
  *     item) never fire on it.
+ *  4. The drawn action row is right-aligned as one group, so Edit sits beside PDF · Word · Share.
  */
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -83,6 +84,24 @@ describe('tour diagram styles', () => {
       [null, 'display: none'],
       [hidesWord!.media, 'display: block'],
     ])
+  })
+
+  it('right-aligns the whole action row, a first button (Edit) included', () => {
+    // The page pushes PDF · Word · Share right with `margin-left: auto` on the output group, which
+    // would leave Edit alone at the far left of the drawing (review R1).
+    const pageGroup = rules.find((r) => r.selectors.includes('.doc-buttons--toolbar'))
+    expect(pageGroup?.body).toMatch(/margin-left: auto/)
+    const bar = rules.filter((r) => r.selectors.includes('.tour-diagram .export-bar'))
+    expect(bar.map((r) => r.body).join(';')).toMatch(/justify-content: flex-end/)
+    const group = rules.find((r) =>
+      r.selectors.includes('.tour-diagram .export-bar .doc-buttons--toolbar'),
+    )
+    expect(group?.media).toBeNull()
+    expect(group?.body).toBe('margin-left: 0')
+    // No tour caption rule widens the first button's column away from PDF.
+    expect(rules.flatMap((r) => r.selectors).some((s) => /export-bar.*:first-child/.test(s))).toBe(
+      false,
+    )
   })
 
   it('takes no pointer events on the drawing, so the real hover rules never fire', () => {
