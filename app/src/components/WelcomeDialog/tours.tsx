@@ -103,6 +103,8 @@ export interface TourHeader {
  * The top menu as the real header draws it (`AppNav`, `UserMenu`): a grey band with the items at the
  * right, Lessons · [Discuss] · [Manage] · Guide, then the initials. Every item is faded except the
  * highlighted one. `lead` is a caption at the band's left that points along it (the Messages step).
+ * The band copies the header's look (`.tour-band`) but not its `.app-header` class: that class names
+ * the page's one header, and tests find the header by it while the tour is open.
  */
 function TopMenu({
   name,
@@ -131,7 +133,7 @@ function TopMenu({
     </Real>
   )
   return (
-    <div className="app-header tour-band">
+    <div className="tour-band">
       {lead && <span className="tour-lead">{lead}</span>}
       <div className="app-nav tour-mini">
         {item('Lessons')}

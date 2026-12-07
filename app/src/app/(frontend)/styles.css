@@ -2865,8 +2865,14 @@ summary.strand-head::before,
 .tour-diagram :is(.app-nav, .doc-nav, .export-bar, .doc-buttons) {
   align-items: baseline;
 }
-/* The header: the page's grey band, bled to the diagram's edges, with the menu at the right. */
+/* The header: the page's grey band (`.app-header`'s look; not its class, which names the page's one
+   header), bled to the diagram's edges, with the menu at the right. */
 .tour-diagram .tour-band {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-soft);
   align-self: stretch;
   justify-content: flex-end;
   margin: -0.6rem -0.7rem 0;

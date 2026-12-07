@@ -91,7 +91,7 @@ function walk() {
   }[] = []
   for (;;) {
     const body = document.querySelector('.welcome-body')!
-    const nav = document.querySelector('.tour-diagram .app-header .app-nav')
+    const nav = document.querySelector('.tour-diagram .tour-band .app-nav')
     seen.push({
       line: screen.getByRole('heading', { level: 2 }).textContent!,
       intro: document.querySelector('.tour-intro')?.textContent ?? null,
@@ -274,8 +274,11 @@ describe('teacher welcome tour', () => {
 
   it('draws the menu in the grey header band, the items in one menu row', () => {
     renderTour(true, true, true)
-    const band = document.querySelector('.tour-diagram > .app-header.tour-band')!
+    const band = document.querySelector('.tour-diagram > .tour-band')!
     expect(band.children).toHaveLength(1)
+    // The page's one header is found by `.app-header` (the login helper, the catalogue specs); the
+    // drawing must not be a second match while the tour is open.
+    expect(document.querySelectorAll('.app-header')).toHaveLength(0)
     expect(band.firstElementChild!.className).toBe('app-nav tour-mini')
   })
 
@@ -319,7 +322,7 @@ describe('teacher welcome tour', () => {
     // No email address and no display-name form.
     expect(menu.querySelector('.user-menu__name, .user-menu__edit, input')).toBeNull()
     // The captions sit beside, on the menu's left, pointing right; none above or below.
-    expect(diagram.querySelector('.app-header .tour-lead')!.textContent).toBe('Tap your initials →')
+    expect(diagram.querySelector('.tour-band .tour-lead')!.textContent).toBe('Tap your initials →')
     expect(menu.previousElementSibling!.textContent).toBe('2 new messages →')
     expect(diagram.querySelector('.welcome-nav-arrow')).toBeNull()
   })
