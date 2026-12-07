@@ -34,7 +34,9 @@ const header = (forumEnabled: boolean) => ({ forumEnabled, ...nav })
 
 const line = () => screen.getByRole('heading', { level: 2 }).textContent
 const heading = () => screen.getByRole('heading', { level: 3 }).textContent
-const body = () => document.querySelector('.welcome-body')!.textContent
+/** The step on screen. Every step is drawn, stacked, so the others are inert (hidden and out of reach). */
+const shown = () => document.querySelector<HTMLElement>('.tour-step:not([inert])')!
+const body = () => shown().querySelector('.welcome-body')!.textContent
 const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }))
 
 function show(editingGrants: (typeof biology)[], forumEnabled = true) {

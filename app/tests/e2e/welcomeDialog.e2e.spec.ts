@@ -12,6 +12,8 @@
  *   W4  every step fits a 320px and a 360px phone with no sideways scrolling, buttons reachable
  *   W5  "Take the tour again" on the Guide replays it and changes nothing stored
  *   W6  on a computer the drawn top menu, lesson bar and download buttons sit as on the real page
+ *   W7  on a computer the tour is wide, its drawings are the page's size, and every step is the same
+ *       size, with Next in the same place
  *
  * Since issue 634 the welcome is a short guided tour: `<title> · Step N of M`, Back / Next, Skip tour.
  *
@@ -76,12 +78,13 @@ test('W1 a new account sees it once, and closing it keeps it away', async ({ pag
 })
 
 /**
- * The drawn action row in `dialog` holds `labels` left to right, right-aligned as one group: Share at
- * the row's right edge, and each button close to the next (the page's 0.6rem gap, scaled), so a first
- * button such as Edit is not left alone at the far left (review R1).
+ * The drawn action row in the step on screen holds `labels` left to right, as the lesson page lays it
+ * out: the first `lead` buttons (Edit, or Request editing access) at the left, and the rest (PDF, Word,
+ * Share) as one group at the right, each close to the next (the page's 0.6rem gap, scaled).
  */
-async function expectActionRowAtRight(dialog: Locator, labels: string[]) {
-  const buttons = dialog.locator('.tour-export-bar .btn')
+async function expectActionRow(dialog: Locator, labels: string[], lead: number) {
+  const row = dialog.locator('.tour-step:not([inert]) .tour-export-bar')
+  const buttons = row.locator('.btn')
   await expect(buttons).toHaveText(labels)
   const rects = await buttons.evaluateAll((els) =>
     els.map((el) => {
@@ -89,13 +92,34 @@ async function expectActionRowAtRight(dialog: Locator, labels: string[]) {
       return { left: r.left, right: r.right }
     }),
   )
-  for (let i = 1; i < rects.length; i += 1) {
+  for (let i = lead + 1; i < rects.length; i += 1) {
     const gap = rects[i].left - rects[i - 1].right
     expect(gap, `${labels[i - 1]} to ${labels[i]}`).toBeGreaterThan(0)
     expect(gap, `${labels[i - 1]} to ${labels[i]}`).toBeLessThan(16)
   }
-  const bar = await dialog.locator('.tour-export-bar').boundingBox()
+  const bar = await row.boundingBox()
   expect(bar!.x + bar!.width - rects[rects.length - 1].right).toBeLessThan(2)
+  if (lead > 0) {
+    // The first button is in the row's left half, not pushed right with the group; its caption is
+    // centred under it, so the button itself can sit a little in from the row's edge.
+    expect(rects[0].right - bar!.x, `${labels[0]} in the left half`).toBeLessThan(bar!.width / 2)
+    expect(rects[lead].left - rects[lead - 1].right, `${labels[lead - 1]} apart`).toBeGreaterThan(
+      16,
+    )
+    // Its caption stays inside the drawing, not past the drawing's left edge.
+    // The caption's text, not its box: a caption with no width still draws its text past the box.
+    const drawing = await dialog.locator('.tour-step:not([inert]) .tour-diagram').boundingBox()
+    const captionText = await dialog
+      .locator('.tour-step:not([inert]) .tour-export-bar .welcome-nav-arrow')
+      .evaluate((el) => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        return range.getBoundingClientRect().left
+      })
+    expect(captionText, `${labels[0]} caption inside the drawing`).toBeGreaterThanOrEqual(
+      drawing!.x,
+    )
+  }
 }
 
 test('W2 it is not shown again even when it was never closed', async ({ page }) => {
@@ -112,8 +136,8 @@ test('W2 it is not shown again even when it was never closed', async ({ page }) 
   const editing = page.getByRole('dialog', { name: /^You can now edit .* · Step 1 of 4$/ })
   await expect(editing).toBeVisible()
   await expect(editing.getByRole('heading', { name: 'Start editing' })).toBeVisible()
-  // On a computer: Edit, PDF, Word, Share, right-aligned together.
-  await expectActionRowAtRight(editing, ['Edit', 'PDF', 'Word', 'Share ▾'])
+  // On a computer: Edit at the left, PDF, Word and Share at the right, as on the lesson page.
+  await expectActionRow(editing, ['Edit', 'PDF', 'Word', 'Share ▾'], 1)
 
   await page.reload()
   await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible()
@@ -183,11 +207,19 @@ for (const width of [320, 360]) {
   })
 }
 
-/** The rectangle of the one element `selector` (optionally holding `text`) in the open tour. */
+/** The rectangle of the one element `selector` (optionally holding `text`) in the step on screen. */
 const box = async (page: Page, selector: string, text?: string) => {
-  const rect = await welcome(page).locator(selector, { hasText: text }).boundingBox()
+  const rect = await welcome(page)
+    .locator(`.tour-step:not([inert]) ${selector}`, { hasText: text })
+    .boundingBox()
   expect(rect, selector).not.toBeNull()
-  return { left: rect!.x, right: rect!.x + rect!.width, top: rect!.y, width: rect!.width }
+  return {
+    left: rect!.x,
+    right: rect!.x + rect!.width,
+    top: rect!.y,
+    bottom: rect!.y + rect!.height,
+    width: rect!.width,
+  }
 }
 
 test('W6 on a computer the drawn menu, lesson bar and downloads sit as on the page', async ({
@@ -209,11 +241,26 @@ test('W6 on a computer the drawn menu, lesson bar and downloads sit as on the pa
   expect(band.right - initials.right).toBeLessThan(16)
   expect(lessons.left + lessons.width / 2).toBeGreaterThan(band.left + band.width / 2)
   expect(initials.left).toBeGreaterThan(lessons.right)
+  // The drawn "Lessons" is the page's own size: same font size as the real header's, at no zoom.
+  const realLessons = page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('link', { name: 'Lessons', exact: true })
+  const drawnLessons = dialog.locator('.tour-step:not([inert]) .tour-band .tour-app-nav__link', {
+    hasText: 'Lessons',
+  })
+  expect(await drawnLessons.evaluate((el) => getComputedStyle(el).fontSize)).toBe(
+    await realLessons.evaluate((el) => getComputedStyle(el).fontSize),
+  )
+  expect(
+    await dialog
+      .locator('.tour-step:not([inert]) .tour-band .tour-mini')
+      .evaluate((el) => getComputedStyle(el).zoom),
+  ).toBe('1')
 
   // Step 2: Overview, Lessons, then the number boxes 1 to 4, all on one line.
   await next()
   await expect(dialog.getByRole('heading', { name: 'Open a lesson plan' })).toBeVisible()
-  const numbers = dialog.locator('.tour-doc-nav__lesson')
+  const numbers = dialog.locator('.tour-step:not([inert]) .tour-doc-nav__lesson')
   await expect(numbers).toHaveText(['1', '2', '3', '4'])
   const tops = await numbers.evaluateAll((els) =>
     els.map((el) => Math.round(el.getBoundingClientRect().top)),
@@ -223,7 +270,7 @@ test('W6 on a computer the drawn menu, lesson bar and downloads sit as on the pa
   // Step 3: PDF, Word, Share, left to right, at the right of the row.
   await next()
   await expect(dialog.getByRole('heading', { name: 'Download to print or share' })).toBeVisible()
-  const buttons = dialog.locator('.tour-export-bar .btn')
+  const buttons = dialog.locator('.tour-step:not([inert]) .tour-export-bar .btn')
   await expect(buttons).toHaveText(['PDF', 'Word', 'Share ▾'])
   for (const button of await buttons.all()) await expect(button).toBeVisible()
   const lefts = await buttons.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left))
@@ -231,14 +278,67 @@ test('W6 on a computer the drawn menu, lesson bar and downloads sit as on the pa
   const bar = await box(page, '.tour-export-bar')
   const share = await box(page, '.tour-export-bar .share-wrap .btn')
   expect(bar.right - share.right).toBeLessThan(2)
-  await expectActionRowAtRight(dialog, ['PDF', 'Word', 'Share ▾'])
+  await expectActionRow(dialog, ['PDF', 'Word', 'Share ▾'], 0)
   // The note about Word is for phones only.
-  await expect(dialog.locator('.tour-word-note')).toBeHidden()
+  await expect(dialog.locator('.tour-step:not([inert]) .tour-word-note')).toBeHidden()
 
-  // The last step: Request editing access beside the downloads, not at the far left.
+  // The last step: Request editing access at the left, the downloads at the right, as on the lesson page.
   await walkToEnd(page)
   await expect(dialog.getByRole('heading', { name: 'Want to adapt a lesson?' })).toBeVisible()
-  await expectActionRowAtRight(dialog, ['Request editing access', 'PDF', 'Word', 'Share ▾'])
+  await expectActionRow(dialog, ['Request editing access', 'PDF', 'Word', 'Share ▾'], 1)
+})
+
+test('W7 on a computer the tour is wide, its drawings are the page size, and every step is the same size', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 860 })
+  await loginAs(page, fx, 'teacher', { showWelcome: true })
+  const dialog = welcome(page)
+  await expect(dialog.getByRole('heading', { name: 'Guided Tour:' })).toBeVisible()
+  const first = await dialog.boundingBox()
+  expect(first!.width).toBeGreaterThan(640)
+  const primary = dialog.getByRole('button', { name: /^(Next|Start browsing)$/ })
+  const start = await primary.boundingBox()
+
+  const seen: string[] = []
+  await walkToEnd(page, async () => {
+    // Every step has the first step's size, and the primary button stays where it was.
+    const size = await dialog.boundingBox()
+    expect(Math.abs(size!.width - first!.width)).toBeLessThanOrEqual(1)
+    expect(Math.abs(size!.height - first!.height)).toBeLessThanOrEqual(1)
+    const at = await primary.boundingBox()
+    expect(Math.abs(at!.x - start!.x)).toBeLessThanOrEqual(1)
+    expect(Math.abs(at!.y - start!.y)).toBeLessThanOrEqual(1)
+
+    const title = await dialog.locator('.tour-step:not([inert]) .tour-heading').last().textContent()
+    seen.push(title!)
+    if (title === 'Join group discussions') {
+      // No empty strip: the drawing ends at the band, just under the caption. The band's bottom gap is
+      // the drawing's own padding, and the drawing's border is the last line.
+      const diagram = await dialog
+        .locator('.tour-step:not([inert]) .tour-diagram')
+        .evaluate((el) => {
+          const cs = getComputedStyle(el)
+          return {
+            bottom: el.getBoundingClientRect().bottom,
+            pad: parseFloat(cs.paddingBottom),
+            border: parseFloat(cs.borderBottomWidth),
+          }
+        })
+      const caption = await box(page, '.welcome-nav-arrow', 'Group discussions')
+      expect(diagram.bottom).toBeLessThanOrEqual(caption.bottom + diagram.pad + diagram.border + 1)
+    }
+    if (title === 'Want to adapt a lesson?') {
+      // Request editing access at the left of the dialog, Share at the right, as on the lesson page.
+      const request = await box(page, '.tour-export-bar .btn', 'Request editing access')
+      const share = await box(page, '.tour-export-bar .share-wrap .btn')
+      const middle = first!.x + first!.width / 2
+      expect(request.left + (request.right - request.left) / 2).toBeLessThan(middle)
+      expect(share.left + (share.right - share.left) / 2).toBeGreaterThan(middle)
+    }
+  })
+  expect(seen).toContain('Want to adapt a lesson?')
+  await expect(primary).toHaveText('Start browsing')
 })
 
 test('W5 Take the tour again on the Guide replays it and changes nothing stored', async ({

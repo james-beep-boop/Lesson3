@@ -53,6 +53,8 @@ const STEPS = [
 ]
 
 const dialog = () => screen.queryByRole('dialog')
+/** The step on screen. Every step is drawn, stacked, so the others are inert (hidden and out of reach). */
+const shown = () => document.querySelector<HTMLElement>('.tour-step:not([inert])')!
 /** The step's own heading: the last one, after step 1's "Guided Tour:". */
 const heading = () => screen.getAllByRole('heading', { level: 3 }).at(-1)!
 const line = () => screen.getByRole('heading', { level: 2 }).textContent
@@ -90,19 +92,19 @@ function walk() {
     initialsAtEnd: boolean | null
   }[] = []
   for (;;) {
-    const body = document.querySelector('.welcome-body')!
-    const nav = document.querySelector('.tour-diagram .tour-band .tour-app-nav')
+    const body = shown().querySelector('.welcome-body')!
+    const nav = shown().querySelector('.tour-diagram .tour-band .tour-app-nav')
     seen.push({
       line: screen.getByRole('heading', { level: 2 }).textContent!,
-      intro: document.querySelector('.tour-intro')?.textContent ?? null,
+      intro: shown().querySelector('.tour-intro')?.textContent ?? null,
       heading: heading().textContent!,
       body: body.textContent!,
       bold: Array.from(body.querySelectorAll('strong'), (b) => b.textContent!),
       numbers: Array.from(
-        document.querySelectorAll('.tour-diagram .tour-doc-nav__lesson'),
+        shown().querySelectorAll('.tour-diagram .tour-doc-nav__lesson'),
         (el) => el.textContent!,
       ),
-      buttons: Array.from(document.querySelectorAll('.tour-diagram .btn'), (el) => el.textContent!),
+      buttons: Array.from(shown().querySelectorAll('.tour-diagram .btn'), (el) => el.textContent!),
       menu: nav
         ? Array.from(nav.querySelectorAll('.tour-app-nav__link'), (el) => el.textContent!)
         : null,
@@ -152,7 +154,7 @@ describe('teacher welcome tour', () => {
     expect(guided.textContent).toBe(INTRO_HEADING)
     expect(step.textContent).toBe('Find a lesson plan')
     expect(guided.className).toBe(step.className)
-    const intro = document.querySelector('.tour-intro')!
+    const intro = shown().querySelector('.tour-intro')!
     expect(intro.textContent).toBe(INTRO)
     expect(intro.closest('.modal__title')).toBeNull()
     const follows = (a: Node, b: Node) =>
@@ -169,7 +171,7 @@ describe('teacher welcome tour', () => {
   it('draws the real lesson bar: Overview, Lessons, then 1 to 4, with 1 highlighted', () => {
     renderTour()
     next()
-    const bar = document.querySelector('.tour-diagram .tour-doc-nav')!
+    const bar = shown().querySelector('.tour-diagram .tour-doc-nav')!
     expect(bar.textContent).toBe('OverviewLessons1↑Or jump to it234')
     expect(bar.querySelector('.tour-doc-nav__label')!.textContent).toBe('Lessons')
     const boxes = Array.from(bar.querySelectorAll('.tour-doc-nav__lesson'))
@@ -184,7 +186,7 @@ describe('teacher welcome tour', () => {
     // Drawn, not live: no addresses, nothing to follow or tab to.
     expect(bar.querySelector('[href]')).toBeNull()
     // The two section rows stay.
-    expect(document.querySelector('.tour-diagram')!.textContent).toContain('▸ Unit overview')
+    expect(shown().querySelector('.tour-diagram')!.textContent).toContain('▸ Unit overview')
   })
 
   it('draws the buttons in the lesson page order: PDF, Word, Share, and Request editing access first', () => {
@@ -214,7 +216,7 @@ describe('teacher welcome tour', () => {
     renderTour()
     for (let i = 0; i < 2; i++) next()
     expect(heading().textContent).toBe('Download to print or share')
-    const [pdf, word, share] = Array.from(document.querySelectorAll('.tour-diagram .btn'))
+    const [pdf, word, share] = Array.from(shown().querySelectorAll('.tour-diagram .btn'))
     expect(pdf.className).toBe('btn btn--primary tour-ctl--hi')
     expect(pdf.parentElement!.querySelector('.welcome-nav-arrow')!.textContent).toBe('↑Download')
     // Word carries the class the page's own phone rule hides it by; the note shows only then.
@@ -223,7 +225,7 @@ describe('teacher welcome tour', () => {
       pdf.closest('.tour-doc-buttons--toolbar'),
     )
     expect(share.closest('.share-wrap')!.classList.contains('tour-faded')).toBe(true)
-    expect(document.querySelector('.tour-word-note')!.textContent).toBe(
+    expect(shown().querySelector('.tour-word-note')!.textContent).toBe(
       "On a computer you'll also see a Word download.",
     )
   })
@@ -232,7 +234,7 @@ describe('teacher welcome tour', () => {
     renderTour()
     for (let i = 0; i < 3; i++) next()
     expect(heading().textContent).toBe('Keep your favorites close')
-    const diagram = document.querySelector('.tour-diagram')!
+    const diagram = shown().querySelector('.tour-diagram')!
     expect(diagram.querySelector('.strand-head')!.textContent).toBe(
       'Strand 1: Cell Biology and Biodiversity',
     )
@@ -278,7 +280,7 @@ describe('teacher welcome tour', () => {
 
   it('draws the menu in the grey header band, the items in one menu row', () => {
     renderTour(true, true, true)
-    const band = document.querySelector('.tour-diagram > .tour-band')!
+    const band = shown().querySelector('.tour-diagram > .tour-band')!
     expect(band.children).toHaveLength(1)
     // The page's one header is found by `.app-header` (the login helper, the catalogue specs); the
     // drawing must not be a second match while the tour is open.
@@ -290,7 +292,7 @@ describe('teacher welcome tour', () => {
     renderTour(true, true, true)
     for (let i = 0; i < 4; i++) next()
     expect(heading().textContent).toBe('Join group discussions')
-    const nav = document.querySelector('.tour-diagram .tour-app-nav')!
+    const nav = shown().querySelector('.tour-diagram .tour-app-nav')!
     const discuss = Array.from(nav.querySelectorAll('.tour-app-nav__link')).find(
       (el) => el.textContent === 'Discuss',
     )!
@@ -311,7 +313,7 @@ describe('teacher welcome tour', () => {
     renderTour(true, true, showManage)
     for (let i = 0; i < 5; i++) next()
     expect(heading().textContent).toBe('Message someone directly')
-    const diagram = document.querySelector('.tour-diagram')!
+    const diagram = shown().querySelector('.tour-diagram')!
     const avatar = diagram.querySelector('.tour-app-nav .tour-user-menu__avatar')!
     expect(avatar.classList.contains('tour-ctl--hi')).toBe(true)
     expect(avatar.querySelector('.tour-user-menu__avatar-badge')!.textContent).toBe('2')
@@ -368,7 +370,7 @@ describe('teacher welcome tour', () => {
 
   it('draws the diagrams for sighted users only, highlighting the control the step is about', () => {
     renderTour()
-    const diagram = document.querySelector('.tour-diagram')!
+    const diagram = shown().querySelector('.tour-diagram')!
     expect(diagram.getAttribute('aria-hidden')).toBe('true')
     expect(diagram.querySelector('.tour-ctl--hi')!.textContent).toBe('Lessons')
     expect(diagram.textContent).toContain('Start here')
@@ -403,6 +405,19 @@ describe('teacher welcome tour', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
     expect(document.activeElement).toBe(heading())
     expect(heading().textContent).toBe('Find a lesson plan')
+  })
+
+  it('draws every step stacked but shows one: the others are inert and hidden from screen readers', () => {
+    renderTour()
+    const steps = Array.from(document.querySelectorAll<HTMLElement>('.tour-step'))
+    expect(steps).toHaveLength(STEPS.length)
+    const shownSteps = () => steps.filter((s) => !s.hasAttribute('inert'))
+    expect(shownSteps()).toEqual([steps[0]])
+    expect(steps[1].getAttribute('aria-hidden')).toBe('true')
+    next()
+    expect(shownSteps()).toEqual([steps[1]])
+    expect(steps[1].getAttribute('aria-hidden')).toBeNull()
+    expect(steps[0].getAttribute('aria-hidden')).toBe('true')
   })
 
   it('announces the step line to screen readers', () => {
