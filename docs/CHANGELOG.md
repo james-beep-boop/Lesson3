@@ -10,6 +10,15 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Presentations are easy to find.** On the home page a lesson plan's row now says how many
+  presentations it has, for example "9 lessons · 9 presentations" (nothing extra when it has none).
+  On the lesson plan page, each lesson with a presentation has a **Presentation ▾** button at the
+  right of its row; on a phone it shows a small picture of a screen. It opens a menu like Share's:
+  Edit presentation (only for people who can edit that subject and grade), Download — PDF,
+  Download — PowerPoint, and Download teacher aids (.zip) when there are aids. The grey line at the
+  bottom names the presentation and its version. Choosing the button does not open or close the
+  lesson. Presentations are no longer listed in the Share menu.
+
 - **The tour's drawings are readable on a computer.** On screens 900px wide and up the welcome tour is
   wider and its drawings are drawn at the page's own size, so the menu, lesson bar, buttons and
   catalogue row read as they do on the page; the faded neighbours are lighter-faded and easier to read.

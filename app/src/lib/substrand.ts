@@ -78,6 +78,8 @@ export interface CurriculumRow {
 export interface LessonRow extends CurriculumRow {
   id: number | string
   lessonCount: number
+  /** Official presentations for this plan (issue 652); the catalogue row adds "· N presentations". */
+  presentationCount?: number
   status?: 'draft' | 'published'
   /** Official version's semver (e.g. "1.0.0"); only the admin Manage view sets/uses this. */
   semver?: string

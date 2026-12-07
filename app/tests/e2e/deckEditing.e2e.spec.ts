@@ -74,17 +74,19 @@ test('a teacher with editing access restores a slide draft and saves version 1.0
 }) => {
   test.setTimeout(90_000)
   const lessonUrl = `${BASE}/lessons/${fx.plan.id}`
-  const editLink = page.getByRole('link', { name: 'Edit Lesson 1 presentation' })
+  const presentationMenu = page.getByRole('button', { name: 'Lesson 1 presentation' })
+  const editLink = page.getByRole('link', { name: 'Edit presentation' })
 
   await loginAs(page, fx, 'teacher')
   await page.goto(lessonUrl)
-  await page.getByRole('button', { name: /Share/ }).click()
+  await presentationMenu.click()
+  await expect(page.getByRole('link', { name: 'Download — PDF' })).toBeVisible()
   await expect(editLink).toHaveCount(0)
 
   await page.context().clearCookies()
   await loginAs(page, fx, 'editor')
   await page.goto(lessonUrl)
-  await page.getByRole('button', { name: /Share/ }).click()
+  await presentationMenu.click()
   await editLink.click()
   await expect(page).toHaveURL(new RegExp(`/admin/collections/deck-versions/${sourceId}\\?`))
   const showSlides = page.locator('#field-spec__slides').getByRole('button', { name: 'Show All' })
@@ -135,15 +137,15 @@ test('teacher aids fit at 320 px and follow the selected deck version', async ({
   await loginAs(page, fx, 'editor')
   await page.setViewportSize({ width: 320, height: 800 })
   await page.goto(`${BASE}/lessons/${fx.plan.id}`)
-  await page.getByRole('button', { name: /Share/ }).click()
-  const slideRow = page.getByRole('listitem').filter({ hasText: 'Presentation · Lesson 1' })
+  await page.getByRole('button', { name: 'Lesson 1 presentation' }).click()
+  const menu = page.locator('details[data-lesson="1"] .share-menu')
   for (const name of [
-    'Download Lesson 1 presentation as PDF',
-    'Download Lesson 1 presentation as PowerPoint',
-    'Download Lesson 1 teacher aids as a ZIP',
-    'Edit Lesson 1 presentation',
+    'Download — PDF',
+    'Download — PowerPoint',
+    'Download teacher aids (.zip)',
+    'Edit presentation',
   ]) {
-    const link = slideRow.getByRole('link', { name })
+    const link = menu.getByRole('link', { name })
     await expect(link).toBeVisible()
     const { left, right } = await link.evaluate((el) => {
       const { left, right } = el.getBoundingClientRect()

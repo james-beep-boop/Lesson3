@@ -16,6 +16,7 @@ import EditActions from './EditActions'
 import { hasUnsavedWork } from '@/lib/editRecovery/kernel'
 import { planSeries } from '@/lib/versionSeries'
 import ShareMenu from './ShareMenu'
+import PresentationMenu, { type SlideDeck } from './PresentationMenu'
 import DocButtons from '@/components/DocButtons'
 import { PRIMARY_DELIVERABLE } from '@/generator/deliverables'
 import FavoriteToggle from '@/components/FavoriteToggle'
@@ -201,7 +202,7 @@ export default async function LessonView({
   const [madeFor, { docs: deckVersions }] = await Promise.all([
     changedPlanLessonTitles(payload, shownDecks, selectedVersion?.lessons ?? []),
     // Read the system-only field for the Official versions of decks the caller can read.
-    // Only its presence is passed to the Share menu.
+    // Only its presence, and the version number, are passed to the Presentation menus.
     deckVersionIds.length
       ? payload.find({
           collection: 'deck-versions',
@@ -210,21 +211,26 @@ export default async function LessonView({
           pagination: false,
           overrideAccess: true,
           showHiddenFields: true,
-          select: { aids: true },
+          select: { aids: true, semver: true },
         })
       : { docs: [] },
   ])
-  const versionsWithAids = new Set(
-    deckVersions.filter(({ aids }) => aids?.length).map(({ id }) => id),
+  const deckVersionById = new Map(deckVersions.map((version) => [version.id, version]))
+  // lesson number → its presentation, for the Presentation ▾ on that lesson's row (issue 652).
+  const deckByLesson = new Map<number, SlideDeck>(
+    shownDecks.map((deck) => {
+      const deckVersion = deckVersionById.get(relId(deck.officialVersion) ?? -1)
+      return [
+        deck.lessonNumber,
+        {
+          ...deck,
+          hasAids: !!deckVersion?.aids?.length,
+          semver: deckVersion?.semver ?? null,
+          madeForTitle: madeFor.get(deck.id) ?? null,
+        },
+      ]
+    }),
   )
-  const slideDecks = shownDecks.map((deck) => {
-    const deckOfficialId = relId(deck.officialVersion)
-    return {
-      ...deck,
-      hasAids: deckOfficialId != null && versionsWithAids.has(deckOfficialId),
-      madeForTitle: madeFor.get(deck.id) ?? null,
-    }
-  })
 
   return (
     <article className="lesson">
@@ -321,8 +327,6 @@ export default async function LessonView({
             versionId={selectedId}
             semver={selected.semver}
             deliverables={deliverables}
-            slideDecks={slideDecks}
-            canEditDecks={canEdit}
             canDiscuss={forumEnabled}
             smtpEnabled={!!process.env.SMTP_HOST?.trim()}
             mode={mode}
@@ -359,12 +363,21 @@ export default async function LessonView({
         <p className="muted">{viewError}</p>
       ) : (
         <div className="doc-disclosures">
-          {disclosures.map((d) => (
-            <details key={d.id} id={d.id} className="doc-disclosure" data-lesson={d.lessonNumber}>
-              <summary className="doc-disclosure__title">{d.title}</summary>
-              <div className="doc-preview" dangerouslySetInnerHTML={{ __html: d.html }} />
-            </details>
-          ))}
+          {disclosures.map((d) => {
+            const deck = d.lessonNumber != null ? deckByLesson.get(d.lessonNumber) : undefined
+            return (
+              <details key={d.id} id={d.id} className="doc-disclosure" data-lesson={d.lessonNumber}>
+                <summary className="doc-disclosure__title">
+                  {d.title}
+                  {/* Only a lesson with a presentation gets the button; every other row is as before. */}
+                  {deck && (
+                    <PresentationMenu planVersionId={selectedId} deck={deck} canEdit={canEdit} />
+                  )}
+                </summary>
+                <div className="doc-preview" dangerouslySetInnerHTML={{ __html: d.html }} />
+              </details>
+            )
+          })}
           <DisclosureLinks />
         </div>
       )}

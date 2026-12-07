@@ -23,19 +23,6 @@ import DocButtons from './DocButtons'
 import type { DeliverableTag } from '@/generator/exportArtifacts'
 import { DELIVERABLE_LABELS, secondaryDeliverables } from '@/generator/deliverables'
 import { SUPPORTING_FILE_KINDS, type SupportingFileLink } from '@/lib/supportingFiles'
-import type { Deck } from '@/payload-types'
-import { relId } from '@/lib/relId'
-import { deckSeries } from '@/lib/versionSeries'
-import { editVersionHref } from '@/lib/editVersionHref'
-
-/**
- * A deck offered as Slides on a lesson page. `madeForTitle` is set only when the lesson plan has since
- * changed that lesson's title: then it is the title the slides were made for (issue 535).
- */
-export type SlideDeck = Pick<Deck, 'id' | 'lessonNumber' | 'officialVersion'> & {
-  madeForTitle?: string | null
-  hasAids?: boolean
-}
 
 function StripItem({ versionId, tag }: { versionId: number; tag: DeliverableTag }) {
   return (
@@ -49,15 +36,11 @@ function StripItem({ versionId, tag }: { versionId: number; tag: DeliverableTag 
 export default function DocStrip({
   versionId,
   tags,
-  slideDecks = [],
-  canEditDecks = false,
   supportingFiles = [],
   condensed = false,
 }: {
   versionId: number
   tags: DeliverableTag[]
-  slideDecks?: SlideDeck[]
-  canEditDecks?: boolean
   supportingFiles?: SupportingFileLink[]
   condensed?: boolean
 }) {
@@ -116,65 +99,6 @@ export default function DocStrip({
       {tags.map((tag) => (
         <StripItem key={tag} versionId={versionId} tag={tag} />
       ))}
-      {slideDecks.map(({ id, lessonNumber, officialVersion, madeForTitle, hasAids }) => {
-        const officialId = relId(officialVersion)
-        const deckQuery = officialId == null ? '' : `&deckVersion=${officialId}`
-        const url = `/api/decks/${id}/download?planVersion=${versionId}${deckQuery}`
-        return (
-          <li
-            className={madeForTitle ? 'doc-strip-item doc-strip-item--noted' : 'doc-strip-item'}
-            key={id}
-          >
-            <span className="doc-strip-label">Presentation · Lesson {lessonNumber}</span>
-            <span className="doc-buttons">
-              <a
-                className="btn btn--quiet btn--compact"
-                href={`${url}&as=pdf`}
-                aria-label={`Download Lesson ${lessonNumber} presentation as PDF`}
-                download
-              >
-                PDF
-              </a>
-              <a
-                className="btn btn--quiet btn--compact"
-                href={`${url}&as=pptx`}
-                aria-label={`Download Lesson ${lessonNumber} presentation as PowerPoint`}
-                download
-              >
-                PowerPoint
-              </a>
-              {hasAids && (
-                <a
-                  className="btn btn--quiet btn--compact"
-                  href={`${url}&as=aids`}
-                  aria-label={`Download Lesson ${lessonNumber} teacher aids as a ZIP`}
-                  download
-                >
-                  Teacher aids (.zip)
-                </a>
-              )}
-              {canEditDecks && officialId != null && (
-                <a
-                  className="btn btn--quiet btn--compact"
-                  href={editVersionHref({
-                    collection: deckSeries.versions,
-                    versionId: officialId,
-                    planVersion: versionId,
-                  })}
-                  aria-label={`Edit Lesson ${lessonNumber} presentation`}
-                >
-                  Edit presentation
-                </a>
-              )}
-            </span>
-            {madeForTitle && (
-              <span className="doc-strip-note">
-                This presentation was made for “{madeForTitle}”. The lesson plan has changed since.
-              </span>
-            )}
-          </li>
-        )
-      })}
     </ul>
   )
 }

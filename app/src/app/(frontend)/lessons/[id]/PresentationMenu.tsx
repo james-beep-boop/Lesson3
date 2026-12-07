@@ -1,0 +1,135 @@
+'use client'
+
+/**
+ * Presentation ▾ — one lesson's presentation, on that lesson's row of the lesson page (issue 652).
+ * Before this, a presentation could only be reached from Manage or from a row inside the Share menu,
+ * and the owner did not find it.
+ *
+ * It is the Share menu again, not a second menu: the same `.share-wrap` / `.share-menu` markup and
+ * classes, and the same open/close/placement behaviour (`useAnchoredMenu`). Items: Edit presentation
+ * (only for people who can edit this subject-grade), the PDF and PowerPoint downloads, and the
+ * teacher aids when this version has them. The footer names the presentation and its version.
+ *
+ * ⚑ IT SITS INSIDE THE LESSON'S `<summary>`, so a click on it would also open or close the section.
+ * The wrapper cancels the click's default action, which is that toggle. Links are left alone: their
+ * default action is the download or the editor, and the link handles the click before the summary.
+ */
+import React from 'react'
+
+import { useAnchoredMenu } from '@/components/useAnchoredMenu'
+import type { Deck } from '@/payload-types'
+import { relId } from '@/lib/relId'
+import { deckSeries } from '@/lib/versionSeries'
+import { editVersionHref } from '@/lib/editVersionHref'
+
+/**
+ * A lesson's Official presentation as the lesson page shows it. `madeForTitle` is set only when the
+ * lesson plan has since changed that lesson's title: then it is the title the slides were made for
+ * (issue 535). `semver` is the Official presentation version's number.
+ */
+export type SlideDeck = Pick<Deck, 'id' | 'lessonNumber' | 'officialVersion'> & {
+  madeForTitle?: string | null
+  hasAids?: boolean
+  semver?: string | null
+}
+
+/** A small slide on a stand: the button's face at phone width, where the word does not fit. */
+function SlidesIcon() {
+  return (
+    <svg
+      className="btn__icon presentation-menu__icon"
+      aria-hidden="true"
+      focusable="false"
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x="3" y="4" width="18" height="12" rx="1" />
+      <path d="M12 16v4" />
+      <path d="M8 20h8" />
+    </svg>
+  )
+}
+
+export default function PresentationMenu({
+  planVersionId,
+  deck,
+  canEdit = false,
+}: {
+  /** The lesson plan version on screen; the downloads and the editor are told which one it is. */
+  planVersionId: number
+  deck: SlideDeck
+  /** The caller may edit this subject-grade (the page's `canEdit`). */
+  canEdit?: boolean
+}) {
+  const { open, setOpen, wrapRef, panelRef } = useAnchoredMenu()
+  const { id, lessonNumber, madeForTitle, hasAids, semver } = deck
+  const officialId = relId(deck.officialVersion)
+  const deckQuery = officialId == null ? '' : `&deckVersion=${officialId}`
+  const url = `/api/decks/${id}/download?planVersion=${planVersionId}${deckQuery}`
+  const name = `Lesson ${lessonNumber} presentation`
+
+  return (
+    <span
+      className="share-wrap presentation-menu"
+      ref={wrapRef}
+      onClick={(e) => {
+        // Keep the section as it was (see the ⚑ above).
+        if (!(e.target as Element).closest('a')) e.preventDefault()
+      }}
+    >
+      <button
+        type="button"
+        className="btn btn--quiet btn--compact"
+        aria-expanded={open}
+        aria-label={name}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <SlidesIcon />
+        <span className="presentation-menu__word">Presentation ▾</span>
+      </button>
+      {open && (
+        <div className="share-menu" ref={panelRef}>
+          {canEdit && officialId != null && (
+            <a
+              href={editVersionHref({
+                collection: deckSeries.versions,
+                versionId: officialId,
+                planVersion: planVersionId,
+              })}
+            >
+              Edit presentation
+            </a>
+          )}
+          <div className="share-menu__docs">
+            <a href={`${url}&as=pdf`} download>
+              Download — PDF
+            </a>
+            <a href={`${url}&as=pptx`} download>
+              Download — PowerPoint
+            </a>
+            {hasAids && (
+              <a href={`${url}&as=aids`} download>
+                Download teacher aids (.zip)
+              </a>
+            )}
+            {madeForTitle && (
+              <p className="share-menu__note">
+                This presentation was made for “{madeForTitle}”. The lesson plan has changed since.
+              </p>
+            )}
+          </div>
+          <p className="share-menu__note">
+            Everything here acts on the {name}
+            {semver ? ` (${semver})` : ''}.
+          </p>
+        </div>
+      )}
+    </span>
+  )
+}

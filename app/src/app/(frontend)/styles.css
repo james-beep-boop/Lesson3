@@ -510,18 +510,6 @@ summary.strand-head::before,
   color: var(--muted);
   font-size: 0.85rem;
 }
-/* The Slides row's "made for another lesson" notice (issue 535) takes its own line under the
-   buttons, and breaks inside a long word, so it never pushes the row wider than the Share menu. */
-.doc-strip-item--noted {
-  flex-wrap: wrap;
-}
-.doc-strip-note {
-  flex-basis: 100%;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: var(--muted);
-  font-size: 0.85rem;
-}
 .doc-buttons {
   display: inline-flex;
   align-items: center;
@@ -1385,7 +1373,7 @@ summary.strand-head::before,
    `.doc-strip-item { flex-wrap: wrap }` let the buttons wrap onto their own line, where
    `space-between` put them at the LEFT. Here the label takes the left column and wraps; the buttons
    take a right column of at most 60% (more only if one button is wider), wrap inside it, and stay
-   right-aligned. A presentation notice spans both columns underneath. */
+   right-aligned. */
 .share-menu .doc-strip-item {
   display: grid;
   grid-template-columns: minmax(0, 1fr) fit-content(60%);
@@ -1400,9 +1388,6 @@ summary.strand-head::before,
   flex-wrap: wrap;
   justify-content: flex-end;
   justify-self: end;
-}
-.share-menu .doc-strip-note {
-  grid-column: 1 / -1;
 }
 /* Only the flattening is undone — display/width/border-WIDTH (`.share-menu button` sets
    `border: 0`) and the radius/centering. Padding and border COLOUR stay the button system's
@@ -1610,6 +1595,34 @@ summary.strand-head::before,
 }
 .doc-disclosure > .doc-preview {
   padding: 0.9rem;
+}
+/* Presentation ▾ on a lesson's row (issue 652): pushed to the right, and the title wraps beside it.
+   Its menu is a `.share-menu` inside the bold summary, so the menu's text is set back to normal weight
+   and the arrow cursor. Without Edit presentation the downloads open the panel, so their group drops
+   its top rule. At phone width the button shows a slides icon instead of the word. */
+.doc-disclosure__title .presentation-menu {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.presentation-menu .share-menu {
+  font-weight: normal;
+  cursor: default;
+}
+.presentation-menu .share-menu__docs:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.presentation-menu__icon {
+  display: none;
+}
+@media (max-width: 640px) {
+  .presentation-menu__icon {
+    display: block;
+  }
+  .presentation-menu__word {
+    display: none;
+  }
 }
 
 /* Each of the three documents on the Compare page (Lesson Sequence / Final Explanation / Summary
