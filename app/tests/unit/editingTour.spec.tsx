@@ -28,6 +28,10 @@ const biology = { id: 21, subject: 'Biology', grade: 10 }
 const chemistry = { id: 22, subject: 'Chemistry', grade: 11 }
 const physics = { id: 23, subject: 'Physics', grade: 12 }
 
+/** What the header shows a Teacher: no Manage. */
+const nav = { showManage: false, typeLabel: 'Teacher' as const }
+const header = (forumEnabled: boolean) => ({ forumEnabled, ...nav })
+
 const line = () => screen.getByRole('heading', { level: 2 }).textContent
 const heading = () => screen.getByRole('heading', { level: 3 }).textContent
 const body = () => document.querySelector('.welcome-body')!.textContent
@@ -38,6 +42,7 @@ function show(editingGrants: (typeof biology)[], forumEnabled = true) {
     <WelcomeDialog
       user={user}
       forumEnabled={forumEnabled}
+      {...nav}
       editingGrants={editingGrants}
       canEdit={editingGrants.length > 0}
       checklist={null}
@@ -172,7 +177,13 @@ describe('Take the tour again', () => {
   it('runs the teacher tour then the editing-access tour as one sequence, storing nothing', () => {
     localStorage.clear()
     render(
-      <TakeTourAgain name={user.name} forumEnabled={false} editingGrants={[biology]} canEdit />,
+      <TakeTourAgain
+        name={user.name}
+        {...nav}
+        forumEnabled={false}
+        editingGrants={[biology]}
+        canEdit
+      />,
     )
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Take the tour again' }))
@@ -194,7 +205,9 @@ describe('Take the tour again', () => {
   })
 
   it('runs the teacher tour alone for someone without editing access', () => {
-    render(<TakeTourAgain name={user.name} forumEnabled editingGrants={[]} canEdit={false} />)
+    render(
+      <TakeTourAgain name={user.name} {...nav} forumEnabled editingGrants={[]} canEdit={false} />,
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Take the tour again' }))
     expect(line()).toBe('Welcome, Brian Otieno! · Step 1 of 7')
     for (let i = 0; i < 6; i++) next()
@@ -202,7 +215,7 @@ describe('Take the tour again', () => {
   })
 
   it('replays the teacher tour for an administrator without step 7, and no editing tour', () => {
-    render(<TakeTourAgain name={user.name} forumEnabled editingGrants={[]} canEdit />)
+    render(<TakeTourAgain name={user.name} {...nav} forumEnabled editingGrants={[]} canEdit />)
     fireEvent.click(screen.getByRole('button', { name: 'Take the tour again' }))
     expect(line()).toBe('Welcome, Brian Otieno! · Step 1 of 6')
     for (let i = 0; i < 5; i++) next()
@@ -217,22 +230,29 @@ describe('diagrams', () => {
   it.each([
     [
       'teacher tour, discussions on',
-      teacherSteps({ name: user.name, forumEnabled: true, canEdit: false }),
+      teacherSteps({ name: user.name, canEdit: false, header: header(true) }),
     ],
     [
       'teacher tour, discussions off',
-      teacherSteps({ name: user.name, forumEnabled: false, canEdit: false }),
+      teacherSteps({ name: user.name, canEdit: false, header: header(false) }),
     ],
     ['editing-access tour, one subject-grade', editingSteps([biology])],
     ['editing-access tour, several', editingSteps([biology, chemistry, physics])],
-  ])('puts an arrow and a caption under every highlighted control: %s', (_label, steps) => {
+  ])('gives every highlighted control a caption: %s', (_label, steps) => {
     for (const step of steps) {
       const { container, unmount } = render(<div>{step.diagram}</div>)
       const highlights = [...container.querySelectorAll('.tour-ctl--hi')]
       expect(highlights.length, step.heading).toBeGreaterThan(0)
-      for (const hi of highlights) {
-        const arrow = hi.parentElement!.querySelector(':scope > .welcome-nav-arrow')
-        expect(arrow?.textContent ?? '', `${step.heading}: ${hi.textContent}`).toMatch(/^↑\S/)
+      // The Messages step's captions sit beside the drawn menu, pointing at it (issue 644).
+      const beside = [...container.querySelectorAll('.tour-lead')].map((el) => el.textContent)
+      if (step.heading === 'Message someone directly') {
+        expect(beside).toEqual(['Tap your initials →', '2 new messages →'])
+      } else {
+        expect(beside, step.heading).toEqual([])
+        for (const hi of highlights) {
+          const arrow = hi.parentElement!.querySelector(':scope > .welcome-nav-arrow')
+          expect(arrow?.textContent ?? '', `${step.heading}: ${hi.textContent}`).toMatch(/^↑\S/)
+        }
       }
       unmount()
     }
@@ -240,25 +260,36 @@ describe('diagrams', () => {
 })
 
 describe('button order', () => {
-  // The lesson page shows Edit (or Request editing access), then PDF, then Share ▾.
-  it('draws Edit, then PDF, then Share on the first step, with Edit highlighted', () => {
+  // The lesson page's action row: Edit at the left, then PDF (filled), Word and Share ▾ at the right.
+  it('draws Edit, then PDF, Word and Share on the first step, in the real classes, Edit highlighted', () => {
     const { container } = render(<div>{editingSteps([biology])[0].diagram}</div>)
-    const buttons = [...container.querySelectorAll('.tour-ctl--btn')]
-    expect(buttons.map((el) => el.textContent)).toEqual(['Edit', '⤓ PDF', 'Share ▾'])
+    const buttons = [...container.querySelectorAll('.export-bar .btn')]
+    expect(buttons.map((el) => el.textContent)).toEqual(['Edit', 'PDF', 'Word', 'Share ▾'])
     expect(buttons[0].classList.contains('tour-ctl--hi')).toBe(true)
+    expect(buttons[1].classList.contains('btn--primary')).toBe(true)
+    // Word carries the class the page's phone rule hides it by.
+    expect(buttons[2].classList.contains('doc-buttons__word')).toBe(true)
+    expect(buttons[2].closest('.doc-buttons--toolbar')).not.toBeNull()
+    expect(container.querySelector('.tour-ctl--btn')).toBeNull()
   })
 })
 
 describe('when the steps change under an open tour', () => {
   it('stays on the last step when a refresh drops the Discuss step mid-replay', () => {
     const { rerender } = render(
-      <TakeTourAgain name={user.name} forumEnabled editingGrants={[]} canEdit={false} />,
+      <TakeTourAgain name={user.name} {...nav} forumEnabled editingGrants={[]} canEdit={false} />,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Take the tour again' }))
     for (let i = 0; i < 6; i++) next()
     expect(line()).toBe('Welcome, Brian Otieno! · Step 7 of 7')
     rerender(
-      <TakeTourAgain name={user.name} forumEnabled={false} editingGrants={[]} canEdit={false} />,
+      <TakeTourAgain
+        name={user.name}
+        {...nav}
+        forumEnabled={false}
+        editingGrants={[]}
+        canEdit={false}
+      />,
     )
     expect(line()).toBe('Welcome, Brian Otieno! · Step 6 of 6')
     expect(heading()).toBe('Want to adapt a lesson?')

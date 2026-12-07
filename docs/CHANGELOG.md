@@ -10,6 +10,15 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **The tour's pictures now match the real pages.** Each drawing reuses the page's own styles, so it
+  looks like the real control in the same place and order. The top menu sits at the right of a grey
+  band: Lessons, Discuss, Manage, Guide, then your initials. Discuss and Manage show only when the
+  real header shows them to you. The lesson bar shows Overview, Lessons and the numbers 1 to 4. The
+  download row shows PDF, Word and Share at the right. The favorites screen draws a real catalogue
+  row with its star. The Messages screen draws the open account menu under your initials. The first
+  screen starts with a **Guided Tour:** heading. The editing tour's first screen draws Edit, PDF,
+  Word and Share the same way.
+
 - **Administrators meet the tour first.** A Site administrator or subject-grade administrator who has
   not yet seen the tour on this browser gets the teacher tour before the administrator's welcome
   checklist. The checklist follows as soon as the tour closes, in the same visit, and the two are never

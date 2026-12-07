@@ -11,6 +11,7 @@
  *   W3  walking the tour to its end, then following its Guide link, closes it for good
  *   W4  every step fits a 320px and a 360px phone with no sideways scrolling, buttons reachable
  *   W5  "Take the tour again" on the Guide replays it and changes nothing stored
+ *   W6  on a computer the drawn top menu, lesson bar and download buttons sit as on the real page
  *
  * Since issue 634 the welcome is a short guided tour: `<title> · Step N of M`, Back / Next, Skip tour.
  *
@@ -142,15 +143,6 @@ for (const width of [320, 360]) {
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
       ).toBeLessThanOrEqual(0)
-      // The three lesson numbers stay on one line: the same top edge, so none has wrapped below.
-      const numbers = dialog.locator('.tour-row--nowrap .tour-ctl')
-      if (await numbers.count()) {
-        expect(await numbers.count()).toBe(3)
-        const tops = await numbers.evaluateAll((els) =>
-          els.map((el) => Math.round(el.getBoundingClientRect().top)),
-        )
-        expect(new Set(tops).size).toBe(1)
-      }
       const primary = dialog.getByRole('button', { name: /^(Next|Start browsing)$/ })
       await expect(primary).toBeInViewport()
     })
@@ -158,6 +150,58 @@ for (const width of [320, 360]) {
     await expect(welcome(page)).toHaveCount(0)
   })
 }
+
+/** The rectangle of the one element `selector` (optionally holding `text`) in the open tour. */
+const box = async (page: Page, selector: string, text?: string) => {
+  const rect = await welcome(page).locator(selector, { hasText: text }).boundingBox()
+  expect(rect, selector).not.toBeNull()
+  return { left: rect!.x, right: rect!.x + rect!.width, top: rect!.y, width: rect!.width }
+}
+
+test('W6 on a computer the drawn menu, lesson bar and downloads sit as on the page', async ({
+  page,
+}) => {
+  // Desktop is where the diagrams must match the real page (owner, 2026-12-07, issue 644).
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await loginAs(page, fx, 'teacher', { showWelcome: true })
+  const dialog = welcome(page)
+  const next = () => dialog.getByRole('button', { name: 'Next' }).click()
+
+  // Step 1: the top menu sits at the right of its grey band, the initials at the far right.
+  await expect(dialog.getByRole('heading', { name: 'Guided Tour:' })).toBeVisible()
+  const band = await box(page, '.tour-band')
+  const initials = await box(page, '.tour-band .user-menu__avatar')
+  const lessons = await box(page, '.tour-band .app-nav__link', 'Lessons')
+  // Inside the band's right padding (0.7rem), and nothing after the circle.
+  expect(band.right - initials.right).toBeGreaterThanOrEqual(0)
+  expect(band.right - initials.right).toBeLessThan(16)
+  expect(lessons.left + lessons.width / 2).toBeGreaterThan(band.left + band.width / 2)
+  expect(initials.left).toBeGreaterThan(lessons.right)
+
+  // Step 2: Overview, Lessons, then the number boxes 1 to 4, all on one line.
+  await next()
+  await expect(dialog.getByRole('heading', { name: 'Open a lesson plan' })).toBeVisible()
+  const numbers = dialog.locator('.doc-nav__lesson')
+  await expect(numbers).toHaveText(['1', '2', '3', '4'])
+  const tops = await numbers.evaluateAll((els) =>
+    els.map((el) => Math.round(el.getBoundingClientRect().top)),
+  )
+  expect(new Set(tops).size).toBe(1)
+
+  // Step 3: PDF, Word, Share, left to right, at the right of the row.
+  await next()
+  await expect(dialog.getByRole('heading', { name: 'Download to print or share' })).toBeVisible()
+  const buttons = dialog.locator('.export-bar .btn')
+  await expect(buttons).toHaveText(['PDF', 'Word', 'Share ▾'])
+  for (const button of await buttons.all()) await expect(button).toBeVisible()
+  const lefts = await buttons.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left))
+  expect(lefts).toEqual([...lefts].sort((a, b) => a - b))
+  const bar = await box(page, '.export-bar')
+  const share = await box(page, '.export-bar .share-wrap .btn')
+  expect(bar.right - share.right).toBeLessThan(2)
+  // The note about Word is for phones only.
+  await expect(dialog.locator('.tour-word-note')).toBeHidden()
+})
 
 test('W5 Take the tour again on the Guide replays it and changes nothing stored', async ({
   page,

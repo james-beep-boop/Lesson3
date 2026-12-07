@@ -9,6 +9,7 @@ import RolesChart from '@/components/Guide/RolesChart'
 import { computeGuideAvailablePanels } from '@/components/Guide/availability'
 import { resolveGuidePanelState, type GuidePanelId } from '@/components/Guide/panelState'
 import TakeTourAgain from '@/components/WelcomeDialog/TakeTourAgain'
+import { canUseAdminPanel, userTypeLabel } from '@/access'
 import {
   canEditSomewhere,
   loadEditingTourGrantsOrNone,
@@ -51,6 +52,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
           <TakeTourAgain
             name={user.name}
             forumEnabled={flags.forumEnabled}
+            showManage={canUseAdminPanel(user)}
+            typeLabel={userTypeLabel(user)}
             editingGrants={tourGrants}
             canEdit={canEditSomewhere(user)}
           />
