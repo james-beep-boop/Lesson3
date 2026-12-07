@@ -133,6 +133,7 @@ export interface Config {
       expireEditRecovery: TaskExpireEditRecovery;
       messagePing: TaskMessagePing;
       passwordResetEmail: TaskPasswordResetEmail;
+      prewarmDeckArtifacts: TaskPrewarmDeckArtifacts;
       inline: {
         input: unknown;
         output: unknown;
@@ -1196,7 +1197,8 @@ export interface PayloadJob {
           | 'emailVersionArtifact'
           | 'expireEditRecovery'
           | 'messagePing'
-          | 'passwordResetEmail';
+          | 'passwordResetEmail'
+          | 'prewarmDeckArtifacts';
         taskID: string;
         input?:
           | {
@@ -1237,6 +1239,7 @@ export interface PayloadJob {
         | 'expireEditRecovery'
         | 'messagePing'
         | 'passwordResetEmail'
+        | 'prewarmDeckArtifacts'
       )
     | null;
   queue?: string | null;
@@ -2424,6 +2427,16 @@ export interface TaskMessagePing {
 export interface TaskPasswordResetEmail {
   input: {
     userId: number;
+  };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskPrewarmDeckArtifacts".
+ */
+export interface TaskPrewarmDeckArtifacts {
+  input: {
+    deckVersionId: number;
   };
   output?: unknown;
 }
