@@ -964,7 +964,19 @@ it('downloads every Official presentation of a plan version as one ZIP, in lesso
     } as never,
   })
   const all = (id: number, kind: string) => `lesson-plan-presentations/${id}?as=${kind}`
-  expect((await wire(all(planVersion.id, 'pptx'), 'teacher')).status).toBe(404)
+  const prepare = (id: number, kind: string, role?: RoleKey) =>
+    wire(all(id, kind), role, { method: 'POST' })
+  /** Both steps answer `status`: POST (prepare) and GET (download). */
+  const bothAnswer = async (
+    id: number,
+    kind: string,
+    role: RoleKey | undefined,
+    status: number,
+  ) => {
+    expect((await prepare(id, kind, role)).status).toBe(status)
+    expect((await wire(all(id, kind), role)).status).toBe(status)
+  }
+  await bothAnswer(planVersion.id, 'pptx', 'teacher', 404)
 
   // Lesson 9 goes first, so the ZIP's order below is the lessons' order, not the upload order. Each
   // upload carries a picture for every illustration: the app's renderer refuses missing art.
@@ -979,16 +991,21 @@ it('downloads every Official presentation of a plan version as one ZIP, in lesso
   await importLesson(9, lessonNineSpec)
   const first = await importLesson(1, spec)
 
-  expect((await wire(all(planVersion.id, 'pptx'))).status).toBe(401)
-  expect((await wire(all(missing, 'pptx'), 'teacher')).status).toBe(404)
+  await bothAnswer(planVersion.id, 'pptx', undefined, 401)
+  await bothAnswer(missing, 'pptx', 'teacher', 404)
   expect((await wire('lesson-plan-presentations/latest?as=pptx', 'teacher')).status).toBe(404)
-  expect((await wire(all(planVersion.id, 'docx'), 'teacher')).status).toBe(400)
+  await bothAnswer(planVersion.id, 'docx', 'teacher', 400)
+  // The download never renders: before a prepare it answers 409 and nothing is cached.
+  expect((await wire(all(planVersion.id, 'pptx'), 'teacher')).status).toBe(409)
 
   const download = async (id: number, kind: 'pptx' | 'pdf', cache: 'MISS' | 'HIT') => {
+    const prepared = await prepare(id, kind, 'teacher')
+    expect(prepared.status, prepared.ok ? undefined : await prepared.text()).toBe(200)
+    expect(await prepared.json()).toEqual({ state: 'ready' })
+    expect(prepared.headers.get('x-artifact-cache')).toBe(cache)
     const response = await wire(all(id, kind), 'teacher')
     expect(response.status, response.ok ? undefined : await response.text()).toBe(200)
     expect(response.headers.get('content-type')).toBe('application/zip')
-    expect(response.headers.get('x-artifact-cache')).toBe(cache)
     expect(response.headers.get('content-disposition')).toBe(
       `attachment; filename="Biology_Cell_Structure_Slides_${kind}.zip"`,
     )

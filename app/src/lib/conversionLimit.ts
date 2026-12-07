@@ -38,14 +38,3 @@ export async function runWithConversionSlot<T>(fn: () => Promise<T>): Promise<T 
     active--
   }
 }
-
-/**
- * Background work's side of the same bound (issue 653): true while any request holds a conversion
- * slot. The presentation prewarm job checks this before each render and, when it is true, puts
- * itself back on the queue for later instead of converting, so a teacher's download or preview is
- * never queued in LibreOffice behind background work that started after it. Requests never consult
- * it.
- */
-export function requestConversionsActive(): boolean {
-  return active > 0
-}

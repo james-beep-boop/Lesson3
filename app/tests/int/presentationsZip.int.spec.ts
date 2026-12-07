@@ -16,7 +16,10 @@ import planFixture from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_
 import lessonNineSpec from '../../src/decks/vendor/fixtures/L9.spec.json'
 import { deckArtIds } from '../../src/decks/spec'
 import { storeDeckSpec } from '../../src/decks/storage'
-import { downloadPlanDecksEndpoint } from '../../src/endpoints/downloadPlanDecks'
+import {
+  downloadPlanDecksEndpoint,
+  preparePlanDecksEndpoint,
+} from '../../src/endpoints/downloadPlanDecks'
 import { uploadAresFilesEndpoint } from '../../src/endpoints/uploadAresFiles'
 import { uploadDecksEndpoint } from '../../src/endpoints/uploadDecks'
 import type { UploadChoices, UploadReport } from '../../src/ingest/aresUpload/types'
@@ -135,8 +138,23 @@ async function hidden<T>(
   }
 }
 
-const download = (role: RoleKey, id: number) =>
+const prepare = (role: RoleKey, id: number) =>
+  call(preparePlanDecksEndpoint, role, { id, query: { as: 'pptx' } })
+const fetchZip = (role: RoleKey, id: number) =>
   call(downloadPlanDecksEndpoint, role, { id, query: { as: 'pptx' } })
+
+/** Prepare (POST), then download (GET): the ZIP and whether the prepare found it cached. */
+async function download(role: RoleKey, id: number) {
+  const prepared = await prepare(role, id)
+  expect(prepared.status, prepared.ok ? undefined : await prepared.text()).toBe(200)
+  return { cache: prepared.headers.get('x-artifact-cache'), response: await fetchZip(role, id) }
+}
+
+/** Neither step finds the ZIP for this caller. */
+async function notFound(role: RoleKey, id: number) {
+  await expect(prepare(role, id)).rejects.toMatchObject({ status: 404 })
+  await expect(fetchZip(role, id)).rejects.toMatchObject({ status: 404 })
+}
 
 beforeAll(async () => {
   fx = await setupRoleFixture()
@@ -360,9 +378,12 @@ it('the ZIP leaves out what the caller cannot read, even after a full ZIP is cac
   const official = await officialVersions(plan)
   const names = (lessons: number[]) =>
     lessons.map((n) => `Biology_Cell_Structure_L${n}_Slides.pptx`)
-  const entries = async (response: Response, cache: string) => {
+  const entries = async (
+    { cache, response }: Awaited<ReturnType<typeof download>>,
+    expected: string,
+  ) => {
     expect(response.status, response.ok ? undefined : await response.text()).toBe(200)
-    expect(response.headers.get('x-artifact-cache')).toBe(cache)
+    expect(cache).toBe(expected)
     return Object.keys((await JSZip.loadAsync(await response.arrayBuffer())).files)
   }
 
@@ -378,12 +399,12 @@ it('the ZIP leaves out what the caller cannot read, even after a full ZIP is cac
   // Both hidden: nothing to download.
   await hidden('deck-versions', official.get(1)!, () =>
     hidden('deck-versions', official.get(9)!, async () => {
-      await expect(download('teacher', planVersion)).rejects.toMatchObject({ status: 404 })
+      await notFound('teacher', planVersion)
     }),
   )
   // The plan version itself is hidden: not found, cached ZIP or not.
   await hidden('lesson-bundle-versions', planVersion, async () => {
-    await expect(download('teacher', planVersion)).rejects.toMatchObject({ status: 404 })
+    await notFound('teacher', planVersion)
   })
   // Restored: the cached ZIP again.
   expect(await entries(await download('teacher', planVersion), 'HIT')).toEqual(names([1, 9]))

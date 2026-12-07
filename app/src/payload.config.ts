@@ -46,7 +46,7 @@ import {
 import { serverTimeEndpoint } from './endpoints/serverTime'
 import { gettingStartedEndpoint } from './endpoints/gettingStarted'
 import { uploadAresFilesEndpoint } from './endpoints/uploadAresFiles'
-import { downloadPlanDecksEndpoint } from './endpoints/downloadPlanDecks'
+import { downloadPlanDecksEndpoint, preparePlanDecksEndpoint } from './endpoints/downloadPlanDecks'
 import { SITE_ICONS } from './app/siteIcons'
 
 const filename = fileURLToPath(import.meta.url)
@@ -101,13 +101,15 @@ export default buildConfig({
   // PDF_LIBRARY_DIR mount. The endpoint itself owns the filesystem boundary; no collection or
   // database row is created, and the app has no upload/delete surface.
   // Plus the Manage page's wrong-clock check (Site-Admin-only; `endpoints/serverTime.ts`), and the
-  // lesson plan page's all-presentations ZIP (`endpoints/downloadPlanDecks.ts`).
+  // lesson plan page's all-presentations ZIP (`endpoints/downloadPlanDecks.ts`: POST prepares, GET
+  // downloads).
   endpoints: [
     resourceLibraryListEndpoint,
     resourceLibraryFileEndpoint,
     serverTimeEndpoint,
     gettingStartedEndpoint,
     uploadAresFilesEndpoint,
+    preparePlanDecksEndpoint,
     downloadPlanDecksEndpoint,
   ],
   // Absolute base URL. Setting it makes Payload add it to the CSRF allowlist, which then

@@ -78,7 +78,9 @@ describe('ShareMenu — all presentations', () => {
     vi.stubGlobal('fetch', fetchMock)
     open(true)
     fireEvent.click(screen.getByRole('button', { name: row }))
+    // The first request prepares the ZIP with a POST (the step that renders).
     expect(fetchMock).toHaveBeenCalledWith(`/api/lesson-plan-presentations/2?as=${as}`, {
+      method: 'POST',
       credentials: 'same-origin',
     })
     expect((await screen.findByRole('status')).textContent).toBe('Preparing…')

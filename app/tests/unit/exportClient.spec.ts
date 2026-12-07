@@ -116,7 +116,13 @@ describe('export client handshake', () => {
   it('leaves Preparing with an error when the presentations ZIP stops part-way', async () => {
     const res = new Response('partial', { status: 200 })
     vi.spyOn(res, 'blob').mockRejectedValue(new TypeError('network error'))
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(res))
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(json({ state: 'ready' }))
+        .mockResolvedValueOnce(res),
+    )
     const updates: Array<[ExportState, string | undefined]> = []
 
     await expect(
@@ -130,16 +136,57 @@ describe('export client handshake', () => {
     ])
   })
 
-  it('reports an HTTP error from the presentations ZIP and leaves Preparing', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ errors: [{ message: 'Nope.' }] }, 404)))
+  it.each([
+    ['preparing', [json({ errors: [{ message: 'Nope.' }] }, 404)]],
+    ['fetching', [json({ state: 'ready' }), json({ errors: [{ message: 'Nope.' }] }, 409)]],
+  ])(
+    'reports an HTTP error while %s the presentations ZIP and leaves Preparing',
+    async (_, responses) => {
+      const fetchMock = vi.fn()
+      for (const response of responses) fetchMock.mockResolvedValueOnce(response)
+      vi.stubGlobal('fetch', fetchMock)
+      const updates: Array<[ExportState, string | undefined]> = []
+
+      await expect(
+        downloadFile('/api/lesson-plan-presentations/1?as=pptx', {
+          onState: (state, message) => updates.push([state, message]),
+        }),
+      ).rejects.toThrow('Nope.')
+      expect(updates).toEqual([
+        ['preparing', undefined],
+        ['error', 'Nope.'],
+      ])
+    },
+  )
+
+  it('prepares the presentations ZIP with a POST, then fetches it with a GET', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ state: 'ready' }))
+      .mockResolvedValueOnce(
+        new Response('zip', {
+          headers: { 'content-disposition': 'attachment; filename="Slides_pptx.zip"' },
+        }),
+      )
+    vi.stubGlobal('fetch', fetchMock)
+    const objectUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x')
+    const click = vi.fn()
+    vi.stubGlobal('document', {
+      createElement: () => ({ click, remove: () => {} }),
+      body: { appendChild: () => {} },
+    })
     const states: ExportState[] = []
 
-    await expect(
-      downloadFile('/api/lesson-plan-presentations/1?as=pptx', {
-        onState: (state) => states.push(state),
-      }),
-    ).rejects.toThrow()
-    expect(states).toEqual(['preparing', 'error'])
+    await downloadFile('/api/lesson-plan-presentations/1?as=pptx', {
+      onState: (state) => states.push(state),
+    })
+    expect(fetchMock.mock.calls.map(([url, init]) => [url, init?.method ?? 'GET'])).toEqual([
+      ['/api/lesson-plan-presentations/1?as=pptx', 'POST'],
+      ['/api/lesson-plan-presentations/1?as=pptx', 'GET'],
+    ])
+    expect(click).toHaveBeenCalledTimes(1)
+    expect(states).toEqual(['preparing', 'idle'])
+    objectUrl.mockRestore()
   })
 })
 

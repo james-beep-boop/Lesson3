@@ -38,24 +38,19 @@ import type { Payload, TypedJobs } from 'payload'
  * `enqueueDetached(p, { task: 'messagePing', input: { versionId, kind } })` is rejected here exactly as
  * the native call rejects it.
  *
- * The argument shape is `{ task, input }` (plus an optional `waitUntil`) — no `req` (passing one is the silent
+ * The argument shape is `{ task, input }` and nothing else — no `req` (passing one is the silent
  * lost-write bug this exists to prevent) and no `workflow`. Restricted to tasks; no caller enqueues a
  * workflow. Both negative cases are pinned in `tests/unit/enqueueDetached.spec.ts`.
  */
 export async function enqueueDetached<TSlug extends keyof TypedJobs['tasks']>(
   payload: Payload,
-  args: { task: TSlug; input: TypedJobs['tasks'][TSlug]['input']; waitUntil?: Date },
+  args: { task: TSlug; input: TypedJobs['tasks'][TSlug]['input'] },
 ): Promise<void> {
   // RECONSTRUCT — never forward the caller's object. Excess-property checking rejects a stray `req`
   // ONLY on a fresh object literal at the call site; a prebuilt wider object is structurally
   // assignable to this parameter, and the cast below would then forward its extra `req` to
   // `jobs.queue` at runtime — re-opening the silent-rollback bug this whole file exists to prevent.
   // Picking `{ task, input }` off `args` guarantees only those two keys ever reach `queue`.
-  // `waitUntil` (optional) only delays when the runner may claim the job.
-  const { task, input, waitUntil } = args
-  await payload.jobs.queue({
-    task,
-    input,
-    ...(waitUntil ? { waitUntil } : {}),
-  } as Parameters<Payload['jobs']['queue']>[0])
+  const { task, input } = args
+  await payload.jobs.queue({ task, input } as Parameters<Payload['jobs']['queue']>[0])
 }

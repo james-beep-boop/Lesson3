@@ -13,16 +13,18 @@ Concise record of delivered product changes, newest first. Detailed implementati
 - **Download every presentation in a lesson plan at once.** When a lesson plan version has Official
   presentations, its Share menu adds "Download all presentations — PDF (.zip)" and "Download all
   presentations — PowerPoint (.zip)" under the other download-all rows. The ZIP holds each lesson's
-  presentation in lesson order, named as the single downloads are, and is served by
-  `GET /api/lesson-plan-presentations/:planVersionId?as=pdf|pptx`, with the same sign-in, read,
-  rate-limit and conversion-slot rules as a single download. All three share one deck render
-  function and its cache. After an upload adds or changes Official presentations, or a presentation
-  version is made Official (by Make official or by an administrator changing the Official pointer),
-  or an upload changes a picture an Official presentation's slides use, a new background job
-  (`prewarmDeckArtifacts`, migration `20261207_050000`) prepares its PowerPoint and PDF on the same
-  queue as the lesson-plan prewarm. Teachers go first: before each render, if a teacher's download or
-  preview is converting or a teacher's export is waiting or running, the job puts itself back on the queue for
-  a few seconds later and stops, so it never holds up the teacher's work.
+  presentation in lesson order, named as the single downloads are. Like the lesson exports it takes
+  two steps on `/api/lesson-plan-presentations/:planVersionId?as=pdf|pptx`: a same-site `POST`
+  prepares the ZIP in the artifact cache (the only step that renders or counts against the export
+  limit), then a `GET` downloads it and never renders (409 if not prepared). Both follow the same
+  sign-in and read rules as a single download, and the prepare uses the same rate limit and
+  conversion slot. The ZIP is built one presentation at a time straight into the cache and served
+  from the cache as a stream, so neither step holds every presentation in memory. All three share
+  one deck render function and its cache. After an upload adds or changes Official presentations, or
+  a presentation version is made Official (by Make official or by an administrator changing the
+  Official pointer), or an upload changes a picture an Official presentation's slides use, a new
+  background job (`prewarmDeckArtifacts`, migration `20261207_050000`) prepares its PowerPoint and
+  PDF on the same queue, with the same limits and priority, as the lesson-plan prewarm.
 
 - **Presentations are easy to find.** On the home page a lesson plan's row now says how many
   presentations it has, for example "9 lessons · 9 presentations" (nothing extra when it has none).

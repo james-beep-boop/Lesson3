@@ -12,18 +12,12 @@
  * Official pointer, such as the admin form. A deck version that already has a job waiting is not
  * queued again.
  *
- * PRIORITY. These jobs sit on the `default` queue under the same runner and `jobs.limit` as the
- * lesson-plan prewarm, so the `interactive` lesson exports are claimed first
- * (JOB_QUEUE_PROCESSING_ORDER). A presentation download is rendered inside its own request and never
- * waits for this queue; the job deliberately does NOT take one of the request conversion slots
- * (`runWithConversionSlot`), so background work can never make a teacher's click answer "Downloads
- * are busy". Instead, before each render the job steps aside when a teacher's work is waiting: a
- * request holding a conversion slot, or an unfinished `interactive` export job (waiting or running).
- * It then queues
- * itself again a few seconds later and ends at once, rather than waiting inside the runner's batch:
- * Payload claims no new job until the whole batch has finished, so a waiting prewarm would hold up
- * the teacher's export behind it. A PowerPoint already rendered stays cached, so the retry only does
- * what is left.
+ * PRIORITY. The same rules as the lesson-plan prewarm: these jobs sit on the `default` queue under
+ * the same runner and `jobs.limit`, so the `interactive` lesson exports are claimed first
+ * (JOB_QUEUE_PROCESSING_ORDER) and at most `jobs.limit` background renders run at once. A
+ * presentation download is rendered inside its own request and never waits for this queue; the job
+ * deliberately does NOT take one of the request conversion slots (`runWithConversionSlot`), so
+ * background work can never make a teacher's click answer "Downloads are busy".
  *
  * The job renders the deck version it is given, whether or not it is still Official, against the
  * plan's Official version (the one the lesson plan page shows by default). It does not re-check the
@@ -42,38 +36,15 @@ import { deckVersionRenderer } from '../decks/renderVersion'
 import { deckArtIds } from '../decks/spec'
 import { readDeckSpec } from '../decks/storage'
 import { isObject } from '../ingest/resourceLinks'
-import { requestConversionsActive } from '../lib/conversionLimit'
 import { captureException } from '../lib/errorTracking'
 import { enqueueDetached } from '../lib/enqueue'
 import { relId } from '../lib/relId'
 import { poolDb, rowsOf } from '../lib/txDb'
-import { INTERACTIVE_EXPORT_QUEUE } from './generateVersionArtifact'
 
 export const PREWARM_DECK_ARTIFACTS_SLUG = 'prewarmDeckArtifacts' as const
 
 export interface PrewarmDeckArtifactsInput {
   deckVersionId: number
-}
-
-/** How long a job that stepped aside for a teacher waits before the runner may claim it again. */
-export const PREWARM_DEFER_MS = 5_000
-
-/**
- * True while a teacher's work should go first: a request is converting, or an `interactive` export
- * job is unfinished, whether still waiting or already claimed. A claimed export can run in the same
- * batch as this job and still be building its Word file; converting now would put this job's slides
- * ahead of its PDF in LibreOffice, which converts one file at a time.
- */
-async function teacherWorkWaiting(payload: Payload): Promise<boolean> {
-  if (requestConversionsActive()) return true
-  const waiting = await poolDb(payload).execute(sql`
-    SELECT 1 FROM "payload_jobs"
-    WHERE "queue" = ${INTERACTIVE_EXPORT_QUEUE}
-      AND "completed_at" IS NULL
-      AND "has_error" IS NOT TRUE
-    LIMIT 1
-  `)
-  return rowsOf(waiting).length > 0
 }
 
 export const prewarmDeckArtifactsTask: TaskConfig<{
@@ -125,17 +96,8 @@ export const prewarmDeckArtifactsTask: TaskConfig<{
         planVersion,
       })
       // The PDF is made from the PowerPoint, so this order renders each file at most once.
-      for (const kind of ['pptx', 'pdf'] as const) {
-        if (await teacherWorkWaiting(payload)) {
-          // Teachers first: end now so the runner can claim their work, and come back later.
-          await prewarmDeckArtifacts(payload, {
-            versions: [deckVersionId],
-            waitUntil: new Date(Date.now() + PREWARM_DEFER_MS),
-          })
-          return skip('deferred while a teacher is downloading')
-        }
-        await renderer.file(kind)
-      }
+      await renderer.file('pptx')
+      await renderer.file('pdf')
       return { output: {} }
     } catch (err) {
       payload.logger.error({ err, deckVersionId }, 'prewarmDeckArtifacts failed')
@@ -150,16 +112,12 @@ export const prewarmDeckArtifactsTask: TaskConfig<{
  * deck whose spec names one of the changed `pictures` (by lesson plan, lesson number and art id).
  * Call it after the write has committed: the job reads the version on its own connection. A version
  * whose job is still waiting to be claimed is skipped; a claimed one may have read the data before
- * the commit, so it is queued again. `waitUntil` delays the new jobs. Never throws, like
+ * the commit, so it is queued again. Never throws, like
  * `prewarmVersionArtifacts`: a failed enqueue only means the first download renders the files itself.
  */
 export async function prewarmDeckArtifacts(
   payload: Payload,
-  {
-    versions = [],
-    pictures = [],
-    waitUntil,
-  }: { versions?: number[]; pictures?: DeckArtKey[]; waitUntil?: Date },
+  { versions = [], pictures = [] }: { versions?: number[]; pictures?: DeckArtKey[] },
 ) {
   try {
     const ids = new Set(versions)
@@ -179,7 +137,6 @@ export async function prewarmDeckArtifacts(
       await enqueueDetached(payload, {
         task: PREWARM_DECK_ARTIFACTS_SLUG,
         input: { deckVersionId },
-        waitUntil,
       })
     }
   } catch (err) {
