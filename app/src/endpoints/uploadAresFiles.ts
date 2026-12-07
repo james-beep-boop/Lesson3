@@ -294,7 +294,7 @@ export const uploadAresFilesEndpoint: Endpoint = {
       messages: { bundles: [] },
       created: [],
       deckVersions: [],
-      deckPictureLessons: [],
+      deckPictureChanges: [],
     }
     if (!(await initTransaction(req))) throw new Error('The ARES upload needs its own transaction.')
     try {
@@ -329,7 +329,7 @@ export const uploadAresFilesEndpoint: Endpoint = {
     await removeReplacedDeckArt(req.payload, tx.pictures)
     await prewarmDeckArtifacts(req.payload, {
       versions: tx.deckVersions,
-      lessons: tx.deckPictureLessons,
+      pictures: tx.deckPictureChanges,
     })
     const messageWarnings = await sendReleaseMessages(req.payload, Number(req.user.id), tx.messages)
     return Response.json({

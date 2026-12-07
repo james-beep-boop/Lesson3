@@ -40,12 +40,12 @@ export async function runWithConversionSlot<T>(fn: () => Promise<T>): Promise<T 
 }
 
 /**
- * Background work's side of the same bound (issue 653): wait until no request holds a conversion
- * slot. The presentation prewarm job calls this before each render, so a teacher's download or
- * preview is never queued in LibreOffice behind background work that started after it. A render
- * already sent to the engine finishes; at most `jobs.limit` of them run at once. Requests never wait
- * for this, so it cannot deadlock.
+ * Background work's side of the same bound (issue 653): true while any request holds a conversion
+ * slot. The presentation prewarm job checks this before each render and, when it is true, puts
+ * itself back on the queue for later instead of converting, so a teacher's download or preview is
+ * never queued in LibreOffice behind background work that started after it. Requests never consult
+ * it.
  */
-export async function waitForRequestConversions(pollMs = 250): Promise<void> {
-  while (active > 0) await new Promise((resolve) => setTimeout(resolve, pollMs))
+export function requestConversionsActive(): boolean {
+  return active > 0
 }

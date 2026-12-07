@@ -374,7 +374,7 @@ async function checkPictures(ctx: UploadContext, pictures: UploadInput[], specs:
             picture,
             tx.written,
           )
-          tx.deckPictureLessons.push({ lessonPlan, lessonNumber: key.lessonNumber })
+          tx.deckPictureChanges.push({ ...key, lessonPlan })
         }
         if (replaceIds.length) tx.pictures.push({ ...key, lessonPlan, replaceIds })
       }

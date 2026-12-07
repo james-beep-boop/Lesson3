@@ -18,10 +18,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
   rate-limit and conversion-slot rules as a single download. All three share one deck render
   function and its cache. After an upload adds or changes Official presentations, or a presentation
   version is made Official (by Make official or by an administrator changing the Official pointer),
-  or an upload changes a picture an Official presentation uses, a new background job
+  or an upload changes a picture an Official presentation's slides use, a new background job
   (`prewarmDeckArtifacts`, migration `20261207_050000`) prepares its PowerPoint and PDF on the same
-  queue as the lesson-plan prewarm. Teachers go first: the job waits before each render while a
-  teacher's own download or preview is converting.
+  queue as the lesson-plan prewarm. Teachers go first: before each render, if a teacher's download or
+  preview is converting or a teacher's export is waiting, the job puts itself back on the queue for
+  a few seconds later and stops, so it never holds up the teacher's work.
 
 - **Presentations are easy to find.** On the home page a lesson plan's row now says how many
   presentations it has, for example "9 lessons · 9 presentations" (nothing extra when it has none).

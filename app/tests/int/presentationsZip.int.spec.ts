@@ -35,6 +35,7 @@ import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
 const spec = pilotDeckSpec()
 const ninthOnly = [...deckArtIds(lessonNineSpec)].filter((id) => !deckArtIds(spec).has(id))
+const firstOnly = [...deckArtIds(spec)].filter((id) => !deckArtIds(lessonNineSpec).has(id))
 const noChoices: UploadChoices = { destinations: {}, replace: [], replaceAll: false }
 
 let fx: RoleFixture
@@ -166,6 +167,7 @@ beforeAll(async () => {
     data: { officialVersion: planVersion },
   })
   expect(ninthOnly.length).toBeGreaterThanOrEqual(2)
+  expect(firstOnly.length).toBeGreaterThanOrEqual(1)
 }, 60_000)
 
 beforeEach(runQueuedPrewarms)
@@ -211,7 +213,57 @@ it('deck import: one prewarm per new Official presentation, none for the same up
   before = await lastJobId(payload)
   await uploadDecks(await deckUploadZip(both, { [ninthOnly[0]!]: await png('#c62828') }))
   expect(await deckPrewarmsSince(payload, before)).toEqual([])
-}, 120_000)
+
+  // Lesson 9's Official becomes a saved version that shows another picture in place of the first
+  // one. A new copy of the picture it no longer names queues nothing; a new copy of one it still
+  // names queues it; a new copy of a picture only Lesson 1 names queues only Lesson 1.
+  const [dropped, kept] = ninthOnly as [string, string]
+  const swapped = structuredClone(lessonNineSpec) as unknown as {
+    hero: { art_id: string }
+    slides: { blocks: { type: string; items: string[] }[] }[]
+  }
+  if (swapped.hero.art_id === dropped) swapped.hero.art_id = kept
+  for (const block of swapped.slides.flatMap((slide) => slide.blocks)) {
+    if (block.type === 'illustration' && block.items[0] === dropped) block.items[0] = kept
+  }
+  expect(deckArtIds(swapped as never).has(dropped)).toBe(false)
+  const ninth = (
+    await payload.find({
+      collection: 'decks',
+      where: { lessonPlan: { equals: plan }, lessonNumber: { equals: 9 } },
+      depth: 0,
+    })
+  ).docs[0]!
+  const saved = await payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: ninth.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.1',
+      sourceVersion: official.get(9)!,
+      spec: storeDeckSpec(swapped) as DeckVersion['spec'],
+    },
+    depth: 0,
+  })
+  const pointTo = (id: number) =>
+    payload.update({ collection: 'decks', id: ninth.id, data: { officialVersion: id } })
+  await pointTo(saved.id)
+  try {
+    for (const [artId, colour, expected] of [
+      [dropped, '#6a1b9a', []],
+      [kept, '#ef6c00', [saved.id]],
+      [firstOnly[0]!, '#00838f', [official.get(1)!]], // only Lesson 1 names it
+    ] as const) {
+      await runQueuedPrewarms()
+      before = await lastJobId(payload)
+      const statuses = await uploadDecks(await deckUploadZip(both, { [artId]: await png(colour) }))
+      expect(statuses).toEqual(['already here', 'already here'])
+      expect(await deckPrewarmsSince(payload, before), artId).toEqual(expected)
+    }
+  } finally {
+    await pointTo(official.get(9)!)
+  }
+}, 180_000)
 
 it('queues the new Official when an administrator moves the pointer outside the endpoints', async () => {
   const official = await officialVersions(plan)

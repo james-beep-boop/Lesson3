@@ -6,21 +6,29 @@
  * find them ready.
  *
  * WHAT QUEUES THEM. The upload paths (Upload ARES files and deck import) after their commit, for every
- * deck version they wrote and for the Official deck of every lesson whose picture changed (a new picture
- * file changes the render inputs). The make-official endpoint after its commit. And the Decks
- * `afterChange` hook (`prewarmOfficialDeck`) for any other signed-in write that moves the Official
- * pointer, such as the admin form. A deck version that already has a job waiting is not queued again.
+ * deck version they wrote and for each Official deck whose spec names a picture the upload changed (a
+ * new picture file changes the render inputs). The make-official endpoint after its commit. And the
+ * Decks `afterChange` hook (`prewarmOfficialDeck`) for any other signed-in write that moves the
+ * Official pointer, such as the admin form. A deck version that already has a job waiting is not
+ * queued again.
  *
  * PRIORITY. These jobs sit on the `default` queue under the same runner and `jobs.limit` as the
- * lesson-plan prewarm, so the `interactive` lesson exports still run first (JOB_QUEUE_PROCESSING_ORDER).
- * A presentation download is rendered inside its own request and never waits for this queue; the job
- * deliberately does NOT take one of the request conversion slots (`runWithConversionSlot`), so
- * background work can never make a teacher's click answer "Downloads are busy". Instead, before each
- * render the job waits until no request holds a slot (`waitForRequestConversions`), so a teacher's
- * conversion is not queued in LibreOffice behind background work that started after it.
+ * lesson-plan prewarm, so the `interactive` lesson exports are claimed first
+ * (JOB_QUEUE_PROCESSING_ORDER). A presentation download is rendered inside its own request and never
+ * waits for this queue; the job deliberately does NOT take one of the request conversion slots
+ * (`runWithConversionSlot`), so background work can never make a teacher's click answer "Downloads
+ * are busy". Instead, before each render the job steps aside when a teacher's work is waiting: a
+ * request holding a conversion slot, or an `interactive` export job not yet claimed. It then queues
+ * itself again a few seconds later and ends at once, rather than waiting inside the runner's batch:
+ * Payload claims no new job until the whole batch has finished, so a waiting prewarm would hold up
+ * the teacher's export behind it. A PowerPoint already rendered stays cached, so the retry only does
+ * what is left.
  *
- * The render uses the plan's Official version, the one the lesson plan page shows by default.
- * A deck version that is gone, no longer Official, or whose lesson the Official plan no longer has is
+ * The job renders the deck version it is given, whether or not it is still Official, against the
+ * plan's Official version (the one the lesson plan page shows by default). It does not re-check the
+ * Official pointer: the Decks hook queues inside the pointer's transaction, so a job claimed before
+ * that commit would read the old pointer and skip. A version that is no longer Official only costs
+ * one wasted render. A deck version that is gone, or whose lesson the Official plan no longer has, is
  * a logged no-op, like a vanished version in `generateVersionArtifact`.
  *
  * TRUST: a system path. It only fills the cache; every download still checks the caller.
@@ -28,17 +36,42 @@
 import type { CollectionAfterChangeHook, Payload, TaskConfig, Where } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 
+import type { DeckArtKey } from '../decks/art'
 import { deckVersionRenderer } from '../decks/renderVersion'
-import { waitForRequestConversions } from '../lib/conversionLimit'
+import { deckArtIds } from '../decks/spec'
+import { readDeckSpec } from '../decks/storage'
+import { isObject } from '../ingest/resourceLinks'
+import { requestConversionsActive } from '../lib/conversionLimit'
 import { captureException } from '../lib/errorTracking'
 import { enqueueDetached } from '../lib/enqueue'
 import { relId } from '../lib/relId'
 import { poolDb, rowsOf } from '../lib/txDb'
+import { INTERACTIVE_EXPORT_QUEUE } from './generateVersionArtifact'
 
 export const PREWARM_DECK_ARTIFACTS_SLUG = 'prewarmDeckArtifacts' as const
 
 export interface PrewarmDeckArtifactsInput {
   deckVersionId: number
+}
+
+/** How long a job that stepped aside for a teacher waits before the runner may claim it again. */
+export const PREWARM_DEFER_MS = 5_000
+
+/**
+ * True while a teacher's work should go first: a request is converting, or an `interactive` export
+ * job is waiting to be claimed.
+ */
+async function teacherWorkWaiting(payload: Payload): Promise<boolean> {
+  if (requestConversionsActive()) return true
+  const waiting = await poolDb(payload).execute(sql`
+    SELECT 1 FROM "payload_jobs"
+    WHERE "queue" = ${INTERACTIVE_EXPORT_QUEUE}
+      AND "processing" IS FALSE
+      AND "completed_at" IS NULL
+      AND "has_error" IS NOT TRUE
+    LIMIT 1
+  `)
+  return rowsOf(waiting).length > 0
 }
 
 export const prewarmDeckArtifactsTask: TaskConfig<{
@@ -65,9 +98,7 @@ export const prewarmDeckArtifactsTask: TaskConfig<{
       const deck =
         version &&
         (await payload.findByID({ collection: 'decks', id: relId(version.deck)!, ...read }))
-      if (!version || !deck || relId(deck.officialVersion) !== version.id) {
-        return skip('the presentation version is gone or no longer Official')
-      }
+      if (!version || !deck) return skip('the presentation version is gone')
       const planId = relId(deck.lessonPlan)!
       const plan = await payload.findByID({ collection: 'lesson-plans', id: planId, ...read })
       const planVersionId = relId(plan?.officialVersion)
@@ -92,11 +123,17 @@ export const prewarmDeckArtifactsTask: TaskConfig<{
         planVersion,
       })
       // The PDF is made from the PowerPoint, so this order renders each file at most once.
-      // Requests first: wait before each render while a teacher's conversion is running.
-      await waitForRequestConversions()
-      await renderer.file('pptx')
-      await waitForRequestConversions()
-      await renderer.file('pdf')
+      for (const kind of ['pptx', 'pdf'] as const) {
+        if (await teacherWorkWaiting(payload)) {
+          // Teachers first: end now so the runner can claim their work, and come back later.
+          await prewarmDeckArtifacts(payload, {
+            versions: [deckVersionId],
+            waitUntil: new Date(Date.now() + PREWARM_DEFER_MS),
+          })
+          return skip('deferred while a teacher is downloading')
+        }
+        await renderer.file(kind)
+      }
       return { output: {} }
     } catch (err) {
       payload.logger.error({ err, deckVersionId }, 'prewarmDeckArtifacts failed')
@@ -106,47 +143,25 @@ export const prewarmDeckArtifactsTask: TaskConfig<{
   },
 }
 
-/** A lesson's presentation pictures are stored per lesson plan and lesson number. */
-export type DeckLesson = { lessonPlan: number; lessonNumber: number }
-
 /**
  * Queue one prewarm job per deck version: the `versions` given, plus the Official version of each
- * deck for the `lessons` given (lessons whose pictures changed). Call it after the write has
- * committed: the job reads the version on its own connection. A version whose job is still waiting
- * to be claimed is skipped; a claimed one may have read the data before the commit, so it is queued
- * again. Never throws, like `prewarmVersionArtifacts`: a failed enqueue only means the first
- * download renders the files itself.
+ * deck whose spec names one of the changed `pictures` (by lesson plan, lesson number and art id).
+ * Call it after the write has committed: the job reads the version on its own connection. A version
+ * whose job is still waiting to be claimed is skipped; a claimed one may have read the data before
+ * the commit, so it is queued again. `waitUntil` delays the new jobs. Never throws, like
+ * `prewarmVersionArtifacts`: a failed enqueue only means the first download renders the files itself.
  */
 export async function prewarmDeckArtifacts(
   payload: Payload,
-  { versions = [], lessons = [] }: { versions?: number[]; lessons?: DeckLesson[] },
+  {
+    versions = [],
+    pictures = [],
+    waitUntil,
+  }: { versions?: number[]; pictures?: DeckArtKey[]; waitUntil?: Date },
 ) {
   try {
     const ids = new Set(versions)
-    if (lessons.length) {
-      const { docs } = await payload.find({
-        collection: 'decks',
-        where: {
-          and: [
-            { officialVersion: { exists: true } },
-            {
-              or: lessons.map(({ lessonPlan, lessonNumber }): Where => ({
-                lessonPlan: { equals: lessonPlan },
-                lessonNumber: { equals: lessonNumber },
-              })),
-            },
-          ],
-        },
-        select: { officialVersion: true },
-        pagination: false,
-        depth: 0,
-        overrideAccess: true,
-      })
-      for (const deck of docs) {
-        const id = relId(deck.officialVersion)
-        if (id != null) ids.add(id)
-      }
-    }
+    for (const id of await officialVersionsUsing(payload, pictures)) ids.add(id)
     if (!ids.size) return
     const waiting = rowsOf(
       await poolDb(payload).execute(sql`
@@ -162,19 +177,63 @@ export async function prewarmDeckArtifacts(
       await enqueueDetached(payload, {
         task: PREWARM_DECK_ARTIFACTS_SLUG,
         input: { deckVersionId },
+        waitUntil,
       })
     }
   } catch (err) {
-    payload.logger.error({ err, versions, lessons }, 'prewarmDeckArtifacts enqueue failed')
+    payload.logger.error({ err, versions, pictures }, 'prewarmDeckArtifacts enqueue failed')
     captureException(err, { job: 'prewarmDeckArtifacts' })
   }
+}
+
+/** The Official deck versions, among the pictures' lessons, whose spec names one of the pictures. */
+async function officialVersionsUsing(payload: Payload, pictures: DeckArtKey[]): Promise<number[]> {
+  if (!pictures.length) return []
+  const read = { pagination: false, depth: 0, overrideAccess: true } as const
+  const { docs: decks } = await payload.find({
+    collection: 'decks',
+    where: {
+      and: [
+        { officialVersion: { exists: true } },
+        {
+          or: pictures.map(({ lessonPlan, lessonNumber }): Where => ({
+            lessonPlan: { equals: lessonPlan },
+            lessonNumber: { equals: lessonNumber },
+          })),
+        },
+      ],
+    },
+    select: { officialVersion: true, lessonPlan: true, lessonNumber: true },
+    ...read,
+  })
+  const lessonOf = new Map(
+    decks.map((deck) => [
+      relId(deck.officialVersion)!,
+      `${relId(deck.lessonPlan)}:${deck.lessonNumber}`,
+    ]),
+  )
+  if (!lessonOf.size) return []
+  const changed = new Set(pictures.map((p) => `${p.lessonPlan}:${p.lessonNumber}:${p.artId}`))
+  const { docs: versions } = await payload.find({
+    collection: 'deck-versions',
+    where: { id: { in: [...lessonOf.keys()] } },
+    select: { spec: true },
+    ...read,
+  })
+  return versions
+    .filter(({ id, spec }) => {
+      const raw = readDeckSpec(spec)
+      if (!isObject(raw)) return false
+      return [...deckArtIds(raw)].some((artId) => changed.has(`${lessonOf.get(id)}:${artId}`))
+    })
+    .map(({ id }) => id)
 }
 
 /**
  * Decks `afterChange`: prewarm the new Official version whenever a signed-in write moves the pointer,
  * the counterpart of the lesson plans' `prewarmOfficialArtifacts`. This runs inside the write's
- * transaction, so a job claimed before the commit finds the old pointer and skips; the endpoints that
- * own a transaction therefore also queue after their commit.
+ * transaction, before the pointer commits; that is safe because the job renders the version it is
+ * given without re-checking the pointer (see the top of this file).
  */
 export const prewarmOfficialDeck: CollectionAfterChangeHook = async ({ doc, previousDoc, req }) => {
   if (!req.user) return doc
