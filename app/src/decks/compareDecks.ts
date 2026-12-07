@@ -1,3 +1,5 @@
+import { posix } from 'node:path'
+
 import JSZip from 'jszip'
 
 import { window } from '../lib/domWindow'
@@ -11,15 +13,24 @@ export type DeckDifference = {
 export type DeckComparison = { same: boolean; differences: DeckDifference[] }
 
 const CORE = 'docProps/core.xml'
-// Every PowerPoint package has these two parts, with these root elements. Any other ZIP is refused
+// A PowerPoint package names its main part in _rels/.rels (an officeDocument relationship) and
+// gives that part a presentation content type in [Content_Types].xml. Any other ZIP is refused
 // rather than compared.
-const REQUIRED_PARTS = { '[Content_Types].xml': 'Types', 'ppt/presentation.xml': 'presentation' }
+const CONTENT_TYPES = '[Content_Types].xml'
+const PACKAGE_RELS = '_rels/.rels'
+const PRESENTATION_TYPE = /\.(?:presentation|slideshow|template)(?:\.macroEnabled)?\.main\+xml$/
 const XML_PART = /\.(?:xml|rels)$/
-// PptxGenJS writes the build time as the text of these two elements. Only that text is ignored.
-// Comments, CDATA sections and processing instructions are matched first and kept, so markup
-// that merely looks like a stamp inside them is still compared. Attribute values may hold `>`.
-const BUILD_STAMP =
-  /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>|(<dcterms:(created|modified)\b(?:[^>"']|"[^"]*"|'[^']*')*>)[^<]*(<\/dcterms:\2\s*>)/g
+// jsdom's DOMParser reports a parse failure as a document with this root.
+const PARSE_ERROR_NS = 'http://www.mozilla.org/newlayout/xml/parsererror.xml'
+
+// PptxGenJS writes the build time as the value of dcterms:created and dcterms:modified. Only that
+// value (text and CDATA contents) is ignored, under whatever prefix the document binds to the
+// dcterms namespace. Comments, CDATA sections and processing instructions outside those elements
+// are matched first and kept, so stamp-like text inside them is still compared.
+const SKIPPED = String.raw`<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>`
+const ATTRIBUTES = String.raw`(?:[^>"']|"[^"]*"|'[^']*')*`
+const CONTENT = String.raw`(?:[^<]|<!\[CDATA\[[\s\S]*?\]\]>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>)*`
+const DCTERMS_BINDING = /\sxmlns(?::([^\s=]+))?\s*=\s*(["'])http:\/\/purl\.org\/dc\/terms\/\2/g
 const SLIDE_PART = /^ppt\/(?:slides\/slide|notesSlides\/notesSlide)(\d+)\.xml$/
 
 type Codec = {
@@ -60,15 +71,33 @@ function withoutBuildStamp(bytes: Buffer, label: string): Buffer {
   if (!codec.encode(text).equals(bytes)) {
     throw new Error(`deck ${label}: ${CORE} could not be read exactly in its own encoding`)
   }
+  const markup = text.replace(new RegExp(SKIPPED, 'g'), '')
+  const prefixes = [...new Set([...markup.matchAll(DCTERMS_BINDING)].map(([, prefix]) => prefix))]
+  if (!prefixes.length) return bytes
+  const qualified = prefixes
+    .map((prefix) => (prefix ? `${prefix.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')}:` : ''))
+    .join('|')
+  const stamp = new RegExp(
+    `${SKIPPED}|(<((?:${qualified})(?:created|modified))(?=[\\s>])${ATTRIBUTES}>)(${CONTENT})(</\\2\\s*>)`,
+    'g',
+  )
   return codec.encode(
-    text.replace(BUILD_STAMP, (match, open?: string, _name?: string, close?: string) =>
-      open ? open + close : match,
+    text.replace(stamp, (match, open?: string, _name?: string, value?: string, close?: string) =>
+      open
+        ? open +
+          value!.replace(
+            /<!\[CDATA\[[\s\S]*?\]\]>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>|[^<]+/g,
+            (piece) =>
+              piece.startsWith('<![CDATA[') ? '<![CDATA[]]>' : piece.startsWith('<') ? piece : '',
+          ) +
+          close
+        : match,
     ),
   )
 }
 
-/** The XML root element of a part, or an error when its bytes are not well-formed XML. */
-function rootElement(bytes: Buffer, part: string, label: string): string {
+/** A part parsed as XML, or an error when its bytes are not well-formed XML. */
+function parseXml(bytes: Buffer, part: string, label: string): Document {
   let text: string
   try {
     text = new TextDecoder(codecOf(bytes).label, { fatal: true }).decode(bytes)
@@ -76,10 +105,58 @@ function rootElement(bytes: Buffer, part: string, label: string): string {
     throw new Error(`deck ${label}: ${part} is not valid UTF-8 or UTF-16 text`)
   }
   const document = new window.DOMParser().parseFromString(text, 'application/xml')
-  if (document.getElementsByTagName('parsererror').length || !document.documentElement) {
+  const root = document.documentElement
+  if (!root || (root.localName === 'parsererror' && root.namespaceURI === PARSE_ERROR_NS)) {
     throw new Error(`deck ${label}: ${part} is not well-formed XML`)
   }
-  return document.documentElement.localName
+  return document
+}
+
+/** The number of entries the archive's central directory lists, from its ZIP64 record if it has one. */
+function recordedEntryCount(zip: Buffer): number {
+  const end = zip.lastIndexOf('PK\x05\x06')
+  const count = zip.readUInt16LE(end + 10)
+  if (count !== 0xffff) return count
+  // ZIP64: the old field holds 0xffff and the locator just before it points at the real record.
+  const locator = end - 20
+  if (locator < 0 || zip.readUInt32LE(locator) !== 0x07064b50) return count
+  return Number(zip.readBigUInt64LE(Number(zip.readBigUInt64LE(locator + 8)) + 32))
+}
+
+/** The name of the package's presentation part, checked against its relationship and content type. */
+function presentationPart(xml: Map<string, Document>, label: string): string {
+  const types = xml.get(CONTENT_TYPES)?.documentElement
+  const rels = xml.get(PACKAGE_RELS)?.documentElement
+  if (!types || !rels) {
+    const missing = [CONTENT_TYPES, PACKAGE_RELS].filter((name) => !xml.has(name))
+    throw new Error(`deck ${label} is not a PowerPoint file: no ${missing.join(' or ')}`)
+  }
+  for (const [name, root, expected] of [
+    [CONTENT_TYPES, types, 'Types'],
+    [PACKAGE_RELS, rels, 'Relationships'],
+  ] as const) {
+    if (root.localName !== expected) {
+      throw new Error(`deck ${label}: ${name} is not a ${expected} part`)
+    }
+  }
+  const main = Array.from(rels.getElementsByTagNameNS('*', 'Relationship')).find((relationship) =>
+    relationship.getAttribute('Type')?.endsWith('/officeDocument'),
+  )
+  if (!main) {
+    throw new Error(`deck ${label} is not a PowerPoint file: ${PACKAGE_RELS} names no main part`)
+  }
+  const target = posix.normalize((main.getAttribute('Target') ?? '').replace(/^\//, ''))
+  const override = Array.from(types.getElementsByTagNameNS('*', 'Override')).find(
+    (entry) => entry.getAttribute('PartName')?.replace(/^\//, '') === target,
+  )
+  if (!PRESENTATION_TYPE.test(override?.getAttribute('ContentType') ?? '')) {
+    throw new Error(`deck ${label} is not a PowerPoint file: ${target} is not a presentation`)
+  }
+  if (!xml.has(target)) throw new Error(`deck ${label} is not a PowerPoint file: no ${target}`)
+  if (xml.get(target)!.documentElement.localName !== 'presentation') {
+    throw new Error(`deck ${label}: ${target} is not a presentation part`)
+  }
+  return target
 }
 
 async function partContents(pptx: Buffer, label: string): Promise<Map<string, Buffer>> {
@@ -94,7 +171,7 @@ async function partContents(pptx: Buffer, label: string): Promise<Map<string, Bu
   // replace another entry. Refuse any archive where that happened: compare the central directory's
   // entry count, and each entry's name as stored.
   const files = Object.values(zip.files)
-  const recorded = pptx.readUInt16LE(pptx.lastIndexOf('PK\x05\x06') + 10)
+  const recorded = recordedEntryCount(pptx)
   const renamed = files.find(
     (file) => file.unsafeOriginalName !== undefined && file.unsafeOriginalName !== file.name,
   )
@@ -105,23 +182,15 @@ async function partContents(pptx: Buffer, label: string): Promise<Map<string, Bu
     )
   }
   const parts = new Map<string, Buffer>()
+  const xml = new Map<string, Document>()
   for (const file of files) {
     if (file.dir) continue
     const bytes = Buffer.from(await file.async('uint8array'))
     // A part that cannot be read as XML (empty, cut short, garbled) makes the file bad, not "same".
-    if (XML_PART.test(file.name)) {
-      const root = rootElement(bytes, file.name, label)
-      const expected = REQUIRED_PARTS[file.name as keyof typeof REQUIRED_PARTS]
-      if (expected && root !== expected) {
-        throw new Error(`deck ${label}: ${file.name} is not a ${expected} part (root <${root}>)`)
-      }
-    }
+    if (XML_PART.test(file.name)) xml.set(file.name, parseXml(bytes, file.name, label))
     parts.set(file.name, file.name === CORE ? withoutBuildStamp(bytes, label) : bytes)
   }
-  const missing = Object.keys(REQUIRED_PARTS).filter((name) => !parts.has(name))
-  if (missing.length) {
-    throw new Error(`deck ${label} is not a PowerPoint file: no ${missing.join(' or ')}`)
-  }
+  presentationPart(xml, label)
   return parts
 }
 

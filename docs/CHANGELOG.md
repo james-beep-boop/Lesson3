@@ -15,6 +15,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
   ignoring only the build time in `docProps/core.xml` and the ZIP entry dates, so a Lesson3 deck can be
   checked against the ARES deck built from the same inputs. No change to the app.
 
+- **Rebuilding a presentation version gives the same file.** A PowerPoint or teacher aids download
+  carries the presentation version's creation date, not the build time, so rebuilding the same
+  version gives identical bytes; cached decks are rebuilt once.
+
 - **The tour's drawings are readable on a computer.** On screens 900px wide and up the welcome tour is
   wider and its drawings are drawn at the page's own size, so the menu, lesson bar, buttons and
   catalogue row read as they do on the page; the faded neighbours are lighter-faded and easier to read.

@@ -5,7 +5,7 @@
  */
 import JSZip from 'jszip'
 import sharp from 'sharp'
-import { afterEach, beforeAll, expect, it, vi } from 'vitest'
+import { beforeAll, expect, it, vi } from 'vitest'
 
 import { buildDeck } from '../../src/decks'
 import { compareDecks } from '../../src/decks/compareDecks'
@@ -26,6 +26,7 @@ let base: Buffer
 let small: Buffer
 const SMALL_PARTS = [
   '[Content_Types].xml',
+  '_rels/.rels',
   'ppt/presentation.xml',
   'docProps/core.xml',
   'ppt/slides/slide2.xml',
@@ -33,14 +34,9 @@ const SMALL_PARTS = [
   'ppt/slides/slide3.xml',
 ]
 
-async function buildAt(time: string, spec = pilotDeckSpec(), art?: Map<string, Buffer>) {
-  vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(new Date(time))
-  try {
-    return await buildDeck(spec, bundle, lesson, art)
-  } finally {
-    vi.useRealTimers()
-  }
+// buildDeck writes `time` as the deck's dates, as a build at that moment would.
+function buildAt(time: string, spec = pilotDeckSpec(), art?: Map<string, Buffer>) {
+  return buildDeck(spec, bundle, lesson, new Date(time), art)
 }
 
 async function part(deck: Buffer, name: string) {
@@ -60,8 +56,6 @@ beforeAll(async () => {
   for (const name of SMALL_PARTS) zip.file(name, await full.file(name)!.async('uint8array'))
   small = await zip.generateAsync({ type: 'nodebuffer' })
 }, 30_000)
-
-afterEach(() => vi.useRealTimers())
 
 it('treats the same inputs built at different times as the same deck', async () => {
   const later = await buildAt('2026-06-20T15:30:00Z')
@@ -163,14 +157,121 @@ async function withParts(deck: Buffer, parts: Record<string, string | Buffer>) {
 it('refuses a ZIP that is not a PowerPoint package', async () => {
   const readme = await new JSZip().file('readme.txt', 'hello').generateAsync({ type: 'nodebuffer' })
   await expect(compareDecks(readme, readme)).rejects.toThrow(
-    'deck A is not a PowerPoint file: no [Content_Types].xml or ppt/presentation.xml',
+    'deck A is not a PowerPoint file: no [Content_Types].xml or _rels/.rels',
   )
-  const wordFile = await new JSZip()
-    .file('[Content_Types].xml', '<Types/>')
-    .file('word/document.xml', '<w:document xmlns:w="urn:w"/>')
-    .generateAsync({ type: 'nodebuffer' })
-  await expect(compareDecks(base, wordFile)).rejects.toThrow(
-    'deck B is not a PowerPoint file: no ppt/presentation.xml',
+
+  const rels = await part(small, '_rels/.rels')
+  const types = await part(small, '[Content_Types].xml')
+  const officeDocument = /(Type="[^"]*\/officeDocument" Target=")ppt\/presentation\.xml"/
+  const presentationOverride = /<Override PartName="\/ppt\/presentation\.xml"[^>]*\/>/
+  const without = async (name: string) => {
+    const zip = await JSZip.loadAsync(small)
+    zip.remove(name)
+    return zip.generateAsync({ type: 'nodebuffer' })
+  }
+  const broken: [string, Promise<Buffer>, string][] = [
+    ['no package relationships', without('_rels/.rels'), 'no _rels/.rels'],
+    [
+      'no main-part relationship',
+      withParts(small, {
+        '_rels/.rels': rels.replace(officeDocument, 'Type="urn:other" Target="x"'),
+      }),
+      '_rels/.rels names no main part',
+    ],
+    [
+      'main part is a slide',
+      withParts(small, { '_rels/.rels': rels.replace(officeDocument, '$1ppt/slides/slide2.xml"') }),
+      'ppt/slides/slide2.xml is not a presentation',
+    ],
+    [
+      'presentation has no content type',
+      withParts(small, { '[Content_Types].xml': types.replace(presentationOverride, '') }),
+      'ppt/presentation.xml is not a presentation',
+    ],
+    [
+      'Word document as the main part',
+      withParts(small, {
+        '_rels/.rels': rels.replace(officeDocument, '$1word/document.xml"'),
+        '[Content_Types].xml': types.replace(
+          presentationOverride,
+          '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>',
+        ),
+        'word/document.xml': '<w:document xmlns:w="urn:w"/>',
+      }),
+      'word/document.xml is not a presentation',
+    ],
+    ['presentation part absent', without('ppt/presentation.xml'), 'no ppt/presentation.xml'],
+  ]
+  for (const [name, deck, message] of broken) {
+    const bad = await deck
+    await expect(compareDecks(bad, bad), name).rejects.toThrow(message)
+    await expect(compareDecks(small, bad), name).rejects.toThrow(`deck B`)
+  }
+
+  // A target written from the package root is the same presentation.
+  const rooted = await withParts(small, {
+    '_rels/.rels': rels.replace(officeDocument, '$1/ppt/presentation.xml"'),
+  })
+  expect((await compareDecks(rooted, rooted)).same).toBe(true)
+})
+
+it('accepts well-formed XML that happens to use an element named parsererror', async () => {
+  for (const custom of [
+    '<status xmlns="urn:build-status"><parsererror>example text</parsererror></status>',
+    '<parsererror xmlns="urn:build-status">example text</parsererror>',
+    '<parsererror>example text</parsererror>',
+  ]) {
+    const deck = await withParts(small, { 'customXml/item1.xml': custom })
+    expect(await compareDecks(deck, deck), custom).toEqual({ same: true, differences: [] })
+  }
+})
+
+/** Rewrite an archive's end records as ZIP64, with 0xffff / 0xffffffff in the old fields. */
+function asZip64(zip: Buffer): Buffer {
+  const end = zip.lastIndexOf('PK\x05\x06')
+  const entries = BigInt(zip.readUInt16LE(end + 10))
+  const record = Buffer.alloc(56)
+  record.writeUInt32LE(0x06064b50, 0)
+  record.writeBigUInt64LE(44n, 4)
+  record.writeUInt16LE(45, 12)
+  record.writeUInt16LE(45, 14)
+  record.writeBigUInt64LE(entries, 24)
+  record.writeBigUInt64LE(entries, 32)
+  record.writeBigUInt64LE(BigInt(zip.readUInt32LE(end + 12)), 40)
+  record.writeBigUInt64LE(BigInt(zip.readUInt32LE(end + 16)), 48)
+  const locator = Buffer.alloc(20)
+  locator.writeUInt32LE(0x07064b50, 0)
+  locator.writeBigUInt64LE(BigInt(end), 8)
+  locator.writeUInt32LE(1, 16)
+  const legacy = Buffer.alloc(22)
+  legacy.writeUInt32LE(0x06054b50, 0)
+  legacy.writeUInt16LE(0xffff, 8)
+  legacy.writeUInt16LE(0xffff, 10)
+  legacy.writeUInt32LE(0xffffffff, 12)
+  legacy.writeUInt32LE(0xffffffff, 16)
+  return Buffer.concat([zip.subarray(0, end), record, locator, legacy])
+}
+
+it('reads the entry count of a ZIP64 package from its ZIP64 record', async () => {
+  for (const deck of [small, base]) {
+    const zip64 = asZip64(deck)
+    expect(zip64.readUInt16LE(zip64.length - 12)).toBe(0xffff)
+    expect(await compareDecks(deck, zip64)).toEqual({ same: true, differences: [] })
+  }
+  // The real count still catches a name that appears twice.
+  const zip = await JSZip.loadAsync(small)
+  const twice = new JSZip()
+  twice.file('ppt/slides/slideX.xml', await zip.file('ppt/slides/slide3.xml')!.async('uint8array'))
+  for (const file of Object.values(zip.files)) {
+    if (!file.dir) twice.file(file.name, await file.async('uint8array'))
+  }
+  const generated = await twice.generateAsync({ type: 'nodebuffer' })
+  const renamed = Buffer.from(
+    generated.toString('latin1').replaceAll('slideX.xml', 'slide2.xml'),
+    'latin1',
+  )
+  await expect(compareDecks(asZip64(renamed), small)).rejects.toThrow(
+    'deck A has entries with repeated or ambiguous names',
   )
 })
 
@@ -273,9 +374,10 @@ it('refuses a deck whose XML parts cannot be read, even when compared with itsel
     ['ppt/presentation.xml', '', 'ppt/presentation.xml is not well-formed XML'],
     ['ppt/presentation.xml', presentation.slice(0, presentation.length / 2), 'not well-formed'],
     ['ppt/presentation.xml', 'not xml', 'not well-formed'],
-    ['ppt/presentation.xml', slide, 'ppt/presentation.xml is not a presentation part (root <sld>)'],
+    ['ppt/presentation.xml', slide, 'ppt/presentation.xml is not a presentation part'],
     ['ppt/presentation.xml', Buffer.from([0x3c, 0x61, 0xff, 0x2f, 0x3e]), 'not valid UTF-8'],
     ['[Content_Types].xml', '<Other/>', '[Content_Types].xml is not a Types part'],
+    ['_rels/.rels', '<Other/>', '_rels/.rels is not a Relationships part'],
     ['ppt/slides/slide2.xml', '', 'ppt/slides/slide2.xml is not well-formed XML'],
     ['ppt/slides/_rels/slide2.xml.rels', '<Relationships', 'slide2.xml.rels is not well-formed'],
   ]
@@ -319,4 +421,54 @@ it('refuses an archive whose entry names repeat or would be cleaned up into anot
   await expect(compareDecks(renamed, small)).rejects.toThrow(
     'deck A has entries with repeated or ambiguous names',
   )
+})
+
+it('ignores the stamp under any prefix bound to dcterms, and in CDATA, keeping the delimiters', async () => {
+  const core = await part(small, 'docProps/core.xml')
+  const DCTERMS = 'xmlns:dcterms="http://purl.org/dc/terms/"'
+  const stampValue = /(<dcterms:created[^>]*>)[^<]*(<\/dcterms:created>)/
+  const coreDiffers = [{ part: 'docProps/core.xml', kind: 'content' }]
+  const forms: Record<string, (date: string) => string> = {
+    'another prefix': (date) =>
+      core
+        .replace(DCTERMS, "xmlns:t = 'http://purl.org/dc/terms/'")
+        .replace(stampValue, `$1${date}$2`)
+        .replaceAll('dcterms:', 't:'),
+    'the default namespace': (date) =>
+      core.replace(
+        stampValue,
+        `<created xmlns="http://purl.org/dc/terms/" xsi:type="dcterms:W3CDTF">${date}</created>`,
+      ),
+    'a CDATA value': (date) => core.replace(stampValue, `$1<![CDATA[${date}]]>$2`),
+    'text and CDATA mixed': (date) => core.replace(stampValue, `$1 ${date} <![CDATA[${date}]]>$2`),
+  }
+  for (const [name, form] of Object.entries(forms)) {
+    const deck = (date: string) => withParts(small, { 'docProps/core.xml': form(date) })
+    const earlier = await deck('2026-01-01T00:00:00Z')
+    expect((await compareDecks(earlier, await deck('2027-02-02T00:00:00Z'))).same, name).toBe(true)
+  }
+
+  // What is not the value is still compared: CDATA delimiters, a comment inside the element, and
+  // an element whose prefix is not bound to dcterms.
+  const pairs: Record<string, [string, string]> = {
+    'CDATA against plain text': [
+      core.replace(stampValue, '$1<![CDATA[2026-01-01]]>$2'),
+      core.replace(stampValue, '$12026-01-01$2'),
+    ],
+    'a comment inside the element': [
+      core.replace(stampValue, '$12026-01-01<!-- draft -->$2'),
+      core.replace(stampValue, '$12027-02-02<!-- final -->$2'),
+    ],
+    'dcterms bound to another namespace': [
+      core.replace(DCTERMS, 'xmlns:dcterms="urn:other"').replace(stampValue, '$12026-01-01$2'),
+      core.replace(DCTERMS, 'xmlns:dcterms="urn:other"').replace(stampValue, '$12027-02-02$2'),
+    ],
+  }
+  for (const [name, [a, b]] of Object.entries(pairs)) {
+    const result = await compareDecks(
+      await withParts(small, { 'docProps/core.xml': a }),
+      await withParts(small, { 'docProps/core.xml': b }),
+    )
+    expect(result.differences, name).toEqual(coreDiffers)
+  }
 })

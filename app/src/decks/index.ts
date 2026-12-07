@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import JSZip from 'jszip'
 
 import '../generator/attributionEnvironment'
 import type { AresDataObject } from '../generator'
@@ -80,11 +81,43 @@ function loadVendorBuild(): VendorBuild {
   return (requireVendor('./build_deck.js') as { build: VendorBuild }).build
 }
 
-/** Render one lesson's deck from the merged ARES spec and bundle data. */
+const coreDate = /(<dcterms:(created|modified) xsi:type="dcterms:W3CDTF">)([^<]*)(<\/dcterms:\2>)/g
+
+/**
+ * Make an Office file (PPTX, DOCX) independent of when it was built. Both dates in
+ * docProps/core.xml and every ZIP entry date become `timestamp`; entry order, the DEFLATE
+ * compression the vendored builders use and every other part stay as they were.
+ */
+export async function normaliseOfficeZip(bytes: Buffer, timestamp: Date): Promise<Buffer> {
+  const zip = await JSZip.loadAsync(bytes)
+  const core = 'docProps/core.xml'
+  const xml = await zip.file(core)?.async('string')
+  if (xml === undefined) throw new Error(`${core} is missing`)
+  const iso = timestamp.toISOString()
+  let dates = 0
+  const stamped = xml.replace(coreDate, (_match, open: string, _name, value: string, close) => {
+    dates++
+    // Keep the builder's format: pptxgenjs writes whole seconds, docx writes milliseconds.
+    return open + (value.includes('.') ? iso : iso.replace(/\.\d{3}Z$/, 'Z')) + close
+  })
+  if (dates !== 2) throw new Error(`${core} has ${dates} of its 2 dates`)
+  // Replacing an existing entry keeps its place in the ZIP.
+  zip.file(core, stamped)
+  zip.forEach((_path, file) => {
+    file.date = timestamp
+  })
+  return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
+}
+
+/**
+ * Render one lesson's deck from the merged ARES spec and bundle data. `timestamp` is written as
+ * the file's dates, so the same inputs always give the same bytes.
+ */
 export async function buildDeck(
   spec: object,
   data: AresDataObject,
   lessonNumber: number,
+  timestamp: Date,
   art: ReadonlyMap<string, Buffer> = new Map(),
 ): Promise<Buffer> {
   const build = (vendorBuild ??= loadVendorBuild())
@@ -110,7 +143,7 @@ export async function buildDeck(
     if (errors.length) {
       throw new Error(`Lesson ${lessonNumber} deck failed to render:\n${errors.join('\n')}`)
     }
-    return await readFile(outputPath)
+    return await normaliseOfficeZip(await readFile(outputPath), timestamp)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

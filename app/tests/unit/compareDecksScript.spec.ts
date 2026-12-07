@@ -16,11 +16,18 @@ let dir: string
 
 async function deck(slide7: string, created = '2026-01-05T08:00:00Z') {
   const zip = new JSZip()
-  zip.file('[Content_Types].xml', '<Types/>')
+  zip.file(
+    '[Content_Types].xml',
+    '<Types xmlns="urn:ct"><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/></Types>',
+  )
+  zip.file(
+    '_rels/.rels',
+    '<Relationships xmlns="urn:r"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>',
+  )
   zip.file('ppt/presentation.xml', '<p:presentation xmlns:p="urn:p"/>')
   zip.file(
     'docProps/core.xml',
-    `<cp:coreProperties xmlns:cp="urn:cp" xmlns:dcterms="urn:dcterms" xmlns:xsi="urn:xsi"><dcterms:created xsi:type="dcterms:W3CDTF">${created}</dcterms:created></cp:coreProperties>`,
+    `<cp:coreProperties xmlns:cp="urn:cp" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="urn:xsi"><dcterms:created xsi:type="dcterms:W3CDTF">${created}</dcterms:created></cp:coreProperties>`,
   )
   zip.file('ppt/slides/slide7.xml', slide7)
   return zip.generateAsync({ type: 'nodebuffer' })

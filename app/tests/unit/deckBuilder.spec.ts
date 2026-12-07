@@ -14,6 +14,7 @@ import lessonNineSpec from '../../src/decks/vendor/fixtures/L9.spec.json'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
 const spec = pilotDeckSpec()
+const builtAt = new Date('2026-01-01T00:00:00Z')
 
 afterEach(() => vi.unstubAllEnvs())
 
@@ -39,7 +40,7 @@ it('requires big ideas and a topic for each check-for-understanding stop', () =>
 
 it('renders the big idea and stop topic at a glance and one STOP banner in Lesson 9', async () => {
   vi.stubEnv('DECK_ALLOW_MISSING_ART', '1')
-  const deck = await JSZip.loadAsync(await buildDeck(lessonNineSpec, bundle, 9))
+  const deck = await JSZip.loadAsync(await buildDeck(lessonNineSpec, bundle, 9, builtAt))
   const files = deck.file(/^ppt\/slides\/slide\d+\.xml$/)
   const { window } = new JSDOM()
   try {
@@ -89,7 +90,7 @@ it('validates nested fields and quiz links before accepting a deck', () => {
 it('renders the pilot slide count and titles in order with placeholder art', async () => {
   vi.stubEnv('DECK_ALLOW_MISSING_ART', '1')
   const lessonNumber = manifest.lesson
-  const deck = await JSZip.loadAsync(await buildDeck(spec, bundle, lessonNumber))
+  const deck = await JSZip.loadAsync(await buildDeck(spec, bundle, lessonNumber, builtAt))
   const files = deck.file(/^ppt\/slides\/slide\d+\.xml$/)
   const titles = [
     spec.lesson_title_short,
@@ -133,7 +134,7 @@ it('places uploaded art on the title slide with the spec alt text', async () => 
     .png()
     .toBuffer()
   const art = new Map([[spec.hero.art_id, png]])
-  const deck = await JSZip.loadAsync(await buildDeck(spec, bundle, manifest.lesson, art))
+  const deck = await JSZip.loadAsync(await buildDeck(spec, bundle, manifest.lesson, builtAt, art))
   const xml = await deck.file('ppt/slides/slide1.xml')!.async('string')
   const { window } = new JSDOM()
   try {

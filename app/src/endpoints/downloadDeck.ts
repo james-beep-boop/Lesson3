@@ -132,6 +132,8 @@ export const downloadDeckEndpoint: Endpoint = {
       : kind === 'pdf'
         ? pdfKey
         : pptxKey
+    // A rebuild of the same version gives the same bytes: the files carry the version's own date.
+    const timestamp = new Date(version.createdAt)
     const readCache = (key: string) =>
       bestEffortArtifact(payload.logger, 'read', () => getArtifact(key), null)
     const writeCache = (key: string, bytes: Buffer) =>
@@ -147,7 +149,13 @@ export const downloadDeckEndpoint: Endpoint = {
           file.mimeType === 'image/png' ? picture : await sharp(picture).png().toBuffer(),
         )
       }
-      const pptx = await buildDeck(spec, bundleToAresData(planVersion), deck.lessonNumber, art)
+      const pptx = await buildDeck(
+        spec,
+        bundleToAresData(planVersion),
+        deck.lessonNumber,
+        timestamp,
+        art,
+      )
       await writeCache(pptxKey, pptx)
       return pptx
     }
@@ -185,6 +193,7 @@ export const downloadDeckEndpoint: Endpoint = {
               bundleToAresData(planVersion),
               deck.lessonNumber,
               aids,
+              timestamp,
               referenceFiguresPdf,
             )
             if (!referenceFiguresFailed) await writeCache(key, zip)
