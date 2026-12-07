@@ -56,24 +56,34 @@ export default function Tour({
       <p className="visually-hidden" aria-live="polite">
         {line}
       </p>
+      {/* Every step is drawn, stacked in one grid cell (`.tour-stack`), so the dialog keeps the size of the
+          tallest step. The others are `inert` and `aria-hidden`: focus and screen readers see only this one. */}
       <div
+        className="tour-stack"
         onClick={(event) => {
           if ((event.target as Element).closest('a')) onClose()
         }}
       >
-        {step.intro && (
-          <>
-            <h3 className="tour-heading">{step.intro.heading}</h3>
-            <p className="tour-intro">{step.intro.body}</p>
-          </>
-        )}
-        <h3 ref={headingRef} tabIndex={-1} className="tour-heading">
-          {step.heading}
-        </h3>
-        <p className="welcome-body">{step.body}</p>
-        <div className="tour-diagram" aria-hidden="true">
-          {step.diagram}
-        </div>
+        {steps.map((s, i) => {
+          const isShown = i === index
+          return (
+            <div key={i} className="tour-step" inert={!isShown} aria-hidden={!isShown || undefined}>
+              {s.intro && (
+                <>
+                  <h3 className="tour-heading">{s.intro.heading}</h3>
+                  <p className="tour-intro">{s.intro.body}</p>
+                </>
+              )}
+              <h3 ref={isShown ? headingRef : undefined} tabIndex={-1} className="tour-heading">
+                {s.heading}
+              </h3>
+              <p className="welcome-body">{s.body}</p>
+              <div className="tour-diagram" aria-hidden="true">
+                {s.diagram}
+              </div>
+            </div>
+          )
+        })}
       </div>
       <div className="tour-dots" aria-hidden="true">
         {steps.map((s, i) => (

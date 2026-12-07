@@ -14,14 +14,22 @@ Concise record of delivered product changes, newest first. Detailed implementati
   carries the presentation version's creation date, not the build time, so rebuilding the same
   version gives identical bytes; cached decks are rebuilt once.
 
+- **The tour's drawings are readable on a computer.** On screens 900px wide and up the welcome tour is
+  wider and its drawings are drawn at the page's own size, so the menu, lesson bar, buttons and
+  catalogue row read as they do on the page; the faded neighbours are lighter-faded and easier to read.
+  Every step is the same size as the tallest one, so the dialog and its buttons no longer jump as you
+  press Next or Back. "Want to adapt a lesson?" lays out as the lesson page does, with Request editing
+  access at the left and PDF, Word and Share at the right, and "Join group discussions" ends at its menu
+  with no empty strip. Phones keep the narrower dialog.
+
 - **The tour's pictures now match the real pages.** Each drawing reuses the page's own styles, so it
   looks like the real control in the same place and order. The top menu sits at the right of a grey
   band: Lessons, Discuss, Manage, Guide, then your initials. Discuss and Manage show only when the
   real header shows them to you. The lesson bar shows Overview, Lessons and the numbers 1 to 4. The
   download row shows PDF, Word and Share at the right. The favorites screen draws a real catalogue
   row with its star. The Messages screen draws the open account menu under your initials. The first
-  screen starts with a **Guided Tour:** heading. The editing tour's first screen draws Edit, PDF,
-  Word and Share the same way, all together at the right; so does the "Request editing access" row.
+  screen starts with a **Guided Tour:** heading. The editing tour's first screen draws Edit at the left
+  and PDF, Word and Share at the right, as the lesson page does; so does the "Request editing access" row.
 
 - **Administrators meet the tour first.** A Site administrator or subject-grade administrator who has
   not yet seen the tour on this browser gets the teacher tour before the administrator's welcome

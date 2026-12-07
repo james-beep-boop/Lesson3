@@ -120,22 +120,34 @@ describe('tour diagram styles', () => {
     ])
   })
 
-  it('right-aligns the whole action row, a first button (Edit) included', () => {
-    // The page pushes PDF · Word · Share right with `margin-left: auto` on the output group, which
-    // would leave Edit alone at the far left of the drawing (review R1).
+  it('lays the action row out as the lesson page does: Edit at the left, PDF · Word · Share at the right', () => {
+    // The page pushes the output group right with `margin-left: auto`; the drawing takes that rule as
+    // it is, so a first button (Edit, Request editing access) stays at the left, as on the page.
     const pageGroup = rules.find((r) => r.selectors.includes('.doc-buttons--toolbar'))
     expect(pageGroup?.body).toMatch(/margin-left: auto/)
     const bar = rules.filter((r) => r.selectors.includes('.tour-diagram .tour-export-bar'))
-    expect(bar.map((r) => r.body).join(';')).toMatch(/justify-content: flex-end/)
-    const group = rules.find((r) =>
-      r.selectors.includes('.tour-diagram .tour-export-bar .tour-doc-buttons--toolbar'),
+    expect(bar.map((r) => r.body).join(';')).not.toMatch(/justify-content/)
+    // Nothing in the drawing pulls the output group back to the left.
+    const pulled = rules.filter(
+      (r) =>
+        r.selectors.some((s) => /tour-export-bar .*tour-doc-buttons--toolbar/.test(s)) &&
+        /margin-left/.test(r.body),
     )
-    expect(group?.media).toBeNull()
-    expect(group?.body).toBe('margin-left: 0')
-    // No tour caption rule widens the first button's column away from PDF.
-    expect(rules.flatMap((r) => r.selectors).some((s) => /export-bar.*:first-child/.test(s))).toBe(
-      false,
-    )
+    expect(pulled).toEqual([])
+  })
+
+  it('draws the drawings at real size, and the dialog wider, on a computer only', () => {
+    const wide = rules.filter((r) => r.media === '(min-width: 900px)')
+    expect(wide.find((r) => r.selectors.includes('.modal--tour'))?.body).toBe('max-width: 44rem')
+    expect(wide.find((r) => r.selectors.includes('.tour-diagram'))?.body).toBe('--tour-scale: 1')
+    // The phone scale stays on the base rule.
+    const base = rules.find((r) => r.selectors.includes('.tour-diagram') && r.media === null)
+    expect(base?.body).toMatch(/--tour-scale: 0\.8/)
+  })
+
+  it('fades the neighbours to 0.65, legible but secondary', () => {
+    const faded = rules.find((r) => r.selectors.includes('.tour-faded') && r.media === null)
+    expect(faded?.body).toBe('opacity: 0.65')
   })
 
   it('gives the drawing every real rule of the controls the page draws once, by twin class', () => {
