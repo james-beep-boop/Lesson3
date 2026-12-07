@@ -13,11 +13,25 @@ import bundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.
 import manifest from '../../src/decks/vendor/fixtures/L1.manifest.json'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
+// Deck builds and whole-deck comparisons take about half a second each; leave room on a busy runner.
+vi.setConfig({ testTimeout: 20_000 })
+
 const lesson = manifest.lesson
 // The pilot deck has six slides before the spec's own slides, so spec slide i is deck slide i + 7.
 const FIRST_SPEC_SLIDE = 7
 
 let base: Buffer
+// A few real parts of the pilot deck, for tests that make many comparisons: every comparison parses
+// each XML part of both decks, which for the full deck takes a fifth of a second per deck.
+let small: Buffer
+const SMALL_PARTS = [
+  '[Content_Types].xml',
+  'ppt/presentation.xml',
+  'docProps/core.xml',
+  'ppt/slides/slide2.xml',
+  'ppt/slides/_rels/slide2.xml.rels',
+  'ppt/slides/slide3.xml',
+]
 
 async function buildAt(time: string, spec = pilotDeckSpec(), art?: Map<string, Buffer>) {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -41,6 +55,10 @@ const png = (background: string) =>
 beforeAll(async () => {
   vi.stubEnv('DECK_ALLOW_MISSING_ART', '1')
   base = await buildAt('2026-01-05T08:00:00Z')
+  const full = await JSZip.loadAsync(base)
+  const zip = new JSZip()
+  for (const name of SMALL_PARTS) zip.file(name, await full.file(name)!.async('uint8array'))
+  small = await zip.generateAsync({ type: 'nodebuffer' })
 }, 30_000)
 
 afterEach(() => vi.useRealTimers())
@@ -149,7 +167,7 @@ it('refuses a ZIP that is not a PowerPoint package', async () => {
   )
   const wordFile = await new JSZip()
     .file('[Content_Types].xml', '<Types/>')
-    .file('word/document.xml', '<w:document/>')
+    .file('word/document.xml', '<w:document xmlns:w="urn:w"/>')
     .generateAsync({ type: 'nodebuffer' })
   await expect(compareDecks(base, wordFile)).rejects.toThrow(
     'deck B is not a PowerPoint file: no ppt/presentation.xml',
@@ -167,9 +185,9 @@ it('refuses an archive whose checksum does not match its contents', async () => 
 })
 
 it('ignores the stamp only in the created and modified elements themselves', async () => {
-  const core = await part(base, 'docProps/core.xml')
+  const core = await part(small, 'docProps/core.xml')
   const withCore = (edit: (xml: string) => string) =>
-    withParts(base, { 'docProps/core.xml': edit(core) })
+    withParts(small, { 'docProps/core.xml': edit(core) })
   const insert = (extra: string) =>
     withCore((xml) => xml.replace('</dc:title>', `</dc:title>${extra}`))
   const looksLikeStamp = (value: string) =>
@@ -203,17 +221,18 @@ it('ignores the stamp only in the created and modified elements themselves', asy
 })
 
 it('ignores the stamp in a UTF-16 core.xml, whatever its byte order', async () => {
-  const core = await part(base, 'docProps/core.xml')
+  const core = await part(small, 'docProps/core.xml')
   const restamped = (xml: string) =>
     xml.replace(/(<dcterms:(created|modified)[^>]*>)[^<]*/g, '$12027-02-02T00:00:00Z')
   const retitled = (xml: string) => xml.replace(/<dc:title>[^<]*</, '<dc:title>Another<')
   const encodings = {
-    'UTF-16LE with a byte-order mark': (xml: string) => Buffer.from(`﻿${xml}`, 'utf16le'),
-    'UTF-16BE with a byte-order mark': (xml: string) => Buffer.from(`﻿${xml}`, 'utf16le').swap16(),
+    'UTF-16LE with a byte-order mark': (xml: string) => Buffer.from(`\ufeff${xml}`, 'utf16le'),
+    'UTF-16BE with a byte-order mark': (xml: string) =>
+      Buffer.from(`\ufeff${xml}`, 'utf16le').swap16(),
     'UTF-16LE without one': (xml: string) => Buffer.from(xml, 'utf16le'),
   }
   for (const [name, encode] of Object.entries(encodings)) {
-    const deck = (xml: string) => withParts(base, { 'docProps/core.xml': encode(xml) })
+    const deck = (xml: string) => withParts(small, { 'docProps/core.xml': encode(xml) })
     const original = await deck(core)
     expect((await compareDecks(original, await deck(restamped(core)))).same, name).toBe(true)
     expect((await compareDecks(original, await deck(retitled(core)))).differences, name).toEqual([
@@ -222,8 +241,82 @@ it('ignores the stamp in a UTF-16 core.xml, whatever its byte order', async () =
   }
 
   // A part that does not survive decoding unchanged is refused, not compared without its last byte.
-  const odd = Buffer.concat([Buffer.from(`﻿${core}`, 'utf16le'), Buffer.from([0x41])])
+  const odd = Buffer.concat([Buffer.from(`\ufeff${core}`, 'utf16le'), Buffer.from([0x41])])
   await expect(
-    compareDecks(base, await withParts(base, { 'docProps/core.xml': odd })),
-  ).rejects.toThrow('could not be read exactly')
+    compareDecks(small, await withParts(small, { 'docProps/core.xml': odd })),
+  ).rejects.toThrow('deck B: docProps/core.xml is not valid UTF-8 or UTF-16 text')
+})
+
+it('ignores the stamp when the end tag has whitespace before its >, and still compares that whitespace', async () => {
+  const core = await part(small, 'docProps/core.xml')
+  const deck = (space: string, value: string) =>
+    withParts(small, {
+      'docProps/core.xml': core.replace(
+        /(<dcterms:created[^>]*>)[^<]*<\/dcterms:created>/,
+        `$1${value}</dcterms:created${space}>`,
+      ),
+    })
+  for (const space of [' ', '\t', '\n  ']) {
+    const earlier = await deck(space, '2026-01-01T00:00:00Z')
+    const later = await deck(space, '2027-02-02T00:00:00Z')
+    expect((await compareDecks(earlier, later)).same, JSON.stringify(space)).toBe(true)
+  }
+  expect(
+    (await compareDecks(await deck(' ', '2026-01-01'), await deck('', '2026-01-01'))).differences,
+  ).toEqual([{ part: 'docProps/core.xml', kind: 'content' }])
+})
+
+it('refuses a deck whose XML parts cannot be read, even when compared with itself', async () => {
+  const presentation = await part(small, 'ppt/presentation.xml')
+  const slide = await part(small, 'ppt/slides/slide2.xml')
+  const damaged: [string, string | Buffer, string][] = [
+    ['ppt/presentation.xml', '', 'ppt/presentation.xml is not well-formed XML'],
+    ['ppt/presentation.xml', presentation.slice(0, presentation.length / 2), 'not well-formed'],
+    ['ppt/presentation.xml', 'not xml', 'not well-formed'],
+    ['ppt/presentation.xml', slide, 'ppt/presentation.xml is not a presentation part (root <sld>)'],
+    ['ppt/presentation.xml', Buffer.from([0x3c, 0x61, 0xff, 0x2f, 0x3e]), 'not valid UTF-8'],
+    ['[Content_Types].xml', '<Other/>', '[Content_Types].xml is not a Types part'],
+    ['ppt/slides/slide2.xml', '', 'ppt/slides/slide2.xml is not well-formed XML'],
+    ['ppt/slides/_rels/slide2.xml.rels', '<Relationships', 'slide2.xml.rels is not well-formed'],
+  ]
+  for (const [name, content, message] of damaged) {
+    const bad = await withParts(small, { [name]: content })
+    await expect(compareDecks(bad, bad), name).rejects.toThrow(message)
+    await expect(compareDecks(small, bad), name).rejects.toThrow(`deck B: ${name}`)
+  }
+})
+
+it('refuses an archive whose entry names repeat or would be cleaned up into another name', async () => {
+  const zip = await JSZip.loadAsync(small)
+  const shared = 'ppt/slides/slide2.xml'
+  const other = await zip.file('ppt/slides/slide3.xml')!.async('uint8array')
+  const withExtra = async (extraName: string, extraFirst: boolean) => {
+    const out = new JSZip()
+    if (extraFirst) out.file(extraName, other)
+    for (const file of Object.values(zip.files)) {
+      if (!file.dir) out.file(file.name, await file.async('uint8array'))
+    }
+    if (!extraFirst) out.file(extraName, other)
+    return out.generateAsync({ type: 'nodebuffer' })
+  }
+  for (const extraName of [
+    'ppt/slides//slide2.xml',
+    'ppt/./slides/slide2.xml',
+    'ppt/x/../slides/slide2.xml',
+  ]) {
+    for (const extraFirst of [true, false]) {
+      await expect(
+        compareDecks(small, await withExtra(extraName, extraFirst)),
+        extraName,
+      ).rejects.toThrow('deck B has entries with repeated or ambiguous names')
+    }
+  }
+  // The same name twice: write a same-length stand-in, then rename it in the archive's headers.
+  const standIn = shared.replace('slide2', 'slideX')
+  const twice = await withExtra(standIn, true)
+  const renamed = Buffer.from(twice.toString('latin1').replaceAll(standIn, shared), 'latin1')
+  expect(renamed.indexOf(standIn)).toBe(-1)
+  await expect(compareDecks(renamed, small)).rejects.toThrow(
+    'deck A has entries with repeated or ambiguous names',
+  )
 })

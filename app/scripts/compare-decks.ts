@@ -9,7 +9,8 @@
  * one side only, and ends with a summary such as "12 same, 1 different, 2 only in A".
  *
  * Exit 0 when everything matches, 1 when anything differs or is on one side only, 2 on a bad or
- * missing file or folder. What counts as the same deck is `compareDecks` (src/decks/compareDecks.ts).
+ * missing file or folder. In folder mode a bad pair is listed as unreadable and the other pairs and
+ * the summary are still printed, then the exit is 2. What counts as the same deck is `compareDecks` (src/decks/compareDecks.ts).
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
@@ -42,7 +43,7 @@ async function compareFolders(a: string, b: string): Promise<number> {
     x.localeCompare(y, 'en', { numeric: true }),
   )
   if (names.length === 0) throw new Error(`no .pptx files in ${a} or ${b}`)
-  const counts = { same: 0, different: 0, onlyA: 0, onlyB: 0 }
+  const counts = { same: 0, different: 0, onlyA: 0, onlyB: 0, unreadable: 0 }
   for (const name of names) {
     if (!inB.has(name)) {
       counts.onlyA++
@@ -51,7 +52,15 @@ async function compareFolders(a: string, b: string): Promise<number> {
       counts.onlyB++
       console.log(`${name}: only in B`)
     } else {
-      const differences = await compareFiles(path.join(a, name), path.join(b, name))
+      // A bad pair is reported and counted; the rest of the folder is still compared.
+      const differences = await compareFiles(path.join(a, name), path.join(b, name)).catch(
+        (error: Error) => {
+          counts.unreadable++
+          console.log(`${name}: unreadable: ${error.message}`)
+          return null
+        },
+      )
+      if (!differences) continue
       if (differences.length === 0) {
         counts.same++
         console.log(`${name}: same`)
@@ -65,7 +74,9 @@ async function compareFolders(a: string, b: string): Promise<number> {
   const summary = [`${counts.same} same`, `${counts.different} different`]
   if (counts.onlyA) summary.push(`${counts.onlyA} only in A`)
   if (counts.onlyB) summary.push(`${counts.onlyB} only in B`)
+  if (counts.unreadable) summary.push(`${counts.unreadable} unreadable`)
   console.log(summary.join(', '))
+  if (counts.unreadable) return 2
   return counts.different + counts.onlyA + counts.onlyB === 0 ? 0 : 1
 }
 

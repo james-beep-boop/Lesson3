@@ -4,7 +4,7 @@
  * hand-made PPTX-shaped ZIPs keep this fast; the comparison itself is proven on real decks elsewhere.
  */
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -17,10 +17,10 @@ let dir: string
 async function deck(slide7: string, created = '2026-01-05T08:00:00Z') {
   const zip = new JSZip()
   zip.file('[Content_Types].xml', '<Types/>')
-  zip.file('ppt/presentation.xml', '<p:presentation/>')
+  zip.file('ppt/presentation.xml', '<p:presentation xmlns:p="urn:p"/>')
   zip.file(
     'docProps/core.xml',
-    `<cp:coreProperties><dcterms:created xsi:type="dcterms:W3CDTF">${created}</dcterms:created></cp:coreProperties>`,
+    `<cp:coreProperties xmlns:cp="urn:cp" xmlns:dcterms="urn:dcterms" xmlns:xsi="urn:xsi"><dcterms:created xsi:type="dcterms:W3CDTF">${created}</dcterms:created></cp:coreProperties>`,
   )
   zip.file('ppt/slides/slide7.xml', slide7)
   return zip.generateAsync({ type: 'nodebuffer' })
@@ -53,6 +53,12 @@ beforeAll(async () => {
   write('same/L1.pptx', original)
   write('restamped/L1.pptx', await deck('<p>Cells</p>', '2026-09-01T10:00:00Z'))
   write('broken.pptx', 'not a zip')
+  // One bad pair (a cut-short deck), one different pair, one deck on one side only.
+  write('batchA/L1.pptx', original.subarray(0, original.length - 30))
+  write('batchB/L1.pptx', original)
+  write('batchA/L2.pptx', original)
+  write('batchB/L2.pptx', await deck('<p>Tissues</p>'))
+  write('batchA/L3.pptx', original)
   const readme = new JSZip().file('readme.txt', 'hello')
   write('readme.pptx', await readme.generateAsync({ type: 'nodebuffer' }))
   // A folder named like a deck is not one.
@@ -108,4 +114,31 @@ it('exits 0 when every deck in both folders matches, skipping folders named like
   const { status, out } = run(path.join(dir, 'same'), path.join(dir, 'restamped'))
   expect(out.trim().split('\n')).toEqual(['L1.pptx: same', '1 same, 0 different'])
   expect(status).toBe(0)
+}, 60_000)
+
+it('reports a bad pair in folder mode, still compares the rest, and exits 2', () => {
+  const { status, out } = run(path.join(dir, 'batchA'), path.join(dir, 'batchB'))
+  const lines = out.trim().split('\n')
+  expect(lines[0]).toMatch(/^L1\.pptx: unreadable: .*deck A is not a PPTX \(ZIP\) file/)
+  expect(lines.slice(1)).toEqual([
+    'L2.pptx: different',
+    '  ppt/slides/slide7.xml  slide 7  content',
+    'L3.pptx: only in A',
+    '0 same, 1 different, 1 only in A, 1 unreadable',
+  ])
+  expect(status).toBe(2)
+}, 60_000)
+
+it('exits 2 for a deck whose presentation part is unreadable, alone or against a good deck', async () => {
+  const zip = await JSZip.loadAsync(readFileSync(path.join(dir, 'a/L1.pptx')))
+  zip.file('ppt/presentation.xml', '')
+  const bad = write('empty-presentation.pptx', await zip.generateAsync({ type: 'nodebuffer' }))
+  for (const pair of [
+    [bad, bad],
+    [path.join(dir, 'a/L1.pptx'), bad],
+  ]) {
+    const { status, out } = run(...pair)
+    expect(out).toContain('ppt/presentation.xml is not well-formed XML')
+    expect(status).toBe(2)
+  }
 }, 60_000)
