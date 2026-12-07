@@ -19,8 +19,9 @@
  * file of `EMAIL_ATTACHMENT_LIMIT_BYTES` or more is not attached: the email says it was too large and
  * carries a sign-in link to each presentation version it was to hold (`/login?next=`, so a
  * signed-out reader lands on it after signing in). The ZIP is built in memory only up to that limit
- * and never written to the artifact cache, so a large set cannot fail on the cache's size. A lesson
- * plan email is unchanged.
+ * and never written to the artifact cache, so a large set cannot fail on the cache's size. A
+ * presentation removed before the job runs is named in the email by its lesson number
+ * (`deckLessonNumbers`, recorded at enqueue). A lesson plan email is unchanged.
  */
 import type { Readable } from 'node:stream'
 import type { PayloadRequest, TaskConfig } from 'payload'
@@ -67,6 +68,9 @@ export interface EmailVersionArtifactInput {
   deckVersionId?: number | null
   /** Every presentation version to send as one ZIP instead (issue 654), in lesson order. */
   deckVersionIds?: number[] | null
+  /** The lesson number of each of `deckVersionIds`, in the same order, so the email can name any
+   *  presentation removed before it is sent (its record is gone by then). */
+  deckLessonNumbers?: number[] | null
 }
 
 export const EMAIL_VERSION_ARTIFACT_SLUG = 'emailVersionArtifact' as const
@@ -85,6 +89,7 @@ export const emailVersionArtifactTask: TaskConfig<{
     { name: 'requestedByName', type: 'text', required: true },
     { name: 'deckVersionId', type: 'number' },
     { name: 'deckVersionIds', type: 'json' },
+    { name: 'deckLessonNumbers', type: 'json' },
   ],
   handler: async ({ input, req }) => {
     const { versionId, kind, to, requestedByUserId, requestedByName } = input
@@ -250,12 +255,17 @@ async function emailPresentations(req: PayloadRequest, input: EmailVersionArtifa
       return version && deck ? [{ deck, version }] : []
     })
     if (!entries.length) throw new Error('None of the presentations to email exist any more')
-    // A presentation removed after the email was requested is said, not silently left out.
-    const missing = ids.length - entries.length
-    if (missing) {
+    // A presentation removed after the email was requested is named, not silently left out.
+    const missing = ids.flatMap((id, index) =>
+      entries.some(({ version }) => version.id === id)
+        ? []
+        : [`Lesson ${input.deckLessonNumbers?.[index] ?? '?'} presentation`],
+    )
+    if (missing.length) {
       missingNote =
-        `\n\n${missing} of the ${ids.length} presentations could not be included: ` +
-        `${missing === 1 ? 'it was' : 'they were'} removed after this email was requested.`
+        `\n\n${missing.length} of the ${ids.length} presentations could not be included because ` +
+        `${missing.length === 1 ? 'it was' : 'they were'} removed after this email was requested: ` +
+        `${missing.join(', ')}.`
     }
     const zip = await planDeckZipFor(req, { planVersion, planId, kind, entries })
     const title = sanitizeEmailHeaderText(planVersion.title) || 'Lesson plan'

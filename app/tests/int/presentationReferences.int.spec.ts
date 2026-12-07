@@ -303,6 +303,7 @@ describe('email', () => {
     expect((await emailJob(to))?.input).toMatchObject({
       versionId: planVersionId,
       deckVersionIds: [decks.get(1)!.versionId],
+      deckLessonNumbers: [1],
     })
   })
 

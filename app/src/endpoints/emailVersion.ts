@@ -161,6 +161,7 @@ export const emailPlanDecksEndpoint: Endpoint = {
       versionId: planVersion.id,
       kind,
       deckVersionIds: entries.map(({ version }) => version.id),
+      deckLessonNumbers: entries.map(({ deck }) => deck.lessonNumber),
     }
   }),
 }

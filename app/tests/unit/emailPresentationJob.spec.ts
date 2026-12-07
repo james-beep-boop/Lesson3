@@ -191,14 +191,35 @@ describe('emailing all presentations as one ZIP', () => {
   })
 
   it.each([
-    [[7, 1234, 9], 1, 'it was'],
-    [[1234, 8, 5678], 2, 'they were'],
-  ])('says which part of %j is missing: %i not included', async (ids, missing, verb) => {
-    const mail = await run({ deckVersionIds: ids })
+    [[7, 1234, 9], '1 of the 3 presentations', 'it was', 'Lesson 3 presentation'],
+    [
+      [1234, 8, 5678],
+      '2 of the 3 presentations',
+      'they were',
+      'Lesson 2 presentation, Lesson 4 presentation',
+    ],
+    [
+      [1234, 5678, 9],
+      '2 of the 3 presentations',
+      'they were',
+      'Lesson 2 presentation, Lesson 3 presentation',
+    ],
+  ])('names the missing ones of %j: %s', async (ids, count, verb, named) => {
+    const mail = await run({ deckVersionIds: ids, deckLessonNumbers: [2, 3, 4] })
     expect(mail.attachments).toHaveLength(1)
     expect(mail.text).toContain(
-      `${missing} of the 3 presentations could not be included: ${verb} removed after this email was requested.`,
+      `${count} could not be included because ${verb} removed after this email was requested: ${named}.`,
     )
+  })
+
+  it('names a presentation whose presentation record is gone, not only its version', async () => {
+    const saved = decks.splice(1, 1) // lesson 3's presentation (deck 4, version 8)
+    try {
+      const mail = await run({ deckVersionIds: [7, 8, 9], deckLessonNumbers: [2, 3, 4] })
+      expect(mail.text).toContain('requested: Lesson 3 presentation.')
+    } finally {
+      decks.splice(1, 0, ...saved)
+    }
   })
 
   it('says nothing is missing when every presentation is there', async () => {

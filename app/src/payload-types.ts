@@ -2413,6 +2413,15 @@ export interface TaskEmailVersionArtifact {
       | number
       | boolean
       | null;
+    deckLessonNumbers?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
   };
   output?: unknown;
 }
