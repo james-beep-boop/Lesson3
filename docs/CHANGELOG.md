@@ -10,6 +10,17 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Download every presentation in a lesson plan at once.** When a lesson plan version has Official
+  presentations, its Share menu adds "Download all presentations — PDF (.zip)" and "Download all
+  presentations — PowerPoint (.zip)" under the other download-all rows. The ZIP holds each lesson's
+  presentation in lesson order, named as the single downloads are, and is served by
+  `GET /api/lesson-plan-presentations/:planVersionId?as=pdf|pptx`, with the same sign-in, read,
+  rate-limit and conversion-slot rules as a single download. All three share one deck render
+  function and its cache. After an upload adds or changes Official presentations, or a presentation
+  version is made Official, a new background job (`prewarmDeckArtifacts`, migration
+  `20261207_050000`) prepares each one's PowerPoint and PDF on the same queue as the lesson-plan
+  prewarm, behind teachers' own exports.
+
 - **Developer tool: compare two presentations by content.** `npx tsx scripts/compare-decks.ts <a> <b>`
   (two `.pptx` files or two folders) uses `compareDecks` to compare every part's uncompressed contents,
   ignoring only the build time in `docProps/core.xml` and the ZIP entry dates, so a Lesson3 deck can be

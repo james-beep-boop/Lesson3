@@ -34,7 +34,8 @@ import { lockRows } from '../lib/txDb'
 import { relId } from '../lib/relId'
 import { stripIds } from '../lib/stripIds'
 import { findReadableVersion, nullOnNotVisible } from '../lib/readBundle'
-import { planSeries, type VersionSeries } from '../lib/versionSeries'
+import { deckSeries, planSeries, type VersionSeries } from '../lib/versionSeries'
+import { prewarmDeckArtifacts } from '../jobs/prewarmDeckArtifacts'
 import { generatableFieldErrors } from '../ingest/validateGeneratable'
 // `comparableContent` is the no-op guard's canonical form: applied identically to the merged
 // submission and the source, so ONE definition decides what counts as "the same content".
@@ -556,6 +557,11 @@ export const promoteVersionEndpoint = (series: VersionSeries): Endpoint => ({
         throw new APIError('Not allowed', 403)
       }
       if (shouldCommit) await commitTransaction(req)
+      // A lesson plan's new Official is prewarmed by the lesson-plans afterChange hook. A
+      // presentation's is queued here, once the job can read the committed pointer (issue 653).
+      if (shouldCommit && series === deckSeries) {
+        await prewarmDeckArtifacts(req.payload, [Number(version.id)])
+      }
       return json({ ok: true, officialVersion: version.id, previousOfficialId, previousDeleted })
     } catch (e) {
       await killTransaction(req)

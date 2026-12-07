@@ -92,6 +92,8 @@ export type UploadTransaction = {
   pictures: (DeckArtKey & { replaceIds: number[] })[]
   created: CreatedTaxonomy[]
   messages: Pick<IngestReport, 'bundles'>
+  /** Deck versions written as Official, prewarmed after the commit. */
+  deckVersions: number[]
 }
 
 export type UploadContext = {

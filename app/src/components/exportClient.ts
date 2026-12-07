@@ -361,3 +361,21 @@ export async function downloadExport(exportUrl: string, opts: DownloadOpts = {})
   saveBlob(await dl.blob(), filenameFrom(dl, 'export.zip'))
   onState('idle')
 }
+
+/**
+ * Download a file the server prepares within the request itself (the lesson plan's
+ * all-presentations ZIP): `onState` stays at 'preparing' until the response arrives, then the
+ * file is saved like the export .zips.
+ */
+export async function downloadFile(url: string, opts: DownloadOpts = {}): Promise<void> {
+  const { onState = () => {} } = opts
+  onState('preparing')
+  const res = await fetchExport(url, { credentials: 'same-origin' }, onState)
+  if (res.status !== 200) {
+    const msg = await messageFrom(res, `The download failed (${res.status}).`)
+    onState('error', msg)
+    throw new Error(msg)
+  }
+  saveBlob(await res.blob(), filenameFrom(res, 'presentations.zip'))
+  onState('idle')
+}

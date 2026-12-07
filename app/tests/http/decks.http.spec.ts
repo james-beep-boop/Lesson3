@@ -16,6 +16,8 @@ import { rawToBundle } from '../../src/ingest/toBundle'
 import type { Deck, DeckVersion, SupportingFile } from '../../src/payload-types'
 import {
   createVersionFixture,
+  deckPrewarmsSince,
+  lastJobId,
   minimalBundleContent,
   MARK,
   setupRoleFixture,
@@ -689,6 +691,18 @@ it('downloads all 21 pilot slides and teacher aids and caches repeated requests'
     id: plan.id,
     data: { officialVersion: planVersion.id },
   })
+  // The upload below queues a background render for the Official plan version. This test checks
+  // cache misses and hits itself, so it downloads against a second, non-Official plan version.
+  const selectedVersion = await fx.payload.create({
+    collection: 'lesson-bundle-versions',
+    data: {
+      ...rawToBundle(pilotBundle),
+      title: `${MARK}Pilot slides v1.0.1`,
+      lessonPlan: plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.1',
+    } as never,
+  })
 
   // The upstream illustrations are absent from the fixture. Supply the same local test image for
   // each illustration so the production app can render the complete deck from the file store.
@@ -750,7 +764,7 @@ it('downloads all 21 pilot slides and teacher aids and caches repeated requests'
     deckVersion?: number,
   ) => {
     const exact = deckVersion == null ? '' : `&deckVersion=${deckVersion}`
-    const response = await wire(`${url}?as=${kind}&planVersion=${planVersion.id}${exact}`, role)
+    const response = await wire(`${url}?as=${kind}&planVersion=${selectedVersion.id}${exact}`, role)
     expect(response.status, response.ok ? undefined : await response.text()).toBe(200)
     expect(response.headers.get('x-artifact-cache')).toBe(cache)
     expect(response.headers.get('content-disposition')).toBe(
@@ -792,7 +806,7 @@ it('downloads all 21 pilot slides and teacher aids and caches repeated requests'
       data: { filename },
     })
 
-  const selectedAidsUrl = `${aidsUrl}&planVersion=${planVersion.id}`
+  const selectedAidsUrl = `${aidsUrl}&planVersion=${selectedVersion.id}`
   const aidsDocxFiles = [
     'Lesson1_01_reference_sheet_Cell_structures.docx',
     'Lesson1_TeacherNotes.docx',
@@ -836,7 +850,7 @@ it('downloads all 21 pilot slides and teacher aids and caches repeated requests'
     await aidFiles.file('ReferenceFigures.pdf')!.async('nodebuffer'),
   )
   expect(referencePdf.getPageCount()).toBe(1)
-  const cachedAids = await wire(aidsUrl, 'teacher')
+  const cachedAids = await wire(selectedAidsUrl, 'teacher')
   expect(cachedAids.status).toBe(200)
   expect(cachedAids.headers.get('x-artifact-cache')).toBe('HIT')
   expect(Buffer.from(await cachedAids.arrayBuffer())).toEqual(aidsBytes)
@@ -900,7 +914,7 @@ it('downloads all 21 pilot slides and teacher aids and caches repeated requests'
   expect((await wire(`supporting-files/file/${rows[0]!.filename}`, 'teacher')).status).toBe(200)
   expect((await wire(`supporting-files/file/${oldPicture.filename}`, 'siteAdmin')).status).toBe(404)
 
-  const rerendered = await wire(`${url}?as=pptx&planVersion=${planVersion.id}`, 'teacher')
+  const rerendered = await wire(`${url}?as=pptx&planVersion=${selectedVersion.id}`, 'teacher')
   expect(rerendered.status).toBe(200)
   expect(rerendered.headers.get('x-artifact-cache')).toBe('MISS')
   const rerenderedZip = await JSZip.loadAsync(Buffer.from(await rerendered.arrayBuffer()))
@@ -910,3 +924,122 @@ it('downloads all 21 pilot slides and teacher aids and caches repeated requests'
   )
   expect(media.some((bytes) => bytes.equals(changed))).toBe(true)
 }, 90_000)
+
+it('downloads every Official presentation of a plan version as one ZIP and prepares them in the background', async () => {
+  const bundle = rawToBundle(pilotBundle) as {
+    meta: Record<string, unknown>
+    lessons: { number: number }[]
+  }
+  const meta = { ...bundle.meta, substrand_id: '98.21' }
+  const plan = await fx.payload.create({
+    collection: 'lesson-plans',
+    data: { title: `${MARK}All presentations`, subjectGrade: fx.subjectGrade.id },
+  })
+  const planVersion = await fx.payload.create({
+    collection: 'lesson-bundle-versions',
+    data: {
+      ...bundle,
+      meta,
+      title: `${MARK}All presentations v1.0.0`,
+      lessonPlan: plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.0',
+    } as never,
+  })
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: plan.id,
+    data: { officialVersion: planVersion.id },
+  })
+  // An older version without Lessons 9 to 12: its ZIP leaves Lesson 9's presentation out, as the
+  // lesson plan page does.
+  const shorter = await fx.payload.create({
+    collection: 'lesson-bundle-versions',
+    data: {
+      ...bundle,
+      meta,
+      lessons: bundle.lessons.filter(({ number }) => number < 9),
+      title: `${MARK}All presentations v1.0.1`,
+      lessonPlan: plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.1',
+    } as never,
+  })
+  const all = (id: number, kind: string) => `lesson-plan-presentations/${id}?as=${kind}`
+  expect((await wire(all(planVersion.id, 'pptx'), 'teacher')).status).toBe(404)
+
+  // Each upload queues one background render for exactly the presentation it added. Lesson 9 goes
+  // first, so the ZIP's order below is the lessons' order, not the upload order.
+  const officialOf = async (id: number) =>
+    Number((await body<Deck>(await wire(`decks/${id}?depth=0`, 'teacher'))).officialVersion)
+  const importLesson = async (file: File, status = 'imported') => {
+    const before = await lastJobId(fx.payload)
+    const result = await body<ImportResult>(await upload('subjectAdmin', file, plan.id))
+    const queued = await deckPrewarmsSince(fx.payload, before)
+    expect(result.decks[0]?.status).toBe(status)
+    return { id: result.decks[0]!.id, queued }
+  }
+  const ninthFile = new File([JSON.stringify(lessonNineSpec)], 'L9.spec.json')
+  const ninth = await importLesson(ninthFile)
+  expect(ninth.queued).toEqual([await officialOf(ninth.id)])
+  const first = await importLesson(specFile)
+  expect(first.queued).toEqual([await officialOf(first.id)])
+  expect((await importLesson(specFile, 'already here')).queued).toEqual([])
+
+  expect((await wire(all(planVersion.id, 'pptx'))).status).toBe(401)
+  expect((await wire(all(missing, 'pptx'), 'teacher')).status).toBe(404)
+  expect((await wire('lesson-plan-presentations/latest?as=pptx', 'teacher')).status).toBe(404)
+  expect((await wire(all(planVersion.id, 'docx'), 'teacher')).status).toBe(400)
+
+  const download = async (id: number, kind: 'pptx' | 'pdf', cache: 'MISS' | 'HIT') => {
+    const response = await wire(all(id, kind), 'teacher')
+    expect(response.status, response.ok ? undefined : await response.text()).toBe(200)
+    expect(response.headers.get('content-type')).toBe('application/zip')
+    expect(response.headers.get('x-artifact-cache')).toBe(cache)
+    expect(response.headers.get('content-disposition')).toBe(
+      `attachment; filename="Biology_Cell_Structure_Slides_${kind}.zip"`,
+    )
+    return JSZip.loadAsync(await response.arrayBuffer())
+  }
+  const names = (kind: string, lessons: number[]) =>
+    lessons.map((n) => `Biology_Cell_Structure_L${n}_Slides.${kind}`)
+
+  const slides = await download(planVersion.id, 'pptx', 'MISS')
+  expect(Object.keys(slides.files)).toEqual(names('pptx', [1, 9]))
+  const single = await wire(
+    `decks/${first.id}/download?as=pptx&planVersion=${planVersion.id}`,
+    'teacher',
+  )
+  expect(single.status).toBe(200)
+  expect(await slides.file(names('pptx', [1])[0]!)!.async('nodebuffer')).toEqual(
+    Buffer.from(await single.arrayBuffer()),
+  )
+  expect(Object.keys((await download(planVersion.id, 'pptx', 'HIT')).files)).toEqual(
+    names('pptx', [1, 9]),
+  )
+  expect(Object.keys((await download(shorter.id, 'pptx', 'MISS')).files)).toEqual(
+    names('pptx', [1]),
+  )
+
+  const pdfs = await download(planVersion.id, 'pdf', 'MISS')
+  expect(Object.keys(pdfs.files)).toEqual(names('pdf', [1, 9]))
+  for (const name of names('pdf', [1, 9])) {
+    expect((await pdfs.file(name)!.async('nodebuffer')).subarray(0, 5).toString()).toBe('%PDF-')
+  }
+
+  // Making a saved version Official queues its render, and the ZIP then holds the new version.
+  const official = await version(await officialOf(first.id))
+  official.spec!.slides![0]!.title = 'All the cells'
+  const saved = await body<{ id: number }>(await save(official.id, 'editor', official))
+  const before = await lastJobId(fx.payload)
+  await body(await promote(saved.id, 'subjectAdmin'))
+  expect(await deckPrewarmsSince(fx.payload, before)).toEqual([saved.id])
+  const revised = await download(planVersion.id, 'pptx', 'MISS')
+  const firstSlide = await JSZip.loadAsync(
+    await revised.file(names('pptx', [1])[0]!)!.async('nodebuffer'),
+  )
+  const texts = await Promise.all(
+    firstSlide.file(/^ppt\/slides\/slide\d+\.xml$/).map((entry) => entry.async('string')),
+  )
+  expect(texts.some((text) => text.includes('All the cells'))).toBe(true)
+}, 240_000)

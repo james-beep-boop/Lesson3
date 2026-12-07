@@ -167,13 +167,16 @@ export async function promotePendingExportJob(payload: Payload, job: PayloadJob)
   `)
 }
 
-/** A requested job can still be waiting for the current batch of background work. */
+/**
+ * A requested job can still be waiting for the current batch of background work: lesson plan
+ * prewarms, or presentation prewarms (`prewarmDeckArtifacts`, the same `default` queue and limit).
+ */
 export async function isWaitingForPrewarm(payload: Payload, job: PayloadJob): Promise<boolean> {
   if (job.processing) return job.queue === 'default'
 
   const result = await poolDb(payload).execute(sql`
     SELECT 1 FROM "payload_jobs"
-    WHERE "task_slug" = ${GENERATE_VERSION_ARTIFACT_SLUG}
+    WHERE "task_slug" IN (${GENERATE_VERSION_ARTIFACT_SLUG}, 'prewarmDeckArtifacts')
       AND "queue" = 'default'
       AND "processing" IS TRUE
       AND "completed_at" IS NULL

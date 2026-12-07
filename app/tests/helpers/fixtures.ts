@@ -498,6 +498,38 @@ export async function enqueuedKindsFor(
   )
 }
 
+/** The newest job row's id, or 0. Jobs queued after this call have larger ids. */
+export async function lastJobId(payload: Payload): Promise<number> {
+  const { docs } = await payload.find({
+    collection: 'payload-jobs',
+    sort: '-id',
+    limit: 1,
+    depth: 0,
+    overrideAccess: true,
+  })
+  return Number(docs[0]?.id ?? 0)
+}
+
+/**
+ * The deck versions of the `prewarmDeckArtifacts` jobs queued after job `afterId`, sorted. A
+ * finished job's row is deleted, so call this straight after the request that queued them: a
+ * render takes seconds, far longer than the read.
+ */
+export async function deckPrewarmsSince(payload: Payload, afterId: number): Promise<number[]> {
+  const { docs } = await payload.find({
+    collection: 'payload-jobs',
+    where: {
+      and: [{ taskSlug: { equals: 'prewarmDeckArtifacts' } }, { id: { greater_than: afterId } }],
+    },
+    pagination: false,
+    depth: 0,
+    overrideAccess: true,
+  })
+  return docs
+    .map((job) => Number((job.input as { deckVersionId?: unknown }).deckVersionId))
+    .sort((a, b) => a - b)
+}
+
 /**
  * Switch the Discuss forum on or off through the trusted path (the Save endpoint's re-authentication is
  * not what these specs are testing). Shared by the discussions int and http specs.

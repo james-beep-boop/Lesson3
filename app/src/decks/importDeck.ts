@@ -33,7 +33,10 @@ export async function findImportDeck(
   return docs[0]
 }
 
-/** Trusted writer. The caller holds the destination locks and has approved any replacement. */
+/**
+ * Trusted writer. The caller holds the destination locks and has approved any replacement.
+ * Returns the new deck and its Official version, which the caller prewarms after its commit.
+ */
 export async function writeImportDeck(
   req: PayloadRequest,
   target: DeckTarget,
@@ -79,5 +82,5 @@ export async function writeImportDeck(
     overrideAccess: true,
     req,
   })
-  return deck.id
+  return { deckId: deck.id, versionId: version.id }
 }

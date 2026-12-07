@@ -32,6 +32,7 @@ import { sendReleaseMessages } from '../ingest/releaseMessages'
 import { isObject } from '../ingest/resourceLinks'
 import { MAX_SUBJECT_NAME_LENGTH, taxonomyKey } from '../ingest/taxonomy'
 import { canonicalJson } from '../lib/canonicalJson'
+import { prewarmDeckArtifacts } from '../jobs/prewarmDeckArtifacts'
 import { enforceUserRateLimit } from '../lib/rateLimit'
 import { lockRows, takeAdvisoryLock } from '../lib/txDb'
 import { reauthenticate } from './reauthenticate'
@@ -292,6 +293,7 @@ export const uploadAresFilesEndpoint: Endpoint = {
       pictures: [],
       messages: { bundles: [] },
       created: [],
+      deckVersions: [],
     }
     if (!(await initTransaction(req))) throw new Error('The ARES upload needs its own transaction.')
     try {
@@ -324,6 +326,7 @@ export const uploadAresFilesEndpoint: Endpoint = {
       throw error
     }
     await removeReplacedDeckArt(req.payload, tx.pictures)
+    await prewarmDeckArtifacts(req.payload, tx.deckVersions)
     const messageWarnings = await sendReleaseMessages(req.payload, Number(req.user.id), tx.messages)
     return Response.json({
       ...report,

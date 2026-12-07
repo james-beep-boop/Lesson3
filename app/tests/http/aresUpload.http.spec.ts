@@ -20,7 +20,14 @@ import { readInstallationId } from '../../src/lib/identity/installationId'
 import { relId } from '../../src/lib/relId'
 import { stripIds } from '../../src/lib/stripIds'
 import { clearRateLimitBuckets, drizzleOf } from '../helpers/db'
-import { MARK, setupRoleFixture, type RoleFixture, type RoleKey } from '../helpers/fixtures'
+import {
+  deckPrewarmsSince,
+  lastJobId,
+  MARK,
+  setupRoleFixture,
+  type RoleFixture,
+  type RoleKey,
+} from '../helpers/fixtures'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
 const base = process.env.E2E_BASE_URL ?? 'http://app:3000'
@@ -436,9 +443,11 @@ it('checks and writes a mixed batch, then skips unchanged copies', async () => {
   expect(await changed.text()).toContain('Check the files again')
   expect(await fx.payload.count({ collection: 'decks' })).toEqual(before)
 
+  const jobsBefore = await lastJobId(fx.payload)
   const done = await body<UploadReport>(
     await send('import', files, 'siteAdmin', noChoices, report.checkToken, token),
   )
+  const prewarmed = await deckPrewarmsSince(fx.payload, jobsBefore)
   expect(done.imported).toHaveLength(6)
   const { docs: decks } = await fx.payload.find({
     collection: 'decks',
@@ -446,6 +455,10 @@ it('checks and writes a mixed batch, then skips unchanged copies', async () => {
     depth: 0,
   })
   expect(decks.map(({ lessonNumber }) => lessonNumber).sort()).toEqual([1, 9])
+  // One background render for each new Official presentation (issue 653).
+  expect(prewarmed).toEqual(
+    decks.map(({ officialVersion }) => relId(officialVersion)!).sort((a, b) => a - b),
+  )
   const ninth = decks.find(({ lessonNumber }) => lessonNumber === 9)!
   const version = await storedDeckVersion(relId(ninth.officialVersion)!)
   expect(version.semver).toBe('1.0.0')
