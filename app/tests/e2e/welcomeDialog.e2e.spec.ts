@@ -120,9 +120,15 @@ test('W2 it is not shown again even when it was never closed', async ({ page }) 
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
-/** Clicks Next until the last step, checking each step on the way; returns the number of steps. */
+/**
+ * Clicks Next from the current step to the last, checking each step on the way; returns the number of
+ * steps. It counts on from the step the tour is on, so a test can start the walk part-way through.
+ */
 async function walkToEnd(page: Page, check: () => Promise<void> = async () => {}) {
-  let steps = 1
+  const line = await welcome(page).locator('[aria-live="polite"]').textContent()
+  const current = / · Step (\d+) of \d+$/.exec(line ?? '')
+  expect(current, `the tour's step line: ${line}`).not.toBeNull()
+  let steps = Number(current![1])
   await check()
   while (await welcome(page).getByRole('button', { name: 'Next' }).count()) {
     await welcome(page).getByRole('button', { name: 'Next' }).click()
