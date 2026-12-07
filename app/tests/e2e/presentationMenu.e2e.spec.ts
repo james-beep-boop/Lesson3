@@ -241,11 +241,17 @@ test('a teacher without editing access gets the downloads from the lesson row, n
   await summary.click()
   expect(await isOpen()).toBe(false)
 
-  // The Share menu no longer lists presentations.
+  // The Share menu no longer lists each lesson's presentation. It acts on the whole plan: the only
+  // presentation rows are the two that download them all (issue 653).
   await page.getByRole('button', { name: /^Share/ }).click()
   const share = page.locator('.export-bar .share-menu')
   await expect(share).toBeVisible()
-  await expect(share).not.toContainText(/presentation/i)
+  await expect(share).not.toContainText(/lesson \d+ presentation|presentation · lesson/i)
+  await expect(share.locator('a[href*="/api/decks/"]')).toHaveCount(0)
+  await expect(share.locator('a, button').filter({ hasText: /presentation/i })).toHaveText([
+    'Download all presentations — PDF (.zip)',
+    'Download all presentations — PowerPoint (.zip)',
+  ])
 })
 
 test('a teacher with editing access opens the editor from Edit presentation', async ({ page }) => {
