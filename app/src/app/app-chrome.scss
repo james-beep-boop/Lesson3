@@ -304,3 +304,39 @@ button.user-menu__item {
 .user-menu__dropdown .school-name {
   margin: 0 0 0.5rem;
 }
+
+/* The welcome tour's drawings of the nav and the account menu (issue 644). They take every rule above
+   through a `tour-` twin of each class, not the class itself: `.app-nav` and `.user-menu*` name the
+   page's one nav and one menu, and a page-wide lookup (`.user-menu__dropdown`, say) must not also find
+   the drawing. `@extend` adds the twin to every selector above, media queries included, so the drawing
+   cannot drift from the real control. `tourDiagramStyles.spec.ts` checks the compiled result. */
+.tour-app-nav {
+  @extend .app-nav;
+}
+.tour-app-nav__link {
+  @extend .app-nav__link;
+}
+.tour-user-menu {
+  @extend .user-menu;
+}
+.tour-user-menu__avatar {
+  @extend .user-menu__avatar;
+}
+.tour-user-menu__avatar-badge {
+  @extend .user-menu__avatar-badge;
+}
+.tour-user-menu__dropdown {
+  @extend .user-menu__dropdown;
+}
+.tour-user-menu__type {
+  @extend .user-menu__type;
+}
+.tour-user-menu__item {
+  @extend .user-menu__item;
+}
+.tour-user-menu__badge {
+  @extend .user-menu__badge;
+}
+.tour-user-menu__logout {
+  @extend .user-menu__logout;
+}

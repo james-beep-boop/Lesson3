@@ -8,12 +8,16 @@
  *  3. The drawing takes no pointer events, so the real hover rules (a filled `.btn`, an underlined menu
  *     item) never fire on it.
  *  4. The drawn action row is right-aligned as one group, so Edit sits beside PDF · Word · Share.
+ *  5. Every real rule for a control the page draws once (nav, account menu, lesson bar, action row)
+ *     also names the drawing's `tour-` twin class, so the drawing gets the same look without the real
+ *     class (a page-wide lookup of which must find only the real control).
  */
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import postcss from 'postcss'
+import * as sass from 'sass'
 import { describe, expect, it } from 'vitest'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -21,15 +25,45 @@ const root = postcss.parse(
   readFileSync(resolve(here, '../../src/app/(frontend)/styles.css'), 'utf8'),
 )
 
-const rules: { selectors: string[]; body: string; media: string | null }[] = []
-root.walkRules((rule) => {
-  const parent = rule.parent
-  rules.push({
-    selectors: rule.selectors.map((s) => s.trim()),
-    body: rule.nodes.map((d) => d.toString()).join(';'),
-    media: parent?.type === 'atrule' ? (parent as postcss.AtRule).params : null,
+type Rule = { selectors: string[]; body: string; media: string | null }
+const rulesOf = (sheet: postcss.Root) => {
+  const out: Rule[] = []
+  sheet.walkRules((rule) => {
+    const parent = rule.parent
+    out.push({
+      selectors: rule.selectors.map((s) => s.trim()),
+      body: rule.nodes.map((d) => d.toString()).join(';'),
+      media: parent?.type === 'atrule' ? (parent as postcss.AtRule).params : null,
+    })
   })
-})
+  return out
+}
+const rules = rulesOf(root)
+/** The shared nav and account-menu stylesheet, compiled, so its `@extend`s show as selectors. */
+const chromeRules = rulesOf(
+  postcss.parse(sass.compile(resolve(here, '../../src/app/app-chrome.scss')).css),
+)
+
+/**
+ * Every selector in `sheet` that starts at one of `classes` (no page ancestor before it, which the
+ * drawing does not have) must sit in a rule that also holds it with each such class's `tour-` twin.
+ */
+function missingTwins(sheet: Rule[], classes: string[]) {
+  const real = new RegExp(`\\.(${classes.join('|')})(?![\\w-])`, 'g')
+  const missing: string[] = []
+  let checked = 0
+  for (const rule of sheet) {
+    for (const sel of rule.selectors) {
+      const first = real.exec(sel)
+      real.lastIndex = 0
+      if (!first || /[\s>+~]/.test(sel.slice(0, first.index))) continue
+      checked += 1
+      const twin = sel.replace(real, (_m, c: string) => `.tour-${c}`)
+      if (!rule.selectors.includes(twin)) missing.push(`${sel} (wants ${twin})`)
+    }
+  }
+  return { missing, checked }
+}
 
 /** The real controls the diagrams copy, as the page renders them (outside any tour). */
 const PAGE = `
@@ -91,10 +125,10 @@ describe('tour diagram styles', () => {
     // would leave Edit alone at the far left of the drawing (review R1).
     const pageGroup = rules.find((r) => r.selectors.includes('.doc-buttons--toolbar'))
     expect(pageGroup?.body).toMatch(/margin-left: auto/)
-    const bar = rules.filter((r) => r.selectors.includes('.tour-diagram .export-bar'))
+    const bar = rules.filter((r) => r.selectors.includes('.tour-diagram .tour-export-bar'))
     expect(bar.map((r) => r.body).join(';')).toMatch(/justify-content: flex-end/)
     const group = rules.find((r) =>
-      r.selectors.includes('.tour-diagram .export-bar .doc-buttons--toolbar'),
+      r.selectors.includes('.tour-diagram .tour-export-bar .tour-doc-buttons--toolbar'),
     )
     expect(group?.media).toBeNull()
     expect(group?.body).toBe('margin-left: 0')
@@ -102,6 +136,32 @@ describe('tour diagram styles', () => {
     expect(rules.flatMap((r) => r.selectors).some((s) => /export-bar.*:first-child/.test(s))).toBe(
       false,
     )
+  })
+
+  it('gives the drawing every real rule of the controls the page draws once, by twin class', () => {
+    const page = missingTwins(rules, [
+      'doc-nav',
+      'doc-nav__label',
+      'doc-nav__lesson',
+      'export-bar',
+      'doc-buttons--toolbar',
+    ])
+    expect(page.checked).toBeGreaterThanOrEqual(10)
+    expect(page.missing).toEqual([])
+    const chrome = missingTwins(chromeRules, [
+      'app-nav',
+      'app-nav__link',
+      'user-menu',
+      'user-menu__avatar',
+      'user-menu__avatar-badge',
+      'user-menu__dropdown',
+      'user-menu__type',
+      'user-menu__item',
+      'user-menu__badge',
+      'user-menu__logout',
+    ])
+    expect(chrome.checked).toBeGreaterThanOrEqual(15)
+    expect(chrome.missing).toEqual([])
   })
 
   it('takes no pointer events on the drawing, so the real hover rules never fire', () => {

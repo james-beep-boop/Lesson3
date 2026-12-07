@@ -81,7 +81,7 @@ test('W1 a new account sees it once, and closing it keeps it away', async ({ pag
  * button such as Edit is not left alone at the far left (review R1).
  */
 async function expectActionRowAtRight(dialog: Locator, labels: string[]) {
-  const buttons = dialog.locator('.export-bar .btn')
+  const buttons = dialog.locator('.tour-export-bar .btn')
   await expect(buttons).toHaveText(labels)
   const rects = await buttons.evaluateAll((els) =>
     els.map((el) => {
@@ -94,7 +94,7 @@ async function expectActionRowAtRight(dialog: Locator, labels: string[]) {
     expect(gap, `${labels[i - 1]} to ${labels[i]}`).toBeGreaterThan(0)
     expect(gap, `${labels[i - 1]} to ${labels[i]}`).toBeLessThan(16)
   }
-  const bar = await dialog.locator('.export-bar').boundingBox()
+  const bar = await dialog.locator('.tour-export-bar').boundingBox()
   expect(bar!.x + bar!.width - rects[rects.length - 1].right).toBeLessThan(2)
 }
 
@@ -202,8 +202,8 @@ test('W6 on a computer the drawn menu, lesson bar and downloads sit as on the pa
   // Step 1: the top menu sits at the right of its grey band, the initials at the far right.
   await expect(dialog.getByRole('heading', { name: 'Guided Tour:' })).toBeVisible()
   const band = await box(page, '.tour-band')
-  const initials = await box(page, '.tour-band .user-menu__avatar')
-  const lessons = await box(page, '.tour-band .app-nav__link', 'Lessons')
+  const initials = await box(page, '.tour-band .tour-user-menu__avatar')
+  const lessons = await box(page, '.tour-band .tour-app-nav__link', 'Lessons')
   // Inside the band's right padding (0.7rem), and nothing after the circle.
   expect(band.right - initials.right).toBeGreaterThanOrEqual(0)
   expect(band.right - initials.right).toBeLessThan(16)
@@ -213,7 +213,7 @@ test('W6 on a computer the drawn menu, lesson bar and downloads sit as on the pa
   // Step 2: Overview, Lessons, then the number boxes 1 to 4, all on one line.
   await next()
   await expect(dialog.getByRole('heading', { name: 'Open a lesson plan' })).toBeVisible()
-  const numbers = dialog.locator('.doc-nav__lesson')
+  const numbers = dialog.locator('.tour-doc-nav__lesson')
   await expect(numbers).toHaveText(['1', '2', '3', '4'])
   const tops = await numbers.evaluateAll((els) =>
     els.map((el) => Math.round(el.getBoundingClientRect().top)),
@@ -223,13 +223,13 @@ test('W6 on a computer the drawn menu, lesson bar and downloads sit as on the pa
   // Step 3: PDF, Word, Share, left to right, at the right of the row.
   await next()
   await expect(dialog.getByRole('heading', { name: 'Download to print or share' })).toBeVisible()
-  const buttons = dialog.locator('.export-bar .btn')
+  const buttons = dialog.locator('.tour-export-bar .btn')
   await expect(buttons).toHaveText(['PDF', 'Word', 'Share ▾'])
   for (const button of await buttons.all()) await expect(button).toBeVisible()
   const lefts = await buttons.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left))
   expect(lefts).toEqual([...lefts].sort((a, b) => a - b))
-  const bar = await box(page, '.export-bar')
-  const share = await box(page, '.export-bar .share-wrap .btn')
+  const bar = await box(page, '.tour-export-bar')
+  const share = await box(page, '.tour-export-bar .share-wrap .btn')
   expect(bar.right - share.right).toBeLessThan(2)
   await expectActionRowAtRight(dialog, ['PDF', 'Word', 'Share ▾'])
   // The note about Word is for phones only.

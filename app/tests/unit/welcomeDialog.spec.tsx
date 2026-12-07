@@ -91,7 +91,7 @@ function walk() {
   }[] = []
   for (;;) {
     const body = document.querySelector('.welcome-body')!
-    const nav = document.querySelector('.tour-diagram .tour-band .app-nav')
+    const nav = document.querySelector('.tour-diagram .tour-band .tour-app-nav')
     seen.push({
       line: screen.getByRole('heading', { level: 2 }).textContent!,
       intro: document.querySelector('.tour-intro')?.textContent ?? null,
@@ -99,16 +99,18 @@ function walk() {
       body: body.textContent!,
       bold: Array.from(body.querySelectorAll('strong'), (b) => b.textContent!),
       numbers: Array.from(
-        document.querySelectorAll('.tour-diagram .doc-nav__lesson'),
+        document.querySelectorAll('.tour-diagram .tour-doc-nav__lesson'),
         (el) => el.textContent!,
       ),
       buttons: Array.from(document.querySelectorAll('.tour-diagram .btn'), (el) => el.textContent!),
       menu: nav
-        ? Array.from(nav.querySelectorAll('.app-nav__link'), (el) => el.textContent!)
+        ? Array.from(nav.querySelectorAll('.tour-app-nav__link'), (el) => el.textContent!)
         : null,
       initialsAtEnd: nav
-        ? nav.lastElementChild!.classList.contains('user-menu') &&
-          nav.lastElementChild!.querySelector('.user-menu__avatar')!.textContent!.startsWith('AO')
+        ? nav.lastElementChild!.classList.contains('tour-user-menu') &&
+          nav
+            .lastElementChild!.querySelector('.tour-user-menu__avatar')!
+            .textContent!.startsWith('AO')
         : null,
     })
     if (!screen.queryByRole('button', { name: 'Next' })) return seen
@@ -167,10 +169,10 @@ describe('teacher welcome tour', () => {
   it('draws the real lesson bar: Overview, Lessons, then 1 to 4, with 1 highlighted', () => {
     renderTour()
     next()
-    const bar = document.querySelector('.tour-diagram .doc-nav')!
+    const bar = document.querySelector('.tour-diagram .tour-doc-nav')!
     expect(bar.textContent).toBe('OverviewLessons1↑Or jump to it234')
-    expect(bar.querySelector('.doc-nav__label')!.textContent).toBe('Lessons')
-    const boxes = Array.from(bar.querySelectorAll('.doc-nav__lesson'))
+    expect(bar.querySelector('.tour-doc-nav__label')!.textContent).toBe('Lessons')
+    const boxes = Array.from(bar.querySelectorAll('.tour-doc-nav__lesson'))
     expect(boxes.map((el) => el.textContent)).toEqual(['1', '2', '3', '4'])
     expect(boxes[0].classList.contains('tour-ctl--hi')).toBe(true)
     expect(boxes[0].parentElement!.querySelector('.welcome-nav-arrow')!.textContent).toBe(
@@ -217,7 +219,9 @@ describe('teacher welcome tour', () => {
     expect(pdf.parentElement!.querySelector('.welcome-nav-arrow')!.textContent).toBe('↑Download')
     // Word carries the class the page's own phone rule hides it by; the note shows only then.
     expect(word.className).toBe('btn doc-buttons__word tour-faded')
-    expect(word.closest('.doc-buttons--toolbar')).toBe(pdf.closest('.doc-buttons--toolbar'))
+    expect(word.closest('.tour-doc-buttons--toolbar')).toBe(
+      pdf.closest('.tour-doc-buttons--toolbar'),
+    )
     expect(share.closest('.share-wrap')!.classList.contains('tour-faded')).toBe(true)
     expect(document.querySelector('.tour-word-note')!.textContent).toBe(
       "On a computer you'll also see a Word download.",
@@ -279,25 +283,25 @@ describe('teacher welcome tour', () => {
     // The page's one header is found by `.app-header` (the login helper, the catalogue specs); the
     // drawing must not be a second match while the tour is open.
     expect(document.querySelectorAll('.app-header')).toHaveLength(0)
-    expect(band.firstElementChild!.className).toBe('app-nav tour-mini')
+    expect(band.firstElementChild!.className).toBe('tour-app-nav tour-mini')
   })
 
   it('highlights Discuss on the discussions step, the rest faded', () => {
     renderTour(true, true, true)
     for (let i = 0; i < 4; i++) next()
     expect(heading().textContent).toBe('Join group discussions')
-    const nav = document.querySelector('.tour-diagram .app-nav')!
-    const discuss = Array.from(nav.querySelectorAll('.app-nav__link')).find(
+    const nav = document.querySelector('.tour-diagram .tour-app-nav')!
+    const discuss = Array.from(nav.querySelectorAll('.tour-app-nav__link')).find(
       (el) => el.textContent === 'Discuss',
     )!
     expect(discuss.classList.contains('tour-ctl--hi')).toBe(true)
     expect(discuss.parentElement!.querySelector('.welcome-nav-arrow')!.textContent).toBe(
       '↑Group discussions',
     )
-    const others = nav.querySelectorAll('.app-nav__link:not(.tour-ctl--hi)')
+    const others = nav.querySelectorAll('.tour-app-nav__link:not(.tour-ctl--hi)')
     expect(others).toHaveLength(3)
     for (const el of others) expect(el.classList.contains('tour-faded')).toBe(true)
-    expect(nav.querySelector('.user-menu')!.classList.contains('tour-faded')).toBe(true)
+    expect(nav.querySelector('.tour-user-menu')!.classList.contains('tour-faded')).toBe(true)
   })
 
   it.each([
@@ -308,19 +312,21 @@ describe('teacher welcome tour', () => {
     for (let i = 0; i < 5; i++) next()
     expect(heading().textContent).toBe('Message someone directly')
     const diagram = document.querySelector('.tour-diagram')!
-    const avatar = diagram.querySelector('.app-nav .user-menu__avatar')!
+    const avatar = diagram.querySelector('.tour-app-nav .tour-user-menu__avatar')!
     expect(avatar.classList.contains('tour-ctl--hi')).toBe(true)
-    expect(avatar.querySelector('.user-menu__avatar-badge')!.textContent).toBe('2')
-    const menu = diagram.querySelector('.tour-menu .user-menu__dropdown')!
+    expect(avatar.querySelector('.tour-user-menu__avatar-badge')!.textContent).toBe('2')
+    const menu = diagram.querySelector('.tour-menu .tour-user-menu__dropdown')!
     expect(Array.from(menu.children, (el) => [el.className, el.textContent])).toEqual([
-      ['user-menu__type', type],
-      ['user-menu__item', 'Messages2'],
-      ['user-menu__logout tour-faded', 'Log Out'],
+      ['tour-user-menu__type', type],
+      ['tour-user-menu__item', 'Messages2'],
+      ['tour-user-menu__logout tour-faded', 'Log Out'],
     ])
-    const messages = menu.querySelector('.user-menu__item .tour-ctl--hi')!
-    expect(messages.querySelector('.user-menu__badge')!.textContent).toBe('2')
+    const messages = menu.querySelector('.tour-user-menu__item .tour-ctl--hi')!
+    expect(messages.querySelector('.tour-user-menu__badge')!.textContent).toBe('2')
     // No email address and no display-name form.
-    expect(menu.querySelector('.user-menu__name, .user-menu__edit, input')).toBeNull()
+    expect(
+      menu.querySelector('[class*="user-menu__name"], [class*="user-menu__edit"], input'),
+    ).toBeNull()
     // The captions sit beside, on the menu's left, pointing right; none above or below.
     expect(diagram.querySelector('.tour-band .tour-lead')!.textContent).toBe('Tap your initials →')
     expect(menu.previousElementSibling!.textContent).toBe('2 new messages →')

@@ -52,7 +52,9 @@ function Ctl({
 
 /**
  * A drawn control in the real control's own classes (issue 644), so the miniature cannot drift from
- * the page. Static markup only: a `<span>`, or an `<a>` with no address where the real rule styles
+ * the page. A control the page draws once (nav, account menu, lesson bar, action row) uses its class's
+ * `tour-` twin (`tour-app-nav`), which the stylesheets give the same rules: the real class names the
+ * page's one control, and a page-wide lookup of it must not find the drawing too. Static markup only: a `<span>`, or an `<a>` with no address where the real rule styles
  * `a` (the lesson bar); nothing here can be focused or followed. `hi` is the control the step is
  * about; only it takes a caption.
  */
@@ -103,8 +105,8 @@ export interface TourHeader {
  * The top menu as the real header draws it (`AppNav`, `UserMenu`): a grey band with the items at the
  * right, Lessons · [Discuss] · [Manage] · Guide, then the initials. Every item is faded except the
  * highlighted one. `lead` is a caption at the band's left that points along it (the Messages step).
- * The band copies the header's look (`.tour-band`) but not its `.app-header` class: that class names
- * the page's one header, and tests find the header by it while the tour is open.
+ * The band copies the header's look (`.tour-band`) but not its `.app-header` class, and the menu uses
+ * the `tour-` twins of `.app-nav*` and `.user-menu*` (see `Real`).
  */
 function TopMenu({
   name,
@@ -124,7 +126,7 @@ function TopMenu({
   const item = (label: 'Lessons' | 'Discuss' | 'Manage' | 'Guide') => (
     <Real
       key={label}
-      className="app-nav__link"
+      className="tour-app-nav__link"
       hi={hi === label}
       faded={hi !== label}
       caption={hi === label ? caption : undefined}
@@ -135,15 +137,15 @@ function TopMenu({
   return (
     <div className="tour-band">
       {lead && <span className="tour-lead">{lead}</span>}
-      <div className="app-nav tour-mini">
+      <div className="tour-app-nav tour-mini">
         {item('Lessons')}
         {header.forumEnabled && item('Discuss')}
         {header.showManage && item('Manage')}
         {item('Guide')}
-        <span className={`user-menu${hi === 'initials' ? '' : ' tour-faded'}`}>
-          <Real className="user-menu__avatar" hi={hi === 'initials'}>
+        <span className={`tour-user-menu${hi === 'initials' ? '' : ' tour-faded'}`}>
+          <Real className="tour-user-menu__avatar" hi={hi === 'initials'}>
             {initials(name)}
-            {badge && <span className="user-menu__avatar-badge">{badge}</span>}
+            {badge && <span className="tour-user-menu__avatar-badge">{badge}</span>}
           </Real>
         </span>
       </div>
@@ -152,13 +154,13 @@ function TopMenu({
 }
 
 /**
- * The lesson page's action row (`.export-bar`): an optional first button (Edit, or Request editing
+ * The lesson page's action row (`.export-bar`, drawn as its twin `.tour-export-bar`): an optional first button (Edit, or Request editing
  * access), then PDF (filled), Word and Share ▾, as `DocButtons` (toolbar) and `ShareMenu` draw them,
  * all right-aligned together (the tour's CSS). On a phone Word hides by the page's own rule.
  */
 function Toolbar({ lead, hi, caption }: { lead?: string; hi: 'lead' | 'PDF'; caption: string }) {
   return (
-    <div className="export-bar tour-mini">
+    <div className="tour-export-bar tour-mini">
       {lead && (
         <Real
           className="btn"
@@ -169,7 +171,7 @@ function Toolbar({ lead, hi, caption }: { lead?: string; hi: 'lead' | 'PDF'; cap
           {lead}
         </Real>
       )}
-      <span className="doc-buttons doc-buttons--toolbar">
+      <span className="doc-buttons tour-doc-buttons--toolbar">
         <Real
           className="btn btn--primary"
           hi={hi === 'PDF'}
@@ -240,23 +242,23 @@ export function teacherSteps({
       diagram: (
         <>
           {/* The lesson page's jump bar (`.doc-nav`). Lesson 4 drops out where the row would wrap. */}
-          <div className="doc-nav tour-mini">
+          <div className="tour-doc-nav tour-mini">
             <Real anchor faded>
               Overview
             </Real>
-            <Real className="doc-nav__label" faded>
+            <Real className="tour-doc-nav__label" faded>
               Lessons
             </Real>
-            <Real className="doc-nav__lesson" anchor hi caption="Or jump to it">
+            <Real className="tour-doc-nav__lesson" anchor hi caption="Or jump to it">
               1
             </Real>
-            <Real className="doc-nav__lesson" anchor faded>
+            <Real className="tour-doc-nav__lesson" anchor faded>
               2
             </Real>
-            <Real className="doc-nav__lesson" anchor faded>
+            <Real className="tour-doc-nav__lesson" anchor faded>
               3
             </Real>
-            <Real className="doc-nav__lesson tour-lesson-last" anchor faded>
+            <Real className="tour-doc-nav__lesson tour-lesson-last" anchor faded>
               4
             </Real>
           </div>
@@ -351,15 +353,15 @@ export function teacherSteps({
               email address or the display-name form. Its caption sits on its left, level with Messages. */}
           <div className="tour-menu">
             <span className="tour-lead">2 new messages →</span>
-            <div className="user-menu__dropdown tour-mini">
-              <span className="user-menu__type">{header.typeLabel}</span>
-              <span className="user-menu__item">
+            <div className="tour-user-menu__dropdown tour-mini">
+              <span className="tour-user-menu__type">{header.typeLabel}</span>
+              <span className="tour-user-menu__item">
                 <Real className="tour-menu-hi" hi>
                   Messages
-                  <span className="user-menu__badge">2</span>
+                  <span className="tour-user-menu__badge">2</span>
                 </Real>
               </span>
-              <span className="user-menu__logout tour-faded">Log Out</span>
+              <span className="tour-user-menu__logout tour-faded">Log Out</span>
             </div>
           </div>
         </>

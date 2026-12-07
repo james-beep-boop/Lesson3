@@ -259,17 +259,51 @@ describe('diagrams', () => {
   })
 })
 
+/**
+ * The page draws its header, nav, account menu, lesson bar and action row once, and page-wide lookups
+ * (`page.locator('.user-menu__dropdown')`, the login helper's `.app-header`) rely on that. The drawings
+ * take those controls' rules through `tour-` twin classes instead, so no step adds a second match.
+ */
+const PAGE_ONCE = /^(app-header|app-nav|user-menu|doc-nav|export-bar|doc-buttons--toolbar)(__|$)/
+
+describe('one-per-page controls', () => {
+  it.each([
+    [
+      'teacher tour, administrator',
+      teacherSteps({
+        name: user.name,
+        canEdit: false,
+        header: { forumEnabled: true, showManage: true, typeLabel: 'Site administrator' },
+      }),
+    ],
+    [
+      'teacher tour, teacher',
+      teacherSteps({ name: user.name, canEdit: false, header: header(true) }),
+    ],
+    ['editing-access tour', editingSteps([biology, chemistry])],
+  ])('are drawn with twin classes, never the real ones: %s', (_label, steps) => {
+    for (const step of steps) {
+      const { container, unmount } = render(<div>{step.diagram}</div>)
+      const real = [...container.querySelectorAll('*')].flatMap((el) =>
+        [...el.classList].filter((c) => PAGE_ONCE.test(c)),
+      )
+      expect(real, step.heading).toEqual([])
+      unmount()
+    }
+  })
+})
+
 describe('button order', () => {
   // The lesson page's action row: Edit at the left, then PDF (filled), Word and Share ▾ at the right.
   it('draws Edit, then PDF, Word and Share on the first step, in the real classes, Edit highlighted', () => {
     const { container } = render(<div>{editingSteps([biology])[0].diagram}</div>)
-    const buttons = [...container.querySelectorAll('.export-bar .btn')]
+    const buttons = [...container.querySelectorAll('.tour-export-bar .btn')]
     expect(buttons.map((el) => el.textContent)).toEqual(['Edit', 'PDF', 'Word', 'Share ▾'])
     expect(buttons[0].classList.contains('tour-ctl--hi')).toBe(true)
     expect(buttons[1].classList.contains('btn--primary')).toBe(true)
     // Word carries the class the page's phone rule hides it by.
     expect(buttons[2].classList.contains('doc-buttons__word')).toBe(true)
-    expect(buttons[2].closest('.doc-buttons--toolbar')).not.toBeNull()
+    expect(buttons[2].closest('.tour-doc-buttons--toolbar')).not.toBeNull()
     expect(container.querySelector('.tour-ctl--btn')).toBeNull()
   })
 })

@@ -545,7 +545,8 @@ summary.strand-head::before,
    the interface refinement (2026-11-10) the output group (PDF · Word · Share) sits at the right of
    the action row, so the space between the groups divides them; the hairline divider it used to
    carry is gone. */
-.doc-buttons--toolbar {
+.doc-buttons--toolbar,
+.tour-doc-buttons--toolbar {
   gap: 0.6rem;
   margin-left: auto;
 }
@@ -1226,28 +1227,37 @@ summary.strand-head::before,
 }
 /* Quieter than the action row above it (declutter L4): same targets, one type-scale step down —
    the nav is wayfinding furniture, not a call to action. */
-.doc-nav {
+/* Each lesson-bar and action-row rule also names the welcome tour's twin class (`.tour-doc-nav`,
+   `.tour-export-bar`, …): the drawing takes the real rules without taking the real class, which names
+   the page's one lesson bar (issue 644). `tourDiagramStyles.spec.ts` checks every rule has its twin. */
+.doc-nav,
+.tour-doc-nav {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.2rem 0.3rem;
   font-size: 0.8rem;
 }
-.doc-nav a {
+.doc-nav a,
+.tour-doc-nav a {
   text-decoration: none;
   color: var(--accent);
   padding: 0.15rem 0.45rem;
   border-radius: var(--radius);
 }
 .doc-nav a:hover,
-.doc-nav a:focus-visible {
+.doc-nav a:focus-visible,
+.tour-doc-nav a:hover,
+.tour-doc-nav a:focus-visible {
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
-.doc-nav__label {
+.doc-nav__label,
+.tour-doc-nav__label {
   color: var(--muted);
   margin-left: 0.35rem;
 }
-.doc-nav__lesson {
+.doc-nav__lesson,
+.tour-doc-nav__lesson {
   min-width: 1.45rem;
   text-align: center;
   border: 1px solid var(--line);
@@ -1269,7 +1279,8 @@ summary.strand-head::before,
   }
 }
 
-.export-bar {
+.export-bar,
+.tour-export-bar {
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -2376,7 +2387,8 @@ summary.strand-head::before,
      editor bar's --output group, which drops its divider at this breakpoint too"; `custom.scss`
      records that divider as gone with the single-row layout, so the claim is retired rather than
      copied forward.) */
-  .export-bar {
+  .export-bar,
+  .tour-export-bar {
     row-gap: 0.5rem;
   }
 
@@ -2387,14 +2399,16 @@ summary.strand-head::before,
      unreachable — swiping brings the faded control fully into view. The action bar LEFT this rule
      with the declutter (2026-07-15): it is down to ≤4 compact controls (so wrapping is a non-issue
      again), and `overflow-x: auto` would CLIP the absolutely-positioned Share ▾ dropdown inside it. */
-  .doc-nav {
+  .doc-nav,
+  .tour-doc-nav {
     flex-wrap: nowrap;
     overflow-x: auto;
     white-space: nowrap;
     -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
     mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
   }
-  .doc-nav a {
+  .doc-nav a,
+  .tour-doc-nav a {
     display: inline-flex;
     align-items: center;
     min-height: 2.75rem;
@@ -2844,11 +2858,14 @@ summary.strand-head::before,
   outline-offset: 2px;
 }
 
-/* ---- The miniatures in the real controls' own classes (issue 644) ----
+/* ---- The miniatures in the real controls' own rules (issue 644) ----
    The header, lesson bar, action row, catalogue row and account menu are drawn with the page's own
-   classes, so they cannot drift from it, and scaled to the diagram's text size with `zoom`. Only what
-   a static drawing needs differs from the page, and only here. `:where()` keeps these at no weight, so
-   a real rule (`.app-nav`'s font size, say) always wins over them. */
+   rules, so they cannot drift from it, and scaled to the diagram's text size with `zoom`. Controls the
+   page draws once (nav, account menu, lesson bar, action row) take those rules through a `tour-` twin
+   class (`.tour-app-nav`, `.tour-doc-nav`, …), so a page-wide lookup of the real class finds only the
+   real control; repeated ones (`.btn`, catalogue rows) keep their own classes. Only what a static
+   drawing needs differs from the page, and only here. `:where()` keeps these at no weight, so a real
+   rule (`.app-nav`'s font size, say) always wins over them. */
 :where(.tour-mini) {
   zoom: var(--tour-scale);
   align-self: stretch;
@@ -2862,7 +2879,7 @@ summary.strand-head::before,
   font-size: calc(0.72rem / var(--tour-scale));
 }
 /* Line the controls up by their text, so a caption hangs below its control without lifting it. */
-.tour-diagram :is(.app-nav, .doc-nav, .export-bar, .doc-buttons) {
+.tour-diagram :is(.tour-app-nav, .tour-doc-nav, .tour-export-bar, .doc-buttons) {
   align-items: baseline;
 }
 /* The header: the page's grey band (`.app-header`'s look; not its class, which names the page's one
@@ -2881,7 +2898,7 @@ summary.strand-head::before,
 }
 /* A highlighted word (a menu item, Messages, the star) gets room around it; the negative margin keeps
    the real spacing. */
-.tour-diagram .app-nav__link.tour-ctl--hi,
+.tour-diagram .tour-app-nav__link.tour-ctl--hi,
 .tour-menu-hi {
   padding: 0.1rem 0.35rem;
   margin: -0.1rem -0.35rem;
@@ -2905,23 +2922,23 @@ summary.strand-head::before,
 }
 /* The lesson bar stays on one line. It needs about 205px; the narrowest phones (320px) leave the
    diagram about 222px, too close to trust to every font, so there the last lesson number drops out. */
-.tour-diagram .doc-nav {
+.tour-diagram .tour-doc-nav {
   flex-wrap: nowrap;
 }
 @media (max-width: 340px) {
-  /* (0-2-0): the phone rule `.doc-nav a` (0-1-1) sets `display` on the same box. */
-  .doc-nav .tour-lesson-last {
+  /* (0-2-0): the phone rule `.tour-doc-nav a` (0-1-1) sets `display` on the same box. */
+  .tour-doc-nav .tour-lesson-last {
     display: none;
   }
 }
 /* The action row sits at the right as one group: a first button (Edit, Request editing access) stays
    beside PDF · Word · Share instead of at the far left, where the page's `margin-left: auto` on the
    output group would leave it (issue 644, review R1). */
-.tour-diagram .export-bar {
+.tour-diagram .tour-export-bar {
   justify-content: flex-end;
   margin: 0;
 }
-.tour-diagram .export-bar .doc-buttons--toolbar {
+.tour-diagram .tour-export-bar .tour-doc-buttons--toolbar {
   margin-left: 0;
 }
 /* The open account menu, in the page's own look, hanging under the initials at the right. Its caption
@@ -2937,7 +2954,7 @@ summary.strand-head::before,
   margin-right: 0;
   text-align: right;
 }
-.tour-diagram .user-menu__dropdown {
+.tour-diagram .tour-user-menu__dropdown {
   position: static;
   flex-shrink: 0;
 }
