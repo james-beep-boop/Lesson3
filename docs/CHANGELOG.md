@@ -17,9 +17,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
   `GET /api/lesson-plan-presentations/:planVersionId?as=pdf|pptx`, with the same sign-in, read,
   rate-limit and conversion-slot rules as a single download. All three share one deck render
   function and its cache. After an upload adds or changes Official presentations, or a presentation
-  version is made Official, a new background job (`prewarmDeckArtifacts`, migration
-  `20261207_050000`) prepares each one's PowerPoint and PDF on the same queue as the lesson-plan
-  prewarm, behind teachers' own exports.
+  version is made Official (by Make official or by an administrator changing the Official pointer),
+  or an upload changes a picture an Official presentation uses, a new background job
+  (`prewarmDeckArtifacts`, migration `20261207_050000`) prepares its PowerPoint and PDF on the same
+  queue as the lesson-plan prewarm. Teachers go first: the job waits before each render while a
+  teacher's own download or preview is converting.
 
 - **Developer tool: compare two presentations by content.** `npx tsx scripts/compare-decks.ts <a> <b>`
   (two `.pptx` files or two folders) uses `compareDecks` to compare every part's uncompressed contents,

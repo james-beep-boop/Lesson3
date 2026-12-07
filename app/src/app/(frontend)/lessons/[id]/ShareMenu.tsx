@@ -27,17 +27,13 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 
-import {
-  downloadExport,
-  downloadFile,
-  downloadVersionJson,
-  type ExportState,
-} from '@/components/exportClient'
+import { downloadExport, downloadVersionJson, type ExportState } from '@/components/exportClient'
 import DocStrip, { type SlideDeck } from '@/components/DocStrip'
 import { secondaryDeliverables } from '@/generator/deliverables'
 import type { DeliverableTag } from '@/generator/exportArtifacts'
 import EmailModal, { type EmailFormat } from './EmailModal'
 import { showsAction, type InterfaceMode } from '@/lib/advancedTools'
+import { downloadFile } from '@/components/exportClient'
 
 export default function ShareMenu({
   planId,
@@ -48,6 +44,7 @@ export default function ShareMenu({
   canEditDecks = false,
   canDiscuss = false,
   smtpEnabled = false,
+  hasPresentations = false,
   mode = 'standard',
 }: {
   planId: number
@@ -62,6 +59,8 @@ export default function ShareMenu({
   canDiscuss?: boolean
   /** Hide email-a-doc when SMTP is not configured — mirrors the server-side gate in emailVersion.ts. */
   smtpEnabled?: boolean
+  /** The version has Official presentations: offer them all as one .zip (issue 653). */
+  hasPresentations?: boolean
   /** Standard / Advanced tools (2026-10-20): Download as JSON and Email all are advanced. */
   mode?: InterfaceMode
 }) {
@@ -141,6 +140,16 @@ export default function ShareMenu({
     }
   }, [open])
 
+  const onDownloadAll = (as: 'docx' | 'pdf') => {
+    startDownload((opts) =>
+      downloadExport(`/api/lesson-bundle-versions/${versionId}/export?as=${as}`, opts),
+    )
+  }
+  // Every Official presentation shown on the page, as one .zip (issue 653).
+  const onDownloadPresentations = (as: 'pdf' | 'pptx') =>
+    startDownload((opts) =>
+      downloadFile(`/api/lesson-plan-presentations/${versionId}?as=${as}`, opts),
+    )
   // The download-all rows share one busy state: one export at a time, shown as "Preparing…".
   const startDownload = (
     download: (opts: { onState: (s: ExportState, message?: string) => void }) => Promise<void>,
@@ -159,15 +168,6 @@ export default function ShareMenu({
       /* state/error already surfaced via onState */
     })
   }
-  const onDownloadAll = (as: 'docx' | 'pdf') =>
-    startDownload((opts) =>
-      downloadExport(`/api/lesson-bundle-versions/${versionId}/export?as=${as}`, opts),
-    )
-  // Every Official presentation shown on the page, as one .zip (issue 653).
-  const onDownloadPresentations = (as: 'pdf' | 'pptx') =>
-    startDownload((opts) =>
-      downloadFile(`/api/lesson-plan-presentations/${versionId}?as=${as}`, opts),
-    )
 
   const onDownloadJson = () => {
     if (jsonBusy) return
@@ -231,7 +231,7 @@ export default function ShareMenu({
               {jsonBusy ? 'Downloading…' : 'Download as JSON'}
             </button>
           )}
-          {slideDecks.length > 0 && (
+          {hasPresentations && (
             <>
               <button
                 type="button"

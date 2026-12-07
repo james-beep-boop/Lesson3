@@ -94,6 +94,8 @@ export type UploadTransaction = {
   messages: Pick<IngestReport, 'bundles'>
   /** Deck versions written as Official, prewarmed after the commit. */
   deckVersions: number[]
+  /** Lessons given a new presentation picture: their Official deck is prewarmed after the commit. */
+  deckPictureLessons: { lessonPlan: number; lessonNumber: number }[]
 }
 
 export type UploadContext = {

@@ -11,7 +11,7 @@ import { rawToBundle } from '../../src/ingest/toBundle'
 import { clearLoginTargetBudget } from '../helpers/db'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
-import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
 const PDF_ROW = 'Download all presentations — PDF (.zip)'
 const PPTX_ROW = 'Download all presentations — PowerPoint (.zip)'
@@ -57,7 +57,8 @@ test.beforeAll(async () => {
   const { token } = JSON.parse(loginText) as { token: string }
   const body = new FormData()
   body.set('lessonPlan', String(plan.id))
-  body.set('file', new File([JSON.stringify(pilotDeckSpec())], 'L1.spec.json'))
+  // With a picture for every illustration: the app's renderer refuses missing art.
+  body.set('file', await deckUploadZip({ 1: pilotDeckSpec() }))
   const upload = await fetch(`${BASE}/api/decks/upload`, {
     method: 'POST',
     headers: { Authorization: `JWT ${token}` },

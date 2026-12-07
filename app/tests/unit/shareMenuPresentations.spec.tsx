@@ -2,7 +2,8 @@
 /**
  * The lesson page's Share ▾ offers every presentation at once (issue 653): two rows directly under
  * Download as JSON, or under Download all — PDF when JSON is hidden, only when the page shows a
- * presentation. A click shows the same "Preparing…" status as the other download-all rows.
+ * presentation (the page passes `hasPresentations`, from the decks it shows). A click shows the
+ * same "Preparing…" status as the other download-all rows.
  */
 import React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -15,7 +16,6 @@ vi.mock('next/link', () => ({
 }))
 
 import ShareMenu from '@/app/(frontend)/lessons/[id]/ShareMenu'
-import type { SlideDeck } from '@/components/DocStrip'
 import type { InterfaceMode } from '@/lib/advancedTools'
 
 afterEach(() => {
@@ -23,12 +23,19 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const deck: SlideDeck = { id: 7, lessonNumber: 1, officialVersion: 70 }
 const PDF_ROW = 'Download all presentations — PDF (.zip)'
 const PPTX_ROW = 'Download all presentations — PowerPoint (.zip)'
 
-function open(slideDecks: SlideDeck[], mode: InterfaceMode = 'standard') {
-  render(<ShareMenu planId={1} versionId={2} semver="1.0.0" mode={mode} slideDecks={slideDecks} />)
+function open(hasPresentations: boolean, mode: InterfaceMode = 'standard') {
+  render(
+    <ShareMenu
+      planId={1}
+      versionId={2}
+      semver="1.0.0"
+      mode={mode}
+      hasPresentations={hasPresentations}
+    />,
+  )
   fireEvent.click(screen.getByRole('button', { name: 'Share ▾' }))
 }
 
@@ -38,13 +45,13 @@ const rows = () =>
 
 describe('ShareMenu — all presentations', () => {
   it('has no presentation rows when the page shows no presentation', () => {
-    open([])
+    open(false)
     expect(screen.queryByRole('button', { name: PDF_ROW })).toBeNull()
     expect(screen.queryByRole('button', { name: PPTX_ROW })).toBeNull()
   })
 
   it('puts the two rows under Download all — PDF in Standard, under Download as JSON in Advanced', () => {
-    open([deck])
+    open(true)
     expect(rows()).toEqual([
       'Download all — Word (.zip)',
       'Download all — PDF (.zip)',
@@ -52,7 +59,7 @@ describe('ShareMenu — all presentations', () => {
       PPTX_ROW,
     ])
     cleanup()
-    open([deck], 'advanced')
+    open(true, 'advanced')
     expect(rows().slice(0, 5)).toEqual([
       'Download all — Word (.zip)',
       'Download all — PDF (.zip)',
@@ -69,7 +76,7 @@ describe('ShareMenu — all presentations', () => {
     let finish: (response: Response) => void = () => {}
     const fetchMock = vi.fn(() => new Promise<Response>((resolve) => (finish = resolve)))
     vi.stubGlobal('fetch', fetchMock)
-    open([deck])
+    open(true)
     fireEvent.click(screen.getByRole('button', { name: row }))
     expect(fetchMock).toHaveBeenCalledWith(`/api/lesson-plan-presentations/2?as=${as}`, {
       credentials: 'same-origin',

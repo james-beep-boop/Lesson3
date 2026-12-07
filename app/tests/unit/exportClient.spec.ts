@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   downloadExport,
+  downloadFile,
   downloadPreparedDocument,
   ensureExportReady,
   openGeneratedPdfInNewTab,
@@ -110,6 +111,35 @@ describe('export client handshake', () => {
     ).rejects.toThrow('Could not reach the export service')
     expect(updates.map(([state]) => state)).toEqual(['preparing', 'downloading', 'error'])
     expect(updates.at(-1)?.[1]).toContain('check your connection')
+  })
+
+  it('leaves Preparing with an error when the presentations ZIP stops part-way', async () => {
+    const res = new Response('partial', { status: 200 })
+    vi.spyOn(res, 'blob').mockRejectedValue(new TypeError('network error'))
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(res))
+    const updates: Array<[ExportState, string | undefined]> = []
+
+    await expect(
+      downloadFile('/api/lesson-plan-presentations/1?as=pdf', {
+        onState: (state, message) => updates.push([state, message]),
+      }),
+    ).rejects.toThrow('network error')
+    expect(updates).toEqual([
+      ['preparing', undefined],
+      ['error', 'The download was interrupted. Try again.'],
+    ])
+  })
+
+  it('reports an HTTP error from the presentations ZIP and leaves Preparing', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ errors: [{ message: 'Nope.' }] }, 404)))
+    const states: ExportState[] = []
+
+    await expect(
+      downloadFile('/api/lesson-plan-presentations/1?as=pptx', {
+        onState: (state) => states.push(state),
+      }),
+    ).rejects.toThrow()
+    expect(states).toEqual(['preparing', 'error'])
   })
 })
 

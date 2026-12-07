@@ -13,7 +13,7 @@ import { deckImportFingerprint, readDeckUpload } from '../decks/importFiles'
 import { findImportDeck, writeImportDeck } from '../decks/importDeck'
 import { IngestError } from '../ingest/errors'
 import { MAX_ZIP_BYTES } from '../ingest/uploadFiles'
-import { prewarmDeckArtifacts } from '../jobs/prewarmDeckArtifacts'
+import { prewarmDeckArtifacts, type DeckLesson } from '../jobs/prewarmDeckArtifacts'
 import { relId } from '../lib/relId'
 import { lockRows } from '../lib/txDb'
 import { assertDeclaredBodyWithin, json, refreshCaller } from './respond'
@@ -70,6 +70,8 @@ export const uploadDecksEndpoint: Endpoint = {
     const results: { id: number; lessonNumber: number; status: string; semver?: string }[] = []
     const pictures: DeckArtKey[] = []
     const written: number[] = []
+    // Lessons with a new picture: their Official deck renders differently, so it is prewarmed too.
+    const newPictures: DeckLesson[] = []
     const shouldCommit = await initTransaction(req)
     try {
       // Match the plan import lock order so first imports serialize, even before a deck exists.
@@ -142,6 +144,7 @@ export const uploadDecksEndpoint: Endpoint = {
             ? await readDeckArt(req, previous.filename)
             : null
           if (previousBytes?.equals(art.data)) continue
+          newPictures.push({ lessonPlan, lessonNumber })
           await req.payload.create({
             collection: 'supporting-files',
             data: { lessonPlan, lessonNumber, title: artId, kind: 'deck-art' },
@@ -165,7 +168,7 @@ export const uploadDecksEndpoint: Endpoint = {
     // Only now: a rolled-back upload must still find the old pictures' files.
     if (shouldCommit) {
       await removeReplacedDeckArt(req.payload, pictures)
-      await prewarmDeckArtifacts(req.payload, written)
+      await prewarmDeckArtifacts(req.payload, { versions: written, lessons: newPictures })
     }
     return json({ decks: results, warnings: input.warnings })
   },

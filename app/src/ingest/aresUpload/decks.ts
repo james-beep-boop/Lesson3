@@ -362,7 +362,7 @@ async function checkPictures(ctx: UploadContext, pictures: UploadInput[], specs:
       if (!selected.has(file.id)) return
       for (const { plan, key, same, replaceIds } of changes) {
         const { plan: lessonPlan } = resolvedPlan(tx, plan)
-        if (!same)
+        if (!same) {
           await writeImportAttachment(
             tx.req,
             {
@@ -374,6 +374,8 @@ async function checkPictures(ctx: UploadContext, pictures: UploadInput[], specs:
             picture,
             tx.written,
           )
+          tx.deckPictureLessons.push({ lessonPlan, lessonNumber: key.lessonNumber })
+        }
         if (replaceIds.length) tx.pictures.push({ ...key, lessonPlan, replaceIds })
       }
     })

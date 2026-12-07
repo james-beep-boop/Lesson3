@@ -557,10 +557,10 @@ export const promoteVersionEndpoint = (series: VersionSeries): Endpoint => ({
         throw new APIError('Not allowed', 403)
       }
       if (shouldCommit) await commitTransaction(req)
-      // A lesson plan's new Official is prewarmed by the lesson-plans afterChange hook. A
-      // presentation's is queued here, once the job can read the committed pointer (issue 653).
+      // A presentation's new Official is also queued by the Decks afterChange hook, inside this
+      // transaction. Queue it again here, once the job can read the committed pointer (issue 653).
       if (shouldCommit && series === deckSeries) {
-        await prewarmDeckArtifacts(req.payload, [Number(version.id)])
+        await prewarmDeckArtifacts(req.payload, { versions: [Number(version.id)] })
       }
       return json({ ok: true, officialVersion: version.id, previousOfficialId, previousDeleted })
     } catch (e) {

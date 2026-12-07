@@ -376,6 +376,14 @@ export async function downloadFile(url: string, opts: DownloadOpts = {}): Promis
     onState('error', msg)
     throw new Error(msg)
   }
-  saveBlob(await res.blob(), filenameFrom(res, 'presentations.zip'))
+  let blob: Blob
+  try {
+    blob = await res.blob()
+  } catch (err) {
+    // The connection dropped part-way through the file: leave the busy state with a message.
+    onState('error', 'The download was interrupted. Try again.')
+    throw err
+  }
+  saveBlob(blob, filenameFrom(res, 'presentations.zip'))
   onState('idle')
 }

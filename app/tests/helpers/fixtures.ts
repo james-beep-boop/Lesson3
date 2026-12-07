@@ -511,9 +511,8 @@ export async function lastJobId(payload: Payload): Promise<number> {
 }
 
 /**
- * The deck versions of the `prewarmDeckArtifacts` jobs queued after job `afterId`, sorted. A
- * finished job's row is deleted, so call this straight after the request that queued them: a
- * render takes seconds, far longer than the read.
+ * The deck versions of the `prewarmDeckArtifacts` jobs queued after job `afterId`, sorted. Only
+ * exact where no job runner runs (the int suite): the app's runner deletes a finished job's row.
  */
 export async function deckPrewarmsSince(payload: Payload, afterId: number): Promise<number[]> {
   const { docs } = await payload.find({

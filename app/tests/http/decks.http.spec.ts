@@ -16,15 +16,13 @@ import { rawToBundle } from '../../src/ingest/toBundle'
 import type { Deck, DeckVersion, SupportingFile } from '../../src/payload-types'
 import {
   createVersionFixture,
-  deckPrewarmsSince,
-  lastJobId,
   minimalBundleContent,
   MARK,
   setupRoleFixture,
   type RoleFixture,
   type RoleKey,
 } from '../helpers/fixtures'
-import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
 const spec = pilotDeckSpec()
 
@@ -925,7 +923,7 @@ it('downloads all 21 pilot slides and teacher aids and caches repeated requests'
   expect(media.some((bytes) => bytes.equals(changed))).toBe(true)
 }, 90_000)
 
-it('downloads every Official presentation of a plan version as one ZIP and prepares them in the background', async () => {
+it('downloads every Official presentation of a plan version as one ZIP, in lesson order', async () => {
   const bundle = rawToBundle(pilotBundle) as {
     meta: Record<string, unknown>
     lessons: { number: number }[]
@@ -968,23 +966,18 @@ it('downloads every Official presentation of a plan version as one ZIP and prepa
   const all = (id: number, kind: string) => `lesson-plan-presentations/${id}?as=${kind}`
   expect((await wire(all(planVersion.id, 'pptx'), 'teacher')).status).toBe(404)
 
-  // Each upload queues one background render for exactly the presentation it added. Lesson 9 goes
-  // first, so the ZIP's order below is the lessons' order, not the upload order.
-  const officialOf = async (id: number) =>
-    Number((await body<Deck>(await wire(`decks/${id}?depth=0`, 'teacher'))).officialVersion)
-  const importLesson = async (file: File, status = 'imported') => {
-    const before = await lastJobId(fx.payload)
+  // Lesson 9 goes first, so the ZIP's order below is the lessons' order, not the upload order. Each
+  // upload carries a picture for every illustration: the app's renderer refuses missing art.
+  // (Which background renders an upload queues is pinned in tests/int/presentationsZip.int.spec.ts,
+  // where no job runner deletes the job rows.)
+  const importLesson = async (lesson: number, deckSpec: Record<string, unknown>) => {
+    const file = await deckUploadZip({ [lesson]: deckSpec }, {}, `L${lesson}.zip`)
     const result = await body<ImportResult>(await upload('subjectAdmin', file, plan.id))
-    const queued = await deckPrewarmsSince(fx.payload, before)
-    expect(result.decks[0]?.status).toBe(status)
-    return { id: result.decks[0]!.id, queued }
+    expect(result.decks.map(({ status }) => status)).toEqual(['imported'])
+    return result.decks[0]!.id
   }
-  const ninthFile = new File([JSON.stringify(lessonNineSpec)], 'L9.spec.json')
-  const ninth = await importLesson(ninthFile)
-  expect(ninth.queued).toEqual([await officialOf(ninth.id)])
-  const first = await importLesson(specFile)
-  expect(first.queued).toEqual([await officialOf(first.id)])
-  expect((await importLesson(specFile, 'already here')).queued).toEqual([])
+  await importLesson(9, lessonNineSpec)
+  const first = await importLesson(1, spec)
 
   expect((await wire(all(planVersion.id, 'pptx'))).status).toBe(401)
   expect((await wire(all(missing, 'pptx'), 'teacher')).status).toBe(404)
@@ -1007,7 +1000,7 @@ it('downloads every Official presentation of a plan version as one ZIP and prepa
   const slides = await download(planVersion.id, 'pptx', 'MISS')
   expect(Object.keys(slides.files)).toEqual(names('pptx', [1, 9]))
   const single = await wire(
-    `decks/${first.id}/download?as=pptx&planVersion=${planVersion.id}`,
+    `decks/${first}/download?as=pptx&planVersion=${planVersion.id}`,
     'teacher',
   )
   expect(single.status).toBe(200)
@@ -1027,13 +1020,12 @@ it('downloads every Official presentation of a plan version as one ZIP and prepa
     expect((await pdfs.file(name)!.async('nodebuffer')).subarray(0, 5).toString()).toBe('%PDF-')
   }
 
-  // Making a saved version Official queues its render, and the ZIP then holds the new version.
-  const official = await version(await officialOf(first.id))
+  // Making a saved version Official changes what the ZIP holds.
+  const deck = await body<Deck>(await wire(`decks/${first}?depth=0`, 'teacher'))
+  const official = await version(Number(deck.officialVersion))
   official.spec!.slides![0]!.title = 'All the cells'
   const saved = await body<{ id: number }>(await save(official.id, 'editor', official))
-  const before = await lastJobId(fx.payload)
   await body(await promote(saved.id, 'subjectAdmin'))
-  expect(await deckPrewarmsSince(fx.payload, before)).toEqual([saved.id])
   const revised = await download(planVersion.id, 'pptx', 'MISS')
   const firstSlide = await JSZip.loadAsync(
     await revised.file(names('pptx', [1])[0]!)!.async('nodebuffer'),
