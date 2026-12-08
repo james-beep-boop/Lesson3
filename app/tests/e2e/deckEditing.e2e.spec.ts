@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { PDFDocument } from 'pdf-lib'
+import sharp from 'sharp'
 
 import { storeDeckSpec } from '../../src/decks/storage'
 import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
@@ -474,6 +475,19 @@ test('the real slide names a far too long title, and Save as new version refuses
   }, href!)
   expect(Buffer.from(shown).equals(Buffer.from(answer.pdf, 'base64'))).toBe(true)
   const [tab] = await Promise.all([page.waitForEvent('popup'), open.click()])
+  // The tab must show the slide, not an error page or a blank one: it has to land on this blob
+  // (an error page leaves a chrome-error URL), and the screenshot has to differ across its pixels.
+  // A blank tab is one colour; a drawn PDF page is not.
+  await expect.poll(() => tab.url(), { timeout: 30_000 }).toBe(href!)
+  await expect
+    .poll(
+      async () => {
+        const { channels } = await sharp(await tab.screenshot()).stats()
+        return Math.max(...channels.map((channel) => channel.stdev))
+      },
+      { timeout: 60_000 },
+    )
+    .toBeGreaterThan(5)
   await tab.close()
 
   await page.getByRole('button', { name: 'Save as new version' }).click()
