@@ -152,15 +152,14 @@ questions across that phase's slides), so any structural edit in Lesson3 could m
    adding or removing the Safety slide (the builder adds it when there are safety rules, before the
    phase slides, moving every later slide). It runs in `save-as-new` and on every move of the Official pointer by a signed-in caller
    (Make Official, or a direct write to `decks.officialVersion`). There the new Official is compared
-   with the ARES import its `sourceVersion` chain starts from (marked by its `releaseFingerprint`),
-   not its direct source, so a link change made further up the chain before this rule is still
-   caught. When the chain ends elsewhere (a deleted source, or an import older than fingerprints)
-   it is compared with the current Official instead, which may refuse an old import that differs
-   from it: loud, and fixed by uploading the ARES file again. With an import to compare against, a
-   version is also compared with the current Official and refused only when it differs from both:
-   a words-only edit of an Official that an older version had already changed moves nothing that
-   teachers have now. Imports and other system writes are
+   with the current Official only (amended 2026-12-07, see below). Imports and other system writes are
    trusted. Under decision 1 it never fires.
+   - **Amended 2026-12-07 (owner, review round 3):** the Official check compares with the current
+     Official, not with the version edited from or the ARES import. The earlier rule (compare with
+     the import at the start of the `sourceVersion` chain, and refuse only when it differs from both
+     references) let a text-only edit of a version whose links match an older import make those links
+     Official over a changed live Official. With no Official yet there is nothing to compare, so the
+     first Official is allowed. The import exemption applies to the candidate itself.
 4. **The slide-by-slide editor edits Payload's form state** (a custom Field component on the `spec`
    group), so Save as new version, drafts and restoring a draft work unchanged. Its locks are the
    same `deckFieldAccess` rule the server uses, but only the server is the boundary.

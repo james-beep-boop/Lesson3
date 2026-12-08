@@ -10,6 +10,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Presentation link check (review follow-up for #655).** Making a presentation version Official is
+  now checked against the current Official alone, not against the version it was edited from or the
+  ARES import. A text-only edit of an older version whose links match an import can no longer make
+  those links Official over a changed live Official, and restoring an import's link over a changed
+  Official is refused. A deck with no Official yet is allowed its first one. The slide-order check
+  already refuses a swap of two identical-looking slides by their row ids; it is now pinned by a test.
 - **See the real slide while editing a presentation, and save only text that fits.** Beside the
   slide editor's quick preview, *Show real slide* sends the unsaved presentation to
   `POST /api/deck-versions/:id/real-slide?slide=<n>&planVersion=<id>`, which builds it with the real

@@ -384,13 +384,14 @@ generic validation heading (operator correction 2026-10-23).
   `match`: a `do_not_use` resource loses its hyperlinks on the teacher-only resources slide) would
   change. The same check runs when a signed-in caller moves a presentation's Official pointer
   (Make Official or a direct write to `decks.officialVersion`): the new Official is compared with
-  the ARES import at the start of its `sourceVersion` chain (an import has a `releaseFingerprint`),
-  so a link change made by any older version in that chain is caught, and with the current
-  Official; it is refused only when it differs from both, so a words-only edit of an Official that
-  an older version already changed is accepted. When the chain ends anywhere else (a deleted
-  source, or an import made before fingerprints), only the current Official is compared. A
-  version saved before this rule cannot move a link either. With the rule above it never fires; it
-  is the backstop that no link moves.
+  the **current** Official, not with the version it was edited from or the ARES import it descends
+  from (owner decision 2026-12-07). A words-only edit of an older version whose link changed is
+  therefore refused, and so is a version that restores an import's link over a changed Official.
+  Matching the current Official moves nothing teachers have now, so a words-only edit of an Official
+  that an older version had already changed is accepted. A deck with no Official yet has nothing to
+  compare, so its first Official is accepted. An ARES import (it has a `releaseFingerprint`) is not
+  compared: its structure is ARES's. A version saved before this rule cannot move a link either.
+  With the rule above it never fires; it is the backstop that no link moves.
 - **`SUMMARY_TABLE.lessons[].title` is Subject-Admin-only (amended 2026-08-23):** it was rendered as teacher prose and listed in `SUMMARY_LESSON_PROSE`, so the implementation was wider than the teacher grant above, which names only `{observed, learned, explained}`. Mirroring it from the lesson title would be tidier still, but that changes generator input and is a separate decision.
 
 > **Vocabulary note.** Editing is a *capability*, not a user type. It is presented as **"editing
