@@ -1,11 +1,4 @@
-import { readdir, stat } from 'fs/promises'
-import { join } from 'path'
-
-import {
-  artifactCacheDir,
-  artifactCacheMaxBytes,
-  isArtifactCacheEntry,
-} from '../generator/artifactCache'
+import { artifactCacheUsage, hasPrewarmSkippedForCapacity } from '../generator/artifactCache'
 import { gotenbergUrl } from '../generator/docxToPdf'
 import { emailLinkBase, linkIsLoopback } from './emailLinkBase'
 import { errorTrackingEnabled } from './errorTracking'
@@ -144,49 +137,25 @@ async function probePdfEngine(): Promise<SystemFact> {
  * that tells an operator whether that is about to happen.
  */
 async function probeArtifactCache(): Promise<SystemFact> {
-  // ⚑ BOTH FIGURES COME FROM THE CACHE MODULE, not from a second env read. It owns the ceiling
-  // eviction enforces and what counts toward it; re-deriving either here let the panel report a
-  // ceiling the evictor does not use, and `positiveIntEnv` would also have thrown from OUTSIDE the
-  // try below, breaking this module's never-throws contract.
-  const max = artifactCacheMaxBytes()
-  const dir = artifactCacheDir()
+  const skipped = hasPrewarmSkippedForCapacity()
   const base: Omit<SystemFact, 'value' | 'status'> = {
     key: 'artifactCache',
     // Renamed from "Artifact cache" (operator, 2026-08-21) — "artifact" is build jargon.
     label: 'Temporary document storage',
     envVar: 'ARTIFACT_CACHE_MAX_BYTES',
     description:
-      'Keeps temporary copies of generated Word and PDF files so repeat downloads are faster. These ' +
-      'copies can be recreated and are not backups.',
+      'Keeps temporary copies of generated Word, PowerPoint and PDF files so repeat downloads are ' +
+      'faster. These copies can be recreated and are not backups.',
+    detail: skipped
+      ? 'Some files were not prepared ahead because the cache is full. Raise ARTIFACT_CACHE_MAX_BYTES.'
+      : undefined,
   }
   try {
-    // `.bin` only, matching `evictIfNeeded`'s own definition of "used" — an in-flight `.tmp` write
-    // counts toward neither the cap nor this figure.
-    const names = (await readdir(dir)).filter(isArtifactCacheEntry)
-    // ⚑ IN PARALLEL, like `evictIfNeeded` — which totals the same file set in the same directory and
-    // has always done it this way. Measured: an await-in-loop is 4.5–5.4x slower (601ms vs 112ms at
-    // 20k entries), and the entry count is much higher than "a DOCX and a PDF per official version"
-    // because `htmlSectionsCache` and `htmlDiffCache` share this directory and diff entries are per
-    // version-PAIR. At a full 512MB cache that is ~105ms against a ~170ms budget for the whole Manage
-    // render — and it degrades as the cache fills, i.e. exactly when this row matters.
-    const sizes = await Promise.all(
-      names.map(async (name) => {
-        // One failed stat (a file swept between readdir and stat) must not lose the whole figure.
-        try {
-          return (await stat(join(dir, name))).size
-        } catch {
-          return 0 // raced with a cache eviction
-        }
-      }),
-    )
-    const used = sizes.reduce((sum, n) => sum + n, 0)
+    const { usedBytes, maxBytes } = await artifactCacheUsage()
     return {
       ...base,
-      value: `${mb(used)} used of ${mb(max)}`,
-      status: 'ok',
-      // ⚑ NO BARE DIRECTORY PATH. This was `detail: dir` — `/var/cache/lesson3` with no label, which
-      // is the same unreadable class as the PDF row's container URL (operator, 2026-08-21). The
-      // description says what this is; whoever needs the path has `ARTIFACT_CACHE_DIR`.
+      value: `${mb(usedBytes)} used of ${mb(maxBytes)}`,
+      status: skipped ? 'attention' : 'ok',
     }
   } catch {
     return { ...base, value: 'Cannot be checked', status: 'unknown' }

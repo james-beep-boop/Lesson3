@@ -19,6 +19,7 @@
  * `/srv/lesson3/out` so entries survive container `--rm`). Falls back to a local dir for
  * dev. EVICTION: oldest-first by mtime once total size exceeds `ARTIFACT_CACHE_MAX_BYTES`.
  */
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash, randomUUID } from 'node:crypto'
 import { createWriteStream, promises as fs } from 'node:fs'
 import type { FileHandle } from 'node:fs/promises'
@@ -35,6 +36,20 @@ const CACHE_DIR = process.env.ARTIFACT_CACHE_DIR || path.join(process.cwd(), '.a
 const MAX_BYTES = positiveIntEnv('ARTIFACT_CACHE_MAX_BYTES', 512 * 1024 * 1024) // 512 MB
 const STALE_TMP_AGE_MS = 60 * 60 * 1000
 let staleTempCleanup: Promise<void> | null = null
+
+type CacheState = {
+  pendingWrite: Promise<void>
+  prewarmWrites: AsyncLocalStorage<Map<string, Buffer>>
+  prewarmSkippedForCapacity: boolean
+}
+// Manage, downloads and the job runner can load separate Next.js server chunks in one process.
+const stateKey = Symbol.for(`lesson3.artifactCache:${path.resolve(CACHE_DIR)}`)
+const globals = globalThis as unknown as Record<symbol, CacheState | undefined>
+const cacheState = (globals[stateKey] ??= {
+  pendingWrite: Promise.resolve(),
+  prewarmWrites: new AsyncLocalStorage(),
+  prewarmSkippedForCapacity: false,
+})
 
 async function removeStaleTempFiles(): Promise<void> {
   const cutoff = Date.now() - STALE_TMP_AGE_MS
@@ -89,6 +104,8 @@ export async function hasArtifact(key: string): Promise<boolean> {
 /** Return cached bytes for a key, or null on a miss. A read also refreshes mtime (LRU touch). */
 export async function getArtifact(key: string): Promise<Buffer | null> {
   const file = fileForKey(key)
+  const staged = cacheState.prewarmWrites.getStore()?.get(file)
+  if (staged) return staged
   try {
     const bytes = await fs.readFile(file)
     // Touch mtime so frequently-read entries survive eviction (best-effort).
@@ -133,12 +150,18 @@ export async function openArtifact(
  * half-written artifact. Evicts oldest entries afterwards if over the size cap.
  */
 export async function putArtifact(key: string, bytes: Buffer): Promise<void> {
-  await storeAtomically(key, (tmp) => fs.writeFile(tmp, bytes))
+  const file = fileForKey(key)
+  const staged = cacheState.prewarmWrites.getStore()
+  if (staged) {
+    staged.set(file, bytes)
+    return
+  }
+  await storeAndEvict(file, (tmp) => fs.writeFile(tmp, bytes))
 }
 
 /** `putArtifact` for a stream: the bytes go to disk as they arrive, never all in memory. */
 export async function putArtifactStream(key: string, source: Readable): Promise<void> {
-  await storeAtomically(key, (tmp) => pipeline(source, createWriteStream(tmp)))
+  await storeAndEvict(fileForKey(key), (tmp) => pipeline(source, createWriteStream(tmp)))
 }
 
 /**
@@ -152,11 +175,32 @@ export class ArtifactTooLargeError extends Error {
   }
 }
 
-async function storeAtomically(key: string, write: (tmp: string) => Promise<void>): Promise<void> {
+async function withCacheWrite<T>(work: () => Promise<T>): Promise<T> {
+  const pending = cacheState.pendingWrite.then(work)
+  cacheState.pendingWrite = pending.then(
+    () => {},
+    () => {},
+  )
+  return pending
+}
+
+async function storeAndEvict(file: string, write: (tmp: string) => Promise<void>): Promise<void> {
+  await storeAtomically(file, write, (tmp) =>
+    withCacheWrite(async () => {
+      await fs.rename(tmp, file)
+      await evictIfNeeded()
+    }),
+  )
+}
+
+async function storeAtomically(
+  file: string,
+  write: (tmp: string) => Promise<void>,
+  publish: (tmp: string) => Promise<void>,
+): Promise<void> {
   await fs.mkdir(CACHE_DIR, { recursive: true })
   staleTempCleanup ??= removeStaleTempFiles()
   await staleTempCleanup
-  const file = fileForKey(key)
   // Per-WRITE unique temp (pid + uuid): two concurrent jobs producing the same key (duplicate
   // cold exports) must not share a temp path and clobber each other's write before rename.
   const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`
@@ -164,13 +208,12 @@ async function storeAtomically(key: string, write: (tmp: string) => Promise<void
     await write(tmp)
     const { size } = await fs.stat(tmp)
     if (size > MAX_BYTES) throw new ArtifactTooLargeError(size)
-    await fs.rename(tmp, file)
+    await publish(tmp)
   } finally {
     // rename removes the temp on success; unlink closes interrupted-write leaks on failure.
     // Cleanup is best-effort so an unlink fault cannot mask the original write/rename failure.
     await fs.unlink(tmp).catch(() => {})
   }
-  await evictIfNeeded()
 }
 
 /** Remove one cached artifact. Missing entries are already clean. */
@@ -227,14 +270,8 @@ export function resetArtifactCacheWarnings(): void {
   warnedCacheOperations.clear()
 }
 
-/** Delete oldest-by-mtime files until total size is back under the cap. Best-effort. */
-async function evictIfNeeded(): Promise<void> {
-  let names: string[]
-  try {
-    names = await fs.readdir(CACHE_DIR)
-  } catch {
-    return
-  }
+async function cacheEntries() {
+  const names = await fs.readdir(CACHE_DIR)
   const stats = await Promise.all(
     names
       .filter((n) => n.endsWith('.bin'))
@@ -248,7 +285,12 @@ async function evictIfNeeded(): Promise<void> {
         }
       }),
   )
-  const entries = stats.filter((s): s is { p: string; size: number; mtime: number } => s !== null)
+  return stats.filter((s) => s !== null)
+}
+
+/** Delete oldest-by-mtime files until total size is back under the cap. Best-effort. */
+async function evictIfNeeded(): Promise<void> {
+  const entries = await cacheEntries().catch(() => [])
   let total = entries.reduce((sum, e) => sum + e.size, 0)
   if (total <= MAX_BYTES) return
   entries.sort((a, b) => a.mtime - b.mtime) // oldest first
@@ -263,31 +305,48 @@ async function evictIfNeeded(): Promise<void> {
   }
 }
 
-/** Test/diagnostic helper: where the cache lives. */
-export function artifactCacheDir(): string {
-  return CACHE_DIR
+/** Uses the same on-disk entries and ceiling as eviction. */
+export async function artifactCacheUsage(): Promise<{ usedBytes: number; maxBytes: number }> {
+  const entries = await cacheEntries()
+  return { usedBytes: entries.reduce((total, entry) => total + entry.size, 0), maxBytes: MAX_BYTES }
 }
 
 /**
- * The ceiling eviction actually enforces, for anything that REPORTS on the cache.
- *
- * ⚑ Exported so a reader cannot re-derive it. `lib/systemFacts.ts` briefly re-read
- * `ARTIFACT_CACHE_MAX_BYTES` with the default spelled `536_870_912` against this module's
- * `512 * 1024 * 1024` — two spellings of one number, so a grep for either missed the other, and the
- * panel could report a ceiling the evictor does not use. `MAX_BYTES` is also resolved once at module
- * load, so a per-request env read could disagree with it at runtime as well as at edit time.
+ * Estimate room before rendering, then admit the whole set of outputs using their actual sizes.
+ * Staging lets the deck's PDF reuse its PowerPoint and keeps a lesson export's files together with
+ * its manifest. Check and publish under the same lock as download writes, without running eviction.
  */
-export function artifactCacheMaxBytes(): number {
-  return MAX_BYTES
+export async function prewarmArtifacts(estimatedBytes: number, render: () => Promise<void>) {
+  const skip = () => {
+    cacheState.prewarmSkippedForCapacity = true
+    return false
+  }
+  await fs.mkdir(CACHE_DIR, { recursive: true })
+  const { usedBytes, maxBytes } = await artifactCacheUsage()
+  if (usedBytes + Math.min(estimatedBytes, maxBytes) > maxBytes) return skip()
+
+  const staged = new Map<string, Buffer>()
+  await cacheState.prewarmWrites.run(staged, render)
+  if (!staged.size) return true
+
+  return withCacheWrite(async () => {
+    const entries = await cacheEntries()
+    // Count only the new bytes for keys this batch replaces, such as an unreadable manifest.
+    const kept = entries.reduce((total, entry) => total + (staged.has(entry.p) ? 0 : entry.size), 0)
+    const needed = [...staged.values()].reduce((total, bytes) => total + bytes.length, 0)
+    if (kept + needed > maxBytes) return skip()
+
+    for (const [file, bytes] of staged) {
+      await storeAtomically(
+        file,
+        (tmp) => fs.writeFile(tmp, bytes),
+        (tmp) => fs.rename(tmp, file),
+      )
+    }
+    return true
+  })
 }
 
-/**
- * What counts toward that ceiling: `.bin` entries only, exactly as `evictIfNeeded` counts them.
- *
- * ⚑ THE FILTER IS THE POINT. A reporter that totals every directory entry includes in-flight `.tmp`
- * writes and any stray file, so the percentage it shows an operator is not the percentage that
- * triggers eviction — on the row whose whole purpose is warning them the cache is about to thrash.
- */
-export function isArtifactCacheEntry(name: string): boolean {
-  return name.endsWith('.bin')
+export function hasPrewarmSkippedForCapacity(): boolean {
+  return cacheState.prewarmSkippedForCapacity
 }

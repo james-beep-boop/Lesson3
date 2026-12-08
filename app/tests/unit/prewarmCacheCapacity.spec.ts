@@ -1,0 +1,197 @@
+import { promises as fs } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+
+const mb = 1024 * 1024
+const maxBytes = 6 * mb
+const manifest = JSON.stringify({
+  docs: [{ tag: 'lessonSequence', name: 'Plan_CBE_LessonSequence' }],
+})
+const { buildDeck, generateFromVersionSnapshot, pptxToPdf } = vi.hoisted(() => ({
+  buildDeck: vi.fn(),
+  generateFromVersionSnapshot: vi.fn(),
+  pptxToPdf: vi.fn(),
+}))
+
+vi.mock('../../src/decks', () => ({ buildDeck }))
+vi.mock('../../src/generator/generateForVersion', () => ({ generateFromVersionSnapshot }))
+vi.mock('../../src/generator/docxToPdf', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/generator/docxToPdf')>()),
+  docxToPdf: async (bytes: Buffer) => bytes,
+  pptxToPdf,
+}))
+vi.mock('../../src/lib/rateLimit', () => ({ enforceUserRateLimit: async () => null }))
+
+let dir: string
+beforeEach(async () => {
+  vi.resetModules()
+  dir = await fs.mkdtemp(join(tmpdir(), 'lesson3-prewarm-'))
+  vi.stubEnv('ARTIFACT_CACHE_DIR', dir)
+  vi.stubEnv('ARTIFACT_CACHE_MAX_BYTES', String(maxBytes))
+  vi.stubGlobal('fetch', async () => new Response(null, { status: 200 }))
+  buildDeck.mockReset().mockResolvedValue(Buffer.alloc(3 * mb))
+  pptxToPdf.mockReset().mockResolvedValue(Buffer.alloc(2 * mb))
+  generateFromVersionSnapshot.mockReset().mockResolvedValue({
+    lessonSequence: Buffer.alloc(mb - Buffer.byteLength(manifest)),
+  })
+})
+
+afterEach(async () => {
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
+  await fs.rm(dir, { recursive: true, force: true })
+})
+
+function request(deckVersionId: number) {
+  const records = {
+    'deck-versions': {
+      id: deckVersionId,
+      deck: 3,
+      createdAt: '2026-12-07T00:00:00.000Z',
+      spec: { hero: { art_id: '' }, slides: [] },
+    },
+    decks: {
+      id: 3,
+      officialVersion: deckVersionId,
+      lessonPlan: 5,
+      substrandId: '1.1',
+      lessonNumber: 1,
+    },
+    'lesson-plans': { id: 5, officialVersion: 11 },
+    'lesson-bundle-versions': {
+      id: 11,
+      lessonPlan: 5,
+      meta: { substrand_id: '1.1', filePrefix: 'Plan' },
+      lessons: [{ number: 1 }],
+    },
+  }
+  return {
+    routeParams: { id: '3' },
+    user: { id: 1 },
+    payload: {
+      findByID: async ({ collection }: { collection: keyof typeof records }) => records[collection],
+      logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn() },
+    },
+  }
+}
+
+async function warmDeck(req: ReturnType<typeof request>, deckVersionId: number) {
+  const { prewarmDeckArtifactsTask } = await import('../../src/jobs/prewarmDeckArtifacts')
+  const run = prewarmDeckArtifactsTask.handler as (args: never) => Promise<unknown>
+  await run({ input: { deckVersionId }, req } as never)
+}
+
+async function runPlan(versionId: number, kind: 'docx' | 'pdf', queue = 'default') {
+  const { generateVersionArtifactTask } = await import('../../src/jobs/generateVersionArtifact')
+  const req = request(7)
+  const run = generateVersionArtifactTask.handler as (args: never) => Promise<unknown>
+  await run({ input: { versionId, kind }, job: { queue }, req } as never)
+  return req.payload.logger
+}
+
+it('fills the cache with lesson and presentation files and skips later background renders', async () => {
+  const { artifactCacheUsage } = await import('../../src/generator/artifactCache')
+  const { isExportReady, versionScope } = await import('../../src/generator/exportArtifacts')
+  const { collectSystemFacts } = await import('../../src/lib/systemFacts')
+  const cacheFact = async () =>
+    (await collectSystemFacts()).find((fact) => fact.key === 'artifactCache')
+
+  await runPlan(11, 'docx')
+  const deck = request(7)
+  await warmDeck(deck, 7)
+  await fs.writeFile(join(dir, 'in-progress.tmp'), 'bytes outside the ceiling')
+  await fs.mkdir(join(dir, 'supporting-files'))
+  const cached = (await fs.readdir(dir)).sort()
+  expect(await artifactCacheUsage()).toEqual({ usedBytes: maxBytes, maxBytes })
+  expect((await cacheFact())?.detail).toBeUndefined()
+
+  const nextDeck = request(8)
+  await warmDeck(nextDeck, 8)
+  const planLogger = await runPlan(11, 'pdf')
+
+  expect(buildDeck).toHaveBeenCalledTimes(1)
+  expect(pptxToPdf).toHaveBeenCalledTimes(1)
+  expect(generateFromVersionSnapshot).toHaveBeenCalledTimes(1)
+  expect(nextDeck.payload.logger.info).toHaveBeenCalledWith(
+    { deckVersionId: 8 },
+    'prewarmDeckArtifacts skipped: cache full',
+  )
+  expect(planLogger.info).toHaveBeenCalledWith(
+    { versionId: 11, kind: 'pdf' },
+    'generateVersionArtifact skipped: cache full',
+  )
+  expect((await fs.readdir(dir)).sort()).toEqual(cached)
+  expect(await isExportReady({ scope: versionScope(11), kind: 'docx' })).toBe(true)
+  vi.resetModules()
+  const { hasPrewarmSkippedForCapacity } = await import('../../src/generator/artifactCache')
+  expect(hasPrewarmSkippedForCapacity()).toBe(true)
+  expect(await cacheFact()).toMatchObject({
+    value: '6 MB used of 6 MB',
+    status: 'attention',
+    detail:
+      'Some files were not prepared ahead because the cache is full. Raise ARTIFACT_CACHE_MAX_BYTES.',
+  })
+})
+
+it('publishes neither presentation file if a download takes the space during conversion', async () => {
+  const { artifactCacheUsage, getArtifact, putArtifact } =
+    await import('../../src/generator/artifactCache')
+  let start!: () => void
+  let finish!: (pdf: Buffer) => void
+  const started = new Promise<void>((resolve) => (start = resolve))
+  const converted = new Promise<Buffer>((resolve) => (finish = resolve))
+  pptxToPdf.mockImplementationOnce(() => {
+    start()
+    return converted
+  })
+
+  const deck = request(7)
+  const preparing = warmDeck(deck, 7)
+  await Promise.race([started, preparing])
+  const downloaded = Buffer.alloc(2 * mb)
+  await putArtifact('teacher-download', downloaded)
+  finish(Buffer.alloc(2 * mb))
+  await preparing
+
+  expect(await getArtifact('teacher-download')).toHaveLength(downloaded.length)
+  expect(await artifactCacheUsage()).toEqual({ usedBytes: 2 * mb, maxBytes })
+  expect(deck.payload.logger.info).toHaveBeenCalledWith(
+    { deckVersionId: 7 },
+    'prewarmDeckArtifacts skipped: cache full',
+  )
+
+  const nextDeck = request(8)
+  await warmDeck(nextDeck, 8)
+  expect(buildDeck).toHaveBeenCalledTimes(1)
+  expect(nextDeck.payload.logger.info).toHaveBeenCalledWith(
+    { deckVersionId: 8 },
+    'prewarmDeckArtifacts skipped: cache full',
+  )
+})
+
+it.each(['presentation', 'lesson plan'])(
+  'renders and caches an on-demand %s at the ceiling',
+  async (subject) => {
+    const { hasArtifact, putArtifact } = await import('../../src/generator/artifactCache')
+    await putArtifact('older-download', Buffer.alloc(maxBytes))
+    const [entry] = await fs.readdir(dir)
+    await fs.utimes(join(dir, entry!), new Date(0), new Date(0))
+
+    if (subject === 'presentation') {
+      const { downloadDeckEndpoint } = await import('../../src/endpoints/downloadDeck')
+      const response = await downloadDeckEndpoint.handler(request(7) as never)
+      expect(response.status).toBe(200)
+      expect(response.headers.get('X-Artifact-Cache')).toBe('MISS')
+      const cached = await downloadDeckEndpoint.handler(request(7) as never)
+      expect(cached.headers.get('X-Artifact-Cache')).toBe('HIT')
+      expect(buildDeck).toHaveBeenCalledTimes(1)
+    } else {
+      const { isExportReady, versionScope } = await import('../../src/generator/exportArtifacts')
+      await runPlan(11, 'docx', 'interactive')
+      expect(await isExportReady({ scope: versionScope(11), kind: 'docx' })).toBe(true)
+      expect(generateFromVersionSnapshot).toHaveBeenCalledTimes(1)
+    }
+    expect(await hasArtifact('older-download')).toBe(false)
+  },
+)
