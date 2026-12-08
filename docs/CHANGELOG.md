@@ -362,6 +362,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
   Administrators can edit the new level. One migration (`20261126_160433_rubric_below_expectations`);
   every cached document regenerates once (render version 11). Download as JSON writes 1.1.0.
 
+### Tooling
+
+- `app/scripts/make-full-grade.ts` generates repeatable ARES lesson plans, presentations, teacher aids and pictures in a folder and optional ZIP for load tests (#675).
+
 ## v1.16 (2026-11-25)
 
 - Gotenberg 9.9.3 (security): a conversion that overruns its timeout can no longer answer another request.
