@@ -1,5 +1,5 @@
 /** Execute the supported production entry through the actual Payload CLI (including exit codes). */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { execFile } from 'node:child_process'
 import { openAsBlob } from 'node:fs'
 import { mkdir, mkdtemp, readFile, readdir, rename, writeFile, rm } from 'node:fs/promises'
@@ -74,8 +74,8 @@ async function run(args: string[] = [], input = ''): Promise<{ code: number; std
   })
 }
 beforeAll(async () => {
-  fx = await setupRoleFixture()
   root = await mkdtemp(path.join(tmpdir(), 'lesson-import-'))
+  fx = await setupRoleFixture()
 }, 60_000)
 afterAll(async () => {
   await rm(root, { recursive: true, force: true })
@@ -171,6 +171,7 @@ describe('supported CLI', () => {
 })
 
 const gradeMark = `${MARK}Folder grade`
+const syntheticGrade = 10
 const localRead = { pagination: false, depth: 0, overrideAccess: true } as const
 
 async function paths(directory: string) {
@@ -187,7 +188,7 @@ async function grade(name: string, options = { units: 2, lessons: 3, pictureMb: 
   for (const file of plans) {
     const bundle = JSON.parse(await readFile(file, 'utf8'))
     bundle.META.subject = fx.subject.name
-    bundle.META.grade = fx.subjectGrade.grade
+    bundle.META.grade = syntheticGrade
     bundle.META.titleDoc = `${gradeMark} ${bundle.META.unitId}`
     await writeFile(file, JSON.stringify(bundle))
   }
@@ -315,6 +316,18 @@ async function importGrade(out: string) {
 }
 
 describe('full grade folder import', () => {
+  beforeAll(async () => {
+    // C1 starts at sub-strand 99.1. The role fixture already uses 99.1 in Grade 12.
+    await fx.payload.create({
+      collection: 'subject-grades',
+      data: { subject: fx.subject.id, grade: syntheticGrade },
+    })
+  })
+
+  afterEach(async () => {
+    await purgeMarked(fx.payload, gradeMark)
+  }, 120_000)
+
   it('matches the web upload and queues preparation for the same plans and presentations', async () => {
     const { out, plans, totals } = await grade('parity')
     const bundle = JSON.parse(await readFile(plans[0], 'utf8'))
@@ -354,7 +367,6 @@ describe('full grade folder import', () => {
         .sort()
       expect(kinds).toEqual(['docx', 'pdf'])
     }
-    await purgeMarked(fx.payload, gradeMark)
   }, 120_000)
 
   it('refuses a unit with a broken spec, imports the other unit and queues nothing on a rerun', async () => {
@@ -385,7 +397,6 @@ describe('full grade folder import', () => {
     expect(second.lines.filter((line) => line.includes('unchanged'))).toHaveLength(1)
     expect(await snapshot()).toEqual(saved)
     expect(await lastJobId(fx.payload)).toBe(before)
-    await purgeMarked(fx.payload, gradeMark)
   }, 120_000)
 
   it('rolls back a replacement and queues no work if a picture changes after the check', async () => {
@@ -415,7 +426,6 @@ describe('full grade folder import', () => {
     expect(code, lines.join('\n')).toBe(4)
     expect(await snapshot()).toEqual(saved)
     expect(await lastJobId(fx.payload)).toBe(before)
-    await purgeMarked(fx.payload, gradeMark)
   }, 120_000)
 
   async function measure(lessons: number) {
@@ -441,7 +451,6 @@ describe('full grade folder import', () => {
       expect(peak).toBeLessThan(1_000_000_000)
     } finally {
       clearInterval(timer)
-      await purgeMarked(fx.payload, gradeMark)
     }
   }
 

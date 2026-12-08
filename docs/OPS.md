@@ -342,16 +342,17 @@ stick.
    ```
 
 4. Read the prompts before approving new subjects or grades and replacements. A presentation
-   replacement can delete saved versions and drafts. For a folder you have already reviewed,
-   append `--yes` to the command to approve replacements and the creation of subjects and grades
-   with no similar names.
+   replacement can delete saved versions and drafts. Confirm each presentation that would delete
+   someone's saved work. For a folder you have already reviewed, append `--yes` to approve other
+   replacements and the creation of subjects and grades with no similar names. If a unit needs
+   individual confirmation, the command skips that unit. Run it without `--yes` to review it.
 5. Look for one result per unit. **Imported** means the unit was saved. **Unchanged** means there
    was nothing new to save. **Refused** gives the reason. Fix that unit and run the same command
    again. Other units can finish even when one is refused. Lesson3 prepares new Official files
    in the background.
 
 The command returns 0 when it finishes successfully, 2 if a unit fails its checks, 3 if a release
-is refused, 4 if confirmation is declined or has gone stale, and 1 for an operational error.
+is refused, 4 if confirmation is needed, declined or has gone stale, and 1 for an operational error.
 Keep the source folder in place and unchanged until the command finishes.
 
 ## Temporary document storage

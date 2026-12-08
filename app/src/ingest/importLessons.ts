@@ -76,40 +76,51 @@ export async function importLessons(
         exitCode ||= checked.ctx.refusedSets.size ? 3 : 2
         continue
       }
-      const notes = rows.flatMap(({ file, status, detail, warnings }) => [
-        ...(status === 'waiting' && detail ? [`${file}: ${detail}`] : []),
-        ...(warnings ?? []).map((warning) => `${file}: ${warning}`),
+      const notes = rows.flatMap((row) => [
+        ...(row.olderRelease || row.status === 'waiting' ? [reasons([row])] : []),
+        ...(row.warnings ?? []).map((warning) => `${row.file}: ${warning}`),
       ])
-      const suffix = notes.length ? ` ${notes.join(' / ')}` : ''
-      const older = rows.find(({ olderRelease }) => olderRelease)
-      if (older) {
-        print(`unchanged. ${reasons([older])}${suffix}`)
+      const replacements = rows.filter(({ status }) => status === 'replace')
+      const individual = replacements.filter((row) => row.individual)
+      if (io.yes && individual.length) {
+        print(
+          `refused. Confirm each of these presentation replacements without --yes. ${reasons(individual)}`,
+        )
+        exitCode ||= 4
         continue
       }
-      const replacements = rows.filter(({ status }) => status === 'replace')
-      if (replacements.length) {
-        if (
-          !io.yes &&
-          !(await io.ask(
-            `${unit.label}. ${reasons(replacements)} Confirm these replacements?`,
-            false,
-          ))
-        ) {
-          print('refused. The replacements were not confirmed.')
-          exitCode ||= 4
-          continue
+      const bulk = replacements.filter((row) => !row.individual)
+      const confirmed =
+        io.yes ||
+        !bulk.length ||
+        (await io.ask(`${unit.label}. ${reasons(bulk)} Confirm these replacements?`, false))
+      if (confirmed) {
+        for (const row of individual) {
+          if (!(await io.ask(`${unit.label}. ${reasons([row])} Replace this presentation?`, false)))
+            break
+          choices.replace.push(row.id)
         }
-        // The check token binds the report independently of these selection flags.
-        choices.replaceAll = true
-        choices.replace = replacements.map(({ id }) => id)
       }
+      if (!confirmed || choices.replace.length !== individual.length) {
+        print(`refused. The replacements were not confirmed. ${reasons(replacements)}`)
+        exitCode ||= 4
+        continue
+      }
+      // The check token binds the report independently of these selection flags.
+      choices.replaceAll = true
       const selected = selectedRows(rows, choices)
       if (!selected.size) {
-        print(`unchanged.${suffix}`)
+        print(['unchanged.', ...notes].join(' '))
         continue
       }
       await commitAresUpload(checked, selected, makeCheck)
-      print(`imported ${selected.size} ${selected.size === 1 ? 'file' : 'files'}.${suffix}`)
+      const replaced = replacements.filter(({ id }) => selected.has(id))
+      if (replaced.length) notes.unshift(reasons(replaced))
+      print(
+        [`imported ${selected.size} ${selected.size === 1 ? 'file' : 'files'}.`, ...notes].join(
+          ' ',
+        ),
+      )
     } catch (error) {
       print(`refused. ${message(error)}`)
       if (error instanceof IngestError) exitCode ||= error.message === staleUpload ? 4 : 2
