@@ -21,9 +21,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
  * any machine where a previous run created it: a silent pass with a comment claiming otherwise.
  */
 vi.mock('@/generator/artifactCache', () => ({
-  artifactCacheDir: () => '/nonexistent/lesson3-facts-spec',
-  artifactCacheMaxBytes: () => 536_870_912,
-  isArtifactCacheEntry: (name: string) => name.endsWith('.bin'),
+  artifactCacheUsage: async () => {
+    throw new Error('Cannot read the cache directory')
+  },
+  hasPrewarmSkippedForCapacity: () => false,
 }))
 
 const { collectSystemFacts } = await import('@/lib/systemFacts')

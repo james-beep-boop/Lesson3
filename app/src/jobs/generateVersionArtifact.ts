@@ -18,12 +18,14 @@ import { sql } from '@payloadcms/db-postgres'
 
 import {
   assertExportKind,
+  isExportReady,
   produceArtifacts,
   safePrefix,
   versionScope,
   type ArtifactSpec,
   type ExportKind,
 } from '../generator/exportArtifacts'
+import { prewarmArtifacts } from '../generator/artifactCache'
 import { generateFromVersionSnapshot } from '../generator/generateForVersion'
 import { docxToPdf } from '../generator/docxToPdf'
 import { captureException } from '../lib/errorTracking'
@@ -38,6 +40,7 @@ export interface GenerateVersionArtifactInput {
 export const GENERATE_VERSION_ARTIFACT_SLUG = 'generateVersionArtifact' as const
 export const INTERACTIVE_EXPORT_QUEUE = 'interactive'
 export const JOB_QUEUE_PROCESSING_ORDER: string[] = ['-queue', 'createdAt']
+const ESTIMATED_PLAN_EXPORT_BYTES = 1024 * 1024 // One format, including all deliverables
 
 export const generateVersionArtifactTask: TaskConfig<{
   input: GenerateVersionArtifactInput
@@ -49,7 +52,7 @@ export const generateVersionArtifactTask: TaskConfig<{
     { name: 'versionId', type: 'number', required: true },
     { name: 'kind', type: 'text', required: true },
   ],
-  handler: async ({ input, req }) => {
+  handler: async ({ input, job, req }) => {
     const { versionId, kind } = input
     try {
       assertExportKind(kind) // the inputSchema is `text` — reject a bad row before any cache write
@@ -85,8 +88,21 @@ export const generateVersionArtifactTask: TaskConfig<{
       }
 
       const spec: ArtifactSpec = { scope: versionScope(versionId), kind }
-      const generated = await generateFromVersionSnapshot(version)
-      await produceArtifacts(spec, generated, safePrefix(version.meta?.filePrefix), docxToPdf)
+      const render = async () => {
+        const generated = await generateFromVersionSnapshot(version)
+        await produceArtifacts(spec, generated, safePrefix(version.meta?.filePrefix), docxToPdf)
+      }
+      if (job.queue === 'default') {
+        if (await isExportReady(spec)) return { output: {} }
+        if (!(await prewarmArtifacts(ESTIMATED_PLAN_EXPORT_BYTES, render))) {
+          req.payload.logger.info(
+            { versionId, kind },
+            'generateVersionArtifact skipped: cache full',
+          )
+        }
+      } else {
+        await render()
+      }
       return { output: {} }
     } catch (err) {
       // Surface the failure in the structured log WITH context. The payload-jobs row records the

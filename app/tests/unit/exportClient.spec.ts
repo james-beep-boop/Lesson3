@@ -46,6 +46,32 @@ describe('export client handshake', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
+  it.each([404, 409])(
+    'prepares again when the joined job finishes without files (%i)',
+    async (status) => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(
+          json({ state: 'preparing', statusUrl: '/status/1', retryAfterMs: 0 }, 202),
+        )
+        .mockResolvedValueOnce(json({ state: 'error' }, status))
+        .mockResolvedValueOnce(
+          json({ state: 'preparing', statusUrl: '/status/2', retryAfterMs: 0 }, 202),
+        )
+        .mockResolvedValueOnce(json({ state: 'ready' }))
+      vi.stubGlobal('fetch', fetchMock)
+
+      await ensureExportReady('/export')
+
+      expect(fetchMock.mock.calls.map(([url, init]) => [url, init?.method ?? 'GET'])).toEqual([
+        ['/export', 'POST'],
+        ['/status/1', 'GET'],
+        ['/export', 'POST'],
+        ['/status/2', 'GET'],
+      ])
+    },
+  )
+
   it.each([
     [
       true,

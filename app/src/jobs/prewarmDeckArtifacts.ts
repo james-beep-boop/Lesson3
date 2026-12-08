@@ -35,6 +35,7 @@ import type { DeckArtKey } from '../decks/art'
 import { deckVersionRenderer } from '../decks/renderVersion'
 import { deckArtIds } from '../decks/spec'
 import { readDeckSpec } from '../decks/storage'
+import { hasArtifact, prewarmArtifacts } from '../generator/artifactCache'
 import { isObject } from '../ingest/resourceLinks'
 import { captureException } from '../lib/errorTracking'
 import { enqueueDetached } from '../lib/enqueue'
@@ -43,6 +44,7 @@ import { relId } from '../lib/relId'
 import { poolDb, rowsOf } from '../lib/txDb'
 
 export const PREWARM_DECK_ARTIFACTS_SLUG = 'prewarmDeckArtifacts' as const
+const ESTIMATED_DECK_BYTES = 5 * 1024 * 1024 // PowerPoint and PDF together
 
 export interface PrewarmDeckArtifactsInput {
   deckVersionId: number
@@ -93,9 +95,15 @@ export const prewarmDeckArtifactsTask: TaskConfig<{
         version,
         planVersion,
       })
-      // The PDF is made from the PowerPoint, so this order renders each file at most once.
-      await renderer.file('pptx')
-      await renderer.file('pdf')
+      if ((await hasArtifact(renderer.pptxKey)) && (await hasArtifact(renderer.pdfKey))) {
+        return { output: {} }
+      }
+      const prepared = await prewarmArtifacts(ESTIMATED_DECK_BYTES, async () => {
+        // The PDF is made from the PowerPoint, so this order renders each file at most once.
+        await renderer.file('pptx')
+        await renderer.file('pdf')
+      })
+      if (!prepared) return skip('cache full')
       return { output: {} }
     } catch (err) {
       payload.logger.error({ err, deckVersionId }, 'prewarmDeckArtifacts failed')

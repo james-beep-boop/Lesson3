@@ -70,6 +70,10 @@ async function fetchExport(
  * the caller's. Shared by `downloadExport` and the per-document buttons (teacher-first T2).
  */
 export async function ensureExportReady(exportUrl: string, opts: DownloadOpts = {}): Promise<void> {
+  return prepareAndPoll(exportUrl, opts, true)
+}
+
+async function prepareAndPoll(exportUrl: string, opts: DownloadOpts, canRetry: boolean) {
   // Gotenberg may legitimately spend up to 120s converting one PDF; leave queue/startup headroom
   // and match the HTTP suite's 150s cold-export budget instead of timing out first at ~90s.
   const { onState = () => {}, maxPolls = 100 } = opts
@@ -118,6 +122,11 @@ export async function ensureExportReady(exportUrl: string, opts: DownloadOpts = 
       backlog?: boolean
     }
     if (body.state === 'error') {
+      // A download can join an already claimed prewarm. If that job skipped for capacity and
+      // finished, a fresh POST can enqueue the download on the interactive queue.
+      if (canRetry && (poll.status === 404 || poll.status === 409)) {
+        return prepareAndPoll(exportUrl, opts, false)
+      }
       const msg = body.message ?? 'Export failed — please try again.'
       onState('error', msg)
       throw new Error(msg)

@@ -10,6 +10,9 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Background file preparation leaves existing downloads in place (#677).** It skips lesson plans
+  and presentations when temporary document storage has too little room. Teachers can still download
+  files on demand. **Manage → System facts** shows when background preparation skipped files.
 - **The welcome tour stays on screen until it is finished or skipped (#671).** A click or tap outside
   the tour no longer closes it, and its × is gone. **Skip tour** is now a plain button in the same
   style as **Back**. Escape still works like **Skip tour**. The tour counts as seen only when it is

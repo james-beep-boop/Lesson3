@@ -303,6 +303,19 @@ The rest of this manual is the operator's reference. New school installations us
 described in DEPLOYMENT.md; the **Deploy** section below is specifically for the developer-managed Rock
 source checkout. A Site administrator's browser login does not grant a server login.
 
+## Temporary document storage
+
+The generated-file cache defaults to 512 MB. For a full grade, allow about **5 MB per Official
+presentation** for its PowerPoint and PDF together, plus space for the lesson plans' Word (DOCX) and
+PDF files. For 271 presentations, that is about 1,355 MB before the lesson plans and any extra room
+for other cached files.
+
+Check **Temporary document storage** in **Manage → System facts** to see how much space is in use
+and whether background preparation has skipped files since the app started. To make more room,
+raise `ARTIFACT_CACHE_MAX_BYTES` in `.env` (the value is in bytes) and recreate the app container
+so it reads the new setting. Teachers can still request files when the cache is full. Their downloads
+can replace older temporary copies.
+
 ## Optional PDF link library
 
 Lesson prose can link to internet addresses and to PDFs in one flat directory on the Rock. This is a
