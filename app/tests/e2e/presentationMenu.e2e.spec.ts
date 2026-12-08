@@ -221,21 +221,23 @@ test('a teacher without editing access gets the downloads from the lesson row, n
   expect(await isOpen()).toBe(false)
 
   // Focus leaving the menu closes it, so an open panel never covers the next row's button: Tab past
-  // the last download (to the lesson's summary), or Shift+Tab back before the button.
+  // the menu's last item (to the lesson's summary), or Shift+Tab back before the button.
   const summary = row.locator('summary')
-  for (const [n, keys] of [
-    [1, ['Tab', 'Tab', 'Tab']],
-    [3, ['Tab', 'Tab', 'Tab']],
-    [1, ['Shift+Tab']],
-    [3, ['Shift+Tab']],
+  for (const [n, key] of [
+    [1, 'Tab'],
+    [3, 'Tab'],
+    [1, 'Shift+Tab'],
+    [3, 'Shift+Tab'],
   ] as const) {
     await menuButton(page, n).focus()
     await page.keyboard.press('Enter')
     const panel = presentationRow(page, n).locator('.share-menu')
     await expect(panel).toBeVisible()
-    for (const key of keys) await page.keyboard.press(key)
+    // Tab through every item in the menu and one more; Shift+Tab once.
+    const presses = key === 'Tab' ? (await panel.locator('a, button').count()) + 1 : 1
+    for (let i = 0; i < presses; i++) await page.keyboard.press(key)
     await expect(panel).toHaveCount(0)
-    if (keys.length > 1) await expect(lessonRow(page, n).locator('summary')).toBeFocused()
+    if (key === 'Tab') await expect(lessonRow(page, n).locator('summary')).toBeFocused()
   }
 
   // The button is next to its summary in tab order even with the lesson open, not after the lesson.
