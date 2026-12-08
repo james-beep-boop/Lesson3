@@ -42,6 +42,7 @@ import { editVersionHref } from '@/lib/editVersionHref'
 import { showsAction, type InterfaceMode } from '@/lib/advancedTools'
 import { EMAIL_ATTACHMENT_LIMIT_TEXT } from '@/lib/emailAddress'
 import EmailModal, { FORMAT_LABEL } from './EmailModal'
+import { presentationMenuKey } from './presentationMenuKey'
 
 /**
  * A lesson's Official presentation as the lesson page shows it. `madeForTitle` is set only when the
@@ -55,18 +56,6 @@ export type SlideDeck = Pick<Deck, 'id' | 'lessonNumber' | 'officialVersion'> & 
   /** The lesson plan version this presentation's files are made with, when not the one on screen: an
    *  emailed link names the version its file was made with (issue 654). */
   planVersionId?: number | null
-}
-
-/**
- * The React key of a lesson's Presentation menu. Following a link that changes only the query (another
- * plan version, another presentation of the same lesson) keeps the page's client state, and the menu
- * reads `initiallyOpen` only when it mounts. So the key changes with everything the menu is opened on,
- * and such a link mounts a new menu, open when it asks to be.
- */
-export function presentationMenuKey(planVersionId: number, deck: SlideDeck, open: boolean): string {
-  return [planVersionId, deck.id, relId(deck.officialVersion), deck.planVersionId ?? '', open].join(
-    ':',
-  )
 }
 
 /** A small slide on a stand: the button's face at phone width, where the word does not fit. */

@@ -25,9 +25,9 @@ import ShareMenu from './ShareMenu'
 import PresentationMenu, {
   PresentationButtonSpace,
   PresentationList,
-  presentationMenuKey,
   type SlideDeck,
 } from './PresentationMenu'
+import { presentationMenuKey } from './presentationMenuKey'
 import DocButtons from '@/components/DocButtons'
 import { PRIMARY_DELIVERABLE } from '@/generator/deliverables'
 import FavoriteToggle from '@/components/FavoriteToggle'
