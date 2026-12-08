@@ -567,8 +567,11 @@ test('a subject-grade administrator reads each new grant once', async ({ page })
       },
     })
 
-  // The fixture's old grant has no date and must not show a dialog.
+  // The fixture's old grant has no date and must not show a dialog. The teacher tour comes first; skipping
+  // it records it as seen, so each later sign-in in this test reaches the checklist straight away (issue 642).
   await loginAs(page, fx, 'subjectAdmin', { showWelcome: true })
+  await welcome(page).getByRole('button', { name: 'Skip tour' }).click()
+  await expect(welcome(page)).toHaveCount(0)
   await expect(dialog).toHaveCount(0)
   await page.goto(`${BASE}/admin`)
   await expect(page.getByRole('button', { name: 'Review setup items' })).toHaveCount(0)
