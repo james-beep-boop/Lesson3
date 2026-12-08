@@ -327,15 +327,18 @@ stick.
    import_dir=/media/school/ARES-USB/grade-10
    ```
 
-3. With Lesson3 running, run these lines. The first finds the app's existing file volume so the
-   importer saves pictures and supporting documents where Lesson3 can read them. The second opens
-   the source folder read-only.
+3. With Lesson3 running, run these lines. The importer uses the app's file volume and runs with
+   the same user and group IDs as the app. This lets Lesson3 add, replace and remove files after
+   the first import. The source folder is mounted read-only. If Lesson3's user cannot read the USB
+   folder, copy it to a readable folder on the server and use that path.
 
    ```bash
-   file_volume=$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/var/cache/lesson3"}}{{.Name}}{{end}}{{end}}' "$(docker compose ps -q app)")
-   test -d "$import_dir" && test -n "$file_volume" && docker compose run --rm \
+   app_user=$(docker compose exec -T app sh -ec 'uid=$(id -u); gid=$(id -g); printf "%s:%s\n" "$uid" "$gid"') &&
+   file_volume=$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/var/cache/lesson3"}}{{.Name}}{{end}}{{end}}' "$(docker compose ps -q app)") &&
+   test -d "$import_dir" && test -n "$app_user" && test -n "$file_volume" &&
+   docker compose run --rm --user "$app_user" \
      -v "$import_dir:/import:ro" -v "$file_volume:/var/cache/lesson3" \
-     migrate npx payload run scripts/import-lessons.ts -- /import
+     migrate node node_modules/payload/bin.js run scripts/import-lessons.ts -- /import
    ```
 
 4. Read the prompts before approving new subjects or grades and replacements. A presentation
