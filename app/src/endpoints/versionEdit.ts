@@ -178,12 +178,22 @@ export const saveVersionEndpoint = (
     validate = generatableFieldErrors,
     compare = comparableContent,
     refuse,
+    fits,
   }: {
     policy?: FieldSplitPolicy
     validate?: (content: Record<string, unknown>) => { path: string; message: string }[]
     compare?: (content: Record<string, unknown>) => string
     /** Why this save must not happen, compared with its source (presentations: links), or null. */
     refuse?: (source: Record<string, unknown>, merged: Record<string, unknown>) => string | null
+    /**
+     * What stops this content being built, compared with its source, as plain lines with the first
+     * one as the heading (presentations: the builder's fit check, issue 656); empty when nothing.
+     */
+    fits?: (
+      req: PayloadRequest,
+      source: Record<string, unknown>,
+      merged: Record<string, unknown>,
+    ) => Promise<string[]>
   } = {},
 ): Endpoint => ({
   path: '/:id/save-as-new',
@@ -300,6 +310,22 @@ export const saveVersionEndpoint = (
     if (mergedComparable === compare(source)) {
       throw new APIError(
         'No changes to save — the content is identical to the version you opened.',
+        400,
+      )
+    }
+
+    // After the no-op guard, so an unchanged form costs no build. Owned JSON, like `validate`.
+    const unfit = (await fits?.(req, source, merged)) ?? []
+    if (unfit.length) {
+      return json(
+        {
+          errors: [
+            {
+              message: unfit[0],
+              data: { errors: unfit.map((message) => ({ path: '', message })) },
+            },
+          ],
+        },
         400,
       )
     }

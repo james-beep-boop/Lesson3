@@ -1,12 +1,15 @@
 import { expect, test } from '@playwright/test'
 
 import { storeDeckSpec } from '../../src/decks/storage'
+import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
+import { rawToBundle } from '../../src/ingest/toBundle'
+import { relId } from '../../src/lib/relId'
 import type { DeckVersion } from '../../src/payload-types'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { indicator, restorePrompt } from '../helpers/editRecoveryUi'
 import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { panelRegion } from '../helpers/manageUi'
-import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
 const spec = pilotDeckSpec()
 
@@ -387,4 +390,82 @@ test('a Site administrator can find a presentation missing its Official version'
   await expect(
     repair.getByRole('link', { name: `Lesson 2 · ${presentation.title}` }),
   ).toHaveAttribute('href', `/admin/collections/decks/${presentation.id}`)
+})
+
+test('the real slide names a far too long title, and Save as new version refuses it until it fits', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  // The pilot lesson plan and the pilot slides with their pictures, as an administrator uploads them.
+  const plan = await fx.payload.create({
+    collection: 'lesson-plans',
+    data: { title: `${MARK} Real slide plan`, subjectGrade: fx.subjectGrade.id },
+  })
+  const planVersion = await fx.payload.create({
+    collection: 'lesson-bundle-versions',
+    data: {
+      ...rawToBundle(pilotBundle),
+      title: `${MARK} Real slide plan v1.0.0`,
+      lessonPlan: plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.0',
+    } as never,
+  })
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: plan.id,
+    data: { officialVersion: planVersion.id },
+  })
+  await loginAs(page, fx, 'subjectAdmin')
+  const zip = await deckUploadZip({ 1: spec })
+  const uploaded = await page.request.post(`${BASE}/api/decks/upload`, {
+    multipart: {
+      lessonPlan: String(plan.id),
+      file: {
+        name: 'decks.zip',
+        mimeType: 'application/zip',
+        buffer: Buffer.from(await zip.arrayBuffer()),
+      },
+    },
+  })
+  expect(uploaded.status(), await uploaded.text()).toBe(200)
+  const { decks } = (await uploaded.json()) as { decks: { id: number }[] }
+  const deck = await fx.payload.findByID({ collection: 'decks', id: decks[0]!.id, depth: 0 })
+  const versionId = relId(deck.officialVersion)!
+
+  await page.context().clearCookies()
+  await loginAs(page, fx, 'editor')
+  await page.goto(`${BASE}/admin/collections/deck-versions/${versionId}?edit=1`)
+  await expect(indicator(page)).toBeVisible()
+  // A check for understanding is drawn with a fixed banner in place of its title.
+  const titled = spec.slides.findIndex((slide) => !slide.check_for_understanding)
+  const list = page.getByRole('navigation', { name: 'Slide list' })
+  await list.getByRole('button', { name: `${titled + 1} · ${spec.slides[titled]!.title}` }).click()
+  const title = page.locator(`#field-spec__slides__${titled}__title`)
+  const longTitle = Array.from({ length: 12 }, () => 'a very long slide title').join(' ')
+  const tooLong = `Slide ${titled + 1} · ${longTitle}: The title is too long for two lines.`
+  await title.fill(longTitle)
+
+  await page.getByRole('button', { name: 'Show real slide' }).click()
+  await expect(page.getByTestId('builder-messages')).toContainText(tooLong, { timeout: 60_000 })
+  await expect(page.getByTestId('real-slide')).toHaveCount(1)
+  await expect(page.getByTestId('quick-preview')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Save as new version' }).click()
+  const refusal = page.locator('.lesson-controls__msg')
+  await expect(refusal).toContainText('Not saved. Fix these first', { timeout: 60_000 })
+  await expect(refusal).toContainText(tooLong)
+  await expect(page).toHaveURL(new RegExp(`/deck-versions/${versionId}\\?`))
+
+  // Shortened, it saves.
+  await page.getByRole('button', { name: 'Back to quick preview' }).click()
+  await title.fill('Cells up close')
+  await expect(page.getByTestId('quick-preview')).toContainText('Cells up close')
+  await page.getByRole('button', { name: 'Save as new version' }).click()
+  await expect(page).not.toHaveURL(new RegExp(`/deck-versions/${versionId}\\?`), {
+    timeout: 60_000,
+  })
+  const savedId = Number(new URL(page.url()).pathname.split('/').pop())
+  const saved = await fx.payload.findByID({ collection: 'deck-versions', id: savedId, depth: 0 })
+  expect(saved.spec?.slides?.[titled]?.title).toBe('Cells up close')
 })

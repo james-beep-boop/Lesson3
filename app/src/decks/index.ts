@@ -8,13 +8,14 @@ import JSZip from 'jszip'
 
 import '../generator/attributionEnvironment'
 import type { AresDataObject } from '../generator'
+import type { DeckBuildReport } from './buildMessages'
 
 type VendorBuild = (
   dataPath: string,
   lessonNumber: number,
   specPath: string,
   outputPath: string,
-) => Promise<{ errors: string[] }>
+) => Promise<DeckBuildReport>
 
 const renderArt = new AsyncLocalStorage<ReadonlyMap<string, string>>()
 let vendorBuild: VendorBuild | undefined
@@ -110,16 +111,17 @@ export async function normaliseOfficeZip(bytes: Buffer, timestamp: Date): Promis
 }
 
 /**
- * Render one lesson's deck from the merged ARES spec and bundle data. `timestamp` is written as
- * the file's dates, so the same inputs always give the same bytes.
+ * Run the builder on one lesson's merged ARES spec and bundle data, and return its file with its
+ * report, errors included: the caller decides what they mean. The builder still writes a file when
+ * it reports errors. When it throws instead (data it cannot read), there is no file and the thrown
+ * message is the report's one error.
  */
-export async function buildDeck(
+export async function buildDeckWithReport(
   spec: object,
   data: AresDataObject,
   lessonNumber: number,
-  timestamp: Date,
   art: ReadonlyMap<string, Buffer> = new Map(),
-): Promise<Buffer> {
+): Promise<{ pptx: Buffer | null; report: DeckBuildReport }> {
   const build = (vendorBuild ??= loadVendorBuild())
 
   // Upstream's exported build takes paths and writes a layout report alongside the deck.
@@ -137,14 +139,37 @@ export async function buildDeck(
       await writeFile(file, bytes)
       artPaths.set(id, file)
     }
-    const { errors } = await renderArt.run(artPaths, () =>
-      build(dataPath, lessonNumber, specPath, outputPath),
-    )
-    if (errors.length) {
-      throw new Error(`Lesson ${lessonNumber} deck failed to render:\n${errors.join('\n')}`)
+    let report: DeckBuildReport
+    try {
+      report = await renderArt.run(artPaths, () =>
+        build(dataPath, lessonNumber, specPath, outputPath),
+      )
+    } catch (error) {
+      return {
+        pptx: null,
+        report: { errors: [(error as Error).message], warnings: [], slides: [] },
+      }
     }
-    return await normaliseOfficeZip(await readFile(outputPath), timestamp)
+    return { pptx: await readFile(outputPath), report }
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+}
+
+/**
+ * Render one lesson's deck from the merged ARES spec and bundle data. `timestamp` is written as
+ * the file's dates, so the same inputs always give the same bytes.
+ */
+export async function buildDeck(
+  spec: object,
+  data: AresDataObject,
+  lessonNumber: number,
+  timestamp: Date,
+  art: ReadonlyMap<string, Buffer> = new Map(),
+): Promise<Buffer> {
+  const { pptx, report } = await buildDeckWithReport(spec, data, lessonNumber, art)
+  if (!pptx || report.errors.length) {
+    throw new Error(`Lesson ${lessonNumber} deck failed to render:\n${report.errors.join('\n')}`)
+  }
+  return normaliseOfficeZip(pptx, timestamp)
 }

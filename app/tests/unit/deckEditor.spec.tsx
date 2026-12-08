@@ -34,8 +34,10 @@ vi.mock('@payloadcms/ui', () => ({
     return { value: state[path]?.value, setValue: (v: unknown) => form.set(path, v) }
   },
   useAuth: () => ({ user: form.user }),
-  useDocumentInfo: () => ({ savedDocumentData: { subjectGrade: 7 } }),
+  useDocumentInfo: () => ({ id: 41, savedDocumentData: { subjectGrade: 7 } }),
+  useForm: () => ({ getData: () => ({ spec: { lesson_title_short: 'Form data' } }) }),
 }))
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams('planVersion=12') }))
 
 import DeckEditor from '@/components/DeckEditor'
 
@@ -50,6 +52,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
+  vi.unstubAllGlobals()
 })
 
 const editor = () => render(<DeckEditor {...({ path: 'spec' } as GroupFieldClientProps)} />)
@@ -83,7 +86,7 @@ it('shows only the selected slide, its words to edit and its structure locked, w
   expect(locked.getByText(spec.slides[2]!.phase)).toBeTruthy()
   expect(document.querySelector('#field-spec__slides__2__minutes')).toBeNull()
   const buttons = screen.getAllByRole('button').filter((button) => !button.closest('nav'))
-  expect(buttons).toEqual([])
+  expect(buttons.map((button) => button.textContent)).toEqual(['Show real slide'])
 })
 
 it('lets an administrator change minutes and answer keys', () => {
@@ -185,4 +188,74 @@ it('draws "- " lines in block text as bullets in the quick preview', () => {
   expect(items).toEqual(expect.arrayContaining(['Observe the shape', 'Label the cell']))
   expect(within(preview).getByText('Look closely.').tagName).toBe('P')
   expect(preview.textContent).not.toContain('- Observe')
+})
+
+it('shows the real slide with the builder messages while it builds and goes back to the quick preview', async () => {
+  let answer: (response: Response) => void = () => {}
+  const fetchMock = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)))
+  vi.stubGlobal('fetch', fetchMock)
+  const created = vi.fn(() => 'blob:real-slide')
+  const revoked = vi.fn()
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: created, revokeObjectURL: revoked }))
+  editor()
+  fireEvent.click(list().getByRole('button', { name: `3 · ${spec.slides[2]!.title}` }))
+  fireEvent.click(screen.getByRole('button', { name: 'Show real slide' }))
+  expect(screen.getByRole('status').textContent).toBe('Building the real slide…')
+  expect(screen.queryByTestId('quick-preview')).toBeNull()
+
+  const [url, init] = fetchMock.mock.calls[0]! as unknown as [string, RequestInit]
+  expect(url).toBe('/api/deck-versions/41/real-slide?slide=2&planVersion=12')
+  expect(JSON.parse(String((init.body as FormData).get('data')))).toEqual({
+    spec: { lesson_title_short: 'Form data' },
+  })
+  const tooLong = 'Slide 3 · A title: The title is too long for two lines.'
+  await act(async () =>
+    answer(
+      new Response(
+        JSON.stringify({
+          pdf: btoa('%PDF-1.7'),
+          errors: [
+            { text: tooLong, plain: true },
+            { text: 'odd builder text', plain: false },
+          ],
+          warnings: [],
+        }),
+      ),
+    ),
+  )
+  expect(screen.getByRole('alert').textContent).toContain(tooLong)
+  const other = screen.getByText('Other notes from the builder').parentElement!
+  expect(other.textContent).toContain('odd builder text')
+  expect(screen.getByTestId('real-slide').getAttribute('data')).toMatch(/^blob:real-slide#/)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Back to quick preview' }))
+  expect(screen.getByTestId('quick-preview').textContent).toContain(spec.slides[2]!.title)
+  expect(revoked).toHaveBeenCalledWith('blob:real-slide')
+})
+
+it('says why the real slide could not be built', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json(
+        { errors: [{ message: 'Downloads are busy. Try again in a moment.' }] },
+        {
+          status: 503,
+        },
+      ),
+    ),
+  )
+  editor()
+  fireEvent.click(screen.getByRole('button', { name: 'Show real slide' }))
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'Downloads are busy. Try again in a moment.',
+  )
+  expect(screen.getByRole('button', { name: 'Back to quick preview' })).toBeTruthy()
+})
+
+it('offers no real slide to a teacher without editing access', () => {
+  form.user = { id: 3, assignments: [] }
+  editor()
+  expect(screen.queryByRole('button', { name: 'Show real slide' })).toBeNull()
+  expect(screen.getByTestId('quick-preview')).toBeTruthy()
 })

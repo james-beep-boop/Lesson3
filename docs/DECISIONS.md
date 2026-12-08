@@ -11,6 +11,38 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-08 — The real slide is a one-page PDF, and a save is refused only for new builder errors
+
+**Trigger.** Issue 656 (fifth of the "Presentations in Lesson3" plan): "Show real slide" beside the
+slide editor's quick preview, builder messages in plain words, and a fit check on Save version.
+
+**Decisions.**
+1. **A one-page PDF, not a PNG.** The issue asked for the PDF-to-image approach already in the app,
+   "otherwise the smallest dependency-free option". There is none: the reference figures copy PDF
+   pages with pdf-lib, the bundled sharp cannot read PDF, and the Gotenberg sidecar has no Chromium
+   and returns only PDF. So the endpoint copies the slide's page into its own PDF with pdf-lib (the
+   reference figures' approach) and the editor shows it with the browser's own PDF viewer, with an
+   "Open the real slide" link where a browser has none inline (Android Chrome). A true PNG needs a
+   new dependency (for example `pdfjs-dist` on the `@napi-rs/canvas` the builder already ships):
+   David's call, asked 2026-12-08.
+2. **The page is found from the builder's own slide list** (its report's `slides`: `title`, the
+   hidden teacher slides, `unitmap`, `goals`, the optional `safety`, one `phase:<phase>` per spec
+   slide, `summary`), which matches the PDF page for page because the conversion exports hidden
+   slides.
+3. **Refuse only errors the edit adds.** Save version refuses a presentation when its build has
+   builder errors the version being edited does not have (repeats counted). A problem the version
+   already had (a picture missing from the server, a lesson length the builder cannot read, minutes
+   that stopped matching a changed lesson plan) is not the teacher's edit and often not theirs to
+   fix; refusing it would block every word edit of that presentation, while its download fails
+   either way. The source is built only when the edit has errors, so a clean save costs one build.
+   A builder exception counts as an error with its message. When the lesson plan has no version to
+   build with, nothing is checked: the source cannot be built either, and its download already says why.
+4. **The fit check uses the plan's Official version**, as a download without `?planVersion=` does;
+   *Show real slide* uses the editor's `?planVersion=` when the page has one, as its download
+   buttons do.
+5. **Save does not use the conversion slot or rate limit**: it builds no PDF, and saves are already
+   gated. *Show real slide* uses both, as downloads do.
+
 ## 2026-12-07 — Presentations are emailed, messaged and discussed through the lesson-plan code
 
 **Trigger.** Issue 654 (third of the "Presentations in Lesson3" plan): "do it exactly the same way,

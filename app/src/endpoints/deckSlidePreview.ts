@@ -1,0 +1,194 @@
+/**
+ * The real slide while editing a presentation, and the fit check on saving one (issue 656).
+ *
+ *   - POST /api/deck-versions/:id/real-slide?slide=<n>&planVersion=<id> — build the editor's unsaved
+ *     presentation with the real builder, from the same inputs as a download (`readDeckBuildInputs`,
+ *     `buildDeckFromSpec`), convert it to PDF and return the one page that shows the chosen entry
+ *     (no `slide`: the title slide, for About this lesson), with the builder's errors and warnings in
+ *     plain words. Body: multipart `data`, the form's content, as save-as-new takes it.
+ *   - `deckSaveFitRefusal` — save-as-new's check: the same build, no PDF, refusing errors the saved
+ *     version did not already have.
+ *
+ * The page is a one-page PDF, not a picture: the app has no PDF-to-image step (the reference figures
+ * copy PDF pages with pdf-lib, as this does), and the browser shows a PDF itself.
+ */
+import { APIError, type Endpoint, type PayloadRequest } from 'payload'
+
+import { isEditorFor, toId } from '../access'
+import {
+  builderNotes,
+  deckEntryPage,
+  fitRefusalLines,
+  newBuilderErrors,
+} from '../decks/buildMessages'
+import { singlePagePdf } from '../decks/referenceFigures'
+import { buildDeckFromSpec } from '../decks/renderVersion'
+import { deckFieldSplit, readDeckSpec } from '../decks/storage'
+import { PdfConversionError, pptxToPdf } from '../generator/docxToPdf'
+import { VERSION_EDITOR_KEYS } from '../hooks/bundleVersion'
+import { applyEditorFieldSplit } from '../hooks/fieldSplit'
+import { isObject } from '../ingest/resourceLinks'
+import { runWithConversionSlot } from '../lib/conversionLimit'
+import { enforceUserRateLimit } from '../lib/rateLimit'
+import { relId } from '../lib/relId'
+import type { User } from '../payload-types'
+import { readDeckBuildInputs } from './downloadDeck'
+import { parsePreviewForm } from './previewParse'
+import { json } from './respond'
+
+/** The heading of a refused save's list. */
+export const FIT_REFUSAL = 'Not saved. Fix these first, so the presentation can be downloaded:'
+
+/** The builder's spec of a stored or merged deck version's `spec` group. */
+function builderSpec(spec: unknown): Record<string, unknown> {
+  const read = readDeckSpec(spec)
+  if (!isObject(read)) throw new APIError('Could not read this presentation.', 500)
+  return read
+}
+
+export const deckSlidePreviewEndpoint: Endpoint = {
+  path: '/:id/real-slide',
+  method: 'post',
+  handler: async (req) => {
+    const { payload } = req
+    const user = req.user as User | null
+    if (!user) throw new APIError('Sign in to edit presentations.', 401)
+    const id = relId(req.routeParams?.id)
+    const planVersionId = relId(req.query?.planVersion)
+    if (req.query?.planVersion !== undefined && !planVersionId) {
+      throw new APIError('Choose a lesson plan version.', 400)
+    }
+    const slide = req.query?.slide === undefined ? null : Number(req.query.slide)
+    if (slide !== null && !(Number.isInteger(slide) && slide >= 0)) {
+      throw new APIError('Choose a slide.', 400)
+    }
+
+    // The gate of editing this version (versionEdit.ts `authorize`): read it as the caller, then
+    // require editing access for its subject-grade.
+    const readable = id
+      ? await payload.findByID({
+          collection: 'deck-versions',
+          id,
+          depth: 0,
+          overrideAccess: false,
+          disableErrors: true,
+          req,
+        })
+      : null
+    const deckId = relId(readable?.deck)
+    if (!readable || !deckId) throw new APIError('Presentation not found.', 404)
+    if (!isEditorFor(user, toId(readable.subjectGrade as never))) {
+      throw new APIError('Not allowed', 403)
+    }
+    const { version, planVersion, planId, deck } = await readDeckBuildInputs(req, {
+      deckId,
+      deckVersionId: readable.id,
+      planVersionId,
+    })
+    const edited = (await parsePreviewForm(req)).candidate
+
+    // What a save of this form would store: the system fields come from the stored version, and a
+    // change this role may not make is refused (403), as save-as-new refuses it.
+    const source = await payload.findByID({
+      collection: 'deck-versions',
+      id: version.id,
+      depth: 0,
+      overrideAccess: true,
+      showHiddenFields: true,
+      req,
+    })
+    const merged = applyEditorFieldSplit({
+      data: { ...edited, subjectGrade: toId(source.subjectGrade as never) },
+      originalDoc: source as never,
+      operation: 'update',
+      req,
+      editorTopLevelKeys: VERSION_EDITOR_KEYS,
+      policy: deckFieldSplit,
+    }) as Record<string, unknown>
+    const spec = builderSpec(merged.spec)
+    if (slide !== null && slide >= (Array.isArray(spec.slides) ? spec.slides.length : 0)) {
+      throw new APIError('Choose a slide.', 400)
+    }
+
+    const limited = await enforceUserRateLimit(req, 'export')
+    if (limited) return limited
+    let result: { page: Buffer | null; notes: ReturnType<typeof builderNotes> } | null
+    try {
+      result = await runWithConversionSlot(async () => {
+        const { pptx, report } = await buildDeckFromSpec(req, {
+          planId,
+          lessonNumber: deck.lessonNumber,
+          planVersion,
+          spec,
+        })
+        const notes = builderNotes(report, spec)
+        if (!pptx) return { page: null, notes }
+        const pdf = await pptxToPdf(pptx)
+        const page = deckEntryPage(report.slides, slide)
+        if (page < 0) throw new Error(`The built deck has no page for slide ${slide}.`)
+        return { page: await singlePagePdf(pdf, page), notes }
+      })
+    } catch (err) {
+      payload.logger.error({ err, versionId: version.id, slide }, 'Real slide preview failed')
+      if (err instanceof PdfConversionError) {
+        throw new APIError('Could not make a PDF of this slide. Try again.', 502)
+      }
+      throw new APIError('Could not build this slide.', 500)
+    }
+    if (!result) throw new APIError('Downloads are busy. Try again in a moment.', 503)
+    return json(
+      {
+        pdf: result.page?.toString('base64') ?? null,
+        errors: result.notes.errors,
+        warnings: result.notes.warnings,
+      },
+      200,
+      { 'Cache-Control': 'private, no-store' },
+    )
+  },
+}
+
+/**
+ * Save-as-new's fit check for a presentation: build the merged save as a download would and list,
+ * under {@link FIT_REFUSAL}, in plain words, the builder errors it has that the version it was edited from does not. The
+ * source is built only when the save has errors, so a clean save costs one build. Empty when the
+ * plan has no lesson plan version to build with, since then the source cannot be built either and
+ * its download is refused already.
+ */
+export async function deckSaveFitRefusal(
+  req: PayloadRequest,
+  source: Record<string, unknown>,
+  merged: Record<string, unknown>,
+): Promise<string[]> {
+  const deckId = relId(source.deck)
+  const sourceId = relId(source.id)
+  if (!deckId || !sourceId) throw new Error('A presentation version names no presentation.')
+  let inputs: Awaited<ReturnType<typeof readDeckBuildInputs>>
+  try {
+    inputs = await readDeckBuildInputs(req, {
+      deckId,
+      deckVersionId: sourceId,
+      planVersionId: null,
+    })
+  } catch (error) {
+    if (error instanceof APIError && error.status === 404) return []
+    throw error
+  }
+  const build = (spec: Record<string, unknown>) =>
+    buildDeckFromSpec(req, {
+      planId: inputs.planId,
+      lessonNumber: inputs.deck.lessonNumber,
+      planVersion: inputs.planVersion,
+      spec,
+    })
+  const spec = builderSpec(merged.spec)
+  const edited = await build(spec)
+  if (!edited.report.errors.length) return []
+  const before = await build(builderSpec(source.spec))
+  const added = newBuilderErrors(edited.report.errors, before.report.errors)
+  if (!added.length) return []
+  return [
+    FIT_REFUSAL,
+    ...fitRefusalLines(builderNotes({ errors: added, warnings: [] }, spec).errors),
+  ]
+}

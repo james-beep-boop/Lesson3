@@ -23,8 +23,7 @@ import { relId } from '../lib/relId'
  * one presentation (`emailVersion.ts`, issue 654), so both refuse exactly the same requests.
  */
 export async function authorizeDeckRequest(req: PayloadRequest) {
-  const { payload, user } = req
-  if (!user) throw new APIError('Sign in to download presentations.', 401)
+  if (!req.user) throw new APIError('Sign in to download presentations.', 401)
   const id = relId(req.routeParams?.id)
   if (!id) throw new APIError('Presentation not found.', 404)
   const requestedVersion = relId(req.query?.planVersion)
@@ -36,7 +35,30 @@ export async function authorizeDeckRequest(req: PayloadRequest) {
   if (req.query?.deckVersion !== undefined && !requestedDeckVersion) {
     throw new APIError('Choose a presentation version.', 400)
   }
+  return readDeckBuildInputs(req, {
+    deckId: id,
+    deckVersionId: requestedDeckVersion,
+    planVersionId: requestedVersion,
+  })
+}
 
+/**
+ * The inputs of a deck build, each read with the caller's access: the deck, its version (default its
+ * Official version) and the lesson plan version (default the plan's Official version). Also used to
+ * build an unsaved edit of a version and to check a save (`deckSlidePreview.ts`, issue 656), so they
+ * use what a download would. A 404 names what is missing.
+ */
+export async function readDeckBuildInputs(
+  req: PayloadRequest,
+  {
+    deckId: id,
+    deckVersionId: requestedDeckVersion,
+    planVersionId: requestedVersion,
+  }: { deckId: number; deckVersionId: number | null; planVersionId: number | null },
+) {
+  const { payload } = req
+  const user = req.user
+  if (!user) throw new APIError('Sign in to download presentations.', 401)
   const deck = await payload.findByID({
     collection: 'decks',
     id,

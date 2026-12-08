@@ -398,7 +398,10 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   Presentation menu. Pick a slide in the list on the left, or{' '}
                   <em>About this lesson</em> for the parts of the presentation that are not on one
                   slide. Change the words on the slide and in its speaker notes; the quick preview
-                  beside them follows as you type. Which slide comes where, the pictures and the
+                  beside them follows as you type. <em>Show real slide</em> builds it exactly as it
+                  will download (it takes a moment) and lists, by slide, anything whose text doesn’t
+                  fit; <em>Back to quick preview</em> returns. A new version whose text doesn’t fit
+                  is not saved until you shorten it. Which slide comes where, the pictures and the
                   links come only from ARES, so nobody can add, remove or move anything here.
                   Administrators can also change answer keys and minutes. Presentations can be
                   edited on a phone too: the slide list runs across the top.

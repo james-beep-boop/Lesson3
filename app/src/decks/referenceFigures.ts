@@ -40,3 +40,12 @@ export async function buildReferenceFiguresPdf(
   pages.forEach((page) => output.addPage(page))
   return Buffer.from(await output.save())
 }
+
+/** One page of a deck PDF as its own PDF: the real slide the editor shows (issue 656). */
+export async function singlePagePdf(deckPdf: Buffer, pageIndex: number): Promise<Buffer> {
+  const source = await PDFDocument.load(deckPdf)
+  const output = await PDFDocument.create()
+  const [page] = await output.copyPages(source, [pageIndex])
+  output.addPage(page!)
+  return Buffer.from(await output.save())
+}

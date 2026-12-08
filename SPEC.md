@@ -739,6 +739,17 @@ preview** of the slide beside them on a wide screen (above them when narrower). 
 simplified HTML approximation that follows typing after a short pause. At phone width the list is
 a sideways strip above the fields, and presentations can be edited there (§5).
 
+**Show real slide** (issue 656) builds the unsaved presentation with the real builder from the same
+inputs as a download (the lesson plan version, default its Official one, and the stored pictures),
+converts it to PDF and shows the selected entry's page (the title slide for About this lesson) in
+place of the quick preview, with the builder's errors and warnings for the whole presentation in
+plain words (`decks/buildMessages.ts`; a message it does not know is shown as written, under "Other
+notes from the builder"). It is `POST /api/deck-versions/:id/real-slide`, with the gate of editing
+that version, the export rate limit and a conversion slot; nothing it builds is cached. The page is
+a one-page PDF shown by the browser: the app has no PDF-to-image step. **Save as new version**
+runs the same build (no PDF) and refuses the save, listing them, when it has builder errors that
+the version being edited does not have; warnings never block, and Save as draft does not build.
+
 A presentation version can also store teacher aids in system-only nested fields. Aid text is stored as
 given. Saving a new version from the editing screen or from a restored draft carries over the
 source version's aids.
