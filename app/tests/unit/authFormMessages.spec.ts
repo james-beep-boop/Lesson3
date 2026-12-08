@@ -18,7 +18,11 @@
 import { describe, it, expect } from 'vitest'
 
 import { ACCOUNT_DISABLED_CODE } from '../../src/errors/AccountDisabled'
-import { signInErrorMessage } from '../../src/app/(frontend)/login/LoginForm'
+import {
+  SIGN_IN_ERROR,
+  SIGN_IN_FAILED,
+  signInErrorMessage,
+} from '../../src/app/(frontend)/login/LoginForm'
 import { resetErrorMessage } from '../../src/app/(frontend)/reset-password/ResetPasswordForm'
 
 describe('login — all three outcomes', () => {
@@ -43,11 +47,15 @@ describe('login — all three outcomes', () => {
     expect(signInErrorMessage(ACCOUNT_DISABLED_CODE, 403, false)).toMatch(/disabled/i)
   })
 
-  it('BAD CREDENTIALS still get the generic message', () => {
-    // 401. Deliberately generic: it must not reveal whether the address is registered.
+  it('BAD CREDENTIALS get the kind generic message (issue 672)', () => {
+    // 401. Deliberately generic: it must not reveal whether the address is registered. The form
+    // shows it with "Check them and try again" and a way to Create an account.
     const msg = signInErrorMessage(undefined, 401)
-    expect(msg).toMatch(/invalid email or password/i)
+    expect(msg).toBe('We couldn’t sign you in with that email and password.')
+    expect(msg).toBe(SIGN_IN_FAILED)
     expect(msg).not.toMatch(/disabled|verified/i)
+    // Without email too: the words never depend on the site, or on anything about the account.
+    expect(signInErrorMessage(undefined, 401, false)).toBe(SIGN_IN_FAILED)
   })
 
   it('throttling and capacity exhaustion ask the user to retry without blaming their password', () => {
@@ -65,7 +73,17 @@ describe('login — all three outcomes', () => {
   })
 
   it('an unknown code falls back rather than showing something empty', () => {
-    expect(signInErrorMessage('SOME_FUTURE_CODE', 401)).toMatch(/invalid email or password/i)
+    expect(signInErrorMessage('SOME_FUTURE_CODE', 401)).toBe(SIGN_IN_FAILED)
+  })
+
+  it('a server failure is not blamed on the credentials, and offers no new account', () => {
+    // Only 401 means "these credentials were not accepted". A 500 or a proxy's 502 says nothing about
+    // them, so it must not send an existing teacher to recheck a good password or create an account.
+    for (const status of [400, 404, 500, 502, 504]) {
+      expect(signInErrorMessage(undefined, status), `${status}`).toBe(SIGN_IN_ERROR)
+      expect(signInErrorMessage('SOME_FUTURE_CODE', status, false), `${status}`).toBe(SIGN_IN_ERROR)
+    }
+    expect(SIGN_IN_ERROR).not.toMatch(/password|account/i)
   })
 })
 

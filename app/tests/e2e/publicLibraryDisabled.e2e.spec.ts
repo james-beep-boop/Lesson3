@@ -79,7 +79,7 @@ test.describe('Public discovery disabled (the default and offline deployment sha
 
     // The restrained front door is still fully itself — this is not a page that merely lost a link.
     await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible()
-    await expect(page.getByRole('link', { name: /sign up/i })).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'Create an account' })).toBeVisible()
 
     await expect(
       page.getByRole('link', { name: /explore free lesson plans/i }),

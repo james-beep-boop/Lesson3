@@ -1,32 +1,11 @@
-import { schoolPageMetadata } from '@/lib/schoolMetadata'
-import React from 'react'
-import Link from 'next/link'
 import { redirect } from 'next/navigation'
 
-import { getSession } from '@/lib/session'
-import { hasRegisteredUsers } from '@/lib/firstUserBootstrap'
-import { SignupForm } from './SignupForm'
-
-export const generateMetadata = () => schoolPageMetadata('Sign up — ARES Lesson Plans')
-
-/** Open self-registration (2026-07-09): standard Payload create + login, new accounts are plain
- *  Teachers (privileged fields are create-gated server-side). On a site that cannot send email (no
- *  SMTP — typically an offline school server) a Site Administrator approves new accounts instead of
- *  an emailed link, and the form says so before and after signing up (2026-10-19). */
-export default async function SignupPage() {
-  const { payload, user } = await getSession()
-  if (user) redirect('/')
-  if (!(await hasRegisteredUsers(payload))) redirect('/login')
-  // Same test as Forgot password and the lesson page's email actions.
-  const emailEnabled = !!process.env.SMTP_HOST?.trim()
-  return (
-    <section className="login">
-      <h1 className="login-title">ARES Lesson Plans</h1>
-      <p className="login-subtitle">Create an account</p>
-      <SignupForm emailEnabled={emailEnabled} />
-      <p className="login-links">
-        <Link href="/login">Already have an account? Sign in</Link>
-      </p>
-    </section>
-  )
+/**
+ * Open self-registration (2026-07-09) now lives on the sign-in page, as its Create an account tab
+ * (issue 672). This address stays for the links that already point here (the verify-email page, the
+ * Guide, emails, bookmarks). `/login` itself sends a signed-in user on, and shows first-run setup
+ * while the installation has no users, so both still hold here.
+ */
+export default function SignupPage() {
+  redirect('/login?tab=create')
 }

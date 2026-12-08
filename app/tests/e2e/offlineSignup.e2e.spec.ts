@@ -55,13 +55,18 @@ test('a teacher signs up without email, waits for approval, and signs in once ap
   page,
   browser,
 }) => {
-  // 1. Sign up: approval is explained before and after, and no email is promised.
+  // 1. Sign up: approval is explained before and after, and no email is promised. `/signup` opens
+  // the sign-in page on its Create an account tab (issue 672).
   await page.goto(`${BASE}/signup`)
+  await expect(page.getByRole('tab', { name: 'Create an account' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
   await expect(page.getByText('This site does not send email.', { exact: false })).toBeVisible()
   await page.getByLabel('Display name').fill(`${MARK}Offline teacher`)
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password', { exact: true }).fill(password)
-  await page.getByRole('button', { name: 'Create account' }).click()
+  await page.getByRole('button', { name: 'Create an account' }).click()
   const done = page.getByRole('status')
   await expect(done).toContainText('needs to approve it')
   await expect(done).not.toContainText('emailed')

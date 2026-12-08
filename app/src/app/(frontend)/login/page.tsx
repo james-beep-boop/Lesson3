@@ -8,7 +8,7 @@ import { safeReturnPath } from '@/lib/signInReturn'
 import { hasRegisteredUsers } from '@/lib/firstUserBootstrap'
 import { isPublicLibraryEnabled } from '@/lib/publicLibrary'
 import { FirstUserForm } from './FirstUserForm'
-import { LoginForm } from './LoginForm'
+import { AuthPanel } from './AuthPanel'
 import SchoolName from '@/components/SchoolName'
 import { systemSettingsForRender } from '@/lib/systemFlags'
 import AppVersion from '@/components/AppVersion'
@@ -50,10 +50,13 @@ function LoginIntro({
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string | string[] }>
+  searchParams: Promise<{ next?: string | string[]; tab?: string | string[] }>
 }) {
+  const params = await searchParams
   // `?next=` returns a signed-in reader to the page a link was for (issue 654), never off the site.
-  const next = safeReturnPath((await searchParams).next) ?? '/'
+  const next = safeReturnPath(params.next) ?? '/'
+  // `?tab=create` is where `/signup` lands (issue 672); anything else opens on Sign in.
+  const initialTab = params.tab === 'create' ? 'create' : 'signin'
   const { payload, user } = await getSession()
   if (user) redirect(next)
   // One settings read carries both the school name and the forum flag (lib/systemFlags.ts); no
@@ -62,7 +65,7 @@ export default async function LoginPage({
     systemSettingsForRender(payload),
     hasRegisteredUsers(payload),
   ])
-  // Same test as Sign up and Forgot password: without SMTP, accounts wait for administrator approval.
+  // Same test as Forgot password: without SMTP, new accounts wait for administrator approval.
   const emailEnabled = !!process.env.SMTP_HOST?.trim()
   return (
     <div className="login-page">
@@ -93,17 +96,12 @@ export default async function LoginPage({
               </p>
             )}
           </LoginIntro>
-          <section className="login-panel" aria-labelledby="login-panel-title">
-            <h2 id="login-panel-title">Sign in</h2>
-            <p className="login-panel__welcome">Welcome to your lesson library.</p>
-            <LoginForm emailEnabled={emailEnabled} next={next} />
-            <p className="login-links">
-              <Link href="/signup">Sign up</Link>
-              <Link href="/forgot-password">Forgot password?</Link>
-            </p>
+          {/* The tabs name the box and its panel (AuthPanel), so it has no heading of its own. */}
+          <section className="login-panel">
+            <AuthPanel initialTab={initialTab} emailEnabled={emailEnabled} next={next} />
             {/*
               Public discovery, when this deployment opts in. Deliberately SECONDARY and below the
-              sign-in links: `/login` stays the restrained front door for the offline school
+              sign-in form: `/login` stays the restrained front door for the offline school
               installations too, and this must not grow into a marketing panel above the form.
               An offline/disabled deployment renders nothing here — and `/explore` 404s regardless,
               because the absent link is presentation, not the boundary (lib/publicLibrary.ts).
