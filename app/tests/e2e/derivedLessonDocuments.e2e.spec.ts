@@ -36,7 +36,7 @@ test('an administrator confirms a move and finds the presentation under the same
   await first
     .locator(':scope > .collapsible > .collapsible__toggle-wrap .array-actions__button')
     .click()
-  await page.getByRole('button', { name: 'Move down', exact: true }).click()
+  await page.getByRole('button', { name: 'Move Down', exact: true }).click()
   await expect(first).toContainText(SECOND_LESSON)
   await save.click()
   const warning = page.getByRole('dialog', { name: 'This save affects these documents' })
