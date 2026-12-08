@@ -17,8 +17,9 @@ export interface TourStep {
 
 /**
  * A step-through inside the welcome Modal (issue 634): a grey step line, a heading, a sentence or two,
- * a drawn diagram, step dots, and Skip tour / Back / Next. ×, Escape, Skip tour, the last button and
- * following a link inside all close it. Back and Next move focus to the new step's heading.
+ * a drawn diagram, step dots, and Skip tour / Back / Next. Escape, Skip tour, the last button and
+ * following a link inside close it. A click or tap outside does not (issue 671): the tour stays on its
+ * step until it is finished or skipped. Back and Next move focus to the new step's heading.
  */
 export default function Tour({
   steps,
@@ -49,10 +50,12 @@ export default function Tour({
   const line = `${step.tour} · Step ${index + 1} of ${steps.length}`
 
   return (
-    <Modal title={line} onClose={onClose} className="modal--welcome modal--plain modal--tour">
-      <button className="welcome-close" onClick={onClose} aria-label="Dismiss">
-        ×
-      </button>
+    <Modal
+      title={line}
+      onClose={onClose}
+      closeOnBackdrop={false}
+      className="modal--welcome modal--plain modal--tour"
+    >
       <p className="visually-hidden" aria-live="polite">
         {line}
       </p>
@@ -92,7 +95,7 @@ export default function Tour({
       </div>
       <div className="tour-footer">
         {!last && (
-          <button type="button" className="tour-skip" onClick={onClose}>
+          <button type="button" className="btn" onClick={onClose}>
             Skip tour
           </button>
         )}

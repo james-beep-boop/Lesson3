@@ -11,6 +11,37 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-08 — The welcome tour counts as seen when it is finished or skipped, not when it appears
+
+**Trigger.** Issue 671. A new user on an iPad tapped outside the tour and it vanished. Owner, 2026-12-08:
+"We would like to keep it on screen until it's finished, or the 'skip tour' is pressed."
+
+**Decisions (owner, 2026-12-08).**
+1. The teacher tour and the editing-access tour stay open until the user finishes them, presses **Skip
+   tour**, presses Escape, or follows a link inside them. A click or tap on the backdrop does nothing:
+   `Modal` takes `closeOnBackdrop={false}`, which `Tour` passes. Every other `Modal` still closes on a
+   backdrop click (the default is unchanged).
+2. The × is removed. Skip tour is an ordinary `btn`, in the same style as Back. Next and the finish
+   button stay the only filled blue buttons.
+3. A tour is recorded as seen (`welcomeDismissedKey` for the teacher tour, `editingTourSeenKey` per
+   subject-grade for the editing-access tour) only when it closes by one of those routes. A reload, the
+   browser's back button, or a lost connection part-way through brings it back from step 1 on the next
+   page load.
+
+**Supersedes** the 2026-10-20 rule in "The Welcome dialog shows once" that a tour counts as seen *the
+moment it appears*, for the tours. That rule was made when the welcome was one screen that kept popping
+up. Now that a tour has to be finished or skipped, it counts as seen only at that point. The aim of the
+2026-10-20 rule, that a finished or skipped tour does not come back, is unchanged. The administrator
+checklist still appears only after the tour closes (#642).
+
+**Why.** Recording on appearance meant a tour dismissed by accident, such as a tap outside it on a
+touch screen, could never be brought back, and a reload part-way through lost the rest of it.
+
+**How to apply.** Record a tour as seen only in its close handler, never on appearance. Any tour dialog
+that must not close on a stray click passes `closeOnBackdrop={false}`.
+
+---
+
 ## 2026-12-08 — The real slide is a one-page PDF in a new tab, and a save is refused only for new builder problems
 
 **Trigger.** Issue 656 (fifth of the "Presentations in Lesson3" plan): "Show real slide" beside the

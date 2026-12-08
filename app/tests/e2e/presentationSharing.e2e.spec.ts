@@ -240,7 +240,7 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await page.waitForURL(new RegExp(`/lessons/${planId}\\?presentation=`))
     const tour = page.getByRole('dialog')
     await expect(tour).toBeVisible()
-    await tour.getByRole('button', { name: 'Dismiss' }).click()
+    await tour.getByRole('button', { name: 'Skip tour' }).click()
     await expect(tour).toBeHidden()
     await expectPresentationMenuOpen(page)
   })

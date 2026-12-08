@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **The welcome tour stays on screen until it is finished or skipped (#671).** A click or tap outside
+  the tour no longer closes it, and its × is gone. **Skip tour** is now a plain button in the same
+  style as **Back**. Escape still works like **Skip tour**. The tour counts as seen only when it is
+  finished, skipped, left with Escape, or left by following a link inside it, so a reload part-way
+  through brings it back from step 1. The administrator checklist still follows the tour once it closes.
 - **Lesson-plan changes that affect presentations and supporting documents (#657).** An
   administrator sees which documents will change and why before saving a version. Presentations,
   their teacher aids and lesson files follow a moved lesson. If a lesson is removed, its documents
