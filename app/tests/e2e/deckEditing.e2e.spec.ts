@@ -89,10 +89,12 @@ test('a teacher with editing access restores a slide draft and saves version 1.0
   await presentationMenu.click()
   await editLink.click()
   await expect(page).toHaveURL(new RegExp(`/admin/collections/deck-versions/${sourceId}\\?`))
+  // By number, not title: the entry is named by the slide's CURRENT title, which this test changes.
   const firstSlide = page
     .getByRole('navigation', { name: 'Slide list' })
-    .getByRole('button', { name: `1 · ${spec.slides[0]!.title}` })
+    .getByRole('button', { name: /^1 · / })
   const title = page.locator('#field-spec__slides__0__title')
+  await expect(firstSlide).toHaveText(`1 · ${spec.slides[0]!.title}`)
   await firstSlide.click()
   const newTitle = 'A closer look at cells'
   await title.fill(newTitle)
@@ -109,7 +111,9 @@ test('a teacher with editing access restores a slide draft and saves version 1.0
   await expect(prompt).toContainText(newTitle)
   await prompt.getByRole('button', { name: 'Restore my draft' }).click()
   await expect(prompt).toBeHidden()
-  if (!(await title.isVisible())) await firstSlide.click()
+  // The restored draft renames slide 1 in the list. Pick it again, whichever entry is shown now.
+  await expect(firstSlide).toHaveText(`1 · ${newTitle}`)
+  await firstSlide.click()
   await expect(title).toHaveValue(newTitle)
   await page.getByRole('button', { name: 'Save as new version' }).click()
   await expect(page.locator('.lesson-controls__semver')).toHaveText('v1.0.1')
