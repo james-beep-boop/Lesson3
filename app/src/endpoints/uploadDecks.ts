@@ -107,7 +107,7 @@ export const uploadDecksEndpoint: Endpoint = {
         const { lessonNumber } = spec
         const fingerprint = deckImportFingerprint(spec)
         const target = { lessonPlan, subjectGrade, substrandId, lessonNumber }
-        const existing = await findImportDeck(req, target)
+        const existing = await findImportDeck(req, target, planVersion)
         if (existing && relId(existing.lessonPlan) !== lessonPlan) {
           throw new APIError(
             'More than one plan uses this sub-strand ID. Choose the plan that already has the presentation.',

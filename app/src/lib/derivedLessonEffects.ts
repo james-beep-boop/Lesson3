@@ -134,6 +134,19 @@ export function deckOnPlanVersion<T extends Attachment & { substrandId: string }
   return lessonNumber === null ? null : { ...deck, lessonNumber }
 }
 
+/** A tracked document can require manual reattachment after an independent plan revision. */
+export function attachmentNeedsRepair(
+  doc: Attachment & { substrandId?: string },
+  official?: DocumentSnapshot | null,
+): boolean {
+  if (!doc.lessonKey) return false
+  if (doc.lessonNumber == null) return true
+  if (!official) return false
+  if (doc.substrandId !== undefined && doc.substrandId !== official.meta?.substrand_id?.trim())
+    return true
+  return attachedLessonNumber(doc, official) === null
+}
+
 export function derivedLessonEffects(
   old: DocumentSnapshot,
   next: DocumentSnapshot,

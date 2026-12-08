@@ -9,7 +9,13 @@ import {
   SECOND_PRESENTATION,
 } from '../helpers/derivedLessonFixture'
 import { clearLoginTargetBudget } from '../helpers/db'
-import { createUserVerified, MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import {
+  createUserVerified,
+  MARK,
+  minimalBundleContent,
+  setupRoleFixture,
+  type RoleFixture,
+} from '../helpers/fixtures'
 import { login, url } from '../helpers/httpWire'
 
 let fx: RoleFixture
@@ -18,6 +24,7 @@ let administrator: string
 let teacher: string
 let editingTeacher: string
 let otherAdministrator: string
+let otherPlanId: number
 
 beforeAll(async () => {
   fx = await setupRoleFixture()
@@ -34,6 +41,11 @@ beforeAll(async () => {
     collection: 'subject-grades',
     data: { subject: fx.subject.id, grade: 11 },
   })
+  const otherPlan = await fx.payload.create({
+    collection: 'lesson-plans',
+    data: { title: `${MARK}Other grade plan`, subjectGrade: otherGrade.id },
+  })
+  otherPlanId = otherPlan.id
   const other = await createUserVerified(fx.payload, {
     email: `${MARK.toLowerCase()}other-grade@example.com`,
     password: fx.password,
@@ -62,8 +74,14 @@ function save(
   })
 }
 
-function manage(path: string, method: 'POST' | 'DELETE', token?: string, lessonNumber = 1) {
-  return fetch(url(`/api/${path}/removed-lesson`), {
+function manage(
+  path: string,
+  method: 'POST' | 'DELETE',
+  token?: string,
+  lessonNumber = 1,
+  planId = fx.plan.id,
+) {
+  return fetch(url(`/api/${path}/removed-lesson?plan=${planId}`), {
     method,
     headers: {
       'Content-Type': 'application/json',
@@ -81,6 +99,13 @@ it('checks the subject-grade on removed-document actions and reports missing doc
       expect((await manage(`${collection}/${id}`, method, teacher)).status).toBe(403)
       expect((await manage(`${collection}/${id}`, method, editingTeacher)).status).toBe(403)
       expect((await manage(`${collection}/${id}`, method, otherAdministrator)).status).toBe(403)
+      expect((await manage(`${collection}/2147483647`, method, teacher)).status).toBe(403)
+      expect((await manage(`${collection}/2147483647`, method, otherAdministrator)).status).toBe(
+        403,
+      )
+      expect(
+        (await manage(`${collection}/${id}`, method, otherAdministrator, 1, otherPlanId)).status,
+      ).toBe(404)
       expect((await manage(`${collection}/2147483647`, method, administrator)).status).toBe(404)
     }
   }
@@ -167,9 +192,11 @@ it('confirms a swap, keeps attachments on both versions, and hides removed ones 
   const removedFile = await fetch(url(file.url!), { headers: { Authorization: `JWT ${teacher}` } })
   expect(removedFile.status).toBe(404)
 
-  const dashboard = await fetch(url('/admin?open=presentations.mine,other-files'), {
-    headers: { Cookie: `payload-token=${administrator}` },
-  })
+  const openManage = () =>
+    fetch(url('/admin?open=presentations.mine,other-files'), {
+      headers: { Cookie: `payload-token=${administrator}` },
+    })
+  const dashboard = await openManage()
   expect(dashboard.status).toBe(200)
   const html = await dashboard.text()
   expect(html).toContain('Lesson removed')
@@ -189,4 +216,33 @@ it('confirms a swap, keeps attachments on both versions, and hides removed ones 
   expect(
     await fx.payload.findByID({ collection: 'decks', id: deckId, disableErrors: true }),
   ).toBeNull()
+
+  // A separately imported legacy revision can rename a lesson without an ID we can match.
+  const content = minimalBundleContent()
+  const revision = await fx.payload.create({
+    collection: 'lesson-bundle-versions',
+    data: {
+      ...content,
+      lessonPlan: fx.plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      title: `${MARK}Independent legacy revision`,
+      semver: '2.0.0',
+      lessons: [{ ...content.lessons[0], title: 'Living tissues and organs' }],
+    } as never,
+  })
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: fx.plan.id,
+    data: { officialVersion: revision.id },
+  })
+  expect(await (await lessonPage(revision.id)).text()).not.toMatch(/Lesson 1 presentation/)
+  const unmatched = await openManage()
+  expect(unmatched.status).toBe(200)
+  const unmatchedHtml = await unmatched.text()
+  expect(unmatchedHtml).toContain('Lesson no longer matches')
+  expect(unmatchedHtml).toContain(SECOND_PRESENTATION)
+  expect(unmatchedHtml).toContain(QUICK_CHECK)
+  expect((await manage(`decks/${secondDeckId}`, 'POST', administrator)).status).toBe(200)
+  expect((await manage(`supporting-files/${file.id}`, 'POST', administrator)).status).toBe(200)
+  expect(await (await lessonPage(revision.id)).text()).toMatch(/Lesson 1 presentation/)
 }, 120_000)

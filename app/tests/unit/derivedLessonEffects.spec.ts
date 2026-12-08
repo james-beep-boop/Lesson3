@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   attachedLessonNumber,
+  attachmentNeedsRepair,
   derivedLessonEffects,
   localLessonKey,
   type DerivedDocument,
@@ -137,5 +138,20 @@ describe('changes to documents derived from a lesson plan', () => {
     expect(attachedLessonNumber(attached, independent)).toBe(1)
     expect(attachedLessonNumber(attached, { lessons: [b, c] })).toBeNull()
     expect(attachedLessonNumber({ ...attached, lessonNumber: null }, before)).toBeNull()
+  })
+
+  it('offers repair for a tracked attachment that a legacy revision can no longer match', () => {
+    const attached = { lessonKey: localLessonKey(before, 0), lessonNumber: 1 }
+    const renamed = { lessons: [{ ...a, title: 'Living cells' }, b, c] }
+    expect(attachmentNeedsRepair(attached, before)).toBe(false)
+    expect(attachmentNeedsRepair(attached, renamed)).toBe(true)
+    expect(attachmentNeedsRepair({ ...attached, lessonNumber: null }, before)).toBe(true)
+    expect(attachmentNeedsRepair({ lessonNumber: 1 }, renamed)).toBe(false)
+    expect(
+      attachmentNeedsRepair(
+        { lessonKey: 'ares:ARES-L-A', lessonNumber: 1 },
+        { lessons: [b, { ...a, number: 2, lessonId: 'ARES-L-A', title: 'Living cells' }] },
+      ),
+    ).toBe(false)
   })
 })

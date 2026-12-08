@@ -1,7 +1,10 @@
 import { APIError, type PayloadRequest } from 'payload'
 
-import { officialAttachmentLayout } from '../hooks/derivedDocumentAttachment'
-import { lessonKeysAt } from '../lib/derivedLessonEffects'
+import {
+  attachmentNeedsRepair,
+  lessonKeysAt,
+  type DocumentSnapshot,
+} from '../lib/derivedLessonEffects'
 import { relId } from '../lib/relId'
 import type { Deck } from '../payload-types'
 import { deckImportFingerprint, type DeckImportSpec } from './importFiles'
@@ -19,8 +22,8 @@ export type DeckTarget = {
 export async function findImportDeck(
   req: PayloadRequest,
   { lessonPlan, subjectGrade, substrandId, lessonNumber }: DeckTarget,
+  official: DocumentSnapshot | null,
 ) {
-  const official = lessonPlan > 0 ? await officialAttachmentLayout(req, lessonPlan) : null
   const keys = official ? lessonKeysAtNumber(official, lessonNumber) : []
   const { docs } = await req.payload.find({
     collection: 'decks',
@@ -51,17 +54,16 @@ export async function findImportDeck(
   if (linked) return linked
   if (numbered?.lessonKey && relId(numbered.lessonPlan) === lessonPlan) {
     throw new APIError(
-      'A presentation for a different lesson uses this number. Make the saved lesson order Official before uploading.',
+      attachmentNeedsRepair(numbered, official)
+        ? 'A presentation without a matching lesson uses this number. Reattach or delete it in Manage before uploading.'
+        : 'A presentation for a different lesson uses this number. Make the saved lesson order Official before uploading.',
       409,
     )
   }
   return numbered
 }
 
-function lessonKeysAtNumber(
-  version: NonNullable<Awaited<ReturnType<typeof officialAttachmentLayout>>>,
-  lessonNumber: number,
-) {
+function lessonKeysAtNumber(version: DocumentSnapshot, lessonNumber: number) {
   return lessonKeysAt(
     version,
     version.lessons?.findIndex(({ number }) => number === lessonNumber) ?? -1,

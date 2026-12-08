@@ -10,7 +10,7 @@ import { versionDeliverables } from '@/generator/adapter'
 import { isEditorFor } from '@/access'
 import type { User } from '@/payload-types'
 import LibraryBrowser from './LibraryBrowser'
-import { lessonDisplayName, type LessonRow } from '@/lib/substrand'
+import { lessonDisplayName, presentationCounter, type LessonRow } from '@/lib/substrand'
 import { versionCountsByPlan } from '@/lib/versionCounts'
 import { findPersonalFavorites } from '@/lib/personalFavorites'
 import { listUnsavedWork } from '@/lib/editRecovery/unsavedWork'
@@ -164,7 +164,7 @@ export default async function BrowsePage({
     lessonPlan: true,
     meta: { substrand_id: true, substrand_name: true },
     unit: { strand: true },
-    ...lessonAttachmentSelect,
+    lessons: { id: true },
     // ⚑ The two OPTIONAL deliverable groups, pulled WHOLE to derive two booleans per row via
     // `versionDeliverables` — and now the single largest cost in this query. Removing them measures
     // `officialVersions` 518–548ms → 281–291ms and the render 608–651ms → 378–384ms: ~240ms, ~38% of
@@ -199,6 +199,30 @@ export default async function BrowsePage({
   const versions = officialRes?.docs ?? []
   const pinned = pinnedRes?.docs ?? []
 
+  // Only versions with tracked documents need the lesson titles and attachment keys.
+  const trackedPlans = new Set(
+    [...officialDecks, ...supportingFiles]
+      .filter((doc) => doc.lessonKey && doc.lessonNumber != null)
+      .map((doc) => relId(doc.lessonPlan)),
+  )
+  const trackedVersions = distinctIds(
+    [...versions, ...pinned]
+      .filter((version) => trackedPlans.has(relId(version.lessonPlan)))
+      .map(({ id }) => id),
+  )
+  const attachmentRead = trackedVersions.length
+    ? t.time('attachmentLayouts', () =>
+        payload.find({
+          collection: 'lesson-bundle-versions',
+          where: { id: { in: trackedVersions } },
+          select: lessonAttachmentSelect,
+          overrideAccess: false,
+          user,
+          depth: 0,
+          pagination: false,
+        }),
+      )
+    : null
   // 3. Resolve the ONE thing depth was buying: each row's "<Subject> · Grade N" heading. Two depth-0
   //    lookups over distinct ids, caller's access preserved. Sequential because the subject ids live on
   //    the subject-grade rows, so this is one extra round-trip — 7–8ms of a ~630ms render. It COULD be
@@ -206,22 +230,23 @@ export default async function BrowsePage({
   //    constrain populated docs), and that would save ~3ms; not worth `populate`'s extra concept here.
   //    Note the reason is the saving, NOT that depth 1 is unsafe — `populate` exists precisely for that.
   const sgIds = distinctIds([...versions, ...pinned].map((v) => relId(v.subjectGrade)))
-  const sgDocs =
-    sgIds.length === 0
-      ? []
-      : (
-          await t.time('subjectGrades', () =>
-            payload.find({
-              collection: 'subject-grades',
-              where: { id: { in: sgIds } },
-              overrideAccess: false,
-              user,
-              depth: 0,
-              pagination: false,
-              select: { grade: true, subject: true },
-            }),
-          )
-        ).docs
+  const [subjectGrades, attachmentRes] = await Promise.all([
+    sgIds.length
+      ? t.time('subjectGrades', () =>
+          payload.find({
+            collection: 'subject-grades',
+            where: { id: { in: sgIds } },
+            overrideAccess: false,
+            user,
+            depth: 0,
+            pagination: false,
+            select: { grade: true, subject: true },
+          }),
+        )
+      : null,
+    attachmentRead,
+  ])
+  const sgDocs = subjectGrades?.docs ?? []
   const subjectIds = distinctIds(sgDocs.map((sg) => relId(sg.subject)))
   const subjectDocs =
     subjectIds.length === 0
@@ -241,6 +266,7 @@ export default async function BrowsePage({
         ).docs
   // Raw, nullable — `buildRow` owns the one 'Unknown subject' default, so it is not also applied here.
   const subjectNameById = new Map(subjectDocs.map((s) => [s.id, s.name]))
+  const attachmentLayouts = new Map(attachmentRes?.docs.map((layout) => [layout.id, layout]))
   /** subject-grade id → the row's two display fields. */
   const sgInfoById = new Map(
     sgDocs.map((sg) => [
@@ -263,9 +289,14 @@ export default async function BrowsePage({
   }
 
   const decksByPlan = new Map<number, typeof officialDecks>()
+  const countUntrackedPresentations = presentationCounter(
+    officialDecks.flatMap(({ lessonPlan, lessonNumber, lessonKey, substrandId }) =>
+      !lessonKey && lessonNumber != null ? [{ planId: relId(lessonPlan), substrandId }] : [],
+    ),
+  )
   for (const deck of officialDecks) {
     const id = relId(deck.lessonPlan)
-    if (id === null) continue
+    if (id === null || !deck.lessonKey) continue
     const list = decksByPlan.get(id)
     if (list) list.push(deck)
     else decksByPlan.set(id, [deck])
@@ -279,6 +310,13 @@ export default async function BrowsePage({
     if (planId == null) return null
     const sgId = relId(v.subjectGrade)
     const sg = sgId != null ? sgInfoById.get(sgId) : undefined
+    const lessonCount = v.lessons?.length ?? 0
+    const layout = attachmentLayouts.get(v.id)
+    const trackedDecks = layout
+      ? decksByPlan
+          .get(planId)
+          ?.filter((deck) => deckOnPlanVersion(deck, { ...layout, meta: v.meta }))
+      : []
     return {
       id: planId, // the row links to the plan; the detail page opens its Official version
       versionId: v.id, // …and the star toggles a favorite on that Official version (§10)
@@ -288,21 +326,16 @@ export default async function BrowsePage({
       // Clean structured name, else de-shout the stored `title` ("BIOLOGY GRADE 10: …"). Shared rule.
       substrandName: lessonDisplayName(v.meta?.substrand_name, v.title),
       strandName: v.unit?.strand ?? null,
-      lessonCount: Array.isArray(v.lessons) ? v.lessons.length : 0,
+      lessonCount,
       presentationCount:
-        decksByPlan
-          .get(planId)
-          ?.filter((deck) =>
-            deck.lessonKey
-              ? deckOnPlanVersion(deck, v)
-              : deck.lessonNumber != null && deck.substrandId === v.meta?.substrand_id?.trim(),
-          ).length ?? 0,
+        countUntrackedPresentations(planId, v.meta?.substrand_id) + (trackedDecks?.length ?? 0),
       status: 'published',
       deliverables: versionDeliverables(v),
       supportingFiles: supportingFilesByPlan.get(planId)?.flatMap(({ lessonKey, ...file }) => {
-        if (file.lessonNumber == null && !lessonKey) return [file]
-        const lessonNumber = attachedLessonNumber({ ...file, lessonKey }, v)
-        return lessonNumber === null ? [] : [{ ...file, lessonNumber }]
+        if (!lessonKey)
+          return file.lessonNumber == null || file.lessonNumber <= lessonCount ? [file] : []
+        const lessonNumber = layout && attachedLessonNumber({ ...file, lessonKey }, layout)
+        return lessonNumber == null ? [] : [{ ...file, lessonNumber }]
       }),
       versionCount: versionCountByPlan.get(planId) ?? 1,
       // At depth 0 `subjectGrade` IS the id `isEditorFor` wants, so no `toId(… as never)` cast here.

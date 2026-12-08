@@ -85,6 +85,8 @@ export async function derivedLessonFixture(fx: RoleFixture) {
   const pdf = await readFile(new URL('../fixtures/pdf-library/public-wire.pdf', import.meta.url))
   const file = await fx.payload.create({
     collection: 'supporting-files',
+    user: fx.users.subjectAdmin,
+    overrideAccess: false,
     depth: 0,
     data: {
       lessonPlan: fx.plan.id,

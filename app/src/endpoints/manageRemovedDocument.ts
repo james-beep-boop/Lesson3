@@ -6,10 +6,11 @@ import {
   type Endpoint,
 } from 'payload'
 
-import { isSubjectAdminFor, toId } from '../access'
+import { isSiteAdmin, isSubjectAdminFor, isSubjectAdminForAny, toId } from '../access'
 import { officialAttachmentLayout } from '../hooks/derivedDocumentAttachment'
 import {
   attachedLessonNumber,
+  attachmentNeedsRepair,
   lessonKeysAt,
   type DerivedDocument,
 } from '../lib/derivedLessonEffects'
@@ -26,12 +27,13 @@ export const manageRemovedDocumentEndpoint = (
   method,
   handler: async (req) => {
     if (!req.user) throw new APIError('Sign in to manage this document.', 401)
+    if (!isSiteAdmin(req.user) && !isSubjectAdminForAny(req.user))
+      throw new APIError('Not allowed', 403)
+    const planId = relId(req.query?.plan)
+    if (planId === null) throw new APIError('Choose a lesson plan.', 400)
     const id = relId(req.routeParams?.id)
     if (id === null) throw new APIError('Document not found.', 404)
     const read = { depth: 0, overrideAccess: true, disableErrors: true, req } as const
-    const original = await req.payload.findByID({ collection, id, ...read })
-    const planId = relId(original?.lessonPlan)
-    if (planId === null) throw new APIError('Document not found.', 404)
     const body =
       method === 'post' ? await readJsonBody<{ lessonNumber?: unknown }>(req, 1024) : null
     const number =
@@ -45,15 +47,22 @@ export const manageRemovedDocumentEndpoint = (
       const caller = await refreshCaller(req)
       if (!isSubjectAdminFor(caller, toId(plan.subjectGrade)))
         throw new APIError('Not allowed', 403)
-      const doc = await req.payload.findByID({ collection, id, ...read })
+      const {
+        docs: [doc],
+      } = await req.payload.find({
+        collection,
+        where: { id: { equals: id }, lessonPlan: { equals: planId } },
+        limit: 1,
+        ...read,
+      })
       if (!doc) throw new APIError('Document not found.', 404)
-      if (doc.lessonNumber != null || !doc.lessonKey)
+      const official = await officialAttachmentLayout(req, planId)
+      if (!attachmentNeedsRepair(doc, official))
         throw new APIError('This document is already attached.', 409)
 
       if (method === 'delete') {
         await req.payload.delete({ collection, id, req, overrideAccess: true })
       } else {
-        const official = await officialAttachmentLayout(req, planId)
         const index = official?.lessons?.findIndex((lesson) => lesson.number === number) ?? -1
         const key = official && lessonKeysAt(official, index)[0]
         if (number === null || !official || !key)
@@ -75,9 +84,10 @@ export const manageRemovedDocumentEndpoint = (
           if (
             decks.some(
               (deck) =>
-                deck.lessonNumber === number ||
-                (relId(deck.lessonPlan) === planId &&
-                  attachedLessonNumber(deck, official) === number),
+                deck.id !== doc.id &&
+                (deck.lessonNumber === number ||
+                  (relId(deck.lessonPlan) === planId &&
+                    attachedLessonNumber(deck, official) === number)),
             )
           ) {
             throw new APIError('That lesson already has a presentation.', 409)

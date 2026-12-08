@@ -3,6 +3,7 @@ import type { Payload, Where } from 'payload'
 import { isSiteAdmin, subjectGradeIdsByRole } from '../access'
 import type { RemovedDocument } from '../components/Manage/RemovedDocuments'
 import type { User } from '../payload-types'
+import { attachmentNeedsRepair, lessonAttachmentSelect } from './derivedLessonEffects'
 import { relId } from './relId'
 
 export async function readRemovedDocuments(payload: Payload, user: User | null) {
@@ -10,18 +11,24 @@ export async function readRemovedDocuments(payload: Payload, user: User | null) 
   const grades = subjectGradeIdsByRole(user, ['subjectAdmin'])
   if (!all && !grades.length) return []
   const read = { depth: 0, pagination: false, overrideAccess: true } as const
-  const removed: Where = { lessonNumber: { exists: false }, lessonKey: { exists: true } }
+  const tracked: Where = { lessonKey: { exists: true } }
   const [{ docs: decks }, { docs: files }] = await Promise.all([
     payload.find({
       collection: 'decks',
-      where: { ...removed, ...(all ? {} : { subjectGrade: { in: grades } }) },
-      select: { title: true, lessonPlan: true, substrandId: true },
+      where: { ...tracked, ...(all ? {} : { subjectGrade: { in: grades } }) },
+      select: {
+        title: true,
+        lessonPlan: true,
+        substrandId: true,
+        lessonNumber: true,
+        lessonKey: true,
+      },
       ...read,
     }),
     payload.find({
       collection: 'supporting-files',
-      where: { ...removed, ...(all ? {} : { 'lessonPlan.subjectGrade': { in: grades } }) },
-      select: { title: true, lessonPlan: true },
+      where: { ...tracked, ...(all ? {} : { 'lessonPlan.subjectGrade': { in: grades } }) },
+      select: { title: true, lessonPlan: true, lessonNumber: true, lessonKey: true },
       ...read,
     }),
   ])
@@ -36,19 +43,22 @@ export async function readRemovedDocuments(payload: Payload, user: User | null) 
     select: { title: true, officialVersion: true },
     ...read,
   })
+  const plansById = new Map(plans.map((plan) => [plan.id, plan]))
   const ids = plans.flatMap((plan) => relId(plan.officialVersion) ?? [])
   const { docs: versions } = ids.length
     ? await payload.find({
         collection: 'lesson-bundle-versions',
         where: { id: { in: ids } },
-        select: { lessons: { number: true, title: true }, meta: { substrand_id: true } },
+        select: { ...lessonAttachmentSelect, meta: { substrand_id: true } },
         ...read,
       })
     : { docs: [] }
+  const versionsById = new Map(versions.map((version) => [version.id, version]))
   return documents.flatMap((doc): RemovedDocument[] => {
-    const plan = plans.find((plan) => plan.id === relId(doc.lessonPlan))
+    const plan = plansById.get(relId(doc.lessonPlan) ?? -1)
     if (!plan) return []
-    const official = versions.find((version) => version.id === relId(plan.officialVersion))
+    const official = versionsById.get(relId(plan.officialVersion) ?? -1)
+    if (!attachmentNeedsRepair(doc, official)) return []
     const sameSubstrand =
       !('substrandId' in doc) || doc.substrandId === official?.meta?.substrand_id?.trim()
     return [
@@ -56,7 +66,9 @@ export async function readRemovedDocuments(payload: Payload, user: User | null) 
         id: doc.id,
         title: doc.title,
         collection: doc.collection,
+        planId: plan.id,
         planTitle: plan.title,
+        lessonRemoved: doc.lessonNumber == null,
         lessons: sameSubstrand
           ? (official?.lessons ?? []).flatMap((lesson) =>
               lesson.number == null ? [] : [{ number: lesson.number, title: lesson.title ?? '' }],

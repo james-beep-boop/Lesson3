@@ -19,9 +19,8 @@ import { isPushDatabase } from '@/lib/identity/installationId'
 import { relId } from '@/lib/relId'
 import { SUPPORTING_FILE_KINDS } from '@/lib/supportingFiles'
 import { settleLegacyFolder, storageFromRows } from '@/lib/supportingFileStorage'
-import { lockRows, poolDb, rowsOf } from '@/lib/txDb'
-import { officialAttachmentLayout, shouldTrackAttachment } from '@/hooks/derivedDocumentAttachment'
-import { lessonKeysAt } from '@/lib/derivedLessonEffects'
+import { poolDb, rowsOf } from '@/lib/txDb'
+import { attachmentAtUpload } from '@/hooks/derivedDocumentAttachment'
 import type { User } from '@/payload-types'
 
 const storageRoot = join(process.env.ARTIFACT_CACHE_DIR || '/var/cache/lesson3', 'supporting-files')
@@ -189,15 +188,11 @@ export const SupportingFiles: CollectionConfig = {
         if (operation !== 'create' || data?.lessonNumber == null) return data
         const planId = relId(data.lessonPlan)
         if (planId === null) return data
-        await lockRows(req, 'lesson_plans', [planId])
-        const version = await officialAttachmentLayout(req, planId)
-        const lessonNumber = Number(data.lessonNumber)
-        const index = version?.lessons?.findIndex((lesson) => lesson.number === lessonNumber) ?? -1
-        if (!version || index < 0) {
+        const attachment = await attachmentAtUpload(req, planId, Number(data.lessonNumber))
+        if (!attachment) {
           throw new APIError('Enter a lesson number from the current Official version.', 400)
         }
-        if (await shouldTrackAttachment(req, planId, version, index))
-          data.lessonKey = lessonKeysAt(version, index)[0]
+        if (attachment.key) data.lessonKey = attachment.key
         return data
       },
     ],

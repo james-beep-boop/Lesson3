@@ -10,7 +10,9 @@ export type RemovedDocument = {
   id: number
   title: string
   collection: 'decks' | 'supporting-files'
+  planId: number
   planTitle: string
+  lessonRemoved: boolean
   lessons: { number: number; title: string }[]
 }
 
@@ -18,10 +20,9 @@ export default function RemovedDocuments({ rows }: { rows: RemovedDocument[] }) 
   if (!rows.length) return null
   return (
     <section>
-      <h3>Lesson removed</h3>
+      <h3>Documents without a lesson</h3>
       <p className="lp-manage__desc">
-        These documents are hidden. You can move them to a lesson in the Official version or delete
-        them.
+        Choose a lesson in the Official version to show a document there, or delete the document.
       </p>
       <ul className="lp-manage__list">
         {rows.map((row) => (
@@ -45,16 +46,19 @@ function DocumentRow({ row }: { row: RemovedDocument }) {
     setMessage('')
     try {
       const api = `${config.serverURL || ''}${config.routes.api}`
-      const response = await fetch(`${api}/${row.collection}/${row.id}/removed-lesson`, {
-        method,
-        credentials: 'same-origin',
-        ...(method === 'post'
-          ? {
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ lessonNumber: Number(number) }),
-            }
-          : {}),
-      })
+      const response = await fetch(
+        `${api}/${row.collection}/${row.id}/removed-lesson?plan=${row.planId}`,
+        {
+          method,
+          credentials: 'same-origin',
+          ...(method === 'post'
+            ? {
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ lessonNumber: Number(number) }),
+              }
+            : {}),
+        },
+      )
       if (!response.ok)
         throw new Error(await responseErrorMessage(response, 'Could not update this document.'))
       router.refresh()
@@ -68,6 +72,7 @@ function DocumentRow({ row }: { row: RemovedDocument }) {
       <div>
         {row.title} · {row.planTitle}
       </div>
+      <p>{row.lessonRemoved ? 'Lesson removed' : 'Lesson no longer matches'}</p>
       {row.lessons.length > 0 && (
         <>
           <label>

@@ -72,14 +72,14 @@ function rawBundle(lessonCount: number): Record<string, unknown> {
   }
 }
 
-async function createDeck(lessonNumber: number, official: boolean) {
+async function createDeck(lessonNumber: number, official: boolean, substrandId = SUBSTRAND_ID) {
   const deck = await fx.payload.create({
     collection: 'decks',
     data: {
       title: `${MARK}Lesson ${lessonNumber} deck`,
       lessonPlan: planId,
       subjectGrade: fx.subjectGrade.id,
-      substrandId: SUBSTRAND_ID,
+      substrandId,
       lessonNumber,
       importFingerprint: `presentation-menu-${lessonNumber}`,
     },
@@ -114,7 +114,7 @@ test.beforeAll(async () => {
   await createDeck(1, true)
   await createDeck(2, false)
   await createDeck(3, true)
-  await createDeck(4, true)
+  await createDeck(4, true, ` ${SUBSTRAND_ID} `)
   // As if lesson 1's slides were made before the lesson was retitled (issue 535). The field is
   // written only by a hook on create, so it is set on the row directly.
   await fx.payload.db.updateOne({

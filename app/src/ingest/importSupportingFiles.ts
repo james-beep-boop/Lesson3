@@ -5,7 +5,8 @@ import { basename, join } from 'node:path'
 import { commitTransaction, initTransaction, killTransaction, type Payload } from 'payload'
 
 import { relId } from '@/lib/relId'
-import { attachedLessonNumber, lessonAttachmentSelect } from '@/lib/derivedLessonEffects'
+import { attachedLessonNumber } from '@/lib/derivedLessonEffects'
+import { officialAttachmentLayout } from '@/hooks/derivedDocumentAttachment'
 import { lockRows } from '@/lib/txDb'
 import type { SupportingFile } from '@/payload-types'
 import type { IngestReq } from './index'
@@ -128,27 +129,7 @@ async function storedHashes(matches: Pending[], req: IngestReq) {
   ]
   const layouts = new Map(
     await Promise.all(
-      trackedPlans.map(async (id) => {
-        const plan = await req.payload.findByID({
-          collection: 'lesson-plans',
-          id,
-          depth: 0,
-          select: { officialVersion: true },
-          req,
-        })
-        const official = relId(plan.officialVersion)
-        const version =
-          official === null
-            ? null
-            : await req.payload.findByID({
-                collection: 'lesson-bundle-versions',
-                id: official,
-                depth: 0,
-                select: lessonAttachmentSelect,
-                req,
-              })
-        return [id, version] as const
-      }),
+      trackedPlans.map(async (id) => [id, await officialAttachmentLayout(req, id)] as const),
     ),
   )
   const directory = storageDirectory(req.payload)

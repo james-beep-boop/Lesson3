@@ -85,6 +85,10 @@ saved version still has its own order, including the Official version when a new
   administrators see it under **Lesson removed** in Manage. They can delete it or choose an active
   lesson in the Official version. The recorded title on a presentation version still supports the
   older-title notice.
+- A tracked attachment whose key cannot be matched in an independent Official revision is listed
+  in Manage as **Lesson no longer matches**. An administrator can reattach or delete it there.
+  This gives legacy revisions without permanent lesson IDs a recovery path while avoiding an
+  automatic match by number.
 
 ## 2026-12-07 — Presentations are emailed, messaged and discussed through the lesson-plan code
 
