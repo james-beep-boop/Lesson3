@@ -8,15 +8,17 @@
  * ⚑ THE LABEL IS "Create an account", never "Sign up": side by side, "Sign up" and "Sign in" read as
  * the same word (owner, DECISIONS 2026-12-08). Internal names (`SignupForm`, `/signup`) stay.
  *
- * Only the selected panel is rendered, so the page always has exactly one email field and one submit
- * button. The typed email is kept here, in client state, and carried across a switch; it is never
- * put in the URL, and passwords are not carried.
+ * Each tab has its own panel (`aria-controls`), but only the selected panel has content; the other is
+ * empty and `hidden`. So the page always has exactly one email field and one submit button. The typed
+ * email is kept here, in client state, and carried across a switch; it is never put in the URL, and
+ * passwords are not carried. Each form's submission status is kept here too, so a switch while a
+ * request is pending does not lose what it came to.
  */
 import React, { useRef, useState } from 'react'
 import Link from 'next/link'
 
-import { LoginForm } from './LoginForm'
-import { SignupForm } from '../signup/SignupForm'
+import { LoginForm, SIGN_IN_IDLE, type SignInStatus } from './LoginForm'
+import { SignupForm, SIGNUP_IDLE, type SignupStatus } from '../signup/SignupForm'
 
 export type AuthTab = 'signin' | 'create'
 
@@ -37,6 +39,8 @@ export function AuthPanel({
 }) {
   const [tab, setTab] = useState<AuthTab>(initialTab)
   const [email, setEmail] = useState('')
+  const [signInStatus, setSignInStatus] = useState<SignInStatus>(SIGN_IN_IDLE)
+  const [signupStatus, setSignupStatus] = useState<SignupStatus>(SIGNUP_IDLE)
   const tabRefs = useRef<Partial<Record<AuthTab, HTMLButtonElement | null>>>({})
   // Focus follows the switch: the message links that switch tabs are inside the panel that goes
   // away, so without this focus would fall back to the page body.
@@ -55,6 +59,35 @@ export function AuthPanel({
     select(target)
   }
 
+  const panels: Record<AuthTab, React.ReactNode> = {
+    signin: (
+      <>
+        <LoginForm
+          emailEnabled={emailEnabled}
+          next={next}
+          initialEmail={email}
+          onEmailChange={setEmail}
+          onCreateAccount={() => select('create')}
+          status={signInStatus}
+          onStatus={setSignInStatus}
+        />
+        <p className="login-links login-forgot">
+          <Link href="/forgot-password">Forgot password?</Link>
+        </p>
+      </>
+    ),
+    create: (
+      <SignupForm
+        emailEnabled={emailEnabled}
+        initialEmail={email}
+        onEmailChange={setEmail}
+        onSignIn={() => select('signin')}
+        status={signupStatus}
+        onStatus={setSignupStatus}
+      />
+    ),
+  }
+
   return (
     <>
       <div className="auth-tabs" role="tablist" aria-label="Sign in or create an account">
@@ -69,7 +102,7 @@ export function AuthPanel({
             id={`auth-tab-${t.id}`}
             className="auth-tab"
             aria-selected={tab === t.id}
-            aria-controls="auth-tabpanel"
+            aria-controls={`auth-tabpanel-${t.id}`}
             tabIndex={tab === t.id ? 0 : -1}
             onClick={() => setTab(t.id)}
             onKeyDown={onKeyDown}
@@ -78,29 +111,17 @@ export function AuthPanel({
           </button>
         ))}
       </div>
-      <div role="tabpanel" id="auth-tabpanel" aria-labelledby={`auth-tab-${tab}`}>
-        {tab === 'signin' ? (
-          <>
-            <LoginForm
-              emailEnabled={emailEnabled}
-              next={next}
-              initialEmail={email}
-              onEmailChange={setEmail}
-              onCreateAccount={() => select('create')}
-            />
-            <p className="login-links login-forgot">
-              <Link href="/forgot-password">Forgot password?</Link>
-            </p>
-          </>
-        ) : (
-          <SignupForm
-            emailEnabled={emailEnabled}
-            initialEmail={email}
-            onEmailChange={setEmail}
-            onSignIn={() => select('signin')}
-          />
-        )}
-      </div>
+      {TABS.map((t) => (
+        <div
+          key={t.id}
+          role="tabpanel"
+          id={`auth-tabpanel-${t.id}`}
+          aria-labelledby={`auth-tab-${t.id}`}
+          hidden={tab !== t.id}
+        >
+          {tab === t.id && panels[t.id]}
+        </div>
+      ))}
     </>
   )
 }

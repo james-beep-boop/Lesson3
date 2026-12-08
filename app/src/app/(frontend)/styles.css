@@ -1172,6 +1172,12 @@ summary.strand-head::before,
   .auth-tab {
     min-height: var(--app-btn-touch-min-height);
   }
+  /* The in-message switches too: a full tap target, so their line grows to 44px on a phone. */
+  .auth-switch {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--app-btn-touch-min-height);
+  }
 }
 /* Down to 320px both labels stay on one line inside the strip: a step smaller and tighter. */
 @media (max-width: 360px) {

@@ -125,3 +125,13 @@ test('at 320px both tab labels fit on one line, and the tabs are 44px tap target
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
 })
+
+test('at 320px the "Create an account" switch in a failed sign-in is a 44px tap target', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  const box = await failedSignIn(page, unknownEmail)
+  const target = (await box.getByRole('button', { name: 'Create an account' }).boundingBox())!
+  expect(target.height).toBeGreaterThanOrEqual(44)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+})

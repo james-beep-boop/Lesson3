@@ -6,7 +6,7 @@
  */
 import React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 
 vi.mock('next/link', () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => (
@@ -15,7 +15,7 @@ vi.mock('next/link', () => ({
 }))
 
 import { AuthPanel } from '@/app/(frontend)/login/AuthPanel'
-import { SIGN_IN_FAILED } from '@/app/(frontend)/login/LoginForm'
+import { SIGN_IN_ERROR, SIGN_IN_FAILED } from '@/app/(frontend)/login/LoginForm'
 
 afterEach(() => {
   cleanup()
@@ -72,6 +72,24 @@ describe('the two tabs', () => {
     expect(screen.getByLabelText('Display name')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Create an account' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Forgot password?' })).toBeNull()
+  })
+
+  it('each tab controls its own panel, and only the selected one is shown', () => {
+    const { container } = render(<AuthPanel />)
+    for (const name of ['Sign in', 'Create an account']) {
+      const panel = container.querySelector(`#${tab(name).getAttribute('aria-controls')}`)!
+      expect(panel.getAttribute('role'), name).toBe('tabpanel')
+      expect(panel.getAttribute('aria-labelledby'), name).toBe(tab(name).id)
+      expect((panel as HTMLElement).hidden, name).toBe(!selected(name))
+    }
+    expect(screen.getAllByLabelText('Email')).toHaveLength(1)
+    fireEvent.click(tab('Create an account'))
+    const create = container.querySelector(
+      `#${tab('Create an account').getAttribute('aria-controls')}`,
+    )
+    expect((create as HTMLElement).hidden).toBe(false)
+    expect(create!.contains(screen.getByLabelText('Display name'))).toBe(true)
+    expect(screen.getAllByLabelText('Email')).toHaveLength(1)
   })
 
   it('only the selected tab can take Tab focus', () => {
@@ -153,6 +171,21 @@ describe('a failed sign-in', () => {
     expect(new Set(texts).size).toBe(1)
   })
 
+  it('a server failure gets a plain retry message, with no Create an account link', async () => {
+    for (const status of [500, 502, 400]) {
+      render(<AuthPanel />)
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({}, { status })))
+      fireEvent.change(emailField(), { target: { value: 'amina@example.com' } })
+      fireEvent.change(passwordField(), { target: { value: 'right password' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+      const alert = await screen.findByRole('alert')
+      expect(alert.className, `${status}`).toBe('form-error')
+      expect(alert.textContent, `${status}`).toBe(SIGN_IN_ERROR)
+      expect(screen.queryByRole('button', { name: 'Create an account' }), `${status}`).toBeNull()
+      cleanup()
+    }
+  })
+
   it('other refusals keep their own plain message, with no Create an account link', async () => {
     render(<AuthPanel emailEnabled={false} />)
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({}, { status: 403 })))
@@ -163,5 +196,75 @@ describe('a failed sign-in', () => {
     expect(alert.className).toBe('form-error')
     expect(alert.textContent).toMatch(/waiting for approval/i)
     expect(screen.queryByRole('button', { name: 'Create an account' })).toBeNull()
+  })
+})
+
+/** A fetch that answers only when told to, so a tab switch can happen while it is pending. */
+const pending = () => {
+  let answer!: (res: Response) => void
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockReturnValue(new Promise<Response>((resolve) => (answer = resolve))),
+  )
+  return (res: Response) => act(async () => answer(res))
+}
+
+const submitSignUp = () => {
+  fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Amina' } })
+  fireEvent.change(emailField(), { target: { value: 'amina@example.com' } })
+  fireEvent.change(passwordField(), { target: { value: 'correct horse' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Create an account' }))
+}
+
+describe('switching tabs while a request is pending keeps what it came to', () => {
+  it('an account created meanwhile shows its instructions on coming back', async () => {
+    for (const emailEnabled of [true, false]) {
+      render(<AuthPanel initialTab="create" emailEnabled={emailEnabled} />)
+      const answer = pending()
+      submitSignUp()
+      fireEvent.click(tab('Sign in'))
+      fireEvent.change(emailField(), { target: { value: 'someone.else@example.com' } })
+      await answer(Response.json({ doc: { id: 7 } }, { status: 201 }))
+      fireEvent.click(tab('Create an account'))
+      const done = screen.getByRole('status')
+      // The address the account was made for, not whatever was typed on the other tab since.
+      expect(done.textContent).toMatch(/amina@example\.com/)
+      expect(done.textContent).toMatch(emailEnabled ? /verification link/ : /approve it/)
+      expect(screen.queryByLabelText('Display name')).toBeNull()
+      cleanup()
+    }
+  })
+
+  it('shows a sign-up that is still pending as busy, not as a fresh form', async () => {
+    render(<AuthPanel initialTab="create" />)
+    const answer = pending()
+    submitSignUp()
+    fireEvent.click(tab('Sign in'))
+    fireEvent.click(tab('Create an account'))
+    expect(screen.getByRole('button', { name: 'Creating account…' })).toBeTruthy()
+    await answer(Response.json({ doc: { id: 7 } }, { status: 201 }))
+    expect(screen.getByRole('status').textContent).toMatch(/Account created/)
+  })
+
+  it('a sign-up refused meanwhile shows its error on coming back', async () => {
+    render(<AuthPanel initialTab="create" />)
+    const answer = pending()
+    submitSignUp()
+    fireEvent.click(tab('Sign in'))
+    await answer(Response.json({ errors: [{ message: 'Too many.' }] }, { status: 429 }))
+    fireEvent.click(tab('Create an account'))
+    expect(screen.getByRole('alert').textContent).toBe('Too many.')
+  })
+
+  it('a sign-in refused meanwhile shows its message on coming back', async () => {
+    render(<AuthPanel />)
+    const answer = pending()
+    fireEvent.change(emailField(), { target: { value: 'amina@example.com' } })
+    fireEvent.change(passwordField(), { target: { value: 'wrong password' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    fireEvent.click(tab('Create an account'))
+    await answer(Response.json({}, { status: 401 }))
+    fireEvent.click(tab('Sign in'))
+    expect(screen.getByRole('alert').querySelector('strong')?.textContent).toBe(SIGN_IN_FAILED)
   })
 })

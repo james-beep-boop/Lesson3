@@ -30,11 +30,16 @@ was told only "Invalid email or password." The owner chose option B of round 2 o
    with the same words for a wrong password and an unknown email. No server lookup was added, and
    the login endpoint, `lib/loginProtection.ts` and the rate limits are unchanged. The other
    sign-in messages (disabled, busy, not verified, waiting for approval, network failure) keep
-   their wording.
+   their wording. Only a 401 gets the kind message: any other failed status (a 500, a proxy's 502)
+   is the server failing, so it gets the plain "Sign-in failed — please try again." and never sends
+   an existing teacher to recheck a good password or create an account.
 
-**How it is built.** `login/AuthPanel.tsx` holds the tabs and the typed email. Only the selected
-panel is rendered, so the page has one email field and one submit button (the e2e `login()` helper
-relies on that). The email is carried across a switch in client state, never in the URL; passwords
+**How it is built.** `login/AuthPanel.tsx` holds the tabs, the typed email and each form's
+submission status (busy, error, account created). Each tab controls its own panel, but only the
+selected panel has content and the other is empty and hidden, so the page has one email field and
+one submit button (the e2e `login()` helper relies on that). Because the status lives in the panel,
+switching tabs while a request is pending does not lose its result: coming back to Create an account
+shows the verification or approval instructions, or the error. The email is carried across a switch in client state, never in the URL; passwords
 are not carried. `/signup` redirects to `/login?tab=create`, so `/login`'s existing rules (signed-in
 users go on to `?next=`, first-run setup while there are no users) apply to both addresses. "May
 already exist" on Create an account switches to Sign in with the email kept, instead of a link.

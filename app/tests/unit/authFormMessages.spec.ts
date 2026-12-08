@@ -18,7 +18,11 @@
 import { describe, it, expect } from 'vitest'
 
 import { ACCOUNT_DISABLED_CODE } from '../../src/errors/AccountDisabled'
-import { SIGN_IN_FAILED, signInErrorMessage } from '../../src/app/(frontend)/login/LoginForm'
+import {
+  SIGN_IN_ERROR,
+  SIGN_IN_FAILED,
+  signInErrorMessage,
+} from '../../src/app/(frontend)/login/LoginForm'
 import { resetErrorMessage } from '../../src/app/(frontend)/reset-password/ResetPasswordForm'
 
 describe('login — all three outcomes', () => {
@@ -70,6 +74,16 @@ describe('login — all three outcomes', () => {
 
   it('an unknown code falls back rather than showing something empty', () => {
     expect(signInErrorMessage('SOME_FUTURE_CODE', 401)).toBe(SIGN_IN_FAILED)
+  })
+
+  it('a server failure is not blamed on the credentials, and offers no new account', () => {
+    // Only 401 means "these credentials were not accepted". A 500 or a proxy's 502 says nothing about
+    // them, so it must not send an existing teacher to recheck a good password or create an account.
+    for (const status of [400, 404, 500, 502, 504]) {
+      expect(signInErrorMessage(undefined, status), `${status}`).toBe(SIGN_IN_ERROR)
+      expect(signInErrorMessage('SOME_FUTURE_CODE', status, false), `${status}`).toBe(SIGN_IN_ERROR)
+    }
+    expect(SIGN_IN_ERROR).not.toMatch(/password|account/i)
   })
 })
 
