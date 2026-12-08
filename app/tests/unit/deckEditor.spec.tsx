@@ -240,6 +240,15 @@ it('shows the real slide with the builder messages while it builds and goes back
   const open = screen.getByRole('link', { name: 'Open the real slide, opens in a new tab' })
   expect(open.getAttribute('href')).toBe('blob:real-slide')
   expect(open.getAttribute('target')).toBe('_blank')
+  // The new tab shows the bytes the endpoint sent, as a PDF.
+  const [blob] = created.mock.calls[0] as unknown as [Blob]
+  expect(blob.type).toBe('application/pdf')
+  const bytes = await new Promise<string>((resolve) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.readAsText(blob)
+  })
+  expect(bytes).toBe('%PDF-1.7')
 
   fireEvent.click(screen.getByRole('button', { name: 'Back to quick preview' }))
   expect(screen.getByTestId('quick-preview').textContent).toContain(spec.slides[2]!.title)

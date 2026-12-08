@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { PDFDocument } from 'pdf-lib'
+import sharp from 'sharp'
 
 import { storeDeckSpec } from '../../src/decks/storage'
 import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
@@ -460,12 +461,28 @@ test('the real slide names a far too long title, and Save as new version refuses
   expect(slide.getPageCount()).toBe(1)
   const { width, height } = slide.getPage(0).getSize()
   expect(width / height).toBeCloseTo(16 / 9, 1)
-  // The admin CSP lets no PDF show inside the page, so it opens in a new tab.
+  // The admin CSP lets no PDF show inside the page, so it opens in a new tab. A check that an
+  // <object> exists would pass even where the browser refuses to draw it, so the tab itself is
+  // checked below. (A fetch of the blob from the page failed in CI: "Failed to fetch".)
   const realSlide = page.getByTestId('real-slide')
   await expect(realSlide.locator('object, embed, iframe')).toHaveCount(0)
   const open = realSlide.getByRole('link', { name: 'Open the real slide, opens in a new tab' })
-  await expect(open).toHaveAttribute('href', /^blob:/)
+  const href = await open.getAttribute('href')
+  expect(href).toMatch(/^blob:/)
   const [tab] = await Promise.all([page.waitForEvent('popup'), open.click()])
+  // The tab must show the slide, not an error page or a blank one: it has to land on this blob
+  // (an error page leaves a chrome-error URL), and the screenshot has to differ across its pixels.
+  // A blank tab is one colour; a drawn PDF page is not.
+  await expect.poll(() => tab.url(), { timeout: 30_000 }).toBe(href!)
+  await expect
+    .poll(
+      async () => {
+        const { channels } = await sharp(await tab.screenshot()).stats()
+        return Math.max(...channels.map((channel) => channel.stdev))
+      },
+      { timeout: 60_000 },
+    )
+    .toBeGreaterThan(5)
   await tab.close()
 
   await page.getByRole('button', { name: 'Save as new version' }).click()
