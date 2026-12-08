@@ -42,6 +42,41 @@ that must not close on a stray click passes `closeOnBackdrop={false}`.
 
 ---
 
+## 2026-12-08 — Sign in and Create an account are two equal tabs; a failed sign-in never says whether the account exists
+
+**Trigger.** Issue 672. On 2026-12-08 a new teacher tried to sign in before they had an account and
+was told only "Invalid email or password." The owner chose option B of round 2 of the mockups
+(`sign-up-clarity/round2/` in the project's files).
+
+**Decisions (owner).**
+1. **Tabs, not a link.** The sign-in box opens with a two-part switch, **Sign in** | **Create an
+   account**, in place of the "Sign in" heading and the small "Sign up" link. The selected tab is
+   white with dark text and the other grey on the soft grey; no blue, which stays for actions and
+   links. No explanatory sentence under the tabs.
+2. **The label is "Create an account", not "Sign up".** Side by side, "Sign up" and "Sign in" look
+   too much alike. The label is used everywhere on screen (the tab, the submit button, the Guide).
+   Internal names (`SignupForm`, `/signup`) stay.
+3. **A failed sign-in never says whether the account exists.** The 401 message is "We couldn't sign
+   you in with that email and password. Check them and try again. New here? Create an account."
+   with the same words for a wrong password and an unknown email. No server lookup was added, and
+   the login endpoint, `lib/loginProtection.ts` and the rate limits are unchanged. The other
+   sign-in messages (disabled, busy, not verified, waiting for approval, network failure) keep
+   their wording. Only a 401 gets the kind message: any other failed status (a 500, a proxy's 502)
+   is the server failing, so it gets the plain "Sign-in failed — please try again." and never sends
+   an existing teacher to recheck a good password or create an account.
+
+**How it is built.** `login/AuthPanel.tsx` holds the tabs, the typed email and each form's
+submission status (busy, error, account created). Each tab controls its own panel, but only the
+selected panel has content and the other is empty and hidden, so the page has one email field and
+one submit button (the e2e `login()` helper relies on that). Because the status lives in the panel,
+switching tabs while a request is pending does not lose its result: coming back to Create an account
+shows the verification or approval instructions, or the error. The email is carried across a switch in client state, never in the URL; passwords
+are not carried. `/signup` redirects to `/login?tab=create`, so `/login`'s existing rules (signed-in
+users go on to `?next=`, first-run setup while there are no users) apply to both addresses. "May
+already exist" on Create an account switches to Sign in with the email kept, instead of a link.
+
+---
+
 ## 2026-12-08 — The real slide is a one-page PDF in a new tab, and a save is refused only for new builder problems
 
 **Trigger.** Issue 656 (fifth of the "Presentations in Lesson3" plan): "Show real slide" beside the

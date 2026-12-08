@@ -15,6 +15,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
   style as **Back**. Escape still works like **Skip tour**. The tour counts as seen only when it is
   finished, skipped, left with Escape, or left by following a link inside it, so a reload part-way
   through brings it back from step 1. The administrator checklist still follows the tour once it closes.
+- **Sign in and Create an account are two equal choices (#672).** The sign-in box opens with two
+  tabs, **Sign in** and **Create an account**, in place of the small "Sign up" link. The email you
+  typed stays when you switch tabs. A failed sign-in now says "We couldn't sign you in with that
+  email and password. Check them and try again." and offers **Create an account**, with the same
+  words whether or not the email has an account. `/signup` opens the **Create an account** tab.
 - **Lesson-plan changes that affect presentations and supporting documents (#657).** An
   administrator sees which documents will change and why before saving a version. Presentations,
   their teacher aids and lesson files follow a moved lesson. If a lesson is removed, its documents

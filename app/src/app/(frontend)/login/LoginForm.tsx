@@ -6,6 +6,25 @@ import PasswordInput from '@/components/PasswordInput'
 import { ACCOUNT_DISABLED_CODE, readErrorCode } from '@/errors/AccountDisabled'
 
 /**
+ * Bad credentials (401). ⚑ THE SAME WORDS whether or not the email has an
+ * account: the login endpoint answers both with the same 401, and this message must not become the
+ * way to find out who is registered (issue 672, DECISIONS 2026-12-08). It still points a new teacher
+ * to Create an account, because that is who tries to sign in before having one.
+ */
+export const SIGN_IN_FAILED = 'We couldn’t sign you in with that email and password.'
+
+/** The request did not get an answer about the credentials: a network or server failure. */
+export const SIGN_IN_ERROR = 'Sign-in failed — please try again.'
+
+/**
+ * Where a sign-in attempt stands. Held by `AuthPanel`, not here, so switching tabs while the request
+ * is pending does not lose its result: this form unmounts, the request carries on, and the answer is
+ * still here when the teacher comes back to Sign in.
+ */
+export type SignInStatus = { busy: boolean; error: string | null }
+export const SIGN_IN_IDLE: SignInStatus = { busy: false, error: null }
+
+/**
  * Which failure the reader is looking at. A named function rather than a nested ternary inside
  * `setError`, so the three-way choice is readable and unit-testable without a DOM.
  */
@@ -32,26 +51,39 @@ export function signInErrorMessage(
       ? 'This account isn’t verified yet — use the verification link we emailed you, then sign in.'
       : 'This account is waiting for approval. Ask your school’s Site Administrator to approve it, then sign in.'
   }
-  return 'Invalid email or password.'
+  // Only 401 is "these credentials were not accepted". Anything else (a 500, a proxy's 502) is the
+  // server failing, so it must not ask the teacher to recheck their password or offer a new account.
+  if (status === 401) return SIGN_IN_FAILED
+  return SIGN_IN_ERROR
 }
 
 export function LoginForm({
   emailEnabled = true,
   next = '/',
+  initialEmail = '',
+  onEmailChange,
+  onCreateAccount,
+  status,
+  onStatus,
 }: {
   emailEnabled?: boolean
   /** Where to go once signed in: a checked path of this site (`lib/signInReturn.ts`). */
   next?: string
+  /** The email typed on the other tab (`AuthPanel`), carried over. */
+  initialEmail?: string
+  onEmailChange: (email: string) => void
+  /** Switches to the Create an account tab; offered in the failed-sign-in message. */
+  onCreateAccount: () => void
+  status: SignInStatus
+  onStatus: (status: SignInStatus) => void
 }) {
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(initialEmail)
   const [password, setPassword] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { busy, error } = status
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setBusy(true)
-    setError(null)
+    onStatus({ busy: true, error: null })
     try {
       const res = await fetch('/api/users/login', {
         method: 'POST',
@@ -69,17 +101,19 @@ export function LoginForm({
         // So: check the machine-readable code FIRST, then fall back to the old status rule. Still
         // never message text — the copy is i18n and shifts with Payload upgrades; `data.code` is a
         // contract this repo owns and pins (`tests/unit/accountDisabledContract.spec.ts`).
-        setError(signInErrorMessage(await readErrorCode(res), res.status, emailEnabled))
+        onStatus({
+          busy: false,
+          error: signInErrorMessage(await readErrorCode(res), res.status, emailEnabled),
+        })
         return
       }
       // ONE document navigation, not `router.replace('/')` + `router.refresh()` — that pair rendered
       // the catalogue TWICE, and dropping just the `refresh()` would land a logged-out header.
       // `replace`, not `assign`: keeps Back off /login. See DECISIONS.md 2026-08-03.
       window.location.replace(next)
+      onStatus(SIGN_IN_IDLE)
     } catch {
-      setError('Sign-in failed — please try again.')
-    } finally {
-      setBusy(false)
+      onStatus({ busy: false, error: SIGN_IN_ERROR })
     }
   }
 
@@ -90,7 +124,10 @@ export function LoginForm({
         <input
           type="email"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={(e) => {
+            setEmail(e.target.value)
+            onEmailChange(e.target.value)
+          }}
           required
           autoComplete="username"
           disabled={busy}
@@ -106,10 +143,27 @@ export function LoginForm({
           disabled={busy}
         />
       </label>
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
+      {error === SIGN_IN_FAILED ? (
+        <div className="login-failed" role="alert">
+          <p>
+            <strong>{SIGN_IN_FAILED}</strong> Check them and try again.
+          </p>
+          <p>
+            New here?{' '}
+            <span className="auth-switch-line">
+              <button type="button" className="auth-switch" onClick={onCreateAccount}>
+                Create an account
+              </button>
+              .
+            </span>
+          </p>
+        </div>
+      ) : (
+        error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )
       )}
       <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy}>
         {busy ? 'Signing in…' : 'Sign in'}

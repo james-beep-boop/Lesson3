@@ -1051,13 +1051,82 @@ summary.strand-head::before,
   margin: 0;
   font-size: 1.3rem;
 }
-.login-panel__welcome {
-  margin: 0.3rem 0 1.25rem;
-  color: var(--muted);
-  font-size: var(--app-secondary-size);
+/* Sign in | Create an account (issue 672): a two-part switch on the soft grey, the selected part
+   white with dark text. No blue: blue is for actions and links, and these choose a form. Tabs size to
+   their labels so both fit on one line at 320px. */
+.auth-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 1.25rem;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-soft);
 }
-.login-panel .login-links {
-  justify-content: space-between;
+.auth-tab {
+  flex: 1 1 auto;
+  min-height: var(--app-btn-min-height);
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--app-btn-font-size);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.auth-tab:hover {
+  color: var(--ink);
+}
+.auth-tab[aria-selected='true'] {
+  border-color: var(--line);
+  background: var(--bg);
+  color: var(--ink);
+}
+.auth-tab:focus-visible {
+  outline: var(--app-btn-focus-ring) solid var(--accent);
+  outline-offset: var(--app-btn-focus-ring-offset);
+}
+/* Forgot password? sits right-aligned under the Sign in button. */
+.login-panel .login-forgot {
+  justify-content: flex-end;
+  margin-top: 0.75rem;
+}
+/* A failed sign-in (issue 672): calm, not alarming — soft grey with one red edge, ink text. */
+.login-failed {
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--danger);
+  border-radius: var(--radius);
+  background: var(--bg-soft);
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+.login-failed p {
+  margin: 0;
+}
+.login-failed p + p {
+  margin-top: 0.4rem;
+}
+/* "Create an account" / "try signing in instead" inside a message: a link that switches tabs. Its
+   wrapper keeps the closing full stop on the same line as the link. */
+.auth-switch-line {
+  white-space: nowrap;
+}
+.auth-switch {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.auth-switch:focus-visible {
+  outline: var(--app-btn-focus-ring) solid var(--accent);
+  outline-offset: var(--app-btn-focus-ring-offset);
 }
 .login-panel .login-note {
   max-width: none;
@@ -1096,6 +1165,25 @@ summary.strand-head::before,
   }
   .login-panel {
     padding: 1.25rem;
+  }
+}
+/* The same ≤640px phone width as the shared touch-target rules (--app-btn-touch-min-height). */
+@media (max-width: 640px) {
+  .auth-tab {
+    min-height: var(--app-btn-touch-min-height);
+  }
+  /* The in-message switches too: a full tap target, so their line grows to 44px on a phone. */
+  .auth-switch {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--app-btn-touch-min-height);
+  }
+}
+/* Down to 320px both labels stay on one line inside the strip: a step smaller and tighter. */
+@media (max-width: 360px) {
+  .auth-tab {
+    padding-inline: 6px;
+    font-size: var(--app-secondary-size);
   }
 }
 /* The credit is repeated, with links, in the footer; on a narrow strip the brand keeps the room. */
