@@ -8,16 +8,44 @@ import JSZip from 'jszip'
 
 import '../generator/attributionEnvironment'
 import type { AresDataObject } from '../generator'
+import type { DeckBuildReport } from './buildMessages'
+
+type VendorReport = Pick<DeckBuildReport, 'errors' | 'warnings' | 'slides'>
 
 type VendorBuild = (
   dataPath: string,
   lessonNumber: number,
   specPath: string,
   outputPath: string,
-) => Promise<{ errors: string[] }>
+) => Promise<VendorReport>
 
 const renderArt = new AsyncLocalStorage<ReadonlyMap<string, string>>()
 let vendorBuild: VendorBuild | undefined
+
+/** The builder page each message of a report's `errors` or `warnings` list was written on. */
+const messagePages = new WeakMap<string[], (number | null)[]>()
+
+/**
+ * Record, from now on, the page the builder is drawing (its last slide) beside each message it adds
+ * to `report[list]`, so a message can name its slide even when two slides share a title (issue 656).
+ * Messages written before this are recorded as on an unknown page.
+ */
+function trackMessagePages(report: VendorReport, list: 'errors' | 'warnings') {
+  const messages = report[list]
+  if (messagePages.has(messages)) return
+  const pages: (number | null)[] = messages.map(() => null)
+  messagePages.set(messages, pages)
+  // The builder always adds with `report.errors.push(...)`, so an own `push` sees every message.
+  Object.defineProperty(messages, 'push', {
+    value: (...added: string[]) => {
+      for (const _ of added) pages.push(report.slides.length - 1)
+      return Array.prototype.push.apply(messages, added)
+    },
+  })
+}
+
+const pagesOf = (messages: string[]) =>
+  messagePages.get(messages) ?? messages.map((): number | null => null)
 
 function loadVendorBuild(): VendorBuild {
   // Turbopack rewrites bundled __dirname. The upstream builder uses it to find config, logos and
@@ -78,6 +106,21 @@ function loadVendorBuild(): VendorBuild {
     return { unplaced: [], bySlide }
   }
 
+  const blocks = requireVendor('./lib/blocks.js') as {
+    render: (...args: [unknown, unknown, unknown, unknown, { report?: VendorReport }?]) => unknown
+  }
+  const vendorRender = blocks.render
+  // The builder captures this function at load time, like `artPath`. Every slide with text blocks
+  // passes the build's report to it, which is the first place the report can be reached.
+  blocks.render = (...args) => {
+    const report = args[4]?.report
+    if (report && Array.isArray(report.slides)) {
+      trackMessagePages(report, 'errors')
+      trackMessagePages(report, 'warnings')
+    }
+    return vendorRender(...args)
+  }
+
   return (requireVendor('./build_deck.js') as { build: VendorBuild }).build
 }
 
@@ -110,16 +153,17 @@ export async function normaliseOfficeZip(bytes: Buffer, timestamp: Date): Promis
 }
 
 /**
- * Render one lesson's deck from the merged ARES spec and bundle data. `timestamp` is written as
- * the file's dates, so the same inputs always give the same bytes.
+ * Run the builder on one lesson's merged ARES spec and bundle data, and return its file with its
+ * report, errors included: the caller decides what they mean. The builder still writes a file when
+ * it reports errors. When it throws instead (data it cannot read), there is no file and the thrown
+ * message is the report's one error.
  */
-export async function buildDeck(
+export async function buildDeckWithReport(
   spec: object,
   data: AresDataObject,
   lessonNumber: number,
-  timestamp: Date,
   art: ReadonlyMap<string, Buffer> = new Map(),
-): Promise<Buffer> {
+): Promise<{ pptx: Buffer | null; report: DeckBuildReport }> {
   const build = (vendorBuild ??= loadVendorBuild())
 
   // Upstream's exported build takes paths and writes a layout report alongside the deck.
@@ -137,14 +181,52 @@ export async function buildDeck(
       await writeFile(file, bytes)
       artPaths.set(id, file)
     }
-    const { errors } = await renderArt.run(artPaths, () =>
-      build(dataPath, lessonNumber, specPath, outputPath),
-    )
-    if (errors.length) {
-      throw new Error(`Lesson ${lessonNumber} deck failed to render:\n${errors.join('\n')}`)
+    let report: VendorReport
+    try {
+      report = await renderArt.run(artPaths, () =>
+        build(dataPath, lessonNumber, specPath, outputPath),
+      )
+    } catch (error) {
+      return {
+        pptx: null,
+        report: {
+          errors: [(error as Error).message],
+          warnings: [],
+          slides: [],
+          errorPages: [null],
+          warningPages: [],
+        },
+      }
     }
-    return await normaliseOfficeZip(await readFile(outputPath), timestamp)
+    return {
+      pptx: await readFile(outputPath),
+      report: {
+        errors: [...report.errors],
+        warnings: [...report.warnings],
+        slides: report.slides,
+        errorPages: pagesOf(report.errors),
+        warningPages: pagesOf(report.warnings),
+      },
+    }
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+}
+
+/**
+ * Render one lesson's deck from the merged ARES spec and bundle data. `timestamp` is written as
+ * the file's dates, so the same inputs always give the same bytes.
+ */
+export async function buildDeck(
+  spec: object,
+  data: AresDataObject,
+  lessonNumber: number,
+  timestamp: Date,
+  art: ReadonlyMap<string, Buffer> = new Map(),
+): Promise<Buffer> {
+  const { pptx, report } = await buildDeckWithReport(spec, data, lessonNumber, art)
+  if (!pptx || report.errors.length) {
+    throw new Error(`Lesson ${lessonNumber} deck failed to render:\n${report.errors.join('\n')}`)
+  }
+  return normaliseOfficeZip(pptx, timestamp)
 }

@@ -20,6 +20,7 @@ import {
   deckSpecFields,
 } from '../decks/storage'
 import { deckReleaseFingerprintField, stampDeckAncestry } from '../decks/versionIdentity'
+import { deckSaveFitRefusal, deckSlidePreviewEndpoint } from '../endpoints/deckSlidePreview'
 import { deckRecoveryEndpoints } from '../endpoints/recovery'
 import { promoteVersionEndpoint, saveVersionEndpoint } from '../endpoints/versionEdit'
 import { ancestryKeyFields, originInstallationField, worldwideIdField } from '../fields/identity'
@@ -86,8 +87,10 @@ export const DeckVersions: CollectionConfig = {
         const changes = deckLinkChanges(source.spec, merged.spec)
         return changes.length ? deckLinkChangeMessage(changes) : null
       },
+      fits: deckSaveFitRefusal,
     }),
     promoteVersionEndpoint(deckSeries),
+    deckSlidePreviewEndpoint,
   ],
   fields: [
     worldwideIdField(),

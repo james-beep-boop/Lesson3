@@ -887,7 +887,12 @@ export default function LessonControls({
         body.set('recoveryGeneration', String(plan.token.generation))
         body.set('recoveryExpectedRevision', String(plan.token.revision))
       }
-      const saveUrl = `${versionApi}/save-as-new${deleteSource ? '?deleteSource=true' : ''}`
+      // A presentation's fit check builds with the lesson plan version the editor shows (issue 656).
+      const saveQuery = new URLSearchParams()
+      if (deleteSource) saveQuery.set('deleteSource', 'true')
+      if (deckContext != null) saveQuery.set('planVersion', String(deckContext))
+      const saveSearch = saveQuery.toString()
+      const saveUrl = `${versionApi}/save-as-new${saveSearch ? `?${saveSearch}` : ''}`
       const res = await fetch(saveUrl, { method: 'POST', body, credentials: 'same-origin' })
       if (!res.ok) {
         if (res.status === 404) {

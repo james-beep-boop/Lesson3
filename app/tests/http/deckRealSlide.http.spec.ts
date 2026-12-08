@@ -1,0 +1,218 @@
+/**
+ * Issue 656: "Show real slide" (POST /api/deck-versions/:id/real-slide) and the fit check on saving a
+ * presentation, over the wire against the running app and its PDF converter.
+ */
+import { PDFDocument } from 'pdf-lib'
+import { afterAll, beforeAll, expect, it } from 'vitest'
+
+import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
+import { rawToBundle } from '../../src/ingest/toBundle'
+import type { Deck, DeckVersion } from '../../src/payload-types'
+import { MARK, setupRoleFixture, type RoleFixture, type RoleKey } from '../helpers/fixtures'
+import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
+
+const base = process.env.E2E_BASE_URL ?? 'http://app:3000'
+const missing = 2_147_483_647
+const roles: RoleKey[] = ['subjectAdmin', 'editor', 'teacher']
+const tokens: Partial<Record<RoleKey, string>> = {}
+const spec = pilotDeckSpec()
+// A check for understanding is drawn with a fixed banner in place of its title.
+const titled = spec.slides.findIndex((slide) => !slide.check_for_understanding)
+const longTitle = Array.from({ length: 12 }, () => 'a very long slide title').join(' ')
+const tooLong = `Slide ${titled + 1} · ${longTitle}: The title is too long for two lines.`
+
+let fx: RoleFixture
+let official: DeckVersion
+let planId: number
+let planVersionId: number
+
+type Notes = { text: string; plain: boolean }[]
+type RealSlide = { pdf: string | null; errors: Notes; warnings: Notes }
+
+function wire(path: string, role?: RoleKey, init: RequestInit = {}) {
+  const headers = new Headers(init.headers)
+  if (role) headers.set('Authorization', `JWT ${tokens[role]}`)
+  return fetch(`${base}/api/${path}`, { ...init, headers })
+}
+
+function post(path: string, role: RoleKey | undefined, data: unknown) {
+  const body = new FormData()
+  body.set('data', typeof data === 'string' ? data : JSON.stringify(data))
+  return wire(path, role, { method: 'POST', body })
+}
+
+const realSlide = (id: number, role?: RoleKey, data: unknown = official, query = '') =>
+  post(`deck-versions/${id}/real-slide${query}`, role, data)
+
+async function body<T>(response: Response, status = 200): Promise<T> {
+  const result = await response.json()
+  expect(response.status, JSON.stringify(result)).toBe(status)
+  return result as T
+}
+
+function withTitle(title: string): DeckVersion {
+  const edited = structuredClone(official)
+  edited.spec!.slides![titled]!.title = title
+  return edited
+}
+
+beforeAll(async () => {
+  fx = await setupRoleFixture()
+  for (const role of roles) {
+    const login = await body<{ token: string }>(
+      await wire('users/login', undefined, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: fx.users[role].email, password: fx.password }),
+      }),
+    )
+    tokens[role] = login.token
+  }
+  // The pilot lesson plan, so the slides build as Mark's pilot does, with its pictures.
+  const plan = await fx.payload.create({
+    collection: 'lesson-plans',
+    data: { title: `${MARK}Real slide plan`, subjectGrade: fx.subjectGrade.id },
+  })
+  const planVersion = await fx.payload.create({
+    collection: 'lesson-bundle-versions',
+    data: {
+      ...rawToBundle(pilotBundle),
+      title: `${MARK}Real slide plan v1.0.0`,
+      lessonPlan: plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.0',
+    } as never,
+  })
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: plan.id,
+    data: { officialVersion: planVersion.id },
+  })
+  planId = plan.id
+  planVersionId = planVersion.id
+  const upload = new FormData()
+  upload.set('lessonPlan', String(plan.id))
+  upload.append('file', await deckUploadZip({ 1: spec }))
+  const imported = await body<{ decks: { id: number }[] }>(
+    await wire('decks/upload', 'subjectAdmin', { method: 'POST', body: upload }),
+  )
+  const deck = await body<Deck>(await wire(`decks/${imported.decks[0]!.id}?depth=0`, 'editor'))
+  official = await body<DeckVersion>(
+    await wire(`deck-versions/${Number(deck.officialVersion)}?depth=0`, 'editor'),
+  )
+}, 120_000)
+
+afterAll(async () => {
+  await fx?.teardown()
+})
+
+it('requires sign-in and editing access, and names a missing version', async () => {
+  expect((await realSlide(official.id)).status).toBe(401)
+  expect((await realSlide(official.id, 'teacher')).status).toBe(403)
+  expect((await realSlide(missing, 'editor')).status).toBe(404)
+  expect((await realSlide(official.id, 'editor', official, '?slide=x')).status).toBe(400)
+  expect((await realSlide(official.id, 'editor', official, '?slide=99')).status).toBe(400)
+})
+
+it('refuses an oversized body before building', async () => {
+  const response = await realSlide(official.id, 'editor', 'x'.repeat(4_200_000))
+  expect(response.status).toBe(413)
+})
+
+it('returns the chosen slide as one PDF page, with no builder errors for the pilot', async () => {
+  const result = await body<RealSlide>(
+    await realSlide(official.id, 'editor', official, `?slide=${titled}`),
+  )
+  expect(result.errors).toEqual([])
+  const page = await PDFDocument.load(Buffer.from(result.pdf!, 'base64'))
+  expect(page.getPageCount()).toBe(1)
+  const { width, height } = page.getPage(0).getSize()
+  expect(width / height).toBeCloseTo(16 / 9, 1)
+  // About this lesson shows the title slide.
+  const title = await body<RealSlide>(await realSlide(official.id, 'subjectAdmin'))
+  expect((await PDFDocument.load(Buffer.from(title.pdf!, 'base64'))).getPageCount()).toBe(1)
+}, 120_000)
+
+it('shows a far too long title in plain words and refuses to save it; a normal edit saves', async () => {
+  const unsaved = withTitle(longTitle)
+  const shown = await body<RealSlide>(
+    await realSlide(official.id, 'editor', unsaved, `?slide=${titled}`),
+  )
+  expect(shown.errors).toContainEqual({ text: tooLong, plain: true })
+  // The builder still draws the slide, so the teacher sees what is wrong.
+  expect(shown.pdf).toBeTruthy()
+
+  const refused = await body<{
+    errors: { message: string; data: { errors: { message: string }[] } }[]
+  }>(await post(`deck-versions/${official.id}/save-as-new`, 'editor', unsaved), 400)
+  expect(refused.errors[0]!.data.errors.map(({ message }) => message)).toEqual([
+    'Not saved. Fix these first, so the presentation can be downloaded:',
+    tooLong,
+  ])
+
+  const saved = await body<{ id: number }>(
+    await post(`deck-versions/${official.id}/save-as-new`, 'editor', withTitle('Cells up close')),
+  )
+  const stored = await body<DeckVersion>(await wire(`deck-versions/${saved.id}?depth=0`, 'editor'))
+  expect(stored.spec?.slides?.[titled]?.title).toBe('Cells up close')
+}, 120_000)
+
+it('checks a save with the lesson plan version the editor shows, not an Official one without the lesson', async () => {
+  // A newer Official version of the plan no longer holds this lesson; the editor was opened from the
+  // retained one. Dropping a lesson would not do: lessons are renumbered from their order on save, so
+  // Lesson 2 would become Lesson 1. A version of another sub-strand has none of this deck's lessons.
+  const dropped = await fx.payload.create({
+    collection: 'lesson-bundle-versions',
+    data: {
+      ...rawToBundle({
+        ...pilotBundle,
+        META: { ...pilotBundle.META, substrand_id: `${pilotBundle.META.substrand_id}.9` },
+      }),
+      title: `${MARK}Real slide plan v1.1.0`,
+      lessonPlan: planId,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.1.0',
+    } as never,
+  })
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: planId,
+    data: { officialVersion: dropped.id },
+  })
+  try {
+    const unsaved = withTitle(longTitle)
+    const shown = await body<RealSlide>(
+      await realSlide(
+        official.id,
+        'editor',
+        unsaved,
+        `?slide=${titled}&planVersion=${planVersionId}`,
+      ),
+    )
+    expect(shown.errors).toContainEqual({ text: tooLong, plain: true })
+    const refused = await body<{
+      errors: { message: string; data: { errors: { message: string }[] } }[]
+    }>(
+      await post(
+        `deck-versions/${official.id}/save-as-new?planVersion=${planVersionId}`,
+        'editor',
+        unsaved,
+      ),
+      400,
+    )
+    expect(refused.errors[0]!.data.errors.map(({ message }) => message)).toContain(tooLong)
+    // A named version that cannot build the lesson is refused, not skipped.
+    const missingLesson = await post(
+      `deck-versions/${official.id}/save-as-new?planVersion=${dropped.id}`,
+      'editor',
+      unsaved,
+    )
+    expect(missingLesson.status).toBe(404)
+  } finally {
+    await fx.payload.update({
+      collection: 'lesson-plans',
+      id: planId,
+      data: { officialVersion: planVersionId },
+    })
+  }
+}, 120_000)

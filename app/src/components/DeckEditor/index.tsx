@@ -11,11 +11,15 @@
  */
 import React, { useEffect, useRef, useState } from 'react'
 import type { FormState, GroupFieldClientProps } from 'payload'
-import { useAllFormFields, useAuth, useDocumentInfo, useField } from '@payloadcms/ui'
+import { useAllFormFields, useAuth, useDocumentInfo, useField, useForm } from '@payloadcms/ui'
+import { useSearchParams } from 'next/navigation'
 
-import { isSubjectAdminFor, toId } from '../../access'
+import { isEditorFor, isSubjectAdminFor, toId } from '../../access'
 import type { User } from '../../payload-types'
+import { OTHER_NOTES, type BuilderNote } from '../../decks/buildMessages'
 import { iconPrefix } from '../../decks/fieldShape'
+import { relId } from '../../lib/relId'
+import { caughtErrorMessage, failureMessage } from '../../lib/wireError'
 import {
   ABOUT_ENTRY,
   entrySections,
@@ -93,13 +97,10 @@ function LockedValue({ leaf }: { leaf: DeckLeaf }) {
   )
 }
 
-function Preview({ fields, entry }: { fields: FormState; entry: DeckEntry }) {
+function QuickSlide({ fields, entry }: { fields: FormState; entry: DeckEntry }) {
   const slide = slidePreview(fields, entry)
   return (
-    <section className="slide-editor__preview" aria-label="Quick preview">
-      <p className="slide-editor__preview-label">
-        Quick preview <span>(an approximation of the slide)</span>
-      </p>
+    <>
       {/* Focusable, so a keyboard can scroll a slide that holds more than the box shows. */}
       <div className="slide-editor__slide" data-testid="quick-preview" tabIndex={0}>
         {slide.title && <h3 className="slide-editor__slide-title">{slide.title}</h3>}
@@ -150,6 +151,218 @@ function Preview({ fields, entry }: { fields: FormState; entry: DeckEntry }) {
           </div>
         ))}
       </div>
+    </>
+  )
+}
+
+const REAL_FAILED = 'Could not build the real slide. Try again.'
+
+type RealSlide =
+  | { state: 'building' }
+  | { state: 'failed'; message: string }
+  | { state: 'built'; url: string | null; errors: BuilderNote[]; warnings: BuilderNote[] }
+
+function NoteList({ notes }: { notes: BuilderNote[] }) {
+  return (
+    <ul>
+      {notes.map(({ text }, index) => (
+        <li key={index}>{text}</li>
+      ))}
+    </ul>
+  )
+}
+
+/** The builder's messages for the whole presentation, in plain words where they are known. */
+function BuilderMessages({ errors, warnings }: { errors: BuilderNote[]; warnings: BuilderNote[] }) {
+  const plainErrors = errors.filter(({ plain }) => plain)
+  const plainWarnings = warnings.filter(({ plain }) => plain)
+  const other = [...errors, ...warnings].filter(({ plain }) => !plain)
+  if (!errors.length && !warnings.length) {
+    return <p className="slide-editor__real-ok">Everything fits. Nothing to fix.</p>
+  }
+  return (
+    <div className="slide-editor__real-notes" data-testid="builder-messages">
+      {plainErrors.length > 0 && (
+        <div role="alert">
+          <p>Fix these before saving, or the presentation can&apos;t be downloaded:</p>
+          <NoteList notes={plainErrors} />
+        </div>
+      )}
+      {plainWarnings.length > 0 && (
+        <div>
+          <p>Worth checking:</p>
+          <NoteList notes={plainWarnings} />
+        </div>
+      )}
+      {other.length > 0 && (
+        <div>
+          <p>{OTHER_NOTES}</p>
+          <NoteList notes={other} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * The quick preview, or the real slide (issue 656): the unsaved presentation built by the real
+ * builder, the chosen slide's page of its PDF, and the builder's messages.
+ */
+function Preview({
+  fields,
+  entry,
+  canBuild,
+}: {
+  fields: FormState
+  entry: DeckEntry
+  /** Whether the caller may edit this version, which the real slide requires. */
+  canBuild: boolean
+}) {
+  const { id } = useDocumentInfo()
+  const { getData } = useForm()
+  const planVersion = relId(useSearchParams().get('planVersion'))
+  const [real, setReal] = useState<RealSlide | null>(null)
+  // The editor gives each entry its own Preview (`key`). An answer that arrives after "Back to quick
+  // preview", a newer request or leaving the entry is dropped.
+  const request = useRef(0)
+  useEffect(() => {
+    const current = request
+    return () => {
+      current.current++
+    }
+  }, [])
+  // The real slide is of the content it was built from. Once the form holds other content (typing,
+  // Discard changes, Save as draft, a draft restored), it and any build still running are dropped, so
+  // what shows as the real slide is never content no longer on screen. `fields` follows the form
+  // after a short pause.
+  const builtFrom = useRef<string | null>(null)
+  useEffect(() => {
+    if (builtFrom.current === null || JSON.stringify(getData()) === builtFrom.current) return
+    builtFrom.current = null
+    request.current++
+    setReal(null)
+  }, [fields, getData])
+  const url = real?.state === 'built' ? real.url : null
+  useEffect(() => () => (url ? URL.revokeObjectURL(url) : undefined), [url])
+
+  const showReal = async () => {
+    const mine = ++request.current
+    setReal({ state: 'building' })
+    const query = new URLSearchParams()
+    if (entry !== 'deck') query.set('slide', String(entry))
+    if (planVersion != null) query.set('planVersion', String(planVersion))
+    const data = JSON.stringify(getData())
+    builtFrom.current = data
+    const body = new FormData()
+    body.set('data', data)
+    let next: RealSlide
+    try {
+      const res = await fetch(`/api/deck-versions/${id}/real-slide?${query}`, {
+        method: 'POST',
+        body,
+        credentials: 'same-origin',
+      })
+      const out: unknown = await res.json().catch(() => undefined)
+      if (!res.ok) {
+        next = { state: 'failed', message: failureMessage(res.status, out, REAL_FAILED) }
+      } else {
+        const built = out as { pdf: string | null; errors: BuilderNote[]; warnings: BuilderNote[] }
+        const bytes = built.pdf ? Uint8Array.from(atob(built.pdf), (c) => c.charCodeAt(0)) : null
+        next = {
+          state: 'built',
+          url: bytes ? URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' })) : null,
+          errors: built.errors,
+          warnings: built.warnings,
+        }
+      }
+    } catch (error) {
+      next = { state: 'failed', message: caughtErrorMessage(error, REAL_FAILED) }
+    }
+    if (mine !== request.current) {
+      if (next.state === 'built' && next.url) URL.revokeObjectURL(next.url)
+      return
+    }
+    setReal(next)
+  }
+
+  return (
+    <section
+      className="slide-editor__preview"
+      aria-label={real ? 'Real slide' : 'Quick preview'}
+      aria-busy={real?.state === 'building'}
+    >
+      <div className="slide-editor__preview-bar">
+        <p className="slide-editor__preview-label">
+          {real ? (
+            <>
+              Real slide <span>(as it will download)</span>
+            </>
+          ) : (
+            <>
+              Quick preview <span>(an approximation of the slide)</span>
+            </>
+          )}
+        </p>
+        {real && (
+          <button
+            type="button"
+            className="btn lp-btn--quiet lp-btn--compact"
+            onClick={() => {
+              builtFrom.current = null
+              request.current++
+              setReal(null)
+            }}
+          >
+            Back to quick preview
+          </button>
+        )}
+        {canBuild && (
+          <button
+            type="button"
+            className="btn lp-btn--quiet lp-btn--compact"
+            disabled={real?.state === 'building'}
+            onClick={showReal}
+          >
+            {real?.state === 'built' ? 'Build again' : 'Show real slide'}
+          </button>
+        )}
+      </div>
+      {!real && <QuickSlide fields={fields} entry={entry} />}
+      {real?.state === 'building' && (
+        <div className="slide-editor__slide slide-editor__slide--real" role="status">
+          <p>Building the real slide…</p>
+        </div>
+      )}
+      {real?.state === 'failed' && (
+        <p className="slide-editor__real-failed" role="alert">
+          {real.message}
+        </p>
+      )}
+      {real?.state === 'built' && (
+        <>
+          {/* The page's security policy lets no PDF show inside it (object-src 'none'), so the
+              slide's page opens in the browser's own viewer, in a new tab (DECISIONS 2026-12-08). */}
+          <div className="slide-editor__slide slide-editor__slide--real" data-testid="real-slide">
+            {real.url ? (
+              <p>
+                {/* NewTabLink's look and name, without its `noopener`: like exportClient's PDF tabs,
+                    the tab must reach this page's blob, which an unrelated Safari tab cannot. */}
+                <a
+                  className="btn"
+                  href={real.url}
+                  target="_blank"
+                  aria-label="Open the real slide, opens in a new tab"
+                >
+                  Open the real slide <span aria-hidden="true">↗</span>
+                </a>
+              </p>
+            ) : (
+              <p>The builder could not draw this presentation. See below.</p>
+            )}
+          </div>
+          <BuilderMessages errors={real.errors} warnings={real.warnings} />
+        </>
+      )}
     </section>
   )
 }
@@ -158,10 +371,9 @@ export default function DeckEditor({ path, readOnly = false }: GroupFieldClientP
   const [fields] = useAllFormFields()
   const { user } = useAuth()
   const { savedDocumentData } = useDocumentInfo()
-  const admin = isSubjectAdminFor(
-    user as User | null,
-    toId((savedDocumentData?.subjectGrade ?? null) as never),
-  )
+  const subjectGrade = toId((savedDocumentData?.subjectGrade ?? null) as never)
+  const admin = isSubjectAdminFor(user as User | null, subjectGrade)
+  const editor = isEditorFor(user as User | null, subjectGrade)
   const [entry, setEntry] = useState<DeckEntry>('deck')
   // The preview follows typing after a short pause rather than on every key.
   const [previewFields, setPreviewFields] = useState(fields)
@@ -215,7 +427,7 @@ export default function DeckEditor({ path, readOnly = false }: GroupFieldClientP
         </ol>
       </nav>
       <div className="slide-editor__main">
-        <Preview fields={previewFields} entry={selected} />
+        <Preview key={String(selected)} fields={previewFields} entry={selected} canBuild={editor} />
         <div className="slide-editor__fields">
           <h2 className="slide-editor__heading">
             {selected === 'deck' ? ABOUT_ENTRY : `Slide ${heading}`}

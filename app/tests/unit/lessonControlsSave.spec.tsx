@@ -16,10 +16,11 @@ const mocks = vi.hoisted(() => ({
   dispatchFields: vi.fn(),
   validateForm: vi.fn(),
   setSubmitted: vi.fn(),
+  search: 'edit=1',
 }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mocks.push }),
-  useSearchParams: () => new URLSearchParams('edit=1'),
+  useSearchParams: () => new URLSearchParams(mocks.search),
 }))
 vi.mock('@payloadcms/ui', () => ({
   Button: ({ children, disabled, onClick }: React.ComponentProps<'button'>) => (
@@ -73,6 +74,7 @@ function deferred<T>() {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.id = 1
+  mocks.search = 'edit=1'
   mocks.fields = {}
   mocks.initializing = true
   mocks.validateForm.mockResolvedValue(true)
@@ -129,6 +131,25 @@ describe('save snapshot lifecycle', () => {
     expect(fetcher.mock.calls.some(([url]) => url.includes('/recovery/unsaved-count'))).toBe(false)
     expect(fetcher.mock.calls.find(([url]) => url.includes('save-as-new'))![0]).not.toContain(
       'deleteSource',
+    )
+  })
+
+  it('sends a presentation’s lesson plan version with its save, for the fit check', async () => {
+    mocks.search = 'edit=1&planVersion=7'
+    mocks.prepareForSave.mockResolvedValue({ proceed: true, token: null })
+    const fetcher = vi.fn((url: string) =>
+      Promise.resolve(
+        Response.json(
+          url.includes('save-as-new') ? { adminUrl: '/new-version' } : { officialVersion: 99 },
+        ),
+      ),
+    )
+    vi.stubGlobal('fetch', fetcher)
+    render(<LessonControls collection="deck-versions" deckPlanId={2} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save as new version' }))
+    await waitFor(() => expect(mocks.push).toHaveBeenCalled())
+    expect(fetcher.mock.calls.find(([url]) => url.includes('save-as-new'))![0]).toBe(
+      '/api/deck-versions/1/save-as-new?planVersion=7',
     )
   })
 

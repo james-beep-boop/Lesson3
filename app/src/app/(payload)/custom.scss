@@ -1764,6 +1764,45 @@ body:has(.lesson-controls-wrap--editing) .collection-edit--deck-versions {
     padding-bottom: 0.5rem;
     background: var(--theme-bg);
   }
+  // Issue 656: the label, "Back to quick preview" and "Show real slide" on one line.
+  &__preview-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.5rem;
+    margin-bottom: 0.35rem;
+    .slide-editor__preview-label {
+      margin: 0 auto 0 0;
+    }
+  }
+  // The real slide is the slide's PDF page in the browser's own viewer, in the same 16:9 box.
+  &__slide--real {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 0;
+    overflow: hidden;
+  }
+  &__real-notes {
+    max-height: 30vh;
+    overflow-y: auto;
+    margin-top: 0.5rem;
+    font-size: var(--app-secondary-size);
+    p {
+      margin: 0.35rem 0 0.15rem;
+      font-weight: 600;
+    }
+    ul {
+      margin: 0;
+      padding-left: 1.2rem;
+    }
+  }
+  &__real-ok,
+  &__real-failed {
+    margin: 0.5rem 0 0;
+    font-size: var(--app-secondary-size);
+  }
   &__preview-label {
     margin: 0 0 0.35rem;
     font-size: var(--app-secondary-size);

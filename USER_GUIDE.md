@@ -136,7 +136,10 @@ ARES Lesson Plans, not in a Word file.
 - **Edit a presentation:** choose *Edit presentation* in a lesson's Presentation menu. Pick a slide
   in the list on the left, or *About this lesson* for the parts of the presentation that are not on
   one slide. Change the words on the slide and in its speaker notes; the *Quick preview* beside them
-  follows as you type and is an approximation of the slide. Which slide comes where, the pictures
+  follows as you type and is an approximation of the slide. *Show real slide* builds it exactly as
+  it will download (it takes a moment) and lists, by slide, anything whose text doesn't fit;
+  *Open the real slide* shows it in a new tab, and *Back to quick preview* returns. A new version
+  whose text doesn't fit is not saved until you shorten it. Which slide comes where, the pictures
   and the links come only from ARES, so nobody can add, remove or move anything here.
   Administrators can also change answer keys and minutes. Presentations can be edited on a phone
   too: the slide list runs across the top.
