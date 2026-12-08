@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, it } from 'vitest'
 
+import type { DerivedEffect } from '../../src/lib/derivedLessonEffects'
 import type { LessonBundleVersion } from '../../src/payload-types'
 import {
   derivedLessonFixture,
@@ -101,11 +102,18 @@ it('confirms a swap, keeps attachments on both versions, and hides removed ones 
     fx.payload.findByID({ collection: 'supporting-files', id: file.id, depth: 0 })
   const changed = [...source.lessons!].reverse()
   const refused = await save(source, changed, administrator)
-  const warning = await refused.json()
+  const warning = (await refused.json()) as {
+    effects: DerivedEffect[]
+    derivedConfirmation: string
+  }
   expect(refused.status, JSON.stringify(warning)).toBe(409)
-  expect(JSON.stringify(warning.effects)).toContain(FIRST_PRESENTATION)
-  expect(JSON.stringify(warning.effects)).toContain(SECOND_PRESENTATION)
-  expect(JSON.stringify(warning.effects)).toContain(QUICK_CHECK)
+  expect(warning.effects.flatMap(({ documents }) => documents)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: deckId, title: FIRST_PRESENTATION, hasAids: true }),
+      expect.objectContaining({ id: secondDeckId, title: SECOND_PRESENTATION, hasAids: false }),
+      expect.objectContaining({ id: file.id, title: QUICK_CHECK }),
+    ]),
+  )
   expect((await readDeck(deckId)).lessonNumber).toBe(1)
   expect((await readFile()).lessonNumber).toBe(1)
   const renamed = [{ ...changed[0], title: 'A different change' }, changed[1]]
@@ -136,9 +144,19 @@ it('confirms a swap, keeps attachments on both versions, and hides removed ones 
   })
   const remaining = moved.lessons!.slice(0, 1)
   const removalWarning = await save(moved, remaining, administrator)
-  const removed = await removalWarning.json()
+  const removed = (await removalWarning.json()) as {
+    effects: DerivedEffect[]
+    derivedConfirmation: string
+  }
   expect(removalWarning.status, JSON.stringify(removed)).toBe(409)
-  expect(JSON.stringify(removed.effects)).toContain('will be hidden')
+  expect(removed.effects).toContainEqual(
+    expect.objectContaining({
+      reason: expect.stringContaining('will be hidden'),
+      documents: expect.arrayContaining([
+        expect.objectContaining({ id: deckId, title: FIRST_PRESENTATION, hasAids: true }),
+      ]),
+    }),
+  )
   const removal = await save(moved, remaining, administrator, removed.derivedConfirmation)
   const newest = await removal.json()
   expect(removal.status, JSON.stringify(newest)).toBe(200)

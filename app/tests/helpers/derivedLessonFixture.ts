@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 
-import { storeDeckSpec } from '../../src/decks/storage'
+import { storeDeckAids, storeDeckSpec } from '../../src/decks/storage'
 import type { DeckVersion } from '../../src/payload-types'
 import { MARK, minimalBundleContent, type RoleFixture } from './fixtures'
 import { pilotDeckSpec } from './pilotDeckSpec'
@@ -33,7 +33,7 @@ export async function derivedLessonFixture(fx: RoleFixture) {
     id: fx.plan.id,
     data: { officialVersion: source.id },
   })
-  const makePresentation = async (lessonNumber: number, title: string) => {
+  const makePresentation = async (lessonNumber: number, title: string, withAids = false) => {
     const deck = await fx.payload.create({
       collection: 'decks',
       depth: 0,
@@ -46,6 +46,7 @@ export async function derivedLessonFixture(fx: RoleFixture) {
         importFingerprint: title,
       },
     })
+    const spec = pilotDeckSpec()
     const version = await fx.payload.create({
       collection: 'deck-versions',
       depth: 0,
@@ -53,7 +54,20 @@ export async function derivedLessonFixture(fx: RoleFixture) {
         deck: deck.id,
         subjectGrade: fx.subjectGrade.id,
         semver: '1.0.0',
-        spec: storeDeckSpec(pilotDeckSpec()) as DeckVersion['spec'],
+        spec: storeDeckSpec(spec) as DeckVersion['spec'],
+        aids: withAids
+          ? (storeDeckAids({
+              aids: [
+                {
+                  kind: 'reference_sheet',
+                  title: 'Cell parts reference sheet',
+                  slide: spec.slides[0]!.title,
+                  intro: '',
+                  sections: [{ text: 'Use the diagram to name the parts of a cell.' }],
+                },
+              ],
+            }).aids as DeckVersion['aids'])
+          : undefined,
       },
     })
     await fx.payload.update({
@@ -65,7 +79,7 @@ export async function derivedLessonFixture(fx: RoleFixture) {
   }
 
   const [deckId, secondDeckId] = [
-    await makePresentation(1, FIRST_PRESENTATION),
+    await makePresentation(1, FIRST_PRESENTATION, true),
     await makePresentation(2, SECOND_PRESENTATION),
   ]
   const pdf = await readFile(new URL('../fixtures/pdf-library/public-wire.pdf', import.meta.url))

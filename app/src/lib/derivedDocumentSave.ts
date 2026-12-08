@@ -75,6 +75,7 @@ export async function checkDerivedSave(
         depth: 0,
         pagination: false,
         overrideAccess: true,
+        showHiddenFields: true,
         select: { deck: true, aids: { id: true } },
         req,
       })

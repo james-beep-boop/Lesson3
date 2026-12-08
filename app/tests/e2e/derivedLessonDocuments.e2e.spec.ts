@@ -41,7 +41,9 @@ test('an administrator confirms a move and finds the presentation under the same
   await save.click()
   const warning = page.getByRole('dialog', { name: 'This save affects these documents' })
   await expect(warning).toBeVisible()
-  await expect(warning.getByText(FIRST_PRESENTATION, { exact: false }).first()).toBeVisible()
+  await expect(
+    warning.getByText(`Lesson 1 presentation · ${FIRST_PRESENTATION} and its teacher aids`).first(),
+  ).toBeVisible()
   await expect(warning.getByText(QUICK_CHECK, { exact: true })).toBeVisible()
   await expect(warning.getByText(/Cells and membranes will move to Lesson 2/)).toBeVisible()
 
