@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
+import { usePathname, useSearchParams } from 'next/navigation'
 import type { UserTypeLabel } from '@/access'
 import type { EditingTourGrant } from '@/lib/editingTour'
 import type { AdminWelcome } from '@/lib/gettingStarted'
@@ -53,7 +54,15 @@ function markSeen(userId: number, due: NonNullable<Due>) {
  * Following a link closes it too (a link moves within the same layout, which would otherwise carry the
  * open dialog onto the next page).
  */
-export default function WelcomeDialog({
+export default function WelcomeDialog(props: ComponentProps<typeof Welcome>) {
+  // The layout stays mounted across client navigation, so without this key a tour left open at step 3 would
+  // stay there after browser Back to another page. A new page starts it again from step 1 (issue 671), the
+  // same as a reload; the key is the route AppMain keys on.
+  const location = `${usePathname()}?${useSearchParams()}`
+  return <Welcome key={location} {...props} />
+}
+
+function Welcome({
   user,
   forumEnabled,
   showManage,

@@ -9,11 +9,17 @@
  */
 import React from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import WelcomeDialog from '@/components/WelcomeDialog'
 import type { AdminWelcome } from '@/lib/gettingStarted'
 import { welcomeDismissedKey } from '@/lib/welcomeDismissal'
+
+// The page the browser shows, as the app router reports it: a new page or query under the same layout.
+vi.mock('next/navigation', () => ({
+  usePathname: () => window.location.pathname,
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}))
 
 const user = { id: 7, name: 'Amina Odhiambo' }
 
@@ -60,8 +66,8 @@ const heading = () => screen.getAllByRole('heading', { level: 3 }).at(-1)!
 const line = () => screen.getByRole('heading', { level: 2 }).textContent
 const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }))
 
-function renderTour(forumEnabled = true, canEdit = false, showManage = false) {
-  return render(
+function tourElement(forumEnabled = true, canEdit = false, showManage = false) {
+  return (
     <WelcomeDialog
       user={user}
       forumEnabled={forumEnabled}
@@ -70,8 +76,12 @@ function renderTour(forumEnabled = true, canEdit = false, showManage = false) {
       editingGrants={[]}
       canEdit={canEdit}
       checklist={null}
-    />,
+    />
   )
+}
+
+function renderTour(forumEnabled = true, canEdit = false, showManage = false) {
+  return render(tourElement(forumEnabled, canEdit, showManage))
 }
 
 /**
@@ -120,7 +130,10 @@ function walk() {
   }
 }
 
-beforeEach(() => localStorage.clear())
+beforeEach(() => {
+  localStorage.clear()
+  window.history.replaceState({}, '', '/')
+})
 afterEach(cleanup)
 
 describe('teacher welcome tour', () => {
@@ -474,6 +487,28 @@ describe('teacher welcome tour', () => {
     expect(dialog()).toBeTruthy()
     expect(line()).toBe('Welcome, Amina Odhiambo! · Step 1 of 7')
   })
+
+  it.each([
+    ['another page', '/guide'],
+    ['the same page with another query', '/?presentation=2'],
+  ])(
+    'starts again from step 1 when browser navigation shows %s with the tour open',
+    (_label, to) => {
+      const { rerender } = renderTour()
+      next()
+      next()
+      expect(line()).toBe('Welcome, Amina Odhiambo! · Step 3 of 7')
+      // The layout re-renders on the same page: the tour keeps its step.
+      rerender(tourElement())
+      expect(line()).toBe('Welcome, Amina Odhiambo! · Step 3 of 7')
+      // Browser Back or Forward: the layout stays mounted, but the page under it has changed.
+      window.history.pushState({}, '', to)
+      rerender(tourElement())
+      expect(line()).toBe('Welcome, Amina Odhiambo! · Step 1 of 7')
+      expect(heading().textContent).toBe('Find a lesson plan')
+      expect(localStorage.getItem(welcomeDismissedKey(user.id))).toBeNull()
+    },
+  )
 
   it('is counted as seen once it is finished, so it stays away', () => {
     const first = renderTour()
