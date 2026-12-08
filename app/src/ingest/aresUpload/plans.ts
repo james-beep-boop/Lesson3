@@ -1,27 +1,30 @@
+import type { PayloadRequest } from 'payload'
 import { isSiteAdmin } from '../../access'
 import { canonicalJson } from '../../lib/canonicalJson'
 import { distinctIds, relId } from '../../lib/relId'
 import { checkPlanUpload, validatePlanContent, writePrepared } from '../index'
 import { previewToken } from '../releaseDecision'
 import type { LessonBundleVersion } from '../../payload-types'
-import {
-  addRow,
-  planLabel,
-  trackPlan,
-  type PlanDestination,
-  type UploadContext,
-  type UploadKind,
-} from './types'
+import { addRow, planLabel, trackPlan, type PlanDestination, type UploadKind } from './types'
 
 const filePlanId = (id: string) => -Number(id)
 
-function fromVersion(
-  version: Pick<LessonBundleVersion, 'meta' | 'lessons'>,
+type DestinationLesson = Pick<
+  NonNullable<LessonBundleVersion['lessons']>[number],
+  'title' | 'lessonId'
+>
+
+export function planDestination(
+  version: { meta?: LessonBundleVersion['meta']; lessons?: DestinationLesson[] | null },
   target: Pick<PlanDestination, 'id' | 'official' | 'subjectGrade' | 'from'> & { title: string },
+  withIdentity?: true,
 ): PlanDestination {
   const { meta, lessons } = version
   return {
     ...target,
+    ...(withIdentity
+      ? { unitId: meta?.unitId ?? undefined, lessonIds: lessons?.map(({ lessonId }) => lessonId) }
+      : {}),
     subject: meta?.subject ?? '',
     grade: meta?.grade ?? 0,
     title: meta?.substrand_name ?? target.title,
@@ -32,8 +35,8 @@ function fromVersion(
   }
 }
 
-export async function loadOfficialPlans(ctx: UploadContext) {
-  const { payload } = ctx.req
+export async function loadOfficialPlans(req: PayloadRequest, withIdentity?: true) {
+  const { payload } = req
   const { docs: plans } = await payload.find({
     collection: 'lesson-plans',
     where: { officialVersion: { exists: true } },
@@ -41,10 +44,10 @@ export async function loadOfficialPlans(ctx: UploadContext) {
     sort: 'id',
     pagination: false,
     depth: 0,
-    req: ctx.req,
+    req,
   })
   const ids = distinctIds(plans.map((p) => relId(p.officialVersion)))
-  if (!ids.length) return
+  if (!ids.length) return []
   const { docs } = await payload.find({
     collection: 'lesson-bundle-versions',
     where: { id: { in: ids } },
@@ -56,27 +59,34 @@ export async function loadOfficialPlans(ctx: UploadContext) {
         substrand_name: true,
         filePrefix: true,
         outputDir: true,
+        ...(withIdentity ? { unitId: true } : {}),
       },
-      lessons: { title: true },
+      lessons: { title: true, ...(withIdentity ? { lessonId: true } : {}) },
     },
     pagination: false,
     depth: 0,
-    req: ctx.req,
+    req,
   })
   const versions = new Map(docs.map((v) => [v.id, v]))
+  const destinations: PlanDestination[] = []
   for (const plan of plans) {
     const official = relId(plan.officialVersion)
     const version = official == null ? undefined : versions.get(official)
     if (!version) continue
-    ctx.plans.push(
-      fromVersion(version, {
-        id: plan.id,
-        official,
-        title: plan.title,
-        subjectGrade: relId(plan.subjectGrade),
-      }),
+    destinations.push(
+      planDestination(
+        version,
+        {
+          id: plan.id,
+          official,
+          title: plan.title,
+          subjectGrade: relId(plan.subjectGrade),
+        },
+        withIdentity,
+      ),
     )
   }
+  return destinations
 }
 
 export const lessonPlans: UploadKind = {
@@ -96,7 +106,7 @@ export const lessonPlans: UploadKind = {
   },
   async preflight(ctx, files) {
     const sentence = 'This appears to be an ARES lesson plan.'
-    if (!isSiteAdmin(ctx.req.user)) {
+    if (!ctx.folder && !isSiteAdmin(ctx.req.user)) {
       for (const { file } of files)
         addRow(ctx, file, {
           status: 'refused',
@@ -132,13 +142,17 @@ export const lessonPlans: UploadKind = {
     for (const plan of prepared) {
       const file = files.find(({ file }) => file.id === plan.name)!.file
       const decision = official.find((item) => item.file === plan.name)
-      const destination = fromVersion(plan.data as Pick<LessonBundleVersion, 'meta' | 'lessons'>, {
-        id: plan.existingPlanId ?? filePlanId(file.id),
-        from: file.id,
-        official: decision?.currentOfficial ?? null,
-        subjectGrade: plan.subjectGrade,
-        title: plan.data.title,
-      })
+      const destination = planDestination(
+        plan.data as Pick<LessonBundleVersion, 'meta' | 'lessons'>,
+        {
+          id: plan.existingPlanId ?? filePlanId(file.id),
+          from: file.id,
+          official: decision?.currentOfficial ?? null,
+          subjectGrade: plan.subjectGrade,
+          title: plan.data.title,
+        },
+        ctx.folder,
+      )
       trackPlan(ctx, destination)
       ctx.signatures.push([destination.id, destination.subjectGrade])
       const description = `This appears to be the lesson plan for ${planLabel(destination)}.`
@@ -198,7 +212,14 @@ export const lessonPlans: UploadKind = {
       const result = await writePrepared(
         tx.req.payload,
         writing,
-        { confirmOfficial: previewToken(official.filter(({ file }) => selected.has(file))) },
+        {
+          confirmOfficial: previewToken(official.filter(({ file }) => selected.has(file))),
+          deferPrewarm: ctx.folder
+            ? (id) => {
+                tx.planVersions.push(id)
+              }
+            : undefined,
+        },
         tx.req,
       )
       for (const bundle of result.bundles) {

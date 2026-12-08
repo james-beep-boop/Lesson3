@@ -75,3 +75,45 @@ export function hintsAgree(path: string, plan: PlanDestination, lesson: number) 
   }
   return true
 }
+
+export function deckDestinations(
+  raw: Record<string, unknown>,
+  plans: PlanDestination[],
+  lessonId?: string,
+) {
+  const matches = new Map<string, { plan: PlanDestination; lesson: number }>()
+  for (const plan of plans) {
+    if (!plan.substrandId) continue
+    const index = lessonId ? (plan.lessonIds?.indexOf(lessonId) ?? -1) : -1
+    const lesson = lessonId ? plan.lessons[index]?.number : deckLesson(raw, plan)
+    if (lesson != null) {
+      const key = `${plan.id}/${lesson}`
+      if (!matches.has(key)) matches.set(key, { plan, lesson })
+    }
+  }
+  return [...matches.values()]
+}
+
+export function aidReferences(json: Record<string, unknown>) {
+  return (json.aids as { slide: string }[]).map(({ slide }) => normalTitle(slide)).filter(Boolean)
+}
+
+export function deckTitles(json: Record<string, unknown>) {
+  return {
+    own: normalTitle(json.lesson_title_short as string),
+    slides: new Set((json.slides as { title: string }[]).map(({ title }) => normalTitle(title))),
+  }
+}
+
+export function matchingAidSpec<
+  T extends { titles: ReturnType<typeof deckTitles>; lesson: number | null },
+>(references: string[], lesson: number | null, specs: T[]) {
+  const byContent = specs.filter(
+    ({ titles }) =>
+      references.some((title) => title === titles.own) ||
+      (references.length > 0 && references.every((title) => titles.slides.has(title))),
+  )
+  if (byContent.length === 1) return byContent[0]
+  const byLesson = specs.filter((spec) => lesson !== null && lesson === spec.lesson)
+  if (byLesson.length === 1) return byLesson[0]
+}

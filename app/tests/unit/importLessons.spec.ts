@@ -1,107 +1,112 @@
-import { mkdtemp, writeFile, rm } from 'node:fs/promises'
+import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import path from 'node:path'
-import { describe, it, expect, vi } from 'vitest'
-import type { Payload } from 'payload'
-vi.mock('../../src/ingest/index', () => ({ ingestUploadItems: vi.fn() }))
-import { ingestUploadItems } from '../../src/ingest/index'
-import { importLessons, type ImportIO } from '../../src/ingest/importLessons'
-const call = vi.mocked(ingestUploadItems)
-const done = {
-  bundles: [],
-  created: [],
-  skipped: [],
-  rejected: [],
-  missing: [],
-  needsConfirmation: false,
-  setRefused: [],
-}
-async function run(reports: unknown[], yes = true, answer = true) {
-  const root = await mkdtemp(path.join(tmpdir(), 'lessons-'))
-  await writeFile(path.join(root, 'lesson.json'), '{}')
-  call.mockReset()
-  for (const report of reports) {
-    if (report instanceof Error) call.mockRejectedValueOnce(report)
-    else call.mockResolvedValueOnce(report as never)
-  }
-  const io: ImportIO = { yes, ask: vi.fn().mockResolvedValue(answer), print: vi.fn() }
-  try {
-    return { code: await importLessons({} as Payload, root, io), io }
-  } finally {
-    await rm(root, { recursive: true, force: true })
-  }
-}
-describe('supported import exit codes and unattended confirmation', () => {
-  it.each([
-    [0, done],
-    [2, { ...done, rejected: [{ file: 'bad', error: 'bad JSON' }] }],
-    [3, { ...done, setRefused: [{ file: 'set', error: 'Reused id' }] }],
-    [1, new Error('Database failed')],
-  ])('returns %s for its report', async (code, report) => {
-    expect((await run([report])).code).toBe(code)
+import { join } from 'node:path'
+import type { PayloadRequest } from 'payload'
+import sharp from 'sharp'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+
+import { makeFullGrade } from '../../scripts/make-full-grade'
+import { checkAresUpload } from '../../src/ingest/aresUpload/check'
+import { indexAresFolder } from '../../src/ingest/aresUpload/folder'
+
+vi.mock('../../src/ingest/aresUpload/plans', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/ingest/aresUpload/plans')>()),
+  loadOfficialPlans: vi.fn().mockResolvedValue([]),
+}))
+
+let root: string
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), 'import-lessons-'))
+})
+afterEach(async () => {
+  await rm(root, { recursive: true, force: true })
+})
+
+it.each(['root', 'file', 'directory'])('refuses a symbolic link at the %s', async (where) => {
+  const source = join(root, 'source')
+  await mkdir(source)
+  const file = join(source, 'plan.json')
+  await writeFile(file, '{}')
+  const link = join(where === 'root' ? root : source, 'link')
+  await symlink(where === 'file' ? file : source, link)
+  await expect(
+    indexAresFolder({} as PayloadRequest, where === 'root' ? link : source),
+  ).rejects.toThrow('Symbolic links are not supported')
+})
+
+it('refuses to load a file that changed after indexing', async () => {
+  const file = join(root, 'future-format.json')
+  await writeFile(file, '{}')
+  await writeFile(
+    join(root, 'LESSONS.json'),
+    JSON.stringify({
+      format: 1,
+      release: { id: 'test', date: '2026-12-08' },
+      schemaVersion: '1.2.0',
+      minProgram: '1.08',
+      files: { 'future-format.json': { kind: 'future-format', sha256: '0'.repeat(64) } },
+    }),
+  )
+  const folder = await indexAresFolder({} as PayloadRequest, root)
+  expect(folder.units).toHaveLength(1)
+  await writeFile(file, '{"changed":true}')
+  await expect(folder.readUnit(folder.units[0])).rejects.toThrow('may have changed')
+})
+
+it('keeps picture metadata in the unit and reads the bytes from disk on demand', async () => {
+  const file = join(root, 'picture.jpeg')
+  const bytes = await sharp({ create: { width: 8, height: 8, channels: 3, background: 'red' } })
+    .jpeg()
+    .toBuffer()
+  await writeFile(file, bytes)
+  const folder = await indexAresFolder({} as PayloadRequest, root)
+  expect(folder.units).toHaveLength(1)
+  const { inputs } = await folder.readUnit(folder.units[0])
+  expect(inputs).toHaveLength(1)
+  const { picture } = inputs[0]
+  expect(inputs[0].bytes.length).toBe(0)
+  expect(picture).toMatchObject({ name: 'picture.jpeg', size: bytes.length })
+  if (!picture || 'data' in picture) throw new Error('Expected a disk-backed picture')
+  expect(await picture.read()).toEqual(bytes)
+  await writeFile(file, Buffer.alloc(bytes.length))
+  await expect(picture.read()).rejects.toThrow('may have changed')
+})
+
+it('checks each synthetic unit independently with the web upload registry', async () => {
+  const directory = join(root, 'grade')
+  const generated = await makeFullGrade({
+    out: directory,
+    units: 2,
+    lessons: 3,
+    pictureMb: 0.55,
+    seed: 'folder-check',
   })
-  it('returns 4 when declined without a write', async () => {
-    expect(
-      (
-        await run(
-          [
-            {
-              ...done,
-              needsConfirmation: true,
-              previewToken: 'token',
-              official: [{ willMove: true, title: 'A' }],
-            },
-          ],
-          false,
-          false,
-        )
-      ).code,
-    ).toBe(4)
-    expect(call).toHaveBeenCalledTimes(1)
-  })
-  it('--yes passes the exact token and declines similar taxonomy', async () => {
-    const report = {
-      ...done,
-      needsConfirmation: true,
-      previewToken: 'token',
-      official: [{ willMove: true, title: 'A' }],
-      missing: [
-        { subject: 'Maths', grade: 10, files: ['lesson.json'], similarTo: ['Mathematics'] },
-        { subject: 'Biology', grade: 10, files: ['lesson.json'], similarTo: [] },
-      ],
-    }
-    const result = await run([report, done])
-    expect(result.code).toBe(0)
-    expect(result.io.ask).not.toHaveBeenCalled()
-    expect(call.mock.calls[1][2]).toEqual([{ subject: 'Biology', grade: 10 }])
-    expect(call.mock.calls[1][3]).toBe('token')
-  })
-  it('asks again when changed decisions now leave Official unchanged', async () => {
-    const result = await run(
-      [
-        {
-          ...done,
-          needsConfirmation: true,
-          confirmationChanged: true,
-          previewToken: 'new',
-          official: [{ title: 'A', willMove: false, reason: 'Teacher Official' }],
-        },
-      ],
-      false,
-      false,
+  const req = {
+    payload: {
+      find: async ({ collection }: { collection: string }) => ({
+        docs: ['subjects', 'subject-grades'].includes(collection) ? [{ id: 1 }] : [],
+      }),
+    },
+  } as unknown as PayloadRequest
+  const folder = await indexAresFolder(req, directory)
+  expect(folder.units).toHaveLength(2)
+  let pictures = 0
+  for (const unit of folder.units) {
+    const { inputs, digest } = await folder.readUnit(unit)
+    const { report } = await checkAresUpload(
+      req,
+      inputs,
+      digest,
+      {
+        destinations: {},
+        replace: [],
+        replaceAll: false,
+      },
+      true,
     )
-    expect(result.code).toBe(4)
-    expect(result.io.ask).toHaveBeenCalledTimes(1)
-    expect(call).toHaveBeenCalledTimes(1)
-  })
-  it('--yes stops on changed decisions with exit 4', async () => {
-    expect(
-      (
-        await run([
-          { ...done, needsConfirmation: true, confirmationChanged: true, previewToken: 'new' },
-        ])
-      ).code,
-    ).toBe(4)
-    expect(call).toHaveBeenCalledTimes(1)
-  })
+    expect(report.rows.filter(({ status }) => status !== 'new')).toEqual([])
+    expect(report.rows.filter(({ kind }) => kind === 'lesson-plan')).toHaveLength(1)
+    pictures += report.rows.filter(({ kind }) => kind === 'deck-art').length
+  }
+  expect(pictures).toBe(generated.pictures)
 })

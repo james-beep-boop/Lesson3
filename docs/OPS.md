@@ -303,6 +303,54 @@ The rest of this manual is the operator's reference. New school installations us
 described in DEPLOYMENT.md; the **Deploy** section below is specifically for the developer-managed Rock
 source checkout. A Site administrator's browser login does not grant a server login.
 
+## Import ARES files from a server folder
+
+Use `import-lessons.ts` for a folder of lesson plans, presentations, teacher aids, pictures and
+supporting documents. Use this command for a whole grade or for files brought to a school on a USB
+stick.
+
+1. Put the files in one folder. If you received a ZIP, unpack it first. Keep the folders inside it
+   and keep `LESSONS.json` at the top if one was supplied. The import refuses symbolic links.
+2. On the Rock, open the Lesson3 Compose folder and set `import_dir` to the folder you copied.
+   This example uses a Grade 10 folder.
+
+   ```bash
+   cd /srv/lesson3
+   import_dir=/srv/lesson3/out/ares-data/grade-10
+   ```
+
+   On a school server, open its Lesson3 Compose folder and use the mounted USB folder instead.
+   Replace the login, stick name and folder with the ones on that machine.
+
+   ```bash
+   cd /srv/lesson3
+   import_dir=/media/school/ARES-USB/grade-10
+   ```
+
+3. With Lesson3 running, run these lines. The first finds the app's existing file volume so the
+   importer saves pictures and supporting documents where Lesson3 can read them. The second opens
+   the source folder read-only.
+
+   ```bash
+   file_volume=$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/var/cache/lesson3"}}{{.Name}}{{end}}{{end}}' "$(docker compose ps -q app)")
+   test -d "$import_dir" && test -n "$file_volume" && docker compose run --rm \
+     -v "$import_dir:/import:ro" -v "$file_volume:/var/cache/lesson3" \
+     migrate npx payload run scripts/import-lessons.ts -- /import
+   ```
+
+4. Read the prompts before approving new subjects or grades and replacements. A presentation
+   replacement can delete saved versions and drafts. For a folder you have already reviewed,
+   append `--yes` to the command to approve replacements and the creation of subjects and grades
+   with no similar names.
+5. Look for one result per unit. **Imported** means the unit was saved. **Unchanged** means there
+   was nothing new to save. **Refused** gives the reason. Fix that unit and run the same command
+   again. Other units can finish even when one is refused. Lesson3 prepares new Official files
+   in the background.
+
+The command returns 0 when it finishes successfully, 2 if a unit fails its checks, 3 if a release
+is refused, 4 if confirmation is declined or has gone stale, and 1 for an operational error.
+Keep the source folder in place and unchanged until the command finishes.
+
 ## Optional PDF link library
 
 Lesson prose can link to internet addresses and to PDFs in one flat directory on the Rock. This is a

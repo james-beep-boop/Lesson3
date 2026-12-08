@@ -40,7 +40,9 @@ export type UploadInput = {
   set: string
   bytes: Buffer
   json?: Record<string, unknown>
-  picture?: DeckArtFile
+  picture?:
+    DeckArtFile | (Omit<DeckArtFile, 'data'> & { hash: string; read: () => Promise<Buffer> })
+  lessonId?: string
   declared?: string
   release?: AresRelease
   warnings: string[]
@@ -52,6 +54,8 @@ export type PlanDestination = {
   id: number
   official: number | null
   from?: string
+  unitId?: string
+  lessonIds?: (string | null | undefined)[]
   subjectGrade: number | null
   subject: string
   grade: number
@@ -92,6 +96,8 @@ export type UploadTransaction = {
   pictures: (DeckArtKey & { replaceIds: number[] })[]
   created: CreatedTaxonomy[]
   messages: Pick<IngestReport, 'bundles'>
+  /** Official lesson-plan versions to prepare after a folder unit commits. */
+  planVersions: number[]
   /** Deck versions written as Official, prewarmed after the commit. */
   deckVersions: number[]
   /** New presentation pictures: Official decks that use them are prewarmed after the commit. */
@@ -100,6 +106,7 @@ export type UploadTransaction = {
 
 export type UploadContext = {
   req: PayloadRequest
+  folder?: true
   choices: UploadChoices
   rows: Map<string, CheckedRow>
   plans: PlanDestination[]

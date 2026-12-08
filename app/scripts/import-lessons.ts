@@ -1,6 +1,5 @@
-/** Production import: docker compose run --rm -v /media/stick/lessons:/import:ro migrate
- * npx payload run scripts/import-lessons.ts -- /import [--yes]
- * Exit codes: 0 done; 2 per-file rejections; 3 set refused; 4 not confirmed; 1 operational error.
+/** Production folder import. See docs/OPS.md for the source and supporting-file mounts.
+ * Exit codes: 0 done; 2 unit refused; 3 release refused; 4 not confirmed; 1 operational error.
  */
 import { createInterface } from 'node:readline/promises'
 import { stdin, stdout } from 'node:process'
@@ -20,7 +19,7 @@ if (!directory || args.some((a) => a.startsWith('--') && a !== '--yes')) {
   const yes = args.includes('--yes')
   const readline = yes ? null : createInterface({ input: stdin, output: stdout })
   try {
-    const payload = await getPayload({ config })
+    const payload = await getPayload({ config, cron: false })
     exitCode = await importLessons(payload, directory, {
       yes,
       print: console.log,

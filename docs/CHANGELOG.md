@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Import a whole grade from a server folder (#676).** The existing `import-lessons.ts` command
+  imports lesson plans, presentations, teacher aids, pictures and supporting documents one unit at a
+  time. It reports refused units, asks before replacements, and queues preparation of new Official
+  files. The operator guide includes the commands for the Rock and for a school USB stick.
+
 - **The welcome tour stays on screen until it is finished or skipped (#671).** A click or tap outside
   the tour no longer closes it, and its × is gone. **Skip tour** is now a plain button in the same
   style as **Back**. Escape still works like **Skip tour**. The tour counts as seen only when it is

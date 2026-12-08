@@ -15,7 +15,15 @@ import { artIdPattern, deckArtIds, deckSpecErrors } from '../../decks/spec'
 import { deckDraftsForReplacement } from '../../lib/editRecovery/kernel'
 import { relId } from '../../lib/relId'
 import { writeImportAttachment } from '../importSupportingFiles'
-import { deckLesson, fileLesson, hintsAgree, normalTitle } from './deckMatching'
+import { sha256 } from '../lessonManifest'
+import {
+  aidReferences,
+  deckDestinations,
+  deckTitles,
+  fileLesson,
+  hintsAgree,
+  matchingAidSpec,
+} from './deckMatching'
 import { fileStem, pictureBytes } from './inputs'
 import {
   addRow,
@@ -37,7 +45,9 @@ type Match = { plan: PlanDestination; lesson: number; manual?: boolean }
 type LoadLayout = (planId: number) => ReturnType<typeof officialAttachmentLayout>
 function mayUpload(ctx: UploadContext, plan: PlanDestination) {
   return (
-    isSiteAdmin(ctx.req.user) || isSubjectAdminFor(ctx.req.user, plan.subjectGrade ?? undefined)
+    ctx.folder ||
+    isSiteAdmin(ctx.req.user) ||
+    isSubjectAdminFor(ctx.req.user, plan.subjectGrade ?? undefined)
   )
 }
 
@@ -67,24 +77,21 @@ function matchDeck(ctx: UploadContext, file: UploadInput): Match | undefined {
     return
   }
 
-  const matches = new Map<string, Match>()
-  for (const plan of ctx.plans) {
-    if (!plan.substrandId) continue
-    const lesson = deckLesson(file.json!, plan)
-    const key = `${plan.id}/${lesson}`
-    if (lesson != null && !matches.has(key)) matches.set(key, { plan, lesson })
-  }
-  const [match] = matches.values()
+  const lessonId = ctx.folder ? file.lessonId : undefined
+  const matches = deckDestinations(file.json!, ctx.plans, lessonId)
+  const [match] = matches
   const detail =
-    matches.size === 0
-      ? 'The lesson titles do not match a lesson plan.'
-      : matches.size > 1
+    matches.length === 0
+      ? lessonId
+        ? 'The lesson ID does not match a lesson in an Official plan.'
+        : 'The lesson titles do not match a lesson plan.'
+      : matches.length > 1
         ? 'The lesson titles match more than one destination.'
-        : !hintsAgree(file.path, match.plan, match.lesson)
+        : !lessonId && !hintsAgree(file.path, match.plan, match.lesson)
           ? 'The lesson titles match, but the folder or file name points somewhere else.'
           : undefined
 
-  if (matches.size === 1 && !mayUpload(ctx, match.plan)) {
+  if (matches.length === 1 && !mayUpload(ctx, match.plan)) {
     addRow(ctx, file, {
       status: 'refused',
       denied: true,
@@ -97,7 +104,7 @@ function matchDeck(ctx: UploadContext, file: UploadInput): Match | undefined {
   addRow(ctx, file, {
     status: 'check',
     sentence:
-      matches.size === 1
+      matches.length === 1
         ? `This appears to be the presentation for ${lessonLabel(match.plan, match.lesson)}, based on its lesson titles.`
         : deckDescription,
     detail,
@@ -109,31 +116,18 @@ type Attempt = { file: UploadInput; match?: Match; aid?: UploadInput; artIds: Se
 
 function pairAids(ctx: UploadContext, aids: UploadInput[], specs: Attempt[]) {
   const pairs = new Map<Attempt, UploadInput[]>()
+  const candidates = specs.map((spec) => ({
+    spec,
+    titles: deckTitles(spec.file.json!),
+    lesson: fileLesson(spec.file.path) ?? spec.match?.lesson ?? null,
+  }))
   for (const file of aids) {
-    const folder = specs.filter(
-      (spec) => spec.file.set === file.set && dirname(spec.file.path) === dirname(file.path),
+    const folder = candidates.filter(
+      ({ spec }) => spec.file.set === file.set && dirname(spec.file.path) === dirname(file.path),
     )
-    const references = (file.json!.aids as { slide: string }[])
-      .map(({ slide }) => normalTitle(slide))
-      .filter(Boolean)
-    const byContent = folder.filter((spec) => {
-      const titles = new Set(
-        (spec.file.json!.slides as { title: string }[]).map(({ title }) => normalTitle(title)),
-      )
-      return (
-        references.some(
-          (title) => title === normalTitle(spec.file.json!.lesson_title_short as string),
-        ) ||
-        (references.length > 0 && references.every((title) => titles.has(title)))
-      )
-    })
-    const lesson = fileLesson(file.path)
-    const byLesson = folder.filter(
-      (spec) => lesson !== null && lesson === (fileLesson(spec.file.path) ?? spec.match?.lesson),
-    )
-    const matched = byContent.length === 1 ? byContent : byLesson
-    if (matched.length === 1) {
-      const spec = matched[0]
+    const match = matchingAidSpec(aidReferences(file.json!), fileLesson(file.path), folder)
+    if (match) {
+      const { spec } = match
       pairs.set(spec, [...(pairs.get(spec) ?? []), file])
     } else {
       addRow(ctx, file, {
@@ -344,7 +338,9 @@ async function checkPictures(
             })
           : { docs: [] }
       const bytes = previous[0]?.filename ? await readDeckArt(ctx.req, previous[0].filename) : null
-      const same = bytes?.equals(picture.data) ?? false
+      const same =
+        bytes !== null &&
+        ('data' in picture ? bytes.equals(picture.data) : sha256(bytes) === picture.hash)
       ctx.signatures.push([key, previous, same])
       if (!same || previous.length > 1) {
         changes.push({
@@ -374,9 +370,11 @@ async function checkPictures(
     })
     ctx.write.push(async (tx, selected) => {
       if (!selected.has(file.id)) return
+      let data: Buffer | undefined
       for (const { plan, key, same, replaceIds } of changes) {
         const { plan: lessonPlan } = resolvedPlan(tx, plan)
         if (!same) {
+          data ??= 'data' in picture ? picture.data : await picture.read()
           await writeImportAttachment(
             tx.req,
             {
@@ -385,7 +383,7 @@ async function checkPictures(
               kind: 'deck-art',
               title: artId,
             },
-            picture,
+            { name: picture.name, mimetype: picture.mimetype, size: picture.size, data },
             tx.written,
           )
           tx.deckPictureChanges.push({ ...key, lessonPlan })

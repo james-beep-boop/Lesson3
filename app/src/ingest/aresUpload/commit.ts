@@ -1,0 +1,59 @@
+import { commitTransaction, initTransaction, killTransaction } from 'payload'
+
+import { removeReplacedDeckArt } from '../../decks/art'
+import { prewarmDeckArtifacts } from '../../jobs/prewarmDeckArtifacts'
+import { prewarmVersionArtifacts } from '../../jobs/prewarmVersionArtifacts'
+import { lockRows, takeAdvisoryLock } from '../../lib/txDb'
+import { IngestError } from '../errors'
+import { removeRolledBackFiles } from '../importSupportingFiles'
+import type { UploadContext, UploadReport, UploadTransaction } from './types'
+
+export const staleUpload =
+  'Check the files again. The files, choices or saved versions may have changed.'
+
+export async function commitAresUpload(
+  { ctx, report }: { ctx: UploadContext; report: UploadReport },
+  selected: ReadonlySet<string>,
+  recheck: () => Promise<{ ctx: UploadContext; report: UploadReport }>,
+  authorization?: { before: () => Promise<void>; after: (ctx: UploadContext) => Promise<void> },
+) {
+  const { req } = ctx
+  const tx: UploadTransaction = {
+    req,
+    ids: new Map(),
+    written: [],
+    pictures: [],
+    messages: { bundles: [] },
+    created: [],
+    planVersions: [],
+    deckVersions: [],
+    deckPictureChanges: [],
+  }
+  if (!(await initTransaction(req))) throw new Error('The ARES upload needs its own transaction.')
+  try {
+    if (report.rows.some((row) => row.kind === 'lesson-plan' && selected.has(row.id)))
+      await takeAdvisoryLock(req, 'aresPlanIdentity')
+    if (report.missing.length) await takeAdvisoryLock(req, 'taxonomyCreate')
+    await lockRows(req, 'subject_grades', ctx.locks.grades)
+    await lockRows(req, 'lesson_plans', ctx.locks.plans)
+    await lockRows(req, 'decks', ctx.locks.decks)
+    await lockRows(req, 'deck_versions', ctx.locks.versions)
+    await authorization?.before()
+    const current = await recheck()
+    if (current.report.checkToken !== report.checkToken) throw new IngestError(staleUpload)
+    for (const write of current.ctx.write) await write(tx, selected)
+    await authorization?.after(current.ctx)
+    await commitTransaction(req)
+  } catch (error) {
+    await killTransaction(req)
+    await removeRolledBackFiles(req.payload, tx.written)
+    throw error
+  }
+  await removeReplacedDeckArt(req.payload, tx.pictures)
+  for (const id of tx.planVersions) await prewarmVersionArtifacts(req, id)
+  await prewarmDeckArtifacts(req.payload, {
+    versions: tx.deckVersions,
+    pictures: tx.deckPictureChanges,
+  })
+  return tx
+}

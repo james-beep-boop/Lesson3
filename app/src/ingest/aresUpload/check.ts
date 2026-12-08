@@ -20,9 +20,11 @@ export async function checkAresUpload(
   inputs: UploadInput[],
   digest: string,
   choices: UploadChoices,
+  folder?: true,
 ) {
   const ctx: UploadContext = {
     req,
+    folder,
     choices,
     rows: new Map(),
     plans: [],
@@ -70,7 +72,8 @@ export async function checkAresUpload(
     }
   }
 
-  if (uploadKinds.slice(1).some((kind) => matched.has(kind))) await loadOfficialPlans(ctx)
+  if (uploadKinds.slice(1).some((kind) => matched.has(kind)))
+    ctx.plans = await loadOfficialPlans(req, folder)
   for (const entry of uploadKinds) {
     const files = matched.get(entry)
     if (!files) continue

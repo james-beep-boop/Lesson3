@@ -1,16 +1,9 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import {
-  APIError,
-  commitTransaction,
-  initTransaction,
-  killTransaction,
-  type Endpoint,
-  type PayloadRequest,
-} from 'payload'
+import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 
 import { canImportDecks, isSiteAdmin, isSubjectAdminFor } from '../access'
-import { removeReplacedDeckArt } from '../decks/art'
 import { checkAresUpload } from '../ingest/aresUpload/check'
+import { commitAresUpload, staleUpload as stale } from '../ingest/aresUpload/commit'
 import { includesReplacement, selectedRows } from '../ingest/aresUpload/selection'
 import { readAresUpload } from '../ingest/aresUpload/inputs'
 import {
@@ -25,20 +18,16 @@ import {
   startStagedZip,
   withStagedZip,
 } from '../ingest/aresUpload/stagedZip'
-import type { UploadChoices, UploadTransaction } from '../ingest/aresUpload/types'
+import type { UploadChoices } from '../ingest/aresUpload/types'
 import { IngestError } from '../ingest/errors'
-import { removeRolledBackFiles } from '../ingest/importSupportingFiles'
 import { sendReleaseMessages } from '../ingest/releaseMessages'
 import { isObject } from '../ingest/resourceLinks'
 import { MAX_SUBJECT_NAME_LENGTH, taxonomyKey } from '../ingest/taxonomy'
 import { canonicalJson } from '../lib/canonicalJson'
-import { prewarmDeckArtifacts } from '../jobs/prewarmDeckArtifacts'
 import { enforceUserRateLimit } from '../lib/rateLimit'
-import { lockRows, takeAdvisoryLock } from '../lib/txDb'
 import { reauthenticate } from './reauthenticate'
 import { assertDeclaredBodyWithin, refreshCaller } from './respond'
 
-const stale = 'Check the files again. The files, choices or saved versions may have changed.'
 const tokenPattern = /^[a-f0-9]{64}$/
 
 function unverifiedCookieClaims(value: string, now: number) {
@@ -286,51 +275,30 @@ export const uploadAresFilesEndpoint: Endpoint = {
       await reauthenticate(req, password)
     }
 
-    const tx: UploadTransaction = {
-      req,
-      ids: new Map(),
-      written: [],
-      pictures: [],
-      messages: { bundles: [] },
-      created: [],
-      deckVersions: [],
-      deckPictureChanges: [],
-    }
-    if (!(await initTransaction(req))) throw new Error('The ARES upload needs its own transaction.')
+    let siteAdmin: boolean
+    let tx
     try {
-      if (report.rows.some((row) => row.kind === 'lesson-plan' && selected.has(row.id)))
-        await takeAdvisoryLock(req, 'aresPlanIdentity')
-      if (report.missing.length) await takeAdvisoryLock(req, 'taxonomyCreate')
-      await lockRows(req, 'subject_grades', ctx.locks.grades)
-      await lockRows(req, 'lesson_plans', ctx.locks.plans)
-      await lockRows(req, 'decks', ctx.locks.decks)
-      await lockRows(req, 'deck_versions', ctx.locks.versions)
-      await refreshCaller(req)
-      if (!canImportDecks(req.user))
-        throw new APIError('Only administrators can upload ARES files.', 403)
-      const current = await makeCheck()
-      if (!matchesToken(current.report.checkToken, token)) throw new APIError(stale, 409)
-      const siteAdmin = isSiteAdmin(req.user)
-      for (const write of current.ctx.write) await write(tx, selected)
-      const caller = await refreshCaller(req)
-      if (
-        siteAdmin
-          ? !isSiteAdmin(caller)
-          : current.ctx.locks.grades.some((id) => !isSubjectAdminFor(caller, id))
-      )
-        throw new APIError('Your upload permissions changed. Check the files again.', 403)
-      await commitTransaction(req)
+      tx = await commitAresUpload(checked, selected, makeCheck, {
+        before: async () => {
+          await refreshCaller(req)
+          if (!canImportDecks(req.user))
+            throw new APIError('Only administrators can upload ARES files.', 403)
+          siteAdmin = isSiteAdmin(req.user)
+        },
+        after: async (current) => {
+          const caller = await refreshCaller(req)
+          if (
+            siteAdmin
+              ? !isSiteAdmin(caller)
+              : current.locks.grades.some((id) => !isSubjectAdminFor(caller, id))
+          )
+            throw new APIError('Your upload permissions changed. Check the files again.', 403)
+        },
+      })
     } catch (error) {
-      await killTransaction(req)
-      await removeRolledBackFiles(req.payload, tx.written)
       if (error instanceof IngestError) throw new APIError(stale, 409)
       throw error
     }
-    await removeReplacedDeckArt(req.payload, tx.pictures)
-    await prewarmDeckArtifacts(req.payload, {
-      versions: tx.deckVersions,
-      pictures: tx.deckPictureChanges,
-    })
     const messageWarnings = await sendReleaseMessages(req.payload, Number(req.user.id), tx.messages)
     return Response.json({
       ...report,

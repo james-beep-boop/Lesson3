@@ -27,7 +27,7 @@ import type { UploadInput } from './types'
 type Input = { path: string; read: (max: number) => Promise<Buffer> }
 export type AresUploadFile = Pick<File, 'name' | 'size' | 'arrayBuffer' | 'stream'>
 
-function safePath(path: string) {
+export function safePath(path: string) {
   return (
     path.length <= 2048 &&
     path.split('/').every((part) => part && part !== '.' && part !== '..') &&
@@ -72,6 +72,44 @@ async function fileHash(file: AresUploadFile) {
     if (chunk.done) return hash.digest('hex')
     hash.update(chunk.value)
   }
+}
+
+export async function readAresFile(
+  path: string,
+  relative: string,
+  read: Input['read'],
+  manifest?: LessonManifest,
+  countJson?: () => void,
+): Promise<Partial<UploadInput>> {
+  const entry =
+    manifest && Object.hasOwn(manifest.files, relative) ? manifest.files[relative] : undefined
+  const declared = entry ? (entry.kind ?? 'lesson-plan') : undefined
+  const warnings = manifest && !entry ? ['The file is missing from the list in LESSONS.json.'] : []
+  const isJson = /\.json$/i.test(path)
+  if (isJson) countJson?.()
+  let bytes: Buffer
+  try {
+    const max = isJson
+      ? MAX_FILE_BYTES
+      : /\.(png|jpe?g|webp)$/i.test(path)
+        ? 10 * 1024 * 1024
+        : MAX_ARES_EXPANDED_BYTES
+    bytes = await read(max)
+  } catch (error) {
+    return {
+      error: error instanceof IngestError ? error.message : 'The file could not be read.',
+    }
+  }
+  if (!isJson && looksLikeObject(bytes)) {
+    countJson?.()
+    if (bytes.length > MAX_FILE_BYTES) {
+      return { error: 'This JSON file is larger than 5 MB.' }
+    }
+  }
+  if (entry && sha256(bytes) !== entry.sha256.toLowerCase()) {
+    warnings.push('Looks damaged. The file differs from the copy listed in LESSONS.json.')
+  }
+  return { bytes, warnings, declared, release: manifest?.release }
 }
 
 export async function readAresUpload(files: AresUploadFile[], paths?: string[]) {
@@ -142,43 +180,12 @@ export async function readAresUpload(files: AresUploadFile[], paths?: string[]) 
         add(set, path, file, { error: envelopeError ?? 'This file has an invalid path.' })
         continue
       }
-      const entry =
-        manifest && Object.hasOwn(manifest.files, relative) ? manifest.files[relative] : undefined
-      const declared = entry ? (entry.kind ?? 'lesson-plan') : undefined
-      const warnings =
-        manifest && !entry ? ['The file is missing from the list in LESSONS.json.'] : []
-      const isJson = /\.json$/i.test(path)
-      const countJson = () => {
+      const fields = await readAresFile(path, relative, read, manifest, () => {
         if (++jsonCount > MAX_ARES_JSON_FILES)
           throw new IngestError(`Choose up to ${MAX_ARES_JSON_FILES} JSON files at a time.`)
-      }
-      if (isJson) countJson()
-      let bytes: Buffer
-      try {
-        const max = isJson
-          ? MAX_FILE_BYTES
-          : /\.(png|jpe?g|webp)$/i.test(path)
-            ? 10 * 1024 * 1024
-            : MAX_ARES_EXPANDED_BYTES
-        bytes = await read(max)
-      } catch (error) {
-        if (budget.remaining < 0) throw new IngestError(aresExpandedTooLarge)
-        add(set, path, file, {
-          error: error instanceof IngestError ? error.message : 'The file could not be read.',
-        })
-        continue
-      }
-      if (!isJson && looksLikeObject(bytes)) {
-        countJson()
-        if (bytes.length > MAX_FILE_BYTES) {
-          add(set, path, file, { error: 'This JSON file is larger than 5 MB.' })
-          continue
-        }
-      }
-      if (entry && sha256(bytes) !== entry.sha256.toLowerCase()) {
-        warnings.push('Looks damaged. The file differs from the copy listed in LESSONS.json.')
-      }
-      add(set, path, file, { bytes, warnings, declared, release: manifest?.release })
+      })
+      if (budget.remaining < 0) throw new IngestError(aresExpandedTooLarge)
+      add(set, path, file, fields)
     }
   }
 

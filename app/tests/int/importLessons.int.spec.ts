@@ -1,10 +1,28 @@
 /** Execute the supported production entry through the actual Payload CLI (including exit codes). */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { execFile } from 'node:child_process'
-import { mkdtemp, writeFile, rm } from 'node:fs/promises'
+import { openAsBlob } from 'node:fs'
+import { mkdir, mkdtemp, readFile, readdir, rename, writeFile, rm } from 'node:fs/promises'
+import { createLocalReq } from 'payload'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { setupRoleFixture, MARK, minimalResourceLinks, type RoleFixture } from '../helpers/fixtures'
+import { makeFullGrade } from '../../scripts/make-full-grade'
+import { readDeckAids, readDeckSpec } from '../../src/decks/storage'
+import { uploadAresFilesEndpoint } from '../../src/endpoints/uploadAresFiles'
+import type { UploadReport } from '../../src/ingest/aresUpload/types'
+import { importLessons } from '../../src/ingest/importLessons'
+import { sha256 } from '../../src/ingest/lessonManifest'
+import { jobMatchesVersion } from '../../src/jobs/generateVersionArtifact'
+import { relId } from '../../src/lib/relId'
+import {
+  deckPrewarmsSince,
+  lastJobId,
+  setupRoleFixture,
+  MARK,
+  minimalResourceLinks,
+  purgeMarked,
+  type RoleFixture,
+} from '../helpers/fixtures'
 let fx: RoleFixture
 let root: string
 const raw = () => ({
@@ -69,10 +87,10 @@ describe('supported CLI', () => {
     const messages = await fx.payload.count({ collection: 'messages' })
     const first = await run(['--yes'])
     expect(first, first.stdout).toMatchObject({ code: 0 })
-    expect(first.stdout).toContain('Imported 1')
+    expect(first.stdout).toContain('imported 1 file.')
     const second = await run(['--yes'])
     expect(second, second.stdout).toMatchObject({ code: 0 })
-    expect(second.stdout).toContain('Imported 0')
+    expect(second.stdout).toContain('unchanged')
     expect(await fx.payload.count({ collection: 'messages' })).toEqual(messages)
   }, 60_000)
   it('returns exit 2 for rejected files and 3 for a malformed manifest', async () => {
@@ -93,4 +111,344 @@ describe('supported CLI', () => {
     expect(result, result.stdout).toMatchObject({ code: 4 })
     expect(await fx.payload.count({ collection: 'lesson-bundle-versions' })).toEqual(before)
   }, 60_000)
+  it('rejects replacement approval if the file changes during confirmation', async () => {
+    const file = path.join(root, 'lesson.json')
+    const changed = raw()
+    changed.LESSONS[0].slo.purpose = 'Proposed release'
+    await writeFile(file, JSON.stringify(changed))
+    const before = await fx.payload.count({ collection: 'lesson-bundle-versions' })
+    const prompts: string[] = []
+    const lines: string[] = []
+    const code = await importLessons(fx.payload, root, {
+      yes: false,
+      ask: async (prompt, defaultYes) => {
+        prompts.push(prompt)
+        expect(defaultYes).toBe(false)
+        changed.LESSONS[0].slo.purpose = 'Changed after the prompt'
+        await writeFile(file, JSON.stringify(changed))
+        return true
+      },
+      print: (line) => lines.push(line),
+    })
+    expect(prompts).toHaveLength(1)
+    expect(prompts[0]).toContain('Changes Official from version')
+    expect(code, lines.join('\n')).toBe(4)
+    expect(await fx.payload.count({ collection: 'lesson-bundle-versions' })).toEqual(before)
+  }, 60_000)
+  it('--yes adds a missing grade and refuses a similar subject name', async () => {
+    const directory = path.join(root, 'taxonomy')
+    await mkdir(directory)
+    const exact = raw()
+    exact.META.grade = 11
+    const similar = raw()
+    similar.META.subject += 's'
+    await writeFile(path.join(directory, 'exact.json'), JSON.stringify(exact))
+    await writeFile(path.join(directory, 'similar.json'), JSON.stringify(similar))
+    const lines: string[] = []
+    const code = await importLessons(fx.payload, directory, {
+      yes: true,
+      ask: async () => {
+        throw new Error('Unexpected confirmation prompt')
+      },
+      print: (line) => lines.push(line),
+    })
+    expect(code, lines.join('\n')).toBe(2)
+    expect(lines.some((line) => line.includes('imported'))).toBe(true)
+    expect(lines.some((line) => line.includes('Similar subject names already exist'))).toBe(true)
+    expect(
+      await fx.payload.count({
+        collection: 'subject-grades',
+        where: { subject: { equals: fx.subject.id }, grade: { equals: 11 } },
+      }),
+    ).toEqual({ totalDocs: 1 })
+    expect(
+      await fx.payload.count({
+        collection: 'subjects',
+        where: { name: { equals: similar.META.subject } },
+      }),
+    ).toEqual({ totalDocs: 0 })
+  }, 60_000)
+})
+
+const gradeMark = `${MARK}Folder grade`
+const localRead = { pagination: false, depth: 0, overrideAccess: true } as const
+
+async function paths(directory: string) {
+  return (await readdir(directory, { recursive: true, withFileTypes: true }))
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.join(entry.parentPath, entry.name))
+    .sort()
+}
+
+async function grade(name: string, options = { units: 2, lessons: 3, pictureMb: 0.55 }) {
+  const out = path.join(root, name)
+  const totals = await makeFullGrade({ out, seed: `${MARK}${name}`, ...options })
+  const plans = (await paths(out)).filter((file) => file.endsWith('_data.json'))
+  for (const file of plans) {
+    const bundle = JSON.parse(await readFile(file, 'utf8'))
+    bundle.META.subject = fx.subject.name
+    bundle.META.grade = fx.subjectGrade.grade
+    bundle.META.titleDoc = `${gradeMark} ${bundle.META.unitId}`
+    await writeFile(file, JSON.stringify(bundle))
+  }
+  return { out, plans, totals }
+}
+
+async function webImport(out: string) {
+  const files = await paths(out)
+  const blobs = await Promise.all(
+    files.map(async (file) => new File([await openAsBlob(file)], path.basename(file))),
+  )
+  async function call(action: string, values: Record<string, string> = {}) {
+    const form = new FormData()
+    form.set('action', action)
+    for (const [key, value] of Object.entries(values)) form.set(key, value)
+    if (action !== 'select') {
+      form.set('paths', JSON.stringify(files.map((file) => 'grade/' + path.relative(out, file))))
+      for (const blob of blobs) form.append('files', blob)
+    }
+    const req = await createLocalReq(
+      { user: { ...fx.users.siteAdmin, collection: 'users' } },
+      fx.payload,
+    )
+    req.formData = async () => form
+    const response = await uploadAresFilesEndpoint.handler(req)
+    const result: UploadReport = await response.json()
+    expect(response.status, JSON.stringify(result)).toBe(200)
+    return result
+  }
+  const report = await call('check')
+  expect(report.rows.filter(({ status }) => status !== 'new')).toEqual([])
+  const { confirmToken } = await call('select', { checkToken: report.checkToken })
+  const result = await call('import', {
+    checkToken: report.checkToken,
+    confirmToken: confirmToken!,
+  })
+  expect(result.imported).toHaveLength(files.length)
+}
+
+async function snapshot() {
+  const { payload } = fx
+  const { docs: plans } = await payload.find({
+    collection: 'lesson-plans',
+    where: { title: { like: gradeMark } },
+    sort: 'aresUnitId',
+    ...localRead,
+  })
+  const data = []
+  const deckVersionIds: number[] = []
+  const planVersionIds: number[] = []
+  const upload = payload.collections['supporting-files'].config.upload
+  if (!upload) throw new Error('Missing supporting-file storage')
+  for (const plan of plans) {
+    const byPlan = { lessonPlan: { equals: plan.id } }
+    const [versions, decks, pictures] = await Promise.all([
+      payload.find({
+        collection: 'lesson-bundle-versions',
+        where: byPlan,
+        sort: 'semver',
+        ...localRead,
+      }),
+      payload.find({ collection: 'decks', where: byPlan, sort: 'lessonNumber', ...localRead }),
+      payload.find({
+        collection: 'supporting-files',
+        where: byPlan,
+        sort: ['title', 'lessonNumber'],
+        ...localRead,
+      }),
+    ])
+    const presentations = []
+    for (const deck of decks.docs) {
+      const { docs: saved } = await payload.find({
+        collection: 'deck-versions',
+        where: { deck: { equals: deck.id } },
+        sort: 'semver',
+        ...localRead,
+      })
+      deckVersionIds.push(...saved.map(({ id }) => id))
+      presentations.push({
+        lesson: deck.lessonNumber,
+        title: deck.title,
+        hash: deck.importFingerprint,
+        versions: saved.map((version) => ({
+          semver: version.semver,
+          official: version.id === relId(deck.officialVersion),
+          spec: readDeckSpec(version.spec),
+          aids: readDeckAids(version.aids),
+        })),
+      })
+    }
+    planVersionIds.push(...versions.docs.map(({ id }) => id))
+    data.push({
+      title: plan.title,
+      unit: plan.aresUnitId,
+      versions: versions.docs.map((version) => ({
+        semver: version.semver,
+        official: version.id === relId(plan.officialVersion),
+        hash: version.releaseFingerprint,
+        lessons: version.lessons?.map(({ lessonId }) => lessonId),
+      })),
+      presentations,
+      pictures: await Promise.all(
+        pictures.docs.map(async ({ title, kind, lessonNumber, filename }) => ({
+          title,
+          kind,
+          lessonNumber,
+          hash: sha256(await readFile(path.join(upload.staticDir!, filename!))),
+        })),
+      ),
+    })
+  }
+  return { data, deckVersionIds: deckVersionIds.sort((a, b) => a - b), planVersionIds }
+}
+
+async function importGrade(out: string) {
+  const lines: string[] = []
+  const code = await importLessons(fx.payload, out, {
+    yes: true,
+    ask: async () => {
+      throw new Error('Unexpected confirmation prompt')
+    },
+    print: (line) => lines.push(line),
+  })
+  return { code, lines }
+}
+
+describe('full grade folder import', () => {
+  it('matches the web upload and queues preparation for the same plans and presentations', async () => {
+    const { out, plans, totals } = await grade('parity')
+    const bundle = JSON.parse(await readFile(plans[0], 'utf8'))
+    await writeFile(
+      path.join(out, `${bundle.META.filePrefix}_L1_QuickCheck.pdf`),
+      '%PDF-1.4\n%%EOF',
+    )
+    const beforeWeb = await lastJobId(fx.payload)
+    await webImport(out)
+    const web = await snapshot()
+    expect(web.data).toHaveLength(2)
+    expect(web.deckVersionIds).toHaveLength(3)
+    expect(web.data.flatMap(({ pictures }) => pictures)).toHaveLength(totals.pictures + 1)
+    expect(await deckPrewarmsSince(fx.payload, beforeWeb)).toEqual(web.deckVersionIds)
+
+    await purgeMarked(fx.payload, gradeMark)
+    const beforeFolder = await lastJobId(fx.payload)
+    const result = await importGrade(out)
+    expect(result.code, result.lines.join('\n')).toBe(0)
+    expect(result.lines).toHaveLength(2)
+    expect(result.lines.every((line) => line.includes('imported'))).toBe(true)
+    const folder = await snapshot()
+    expect(folder.data).toEqual(web.data)
+    expect(await deckPrewarmsSince(fx.payload, beforeFolder)).toEqual(folder.deckVersionIds)
+    const { docs: jobs } = await fx.payload.find({
+      collection: 'payload-jobs',
+      where: {
+        taskSlug: { equals: 'generateVersionArtifact' },
+        id: { greater_than: beforeFolder },
+      },
+      ...localRead,
+    })
+    for (const id of folder.planVersionIds) {
+      const kinds = jobs
+        .filter((job) => jobMatchesVersion(job, id))
+        .map(({ input }) => (input as { kind?: string }).kind)
+        .sort()
+      expect(kinds).toEqual(['docx', 'pdf'])
+    }
+    await purgeMarked(fx.payload, gradeMark)
+  }, 120_000)
+
+  it('refuses a unit with a broken spec, imports the other unit and queues nothing on a rerun', async () => {
+    const { out, plans } = await grade('broken')
+    const broken = path.dirname(plans[0])
+    await writeFile(path.join(broken, 'L1.spec.json'), '{')
+    // Give the other unit an explicit lesson ID and remove the usual filename and title cues.
+    const good = path.dirname(plans[1])
+    const bundle = JSON.parse(await readFile(plans[1], 'utf8'))
+    const specPath = path.join(good, 'L1.spec.json')
+    const spec = JSON.parse(await readFile(specPath, 'utf8'))
+    spec.lessonId = bundle.LESSONS[0].lessonId
+    spec.unit_map_titles = ['Different title']
+    await writeFile(specPath, JSON.stringify(spec))
+    await rename(path.join(good, 'L1.aids.json'), path.join(good, 'lesson.aids.json'))
+    await rename(specPath, path.join(good, 'lesson.presentation'))
+
+    const first = await importGrade(out)
+    expect(first.code, first.lines.join('\n')).toBe(2)
+    expect(first.lines).toHaveLength(2)
+    expect(first.lines.find((line) => line.includes('refused'))).toContain('L1.spec.json')
+    const saved = await snapshot()
+    expect(saved.data.map(({ unit }) => unit)).toEqual([bundle.META.unitId])
+    expect(saved.data[0].presentations).toHaveLength(1)
+    const before = await lastJobId(fx.payload)
+    const second = await importGrade(out)
+    expect(second.code, second.lines.join('\n')).toBe(2)
+    expect(second.lines.filter((line) => line.includes('unchanged'))).toHaveLength(1)
+    expect(await snapshot()).toEqual(saved)
+    expect(await lastJobId(fx.payload)).toBe(before)
+    await purgeMarked(fx.payload, gradeMark)
+  }, 120_000)
+
+  it('rolls back a replacement and queues no work if a picture changes after the check', async () => {
+    const { out, plans } = await grade('rollback', { units: 1, lessons: 1, pictureMb: 0.55 })
+    const first = await importGrade(out)
+    expect(first.code, first.lines.join('\n')).toBe(0)
+    const saved = await snapshot()
+    const before = await lastJobId(fx.payload)
+
+    const bundle = JSON.parse(await readFile(plans[0], 'utf8'))
+    bundle.LESSONS[0].slo.purpose = 'Updated lesson'
+    await writeFile(plans[0], JSON.stringify(bundle))
+    const picture = (await paths(out)).find((file) => file.endsWith('.jpg'))!
+    const updated = Buffer.concat([await readFile(picture), Buffer.from([0])])
+    await writeFile(picture, updated)
+
+    const lines: string[] = []
+    const code = await importLessons(fx.payload, out, {
+      yes: false,
+      ask: async () => {
+        updated[updated.length - 1] = 1
+        await writeFile(picture, updated)
+        return true
+      },
+      print: (line) => lines.push(line),
+    })
+    expect(code, lines.join('\n')).toBe(4)
+    expect(await snapshot()).toEqual(saved)
+    expect(await lastJobId(fx.payload)).toBe(before)
+    await purgeMarked(fx.payload, gradeMark)
+  }, 120_000)
+
+  async function measure(lessons: number) {
+    const { out } = await grade(`heap-${lessons}`, { units: 26, lessons, pictureMb: 2.3 })
+    let peak = process.memoryUsage().heapUsed
+    const sample = () => {
+      peak = Math.max(peak, process.memoryUsage().heapUsed)
+    }
+    const timer = setInterval(sample, 20)
+    const lines: string[] = []
+    try {
+      const code = await importLessons(fx.payload, out, {
+        yes: true,
+        ask: async () => false,
+        print: (line) => {
+          sample()
+          lines.push(line)
+        },
+      })
+      expect(code, lines.join('\n')).toBe(0)
+      expect(lines).toHaveLength(26)
+      expect(lines.every((line) => line.includes('imported'))).toBe(true)
+      expect(peak).toBeLessThan(1_000_000_000)
+    } finally {
+      clearInterval(timer)
+      await purgeMarked(fx.payload, gradeMark)
+    }
+  }
+
+  it('imports 26 units with less than 1 GB of Node heap', () => measure(26), 240_000)
+  it.skipIf(process.env.LESSON3_FULL_GRADE_SLOW !== '1')(
+    'imports all 271 lessons with less than 1 GB of Node heap',
+    () => measure(271),
+    900_000,
+  )
 })

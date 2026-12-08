@@ -16,6 +16,8 @@ const contentChecks = [
   ...new Map([...recognisers].reverse().map((entry) => [entry.check, entry])).values(),
 ]
 
+export const knownUploadKind = (kind: string) => recognisers.some((entry) => entry.kind === kind)
+
 export async function recogniseFile(file: UploadInput) {
   const { declared } = file
   const checks =
