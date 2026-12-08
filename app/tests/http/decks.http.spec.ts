@@ -626,8 +626,8 @@ it('imports the pilot with art and replaces changed decks', async () => {
     (await body<Deck>(await wire(`decks/${first.id}?depth=0`, 'teacher'))).officialVersion,
   ).toBe(official)
   // A words-only save from that older version keeps its moved link. Make Official compares with
-  // the ARES import at the start of the chain, not the direct source, so it is still refused; and
-  // once the older version is deleted, it is compared with the current Official.
+  // the current Official, not the direct source, so it is still refused; and once the older
+  // version is deleted, the outcome is the same.
   const olderDoc = await version(moved.id)
   olderDoc.aids = []
   olderDoc.spec!.lesson_title_short = 'Saved from the older version'

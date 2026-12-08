@@ -192,6 +192,20 @@ function pairsAlikeInLinks(): number[] {
     )
 }
 
+it('refuses a swap of two distinct explain slides with the same blocks and no resources, by row ids', () => {
+  // Pilot slides 6 and 7: both explain slides of one text block, no resource and no quiz link, with
+  // different words. The swap reverses their row ids, so the order changed.
+  const swap = (spec: Spec) =>
+    void ([spec.slides[5], spec.slides[6]] = [spec.slides[6]!, spec.slides[5]!])
+  expect(changes(swap)).toEqual(['the order of the slides'])
+  expect(
+    changes((spec) => {
+      newRowIds(spec)
+      swap(spec)
+    }),
+  ).toEqual(['the order of the slides'])
+})
+
 it('refuses a reorder of saved slides alike in every link, even with their words edited', () => {
   const pairs = pairsAlikeInLinks()
   expect(pairs.length).toBeGreaterThan(0)
