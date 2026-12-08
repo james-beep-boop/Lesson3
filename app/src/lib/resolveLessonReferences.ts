@@ -1,7 +1,12 @@
 /** Resolve a page's saved-version references in a few batched, viewer-scoped reads. */
 import type { Payload } from 'payload'
 import type { User } from '../payload-types'
-import { presentationHref, type ReferenceView } from './lessonReference'
+import {
+  isPresentationLabel,
+  presentationHref,
+  UNNAMED_PRESENTATION_LABEL,
+  type ReferenceView,
+} from './lessonReference'
 import { distinctIds, relId } from './relId'
 
 type Referencing = { refVersion?: unknown; refDeckVersion?: unknown; refLabel?: string | null }
@@ -76,7 +81,7 @@ export async function resolveVersionReferences(
   return posts.map((post) => {
     const deckVersionId = relId(post.refDeckVersion)
     if (deckVersionId != null) {
-      const label = post.refLabel ?? 'A presentation'
+      const label = post.refLabel ?? UNNAMED_PRESENTATION_LABEL
       const deck = deckById.get(relId(deckVersionById.get(deckVersionId)?.deck) ?? -1)
       const planId = relId(deck?.lessonPlan)
       return {
@@ -91,6 +96,10 @@ export async function resolveVersionReferences(
     }
     const versionId = relId(post.refVersion)
     if (versionId == null && !post.refLabel) return null
+    // A deleted presentation version leaves only its label: still a presentation, still unavailable.
+    if (versionId == null && isPresentationLabel(post.refLabel)) {
+      return { label: post.refLabel!, lessonHref: null, compareHref: null, presentation: true }
+    }
     const label = post.refLabel ?? 'A lesson version'
     const version = versionId == null ? undefined : byId.get(versionId)
     const planId = relId(version?.lessonPlan)

@@ -1,5 +1,6 @@
 import { APIError, type CollectionBeforeValidateHook } from 'payload'
 
+import { UNNAMED_PRESENTATION_LABEL } from '../lib/lessonReference'
 import { nullOnNotVisible } from '../lib/readBundle'
 import { chooseReference, findReferenceTarget } from '../lib/referenceTarget'
 import { relId } from '../lib/relId'
@@ -84,7 +85,7 @@ export const validateContextLink: CollectionBeforeValidateHook = async ({
         [reference.kind]: null,
         versionLabel:
           context.versionLabel ??
-          (reference.kind === 'version' ? 'A lesson version' : 'A presentation'),
+          (reference.kind === 'version' ? 'A lesson version' : UNNAMED_PRESENTATION_LABEL),
       }
     throw new APIError(
       reference.kind === 'version'

@@ -45,8 +45,12 @@ let fx: RoleFixture
 const tokens: Partial<Record<RoleKey, string>> = {}
 /** A plan version with a numbered lesson 1, which the presentation is shown with. */
 let planVersionId: number
-/** A version of the same plan and sub-strand whose lessons start at 2, so it has no lesson 1. */
-let noLessonOneVersionId: number
+/**
+ * A version of the same plan under another sub-strand ID, so none of its lessons is the presentation's:
+ * the lesson page shows it no presentations. (Its lessons cannot simply skip 1: a version's lessons are
+ * numbered by position on save, `numberBundleVersionRows`.)
+ */
+let otherSubstrandVersionId: number
 let deckId: number
 let deckVersionId: number
 let label: string
@@ -104,17 +108,17 @@ beforeAll(async () => {
       } as never,
     })
   ).id
-  noLessonOneVersionId = (
+  otherSubstrandVersionId = (
     await fx.payload.create({
       collection: 'lesson-bundle-versions',
       overrideAccess: true,
       data: {
         ...content,
-        lessons: content.lessons.map((lesson, index) => ({ ...lesson, number: index + 2 })),
+        meta: { ...content.meta, substrand_id: `${content.meta.substrand_id}.9` },
         lessonPlan: fx.plan.id,
         subjectGrade: fx.subjectGrade.id,
         semver: '1.0.6',
-        title: `${MARK}No lesson 1`,
+        title: `${MARK}Another sub-strand`,
       } as never,
     })
   ).id
@@ -187,7 +191,7 @@ describe('POST /api/decks/:id/email — one presentation', () => {
     ],
     [
       'a lesson plan version without that lesson',
-      () => path(`planVersion=${noLessonOneVersionId}&deckVersion=${deckVersionId}&as=pdf`),
+      () => path(`planVersion=${otherSubstrandVersionId}&deckVersion=${deckVersionId}&as=pdf`),
     ],
   ])('%s → 404, nothing queued', async (_, target) => {
     expect((await post(target(), 'teacher', { to: to('deck-missing') })).status).toBe(404)
@@ -225,7 +229,7 @@ describe('POST /api/lesson-plan-presentations/:id/email — all presentations', 
 
   it.each([
     ['an unknown lesson plan version', () => missing],
-    ['a version with no presentations shown', () => noLessonOneVersionId],
+    ['a version with no presentations shown', () => otherSubstrandVersionId],
   ])('%s → 404, nothing queued', async (_, id) => {
     expect((await post(path(id()), 'subjectAdmin', { to: to('all-missing') })).status).toBe(404)
     expect(await emailJob(to('all-missing'))).toBeUndefined()

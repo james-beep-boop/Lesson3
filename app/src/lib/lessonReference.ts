@@ -35,6 +35,18 @@ export const presentationReferenceLabel = ({
   semver?: string | null
 }): string => `${planName} · Lesson ${lessonNumber} presentation (${semver ?? '?'})`
 
+/** The label a presentation reference keeps when its version is gone and no label was stored. */
+export const UNNAMED_PRESENTATION_LABEL = 'A presentation'
+
+/**
+ * Whether a stored reference label is a presentation's: the shape `presentationReferenceLabel` writes,
+ * or the unnamed one. Deleting a presentation version clears the reference itself (`SET NULL`), so
+ * its server-written label is then all that says what it was. A lesson label always ends
+ * "· v<version>" (`versionReferenceLabel`), so the two cannot be mistaken for each other.
+ */
+export const isPresentationLabel = (label: string | null | undefined): boolean =>
+  label === UNNAMED_PRESENTATION_LABEL || /· Lesson \d+ presentation \([^()]*\)$/.test(label ?? '')
+
 /**
  * Where a presentation reference lands: the lesson plan page, scrolled to that lesson's row, with its
  * Presentation menu open on the referenced presentation version (`lessons/[id]/page.tsx`).

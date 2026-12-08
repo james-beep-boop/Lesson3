@@ -24,6 +24,9 @@ hopefully with mostly the same code."
    the discussion hooks and both compose pages use it, and `resolveVersionReferences` shows both.
    A message or post naming both kinds is refused (400) in the hooks, trusted Local-API creates with
    no signed-in user included; there is no database check.
+   Deleting a presentation version clears the reference (`SET NULL`), as for a lesson version; the
+   stored label then says it was a presentation (`isPresentationLabel`: a lesson label always ends
+   "· v<version>"), so it still reads "Presentation:" with "no longer available", not "Lesson:".
 2. **Where a presentation link lands:** `/lessons/<plan>?presentation=<deck version>#lesson-<n>`.
    A deck version does not record a lesson plan version, so the page shows its default version (the
    Official one), opens that lesson, and opens its Presentation menu on the referenced presentation

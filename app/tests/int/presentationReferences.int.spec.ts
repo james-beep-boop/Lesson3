@@ -382,14 +382,15 @@ describe('a presentation whose lesson the Official version does not have', () =>
   ])(
     'is offered in a version whose sub-strand ID has spaces around it (lesson %i)',
     async (lessonNumber, pad) => {
-      // An import keeps the spaces; the lesson page and the downloads match it trimmed.
+      // An import keeps the spaces; the lesson page and the downloads match it trimmed. Lessons are
+      // numbered by position on save (`numberBundleVersionRows`), so this version has 1…lessonNumber.
       const content = minimalBundleContent()
       const version = await payload.create({
         collection: 'lesson-bundle-versions',
         data: {
           ...content,
           meta: { ...content.meta, substrand_id: pad(content.meta.substrand_id) },
-          lessons: [{ ...content.lessons[0]!, number: lessonNumber }],
+          lessons: Array.from({ length: lessonNumber }, () => ({ ...content.lessons[0]! })),
           lessonPlan: fx.plan.id,
           subjectGrade: fx.subjectGrade.id,
           semver: `1.0.${lessonNumber + 10}`,
