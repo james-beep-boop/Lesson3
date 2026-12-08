@@ -11,6 +11,7 @@
 import { APIError, type Payload, type PayloadRequest } from 'payload'
 
 import type { User } from '../payload-types'
+import { attachedLessonNumber, lessonAttachmentSelect } from './derivedLessonEffects'
 import { presentationReferenceLabel, versionReferenceLabel } from './lessonReference'
 import { findReadableVersion, nullOnNotVisible } from './readBundle'
 import { relId } from './relId'
@@ -104,7 +105,7 @@ export async function findReferenceTarget(
           .findByID({
             collection: 'decks',
             id: deckId,
-            select: { lessonPlan: true, lessonNumber: true },
+            select: { lessonPlan: true, lessonNumber: true, lessonKey: true },
             ...read,
           })
           .catch(nullOnNotVisible)
@@ -120,7 +121,7 @@ export async function findReferenceTarget(
             ...read,
           })
           .catch(nullOnNotVisible)
-  if (!version || !deck || !plan) return null
+  if (!version || !deck || deck.lessonNumber == null || !plan) return null
   // The plan's name as the lesson reference shows it: the Official version's sub-strand name.
   const officialId = relId(plan.officialVersion)
   const official =
@@ -130,18 +131,22 @@ export async function findReferenceTarget(
           .findByID({
             collection: 'lesson-bundle-versions',
             id: officialId,
-            select: { meta: { substrand_name: true } },
+            select: { meta: { substrand_name: true }, ...lessonAttachmentSelect },
             ...read,
           })
           .catch(nullOnNotVisible)
+  const lessonNumber =
+    deck.lessonKey && official
+      ? (attachedLessonNumber(deck, official) ?? deck.lessonNumber)
+      : deck.lessonNumber
   return {
     kind,
     id: version.id,
     planId: plan.id,
-    lessonNumber: deck.lessonNumber,
+    lessonNumber,
     label: presentationReferenceLabel({
       planName: lessonDisplayName(official?.meta?.substrand_name, plan.title),
-      lessonNumber: deck.lessonNumber,
+      lessonNumber,
       semver: version.semver,
     }),
   }

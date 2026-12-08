@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Lesson-plan changes that affect presentations and supporting documents (#657).** An
+  administrator sees which documents will change and why before saving a version. Presentations,
+  their teacher aids and lesson files follow a moved lesson. If a lesson is removed, its documents
+  are hidden. Open **Manage** and look for **Lesson removed** under **Presentations** or
+  **Supporting documents** to reattach or delete them.
 - **Presentation link check (review follow-up for #655).** Making a presentation version Official is
   now checked against the current Official alone, not against the version it was edited from or the
   ARES import. A text-only edit of an older version whose links match an import can no longer make

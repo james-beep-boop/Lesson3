@@ -31,6 +31,7 @@ export const DROP_KEYS = new Set([
   'mergedFrom',
   'lineage',
   'mergeParent',
+  'lessonKeys',
   'author',
   'createdAt',
   'updatedAt',

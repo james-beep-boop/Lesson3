@@ -40,6 +40,12 @@ import { generatableFieldErrors } from '../ingest/validateGeneratable'
 // `comparableContent` is the no-op guard's canonical form: applied identically to the merged
 // submission and the source, so ONE definition decides what counts as "the same content".
 import { comparableContent, DROP_KEYS } from '../lib/versionContent'
+import {
+  checkDerivedSave,
+  nextLessonKeys,
+  updateDerivedAttachments,
+} from '../lib/derivedDocumentSave'
+import { lessonStructureChanged, type DocumentSnapshot } from '../lib/derivedLessonEffects'
 import type { DeckVersion, LessonBundleVersion, User } from '../payload-types'
 
 /** How many times to retry `save-as-new` when two concurrent saves race for the same next semver. */
@@ -230,6 +236,7 @@ export const saveVersionEndpoint = (
     // OPTIONAL (design §8 / the PR-1 contract): no token ⇒ the pre-existing save behaviour, retiring
     // nothing. Both fields ⇒ retirement is mandatory below. Exactly one ⇒ 400, thrown in here.
     const recoveryToken = readSaveRecoveryToken(parsed.form)
+    const derivedConfirmation = parsed.form.get('derivedConfirmation')
     const mergeValues = parsed.form.getAll('mergeParent')
     if (series !== planSeries && mergeValues.length) {
       throw new APIError('Combining versions is available for lesson plans.', 400)
@@ -307,7 +314,14 @@ export const saveVersionEndpoint = (
     // on a pristine form; this is the authoritative backstop (it also catches typed-then-reverted
     // content the client can't see).
     const mergedComparable = compare(merged)
-    if (mergedComparable === compare(source)) {
+    if (
+      mergedComparable === compare(source) &&
+      (series !== planSeries ||
+        !lessonStructureChanged(
+          (source as LessonBundleVersion).lessons ?? [],
+          (merged as DocumentSnapshot).lessons ?? [],
+        ))
+    ) {
       throw new APIError(
         'No changes to save — the content is identical to the version you opened.',
         400,
@@ -380,6 +394,24 @@ export const saveVersionEndpoint = (
             throw new APIError('This version received ARES IDs. Reload it before saving.', 409)
           }
         }
+        const isPlan = series === planSeries
+        const planSource = source as LessonBundleVersion
+        const planCandidate = merged as DocumentSnapshot
+        const derived =
+          isPlan && isSubjectAdminFor(callerAfterLock, toId(source.subjectGrade))
+            ? await checkDerivedSave(req, planId, planSource, planCandidate, mergedComparable)
+            : null
+        if (derived?.effects.length && derived.confirmation !== derivedConfirmation) {
+          await killTransaction(req)
+          return json(
+            {
+              errors: [{ message: 'Confirm the changes to these documents before saving.' }],
+              effects: derived.effects,
+              derivedConfirmation: derived.confirmation,
+            },
+            409,
+          )
+        }
         // overrideAccess: authorship was just enforced via the field-split (same trust model as fork); this
         // also lets a teacher with editing access create a version (the collection create access is admin-only).
         const created = await req.payload.create({
@@ -390,7 +422,9 @@ export const saveVersionEndpoint = (
             subjectGrade: toId(source.subjectGrade as never),
             semver: await nextSemverForPlan(req.payload, planId, req, series),
             sourceVersion: source.id,
-            ...(series === planSeries ? { mergedFrom: mergeParent } : {}),
+            ...(isPlan
+              ? { mergedFrom: mergeParent, lessonKeys: nextLessonKeys(planSource, planCandidate) }
+              : {}),
             // Authorship stamp: the authenticated caller saved this candidate. Never taken from the
             // submitted content (DROP_KEYS) — drives the teacher with editing access delete scope ("Your saved versions").
             author: caller.id,
@@ -398,6 +432,7 @@ export const saveVersionEndpoint = (
           req,
           overrideAccess: true,
         })
+        if (derived) await updateDerivedAttachments(req, derived.updates)
 
         // ⚑ RETIREMENT RUNS HERE — after the candidate exists, BEFORE the optional source delete,
         // and on the SAME transactional `req` (design §336).
@@ -464,6 +499,8 @@ export const saveVersionEndpoint = (
         }) as Record<string, unknown>
         if (
           compare(permittedNow) !== mergedComparable ||
+          (derived?.effects.length &&
+            !isSubjectAdminFor(currentCaller, toId(source.subjectGrade))) ||
           (sourceDeleted && !canDeleteVersionDoc(currentCaller, source))
         )
           throw new APIError('Not allowed', 403)

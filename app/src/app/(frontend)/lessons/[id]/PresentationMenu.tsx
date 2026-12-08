@@ -49,7 +49,8 @@ import { presentationMenuKey } from './presentationMenuKey'
  * lesson plan has since changed that lesson's title: then it is the title the slides were made for
  * (issue 535). `semver` is the Official presentation version's number.
  */
-export type SlideDeck = Pick<Deck, 'id' | 'lessonNumber' | 'officialVersion'> & {
+export type SlideDeck = Pick<Deck, 'id' | 'officialVersion'> & {
+  lessonNumber: number
   madeForTitle?: string | null
   hasAids?: boolean
   semver?: string | null

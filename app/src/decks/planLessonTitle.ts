@@ -1,5 +1,6 @@
 import type { CollectionBeforeChangeHook, Payload } from 'payload'
 
+import { deckOnPlanVersion, lessonAttachmentSelect } from '../lib/derivedLessonEffects'
 import { relId } from '../lib/relId'
 import { deckSeries } from '../lib/versionSeries'
 import type { Deck } from '../payload-types'
@@ -27,7 +28,7 @@ export const recordPlanLessonTitle: CollectionBeforeChangeHook = async ({
     collection: deckSeries.parent,
     id: deckId,
     depth: 0,
-    select: { lessonPlan: true, substrandId: true, lessonNumber: true },
+    select: { lessonPlan: true, substrandId: true, lessonNumber: true, lessonKey: true },
     overrideAccess: true,
     req,
   })
@@ -51,7 +52,7 @@ export const recordPlanLessonTitle: CollectionBeforeChangeHook = async ({
           collection: 'lesson-bundle-versions',
           id: officialId,
           depth: 0,
-          select: { meta: { substrand_id: true }, lessons: { number: true, title: true } },
+          select: { meta: { substrand_id: true }, ...lessonAttachmentSelect },
           overrideAccess: true,
           req,
         })
@@ -60,7 +61,9 @@ export const recordPlanLessonTitle: CollectionBeforeChangeHook = async ({
   if (version?.meta?.substrand_id?.trim() !== deck.substrandId) {
     return { ...data, planLessonTitle: null }
   }
-  const title = version?.lessons?.find(({ number }) => number === deck.lessonNumber)?.title
+  const shown = version && deckOnPlanVersion(deck, version)
+  const title =
+    shown && version?.lessons?.find(({ number }) => number === shown.lessonNumber)?.title
   return { ...data, planLessonTitle: title ?? null }
 }
 

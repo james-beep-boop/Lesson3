@@ -9,6 +9,7 @@ import type { Payload } from 'payload'
 
 import type { User } from '../payload-types'
 import { nullOnNotVisible } from './readBundle'
+import { deckOnPlanVersion, lessonAttachmentSelect } from './derivedLessonEffects'
 import { relId } from './relId'
 
 export interface PresentationElsewhere {
@@ -33,29 +34,29 @@ export async function planVersionWithPresentation(
       collection: 'decks',
       id: deckId,
       ...access,
-      select: { lessonPlan: true, substrandId: true, lessonNumber: true },
+      select: { lessonPlan: true, substrandId: true, lessonNumber: true, lessonKey: true },
     })
     .catch(nullOnNotVisible)
-  if (!deck || relId(deck.lessonPlan) !== planId) return null
+  if (!deck || deck.lessonNumber == null || relId(deck.lessonPlan) !== planId) return null
   // Matched as the lesson page and the downloads match them: the version's sub-strand ID trimmed,
   // since an import keeps the spaces around it. A query cannot trim, so the plan's versions with
   // that lesson are read newest first and the first match taken.
-  const substrandId = deck.substrandId.trim()
   const { docs } = await payload.find({
     collection: 'lesson-bundle-versions',
-    where: {
-      and: [
-        { lessonPlan: { equals: planId } },
-        { 'lessons.number': { equals: deck.lessonNumber } },
-      ],
-    },
+    where: { lessonPlan: { equals: planId } },
     sort: '-createdAt',
     pagination: false,
     ...access,
-    select: { semver: true, meta: { substrand_id: true } },
+    select: { semver: true, meta: { substrand_id: true }, ...lessonAttachmentSelect },
   })
-  const version = docs.find(({ meta }) => meta?.substrand_id?.trim() === substrandId)
-  return version
-    ? { versionId: version.id, semver: version.semver ?? null, lessonNumber: deck.lessonNumber }
-    : null
+  for (const version of docs) {
+    const shown = deckOnPlanVersion(deck, version)
+    if (shown)
+      return {
+        versionId: version.id,
+        semver: version.semver ?? null,
+        lessonNumber: shown.lessonNumber,
+      }
+  }
+  return null
 }

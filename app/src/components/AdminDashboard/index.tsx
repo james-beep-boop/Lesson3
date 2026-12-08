@@ -10,6 +10,8 @@ import Link from 'next/link'
 import { Gutter } from '@payloadcms/ui'
 import type { AdminViewServerProps } from 'payload'
 
+import RemovedDocuments from '../Manage/RemovedDocuments'
+import { readRemovedDocuments } from '../../lib/readRemovedDocuments'
 import { canImportDecks, isSiteAdmin, subjectGradeIdsByRole } from '../../access'
 import { deletableVersionsWhere } from '../../access/versioning'
 import { resolveAccessSummary } from '../../lib/accessScopes'
@@ -146,6 +148,7 @@ export default async function AdminDashboard({
     systemFacts,
     backupStatus,
     systemSettings,
+    removedDocuments,
     unsavedWork,
     seriesWork,
     decksRes,
@@ -223,6 +226,7 @@ export default async function AdminDashboard({
     siteAdmin ? t.time('backupStatus', () => collectBackupStatus()) : null,
     // Never throws: a failed read renders Features as "unavailable" (`readFeaturesSettings`).
     siteAdmin ? t.time('systemSettings', () => readFeaturesSettings(payload, { user, req })) : null,
+    readRemovedDocuments(payload, user),
     // ---- Your drafts (every role that can edit; empty for everyone else) ----
     // The CALLER's own captures only — `listUnsavedWork` keys on `user.id` and re-applies the read
     // and editing-access gates the restore path would. See `lib/editRecovery/unsavedWork.ts`.
@@ -830,6 +834,11 @@ export default async function AdminDashboard({
                     after a big upload, the first download can take a few minutes.
                   </p>
                 )}
+                {id === 'presentations' && (
+                  <RemovedDocuments
+                    rows={removedDocuments.filter((row) => row.collection === 'decks')}
+                  />
+                )}
                 {panels.map(({ id, title, count, children }) => (
                   <AccordionPanel key={id} id={id} title={title} count={count}>
                     {children}
@@ -841,6 +850,9 @@ export default async function AdminDashboard({
 
         {isAdmin && (
           <AccordionPanel id="other-files" title="Supporting documents">
+            <RemovedDocuments
+              rows={removedDocuments.filter((row) => row.collection === 'supporting-files')}
+            />
             <Link className="btn lp-btn" href="/admin/collections/supporting-files">
               View and delete supporting documents
             </Link>

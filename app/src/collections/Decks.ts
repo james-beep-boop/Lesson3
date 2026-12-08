@@ -6,12 +6,12 @@ import {
   canSetOfficialVersion,
   lessonPlanCreate,
   lessonPlanDelete,
-  lessonPlanRead,
   lessonPlanUpdate,
 } from '../access/versioning'
 import { downloadDeckEndpoint } from '../endpoints/downloadDeck'
 import { emailDeckEndpoint } from '../endpoints/emailVersion'
 import { uploadDecksEndpoint } from '../endpoints/uploadDecks'
+import { manageRemovedDocumentEndpoint } from '../endpoints/manageRemovedDocument'
 import { worldwideIdField } from '../fields/identity'
 import { checkOfficialDeckLinks } from '../hooks/deckOfficialLinks'
 import { refreshMutationAuthority } from '../hooks/mutationAuthority'
@@ -19,6 +19,7 @@ import { deleteSeriesVersions, guardOfficialPointer } from '../hooks/versionSeri
 import { prewarmOfficialDeck } from '../jobs/prewarmDeckArtifacts'
 import { relId } from '../lib/relId'
 import { lockRows } from '../lib/txDb'
+import { bindDeckOnCreate } from '../hooks/derivedDocumentAttachment'
 import { deckSeries } from '../lib/versionSeries'
 import type { User } from '../payload-types'
 
@@ -37,7 +38,7 @@ export const Decks: CollectionConfig = {
     hidden: ({ user }) => !canManageCurriculum(user as User),
   },
   access: {
-    read: lessonPlanRead,
+    read: ({ req }) => Boolean(req.user) && { lessonNumber: { exists: true } },
     create: lessonPlanCreate,
     update: lessonPlanUpdate,
     delete: lessonPlanDelete,
@@ -57,9 +58,16 @@ export const Decks: CollectionConfig = {
     // `enforcePlanSubjectGradeImmutable` (hooks/lessonPlan.ts). The reasoning is the ⚑ on
     // `guardOfficialPointer` in hooks/versionSeries.ts. Keep this check ahead of it.
     beforeValidate: [
+      bindDeckOnCreate,
       ({ data, originalDoc, operation }) => {
         if (operation !== 'update' || !data || !originalDoc) return data
-        for (const field of ['lessonPlan', 'subjectGrade', 'substrandId', 'lessonNumber']) {
+        for (const field of [
+          'lessonPlan',
+          'subjectGrade',
+          'substrandId',
+          'lessonNumber',
+          'lessonKey',
+        ]) {
           if (!(field in data)) continue
           const normalize = field === 'lessonPlan' || field === 'subjectGrade' ? relId : String
           if (normalize(data[field]) !== normalize(originalDoc[field])) {
@@ -81,7 +89,13 @@ export const Decks: CollectionConfig = {
       },
     ],
   },
-  endpoints: [uploadDecksEndpoint, downloadDeckEndpoint, emailDeckEndpoint],
+  endpoints: [
+    uploadDecksEndpoint,
+    downloadDeckEndpoint,
+    emailDeckEndpoint,
+    manageRemovedDocumentEndpoint('decks', 'post'),
+    manageRemovedDocumentEndpoint('decks', 'delete'),
+  ],
   fields: [
     worldwideIdField(),
     { name: 'title', type: 'text', required: true, access: fixed },
@@ -100,7 +114,8 @@ export const Decks: CollectionConfig = {
       access: fixed,
     },
     { name: 'substrandId', type: 'text', label: 'Sub-strand ID', required: true, access: fixed },
-    { name: 'lessonNumber', type: 'number', required: true, min: 1, access: fixed },
+    { name: 'lessonNumber', type: 'number', min: 1, access: fixed },
+    { name: 'lessonKey', type: 'text', access: fixed, admin: { hidden: true } },
     {
       name: 'officialVersion',
       type: 'relationship',

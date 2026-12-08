@@ -15,6 +15,7 @@ import { IngestError } from '../ingest/errors'
 import { MAX_ZIP_BYTES } from '../ingest/uploadFiles'
 import { prewarmDeckArtifacts } from '../jobs/prewarmDeckArtifacts'
 import { relId } from '../lib/relId'
+import { lessonAttachmentSelect, lessonKeysAt } from '../lib/derivedLessonEffects'
 import { lockRows } from '../lib/txDb'
 import { assertDeclaredBodyWithin, json, refreshCaller } from './respond'
 
@@ -85,7 +86,7 @@ export const uploadDecksEndpoint: Endpoint = {
           : await req.payload.findByID({
               collection: 'lesson-bundle-versions',
               id: officialVersion,
-              select: { meta: { substrand_id: true }, lessons: { number: true } },
+              select: { meta: { substrand_id: true }, ...lessonAttachmentSelect },
               depth: 0,
               overrideAccess: true,
               disableErrors: true,
@@ -138,13 +139,17 @@ export const uploadDecksEndpoint: Endpoint = {
         for (const artId of spec.artIds) {
           const art = input.art.get(artId)
           if (!art) continue
-          pictures.push({ lessonPlan, lessonNumber, artId })
-          const previous = await findDeckArt(req, lessonPlan, lessonNumber, artId)
+          const lessonIndex =
+            planVersion?.lessons?.findIndex(({ number }) => number === lessonNumber) ?? -1
+          const lessonKeys = planVersion ? lessonKeysAt(planVersion, lessonIndex) : []
+          const key = { lessonPlan, lessonNumber, artId, lessonKeys }
+          pictures.push(key)
+          const previous = await findDeckArt(req, lessonPlan, lessonNumber, artId, lessonKeys)
           const previousBytes = previous?.filename
             ? await readDeckArt(req, previous.filename)
             : null
           if (previousBytes?.equals(art.data)) continue
-          newPictures.push({ lessonPlan, lessonNumber, artId })
+          newPictures.push(key)
           await req.payload.create({
             collection: 'supporting-files',
             data: { lessonPlan, lessonNumber, title: artId, kind: 'deck-art' },

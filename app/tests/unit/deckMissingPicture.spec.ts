@@ -60,7 +60,7 @@ afterAll(async () => {
 describe('a picture record whose file is missing', () => {
   it('fails a download, as before', async () => {
     expect(goneIds.length).toBeGreaterThan(0)
-    const pictures = await findDeckPictures(req, 1, 1, spec)
+    const pictures = await findDeckPictures(req, 1, 1, spec, planVersion)
     await expect(loadDeckArt(req, pictures)).rejects.toThrow(/is missing from storage/)
     const art = await loadDeckArt(req, pictures, { leaveOutMissing: true })
     expect([...art.keys()]).toEqual([keptId])

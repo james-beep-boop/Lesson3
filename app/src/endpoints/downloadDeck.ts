@@ -14,6 +14,7 @@ import { canonicalJson } from '../lib/canonicalJson'
 import { runWithConversionSlot } from '../lib/conversionLimit'
 import { enforceUserRateLimit } from '../lib/rateLimit'
 import { findReadablePlan, findReadableVersion } from '../lib/readBundle'
+import { deckOnPlanVersion } from '../lib/derivedLessonEffects'
 import { relId } from '../lib/relId'
 
 /**
@@ -89,15 +90,12 @@ export async function readDeckBuildInputs(
   if (!version || relId(version.deck) !== deck.id) {
     throw new APIError('Presentation not found.', 404)
   }
-  if (
-    !planVersion ||
-    relId(planVersion.lessonPlan) !== planId ||
-    planVersion.meta?.substrand_id?.trim() !== deck.substrandId ||
-    !planVersion.lessons?.some(({ number }) => number === deck.lessonNumber)
-  ) {
+  if (!planVersion || relId(planVersion.lessonPlan) !== planId || deck.lessonNumber == null) {
     throw new APIError('This lesson is missing from that lesson plan version.', 404)
   }
-  return { deck, version, planVersion, planId }
+  const shown = deckOnPlanVersion(deck, planVersion)
+  if (!shown) throw new APIError('This lesson is missing from that lesson plan version.', 404)
+  return { deck: shown, version, planVersion, planId }
 }
 
 export const downloadDeckEndpoint: Endpoint = {
@@ -139,7 +137,7 @@ export const downloadDeckEndpoint: Endpoint = {
     const pictures =
       aids && !referenceFigures?.positions.length
         ? []
-        : await findDeckPictures(req, planId, deck.lessonNumber, spec)
+        : await findDeckPictures(req, planId, deck.lessonNumber, spec, planVersion)
     const { slidesScope, pptxKey, pdfKey, timestamp, readCache, writeCache, file } = deckRenderer(
       req,
       {

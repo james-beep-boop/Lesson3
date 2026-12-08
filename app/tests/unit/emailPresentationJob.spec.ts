@@ -46,7 +46,8 @@ const plan = {
     lessonPlan: 5,
     title: 'Cells',
     semver: '1.0.0',
-    meta: { substrand_name: 'Cells', filePrefix: 'Cells' },
+    meta: { substrand_id: '1.1', substrand_name: 'Cells', filePrefix: 'Cells' },
+    lessons: [1, 2, 3, 4].map((number) => ({ number })),
   },
   'lesson-plans': { id: 5, title: 'BIOLOGY GRADE 10: CELLS', officialVersion: 11 },
 }
@@ -58,7 +59,12 @@ const deckVersions = [7, 8, 9].map((id) => ({
   createdAt: '2026-12-07T00:00:00Z',
   spec: {},
 }))
-const decks = [3, 4, 5].map((id) => ({ id, lessonPlan: 5, lessonNumber: id - 1 }))
+const decks = [3, 4, 5].map((id) => ({
+  id,
+  lessonPlan: 5,
+  substrandId: '1.1',
+  lessonNumber: id - 1,
+}))
 
 type Where = { id?: { in?: number[] } }
 function fakePayload() {

@@ -1,3 +1,5 @@
+import { officialAttachmentLayout } from '../../hooks/derivedDocumentAttachment'
+import { lessonKeysAt } from '../../lib/derivedLessonEffects'
 import { dirname } from 'node:path'
 
 import { isSiteAdmin, isSubjectAdminFor } from '../../access'
@@ -315,7 +317,10 @@ async function checkPictures(ctx: UploadContext, pictures: UploadInput[], specs:
     const labels = []
     for (const { file: spec, match } of usable) {
       const { plan, lesson } = match!
-      const key = { lessonPlan: plan.id, lessonNumber: lesson, artId }
+      const official = plan.id > 0 ? await officialAttachmentLayout(ctx.req, plan.id) : null
+      const index = official?.lessons?.findIndex(({ number }) => number === lesson) ?? -1
+      const lessonKeys = official ? lessonKeysAt(official, index) : []
+      const key = { lessonPlan: plan.id, lessonNumber: lesson, artId, lessonKeys }
       labels.push(lessonLabel(plan, lesson))
       const { docs: previous } =
         plan.id > 0

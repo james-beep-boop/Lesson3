@@ -10,11 +10,16 @@ import { versionDeliverables } from '@/generator/adapter'
 import { isEditorFor } from '@/access'
 import type { User } from '@/payload-types'
 import LibraryBrowser from './LibraryBrowser'
-import { lessonDisplayName, presentationCounter, type LessonRow } from '@/lib/substrand'
+import { lessonDisplayName, type LessonRow } from '@/lib/substrand'
 import { versionCountsByPlan } from '@/lib/versionCounts'
 import { findPersonalFavorites } from '@/lib/personalFavorites'
 import { listUnsavedWork } from '@/lib/editRecovery/unsavedWork'
 import { editVersionHref } from '@/lib/editVersionHref'
+import {
+  attachedLessonNumber,
+  deckOnPlanVersion,
+  lessonAttachmentSelect,
+} from '@/lib/derivedLessonEffects'
 import type { SupportingFileLink } from '@/lib/supportingFiles'
 
 /**
@@ -91,7 +96,14 @@ export default async function BrowsePage({
         depth: 0,
         pagination: false,
         sort: 'title',
-        select: { lessonPlan: true, title: true, kind: true, lessonNumber: true, filename: true },
+        select: {
+          lessonPlan: true,
+          title: true,
+          kind: true,
+          lessonNumber: true,
+          lessonKey: true,
+          filename: true,
+        },
       }),
     ),
     t.time('presentations', () =>
@@ -102,7 +114,7 @@ export default async function BrowsePage({
         user,
         depth: 0,
         pagination: false,
-        select: { lessonPlan: true, substrandId: true },
+        select: { lessonPlan: true, substrandId: true, lessonNumber: true, lessonKey: true },
       }),
     ),
   ])
@@ -152,7 +164,7 @@ export default async function BrowsePage({
     lessonPlan: true,
     meta: { substrand_id: true, substrand_name: true },
     unit: { strand: true },
-    lessons: { id: true }, // count via length — no lesson bodies
+    ...lessonAttachmentSelect,
     // ⚑ The two OPTIONAL deliverable groups, pulled WHOLE to derive two booleans per row via
     // `versionDeliverables` — and now the single largest cost in this query. Removing them measures
     // `officialVersions` 518–548ms → 281–291ms and the render 608–651ms → 378–384ms: ~240ms, ~38% of
@@ -237,7 +249,10 @@ export default async function BrowsePage({
     ]),
   )
 
-  const supportingFilesByPlan = new Map<number, SupportingFileLink[]>()
+  const supportingFilesByPlan = new Map<
+    number,
+    (SupportingFileLink & { lessonKey?: string | null })[]
+  >()
   for (const { lessonPlan, ...file } of supportingFiles) {
     const id = relId(lessonPlan)
     if (id === null || !file.filename) continue
@@ -247,9 +262,14 @@ export default async function BrowsePage({
     else supportingFilesByPlan.set(id, [link])
   }
 
-  const presentationCount = presentationCounter(
-    officialDecks.map(({ lessonPlan, ...deck }) => ({ ...deck, planId: relId(lessonPlan) })),
-  )
+  const decksByPlan = new Map<number, typeof officialDecks>()
+  for (const deck of officialDecks) {
+    const id = relId(deck.lessonPlan)
+    if (id === null) continue
+    const list = decksByPlan.get(id)
+    if (list) list.push(deck)
+    else decksByPlan.set(id, [deck])
+  }
 
   // ONE row builder. The two lists differ only in the pinned suffix and the direct `?version=` link, so
   // the pinned caller decorates the finished row rather than the builder taking a mode flag — every
@@ -269,10 +289,21 @@ export default async function BrowsePage({
       substrandName: lessonDisplayName(v.meta?.substrand_name, v.title),
       strandName: v.unit?.strand ?? null,
       lessonCount: Array.isArray(v.lessons) ? v.lessons.length : 0,
-      presentationCount: presentationCount(planId, v.meta?.substrand_id),
+      presentationCount:
+        decksByPlan
+          .get(planId)
+          ?.filter((deck) =>
+            deck.lessonKey
+              ? deckOnPlanVersion(deck, v)
+              : deck.lessonNumber != null && deck.substrandId === v.meta?.substrand_id?.trim(),
+          ).length ?? 0,
       status: 'published',
       deliverables: versionDeliverables(v),
-      supportingFiles: supportingFilesByPlan.get(planId),
+      supportingFiles: supportingFilesByPlan.get(planId)?.flatMap(({ lessonKey, ...file }) => {
+        if (file.lessonNumber == null && !lessonKey) return [file]
+        const lessonNumber = attachedLessonNumber({ ...file, lessonKey }, v)
+        return lessonNumber === null ? [] : [{ ...file, lessonNumber }]
+      }),
       versionCount: versionCountByPlan.get(planId) ?? 1,
       // At depth 0 `subjectGrade` IS the id `isEditorFor` wants, so no `toId(… as never)` cast here.
       canEdit: isEditorFor(user as User, sgId ?? undefined),

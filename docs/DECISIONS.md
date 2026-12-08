@@ -65,6 +65,27 @@ slide editor's quick preview, builder messages in plain words, and a fit check o
    slides, and the first spec slide when there is no Safety slide) fall back to the quoted title,
    naming every slide that has it.
 
+## 2026-12-07 — Saving a lesson plan keeps presentations and supporting documents with their lessons
+
+**Trigger.** Issue 657. Lesson numbers can change when an administrator rearranges a plan. Each
+saved version still has its own order, including the Official version when a new save is a candidate.
+
+- Save checks the lesson changes against the version being edited. Administrators confirm a list of
+  affected documents and reasons before the server creates a version. Confirmation covers the same
+  submission and attachments the server checked. The server checks again under the plan lock.
+  Teacher text edits and private drafts need no confirmation.
+- Permanent ARES lesson IDs identify lessons where available. Legacy edits carry the source
+  lesson's original position and title into saves as a stable key. A confirmed structural save sets document keys and
+  updates their stored numbers in the same transaction. A retained version uses its own lesson order
+  when it finds a matching key. Legacy imports without keys retain their existing number matching
+  until a structural save tracks their attachments. A tracked document is hidden on a version that
+  lacks its lesson key, including older independent versions without a shared legacy key.
+- A document from a removed lesson keeps its key and loses its active number. It is hidden from
+  lesson pages, the catalogue and downloads. Administrators of its subject-grade and Site
+  administrators see it under **Lesson removed** in Manage. They can delete it or choose an active
+  lesson in the Official version. The recorded title on a presentation version still supports the
+  older-title notice.
+
 ## 2026-12-07 — Presentations are emailed, messaged and discussed through the lesson-plan code
 
 **Trigger.** Issue 654 (third of the "Presentations in Lesson3" plan): "do it exactly the same way,
