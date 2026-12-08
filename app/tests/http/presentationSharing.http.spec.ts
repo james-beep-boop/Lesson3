@@ -5,6 +5,7 @@
  *   POST /api/lesson-plan-presentations/:id/email?as=pdf|pptx            all of a plan version's
  *   POST /api/messages            { deckVersion }                        a message about one
  *   POST /api/discussion-topics   { refDeckVersion }                     a discussion about one
+ *   POST /api/discussion-replies  { refDeckVersion }                     a reply about one
  *
  * Each gets its 401, its 404 (or the 400 a reference refusal is), and its happy path. None has a 403
  * of its own: every signed-in user may read every presentation, so a version the caller cannot read
@@ -24,7 +25,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { storeDeckSpec } from '../../src/decks/storage'
 import { relId } from '../../src/lib/relId'
 import type { DeckVersion } from '../../src/payload-types'
-import { clearPostingCaps } from '../helpers/discussions'
+import { clearPostingCaps, createTopicAs } from '../helpers/discussions'
 import {
   MARK,
   minimalBundleContent,
@@ -359,6 +360,82 @@ describe('POST /api/discussion-topics with a presentation reference', () => {
       '/api/discussion-topics',
       'teacher',
       topic({ refVersion: fx.version.id, refDeckVersion: deckVersionId }),
+    )
+    expect(response.status).toBe(400)
+  })
+})
+
+describe('POST /api/discussion-replies with a presentation reference', () => {
+  let topicId: number
+  beforeAll(async () => {
+    topicId = (await createTopicAs(fx.payload, fx.users.teacher)).id
+  })
+  const reply = (extra: Record<string, unknown>) => ({
+    topic: topicId,
+    body: 'Slide 3 needs a clearer diagram.',
+    submissionKey: crypto.randomUUID(),
+    joinedAtSeq: 0,
+    ...extra,
+  })
+
+  it('without a session → refused, nothing written', async () => {
+    const response = await post(
+      '/api/discussion-replies',
+      undefined,
+      reply({ refDeckVersion: deckVersionId }),
+    )
+    expect([401, 403]).toContain(response.status)
+  })
+
+  it('while the forum is off → 403', async () => {
+    await setForumEnabled(fx.payload, false)
+    try {
+      const response = await post(
+        '/api/discussion-replies',
+        'editor',
+        reply({ refDeckVersion: deckVersionId }),
+      )
+      expect(response.status).toBe(403)
+    } finally {
+      await setForumEnabled(fx.payload, true)
+    }
+  })
+
+  it('stores the server’s reference, ignoring the label and plan the client sent', async () => {
+    const doc = await created<Record<string, unknown>>(
+      await post(
+        '/api/discussion-replies',
+        'editor',
+        reply({ refDeckVersion: deckVersionId, refLabel: 'forged', refPlan: missing }),
+      ),
+    )
+    expect(relId(doc.refDeckVersion)).toBe(deckVersionId)
+    expect(relId(doc.refVersion)).toBeNull()
+    expect(relId(doc.refPlan)).toBe(fx.plan.id)
+    expect(doc.refLabel).toBe(label)
+  })
+
+  it('an unknown presentation version → 400, nothing written', async () => {
+    const response = await post(
+      '/api/discussion-replies',
+      'editor',
+      reply({ refDeckVersion: missing }),
+    )
+    expect(response.status).toBe(400)
+    expect(
+      await fx.payload.count({
+        collection: 'discussion-replies',
+        where: { refDeckVersion: { equals: missing } },
+        overrideAccess: true,
+      }),
+    ).toEqual({ totalDocs: 0 })
+  })
+
+  it('a lesson version and a presentation together → 400', async () => {
+    const response = await post(
+      '/api/discussion-replies',
+      'editor',
+      reply({ refVersion: fx.version.id, refDeckVersion: deckVersionId }),
     )
     expect(response.status).toBe(400)
   })

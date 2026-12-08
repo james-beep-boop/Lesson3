@@ -22,12 +22,18 @@ hopefully with mostly the same code."
    `versionLabel` / `refLabel`, and the plan in `lessonPlan` / `refPlan`, all written by the server.
    `lib/referenceTarget.ts` reads either kind as the caller and builds its label; the Messages hook,
    the discussion hooks and both compose pages use it, and `resolveVersionReferences` shows both.
-   A message or post naming both kinds is refused (400) in the hooks; there is no database check.
+   A message or post naming both kinds is refused (400) in the hooks, trusted Local-API creates with
+   no signed-in user included; there is no database check.
 2. **Where a presentation link lands:** `/lessons/<plan>?presentation=<deck version>#lesson-<n>`.
    A deck version does not record a lesson plan version, so the page shows its default version (the
    Official one), opens that lesson, and opens its Presentation menu on the referenced presentation
    version, which may be an older one. A version the reader cannot read, or one whose lesson is not on
-   the page, is said in a status line.
+   the page, is said in a status line. When it is readable but its lesson is not in the version shown
+   (a retained version has more lessons than the Official one), the line links to the newest
+   readable version of the plan that has that lesson (`lib/presentationLanding.ts`), with the menu
+   open there. A dialog opening over the page on arrival (the Welcome tour on a first sign-in) does
+   not close a menu opened this way: focus, clicks and Escape inside a `.modal-backdrop` are not
+   "outside" (`useAnchoredMenu`).
 3. **One email flow.** `emailVersion.ts` builds every email endpoint from one handler, so the order of
    checks, the rate limits and the SMTP gate cannot drift. The presentation endpoints authorize with
    the same functions as their downloads (`authorizeDeckRequest`, `readablePlanDecks`). The
@@ -38,9 +44,14 @@ hopefully with mostly the same code."
    never to "the plan's presentations", which may have changed by the time it is read. Each link is
    `/login?next=<presentation link>` (`lib/signInReturn.ts`, only this site's own paths), so a
    signed-out reader lands on it after signing in; the not-found page's Sign in returns to the page
-   too. The ZIP is built in memory only until it reaches the limit and is not written to the artifact
-   cache, so its size never fails the job. A presentation removed before the job runs is named as
-   missing in the email. Lesson-plan email is unchanged.
+   too. The ZIP's presentations are rendered one at a time by the job, which stops as soon as they
+   reach the limit (a stored ZIP is never smaller than its files), so no render runs on after the
+   email has gone; the ZIP is built in memory only below the limit and is not written to the artifact
+   cache, so its size never fails the job. When the site has no address a recipient could open
+   (`ADMIN_URL`/`SERVER_URL` unset or `localhost`, the "Address in emailed links" system fact), the
+   email names the presentations instead of carrying links that cannot work, and the job logs a
+   warning. A presentation removed before the job runs is named, by lesson, in the email.
+   Lesson-plan email is unchanged.
 5. **The Presentation menu's compose form says "Sending…" itself.** The menu sits over the lesson row
    and has no status line beside it, so `EmailModal` shows the queued note when the caller gives no
    `onSent`.

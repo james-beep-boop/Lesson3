@@ -18,9 +18,10 @@ import { storeDeckSpec } from '../../src/decks/storage'
 import config from '../../src/payload.config.js'
 import { loadThread } from '../../src/lib/discussionPages'
 import { presentationHref } from '../../src/lib/lessonReference'
+import { planVersionWithPresentation } from '../../src/lib/presentationLanding'
 import { relId } from '../../src/lib/relId'
 import type { DeckVersion, User } from '../../src/payload-types'
-import { clearPostingCaps, createTopicAs } from '../helpers/discussions'
+import { clearPostingCaps, createTopicAs, testSubmissionKey } from '../helpers/discussions'
 import {
   MARK,
   minimalBundleContent,
@@ -272,6 +273,48 @@ describe('discussions', () => {
       ).rejects.toMatchObject({ status: 400 })
     })
   })
+
+  it('a reply cannot reference a presentation version its author cannot read', async () => {
+    const topic = await createTopicAs(payload, fx.users.teacher)
+    const versionId = decks.get(1)!.versionId
+    const before = await payload.count({ collection: 'discussion-replies', overrideAccess: true })
+    await hidden('deck-versions', versionId, async () => {
+      await expect(
+        payload.create({
+          collection: 'discussion-replies',
+          data: {
+            topic: topic.id,
+            body: 'A reply',
+            submissionKey: testSubmissionKey(),
+            joinedAtSeq: 0,
+            refDeckVersion: versionId,
+          } as never,
+          ...as('teacher'),
+        }),
+      ).rejects.toMatchObject({ status: 400 })
+    })
+    expect(await payload.count({ collection: 'discussion-replies', overrideAccess: true })).toEqual(
+      before,
+    )
+  })
+
+  it.each(['discussion-topics', 'discussion-replies'] as const)(
+    'a trusted create of %s (no signed-in user) cannot hold both reference kinds either',
+    async (collection) => {
+      const topic = await createTopicAs(payload, fx.users.teacher)
+      const both = { refVersion: fx.version.id, refDeckVersion: decks.get(1)!.versionId }
+      const data =
+        collection === 'discussion-topics'
+          ? { title: `${MARK}System topic`, body: 'Opening post', author: fx.users.teacher.id }
+          : { topic: topic.id, body: 'A reply', author: fx.users.teacher.id, seq: 1 }
+      await expect(
+        payload.create({ collection, data: { ...data, ...both } as never, overrideAccess: true }),
+      ).rejects.toMatchObject({
+        status: 400,
+        message: 'Reference a lesson version or a presentation, not both.',
+      })
+    },
+  )
 })
 
 describe('email', () => {
@@ -316,5 +359,35 @@ describe('email', () => {
       expect((await postApi(allEmailPath(planVersionId), null, to)).status).toBe(401)
     })
     expect(await emailJob(to)).toBeUndefined()
+  })
+})
+
+describe('a presentation whose lesson the Official version does not have', () => {
+  const find = (deckId: number, planId = fx.plan.id) =>
+    planVersionWithPresentation(payload, { user: fx.users.teacher as User, planId, deckId })
+
+  it('is offered in the newest readable version that has its lesson', async () => {
+    // The Official version's lessons carry no numbers; the retained 1.0.5 has lessons 1 and 2.
+    expect(await find(decks.get(2)!.id)).toEqual({
+      versionId: planVersionId,
+      semver: '1.0.5',
+      lessonNumber: 2,
+    })
+  })
+
+  it('is offered nowhere when no version has its lesson, or it is another plan’s', async () => {
+    const lonely = await payload.create({
+      collection: 'decks',
+      data: {
+        title: `${MARK}Lesson 9 deck`,
+        lessonPlan: fx.plan.id,
+        subjectGrade: fx.subjectGrade.id,
+        substrandId: minimalBundleContent().meta.substrand_id,
+        lessonNumber: 9,
+        importFingerprint: `${MARK}references-9`,
+      },
+    })
+    expect(await find(lonely.id)).toBeNull()
+    expect(await find(decks.get(2)!.id, 2_147_483_647)).toBeNull()
   })
 })

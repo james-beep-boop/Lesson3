@@ -18,8 +18,11 @@
  * `versionId` is then the lesson plan version the slides are shown with. Slides can be large, so a
  * file of `EMAIL_ATTACHMENT_LIMIT_BYTES` or more is not attached: the email says it was too large and
  * carries a sign-in link to each presentation version it was to hold (`/login?next=`, so a
- * signed-out reader lands on it after signing in). The ZIP is built in memory only up to that limit
- * and never written to the artifact cache, so a large set cannot fail on the cache's size. A
+ * signed-out reader lands on it after signing in). When the site has no address a recipient could
+ * open (none set, or `localhost`), it names them instead of sending a link that cannot work. The
+ * presentations of a ZIP are rendered one at a time and no further once they reach the limit; the ZIP
+ * is built in memory only below it and never written to the artifact cache, so a large set cannot
+ * fail on the cache's size or keep rendering after the email has gone. A
  * presentation removed before the job runs is named in the email by its lesson number
  * (`deckLessonNumbers`, recorded at enqueue). A lesson plan email is unchanged.
  */
@@ -44,8 +47,8 @@ import {
 } from '../lib/emailAddress'
 import { captureException } from '../lib/errorTracking'
 import { deckVersionRenderer } from '../decks/renderVersion'
-import { planDeckZipEntries, planDeckZipFor, zipStream } from '../endpoints/downloadPlanDecks'
-import { emailLinkBase } from '../lib/emailLinkBase'
+import { planDeckZipFor, zipStream } from '../endpoints/downloadPlanDecks'
+import { emailLinkBase, linkIsLoopback } from '../lib/emailLinkBase'
 import { presentationHref } from '../lib/lessonReference'
 import { findReferenceTarget } from '../lib/referenceTarget'
 import { signInHref } from '../lib/signInReturn'
@@ -173,8 +176,15 @@ export async function readBelow(stream: Readable, limit: number): Promise<Buffer
   return Buffer.concat(chunks)
 }
 
-/** A sign-in link that opens `path` (`lib/signInReturn.ts`), so a signed-out reader still gets there. */
-const signInLink = (path: string) => `${emailLinkBase()}${signInHref(path)}`
+/**
+ * The address for links in this email, or null when a recipient could not open them: none is set,
+ * or it names this computer only (`localhost`), which on a phone is the phone. The same test as the
+ * "Address in emailed links" system fact (`lib/systemFacts.ts`).
+ */
+function usableLinkBase(): string | null {
+  const base = emailLinkBase()
+  return base && !linkIsLoopback(base) ? base : null
+}
 
 /**
  * One presentation, or all of a plan version's as one ZIP: attached when under the limit, else a
@@ -202,8 +212,8 @@ async function emailPresentations(req: PayloadRequest, input: EmailVersionArtifa
   let filename: string
   /** The file, or null when it is too large to attach. */
   let content: Buffer | null
-  /** What the reader opens instead of a file too large to attach: one line per presentation. */
-  let links: string[]
+  /** What the reader opens instead of a file too large to attach: each presentation version sent. */
+  let sent: { label: string; path: string }[]
   /** Said in the email when some of the requested presentations no longer exist. */
   let missingNote = ''
   if (input.deckVersionId != null) {
@@ -233,7 +243,7 @@ async function emailPresentations(req: PayloadRequest, input: EmailVersionArtifa
     intro = `${requestedByName} sent you a presentation from ARES Lesson Plans.\n\n${label} (${format})`
     filename = `${prefix}_L${deck.lessonNumber}_Slides.${kind}`
     content = bytes.length < EMAIL_ATTACHMENT_LIMIT_BYTES ? bytes : null
-    links = [signInLink(presentationHref(planId, deck.lessonNumber, deckVersionId))]
+    sent = [{ label, path: presentationHref(planId, deck.lessonNumber, deckVersionId) }]
   } else {
     // The versions the endpoint checked the caller could read, in lesson order, as it listed them.
     const ids = input.deckVersionIds ?? []
@@ -274,23 +284,54 @@ async function emailPresentations(req: PayloadRequest, input: EmailVersionArtifa
       `${requestedByName} sent you the presentations of a lesson plan from ARES Lesson Plans.\n\n` +
       `${title}\nVersion ${planVersion.semver ?? ''} (${format})`
     filename = zip.filename
-    content = await readBelow(zipStream(planDeckZipEntries(zip)), EMAIL_ATTACHMENT_LIMIT_BYTES)
-    links = entries.map(
-      ({ deck, version }) =>
-        `Lesson ${deck.lessonNumber} presentation (${version.semver ?? '?'}): ` +
-        signInLink(presentationHref(planId, deck.lessonNumber, version.id)),
-    )
+    // Rendered here one at a time, in lesson order, stopping as soon as the files alone reach the
+    // limit: a ZIP is never smaller than the files it stores, so the rest could not be attached and
+    // are not rendered for nothing. JSZip is given only files already in memory, so nothing it does
+    // can start a render after the email has gone.
+    const files: { name: string; date: Date; bytes: () => Promise<Buffer> }[] = []
+    let total = 0
+    for (const { name, renderer } of zip.renderers) {
+      const bytes = await renderer.file(kind)
+      total += bytes.length
+      if (total >= EMAIL_ATTACHMENT_LIMIT_BYTES) break
+      files.push({ name, date: renderer.timestamp, bytes: async () => bytes })
+    }
+    content =
+      total < EMAIL_ATTACHMENT_LIMIT_BYTES
+        ? await readBelow(zipStream(files), EMAIL_ATTACHMENT_LIMIT_BYTES)
+        : null
+    sent = entries.map(({ deck, version }) => ({
+      label: `Lesson ${deck.lessonNumber} presentation (${version.semver ?? '?'})`,
+      path: presentationHref(planId, deck.lessonNumber, version.id),
+    }))
   }
 
+  // Too large to attach: a sign-in link to each presentation version sent (`/login?next=`, so a
+  // signed-out reader still gets there), or, when this site has no address a recipient could open,
+  // where to find them instead of a link that cannot work.
+  const base = content ? null : usableLinkBase()
+  if (!content && !base) {
+    payload.logger.warn(
+      { versionId, to, requestedByUserId },
+      'emailVersionArtifact: no usable address for emailed links (ADMIN_URL); sent without links',
+    )
+  }
   const tooLarge = `The file ${filename} is too large to attach (${EMAIL_ATTACHMENT_LIMIT_TEXT} or more).`
+  const instead = base
+    ? sent.length === 1
+      ? ` Sign in to open it: ${base}${signInHref(sent[0]!.path)}`
+      : ` Sign in to open each presentation:\n\n${sent
+          .map(({ label, path }) => `${label}: ${base}${signInHref(path)}`)
+          .join('\n')}`
+    : sent.length === 1
+      ? ` Open it in ARES Lesson Plans: ${sent[0]!.label}.`
+      : ` Open them in ARES Lesson Plans:\n\n${sent.map(({ label }) => label).join('\n')}`
   await payload.sendEmail({
     to,
     subject,
     text: content
       ? `${intro}\n\nIt is attached as ${filename}.${missingNote}`
-      : links.length === 1
-        ? `${intro}\n\n${tooLarge} Sign in to open it: ${links[0]}${missingNote}`
-        : `${intro}\n\n${tooLarge} Sign in to open each presentation:\n\n${links.join('\n')}${missingNote}`,
+      : `${intro}\n\n${tooLarge}${instead}${missingNote}`,
     ...(content ? { attachments: [{ filename, content }] } : {}),
   })
   payload.logger.info(

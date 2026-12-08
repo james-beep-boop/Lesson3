@@ -18,6 +18,8 @@ vi.mock('../../src/decks/renderVersion', () => ({
     timestamp: new Date('2026-12-07T00:00:00Z'),
     file: async (_kind: 'pptx' | 'pdf') => {
       rendered.push(lessonNumber)
+      // A render takes time, as a real conversion does: a late one would show after the email.
+      await new Promise((resolve) => setTimeout(resolve, 5))
       return Buffer.alloc(sizeOf(lessonNumber), lessonNumber)
     },
   })),
@@ -74,7 +76,7 @@ function fakePayload() {
       return { docs: rows.filter((row) => ids.includes(row.id)) }
     }),
     sendEmail: vi.fn(async (_message: Record<string, unknown>) => {}),
-    logger: { info: vi.fn(), error: vi.fn() },
+    logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
   }
 }
 
@@ -101,9 +103,11 @@ const run = async (input: Record<string, unknown>) => {
 
 beforeEach(() => {
   process.env.ADMIN_URL = 'https://lessons.example'
+  delete process.env.SERVER_URL
 })
 afterEach(() => {
   delete process.env.ADMIN_URL
+  delete process.env.SERVER_URL
   slides.clear()
   rendered.length = 0
   putArtifactStream.mockClear()
@@ -184,11 +188,20 @@ describe('emailing all presentations as one ZIP', () => {
     },
   )
 
-  it('stops building the ZIP once it reaches the limit', async () => {
-    slides.set(2, LIMIT + 1)
-    await run({ deckVersionIds: [7, 8, 9] })
-    expect(rendered).not.toContain(4)
-  })
+  it.each([
+    ['the first file', [LIMIT + 1, 1024, 1024], [2]],
+    ['the first two files', [LIMIT / 2, LIMIT / 2, 1024], [2, 3]],
+  ])(
+    'renders nothing more once %s reach the limit, even after the email is sent',
+    async (_, sizes, used) => {
+      sizes.forEach((size, index) => slides.set(index + 2, size))
+      const mail = await run({ deckVersionIds: [7, 8, 9] })
+      expect(mail.attachments).toBeUndefined()
+      // Long enough for every remaining render to have started and finished.
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      expect(rendered).toEqual(used)
+    },
+  )
 
   it.each([
     [[7, 1234, 9], '1 of the 3 presentations', 'it was', 'Lesson 3 presentation'],
@@ -236,5 +249,49 @@ describe('emailing all presentations as one ZIP', () => {
       } as never),
     ).rejects.toThrow(/None of the presentations/)
     expect(payload.sendEmail).not.toHaveBeenCalled()
+  })
+})
+
+describe('too large to attach, on a site whose address a recipient cannot open', () => {
+  it.each([
+    ['no address set', undefined],
+    ['localhost', 'http://localhost:3001'],
+    ['a loopback address', 'http://127.0.0.1:3000'],
+    ['the IPv6 loopback', 'http://[::1]:3000'],
+  ])('%s: says where to find the presentation instead of a broken link', async (_, base) => {
+    if (base === undefined) delete process.env.ADMIN_URL
+    else process.env.ADMIN_URL = base
+    slides.set(2, LIMIT)
+    const one = await run({ deckVersionId: 7 })
+    expect(one.attachments).toBeUndefined()
+    expect(one.text).toContain(
+      'Cells_L2_Slides.pdf is too large to attach (5 MB or more). ' +
+        'Open it in ARES Lesson Plans: Cells · Lesson 2 presentation (1.0.2).',
+    )
+    expect(one.text).not.toContain('/login')
+    expect(one.text).not.toContain('Sign in')
+
+    const all = await run({ deckVersionIds: [7, 8] })
+    expect(all.attachments).toBeUndefined()
+    expect(all.text).toContain(
+      'Open them in ARES Lesson Plans:\n\nLesson 2 presentation (1.0.2)\nLesson 3 presentation (1.0.3)',
+    )
+    expect(all.text).not.toContain('/login')
+  })
+
+  it('falls back to SERVER_URL when it is a real address, as every other emailed link does', async () => {
+    delete process.env.ADMIN_URL
+    process.env.SERVER_URL = 'https://school.example'
+    slides.set(2, LIMIT)
+    const mail = await run({ deckVersionId: 7 })
+    expect(mail.text).toContain(
+      `Sign in to open it: https://school.example/login?next=${encodeURIComponent('/lessons/5?presentation=7#lesson-2')}`,
+    )
+  })
+
+  it('still attaches a file under the limit: it needs no link', async () => {
+    process.env.ADMIN_URL = 'http://localhost:3001'
+    const mail = await run({ deckVersionId: 7 })
+    expect(mail.attachments).toHaveLength(1)
   })
 })

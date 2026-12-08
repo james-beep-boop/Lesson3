@@ -19,8 +19,9 @@ Concise record of delivered product changes, newest first. Detailed implementati
   `POST /api/lesson-plan-presentations/:planVersionId/email`, each with the same read rules as the
   matching download. A presentation file under 5 MB is attached; one of 5 MB or more is not: the
   email says it was too large and carries a sign-in link to each presentation version it was to
-  hold (`EMAIL_ATTACHMENT_LIMIT_BYTES`); a ZIP is built only up to that size and never cached by an
-  email, and a presentation removed before sending is named as missing. Signing in now returns to
+  hold (`EMAIL_ATTACHMENT_LIMIT_BYTES`), or names them when the site has no address a recipient could
+  open; a ZIP's presentations are rendered only until they reach that size, the ZIP is never cached
+  by an email, and a presentation removed before sending is named as missing. Signing in now returns to
   the page a link was for: `/login?next=<path>` (this site's paths only), used by those email links
   and by the not-found page's Sign in button. Messages
   and discussion topics and replies can now reference a presentation version (`?deckVersion=` on
@@ -28,7 +29,9 @@ Concise record of delivered product changes, newest first. Detailed implementati
   reader may read it and writes its label, for example "Chemicals of Life · Lesson 1 presentation
   (1.0.2)"; the presentation version's author is invited to a discussion about it. Following a
   presentation reference opens the lesson plan page at that lesson with its Presentation menu open
-  on that version; one that cannot be followed is said on the page. Lesson-plan email, messages and
+  on that version, and stays open when the Welcome tour opens over it on a first sign-in. One that
+  cannot be followed is said on the page; one whose lesson the Official version no longer has links
+  to the newest version that has it. Lesson-plan email, messages and
   discussions are unchanged. Migration `20261207_120000_presentation_references` adds the three
   nullable columns.
 

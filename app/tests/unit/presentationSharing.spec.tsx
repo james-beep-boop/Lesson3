@@ -23,6 +23,7 @@ import PresentationMenu, {
 } from '@/app/(frontend)/lessons/[id]/PresentationMenu'
 import ShareMenu from '@/app/(frontend)/lessons/[id]/ShareMenu'
 import LessonReference from '@/components/LessonReference'
+import Modal from '@/components/Modal'
 import { referenceData } from '@/components/Discussions/ReferencePicker'
 import { presentationHref, presentationReferenceLabel } from '@/lib/lessonReference'
 
@@ -122,6 +123,74 @@ describe('Presentation menu: email, message and discuss', () => {
       screen.getByRole('button', { name: 'Lesson 2 presentation' }).getAttribute('aria-expanded'),
     ).toBe('false')
     expect(document.querySelectorAll('.share-menu')).toHaveLength(1)
+  })
+
+  it('stays open under a dialog that opens over it on arrival, as the Welcome tour does', () => {
+    function WithTour() {
+      const [tour, setTour] = React.useState(true)
+      return (
+        <>
+          <PresentationMenu planVersionId={7} deck={deck} initiallyOpen />
+          {tour && (
+            <Modal title="Welcome" onClose={() => setTour(false)}>
+              <button onClick={() => setTour(false)} aria-label="Dismiss">
+                ×
+              </button>
+              <button>Next</button>
+            </Modal>
+          )}
+        </>
+      )
+    }
+    render(<WithTour />)
+    const button = screen.getByRole('button', { name: 'Lesson 2 presentation' })
+    const isOpen = () => button.getAttribute('aria-expanded') === 'true'
+    // The dialog took focus on opening; moving within it, Escape and its × are the reader's dealings
+    // with the dialog, not with the menu.
+    const dismiss = screen.getByRole('button', { name: 'Dismiss' })
+    expect(document.activeElement).toBe(dismiss)
+    fireEvent.focusIn(screen.getByRole('button', { name: 'Next' }))
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'Next' }))
+    expect(isOpen()).toBe(true)
+    fireEvent.keyDown(dismiss, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(isOpen()).toBe(true)
+    // Leaving the menu itself still closes it.
+    fireEvent.mouseDown(document.body)
+    expect(isOpen()).toBe(false)
+  })
+
+  it('stays open when the dialog over it is closed with its × or backdrop', () => {
+    for (const close of ['×', 'backdrop'] as const) {
+      function WithTour() {
+        const [tour, setTour] = React.useState(true)
+        return (
+          <>
+            <PresentationMenu planVersionId={7} deck={deck} initiallyOpen />
+            {tour && (
+              <Modal title="Welcome" onClose={() => setTour(false)}>
+                <button onClick={() => setTour(false)} aria-label="Dismiss">
+                  ×
+                </button>
+              </Modal>
+            )}
+          </>
+        )
+      }
+      render(<WithTour />)
+      const target =
+        close === '×'
+          ? screen.getByRole('button', { name: 'Dismiss' })
+          : (document.querySelector('.modal-backdrop') as HTMLElement)
+      fireEvent.mouseDown(target)
+      fireEvent.click(target)
+      expect(screen.queryByRole('dialog'), close).toBeNull()
+      expect(
+        screen.getByRole('button', { name: 'Lesson 2 presentation' }).getAttribute('aria-expanded'),
+        close,
+      ).toBe('true')
+      cleanup()
+    }
   })
 })
 

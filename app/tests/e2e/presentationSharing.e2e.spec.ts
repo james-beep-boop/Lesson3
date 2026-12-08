@@ -14,10 +14,12 @@ import { ingestItems } from '../../src/ingest/index'
 import { presentationHref } from '../../src/lib/lessonReference'
 import { signInHref } from '../../src/lib/signInReturn'
 import type { DeckVersion } from '../../src/payload-types'
+import { clearLoginTargetBudget } from '../helpers/db'
 import { clearPostingCaps } from '../helpers/discussions'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import {
   MARK,
+  minimalBundleContent,
   minimalResourceLinks,
   setForumEnabled,
   setupRoleFixture,
@@ -208,6 +210,21 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await expectPresentationMenuOpen(page)
   })
 
+  test('a first sign-in from an emailed link keeps the menu open under the Welcome tour', async ({
+    page,
+  }) => {
+    // A new browser: nothing pre-dismissed, so the Welcome tour opens over the landing page.
+    await clearLoginTargetBudget(fx.payload, fx.users.teacher.email.toLowerCase())
+    await page.goto(`${BASE}${signInHref(presentationHref(planId, 1, deckVersionId))}`)
+    await signInHere(page)
+    await page.waitForURL(new RegExp(`/lessons/${planId}\\?presentation=`))
+    const tour = page.getByRole('dialog')
+    await expect(tour).toBeVisible()
+    await tour.getByRole('button', { name: 'Dismiss' }).click()
+    await expect(tour).toBeHidden()
+    await expectPresentationMenuOpen(page)
+  })
+
   test('signed out, the lesson page’s Sign in comes back to the presentation', async ({ page }) => {
     await loginAs(page, fx, 'teacher')
     await page.context().clearCookies()
@@ -217,6 +234,67 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await signInHere(page)
     await page.waitForURL(new RegExp(`/lessons/${planId}\\?presentation=`))
     await expectPresentationMenuOpen(page)
+  })
+
+  test('a presentation of a lesson the Official version lacks opens from a retained version', async ({
+    page,
+  }) => {
+    // A retained version with a third lesson, and that lesson's presentation.
+    const content = minimalBundleContent()
+    const retained = await fx.payload.create({
+      collection: 'lesson-bundle-versions',
+      data: {
+        ...content,
+        meta: { ...content.meta, substrand_id: SUBSTRAND_ID, substrand_name: SUBSTRAND_NAME },
+        lessons: [1, 2, 3].map((number) => ({ ...content.lessons[0]!, number })),
+        lessonPlan: planId,
+        subjectGrade: fx.subjectGrade.id,
+        semver: '1.0.9',
+        title: `${MARK}Three lessons`,
+      } as never,
+    })
+    const deck = await fx.payload.create({
+      collection: 'decks',
+      data: {
+        title: `${MARK}Lesson 3 deck`,
+        lessonPlan: planId,
+        subjectGrade: fx.subjectGrade.id,
+        substrandId: SUBSTRAND_ID,
+        lessonNumber: 3,
+        importFingerprint: `${MARK}presentation-sharing-3`,
+      },
+    })
+    const version = await fx.payload.create({
+      collection: 'deck-versions',
+      data: {
+        deck: deck.id,
+        subjectGrade: fx.subjectGrade.id,
+        semver: '1.0.4',
+        author: fx.users.editor.id,
+        spec: storeDeckSpec(pilotDeckSpec()) as DeckVersion['spec'],
+      },
+    })
+    await fx.payload.update({
+      collection: 'decks',
+      id: deck.id,
+      data: { officialVersion: version.id },
+    })
+
+    await loginAs(page, fx, 'teacher')
+    await page.goto(`${BASE}${presentationHref(planId, 3, version.id)}`)
+    const notice = page.getByRole('status').filter({ hasText: 'presentation' })
+    await expect(notice).toContainText(
+      'The Lesson 3 presentation you followed is not part of this version of the lesson plan.',
+    )
+    await notice.getByRole('link', { name: 'Open it in version 1.0.9' }).click()
+    await page.waitForURL(new RegExp(`version=${retained.id}`))
+    expect(new URL(page.url()).searchParams.get('presentation')).toBe(String(version.id))
+    expect(new URL(page.url()).hash).toBe('#lesson-3')
+    const button = page.getByRole('button', { name: 'Lesson 3 presentation' })
+    await expect(button).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.locator('.share-menu')).toContainText(
+      'Everything here acts on the Lesson 3 presentation (1.0.4).',
+    )
   })
 
   test('a presentation reference the reader cannot follow is said on the page', async ({

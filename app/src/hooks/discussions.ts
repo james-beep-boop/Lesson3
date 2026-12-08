@@ -114,10 +114,19 @@ async function stampAuthenticatedCreate(
 
 // ─── Topics ────────────────────────────────────────────────────────────────────────────────────────
 
-export const stampTopicCreate: CollectionBeforeValidateHook = async ({ data, operation, req }) =>
-  operation === 'create' && data && req.user
-    ? stampAuthenticatedCreate('discussion-topics', data, req)
-    : data
+/**
+ * A trusted Local-API create (no `req.user`) is not stamped, but it still holds one reference at most:
+ * the renderer and the participant hook would otherwise each pick a different one (issue 654).
+ */
+function trustedCreate(data: Data): Data {
+  chooseReference(data.refVersion, data.refDeckVersion) // throws 400 when both are given
+  return data
+}
+
+export const stampTopicCreate: CollectionBeforeValidateHook = async ({ data, operation, req }) => {
+  if (operation !== 'create' || !data) return data
+  return req.user ? stampAuthenticatedCreate('discussion-topics', data, req) : trustedCreate(data)
+}
 
 /**
  * The topic's author joins its participants at `lastReadSeq = 0`; the referenced version's author joins
@@ -178,7 +187,8 @@ export const cascadeDeleteThread: CollectionBeforeDeleteHook = async ({ id, req 
 // ─── Replies ───────────────────────────────────────────────────────────────────────────────────────
 
 export const stampReplyCreate: CollectionBeforeValidateHook = async ({ data, operation, req }) => {
-  if (operation !== 'create' || !data || !req.user) return data
+  if (operation !== 'create' || !data) return data
+  if (!req.user) return trustedCreate(data)
   // Shape check here; the bound against the topic's `lastSeq` needs the topic lock (beforeChange).
   const joinedAtSeq = requireJoinedAtSeq(data.joinedAtSeq)
   return { ...(await stampAuthenticatedCreate('discussion-replies', data, req)), joinedAtSeq }

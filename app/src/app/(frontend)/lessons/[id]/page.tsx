@@ -11,6 +11,7 @@ import {
   nullOnNotVisible,
 } from '@/lib/readBundle'
 import { distinctIds, relId } from '@/lib/relId'
+import { planVersionWithPresentation } from '@/lib/presentationLanding'
 import { resolveRequestedVersion } from '@/lib/requestedVersion'
 import { lessonDisplayName } from '@/lib/substrand'
 import { renderVersionSectionsCached } from '@/generator/htmlSectionsCache'
@@ -221,6 +222,21 @@ export default async function LessonView({
     ? pageDecks.find((deck) => deck.id === relId(referenced.deck))?.id
     : undefined
   const presentationUnavailable = askedPresentation && referencedDeckId == null
+  // Readable, but its lesson is not in this version (the Official one has fewer lessons than the
+  // version it was sent from): offer the newest readable version that has it.
+  const referencedDeck = relId(referenced?.deck)
+  const elsewhere =
+    referenced && referencedDeckId == null && referencedDeck != null
+      ? await planVersionWithPresentation(payload, {
+          user,
+          planId: plan.id,
+          deckId: referencedDeck,
+        })
+      : null
+  const openElsewhere =
+    referenced && elsewhere && elsewhere.versionId !== selectedId
+      ? `/lessons/${plan.id}?version=${elsewhere.versionId}&presentation=${referenced.id}#lesson-${elsewhere.lessonNumber}`
+      : null
   const shownDecks = pageDecks.map((deck) =>
     referenced && deck.id === referencedDeckId ? { ...deck, officialVersion: referenced.id } : deck,
   )
@@ -403,11 +419,22 @@ export default async function LessonView({
         )}
       </div>
 
-      {presentationUnavailable && (
-        <p className="muted" role="status">
-          The presentation you followed is no longer available on this lesson plan.
-        </p>
-      )}
+      {presentationUnavailable &&
+        (elsewhere && openElsewhere ? (
+          <p className="muted" role="status">
+            The Lesson {elsewhere.lessonNumber} presentation you followed is not part of this
+            version of the lesson plan.{' '}
+            <Link href={openElsewhere}>
+              {elsewhere.semver
+                ? `Open it in version ${elsewhere.semver}`
+                : 'Open the version that has it'}
+            </Link>
+          </p>
+        ) : (
+          <p className="muted" role="status">
+            The presentation you followed is no longer available on this lesson plan.
+          </p>
+        ))}
 
       {viewError ? (
         <>
