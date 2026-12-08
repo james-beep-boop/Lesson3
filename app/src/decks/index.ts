@@ -10,15 +10,42 @@ import '../generator/attributionEnvironment'
 import type { AresDataObject } from '../generator'
 import type { DeckBuildReport } from './buildMessages'
 
+type VendorReport = Pick<DeckBuildReport, 'errors' | 'warnings' | 'slides'>
+
 type VendorBuild = (
   dataPath: string,
   lessonNumber: number,
   specPath: string,
   outputPath: string,
-) => Promise<DeckBuildReport>
+) => Promise<VendorReport>
 
 const renderArt = new AsyncLocalStorage<ReadonlyMap<string, string>>()
 let vendorBuild: VendorBuild | undefined
+
+/** The builder page each message of a report's `errors` or `warnings` list was written on. */
+const messagePages = new WeakMap<string[], (number | null)[]>()
+
+/**
+ * Record, from now on, the page the builder is drawing (its last slide) beside each message it adds
+ * to `report[list]`, so a message can name its slide even when two slides share a title (issue 656).
+ * Messages written before this are recorded as on an unknown page.
+ */
+function trackMessagePages(report: VendorReport, list: 'errors' | 'warnings') {
+  const messages = report[list]
+  if (messagePages.has(messages)) return
+  const pages: (number | null)[] = messages.map(() => null)
+  messagePages.set(messages, pages)
+  // The builder always adds with `report.errors.push(...)`, so an own `push` sees every message.
+  Object.defineProperty(messages, 'push', {
+    value: (...added: string[]) => {
+      for (const _ of added) pages.push(report.slides.length - 1)
+      return Array.prototype.push.apply(messages, added)
+    },
+  })
+}
+
+const pagesOf = (messages: string[]) =>
+  messagePages.get(messages) ?? messages.map((): number | null => null)
 
 function loadVendorBuild(): VendorBuild {
   // Turbopack rewrites bundled __dirname. The upstream builder uses it to find config, logos and
@@ -77,6 +104,21 @@ function loadVendorBuild(): VendorBuild {
       link.total = rows.length
     })
     return { unplaced: [], bySlide }
+  }
+
+  const blocks = requireVendor('./lib/blocks.js') as {
+    render: (...args: [unknown, unknown, unknown, unknown, { report?: VendorReport }?]) => unknown
+  }
+  const vendorRender = blocks.render
+  // The builder captures this function at load time, like `artPath`. Every slide with text blocks
+  // passes the build's report to it, which is the first place the report can be reached.
+  blocks.render = (...args) => {
+    const report = args[4]?.report
+    if (report && Array.isArray(report.slides)) {
+      trackMessagePages(report, 'errors')
+      trackMessagePages(report, 'warnings')
+    }
+    return vendorRender(...args)
   }
 
   return (requireVendor('./build_deck.js') as { build: VendorBuild }).build
@@ -139,7 +181,7 @@ export async function buildDeckWithReport(
       await writeFile(file, bytes)
       artPaths.set(id, file)
     }
-    let report: DeckBuildReport
+    let report: VendorReport
     try {
       report = await renderArt.run(artPaths, () =>
         build(dataPath, lessonNumber, specPath, outputPath),
@@ -147,10 +189,25 @@ export async function buildDeckWithReport(
     } catch (error) {
       return {
         pptx: null,
-        report: { errors: [(error as Error).message], warnings: [], slides: [] },
+        report: {
+          errors: [(error as Error).message],
+          warnings: [],
+          slides: [],
+          errorPages: [null],
+          warningPages: [],
+        },
       }
     }
-    return { pptx: await readFile(outputPath), report }
+    return {
+      pptx: await readFile(outputPath),
+      report: {
+        errors: [...report.errors],
+        warnings: [...report.warnings],
+        slides: report.slides,
+        errorPages: pagesOf(report.errors),
+        warningPages: pagesOf(report.warnings),
+      },
+    }
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

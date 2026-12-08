@@ -15,19 +15,24 @@ Concise record of delivered product changes, newest first. Detailed implementati
   `POST /api/deck-versions/:id/real-slide?slide=<n>&planVersion=<id>`, which builds it with the real
   builder from the same inputs as a download (`readDeckBuildInputs`, now shared with
   `authorizeDeckRequest`; the stored pictures through `loadDeckArt`), converts it to PDF and returns
-  the selected slide's page (the title slide for About this lesson) as a one-page PDF, which the
-  editor shows in place of the quick preview while "Building the real slide…" covers the wait, with
-  *Back to quick preview*. The app has no PDF-to-image step, so the page is a PDF the browser
-  draws, not a PNG. The response lists the builder's errors and warnings for the whole
-  presentation in plain words, naming the slide (`decks/buildMessages.ts`), for example "Slide 3 ·
-  Root hair cell: The title is too long for two lines."; a message it does not know is shown as the
-  builder wrote it under "Other notes from the builder". It has the gate of editing that version
+  the selected slide's page (the title slide for About this lesson) as a one-page PDF. In place of
+  the quick preview, after "Building the real slide…", the editor lists the builder's errors and
+  warnings for the whole presentation in plain words, naming the slide (`decks/buildMessages.ts`),
+  for example "Slide 3 · Root hair cell: The title is too long for two lines.", and *Open the real
+  slide* opens the page in a new tab; *Back to quick preview* returns. The page opens in a tab
+  because the admin page's security policy (`object-src 'none'`) blocks a PDF inside it and the app
+  has no PDF-to-image step. A message the table does not know is shown as the builder wrote it
+  under "Other notes from the builder". The slide is named from the page the builder was drawing
+  when it wrote the message (`buildDeckWithReport` now records it, through the vendored `render`
+  it already wraps the way it wraps `artPath`), so two slides with the same title are told apart. It has the gate of editing that version
   (401, 404, 403), the export rate limit and a conversion slot, takes the save's body limit (413),
   and caches nothing. *Save as new version* on a presentation now runs the same build (no PDF) and
-  refuses the save with that list when it has builder errors the version being edited does not
-  already have; warnings do not block, problems the version already had (a picture missing from
-  the server, a lesson length the builder cannot read) do not block, and Save as draft does not
-  build. `buildDeckWithReport` returns the builder's report with the file; `buildDeck` still
+  refuses the save with that list when it has a builder problem the version being edited does not
+  already have on the same page (so a title or word edit on a slide that already overflowed is not
+  refused); it builds with the lesson plan version the editor was opened with (`?planVersion=`,
+  now sent with the save), else the Official one. Warnings do not block, problems the version
+  already had (a picture missing from the server, even when its record survives, or a lesson
+  length the builder cannot read) do not block, and Save as draft does not build. `buildDeckWithReport` returns the builder's report with the file; `buildDeck` still
   refuses a deck with errors, and a builder exception now reads "Lesson N deck failed to render:"
   like its errors. Lesson-plan editing is unchanged.
 

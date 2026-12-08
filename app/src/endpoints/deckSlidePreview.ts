@@ -6,11 +6,12 @@
  *     `buildDeckFromSpec`), convert it to PDF and return the one page that shows the chosen entry
  *     (no `slide`: the title slide, for About this lesson), with the builder's errors and warnings in
  *     plain words. Body: multipart `data`, the form's content, as save-as-new takes it.
- *   - `deckSaveFitRefusal` — save-as-new's check: the same build, no PDF, refusing errors the saved
+ *   - `deckSaveFitRefusal` — save-as-new's check: the same build, no PDF, refusing problems the saved
  *     version did not already have.
  *
  * The page is a one-page PDF, not a picture: the app has no PDF-to-image step (the reference figures
- * copy PDF pages with pdf-lib, as this does), and the browser shows a PDF itself.
+ * copy PDF pages with pdf-lib, as this does). The admin page's CSP lets no PDF show inside it, so the
+ * editor opens it in a new tab (DECISIONS 2026-12-08).
  */
 import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 
@@ -54,10 +55,7 @@ export const deckSlidePreviewEndpoint: Endpoint = {
     const user = req.user as User | null
     if (!user) throw new APIError('Sign in to edit presentations.', 401)
     const id = relId(req.routeParams?.id)
-    const planVersionId = relId(req.query?.planVersion)
-    if (req.query?.planVersion !== undefined && !planVersionId) {
-      throw new APIError('Choose a lesson plan version.', 400)
-    }
+    const planVersionId = editorPlanVersion(req)
     const slide = req.query?.slide === undefined ? null : Number(req.query.slide)
     if (slide !== null && !(Number.isInteger(slide) && slide >= 0)) {
       throw new APIError('Choose a slide.', 400)
@@ -148,12 +146,25 @@ export const deckSlidePreviewEndpoint: Endpoint = {
   },
 }
 
+/** The `?planVersion=` the editor was opened with (it builds with that lesson plan version), or null. */
+function editorPlanVersion(req: PayloadRequest): number | null {
+  const planVersionId = relId(req.query?.planVersion)
+  if (req.query?.planVersion !== undefined && !planVersionId) {
+    throw new APIError('Choose a lesson plan version.', 400)
+  }
+  return planVersionId
+}
+
 /**
- * Save-as-new's fit check for a presentation: build the merged save as a download would and list,
- * under {@link FIT_REFUSAL}, in plain words, the builder errors it has that the version it was edited from does not. The
- * source is built only when the save has errors, so a clean save costs one build. Empty when the
- * plan has no lesson plan version to build with, since then the source cannot be built either and
- * its download is refused already.
+ * Save-as-new's fit check for a presentation: build the merged save as a download would, with the
+ * lesson plan version the editor was opened with (`?planVersion=`, as *Show real slide* uses), else
+ * the plan's Official version, and list under {@link FIT_REFUSAL}, in plain words, the builder errors
+ * whose problem the version it was edited from does not have (`newBuilderErrors`). The source is
+ * built only when the save has errors, so a clean save costs one build.
+ *
+ * A named lesson plan version that cannot build this lesson is refused (404), as *Show real slide*
+ * refuses it. With none named, a plan whose Official version lacks this lesson is not checked: the
+ * source cannot be built with it either, and its download already says why.
  */
 export async function deckSaveFitRefusal(
   req: PayloadRequest,
@@ -163,15 +174,12 @@ export async function deckSaveFitRefusal(
   const deckId = relId(source.deck)
   const sourceId = relId(source.id)
   if (!deckId || !sourceId) throw new Error('A presentation version names no presentation.')
+  const planVersionId = editorPlanVersion(req)
   let inputs: Awaited<ReturnType<typeof readDeckBuildInputs>>
   try {
-    inputs = await readDeckBuildInputs(req, {
-      deckId,
-      deckVersionId: sourceId,
-      planVersionId: null,
-    })
+    inputs = await readDeckBuildInputs(req, { deckId, deckVersionId: sourceId, planVersionId })
   } catch (error) {
-    if (error instanceof APIError && error.status === 404) return []
+    if (planVersionId === null && error instanceof APIError && error.status === 404) return []
     throw error
   }
   const build = (spec: Record<string, unknown>) =>
@@ -184,11 +192,11 @@ export async function deckSaveFitRefusal(
   const spec = builderSpec(merged.spec)
   const edited = await build(spec)
   if (!edited.report.errors.length) return []
-  const before = await build(builderSpec(source.spec))
-  const added = newBuilderErrors(edited.report.errors, before.report.errors)
-  if (!added.length) return []
-  return [
-    FIT_REFUSAL,
-    ...fitRefusalLines(builderNotes({ errors: added, warnings: [] }, spec).errors),
-  ]
+  const beforeSpec = builderSpec(source.spec)
+  const before = await build(beforeSpec)
+  const added = newBuilderErrors(
+    { report: edited.report, spec },
+    { report: before.report, spec: beforeSpec },
+  )
+  return added.length ? [FIT_REFUSAL, ...fitRefusalLines(added)] : []
 }

@@ -11,37 +11,52 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
-## 2026-12-08 — The real slide is a one-page PDF, and a save is refused only for new builder errors
+## 2026-12-08 — The real slide is a one-page PDF in a new tab, and a save is refused only for new builder problems
 
 **Trigger.** Issue 656 (fifth of the "Presentations in Lesson3" plan): "Show real slide" beside the
 slide editor's quick preview, builder messages in plain words, and a fit check on Save version.
 
 **Decisions.**
-1. **A one-page PDF, not a PNG.** The issue asked for the PDF-to-image approach already in the app,
-   "otherwise the smallest dependency-free option". There is none: the reference figures copy PDF
-   pages with pdf-lib, the bundled sharp cannot read PDF, and the Gotenberg sidecar has no Chromium
-   and returns only PDF. So the endpoint copies the slide's page into its own PDF with pdf-lib (the
-   reference figures' approach) and the editor shows it with the browser's own PDF viewer, with an
-   "Open the real slide" link where a browser has none inline (Android Chrome). A true PNG needs a
-   new dependency (for example `pdfjs-dist` on the `@napi-rs/canvas` the builder already ships):
-   David's call, asked 2026-12-08.
+1. **A one-page PDF, not a PNG, opened in a new tab.** The issue asked for the PDF-to-image approach
+   already in the app, "otherwise the smallest dependency-free option". There is none: the reference
+   figures copy PDF pages with pdf-lib, the bundled sharp cannot read PDF, and the Gotenberg sidecar
+   has no Chromium and returns only PDF. So the endpoint copies the slide's page into its own PDF
+   with pdf-lib (the reference figures' approach). The editor cannot show that PDF inside the page:
+   the admin CSP has `object-src 'none'` (blocks `<object>`/`<embed>`), frames fall back to
+   `default-src 'self'` (no `blob:`), and every route sends `X-Frame-Options: DENY`. Review round 1
+   caught the first build embedding it anyway, where browsers silently drew nothing. So, in place of
+   the quick preview, the editor lists the builder's messages and *Open the real slide* opens the
+   page in a new tab, like "View as PDF". Showing it as a picture on the page needs a new dependency
+   (for example `pdfjs-dist` on the `@napi-rs/canvas` the builder already ships): David's call,
+   asked 2026-12-08, default No. Don't loosen the CSP for it.
 2. **The page is found from the builder's own slide list** (its report's `slides`: `title`, the
    hidden teacher slides, `unitmap`, `goals`, the optional `safety`, one `phase:<phase>` per spec
    slide, `summary`), which matches the PDF page for page because the conversion exports hidden
    slides.
-3. **Refuse only errors the edit adds.** Save version refuses a presentation when its build has
-   builder errors the version being edited does not have (repeats counted). A problem the version
-   already had (a picture missing from the server, a lesson length the builder cannot read, minutes
-   that stopped matching a changed lesson plan) is not the teacher's edit and often not theirs to
-   fix; refusing it would block every word edit of that presentation, while its download fails
-   either way. The source is built only when the edit has errors, so a clean save costs one build.
-   A builder exception counts as an error with its message. When the lesson plan has no version to
-   build with, nothing is checked: the source cannot be built either, and its download already says why.
-4. **The fit check uses the plan's Official version**, as a download without `?planVersion=` does;
-   *Show real slide* uses the editor's `?planVersion=` when the page has one, as its download
-   buttons do.
+3. **Refuse only problems the edit adds.** Save version refuses a presentation when its build has
+   a builder problem the version being edited does not have. A problem is the page the builder was
+   drawing when it wrote the message plus the kind of message, without the numbers or slide title
+   it quotes (repeats counted), so a title or word edit on a slide that already overflowed is not
+   refused. A problem the version already had (a picture missing from the server, a lesson length
+   the builder cannot read, minutes that stopped matching a changed lesson plan) is not the
+   teacher's edit and often not theirs to fix; refusing it would block every word edit of that
+   presentation, while its download fails either way. The source is built only when the edit has
+   errors, so a clean save costs one build. A builder exception counts as an error with its
+   message, and a picture whose file is missing (record or not) reaches the builder as a missing
+   picture rather than failing the build.
+4. **Both builds use the editor's lesson plan version.** The editor's `?planVersion=` (from the
+   lesson page's Edit) is sent with *Show real slide* and with the save, so the save checks what the
+   teacher saw; without one, both use the plan's Official version, as a download does. A named
+   version that cannot build the lesson is refused (404); an Official one that lacks the lesson is
+   not checked, since the source cannot be built with it either.
 5. **Save does not use the conversion slot or rate limit**: it builds no PDF, and saves are already
    gated. *Show real slide* uses both, as downloads do.
+6. **Messages name the slide from the builder's page, not the quoted title.** Titles repeat ("Discuss"),
+   so `buildDeckWithReport` records the page beside each message by wrapping the vendored
+   `lib/blocks.js` `render` (the first call that receives the report) the way `artPath` is wrapped,
+   with no change to `vendor/`. Messages written before the first `render` (the title and teacher
+   slides, and the first spec slide when there is no Safety slide) fall back to the quoted title,
+   naming every slide that has it.
 
 ## 2026-12-07 — Presentations are emailed, messaged and discussed through the lesson-plan code
 

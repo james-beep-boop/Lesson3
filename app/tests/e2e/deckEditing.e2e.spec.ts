@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { PDFDocument } from 'pdf-lib'
 
 import { storeDeckSpec } from '../../src/decks/storage'
 import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
@@ -435,7 +436,10 @@ test('the real slide names a far too long title, and Save as new version refuses
 
   await page.context().clearCookies()
   await loginAs(page, fx, 'editor')
-  await page.goto(`${BASE}/admin/collections/deck-versions/${versionId}?edit=1`)
+  // As the lesson page's Edit opens it: the real slide and the save check use that plan version.
+  await page.goto(
+    `${BASE}/admin/collections/deck-versions/${versionId}?edit=1&planVersion=${planVersion.id}`,
+  )
   await expect(indicator(page)).toBeVisible()
   // A check for understanding is drawn with a fixed banner in place of its title.
   const titled = spec.slides.findIndex((slide) => !slide.check_for_understanding)
@@ -446,10 +450,23 @@ test('the real slide names a far too long title, and Save as new version refuses
   const tooLong = `Slide ${titled + 1} · ${longTitle}: The title is too long for two lines.`
   await title.fill(longTitle)
 
+  const built = page.waitForResponse((response) => response.url().includes('/real-slide?'))
   await page.getByRole('button', { name: 'Show real slide' }).click()
   await expect(page.getByTestId('builder-messages')).toContainText(tooLong, { timeout: 60_000 })
-  await expect(page.getByTestId('real-slide')).toHaveCount(1)
   await expect(page.getByTestId('quick-preview')).toHaveCount(0)
+  // The slide the browser received is the selected slide's page, drawn as it downloads.
+  const answer = (await (await built).json()) as { pdf: string }
+  const slide = await PDFDocument.load(Buffer.from(answer.pdf, 'base64'))
+  expect(slide.getPageCount()).toBe(1)
+  const { width, height } = slide.getPage(0).getSize()
+  expect(width / height).toBeCloseTo(16 / 9, 1)
+  // The admin CSP lets no PDF show inside the page, so it opens in a new tab.
+  const realSlide = page.getByTestId('real-slide')
+  await expect(realSlide.locator('object, embed, iframe')).toHaveCount(0)
+  const open = realSlide.getByRole('link', { name: 'Open the real slide, opens in a new tab' })
+  await expect(open).toHaveAttribute('href', /^blob:/)
+  const [tab] = await Promise.all([page.waitForEvent('popup'), open.click()])
+  await tab.close()
 
   await page.getByRole('button', { name: 'Save as new version' }).click()
   const refusal = page.locator('.lesson-controls__msg')

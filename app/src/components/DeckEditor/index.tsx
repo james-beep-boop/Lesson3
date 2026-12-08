@@ -326,19 +326,26 @@ function Preview({
       )}
       {real?.state === 'built' && (
         <>
-          {real.url && (
-            <object
-              className="slide-editor__slide slide-editor__slide--real"
-              data={`${real.url}#toolbar=0&navpanes=0&view=Fit`}
-              type="application/pdf"
-              aria-label="The real slide"
-              data-testid="real-slide"
-            >
-              <a href={real.url} target="_blank" rel="noreferrer">
-                Open the real slide
-              </a>
-            </object>
-          )}
+          {/* The page's security policy lets no PDF show inside it (object-src 'none'), so the
+              slide's page opens in the browser's own viewer, in a new tab (DECISIONS 2026-12-08). */}
+          <div className="slide-editor__slide slide-editor__slide--real" data-testid="real-slide">
+            {real.url ? (
+              <p>
+                {/* NewTabLink's look and name, without its `noopener`: like exportClient's PDF tabs,
+                    the tab must reach this page's blob, which an unrelated Safari tab cannot. */}
+                <a
+                  className="btn"
+                  href={real.url}
+                  target="_blank"
+                  aria-label="Open the real slide, opens in a new tab"
+                >
+                  Open the real slide <span aria-hidden="true">↗</span>
+                </a>
+              </p>
+            ) : (
+              <p>The builder could not draw this presentation. See below.</p>
+            )}
+          </div>
           <BuilderMessages errors={real.errors} warnings={real.warnings} />
         </>
       )}

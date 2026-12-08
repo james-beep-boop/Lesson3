@@ -23,6 +23,8 @@ const tooLong = `Slide ${titled + 1} · ${longTitle}: The title is too long for 
 
 let fx: RoleFixture
 let official: DeckVersion
+let planId: number
+let planVersionId: number
 
 type Notes = { text: string; plain: boolean }[]
 type RealSlide = { pdf: string | null; errors: Notes; warnings: Notes }
@@ -86,6 +88,8 @@ beforeAll(async () => {
     id: plan.id,
     data: { officialVersion: planVersion.id },
   })
+  planId = plan.id
+  planVersionId = planVersion.id
   const upload = new FormData()
   upload.set('lessonPlan', String(plan.id))
   upload.append('file', await deckUploadZip({ 1: spec }))
@@ -151,4 +155,62 @@ it('shows a far too long title in plain words and refuses to save it; a normal e
   )
   const stored = await body<DeckVersion>(await wire(`deck-versions/${saved.id}?depth=0`, 'editor'))
   expect(stored.spec?.slides?.[titled]?.title).toBe('Cells up close')
+}, 120_000)
+
+it('checks a save with the lesson plan version the editor shows, not an Official one without the lesson', async () => {
+  // A newer Official version of the plan drops Lesson 1; the editor was opened from the retained one.
+  const dropped = await fx.payload.create({
+    collection: 'lesson-bundle-versions',
+    data: {
+      ...rawToBundle({
+        ...pilotBundle,
+        LESSONS: pilotBundle.LESSONS.filter(({ number }) => number !== 1),
+      }),
+      title: `${MARK}Real slide plan v1.1.0`,
+      lessonPlan: planId,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.1.0',
+    } as never,
+  })
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: planId,
+    data: { officialVersion: dropped.id },
+  })
+  try {
+    const unsaved = withTitle(longTitle)
+    const shown = await body<RealSlide>(
+      await realSlide(
+        official.id,
+        'editor',
+        unsaved,
+        `?slide=${titled}&planVersion=${planVersionId}`,
+      ),
+    )
+    expect(shown.errors).toContainEqual({ text: tooLong, plain: true })
+    const refused = await body<{
+      errors: { message: string; data: { errors: { message: string }[] } }[]
+    }>(
+      await post(
+        `deck-versions/${official.id}/save-as-new?planVersion=${planVersionId}`,
+        'editor',
+        unsaved,
+      ),
+      400,
+    )
+    expect(refused.errors[0]!.data.errors.map(({ message }) => message)).toContain(tooLong)
+    // A named version that cannot build the lesson is refused, not skipped.
+    const missingLesson = await post(
+      `deck-versions/${official.id}/save-as-new?planVersion=${dropped.id}`,
+      'editor',
+      unsaved,
+    )
+    expect(missingLesson.status).toBe(404)
+  } finally {
+    await fx.payload.update({
+      collection: 'lesson-plans',
+      id: planId,
+      data: { officialVersion: planVersionId },
+    })
+  }
 }, 120_000)

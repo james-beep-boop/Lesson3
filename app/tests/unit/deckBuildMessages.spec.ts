@@ -18,6 +18,31 @@ const longTitle = Array.from({ length: 12 }, () => 'a very long slide title').jo
 // A check for understanding is drawn with a fixed banner in place of its title.
 const titled = spec.slides.findIndex((slide) => !slide.check_for_understanding)
 
+const TOO_MUCH = "This slide's text doesn't fit, even at the smallest size. Shorten it."
+// The builder's slide list for the pilot: the title and teacher slides, then one page per slide.
+const SLIDES = [
+  'title',
+  'how',
+  'glance',
+  'resources',
+  'unitmap',
+  'goals',
+  ...spec.slides.map((slide) => `phase:${slide.phase}`),
+  'summary',
+]
+const pageOf = (slide: number) => 6 + slide
+const SUMMARY = SLIDES.length - 1
+
+/** A builder report with each message's page. */
+function report(
+  errors: string[] = [],
+  errorPages: (number | null)[] = [],
+  warnings: string[] = [],
+  warningPages: (number | null)[] = [],
+) {
+  return { errors, errorPages, warnings, warningPages, slides: SLIDES }
+}
+
 afterEach(() => vi.unstubAllEnvs())
 
 describe('the builder messages in plain words', () => {
@@ -80,7 +105,7 @@ describe('the builder messages in plain words', () => {
     const unknown = "diagram 'cell_parts': unknown labels nucleus"
     expect(plainBuilderMessage(unknown, spec)).toBeNull()
     const notes = builderNotes(
-      { errors: [`title too long for 2 lines at 24pt: '${second}'`, unknown], warnings: [] },
+      report([`title too long for 2 lines at 24pt: '${second}'`, unknown], [null, null]),
       spec,
     )
     expect(notes.errors).toEqual([
@@ -94,12 +119,78 @@ describe('the builder messages in plain words', () => {
     ])
   })
 
-  it('refuses only the errors the version did not already have, counting repeats', () => {
+  it('names the slide from the page the builder was drawing, not the title it quotes', () => {
+    const shared = structuredClone(spec)
+    shared.slides[5]!.title = 'Discuss'
+    shared.slides[6]!.title = 'Discuss'
+    const overflow = "slide 'Discuss': content does not fit: needs 6.20 in, has 4.10 in"
+    expect(builderNotes(report([overflow], [pageOf(6)]), shared).errors).toEqual([
+      { text: `Slide 7 · Discuss: ${TOO_MUCH}`, plain: true },
+    ])
+    // With no page, every slide with that title is named rather than the first.
+    expect(builderNotes(report([overflow], [null]), shared).errors).toEqual([
+      { text: `Slide 6 or 7 · Discuss: ${TOO_MUCH}`, plain: true },
+    ])
+    // A message that quotes no title is named by its page when it is known.
+    expect(
+      builderNotes(report(['content does not fit: needs 3 in, has 2 in'], [SUMMARY]), spec)
+        .errors[0]!.text,
+    ).toBe(`Summary slide: ${TOO_MUCH}`)
+    expect(
+      builderNotes(report([], [], ['quiz link row wider than the slide area'], [pageOf(2)]), spec)
+        .warnings[0]!.text,
+    ).toBe(`Slide 3 · ${spec.slides[2]!.title}: A row of quiz links is wider than the slide.`)
+  })
+
+  it('refuses only the problems the version did not already have on the same page', () => {
     const missing = "illustration 'x' has not been generated yet (run scripts/make_art.py)"
     const goals = 'goals do not fit'
-    expect(newBuilderErrors([missing, goals], [missing])).toEqual([goals])
-    expect(newBuilderErrors([missing], [missing])).toEqual([])
-    expect(newBuilderErrors([goals, goals], [goals])).toEqual([goals])
+    const fits = (title: string, needs: string) =>
+      `slide '${title}': content does not fit: needs ${needs} in, has 4.10 in at the minimum legible sizes`
+    const retitled = structuredClone(spec)
+    retitled.slides[5]!.title = 'Plants'
+    const texts = (notes: { text: string }[]) => notes.map(({ text }) => text)
+    const newer = (edited: Parameters<typeof report>, before: Parameters<typeof report>) =>
+      texts(
+        newBuilderErrors(
+          { report: report(...edited), spec: retitled },
+          { report: report(...before), spec },
+        ),
+      )
+
+    expect(
+      newer(
+        [
+          [missing, goals],
+          [1, 5],
+        ],
+        [[missing], [1]],
+      ),
+    ).toEqual(["Goals slide: The goals don't fit. Shorten them."])
+    expect(newer([[missing], [1]], [[missing], [1]])).toEqual([])
+    expect(
+      newer(
+        [
+          [goals, goals],
+          [5, 5],
+        ],
+        [[goals], [5]],
+      ),
+    ).toHaveLength(1)
+    // The same slide still overflows after its title and words changed: not the edit's problem.
+    const before = spec.slides[5]!.title
+    expect(
+      newer([[fits('Plants', '6.90')], [pageOf(5)]], [[fits(before, '6.20')], [pageOf(5)]]),
+    ).toEqual([])
+    // The same message on another slide is new.
+    expect(
+      newer([[fits('Plants', '6.20')], [pageOf(5)]], [[fits('Plants', '6.20')], [pageOf(6)]]),
+    ).toEqual([`Slide 6 · Plants: ${TOO_MUCH}`])
+    // A message the table does not know, quoting the slide's title, is compared without it.
+    const unknown = (title: string) =>
+      `slide '${title}' shows resource r1, which the glance notes mark DO NOT USE`
+    expect(newer([[unknown('Plants')], [pageOf(5)]], [[unknown(before)], [pageOf(5)]])).toEqual([])
+    expect(newer([[unknown('Plants')], [pageOf(5)]], [])).toEqual([unknown('Plants')])
   })
 })
 
@@ -136,6 +227,43 @@ describe('the real builder', () => {
       /Lesson 1 deck failed to render:\ntitle too long for 2 lines/,
     )
   }, 40_000)
+
+  it('names the overflowing one of two slides with the same title, and keeps an old overflow', async () => {
+    vi.stubEnv('DECK_ALLOW_MISSING_ART', '1')
+    const shared = structuredClone(spec)
+    shared.slides[5]!.title = 'Discuss'
+    shared.slides[6]!.title = 'Discuss'
+    const block = shared.slides[6]!.blocks.find((b) => b.type === 'text') as { text: string }
+    block.text = Array.from({ length: 60 }, () => 'Cells divide to close the cut.').join(' ')
+    const before = await buildDeckWithReport(shared, bundle, 1)
+    expect(builderNotes(before.report, shared).errors).toEqual([
+      { text: `Slide 7 · Discuss: ${TOO_MUCH}`, plain: true },
+    ])
+
+    // Retitled and with a word changed, the slide still overflows, as it already did.
+    const retitled = structuredClone(shared)
+    retitled.slides[6]!.title = 'Plants'
+    ;(retitled.slides[6]!.blocks.find((b) => b.type === 'text') as { text: string }).text =
+      block.text.replace('Cells', 'Plant cells')
+    const edited = await buildDeckWithReport(retitled, bundle, 1)
+    expect(edited.report.errors).toHaveLength(1)
+    expect(
+      newBuilderErrors(
+        { report: edited.report, spec: retitled },
+        { report: before.report, spec: shared },
+      ),
+    ).toEqual([])
+    // Overflowing the other slide too is the edit's problem.
+    ;(retitled.slides[5]!.blocks.find((b) => b.type === 'text') as { text: string }).text =
+      block.text
+    const worse = await buildDeckWithReport(retitled, bundle, 1)
+    expect(
+      newBuilderErrors(
+        { report: worse.report, spec: retitled },
+        { report: before.report, spec: shared },
+      ),
+    ).toEqual([{ text: `Slide 6 · Discuss: ${TOO_MUCH}`, plain: true }])
+  }, 60_000)
 
   it('turns data the builder cannot read into its one error, with no file', async () => {
     const lessons = bundle.LESSONS.map((lesson) => ({ ...lesson, duration: '40 min' }))

@@ -37,16 +37,26 @@ export function findDeckPictures(
   )
 }
 
-/** The builder's picture bytes for each stored picture: PNG, as the builder reads them. */
+/**
+ * The builder's picture bytes for each stored picture: PNG, as the builder reads them. A record
+ * whose file is missing throws, unless `leaveOutMissing`: then that picture is left out (and logged),
+ * so the builder reports it as missing like a picture that was never uploaded (issue 656).
+ */
 export async function loadDeckArt(
   req: PayloadRequest,
   pictures: DeckPicture[],
+  { leaveOutMissing = false }: { leaveOutMissing?: boolean } = {},
 ): Promise<Map<string, Buffer>> {
   const art = new Map<string, Buffer>()
   for (const { artId, file } of pictures) {
     if (!file) continue
     const picture = file.filename ? await readDeckArt(req, file.filename) : null
-    if (!picture) throw new Error(`Presentation picture ${file.id} is missing from storage`)
+    if (!picture) {
+      const message = `Presentation picture ${file.id} is missing from storage`
+      if (!leaveOutMissing) throw new Error(message)
+      req.payload.logger.warn({ artId, fileId: file.id }, message)
+      continue
+    }
     art.set(artId, file.mimeType === 'image/png' ? picture : await sharp(picture).png().toBuffer())
   }
   return art
@@ -77,7 +87,9 @@ export async function buildDeckFromSpec(
     spec,
     bundleToAresData(planVersion),
     lessonNumber,
-    await loadDeckArt(req, pictures),
+    // A missing picture file is one of the builder's errors here, so the editor still sees the slide
+    // and a save can tell that the version already had it.
+    await loadDeckArt(req, pictures, { leaveOutMissing: true }),
   )
 }
 

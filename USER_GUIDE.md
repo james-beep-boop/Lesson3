@@ -138,8 +138,8 @@ ARES Lesson Plans, not in a Word file.
   one slide. Change the words on the slide and in its speaker notes; the *Quick preview* beside them
   follows as you type and is an approximation of the slide. *Show real slide* builds it exactly as
   it will download (it takes a moment) and lists, by slide, anything whose text doesn't fit;
-  *Back to quick preview* returns. A new version whose text doesn't fit is not saved until you
-  shorten it. Which slide comes where, the pictures
+  *Open the real slide* shows it in a new tab, and *Back to quick preview* returns. A new version
+  whose text doesn't fit is not saved until you shorten it. Which slide comes where, the pictures
   and the links come only from ARES, so nobody can add, remove or move anything here.
   Administrators can also change answer keys and minutes. Presentations can be edited on a phone
   too: the slide list runs across the top.

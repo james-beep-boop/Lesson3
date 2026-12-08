@@ -226,7 +226,11 @@ it('shows the real slide with the builder messages while it builds and goes back
   expect(screen.getByRole('alert').textContent).toContain(tooLong)
   const other = screen.getByText('Other notes from the builder').parentElement!
   expect(other.textContent).toContain('odd builder text')
-  expect(screen.getByTestId('real-slide').getAttribute('data')).toMatch(/^blob:real-slide#/)
+  // No <object>: the admin CSP (object-src 'none') would block it. The page opens in a new tab.
+  expect(screen.getByTestId('real-slide').querySelector('object, embed, iframe')).toBeNull()
+  const open = screen.getByRole('link', { name: 'Open the real slide, opens in a new tab' })
+  expect(open.getAttribute('href')).toBe('blob:real-slide')
+  expect(open.getAttribute('target')).toBe('_blank')
 
   fireEvent.click(screen.getByRole('button', { name: 'Back to quick preview' }))
   expect(screen.getByTestId('quick-preview').textContent).toContain(spec.slides[2]!.title)
