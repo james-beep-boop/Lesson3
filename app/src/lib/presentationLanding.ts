@@ -37,21 +37,24 @@ export async function planVersionWithPresentation(
     })
     .catch(nullOnNotVisible)
   if (!deck || relId(deck.lessonPlan) !== planId) return null
+  // Matched as the lesson page and the downloads match them: the version's sub-strand ID trimmed,
+  // since an import keeps the spaces around it. A query cannot trim, so the plan's versions with
+  // that lesson are read newest first and the first match taken.
+  const substrandId = deck.substrandId.trim()
   const { docs } = await payload.find({
     collection: 'lesson-bundle-versions',
     where: {
       and: [
         { lessonPlan: { equals: planId } },
-        { 'meta.substrand_id': { equals: deck.substrandId } },
         { 'lessons.number': { equals: deck.lessonNumber } },
       ],
     },
     sort: '-createdAt',
-    limit: 1,
+    pagination: false,
     ...access,
-    select: { semver: true },
+    select: { semver: true, meta: { substrand_id: true } },
   })
-  const version = docs[0]
+  const version = docs.find(({ meta }) => meta?.substrand_id?.trim() === substrandId)
   return version
     ? { versionId: version.id, semver: version.semver ?? null, lessonNumber: deck.lessonNumber }
     : null

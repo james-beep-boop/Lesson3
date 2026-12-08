@@ -1,5 +1,6 @@
 import type { Schema } from '../ingest/contract'
-import { deckSchemaNode } from './spec'
+import { deckSchemaNode, deckSpecSchema } from './spec'
+import icons from './vendor/generators/presentations/assets/emoji/catalogue.json'
 
 type Visibility = 'prose' | 'structure' | 'system'
 
@@ -52,10 +53,69 @@ const systemFields = new Set([
   'slides.blocks.art_prompt',
 ])
 
+const notesLeaf = (path: string) => /(?:^|\.)(?:notes|\w+_notes)\.(.+)$/.exec(path)?.[1]
+
 export function visibility(path: string): Visibility {
   if (systemFields.has(path)) return 'system'
-  const notesLeaf = /(?:^|\.)(?:notes|\w+_notes)\.(.+)$/.exec(path)?.[1]
-  return prose.has(path) || (notesLeaf != null && notesProse.has(notesLeaf)) ? 'prose' : 'structure'
+  const leaf = notesLeaf(path)
+  return prose.has(path) || (leaf != null && notesProse.has(leaf)) ? 'prose' : 'structure'
+}
+
+/**
+ * The structure values an administrator may still change (owner decision 2026-12-07), beside every
+ * notes group's answer key. The Summary's answer key is `answer_observe`, `answer_learn` and
+ * `answer_explain`: the builder writes those into the Summary's notes in place of
+ * `summary.notes.answer_key`, which it never shows and so is hidden here.
+ */
+const adminFields = new Set([
+  'slides.minutes',
+  'unit_map_minutes',
+  'goals_minutes',
+  'safety.minutes',
+  'summary.answer_observe',
+  'summary.answer_learn',
+  'summary.answer_explain',
+])
+const unusedFields = new Set(['summary.notes.answer_key.value'])
+
+/**
+ * Who may change a presentation field (SPEC §5, owner decision 2026-12-07). Words are for everyone
+ * with editing access; answer keys and the listed minutes are for administrators; everything else
+ * is fixed for every role, because structure only arrives from ARES. No role may add, remove or
+ * reorder an array entry. Lesson plans do not use this.
+ */
+export function deckFieldAccess(path: string): 'everyone' | 'admin' | 'nobody' | 'hidden' {
+  const role = visibility(path)
+  if (role === 'system' || unusedFields.has(path)) return 'hidden'
+  if (role === 'prose') return 'everyone'
+  return adminFields.has(path) || notesLeaf(path) === 'answer_key.value' ? 'admin' : 'nobody'
+}
+
+export const mayEditDeckField = (path: string, admin: boolean): boolean => {
+  const access = deckFieldAccess(path)
+  return access === 'everyone' || (admin && access === 'admin')
+}
+
+/** `slides.notes.say.value` for `slides.2.notes.say.0.value` (a path inside `spec`). */
+export const deckSchemaPath = (path: string): string =>
+  path
+    .split('.')
+    .filter((part) => !/^\d+$/.test(part))
+    .join('.')
+
+/** "Slide 3 › blocks 2 › type" for `slides.2.blocks.1.type`, for messages people read. */
+export function describeDeckPath(path: string): string {
+  const parts = path.split('.')
+  const out: string[] = []
+  parts.forEach((part, index) => {
+    if (/^\d+$/.test(part)) {
+      const owner = parts[index - 1]
+      const n = Number(part) + 1
+      if (owner === 'cells') out.push(`cell ${n}`)
+      else out[out.length - 1] = owner === 'slides' ? `Slide ${n}` : `${out.at(-1)} ${n}`
+    } else if (part !== 'value' && part !== 'cells') out.push(part.replace(/_/g, ' '))
+  })
+  return out.join(' › ')
 }
 
 export function rowSchema(items: Schema): { name?: string; schema: Schema } {
@@ -75,3 +135,40 @@ export function nativeProperties(schema: Schema, path: string): Record<string, S
     ? { ...properties, art_id: stringNode, art_prompt: stringNode }
     : properties
 }
+
+/**
+ * The schema type of a stored field inside `spec`, from its schema path (`slides.minutes` →
+ * `integer`, `slides.notes.answer_key` → `array`); undefined for a path the schema does not have.
+ */
+export function deckFieldType(path: string): string | undefined {
+  let node: Schema = deckSpecSchema
+  let at = ''
+  for (const part of path.split('.')) {
+    let parent = deckSchemaNode(node)
+    if (parent.type === 'array') parent = rowSchema(parent.items!).schema
+    const entry = Object.entries(nativeProperties(parent, at)).find(
+      ([key]) => nativeName(key) === part,
+    )
+    if (!entry) return undefined
+    at = at ? `${at}.${entry[0]}` : entry[0]
+    node = entry[1]
+  }
+  const type = deckSchemaNode(node).type
+  return Array.isArray(type) ? type.find((name) => name !== 'null') : type
+}
+
+/**
+ * The icon name in front of builder text ("people :: Turn to your partner" → "people :: "), or ''.
+ * Only a catalogued name counts, as in the builder's `parseIcon` (vendor `lib/icons.js`); anything
+ * else before `::` is words, such as a column heading ("Claim :: Which cell is it?").
+ */
+export function iconPrefix(value: unknown): string {
+  if (typeof value !== 'string') return ''
+  const match = /^\s*([a-z0-9_]+)\s*::\s*/.exec(value)
+  return match && Object.hasOwn(icons, match[1]!) ? match[0] : ''
+}
+
+/** The block fields the builder reads an icon from: list items of these types, a callout's text. */
+const iconItemBlocks = new Set(['bullets', 'numbered', 'tiles', 'columns'])
+export const blockFieldTakesIcon = (blockType: unknown, field: 'items' | 'text'): boolean =>
+  field === 'items' ? iconItemBlocks.has(String(blockType)) : blockType === 'callout'

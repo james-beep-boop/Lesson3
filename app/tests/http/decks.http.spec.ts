@@ -399,19 +399,76 @@ it('imports the pilot with art and replaces changed decks', async () => {
   )
   const slide = edited.spec!.slides![0]!
   slide.title = 'Changed slide title'
-  slide.phase = 'model'
-  slide.minutes = 9
-  const timer = edited.spec!.slides![1]!.timers![0]!
-  timer.time = '9:00'
-  edited.spec!.hero!.art_id = 'new_art'
   edited.spec!.hero!.prompt = 'Forged prompt'
   edited.spec!.goals![0]!.value = 'Changed goal'
   edited.spec!.key_words![0]!.definition = 'Changed definition'
   slide.notes!.say![0]!.value = 'Changed notes'
 
-  const reordered = structuredClone(edited)
-  reordered.spec!.slides!.reverse()
-  expect((await save(official, 'editor', reordered)).status).toBe(403)
+  // Presentation structure is fixed (owner decision 2026-12-07). A teacher with editing access
+  // also may not change answer keys or minutes; nobody may change the rest, or add, remove or
+  // reorder anything. Each refusal names what it refused.
+  type Spec = NonNullable<DeckVersion['spec']>
+  async function refused(role: RoleKey, edit: (spec: Spec) => void, message: string) {
+    const candidate = structuredClone(original)
+    edit(candidate.spec!)
+    const result = await body<{ errors: { message: string }[] }>(
+      await save(official, role, candidate),
+      403,
+    )
+    expect(result.errors[0]?.message).toContain(message)
+  }
+  const reorder = (spec: Spec) => void spec.slides!.reverse()
+  const remove = (spec: Spec) => void spec.slides!.pop()
+  const add = (spec: Spec) =>
+    void spec.slides!.push({ ...structuredClone(spec.slides![0]!), id: undefined })
+  const rowsFixed = "Slides can't be added to, removed from or reordered."
+  for (const role of ['editor', 'subjectAdmin', 'siteAdmin'] as const) {
+    for (const edit of [reorder, remove, add]) await refused(role, edit, rowsFixed)
+    await refused(
+      role,
+      (spec) => void (spec.slides![0]!.phase = 'model'),
+      "Slide 1 › phase can't be changed.",
+    )
+    await refused(
+      role,
+      (spec) => void (spec.slides![0]!.blocks![1]!.type = 'numbered'),
+      "Slide 1 › blocks 2 › type can't be changed.",
+    )
+    await refused(
+      role,
+      (spec) => void (spec.slides![1]!.timers![0]!.time = '9:00'),
+      "Slide 2 › timers 1 › time can't be changed.",
+    )
+    await refused(
+      role,
+      (spec) => void (spec.hero!.art_id = 'new_art'),
+      "Hero › art id can't be changed.",
+    )
+    await refused(
+      role,
+      (spec) => void (spec.slides![0]!.quiz_links = [{ value: 'https://quiz.example/lesson1' }]),
+      "Slide 1 › quiz links can't be added to, removed from or reordered.",
+    )
+  }
+  await refused(
+    'editor',
+    (spec) => void (spec.slides![1]!.notes!.answer_key![0]!.value = 'Changed key'),
+    'Only an administrator can change Slide 2 › notes › answer key 1.',
+  )
+  await refused(
+    'editor',
+    (spec) => void (spec.slides![0]!.minutes = 9),
+    'Only an administrator can change Slide 1 › minutes.',
+  )
+  await refused(
+    'editor',
+    (spec) => void (spec.unit_map_minutes = 9),
+    'Only an administrator can change unit map minutes.',
+  )
+
+  // A draft holds the words only, whatever else the form carried.
+  const drafted = structuredClone(edited)
+  drafted.spec!.hero!.art_id = 'new_art'
   const { token: captured } = await body<{ token: Token }>(
     await wire(
       recovery,
@@ -419,7 +476,7 @@ it('imports the pilot with art and replaces changed decks', async () => {
       draftRequest('POST', {
         generation: started.generation,
         expectedRevision: started.revision,
-        document: edited,
+        document: drafted,
         combineContext: { mergeParent: 9, resolvedKeys: [] },
       }),
     ),
@@ -485,34 +542,33 @@ it('imports the pilot with art and replaces changed decks', async () => {
     phase: original.spec!.slides![0]!.phase,
     minutes: original.spec!.slides![0]!.minutes,
   })
-  expect(authored.spec!.slides![1]!.timers![0]!.time).toBe(
-    original.spec!.slides![1]!.timers![0]!.time,
-  )
   expect(authored.spec?.hero?.art_id).toBe(spec.hero.art_id)
   expect(authored.spec?.goals?.[0]?.value).toBe('Changed goal')
   expect(authored.spec?.key_words?.[0]?.definition).toBe('Changed definition')
   expect(authored.spec?.slides?.[0]?.notes?.say?.[0]?.value).toBe('Changed notes')
   expect(readDeckAids((await storedVersion(copy.id)).aids)).toEqual(aids)
+  expect((await storedVersion(copy.id)).spec?.hero?.prompt).toBe(spec.hero.prompt)
 
-  const withQuiz = structuredClone(edited)
-  withQuiz.aids = []
-  withQuiz.spec!.slides![0]!.quiz_links = [{ value: 'https://quiz.example/lesson1' }]
-  expect((await save(official, 'editor', withQuiz)).status).toBe(403)
-  const slides = withQuiz.spec!.slides!
-  const newSlide = { ...structuredClone(slides[0]!), id: undefined, title: 'Added slide' }
-  withQuiz.spec!.slides = [slides[1]!, slides[0]!, ...slides.slice(3), newSlide]
-  const adminCopy = await body<{ id: number }>(await save(official, 'subjectAdmin', withQuiz))
+  // An administrator may change answer keys and the listed minutes, beside the words.
+  const adminEdit = structuredClone(original)
+  adminEdit.aids = []
+  adminEdit.spec!.slides![1]!.notes!.answer_key![0]!.value = 'Changed key'
+  adminEdit.spec!.slides![1]!.title = 'Changed by an administrator'
+  adminEdit.spec!.slides![0]!.minutes = 9
+  adminEdit.spec!.unit_map_minutes = 2
+  adminEdit.spec!.goals_minutes = 3
+  const adminCopy = await body<{ id: number }>(await save(official, 'subjectAdmin', adminEdit))
   const adminVersion = await version(adminCopy.id)
   expect(adminVersion.semver).toBe('1.0.2')
   expect(adminVersion.spec?.slides?.map(({ title }) => title)).toEqual(
-    withQuiz.spec!.slides.map(({ title }) => title),
+    adminEdit.spec!.slides!.map(({ title }) => title),
   )
-  expect(adminVersion.spec?.slides?.[1]).toMatchObject({ phase: 'model', minutes: 9 })
-  expect(adminVersion.spec!.slides![0]!.timers![0]!.time).toBe('9:00')
-  expect(adminVersion.spec?.hero?.art_id).toBe('new_art')
-  expect(adminVersion.spec?.slides?.[1]?.quiz_links?.[0]?.value).toBe(
-    'https://quiz.example/lesson1',
-  )
+  expect(adminVersion.spec?.slides?.[1]?.notes?.answer_key?.[0]?.value).toBe('Changed key')
+  expect(adminVersion.spec?.slides?.[0]).toMatchObject({
+    phase: original.spec!.slides![0]!.phase,
+    minutes: 9,
+  })
+  expect(adminVersion.spec).toMatchObject({ unit_map_minutes: 2, goals_minutes: 3 })
   const adminStored = await storedVersion(adminCopy.id)
   expect(readDeckAids(adminStored.aids)).toEqual(aids)
   expect(adminStored.spec?.hero?.prompt).toBe(spec.hero.prompt)
@@ -528,6 +584,103 @@ it('imports the pilot with art and replaces changed decks', async () => {
       })
     ).status,
   ).toBe(403)
+
+  // Making a version Official runs the link check against the version it was edited from, so a
+  // version saved before structure was fixed cannot move a link: neither through Make Official
+  // nor through a direct write to the pointer.
+  const firstPhase = spec.slides[0]!.phase
+  const otherPhase = firstPhase === 'model' ? 'explain' : 'model'
+  const moved = await fx.payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: first.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.3',
+      sourceVersion: official,
+      spec: storeDeckSpec({
+        ...spec,
+        slides: spec.slides.map((slide, index) =>
+          index ? slide : { ...slide, phase: otherPhase },
+        ),
+      }) as DeckVersion['spec'],
+    },
+  })
+  const phaseChange = `slide 1's phase (${firstPhase} → ${otherPhase})`
+  for (const role of ['subjectAdmin', 'siteAdmin'] as const) {
+    const refusal = await body<{ errors: { message: string }[] }>(
+      await promote(moved.id, role),
+      400,
+    )
+    expect(refusal.errors[0]?.message).toContain(phaseChange)
+  }
+  const patched = await body<{ errors: { message: string }[] }>(
+    await wire(`decks/${first.id}`, 'siteAdmin', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ officialVersion: moved.id }),
+    }),
+    400,
+  )
+  expect(patched.errors[0]?.message).toContain(phaseChange)
+  expect(
+    (await body<Deck>(await wire(`decks/${first.id}?depth=0`, 'teacher'))).officialVersion,
+  ).toBe(official)
+  // A words-only save from that older version keeps its moved link. Make Official compares with
+  // the ARES import at the start of the chain, not the direct source, so it is still refused; and
+  // once the older version is deleted, it is compared with the current Official.
+  const olderDoc = await version(moved.id)
+  olderDoc.aids = []
+  olderDoc.spec!.lesson_title_short = 'Saved from the older version'
+  const inherited = await body<{ id: number }>(await save(moved.id, 'subjectAdmin', olderDoc))
+  for (const deleteOlder of [false, true]) {
+    if (deleteOlder) await fx.payload.delete({ collection: 'deck-versions', id: moved.id })
+    const refusal = await body<{ errors: { message: string }[] }>(
+      await promote(inherited.id, 'siteAdmin'),
+      400,
+    )
+    expect(refusal.errors[0]?.message).toContain(phaseChange)
+  }
+  await fx.payload.delete({ collection: 'deck-versions', id: inherited.id })
+
+  // When such an older version is already Official, a words-only edit of it moves nothing that
+  // teachers have now: it matches the current Official, so Make Official accepts it.
+  const legacyOfficial = await fx.payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: first.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.4',
+      sourceVersion: official,
+      spec: storeDeckSpec({
+        ...spec,
+        slides: spec.slides.map((slide, index) =>
+          index ? slide : { ...slide, phase: otherPhase },
+        ),
+      }) as DeckVersion['spec'],
+    },
+  })
+  await fx.payload.update({
+    collection: 'decks',
+    id: first.id,
+    data: { officialVersion: legacyOfficial.id },
+  })
+  const legacyDoc = await version(legacyOfficial.id)
+  legacyDoc.aids = []
+  legacyDoc.spec!.slides![0]!.notes!.say![0]!.value = 'A note edited on the Official version'
+  const noteEdit = await body<{ id: number }>(await save(legacyOfficial.id, 'editor', legacyDoc))
+  await body(await promote(noteEdit.id, 'siteAdmin'))
+  expect(
+    (await body<Deck>(await wire(`decks/${first.id}?depth=0`, 'teacher'))).officialVersion,
+  ).toBe(noteEdit.id)
+  await fx.payload.update({
+    collection: 'decks',
+    id: first.id,
+    data: { officialVersion: official },
+  })
+  for (const id of [noteEdit.id, legacyOfficial.id]) {
+    await fx.payload.delete({ collection: 'deck-versions', id })
+  }
+
   await body(await promote(adminCopy.id, 'subjectAdmin'))
   const current = await body<Deck>(await wire(`decks/${first.id}?depth=0`, 'teacher'))
   expect(current.officialVersion).toBe(adminCopy.id)

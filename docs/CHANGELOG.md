@@ -19,9 +19,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
   `POST /api/lesson-plan-presentations/:planVersionId/email`, each with the same read rules as the
   matching download. A presentation file under 5 MB is attached; one of 5 MB or more is not: the
   email says it was too large and carries a sign-in link to each presentation version it was to
-  hold (`EMAIL_ATTACHMENT_LIMIT_BYTES`), or names them when the site has no address a recipient could
-  open; a ZIP's presentations are rendered only until they reach that size, the ZIP is never cached
-  by an email, and a presentation removed before sending is named as missing. Signing in now returns to
+  hold (`EMAIL_ATTACHMENT_LIMIT_BYTES`). The link uses `ADMIN_URL`, or `SERVER_URL` when `ADMIN_URL`
+  is unset or `localhost`; when neither is an address a recipient could open, nothing is sent to the
+  recipient, the sender is emailed that it was not sent and why, and the job fails. A ZIP's
+  presentations are rendered only until they reach that size, the ZIP is never cached by an email, and a presentation removed before sending is named as missing. Signing in now returns to
   the page a link was for: `/login?next=<path>` (this site's paths only), used by those email links
   and by the not-found page's Sign in button. Messages
   and discussion topics and replies can now reference a presentation version (`?deckVersion=` on
@@ -34,6 +35,41 @@ Concise record of delivered product changes, newest first. Detailed implementati
   to the newest version that has it. Lesson-plan email, messages and
   discussions are unchanged. Migration `20261207_120000_presentation_references` adds the three
   nullable columns.
+
+- **Presentations are edited slide by slide, and their structure is fixed.** *Edit presentation* now
+  opens a slide list on the left (first "About this lesson" for the title, one-liner, purpose, before class,
+  goals, key words, safety, glance, summary and their notes, then "3 · Root hair cell" for each
+  slide), the selected entry's fields in the middle, and a "Quick preview" of the slide beside them
+  (above them on narrower screens; a sideways strip of slides at phone width). A slide's fields are
+  grouped as "On the slide" and "Speaker notes"; text boxes grow with their text, a builder icon
+  name in front of a line stays hidden and kept, and locked values show as plain text. The preview
+  is a simplified HTML approximation that follows typing after a short pause. Every role may change
+  the words; administrators may also change answer keys (for the Summary, its observe, learn and
+  explain answers, which the builder puts in its notes) and `slides.minutes`, `unit_map_minutes`,
+  `goals_minutes` and `safety.minutes`; nobody may change the rest of the structure or add, remove,
+  duplicate or reorder anything. The server enforces this on every save (`deckFieldSplit`): a
+  locked value that differs, or a changed list, is refused with a 403 that names the field.
+  Before this, administrators could change everything, and a teacher's change to a locked value was
+  silently dropped. A pure link check (`decks/linkCheck.ts`) then compares the new version with the
+  one it was edited from and refuses the save if the slide count, order or phases, whether a slide
+  is a check for understanding, a block's type, template, figure, picture or order, the cover
+  picture, a slide's resources or quiz links, a resource's match setting (which decides whether
+  it is a link on the teacher-only resources slide), or whether there is a Safety slide would
+  change. Between saved versions, whose row ids differ, an unchanged slide found in another's place
+  counts as a move. Making a presentation Official (or writing its Official pointer directly) runs
+  the same check against the ARES import the version descends from and the current Official, and
+  refuses only a version that differs from both (just the current Official when that chain is
+  broken), so no version saved before this change, nor any later copy of one, can move a link,
+  while a words-only edit of an Official such a version made is still accepted. Text boxes in About this lesson's
+  lists are named by row ("Goals 2"), and the Quick preview scrolls when a slide holds more than
+  its 16:9 box shows. Presentations can be edited at phone width, where the slide list is a sideways strip;
+  lesson plans keep the wider-screen rule. At phone width the version editor's control bar is now
+  `position: relative` rather than `static`: Payload's backdrop layers on the bar are absolutely
+  positioned, and a static bar let them spread over the editor and block every click below it.
+  Its `top` is reset to 0 so Payload's sticky offset does not draw it 56px too high.
+  Builder icon names are recognised only where the builder
+  reads them (catalogued names in list items and callout text), so a column heading such as
+  "Claim :: …" stays editable. Drafts still keep text only. Lesson plans are unchanged.
 
 - **Download every presentation in a lesson plan at once.** When a lesson plan version has Official
   presentations, its Share menu adds "Download all presentations — PDF (.zip)" and "Download all

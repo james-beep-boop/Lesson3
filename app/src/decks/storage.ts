@@ -3,7 +3,6 @@ import type { Field } from 'payload'
 import { canEditProse, canEditStructure, systemOnly } from '../access/bundle'
 import {
   guardRowOrder,
-  overlayRows,
   submittedGroup,
   type FieldSplitDoc,
   type FieldSplitPolicy,
@@ -13,8 +12,18 @@ import { isObject } from '../ingest/resourceLinks'
 import { canonicalJson } from '../lib/canonicalJson'
 import { deckAidsSchema } from './aids'
 import { deckSchemaNode, deckSpecErrors, deckSpecSchema } from './spec'
-import { blocksPath, nativeName, nativeProperties, rowSchema, visibility } from './fieldShape'
-import icons from './vendor/generators/presentations/assets/emoji/catalogue.json'
+import {
+  blockFieldTakesIcon,
+  blocksPath,
+  deckFieldAccess,
+  describeDeckPath,
+  iconPrefix,
+  mayEditDeckField,
+  nativeName,
+  nativeProperties,
+  rowSchema,
+  visibility,
+} from './fieldShape'
 
 type Doc = FieldSplitDoc
 
@@ -46,9 +55,14 @@ function nativeFields(schema: Schema, parent = '', system = false): Field[] {
     if (node.type === 'object') {
       return { name, type: 'group', fields: nativeFields(node, path, system), ...hidden }
     }
+    const access = deckFieldAccess(path)
     const field = {
       name,
-      access: { update: role === 'prose' ? canEditProse : canEditStructure },
+      // The editor's hint only: saves go through `deckFieldSplit`, which is the rule.
+      access: {
+        update:
+          access === 'everyone' ? canEditProse : access === 'admin' ? canEditStructure : systemOnly,
+      },
       ...hidden,
     }
     if (node.enum) return { ...field, type: 'select', options: node.enum.map(String) }
@@ -176,65 +190,96 @@ function prepareGroup(
 
 const asDoc = (value: unknown): Doc => (isObject(value) ? value : {})
 
-function overlayDeckProse(
+const blank = (value: unknown) => (value == null || value === '' || value === false ? null : value)
+
+const ROWS_FIXED =
+  "can't be added to, removed from or reordered. A presentation's structure comes only from ARES."
+const MALFORMED = 'This save is not in the form the editor sends. Reload the page and try again.'
+
+/**
+ * The source with only the fields this role may change taken from the submission (SPEC §5, owner
+ * decision 2026-12-07). Every array keeps its rows, in order, for every role. A changed value the
+ * role may not edit is refused by name rather than quietly put back, so a hand-made request cannot
+ * believe it saved something. System fields stay as stored, as `prepare` already left them.
+ */
+function overlayDeckEdits(
   source: Doc,
   data: Doc,
   schema: Schema,
-  reject: () => never,
+  admin: boolean,
+  reject: (message: string) => never,
   path = '',
+  place = '',
 ): Doc {
   const out = { ...source }
   for (const [key, child] of Object.entries(nativeProperties(schema, path))) {
     const name = nativeName(key)
     const childPath = path ? `${path}.${key}` : key
+    const childPlace = place ? `${place}.${key}` : key
     const node = deckSchemaNode(child)
     if (!(name in data) || visibility(childPath) === 'system') continue
     if (node.type === 'object') {
-      out[name] = overlayDeckProse(
+      out[name] = overlayDeckEdits(
         asDoc(source[name]),
-        submittedGroup(data[name], reject),
+        submittedGroup(data[name], () => reject(MALFORMED)),
         node,
+        admin,
         reject,
         childPath,
+        childPlace,
       )
     } else if (node.type === 'array') {
-      const rows = guardRowOrder(source[name], data[name], reject)
-      const row = rowSchema(node.items!).schema
-      out[name] = overlayRows(
-        source[name] as Doc[] | undefined,
-        rows,
-        [],
-        (before, submitted, result) => {
-          Object.assign(result, overlayDeckProse(before, submitted, row, reject, childPath))
-        },
+      const rows = guardRowOrder(source[name], data[name], () =>
+        reject(`${capitalise(describeDeckPath(childPlace))} ${ROWS_FIXED}`),
       )
-    } else if (visibility(childPath) === 'prose') {
+      const before = source[name] as Doc[]
+      const row = rowSchema(node.items!).schema
+      out[name] = rows.map((submitted, index) =>
+        overlayDeckEdits(
+          before[index]!,
+          submitted,
+          row,
+          admin,
+          reject,
+          childPath,
+          `${childPlace}.${index}`,
+        ),
+      )
+    } else if (mayEditDeckField(childPath, admin)) {
       out[name] = data[name]
+    } else if (blank(data[name]) !== blank(source[name])) {
+      const field = describeDeckPath(childPlace)
+      reject(
+        deckFieldAccess(childPath) === 'admin'
+          ? `Only an administrator can change ${field}.`
+          : `${capitalise(field)} can't be changed. A presentation's structure comes only from ARES; you can change its words.`,
+      )
     }
   }
 
   // Some builder text starts with an icon name. Preserve the artwork when editing that text.
-  const iconItems = ['bullets', 'numbered', 'tiles', 'columns'].includes(String(source.type))
-  if (path === blocksPath && iconItems && Array.isArray(out.items)) {
+  if (
+    path === blocksPath &&
+    blockFieldTakesIcon(source.type, 'items') &&
+    Array.isArray(out.items)
+  ) {
     const previous = source.items as Doc[]
     out.items = (out.items as Doc[]).map((row, index) => ({
       ...row,
       value: preserveIcon(previous[index]?.value, row.value),
     }))
   }
-  if (path === blocksPath && source.type === 'callout') {
+  if (path === blocksPath && blockFieldTakesIcon(source.type, 'text')) {
     out.text = preserveIcon(source.text, out.text)
   }
   return out
 }
 
+const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
 function preserveIcon(before: unknown, edited: unknown): unknown {
   if (typeof before !== 'string' || typeof edited !== 'string' || before === edited) return edited
-  const prefix = (value: string) => {
-    const match = /^\s*([a-z0-9_]+)\s*::\s*/.exec(value)
-    return match && Object.hasOwn(icons, match[1]!) ? match[0] : ''
-  }
-  return prefix(before) + edited.slice(prefix(edited).length)
+  return iconPrefix(before) + edited.slice(iconPrefix(edited).length)
 }
 
 export const deckFieldSplit: FieldSplitPolicy = {
@@ -248,12 +293,13 @@ export const deckFieldSplit: FieldSplitPolicy = {
       updatedAt: data.updatedAt,
     }
   },
-  restrictToProse(data, source, reject) {
+  restrict(data, source, admin, reject) {
     return {
-      spec: overlayDeckProse(
+      spec: overlayDeckEdits(
         asDoc(source.spec),
-        submittedGroup(data.spec, reject),
+        submittedGroup(data.spec, () => reject(MALFORMED)),
         deckSpecSchema,
+        admin,
         reject,
       ),
       aids: source.aids,

@@ -68,7 +68,9 @@ function fakePayload() {
         ? deckVersions.find((v) => v.id === id)
         : collection === 'decks'
           ? decks.find((d) => d.id === id)
-          : plan[collection as keyof typeof plan],
+          : collection === 'users'
+            ? { id, email: 'ann@example.com' }
+            : plan[collection as keyof typeof plan],
     ),
     find: vi.fn(async ({ collection, where }: { collection: string; where?: Where }) => {
       const ids = where?.id?.in ?? []
@@ -253,30 +255,59 @@ describe('emailing all presentations as one ZIP', () => {
 })
 
 describe('too large to attach, on a site whose address a recipient cannot open', () => {
-  it.each([
-    ['no address set', undefined],
-    ['localhost', 'http://localhost:3001'],
-    ['a loopback address', 'http://127.0.0.1:3000'],
-    ['the IPv6 loopback', 'http://[::1]:3000'],
-  ])('%s: says where to find the presentation instead of a broken link', async (_, base) => {
-    if (base === undefined) delete process.env.ADMIN_URL
-    else process.env.ADMIN_URL = base
-    slides.set(2, LIMIT)
-    const one = await run({ deckVersionId: 7 })
-    expect(one.attachments).toBeUndefined()
-    expect(one.text).toContain(
-      'Cells_L2_Slides.pdf is too large to attach (5 MB or more). ' +
-        'Open it in ARES Lesson Plans: Cells · Lesson 2 presentation (1.0.2).',
-    )
-    expect(one.text).not.toContain('/login')
-    expect(one.text).not.toContain('Sign in')
+  /** Run the job expecting it to fail; the emails it sent. */
+  const refused = async (input: Record<string, unknown>) => {
+    const payload = fakePayload()
+    await expect(
+      (emailVersionArtifactTask.handler as (args: never) => Promise<unknown>)({
+        input: {
+          versionId: 11,
+          kind: 'pdf',
+          to: 'colleague@example.com',
+          requestedByUserId: 1,
+          requestedByName: 'Ann',
+          ...input,
+        },
+        req: { payload },
+      } as never),
+    ).rejects.toThrow(/no usable address for emailed links/)
+    return payload.sendEmail.mock.calls.map(([mail]) => mail as { to: string; text: string })
+  }
 
-    const all = await run({ deckVersionIds: [7, 8] })
-    expect(all.attachments).toBeUndefined()
-    expect(all.text).toContain(
-      'Open them in ARES Lesson Plans:\n\nLesson 2 presentation (1.0.2)\nLesson 3 presentation (1.0.3)',
+  it.each([
+    ['no address set', undefined, undefined],
+    ['localhost', 'http://localhost:3001', undefined],
+    ['a loopback address', 'http://127.0.0.1:3000', undefined],
+    ['the IPv6 loopback', 'http://[::1]:3000', undefined],
+    ['localhost in both addresses', 'http://localhost:3001', 'http://localhost:3000'],
+    ['an unparseable address', 'lessons', undefined],
+  ])(
+    '%s: sends the recipient nothing, tells the sender why, and fails',
+    async (_, admin, server) => {
+      if (admin === undefined) delete process.env.ADMIN_URL
+      else process.env.ADMIN_URL = admin
+      if (server !== undefined) process.env.SERVER_URL = server
+      slides.set(2, LIMIT)
+      for (const input of [{ deckVersionId: 7 }, { deckVersionIds: [7, 8] }]) {
+        const mails = await refused(input)
+        expect(mails).toHaveLength(1)
+        expect(mails[0]!.to).toBe('ann@example.com')
+        expect(mails[0]!.text).toContain('Your email to colleague@example.com was not sent.')
+        expect(mails[0]!.text).toContain('too large to attach (5 MB or more)')
+        expect(mails[0]!.text).toContain('"Address in emailed links"')
+        expect(mails[0]!.text).not.toContain('/login')
+      }
+    },
+  )
+
+  it('uses SERVER_URL when ADMIN_URL is still the localhost template', async () => {
+    process.env.ADMIN_URL = 'http://localhost:3001'
+    process.env.SERVER_URL = 'https://school.example'
+    slides.set(2, LIMIT)
+    const mail = await run({ deckVersionId: 7 })
+    expect(mail.text).toContain(
+      `Sign in to open it: https://school.example/login?next=${encodeURIComponent('/lessons/5?presentation=7#lesson-2')}`,
     )
-    expect(all.text).not.toContain('/login')
   })
 
   it('falls back to SERVER_URL when it is a real address, as every other emailed link does', async () => {

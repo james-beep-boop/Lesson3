@@ -15,12 +15,15 @@
 export const MOBILE_EDIT_MAX_WIDTH = 640
 
 /**
- * True when the viewport is wide enough to offer lesson-content editing. This is the predicate the
+ * True when the viewport is wide enough to offer lesson-content editing, or when the version is a
+ * presentation (`presentation`), which can be edited at any width. This is the predicate the
  * LessonControls mount guard actually runs (`!editingAvailableAtWidth(window.innerWidth)` → force
  * view mode), so the unit test on it covers the shipping decision, not a parallel copy of it.
  */
-export function editingAvailableAtWidth(width: number): boolean {
-  return width > MOBILE_EDIT_MAX_WIDTH
+export function editingAvailableAtWidth(width: number, presentation = false): boolean {
+  // A presentation's slide editor has its own phone layout (the slide list becomes a sideways
+  // strip above the fields, issue 655), so it is offered at every width. Lesson plans keep the rule.
+  return presentation || width > MOBILE_EDIT_MAX_WIDTH
 }
 
 /**

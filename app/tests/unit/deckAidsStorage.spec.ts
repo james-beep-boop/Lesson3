@@ -40,8 +40,8 @@ it('carries source aids forward when a slide edit is saved', () => {
   const source = { spec: { slides: [slide] }, ...storeDeckAids(aids) }
   const candidate = { spec: { slides: [{ ...slide, title: 'Changed slide title' }] }, aids: [] }
   const prepared = deckFieldSplit.prepare(candidate, source, true)
-  const proseOnly = deckFieldSplit.restrictToProse(prepared, source, () => {
-    throw new Error('The deck edit should be accepted')
+  const proseOnly = deckFieldSplit.restrict(prepared, source, false, (message) => {
+    throw new Error(`The deck edit should be accepted: ${message}`)
   })
   for (const save of [prepared, proseOnly]) {
     expect(save.spec).toMatchObject(candidate.spec)

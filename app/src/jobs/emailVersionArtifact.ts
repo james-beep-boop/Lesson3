@@ -19,7 +19,8 @@
  * file of `EMAIL_ATTACHMENT_LIMIT_BYTES` or more is not attached: the email says it was too large and
  * carries a sign-in link to each presentation version it was to hold (`/login?next=`, so a
  * signed-out reader lands on it after signing in). When the site has no address a recipient could
- * open (none set, or `localhost`), it names them instead of sending a link that cannot work. The
+ * open (neither ADMIN_URL nor SERVER_URL set to one that is not `localhost`), nothing reaches the
+ * recipient: the sender is emailed that it was not sent and why, and the job fails. The
  * presentations of a ZIP are rendered one at a time and no further once they reach the limit; the ZIP
  * is built in memory only below it and never written to the artifact cache, so a large set cannot
  * fail on the cache's size or keep rendering after the email has gone. A
@@ -48,7 +49,7 @@ import {
 import { captureException } from '../lib/errorTracking'
 import { deckVersionRenderer } from '../decks/renderVersion'
 import { planDeckZipFor, zipStream } from '../endpoints/downloadPlanDecks'
-import { emailLinkBase, linkIsLoopback } from '../lib/emailLinkBase'
+import { reachableEmailLinkBase } from '../lib/emailLinkBase'
 import { presentationHref } from '../lib/lessonReference'
 import { findReferenceTarget } from '../lib/referenceTarget'
 import { signInHref } from '../lib/signInReturn'
@@ -177,16 +178,6 @@ export async function readBelow(stream: Readable, limit: number): Promise<Buffer
 }
 
 /**
- * The address for links in this email, or null when a recipient could not open them: none is set,
- * or it names this computer only (`localhost`), which on a phone is the phone. The same test as the
- * "Address in emailed links" system fact (`lib/systemFacts.ts`).
- */
-function usableLinkBase(): string | null {
-  const base = emailLinkBase()
-  return base && !linkIsLoopback(base) ? base : null
-}
-
-/**
  * One presentation, or all of a plan version's as one ZIP: attached when under the limit, else a
  * sign-in link to each presentation version sent, so the reader opens exactly what was sent.
  */
@@ -307,25 +298,24 @@ async function emailPresentations(req: PayloadRequest, input: EmailVersionArtifa
   }
 
   // Too large to attach: a sign-in link to each presentation version sent (`/login?next=`, so a
-  // signed-out reader still gets there), or, when this site has no address a recipient could open,
-  // where to find them instead of a link that cannot work.
-  const base = content ? null : usableLinkBase()
+  // signed-out reader still gets there). Without an address a recipient could open, the recipient
+  // would get neither the file nor a way to it, so nothing is sent to them: the sender is told, and
+  // the job fails loudly.
+  const base = content ? null : reachableEmailLinkBase()
+  const tooLarge = `The file ${filename} is too large to attach (${EMAIL_ATTACHMENT_LIMIT_TEXT} or more).`
   if (!content && !base) {
-    payload.logger.warn(
-      { versionId, to, requestedByUserId },
-      'emailVersionArtifact: no usable address for emailed links (ADMIN_URL); sent without links',
+    await tellSenderNotSent(req, input, subject, tooLarge)
+    throw new Error(
+      'Presentation too large to attach and no usable address for emailed links ' +
+        '(ADMIN_URL / SERVER_URL unset or localhost); the sender was told it was not sent',
     )
   }
-  const tooLarge = `The file ${filename} is too large to attach (${EMAIL_ATTACHMENT_LIMIT_TEXT} or more).`
-  const instead = base
-    ? sent.length === 1
+  const instead =
+    sent.length === 1
       ? ` Sign in to open it: ${base}${signInHref(sent[0]!.path)}`
       : ` Sign in to open each presentation:\n\n${sent
           .map(({ label, path }) => `${label}: ${base}${signInHref(path)}`)
           .join('\n')}`
-    : sent.length === 1
-      ? ` Open it in ARES Lesson Plans: ${sent[0]!.label}.`
-      : ` Open them in ARES Lesson Plans:\n\n${sent.map(({ label }) => label).join('\n')}`
   await payload.sendEmail({
     to,
     subject,
@@ -346,4 +336,32 @@ async function emailPresentations(req: PayloadRequest, input: EmailVersionArtifa
     },
     'emailVersionArtifact sent',
   )
+}
+
+/**
+ * Tell the sender their presentation email was not sent: the file is too large to attach and this
+ * site has no address a recipient could open a link at. Sent to the sender's own account address.
+ */
+async function tellSenderNotSent(
+  req: PayloadRequest,
+  { to, requestedByUserId }: EmailVersionArtifactInput,
+  subject: string,
+  tooLarge: string,
+) {
+  const sender = await req.payload.findByID({
+    collection: 'users',
+    id: requestedByUserId,
+    depth: 0,
+    overrideAccess: true,
+    req,
+  })
+  await req.payload.sendEmail({
+    to: sender.email,
+    subject: `Not sent: ${subject}`,
+    text:
+      `Your email to ${to} was not sent.\n\n${tooLarge} A link to it could not be sent instead: ` +
+      `this site's address for emailed links is not set, or is one only the server itself can open.` +
+      `\n\nAsk a site administrator to set it (Manage → System, "Address in emailed links"), then ` +
+      `send it again. Until then, download the presentation and share the file another way.`,
+  })
 }

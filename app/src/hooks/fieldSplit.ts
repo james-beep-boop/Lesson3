@@ -3,6 +3,10 @@
  * values, preserving all structure / admin / system fields from the original. Enforces the teacher with editing access/
  * Admin boundary for the `lesson-bundle-versions` working copies (via `enforceVersionFieldSplit`).
  *
+ * Presentations pass their own `policy` (decks/storage.ts `deckFieldSplit`), which restricts every
+ * signed-in role, administrators included: their structure is fixed (owner decision 2026-12-07).
+ * The rest of this note is the lesson-plan rule.
+ *
  * Site Admins (and trusted system / overrideAccess calls with no `req.user`) are unrestricted.
  * Subject Admins are unrestricted EXCEPT the META identity fields (subject / grade / substrand_id),
  * which are Site-Admin-only repair data and preserved from the original. For a teacher with editing access this:
@@ -117,9 +121,14 @@ export const guardRowOrder = (before: unknown, candidate: unknown, reject: () =>
   return rows
 }
 
+/**
+ * A collection's own split (presentations). `restrict` runs for EVERY signed-in caller, admins
+ * included, and refuses with a message naming what it would not accept; `admin` is whether the
+ * caller administers the document's subject-grade.
+ */
 export type FieldSplitPolicy = {
   prepare: (data: Doc, source: Doc, authenticated: boolean) => Doc
-  restrictToProse: (data: Doc, source: Doc, reject: () => never) => Doc
+  restrict: (data: Doc, source: Doc, admin: boolean, reject: (message: string) => never) => Doc
 }
 
 // META identity — Site-Admin-only corruption-repair fields (decided 2026-07-05): subject/grade only
@@ -305,12 +314,15 @@ export const applyEditorFieldSplit = ({
   const subjectGradeId = toId((originalDoc.subjectGrade ?? data.subjectGrade) as never)
   if (policy) {
     const prepared = policy.prepare(data, originalDoc, Boolean(req.user))
-    if (!req.user || isSubjectAdminFor(req.user as User, subjectGradeId)) {
-      return prepared
-    }
-    return policy.restrictToProse(prepared, originalDoc, () => {
-      throw new Forbidden(req.t)
-    })
+    if (!req.user) return prepared
+    return policy.restrict(
+      prepared,
+      originalDoc,
+      isSubjectAdminFor(req.user as User, subjectGradeId),
+      (message) => {
+        throw new APIError(message, 403)
+      },
+    )
   }
   // Shape first, for EVERY role — see the function's own note for why it cannot live below the fork.
   normalizeEmptyArrayContainers(data)

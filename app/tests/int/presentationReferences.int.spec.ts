@@ -375,6 +375,46 @@ describe('a presentation whose lesson the Official version does not have', () =>
     })
   })
 
+  it.each([
+    [6, (id: string) => ` ${id} `],
+    [7, (id: string) => `${id}  `],
+    [8, (id: string) => `\t${id}`],
+  ])(
+    'is offered in a version whose sub-strand ID has spaces around it (lesson %i)',
+    async (lessonNumber, pad) => {
+      // An import keeps the spaces; the lesson page and the downloads match it trimmed.
+      const content = minimalBundleContent()
+      const version = await payload.create({
+        collection: 'lesson-bundle-versions',
+        data: {
+          ...content,
+          meta: { ...content.meta, substrand_id: pad(content.meta.substrand_id) },
+          lessons: [{ ...content.lessons[0]!, number: lessonNumber }],
+          lessonPlan: fx.plan.id,
+          subjectGrade: fx.subjectGrade.id,
+          semver: `1.0.${lessonNumber + 10}`,
+          title: `${MARK}Padded sub-strand ${lessonNumber}`,
+        } as never,
+      })
+      const deck = await payload.create({
+        collection: 'decks',
+        data: {
+          title: `${MARK}Lesson ${lessonNumber} deck`,
+          lessonPlan: fx.plan.id,
+          subjectGrade: fx.subjectGrade.id,
+          substrandId: content.meta.substrand_id,
+          lessonNumber,
+          importFingerprint: `${MARK}references-${lessonNumber}`,
+        },
+      })
+      expect(await find(deck.id)).toEqual({
+        versionId: version.id,
+        semver: `1.0.${lessonNumber + 10}`,
+        lessonNumber,
+      })
+    },
+  )
+
   it('is offered nowhere when no version has its lesson, or it is another plan’s', async () => {
     const lonely = await payload.create({
       collection: 'decks',
