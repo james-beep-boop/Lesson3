@@ -1,7 +1,8 @@
 import { APIError, type CollectionBeforeValidateHook } from 'payload'
 
-import { versionReferenceLabel } from '../lib/lessonReference'
-import { findReadableVersion, nullOnNotVisible } from '../lib/readBundle'
+import { UNNAMED_PRESENTATION_LABEL } from '../lib/lessonReference'
+import { nullOnNotVisible } from '../lib/readBundle'
+import { chooseReference, findReferenceTarget } from '../lib/referenceTarget'
 import { relId } from '../lib/relId'
 import type { User } from '../payload-types'
 
@@ -9,6 +10,11 @@ import type { User } from '../payload-types'
  * Labels are server-written only. `replyTo` is transient: only the original recipient can use it,
  * and the server copies the original context and chooses its sender as the reply recipient.
  * Operational failures propagate; only genuine missing/inaccessible records become refusals.
+ *
+ * A message references at most one thing: a lesson plan version (`version`, with its `lessonPlan`)
+ * or a presentation version (`deckVersion`, issue 654). Both are read the same way
+ * (`findReferenceTarget`); a presentation's `lessonPlan` is set from the presentation, never taken from
+ * the request.
  */
 export const validateContextLink: CollectionBeforeValidateHook = async ({
   data,
@@ -39,6 +45,7 @@ export const validateContextLink: CollectionBeforeValidateHook = async ({
           recipient: true,
           lessonPlan: true,
           version: true,
+          deckVersion: true,
           versionLabel: true,
         },
       })
@@ -52,45 +59,51 @@ export const validateContextLink: CollectionBeforeValidateHook = async ({
       recipient: relId(original.sender),
       lessonPlan: relId(original.lessonPlan),
       version: relId(original.version),
+      deckVersion: relId(original.deckVersion),
       versionLabel: original.versionLabel ?? null,
     }
   }
 
-  if (context.version == null) return context
-  if (context.lessonPlan == null) {
+  const reference = chooseReference(context.version, context.deckVersion)
+  if (!reference) return context
+  if (reference.kind === 'version' && context.lessonPlan == null) {
     throw new APIError('A linked lesson version must include its lesson plan.', 400)
   }
-  const select = {
-    lessonPlan: true,
-    title: true,
-    semver: true,
-    meta: { substrand_name: true },
-  } as const
   // Trusted Local-API creates have no user, but still derive their label from the real version.
-  const version = req.user
-    ? await findReadableVersion(req.payload, {
-        id: context.version as number | string,
-        user: req.user as User,
-        req,
-        select,
-      })
-    : await req.payload.findByID({
-        collection: 'lesson-bundle-versions',
-        id: context.version as number | string,
-        overrideAccess: true,
-        req,
-        depth: 0,
-        select,
-      })
-  if (!version) {
+  const target = await findReferenceTarget(req.payload, {
+    kind: reference.kind,
+    id: reference.value,
+    user: (req.user as User | null) ?? null,
+    req,
+  })
+  if (!target) {
     // The source message proved which reference was intended. Deletion or lost read access during
     // a reply must not turn it into a whole-lesson link; the inherited snapshot stays authoritative.
     if (replying)
-      return { ...context, version: null, versionLabel: context.versionLabel ?? 'A lesson version' }
+      return {
+        ...context,
+        [reference.kind]: null,
+        versionLabel:
+          context.versionLabel ??
+          (reference.kind === 'version' ? 'A lesson version' : UNNAMED_PRESENTATION_LABEL),
+      }
+    throw new APIError(
+      reference.kind === 'version'
+        ? 'A linked lesson version must belong to the linked lesson plan.'
+        : 'The linked presentation is not available.',
+      400,
+    )
+  }
+  if (reference.kind === 'deckVersion') {
+    return {
+      ...context,
+      deckVersion: target.id,
+      lessonPlan: target.planId,
+      versionLabel: context.versionLabel ?? target.label,
+    }
+  }
+  if (req.user && target.planId !== relId(context.lessonPlan)) {
     throw new APIError('A linked lesson version must belong to the linked lesson plan.', 400)
   }
-  if (req.user && relId(version.lessonPlan) !== relId(context.lessonPlan)) {
-    throw new APIError('A linked lesson version must belong to the linked lesson plan.', 400)
-  }
-  return { ...context, versionLabel: context.versionLabel ?? versionReferenceLabel(version) }
+  return { ...context, versionLabel: context.versionLabel ?? target.label }
 }

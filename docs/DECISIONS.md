@@ -11,6 +11,62 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-07 — Presentations are emailed, messaged and discussed through the lesson-plan code
+
+**Trigger.** Issue 654 (third of the "Presentations in Lesson3" plan): "do it exactly the same way,
+hopefully with mostly the same code."
+
+**Decisions.**
+1. **One reference, two kinds.** Messages gain `deckVersion` and discussion posts `refDeckVersion`
+   (migration `20261207_120000_presentation_references`). The label goes in the existing
+   `versionLabel` / `refLabel`, and the plan in `lessonPlan` / `refPlan`, all written by the server.
+   `lib/referenceTarget.ts` reads either kind as the caller and builds its label; the Messages hook,
+   the discussion hooks and both compose pages use it, and `resolveVersionReferences` shows both.
+   A message or post naming both kinds is refused (400) in the hooks, trusted Local-API creates with
+   no signed-in user included; there is no database check.
+   Deleting a presentation version clears the reference (`SET NULL`), as for a lesson version; the
+   stored label then says it was a presentation (`isPresentationLabel`: a lesson label always ends
+   "· v<version>"), so it still reads "Presentation:" with "no longer available", not "Lesson:".
+2. **Where a presentation link lands:** `/lessons/<plan>?presentation=<deck version>#lesson-<n>`.
+   A deck version does not record a lesson plan version, so the page shows its default version (the
+   Official one), opens that lesson, and opens its Presentation menu on the referenced presentation
+   version, which may be an older one. A version the reader cannot read, or one whose lesson is not on
+   the page, is said in a status line. When it is readable but its lesson is not in the version shown
+   (a retained version has more lessons than the Official one), the line links to the newest
+   readable version of the plan that has that lesson (`lib/presentationLanding.ts`), with the menu
+   open there. A dialog opening over the page on arrival (the Welcome tour on a first sign-in) does
+   not close a menu opened this way: focus, clicks and Escape inside a `.modal-backdrop` are not
+   "outside" (`useAnchoredMenu`). An emailed link also carries `&planVersion=<the plan version the
+   file was made with>`: the page still lands on the Official version, but that presentation's
+   menu (downloads, Email, Edit) uses the version sent, so the reader gets the file the email was
+   about even when the Official version has since changed what the slides draw on (a resource, a
+   lesson title). Only a readable version of the same plan counts; otherwise the menu uses the version
+   on screen. Messages and discussions record no plan version, so their links carry none.
+3. **One email flow.** `emailVersion.ts` builds every email endpoint from one handler, so the order of
+   checks, the rate limits and the SMTP gate cannot drift. The presentation endpoints authorize with
+   the same functions as their downloads (`authorizeDeckRequest`, `readablePlanDecks`). The
+   `emailVersionArtifact` task takes `deckVersionId` or `deckVersionIds`; for the ZIP it is given the
+   versions the endpoint checked, so it sends nothing the caller could not read.
+4. **5 MB applies to presentations only** (`EMAIL_ATTACHMENT_LIMIT_BYTES`). At or above it there is no
+   attachment and the email links to each presentation version it was to hold, one line per lesson,
+   never to "the plan's presentations", which may have changed by the time it is read. Each link is
+   `/login?next=<presentation link>` (`lib/signInReturn.ts`, only this site's own paths), so a
+   signed-out reader lands on it after signing in; the not-found page's Sign in returns to the page
+   too. The ZIP's presentations are rendered one at a time by the job, which stops as soon as they
+   reach the limit (a stored ZIP is never smaller than its files), so no render runs on after the
+   email has gone; the ZIP is built in memory only below the limit and is not written to the artifact
+   cache, so its size never fails the job. The link base is the first of `ADMIN_URL` and `SERVER_URL`
+   that a recipient could open (`reachableEmailLinkBase`: set and not `localhost`), so a template
+   `localhost` `ADMIN_URL` does not hide a real `SERVER_URL`. When neither will do, the recipient
+   would get neither the file nor a way to it, so nothing is sent to them: the sender gets an email
+   saying it was not sent, why, and to ask an administrator to fix "Address in emailed links", and
+   the job fails (logged, kept on its `payload-jobs` row). The endpoint cannot know the size before
+   rendering, so it still answers 202 "queued". A presentation removed before the job runs is named, by lesson, in the email.
+   Lesson-plan email is unchanged.
+5. **The Presentation menu's compose form says "Sending…" itself.** The menu sits over the lesson row
+   and has no status line beside it, so `EmailModal` shows the queued note when the caller gives no
+   `onSent`.
+
 ## 2026-12-07 — Presentation structure is fixed for every role; lesson plans unchanged
 
 **Trigger.** Issue 655 (owner-approved plan "Presentations in Lesson3: decisions", 2026-12-07). Quiz
@@ -17172,5 +17228,6 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-06, #632: When the server gives a specific reason with a 5xx error (e.g. 'No administrator is available to receive the request.'), show that reason instead of the general 'Something went wrong on our side'? — Yes <!-- agentd #632 q:1432a76dff5ae475 -->
 - 2026-12-06, #634: On the Guide, should a Site administrator who holds no subject-grade also get the editing tour from "Take the tour again" (titled just "You can edit lesson plans")? — No <!-- agentd #634 q:a06724ad3ff5867d -->
 - 2026-12-07, #653: Every signed-in user can read every lesson plan and presentation version, so a request test can't show one being refused. Is the in-process test (which hides a version just for that test) enough? — Yes <!-- agentd #653 q:03c8f8f168950331 -->
+- 2026-12-07, #654: A presentation link opens the lesson plan's Official version, with the menu on that presentation. OK? — Yes <!-- agentd #654 q:7f3179987932c035 -->
 - 2026-12-07, #655: Should administrators also be able to change the Summary's minutes (summary.minutes)? — No <!-- agentd #655 q:e9ed657010fc9d53 -->
 - 2026-12-07, #655: Keep the label "Deck-wide" for the first entry in the slide list? — "About this lesson" <!-- agentd #655 q:b05fcab36100939a -->

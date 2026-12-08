@@ -44,3 +44,13 @@ export function sanitizeEmailHeaderText(raw: unknown): string {
     .replace(/ {2,}/g, ' ')
     .trim()
 }
+
+/**
+ * A presentation file this size or larger is emailed as a sign-in link, not attached (issue 654):
+ * many mail servers refuse large messages, and slides with pictures grow quickly. The one constant
+ * for the email job (`jobs/emailVersionArtifact.ts`) and the compose form's wording.
+ */
+export const EMAIL_ATTACHMENT_LIMIT_BYTES = 5 * 1024 * 1024
+
+/** The limit in words, for the compose form: "5 MB". */
+export const EMAIL_ATTACHMENT_LIMIT_TEXT = `${EMAIL_ATTACHMENT_LIMIT_BYTES / (1024 * 1024)} MB`

@@ -2,6 +2,7 @@ import React from 'react'
 import Link from 'next/link'
 
 import PageHeader from '@/components/PageHeader'
+import SignInLink from '@/components/SignInLink'
 import { getSession } from '@/lib/session'
 
 /**
@@ -10,7 +11,7 @@ import { getSession } from '@/lib/session'
  *
  * ⚑ The words are the same whether the item is missing or merely not visible to this reader, and for
  * signed-out visitors too, so the page never tells anyone that a private item exists. Only the button
- * differs: a signed-out visitor is offered Sign in.
+ * differs: a signed-out visitor is offered Sign in, which comes back to this address once signed in.
  */
 export default async function NotFound() {
   const { user } = await getSession()
@@ -24,9 +25,8 @@ export default async function NotFound() {
             Back to lesson plans
           </Link>
         ) : (
-          <Link className="btn btn--primary" href="/login">
-            Sign in
-          </Link>
+          // Signing in returns to this page, so a link to a private page still leads there.
+          <SignInLink className="btn btn--primary">Sign in</SignInLink>
         )}
       </div>
     </section>

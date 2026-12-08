@@ -24,6 +24,7 @@ import PresentationMenu, {
   type SlideDeck,
 } from '@/app/(frontend)/lessons/[id]/PresentationMenu'
 import ShareMenu from '@/app/(frontend)/lessons/[id]/ShareMenu'
+import DisclosureLinks from '@/app/(frontend)/lessons/[id]/DisclosureLinks'
 import LibraryBrowser from '@/app/(frontend)/LibraryBrowser'
 import { presentationCounter, type LessonRow } from '@/lib/substrand'
 
@@ -70,6 +71,7 @@ describe('Presentation menu on a lesson row', () => {
     expect(items(panel)).toEqual([
       ['Download — PDF', `${download}&as=pdf`],
       ['Download — PowerPoint', `${download}&as=pptx`],
+      ['Message a colleague', '/messages?deckVersion=202'],
     ])
     expect(panel.textContent).toContain(
       'Everything here acts on the Lesson 2 presentation (1.0.2).',
@@ -85,6 +87,7 @@ describe('Presentation menu on a lesson row', () => {
       'Download — PDF',
       'Download — PowerPoint',
       'Download teacher aids (.zip)',
+      'Message a colleague',
     ])
     expect(
       within(panel).getByRole('link', { name: 'Edit presentation' }).getAttribute('href'),
@@ -231,7 +234,27 @@ describe('Presentation list when the lesson preview could not be made', () => {
     expect(items(panel)).toEqual([
       ['Download — PDF', '/api/decks/103/download?planVersion=7&deckVersion=204&as=pdf'],
       ['Download — PowerPoint', '/api/decks/103/download?planVersion=7&deckVersion=204&as=pptx'],
+      ['Message a colleague', '/messages?deckVersion=204'],
     ])
+  })
+
+  it("gives each row its lesson's anchor, so a presentation link still lands on its open menu", () => {
+    render(
+      <PresentationList
+        planVersionId={7}
+        decks={[deck, { id: 103, lessonNumber: 8, officialVersion: 208 }]}
+        openDeckId={103}
+      />,
+    )
+    expect(document.getElementById('lesson-2')?.textContent).toContain('Lesson 2')
+    const row = document.getElementById('lesson-8')!
+    expect(row.querySelector('.presentation-list__title')?.textContent).toBe('Lesson 8')
+    expect(
+      within(row)
+        .getByRole('button', { name: 'Lesson 8 presentation' })
+        .getAttribute('aria-expanded'),
+    ).toBe('true')
+    expect(row.querySelector('.share-menu')).not.toBeNull()
   })
 
   it('renders nothing when there are no presentations', () => {
@@ -373,5 +396,53 @@ describe('catalogue presentation count', () => {
     expect(count(3, '  ')).toBe(0)
     expect(count(3, null)).toBe(0)
     expect(count(3, undefined)).toBe(0)
+  })
+})
+
+describe('arriving from a presentation link', () => {
+  /** A lesson page's notice and lesson rows, opened at `hash`. */
+  function arrive(hash: string, arrivalNoticeId: string | null) {
+    window.history.replaceState(null, '', `/lessons/1?presentation=9${hash}`)
+    const scrolled: Element[] = []
+    // jsdom has no scrollIntoView: record which element each call scrolls to.
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this)
+    }
+    render(
+      <>
+        <p id="presentation-notice" role="status">
+          The presentation you followed is no longer available on this lesson plan.
+        </p>
+        {[2, 8].map((n) => (
+          <details key={n} id={`lesson-${n}`} className="doc-disclosure" data-lesson={n}>
+            <summary>Lesson {n}</summary>
+          </details>
+        ))}
+        <ul className="presentation-list">
+          <li id="lesson-5">Lesson 5</li>
+        </ul>
+        <DisclosureLinks arrivalNoticeId={arrivalNoticeId} />
+      </>,
+    )
+    delete (Element.prototype as Partial<Element>).scrollIntoView
+    return scrolled.map((el) => el.id)
+  }
+
+  it('lands on the notice, not on the lesson row, when the menu cannot open', () => {
+    for (const hash of ['#lesson-8', '#lesson-2', '#lesson-5', '#lesson-99', '']) {
+      expect(arrive(hash, 'presentation-notice')).toEqual(['presentation-notice'])
+      cleanup()
+    }
+  })
+
+  it('still opens the lesson the link names', () => {
+    arrive('#lesson-8', 'presentation-notice')
+    expect((document.getElementById('lesson-8') as HTMLDetailsElement).open).toBe(true)
+    expect((document.getElementById('lesson-2') as HTMLDetailsElement).open).toBe(false)
+  })
+
+  it('lands on the lesson row as before when there is no notice', () => {
+    expect(arrive('#lesson-8', null)).toEqual(['lesson-8'])
+    expect((document.getElementById('lesson-8') as HTMLDetailsElement).open).toBe(true)
   })
 })

@@ -32,6 +32,17 @@ export function linkIsLoopback(link: string): boolean {
 }
 
 /**
+ * The first configured address a recipient could open (ADMIN_URL, then SERVER_URL), skipping one that
+ * is unset or names this computer only; null when neither will do. For emailed links that must work
+ * or not be sent (an emailed presentation too large to attach, issue 654): a template `localhost`
+ * ADMIN_URL then does not hide a real SERVER_URL.
+ */
+export function reachableEmailLinkBase(): string | null {
+  const bases = [process.env.ADMIN_URL, process.env.SERVER_URL]
+  return bases.find((base): base is string => !!base && !linkIsLoopback(base)) ?? null
+}
+
+/**
  * The same link, but at the address this browser is using (operator decision 2026-11-01, after Mark
  * at ARES: school servers have no fixed address — `ares.local`, `10.42.0.1`, whatever the school's
  * network gives — and clones share the master's `ADMIN_URL`). A link the administrator hands over

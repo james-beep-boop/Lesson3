@@ -4,8 +4,14 @@ import { notFound } from 'next/navigation'
 
 import { requireUserOrNotFound } from '@/lib/session'
 import { isEditorFor, isSubjectAdminFor, toId } from '@/access'
-import { findReadablePlan, findReadableVersion, findReadableVersions } from '@/lib/readBundle'
+import {
+  findReadablePlan,
+  findReadableVersion,
+  findReadableVersions,
+  nullOnNotVisible,
+} from '@/lib/readBundle'
 import { distinctIds, relId } from '@/lib/relId'
+import { planVersionWithPresentation } from '@/lib/presentationLanding'
 import { resolveRequestedVersion } from '@/lib/requestedVersion'
 import { lessonDisplayName } from '@/lib/substrand'
 import { renderVersionSectionsCached } from '@/generator/htmlSectionsCache'
@@ -21,6 +27,7 @@ import PresentationMenu, {
   PresentationList,
   type SlideDeck,
 } from './PresentationMenu'
+import { presentationMenuKey } from './presentationMenuKey'
 import DocButtons from '@/components/DocButtons'
 import { PRIMARY_DELIVERABLE } from '@/generator/deliverables'
 import FavoriteToggle from '@/components/FavoriteToggle'
@@ -43,6 +50,9 @@ import LessonDetails from '@/components/LessonDetails'
 import { readLessonDetails } from '@/lib/lessonDetails'
 import { changedPlanLessonTitles } from '@/decks/planLessonTitle'
 
+/** The notice said when a presentation link's menu cannot open; the page lands on it. */
+const PRESENTATION_NOTICE_ID = 'presentation-notice'
+
 /**
  * Lesson Plan detail (Official-version model). The route id is a LESSON PLAN id; by default we
  * render its Official version, and `?version=<id>` selects any other retained version (the version
@@ -54,7 +64,11 @@ export default async function LessonView({
   searchParams,
 }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ version?: string | string[] }>
+  searchParams: Promise<{
+    version?: string | string[]
+    presentation?: string | string[]
+    planVersion?: string | string[]
+  }>
 }) {
   const { id } = await params
   const sp = await searchParams
@@ -192,7 +206,66 @@ export default async function LessonView({
   // cache entry is untouched. The jump nav is built from the same split, so every chip has a target.
   const { disclosures, nav: navItems } = readingDisclosures(sections)
   const lessonNumbers = new Set(disclosures.map(({ lessonNumber }) => lessonNumber))
-  const shownDecks = decks.filter((deck) => viewError || lessonNumbers.has(deck.lessonNumber))
+  const pageDecks = decks.filter((deck) => viewError || lessonNumbers.has(deck.lessonNumber))
+  // A presentation reference (a message, a discussion or an email link, issue 654) lands here with
+  // `?presentation=<presentation version id>#lesson-<n>`: that lesson's Presentation menu opens on
+  // the referenced version. One the reader cannot read, or that is not a presentation of a lesson on
+  // this page, is said, not swallowed.
+  const askedPresentation = sp.presentation != null && sp.presentation !== ''
+  const referencedId = askedPresentation ? relId(sp.presentation) : null
+  const referenced =
+    referencedId != null
+      ? await payload
+          .findByID({
+            collection: 'deck-versions',
+            id: referencedId,
+            overrideAccess: false,
+            user,
+            depth: 0,
+            select: { deck: true },
+          })
+          .catch(nullOnNotVisible)
+      : null
+  const referencedDeckId = referenced
+    ? pageDecks.find((deck) => deck.id === relId(referenced.deck))?.id
+    : undefined
+  const presentationUnavailable = askedPresentation && referencedDeckId == null
+  // Readable, but its lesson is not in this version (the Official one has fewer lessons than the
+  // version it was sent from): offer the newest readable version that has it.
+  const referencedDeck = relId(referenced?.deck)
+  const elsewhere =
+    referenced && referencedDeckId == null && referencedDeck != null
+      ? await planVersionWithPresentation(payload, {
+          user,
+          planId: plan.id,
+          deckId: referencedDeck,
+        })
+      : null
+  // An emailed link also names the lesson plan version its file was made with (`&planVersion=`). The
+  // page still shows the version it would, but that menu's downloads are made with the one sent, so
+  // the reader gets the same file. Only a readable version of this plan counts; otherwise the menu
+  // uses the version on screen, and the page says the file sent can no longer be made again (it may
+  // differ: the slides carry the plan version's resources).
+  const sentWithId = referenced ? relId(sp.planVersion) : null
+  const sentWith =
+    sentWithId != null && sentWithId !== selectedId
+      ? await findReadableVersion(payload, { id: sentWithId, user, select: { lessonPlan: true } })
+      : null
+  const filesPlanVersionId = relId(sentWith?.lessonPlan) === plan.id ? sentWithId : null
+  const sentWithGone = sentWithId != null && sentWithId !== selectedId && filesPlanVersionId == null
+  // The link keeps the version sent, so the page it opens uses it, or says it is gone, in turn.
+  const openElsewhere =
+    referenced && elsewhere && elsewhere.versionId !== selectedId
+      ? `/lessons/${plan.id}?version=${elsewhere.versionId}&presentation=${referenced.id}` +
+        `${sentWithId == null ? '' : `&planVersion=${sentWithId}`}` +
+        `#lesson-${elsewhere.lessonNumber}`
+      : null
+  const shownDecks: Pick<SlideDeck, 'id' | 'lessonNumber' | 'officialVersion' | 'planVersionId'>[] =
+    pageDecks.map((deck) =>
+      referenced && deck.id === referencedDeckId
+        ? { ...deck, officialVersion: referenced.id, planVersionId: filesPlanVersionId }
+        : deck,
+    )
   // A slide set made for a lesson title the plan has since changed carries that title (issue 535).
   // The version list above does not load lessons, so read this version's titles when it has slides.
   const selectedVersion = shownDecks.length
@@ -235,6 +308,14 @@ export default async function LessonView({
       ]
     }),
   )
+
+  // The Share menu's switches, which its email, messaging and forum items share with each lesson's
+  // Presentation menu (issue 654).
+  const sharing = {
+    smtpEnabled: !!process.env.SMTP_HOST?.trim(),
+    mode,
+    canDiscuss: forumEnabled,
+  }
 
   return (
     <article className="lesson">
@@ -331,8 +412,8 @@ export default async function LessonView({
             versionId={selectedId}
             semver={selected.semver}
             deliverables={deliverables}
-            canDiscuss={forumEnabled}
-            smtpEnabled={!!process.env.SMTP_HOST?.trim()}
+            canDiscuss={sharing.canDiscuss}
+            smtpEnabled={sharing.smtpEnabled}
             hasPresentations={shownDecks.length > 0}
             mode={mode}
           />
@@ -364,6 +445,33 @@ export default async function LessonView({
         )}
       </div>
 
+      {/* Where a presentation link lands when its menu cannot open: the page scrolls here on arrival
+          (DisclosureLinks), not to the lesson row its `#lesson-<n>` names, so the reader sees why
+          and can follow the recovery link (issue 654 review R8). */}
+      {presentationUnavailable &&
+        (elsewhere && openElsewhere ? (
+          <p id={PRESENTATION_NOTICE_ID} className="muted presentation-notice" role="status">
+            The Lesson {elsewhere.lessonNumber} presentation you followed is not part of this
+            version of the lesson plan.{' '}
+            <Link href={openElsewhere}>
+              {elsewhere.semver
+                ? `Open it in version ${elsewhere.semver}`
+                : 'Open the version that has it'}
+            </Link>
+          </p>
+        ) : (
+          <p id={PRESENTATION_NOTICE_ID} className="muted presentation-notice" role="status">
+            The presentation you followed is no longer available on this lesson plan.
+          </p>
+        ))}
+      {!presentationUnavailable && sentWithGone && (
+        <p className="muted" role="status">
+          The lesson plan version this presentation was sent with is no longer available. Its
+          downloads here are made with the version shown, so they may differ from the file that was
+          sent.
+        </p>
+      )}
+
       {viewError ? (
         <>
           <p className="muted">{viewError}</p>
@@ -372,6 +480,8 @@ export default async function LessonView({
             planVersionId={selectedId}
             decks={[...deckByLesson.values()]}
             canEdit={canEdit}
+            sharing={sharing}
+            openDeckId={referencedDeckId}
           />
         </>
       ) : (
@@ -401,14 +511,21 @@ export default async function LessonView({
             // summary in tab order even when the lesson is open (see PresentationMenu.tsx).
             return (
               <div key={d.id} className="doc-disclosure-row">
-                <PresentationMenu planVersionId={selectedId} deck={deck} canEdit={canEdit} />
+                <PresentationMenu
+                  key={presentationMenuKey(selectedId, deck, deck.id === referencedDeckId)}
+                  planVersionId={selectedId}
+                  deck={deck}
+                  canEdit={canEdit}
+                  sharing={sharing}
+                  initiallyOpen={deck.id === referencedDeckId}
+                />
                 {disclosure}
               </div>
             )
           })}
-          <DisclosureLinks />
         </div>
       )}
+      <DisclosureLinks arrivalNoticeId={presentationUnavailable ? PRESENTATION_NOTICE_ID : null} />
     </article>
   )
 }

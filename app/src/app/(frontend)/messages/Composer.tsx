@@ -18,10 +18,18 @@ export default function Composer({
   roster,
   about,
   missingVersion,
+  missingPresentation = false,
 }: {
   roster: { id: number; name: string }[]
-  about: { planId: number; versionId: number | null; title: string } | null
+  about: {
+    planId: number
+    versionId: number | null
+    /** Set when the message is about a presentation version instead (issue 654). */
+    deckVersionId?: number | null
+    title: string
+  } | null
   missingVersion: boolean
+  missingPresentation?: boolean
 }) {
   const router = useRouter()
   const [recipient, setRecipient] = useState('')
@@ -31,7 +39,7 @@ export default function Composer({
   // Collapsed by default (design track D5, critique §6): reading the inbox is the page's primary
   // job; composing is a secondary action behind one button. Arriving with a lesson handoff
   // (?plan=… from "Message a colleague") means compose intent, so the form opens ready.
-  const [open, setOpen] = useState(about != null || missingVersion)
+  const [open, setOpen] = useState(about != null || missingVersion || missingPresentation)
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -44,6 +52,7 @@ export default function Composer({
         body: body.trim(),
         lessonPlan: about?.planId,
         version: about?.versionId,
+        deckVersion: about?.deckVersionId,
       })
       setBody('')
       setNote({ kind: 'sent', text: 'Message sent.' })
@@ -84,6 +93,12 @@ export default function Composer({
             <p className="muted" role="status">
               The lesson version you came from is no longer available, so this message has no lesson
               reference.
+            </p>
+          )}
+          {missingPresentation && (
+            <p className="muted" role="status">
+              The presentation you came from is no longer available, so this message has no
+              presentation reference.
             </p>
           )}
           {about && (

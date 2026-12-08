@@ -72,7 +72,11 @@ library rows, and on a lesson page _Versions & details_ holds the versions list 
 - **Presentations:** when a lesson has a presentation, its row on the lesson page has a
   _Presentation_ button (a small picture of a screen on a phone). Choose it, then
   _Download — PowerPoint_ to present or _Download — PDF_ to read or print. Choosing the button does
-  not open the lesson.
+  not open the lesson. The same menu has _Message a colleague_ and _Start a forum discussion…_ for
+  that presentation, and _Email — PDF_ or _Email — PowerPoint_ under the same conditions as _Email
+  all_. _Share → Email all presentations — PDF_ sends every presentation as one .zip. A file of 5 MB
+  or more is emailed as a sign-in link instead. A link to a presentation, in a message, a discussion
+  or an email, opens the lesson page with that lesson's _Presentation_ menu open.
 - **Teacher aids (.zip)** appears in the same menu when available. It contains teacher notes
   with answer keys, handouts to photocopy and reference figures. Teacher notes are not for projecting.
 - **Email:** choose _Share → Email all — Word_ or _Email all — PDF_ on a lesson page to send the

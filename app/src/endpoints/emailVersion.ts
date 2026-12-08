@@ -4,6 +4,11 @@
  *   POST /api/lesson-bundle-versions/:id/email   body: { to: string }
  *   Query: `?as=docx|pdf` — the same axis (and parser) as export.
  *
+ * And the same for presentations (issue 654), with the same flow (`emailHandler`): one presentation
+ * (`POST /api/decks/:id/email`) or all of a plan version's as one ZIP
+ * (`POST /api/lesson-plan-presentations/:id/email`). Each reads what it sends with the caller's
+ * access exactly as the matching download does.
+ *
  * Same READ gate + spec resolution as export (`authorizeVersionExportRequest`); the send itself is
  * async — the endpoint validates + enqueues `emailVersionArtifact` and returns 202 {queued}. The
  * contract is "queued", not "delivered" (failures are logged + retained on the payload-jobs row).
@@ -19,6 +24,8 @@ import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 
 import { json, readJsonBody, MAX_CONTROL_BODY_BYTES } from './respond'
 import { authorizeVersionExportRequest } from './exportAuth'
+import { authorizeDeckRequest } from './downloadDeck'
+import { readablePlanDecks } from './downloadPlanDecks'
 import { enforceSharedRateLimit, enforceUserRateLimit } from '../lib/rateLimit'
 import { parseRecipientEmail } from '../lib/emailAddress'
 import {
@@ -46,10 +53,18 @@ export async function readEmailRecipient(req: PayloadRequest): Promise<string> {
   return to
 }
 
-export const emailVersionEndpoint: Endpoint = {
-  path: '/:id/email',
-  method: 'post',
-  handler: async (req: PayloadRequest): Promise<Response> => {
+/** What an email sends: the job input apart from the recipient and the sender. */
+type EmailTarget = Omit<EmailVersionArtifactInput, 'to' | 'requestedByUserId' | 'requestedByName'>
+
+/**
+ * The one email flow, for a lesson plan and for presentations (issue 654): the same order of checks,
+ * rate limits, SMTP gate and job. Only `authorize` differs: it reads what is to be sent with the
+ * caller's access and throws the request's 400/401/404.
+ */
+function emailHandler(
+  authorize: (req: PayloadRequest) => Promise<EmailTarget>,
+): (req: PayloadRequest) => Promise<Response> {
+  return async (req) => {
     if (!req.user) throw new APIError('Unauthorized', 401)
 
     const limited = await enforceUserRateLimit(req, 'email')
@@ -62,7 +77,7 @@ export const emailVersionEndpoint: Endpoint = {
     // caps must not be — otherwise an authenticated user could POST a valid `to` against a version
     // they can't read and burn another recipient's daily quota, or the site-wide ceiling, without
     // any mail ever being queued (Codex audit 2026-07-03).
-    const { version, spec } = await authorizeVersionExportRequest(req)
+    const target = await authorize(req)
 
     // Abuse controls above the per-user cap (Codex audit 2026-07-02): one address may only receive
     // so much from us per day (shared across senders), and the site has a global daily ceiling —
@@ -94,8 +109,7 @@ export const emailVersionEndpoint: Endpoint = {
 
     const user = req.user as User
     const input: EmailVersionArtifactInput = {
-      versionId: Number(version.id),
-      kind: spec.kind,
+      ...target,
       to,
       // Durable audit trail (Codex audit 2026-07-02): the ID is the stable attribution for this
       // data-egress path (names are neither stable nor unique); both live on the retained
@@ -106,5 +120,48 @@ export const emailVersionEndpoint: Endpoint = {
     await req.payload.jobs.queue({ task: EMAIL_VERSION_ARTIFACT_SLUG, input, req })
 
     return json({ state: 'queued', to }, 202)
-  },
+  }
+}
+
+export const emailVersionEndpoint: Endpoint = {
+  path: '/:id/email',
+  method: 'post',
+  handler: emailHandler(async (req) => {
+    const { version, spec } = await authorizeVersionExportRequest(req)
+    return { versionId: Number(version.id), kind: spec.kind }
+  }),
+}
+
+/**
+ * POST /api/decks/:id/email?planVersion=&deckVersion=&as=pdf|pptx — one presentation version, with
+ * the same read checks as its download (`authorizeDeckRequest`).
+ */
+export const emailDeckEndpoint: Endpoint = {
+  path: '/:id/email',
+  method: 'post',
+  handler: emailHandler(async (req) => {
+    const as = req.query?.as
+    if (as !== 'pdf' && as !== 'pptx') throw new APIError('Choose PowerPoint or PDF.', 400)
+    const { version, planVersion } = await authorizeDeckRequest(req)
+    return { versionId: planVersion.id, kind: as, deckVersionId: version.id }
+  }),
+}
+
+/**
+ * POST /api/lesson-plan-presentations/:id/email?as=pdf|pptx — every Official presentation of a plan
+ * version as one ZIP, with the same read checks as the ZIP download (`readablePlanDecks`). The job is
+ * given the deck versions checked here, so it sends nothing the caller could not read.
+ */
+export const emailPlanDecksEndpoint: Endpoint = {
+  path: '/lesson-plan-presentations/:id/email',
+  method: 'post',
+  handler: emailHandler(async (req) => {
+    const { planVersion, kind, entries } = await readablePlanDecks(req)
+    return {
+      versionId: planVersion.id,
+      kind,
+      deckVersionIds: entries.map(({ version }) => version.id),
+      deckLessonNumbers: entries.map(({ deck }) => deck.lessonNumber),
+    }
+  }),
 }

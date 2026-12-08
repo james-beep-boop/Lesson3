@@ -1021,6 +1021,7 @@ export interface Message {
   body: string;
   lessonPlan?: (number | null) | LessonPlan;
   version?: (number | null) | LessonBundleVersion;
+  deckVersion?: (number | null) | DeckVersion;
   versionLabel?: string | null;
   replyTo?: number | null;
   readAt?: string | null;
@@ -1076,6 +1077,7 @@ export interface DiscussionTopic {
   author?: (number | null) | User;
   submissionKey?: string | null;
   refVersion?: (number | null) | LessonBundleVersion;
+  refDeckVersion?: (number | null) | DeckVersion;
   refPlan?: (number | null) | LessonPlan;
   refLabel?: string | null;
   redactedAt?: string | null;
@@ -1102,6 +1104,7 @@ export interface DiscussionReply {
   author?: (number | null) | User;
   submissionKey?: string | null;
   refVersion?: (number | null) | LessonBundleVersion;
+  refDeckVersion?: (number | null) | DeckVersion;
   refPlan?: (number | null) | LessonPlan;
   refLabel?: string | null;
   redactedAt?: string | null;
@@ -2101,6 +2104,7 @@ export interface MessagesSelect<T extends boolean = true> {
   body?: T;
   lessonPlan?: T;
   version?: T;
+  deckVersion?: T;
   versionLabel?: T;
   replyTo?: T;
   readAt?: T;
@@ -2138,6 +2142,7 @@ export interface DiscussionTopicsSelect<T extends boolean = true> {
   author?: T;
   submissionKey?: T;
   refVersion?: T;
+  refDeckVersion?: T;
   refPlan?: T;
   refLabel?: T;
   redactedAt?: T;
@@ -2163,6 +2168,7 @@ export interface DiscussionRepliesSelect<T extends boolean = true> {
   author?: T;
   submissionKey?: T;
   refVersion?: T;
+  refDeckVersion?: T;
   refPlan?: T;
   refLabel?: T;
   redactedAt?: T;
@@ -2397,6 +2403,25 @@ export interface TaskEmailVersionArtifact {
     to: string;
     requestedByUserId: number;
     requestedByName: string;
+    deckVersionId?: number | null;
+    deckVersionIds?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    deckLessonNumbers?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
   };
   output?: unknown;
 }

@@ -10,6 +10,15 @@
  * (only for people who can edit this subject-grade), the PDF and PowerPoint downloads, and the
  * teacher aids when this version has them. The footer names the presentation and its version.
  *
+ * Then, in the Share menu's wording (issue 654): Email — PDF… and Email — PowerPoint… (under the
+ * Share menu's conditions: email set up and Advanced tools), Message a colleague, and Start a forum
+ * discussion… while the forum is on. They use the Share menu's own flows: the same compose form
+ * (`EmailModal`), and the same messages and discussion pages, given the presentation version
+ * (`?deckVersion=`).
+ *
+ * A presentation reference (a message, a discussion, an email link) lands on the lesson plan page
+ * with this menu open, on the referenced version (`initiallyOpen`, `lessons/[id]/page.tsx`).
+ *
  * ⚑ IT IS NOT INSIDE THE LESSON'S `<summary>` (issue 652 review). A summary is a button to assistive
  * technology, and browsers may hide the roles of what it contains, so a button and links inside it
  * could be missed. The menu is the `<details>`'s sibling, laid over the right end of the summary row
@@ -22,13 +31,18 @@
  * links). It cannot sit between the summary and the lesson: that is inside the `<details>`, which
  * hides it while the lesson is closed.
  */
-import React from 'react'
+import React, { useState } from 'react'
+import Link from 'next/link'
 
 import { useAnchoredMenu } from '@/components/useAnchoredMenu'
 import type { Deck } from '@/payload-types'
 import { relId } from '@/lib/relId'
 import { deckSeries } from '@/lib/versionSeries'
 import { editVersionHref } from '@/lib/editVersionHref'
+import { showsAction, type InterfaceMode } from '@/lib/advancedTools'
+import { EMAIL_ATTACHMENT_LIMIT_TEXT } from '@/lib/emailAddress'
+import EmailModal, { FORMAT_LABEL } from './EmailModal'
+import { presentationMenuKey } from './presentationMenuKey'
 
 /**
  * A lesson's Official presentation as the lesson page shows it. `madeForTitle` is set only when the
@@ -39,6 +53,9 @@ export type SlideDeck = Pick<Deck, 'id' | 'lessonNumber' | 'officialVersion'> & 
   madeForTitle?: string | null
   hasAids?: boolean
   semver?: string | null
+  /** The lesson plan version this presentation's files are made with, when not the one on screen: an
+   *  emailed link names the version its file was made with (issue 654). */
+  planVersionId?: number | null
 }
 
 /** A small slide on a stand: the button's face at phone width, where the word does not fit. */
@@ -87,23 +104,46 @@ export function PresentationButtonSpace() {
   )
 }
 
+/** What the Share menu also decides: the same switches, passed through from the lesson page. */
+export type PresentationSharing = {
+  /** Email is set up (`SMTP_HOST`), as for the Share menu's Email items. */
+  smtpEnabled?: boolean
+  /** Standard / Advanced tools: email is an advanced action, as in the Share menu. */
+  mode?: InterfaceMode
+  /** The forum is on: offer Start a forum discussion…. */
+  canDiscuss?: boolean
+}
+
 export default function PresentationMenu({
   planVersionId,
   deck,
   canEdit = false,
+  sharing = {},
+  initiallyOpen = false,
 }: {
   /** The lesson plan version on screen; the downloads and the editor are told which one it is. */
   planVersionId: number
   deck: SlideDeck
   /** The caller may edit this subject-grade (the page's `canEdit`). */
   canEdit?: boolean
+  sharing?: PresentationSharing
+  /** Open on arrival: a presentation reference asked for this lesson's menu (issue 654). */
+  initiallyOpen?: boolean
 }) {
-  const { open, setOpen, wrapRef, triggerRef, panelRef } = useAnchoredMenu()
+  const { open, setOpen, wrapRef, triggerRef, panelRef } = useAnchoredMenu(initiallyOpen)
+  const filesPlanVersionId = deck.planVersionId ?? planVersionId
+  // Which format the open compose form will send; `null` means the form is closed.
+  const [emailFormat, setEmailFormat] = useState<'pdf' | 'pptx' | null>(null)
   const { id, lessonNumber, madeForTitle, hasAids, semver } = deck
+  const { smtpEnabled = false, mode = 'standard', canDiscuss = false } = sharing
   const officialId = relId(deck.officialVersion)
   const deckQuery = officialId == null ? '' : `&deckVersion=${officialId}`
-  const url = `/api/decks/${id}/download?planVersion=${planVersionId}${deckQuery}`
+  const url = `/api/decks/${id}/download?planVersion=${filesPlanVersionId}${deckQuery}`
   const name = `Lesson ${lessonNumber} presentation`
+  const openEmail = (format: 'pdf' | 'pptx') => {
+    setOpen(false)
+    setEmailFormat(format)
+  }
 
   return (
     <span className="share-wrap presentation-menu" ref={wrapRef}>
@@ -124,7 +164,7 @@ export default function PresentationMenu({
               href={editVersionHref({
                 collection: deckSeries.versions,
                 versionId: officialId,
-                planVersion: planVersionId,
+                planVersion: filesPlanVersionId,
               })}
             >
               Edit presentation
@@ -148,11 +188,43 @@ export default function PresentationMenu({
               </p>
             )}
           </div>
+          {/* The Share menu's email, messaging and forum items, for this presentation (issue 654). */}
+          {smtpEnabled && showsAction(mode, 'emailDocuments') && (
+            <>
+              <button type="button" onClick={() => openEmail('pdf')}>
+                Email — PDF…
+              </button>
+              <button type="button" onClick={() => openEmail('pptx')}>
+                Email — PowerPoint…
+              </button>
+            </>
+          )}
+          {officialId != null && (
+            <Link href={`/messages?deckVersion=${officialId}`}>Message a colleague</Link>
+          )}
+          {officialId != null && canDiscuss && (
+            <Link href={`/discuss/new?deckVersion=${officialId}`}>Start a forum discussion…</Link>
+          )}
           <p className="share-menu__note">
             Everything here acts on the {name}
             {semver ? ` (${semver})` : ''}.
           </p>
         </div>
+      )}
+      {emailFormat && (
+        <EmailModal
+          format={emailFormat}
+          url={`/api/decks/${id}/email?planVersion=${filesPlanVersionId}${deckQuery}`}
+          title={`Email the ${name} — ${FORMAT_LABEL[emailFormat]}`}
+          description={
+            <>
+              Send this presentation as a {FORMAT_LABEL[emailFormat]} file to any email address —
+              your own, or a colleague&apos;s. A file of {EMAIL_ATTACHMENT_LIMIT_TEXT} or more is
+              sent as a sign-in link instead.
+            </>
+          }
+          onClose={() => setEmailFormat(null)}
+        />
       )}
     </span>
   )
@@ -161,24 +233,39 @@ export default function PresentationMenu({
 /**
  * Every presentation in a list of its own, one row per lesson. The lesson page shows it when the
  * lesson preview could not be made: there are then no lesson rows to carry the buttons, but the
- * downloads and the editor do not need the preview.
+ * downloads and the editor do not need the preview. Each row carries its lesson's `lesson-<n>` anchor
+ * in place of the missing lesson row.
  */
 export function PresentationList({
   planVersionId,
   decks,
   canEdit = false,
+  sharing,
+  openDeckId,
 }: {
   planVersionId: number
   decks: SlideDeck[]
   canEdit?: boolean
+  sharing?: PresentationSharing
+  /** The presentation whose menu opens on arrival (a presentation reference, issue 654). */
+  openDeckId?: number | null
 }) {
   if (!decks.length) return null
   return (
     <ul className="presentation-list">
       {decks.map((deck) => (
-        <li key={deck.id}>
+        // The lesson row's own anchor, so a presentation link (`#lesson-<n>`) still lands on the open
+        // menu here; there are no lesson rows to carry it (issue 654 review R7).
+        <li key={deck.id} id={`lesson-${deck.lessonNumber}`}>
           <span className="presentation-list__title">Lesson {deck.lessonNumber}</span>
-          <PresentationMenu planVersionId={planVersionId} deck={deck} canEdit={canEdit} />
+          <PresentationMenu
+            key={presentationMenuKey(planVersionId, deck, deck.id === openDeckId)}
+            planVersionId={planVersionId}
+            deck={deck}
+            canEdit={canEdit}
+            sharing={sharing}
+            initiallyOpen={deck.id === openDeckId}
+          />
         </li>
       ))}
     </ul>

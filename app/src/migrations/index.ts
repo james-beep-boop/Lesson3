@@ -52,6 +52,7 @@ import * as migration_20261202_224231_getting_started from './20261202_224231_ge
 import * as migration_20261203_211001_deck_worldwide_identity from './20261203_211001_deck_worldwide_identity'
 import * as migration_20261205_040000_ares_r2_identity from './20261205_040000_ares_r2_identity'
 import * as migration_20261207_050000_prewarm_deck_artifacts_task from './20261207_050000_prewarm_deck_artifacts_task'
+import * as migration_20261207_120000_presentation_references from './20261207_120000_presentation_references'
 
 export const migrations = [
   {
@@ -323,5 +324,10 @@ export const migrations = [
     up: migration_20261207_050000_prewarm_deck_artifacts_task.up,
     down: migration_20261207_050000_prewarm_deck_artifacts_task.down,
     name: '20261207_050000_prewarm_deck_artifacts_task',
+  },
+  {
+    up: migration_20261207_120000_presentation_references.up,
+    down: migration_20261207_120000_presentation_references.down,
+    name: '20261207_120000_presentation_references',
   },
 ]

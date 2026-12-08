@@ -19,12 +19,12 @@ export type SubmitOutcome =
 export type PostRequest =
   | {
       kind: 'topic'
-      data: { title: string; body: string; refVersion?: number }
+      data: { title: string; body: string; refVersion?: number; refDeckVersion?: number }
     }
   | {
       kind: 'reply'
       topicId: number
-      data: { body: string; joinedAtSeq: number; refVersion?: number }
+      data: { body: string; joinedAtSeq: number; refVersion?: number; refDeckVersion?: number }
     }
 
 /** Long enough for a slow school connection; past it the result is UNCERTAIN, never assumed failed. */

@@ -15,8 +15,17 @@ import { useEffect } from 'react'
  * 2. Opening a lesson by its title records `#lesson-n` with `replaceState`: no scroll jump and no new
  *    history entry. `EditActions` reads that hash, so Edit still lands on the lesson being read,
  *    which only the jump nav used to set.
+ * 3. A presentation link whose menu cannot open (`arrivalNoticeId`, issue 654 review R8) lands on the
+ *    notice that says so, not on the lesson its `#lesson-n` names: that row would scroll the notice,
+ *    and its recovery link, out of view. The lesson is still opened. Rendered also when the preview
+ *    failed, where the fallback presentation list carries the `lesson-n` anchors.
  */
-export default function DisclosureLinks() {
+export default function DisclosureLinks({
+  arrivalNoticeId = null,
+}: {
+  /** The id of a notice to land on instead of the link's lesson. */
+  arrivalNoticeId?: string | null
+} = {}) {
   useEffect(() => {
     const openTarget = (hash: string, scroll: boolean) => {
       let id: string
@@ -47,7 +56,10 @@ export default function DisclosureLinks() {
       }
     }
 
-    openTarget(window.location.hash, true)
+    const notice = arrivalNoticeId ? document.getElementById(arrivalNoticeId) : null
+    openTarget(window.location.hash, !notice)
+    // After the browser's own jump to the fragment, which it makes before this runs.
+    notice?.scrollIntoView({ block: 'start' })
 
     const onHashChange = () => openTarget(window.location.hash, true)
     const onClick = (e: MouseEvent) => {
@@ -77,6 +89,6 @@ export default function DisclosureLinks() {
       observer?.disconnect()
       root.style.removeProperty('--lesson-toolbar-h')
     }
-  }, [])
+  }, [arrivalNoticeId])
   return null
 }

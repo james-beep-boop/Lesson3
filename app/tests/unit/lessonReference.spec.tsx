@@ -50,6 +50,45 @@ describe('shared lesson references', () => {
     expect(refs[4]).toBeNull()
   })
 
+  it('keeps a deleted presentation version a presentation: its reference is cleared, its label kept', async () => {
+    const find = vi.fn()
+    // Deleting the version sets `refDeckVersion` to null; only the server-written label is left.
+    const presentations = [
+      'Cells · Lesson 2 presentation (1.0.2)',
+      'Chemicals of Life · Lesson 12 presentation (?)',
+      'Lesson 3 presentation · Lesson 1 presentation (2.0.0)',
+      'A presentation',
+    ]
+    // Lesson labels always end "· v<version>", even when the plan's name mentions a presentation.
+    const lessons = [
+      'Fractions · v1.0.1',
+      'Lesson 1 presentation (draft) · v1.0.0',
+      'A lesson version',
+    ]
+    const refs = await resolveVersionReferences(
+      { find } as unknown as Payload,
+      user,
+      [...presentations, ...lessons].map((refLabel) => ({
+        refVersion: null,
+        refDeckVersion: null,
+        refLabel,
+      })),
+    )
+    expect(find).not.toHaveBeenCalled()
+    expect(refs).toEqual([
+      ...presentations.map((label) => ({
+        label,
+        lessonHref: null,
+        compareHref: null,
+        presentation: true,
+      })),
+      ...lessons.map((label) => ({ label, lessonHref: null, compareHref: null })),
+    ])
+    render(<LessonReference reference={refs[0]!} />)
+    expect(screen.getByText('Presentation:')).toBeTruthy()
+    expect(screen.getByText('(this version is no longer available)')).toBeTruthy()
+  })
+
   it('does not hide a database failure as an unavailable reference', async () => {
     const failure = new Error('database unavailable')
     const find = vi.fn().mockRejectedValue(failure)

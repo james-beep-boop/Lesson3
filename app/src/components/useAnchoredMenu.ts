@@ -11,8 +11,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
  * APG disclosure pattern (the app standard since D6): an aria-expanded button + a toggled panel in
  * plain tab order — not menu ARIA. Outside-click and Escape close it.
  */
-export function useAnchoredMenu() {
-  const [open, setOpen] = useState(false)
+export function useAnchoredMenu(initiallyOpen = false) {
+  // Open on arrival when a link asked for this menu (a presentation reference, issue 654).
+  const [open, setOpen] = useState(initiallyOpen)
   const wrapRef = useRef<HTMLSpanElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
 
@@ -59,9 +60,16 @@ export function useAnchoredMenu() {
   // outside the button and panel (Tab past the last item, Shift+Tab before the button) closes it too:
   // an open panel left behind would cover the next lesson row's Presentation button while it has
   // focus. A click on the panel's own text moves focus to nothing, so it keeps the panel open.
+  // ⚑ A DIALOG OVER THE PAGE IS NOT "OUTSIDE" (issue 654 review). A link can open this menu on
+  // arrival, and on a first sign-in the Welcome tour opens over it at the same moment: the tour takes
+  // focus, and its × or backdrop is clicked to close it. Neither is the reader leaving the menu, which
+  // must still be open when the tour is gone. Every app dialog is a `Modal` (`.modal-backdrop`).
   useEffect(() => {
     if (!open) return
-    const isOutside = (e: Event) => !!wrapRef.current && !wrapRef.current.contains(e.target as Node)
+    const inDialog = (e: Event) =>
+      e.target instanceof Element && !!e.target.closest('.modal-backdrop')
+    const isOutside = (e: Event) =>
+      !!wrapRef.current && !wrapRef.current.contains(e.target as Node) && !inDialog(e)
     const onDocClick = (e: MouseEvent) => {
       if (isOutside(e)) setOpen(false)
     }
@@ -69,7 +77,7 @@ export function useAnchoredMenu() {
       if (isOutside(e)) setOpen(false)
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
+      if (e.key !== 'Escape' || inDialog(e)) return // a dialog's Escape closes the dialog only
       if (panelRef.current?.contains(document.activeElement)) triggerRef.current?.focus()
       setOpen(false)
     }

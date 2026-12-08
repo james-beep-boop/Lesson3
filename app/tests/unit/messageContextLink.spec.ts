@@ -83,6 +83,38 @@ describe('genuine not-visible answers are still a 400', () => {
   })
 })
 
+describe('a reference that is not an id is a 400 without a database read', () => {
+  /** Above Postgres's `integer` range, zero, negative, fractional, or not digits (issue 654 review). */
+  const notIds = [
+    2_147_483_648,
+    9_007_199_254_740_993,
+    0,
+    -5,
+    1.5,
+    '1e1',
+    ' 12 ',
+    'abc',
+    '99999999999',
+  ]
+
+  it.each(notIds)('a presentation version of %j', async (deckVersion) => {
+    const findByID = vi.fn(() => Promise.resolve({}))
+    await expect(validateContextLink(hookArgs(findByID, { deckVersion }))).rejects.toMatchObject({
+      status: 400,
+      message: 'The linked presentation is not available.',
+    })
+    expect(findByID, 'nothing reaches the integer id column').not.toHaveBeenCalled()
+  })
+
+  it.each(notIds)('a lesson version of %j', async (version) => {
+    const findByID = vi.fn(() => Promise.resolve({}))
+    await expect(
+      validateContextLink(hookArgs(findByID, { version, lessonPlan: 9 })),
+    ).rejects.toMatchObject({ status: 400 })
+    expect(findByID, 'nothing reaches the integer id column').not.toHaveBeenCalled()
+  })
+})
+
 describe('the happy path and the paths that skip the check entirely', () => {
   it('derives the snapshot label when the version belongs to the plan, ignoring a supplied label', async () => {
     const data = { ...LINKED, versionLabel: 'forged' }

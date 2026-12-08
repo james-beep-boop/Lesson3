@@ -1396,6 +1396,12 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   recipient, and copies the reference, including an unavailable-version label. Browser labels are
   ignored. Migration backfills labels only where a referenced version survives; older references
   already cleared by deletion cannot be distinguished from whole-lesson links.
+- **Presentations** are emailed, messaged and discussed the same way (issue 654): one presentation
+  from its lesson's Presentation menu, or every presentation of a version as one PDF `.zip` from
+  Share. A message or post references either a lesson version or a presentation version, never both,
+  with the same server-written label and read checks. A presentation file of 5 MB or more is emailed
+  as a sign-in link instead of an attachment. A presentation link opens the lesson plan page at that
+  lesson with its Presentation menu open (DECISIONS 2026-12-07).
 - **Discussions** — a forum for existing signed-in users, with chronological replies, title-only search,
   saved-version references, and a blue unread dot for contributors and authors of versions referenced
   by a new topic. Posts cannot be edited. Site Administrators can pin topics, irreversibly redact

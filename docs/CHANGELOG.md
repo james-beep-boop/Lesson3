@@ -10,6 +10,37 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Email, message and discuss a presentation, like a lesson plan.** Each lesson's Presentation ▾
+  menu adds, below the downloads: Email — PDF… and Email — PowerPoint… (when email is set up and
+  Advanced tools is on, as for the Share menu's Email items), Message a colleague, and Start a forum
+  discussion… (while the forum is on). The Share menu adds "Email all presentations — PDF (.zip)…" in
+  its email group. Both use the lesson-plan email flow, its compose form, rate limits, recipient
+  checks and job (`emailVersionArtifact`), through `POST /api/decks/:id/email` and
+  `POST /api/lesson-plan-presentations/:planVersionId/email`, each with the same read rules as the
+  matching download. A presentation file under 5 MB is attached; one of 5 MB or more is not: the
+  email says it was too large and carries a sign-in link to each presentation version it was to
+  hold (`EMAIL_ATTACHMENT_LIMIT_BYTES`). The link uses `ADMIN_URL`, or `SERVER_URL` when `ADMIN_URL`
+  is unset or `localhost`; when neither is an address a recipient could open, nothing is sent to the
+  recipient, the sender is emailed that it was not sent and why, and the job fails. A ZIP's
+  presentations are rendered only until they reach that size, the ZIP is never cached by an email, and a presentation removed before sending is named as missing. Signing in now returns to
+  the page a link was for: `/login?next=<path>` (this site's paths only), used by those email links
+  and by the not-found page's Sign in button. Messages
+  and discussion topics and replies can now reference a presentation version (`?deckVersion=` on
+  `/messages` and `/discuss/new`) instead of a lesson version, never both. The server checks the
+  reader may read it and writes its label, for example "Chemicals of Life · Lesson 1 presentation
+  (1.0.2)"; the presentation version's author is invited to a discussion about it. Following a
+  presentation reference opens the lesson plan page at that lesson with its Presentation menu open
+  on that version, and stays open when the Welcome tour opens over it on a first sign-in. An
+  emailed link also names the lesson plan version the file was made with (`&planVersion=`), and
+  that menu's downloads use it; when that version is no longer available, the page says the
+  downloads may differ from the file sent. One that
+  cannot be followed is said on the page; one whose lesson the Official version no longer has links
+  to the newest version that has it, and the page lands on that notice rather than on the lesson
+  row the link names. When the lesson preview cannot be made, the fallback presentation list's rows
+  carry the lesson anchors, so the link still lands on the open menu. Lesson-plan email, messages and
+  discussions are unchanged. Migration `20261207_120000_presentation_references` adds the three
+  nullable columns.
+
 - **Presentations are edited slide by slide, and their structure is fixed.** *Edit presentation* now
   opens a slide list on the left (first "About this lesson" for the title, one-liner, purpose, before class,
   goals, key words, safety, glance, summary and their notes, then "3 · Root hair cell" for each

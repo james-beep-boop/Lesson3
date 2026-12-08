@@ -3,6 +3,7 @@ import Link from 'next/link'
 import LessonReference from '@/components/LessonReference'
 import { versionReferenceLabel, type ReferenceView } from '@/lib/lessonReference'
 import { resolveVersionReferences } from '@/lib/resolveLessonReferences'
+import { findReferenceTarget } from '@/lib/referenceTarget'
 
 import { requireUser } from '@/lib/session'
 import { findReadablePlan, findReadableVersion } from '@/lib/readBundle'
@@ -21,12 +22,13 @@ import MarkShownRead from './MarkShownRead'
  * (`MarkShownRead` → POST /api/messages/mark-read), NOT a write during this GET — CSRF-safe for
  * every browser via the SameSite=Lax cookie (Codex #4, 2026-07-05). The "New" highlights still
  * render this visit and clear on the next load. `?plan=`/`?version=` prefill compose with a lesson
- * link (the lesson page's "Message a colleague" affordance).
+ * link (the lesson page's "Message a colleague" affordance), and `?deckVersion=` with a presentation
+ * (a lesson's Presentation menu, issue 654).
  */
 export default async function MessagesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ plan?: string; version?: string; older?: string }>
+  searchParams: Promise<{ plan?: string; version?: string; deckVersion?: string; older?: string }>
 }) {
   const sp = await searchParams
   // "Show older" widens the window instead of introducing cursor/page state: an inbox is read
@@ -42,6 +44,27 @@ export default async function MessagesPage({
 
   // An explicitly requested version must never silently become a whole-lesson link.
   const contextPromise = (async () => {
+    // A presentation (issue 654): `?deckVersion=` alone, read as the viewer, labelled by the server.
+    if (sp.deckVersion != null && sp.deckVersion !== '') {
+      const deckVersionId = relId(sp.deckVersion)
+      const target =
+        deckVersionId != null
+          ? await findReferenceTarget(payload, { kind: 'deckVersion', id: deckVersionId, user })
+          : null
+      return {
+        missingVersion: false,
+        missingPresentation: !target,
+        about:
+          target && target.planId != null
+            ? {
+                planId: target.planId,
+                versionId: null,
+                deckVersionId: target.id,
+                title: target.label,
+              }
+            : null,
+      }
+    }
     const askedVersion = sp.version != null && sp.version !== ''
     const planId = relId(sp.plan)
     const plan = planId != null ? await findReadablePlan(payload, { id: planId, user }) : null
@@ -57,6 +80,7 @@ export default async function MessagesPage({
     const missingVersion = askedVersion && (!version || relId(version.lessonPlan) !== plan?.id)
     return {
       missingVersion,
+      missingPresentation: false,
       about:
         plan && !missingVersion
           ? {
@@ -128,7 +152,7 @@ export default async function MessagesPage({
     ]),
   ])
 
-  const { about, missingVersion } = context
+  const { about, missingVersion, missingPresentation } = context
 
   // Unread first, then read — both newest-first within their group.
   const inbox = [...unread.docs, ...readMsgs.docs]
@@ -138,6 +162,7 @@ export default async function MessagesPage({
     user,
     messages.map((m) => ({
       refVersion: m.version,
+      refDeckVersion: m.deckVersion,
       refLabel: m.versionLabel,
     })),
   )
@@ -173,6 +198,7 @@ export default async function MessagesPage({
         roster={roster.map((u) => ({ id: u.id, name: userDisplayName(u) }))}
         about={about}
         missingVersion={missingVersion}
+        missingPresentation={missingPresentation}
       />
 
       <section className="msg-section" aria-label="Inbox">

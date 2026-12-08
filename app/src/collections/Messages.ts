@@ -39,7 +39,8 @@ import type { User } from '../payload-types'
  *
  * Parent deletions: sender/recipient are required (NOT NULL cols with ON DELETE SET NULL FKs), so
  * user deletion must cascade-delete their messages first — same 23502 trap as favorites. The
- * optional lessonPlan/version links are nullable. The saved version label survives their FK clearing.
+ * optional lessonPlan/version/deckVersion links are nullable. The saved version label survives their
+ * FK clearing.
  */
 
 /** Sender or recipient only — messages are private (no Site Admin read; see header comment). */
@@ -199,6 +200,14 @@ export const Messages: CollectionConfig = {
       name: 'version',
       type: 'relationship',
       relationTo: 'lesson-bundle-versions',
+      maxDepth: 0,
+    },
+    {
+      // Or a presentation version instead (issue 654): a message references at most one of the two.
+      // Its `lessonPlan` and `versionLabel` are set from it on the server (hooks/messageReference.ts).
+      name: 'deckVersion',
+      type: 'relationship',
+      relationTo: 'deck-versions',
       maxDepth: 0,
     },
     {

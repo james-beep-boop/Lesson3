@@ -12,7 +12,7 @@
 import React, { useState } from 'react'
 
 import { MAX_BODY_LENGTH } from '@/lib/discussionText'
-import ReferencePicker, { type ChosenReference } from './ReferencePicker'
+import ReferencePicker, { referenceData, type ChosenReference } from './ReferencePicker'
 import FormField from '@/components/FormField'
 import { ComposerActions, PLAIN_TEXT_HINT } from './ComposerParts'
 import { useComposer } from './useComposer'
@@ -43,7 +43,7 @@ export default function ReplyComposer({
       data: {
         body: body.trim(),
         joinedAtSeq,
-        ...(reference ? { refVersion: reference.versionId } : {}),
+        ...referenceData(reference),
       },
     })
   }

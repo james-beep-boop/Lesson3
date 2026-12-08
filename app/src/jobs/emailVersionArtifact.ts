@@ -11,8 +11,25 @@
  * Failure model: `retries: 0` — a failed send stays failed (logged with context + retained on the
  * payload-jobs row for Site-Admin visibility). The 202 contract is "queued", not "delivered";
  * SMTP-level bounces after a successful handoff are out of scope (SPEC §10/§11).
+ *
+ * PRESENTATIONS (issue 654). The same task sends one presentation (`deckVersionId`) or every
+ * presentation of a plan version as one ZIP (`deckVersionIds`), rendered through the same cached
+ * render path as their downloads (`decks/renderVersion.ts`, `endpoints/downloadPlanDecks.ts`).
+ * `versionId` is then the lesson plan version the slides are shown with. Slides can be large, so a
+ * file of `EMAIL_ATTACHMENT_LIMIT_BYTES` or more is not attached: the email says it was too large and
+ * carries a sign-in link to each presentation version it was to hold (`/login?next=`, so a
+ * signed-out reader lands on it after signing in), naming the plan version it was rendered with so
+ * the page's downloads make the same file. When the site has no address a recipient could
+ * open (neither ADMIN_URL nor SERVER_URL set to one that is not `localhost`), nothing reaches the
+ * recipient: the sender is emailed that it was not sent and why, and the job fails. The
+ * presentations of a ZIP are rendered one at a time and no further once they reach the limit; the ZIP
+ * is built in memory only below it and never written to the artifact cache, so a large set cannot
+ * fail on the cache's size or keep rendering after the email has gone. A
+ * presentation removed before the job runs is named in the email by its lesson number
+ * (`deckLessonNumbers`, recorded at enqueue). A lesson plan email is unchanged.
  */
-import type { TaskConfig } from 'payload'
+import type { Readable } from 'node:stream'
+import type { PayloadRequest, TaskConfig } from 'payload'
 
 import {
   assertExportKind,
@@ -25,13 +42,26 @@ import {
 } from '../generator/exportArtifacts'
 import { generateFromVersionSnapshot } from '../generator/generateForVersion'
 import { docxToPdf } from '../generator/docxToPdf'
-import { sanitizeEmailHeaderText } from '../lib/emailAddress'
+import {
+  EMAIL_ATTACHMENT_LIMIT_BYTES,
+  EMAIL_ATTACHMENT_LIMIT_TEXT,
+  sanitizeEmailHeaderText,
+} from '../lib/emailAddress'
 import { captureException } from '../lib/errorTracking'
+import { deckVersionRenderer } from '../decks/renderVersion'
+import { planDeckZipFor, zipStream } from '../endpoints/downloadPlanDecks'
+import { reachableEmailLinkBase } from '../lib/emailLinkBase'
+import { presentationHref } from '../lib/lessonReference'
+import { findReferenceTarget } from '../lib/referenceTarget'
+import { signInHref } from '../lib/signInReturn'
+import { relId } from '../lib/relId'
 import type { LessonBundleVersion } from '../payload-types'
 
 export interface EmailVersionArtifactInput {
+  /** The lesson plan version: the one emailed, or the one a presentation is shown with. */
   versionId: number
-  kind: ExportKind
+  /** docx | pdf for a lesson plan; pptx | pdf for presentations. */
+  kind: ExportKind | 'pptx'
   /** Validated recipient address (parseRecipientEmail ran at enqueue). */
   to: string
   /** Requesting user's id — the durable audit anchor for this data-egress path (Codex audit
@@ -39,6 +69,13 @@ export interface EmailVersionArtifactInput {
   requestedByUserId: number
   /** Display name of the requesting user, captured at enqueue for the attribution line. */
   requestedByName: string
+  /** One presentation version to send instead of the lesson plan (issue 654). */
+  deckVersionId?: number | null
+  /** Every presentation version to send as one ZIP instead (issue 654), in lesson order. */
+  deckVersionIds?: number[] | null
+  /** The lesson number of each of `deckVersionIds`, in the same order, so the email can name any
+   *  presentation removed before it is sent (its record is gone by then). */
+  deckLessonNumbers?: number[] | null
 }
 
 export const EMAIL_VERSION_ARTIFACT_SLUG = 'emailVersionArtifact' as const
@@ -55,10 +92,17 @@ export const emailVersionArtifactTask: TaskConfig<{
     { name: 'to', type: 'text', required: true },
     { name: 'requestedByUserId', type: 'number', required: true },
     { name: 'requestedByName', type: 'text', required: true },
+    { name: 'deckVersionId', type: 'number' },
+    { name: 'deckVersionIds', type: 'json' },
+    { name: 'deckLessonNumbers', type: 'json' },
   ],
   handler: async ({ input, req }) => {
     const { versionId, kind, to, requestedByUserId, requestedByName } = input
     try {
+      if (input.deckVersionId != null || input.deckVersionIds != null) {
+        await emailPresentations(req, input)
+        return { output: {} }
+      }
       assertExportKind(kind) // the inputSchema is `text` — reject a bad row before any cache write
       const spec: ArtifactSpec = { scope: versionScope(versionId), kind }
 
@@ -117,4 +161,208 @@ export const emailVersionArtifactTask: TaskConfig<{
       throw err
     }
   },
+}
+
+/**
+ * Read `stream` into memory while it stays under `limit` bytes; null (and the stream stopped) once it
+ * reaches it. A ZIP too large to attach is never needed whole, so it is never held or cached whole.
+ */
+export async function readBelow(stream: Readable, limit: number): Promise<Buffer | null> {
+  const chunks: Buffer[] = []
+  let size = 0
+  for await (const chunk of stream) {
+    size += (chunk as Buffer).length
+    if (size >= limit) return null // leaving the loop destroys the stream
+    chunks.push(chunk as Buffer)
+  }
+  return Buffer.concat(chunks)
+}
+
+/**
+ * One presentation, or all of a plan version's as one ZIP: attached when under the limit, else a
+ * sign-in link to each presentation version sent, so the reader opens exactly what was sent.
+ */
+async function emailPresentations(req: PayloadRequest, input: EmailVersionArtifactInput) {
+  const { payload } = req
+  const { versionId, kind, to, requestedByUserId, requestedByName } = input
+  if (kind !== 'pdf' && kind !== 'pptx') {
+    throw new Error(`Invalid presentation kind "${String(kind)}" — expected pdf|pptx`)
+  }
+  const read = { depth: 0, overrideAccess: true, req } as const
+  const planVersion = await payload.findByID({
+    collection: 'lesson-bundle-versions',
+    id: versionId,
+    ...read,
+  })
+  const planId = relId(planVersion.lessonPlan)
+  if (planId == null) throw new Error(`Lesson plan version ${versionId} has no lesson plan`)
+  const prefix = safePrefix(planVersion.meta?.filePrefix)
+  const format = kind === 'pdf' ? 'PDF' : 'PowerPoint'
+
+  let subject: string
+  let intro: string
+  let filename: string
+  /** The file, or null when it is too large to attach. */
+  let content: Buffer | null
+  /** What the reader opens instead of a file too large to attach: each presentation version sent. */
+  let sent: { label: string; path: string }[]
+  /** Said in the email when some of the requested presentations no longer exist. */
+  let missingNote = ''
+  if (input.deckVersionId != null) {
+    const deckVersionId = input.deckVersionId
+    const version = await payload.findByID({
+      collection: 'deck-versions',
+      id: deckVersionId,
+      ...read,
+    })
+    const deck = await payload.findByID({ collection: 'decks', id: relId(version.deck)!, ...read })
+    const target = await findReferenceTarget(payload, {
+      kind: 'deckVersion',
+      id: deckVersionId,
+      user: null,
+      req,
+    })
+    const renderer = await deckVersionRenderer(req, {
+      planId,
+      lessonNumber: deck.lessonNumber,
+      version,
+      planVersion,
+    })
+    const bytes = await renderer.file(kind)
+    const label =
+      sanitizeEmailHeaderText(target?.label) || `Lesson ${deck.lessonNumber} presentation`
+    subject = `Presentation: ${label}`
+    intro = `${requestedByName} sent you a presentation from ARES Lesson Plans.\n\n${label} (${format})`
+    filename = `${prefix}_L${deck.lessonNumber}_Slides.${kind}`
+    content = bytes.length < EMAIL_ATTACHMENT_LIMIT_BYTES ? bytes : null
+    sent = [{ label, path: presentationHref(planId, deck.lessonNumber, deckVersionId, versionId) }]
+  } else {
+    // The versions the endpoint checked the caller could read, in lesson order, as it listed them.
+    const ids = input.deckVersionIds ?? []
+    const { docs: versions } = await payload.find({
+      collection: 'deck-versions',
+      where: { id: { in: ids } },
+      pagination: false,
+      ...read,
+    })
+    const { docs: decks } = await payload.find({
+      collection: 'decks',
+      where: { id: { in: versions.map((v) => relId(v.deck)!) } },
+      pagination: false,
+      ...read,
+    })
+    const entries = ids.flatMap((id) => {
+      const version = versions.find((v) => v.id === id)
+      const deck = decks.find((d) => d.id === relId(version?.deck))
+      return version && deck ? [{ deck, version }] : []
+    })
+    if (!entries.length) throw new Error('None of the presentations to email exist any more')
+    // A presentation removed after the email was requested is named, not silently left out.
+    const missing = ids.flatMap((id, index) =>
+      entries.some(({ version }) => version.id === id)
+        ? []
+        : [`Lesson ${input.deckLessonNumbers?.[index] ?? '?'} presentation`],
+    )
+    if (missing.length) {
+      missingNote =
+        `\n\n${missing.length} of the ${ids.length} presentations could not be included because ` +
+        `${missing.length === 1 ? 'it was' : 'they were'} removed after this email was requested: ` +
+        `${missing.join(', ')}.`
+    }
+    const zip = await planDeckZipFor(req, { planVersion, planId, kind, entries })
+    const title = sanitizeEmailHeaderText(planVersion.title) || 'Lesson plan'
+    subject = `Presentations: ${title}`
+    intro =
+      `${requestedByName} sent you the presentations of a lesson plan from ARES Lesson Plans.\n\n` +
+      `${title}\nVersion ${planVersion.semver ?? ''} (${format})`
+    filename = zip.filename
+    // Rendered here one at a time, in lesson order, stopping as soon as the files alone reach the
+    // limit: a ZIP is never smaller than the files it stores, so the rest could not be attached and
+    // are not rendered for nothing. JSZip is given only files already in memory, so nothing it does
+    // can start a render after the email has gone.
+    const files: { name: string; date: Date; bytes: () => Promise<Buffer> }[] = []
+    let total = 0
+    for (const { name, renderer } of zip.renderers) {
+      const bytes = await renderer.file(kind)
+      total += bytes.length
+      if (total >= EMAIL_ATTACHMENT_LIMIT_BYTES) break
+      files.push({ name, date: renderer.timestamp, bytes: async () => bytes })
+    }
+    content =
+      total < EMAIL_ATTACHMENT_LIMIT_BYTES
+        ? await readBelow(zipStream(files), EMAIL_ATTACHMENT_LIMIT_BYTES)
+        : null
+    sent = entries.map(({ deck, version }) => ({
+      label: `Lesson ${deck.lessonNumber} presentation (${version.semver ?? '?'})`,
+      path: presentationHref(planId, deck.lessonNumber, version.id, versionId),
+    }))
+  }
+
+  // Too large to attach: a sign-in link to each presentation version sent (`/login?next=`, so a
+  // signed-out reader still gets there). Without an address a recipient could open, the recipient
+  // would get neither the file nor a way to it, so nothing is sent to them: the sender is told, and
+  // the job fails loudly.
+  const base = content ? null : reachableEmailLinkBase()
+  const tooLarge = `The file ${filename} is too large to attach (${EMAIL_ATTACHMENT_LIMIT_TEXT} or more).`
+  if (!content && !base) {
+    await tellSenderNotSent(req, input, subject, tooLarge)
+    throw new Error(
+      'Presentation too large to attach and no usable address for emailed links ' +
+        '(ADMIN_URL / SERVER_URL unset or localhost); the sender was told it was not sent',
+    )
+  }
+  const instead =
+    sent.length === 1
+      ? ` Sign in to open it: ${base}${signInHref(sent[0]!.path)}`
+      : ` Sign in to open each presentation:\n\n${sent
+          .map(({ label, path }) => `${label}: ${base}${signInHref(path)}`)
+          .join('\n')}`
+  await payload.sendEmail({
+    to,
+    subject,
+    text: content
+      ? `${intro}\n\nIt is attached as ${filename}.${missingNote}`
+      : `${intro}\n\n${tooLarge}${instead}${missingNote}`,
+    ...(content ? { attachments: [{ filename, content }] } : {}),
+  })
+  payload.logger.info(
+    {
+      versionId,
+      deckVersionId: input.deckVersionId,
+      deckVersionIds: input.deckVersionIds,
+      to,
+      kind,
+      requestedByUserId,
+      attached: !!content,
+    },
+    'emailVersionArtifact sent',
+  )
+}
+
+/**
+ * Tell the sender their presentation email was not sent: the file is too large to attach and this
+ * site has no address a recipient could open a link at. Sent to the sender's own account address.
+ */
+async function tellSenderNotSent(
+  req: PayloadRequest,
+  { to, requestedByUserId }: EmailVersionArtifactInput,
+  subject: string,
+  tooLarge: string,
+) {
+  const sender = await req.payload.findByID({
+    collection: 'users',
+    id: requestedByUserId,
+    depth: 0,
+    overrideAccess: true,
+    req,
+  })
+  await req.payload.sendEmail({
+    to: sender.email,
+    subject: `Not sent: ${subject}`,
+    text:
+      `Your email to ${to} was not sent.\n\n${tooLarge} A link to it could not be sent instead: ` +
+      `this site's address for emailed links is not set, or is one only the server itself can open.` +
+      `\n\nAsk a site administrator to set it (Manage → System, "Address in emailed links"), then ` +
+      `send it again. Until then, download the presentation and share the file another way.`,
+  })
 }

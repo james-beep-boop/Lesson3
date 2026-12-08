@@ -1,0 +1,61 @@
+/**
+ * Where else a presentation can be opened (issue 654). A presentation reference lands on the lesson
+ * plan's Official version (David, 2026-12-07), but a presentation can belong to a lesson that version
+ * no longer has: a retained version has five lessons and the Official one four. The presentation is
+ * still readable, so the page offers the newest version of the plan the reader can read that does
+ * have its lesson, instead of only saying it is unavailable.
+ */
+import type { Payload } from 'payload'
+
+import type { User } from '../payload-types'
+import { nullOnNotVisible } from './readBundle'
+import { relId } from './relId'
+
+export interface PresentationElsewhere {
+  /** The plan version to open it with, and its number for the link's words. */
+  versionId: number
+  semver: string | null
+  lessonNumber: number
+}
+
+/**
+ * The newest version of `planId` the reader can read that has the lesson of presentation `deckId`
+ * (same sub-strand, same lesson number, as the lesson page matches them), or null when there is none
+ * or the presentation is not one of this plan's.
+ */
+export async function planVersionWithPresentation(
+  payload: Payload,
+  { user, planId, deckId }: { user: User; planId: number; deckId: number },
+): Promise<PresentationElsewhere | null> {
+  const access = { overrideAccess: false, user, depth: 0 } as const
+  const deck = await payload
+    .findByID({
+      collection: 'decks',
+      id: deckId,
+      ...access,
+      select: { lessonPlan: true, substrandId: true, lessonNumber: true },
+    })
+    .catch(nullOnNotVisible)
+  if (!deck || relId(deck.lessonPlan) !== planId) return null
+  // Matched as the lesson page and the downloads match them: the version's sub-strand ID trimmed,
+  // since an import keeps the spaces around it. A query cannot trim, so the plan's versions with
+  // that lesson are read newest first and the first match taken.
+  const substrandId = deck.substrandId.trim()
+  const { docs } = await payload.find({
+    collection: 'lesson-bundle-versions',
+    where: {
+      and: [
+        { lessonPlan: { equals: planId } },
+        { 'lessons.number': { equals: deck.lessonNumber } },
+      ],
+    },
+    sort: '-createdAt',
+    pagination: false,
+    ...access,
+    select: { semver: true, meta: { substrand_id: true } },
+  })
+  const version = docs.find(({ meta }) => meta?.substrand_id?.trim() === substrandId)
+  return version
+    ? { versionId: version.id, semver: version.semver ?? null, lessonNumber: deck.lessonNumber }
+    : null
+}
