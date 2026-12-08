@@ -25,12 +25,41 @@ import { fileURLToPath } from 'node:url'
 import React from 'react'
 import postcss from 'postcss'
 import * as sass from 'sass'
-import { render, screen, cleanup } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import Modal from '@/components/Modal'
 
 afterEach(cleanup)
+
+describe('a click on the backdrop', () => {
+  it('closes the dialog by default, as every dialog in the app does', () => {
+    const onClose = vi.fn()
+    render(
+      <Modal title="Editing help" onClose={onClose}>
+        <p>rules</p>
+      </Modal>,
+    )
+    fireEvent.mouseDown(document.querySelector('.modal-backdrop')!)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('does nothing when the caller opts out (the welcome tours, issue 671), and Escape still closes', () => {
+    const onClose = vi.fn()
+    render(
+      <Modal title="Guided Tour" onClose={onClose} closeOnBackdrop={false}>
+        <p>step</p>
+      </Modal>,
+    )
+    const backdrop = document.querySelector('.modal-backdrop')!
+    fireEvent.mouseDown(backdrop)
+    fireEvent.click(backdrop)
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})
 
 describe('Modal renders into document.body, not where it is called', () => {
   it('escapes an ancestor that would trap position: fixed', () => {

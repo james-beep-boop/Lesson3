@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **The welcome tour stays on screen until it is finished or skipped (#671).** A click or tap outside
+  the tour no longer closes it, and its × is gone. **Skip tour** is now a plain button in the same
+  style as **Back**. Escape still works like **Skip tour**. The tour counts as seen only when it is
+  finished, skipped, left with Escape, or left by following a link inside it, so a reload part-way
+  through brings it back from step 1. The administrator checklist still follows the tour once it closes.
 - **Sign in and Create an account are two equal choices (#672).** The sign-in box opens with two
   tabs, **Sign in** and **Create an account**, in place of the small "Sign up" link. The email you
   typed stays when you switch tabs. A failed sign-in now says "We couldn't sign you in with that

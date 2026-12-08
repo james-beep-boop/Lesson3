@@ -18,6 +18,9 @@ interface ModalProps {
   /** Called on Escape or backdrop click. The caller decides whether to actually close (e.g. ignore
    *  while a request is in flight). */
   onClose: () => void
+  /** Whether a click or tap on the backdrop calls `onClose`. Defaults to true. The welcome tours pass
+   *  false (issue 671): only their own buttons, a link inside them, or Escape close them. */
+  closeOnBackdrop?: boolean
   /** Optional modifier appended to `.modal`, for callers needing a different size/shape (e.g.
    *  `modal--versions`, a wider panel for the version list). Purely presentational — the dialog
    *  semantics and focus behaviour above are identical for every caller.
@@ -70,7 +73,7 @@ export default function Modal(props: ModalProps) {
   return createPortal(<ModalPanel {...props} />, document.body)
 }
 
-function ModalPanel({ title, onClose, className, children }: ModalProps) {
+function ModalPanel({ title, onClose, closeOnBackdrop = true, className, children }: ModalProps) {
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
 
@@ -137,7 +140,7 @@ function ModalPanel({ title, onClose, className, children }: ModalProps) {
   }, [])
 
   return (
-    <div className="modal-backdrop" onMouseDown={onClose}>
+    <div className="modal-backdrop" onMouseDown={closeOnBackdrop ? onClose : undefined}>
       <div
         ref={panelRef}
         // ⚑ `lp-modal` is EMITTED BY THE COMPONENT, and that is the whole mechanism: the admin

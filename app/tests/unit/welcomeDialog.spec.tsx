@@ -2,18 +2,24 @@
 /**
  * The teacher welcome tour (issue 634): its steps in order, with the owner's wording, the Discuss step
  * left out while discussions are off, the last step's buttons, every way of closing it, focus on the
- * step heading after Next and Back, and "shown once" (recorded as seen when it appears). Issue 640 adds
- * the introduction on step 1. Issue 644 draws the diagrams in the real controls' own classes: the top
- * menu in the real order with Discuss and Manage as the header decides, the lesson bar, PDF / Word /
- * Share, a catalogue row, and the open account menu.
+ * step heading after Next and Back, and "shown once" (recorded as seen only when it is finished, skipped
+ * or left with Escape, issue 671). Issue 640 adds the introduction on step 1. Issue 644 draws the diagrams
+ * in the real controls' own classes: the top menu in the real order with Discuss and Manage as the header
+ * decides, the lesson bar, PDF / Word / Share, a catalogue row, and the open account menu.
  */
 import React from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import WelcomeDialog from '@/components/WelcomeDialog'
 import type { AdminWelcome } from '@/lib/gettingStarted'
 import { welcomeDismissedKey } from '@/lib/welcomeDismissal'
+
+// The page the browser shows, as the app router reports it: a new page or query under the same layout.
+vi.mock('next/navigation', () => ({
+  usePathname: () => window.location.pathname,
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}))
 
 const user = { id: 7, name: 'Amina Odhiambo' }
 
@@ -60,8 +66,8 @@ const heading = () => screen.getAllByRole('heading', { level: 3 }).at(-1)!
 const line = () => screen.getByRole('heading', { level: 2 }).textContent
 const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }))
 
-function renderTour(forumEnabled = true, canEdit = false, showManage = false) {
-  return render(
+function tourElement(forumEnabled = true, canEdit = false, showManage = false) {
+  return (
     <WelcomeDialog
       user={user}
       forumEnabled={forumEnabled}
@@ -70,8 +76,12 @@ function renderTour(forumEnabled = true, canEdit = false, showManage = false) {
       editingGrants={[]}
       canEdit={canEdit}
       checklist={null}
-    />,
+    />
   )
+}
+
+function renderTour(forumEnabled = true, canEdit = false, showManage = false) {
+  return render(tourElement(forumEnabled, canEdit, showManage))
 }
 
 /**
@@ -120,7 +130,10 @@ function walk() {
   }
 }
 
-beforeEach(() => localStorage.clear())
+beforeEach(() => {
+  localStorage.clear()
+  window.history.replaceState({}, '', '/')
+})
 afterEach(cleanup)
 
 describe('teacher welcome tour', () => {
@@ -378,23 +391,58 @@ describe('teacher welcome tour', () => {
   })
 
   it.each([
-    ['×', () => fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))],
     ['Skip tour', () => fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }))],
     ['Escape', () => fireEvent.keyDown(document, { key: 'Escape' })],
-  ])('closes with %s', (_label, close) => {
-    renderTour()
+  ])('closes with %s, records it as seen, and stays away on the next load', (_label, close) => {
+    const first = renderTour()
     next()
     close()
     expect(dialog()).toBeNull()
+    expect(localStorage.getItem(welcomeDismissedKey(user.id))).toBe('1')
+    first.unmount()
+    renderTour()
+    expect(dialog()).toBeNull()
   })
 
-  it('closes when a link inside it is followed', () => {
+  it('closes when a link inside it is followed, and records it as seen', () => {
     renderTour()
     walk()
     // jsdom cannot follow the link; the dialog closes on the click either way.
     document.addEventListener('click', (event) => event.preventDefault(), { once: true })
     fireEvent.click(screen.getByRole('link', { name: 'Guide' }))
     expect(dialog()).toBeNull()
+    expect(localStorage.getItem(welcomeDismissedKey(user.id))).toBe('1')
+  })
+
+  it('has no × button', () => {
+    renderTour()
+    expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull()
+    expect(document.querySelector('.welcome-close')).toBeNull()
+  })
+
+  it('stays open on the same step when the backdrop is clicked or tapped', () => {
+    renderTour()
+    next()
+    const backdrop = document.querySelector('.modal-backdrop')!
+    fireEvent.mouseDown(backdrop)
+    fireEvent.click(backdrop)
+    fireEvent.touchStart(backdrop)
+    fireEvent.touchEnd(backdrop)
+    expect(dialog()).toBeTruthy()
+    expect(line()).toBe('Welcome, Amina Odhiambo! · Step 2 of 7')
+    expect(heading().textContent).toBe('Open a lesson plan')
+    expect(localStorage.getItem(welcomeDismissedKey(user.id))).toBeNull()
+  })
+
+  it('draws Skip tour as a button in the same classes as Back, on the left of the footer', () => {
+    renderTour()
+    next()
+    const skip = screen.getByRole('button', { name: 'Skip tour' })
+    const back = screen.getByRole('button', { name: 'Back' })
+    expect(skip.className).toBe('btn')
+    expect(skip.className).toBe(back.className)
+    expect(skip.parentElement!.className).toBe('tour-footer')
+    expect(back.closest('.tour-footer__nav')).not.toBeNull()
   })
 
   it('moves focus to the step heading on Next and Back', () => {
@@ -427,9 +475,46 @@ describe('teacher welcome tour', () => {
     expect(live.textContent).toBe('Welcome, Amina Odhiambo! · Step 2 of 7')
   })
 
-  it('counts as seen when it appears, so it does not come back', () => {
+  it('is not counted as seen when it appears, so a reload part-way through brings it back from step 1', () => {
     const first = renderTour()
     expect(dialog()).toBeTruthy()
+    expect(localStorage.getItem(welcomeDismissedKey(user.id))).toBeNull()
+    next()
+    next()
+    expect(line()).toBe('Welcome, Amina Odhiambo! · Step 3 of 7')
+    first.unmount()
+    renderTour()
+    expect(dialog()).toBeTruthy()
+    expect(line()).toBe('Welcome, Amina Odhiambo! · Step 1 of 7')
+  })
+
+  it.each([
+    ['another page', '/guide'],
+    ['the same page with another query', '/?presentation=2'],
+  ])(
+    'starts again from step 1 when browser navigation shows %s with the tour open',
+    (_label, to) => {
+      const { rerender } = renderTour()
+      next()
+      next()
+      expect(line()).toBe('Welcome, Amina Odhiambo! · Step 3 of 7')
+      // The layout re-renders on the same page: the tour keeps its step.
+      rerender(tourElement())
+      expect(line()).toBe('Welcome, Amina Odhiambo! · Step 3 of 7')
+      // Browser Back or Forward: the layout stays mounted, but the page under it has changed.
+      window.history.pushState({}, '', to)
+      rerender(tourElement())
+      expect(line()).toBe('Welcome, Amina Odhiambo! · Step 1 of 7')
+      expect(heading().textContent).toBe('Find a lesson plan')
+      expect(localStorage.getItem(welcomeDismissedKey(user.id))).toBeNull()
+    },
+  )
+
+  it('is counted as seen once it is finished, so it stays away', () => {
+    const first = renderTour()
+    walk()
+    expect(localStorage.getItem(welcomeDismissedKey(user.id))).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Start browsing' }))
     expect(localStorage.getItem(welcomeDismissedKey(user.id))).toBe('1')
     first.unmount()
     renderTour()

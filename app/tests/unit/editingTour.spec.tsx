@@ -99,6 +99,8 @@ describe('editing-access tour', () => {
   it('is shown once per subject-grade, and a later grant gets its own tour', () => {
     const first = show([biology])
     expect(line()).toBe('You can now edit Biology · Grade 10 · Step 1 of 4')
+    expect(localStorage.getItem(editingTourSeenKey(user.id, biology.id))).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }))
     expect(localStorage.getItem(editingTourSeenKey(user.id, biology.id))).toBe('1')
     first.unmount()
 
@@ -120,6 +122,10 @@ describe('editing-access tour', () => {
     expect(body()).toBe(
       'Open any of these lesson plans and choose Edit. Editing works on a computer, not on a phone.',
     )
+    for (const grant of [biology, chemistry, physics]) {
+      expect(localStorage.getItem(editingTourSeenKey(user.id, grant.id))).toBeNull()
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }))
     for (const grant of [biology, chemistry, physics]) {
       expect(localStorage.getItem(editingTourSeenKey(user.id, grant.id))).toBe('1')
     }

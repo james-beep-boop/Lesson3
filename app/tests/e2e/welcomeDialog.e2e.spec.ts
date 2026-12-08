@@ -5,20 +5,26 @@
  * because it is a modal over the whole page and those specs test the pages behind it. This one keeps
  * it, so pre-dismissing everywhere else does not leave the dialog untested:
  *
- *   W1  a new account sees it once: after closing it, it does not come back
- *   W2  it is not shown again even if it was never closed (it counts as seen when it appears); a
- *       Teacher with editing access gets the editing-access tour on the next page load, once
+ *   W1  a new account sees it once: after Skip tour, it does not come back
+ *   W2  a reload part-way through brings it back from step 1
  *   W3  walking the tour to its end, then following its Guide link, closes it for good
  *   W4  every step fits a 320px and a 360px phone with no sideways scrolling, buttons reachable
  *   W5  "Take the tour again" on the Guide replays it and changes nothing stored
  *   W6  on a computer the drawn top menu, lesson bar and download buttons sit as on the real page
  *   W7  on a computer the tour is wide, its drawings are the page's size, and every step is the same
  *       size, with Next in the same place
+ *   W8  a click outside the tour leaves it on its step; Escape closes it, and it stays away
+ *   W9  the editing-access tour follows the teacher tour on the next page load, once; finishing or
+ *       skipping it keeps it away
  *
  * Since issue 634 the welcome is a short guided tour: `<title> · Step N of M`, Back / Next, Skip tour.
  *
  * ⚑ It used to come back on every page load unless "Don't show this again" was ticked — reported as
- * popping up relentlessly (operator, 2026-10-20). Once means once.
+ * popping up relentlessly (operator, 2026-10-20). Once means once: finished or skipped.
+ *
+ * ⚑ Since issue 671 it counts as seen only when it is finished, skipped, left with Escape, or left by a
+ * link inside it (superseding "seen on appearance", 2026-10-20). A click outside does not close it, and
+ * it has no ×: a reload part-way through brings it back from step 1.
  *
  * The Site administrator welcome is an introduction: seven plain steps and an immediate "Go to Manage".
  * Since issue 642 an administrator meets the teacher tour first, and the checklist appears once it
@@ -61,12 +67,13 @@ const STEP_LABELS = [
   'Assign subject-grade admins',
 ]
 
-test('W1 a new account sees it once, and closing it keeps it away', async ({ page }) => {
+test('W1 a new account sees it once, and skipping it keeps it away', async ({ page }) => {
   await loginAs(page, fx, 'teacher', { showWelcome: true })
   await expect(welcome(page)).toBeVisible()
   await expect(welcome(page).getByRole('checkbox')).toHaveCount(0)
+  await expect(welcome(page).getByRole('button', { name: 'Dismiss' })).toHaveCount(0)
 
-  await welcome(page).getByRole('button', { name: 'Dismiss' }).click()
+  await welcome(page).getByRole('button', { name: 'Skip tour' }).click()
   await expect(welcome(page)).toHaveCount(0)
 
   await page.reload()
@@ -122,12 +129,49 @@ async function expectActionRow(dialog: Locator, labels: string[], lead: number) 
   }
 }
 
-test('W2 it is not shown again even when it was never closed', async ({ page }) => {
+test('W2 a reload part-way through brings the tour back from step 1', async ({ page }) => {
+  await loginAs(page, fx, 'teacher', { showWelcome: true })
+  await expect(welcome(page)).toBeVisible()
+  await welcome(page).getByRole('button', { name: 'Next' }).click()
+  await welcome(page).getByRole('button', { name: 'Next' }).click()
+  await expect(welcome(page)).toHaveAccessibleName(/· Step 3 of \d+$/)
+
+  await page.reload()
+  await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible()
+  await expect(welcome(page)).toHaveAccessibleName(/· Step 1 of \d+$/)
+  await expect(welcome(page).getByRole('heading', { name: 'Find a lesson plan' })).toBeVisible()
+})
+
+test('W8 a click outside the tour leaves it on its step; Escape closes it, and it stays away', async ({
+  page,
+}) => {
+  await loginAs(page, fx, 'teacher', { showWelcome: true })
+  const dialog = welcome(page)
+  await dialog.getByRole('button', { name: 'Next' }).click()
+  await expect(dialog).toHaveAccessibleName(/· Step 2 of \d+$/)
+
+  // The top-left corner is the backdrop, not the dialog: a click or tap there must not close it.
+  await page.mouse.click(5, 5)
+  await expect(dialog).toHaveAccessibleName(/· Step 2 of \d+$/)
+  await expect(dialog.getByRole('heading', { name: 'Open a lesson plan' })).toBeVisible()
+
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible()
+  await expect(dialog).toHaveCount(0)
+})
+
+test('W9 the editing-access tour follows the teacher tour on the next page load, once', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await loginAs(page, fx, 'editor', { showWelcome: true })
   await expect(welcome(page)).toBeVisible()
   // Never in the same page load as the teacher tour.
   await expect(page.getByRole('dialog')).toHaveCount(1)
+  await welcome(page).getByRole('button', { name: 'Skip tour' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 
   // The editing-access tour waits for the next page load, then is shown once too.
   await page.reload()
@@ -138,6 +182,8 @@ test('W2 it is not shown again even when it was never closed', async ({ page }) 
   await expect(editing.getByRole('heading', { name: 'Start editing' })).toBeVisible()
   // On a computer: Edit at the left, PDF, Word and Share at the right, as on the lesson page.
   await expectActionRow(editing, ['Edit', 'PDF', 'Word', 'Share ▾'], 1)
+  await editing.getByRole('button', { name: 'Skip tour' }).click()
+  await expect(editing).toHaveCount(0)
 
   await page.reload()
   await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible()
@@ -357,7 +403,7 @@ test('W5 Take the tour again on the Guide replays it and changes nothing stored'
   await expect(welcome(page)).toHaveCount(0)
   expect(await stored()).toBe(before)
 
-  // Escape closes it like ×.
+  // Escape closes it, like Skip tour.
   await page.getByRole('button', { name: 'Take the tour again' }).click()
   await expect(welcome(page)).toBeVisible()
   await page.keyboard.press('Escape')
@@ -521,8 +567,11 @@ test('a subject-grade administrator reads each new grant once', async ({ page })
       },
     })
 
-  // The fixture's old grant has no date and must not show a dialog.
+  // The fixture's old grant has no date and must not show a dialog. The teacher tour comes first; skipping
+  // it records it as seen, so each later sign-in in this test reaches the checklist straight away (issue 642).
   await loginAs(page, fx, 'subjectAdmin', { showWelcome: true })
+  await welcome(page).getByRole('button', { name: 'Skip tour' }).click()
+  await expect(welcome(page)).toHaveCount(0)
   await expect(dialog).toHaveCount(0)
   await page.goto(`${BASE}/admin`)
   await expect(page.getByRole('button', { name: 'Review setup items' })).toHaveCount(0)

@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState, type ComponentProps } from 'react'
+import { usePathname, useSearchParams } from 'next/navigation'
 import type { UserTypeLabel } from '@/access'
 import type { EditingTourGrant } from '@/lib/editingTour'
 import type { AdminWelcome } from '@/lib/gettingStarted'
@@ -30,16 +31,38 @@ function dueTour(userId: number, grants: EditingTourGrant[]): Due | undefined {
 }
 
 /**
+ * Records a tour as seen. Called when the tour closes (issue 671), never when it appears: a reload
+ * part-way through brings it back from step 1.
+ */
+function markSeen(userId: number, due: NonNullable<Due>) {
+  try {
+    if (due.kind === 'teacher') localStorage.setItem(welcomeDismissedKey(userId), '1')
+    else for (const g of due.grants) localStorage.setItem(editingTourSeenKey(userId, g.id), '1')
+  } catch {
+    // Storage quota or policy failure: it may show again next time; nothing else to do.
+  }
+}
+
+/**
  * The welcome for a signed-in user (issues 634 and 642). Every user gets the teacher tour first, once per
  * account on this browser. An administrator's checklist (`checklist`, when one is due) follows it:
  * it waits until the tour closes, or shows at once when no tour is due. The two are never shown together.
  * The editing-access tour is for Teachers only; the layout never passes it to an administrator.
  *
- * Shown ONCE (operator, 2026-10-20): a tour is recorded as seen the moment it appears, not when it is
- * closed, so a reload never brings it back. Following a link inside closes it too (a link moves within
- * the same layout, which would otherwise carry the open dialog onto the next page).
+ * A tour counts as seen once it is finished, skipped, left with Escape, or left by following a link inside
+ * it (issue 671, superseding the 2026-10-20 "seen on appearance" rule). A click outside does not close it.
+ * Following a link closes it too (a link moves within the same layout, which would otherwise carry the
+ * open dialog onto the next page).
  */
-export default function WelcomeDialog({
+export default function WelcomeDialog(props: ComponentProps<typeof Welcome>) {
+  // The layout stays mounted across client navigation, so without this key a tour left open at step 3 would
+  // stay there after browser Back to another page. A new page starts it again from step 1 (issue 671), the
+  // same as a reload; the key is the route AppMain keys on.
+  const location = `${usePathname()}?${useSearchParams()}`
+  return <Welcome key={location} {...props} />
+}
+
+function Welcome({
   user,
   forumEnabled,
   showManage,
@@ -63,18 +86,11 @@ export default function WelcomeDialog({
 }) {
   const [due, setDue] = useState<Due | undefined>(() => dueTour(user.id, editingGrants))
 
-  useEffect(() => {
-    if (!due) return
-    try {
-      if (due.kind === 'teacher') localStorage.setItem(welcomeDismissedKey(user.id), '1')
-      else for (const g of due.grants) localStorage.setItem(editingTourSeenKey(user.id, g.id), '1')
-    } catch {
-      // Storage quota or policy failure: it may show again next time; nothing else to do.
-    }
-  }, [due, user.id])
-
   if (due === undefined) return null
-  const close = () => setDue(null)
+  const close = () => {
+    if (due) markSeen(user.id, due)
+    setDue(null)
+  }
 
   if (due) {
     return due.kind === 'teacher' ? (
