@@ -18,7 +18,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
   grouped as "On the slide" and "Speaker notes"; text boxes grow with their text, a builder icon
   name in front of a line stays hidden and kept, and locked values show as plain text. The preview
   is a simplified HTML approximation that follows typing after a short pause. Every role may change
-  the words; administrators may also change answer keys and `slides.minutes`, `unit_map_minutes`,
+  the words; administrators may also change answer keys (for the Summary, its observe, learn and
+  explain answers, which the builder puts in its notes) and `slides.minutes`, `unit_map_minutes`,
   `goals_minutes` and `safety.minutes`; nobody may change the rest of the structure or add, remove,
   duplicate or reorder anything. The server enforces this on every save (`deckFieldSplit`): a
   locked value that differs, or a changed list, is refused with a 403 that names the field.
@@ -26,11 +27,14 @@ Concise record of delivered product changes, newest first. Detailed implementati
   silently dropped. A pure link check (`decks/linkCheck.ts`) then compares the new version with the
   one it was edited from and refuses the save if the slide count, order or phases, whether a slide
   is a check for understanding, a block's type, template, figure, picture or order, the cover
-  picture, a slide's resources or quiz links, or a resource's match setting (which decides whether
-  it is a link on the teacher-only resources slide) would change. Making a presentation Official
-  (or writing its Official pointer directly) runs the same check against the ARES import the
-  version descends from (or the current Official when that chain is broken), so no version saved
-  before this change, nor any later copy of one, can move a link. Text boxes in About this lesson's
+  picture, a slide's resources or quiz links, a resource's match setting (which decides whether
+  it is a link on the teacher-only resources slide), or whether there is a Safety slide would
+  change. Between saved versions, whose row ids differ, an unchanged slide found in another's place
+  counts as a move. Making a presentation Official (or writing its Official pointer directly) runs
+  the same check against the ARES import the version descends from and the current Official, and
+  refuses only a version that differs from both (just the current Official when that chain is
+  broken), so no version saved before this change, nor any later copy of one, can move a link,
+  while a words-only edit of an Official such a version made is still accepted. Text boxes in About this lesson's
   lists are named by row ("Goals 2"), and the Quick preview scrolls when a slide holds more than
   its 16:9 box shows. Presentations can be edited at phone width, where the slide list is a sideways strip;
   lesson plans keep the wider-screen rule. At phone width the version editor's control bar is now

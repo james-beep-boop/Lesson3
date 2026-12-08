@@ -1,5 +1,6 @@
 import { isObject } from '../ingest/resourceLinks'
 import { canonicalJson } from '../lib/canonicalJson'
+import { stripIds } from '../lib/stripIds'
 
 type Row = Record<string, unknown>
 
@@ -28,16 +29,22 @@ const slideLinks = (slide: Row) => ({
 const yesNo = (value: boolean) => (value ? 'yes' : 'no')
 
 /**
- * Whether the same rows come in another order, judged by row id. Only when both lists carry the
- * same full set of ids (a save from its source keeps them); two saved versions have their own ids,
- * so there order is judged by values instead.
+ * Whether rows have moved. When both lists carry the same full set of row ids (a save from its
+ * source keeps them), by id. Two saved versions have their own ids, so there by content: a row
+ * that is unchanged but now stands where another row was, while that row's old place holds
+ * something else. A row edited to match another, or two identical rows swapped, is not a move.
  */
-function movedById(before: Row[], after: Row[]): boolean {
+function moved(before: Row[], after: Row[]): boolean {
   const ids = (list: Row[]) => list.map((row) => (typeof row.id === 'string' ? row.id : ''))
   const a = ids(before)
   const b = ids(after)
-  if (a.includes('') || b.includes('') || !same([...a].sort(), [...b].sort())) return false
-  return !same(a, b)
+  if (!a.includes('') && !b.includes('') && same([...a].sort(), [...b].sort())) return !same(a, b)
+  const content = (list: Row[]) => list.map((row) => canonicalJson(stripIds(row)))
+  const was = content(before)
+  const now = content(after)
+  return now.some(
+    (row, i) => row !== was[i] && was.some((old, j) => j !== i && old === row && now[j] !== was[j]),
+  )
 }
 
 /** The teacher-only resources slide: each resource's match setting decides whether it is a link. */
@@ -49,14 +56,15 @@ const resourceNotes = (spec: Row) =>
  * phrases ("slide 3's phase (explain → model)"); empty when none of them change. Both arguments
  * are a deck version's stored `spec`, the version edited from first.
  *
- * Compared: the slide count and order and each slide's `phase` (upstream `lib/quizlinks.js` spreads
+ * Compared: whether there is a Safety slide, the slide count and order and each slide's `phase` (upstream `lib/quizlinks.js` spreads
  * a phase's questions across that phase's slides), whether a slide is a check for understanding
  * (the builder draws those without resource or quiz links), each slide's quiz links and
  * `resources` keys, each block's type, template, figure and picture, the cover picture, and each
  * resource's match setting (the builder drops the hyperlinks of a `do_not_use` resource on the
  * teacher-only resources slide). Order is judged by row id when both snapshots carry the same ids
- * (a save compared with its source), and otherwise by those values, because each saved version
- * has its own row ids: slides whose values are the same set in another order have moved. The field split (`deckFieldSplit`)
+ * (a save compared with its source); each saved version has its own row ids, so otherwise an
+ * unchanged slide or block now in another's place has moved, as have slides whose compared values
+ * are the same set in another order. The field split (`deckFieldSplit`)
  * already refuses every one of these changes; this is the backstop that proves no saved or
  * Official version moves or loses a link.
  */
@@ -65,6 +73,13 @@ export function deckLinkChanges(before: unknown, after: unknown): string[] {
   const b = doc(after)
   const changes: string[] = []
   if (blank(doc(a.hero).art_id) !== blank(doc(b.hero).art_id)) changes.push('the cover picture')
+
+  // The builder adds a Safety slide before the phase slides when there are safety rules, so every
+  // later slide moves along by one.
+  const safety = (spec: Row) => rows(doc(spec.safety).rules).length > 0
+  if (safety(a) !== safety(b)) {
+    changes.push(`whether there is a Safety slide (${yesNo(safety(a))} → ${yesNo(safety(b))})`)
+  }
 
   if (!same(resourceNotes(a), resourceNotes(b))) {
     changes.push("the resources' match settings (which resources are links)")
@@ -79,10 +94,7 @@ export function deckLinkChanges(before: unknown, after: unknown): string[] {
     return changes
   }
   const sorted = (slides: typeof slidesA) => slides.map((slide) => canonicalJson(slide)).sort()
-  if (
-    movedById(rowsA, rowsB) ||
-    (!same(slidesA, slidesB) && same(sorted(slidesA), sorted(slidesB)))
-  ) {
+  if (moved(rowsA, rowsB) || (!same(slidesA, slidesB) && same(sorted(slidesA), sorted(slidesB)))) {
     changes.push('the order of the slides')
     return changes
   }
@@ -104,7 +116,7 @@ export function deckLinkChanges(before: unknown, after: unknown): string[] {
       changes.push(`${name}'s blocks`)
       return
     }
-    if (movedById(rows(rowsA[index]!.blocks), rows(rowsB[index]!.blocks))) {
+    if (moved(rows(rowsA[index]!.blocks), rows(rowsB[index]!.blocks))) {
       changes.push(`the order of ${name}'s blocks`)
       return
     }

@@ -10,10 +10,12 @@ import type { DeckVersion } from '../payload-types'
  * ARES, so the new Official version is compared with the ARES import it descends from: the end of
  * its `sourceVersion` chain, when that version is an import (it has a `releaseFingerprint`, which
  * only an import gets). Comparing with the import, not the direct source, also catches a link
- * change made by an older edit further up the chain. When the chain ends anywhere else (a version
- * whose source was deleted, or an import made before fingerprints existed), the version is
- * compared with the current Official instead. An import itself is not compared: its structure is
- * ARES's. System writes (imports, fixtures) are trusted, as everywhere else.
+ * change made by an older edit further up the chain. It is also compared with the current
+ * Official, and refused only when it differs from both: matching the current Official moves
+ * nothing that teachers have now, even if an older edit had already changed it. When the chain
+ * ends anywhere else (a version whose source was deleted, or an import made before fingerprints
+ * existed), only the current Official is compared. An import itself is not compared: its structure
+ * is ARES's. System writes (imports, fixtures) are trusted, as everywhere else.
  *
  * Save as new version refuses the same changes when it saves; this catches a version saved before
  * that rule existed (owner decision 2026-12-07), when administrators could still change structure.
@@ -56,9 +58,14 @@ export const checkOfficialDeckLinks: CollectionBeforeValidateHook = async ({
   }
   const imported = Boolean(root.releaseFingerprint)
   if (imported && root.id === candidate.id) return data
-  const reference = imported ? root : await read(current)
-  if (!reference) return data
-  const changes = deckLinkChanges(reference.spec, candidate.spec)
-  if (changes.length) throw new APIError(deckLinkChangeMessage(changes), 400)
+  // Accepted when its links match either the import it descends from or the current Official:
+  // a text edit of an Official that an older version already changed moves nothing that is live.
+  const references = [imported ? root : null, await read(current)].filter(
+    (version): version is DeckVersion => version != null,
+  )
+  const found = references.map((reference) => deckLinkChanges(reference.spec, candidate.spec))
+  if (found.length && found.every((changes) => changes.length)) {
+    throw new APIError(deckLinkChangeMessage(found[0]!), 400)
+  }
   return data
 }

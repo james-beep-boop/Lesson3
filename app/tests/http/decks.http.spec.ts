@@ -642,6 +642,45 @@ it('imports the pilot with art and replaces changed decks', async () => {
   }
   await fx.payload.delete({ collection: 'deck-versions', id: inherited.id })
 
+  // When such an older version is already Official, a words-only edit of it moves nothing that
+  // teachers have now: it matches the current Official, so Make Official accepts it.
+  const legacyOfficial = await fx.payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: first.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.4',
+      sourceVersion: official,
+      spec: storeDeckSpec({
+        ...spec,
+        slides: spec.slides.map((slide, index) =>
+          index ? slide : { ...slide, phase: otherPhase },
+        ),
+      }) as DeckVersion['spec'],
+    },
+  })
+  await fx.payload.update({
+    collection: 'decks',
+    id: first.id,
+    data: { officialVersion: legacyOfficial.id },
+  })
+  const legacyDoc = await version(legacyOfficial.id)
+  legacyDoc.aids = []
+  legacyDoc.spec!.slides![0]!.notes!.say![0]!.value = 'A note edited on the Official version'
+  const noteEdit = await body<{ id: number }>(await save(legacyOfficial.id, 'editor', legacyDoc))
+  await body(await promote(noteEdit.id, 'siteAdmin'))
+  expect(
+    (await body<Deck>(await wire(`decks/${first.id}?depth=0`, 'teacher'))).officialVersion,
+  ).toBe(noteEdit.id)
+  await fx.payload.update({
+    collection: 'decks',
+    id: first.id,
+    data: { officialVersion: official },
+  })
+  for (const id of [noteEdit.id, legacyOfficial.id]) {
+    await fx.payload.delete({ collection: 'deck-versions', id })
+  }
+
   await body(await promote(adminCopy.id, 'subjectAdmin'))
   const current = await body<Deck>(await wire(`decks/${first.id}?depth=0`, 'teacher'))
   expect(current.officialVersion).toBe(adminCopy.id)

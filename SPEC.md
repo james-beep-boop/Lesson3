@@ -364,7 +364,10 @@ generic validation heading (operator correction 2026-10-23).
   `app/src/decks/fieldShape.ts`) are editable by a teacher with editing access and by
   administrators. `notes.answer_key` (in any notes group), `slides.minutes`, `unit_map_minutes`,
   `goals_minutes` and `safety.minutes` are editable by subject-grade and Site administrators only
-  (read-only for teachers; `summary.minutes` stays fixed, owner answer 2026-12-07). Everything else marked `structure` (phase, layout and type,
+  (read-only for teachers; `summary.minutes` stays fixed, owner answer 2026-12-07). The Summary's
+  answer key is `summary.answer_observe`, `answer_learn` and `answer_explain` (administrators
+  only): the builder writes those into the Summary's notes in place of `summary.notes.answer_key`,
+  which is therefore hidden and kept as stored. Everything else marked `structure` (phase, layout and type,
   `check_for_understanding`, block types, templates, figures, timers, resources, quiz links …) is
   read-only for **every** role, and no role may add, remove, duplicate or reorder any array entry
   (slides, blocks, list items, table rows, key words, glance rows …). `system` fields stay hidden.
@@ -372,16 +375,20 @@ generic validation heading (operator correction 2026-10-23).
   `fieldShape.ts` states the rule, and `deckFieldSplit` (`decks/storage.ts`) enforces it on every
   save: a locked value that differs, or a changed array, is refused with a 403 naming the field.
   Before the save is written, `deckLinkChanges` (`decks/linkCheck.ts`) compares the new snapshot
-  with the version it was edited from, and refuses the save if the slide count, order (by row id
-  when both carry the same ids, otherwise by these values) or phases, whether a slide is a check
+  with the version it was edited from, and refuses the save if the Safety slide would appear or go (the builder adds it before the
+  phase slides when there are safety rules, moving every later slide), or the slide count, order
+  (by row id when both carry the same ids; otherwise an unchanged slide in another's place, or the
+  same values in another order) or phases, whether a slide is a check
   for understanding, a block's type, template, figure, picture or order, the cover picture, a
   slide's resources or quiz links, or a resource's match setting (`glance.resource_notes` key and
   `match`: a `do_not_use` resource loses its hyperlinks on the teacher-only resources slide) would
   change. The same check runs when a signed-in caller moves a presentation's Official pointer
   (Make Official or a direct write to `decks.officialVersion`): the new Official is compared with
   the ARES import at the start of its `sourceVersion` chain (an import has a `releaseFingerprint`),
-  so a link change made by any older version in that chain is caught; when the chain ends anywhere
-  else (a deleted source, or an import made before fingerprints), with the current Official. A
+  so a link change made by any older version in that chain is caught, and with the current
+  Official; it is refused only when it differs from both, so a words-only edit of an Official that
+  an older version already changed is accepted. When the chain ends anywhere else (a deleted
+  source, or an import made before fingerprints), only the current Official is compared. A
   version saved before this rule cannot move a link either. With the rule above it never fires; it
   is the backstop that no link moves.
 - **`SUMMARY_TABLE.lessons[].title` is Subject-Admin-only (amended 2026-08-23):** it was rendered as teacher prose and listed in `SUMMARY_LESSON_PROSE`, so the implementation was wider than the teacher grant above, which names only `{observed, learned, explained}`. Mirroring it from the lesson title would be tidier still, but that changes generator input and is a separate decision.

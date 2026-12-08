@@ -20,7 +20,10 @@ questions across that phase's slides), so any structural edit in Lesson3 could m
 **Decisions.**
 1. **Who may change what in a presentation** (SPEC §5): words on slides and in speaker notes, everyone
    with editing access; `notes.answer_key` in any notes group, `slides.minutes`, `unit_map_minutes`,
-   `goals_minutes` and `safety.minutes`, administrators only; everything else, nobody. No role may add,
+   `goals_minutes` and `safety.minutes`, administrators only (the Summary's answer key is its
+   `answer_observe`, `answer_learn` and `answer_explain`, which the builder writes into its notes in
+   place of `summary.notes.answer_key`; that one is hidden, since an edit to it would never reach
+   the slides); everything else, nobody. No role may add,
    remove, duplicate or reorder an array entry. Structure arrives only from ARES, as a new file through
    Upload ARES files. Lesson-plan administrators keep structural editing.
 2. **Refuse, don't restore.** The presentation split (`deckFieldSplit` in `decks/storage.ts`) now runs
@@ -33,15 +36,20 @@ questions across that phase's slides), so any structural edit in Lesson3 could m
    quiz links; each resource's match setting, since the builder drops a `do_not_use` resource's
    hyperlinks on the teacher-only resources slide; also whether a slide is a check for
    understanding, since the builder draws those without resource or quiz links). Order is judged by
-   row id when both snapshots carry the same ids (a save and its source), and otherwise by position,
-   because every saved version has its own row ids: the same slides in another order count as a
-   reorder. It runs in `save-as-new` and on every move of the Official pointer by a signed-in caller
+   row id when both snapshots carry the same ids (a save and its source), and otherwise by content,
+   because every saved version has its own row ids: an unchanged slide or block standing where
+   another was, or the same slides' values in another order, count as a reorder. It also refuses
+   adding or removing the Safety slide (the builder adds it when there are safety rules, before the
+   phase slides, moving every later slide). It runs in `save-as-new` and on every move of the Official pointer by a signed-in caller
    (Make Official, or a direct write to `decks.officialVersion`). There the new Official is compared
    with the ARES import its `sourceVersion` chain starts from (marked by its `releaseFingerprint`),
    not its direct source, so a link change made further up the chain before this rule is still
    caught. When the chain ends elsewhere (a deleted source, or an import older than fingerprints)
    it is compared with the current Official instead, which may refuse an old import that differs
-   from it: loud, and fixed by uploading the ARES file again. Imports and other system writes are
+   from it: loud, and fixed by uploading the ARES file again. With an import to compare against, a
+   version is also compared with the current Official and refused only when it differs from both:
+   a words-only edit of an Official that an older version had already changed moves nothing that
+   teachers have now. Imports and other system writes are
    trusted. Under decision 1 it never fires.
 4. **The slide-by-slide editor edits Payload's form state** (a custom Field component on the `spec`
    group), so Save as new version, drafts and restoring a draft work unchanged. Its locks are the

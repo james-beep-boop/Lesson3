@@ -103,7 +103,7 @@ it('refuses each change that could move or drop a link or picture', () => {
     ["slide 1's blocks", (spec) => void spec.slides[0]!.blocks.pop()],
     ["the order of slide 1's blocks", (spec) => void spec.slides[0]!.blocks.reverse()],
     [
-      "slide 1, block 1's type",
+      "the order of slide 1's blocks",
       (spec) => {
         newRowIds(spec)
         spec.slides[0]!.blocks.reverse()
@@ -163,13 +163,92 @@ it('refuses a reorder of rows whose compared values are the same, by their row i
   expect(swapped((spec) => void spec.slides[2]!.blocks.reverse())).toEqual([
     "the order of slide 3's blocks",
   ])
-  // Without shared row ids the same swap looks like two edited titles, which is allowed.
+  // Without shared row ids the unchanged slides are found in each other's places. (Slide 3's two
+  // blocks are exact copies, so swapping those changes nothing at all.)
   expect(
     swapped((spec) => {
       newRowIds(spec)
       ;[spec.slides[2], spec.slides[3]] = [spec.slides[3]!, spec.slides[2]!]
     }),
-  ).toEqual([])
+  ).toEqual(['the order of the slides'])
+})
+
+/** Neighbouring pilot slides that differ only in their words: indexes of the first of each pair. */
+function pairsAlikeInLinks(): number[] {
+  const slides = stored().slides
+  const signature = (slide: Slide) =>
+    JSON.stringify([
+      slide.phase,
+      slide.check_for_understanding,
+      slide.resources,
+      slide.quiz_links ?? [],
+      slide.blocks.map((block) => [block.type, block.template, block.figure, block.art_id]),
+    ])
+  return slides
+    .map((_, index) => index)
+    .filter(
+      (index) =>
+        index + 1 < slides.length && signature(slides[index]!) === signature(slides[index + 1]!),
+    )
+}
+
+it('refuses a reorder of saved slides alike in every link, even with their words edited', () => {
+  const pairs = pairsAlikeInLinks()
+  expect(pairs.length).toBeGreaterThan(0)
+  for (const index of pairs) {
+    const swap = (spec: Spec) => {
+      newRowIds(spec)
+      ;[spec.slides[index], spec.slides[index + 1]] = [spec.slides[index + 1]!, spec.slides[index]!]
+    }
+    expect(changes(swap), `slides ${index + 1} and ${index + 2}`).toEqual([
+      'the order of the slides',
+    ])
+    expect(
+      changes((spec) => {
+        swap(spec)
+        spec.slides[index + 1]!.title = 'Edited after the move'
+      }),
+      `slides ${index + 1} and ${index + 2}, one edited`,
+    ).toEqual(['the order of the slides'])
+  }
+})
+
+it('passes a saved version whose words make one slide the same as its neighbour', () => {
+  for (const index of pairsAlikeInLinks()) {
+    expect(
+      changes((spec) => {
+        newRowIds(spec)
+        spec.slides[index + 1] = { ...structuredClone(spec.slides[index]!), id: 'edited' }
+      }),
+      `slide ${index + 2} written like slide ${index + 1}`,
+    ).toEqual([])
+  }
+})
+
+it('refuses adding or removing the Safety slide, which moves every later slide', () => {
+  const rules = (spec: Spec) => (spec.safety as { rules: Doc[] }).rules
+  expect(rules(stored())).toEqual([])
+  expect(changes((spec) => void rules(spec).push({ value: 'Wash your hands' }))).toEqual([
+    'whether there is a Safety slide (no → yes)',
+  ])
+  const withRules = (): Spec => {
+    const spec = stored()
+    rules(spec).push(
+      { value: 'Wash your hands', id: 'rule-0' },
+      { value: 'Tie hair back', id: 'rule-1' },
+    )
+    return spec
+  }
+  const after = withRules()
+  rules(after).length = 0
+  expect(deckLinkChanges(withRules(), after)).toEqual([
+    'whether there is a Safety slide (yes → no)',
+  ])
+  // Changing the rules' words, or how many there are, keeps the slide where it is.
+  const edited = withRules()
+  rules(edited).pop()
+  rules(edited)[0]!.value = 'Wash and dry your hands'
+  expect(deckLinkChanges(withRules(), edited)).toEqual([])
 })
 
 it('names every change in one plain message', () => {

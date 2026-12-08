@@ -30,7 +30,10 @@ export type DeckLeaf = {
 export type DeckSection = { heading: string; fields: DeckLeaf[] }
 
 const LABELS: Record<string, string> = {
+  answer_explain: 'Answer key: explain',
   answer_key: 'Answer key',
+  answer_learn: 'Answer key: learn',
+  answer_observe: 'Answer key: observe',
   art_id: 'Picture',
   before_class: 'Before class',
   big_ideas: 'Big ideas',

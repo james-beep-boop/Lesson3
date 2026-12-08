@@ -53,6 +53,21 @@ it('lets an administrator edit answer keys and minutes, and nothing else structu
   expect(labels(sections, 'On the slide', false)).toContain('Phase')
 })
 
+it("offers the Summary's answers as its answer key, and not the notes' answer key the builder replaces", () => {
+  const spec = storeDeckSpec(pilotDeckSpec()) as { summary: { notes: Record<string, unknown> } }
+  spec.summary.notes.answer_key = [{ value: 'Never shown' }]
+  const summary = (admin: boolean) =>
+    entrySections(formState(spec), 'deck', admin).find(({ heading }) => heading === 'Summary')!
+  const answers = ['Answer key: observe', 'Answer key: learn', 'Answer key: explain']
+  expect(labels([summary(true)], 'Summary', true)).toEqual(expect.arrayContaining(answers))
+  expect(labels([summary(false)], 'Summary', false)).toEqual(expect.arrayContaining(answers))
+  for (const admin of [true, false]) {
+    expect(summary(admin).fields.map(({ path }) => path)).not.toContain(
+      'spec.summary.notes.answer_key.0.value',
+    )
+  }
+})
+
 it('gathers the parts about the lesson, without any slide', () => {
   const sections = entrySections(fields, 'deck', false)
   expect(sections.map(({ heading }) => heading)).toEqual(

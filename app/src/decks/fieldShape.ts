@@ -61,13 +61,22 @@ export function visibility(path: string): Visibility {
   return prose.has(path) || (leaf != null && notesProse.has(leaf)) ? 'prose' : 'structure'
 }
 
-/** The structure values an administrator may still change (owner decision 2026-12-07). */
+/**
+ * The structure values an administrator may still change (owner decision 2026-12-07), beside every
+ * notes group's answer key. The Summary's answer key is `answer_observe`, `answer_learn` and
+ * `answer_explain`: the builder writes those into the Summary's notes in place of
+ * `summary.notes.answer_key`, which it never shows and so is hidden here.
+ */
 const adminFields = new Set([
   'slides.minutes',
   'unit_map_minutes',
   'goals_minutes',
   'safety.minutes',
+  'summary.answer_observe',
+  'summary.answer_learn',
+  'summary.answer_explain',
 ])
+const unusedFields = new Set(['summary.notes.answer_key.value'])
 
 /**
  * Who may change a presentation field (SPEC §5, owner decision 2026-12-07). Words are for everyone
@@ -77,7 +86,7 @@ const adminFields = new Set([
  */
 export function deckFieldAccess(path: string): 'everyone' | 'admin' | 'nobody' | 'hidden' {
   const role = visibility(path)
-  if (role === 'system') return 'hidden'
+  if (role === 'system' || unusedFields.has(path)) return 'hidden'
   if (role === 'prose') return 'everyone'
   return adminFields.has(path) || notesLeaf(path) === 'answer_key.value' ? 'admin' : 'nobody'
 }

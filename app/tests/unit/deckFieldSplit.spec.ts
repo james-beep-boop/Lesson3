@@ -11,7 +11,13 @@ type Spec = Doc & {
   goals_minutes: number
   unit_map_notes: Doc & { answer_key: Doc[]; say: Doc[] }
   safety: Doc & { minutes: number; notes: { answer_key: Doc[] } }
-  summary: Doc & { minutes: number }
+  summary: Doc & {
+    minutes: number
+    answer_observe: string
+    answer_learn: string
+    answer_explain: string
+    notes: Doc & { answer_key?: Doc[] }
+  }
   key_words: Doc[]
   slides: (Doc & {
     title: string
@@ -83,7 +89,10 @@ describe('who may change which presentation field', () => {
       'unit_map_notes.answer_key.value',
       'goals_notes.answer_key.value',
       'safety.notes.answer_key.value',
-      'summary.notes.answer_key.value',
+      // The Summary's answer key: the builder writes these into its notes.
+      'summary.answer_observe',
+      'summary.answer_learn',
+      'summary.answer_explain',
       'slides.minutes',
       'unit_map_minutes',
       'goals_minutes',
@@ -112,7 +121,14 @@ describe('who may change which presentation field', () => {
     ]) {
       expect(deckFieldAccess(path), path).toBe('nobody')
     }
-    for (const path of ['build_log', 'hero.prompt', 'slides.blocks.art_prompt']) {
+    // The builder replaces the Summary's `notes.answer_key` with its three answers, so an edit
+    // there would never reach the presentation.
+    for (const path of [
+      'build_log',
+      'hero.prompt',
+      'slides.blocks.art_prompt',
+      'summary.notes.answer_key.value',
+    ]) {
       expect(deckFieldAccess(path), path).toBe('hidden')
     }
   })
@@ -165,9 +181,15 @@ describe('saving a presentation', () => {
         ['Slide 2 › timers 1 › time', (spec) => void (spec.slides[1]!.timers[0]!.time = '9:00')],
         ['Hero › art id', (spec) => void (spec.hero.art_id = 'another_picture')],
         ['Summary › minutes', (spec) => void (spec.summary.minutes = 30)],
+        [
+          'Summary › notes › answer key 1',
+          (spec) => void (spec.summary.notes.answer_key = [{ value: 'Unused', id: 'summary-key' }]),
+        ],
       ]
       for (const [field, edit] of edits) {
-        expect(() => save(storedWithIds(), edit, admin), field).toThrow(
+        const source = storedWithIds()
+        source.spec.summary.notes.answer_key = [{ value: 'From ARES', id: 'summary-key' }]
+        expect(() => save(source, edit, admin), field).toThrow(
           `${field} can't be changed. A presentation's structure comes only from ARES`,
         )
       }
@@ -215,6 +237,8 @@ describe('saving a presentation', () => {
       ['unit map minutes', (spec) => void (spec.unit_map_minutes = 9)],
       ['goals minutes', (spec) => void (spec.goals_minutes = 9)],
       ['safety › minutes', (spec) => void (spec.safety.minutes = 9)],
+      ['summary › answer observe', (spec) => void (spec.summary.answer_observe = 'Changed')],
+      ['summary › answer explain', (spec) => void (spec.summary.answer_explain = 'Changed')],
     ]
     for (const [field, edit] of edits) {
       expect(() => save(storedWithIds(), edit, false), field).toThrow(
@@ -233,6 +257,8 @@ describe('saving a presentation', () => {
         spec.unit_map_minutes = 2
         spec.goals_minutes = 3
         spec.safety.minutes = 4
+        spec.summary.answer_observe = 'A new Summary answer'
+        spec.summary.answer_learn = 'Another Summary answer'
       },
       true,
     )
@@ -244,6 +270,10 @@ describe('saving a presentation', () => {
     expect(spec.slides[0]!.minutes).toBe(9)
     expect(spec).toMatchObject({ unit_map_minutes: 2, goals_minutes: 3 })
     expect((spec.safety as { minutes: number }).minutes).toBe(4)
+    expect(spec.summary).toMatchObject({
+      answer_observe: 'A new Summary answer',
+      answer_learn: 'Another Summary answer',
+    })
   })
 
   it('accepts an unchanged form that sends empty values as null or false', () => {
