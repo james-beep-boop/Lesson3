@@ -52,6 +52,9 @@ export type SlideDeck = Pick<Deck, 'id' | 'lessonNumber' | 'officialVersion'> & 
   madeForTitle?: string | null
   hasAids?: boolean
   semver?: string | null
+  /** The lesson plan version this presentation's files are made with, when not the one on screen: an
+   *  emailed link names the version its file was made with (issue 654). */
+  planVersionId?: number | null
 }
 
 /** A small slide on a stand: the button's face at phone width, where the word does not fit. */
@@ -127,13 +130,14 @@ export default function PresentationMenu({
   initiallyOpen?: boolean
 }) {
   const { open, setOpen, wrapRef, triggerRef, panelRef } = useAnchoredMenu(initiallyOpen)
+  const filesPlanVersionId = deck.planVersionId ?? planVersionId
   // Which format the open compose form will send; `null` means the form is closed.
   const [emailFormat, setEmailFormat] = useState<'pdf' | 'pptx' | null>(null)
   const { id, lessonNumber, madeForTitle, hasAids, semver } = deck
   const { smtpEnabled = false, mode = 'standard', canDiscuss = false } = sharing
   const officialId = relId(deck.officialVersion)
   const deckQuery = officialId == null ? '' : `&deckVersion=${officialId}`
-  const url = `/api/decks/${id}/download?planVersion=${planVersionId}${deckQuery}`
+  const url = `/api/decks/${id}/download?planVersion=${filesPlanVersionId}${deckQuery}`
   const name = `Lesson ${lessonNumber} presentation`
   const openEmail = (format: 'pdf' | 'pptx') => {
     setOpen(false)
@@ -159,7 +163,7 @@ export default function PresentationMenu({
               href={editVersionHref({
                 collection: deckSeries.versions,
                 versionId: officialId,
-                planVersion: planVersionId,
+                planVersion: filesPlanVersionId,
               })}
             >
               Edit presentation
@@ -209,7 +213,7 @@ export default function PresentationMenu({
       {emailFormat && (
         <EmailModal
           format={emailFormat}
-          url={`/api/decks/${id}/email?planVersion=${planVersionId}${deckQuery}`}
+          url={`/api/decks/${id}/email?planVersion=${filesPlanVersionId}${deckQuery}`}
           title={`Email the ${name} — ${FORMAT_LABEL[emailFormat]}`}
           description={
             <>

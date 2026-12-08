@@ -108,6 +108,35 @@ describe('Presentation menu: email, message and discuss', () => {
     )
   })
 
+  it('makes its files with the plan version an emailed link names, not the one on screen', async () => {
+    // The Official version (7) is on screen; the email was made with retained version 11.
+    render(
+      <PresentationMenu
+        planVersionId={7}
+        deck={{ ...deck, planVersionId: 11 }}
+        sharing={{ smtpEnabled: true, mode: 'advanced' }}
+        initiallyOpen
+      />,
+    )
+    const panel = document.querySelector('.share-menu') as HTMLElement
+    expect(within(panel).getByRole('link', { name: 'Download — PDF' }).getAttribute('href')).toBe(
+      '/api/decks/101/download?planVersion=11&deckVersion=202&as=pdf',
+    )
+    expect(
+      within(panel).getByRole('link', { name: 'Download — PowerPoint' }).getAttribute('href'),
+    ).toBe('/api/decks/101/download?planVersion=11&deckVersion=202&as=pptx')
+    fireEvent.click(screen.getByRole('button', { name: 'Email — PDF…' }))
+    await sendTo('colleague@example.com')
+    expect(sent[0]!.url).toBe('/api/decks/101/email?planVersion=11&deckVersion=202&as=pdf')
+  })
+
+  it('emailed links name the plan version the file was made with; references do not', () => {
+    expect(presentationHref(5, 2, 202, 11)).toBe(
+      '/lessons/5?presentation=202&planVersion=11#lesson-2',
+    )
+    expect(presentationHref(5, 2, 202)).toBe('/lessons/5?presentation=202#lesson-2')
+  })
+
   it('opens on arrival when a presentation reference asked for it, and only that lesson’s', () => {
     render(
       <PresentationList

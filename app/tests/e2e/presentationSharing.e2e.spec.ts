@@ -33,6 +33,7 @@ const LABEL = `${SUBSTRAND_NAME} · Lesson 1 presentation (1.0.2)`
 
 let fx: RoleFixture
 let planId: number
+let deckId: number
 let deckVersionId: number
 
 function rawBundle(): Record<string, unknown> {
@@ -128,6 +129,7 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
         importFingerprint: `${MARK}presentation-sharing`,
       },
     })
+    deckId = deck.id
     deckVersionId = (
       await fx.payload.create({
         collection: 'deck-versions',
@@ -234,6 +236,42 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await signInHere(page)
     await page.waitForURL(new RegExp(`/lessons/${planId}\\?presentation=`))
     await expectPresentationMenuOpen(page)
+  })
+
+  test('an emailed link lands on the Official page, its downloads made with the version sent', async ({
+    page,
+  }) => {
+    // The email was made with a retained version of the plan, not the Official one.
+    const content = minimalBundleContent()
+    const sentWith = await fx.payload.create({
+      collection: 'lesson-bundle-versions',
+      data: {
+        ...content,
+        meta: { ...content.meta, substrand_id: SUBSTRAND_ID, substrand_name: SUBSTRAND_NAME },
+        lessons: [1, 2].map((number) => ({ ...content.lessons[0]!, number })),
+        lessonPlan: planId,
+        subjectGrade: fx.subjectGrade.id,
+        semver: '1.0.7',
+        title: `${MARK}Sent with`,
+      } as never,
+    })
+    const plan = await fx.payload.findByID({ collection: 'lesson-plans', id: planId, depth: 0 })
+    const officialId = plan.officialVersion as number
+    const pdfHref = () =>
+      page.locator('.share-menu').getByRole('link', { name: 'Download — PDF' }).getAttribute('href')
+
+    await loginAs(page, fx, 'teacher')
+    await page.goto(`${BASE}${presentationHref(planId, 1, deckVersionId, sentWith.id)}`)
+    await expectPresentationMenuOpen(page)
+    await expect(page.locator('.lesson-context')).toContainText('Official')
+    expect(await pdfHref()).toBe(
+      `/api/decks/${deckId}/download?planVersion=${sentWith.id}&deckVersion=${deckVersionId}&as=pdf`,
+    )
+
+    // A version of another lesson plan is not this presentation's: the version on screen is used.
+    await page.goto(`${BASE}${presentationHref(planId, 1, deckVersionId, fx.version.id)}`)
+    await expectPresentationMenuOpen(page)
+    expect(await pdfHref()).toContain(`?planVersion=${officialId}&`)
   })
 
   test('a presentation of a lesson the Official version lacks opens from a retained version', async ({

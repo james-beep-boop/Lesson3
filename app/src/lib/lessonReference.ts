@@ -38,9 +38,15 @@ export const presentationReferenceLabel = ({
 /**
  * Where a presentation reference lands: the lesson plan page, scrolled to that lesson's row, with its
  * Presentation menu open on the referenced presentation version (`lessons/[id]/page.tsx`).
+ * `planVersionId`, when known (an emailed presentation), is the lesson plan version its file was
+ * made with: the page still shows the Official version, but that menu's downloads are made with it,
+ * so the reader gets the file that was sent.
  */
 export const presentationHref = (
   planId: number,
   lessonNumber: number,
   deckVersionId: number,
-): string => `/lessons/${planId}?presentation=${deckVersionId}#lesson-${lessonNumber}`
+  planVersionId?: number,
+): string =>
+  `/lessons/${planId}?presentation=${deckVersionId}` +
+  `${planVersionId == null ? '' : `&planVersion=${planVersionId}`}#lesson-${lessonNumber}`

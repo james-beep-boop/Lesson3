@@ -71,7 +71,7 @@ export const validateContextLink: CollectionBeforeValidateHook = async ({
   // Trusted Local-API creates have no user, but still derive their label from the real version.
   const target = await findReferenceTarget(req.payload, {
     kind: reference.kind,
-    id: reference.value as number | string,
+    id: reference.value,
     user: (req.user as User | null) ?? null,
     req,
   })

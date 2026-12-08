@@ -46,16 +46,22 @@ export function chooseReference(
   return null
 }
 
-/** The referenced version, its plan and its label; null when it is missing or not readable. */
+/**
+ * The referenced version, its plan and its label; null when it is missing or not readable, or when
+ * `rawId` is not an id at all (`relId`: a positive integer within Postgres's `integer` range), which
+ * is never sent to the database.
+ */
 export async function findReferenceTarget(
   payload: Payload,
   {
     kind,
-    id,
+    id: rawId,
     user,
     req,
-  }: { kind: ReferenceKind; id: number | string; user: User | null; req?: PayloadRequest },
+  }: { kind: ReferenceKind; id: unknown; user: User | null; req?: PayloadRequest },
 ): Promise<ReferenceTarget | null> {
+  const id = relId(rawId)
+  if (id == null) return null
   const access = user ? { overrideAccess: false, user } : { overrideAccess: true }
   if (kind === 'version') {
     const select = {

@@ -39,6 +39,8 @@ import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
 const smtpConfigured = !!process.env.SMTP_HOST?.trim()
 const missing = 2_147_483_647
+/** Reference values that are not ids: past Postgres's `integer` range, or not a positive integer. */
+const notIds = [missing + 1, 99_999_999_999, '1e1', 1.5]
 let fx: RoleFixture
 const tokens: Partial<Record<RoleKey, string>> = {}
 /** A plan version with a numbered lesson 1, which the presentation is shown with. */
@@ -293,6 +295,14 @@ describe('POST /api/messages with a presentation reference', () => {
     expect(response.status).toBe(400)
   })
 
+  it.each(notIds)(
+    'a presentation version of %j, not an id → 400, not a database error',
+    async (id) => {
+      const response = await post('/api/messages', 'teacher', message({ deckVersion: id }))
+      expect(response.status).toBe(400)
+    },
+  )
+
   it('a lesson version and a presentation together → 400', async () => {
     const response = await post(
       '/api/messages',
@@ -361,6 +371,18 @@ describe('POST /api/discussion-topics with a presentation reference', () => {
       ].sort((a, b) => a[0]! - b[0]!),
     )
   })
+
+  it.each(notIds)(
+    'a presentation version of %j, not an id → 400, not a database error',
+    async (id) => {
+      const response = await post(
+        '/api/discussion-topics',
+        'teacher',
+        topic({ refDeckVersion: id }),
+      )
+      expect(response.status).toBe(400)
+    },
+  )
 
   it('an unknown presentation version → 400', async () => {
     const response = await post(

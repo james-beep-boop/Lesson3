@@ -33,7 +33,12 @@ hopefully with mostly the same code."
    readable version of the plan that has that lesson (`lib/presentationLanding.ts`), with the menu
    open there. A dialog opening over the page on arrival (the Welcome tour on a first sign-in) does
    not close a menu opened this way: focus, clicks and Escape inside a `.modal-backdrop` are not
-   "outside" (`useAnchoredMenu`).
+   "outside" (`useAnchoredMenu`). An emailed link also carries `&planVersion=<the plan version the
+   file was made with>`: the page still lands on the Official version, but that presentation's
+   menu (downloads, Email, Edit) uses the version sent, so the reader gets the file the email was
+   about even when the Official version has since changed what the slides draw on (a resource, a
+   lesson title). Only a readable version of the same plan counts; otherwise the menu uses the version
+   on screen. Messages and discussions record no plan version, so their links carry none.
 3. **One email flow.** `emailVersion.ts` builds every email endpoint from one handler, so the order of
    checks, the rate limits and the SMTP gate cannot drift. The presentation endpoints authorize with
    the same functions as their downloads (`authorizeDeckRequest`, `readablePlanDecks`). The

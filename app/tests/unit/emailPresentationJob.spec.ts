@@ -115,9 +115,12 @@ afterEach(() => {
   putArtifactStream.mockClear()
 })
 
-/** The sign-in link that opens presentation version `id` of lesson `n` once signed in. */
-const linkTo = (n: number, id: number) =>
-  `https://lessons.example/login?next=${encodeURIComponent(`/lessons/5?presentation=${id}#lesson-${n}`)}`
+/** The page that opens presentation version `id` of lesson `n`, its files made with plan version 11,
+ *  the one it was sent with: the Official page may show another (issue 654 review). */
+const pageOf = (n: number, id: number) => `/lessons/5?presentation=${id}&planVersion=11#lesson-${n}`
+/** The sign-in link that opens that page once signed in. */
+const linkTo = (n: number, id: number, base = 'https://lessons.example') =>
+  `${base}/login?next=${encodeURIComponent(pageOf(n, id))}`
 
 describe('emailing one presentation', () => {
   it.each([1024, LIMIT - 1])('attaches a %i-byte file under the limit', async (size) => {
@@ -305,9 +308,7 @@ describe('too large to attach, on a site whose address a recipient cannot open',
     process.env.SERVER_URL = 'https://school.example'
     slides.set(2, LIMIT)
     const mail = await run({ deckVersionId: 7 })
-    expect(mail.text).toContain(
-      `Sign in to open it: https://school.example/login?next=${encodeURIComponent('/lessons/5?presentation=7#lesson-2')}`,
-    )
+    expect(mail.text).toContain(`Sign in to open it: ${linkTo(2, 7, 'https://school.example')}`)
   })
 
   it('falls back to SERVER_URL when it is a real address, as every other emailed link does', async () => {
@@ -315,9 +316,7 @@ describe('too large to attach, on a site whose address a recipient cannot open',
     process.env.SERVER_URL = 'https://school.example'
     slides.set(2, LIMIT)
     const mail = await run({ deckVersionId: 7 })
-    expect(mail.text).toContain(
-      `Sign in to open it: https://school.example/login?next=${encodeURIComponent('/lessons/5?presentation=7#lesson-2')}`,
-    )
+    expect(mail.text).toContain(`Sign in to open it: ${linkTo(2, 7, 'https://school.example')}`)
   })
 
   it('still attaches a file under the limit: it needs no link', async () => {

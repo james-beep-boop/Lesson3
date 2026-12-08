@@ -18,7 +18,8 @@
  * `versionId` is then the lesson plan version the slides are shown with. Slides can be large, so a
  * file of `EMAIL_ATTACHMENT_LIMIT_BYTES` or more is not attached: the email says it was too large and
  * carries a sign-in link to each presentation version it was to hold (`/login?next=`, so a
- * signed-out reader lands on it after signing in). When the site has no address a recipient could
+ * signed-out reader lands on it after signing in), naming the plan version it was rendered with so
+ * the page's downloads make the same file. When the site has no address a recipient could
  * open (neither ADMIN_URL nor SERVER_URL set to one that is not `localhost`), nothing reaches the
  * recipient: the sender is emailed that it was not sent and why, and the job fails. The
  * presentations of a ZIP are rendered one at a time and no further once they reach the limit; the ZIP
@@ -234,7 +235,7 @@ async function emailPresentations(req: PayloadRequest, input: EmailVersionArtifa
     intro = `${requestedByName} sent you a presentation from ARES Lesson Plans.\n\n${label} (${format})`
     filename = `${prefix}_L${deck.lessonNumber}_Slides.${kind}`
     content = bytes.length < EMAIL_ATTACHMENT_LIMIT_BYTES ? bytes : null
-    sent = [{ label, path: presentationHref(planId, deck.lessonNumber, deckVersionId) }]
+    sent = [{ label, path: presentationHref(planId, deck.lessonNumber, deckVersionId, versionId) }]
   } else {
     // The versions the endpoint checked the caller could read, in lesson order, as it listed them.
     const ids = input.deckVersionIds ?? []
@@ -293,7 +294,7 @@ async function emailPresentations(req: PayloadRequest, input: EmailVersionArtifa
         : null
     sent = entries.map(({ deck, version }) => ({
       label: `Lesson ${deck.lessonNumber} presentation (${version.semver ?? '?'})`,
-      path: presentationHref(planId, deck.lessonNumber, version.id),
+      path: presentationHref(planId, deck.lessonNumber, version.id, versionId),
     }))
   }
 
