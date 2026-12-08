@@ -231,6 +231,17 @@ function Preview({
       current.current++
     }
   }, [])
+  // The real slide is of the content it was built from. Once the form holds other content (typing,
+  // Discard changes, Save as draft, a draft restored), it and any build still running are dropped, so
+  // what shows as the real slide is never content no longer on screen. `fields` follows the form
+  // after a short pause.
+  const builtFrom = useRef<string | null>(null)
+  useEffect(() => {
+    if (builtFrom.current === null || JSON.stringify(getData()) === builtFrom.current) return
+    builtFrom.current = null
+    request.current++
+    setReal(null)
+  }, [fields, getData])
   const url = real?.state === 'built' ? real.url : null
   useEffect(() => () => (url ? URL.revokeObjectURL(url) : undefined), [url])
 
@@ -240,8 +251,10 @@ function Preview({
     const query = new URLSearchParams()
     if (entry !== 'deck') query.set('slide', String(entry))
     if (planVersion != null) query.set('planVersion', String(planVersion))
+    const data = JSON.stringify(getData())
+    builtFrom.current = data
     const body = new FormData()
-    body.set('data', JSON.stringify(getData()))
+    body.set('data', data)
     let next: RealSlide
     try {
       const res = await fetch(`/api/deck-versions/${id}/real-slide?${query}`, {
@@ -295,6 +308,7 @@ function Preview({
             type="button"
             className="btn lp-btn--quiet lp-btn--compact"
             onClick={() => {
+              builtFrom.current = null
               request.current++
               setReal(null)
             }}

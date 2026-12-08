@@ -746,7 +746,9 @@ a one-page PDF. In place of the quick preview the editor shows the builder's err
 the whole presentation in plain words, naming the slide each was written on
 (`decks/buildMessages.ts`; a message it does not know is shown as written, under "Other notes from
 the builder"), and *Open the real slide* opens the page in a new tab: the admin page's security
-policy (`object-src 'none'`) lets no PDF show inside it, and the app has no PDF-to-image step. It is
+policy (`object-src 'none'`) lets no PDF show inside it, and the app has no PDF-to-image step. Once
+the form holds other content (typing, Discard changes, Save as draft, a restored draft) the real
+slide, and any build still running, gives way to the quick preview. It is
 `POST /api/deck-versions/:id/real-slide`, with the gate of editing that version, the export rate
 limit and a conversion slot; nothing it builds is cached. **Save as new version** runs the same
 build (no PDF) with the editor's lesson plan version (`?planVersion=`, default the Official one) and

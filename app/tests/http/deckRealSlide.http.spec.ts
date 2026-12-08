@@ -158,13 +158,15 @@ it('shows a far too long title in plain words and refuses to save it; a normal e
 }, 120_000)
 
 it('checks a save with the lesson plan version the editor shows, not an Official one without the lesson', async () => {
-  // A newer Official version of the plan drops Lesson 1; the editor was opened from the retained one.
+  // A newer Official version of the plan no longer holds this lesson; the editor was opened from the
+  // retained one. Dropping a lesson would not do: lessons are renumbered from their order on save, so
+  // Lesson 2 would become Lesson 1. A version of another sub-strand has none of this deck's lessons.
   const dropped = await fx.payload.create({
     collection: 'lesson-bundle-versions',
     data: {
       ...rawToBundle({
         ...pilotBundle,
-        LESSONS: pilotBundle.LESSONS.filter(({ number }) => number !== 1),
+        META: { ...pilotBundle.META, substrand_id: `${pilotBundle.META.substrand_id}.9` },
       }),
       title: `${MARK}Real slide plan v1.1.0`,
       lessonPlan: planId,

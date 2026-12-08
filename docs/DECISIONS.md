@@ -27,8 +27,15 @@ slide editor's quick preview, builder messages in plain words, and a fit check o
    caught the first build embedding it anyway, where browsers silently drew nothing. So, in place of
    the quick preview, the editor lists the builder's messages and *Open the real slide* opens the
    page in a new tab, like "View as PDF". Showing it as a picture on the page needs a new dependency
-   (for example `pdfjs-dist` on the `@napi-rs/canvas` the builder already ships): David's call,
-   asked 2026-12-08, default No. Don't loosen the CSP for it.
+   (`pdfjs-dist` 5.4.296, which draws on the `@napi-rs/canvas` 0.1.80 the builder already ships).
+   David, 2026-12-08: yes to adding one library for a true PNG, and keep the PDF in a new tab rather
+   than loosening the CSP. The library needs `app/package.json`, its lockfile and `next.config.ts`
+   (to keep it out of the server bundle), outside this issue's files, so it waits for that change.
+   Don't loosen the CSP for it.
+7. **The real slide is dropped once the form holds other content.** It shows what the form held when
+   it was built; after typing, Discard changes, Save as draft or a restored draft, it (and any build
+   still running) gives way to the quick preview, so a stale build never shows as "as it will
+   download".
 2. **The page is found from the builder's own slide list** (its report's `slides`: `title`, the
    hidden teacher slides, `unitmap`, `goals`, the optional `safety`, one `phase:<phase>` per spec
    slide, `summary`), which matches the PDF page for page because the conversion exports hidden
@@ -17278,3 +17285,6 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-07, #654: A presentation link opens the lesson plan's Official version, with the menu on that presentation. OK? — Yes <!-- agentd #654 q:7f3179987932c035 -->
 - 2026-12-07, #655: Should administrators also be able to change the Summary's minutes (summary.minutes)? — No <!-- agentd #655 q:e9ed657010fc9d53 -->
 - 2026-12-07, #655: Keep the label "Deck-wide" for the first entry in the slide list? — "About this lesson" <!-- agentd #655 q:b05fcab36100939a -->
+- 2026-12-08, #656: The real slide shows as a PDF page in the browser. Add one library so it can be a true PNG picture instead? — Yes <!-- agentd #656 q:17da556a6590eb31 -->
+- 2026-12-08, #656: Refuse a save only for problems the edit adds, not ones the presentation already had (like a missing picture)? — Yes <!-- agentd #656 q:1dba412e42e9ff28 -->
+- 2026-12-08, #656: The page's security settings block a PDF shown inside it, so the real slide opens in a new tab. Show it on the page instead? — Keep the new tab <!-- agentd #656 q:bd6e66d894e6e3b8 -->

@@ -14,6 +14,8 @@ const form = vi.hoisted(() => {
   const store = {
     state: {} as Record<string, { value?: unknown }>,
     user: null as unknown,
+    /** What `useForm().getData()` returns: the whole form as data. */
+    data: {} as Record<string, unknown>,
     subscribe: (listener: () => void) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
@@ -21,6 +23,12 @@ const form = vi.hoisted(() => {
     get: () => store.state,
     set(path: string, value: unknown) {
       store.state = { ...store.state, [path]: { ...store.state[path], value } }
+      listeners.forEach((listener) => listener())
+    },
+    /** The form now holds other content (typing, or a reset to saved content). */
+    replace(data: Record<string, unknown>) {
+      store.data = data
+      store.state = { ...store.state }
       listeners.forEach((listener) => listener())
     },
   }
@@ -35,7 +43,7 @@ vi.mock('@payloadcms/ui', () => ({
   },
   useAuth: () => ({ user: form.user }),
   useDocumentInfo: () => ({ id: 41, savedDocumentData: { subjectGrade: 7 } }),
-  useForm: () => ({ getData: () => ({ spec: { lesson_title_short: 'Form data' } }) }),
+  useForm: () => ({ getData: () => form.data }),
 }))
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams('planVersion=12') }))
 
@@ -48,6 +56,7 @@ const administrator = { id: 2, assignments: [{ subjectGrade: 7, role: 'subjectAd
 beforeEach(() => {
   form.state = deckFormState(storeDeckSpec(spec)) as FormState
   form.user = teacher
+  form.data = { spec: { lesson_title_short: 'Form data' } }
 })
 afterEach(() => {
   cleanup()
@@ -235,6 +244,65 @@ it('shows the real slide with the builder messages while it builds and goes back
   fireEvent.click(screen.getByRole('button', { name: 'Back to quick preview' }))
   expect(screen.getByTestId('quick-preview').textContent).toContain(spec.slides[2]!.title)
   expect(revoked).toHaveBeenCalledWith('blob:real-slide')
+})
+
+it('drops the real slide, and a build still running, once the form holds other content', async () => {
+  const answers: ((response: Response) => void)[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => new Promise<Response>((resolve) => answers.push(resolve))),
+  )
+  vi.stubGlobal(
+    'URL',
+    Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL() {} }),
+  )
+  const tooLong = 'Slide 1 · Edited: The title is too long for two lines.'
+  const built = () =>
+    new Response(
+      JSON.stringify({
+        pdf: btoa('%PDF-1.7'),
+        errors: [{ text: tooLong, plain: true }],
+        warnings: [],
+      }),
+    )
+  const edited = { spec: { lesson_title_short: 'Edited' } }
+  const saved = { spec: { lesson_title_short: 'Saved' } }
+  vi.useFakeTimers()
+  form.data = edited
+  editor()
+  const show = () => fireEvent.click(screen.getByRole('button', { name: 'Show real slide' }))
+  /** The form holds `data`, and the preview has caught up with it. */
+  const holds = (data: Record<string, unknown>) =>
+    act(() => {
+      form.replace(data)
+      vi.runOnlyPendingTimers()
+    })
+
+  // Discard changes or Save as draft puts the saved content back: the real slide goes.
+  show()
+  await act(async () => answers[0]!(built()))
+  expect(screen.getByTestId('real-slide')).toBeTruthy()
+  holds(saved)
+  expect(screen.queryByTestId('real-slide')).toBeNull()
+  expect(screen.queryByText(tooLong)).toBeNull()
+  expect(screen.getByTestId('quick-preview')).toBeTruthy()
+
+  // A draft restored while the slide builds: the build's answer is dropped.
+  show()
+  expect(screen.getByRole('status').textContent).toBe('Building the real slide…')
+  holds(edited)
+  expect(screen.getByTestId('quick-preview')).toBeTruthy()
+  await act(async () => answers[1]!(built()))
+  expect(screen.queryByTestId('real-slide')).toBeNull()
+  expect(screen.queryByText(tooLong)).toBeNull()
+
+  // Typing that changes the content drops it too; a form that still holds what was built keeps it.
+  show()
+  await act(async () => answers[2]!(built()))
+  holds({ ...edited })
+  expect(screen.getByTestId('real-slide')).toBeTruthy()
+  holds({ spec: { lesson_title_short: 'Edited more' } })
+  expect(screen.queryByTestId('real-slide')).toBeNull()
 })
 
 it('says why the real slide could not be built', async () => {

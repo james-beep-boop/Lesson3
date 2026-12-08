@@ -19,7 +19,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
   the quick preview, after "Building the real slide…", the editor lists the builder's errors and
   warnings for the whole presentation in plain words, naming the slide (`decks/buildMessages.ts`),
   for example "Slide 3 · Root hair cell: The title is too long for two lines.", and *Open the real
-  slide* opens the page in a new tab; *Back to quick preview* returns. The page opens in a tab
+  slide* opens the page in a new tab; *Back to quick preview* returns, as does any change to the form's content (typing, Discard
+  changes, Save as draft, a restored draft), which also drops a build still running. The page opens in a tab
   because the admin page's security policy (`object-src 'none'`) blocks a PDF inside it and the app
   has no PDF-to-image step. A message the table does not know is shown as the builder wrote it
   under "Other notes from the builder". The slide is named from the page the builder was drawing
