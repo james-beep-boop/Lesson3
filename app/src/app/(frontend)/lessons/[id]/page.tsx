@@ -25,6 +25,7 @@ import ShareMenu from './ShareMenu'
 import PresentationMenu, {
   PresentationButtonSpace,
   PresentationList,
+  presentationMenuKey,
   type SlideDeck,
 } from './PresentationMenu'
 import DocButtons from '@/components/DocButtons'
@@ -240,17 +241,20 @@ export default async function LessonView({
   // An emailed link also names the lesson plan version its file was made with (`&planVersion=`). The
   // page still shows the version it would, but that menu's downloads are made with the one sent, so
   // the reader gets the same file. Only a readable version of this plan counts; otherwise the menu
-  // uses the version on screen, as for a message or discussion reference.
+  // uses the version on screen, and the page says the file sent can no longer be made again (it may
+  // differ: the slides carry the plan version's resources).
   const sentWithId = referenced ? relId(sp.planVersion) : null
   const sentWith =
     sentWithId != null && sentWithId !== selectedId
       ? await findReadableVersion(payload, { id: sentWithId, user, select: { lessonPlan: true } })
       : null
   const filesPlanVersionId = relId(sentWith?.lessonPlan) === plan.id ? sentWithId : null
+  const sentWithGone = sentWithId != null && sentWithId !== selectedId && filesPlanVersionId == null
+  // The link keeps the version sent, so the page it opens uses it, or says it is gone, in turn.
   const openElsewhere =
     referenced && elsewhere && elsewhere.versionId !== selectedId
       ? `/lessons/${plan.id}?version=${elsewhere.versionId}&presentation=${referenced.id}` +
-        `${filesPlanVersionId == null ? '' : `&planVersion=${filesPlanVersionId}`}` +
+        `${sentWithId == null ? '' : `&planVersion=${sentWithId}`}` +
         `#lesson-${elsewhere.lessonNumber}`
       : null
   const shownDecks: Pick<SlideDeck, 'id' | 'lessonNumber' | 'officialVersion' | 'planVersionId'>[] =
@@ -454,6 +458,13 @@ export default async function LessonView({
             The presentation you followed is no longer available on this lesson plan.
           </p>
         ))}
+      {!presentationUnavailable && sentWithGone && (
+        <p className="muted" role="status">
+          The lesson plan version this presentation was sent with is no longer available. Its
+          downloads here are made with the version shown, so they may differ from the file that was
+          sent.
+        </p>
+      )}
 
       {viewError ? (
         <>
@@ -495,6 +506,7 @@ export default async function LessonView({
             return (
               <div key={d.id} className="doc-disclosure-row">
                 <PresentationMenu
+                  key={presentationMenuKey(selectedId, deck, deck.id === referencedDeckId)}
                   planVersionId={selectedId}
                   deck={deck}
                   canEdit={canEdit}

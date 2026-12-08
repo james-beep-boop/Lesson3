@@ -305,6 +305,27 @@ describe('presentation references', () => {
     ).toEqual(['/lessons/5?presentation=44#lesson-3'])
   })
 
+  it('open the menu when a link changes only what the lesson row is opened on', () => {
+    // Following a reference link that changes only the query keeps the page's client state: the
+    // same lesson row is rendered again with new props, not mounted afresh.
+    // The reader closed the menu a link opened, then follows another link to the same lesson.
+    const button = () => screen.getByRole('button', { name: 'Lesson 2 presentation' })
+    for (const [planVersionId, next] of [
+      [8, deck], // another version of the lesson plan
+      [7, { ...deck, officialVersion: 203 }], // another version of the presentation
+      [7, { ...deck, planVersionId: 11 }], // an emailed link: the version its file was made with
+    ] as const) {
+      const { rerender, unmount } = render(
+        <PresentationList planVersionId={7} decks={[deck]} openDeckId={101} />,
+      )
+      fireEvent.click(button())
+      expect(button().getAttribute('aria-expanded')).toBe('false')
+      rerender(<PresentationList planVersionId={planVersionId} decks={[next]} openDeckId={101} />)
+      expect(button().getAttribute('aria-expanded')).toBe('true')
+      unmount()
+    }
+  })
+
   it('post one reference field: the lesson version or the presentation version', () => {
     expect(referenceData(null)).toEqual({})
     expect(referenceData({ versionId: 9, label: 'x' })).toEqual({ refVersion: 9 })

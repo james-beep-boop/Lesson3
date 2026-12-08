@@ -32,7 +32,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
   presentation reference opens the lesson plan page at that lesson with its Presentation menu open
   on that version, and stays open when the Welcome tour opens over it on a first sign-in. An
   emailed link also names the lesson plan version the file was made with (`&planVersion=`), and
-  that menu's downloads use it. One that
+  that menu's downloads use it; when that version is no longer available, the page says the
+  downloads may differ from the file sent. One that
   cannot be followed is said on the page; one whose lesson the Official version no longer has links
   to the newest version that has it. Lesson-plan email, messages and
   discussions are unchanged. Migration `20261207_120000_presentation_references` adds the three

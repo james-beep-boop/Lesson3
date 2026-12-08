@@ -259,6 +259,7 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     const officialId = plan.officialVersion as number
     const pdfHref = () =>
       page.locator('.share-menu').getByRole('link', { name: 'Download — PDF' }).getAttribute('href')
+    const goneNotice = page.getByRole('status').filter({ hasText: 'was sent with' })
 
     await loginAs(page, fx, 'teacher')
     await page.goto(`${BASE}${presentationHref(planId, 1, deckVersionId, sentWith.id)}`)
@@ -267,11 +268,19 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     expect(await pdfHref()).toBe(
       `/api/decks/${deckId}/download?planVersion=${sentWith.id}&deckVersion=${deckVersionId}&as=pdf`,
     )
+    await expect(goneNotice).toHaveCount(0)
 
-    // A version of another lesson plan is not this presentation's: the version on screen is used.
-    await page.goto(`${BASE}${presentationHref(planId, 1, deckVersionId, fx.version.id)}`)
-    await expectPresentationMenuOpen(page)
-    expect(await pdfHref()).toContain(`?planVersion=${officialId}&`)
+    // A version sent with that can no longer be used (another lesson plan's, or one since deleted):
+    // the version on screen is used, and the page says the download may differ from the file sent.
+    for (const gone of [fx.version.id, 2147483647]) {
+      await page.goto(`${BASE}${presentationHref(planId, 1, deckVersionId, gone)}`)
+      await expectPresentationMenuOpen(page)
+      expect(await pdfHref()).toContain(`?planVersion=${officialId}&`)
+      await expect(goneNotice).toHaveText(
+        'The lesson plan version this presentation was sent with is no longer available. Its ' +
+          'downloads here are made with the version shown, so they may differ from the file that was sent.',
+      )
+    }
   })
 
   test('a presentation of a lesson the Official version lacks opens from a retained version', async ({
@@ -332,6 +341,66 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await expect(button).toHaveAttribute('aria-expanded', 'true')
     await expect(page.locator('.share-menu')).toContainText(
       'Everything here acts on the Lesson 3 presentation (1.0.4).',
+    )
+  })
+
+  test('a lesson whose presentation changed with the version opens its menu from a retained version', async ({
+    page,
+  }) => {
+    // A release renumbered the sub-strand: a retained version under its old ID has a Lesson 1 with a
+    // presentation of its own, while the Official page's Lesson 1 shows the current one.
+    const content = minimalBundleContent()
+    const oldSubstrand = `${SUBSTRAND_ID}.old`
+    const retained = await fx.payload.create({
+      collection: 'lesson-bundle-versions',
+      data: {
+        ...content,
+        meta: { ...content.meta, substrand_id: oldSubstrand, substrand_name: SUBSTRAND_NAME },
+        lessons: [1].map((number) => ({ ...content.lessons[0]!, number })),
+        lessonPlan: planId,
+        subjectGrade: fx.subjectGrade.id,
+        semver: '0.9.0',
+        title: `${MARK}Old sub-strand`,
+      } as never,
+    })
+    const deck = await fx.payload.create({
+      collection: 'decks',
+      data: {
+        title: `${MARK}Old Lesson 1 deck`,
+        lessonPlan: planId,
+        subjectGrade: fx.subjectGrade.id,
+        substrandId: oldSubstrand,
+        lessonNumber: 1,
+        importFingerprint: `${MARK}presentation-sharing-old-1`,
+      },
+    })
+    const version = await fx.payload.create({
+      collection: 'deck-versions',
+      data: {
+        deck: deck.id,
+        subjectGrade: fx.subjectGrade.id,
+        semver: '0.9.1',
+        author: fx.users.editor.id,
+        spec: storeDeckSpec(pilotDeckSpec()) as DeckVersion['spec'],
+      },
+    })
+    await fx.payload.update({
+      collection: 'decks',
+      id: deck.id,
+      data: { officialVersion: version.id },
+    })
+
+    await loginAs(page, fx, 'teacher')
+    await page.goto(`${BASE}${presentationHref(planId, 1, version.id)}`)
+    // The Official page's Lesson 1 menu is the current presentation's, and stays closed.
+    await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'false')
+    const notice = page.getByRole('status').filter({ hasText: 'presentation' })
+    await notice.getByRole('link', { name: 'Open it in version 0.9.0' }).click()
+    await page.waitForURL(new RegExp(`version=${retained.id}`))
+    // Only the query changed, and the same Lesson 1 row now opens on the old presentation.
+    await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.locator('.share-menu')).toContainText(
+      'Everything here acts on the Lesson 1 presentation (0.9.1).',
     )
   })
 

@@ -57,6 +57,18 @@ export type SlideDeck = Pick<Deck, 'id' | 'lessonNumber' | 'officialVersion'> & 
   planVersionId?: number | null
 }
 
+/**
+ * The React key of a lesson's Presentation menu. Following a link that changes only the query (another
+ * plan version, another presentation of the same lesson) keeps the page's client state, and the menu
+ * reads `initiallyOpen` only when it mounts. So the key changes with everything the menu is opened on,
+ * and such a link mounts a new menu, open when it asks to be.
+ */
+export function presentationMenuKey(planVersionId: number, deck: SlideDeck, open: boolean): string {
+  return [planVersionId, deck.id, relId(deck.officialVersion), deck.planVersionId ?? '', open].join(
+    ':',
+  )
+}
+
 /** A small slide on a stand: the button's face at phone width, where the word does not fit. */
 function SlidesIcon() {
   return (
@@ -255,6 +267,7 @@ export function PresentationList({
         <li key={deck.id}>
           <span className="presentation-list__title">Lesson {deck.lessonNumber}</span>
           <PresentationMenu
+            key={presentationMenuKey(planVersionId, deck, deck.id === openDeckId)}
             planVersionId={planVersionId}
             deck={deck}
             canEdit={canEdit}
