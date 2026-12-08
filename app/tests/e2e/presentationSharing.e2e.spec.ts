@@ -7,7 +7,7 @@
  * A two-lesson plan (through `ingestItems`, so its lessons are numbered) has an Official presentation
  * for lesson 1, saved by the Teacher with editing access.
  */
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import { storeDeckSpec } from '../../src/decks/storage'
 import { ingestItems } from '../../src/ingest/index'
@@ -89,6 +89,24 @@ async function expectPresentationMenuOpen(landing: Page) {
   )
   await expect(landing.locator('details#lesson-1')).toHaveAttribute('open', '')
   await expect(landing.locator('details#lesson-1')).toBeInViewport()
+}
+
+/**
+ * A short window, so that the lesson row a link names scrolls the notice above it out of view unless
+ * the page lands on the notice (issue 654 review R8).
+ */
+const SHORT_WINDOW = { width: 1000, height: 420 }
+
+/** `notice` is on screen, below the sticky toolbar, once the arrival scroll has settled. */
+async function expectNoticeInView(page: Page, notice: Locator) {
+  await expect
+    .poll(async () => {
+      const toolbar = await page.locator('.lesson-toolbar').boundingBox()
+      const box = await notice.boundingBox()
+      if (!toolbar || !box) return false
+      return box.y >= toolbar.y + toolbar.height - 1 && box.y + box.height <= SHORT_WINDOW.height
+    })
+    .toBe(true)
 }
 
 /** Sign in as the teacher on the sign-in page `page` is showing. */
@@ -391,10 +409,13 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     })
 
     await loginAs(page, fx, 'teacher')
+    await page.setViewportSize(SHORT_WINDOW)
     await page.goto(`${BASE}${presentationHref(planId, 1, version.id)}`)
     // The Official page's Lesson 1 menu is the current presentation's, and stays closed.
     await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'false')
     const notice = page.getByRole('status').filter({ hasText: 'presentation' })
+    // Lesson 1 is on this page too, but the page lands on the notice and its recovery link.
+    await expectNoticeInView(page, notice)
     await notice.getByRole('link', { name: 'Open it in version 0.9.0' }).click()
     await page.waitForURL(new RegExp(`version=${retained.id}`))
     // Only the query changed, and the same Lesson 1 row now opens on the old presentation.
@@ -413,5 +434,23 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
       'The presentation you followed is no longer available on this lesson plan.',
     )
     await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  test('a presentation link that cannot open its menu lands on the notice, whichever lesson it names', async ({
+    page,
+  }) => {
+    await loginAs(page, fx, 'teacher')
+    await page.setViewportSize(SHORT_WINDOW)
+    // Lesson 2 has no presentation and Lesson 1's is another one; both rows are on the page.
+    for (const lesson of [2, 1]) {
+      await page.goto(`${BASE}/lessons/${planId}?presentation=2147483647#lesson-${lesson}`)
+      const notice = page.getByRole('status').filter({ hasText: 'presentation' })
+      await expect(notice).toHaveText(
+        'The presentation you followed is no longer available on this lesson plan.',
+      )
+      await expectNoticeInView(page, notice)
+      // The lesson the link names is still opened, below the notice.
+      await expect(page.locator(`details#lesson-${lesson}`)).toHaveAttribute('open', '')
+    }
   })
 })

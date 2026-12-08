@@ -50,6 +50,9 @@ import LessonDetails from '@/components/LessonDetails'
 import { readLessonDetails } from '@/lib/lessonDetails'
 import { changedPlanLessonTitles } from '@/decks/planLessonTitle'
 
+/** The notice said when a presentation link's menu cannot open; the page lands on it. */
+const PRESENTATION_NOTICE_ID = 'presentation-notice'
+
 /**
  * Lesson Plan detail (Official-version model). The route id is a LESSON PLAN id; by default we
  * render its Official version, and `?version=<id>` selects any other retained version (the version
@@ -442,9 +445,12 @@ export default async function LessonView({
         )}
       </div>
 
+      {/* Where a presentation link lands when its menu cannot open: the page scrolls here on arrival
+          (DisclosureLinks), not to the lesson row its `#lesson-<n>` names, so the reader sees why
+          and can follow the recovery link (issue 654 review R8). */}
       {presentationUnavailable &&
         (elsewhere && openElsewhere ? (
-          <p className="muted" role="status">
+          <p id={PRESENTATION_NOTICE_ID} className="muted presentation-notice" role="status">
             The Lesson {elsewhere.lessonNumber} presentation you followed is not part of this
             version of the lesson plan.{' '}
             <Link href={openElsewhere}>
@@ -454,7 +460,7 @@ export default async function LessonView({
             </Link>
           </p>
         ) : (
-          <p className="muted" role="status">
+          <p id={PRESENTATION_NOTICE_ID} className="muted presentation-notice" role="status">
             The presentation you followed is no longer available on this lesson plan.
           </p>
         ))}
@@ -517,9 +523,9 @@ export default async function LessonView({
               </div>
             )
           })}
-          <DisclosureLinks />
         </div>
       )}
+      <DisclosureLinks arrivalNoticeId={presentationUnavailable ? PRESENTATION_NOTICE_ID : null} />
     </article>
   )
 }

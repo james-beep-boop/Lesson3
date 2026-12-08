@@ -233,7 +233,8 @@ export default function PresentationMenu({
 /**
  * Every presentation in a list of its own, one row per lesson. The lesson page shows it when the
  * lesson preview could not be made: there are then no lesson rows to carry the buttons, but the
- * downloads and the editor do not need the preview.
+ * downloads and the editor do not need the preview. Each row carries its lesson's `lesson-<n>` anchor
+ * in place of the missing lesson row.
  */
 export function PresentationList({
   planVersionId,
@@ -253,7 +254,9 @@ export function PresentationList({
   return (
     <ul className="presentation-list">
       {decks.map((deck) => (
-        <li key={deck.id}>
+        // The lesson row's own anchor, so a presentation link (`#lesson-<n>`) still lands on the open
+        // menu here; there are no lesson rows to carry it (issue 654 review R7).
+        <li key={deck.id} id={`lesson-${deck.lessonNumber}`}>
           <span className="presentation-list__title">Lesson {deck.lessonNumber}</span>
           <PresentationMenu
             key={presentationMenuKey(planVersionId, deck, deck.id === openDeckId)}

@@ -35,7 +35,9 @@ Concise record of delivered product changes, newest first. Detailed implementati
   that menu's downloads use it; when that version is no longer available, the page says the
   downloads may differ from the file sent. One that
   cannot be followed is said on the page; one whose lesson the Official version no longer has links
-  to the newest version that has it. Lesson-plan email, messages and
+  to the newest version that has it, and the page lands on that notice rather than on the lesson
+  row the link names. When the lesson preview cannot be made, the fallback presentation list's rows
+  carry the lesson anchors, so the link still lands on the open menu. Lesson-plan email, messages and
   discussions are unchanged. Migration `20261207_120000_presentation_references` adds the three
   nullable columns.
 

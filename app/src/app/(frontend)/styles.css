@@ -1255,10 +1255,13 @@ summary.strand-head::before,
 .doc-section {
   scroll-margin-top: 6.5rem;
 }
-/* The lesson page's targets are its `.doc-disclosure` blocks (step 5, 2026-11-10). They clear the
+/* The lesson page's targets are its `.doc-disclosure` blocks (step 5, 2026-11-10), or, when the preview
+   failed, the presentation list's rows, and the notice a presentation link lands on (issue 654). They clear the
    toolbar by its MEASURED height (set by DisclosureLinks.tsx), plus a little air, because the toolbar
    wraps to one or two rows by role and width; 8rem is the fallback before script runs. */
-.doc-disclosure {
+.doc-disclosure,
+.presentation-list > li,
+.presentation-notice {
   scroll-margin-top: calc(var(--lesson-toolbar-h, 8rem) + 0.75rem);
 }
 @media (prefers-reduced-motion: no-preference) {
