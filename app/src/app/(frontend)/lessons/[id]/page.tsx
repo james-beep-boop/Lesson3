@@ -48,6 +48,7 @@ import NewerAresPrompt from '@/components/NewerAresPrompt'
 import OfficialUpdateNotice from '@/components/OfficialUpdateNotice'
 import LessonDetails from '@/components/LessonDetails'
 import { readLessonDetails } from '@/lib/lessonDetails'
+import { deckOnPlanVersion, lessonAttachmentSelect } from '@/lib/derivedLessonEffects'
 import { changedPlanLessonTitles } from '@/decks/planLessonTitle'
 
 /** The notice said when a presentation link's menu cannot open; the page lands on it. */
@@ -171,7 +172,7 @@ export default async function LessonView({
           depth: 0,
           pagination: false,
           sort: 'lessonNumber',
-          select: { lessonNumber: true, officialVersion: true },
+          select: { lessonNumber: true, lessonKey: true, substrandId: true, officialVersion: true },
         })
       : { docs: [] },
   ])
@@ -206,7 +207,21 @@ export default async function LessonView({
   // cache entry is untouched. The jump nav is built from the same split, so every chip has a target.
   const { disclosures, nav: navItems } = readingDisclosures(sections)
   const lessonNumbers = new Set(disclosures.map(({ lessonNumber }) => lessonNumber))
-  const pageDecks = decks.filter((deck) => viewError || lessonNumbers.has(deck.lessonNumber))
+  const selectedVersion = decks.length
+    ? await findReadableVersion(payload, {
+        id: selectedId,
+        user,
+        select: { ...lessonAttachmentSelect, meta: { substrand_id: true } },
+      })
+    : null
+  const pageDecks = selectedVersion
+    ? decks
+        .flatMap((deck) => {
+          const shown = deckOnPlanVersion(deck, selectedVersion)
+          return shown && (viewError || lessonNumbers.has(shown.lessonNumber)) ? [shown] : []
+        })
+        .sort((a, b) => a.lessonNumber - b.lessonNumber)
+    : []
   // A presentation reference (a message, a discussion or an email link, issue 654) lands here with
   // `?presentation=<presentation version id>#lesson-<n>`: that lesson's Presentation menu opens on
   // the referenced version. One the reader cannot read, or that is not a presentation of a lesson on
@@ -267,14 +282,6 @@ export default async function LessonView({
         : deck,
     )
   // A slide set made for a lesson title the plan has since changed carries that title (issue 535).
-  // The version list above does not load lessons, so read this version's titles when it has slides.
-  const selectedVersion = shownDecks.length
-    ? await findReadableVersion(payload, {
-        id: selectedId,
-        user,
-        select: { lessons: { number: true, title: true } },
-      })
-    : null
   const deckVersionIds = distinctIds(shownDecks.map((deck) => relId(deck.officialVersion)))
   const [madeFor, { docs: deckVersions }] = await Promise.all([
     changedPlanLessonTitles(payload, shownDecks, selectedVersion?.lessons ?? []),
@@ -525,7 +532,10 @@ export default async function LessonView({
           })}
         </div>
       )}
-      <DisclosureLinks arrivalNoticeId={presentationUnavailable ? PRESENTATION_NOTICE_ID : null} />
+      <DisclosureLinks
+        arrivalNoticeId={presentationUnavailable ? PRESENTATION_NOTICE_ID : null}
+        presentationLesson={pageDecks.find((deck) => deck.id === referencedDeckId)?.lessonNumber}
+      />
     </article>
   )
 }

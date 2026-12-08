@@ -207,6 +207,7 @@ export interface LessonBundleVersion {
   aresReleaseDate?: string | null;
   aresIdentityReleaseId?: string | null;
   aresIdentityReleaseDate?: string | null;
+  lessonKeys?: string[] | null;
   lessonPlan: number | LessonPlan;
   sourceVersion?: (number | null) | LessonBundleVersion;
   mergedFrom?: (number | null) | LessonBundleVersion;
@@ -482,6 +483,7 @@ export interface SupportingFile {
    * Leave blank if the file is for the whole sub-strand.
    */
   lessonNumber?: number | null;
+  lessonKey?: string | null;
   kind:
     | 'quick-check'
     | 'answer-key'
@@ -511,7 +513,8 @@ export interface Deck {
   lessonPlan: number | LessonPlan;
   subjectGrade: number | SubjectGrade;
   substrandId: string;
-  lessonNumber: number;
+  lessonNumber?: number | null;
+  lessonKey?: string | null;
   officialVersion?: (number | null) | DeckVersion;
   importFingerprint: string;
   updatedAt: string;
@@ -1361,6 +1364,7 @@ export interface LessonBundleVersionsSelect<T extends boolean = true> {
   aresReleaseDate?: T;
   aresIdentityReleaseId?: T;
   aresIdentityReleaseDate?: T;
+  lessonKeys?: T;
   lessonPlan?: T;
   sourceVersion?: T;
   mergedFrom?: T;
@@ -1536,6 +1540,7 @@ export interface SupportingFilesSelect<T extends boolean = true> {
   title?: T;
   lessonPlan?: T;
   lessonNumber?: T;
+  lessonKey?: T;
   kind?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -1558,6 +1563,7 @@ export interface DecksSelect<T extends boolean = true> {
   subjectGrade?: T;
   substrandId?: T;
   lessonNumber?: T;
+  lessonKey?: T;
   officialVersion?: T;
   importFingerprint?: T;
   updatedAt?: T;

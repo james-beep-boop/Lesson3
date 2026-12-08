@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { extname, join } from 'node:path'
 import { sql } from '@payloadcms/db-postgres'
-import { APIError, type Access, type CollectionConfig, type Payload } from 'payload'
+import { APIError, type Access, type CollectionConfig, type Payload, type Where } from 'payload'
 
 import {
   isSiteAdmin,
@@ -13,12 +13,14 @@ import {
 } from '@/access'
 import { systemOnly } from '@/access/bundle'
 import { importSupportingFilesEndpoint } from '@/endpoints/importSupportingFiles'
+import { manageRemovedDocumentEndpoint } from '@/endpoints/manageRemovedDocument'
 import { originInstallationField, worldwideIdField } from '@/fields/identity'
 import { isPushDatabase } from '@/lib/identity/installationId'
 import { relId } from '@/lib/relId'
 import { SUPPORTING_FILE_KINDS } from '@/lib/supportingFiles'
 import { settleLegacyFolder, storageFromRows } from '@/lib/supportingFileStorage'
 import { poolDb, rowsOf } from '@/lib/txDb'
+import { attachmentAtUpload } from '@/hooks/derivedDocumentAttachment'
 import type { User } from '@/payload-types'
 
 const storageRoot = join(process.env.ARTIFACT_CACHE_DIR || '/var/cache/lesson3', 'supporting-files')
@@ -78,13 +80,29 @@ const read: Access = async ({ req, isReadingStaticFile }) => {
       where: { filename: { equals: filename } },
       limit: 1,
       depth: 0,
-      select: {},
+      select: { lessonPlan: true, lessonNumber: true, lessonKey: true },
       req,
       overrideAccess: true,
     })
-    if (!docs.length) throw new APIError('File not found.', 404)
+    const file = docs[0]
+    if (!file) throw new APIError('File not found.', 404)
+    if (file.lessonKey && file.lessonNumber == null) {
+      const plan = await req.payload.findByID({
+        collection: 'lesson-plans',
+        id: relId(file.lessonPlan)!,
+        select: { subjectGrade: true },
+        overrideAccess: true,
+        req,
+      })
+      if (!isSubjectAdminFor(req.user, toId(plan.subjectGrade)))
+        throw new APIError('File not found.', 404)
+    }
+    return true
   }
-  return true
+  const active: Where = {
+    or: [{ lessonNumber: { exists: true } }, { lessonKey: { exists: false } }],
+  }
+  return active
 }
 
 const create: Access = async ({ req, data }) => {
@@ -116,7 +134,11 @@ export const SupportingFiles: CollectionConfig = {
   labels: { singular: 'Supporting document', plural: 'Supporting documents' },
   lockDocuments: false,
   disableDuplicate: true,
-  endpoints: [importSupportingFilesEndpoint],
+  endpoints: [
+    importSupportingFilesEndpoint,
+    manageRemovedDocumentEndpoint('supporting-files', 'post'),
+    manageRemovedDocumentEndpoint('supporting-files', 'delete'),
+  ],
   admin: {
     group: 'Curriculum',
     useAsTitle: 'title',
@@ -166,26 +188,11 @@ export const SupportingFiles: CollectionConfig = {
         if (operation !== 'create' || data?.lessonNumber == null) return data
         const planId = relId(data.lessonPlan)
         if (planId === null) return data
-        const plan = await req.payload.findByID({
-          collection: 'lesson-plans',
-          id: planId,
-          depth: 0,
-          req,
-        })
-        const versionId = relId(plan.officialVersion)
-        const version =
-          versionId === null
-            ? null
-            : await req.payload.findByID({
-                collection: 'lesson-bundle-versions',
-                id: versionId,
-                depth: 0,
-                req,
-              })
-        const lessonNumber = Number(data.lessonNumber)
-        if (!version?.lessons?.some((lesson) => lesson.number === lessonNumber)) {
+        const attachment = await attachmentAtUpload(req, planId, Number(data.lessonNumber))
+        if (!attachment) {
           throw new APIError('Enter a lesson number from the current Official version.', 400)
         }
+        if (attachment.key) data.lessonKey = attachment.key
         return data
       },
     ],
@@ -235,6 +242,12 @@ export const SupportingFiles: CollectionConfig = {
       type: 'number',
       min: 1,
       admin: { description: 'Leave blank if the file is for the whole sub-strand.' },
+    },
+    {
+      name: 'lessonKey',
+      type: 'text',
+      access: { create: systemOnly, update: systemOnly },
+      admin: { hidden: true },
     },
     {
       name: 'kind',

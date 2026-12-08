@@ -38,6 +38,7 @@ import { readDeckSpec } from '../decks/storage'
 import { isObject } from '../ingest/resourceLinks'
 import { captureException } from '../lib/errorTracking'
 import { enqueueDetached } from '../lib/enqueue'
+import { deckOnPlanVersion } from '../lib/derivedLessonEffects'
 import { relId } from '../lib/relId'
 import { poolDb, rowsOf } from '../lib/txDb'
 
@@ -82,16 +83,13 @@ export const prewarmDeckArtifactsTask: TaskConfig<{
             ...read,
           })
         : null
-      if (
-        !planVersion ||
-        planVersion.meta?.substrand_id?.trim() !== deck.substrandId ||
-        !planVersion.lessons?.some(({ number }) => number === deck.lessonNumber)
-      ) {
+      const shown = planVersion && deckOnPlanVersion(deck, planVersion)
+      if (!planVersion || !shown) {
         return skip('the Official lesson plan does not have this lesson')
       }
       const renderer = await deckVersionRenderer(req, {
         planId,
-        lessonNumber: deck.lessonNumber,
+        lessonNumber: shown.lessonNumber,
         version,
         planVersion,
       })

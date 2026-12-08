@@ -160,6 +160,13 @@ export const LessonBundleVersions: CollectionConfig = {
     aresIdentityField('aresIdentityReleaseId'),
     aresIdentityField('aresIdentityReleaseDate'),
     {
+      name: 'lessonKeys',
+      type: 'text',
+      hasMany: true,
+      access: { create: systemOnly, update: systemOnly },
+      admin: { hidden: true },
+    },
+    {
       // ⚑ IDENTITY, NOT CONTENT — and it was a control that could not do what it offered. Save
       // sets both this and `subjectGrade` FROM THE SOURCE version and discards whatever the form
       // submitted (`SERVER_REL_KEYS` in `lib/versionContent.ts`: "never from the submission…

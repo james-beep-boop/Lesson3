@@ -33,6 +33,7 @@ import { safePrefix } from '../generator/exportArtifacts'
 import { runWithConversionSlot } from '../lib/conversionLimit'
 import { enforceUserRateLimit } from '../lib/rateLimit'
 import { findReadablePlan, findReadableVersion } from '../lib/readBundle'
+import { deckOnPlanVersion } from '../lib/derivedLessonEffects'
 import { relId } from '../lib/relId'
 import { json } from './respond'
 import type { Deck, DeckVersion, LessonBundleVersion } from '../payload-types'
@@ -59,7 +60,6 @@ export async function readablePlanDecks(req: PayloadRequest) {
   // The decks the lesson plan page shows for this version: Official, same sub-strand, and a
   // lesson this version has.
   const substrandId = planVersion.meta?.substrand_id?.trim()
-  const lessons = new Set(planVersion.lessons?.map(({ number }) => number))
   const { docs: decks } = substrandId
     ? await payload.find({
         collection: 'decks',
@@ -75,7 +75,9 @@ export async function readablePlanDecks(req: PayloadRequest) {
         req,
       })
     : { docs: [] }
-  const shown = decks.filter((deck) => lessons.has(deck.lessonNumber))
+  const shown = decks
+    .flatMap((deck) => deckOnPlanVersion(deck, planVersion) ?? [])
+    .sort((a, b) => a.lessonNumber - b.lessonNumber)
   const versionIds = shown.map((deck) => relId(deck.officialVersion)).filter((id) => id != null)
   const { docs: versions } = versionIds.length
     ? await payload.find({
@@ -113,7 +115,7 @@ export async function planDeckZipFor(
     planVersion: LessonBundleVersion
     planId: number
     kind: 'pptx' | 'pdf'
-    entries: { deck: Deck; version: DeckVersion }[]
+    entries: { deck: Deck & { lessonNumber: number }; version: DeckVersion }[]
   },
 ) {
   const prefix = safePrefix(planVersion.meta?.filePrefix)

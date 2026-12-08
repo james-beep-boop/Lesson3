@@ -22,9 +22,12 @@ import { useEffect } from 'react'
  */
 export default function DisclosureLinks({
   arrivalNoticeId = null,
+  presentationLesson = null,
 }: {
   /** The id of a notice to land on instead of the link's lesson. */
   arrivalNoticeId?: string | null
+  /** The presentation's position in the displayed version. An older link may carry its old number. */
+  presentationLesson?: number | null
 } = {}) {
   useEffect(() => {
     const openTarget = (hash: string, scroll: boolean) => {
@@ -57,7 +60,10 @@ export default function DisclosureLinks({
     }
 
     const notice = arrivalNoticeId ? document.getElementById(arrivalNoticeId) : null
-    openTarget(window.location.hash, !notice)
+    openTarget(
+      presentationLesson == null ? window.location.hash : `#lesson-${presentationLesson}`,
+      !notice,
+    )
     // After the browser's own jump to the fragment, which it makes before this runs.
     notice?.scrollIntoView({ block: 'start' })
 
@@ -89,6 +95,6 @@ export default function DisclosureLinks({
       observer?.disconnect()
       root.style.removeProperty('--lesson-toolbar-h')
     }
-  }, [arrivalNoticeId])
+  }, [arrivalNoticeId, presentationLesson])
   return null
 }

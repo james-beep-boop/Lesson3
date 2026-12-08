@@ -1,5 +1,11 @@
-import type { PayloadRequest } from 'payload'
+import { APIError, type PayloadRequest } from 'payload'
 
+import {
+  attachmentNeedsRepair,
+  lessonKeysAt,
+  type DocumentSnapshot,
+} from '../lib/derivedLessonEffects'
+import { relId } from '../lib/relId'
 import type { Deck } from '../payload-types'
 import { deckImportFingerprint, type DeckImportSpec } from './importFiles'
 import { storeDeckAids, storeDeckSpec } from './storage'
@@ -15,23 +21,53 @@ export type DeckTarget = {
 
 export async function findImportDeck(
   req: PayloadRequest,
-  { subjectGrade, substrandId, lessonNumber }: DeckTarget,
+  { lessonPlan, subjectGrade, substrandId, lessonNumber }: DeckTarget,
+  official: DocumentSnapshot | null,
 ) {
+  const keys = official ? lessonKeysAtNumber(official, lessonNumber) : []
   const { docs } = await req.payload.find({
     collection: 'decks',
     where: {
       and: [
         { subjectGrade: { equals: subjectGrade } },
         { substrandId: { equals: substrandId } },
-        { lessonNumber: { equals: lessonNumber } },
+        {
+          or: [
+            { lessonNumber: { equals: lessonNumber } },
+            ...(keys.length
+              ? [{ and: [{ lessonKey: { in: keys } }, { lessonNumber: { exists: true } }] }]
+              : []),
+          ],
+        },
       ],
     },
     depth: 0,
-    limit: 1,
+    pagination: false,
     overrideAccess: true,
     req,
   })
-  return docs[0]
+  const numbered = docs.find((deck) => deck.lessonNumber === lessonNumber)
+  const linked = docs.find(
+    (deck) =>
+      relId(deck.lessonPlan) === lessonPlan && deck.lessonKey && keys.includes(deck.lessonKey),
+  )
+  if (linked) return linked
+  if (numbered?.lessonKey && relId(numbered.lessonPlan) === lessonPlan) {
+    throw new APIError(
+      attachmentNeedsRepair(numbered, official)
+        ? 'A presentation without a matching lesson uses this number. Reattach or delete it in Manage before uploading.'
+        : 'A presentation for a different lesson uses this number. Make the saved lesson order Official before uploading.',
+      409,
+    )
+  }
+  return numbered
+}
+
+function lessonKeysAtNumber(version: DocumentSnapshot, lessonNumber: number) {
+  return lessonKeysAt(
+    version,
+    version.lessons?.findIndex(({ number }) => number === lessonNumber) ?? -1,
+  )
 }
 
 /**
@@ -54,7 +90,14 @@ export async function writeImportDeck(
   }
   const deck = await req.payload.create({
     collection: 'decks',
-    data: { ...target, title: spec.title, importFingerprint: deckImportFingerprint(spec) },
+    data: {
+      ...target,
+      ...(existing?.lessonKey && existing.lessonNumber != null
+        ? { lessonKey: existing.lessonKey, lessonNumber: existing.lessonNumber }
+        : {}),
+      title: spec.title,
+      importFingerprint: deckImportFingerprint(spec),
+    },
     overrideAccess: true,
     req,
   })

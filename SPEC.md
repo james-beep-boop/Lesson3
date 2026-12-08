@@ -725,6 +725,16 @@ their own version history and Official pointer. An import starts at version 1.0.
 the next patch as Not Official. Site and subject-grade administrators can make a version Official
 for the subject-grades they administer.
 
+When an administrator saves a lesson plan, the server compares the candidate with its source and
+requires confirmation for changes that affect presentations, teacher aids or lesson-matched
+supporting files. The warning names the affected documents and the reasons. Drafts and teachers'
+text saves need no confirmation. A confirmed structural save updates the attachments in the same
+transaction as the new version. Every retained version shows a tracked attachment at the matching
+lesson's number in that version. Permanent ARES lesson IDs identify lessons when available. Local
+lesson keys carry the identity of older lesson rows into saves. Attachments from a removed lesson
+are hidden, and administrators of that subject-grade or the site can delete them or reattach them
+to a lesson in the Official version from **Lesson removed** in Manage.
+
 The presentation spec uses nested fields. Text in the spec follows the lesson plan’s plain-text grammar. A teacher
 with editing access can change slide text, the text in speaker notes, goals, key words, big ideas and
 what each check for understanding is about. Administrators can also change answer keys and minutes.

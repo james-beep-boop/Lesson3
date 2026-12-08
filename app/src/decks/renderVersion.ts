@@ -13,6 +13,7 @@ import {
   putArtifact,
 } from '../generator/artifactCache'
 import { pptxToPdf } from '../generator/docxToPdf'
+import { lessonKeysAt } from '../lib/derivedLessonEffects'
 import { isObject } from '../ingest/resourceLinks'
 import type { DeckVersion, LessonBundleVersion } from '../payload-types'
 
@@ -28,11 +29,14 @@ export function findDeckPictures(
   planId: number,
   lessonNumber: number,
   spec: Record<string, unknown>,
+  planVersion: LessonBundleVersion,
 ): Promise<DeckPicture[]> {
+  const index = planVersion.lessons?.findIndex((lesson) => lesson.number === lessonNumber) ?? -1
+  const keys = lessonKeysAt(planVersion, index)
   return Promise.all(
     [...deckArtIds(spec)].filter(Boolean).map(async (artId) => ({
       artId,
-      file: await findDeckArt(req, planId, lessonNumber, artId),
+      file: await findDeckArt(req, planId, lessonNumber, artId, keys),
     })),
   )
 }
@@ -82,7 +86,7 @@ export async function buildDeckFromSpec(
     spec: Record<string, unknown>
   },
 ) {
-  const pictures = await findDeckPictures(req, planId, lessonNumber, spec)
+  const pictures = await findDeckPictures(req, planId, lessonNumber, spec, planVersion)
   return buildDeckWithReport(
     spec,
     bundleToAresData(planVersion),
@@ -119,7 +123,7 @@ export function deckRenderer(
   const { payload } = req
   // The plan supplies lesson resources and unit context. Pictures can be updated separately
   // from the deck. Both are render inputs and must invalidate cached output when they change.
-  const scope = `deck-render:${DECK_RENDER_VERSION}:deck-version:${versionId}:plan-version:${planVersion.id}`
+  const scope = `deck-render:${DECK_RENDER_VERSION}:deck-version:${versionId}:plan-version:${planVersion.id}:lesson:${lessonNumber}`
   const slidesScope = `${scope}:art:${pictures.map(({ file }) => file?.id ?? 0).join(',')}`
   const pptxKey = artifactKey({ scope: slidesScope, kind: 'pptx', doc: 'slides' })
   const pdfKey = artifactKey({ scope: slidesScope, kind: 'pdf', doc: 'slides' })
@@ -171,6 +175,6 @@ export async function deckVersionRenderer(
     planVersion,
     lessonNumber,
     spec,
-    pictures: await findDeckPictures(req, planId, lessonNumber, spec),
+    pictures: await findDeckPictures(req, planId, lessonNumber, spec, planVersion),
   })
 }

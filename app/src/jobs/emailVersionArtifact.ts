@@ -54,6 +54,7 @@ import { reachableEmailLinkBase } from '../lib/emailLinkBase'
 import { presentationHref } from '../lib/lessonReference'
 import { findReferenceTarget } from '../lib/referenceTarget'
 import { signInHref } from '../lib/signInReturn'
+import { deckOnPlanVersion } from '../lib/derivedLessonEffects'
 import { relId } from '../lib/relId'
 import type { LessonBundleVersion } from '../payload-types'
 
@@ -215,7 +216,13 @@ async function emailPresentations(req: PayloadRequest, input: EmailVersionArtifa
       id: deckVersionId,
       ...read,
     })
-    const deck = await payload.findByID({ collection: 'decks', id: relId(version.deck)!, ...read })
+    const savedDeck = await payload.findByID({
+      collection: 'decks',
+      id: relId(version.deck)!,
+      ...read,
+    })
+    const deck = relId(savedDeck.lessonPlan) === planId && deckOnPlanVersion(savedDeck, planVersion)
+    if (!deck) throw new Error('The presentation is no longer attached to this lesson plan version')
     const target = await findReferenceTarget(payload, {
       kind: 'deckVersion',
       id: deckVersionId,
@@ -253,7 +260,10 @@ async function emailPresentations(req: PayloadRequest, input: EmailVersionArtifa
     })
     const entries = ids.flatMap((id) => {
       const version = versions.find((v) => v.id === id)
-      const deck = decks.find((d) => d.id === relId(version?.deck))
+      const savedDeck = decks.find(
+        (d) => d.id === relId(version?.deck) && relId(d.lessonPlan) === planId,
+      )
+      const deck = savedDeck && deckOnPlanVersion(savedDeck, planVersion)
       return version && deck ? [{ deck, version }] : []
     })
     if (!entries.length) throw new Error('None of the presentations to email exist any more')

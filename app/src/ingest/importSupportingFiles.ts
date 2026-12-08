@@ -5,6 +5,8 @@ import { basename, join } from 'node:path'
 import { commitTransaction, initTransaction, killTransaction, type Payload } from 'payload'
 
 import { relId } from '@/lib/relId'
+import { attachedLessonNumber } from '@/lib/derivedLessonEffects'
+import { officialAttachmentLayout } from '@/hooks/derivedDocumentAttachment'
 import { lockRows } from '@/lib/txDb'
 import type { SupportingFile } from '@/payload-types'
 import type { IngestReq } from './index'
@@ -106,15 +108,40 @@ async function storedHashes(matches: Pending[], req: IngestReq) {
       },
       filesize: { in: [...new Set(matches.map(({ input }) => input.bytes.length))] },
     },
-    select: { filename: true, filesize: true, lessonPlan: true, lessonNumber: true, kind: true },
+    select: {
+      filename: true,
+      filesize: true,
+      lessonPlan: true,
+      lessonNumber: true,
+      lessonKey: true,
+      kind: true,
+    },
     depth: 0,
     pagination: false,
     req,
   })
+  const trackedPlans = [
+    ...new Set(
+      docs.flatMap((doc) =>
+        doc.lessonKey && doc.lessonNumber != null ? (relId(doc.lessonPlan) ?? []) : [],
+      ),
+    ),
+  ]
+  const layouts = new Map(
+    await Promise.all(
+      trackedPlans.map(async (id) => [id, await officialAttachmentLayout(req, id)] as const),
+    ),
+  )
   const directory = storageDirectory(req.payload)
   for (const doc of docs) {
     if (doc.filesize == null || !doc.filename) continue
-    const key = attachmentKey(relId(doc.lessonPlan), doc.lessonNumber, doc.kind, doc.filesize)
+    const planId = relId(doc.lessonPlan)!
+    const layout = layouts.get(planId)
+    const lessonNumber = doc.lessonKey
+      ? layout && attachedLessonNumber(doc, layout)
+      : doc.lessonNumber
+    if (doc.lessonKey && lessonNumber == null) continue
+    const key = attachmentKey(planId, lessonNumber, doc.kind, doc.filesize)
     if (!keys.has(key)) continue
     if (basename(doc.filename) !== doc.filename) throw new Error('Invalid supporting file name.')
     const hash = createHash('sha256')

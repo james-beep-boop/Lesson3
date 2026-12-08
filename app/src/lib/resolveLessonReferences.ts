@@ -87,7 +87,7 @@ export async function resolveVersionReferences(
       return {
         label,
         lessonHref:
-          deck && planId != null
+          deck?.lessonNumber != null && planId != null
             ? presentationHref(planId, deck.lessonNumber, deckVersionId)
             : null,
         compareHref: null,

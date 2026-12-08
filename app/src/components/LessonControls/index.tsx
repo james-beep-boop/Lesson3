@@ -23,6 +23,7 @@
  * Injected via `admin.components.edit.beforeDocumentControls`; the native Save button and the Edit/API
  * tabs are hidden in custom.scss so this bar is the only control surface.
  */
+import { derivedDocumentLabel, type DerivedEffect } from '@/lib/derivedLessonEffects'
 import { LINKABLE_FIELD_LIST } from '../../lib/frameworkProse'
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
@@ -188,6 +189,10 @@ export default function LessonControls({
     (version) => version.id === suggestedId && version.id !== Number(id),
   )
   const [saving, setSaving] = useState(false)
+  const [derivedWarning, setDerivedWarning] = useState<{
+    effects: DerivedEffect[]
+    answer: (confirmed: boolean) => void
+  } | null>(null)
   const [keeping, setKeeping] = useState(false)
   const [discarding, setDiscarding] = useState(false)
   // Any lifecycle action in flight. The guards below also check `saveInFlight`, the synchronous ref
@@ -893,7 +898,31 @@ export default function LessonControls({
       if (deckContext != null) saveQuery.set('planVersion', String(deckContext))
       const saveSearch = saveQuery.toString()
       const saveUrl = `${versionApi}/save-as-new${saveSearch ? `?${saveSearch}` : ''}`
-      const res = await fetch(saveUrl, { method: 'POST', body, credentials: 'same-origin' })
+      let res: Response
+      for (;;) {
+        res = await fetch(saveUrl, { method: 'POST', body, credentials: 'same-origin' })
+        if (res.status !== 409) break
+        const warning = (await res
+          .clone()
+          .json()
+          .catch(() => null)) as {
+          effects?: DerivedEffect[]
+          derivedConfirmation?: string
+        } | null
+        if (!warning?.derivedConfirmation || !warning.effects?.length) break
+        const effects = warning.effects
+        const confirmed = await new Promise<boolean>((answer) =>
+          setDerivedWarning({ effects, answer }),
+        )
+        setDerivedWarning(null)
+        if (!confirmed) {
+          setSaving(false)
+          setProcessing(false)
+          saveInFlight.current = false
+          return
+        }
+        body.set('derivedConfirmation', warning.derivedConfirmation)
+      }
       if (!res.ok) {
         if (res.status === 404) {
           const failure = (await res
@@ -1447,6 +1476,36 @@ export default function LessonControls({
       {/* In-form jump nav (2026-07-13): floats with the toolbar (the enclosing .doc-controls is
           already sticky), the edit-page counterpart to the lesson page's .doc-nav. */}
       {!isDeck && <EditJumpNav />}
+      {derivedWarning && (
+        <Modal
+          title="This save affects these documents"
+          onClose={() => derivedWarning.answer(false)}
+          className="lesson-edit-help modal--plain"
+        >
+          {derivedWarning.effects.map(({ reason, documents }) => (
+            <section key={`${reason}:${documents[0].collection}:${documents[0].id}`}>
+              <p>{reason}</p>
+              <ul>
+                {documents.map((doc) => (
+                  <li key={`${doc.collection}:${doc.id}`}>{derivedDocumentLabel(doc)}</li>
+                ))}
+              </ul>
+            </section>
+          ))}
+          <div className="modal__actions">
+            <Button
+              buttonStyle="secondary"
+              size="small"
+              onClick={() => derivedWarning.answer(false)}
+            >
+              Go back
+            </Button>
+            <Button buttonStyle="primary" size="small" onClick={() => derivedWarning.answer(true)}>
+              Confirm and save version
+            </Button>
+          </div>
+        </Modal>
+      )}
       {/* The restore offer. Rendered only in the `offer` phase, which is also the phase that keeps
           the form locked — so the panel is never behind a form the user can already type into. */}
       {recovery.entry.phase === 'offer' && (

@@ -2,10 +2,17 @@ import { readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import type { Payload, PayloadRequest, Where } from 'payload'
 
-export const artWhere = ({ lessonPlan, lessonNumber, artId }: DeckArtKey): Where => ({
+export const artWhere = ({ lessonPlan, lessonNumber, artId, lessonKeys }: DeckArtKey): Where => ({
   and: [
     { lessonPlan: { equals: lessonPlan } },
-    { lessonNumber: { equals: lessonNumber } },
+    {
+      or: [
+        { and: [{ lessonNumber: { equals: lessonNumber } }, { lessonKey: { exists: false } }] },
+        ...(lessonKeys?.length
+          ? [{ and: [{ lessonKey: { in: lessonKeys } }, { lessonNumber: { exists: true } }] }]
+          : []),
+      ],
+    },
     { kind: { equals: 'deck-art' } },
     { title: { equals: artId } },
   ],
@@ -17,10 +24,11 @@ export async function findDeckArt(
   lessonPlan: number,
   lessonNumber: number,
   artId: string,
+  lessonKeys?: string[],
 ) {
   const { docs } = await req.payload.find({
     collection: 'supporting-files',
-    where: artWhere({ lessonPlan, lessonNumber, artId }),
+    where: artWhere({ lessonPlan, lessonNumber, artId, lessonKeys }),
     sort: '-id',
     depth: 0,
     limit: 1,
@@ -78,7 +86,12 @@ export async function removeReplacedDeckArt(
   }
 }
 
-export type DeckArtKey = { lessonPlan: number; lessonNumber: number; artId: string }
+export type DeckArtKey = {
+  lessonPlan: number
+  lessonNumber: number
+  artId: string
+  lessonKeys?: string[]
+}
 
 export async function readDeckArt(req: PayloadRequest, filename: string): Promise<Buffer | null> {
   const upload = req.payload.collections['supporting-files'].config.upload

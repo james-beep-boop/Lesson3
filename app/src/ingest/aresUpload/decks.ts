@@ -1,3 +1,5 @@
+import { officialAttachmentLayout } from '../../hooks/derivedDocumentAttachment'
+import { lessonKeysAt } from '../../lib/derivedLessonEffects'
 import { dirname } from 'node:path'
 
 import { isSiteAdmin, isSubjectAdminFor } from '../../access'
@@ -32,6 +34,7 @@ const aidsDescription = 'This appears to be a teacher aids file.'
 const pictureDescription = 'This appears to be a presentation picture.'
 
 type Match = { plan: PlanDestination; lesson: number; manual?: boolean }
+type LoadLayout = (planId: number) => ReturnType<typeof officialAttachmentLayout>
 function mayUpload(ctx: UploadContext, plan: PlanDestination) {
   return (
     isSiteAdmin(ctx.req.user) || isSubjectAdminFor(ctx.req.user, plan.subjectGrade ?? undefined)
@@ -152,7 +155,7 @@ function pairAids(ctx: UploadContext, aids: UploadInput[], specs: Attempt[]) {
   }
 }
 
-async function checkDeck(ctx: UploadContext, attempt: Attempt) {
+async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadLayout) {
   const { file, match, aid, artIds } = attempt
   if (!match) {
     if (aid) {
@@ -182,7 +185,10 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt) {
     substrandId: plan.substrandId,
     lessonNumber: lesson,
   }
-  const existing = plan.subjectGrade == null ? undefined : await findImportDeck(ctx.req, key)
+  const existing =
+    plan.subjectGrade == null
+      ? undefined
+      : await findImportDeck(ctx.req, key, await loadLayout(plan.id))
   trackPlan(ctx, plan)
   ctx.signatures.push([
     plan.id,
@@ -273,7 +279,12 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt) {
     })
 }
 
-async function checkPictures(ctx: UploadContext, pictures: UploadInput[], specs: Attempt[]) {
+async function checkPictures(
+  ctx: UploadContext,
+  pictures: UploadInput[],
+  specs: Attempt[],
+  loadLayout: LoadLayout,
+) {
   for (const file of pictures) {
     const artId = fileStem(file.path)
     const attached = specs.filter((spec) => spec.file.set === file.set && spec.artIds.has(artId))
@@ -315,7 +326,10 @@ async function checkPictures(ctx: UploadContext, pictures: UploadInput[], specs:
     const labels = []
     for (const { file: spec, match } of usable) {
       const { plan, lesson } = match!
-      const key = { lessonPlan: plan.id, lessonNumber: lesson, artId }
+      const official = await loadLayout(plan.id)
+      const index = official?.lessons?.findIndex(({ number }) => number === lesson) ?? -1
+      const lessonKeys = official ? lessonKeysAt(official, index) : []
+      const key = { lessonPlan: plan.id, lessonNumber: lesson, artId, lessonKeys }
       labels.push(lessonLabel(plan, lesson))
       const { docs: previous } =
         plan.id > 0
@@ -443,11 +457,19 @@ export const lessonDecks: UploadKind = {
       files.filter(({ kind }) => kind === 'teacher-aids').map(({ file }) => file),
       specs,
     )
-    for (const spec of specs) await checkDeck(ctx, spec)
+    const layouts = new Map<number, ReturnType<LoadLayout>>()
+    const loadLayout: LoadLayout = async (planId) => {
+      if (planId <= 0) return null
+      const layout = layouts.get(planId) ?? officialAttachmentLayout(ctx.req, planId)
+      layouts.set(planId, layout)
+      return layout
+    }
+    for (const spec of specs) await checkDeck(ctx, spec, loadLayout)
     await checkPictures(
       ctx,
       files.filter(({ kind }) => kind === 'deck-art').map(({ file }) => file),
       specs,
+      loadLayout,
     )
   },
 }
