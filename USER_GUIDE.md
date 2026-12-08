@@ -25,11 +25,13 @@ library rows, and on a lesson page _Versions & details_ holds the versions list 
   not supply a release date. Teacher versions have no ARES release label. An **Official updated**
   notice shows when an import changed Official and names the previous Official when it is still
   available. Its change date is separate from the ARES release date.
-- **Your account:** create one from the sign-in page's _Sign up_ link, then follow the verification
-  link we email you before signing in. _Forgot password?_ on the same page emails you a reset link.
+- **Your account:** create one from the sign-in page's _Create an account_ tab, then follow the
+  verification link we email you before signing in. If you try to sign in before you have an
+  account, the message offers _Create an account_ too. _Forgot password?_ on the _Sign in_ tab
+  emails you a reset link.
   If your school's ARES Lesson Plans site cannot send email — most school servers run with no internet — the
-  sign-up page says so: sign up as usual, then ask your school's Site administrator to approve your
-  account, and sign in once they have. They can also create a reset link and give it to you
+  _Create an account_ tab says so: create your account as usual, then ask your school's Site
+  administrator to approve your account, and sign in once they have. They can also create a reset link and give it to you
   directly. It appears on their screen as a QR code you can scan with your phone on the school
   Wi-Fi. On a laptop, ask them for the short reset code instead, then open _Forgot password?_ and
   enter your email and the code. For security your session ends after a while and signs you out automatically — just

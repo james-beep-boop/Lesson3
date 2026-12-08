@@ -83,8 +83,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 <p>To create and use your account:</p>
                 <ol className="guide-steps">
                   <li>
-                    Choose <em>Sign up</em> on the sign-in page and follow the verification link we
-                    email you.
+                    Choose the <em>Create an account</em> tab on the sign-in page and follow the
+                    verification link we email you.
                   </li>
                   <li>
                     Sign in with your verified account. Use <em>Forgot password?</em> if you need a
@@ -92,12 +92,12 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </li>
                   <li>
                     If this ARES Lesson Plans site cannot send email (most school servers have no
-                    internet), the sign-up page says so. Sign up as usual, ask your school’s Site
-                    administrator to approve your account, then sign in. They can also create a
-                    reset link and give it to you directly. It appears on their screen as a QR code
-                    you can scan with your phone on the school Wi-Fi. On a laptop, ask them for the
-                    short reset code instead, then open <em>Forgot password?</em> and enter your
-                    email and the code.
+                    internet), the <em>Create an account</em> tab says so. Create your account as
+                    usual, ask your school’s Site administrator to approve your account, then sign
+                    in. They can also create a reset link and give it to you directly. It appears on
+                    their screen as a QR code you can scan with your phone on the school Wi-Fi. On a
+                    laptop, ask them for the short reset code instead, then open{' '}
+                    <em>Forgot password?</em> and enter your email and the code.
                   </li>
                 </ol>
                 <p>

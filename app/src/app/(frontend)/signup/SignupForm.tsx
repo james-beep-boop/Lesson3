@@ -10,18 +10,33 @@
  * ⚑ WITHOUT EMAIL (no SMTP — an offline school server) no link is ever sent: the account waits for a
  * Site Administrator to approve it (Manage → Users → Accounts). The form says that BEFORE the teacher
  * signs up and again after, rather than promising an email that cannot arrive (2026-10-19).
+ *
+ * It is the Create an account tab of the sign-in box (`login/AuthPanel.tsx`, issue 672): the email
+ * typed on either tab is carried to the other, and "may already exist" switches to Sign in.
  */
 import React, { useState } from 'react'
 
 import PasswordInput from '@/components/PasswordInput'
 
-export function SignupForm({ emailEnabled = true }: { emailEnabled?: boolean }) {
+export function SignupForm({
+  emailEnabled = true,
+  initialEmail = '',
+  onEmailChange,
+  onSignIn,
+}: {
+  emailEnabled?: boolean
+  /** The email typed on the other tab (`AuthPanel`), carried over. */
+  initialEmail?: string
+  onEmailChange: (email: string) => void
+  /** Switches to the Sign in tab; offered when the email may already have an account. */
+  onSignIn: () => void
+}) {
   const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(initialEmail)
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<React.ReactNode>(null)
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -38,11 +53,21 @@ export function SignupForm({ emailEnabled = true }: { emailEnabled?: boolean }) 
         const body = (await res.json().catch(() => ({}))) as { errors?: { message?: string }[] }
         const msg = body.errors?.[0]?.message ?? ''
         setError(
-          res.status === 429
-            ? msg || 'Too many sign-up attempts — please try again tomorrow.'
-            : /email/i.test(msg)
-              ? 'An account with this email may already exist — try signing in instead.'
-              : msg || 'Could not create the account — please check the details and try again.',
+          res.status === 429 ? (
+            msg || 'Too many sign-up attempts — please try again tomorrow.'
+          ) : /email/i.test(msg) ? (
+            <>
+              An account with this email may already exist —{' '}
+              <span className="auth-switch-line">
+                <button type="button" className="auth-switch" onClick={onSignIn}>
+                  try signing in instead
+                </button>
+                .
+              </span>
+            </>
+          ) : (
+            msg || 'Could not create the account — please check the details and try again.'
+          ),
         )
         return
       }
@@ -96,7 +121,10 @@ export function SignupForm({ emailEnabled = true }: { emailEnabled?: boolean }) 
         <input
           type="email"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={(e) => {
+            setEmail(e.target.value)
+            onEmailChange(e.target.value)
+          }}
           required
           autoComplete="username"
           disabled={busy}
@@ -119,7 +147,7 @@ export function SignupForm({ emailEnabled = true }: { emailEnabled?: boolean }) 
         </p>
       )}
       <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy}>
-        {busy ? 'Creating account…' : 'Create account'}
+        {busy ? 'Creating account…' : 'Create an account'}
       </button>
     </form>
   )

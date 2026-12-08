@@ -6,6 +6,14 @@ import PasswordInput from '@/components/PasswordInput'
 import { ACCOUNT_DISABLED_CODE, readErrorCode } from '@/errors/AccountDisabled'
 
 /**
+ * Bad credentials (401), and anything unrecognised. ⚑ THE SAME WORDS whether or not the email has an
+ * account: the login endpoint answers both with the same 401, and this message must not become the
+ * way to find out who is registered (issue 672, DECISIONS 2026-12-08). It still points a new teacher
+ * to Create an account, because that is who tries to sign in before having one.
+ */
+export const SIGN_IN_FAILED = 'We couldn’t sign you in with that email and password.'
+
+/**
  * Which failure the reader is looking at. A named function rather than a nested ternary inside
  * `setError`, so the three-way choice is readable and unit-testable without a DOM.
  */
@@ -32,18 +40,26 @@ export function signInErrorMessage(
       ? 'This account isn’t verified yet — use the verification link we emailed you, then sign in.'
       : 'This account is waiting for approval. Ask your school’s Site Administrator to approve it, then sign in.'
   }
-  return 'Invalid email or password.'
+  return SIGN_IN_FAILED
 }
 
 export function LoginForm({
   emailEnabled = true,
   next = '/',
+  initialEmail = '',
+  onEmailChange,
+  onCreateAccount,
 }: {
   emailEnabled?: boolean
   /** Where to go once signed in: a checked path of this site (`lib/signInReturn.ts`). */
   next?: string
+  /** The email typed on the other tab (`AuthPanel`), carried over. */
+  initialEmail?: string
+  onEmailChange: (email: string) => void
+  /** Switches to the Create an account tab; offered in the failed-sign-in message. */
+  onCreateAccount: () => void
 }) {
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(initialEmail)
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -90,7 +106,10 @@ export function LoginForm({
         <input
           type="email"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={(e) => {
+            setEmail(e.target.value)
+            onEmailChange(e.target.value)
+          }}
           required
           autoComplete="username"
           disabled={busy}
@@ -106,10 +125,27 @@ export function LoginForm({
           disabled={busy}
         />
       </label>
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
+      {error === SIGN_IN_FAILED ? (
+        <div className="login-failed" role="alert">
+          <p>
+            <strong>{SIGN_IN_FAILED}</strong> Check them and try again.
+          </p>
+          <p>
+            New here?{' '}
+            <span className="auth-switch-line">
+              <button type="button" className="auth-switch" onClick={onCreateAccount}>
+                Create an account
+              </button>
+              .
+            </span>
+          </p>
+        </div>
+      ) : (
+        error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )
       )}
       <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy}>
         {busy ? 'Signing in…' : 'Sign in'}
