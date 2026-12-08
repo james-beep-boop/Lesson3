@@ -1,0 +1,233 @@
+import type { FormState } from 'payload'
+
+import {
+  blockFieldTakesIcon,
+  deckFieldAccess,
+  deckFieldType,
+  deckSchemaPath,
+  iconPrefix,
+  mayEditDeckField,
+} from '../../decks/fieldShape'
+
+/** The list's first entry, for the parts of a presentation that are not on one slide. */
+export const ABOUT_ENTRY = 'About this lesson'
+
+/** `'deck'` is the About this lesson entry; a number is a slide's index. */
+export type DeckEntry = 'deck' | number
+
+export type DeckLeaf = {
+  path: string
+  label: string
+  /** Whether this caller may change it; otherwise it shows as a locked value. */
+  editable: boolean
+  value: unknown
+  /** A number in the schema (minutes): edited in a number box whatever it holds now. */
+  numeric: boolean
+  /** Builder text whose catalogued icon name the box hides and keeps. */
+  takesIcon: boolean
+}
+
+export type DeckSection = { heading: string; fields: DeckLeaf[] }
+
+const LABELS: Record<string, string> = {
+  answer_explain: 'Answer key: explain',
+  answer_key: 'Answer key',
+  answer_learn: 'Answer key: learn',
+  answer_observe: 'Answer key: observe',
+  art_id: 'Picture',
+  before_class: 'Before class',
+  big_ideas: 'Big ideas',
+  blocks: 'Block',
+  cells: 'cell',
+  cfu_about: 'Check for understanding: topic',
+  check_for_understanding: 'Check for understanding',
+  do: 'Do',
+  do_not_show: 'Do not show',
+  glance: 'At a glance',
+  goals_minutes: 'Goals: minutes',
+  goals_notes: 'Goals: speaker notes',
+  hero: 'Cover',
+  if_then: 'If… then',
+  is_practical: 'Practical lesson',
+  items: 'Item',
+  key_words: 'Key words',
+  lesson_oneliner: 'One-liner',
+  lesson_title_short: 'Title',
+  look_for: 'Look for',
+  notes: 'Speaker notes',
+  quiz_links: 'Quiz link',
+  rows: 'Row',
+  say: 'Say',
+  science_note: 'Science note',
+  so_far: 'So far',
+  student_task: 'Student task',
+  time_note: 'Time note',
+  unit_map_minutes: 'Unit map: minutes',
+  unit_map_notes: 'Unit map: speaker notes',
+  unit_map_titles: 'Unit map titles',
+  wait_time: 'Wait time',
+  why_this_works: 'Why this works',
+}
+
+const label = (name: string) => {
+  const text = LABELS[name] ?? name.replace(/_/g, ' ')
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+// A list's own form entry is not a field, whatever Payload holds for it (an empty list has no rows
+// and the value 0), so leaves are told apart by the schema, not by the form state.
+const isLeaf = (type: string | undefined) => type != null && type !== 'array' && type !== 'object'
+
+/** Whether a form path is a block's items or text, of a block type the builder reads icons in. */
+function takesIcon(fields: FormState, path: string): boolean {
+  const match = /^(.*\.blocks\.\d+)\.(?:(items)\.\d+\.value|(text))$/.exec(path)
+  if (!match) return false
+  return blockFieldTakesIcon(fields[`${match[1]}.type`]?.value, match[2] ? 'items' : 'text')
+}
+
+/** Builder text without the catalogued icon name it may start with. */
+const withoutIcon = (value: unknown, icon: boolean) => {
+  const text = String(value ?? '')
+  return icon ? text.slice(iconPrefix(text).length) : text
+}
+
+const SLIDES = 'slides'
+
+export const slideCount = (fields: FormState, prefix = 'spec'): number =>
+  fields[`${prefix}.${SLIDES}`]?.rows?.length ?? 0
+
+export const slideTitle = (fields: FormState, index: number, prefix = 'spec'): string =>
+  String(fields[`${prefix}.${SLIDES}.${index}.title`]?.value ?? '').trim()
+
+/** "3 · Root hair cell": the slide list's name for a slide. */
+export const slideName = (fields: FormState, index: number, prefix = 'spec'): string =>
+  `${index + 1} · ${slideTitle(fields, index, prefix) || 'Untitled slide'}`
+
+/**
+ * The label of a field, from its path below the entry: `blocks.1.items.0.value` reads
+ * "Block 2 · Item 1". An index is shown only when its list has more than one entry. A list whose
+ * name is the section heading (About this lesson's `goals.1.value`) is named again with its
+ * number: "Goals 2". Empty when nothing below the heading names the field.
+ */
+function leafLabel(fields: FormState, base: string, relative: string[]): string {
+  const parts: string[] = []
+  relative.forEach((part, index) => {
+    if (/^\d+$/.test(part)) {
+      const list = [base, ...relative.slice(0, index)].join('.')
+      const owner = index ? relative[index - 1]! : base.split('.').at(-1)!
+      const n = Number(part) + 1
+      if (owner === 'cells') parts.push(`cell ${n}`)
+      else if ((fields[list]?.rows?.length ?? 0) > 1 || owner === 'rows' || owner === 'blocks') {
+        if (index) parts[parts.length - 1] = `${parts.at(-1)} ${n}`
+        else parts.push(`${label(owner)} ${n}`)
+      }
+    } else if (part !== 'value' && part !== 'cells') parts.push(label(part))
+  })
+  return parts.join(' · ')
+}
+
+/** Every visible field of one list entry, in the form's (schema) order, in its sections. */
+export function entrySections(
+  fields: FormState,
+  entry: DeckEntry,
+  admin: boolean,
+  prefix = 'spec',
+): DeckSection[] {
+  const slides = `${prefix}.${SLIDES}.`
+  const base = entry === 'deck' ? prefix : `${prefix}.${SLIDES}.${entry}`
+  const sections = new Map<string, DeckLeaf[]>()
+  for (const [path, state] of Object.entries(fields)) {
+    if (!path.startsWith(`${base}.`)) continue
+    if (entry === 'deck' && path.startsWith(slides)) continue
+    const relative = path.slice(base.length + 1).split('.')
+    const schemaPath = deckSchemaPath(path.slice(prefix.length + 1))
+    const type = deckFieldType(schemaPath)
+    if (!isLeaf(type) || deckFieldAccess(schemaPath) === 'hidden') continue
+    let heading: string
+    let rest = relative
+    if (entry === 'deck') {
+      heading = label(relative[0]!)
+      rest = relative.slice(1)
+    } else if (relative[0] === 'notes') {
+      heading = 'Speaker notes'
+      rest = relative.slice(1)
+    } else heading = 'On the slide'
+    const restBase = [base, ...relative.slice(0, relative.length - rest.length)].join('.')
+    const leaf: DeckLeaf = {
+      path,
+      editable: mayEditDeckField(schemaPath, admin),
+      value: state.value,
+      numeric: type === 'integer' || type === 'number',
+      takesIcon: takesIcon(fields, path),
+      label: (rest.length && leafLabel(fields, restBase, rest)) || heading,
+    }
+    sections.set(heading, [...(sections.get(heading) ?? []), leaf])
+  }
+  return [...sections].map(([heading, leaves]) => ({ heading, fields: leaves }))
+}
+
+/** A paragraph, or a run of `- ` lines drawn as one bulleted list (the prose grammar). */
+export type ProsePart = { list: false; text: string } | { list: true; items: string[] }
+
+export function proseParts(text: string): ProsePart[] {
+  const parts: ProsePart[] = []
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue
+    const bullet = /^\s*- (.*)$/.exec(line)
+    const last = parts.at(-1)
+    if (!bullet) parts.push({ list: false, text: line })
+    else if (last?.list) last.items.push(bullet[1]!)
+    else parts.push({ list: true, items: [bullet[1]!] })
+  }
+  return parts
+}
+
+export type PreviewBlock = { type: string; text: ProsePart[]; items: string[]; rows: string[][] }
+export type SlidePreview = { title: string; subtitle: string; blocks: PreviewBlock[] }
+
+const words = (value: unknown) => String(value ?? '')
+
+const count = (fields: FormState, path: string) => fields[path]?.rows?.length ?? 0
+
+/** What the quick preview draws for an entry: the title slide for About this lesson. */
+export function slidePreview(fields: FormState, entry: DeckEntry, prefix = 'spec'): SlidePreview {
+  if (entry === 'deck') {
+    return {
+      title: words(fields[`${prefix}.lesson_title_short`]?.value),
+      subtitle: words(fields[`${prefix}.lesson_oneliner`]?.value),
+      blocks: [],
+    }
+  }
+  const slide = `${prefix}.${SLIDES}.${entry}`
+  const blocks: PreviewBlock[] = []
+  for (let b = 0; b < count(fields, `${slide}.blocks`); b++) {
+    const block = `${slide}.blocks.${b}`
+    const type = String(fields[`${block}.type`]?.value ?? 'text')
+    const items: string[] = []
+    for (let i = 0; i < count(fields, `${block}.items`); i++) {
+      const item = fields[`${block}.items.${i}.value`]?.value
+      items.push(withoutIcon(item, blockFieldTakesIcon(type, 'items')))
+    }
+    const rows: string[][] = []
+    for (let r = 0; r < count(fields, `${block}.rows`); r++) {
+      const cells: string[] = []
+      for (let c = 0; c < count(fields, `${block}.rows.${r}.cells`); c++) {
+        cells.push(words(fields[`${block}.rows.${r}.cells.${c}.value`]?.value))
+      }
+      rows.push(cells)
+    }
+    blocks.push({
+      type,
+      text: proseParts(
+        withoutIcon(fields[`${block}.text`]?.value, blockFieldTakesIcon(type, 'text')),
+      ),
+      items,
+      rows,
+    })
+  }
+  return {
+    title: words(fields[`${slide}.title`]?.value),
+    subtitle: words(fields[`${slide}.subtitle`]?.value),
+    blocks,
+  }
+}

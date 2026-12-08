@@ -129,6 +129,13 @@ ARES Lesson Plans, not in a Word file.
 - **Saving makes a new version:** *Save as new version* stores your edits as a new version and
   leaves the version you opened unchanged. A Subject-grade or Site administrator marks a saved
   version Official when it is ready.
+- **Edit a presentation:** choose *Edit presentation* in a lesson's Presentation menu. Pick a slide
+  in the list on the left, or *About this lesson* for the parts of the presentation that are not on
+  one slide. Change the words on the slide and in its speaker notes; the *Quick preview* beside them
+  follows as you type and is an approximation of the slide. Which slide comes where, the pictures
+  and the links come only from ARES, so nobody can add, remove or move anything here.
+  Administrators can also change answer keys and minutes. Presentations can be edited on a phone
+  too: the slide list runs across the top.
 - **Find your saved versions:** *Manage → Lesson plans → Your saved versions* lists versions you
   saved. For presentations, open *Manage → Presentations → Your saved versions*.
   Choose one to continue editing, or delete one you no longer need. Versions of yours that

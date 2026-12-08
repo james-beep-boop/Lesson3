@@ -177,10 +177,13 @@ export const saveVersionEndpoint = (
     policy,
     validate = generatableFieldErrors,
     compare = comparableContent,
+    refuse,
   }: {
     policy?: FieldSplitPolicy
     validate?: (content: Record<string, unknown>) => { path: string; message: string }[]
     compare?: (content: Record<string, unknown>) => string
+    /** Why this save must not happen, compared with its source (presentations: links), or null. */
+    refuse?: (source: Record<string, unknown>, merged: Record<string, unknown>) => string | null
   } = {},
 ): Endpoint => ({
   path: '/:id/save-as-new',
@@ -256,7 +259,8 @@ export const saveVersionEndpoint = (
     }
 
     // Enforce prose-only: overlay the submitted prose onto THIS version (the source) and preserve
-    // its admin/structure fields. Admins (and the system) pass through unchanged. Cardinality/order
+    // its admin/structure fields. Plan admins (and the system) pass through unchanged; a presentation
+    // restricts every role (`deckFieldSplit`). Cardinality/order
     // changes by a teacher with editing access are rejected inside the helper.
     const merged = applyEditorFieldSplit({
       data: { ...edited, subjectGrade: toId(source.subjectGrade as never) },
@@ -266,6 +270,10 @@ export const saveVersionEndpoint = (
       editorTopLevelKeys: VERSION_EDITOR_KEYS,
       policy,
     }) as Record<string, unknown>
+
+    // Before the row ids go: a presentation's link check compares slide order by them.
+    const refusal = refuse?.(source, merged)
+    if (refusal) throw new APIError(refusal, 400)
 
     // Strip identity/version metadata + row ids so the new candidate gets fresh ones (as fork does).
     const content = stripIds(

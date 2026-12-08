@@ -12,6 +12,7 @@ import {
 import { downloadDeckEndpoint } from '../endpoints/downloadDeck'
 import { uploadDecksEndpoint } from '../endpoints/uploadDecks'
 import { worldwideIdField } from '../fields/identity'
+import { checkOfficialDeckLinks } from '../hooks/deckOfficialLinks'
 import { refreshMutationAuthority } from '../hooks/mutationAuthority'
 import { deleteSeriesVersions, guardOfficialPointer } from '../hooks/versionSeries'
 import { prewarmOfficialDeck } from '../jobs/prewarmDeckArtifacts'
@@ -67,6 +68,8 @@ export const Decks: CollectionConfig = {
         return data
       },
       guardOfficialPointer(deckSeries),
+      // After the pointer checks: a new Official must not move or drop a link (issue 655).
+      checkOfficialDeckLinks,
     ],
     // A new Official version's slides are rendered in the background (issue 653).
     afterChange: [prewarmOfficialDeck],

@@ -11,6 +11,58 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-07 — Presentation structure is fixed for every role; lesson plans unchanged
+
+**Trigger.** Issue 655 (owner-approved plan "Presentations in Lesson3: decisions", 2026-12-07). Quiz
+links and pictures land by slide position and phase (upstream `lib/quizlinks.js` spreads a phase's
+questions across that phase's slides), so any structural edit in Lesson3 could move or drop a link.
+
+**Decisions.**
+1. **Who may change what in a presentation** (SPEC §5): words on slides and in speaker notes, everyone
+   with editing access; `notes.answer_key` in any notes group, `slides.minutes`, `unit_map_minutes`,
+   `goals_minutes` and `safety.minutes`, administrators only (the Summary's answer key is its
+   `answer_observe`, `answer_learn` and `answer_explain`, which the builder writes into its notes in
+   place of `summary.notes.answer_key`; that one is hidden, since an edit to it would never reach
+   the slides); everything else, nobody. No role may add,
+   remove, duplicate or reorder an array entry. Structure arrives only from ARES, as a new file through
+   Upload ARES files. Lesson-plan administrators keep structural editing.
+2. **Refuse, don't restore.** The presentation split (`deckFieldSplit` in `decks/storage.ts`) now runs
+   for every signed-in role. A value the role may not change that differs from the source is refused
+   with a 403 naming the field, where a teacher's change used to be quietly put back. Empty values
+   (`null`, `''`, `false`, missing) count as equal, because Payload's form posts them in any of those forms.
+3. **A separate link check as backstop.** `deckLinkChanges` (`decks/linkCheck.ts`) is one pure
+   function comparing the saved snapshot with its source (slide count, order and phase; each
+   block's type, template, figure, picture and order; the cover picture; each slide's resources and
+   quiz links; each resource's match setting, since the builder drops a `do_not_use` resource's
+   hyperlinks on the teacher-only resources slide; also whether a slide is a check for
+   understanding, since the builder draws those without resource or quiz links). Order is judged by
+   row id when both snapshots carry the same ids (a save and its source), and otherwise by content,
+   because every saved version has its own row ids: an unchanged slide or block standing where
+   another was, or the same slides' values in another order, count as a reorder. It also refuses
+   adding or removing the Safety slide (the builder adds it when there are safety rules, before the
+   phase slides, moving every later slide). It runs in `save-as-new` and on every move of the Official pointer by a signed-in caller
+   (Make Official, or a direct write to `decks.officialVersion`). There the new Official is compared
+   with the ARES import its `sourceVersion` chain starts from (marked by its `releaseFingerprint`),
+   not its direct source, so a link change made further up the chain before this rule is still
+   caught. When the chain ends elsewhere (a deleted source, or an import older than fingerprints)
+   it is compared with the current Official instead, which may refuse an old import that differs
+   from it: loud, and fixed by uploading the ARES file again. With an import to compare against, a
+   version is also compared with the current Official and refused only when it differs from both:
+   a words-only edit of an Official that an older version had already changed moves nothing that
+   teachers have now. Imports and other system writes are
+   trusted. Under decision 1 it never fires.
+4. **The slide-by-slide editor edits Payload's form state** (a custom Field component on the `spec`
+   group), so Save as new version, drafts and restoring a draft work unchanged. Its locks are the
+   same `deckFieldAccess` rule the server uses, but only the server is the boundary.
+
+5. **`summary.minutes` stays fixed** for every role (owner answer 2026-12-07).
+6. **The slide list's first entry is "About this lesson"** (owner answer 2026-12-07), not the plan's
+   working name "Deck-wide".
+7. **Presentations can be edited at phone width.** The 2026-07-28 rule (editing only above 640px)
+   was made for the lesson plan's framework table and long body; the slide editor has a phone layout
+   instead (the list becomes a sideways strip), so `editingAvailableAtWidth(width, presentation)`
+   exempts presentations. Lesson plans keep the rule.
+
 ## 2026-12-03 — The same worldwide identity rules apply to every file type
 
 Issue #594 applies the identity rules to decks, all their saved versions and supporting files.
@@ -17120,3 +17172,5 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-06, #632: When the server gives a specific reason with a 5xx error (e.g. 'No administrator is available to receive the request.'), show that reason instead of the general 'Something went wrong on our side'? — Yes <!-- agentd #632 q:1432a76dff5ae475 -->
 - 2026-12-06, #634: On the Guide, should a Site administrator who holds no subject-grade also get the editing tour from "Take the tour again" (titled just "You can edit lesson plans")? — No <!-- agentd #634 q:a06724ad3ff5867d -->
 - 2026-12-07, #653: Every signed-in user can read every lesson plan and presentation version, so a request test can't show one being refused. Is the in-process test (which hides a version just for that test) enough? — Yes <!-- agentd #653 q:03c8f8f168950331 -->
+- 2026-12-07, #655: Should administrators also be able to change the Summary's minutes (summary.minutes)? — No <!-- agentd #655 q:e9ed657010fc9d53 -->
+- 2026-12-07, #655: Keep the label "Deck-wide" for the first entry in the slide list? — "About this lesson" <!-- agentd #655 q:b05fcab36100939a -->
