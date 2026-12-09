@@ -839,6 +839,10 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     to 256 MB.
                   </li>
                   <li>
+                    When uploading Quick Checks or Answer Keys, choose Word or PDF copies. Include
+                    the Quick Check list from the same release so the app can find the right lesson.
+                  </li>
+                  <li>
                     Choose <strong>Check files</strong>. Keep the page open while the ZIP is sent.
                     Read what each file appears to be and where it goes.
                   </li>

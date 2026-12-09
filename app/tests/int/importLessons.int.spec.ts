@@ -219,13 +219,19 @@ async function webImport(out: string) {
     return result
   }
   const report = await call('check')
-  expect(report.rows.filter(({ status }) => status !== 'new')).toEqual([])
+  expect(report.rows.filter(({ status }) => status !== 'new')).toEqual([
+    expect.objectContaining({
+      kind: 'quick-check-list',
+      status: 'info',
+      sentence: expect.stringContaining('It places 1 file'),
+    }),
+  ])
   const { confirmToken } = await call('select', { checkToken: report.checkToken })
   const result = await call('import', {
     checkToken: report.checkToken,
     confirmToken: confirmToken!,
   })
-  expect(result.imported).toHaveLength(files.length)
+  expect(result.imported).toHaveLength(files.length - 1)
 }
 
 async function snapshot() {
@@ -335,6 +341,29 @@ describe('full grade folder import', () => {
       new URL('../fixtures/pdf-library/public-wire.pdf', import.meta.url),
     )
     await writeFile(path.join(out, `${bundle.META.filePrefix}_L1_QuickCheck.pdf`), paper)
+    const {
+      unitId,
+      subject,
+      grade: unitGrade,
+      substrand_id,
+      substrand_name,
+      filePrefix,
+    } = bundle.META
+    await writeFile(
+      path.join(path.dirname(plans[0]), `${filePrefix}_quiz.json`),
+      JSON.stringify({
+        quizSchemaVersion: '1.0.0',
+        meta: {
+          unitId,
+          subject,
+          grade: unitGrade,
+          substrandId: substrand_id,
+          substrandName: substrand_name,
+          filePrefix,
+        },
+        lessons: bundle.LESSONS,
+      }),
+    )
     const beforeWeb = await lastJobId(fx.payload)
     await webImport(out)
     const web = await snapshot()
