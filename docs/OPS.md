@@ -154,14 +154,18 @@ reinstalled: the database gets a new installation ID, but the old backup folder 
 written to or deleted from that folder. The message names the folder, the ID stored in it, this site's ID,
 and the setting to change.
 
-1. Leave the old folder alone. Its backups are copies of the earlier database, and restoring them needs it.
-2. Choose a new, empty folder: change `BACKUP_DISK_DIR` in `.env` for the disk copy, or
-   `BACKUP_RCLONE_REMOTE` for the USB drive or online copy. You can also move the old backups out of the
-   way. Do not delete them.
+1. Keep the old backups. They are copies of the earlier database, and restoring them needs them. Do not
+   delete them.
+2. Choose one of these:
+   - Use a new, empty folder: change `BACKUP_DISK_DIR` in `.env` for the disk copy, or
+     `BACKUP_RCLONE_REMOTE` for the USB drive or online copy.
+   - Or move the old backups out of the folder, together with its `.lesson3-installation` file, to a safe
+     place. Moving only the backups leaves the marker behind, and the refusal stays.
 3. Run `cd /srv/lesson3 && scripts/backup-db.sh` again.
 
-Do not delete the `.lesson3-installation` file in the old folder. It is what keeps that folder's backups
-apart from this school's.
+Do not delete the `.lesson3-installation` file. It is what keeps the old folder's backups apart from this
+school's, so a folder that still holds it is refused. The only time it moves is with the old backups, as in
+step 2. A long folder name is shortened in the middle in the message; `.env` has the full name.
 
 **To change the backup time** (for example, if the server is switched off at night): open the
 schedule with `sudo nano /etc/cron.d/lesson3-backups`. Each backup line starts with two numbers, the
