@@ -38,7 +38,13 @@ if [[ -n "$REMOTE" ]]; then
   TARGETS+=("$REMOTE_KIND"); ROOTS[$REMOTE_KIND]="$REMOTE"
 fi
 
-die() { FAIL_REASON="$*"; echo "backup-db: ERROR: $*" >&2; exit 1; }
+die() {
+  FAIL_REASON="$*"
+  local level=ERROR
+  [[ "$STAGE" != prune ]] || level=WARN
+  echo "backup-db: $level: $*" >&2
+  exit 1
+}
 need() { command -v "$1" >/dev/null 2>&1 || die "'$1' not found on PATH — see docs/OPS.md setup"; }
 
 ISO_RE='[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z'
@@ -246,19 +252,25 @@ mkdir "$TMP/marker"
 printf '%s\n' "$INSTALLATION_ID" >"$TMP/marker/.lesson3-installation"
 
 retention() {
-  KEEP_COUNT=''; KEEP_DAYS=''
-  if [[ "$STREAM" == premigrate ]]; then
+  KEEP_COUNT=0; KEEP_DAYS=0; LONG_DAYS=0
+  local prefix=BACKUP key fallback
+  if [[ "$KIND" == disk ]]; then
+    prefix=BACKUP_DISK
+    fallback=1
+  elif [[ "$STREAM" == premigrate ]]; then
     KEEP_DAYS="$(env_get BACKUP_PREMIGRATE_RETENTION_DAYS)"; KEEP_DAYS="${KEEP_DAYS:-90}"
     positive_int 'retention-days for premigrate' "$KEEP_DAYS"
+    return
   else
-    local key="BACKUP_${STREAM^^}_KEEP" fallback
-    case "$STREAM" in daily) fallback=7 ;; weekly) fallback=4 ;; monthly) fallback=12 ;; esac
-    if [[ "$KIND" == disk ]]; then
-      key="BACKUP_DISK_${STREAM^^}_KEEP"
-      [[ "$STREAM" != monthly ]] || fallback=3
-    fi
-    KEEP_COUNT="$(env_get "$key")"; KEEP_COUNT="${KEEP_COUNT:-$fallback}"
-    positive_int "keep-count for '$STREAM' ($key)" "$KEEP_COUNT"
+    case "$STREAM" in daily) fallback=7 ;; weekly|monthly) fallback=3 ;; esac
+  fi
+  key="${prefix}_${STREAM^^}_KEEP"
+  KEEP_COUNT="$(env_get "$key")"; KEEP_COUNT="${KEEP_COUNT:-$fallback}"
+  positive_int "keep-count for '$STREAM' ($key)" "$KEEP_COUNT"
+  if [[ "$STREAM" == monthly ]]; then
+    key="${prefix}_LONG_KEEP_DAYS"
+    LONG_DAYS="$(env_get "$key")"; LONG_DAYS="${LONG_DAYS:-183}"
+    [[ "$LONG_DAYS" == 0 ]] || positive_int "$key" "$LONG_DAYS"
   fi
 }
 
@@ -307,14 +319,25 @@ if [[ "${#READY[@]}" -eq 0 ]]; then
   exit "$ANY_ERROR"
 fi
 
-TS="$(date -u +%Y%m%dT%H%M%SZ)"
+COVERS_UNTIL="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+TS="${COVERS_UNTIL//[-:]/}"
 NAME="${DB_NAME}-${TS}${LABEL:+-$LABEL}.dump.age"
 LOCAL="$TMP/$NAME"
-COVERS_UNTIL="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 # Bound the encrypted staging file too: the destination check alone cannot protect /tmp's disk.
 # Bash's file-size limit is inherited by age and stops it before it consumes the free-space reserve.
 STAGE=encrypt
-TEMP_RESERVE_KIB=$((RESERVE_BYTES / 1024))
+TEMP_MARGIN="$DISK_RESERVE_BYTES"
+if [[ -n "${FDS[disk]:-}" ]]; then
+  TEMP_DEVICE="$(stat -c %d "$TMP")" || die 'cannot identify the staging filesystem'
+  DISK_DEVICE="$(stat -Lc %d "/proc/self/fd/${FDS[disk]}")" || die 'cannot identify the disk backup filesystem'
+  if [[ "$TEMP_DEVICE" == "$DISK_DEVICE" ]]; then
+    DISK_MARGIN="$(space_margin disk)"
+    if [[ "$DISK_MARGIN" =~ $POSITIVE_INT_RE ]]; then
+      TEMP_MARGIN="$DISK_MARGIN"
+    fi
+  fi
+fi
+TEMP_RESERVE_KIB=$(( (TEMP_MARGIN + 1023) / 1024 ))
 refresh_temp_limit() {
   TEMP_AVAILABLE="$(free_kb "$TMP")"
   [[ "$TEMP_AVAILABLE" =~ ^[0-9]+$ ]] || die 'cannot read staging disk space'
@@ -453,7 +476,59 @@ rm -rf "$STAGED" "$TMP/supporting-files.tar" "$TMP/header" "$TMP/header.bin"
 SIZE="$(wc -c <"$LOCAL" | tr -d '[:space:]')"
 [[ "$SIZE" -gt 0 ]] || die 'encrypted dump is empty — nothing uploaded'
 
-verify_destination() { verify_mount; check_marker; }
+verify_destination() {
+  verify_mount
+  check_marker
+  [[ "$KIND" == remote || ! -L "$WRITE_ROOT/$STREAM" ]] \
+    || die 'backup stream directory must not be a symlink'
+}
+
+prune_destination() {
+  STAGE=prune
+  local stream_dir="${WRITE_ROOT%/}/$STREAM/" listing file stamp now epoch i remove long_copy='' saw_current=0
+  local stamp_re='[0-9]{8}T[0-9]{6}Z' suffix_re="$STREAM"
+  local -a age_filter=() files=() epochs=()
+  [[ "$STREAM" != premigrate ]] || suffix_re='premigrate[^/]*'
+  local name_re="^($stamp_re)(-$suffix_re)?\.dump\.age\$"
+  (( KEEP_DAYS == 0 )) || age_filter=(--min-age "${KEEP_DAYS}d")
+  verify_destination
+  listing="$(rclone lsf "$stream_dir" --files-only --max-depth 1 --csv "${age_filter[@]}" | LC_ALL=C sort -u)" \
+    || return 1
+  # CSV quotes names with line breaks. Refuse a quoted listing before treating lines as paths.
+  [[ "$listing" != *'"'* ]] || return 1
+  while IFS= read -r file; do
+    [[ "$file" == "$DB_NAME"-* && "${file#"$DB_NAME"-}" =~ $name_re ]] || continue
+    stamp="${BASH_REMATCH[1]}"
+    if [[ "$STREAM" == monthly ]]; then
+      epoch="$(date -u -d "${stamp:0:4}-${stamp:4:2}-${stamp:6:5}:${stamp:11:2}:${stamp:13:2}Z" +%s)" \
+        || return 1
+      epochs+=("$epoch")
+    fi
+    files+=("$file")
+    [[ "$file" != "$NAME" ]] || saw_current=1
+  done <<<"$listing"
+
+  # Count retention expects to see the copy just written. A partial listing must never drive it.
+  (( KEEP_COUNT == 0 || saw_current )) || return 1
+  remove=$(( ${#files[@]} - KEEP_COUNT ))
+  if (( remove > 0 && LONG_DAYS > 0 )); then
+    now="$(date -u -d "$COVERS_UNTIL" +%s)" || return 1
+    # The list is oldest first. Round the age up so anything past the exact UTC cutoff expires.
+    for ((i=0; i<remove; i++)); do
+      if [[ "${files[i]}" != "$NAME" ]] && (( epochs[i] <= now && (now - epochs[i] + 86399) / 86400 <= LONG_DAYS )); then
+        long_copy="${files[i]}"
+        break
+      fi
+    done
+  fi
+  for ((i=0; i<remove; i++)); do
+    file="${files[i]}"
+    [[ "$file" != "$NAME" && "$file" != "$long_copy" ]] || continue
+    verify_destination
+    rclone deletefile "$stream_dir$file" || return 1
+  done
+}
+
 copy_destination() (
   select_destination "$1"; STAGE=destination; FAIL_REASON=''; trap destination_exit EXIT
   umask 077
@@ -464,6 +539,7 @@ copy_destination() (
   check_space
   STAGE=upload
   rclone copyto "$LOCAL" "${WRITE_ROOT%/}/$STREAM/$NAME" --no-traverse || die 'backup copy failed'
+  [[ "$KIND" == remote ]] || sync -f "$WRITE_ROOT" || die 'could not sync the backup copy'
   verify_destination
   echo "backup-db: uploaded ${DEST_ROOT%/}/$STREAM/$NAME"
   STAGE=record
@@ -471,20 +547,7 @@ copy_destination() (
   STAGE=done
   echo "backup-db: recorded success in $RECORD_FILE"
   # Pruning is best effort only after a durable success, and never on an unverified destination.
-  STAGE=destination
-  verify_destination
-  local stream_dir="${WRITE_ROOT%/}/$STREAM/" remove i
-  if [[ -n "$KEEP_COUNT" ]]; then
-    mapfile -t files < <(rclone lsf "$stream_dir" --include "${DB_NAME}-*.dump.age" 2>/dev/null | sort || true)
-    remove=$(( ${#files[@]} - KEEP_COUNT ))
-    for ((i=0; i<remove; i++)); do
-      verify_destination
-      rclone deletefile "${stream_dir}${files[i]}" || echo 'backup-db: WARN could not prune an old backup' >&2
-    done
-  else
-    rclone delete "$stream_dir" --min-age "${KEEP_DAYS}d" --include "${DB_NAME}-*.dump.age" || echo 'backup-db: WARN prune step failed' >&2
-  fi
-  STAGE=done
+  (trap - EXIT; prune_destination) || echo 'backup-db: WARN prune step failed' >&2
 )
 SUCCESS_COUNT=0
 for target in "${READY[@]}"; do

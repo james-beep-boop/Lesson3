@@ -1,5 +1,5 @@
-# Shared destination guards for backup and school setup. Requires lib.sh, die/need/positive_int and
-# KIND, DEST_ROOT, TMP, RESERVE_BYTES; callers never bypass identity, mount or free-space checks.
+# Shared destination guards for backup and school setup. Requires lib.sh, backup-common.sh,
+# die/need and KIND, DEST_ROOT, TMP; callers never bypass identity, mount or free-space checks.
 # What a USB destination is mounted from, recorded once and compared before every write and prune.
 mount_identity() { findmnt -T "$DEST_ROOT" -n -o TARGET,SOURCE,FSTYPE,MAJ:MIN; }
 
@@ -75,7 +75,7 @@ check_space() {
   [[ "$KIND" != remote ]] || return 0
   local available margin key="BACKUP_${KIND^^}_MIN_FREE_BYTES" description=disk
   [[ "$KIND" != usb ]] || description="backup drive"
-  margin="$(env_get "$key")"; margin="${margin:-$RESERVE_BYTES}"
+  margin="$(space_margin "$KIND")"
   positive_int "$key" "$margin"
   available="$(free_kb "$WRITE_ROOT")" || die 'cannot read free disk space'
   [[ "$available" =~ ^[0-9]+$ ]] || die 'cannot read free disk space'

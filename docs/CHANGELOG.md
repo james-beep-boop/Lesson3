@@ -10,6 +10,15 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Backups use less disk space (#689).** By default, the server keeps one daily, weekly and monthly
+  copy, one older monthly copy up to 183 days old, and the newest pre-update copy. USB and online
+  stores keep seven daily, three weekly, three monthly and one older monthly copy, plus 90 days
+  of pre-update copies. Disk backups and staging reserve at least 5 GiB by default.
+  **Before updating**, set the keep settings in `.env` if you want to keep more. The first successful
+  backup in each stream after updating prunes that stream to the new defaults. For example, the
+  Rock's Google Drive goes from 12 monthly copies to 3 plus the older monthly copy on its next
+  successful monthly backup. The settings are in [the operator guide](OPS.md#backups-encrypted-to-server-disk-and-usb-or-cloud).
+
 - **Accept an ARES release that retires a lesson (#683).** The upload check names the lesson and
   says which files will be hidden. A Site administrator or the administrator of that subject and
   grade must tick the release. The old lesson ID stays reserved. When an Official version leaves
