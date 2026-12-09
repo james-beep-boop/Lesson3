@@ -1,15 +1,19 @@
 import type { Payload } from 'payload'
 import { expect, it, vi } from 'vitest'
 
+import { applyOfficialLessonRetirements } from '../../src/hooks/lessonPlan'
 import { previewLessonRetirements, retirementMessage } from '../../src/ingest/lessonRetirements'
 import {
   confirmationRequired,
   previewToken,
   type OfficialPreview,
 } from '../../src/ingest/releaseDecision'
+import { updateDerivedAttachments } from '../../src/lib/derivedDocumentSave'
+
+vi.mock('../../src/lib/derivedDocumentSave', () => ({ updateDerivedAttachments: vi.fn() }))
 
 it.each([true, false])(
-  'parks retired attachments even when the release changes Official = %s',
+  'parks retired attachments only if the release becomes Official (%s)',
   async (movesOfficial) => {
     const original = {
       meta: { substrand_id: '3.2' },
@@ -21,6 +25,7 @@ it.each([true, false])(
       ],
     }
     const [, second, third, fourth] = original.lessons
+    const when = movesOfficial ? '' : ' when a version without this lesson becomes Official'
     const find = vi.fn(async ({ collection }) => ({
       docs:
         collection === 'decks'
@@ -43,27 +48,35 @@ it.each([true, false])(
       movesOfficial,
     )
     expect(retirement.retirements.map(retirementMessage)).toEqual([
-      `This release retires Lesson 2, Second (${second.lessonId}). Its presentation and 1 supporting file will be hidden.`,
-      `This release retires Lesson 4, Fourth (${fourth.lessonId}). Its 1 supporting file will be hidden.`,
+      `This release retires Lesson 2, Second (${second.lessonId}). Its presentation and 1 supporting file will be hidden${when}.`,
+      `This release retires Lesson 4, Fourth (${fourth.lessonId}). Its 1 supporting file will be hidden${when}.`,
     ])
-    expect(retirement.updates).toEqual([
-      { collection: 'decks', id: 1, lessonNumber: null, lessonKey: `ares:${second.lessonId}` },
-      ...(movesOfficial
-        ? [{ collection: 'decks', id: 2, lessonNumber: 2, lessonKey: `ares:${third.lessonId}` }]
-        : []),
-      {
-        collection: 'supporting-files',
-        id: 3,
-        lessonNumber: null,
-        lessonKey: `ares:${second.lessonId}`,
-      },
-      {
-        collection: 'supporting-files',
-        id: 4,
-        lessonNumber: null,
-        lessonKey: `ares:${fourth.lessonId}`,
-      },
-    ])
+    const untrackedFile = {
+      collection: 'supporting-files',
+      id: 3,
+      lessonNumber: 2,
+      lessonKey: `ares:${second.lessonId}`,
+    }
+    expect(retirement.updates).toEqual(
+      movesOfficial
+        ? [
+            {
+              collection: 'decks',
+              id: 1,
+              lessonNumber: null,
+              lessonKey: `ares:${second.lessonId}`,
+            },
+            { collection: 'decks', id: 2, lessonNumber: 2, lessonKey: `ares:${third.lessonId}` },
+            { ...untrackedFile, lessonNumber: null },
+            {
+              collection: 'supporting-files',
+              id: 4,
+              lessonNumber: null,
+              lessonKey: `ares:${fourth.lessonId}`,
+            },
+          ]
+        : [untrackedFile],
+    )
     expect(retirement.previousNumbers).toEqual(movesOfficial ? { 1: 1, 2: 3 } : {})
 
     const preview: OfficialPreview[] = [
@@ -87,3 +100,56 @@ it.each([true, false])(
     expect(confirmationRequired(preview, previewToken(preview))).toBe(false)
   },
 )
+
+it('applies only the retirements that the next Official actually omits', async () => {
+  const unitId = 'ARES-U-00000001'
+  const first = 'ARES-L-00000001'
+  const second = 'ARES-L-00000002'
+  const third = 'ARES-L-00000003'
+  const meta = { unitId, substrand_id: '3.2' }
+  const source = {
+    id: 1,
+    meta,
+    lessons: [first, second, third].map((lessonId, i) => ({ lessonId, number: i + 1 })),
+  }
+  const previousDoc = {
+    id: 7,
+    aresUnitId: unitId,
+    aresLessons: [
+      { lessonId: second, retired: true },
+      { lessonId: third, retired: true },
+    ],
+    officialVersion: source.id,
+  }
+  const findByID = vi
+    .fn()
+    .mockResolvedValueOnce(source)
+    .mockResolvedValueOnce({
+      meta,
+      lessons: source.lessons.slice(0, 2),
+    })
+  const find = vi.fn(async ({ collection }) => ({
+    docs:
+      collection === 'lesson-bundle-versions'
+        ? [source]
+        : collection === 'supporting-files'
+          ? [
+              { id: 10, lessonNumber: 2, lessonKey: `ares:${second}` },
+              { id: 11, lessonNumber: 3, lessonKey: `ares:${third}` },
+            ]
+          : [],
+  }))
+  const req = { payload: { find, findByID } }
+  // The update response can omit officialVersion via Payload's select.
+  const args = { req, previousDoc, doc: { id: 7 }, operation: 'update' } as unknown as Parameters<
+    typeof applyOfficialLessonRetirements
+  >[0]
+  const promote = (officialVersion: number) =>
+    applyOfficialLessonRetirements({ ...args, data: { officialVersion } })
+  await promote(2)
+  expect(updateDerivedAttachments).not.toHaveBeenCalled()
+  await promote(3)
+  expect(updateDerivedAttachments).toHaveBeenCalledExactlyOnceWith(req, [
+    { collection: 'supporting-files', id: 11, lessonNumber: null, lessonKey: `ares:${third}` },
+  ])
+})

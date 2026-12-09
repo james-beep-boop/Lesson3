@@ -12,8 +12,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 - **Accept an ARES release that retires a lesson (#683).** The upload check names the lesson and
   says which files will be hidden. A Site administrator or the administrator of that subject and
-  grade must tick the release. Its presentation and supporting files move to **Lesson removed**
-  in Manage. The old lesson ID stays reserved.
+  grade must tick the release. The old lesson ID stays reserved. When an Official version leaves
+  out the retired lesson, its presentation and supporting files move to **Lesson removed** in Manage.
 
 - **Import a whole grade from a server folder (#676).** The existing `import-lessons.ts` command
   imports lesson plans, presentations, teacher aids, pictures and supporting documents one unit at a

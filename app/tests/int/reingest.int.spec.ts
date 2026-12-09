@@ -42,7 +42,7 @@ import { commitAresUpload } from '../../src/ingest/aresUpload/commit.js'
 import { readAresUpload } from '../../src/ingest/aresUpload/inputs.js'
 import { selectedRows } from '../../src/ingest/aresUpload/selection.js'
 import type { UploadChoices } from '../../src/ingest/aresUpload/types.js'
-import { deckOnPlanVersion } from '../../src/lib/derivedLessonEffects.js'
+import { attachedLessonNumber, deckOnPlanVersion } from '../../src/lib/derivedLessonEffects.js'
 import { readRemovedDocuments } from '../../src/lib/readRemovedDocuments.js'
 
 let payload: Payload
@@ -142,16 +142,21 @@ async function officialOf(planId: number): Promise<number | null> {
 }
 
 describe('re-ingest (SPEC §7)', () => {
-  it('requires an administrator to tick a retirement, preserves attachments on surviving lessons and refuses a revived ID', async () => {
-    const raw = rawBundle('97.retirement', 'Retiring a lesson')
-    const lessonIds = ['ARES-L-00000971', 'ARES-L-00000972', 'ARES-L-00000973']
+  it.each([
+    { current: 'an ARES release', movesOfficial: true, group: '971' },
+    { current: 'a teacher’s version', movesOfficial: false, group: '972' },
+  ])('keeps files with their lessons when Official is $current', async (scenario) => {
+    const { movesOfficial, group } = scenario
+    const substrandId = `97.retirement-${group}`
+    const raw = rawBundle(substrandId, 'Retiring a lesson')
+    const lessonIds = [1, 2, 3].map((n) => `ARES-L-0000${group}${n}`)
     const original = {
       ...raw,
       schemaVersion: '1.2.0',
       META: {
         ...(raw.META as object),
-        unitId: 'ARES-U-00000971',
-        filePrefix: 'G10_Biology_Retirement',
+        unitId: `ARES-U-0000${group}0`,
+        filePrefix: `G10_Biology_Retirement_${group}`,
       },
       LESSONS: lessonIds.map((lessonId, i) => ({
         ...(raw.LESSONS as object[])[0],
@@ -163,13 +168,52 @@ describe('re-ingest (SPEC §7)', () => {
     const initialFile = item('original.json', original)
     const { id, subjectGrade } = (await ingestUploadItems(payload, [initialFile])).bundles[0]
     const originalOfficial = (await officialOf(id))!
+    const admin = await createUserVerified(payload, {
+      email: `${MARK.toLowerCase()}retire-admin-${group}@example.com`,
+      password: 'test1234',
+      name: `${MARK}Retirement administrator`,
+      roles: ['siteAdmin'],
+    })
+    const teacher = await createUserVerified(payload, {
+      email: `${MARK.toLowerCase()}retire-teacher-${group}@example.com`,
+      password: 'test1234',
+      name: `${MARK}Teacher`,
+      assignments: [{ subjectGrade, role: 'editor' }],
+    })
+    const makeOfficial = (version: number) =>
+      payload.update({
+        collection: 'lesson-plans',
+        id,
+        data: { officialVersion: version },
+        overrideAccess: false,
+        user: admin,
+        select: {},
+      })
+    const beforeVersions = ['1.0.0']
+    let previousOfficial = originalOfficial
+    if (!movesOfficial) {
+      const saved = await payload.create({
+        collection: 'lesson-bundle-versions',
+        data: {
+          ...rawToBundle(original),
+          author: teacher.id,
+          lessonPlan: id,
+          subjectGrade,
+          semver: '1.0.1',
+          sourceVersion: originalOfficial,
+        } as never,
+      })
+      await makeOfficial(saved.id)
+      previousOfficial = saved.id
+      beforeVersions.push('1.0.1')
+    }
     const makeDeck = (lessonNumber: number) =>
       payload.create({
         collection: 'decks',
         data: {
           lessonPlan: id,
           subjectGrade,
-          substrandId: '97.retirement',
+          substrandId,
           lessonNumber,
           title: `${MARK}Presentation ${lessonNumber}`,
           importFingerprint: `presentation-${lessonNumber}`,
@@ -182,43 +226,36 @@ describe('re-ingest (SPEC §7)', () => {
       data: { lessonPlan: id, lessonNumber: 2, title: `${MARK}Quick check`, kind: 'quick-check' },
       file: { name: 'quick-check.pdf', mimetype: 'application/pdf', data: pdf, size: pdf.length },
     })
-    const admin = await createUserVerified(payload, {
-      email: `${MARK.toLowerCase()}retire-admin@example.com`,
-      password: 'test1234',
-      name: `${MARK}Retirement administrator`,
-      roles: ['siteAdmin'],
-    })
-    const teacher = await createUserVerified(payload, {
-      email: `${MARK.toLowerCase()}retire-teacher@example.com`,
-      password: 'test1234',
-      name: `${MARK}Teacher`,
-      assignments: [{ subjectGrade, role: 'editor' }],
-    })
     const revised = {
       ...original,
       LESSONS: [original.LESSONS[0], { ...original.LESSONS[2], number: 2 }],
     }
     const upload = await readAresUpload([
       new File([JSON.stringify(revised)], 'revised.json'),
-      new File([new Uint8Array(pdf)], 'G10_Biology_Retirement_L2_QuickCheck.pdf'),
+      ...(movesOfficial
+        ? [new File([new Uint8Array(pdf)], `G10_Biology_Retirement_${group}_L2_QuickCheck.pdf`)]
+        : []),
     ])
     const choices: UploadChoices = { destinations: {}, replaceAll: true, replace: [] }
     const req = await createLocalReq({ user: admin }, payload)
     const check = () => checkAresUpload(req, upload.inputs, upload.digest, choices)
     const checked = await check()
     const [row, nextFile] = checked.report.rows
+    const when = movesOfficial ? '' : ' when a version without this lesson becomes Official'
     expect(row).toMatchObject({ status: 'replace', individual: true, retirement: true })
     expect(row.warnings).toContain(
-      `This release retires Lesson 2, Lesson B (${lessonIds[1]}). Its presentation and 1 supporting file will be hidden.`,
+      `This release retires Lesson 2, Lesson B (${lessonIds[1]}). Its presentation and 1 supporting file will be hidden${when}.`,
     )
-    expect(nextFile).toMatchObject({ status: 'new', requires: [row.id] })
+    if (movesOfficial) expect(nextFile).toMatchObject({ status: 'new', requires: [row.id] })
     expect(selectedRows(checked.report.rows, choices).size).toBe(0)
     expect(
       (await ingestUploadItems(payload, [item('revised.json', revised)])).needsConfirmation,
     ).toBe(true)
-    expect(await versionsOf(id)).toEqual(['1.0.0'])
-    expect(await officialOf(id)).toBe(originalOfficial)
-    expect(await readRemovedDocuments(payload, admin)).toEqual([])
+    const removedDocuments = async () =>
+      (await readRemovedDocuments(payload, admin)).filter(({ planId }) => planId === id)
+    expect(await versionsOf(id)).toEqual(beforeVersions)
+    expect(await officialOf(id)).toBe(previousOfficial)
+    expect(await removedDocuments()).toEqual([])
 
     choices.replace = [row.id]
     const teacherReq = await createLocalReq({ user: teacher }, payload)
@@ -226,21 +263,56 @@ describe('re-ingest (SPEC §7)', () => {
     form.set('action', 'import')
     form.set('choices', JSON.stringify(choices))
     teacherReq.formData = async () => form
-    await expect(uploadAresFilesEndpoint.handler(teacherReq)).rejects.toMatchObject({ status: 403 })
-    expect(await versionsOf(id)).toEqual(['1.0.0'])
+    await expect(uploadAresFilesEndpoint.handler(teacherReq)).rejects.toMatchObject({
+      status: 403,
+    })
+    expect(await versionsOf(id)).toEqual(beforeVersions)
 
     await commitAresUpload(checked, selectedRows(checked.report.rows, choices), check)
-    expect(await versionsOf(id)).toEqual(['1.0.0', '2.0.0'])
-    const previous = await payload.findByID({
-      collection: 'lesson-bundle-versions',
-      id: originalOfficial,
-    })
-    const current = await payload.findByID({
-      collection: 'lesson-bundle-versions',
-      id: (await officialOf(id))!,
-    })
-    expect(current.lessons?.map(({ lessonId }) => lessonId)).toEqual([lessonIds[0], lessonIds[2]])
+    expect(await versionsOf(id)).toEqual([...beforeVersions, '2.0.0'])
+    const readVersion = (id: number) =>
+      payload.findByID({
+        collection: 'lesson-bundle-versions',
+        id,
+        depth: 0,
+      })
+    const previous = await readVersion(previousOfficial)
     const readDeck = (id: number) => payload.findByID({ collection: 'decks', id, depth: 0 })
+    const readTeacherFile = () =>
+      payload.findByID({
+        collection: 'supporting-files',
+        id: file.id,
+        depth: 0,
+        user: teacher,
+        overrideAccess: false,
+        disableErrors: true,
+      })
+    if (!movesOfficial) {
+      expect(await officialOf(id)).toBe(previousOfficial)
+      expect(await removedDocuments()).toEqual([])
+      const toPromote = (
+        await payload.find({
+          collection: 'lesson-bundle-versions',
+          where: { lessonPlan: { equals: id }, semver: { equals: '2.0.0' } },
+          depth: 0,
+        })
+      ).docs[0]
+      const attachedDeck = await readDeck(removedDeck.id)
+      const attachedFile = (await readTeacherFile())!
+      expect(deckOnPlanVersion(attachedDeck, previous)?.lessonNumber).toBe(2)
+      expect(attachedLessonNumber(attachedFile, previous)).toBe(2)
+      expect(deckOnPlanVersion(attachedDeck, toPromote)).toBeNull()
+      expect(attachedLessonNumber(attachedFile, toPromote)).toBeNull()
+      expect(deckOnPlanVersion(await readDeck(keptDeck.id), previous)?.lessonNumber).toBe(3)
+      // Making a retained version with the retired lesson Official keeps its files in place.
+      await makeOfficial(originalOfficial)
+      expect(await removedDocuments()).toEqual([])
+      expect((await readTeacherFile())?.lessonNumber).toBe(2)
+      await makeOfficial(previousOfficial)
+      await makeOfficial(toPromote.id)
+    }
+    const current = await readVersion((await officialOf(id))!)
+    expect(current.lessons?.map(({ lessonId }) => lessonId)).toEqual([lessonIds[0], lessonIds[2]])
     expect(deckOnPlanVersion(await readDeck(removedDeck.id), previous)).toBeNull()
     expect(deckOnPlanVersion(await readDeck(removedDeck.id), current)).toBeNull()
     expect(deckOnPlanVersion(await readDeck(keptDeck.id), current)?.lessonNumber).toBe(2)
@@ -253,17 +325,9 @@ describe('re-ingest (SPEC §7)', () => {
           depth: 0,
         })
       ).docs,
-    ).toEqual([expect.objectContaining({ lessonKey: `ares:${lessonIds[2]}` })])
-    expect(
-      await payload.findByID({
-        collection: 'supporting-files',
-        id: file.id,
-        user: teacher,
-        overrideAccess: false,
-        disableErrors: true,
-      }),
-    ).toBeNull()
-    expect(await readRemovedDocuments(payload, admin)).toEqual(
+    ).toEqual(movesOfficial ? [expect.objectContaining({ lessonKey: `ares:${lessonIds[2]}` })] : [])
+    expect(await readTeacherFile()).toBeNull()
+    expect(await removedDocuments()).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ id: removedDeck.id, collection: 'decks', lessonRemoved: true }),
         expect.objectContaining({
@@ -291,7 +355,7 @@ describe('re-ingest (SPEC §7)', () => {
       const rejected = await ingestUploadItems(payload, [revived])
       expect(rejected.rejected[0].error).toContain(`${lessonIds[1]} was retired in this unit`)
     }
-    expect(await versionsOf(id)).toEqual(['1.0.0', '2.0.0'])
+    expect(await versionsOf(id)).toEqual([...beforeVersions, '2.0.0'])
   })
 
   it('the atomic CLI binds R2 IDs to identical saved content and refuses conflicting changes', async () => {

@@ -12,9 +12,17 @@ type Retirement = {
   title?: string | null
   presentations: number
   files: number
+  movesOfficial: boolean
 }
 
-export function retirementMessage({ lessonId, number, title, presentations, files }: Retirement) {
+export function retirementMessage({
+  lessonId,
+  number,
+  title,
+  presentations,
+  files,
+  movesOfficial,
+}: Retirement) {
   const lesson =
     number == null ? lessonId : `Lesson ${number}${title ? `, ${title}` : ''} (${lessonId})`
   const documents = [
@@ -23,7 +31,8 @@ export function retirementMessage({ lessonId, number, title, presentations, file
   ]
     .filter(Boolean)
     .join(' and ')
-  return `This release retires ${lesson}.${documents ? ` Its ${documents} will be hidden.` : ''}`
+  const when = movesOfficial ? '' : ' when a version without this lesson becomes Official'
+  return `This release retires ${lesson}.${documents ? ` Its ${documents} will be hidden${when}.` : ''}`
 }
 
 /** Keep removed documents in the same state as a confirmed structural save. */
@@ -60,7 +69,14 @@ export async function previewLessonRetirements(
     const lesson = releases
       .flatMap((version) => version.lessons ?? [])
       .find((row) => row.lessonId === lessonId)
-    return { lessonId, number: lesson?.number, title: lesson?.title, presentations: 0, files: 0 }
+    return {
+      lessonId,
+      number: lesson?.number,
+      title: lesson?.title,
+      presentations: 0,
+      files: 0,
+      movesOfficial,
+    }
   })
   const layout = official ?? releases[0]
   const updates: AttachmentUpdate[] = []
@@ -99,13 +115,25 @@ export async function previewLessonRetirements(
     if (retirement) {
       if (doc.collection === 'decks') retirement.presentations++
       else retirement.files++
+    }
+    if (!movesOfficial) {
+      // Keep the current files at the same lesson. A key also keeps a legacy file
+      // from appearing at a reused number when someone opens the waiting version.
+      if (key && !doc.lessonKey)
+        updates.push({
+          collection: doc.collection,
+          id: doc.id,
+          lessonNumber: doc.lessonNumber,
+          lessonKey: key,
+        })
+    } else if (retirement) {
       updates.push({
         collection: doc.collection,
         id: doc.id,
         lessonNumber: null,
         lessonKey: `ares:${retirement.lessonId}`,
       })
-    } else if (movesOfficial && key && index >= 0) {
+    } else if (key && index >= 0) {
       // Keep the survivors attached to their own lessons when their numbers shift. A legacy
       // attachment without an ARES ID keeps its old key so it cannot follow a reused number.
       const nextIndex = incomingLessons.findIndex((row) => aresId && row.lessonId === aresId)

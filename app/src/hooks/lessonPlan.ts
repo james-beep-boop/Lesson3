@@ -14,8 +14,12 @@ import {
   suffixedPublicSlug,
 } from '../lib/publicSlug'
 import { prewarmVersionArtifacts } from '../jobs/prewarmVersionArtifacts'
+import { previewLessonRetirements } from '../ingest/lessonRetirements'
+import { updateDerivedAttachments } from '../lib/derivedDocumentSave'
+import { lessonAttachmentSelect } from '../lib/derivedLessonEffects'
 import { relId } from '../lib/relId'
-import type { User } from '../payload-types'
+import { compareSemver } from '../lib/semver'
+import type { LessonPlan, User } from '../payload-types'
 import { planSeries } from '../lib/versionSeries'
 import { deleteSeriesVersions, guardOfficialPointer } from './versionSeries'
 
@@ -277,6 +281,68 @@ export const cascadeDeleteLessonPlanVersions: CollectionBeforeDeleteHook = async
     req,
   })
   if (files.errors.length) throw new APIError('Could not remove this plan’s supporting files.', 500)
+}
+
+/** Park retired documents only once the Official version leaves their lesson out. */
+export const applyOfficialLessonRetirements: CollectionAfterChangeHook<LessonPlan> = async ({
+  data,
+  doc,
+  operation,
+  previousDoc,
+  req,
+}) => {
+  // Payload has applied field access and written the pointer in this transaction. The plan
+  // row lock now also protects the layout from concurrent uploads and attachment changes.
+  const nextId = relId(data?.officialVersion)
+  const previousId = relId(previousDoc?.officialVersion)
+  if (operation !== 'update' || nextId === null || nextId === previousId) return doc
+  const { aresUnitId, aresLessons } = previousDoc
+  const retired = (aresLessons ?? []).filter((lesson) => lesson.retired)
+  if (!aresUnitId || !retired.length) return doc
+
+  const read = {
+    collection: 'lesson-bundle-versions',
+    depth: 0,
+    overrideAccess: true,
+    select: { ...lessonAttachmentSelect, meta: { unitId: true, substrand_id: true } },
+    req,
+  } as const
+  const next = await req.payload.findByID({ ...read, id: nextId })
+  if (next.meta?.unitId !== aresUnitId) return doc
+  const incoming = next.lessons ?? []
+  const retiring = retired
+    .filter(({ lessonId }) => !incoming.some((lesson) => lesson.lessonId === lessonId))
+    .map(({ lessonId }) => lessonId)
+  if (!retiring.length) return doc
+
+  const { docs: history } = await req.payload.find({
+    ...read,
+    where: {
+      lessonPlan: { equals: previousDoc.id },
+      id: { not_equals: nextId },
+      or: [
+        ...(previousId === null ? [] : [{ id: { equals: previousId } }]),
+        { 'meta.unitId': { equals: aresUnitId }, releaseFingerprint: { exists: true } },
+      ],
+    },
+    select: { ...read.select, semver: true, releaseFingerprint: true },
+    pagination: false,
+  })
+  const releases = history
+    .filter((version) => version.releaseFingerprint)
+    .sort((a, b) => compareSemver(b.semver, a.semver))
+  const source = history.find(({ id }) => id === previousId)
+  const { updates } = await previewLessonRetirements(
+    req,
+    previousDoc.id,
+    retiring,
+    releases,
+    source,
+    incoming,
+    true,
+  )
+  await updateDerivedAttachments(req, updates)
+  return doc
 }
 
 /**

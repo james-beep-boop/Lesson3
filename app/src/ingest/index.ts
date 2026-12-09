@@ -1216,7 +1216,8 @@ export async function writePrepared(
           release,
         )
         const movesOfficial = Boolean(upload && decision?.willMove)
-        if (decision?.retirement) await updateDerivedAttachments(req, decision.retirement.updates)
+        if (!movesOfficial && decision?.retirement)
+          await updateDerivedAttachments(req, decision.retirement.updates)
         if (movesOfficial) {
           await payload.update({
             collection: LESSON_PLANS,

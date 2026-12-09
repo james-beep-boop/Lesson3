@@ -1014,8 +1014,10 @@ version remains a later phase, alongside stable row identity and support for str
   bulk-upload presentations, their teacher aids and their pictures in their assigned subject-grades.
   They can also approve a release that retires lessons in those subject-grades. The check names
   the retired lessons and counts the files that will be hidden. Approval requires ticking the release.
-  Its presentations and lesson-matched supporting files go to **Lesson removed** in Manage
-  in the same transaction as the release and retired ID flags.
+  The release records the retired IDs on upload. The presentations and lesson-matched supporting
+  files stay on the current Official version while it still includes the lesson. They go to
+  **Lesson removed** in Manage in the same transaction as the move to an Official version
+  that leaves out the retired lesson.
   Teachers cannot bulk-upload. The previous lesson plan, presentation and supporting-file upload endpoints
   remain available to scripts.
 - **Extract `.js`/`.json` data to canonical JSON. Never `require()`/execute an uploaded `.js`** (arbitrary code execution). ARES's `extract_generator_data.py` is the model for safe extraction. The `.js` path (`app/src/ingest/extract.ts` → `extractAresData`) is a static **`acorn` AST parse that evaluates ONLY pure data literals** — strings/numbers/booleans/null/arrays/objects, plus **constant folding of `+` string concatenation** (the ARES `'a\n' + 'b\n'` multi-line-prose pattern; operands are themselves evaluated as literals, so nothing dynamic slips in) — and **rejects** anything executable or dynamic (a call, identifier reference, member access, non-`+` operator, template-with-expression, spread, getter, `__proto__` key). No `require`/`vm`/`eval`/`Function`. The `.json` path (`extractAresJson`) is `JSON.parse` (no execution surface) with matching structural guards (non-object root, recursive `__proto__` rejection, required groups). Both share the same downstream pipeline. Highest-risk surface → security-reviewed (re-review the web upload before exposing it).

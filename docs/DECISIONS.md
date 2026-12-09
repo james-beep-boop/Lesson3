@@ -19,10 +19,12 @@ from corrections. Committed to git (unlike the assistant's private cross-session
   administrator or the administrator of that subject and grade must tick the release individually.
   The bulk replacement tick leaves it unselected. The Site administrator handles other lesson
   plan uploads.
-- The release, the retired flags on the plan's permanent lesson ID list and the attachment updates
-  commit together. Removed documents use the same hidden state and **Lesson removed** list as a
-  structural save. If the release becomes Official, the remaining documents follow their lesson IDs
-  to their new numbers. A teacher's Official stays in place.
+- Approving the release records the retired IDs. When a teacher's version stays Official, the
+  files stay on its lessons. The upload gives older files attachment keys where needed so they
+  cannot follow a reused lesson number when someone opens the waiting release. An automatic or
+  manual move to an Official version that leaves out a retired lesson parks its files in the
+  same transaction as the pointer change. It uses the **Lesson removed** state from structural
+  saves and moves surviving attachments with their lesson IDs.
 - Later releases cannot reuse the retired ID. A verified copy of a retained snapshot can still
   report that it is already here. A fresh named release that brings back the ID is refused even
   when it contains exactly the older content. Exchanges of IDs on identical content still produce

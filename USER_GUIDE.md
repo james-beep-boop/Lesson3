@@ -275,8 +275,9 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
      with a version or draft saved by a person has its own box. Read what will be deleted before
      ticking it.
      If a release retires a lesson, read which lesson and files are affected. Tick **Accept the
-     lesson retirement** for that file to import it. Find the hidden files under **Lesson removed**
-     in **Manage**.
+     lesson retirement** for that file to import it. The files stay available while the Official
+     version still includes the lesson. When the Official version leaves it out, find the files
+     under **Lesson removed** in **Manage**.
   7. If you selected any files to replace, enter your current password.
   8. Choose **Import**. The import report says how many lesson plans, presentations, teacher aids,
      pictures and supporting documents were saved. Files that were not saved, and any warnings, stay listed
