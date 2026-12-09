@@ -449,6 +449,13 @@ explicit backup/versioning policy before these files become records of value.
 
 ## Backups (encrypted, to server disk and USB or cloud)
 
+Recently deleted keeps deletions for 30 days by default. Set `DELETED_ITEMS_RETENTION_DAYS` in the
+server's `.env` to a positive number of days to change this period, then restart the app. The
+nightly Payload job removes expired holds and their associated file bytes. Encrypted backups
+include still-held records and files as of the backup. Their original deletion dates still apply
+after a restore.
+
+
 `scripts/backup-db.sh` takes one `pg_dump` through the Postgres container and encrypts it once with
 `age`. It independently copies those encrypted bytes to `BACKUP_DISK_DIR` (default
 `/var/lib/lesson3-backups`) and, when configured, `BACKUP_RCLONE_REMOTE` (USB or cloud).

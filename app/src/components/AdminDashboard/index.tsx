@@ -10,6 +10,8 @@ import Link from 'next/link'
 import { Gutter } from '@payloadcms/ui'
 import type { AdminViewServerProps } from 'payload'
 
+import { RecentlyDeleted } from '../Manage/RecentlyDeleted'
+import { canUseRecentlyDeleted, listDeletedItems } from '../../lib/deletedItems'
 import RemovedDocuments from '../Manage/RemovedDocuments'
 import { readRemovedDocuments } from '../../lib/readRemovedDocuments'
 import { canImportDecks, isSiteAdmin, subjectGradeIdsByRole } from '../../access'
@@ -119,6 +121,7 @@ export default async function AdminDashboard({
   const adminSgIds = subjectGradeIdsByRole(user, ['subjectAdmin'])
   const isAdmin = siteAdmin || adminSgIds.length > 0
   const canUpload = canImportDecks(user)
+  const showRecentlyDeleted = canUseRecentlyDeleted(user)
 
   // The deletable-candidates scope comes from the SAME where-builder the delete access uses
   // (`deletableVersionsWhere`) — single source, so this list can never drift from what the server
@@ -139,6 +142,7 @@ export default async function AdminDashboard({
     // one position on the page reserved for the page's own identity. `resolveAccessSummary` still
     // returns it, unchanged, for the menu; only the `lines` half is rendered here. The truthfulness
     // contract documented in `AppNav` is about that menu and is untouched.
+    recentlyDeleted,
     { lines: roleLines },
     rolesAccess,
     plansRes,
@@ -155,6 +159,7 @@ export default async function AdminDashboard({
     awaitingApproval,
     installationId,
   ] = await Promise.all([
+    showRecentlyDeleted ? t.time('recentlyDeleted', () => listDeletedItems(req)) : [],
     t.time('accessSummary', () => resolveAccessSummary(req.payload, user)),
     // ---- Editors widget: the whole role gate + trusted query + projection, as ONE unit ----
     // `buildRolesAccess` (lib/editorGroups.ts) owns the gate, the `overrideAccess: true` read and
@@ -536,7 +541,7 @@ export default async function AdminDashboard({
           children: (
             <>
               <p className="lp-manage__desc">
-                Select the {deleteName}s to delete. {deleteDescription} This cannot be undone.
+                Select the {deleteName}s to delete. {deleteDescription}
               </p>
               <DeletePlansPanel rows={parentRows} collection={series.parent} />
             </>
@@ -668,6 +673,7 @@ export default async function AdminDashboard({
         ...seriesPanels.flatMap(({ panels }) => panels.map(({ id }) => id)),
         isAdmin && 'other-files',
         canUpload && 'upload',
+        showRecentlyDeleted && 'recently-deleted',
         // `systemFacts &&`, the same clause the JSX uses — the ⚑ above asks for one spelling so the
         // list can be diffed against the render by eye. It is non-null exactly when `siteAdmin` is.
         !!systemFacts && 'system.deployment',
@@ -859,14 +865,19 @@ export default async function AdminDashboard({
           </AccordionPanel>
         )}
 
-        {/* ⚑ Between Supporting documents and System, so it is the last row for a subject-grade
-            administrator, who has no System. Its form stays mounted while the row is closed (the
+        {/* The form stays mounted while the row is closed (the
             `hidden` panel), so a picked file, a check in progress and the receipt all survive a
             collapse and reopen. */}
         {canUpload && (
           <AccordionPanel id="upload" title="Upload ARES files">
             <UploadIntro siteAdmin={siteAdmin} />
             <UploadForm headingLevel="h3" />
+          </AccordionPanel>
+        )}
+
+        {showRecentlyDeleted && (
+          <AccordionPanel id="recently-deleted" title="Recently deleted">
+            <RecentlyDeleted items={recentlyDeleted} />
           </AccordionPanel>
         )}
 

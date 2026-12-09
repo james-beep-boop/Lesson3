@@ -96,10 +96,8 @@ export const PANEL_IDS = [
   'presentations.repair',
   // Supporting documents: the label changed in 2026-12, the id did not, because it is a bookmark.
   'other-files',
-  // Upload ARES files, an expandable row since 2026-12 (it was a link to /ares-upload). Always after
-  // `other-files` and before `system`: Site administrators see System below it, and subject-grade
-  // administrators, who have no System, get it as the last row.
   'upload',
+  'recently-deleted',
   'system',
   'system.features',
   'system.deployment',

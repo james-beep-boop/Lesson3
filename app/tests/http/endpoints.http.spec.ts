@@ -1509,6 +1509,15 @@ describe('save-as-new (Stage 2 versioning) — POST /:id/save-as-new', () => {
       overrideAccess: true,
     })
     expect(gone.totalDocs).toBe(0)
+    const held = await fetch(url('/api/recently-deleted'), { headers: auth('editor') })
+    expect(held.status).toBe(200)
+    expect((await held.json()).items).toContainEqual(
+      expect.objectContaining({
+        kind: 'lesson-bundle-versions',
+        title: `${MARK}del-src`,
+        version: '7.1.0',
+      }),
+    )
     await fx.payload.delete({
       collection: 'lesson-bundle-versions',
       id: out.id,
@@ -1650,6 +1659,14 @@ describe('make-official (Stage 2b) — POST /:id/make-official', () => {
       overrideAccess: true,
     })
     expect(goneA.totalDocs).toBe(0)
+    const held = await fetch(url('/api/recently-deleted'), { headers: auth('subjectAdmin') })
+    expect(held.status).toBe(200)
+    expect((await held.json()).items).toContainEqual(
+      expect.objectContaining({
+        title: `${MARK}mo-A`,
+        version: '1.0.0',
+      }),
+    )
     const plan = await fx.payload.findByID({ collection: 'lesson-plans', id: p.id, depth: 0 })
     expect(String(plan.officialVersion)).toBe(String(vB.id))
 

@@ -13,6 +13,7 @@ import { RedirectUsersToManage as RedirectUsersToManage_e185546b7ba48bca827c8e3f
 import { default as default_dc44d321c241d781a4edae652eb0753a } from '@/components/AdminHeaderMenu'
 import { default as default_79e6734a5c9b4ec0de2f6598950b4867 } from '@/components/Brand/Icon'
 import { default as default_995be77b64d8095bd75b1d6ef6b05821 } from '@/components/IdleLogout'
+import { DeleteConfirmationCopy as DeleteConfirmationCopy_5d06754c28aebbef70e1f295c560992f } from '@/components/Manage/DeleteConfirmationCopy'
 import { default as default_96b097e3f1452c71a75d839f2e97beb9 } from '@/components/AdminUnauthorizedRedirect'
 import { default as default_d2e5e8cdcf265e3c61c4d683161d9698 } from '@/components/AdminDashboard'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
@@ -34,6 +35,7 @@ export const importMap = {
   "@/components/AdminHeaderMenu#default": default_dc44d321c241d781a4edae652eb0753a,
   "@/components/Brand/Icon#default": default_79e6734a5c9b4ec0de2f6598950b4867,
   "@/components/IdleLogout#default": default_995be77b64d8095bd75b1d6ef6b05821,
+  "@/components/Manage/DeleteConfirmationCopy#DeleteConfirmationCopy": DeleteConfirmationCopy_5d06754c28aebbef70e1f295c560992f,
   "@/components/AdminUnauthorizedRedirect#default": default_96b097e3f1452c71a75d839f2e97beb9,
   "@/components/AdminDashboard#default": default_d2e5e8cdcf265e3c61c4d683161d9698,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1

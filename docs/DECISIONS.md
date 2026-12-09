@@ -11,6 +11,26 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-09 — Recently deleted keeps 30 days of deleted work
+
+**Operator decision (David, #693).** Manage offers restore for lesson plans, presentations, their
+saved versions and supporting files. Site administrators can restore whole items. Subject-grade
+administrators can restore versions and supporting files for their grades. Teachers with editing
+access can restore only versions they authored where that access still applies. Drafts go with
+their version.
+
+- Take the hold in the delete transaction, before a cascade can clear references. A whole item
+  holds its dependent records together. Restore writes their original identity and metadata.
+  A restored individual version stays Not Official.
+- Keep the copy in a private database archive. File bytes stay at their immutable storage names,
+  where the encrypted backup can include them using the filenames from the same database dump.
+  The nightly job makes expired items unavailable and records file cleanup before unlinking,
+  so a stopped job can continue without leaving a restorable item with missing bytes.
+- Use the same unavailable response for an out-of-scope hold and an unknown ID. A person with
+  no applicable role receives a forbidden response regardless of the ID.
+
+---
+
 ## 2026-12-09 — Keep four routine copies on disk and up to fourteen on USB or online
 
 **Operator decision (David, #689).** School servers are moving to one partition. Keeping fourteen

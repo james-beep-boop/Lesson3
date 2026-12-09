@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Recently deleted (#693).** Restore deleted lesson plans, presentations, saved versions and
+  supporting files from Manage for 30 days. A restored version is Not Official. Whole lesson
+  plans and presentations keep their Official version. Currently authorised users see only
+  items they can restore. Backups include held items and their files.
+
 - **Backups use less disk space (#689).** By default, the server keeps one daily, weekly and monthly
   copy, one older monthly copy up to 183 days old, and the newest pre-update copy. USB and online
   stores keep seven daily, three weekly, three monthly and one older monthly copy, plus 90 days

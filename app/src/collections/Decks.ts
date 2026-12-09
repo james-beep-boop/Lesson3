@@ -14,6 +14,8 @@ import { uploadDecksEndpoint } from '../endpoints/uploadDecks'
 import { manageRemovedDocumentEndpoint } from '../endpoints/manageRemovedDocument'
 import { worldwideIdField } from '../fields/identity'
 import { checkOfficialDeckLinks } from '../hooks/deckOfficialLinks'
+import { holdDeletedItem } from '../lib/deletedItems'
+import { requireCompleteDelete } from '../hooks/deletedItems'
 import { refreshMutationAuthority } from '../hooks/mutationAuthority'
 import { deleteSeriesVersions, guardOfficialPointer } from '../hooks/versionSeries'
 import { prewarmOfficialDeck } from '../jobs/prewarmDeckArtifacts'
@@ -85,9 +87,12 @@ export const Decks: CollectionConfig = {
     beforeDelete: [
       async ({ id, req }) => {
         await lockRows(req, deckSeries.table, [Number(id)])
-        await deleteSeriesVersions(req, deckSeries, id)
+        await holdDeletedItem(req, 'decks', Number(id), (req) =>
+          deleteSeriesVersions(req, deckSeries, id),
+        )
       },
     ],
+    afterOperation: [requireCompleteDelete],
   },
   endpoints: [
     uploadDecksEndpoint,

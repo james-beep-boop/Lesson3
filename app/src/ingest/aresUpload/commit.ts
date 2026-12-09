@@ -49,7 +49,7 @@ export async function commitAresUpload(
     await removeRolledBackFiles(req.payload, tx.written)
     throw error
   }
-  await removeReplacedDeckArt(req.payload, tx.pictures)
+  await removeReplacedDeckArt(req.payload, tx.pictures, req.user?.name)
   for (const id of tx.planVersions) await prewarmVersionArtifacts(req, id)
   await prewarmDeckArtifacts(req.payload, {
     versions: tx.deckVersions,

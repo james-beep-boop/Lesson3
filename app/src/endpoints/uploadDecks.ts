@@ -170,9 +170,9 @@ export const uploadDecksEndpoint: Endpoint = {
       await killTransaction(req)
       throw error
     }
-    // Only now: a rolled-back upload must still find the old pictures' files.
+    // Clean up only after confirming the new pictures committed.
     if (shouldCommit) {
-      await removeReplacedDeckArt(req.payload, pictures)
+      await removeReplacedDeckArt(req.payload, pictures, req.user?.name)
       await prewarmDeckArtifacts(req.payload, { versions: written, pictures: newPictures })
     }
     return json({ decks: results, warnings: input.warnings })

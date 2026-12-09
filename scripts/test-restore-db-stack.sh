@@ -226,6 +226,45 @@ SELECT 'Probe file', id, 'quick-check', 'probe.pdf', 14, gen_random_uuid()::text
 in_files 'mkdir -p "$1"; printf "%s" "supporting PDF" >"$1/probe.pdf"' "$(supporting_key lesson3)" >/dev/null \
   || die "supporting file seed failed"
 
+# Hold a second file through the actual delete endpoint before the backup.
+held_file() { # compose runner, delete (with numeric ID) or restore
+  "$1" exec -T app node -e '
+const base = "http://localhost:3000/api"
+const [operation, id] = process.argv.slice(1)
+async function run() {
+  const login = await fetch(base + "/users/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "probe-admin@restore.test", password: "probe-only-1234" }),
+  })
+  if (!login.ok) throw new Error("login " + login.status)
+  const headers = { Authorization: "JWT " + (await login.json()).token }
+  if (operation === "delete") {
+    const deleted = await fetch(base + "/supporting-files/" + id, { headers, method: "DELETE" })
+    if (!deleted.ok) throw new Error("delete " + deleted.status + " " + await deleted.text())
+  }
+  const listed = await fetch(base + "/recently-deleted", { headers })
+  if (!listed.ok) throw new Error("list " + listed.status)
+  const item = (await listed.json()).items.find(item => item.title === "Held worksheet")
+  if (!item) throw new Error("held worksheet is missing")
+  if (operation === "restore") {
+    const restored = await fetch(base + "/recently-deleted/" + item.id + "/restore", { headers, method: "POST" })
+    if (!restored.ok) throw new Error("restore " + restored.status + " " + await restored.text())
+  }
+  process.stdout.write(item.id)
+}
+run().catch(error => { console.error(error.message); process.exit(1) })' "${@:2}" 2>&1
+}
+HELD_FILE_ID="$(sql lesson3 "INSERT INTO supporting_files
+  (title, lesson_plan_id, kind, filename, filesize, uid, origin_installation)
+  SELECT 'Held worksheet', id, 'quick-check', 'held.pdf', 14, gen_random_uuid()::text,
+    (SELECT installation_id FROM system_settings ORDER BY id LIMIT 1) FROM lesson_plans
+  RETURNING id;" | head -n1)"
+in_files 'printf "%s" "held worksheet" >"$1/held.pdf"' "$(supporting_key lesson3)" >/dev/null \
+  || die "held file seed failed"
+app_booted || die "app did not boot for the held file test"
+HELD_ITEM_ID="$(held_file dc delete "$HELD_FILE_ID")" || die "$HELD_ITEM_ID"
+
 say "one-time move of a supporting files folder named by the OID (the layout before storage keys)"
 LIVE_KEY="$(supporting_key lesson3)"; LIVE_OID="$(supporting_oid lesson3)"
 dc stop app >/dev/null 2>&1
@@ -411,6 +450,11 @@ dc2 up -d app >/dev/null 2>&1 || die "the second site's app did not start"
 check "site 2: the app boots" app_booted dc2
 OUTPUT="$(download dc2 probe.pdf)"
 check "site 2: a signed-in download serves the file" eq "$OUTPUT" "supporting PDF"
+OUTPUT="$(held_file dc2 restore)"; EXIT=$?
+check "site 2: Recently deleted lists and restores the original held item" eq "$OUTPUT" "$HELD_ITEM_ID"
+check "site 2: the held file has its original database ID" eq "$(sql2 "SELECT id FROM supporting_files WHERE filename = 'held.pdf';")" "$HELD_FILE_ID"
+check "site 2: the restored supporting file serves its original bytes" eq "$(download dc2 held.pdf)" "held worksheet"
+
 
 # A database dumped after the migration recorded its old folder, before the app moved it, then restored
 # into a new cluster on the same file volume (a Postgres major upgrade): its new OID differs, and a
@@ -452,7 +496,7 @@ variant() { # file-name sql
   sql postgres "CREATE DATABASE probe_variant;" >/dev/null
   dc exec -T postgres sh -c 'pg_dump -U lesson3 -Fc lesson3 | pg_restore -U lesson3 -d probe_variant --no-owner' >/dev/null 2>&1
   local result
-  result="$(sql probe_variant "DELETE FROM supporting_files; $2")" \
+  result="$(sql probe_variant "DELETE FROM supporting_files; DELETE FROM recently_deleted; $2")" \
     || die "preparing backup variant $1 failed: $result"
   dc exec -T postgres pg_dump -U lesson3 -Fc probe_variant | T age -r "$RECIPIENT" -o "$SANDBOX/$1"
   sql postgres "DROP DATABASE probe_variant;" >/dev/null
@@ -461,13 +505,18 @@ OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # Behind = the NEWEST migrations undone, as one missing tail. ⚑ Update this when a newer migration lands,
 # or the backup has a gap instead of a missing tail and the restore refuses it.
 # This backup predates lesson retirement, attachment keys, presentation references, prewarm and ARES IDs.
-LATEST_MIGRATION='20261209_031239_ares_lesson_retirement'
+LATEST_MIGRATION='20261209_195645_recently_deleted'
+RETIREMENT_MIGRATION='20261209_031239_ares_lesson_retirement'
 ATTACHMENTS_MIGRATION='20261208_160324_lesson_document_attachments'
 ARES_ID_MIGRATION='20261205_040000_ares_r2_identity'
 PREWARM_MIGRATION='20261207_050000_prewarm_deck_artifacts_task'
 REFERENCES_MIGRATION='20261207_120000_presentation_references'
 JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail'"
-ONE_MIGRATION_BEHIND="ALTER TABLE decks ALTER COLUMN lesson_number SET NOT NULL, DROP COLUMN lesson_key;
+ONE_MIGRATION_BEHIND="DROP TABLE recently_deleted_files, recently_deleted, recently_deleted_file_cleanup;
+DELETE FROM payload_jobs WHERE task_slug = 'purgeDeletedItems';
+DELETE FROM payload_jobs_log WHERE task_slug = 'purgeDeletedItems';
+ALTER TABLE lesson_plans_ares_lessons DROP COLUMN retired;
+ALTER TABLE decks ALTER COLUMN lesson_number SET NOT NULL, DROP COLUMN lesson_key;
 ALTER TABLE supporting_files DROP COLUMN lesson_key;
 ALTER TABLE messages DROP COLUMN deck_version_id;
 ALTER TABLE discussion_topics DROP COLUMN ref_deck_version_id;
@@ -490,7 +539,7 @@ ALTER TABLE lesson_plans DROP COLUMN ares_unit_id;
 ALTER TABLE lesson_bundle_versions DROP COLUMN meta_unit_id,
   DROP COLUMN ares_identity_release_id, DROP COLUMN ares_identity_release_date;
 ALTER TABLE lesson_bundle_versions_lessons DROP COLUMN lesson_id;
-DELETE FROM payload_migrations WHERE name IN ('$LATEST_MIGRATION', '$ATTACHMENTS_MIGRATION', '$ARES_ID_MIGRATION', '$PREWARM_MIGRATION', '$REFERENCES_MIGRATION');"
+DELETE FROM payload_migrations WHERE name IN ('$LATEST_MIGRATION', '$RETIREMENT_MIGRATION', '$ATTACHMENTS_MIGRATION', '$ARES_ID_MIGRATION', '$PREWARM_MIGRATION', '$REFERENCES_MIGRATION');"
 SCHEMA_PROBE="SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public'
   AND (table_name, column_name) IN (('lesson_plans', 'ares_unit_id'),
     ('lesson_bundle_versions', 'meta_unit_id'), ('lesson_bundle_versions_lessons', 'lesson_id'));"
@@ -582,9 +631,12 @@ sql lesson3 "$ONE_MIGRATION_BEHIND" >/dev/null
 T_ENV="-e RESTORE_TEST_INTERRUPT_AFTER=checked" restore "" --local-file "$OLD" --into lesson3 --force-prod
 INCOMING="$(jkey incoming)"
 check "[checked] the run reached the confirmation" eq "$(state)" checked
-check "[checked] the schema check counted the pending migrations" has "5 to apply"
+check "[checked] the schema check counted the pending migrations" has "6 to apply"
 check "[checked] the in-server check rendered DOCX and PDF" has "rendered PDF through Gotenberg"
 check "[checked] incoming got the migration" eq "$(sql "$INCOMING" "SELECT count(*) FROM payload_migrations WHERE name = '$LATEST_MIGRATION';")" 1
+check "[checked] incoming got the Recently deleted tables" eq "$(sql "$INCOMING" "
+  SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'
+    AND table_name IN ('recently_deleted', 'recently_deleted_files', 'recently_deleted_file_cleanup');")" 3
 check "[checked] incoming got the lesson retirement column" eq "$(sql "$INCOMING" "$RETIREMENT_PROBE")" 1
 check "[checked] incoming got the lesson attachment columns" eq "$(sql "$INCOMING" "$ATTACHMENTS_PROBE")" 2
 check "[checked] incoming got the ARES identity migration" eq "$(sql "$INCOMING" "SELECT count(*) FROM payload_migrations WHERE name = '$ARES_ID_MIGRATION';")" 1

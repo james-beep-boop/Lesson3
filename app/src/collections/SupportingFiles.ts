@@ -14,12 +14,14 @@ import {
 import { systemOnly } from '@/access/bundle'
 import { importSupportingFilesEndpoint } from '@/endpoints/importSupportingFiles'
 import { manageRemovedDocumentEndpoint } from '@/endpoints/manageRemovedDocument'
+import { holdBeforeDelete, requireCompleteDelete } from '@/hooks/deletedItems'
+import { refreshMutationAuthority } from '@/hooks/mutationAuthority'
 import { originInstallationField, worldwideIdField } from '@/fields/identity'
 import { isPushDatabase } from '@/lib/identity/installationId'
 import { relId } from '@/lib/relId'
 import { SUPPORTING_FILE_KINDS } from '@/lib/supportingFiles'
 import { settleLegacyFolder, storageFromRows } from '@/lib/supportingFileStorage'
-import { poolDb, rowsOf } from '@/lib/txDb'
+import { lockRows, poolDb, rowsOf } from '@/lib/txDb'
 import { attachmentAtUpload } from '@/hooks/derivedDocumentAttachment'
 import type { User } from '@/payload-types'
 
@@ -180,14 +182,34 @@ export const SupportingFiles: CollectionConfig = {
           const extension = extname(req.file.name).toLowerCase()
           req.file.name = randomUUID() + (/^\.[a-z0-9]+$/.test(extension) ? extension : '')
         }
+        if (operation === 'delete') {
+          // Payload unlinks upload files before deleting their rows, even inside a transaction.
+          // Use a per-operation copy to keep the immutable bytes through delete and rollback.
+          // The registered upload configuration still serves live rows through the read gate.
+          return {
+            ...args,
+            collection: {
+              ...args.collection,
+              config: {
+                ...args.collection.config,
+                upload: { ...args.collection.config.upload, staticDir: '' },
+              },
+            },
+          }
+        }
         return args
       },
+      refreshMutationAuthority,
     ],
+    beforeDelete: [holdBeforeDelete('supporting-files')],
+    afterOperation: [requireCompleteDelete],
     beforeValidate: [
       async ({ data, operation, req }) => {
-        if (operation !== 'create' || data?.lessonNumber == null) return data
+        if (operation !== 'create' || !data) return data
         const planId = relId(data.lessonPlan)
         if (planId === null) return data
+        await lockRows(req, 'lesson_plans', [planId])
+        if (data.lessonNumber == null) return data
         const attachment = await attachmentAtUpload(req, planId, Number(data.lessonNumber))
         if (!attachment) {
           throw new APIError('Enter a lesson number from the current Official version.', 400)

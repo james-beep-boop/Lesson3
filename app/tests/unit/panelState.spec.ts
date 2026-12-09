@@ -255,14 +255,13 @@ describe('initialOpen', () => {
     })
   })
 
-  it('places the upload row after Supporting documents and before System, with the rest in order', () => {
+  it('places Recently deleted between the upload row and System', () => {
     const ids = [...PANEL_IDS]
     const upload = ids.indexOf('upload')
     expect(ids[upload - 1]).toBe('other-files')
-    expect(ids[upload + 1]).toBe('system')
-    // A subject-grade administrator has no System, so Supporting documents is followed by nothing.
+    expect(ids.slice(upload + 1, upload + 3)).toEqual(['recently-deleted', 'system'])
     const SUBJECT_ADMIN = ids.filter((id) => id !== 'system' && !id.startsWith('system.'))
-    expect(SUBJECT_ADMIN[SUBJECT_ADMIN.length - 1]).toBe('upload')
+    expect(SUBJECT_ADMIN.at(-1)).toBe('recently-deleted')
   })
 
   it('a role with exactly ONE top-level section gets it expanded', () => {

@@ -1,5 +1,6 @@
 'use client'
 
+import { restoreAfterDelete } from '@/lib/deletedItemsCopy'
 import {
   Fragment,
   useRef,
@@ -374,6 +375,9 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
     report?.rows.filter(({ status, individual }) => status === 'replace' && !individual).length ?? 0
   const selected = report ? selectedRows(report.rows, choices) : new Set<string>()
   const needsPassword = report && includesReplacement(report.rows, selected)
+  const deletesItems = report?.rows.some(
+    (row) => selected.has(row.id) && row.status === 'replace' && row.kind !== 'lesson-plan',
+  )
   const imported = report?.imported && new Set(report.imported)
   const importedRows = report && imported ? report.rows.filter(({ id }) => imported.has(id)) : []
   const groups = groupRows(
@@ -526,6 +530,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
                   Replace all {bulk} listed
                 </label>
               )}
+              {deletesItems && <p>{restoreAfterDelete}</p>}
               {needsPassword && (
                 <label>
                   Enter your current password to replace files

@@ -1,0 +1,225 @@
+import { sql } from '@payloadcms/db-postgres'
+import { APIError, ValidationError, type PayloadRequest } from 'payload'
+
+import { refreshCaller } from '../endpoints/respond'
+import {
+  canRestoreDeleted,
+  canUseRecentlyDeleted,
+  checkHeldBytes,
+  deletedItemsCutoff,
+  storedDocs,
+  type DeletedDoc,
+  type DeletedEntry,
+  type DeletedKind,
+  type DeletedSnapshot,
+} from './deletedItems'
+import { relId } from './relId'
+import { lockRows, rowsOf, takeAdvisoryLock, txDb } from './txDb'
+
+type Held = DeletedEntry & { snapshot: DeletedSnapshot }
+const missing = () => new APIError('This deleted item is no longer available.', 404)
+const conflict = (message: string) => new APIError(message, 409)
+
+const restoreOrder = [
+  'lesson-plans',
+  'lesson-bundle-versions',
+  'decks',
+  'deck-versions',
+  'supporting-files',
+] as const satisfies readonly DeletedKind[]
+
+async function checkPlanIdentity(
+  req: PayloadRequest,
+  planId: number,
+  grade: number,
+  unitId: unknown,
+  versions: DeletedDoc[],
+) {
+  const db = await txDb(req)
+  if (typeof unitId === 'string') {
+    const occupied = rowsOf(
+      await db.execute(sql`
+      SELECT id FROM lesson_plans WHERE id <> ${planId} AND ares_unit_id = ${unitId}
+    `),
+    )
+    if (occupied.length) throw conflict('An uploaded lesson plan already uses this ARES unit.')
+  }
+  const substrands = new Set(
+    versions
+      .map((version) => (version.meta as { substrand_id?: string } | null)?.substrand_id?.trim())
+      .filter(Boolean),
+  )
+  for (const substrand of substrands) {
+    // Older uploads match by sub-strand within a grade. Two units with different permanent IDs
+    // can use the same short sub-strand code.
+    const occupied = rowsOf(
+      await db.execute(sql`
+      SELECT 1 FROM lesson_bundle_versions v JOIN lesson_plans p ON p.id = v.lesson_plan_id
+      WHERE p.id <> ${planId} AND p.subject_grade_id = ${grade}
+        AND btrim(v.meta_substrand_id) = ${substrand}
+        AND (${unitId == null} OR p.ares_unit_id IS NULL)
+      LIMIT 1
+    `),
+    )
+    if (occupied.length) throw conflict('Another lesson plan already uses this sub-strand.')
+  }
+}
+
+async function checkDestination(req: PayloadRequest, row: Held) {
+  const { snapshot, kind } = row
+  const root = snapshot[kind]?.[0]
+  if (!root) throw new Error('The deleted item has no snapshot.')
+  const grade = await req.payload.db.findOne({
+    collection: 'subject-grades',
+    where: { id: { equals: row.subject_grade } },
+    req,
+  })
+  if (!grade) throw conflict('The subject and grade for this item are gone.')
+
+  const planId = relId(root.lessonPlan)
+  if (kind !== 'lesson-plans' && planId !== null) {
+    await lockRows(req, 'lesson_plans', [planId])
+    const [plan] = await storedDocs(req, 'lesson-plans', { id: { equals: planId } })
+    if (!plan) throw conflict('Restore the lesson plan first.')
+    if (kind === 'lesson-bundle-versions') {
+      const meta = root.meta as { unitId?: string } | null
+      await checkPlanIdentity(req, planId, row.subject_grade, plan.aresUnitId ?? meta?.unitId, [
+        root,
+      ])
+    }
+  }
+  if (kind === 'deck-versions') {
+    const deckId = relId(root.deck)!
+    await lockRows(req, 'decks', [deckId])
+    const [deck] = await storedDocs(req, 'decks', { id: { equals: deckId } })
+    if (!deck) throw conflict('Restore the presentation first.')
+  }
+  if (kind === 'lesson-plans') {
+    await checkPlanIdentity(
+      req,
+      root.id,
+      row.subject_grade,
+      root.aresUnitId,
+      snapshot['lesson-bundle-versions'] ?? [],
+    )
+  }
+  for (const deck of snapshot.decks ?? []) {
+    if (deck.lessonNumber == null || !deck.lessonKey) continue
+    const occupied = await storedDocs(req, 'decks', {
+      lessonPlan: { equals: deck.lessonPlan },
+      lessonKey: { equals: deck.lessonKey },
+      lessonNumber: { exists: true },
+    })
+    if (occupied.length) throw conflict('This lesson already has a presentation.')
+  }
+  for (const file of snapshot['supporting-files'] ?? []) {
+    if (file.kind !== 'deck-art' || file.lessonNumber == null) continue
+    const occupied = await storedDocs(req, 'supporting-files', {
+      lessonPlan: { equals: file.lessonPlan },
+      kind: { equals: 'deck-art' },
+      title: { equals: file.title },
+      or: [
+        { lessonNumber: { equals: file.lessonNumber } },
+        ...(file.lessonKey
+          ? [{ lessonKey: { equals: file.lessonKey }, lessonNumber: { exists: true } }]
+          : []),
+      ],
+    })
+    if (occupied.length)
+      throw conflict('This lesson already has a copy of that presentation picture.')
+  }
+  await checkHeldBytes(req.payload, snapshot['supporting-files'] ?? [])
+}
+
+async function writeSnapshot(req: PayloadRequest, snapshot: DeletedSnapshot) {
+  // References within the group (including Official) are written once their target exists.
+  // The adapter inserts native nested fields but does not run create hooks that stamp new identity.
+  for (const collection of restoreOrder) {
+    for (const doc of snapshot[collection] ?? []) {
+      const {
+        id,
+        officialVersion: _officialVersion,
+        officialChangedFrom: _officialChangedFrom,
+        sourceVersion: _sourceVersion,
+        mergedFrom: _mergedFrom,
+        ...data
+      } = doc
+      await req.payload.db.create({ collection, customID: id, data, req, returning: false })
+    }
+  }
+
+  const db = await txDb(req, { requireTransaction: true })
+  for (const doc of snapshot['lesson-bundle-versions'] ?? []) {
+    await db.execute(sql`
+      UPDATE lesson_bundle_versions SET
+        source_version_id = (SELECT id FROM lesson_bundle_versions WHERE id = ${doc.sourceVersion ?? null}),
+        merged_from_id = (SELECT id FROM lesson_bundle_versions WHERE id = ${doc.mergedFrom ?? null})
+      WHERE id = ${doc.id}
+    `)
+  }
+  for (const doc of snapshot['deck-versions'] ?? []) {
+    await db.execute(sql`
+      UPDATE deck_versions SET
+        source_version_id = (SELECT id FROM deck_versions WHERE id = ${doc.sourceVersion ?? null})
+      WHERE id = ${doc.id}
+    `)
+  }
+  for (const doc of snapshot['lesson-plans'] ?? []) {
+    await db.execute(sql`
+      UPDATE lesson_plans SET official_version_id = ${doc.officialVersion ?? null},
+        official_changed_from_id = ${doc.officialChangedFrom ?? null}
+      WHERE id = ${doc.id}
+    `)
+  }
+  for (const doc of snapshot.decks ?? []) {
+    await db.execute(sql`
+      UPDATE decks SET official_version_id = ${doc.officialVersion ?? null} WHERE id = ${doc.id}
+    `)
+  }
+}
+
+function constraintCode(error: unknown): unknown {
+  if (typeof error !== 'object' || !error) return undefined
+  if ('code' in error) return error.code
+  return 'cause' in error ? constraintCode(error.cause) : undefined
+}
+
+/** The caller opens the transaction. Scope is checked again after the existing write locks. */
+export async function restoreDeletedItem(req: PayloadRequest, id: string): Promise<void> {
+  await takeAdvisoryLock(req, 'adminCount')
+  await takeAdvisoryLock(req, 'aresPlanIdentity')
+  const db = await txDb(req, { requireTransaction: true })
+  const [row] = rowsOf(
+    await db.execute(sql`
+    SELECT * FROM recently_deleted
+    WHERE id = ${id} AND deleted_at > ${deletedItemsCutoff().toISOString()}
+    FOR UPDATE
+  `),
+  ) as Held[]
+  const user = await refreshCaller(req)
+  if (!canUseRecentlyDeleted(user))
+    throw new APIError('You do not have access to Recently deleted.', 403)
+  // Scoped callers receive the same response for out-of-scope and unknown IDs.
+  if (!row || !canRestoreDeleted(user, row.kind, row.subject_grade, row.author)) throw missing()
+
+  try {
+    await lockRows(req, 'subject_grades', [row.subject_grade])
+    await checkDestination(req, row)
+    await refreshCaller(req)
+    await writeSnapshot(req, row.snapshot)
+    await refreshCaller(req)
+    await db.execute(sql`DELETE FROM recently_deleted WHERE id = ${id}`)
+  } catch (error) {
+    if (error instanceof ValidationError || constraintCode(error) === '23505') {
+      const version = row.kind === 'lesson-bundle-versions' || row.kind === 'deck-versions'
+      const detail = version
+        ? 'That version number or identity is already in use.'
+        : 'This item’s name, lesson or identity is already in use.'
+      throw conflict(detail)
+    }
+    if (constraintCode(error) === '23503') {
+      throw conflict('A record this item needs, such as its original author, is gone.')
+    }
+    throw error
+  }
+}

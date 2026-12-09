@@ -149,6 +149,10 @@ ARES Lesson Plans, not in a Word file.
   saved. For presentations, open *Manage → Presentations → Your saved versions*.
   Choose one to continue editing, or delete one you no longer need. Versions of yours that
   are Official are listed too, marked Official; they cannot be deleted.
+- **Restore something you deleted:** open *Manage → Recently deleted*. Find the item and choose
+  *Restore* within 30 days. You can restore your own lesson plan and presentation versions in
+  subjects and grades where you still have editing access. A restored version is Not Official.
+  Private drafts are deleted for good when their version is deleted.
 - **Post about these changes:** after saving a version, choose this button beside **Compare to
   Official** on your saved version. It opens a discussion with that version attached. Explain what
   changed and invite colleagues’ suggestions. Starting a discussion that references someone else’s
@@ -213,6 +217,9 @@ structure, and choose which version is Official for their subjects and grades.
   optionally deleting the version it replaces.
 - **Review saved versions:** *Manage → Lesson plans → Delete individual versions* lists saved versions that
   are not Official for your subjects and grades. Open one to review it or delete one you no longer need.
+- **Restore deleted items:** in *Manage → Recently deleted*, you can restore saved versions and
+  supporting files for your subjects and grades. Ask a Site administrator to restore a whole
+  lesson plan or presentation.
 - **Roles & Access:** *Manage → Users → Roles & Access* lets you give or remove editing access for a
   subject and grade. Check the person's email address before changing access; two people can have the
   same display name.
@@ -224,6 +231,9 @@ structure, and choose which version is Official for their subjects and grades.
 
 Site administrators can manage all accounts, subjects, grades, and lesson plans.
 
+- **Restore a whole lesson plan or presentation:** go to *Manage → Recently deleted* and choose
+  *Restore*. Its Official version comes back with it. If another upload uses the same unit or a
+  different version now uses the same number, the page explains why it cannot put the item back.
 - **Get your site ready:** if no account exists yet, the sign-in page shows a one-time
   _Create the first Site administrator_ form. There is no default username or password.
 

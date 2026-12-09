@@ -4,6 +4,7 @@ import { useConfig } from '@payloadcms/ui'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
+import { restoreAfterDelete } from '@/lib/deletedItemsCopy'
 import { responseErrorMessage } from '@/lib/wireError'
 
 export type RemovedDocument = {
@@ -40,7 +41,7 @@ function DocumentRow({ row }: { row: RemovedDocument }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   async function change(method: 'post' | 'delete') {
-    if (method === 'delete' && !window.confirm(`Delete “${row.title}”? This cannot be undone.`))
+    if (method === 'delete' && !window.confirm(`Delete “${row.title}”? ${restoreAfterDelete}`))
       return
     setBusy(true)
     setMessage('')

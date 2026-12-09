@@ -718,6 +718,33 @@ resolver (`resolveMode`, today the site switch alone) decides the mode.
   including first ingest, import and Make Official. A system import has no actor; related deletions
   clear the nullable references. Existing rows are not backfilled. Submitted audit values are ignored.
 
+### Recently deleted
+
+- Deliberate deletes hold a copy for 30 days by default. This includes whole lesson plans and
+  presentations, their saved versions, and supporting files. The same rule applies when Save as new
+  version deletes its source, Make Official deletes the previous version, or an upload replaces a
+  presentation or picture. A whole lesson plan includes its presentations and supporting files.
+  Private drafts go with their version and cannot be restored.
+- Manage → **Recently deleted** shows the item, version, who deleted it, when, and the days left.
+  Site administrators can restore everything. Subject-grade administrators can restore individual
+  versions and supporting files in the subject-grades they administer. Teachers with editing access
+  can restore versions they authored where they still have editing access. Both listing and restore
+  use current authority. Whole lesson plans and presentations are reserved for Site administrators.
+- Restore uses the original database IDs, worldwide IDs, ARES unit and lesson IDs, version numbers,
+  author, dates and lineage. An individual version is Not Official. A whole lesson plan or
+  presentation keeps its Official version. The saved lineage and worldwide ancestry keys are kept
+  even when a nullable reference to a deleted ancestor cannot be linked.
+- If the parent is gone, restore the whole lesson plan or presentation first. Restore refuses a
+  reused identity or version number, a clash with current ARES content, or a missing required
+  reference or file. A failed restore leaves the held item and current records as they were.
+- The hold and delete commit together. The hold stores a private, temporary adapter snapshot in
+  JSONB so it can preserve hidden metadata and nested row IDs across all five record types without
+  maintaining a second authoring schema. The held copy has no Payload collection, field-level API
+  or generator surface. Restored content returns to its existing native fields. File bytes stay
+  under their immutable names in the supporting-files store and are included in backups. The
+  nightly Payload job purges expired holds and their file bytes. Operators can set
+  `DELETED_ITEMS_RETENTION_DAYS` (default 30).
+
 ### Presentations (beta)
 
 Each lesson can have one presentation, keyed by subject-grade, sub-strand ID and lesson number. Presentations use
@@ -813,10 +840,10 @@ and drafts that would be deleted.
 
 Manage shows the rows the signed-in person can use, in this order: **Users**,
 **Subjects and grades**, **Lesson plans**, **Presentations**, **Supporting documents**,
-**Upload ARES files**, **System**. **Upload ARES files** is an accordion row like the others, and
+**Upload ARES files**, **Recently deleted**, **System**. **Upload ARES files** is an accordion row like the others, and
 its form opens in place with its picker, check, receipt and any import in progress kept while the row
 is closed. `/ares-upload` still opens the same form on its own page. Subject-grade administrators,
-who have no **System**, see **Upload ARES files** as the last row. All Site administrators and
+who have no **System**, see **Recently deleted** as the last row. All Site administrators and
 subject-grade administrators can open the upload. The Getting started checklist links to that same
 row on a new site.
 
@@ -1166,7 +1193,7 @@ titles first and falls back to the same `L<n>` when needed. An unmatched aids fi
 If an aid names a slide title missing from the spec, the report shows a warning. A valid PNG,
 JPEG or WebP named for an `art_id` referenced by a presentation can be included in the same set.
 Matching picture bytes are unchanged. The report warns about older pictures that a replacement
-deletes after the new copy commits.
+moves to Recently deleted after the new copy commits.
 
 The check labels each file **New**, **Unchanged**, **Replaces existing** or gives a reason it
 cannot be imported. Replacement warnings are red and start unticked. New plan versions follow

@@ -35,6 +35,7 @@ import { aresExportEndpoint } from '../endpoints/aresExport'
 import { cascadeDeleteVersionFavorites } from './Favorites'
 import { cascadeDeleteVersionRecovery } from './EditRecovery'
 import { recoveryEndpoints } from '../endpoints/recovery'
+import { holdBeforeDelete, requireCompleteDelete } from '../hooks/deletedItems'
 import { refreshMutationAuthority } from '../hooks/mutationAuthority'
 import { MAX_LINEAGE, stampVersionLineage } from '../lib/combine/lineage'
 import { combinePreviewEndpoint } from '../endpoints/combinePreview'
@@ -115,9 +116,13 @@ export const LessonBundleVersions: CollectionConfig = {
     // runs per row on bulk deletes too, so the plan-delete cascade path is covered here as well.
     beforeDelete: [
       enforceOfficialNotDeletable,
-      cascadeDeleteVersionFavorites,
-      cascadeDeleteVersionRecovery,
+      holdBeforeDelete(
+        'lesson-bundle-versions',
+        cascadeDeleteVersionFavorites,
+        cascadeDeleteVersionRecovery,
+      ),
     ],
+    afterOperation: [requireCompleteDelete],
   },
   endpoints: [
     // Edit recovery (SPEC §5): seven operations across five URL paths. Each re-authorizes on every call.
