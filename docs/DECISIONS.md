@@ -11,6 +11,20 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-08 — Quick Checks join on lessonId through the quiz list
+
+**Decision.** ARES puts the lesson number in the name of a built Quick Check or Answer Key. The quiz
+list from the same build connects that name to the permanent `lessonId`. Upload ARES files uses the
+list’s `unitId` to find the Official plan and the `lessonId` to find the lesson. A moved lesson keeps
+its ID even when its number changes. The upload shows a warning if the lesson title has changed.
+
+The list is read for this upload and discarded. An unknown or conflicting ID or an ambiguous stem
+leaves the affected file for checking. For lesson Quick Checks and Answer Keys, name-only placement
+is available for Official plans without any lesson IDs. The upload reports PowerPoint and HTML
+copies for information and stores Word and PDF copies through the existing supporting file writer.
+
+---
+
 ## 2026-12-08 — The welcome tour counts as seen when it is finished or skipped, not when it appears
 
 **Trigger.** Issue 671. A new user on an iPad tapped outside the tour and it vanished. Owner, 2026-12-08:

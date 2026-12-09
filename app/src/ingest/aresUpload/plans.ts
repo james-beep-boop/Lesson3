@@ -17,14 +17,12 @@ type DestinationLesson = Pick<
 export function planDestination(
   version: { meta?: LessonBundleVersion['meta']; lessons?: DestinationLesson[] | null },
   target: Pick<PlanDestination, 'id' | 'official' | 'subjectGrade' | 'from'> & { title: string },
-  withIdentity?: true,
 ): PlanDestination {
   const { meta, lessons } = version
   return {
     ...target,
-    ...(withIdentity
-      ? { unitId: meta?.unitId ?? undefined, lessonIds: lessons?.map(({ lessonId }) => lessonId) }
-      : {}),
+    unitId: meta?.unitId ?? undefined,
+    lessonIds: lessons?.map(({ lessonId }) => lessonId ?? null),
     subject: meta?.subject ?? '',
     grade: meta?.grade ?? 0,
     title: meta?.substrand_name ?? target.title,
@@ -35,7 +33,7 @@ export function planDestination(
   }
 }
 
-export async function loadOfficialPlans(req: PayloadRequest, withIdentity?: true) {
+export async function loadOfficialPlans(req: PayloadRequest) {
   const { payload } = req
   const { docs: plans } = await payload.find({
     collection: 'lesson-plans',
@@ -59,9 +57,9 @@ export async function loadOfficialPlans(req: PayloadRequest, withIdentity?: true
         substrand_name: true,
         filePrefix: true,
         outputDir: true,
-        ...(withIdentity ? { unitId: true } : {}),
+        unitId: true,
       },
-      lessons: { title: true, ...(withIdentity ? { lessonId: true } : {}) },
+      lessons: { title: true, lessonId: true },
     },
     pagination: false,
     depth: 0,
@@ -74,16 +72,12 @@ export async function loadOfficialPlans(req: PayloadRequest, withIdentity?: true
     const version = official == null ? undefined : versions.get(official)
     if (!version) continue
     destinations.push(
-      planDestination(
-        version,
-        {
-          id: plan.id,
-          official,
-          title: plan.title,
-          subjectGrade: relId(plan.subjectGrade),
-        },
-        withIdentity,
-      ),
+      planDestination(version, {
+        id: plan.id,
+        official,
+        title: plan.title,
+        subjectGrade: relId(plan.subjectGrade),
+      }),
     )
   }
   return destinations
@@ -151,12 +145,12 @@ export const lessonPlans: UploadKind = {
           subjectGrade: plan.subjectGrade,
           title: plan.data.title,
         },
-        ctx.folder,
       )
       trackPlan(ctx, destination)
       ctx.signatures.push([destination.id, destination.subjectGrade])
       const description = `This appears to be the lesson plan for ${planLabel(destination)}.`
       if (decision?.adoption) {
+        if (decision.adoption.id === destination.official) ctx.plans.push(destination)
         addRow(ctx, file, {
           status: 'new',
           sentence: description,

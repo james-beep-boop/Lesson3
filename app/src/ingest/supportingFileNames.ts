@@ -13,6 +13,9 @@ const mimeTypes = {
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 } as const
 
+export const isQuizDocument = (kind: SupportingFile['kind']) =>
+  kind === 'quick-check' || kind === 'answer-key'
+
 export function parseSupportingFileName(path: string) {
   const name = path.split(/[/\\]/).at(-1)!
   const match = /^(.+)_([^_]+)\.(pdf|docx)$/i.exec(name)
@@ -29,6 +32,7 @@ export function parseSupportingFileName(path: string) {
 
   return {
     name,
+    stem,
     prefix,
     // If a current sub-strand uses the entire stem as its prefix, the two naming forms overlap.
     literalPrefix: lesson ? stem : null,
@@ -44,6 +48,7 @@ export type SupportingFileTarget = {
   id: number
   title: string
   lessons: ReadonlySet<number>
+  quizListName?: string | null
 }
 
 export function matchSupportingFileName(
@@ -56,6 +61,10 @@ export function matchSupportingFileName(
   if (candidates.length > 1) return { reason: 'More than one sub-strand has this file prefix.' }
   const [target] = candidates
   if (!target) return { reason: 'No current Official sub-strand has this file prefix.' }
+  if (name.lessonNumber !== null && isQuizDocument(name.kind) && target.quizListName !== undefined)
+    return {
+      reason: `Include the quiz list${target.quizListName ? ` (${target.quizListName})` : ' from the same ARES release'} so this can be placed by lesson ID.`,
+    }
   if (name.lessonNumber !== null && !target.lessons.has(name.lessonNumber))
     return { reason: 'This lesson number is missing from the current Official version.' }
   return { target }
