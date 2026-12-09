@@ -316,6 +316,39 @@ raise `ARTIFACT_CACHE_MAX_BYTES` in `.env` (the value is in bytes) and recreate 
 so it reads the new setting. Teachers can still request files when the cache is full. Their downloads
 can replace older temporary copies.
 
+## Benchmarks on the Rock
+
+Run these from a separate checkout on the Rock. Both scripts build temporary Docker stacks and
+remove their containers, images and storage on exit or Ctrl-C. They share Docker's build cache.
+
+- `scripts/bench-rock.sh [path/to/plan.js|plan.json]` compares typing speed on `origin/main` and
+  the current commit.
+- `scripts/bench-full-grade.sh` measures the folder import, background preparation, storage and
+  Manage for 26 synthetic units and 271 lessons. It uses the production Docker CPU and memory
+  limits and the application's default cache ceiling. The report counts presentations skipped
+  for cache space separately from failed jobs.
+
+Check the plan first. `--lessons` is the total across all units. `--picture-mb` changes the target
+size of the pictures for each lesson.
+
+```bash
+scripts/bench-full-grade.sh --dry-run
+scripts/bench-full-grade.sh --units 2 --lessons 3 --picture-mb 0.5 --max-minutes 10
+scripts/bench-full-grade.sh
+```
+
+Use Docker Compose with `config --no-env-resolution` and `jq` on the Rock. With `age`, `age-keygen`
+and `rclone` available, the benchmark uses `scripts/backup-db.sh` to make one encrypted backup in its
+temporary directory. If it cannot make that backup, the table gives the size of a tar of the
+supporting files and names the fallback. The script uses a private network and publishes no host
+ports. It uses temporary storage and creates no named volumes.
+
+`--max-minutes` limits the preparation stage. The table shows any jobs left at the cutoff. Manage
+loads three times after preparation, with the runner deferred for those reads if the time limit
+was reached. The table shows successful PowerPoint and PDF phase times as median and 95th
+percentile in seconds. Peak memory comes from each container's kernel counter since startup,
+including file cache. Copy the final Markdown table into the issue.
+
 ## Optional PDF link library
 
 Lesson prose can link to internet addresses and to PDFs in one flat directory on the Rock. This is a
