@@ -32,11 +32,14 @@ while (( $# )); do
     *) die "unknown option $1 (see --help)" ;;
   esac
 done
-[[ "$units" =~ ^[1-9][0-9]{0,14}$ && "$lessons" =~ ^[1-9][0-9]{0,14}$ ]] &&
-  (( lessons >= units )) || die "choose positive whole numbers with at least one lesson per unit"
-[[ "$picture_mb" =~ ^([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?$ ]] &&
-  LC_ALL=C awk -v mb="$picture_mb" 'BEGIN { exit !(mb > 0 && mb * 1000000 <= 30 * 1024 * 1024) }' ||
+if ! [[ "$units" =~ ^[1-9][0-9]{0,14}$ && "$lessons" =~ ^[1-9][0-9]{0,14}$ ]] ||
+  ! (( lessons >= units )); then
+  die "choose positive whole numbers with at least one lesson per unit"
+fi
+if ! [[ "$picture_mb" =~ ^([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]+)?$ ]] ||
+  ! LC_ALL=C awk -v mb="$picture_mb" 'BEGIN { exit !(mb > 0 && mb * 1000000 <= 30 * 1024 * 1024) }'; then
   die "--picture-mb must be positive and at most 31.45728"
+fi
 
 if (( dry_run )); then
   cat <<PLAN
@@ -179,6 +182,8 @@ peak_cmd='cat /sys/fs/cgroup/memory.peak 2>/dev/null ||
   cat /sys/fs/cgroup/memory/memory.max_usage_in_bytes'
 say "importing the grade"
 import_start="$(date +%s%3N)"
+# The inner shell expands these variables.
+# shellcheck disable=SC2016
 cli --user "$host_user" migrate sh -ec '
   node node_modules/payload/bin.js run scripts/import-lessons.ts -- /bench/grade --yes
   peak=$(sh -ec "$1")
