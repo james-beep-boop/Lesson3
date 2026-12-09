@@ -7,8 +7,15 @@ destination_setting() {
   else printf '%s' "$fallback"; fi
 }
 
-# Free space kept back on a local destination, and for staging, unless configured: 256 MiB.
-RESERVE_BYTES=268435456
+# Free space kept back on the server disk (5 GiB) or USB drive (256 MiB).
+DISK_RESERVE_BYTES=5368709120
+USB_RESERVE_BYTES=268435456
+space_margin() {
+  local kind="$1" margin fallback="$DISK_RESERVE_BYTES"
+  [[ "$kind" != usb ]] || fallback="$USB_RESERVE_BYTES"
+  margin="$(env_get "BACKUP_${kind^^}_MIN_FREE_BYTES")"
+  printf '%s' "${margin:-$fallback}"
+}
 
 POOL_MANIFEST=supporting-files-v1.tsv
 POOL_HASH_RE='^[0-9a-f]{64}$'
@@ -27,7 +34,9 @@ pool_recipient_stamp() { printf '%s\n' "$1" "$2" | LC_ALL=C sort; }
 # (USB) path. ⚑ The ONE rule for the scripts; the Manage page's reader matches it (lib/backupStatus.ts).
 external_kind() { [[ "$1" != /* && "$1" == *:* ]] && printf remote || printf usb; }
 
-positive_int() { [[ "$2" =~ ^[1-9][0-9]*$ ]] || die "$1 must be a positive integer (got '$2')"; }
+# Leave room for arithmetic on settings used as counts or byte margins.
+POSITIVE_INT_RE='^[1-9][0-9]{0,14}$'
+positive_int() { [[ "$2" =~ $POSITIVE_INT_RE ]] || die "$1 must be a positive integer of at most 15 digits (got '$2')"; }
 
 reject_unsupported_json_controls() {
   local value="$1" field="$2" i control

@@ -129,15 +129,6 @@ echo 'AGE-SECRET-KEY-1STUBSTUB'
 echo 'Public key: age1ephemeralstub' >&2
 EOF
 
-  cat >"$SANDBOX/home/bin/date" <<EOF
-#!/usr/bin/env bash
-if [[ "\$*" != '-u +%Y%m%dT%H%M%SZ' ]]; then exec /usr/bin/date "\$@"; fi
-if [[ -n "\${FIXED_BACKUP_TIME:-}" ]]; then echo "\$FIXED_BACKUP_TIME"; exit; fi
-n=0; [[ ! -f "$SANDBOX/timestamps" ]] || read -r n <"$SANDBOX/timestamps"
-printf '%s\n' "\$((n + 1))" >"$SANDBOX/timestamps"
-printf '20261209T1000%02dZ\n' "\$n"
-EOF
-
   cat >"$SANDBOX/home/bin/rclone" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
@@ -160,11 +151,27 @@ case "$cmd" in
         done
       done
     else
+      fault="$(cat "$s/prune-fault" 2>/dev/null || true)"
+      cutoff=''
+      while [[ $# -gt 0 ]]; do
+        if [[ "$1" == --min-age ]]; then
+          if [[ -f "$s/clock" ]]; then now="$(date -u -d "$(cat "$s/clock")" +%s)"
+          else now="$(date -u +%s)"; fi
+          cutoff=$((now - ${2%d} * 86400))
+          shift
+        fi
+        shift
+      done
       for file in "$src/"*.dump.age; do
         [[ -f "$file" ]] || continue
-        if [[ " $* " == *" --min-age "* && "$file" -nt "$s/old-cutoff" ]]; then continue; fi
+        [[ -z "$cutoff" || "$(stat -c %Y "$file")" -le "$cutoff" ]] || continue
         printf '%s\n' "${file##*/}"
       done
+      [[ "$fault" != listing ]] || exit 9
+      if [[ "$fault" == marker && "$src" == /proc/self/fd/* ]]; then
+        stream_dir="${src%/}"
+        printf '22222222-2222-2222-2222-222222222222\n' >"${stream_dir%/*}/.lesson3-installation"
+      fi
     fi ;;
   cat) cat "$src" ;;
   copy)
@@ -210,9 +217,12 @@ case "$cmd" in
     esac
     mkdir -p "${dst%/*}"
     cp "$src" "$dst"
+    [[ ! -f "$s/copy-mtime" ]] || touch -r "$s/copy-mtime" "$dst"
     [[ "$dst" != *.dump.age ]] || cp "$src" "$s/uploaded-backup"
     ;;
-  deletefile) rm -f "$src" ;;
+  deletefile)
+    [[ "$(cat "$s/prune-fault" 2>/dev/null || true)" != delete ]] || exit 9
+    rm -f "$src" ;;
   delete)
     while [[ "$1" != --files-from-raw ]]; do shift; done
     while IFS= read -r path; do rm -f "$src/$path"; done <"$2"
@@ -221,7 +231,35 @@ esac
 exit 0
 EOF
   : >"$SANDBOX/pool-uploads"
-  : >"$SANDBOX/old-cutoff"
+
+  cat >"$SANDBOX/home/bin/date" <<EOF
+#!/usr/bin/env bash
+if [[ "\$*" == '-u +%Y-%m-%dT%H:%M:%SZ' ]]; then
+  if [[ -f "$SANDBOX/clock" ]]; then cat "$SANDBOX/clock"; exit; fi
+  if [[ -n "\${FIXED_BACKUP_TIME:-}" ]]; then
+    ts="\$FIXED_BACKUP_TIME"
+    printf '%s-%s-%sT%s:%s:%sZ\n' "\${ts:0:4}" "\${ts:4:2}" "\${ts:6:2}" "\${ts:9:2}" "\${ts:11:2}" "\${ts:13:2}"
+    exit
+  fi
+  n=0; [[ ! -f "$SANDBOX/timestamps" ]] || read -r n <"$SANDBOX/timestamps"
+  printf '%s\n' "\$((n + 1))" >"$SANDBOX/timestamps"
+  epoch="\$(/usr/bin/date -u -d '2026-12-09T10:00:00Z' +%s)"
+  exec /usr/bin/date -u -d "@\$((epoch + n))" "\$2"
+fi
+exec /usr/bin/date "\$@"
+EOF
+  cat >"$SANDBOX/home/bin/sync" <<EOF
+#!/usr/bin/env bash
+if [[ "\$2" == /proc/self/fd/* ]]; then
+  echo "sync \$*" >>"$SANDBOX/calls"
+  [[ ! -f "$SANDBOX/fail-sync" ]]
+else exec /usr/bin/sync "\$@"; fi
+EOF
+  # Most cases test policy with plenty of room. The space cases supply their own df.
+  cat >"$SANDBOX/home/bin/df" <<'EOF'
+#!/usr/bin/env bash
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted\n/dev/test 12582912 0 12582912 0%% /\n'
+EOF
 
   cat >"$SANDBOX/home/bin/findmnt" <<EOF
 #!/usr/bin/env bash
@@ -242,7 +280,8 @@ echo "flock \$*" >>"$SANDBOX/calls"
 exit 0
 EOF
   chmod +x "$SANDBOX/home/bin/docker" "$SANDBOX/home/bin/age" "$SANDBOX/home/bin/age-keygen" \
-    "$SANDBOX/home/bin/rclone" "$SANDBOX/home/bin/date" "$SANDBOX/home/bin/findmnt" "$SANDBOX/home/bin/flock"
+    "$SANDBOX/home/bin/rclone" "$SANDBOX/home/bin/findmnt" "$SANDBOX/home/bin/flock" \
+    "$SANDBOX/home/bin/date" "$SANDBOX/home/bin/sync" "$SANDBOX/home/bin/df"
 }
 
 run_case() {
@@ -253,7 +292,8 @@ run_case() {
     NO_KEY_TABLE="${NO_KEY_TABLE:-0}" LEGACY_FOLDER="${LEGACY_FOLDER:-}" \
     FAIL_DECRYPT="${FAIL_DECRYPT:-0}" FAIL_RESTORE="${FAIL_RESTORE:-0}" FAIL_POOL="${FAIL_POOL:-}" \
     CHANGE_FILE="${CHANGE_FILE:-}" FAIL_READ_SIDECAR="${FAIL_READ_SIDECAR:-}" FIXED_BACKUP_TIME="${FIXED_BACKUP_TIME:-}" \
-    BACKUP_MONTHLY_KEEP="${BACKUP_MONTHLY_KEEP:-}" ${TAR_OPTIONS:+TAR_OPTIONS="$TAR_OPTIONS"} \
+    BACKUP_MONTHLY_KEEP="${BACKUP_MONTHLY_KEEP:-}" BACKUP_LONG_KEEP_DAYS="${BACKUP_LONG_KEEP_DAYS:-}" \
+    ${TAR_OPTIONS:+TAR_OPTIONS="$TAR_OPTIONS"} \
     bash ${TRACE:+-x} "$BACKUP" --label "${4:-premigrate-test}" >"$SANDBOX/output" 2>&1
   EXIT=$?
   CALLS="$(cat "$SANDBOX/calls")"
@@ -294,6 +334,7 @@ uploaded_support() { # name
   pool_bytes "$SANDBOX/cloud/lesson3-backups/files/$digest.age" "$bytes"
 }
 archive_uploads() { awk '/^rclone copyto / && /[.]dump[.]age --no-traverse/ {n++} END {print n+0}' "$SANDBOX/calls"; }
+archive_names() { find "$1" -maxdepth 1 -type f -name '*.dump.age' -printf '%f\n' | LC_ALL=C sort; }
 stored_bytes() {
   find "$1" -type f ! -name .lesson3-installation -printf '%s\n' |
     awk '{total += $1} END {printf "%.0f\n", total}'
@@ -663,7 +704,7 @@ OLD_MONTHLY="$(find "$DEST/monthly" -name '*.dump.age' -print)"
 rm "$SANDBOX/upload-list"
 printf -v ORPHAN '%064d' 7
 printf 'unreferenced' >"$DEST/files/$ORPHAN.age"
-BACKUP_MONTHLY_KEEP=1 run_case "drive:lesson3-backups" 0 "" monthly
+BACKUP_MONTHLY_KEEP=1 BACKUP_LONG_KEEP_DAYS=0 run_case "drive:lesson3-backups" 0 "" monthly
 check 'retention removes the expired archive and its metadata before pool pruning' 'expected all three expired files gone' \
   "$([[ ! -e "$OLD_MONTHLY" && ! -e "$OLD_MONTHLY.files" && ! -e "$OLD_MONTHLY.files.sha256" ]] && echo 0 || echo 1)"
 check 'pruning deletes an unreferenced object' 'expected the orphan to be gone' "$(ok test ! -e "$DEST/files/$ORPHAN.age")"
@@ -1102,14 +1143,15 @@ fi
 
 # Part 3a: destinations are independent, while dump and encryption happen once.
 run_dual() {
+  local stream="${TEST_LABEL:-daily}"
   env -i TMPDIR="$SANDBOX/tmp" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" \
     BACKUP_DISK_DIR="$SANDBOX/disk" BACKUP_RCLONE_REMOTE="$1" \
     BACKUP_AGE_RECIPIENT=age1testrecipient PATH="$SANDBOX/home/bin:/usr/bin:/bin" \
-    BACKUP_DISK_MIN_FREE_BYTES="${TEST_MARGIN:-1}" FAIL_COPY="${TEST_COPY_FAILURE:-0}" \
+    BACKUP_DISK_MIN_FREE_BYTES="${TEST_MARGIN:-}" FAIL_COPY="${TEST_COPY_FAILURE:-0}" \
     TEST_INSTALLATION_ID="${TEST_ID-11111111-1111-1111-1111-111111111111}" \
     bash "$BACKUP" ${TEST_LABEL:+--label "$TEST_LABEL"} >"$SANDBOX/output" 2>&1
   EXIT=$?; CALLS="$(cat "$SANDBOX/calls")"; OUTPUT="$(cat "$SANDBOX/output")"
-  STATUS="$SANDBOX/repo/out/ops/backup/disk/daily.json"
+  STATUS="$SANDBOX/repo/out/ops/backup/disk/${stream%%-*}.json"
 }
 prepare_case
 run_dual 'drive:backups'
@@ -1158,6 +1200,7 @@ check 'foreign cloud is never written or pruned' 'expected only disk copy' "$([[
 prepare_case
 mkdir -p "$SANDBOX/disk/daily"
 printf 'old backup' >"$SANDBOX/disk/daily/lesson3-20200101T000000Z.dump.age"
+printf 'BACKUP_DISK_DAILY_KEEP=7\n' >"$SANDBOX/repo/.env"
 run_dual ''
 check 'unmarked old disk is adopted' 'expected success and installation marker' "$([[ $EXIT -eq 0 && -f "$SANDBOX/disk/.lesson3-installation" ]] && echo 0 || echo 1)"
 check 'adoption preserves existing backups within retention' 'expected original backup' "$([[ -f "$SANDBOX/disk/daily/lesson3-20200101T000000Z.dump.age" ]] && echo 0 || echo 1)"
@@ -1214,10 +1257,10 @@ if [[ "$*" == *'/proc/self/fd/'* ]]; then
 else exec /usr/bin/df "$@"; fi
 EOF
 chmod +x "$SANDBOX/home/bin/df"
-run_dual ''
+TEST_MARGIN=1 run_dual ''
 check 'space check excludes the pool objects already on disk' 'expected the archive to fit' "$(ok test "$EXIT" -eq 0)"
 printf 'changed bytes' >>"$KEY_FILES/worksheet.pdf"
-run_dual ''
+TEST_MARGIN=1 run_dual ''
 check 'space check includes a missing pool object' 'expected disk space failure without another pool upload' \
   "$([[ $EXIT -ne 0 && $(wc -l <"$SANDBOX/pool-uploads") == 1 ]] && failed_at space && echo 0 || echo 1)"
 
@@ -1227,8 +1270,185 @@ for month in 01 02 03 04; do
   printf old >"$SANDBOX/disk/monthly/lesson3-2020${month}01T000000Z-monthly.dump.age"
 done
 TEST_LABEL=monthly run_dual ''
-check 'disk monthly retention keeps three copies' 'expected newest three including this backup' \
-  "$([[ $EXIT -eq 0 && $(find "$SANDBOX/disk/monthly" -name '*.dump.age' | wc -l) == 3 && ! -e "$SANDBOX/disk/monthly/lesson3-20200101T000000Z-monthly.dump.age" && -e "$SANDBOX/disk/monthly/lesson3-20200401T000000Z-monthly.dump.age" ]] && echo 0 || echo 1)"
+check 'disk monthly retention keeps only the newest when all other copies are too old' 'expected just this backup' \
+  "$([[ $EXIT -eq 0 && $(archive_names "$SANDBOX/disk/monthly" | wc -l) == 1 && ! -e "$SANDBOX/disk/monthly/lesson3-20200401T000000Z-monthly.dump.age" ]] && echo 0 || echo 1)"
+
+# The same files survive from run to run. Their real mtimes are all recent, so using
+# those instead of the filename dates gives the wrong answer at the cutoff.
+monthly_set() {
+  local file
+  for file in "$1"/lesson3-*.dump.age; do
+    [[ -f "$file" ]] || continue
+    file="${file##*/}"
+    printf '%s\n' "${file:12:2}"
+  done | sort | paste -sd' ' -
+}
+prepare_case
+disk_months=('01' '01 02' '01 03' '01 04' '01 05' '01 06' '01 07' '07 08' '07 09' '07 10')
+cloud_months=('01' '01 02' '01 02 03' '01 02 03 04' '01 03 04 05' '01 04 05 06' '01 05 06 07' '05 06 07 08' '05 07 08 09' '05 08 09 10')
+for i in "${!disk_months[@]}"; do
+  printf -v month '%02d' "$((i + 1))"
+  printf '2025-%s-01T02:20:00Z\n' "$month" >"$SANDBOX/clock"
+  TEST_LABEL=monthly run_dual 'drive:backups'
+  for kind in disk cloud; do
+    if [[ "$kind" == disk ]]; then dir="$SANDBOX/disk"; expected="${disk_months[i]}"
+    else dir="$SANDBOX/cloud/backups"; expected="${cloud_months[i]}"; fi
+    actual="$(monthly_set "$dir/monthly")"
+    check "monthly run $month on $kind keeps $expected" "found '$actual'" \
+      "$(ok test "$EXIT/$actual" = "0/$expected")"
+  done
+done
+printf 'BACKUP_DISK_LONG_KEEP_DAYS=0\nBACKUP_LONG_KEEP_DAYS=0\n' >"$SANDBOX/repo/.env"
+printf '2025-11-01T02:20:00Z\n' >"$SANDBOX/clock"
+TEST_LABEL=monthly run_dual 'drive:backups'
+check 'zero disables the extra monthly copy on disk and online' 'expected disk 11 and cloud 09 10 11' \
+  "$(ok test "$EXIT/$(monthly_set "$SANDBOX/disk/monthly")/$(monthly_set "$SANDBOX/cloud/backups/monthly")" = '0/11/09 10 11')"
+
+prepare_case
+mkdir -p "$SANDBOX/disk/monthly"
+printf '2025-07-03T02:20:00Z\n' >"$SANDBOX/clock"
+for ts in 20250101T021959Z 20250101T022000Z 20250201T022000Z; do
+  touch "$SANDBOX/disk/monthly/lesson3-$ts.dump.age"
+done
+touch "$SANDBOX/disk/monthly/lesson3-school-20250101T021959Z.dump.age"
+TEST_LABEL=monthly run_dual ''
+check '183 days is inclusive down to the second, and unlabelled names work' 'expected only the cutoff and the new copy' \
+  "$(ok test "$EXIT/$(archive_names "$SANDBOX/disk/monthly" | paste -sd' ' -)" = '0/lesson3-20250101T022000Z.dump.age lesson3-20250703T022000Z-monthly.dump.age lesson3-school-20250101T021959Z.dump.age')"
+
+prepare_case; with_one_file
+declare -A monthly_hashes=()
+for month in 01 02 03 08; do
+  printf '2025-%s-01T02:20:00Z\n' "$month" >"$SANDBOX/clock"
+  printf 'worksheet from month %s' "$month" >"$KEY_FILES/worksheet.pdf"
+  monthly_hashes[$month]="$(sha256sum <"$KEY_FILES/worksheet.pdf" | cut -d' ' -f1)"
+  TEST_LABEL=monthly run_dual ''
+  check "monthly backup with supporting files succeeds in month $month" 'expected a successful backup' "$(ok test "$EXIT" -eq 0)"
+  pool="$SANDBOX/disk/files"
+  case "$month" in
+    03)
+      check 'the extra monthly copy keeps its file while an expired backup releases its file' 'expected January and March files only' \
+        "$([[ -f "$pool/${monthly_hashes[01]}.age" && ! -e "$pool/${monthly_hashes[02]}.age" \
+          && -f "$pool/${monthly_hashes[03]}.age" ]] && echo 0 || echo 1)" ;;
+    08)
+      check 'the pool follows the extra monthly copy when the cutoff advances' 'expected March and August files only' \
+        "$([[ ! -e "$pool/${monthly_hashes[01]}.age" && -f "$pool/${monthly_hashes[03]}.age" \
+          && -f "$pool/${monthly_hashes[08]}.age" ]] && echo 0 || echo 1)" ;;
+  esac
+done
+
+for stream in daily weekly; do
+  prepare_case
+  USB="$SANDBOX/usb"
+  mkdir -p "$USB/$stream" "$SANDBOX/disk/$stream"
+  touch "$USB/.lesson3-backup-volume"
+  label=''; count=7; first=04
+  [[ "$stream" == daily ]] || { label=weekly; count=3; first=08; }
+  for day in 01 02 03 04 05 06 07 08 09; do
+    name="lesson3-202512${day}T000000Z${label:+-$label}.dump.age"
+    touch "$USB/$stream/$name" "$SANDBOX/disk/$stream/$name"
+  done
+  printf '2025-12-10T00:00:00Z\n' >"$SANDBOX/clock"
+  TEST_LABEL="$label" run_dual "$USB"
+  check "$stream defaults keep one disk copy and $count USB copies" 'expected newest copies at both destinations' \
+    "$([[ $EXIT -eq 0 && $(archive_names "$SANDBOX/disk/$stream") == "lesson3-20251210T000000Z${label:+-$label}.dump.age" &&
+      $(archive_names "$USB/$stream" | wc -l) -eq $count && $(archive_names "$USB/$stream" | head -n1) == "lesson3-202512${first}T000000Z${label:+-$label}.dump.age" ]] && echo 0 || echo 1)"
+done
+
+prepare_case
+USB="$SANDBOX/usb"
+mkdir -p "$USB/premigrate" "$SANDBOX/disk/premigrate"
+touch "$USB/.lesson3-backup-volume"
+printf '2025-10-01T02:20:00Z\n' >"$SANDBOX/clock"
+old=lesson3-20250101T022000Z-premigrate-prev.dump.age
+recent=lesson3-20250901T022000Z-premigrate-prev.dump.age
+current=lesson3-20251001T022000Z-premigrate-test.dump.age
+# Reverse the filename and file-time ordering to distinguish the two rules.
+for dir in "$USB" "$SANDBOX/disk"; do
+  touch -d '2025-09-01T02:20:00Z' "$dir/premigrate/$old"
+  touch -d '2025-01-01T02:20:00Z' "$dir/premigrate/$recent"
+done
+touch -d '2025-01-01T02:20:00Z' "$SANDBOX/copy-mtime"
+TEST_LABEL=premigrate-test run_dual "$USB"
+check 'disk keeps only the newest pre-update copy' 'expected just this backup' \
+  "$(ok test "$EXIT/$(archive_names "$SANDBOX/disk/premigrate")" = "0/$current")"
+check 'USB pre-update pruning uses 90-day file age and protects this copy' 'expected the recent file time and this backup' \
+  "$(ok test "$(archive_names "$USB/premigrate" | paste -sd' ' -)" = "$old $current")"
+
+prepare_case
+mkdir -p "$SANDBOX/disk/daily"
+printf '2025-01-01T00:00:00Z\n' >"$SANDBOX/clock"
+touch "$SANDBOX/disk/daily/lesson3-20250201T000000Z.dump.age"
+run_dual ''
+check 'count pruning protects the copy just written after a clock rollback' 'expected the new copy to survive' \
+  "$([[ $EXIT -eq 0 && -f "$SANDBOX/disk/daily/lesson3-20250101T000000Z.dump.age" ]] && echo 0 || echo 1)"
+
+prepare_case
+printf 'BACKUP_DISK_LONG_KEEP_DAYS=-1\n' >"$SANDBOX/repo/.env"
+TEST_LABEL=monthly run_dual 'drive:backups'
+check 'an invalid extra monthly limit fails only the affected destination' 'expected disk setup failure and cloud success' \
+  "$([[ $EXIT -ne 0 ]] && failed_at setup && group lastAttempt | grep -q 'BACKUP_DISK_LONG_KEEP_DAYS' &&
+    grep -q '"outcome": "success"' "$SANDBOX/repo/out/ops/backup/remote/monthly.json" && echo 0 || echo 1)"
+
+for fault in listing delete marker; do
+  prepare_case
+  mkdir -p "$SANDBOX/disk/daily"
+  old="$SANDBOX/disk/daily/lesson3-20200101T000000Z.dump.age"
+  touch "$old"
+  printf '%s\n' "$fault" >"$SANDBOX/prune-fault"
+  run_dual ''
+  check "$fault failure while pruning keeps the successful backup and warns" 'expected success and the old copy intact' \
+    "$([[ $EXIT -eq 0 && "$OUTPUT" == *'WARN prune step failed'* && "$OUTPUT" != *'backup-db: ERROR'* && -f "$old" ]] &&
+      group lastAttempt | grep -q '"outcome": "success"' && echo 0 || echo 1)"
+done
+
+prepare_case
+mkdir -p "$SANDBOX/disk/daily" "$SANDBOX/other/daily"
+other="$SANDBOX/other/daily/lesson3-20200101T000000Z.dump.age"
+touch "$other"
+rmdir "$SANDBOX/disk/daily"
+ln -s "$SANDBOX/other/daily" "$SANDBOX/disk/daily"
+run_dual ''
+check 'a linked stream folder is refused before copying or deleting' 'expected isolated failure and foreign copy intact' \
+  "$([[ $EXIT -ne 0 && "$CALLS" != *'rclone copyto'* && "$CALLS" != *'rclone delete'* && -f "$other" ]] && echo 0 || echo 1)"
+
+prepare_case
+mkdir -p "$SANDBOX/disk/daily"
+touch "$SANDBOX/disk/daily/lesson3-20200101T000000Z.dump.age" "$SANDBOX/fail-sync"
+run_dual ''
+check 'a local copy that fails to sync is never pruned' 'expected copy then sync failure, no deletion or success record' \
+  "$([[ $EXIT -ne 0 && "$CALLS" == *'rclone copyto'*'sync -f'* && "$CALLS" != *'rclone delete'* ]] &&
+    failed_at upload && no_success && echo 0 || echo 1)"
+
+prepare_case
+USB="$SANDBOX/usb"
+mkdir -p "$USB"; touch "$USB/.lesson3-backup-volume"
+cat >"$SANDBOX/home/bin/df" <<'EOF'
+#!/usr/bin/env bash
+available=6291456
+if [[ "$2" == /proc/self/fd/* ]]; then
+  # Exactly 5 GiB passes preflight on disk, but the encrypted bytes need room too.
+  case "$(readlink "$2")" in */disk) available=5242880 ;; */usb) available=262200 ;; esac
+fi
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted\n/dev/test 100 99 %s 99%% /\n' "$available"
+EOF
+chmod +x "$SANDBOX/home/bin/df"
+run_dual "$USB"
+check 'the 5 GiB default disk margin leaves USB free to copy at 256 MiB plus the file' 'expected disk space failure and USB success' \
+  "$([[ $EXIT -ne 0 && "$OUTPUT" == *'disk nearly full'* && $(archive_uploads) == 1 ]] &&
+    failed_at space && grep -q '"outcome": "success"' "$SANDBOX/repo/out/ops/backup/usb/daily.json" && echo 0 || echo 1)"
+
+prepare_case
+cat >"$SANDBOX/home/bin/df" <<'EOF'
+#!/usr/bin/env bash
+available=5242880
+[[ "$2" != /proc/self/fd/* ]] || available=6291456
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted\n/dev/test 100 99 %s 99%% /\n' "$available"
+EOF
+chmod +x "$SANDBOX/home/bin/df"
+run_dual ''
+check 'the staging file also reserves 5 GiB' 'expected no dump or copy' \
+  "$([[ $EXIT -ne 0 && "$OUTPUT" == *'disk nearly full — no room to stage the backup'* && "$CALLS" != *pg_dump* ]] &&
+    failed_at encrypt && echo 0 || echo 1)"
 
 prepare_case
 USB="$SANDBOX/usb/backups"

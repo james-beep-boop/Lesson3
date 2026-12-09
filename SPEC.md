@@ -1531,17 +1531,26 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     up" (2026-10-27). A folder someone chose, or one that has held a backup, must work: those are errors. Keep it outside Docker volumes. This is the sole destination allowed on the root
     device. It protects against bad updates, deletions and database corruption, but **will not survive
     disk failure, theft, fire or a reinstall wipe**, which the status page states explicitly.
-    Retention defaults to 7 daily, 4 weekly, 3 monthly (`BACKUP_DISK_*_KEEP`). Before copying, free
-    bytes must cover the new archive, metadata and missing pool objects plus
-    `BACKUP_DISK_MIN_FREE_BYTES` (default 256 MiB). USB uses the same check with
-    `BACKUP_USB_MIN_FREE_BYTES` (default 256 MiB),
-    with its own "backup drive is nearly full" finding. Encrypted staging is also bounded to leave
-    a 256 MiB reserve on its filesystem.
+    Keep the newest daily, weekly and monthly copies by default (`BACKUP_DISK_DAILY_KEEP`,
+    `BACKUP_DISK_WEEKLY_KEEP`, `BACKUP_DISK_MONTHLY_KEEP`), plus one older monthly copy as described
+    below. Keep the newest `premigrate` copy by default (`BACKUP_DISK_PREMIGRATE_KEEP`).
+    Before copying, free bytes must cover the new archive, its metadata and any missing or
+    replacement pool files, plus `BACKUP_DISK_MIN_FREE_BYTES` (default 5 GiB, or 5368709120 bytes).
+    USB uses the same check with `BACKUP_USB_MIN_FREE_BYTES` (default 256 MiB),
+    with its own "backup drive is nearly full" finding. Encrypted staging reserves 5 GiB by default
+    and uses the disk copy's margin when that copy shares the staging filesystem.
   - **USB or cloud:** `BACKUP_RCLONE_REMOTE`, an absolute mounted path or rclone remote such as
-    Google Drive. External retention remains 7 daily, 4 weekly, 12 monthly (`BACKUP_*_KEEP`). Both
-    destinations retain `premigrate` snapshots for 90 days (`BACKUP_PREMIGRATE_RETENTION_DAYS`).
+    Google Drive. Keep 7 daily, 3 weekly and 3 monthly copies by default (`BACKUP_DAILY_KEEP`,
+    `BACKUP_WEEKLY_KEEP`, `BACKUP_MONTHLY_KEEP`), plus one older monthly copy as described below.
+    Keep `premigrate` snapshots for 90 days by default (`BACKUP_PREMIGRATE_RETENTION_DAYS`).
     One dump and one outer archive feed both copies; a destination error never stops the other copy.
     After both are attempted, a real error yields a nonzero exit, including partial success.
+  - **Older monthly copy:** After keeping the newest monthly copies, keep the oldest remaining
+    one no more than 183 days old. Determine its age from its UTC filename timestamp.
+    `BACKUP_DISK_LONG_KEEP_DAYS` and `BACKUP_LONG_KEEP_DAYS` change the limit for disk and USB or
+    cloud respectively. Set either to 0 to turn off the extra copy for that destination. Each
+    successful backup prunes its own stream on its verified destination and protects the new copy.
+    A pruning failure is a warning.
   - USB normally stays plugged in for automatic nightly backups and is taken away when someone
     can; reconnect it when it returns. Release-bundle updates accept a working disk-only backup
     destination. The updater keeps per-destination pre-update records with its recovery files.

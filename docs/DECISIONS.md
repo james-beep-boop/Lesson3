@@ -35,6 +35,22 @@ destination's installation marker before checking free space.
 
 ---
 
+## 2026-12-09 — Keep four routine copies on disk and up to fourteen on USB or online
+
+**Operator decision (David, #689).** School servers are moving to one partition. Keeping fourteen
+disk backups of a full grade can take about 24 GB from the disk the database and files share.
+The disk copy protects against mistakes. USB or online storage provides copies that can survive
+loss of the server.
+
+- Keep the newest daily, weekly and monthly copies and the newest pre-update copy on disk. Keep
+  seven daily, three weekly and three monthly copies on USB or online. Those destinations keep
+  pre-update copies for 90 days.
+- Both destinations keep one extra monthly copy, the oldest remaining copy within 183 days.
+  Use the UTC filename timestamp because file times can change on USB and online storage.
+- Reserve 5 GiB for the server's disk and temporary backup files. Keep the USB reserve at 256 MiB.
+
+---
+
 ## 2026-12-08 — An ARES release can retire a lesson with individual approval
 
 **Trigger.** Issue 683. An upstream release can leave out a lesson that was in a published unit.

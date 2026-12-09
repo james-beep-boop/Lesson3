@@ -50,9 +50,14 @@ versions, accounts, roles, messages and drafts. It saves that copy in up to two 
   in so the nightly backup reaches it. When someone can, take it to another building, and plug it back
   in when it returns. A copy kept away from the server can survive if the server is stolen or damaged.
 
-Each place keeps several copies: the last 7 daily, 4 weekly and a few monthly ones (3 on the disk, 12
-on the USB drive or online), plus a copy made before each program update. Older copies are deleted
-automatically.
+Each place keeps several copies. The server keeps up to four regular copies. It keeps the latest
+daily, weekly and monthly copies, plus one older copy from the last six months. It also keeps the
+latest copy made before a program update.
+
+The USB drive or online store keeps up to 14 regular copies. It keeps the latest seven daily, three
+weekly and three monthly copies, plus one older copy from the last six months. It also keeps copies
+made before program updates for 90 days. The program deletes older copies automatically after a
+successful backup to that place.
 
 New backups can be opened by two keys: ARES's own key, and the **school's recovery key**, which is
 locked with the backup password on the recovery sheet. (Backups made before a school key was set up
@@ -474,14 +479,26 @@ own pool, so it can be restored independently. To change the keys, keep the old 
 use a fresh folder for each destination. This also applies when adding a school key to a place that
 already has files encrypted only for ARES.
 
-Disk count retention is
-7/4/3 (overrides `BACKUP_DISK_DAILY_KEEP`, `BACKUP_DISK_WEEKLY_KEEP`,
-`BACKUP_DISK_MONTHLY_KEEP`); external count retention is 7/4/12 (`BACKUP_DAILY_KEEP`,
-`BACKUP_WEEKLY_KEEP`, `BACKUP_MONTHLY_KEEP`). Premigrate retention is age-based, default 90 days
-(`BACKUP_PREMIGRATE_RETENTION_DAYS`). Before copying, disk and USB check the bytes this run will
-add, including the archive, its metadata and any missing pool files. The default reserve is 256 MiB
-(`BACKUP_DISK_MIN_FREE_BYTES` or `BACKUP_USB_MIN_FREE_BYTES`). A full destination does not prevent
-the other copy. Staging also leaves a 256 MiB reserve.
+Change the retention defaults in `.env`.
+
+| Copies | Server disk | USB or online |
+| --- | --- | --- |
+| Daily | 1 (`BACKUP_DISK_DAILY_KEEP`) | 7 (`BACKUP_DAILY_KEEP`) |
+| Weekly | 1 (`BACKUP_DISK_WEEKLY_KEEP`) | 3 (`BACKUP_WEEKLY_KEEP`) |
+| Monthly | 1 (`BACKUP_DISK_MONTHLY_KEEP`) | 3 (`BACKUP_MONTHLY_KEEP`) |
+| One older monthly copy, up to 183 days old | `BACKUP_DISK_LONG_KEEP_DAYS` | `BACKUP_LONG_KEEP_DAYS` |
+| Pre-update | Latest 1 (`BACKUP_DISK_PREMIGRATE_KEEP`) | 90 days (`BACKUP_PREMIGRATE_RETENTION_DAYS`) |
+
+After keeping the newest monthly copies, the script keeps the oldest remaining copy within the
+day limit. It reads the UTC date and time from the filename. Set the extra monthly copy's day
+limit to 0 to turn it off. Each backup prunes its own stream after it succeeds.
+
+Disk and USB check the space needed for the new archive, its lists and any missing or replacement
+pool files. The disk reserves 5 GiB (5368709120 bytes, `BACKUP_DISK_MIN_FREE_BYTES`). USB
+reserves 256 MiB (`BACKUP_USB_MIN_FREE_BYTES`). Temporary files used to prepare the backup
+reserve 5 GiB by default. They use the disk copy's margin when both share a filesystem.
+If a destination is nearly full, the backup records a space failure and tries the other destination.
+Both copies need room for the shared temporary files.
 
 The script checks the exact encrypted size of each pool file it needs. It copies missing files
 and replaces files of the wrong size before it copies the archive, its plain-text `.files` list
@@ -568,7 +585,7 @@ backup folder. Invalid markers also refuse writes; a failed database identity re
    # Optional external destination; choose ONE:
    BACKUP_RCLONE_REMOTE=drive:lesson3-backups
    # BACKUP_RCLONE_REMOTE=/media/lesson3-backup/lesson3-backups
-   # optional overrides: BACKUP_DAILY_KEEP, BACKUP_WEEKLY_KEEP, BACKUP_MONTHLY_KEEP, BACKUP_PREMIGRATE_RETENTION_DAYS
+   # See the retention table above for optional overrides.
    # optional (monitoring): HEALTHCHECK_BACKUP_URL=https://hc-ping.com/<uuid>
    ```
 
@@ -579,7 +596,8 @@ backup folder. Invalid markers also refuse writes; a failed database identity re
 5. **Cron — nightly + weekly + monthly** (`crontab -e`; the box is `America/Los_Angeles`, so these fire
    at 02:00 Pacific). Nightly → `daily/`, Sundays → `weekly/`, the 1st of the month → `monthly/`:
    ```
-   # ARES Lesson Plans DB backups — GFS retention (7 daily / 4 weekly / 12 monthly)
+   # Disk keeps 1 daily / 1 weekly / 1 monthly. USB or online keeps 7 / 3 / 3.
+   # Each can keep one extra monthly copy up to 183 days old.
    0  2 * * *  /srv/lesson3/scripts/backup-db.sh                 >> /srv/lesson3/out/backup.log 2>&1
    10 2 * * 0  /srv/lesson3/scripts/backup-db.sh --label weekly  >> /srv/lesson3/out/backup.log 2>&1
    20 2 1 * *  /srv/lesson3/scripts/backup-db.sh --label monthly >> /srv/lesson3/out/backup.log 2>&1
