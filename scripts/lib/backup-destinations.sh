@@ -37,7 +37,8 @@ verify_mount() {
 }
 
 check_marker() {
-  local marker="$WRITE_ROOT/.lesson3-installation" stored
+  local marker="$WRITE_ROOT/.lesson3-installation" stored current detail setting=BACKUP_RCLONE_REMOTE
+  [[ "$KIND" != disk ]] || setting=BACKUP_DISK_DIR
   if [[ "$KIND" == remote ]]; then
     rclone cat "$marker" --count 38 >"$TMP/read-marker-$KIND" || die 'cannot read the destination installation marker'
     marker="$TMP/read-marker-$KIND"
@@ -45,9 +46,15 @@ check_marker() {
     [[ -f "$marker" && ! -L "$marker" ]] || die 'installation marker must be a regular, non-symlink file'
   fi
   if ! cmp -s "$TMP/marker/.lesson3-installation" "$marker"; then
+    # This text also becomes the Manage status record's reason, which keeps only 300 characters. Keep it short.
     stored="$(head -c 80 "$marker")"
-    [[ "$stored" =~ ^[[:xdigit:]-]{36}$ ]] || stored='unreadable marker'
-    die "This backup destination belongs to another installation ($stored). Not writing to or pruning it."
+    current="$(head -c 36 "$TMP/marker/.lesson3-installation")"
+    if [[ "$stored" =~ ^[[:xdigit:]-]{36}$ ]]; then
+      detail="its ID $stored, this site's $current"
+    else
+      detail="its marker is unreadable, this site's ID is $current"
+    fi
+    die "Backup folder $DEST_ROOT belongs to another installation ($detail). Use a new folder (change $setting in .env) or move the old backups away, then run again."
   fi
 }
 

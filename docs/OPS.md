@@ -142,8 +142,26 @@ drive to have today's work before taking it away.
 | `backup-db: OK` | Every connected place was backed up. | Nothing. |
 | "USB backup drive is not connected" | The drive is away. The disk copy can still be made. | Nothing now, but bring the drive back before it is overdue (30 days unless your school set another limit). |
 | "backup drive nearly full" or "disk nearly full" | There is not enough free space. The other place may still have been backed up. | Ask ARES before deleting anything from the drive. |
-| "belongs to another installation" | This drive or folder is another school's. Nothing was written to it. | Use this school's own drive. **Do not delete the marker file** to make the message go away. |
+| "belongs to another installation" | This drive or folder holds another installation's backups. Nothing was written to it. | Use this school's own drive or a new folder. See [a reused backup folder](#backup-folder-another-installation). **Do not delete the marker file** to make the message go away. |
 | Any other error | One place failed, even if the other worked. | Send the exact message to ARES. Do not change keys or reinstall. |
+
+### A reused backup folder (after a database wipe or new install)
+<a id="backup-folder-another-installation"></a>
+
+The message "Backup folder … belongs to another installation" means that a backup folder already holds
+backups from a different installation. The usual cause is a database that was wiped, or a server that was
+reinstalled: the database gets a new installation ID, but the old backup folder is still there. Nothing was
+written to or deleted from that folder. The message names the folder, the ID stored in it, this site's ID,
+and the setting to change.
+
+1. Leave the old folder alone. Its backups are copies of the earlier database, and restoring them needs it.
+2. Choose a new, empty folder: change `BACKUP_DISK_DIR` in `.env` for the disk copy, or
+   `BACKUP_RCLONE_REMOTE` for the USB drive or online copy. You can also move the old backups out of the
+   way. Do not delete them.
+3. Run `cd /srv/lesson3 && scripts/backup-db.sh` again.
+
+Do not delete the `.lesson3-installation` file in the old folder. It is what keeps that folder's backups
+apart from this school's.
 
 **To change the backup time** (for example, if the server is switched off at night): open the
 schedule with `sudo nano /etc/cron.d/lesson3-backups`. Each backup line starts with two numbers, the
@@ -976,6 +994,12 @@ prints `deploy: OK` only after that probe succeeds. **No snapshot, no
 migrate:** if backups aren't configured yet it REFUSES (so a destructive migration can't run with no
 restore point). To deploy before backups are wired, run `ALLOW_UNBACKED_DEPLOY=1 scripts/deploy.sh`
 explicitly.
+
+If the pre-update snapshot fails, the deploy stops before it builds or migrates anything, and prints
+`deploy: stopped before building or migrating: the pre-update backup failed (see the message above). The
+site is still running the previous version.` Read the backup message above it (for a folder that belongs to
+another installation, see [a reused backup folder](#backup-folder-another-installation)), fix it, then run
+`scripts/deploy.sh` again.
 
 ### Running a second instance on the same host
 
