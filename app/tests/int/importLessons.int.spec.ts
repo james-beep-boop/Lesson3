@@ -331,16 +331,20 @@ describe('full grade folder import', () => {
   it('matches the web upload and queues preparation for the same plans and presentations', async () => {
     const { out, plans, totals } = await grade('parity')
     const bundle = JSON.parse(await readFile(plans[0], 'utf8'))
-    await writeFile(
-      path.join(out, `${bundle.META.filePrefix}_L1_QuickCheck.pdf`),
-      '%PDF-1.4\n%%EOF',
+    const paper = await readFile(
+      new URL('../fixtures/pdf-library/public-wire.pdf', import.meta.url),
     )
+    await writeFile(path.join(out, `${bundle.META.filePrefix}_L1_QuickCheck.pdf`), paper)
     const beforeWeb = await lastJobId(fx.payload)
     await webImport(out)
     const web = await snapshot()
     expect(web.data).toHaveLength(2)
     expect(web.deckVersionIds).toHaveLength(3)
-    expect(web.data.flatMap(({ pictures }) => pictures)).toHaveLength(totals.pictures + 1)
+    const attachments = web.data.flatMap(({ pictures }) => pictures)
+    expect(attachments).toHaveLength(totals.pictures + 1)
+    expect(attachments).toContainEqual(
+      expect.objectContaining({ kind: 'quick-check', lessonNumber: 1, hash: sha256(paper) }),
+    )
     expect(await deckPrewarmsSince(fx.payload, beforeWeb)).toEqual(web.deckVersionIds)
 
     await purgeMarked(fx.payload, gradeMark)
