@@ -329,6 +329,82 @@ describe('missing subjects and grades (SPEC §7, amended 2026-10-21)', () => {
 })
 
 describe('Official-only confirmation', () => {
+  const retirementPreview = (title: string, previewToken?: string, confirmationChanged = false) =>
+    Response.json(
+      {
+        needsConfirmation: true,
+        missing: [],
+        previewToken,
+        confirmationChanged,
+        official: [
+          {
+            file: 'a.json',
+            title: 'Cell structure',
+            decision: 'new',
+            willMove: true,
+            previousSemver: '1.0.0',
+            incomingSemver: '2.0.0',
+            retirement: {
+              retirements: [
+                {
+                  lessonId: 'ARES-L-00000001',
+                  number: 1,
+                  title,
+                  movesOfficial: true,
+                  presentations: 1,
+                  files: 1,
+                },
+              ],
+            },
+          },
+        ],
+      },
+      { status: 409 },
+    )
+
+  it('requires another retirement tick when a changed preview comes back', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(retirementPreview('Cells', 'first-token'))
+      .mockResolvedValueOnce(retirementPreview('Tissues', 'next-token', true))
+      .mockResolvedValueOnce(Response.json(okResponse))
+    vi.stubGlobal('fetch', fetchMock)
+    const { container } = render(<UploadBundles />)
+    pickFile(container.querySelector('input[type=file]') as HTMLInputElement, 'a.json')
+    fireEvent.click(screen.getByRole('button', { name: /^Upload/ }))
+    const checkbox = () =>
+      screen.getByRole<HTMLInputElement>('checkbox', {
+        name: /Accept the listed lesson retirements/,
+      })
+    const confirm = () => screen.getByRole<HTMLButtonElement>('button', { name: /^Confirm$/ })
+    await screen.findByText(/This release retires Lesson 1, Cells/)
+    fireEvent.click(checkbox())
+    fireEvent.click(confirm())
+    await screen.findByText(/This release retires Lesson 1, Tissues/)
+    expect(checkbox().checked).toBe(false)
+    expect(confirm().disabled).toBe(true)
+    fireEvent.click(checkbox())
+    fireEvent.click(confirm())
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
+    expect((fetchMock.mock.calls[2][1]!.body as FormData).get('confirmOfficial')).toBe('next-token')
+  })
+
+  it('requires a preview token before a retirement can be approved', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(retirementPreview('Cells'))
+    vi.stubGlobal('fetch', fetchMock)
+    const { container } = render(<UploadBundles />)
+    pickFile(container.querySelector('input[type=file]') as HTMLInputElement, 'a.json')
+    fireEvent.click(screen.getByRole('button', { name: /^Upload/ }))
+    const checkbox = await screen.findByRole('checkbox', {
+      name: /Accept the listed lesson retirements/,
+    })
+    fireEvent.click(checkbox)
+    expect((screen.getByRole('button', { name: /^Confirm$/ }) as HTMLButtonElement).disabled).toBe(
+      true,
+    )
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
   it('asks for the Official move and resubmits its token without offering taxonomy creation', async () => {
     const fetchMock = vi
       .fn<typeof fetch>()

@@ -168,6 +168,91 @@ afterEach(async () => {
   await fx?.teardown()
 })
 
+it('commits a lesson retirement only with an individual tick from an administrator of the plan', async () => {
+  const makeRelease = (grade: number) => {
+    const example = plan('99.683', grade)
+    return {
+      ...example,
+      schemaVersion: '1.2.0',
+      META: { ...example.META, unitId: `ARES-U-000683${grade}` },
+      LESSONS: example.LESSONS.map((lesson, i) => ({
+        ...lesson,
+        lessonId: `ARES-L-0683${grade}${String(i + 1).padStart(2, '0')}`,
+      })),
+      FINAL_EXPLANATION: null,
+      SUMMARY_TABLE: null,
+    }
+  }
+  const earlier = makeRelease(fx.subjectGrade.grade)
+  const shorter = (release: ReturnType<typeof makeRelease>) => [
+    makeFile('new-release.json', { ...release, LESSONS: release.LESSONS.slice(0, -1) }),
+  ]
+  expect((await importChecked([makeFile('old-release.json', earlier)])).imported).toHaveLength(1)
+  const files = shorter(earlier)
+  const admin = 'subjectAdmin'
+  const duplicate = await body<UploadReport>(
+    await send('check', [...files, new File(files, 'copy.json')], admin),
+  )
+  expect(duplicate.rows).toHaveLength(2)
+  for (const row of duplicate.rows) {
+    expect(row).toMatchObject({
+      status: 'refused',
+      detail: expect.stringContaining('duplicate of'),
+    })
+    expect(row.denied).toBeUndefined()
+  }
+  const checked = await body<UploadReport>(await send('check', files, admin))
+  const [row] = checked.rows
+  expect(row).toMatchObject({ status: 'replace', retirement: true, individual: true })
+  expect(row.warnings?.join(' ')).toContain(earlier.LESSONS.at(-1)!.lessonId)
+  const countVersions = () => fx.payload.count({ collection: 'lesson-bundle-versions' })
+  const before = await countVersions()
+  const bulk = { ...noChoices, replaceAll: true }
+  const unticked = await send(
+    'import',
+    files,
+    admin,
+    bulk,
+    checked.checkToken,
+    await confirm(checked, admin, bulk),
+  )
+  expect((await body<UploadReport>(unticked)).imported).toEqual([])
+  const ticked = { ...noChoices, replace: [row.id] }
+  const token = await confirm(checked, admin, ticked)
+  const commit = (role?: RoleKey) =>
+    send('import', files, role, ticked, checked.checkToken, token, fx.password)
+  expect((await commit()).status).toBe(401)
+  expect((await commit('teacher')).status).toBe(403)
+  expect(await countVersions()).toEqual(before)
+  expect((await body<UploadReport>(await commit(admin))).imported).toEqual([row.id])
+  expect((await countVersions()).totalDocs).toBe(before.totalDocs + 1)
+
+  await fx.payload.create({
+    collection: 'subject-grades',
+    data: { subject: fx.subject.id, grade: 11 },
+  })
+  const otherGrade = makeRelease(11)
+  expect((await importChecked([makeFile('other-grade.json', otherGrade)])).imported).toHaveLength(1)
+  const otherFiles = shorter(otherGrade)
+  const refused = await body<UploadReport>(await send('check', otherFiles, admin), 403)
+  const deniedTick = { ...noChoices, replace: [refused.rows[0].id] }
+  const beforeDenied = await countVersions()
+  expect(
+    (
+      await send(
+        'import',
+        otherFiles,
+        admin,
+        deniedTick,
+        refused.checkToken,
+        await confirm(refused, admin, deniedTick),
+        fx.password,
+      )
+    ).status,
+  ).toBe(403)
+  expect(await countVersions()).toEqual(beforeDenied)
+})
+
 it('submits a checked R2 identity-only update and keeps the same Official and saved content', async () => {
   await fx.payload.create({
     collection: 'subject-grades',

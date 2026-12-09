@@ -48,6 +48,7 @@ export type SupportingFileTarget = {
   id: number
   title: string
   lessons: ReadonlySet<number>
+  previousNumbers?: Record<number, number>
   quizListName?: string | null
 }
 

@@ -599,7 +599,9 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
                               })
                             }
                           />
-                          Replace the presentation for {row.file}
+                          {row.retirement
+                            ? `Accept the lesson retirement in ${row.file}`
+                            : `Replace the presentation for ${row.file}`}
                         </label>
                       )}
                       {!imported && row.picker && (

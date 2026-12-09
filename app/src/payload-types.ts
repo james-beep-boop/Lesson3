@@ -171,6 +171,7 @@ export interface LessonPlan {
   aresLessons?:
     | {
         lessonId: string;
+        retired?: boolean | null;
         id?: string | null;
       }[]
     | null;
@@ -1339,6 +1340,7 @@ export interface LessonPlansSelect<T extends boolean = true> {
     | T
     | {
         lessonId?: T;
+        retired?: T;
         id?: T;
       };
   officialChangedAt?: T;

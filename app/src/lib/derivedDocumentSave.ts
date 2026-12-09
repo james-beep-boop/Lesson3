@@ -28,7 +28,7 @@ export function nextLessonKeys(source: DocumentSnapshot, candidate: DocumentSnap
   return keys.map((key) => key ?? `local:${randomUUID()}`)
 }
 
-type AttachmentUpdate = {
+export type AttachmentUpdate = {
   collection: DerivedDocument['collection']
   id: number
   lessonNumber: number | null
@@ -186,7 +186,10 @@ export async function checkDerivedSave(
 }
 
 /** Vacate occupied deck slots first, so swaps fit the existing unique index. */
-export async function updateDerivedAttachments(req: PayloadRequest, updates: AttachmentUpdate[]) {
+export async function updateDerivedAttachments(
+  req: Partial<PayloadRequest> & Pick<PayloadRequest, 'payload'>,
+  updates: AttachmentUpdate[],
+) {
   if (!updates.length) return
   const db = await txDb(req, { requireTransaction: true })
   const decks = updates.filter((doc) => doc.collection === 'decks')

@@ -1,9 +1,10 @@
 import type { PayloadRequest } from 'payload'
-import { isSiteAdmin } from '../../access'
+import { isSiteAdmin, isSubjectAdminFor } from '../../access'
 import { canonicalJson } from '../../lib/canonicalJson'
 import { distinctIds, relId } from '../../lib/relId'
 import { checkPlanUpload, validatePlanContent, writePrepared } from '../index'
 import { previewToken } from '../releaseDecision'
+import { retirementMessage } from '../lessonRetirements'
 import type { LessonBundleVersion } from '../../payload-types'
 import { addRow, planLabel, trackPlan, type PlanDestination, type UploadKind } from './types'
 
@@ -100,16 +101,7 @@ export const lessonPlans: UploadKind = {
   },
   async preflight(ctx, files) {
     const sentence = 'This appears to be an ARES lesson plan.'
-    if (!ctx.folder && !isSiteAdmin(ctx.req.user)) {
-      for (const { file } of files)
-        addRow(ctx, file, {
-          status: 'refused',
-          denied: true,
-          sentence,
-          detail: 'Only a site administrator can upload lesson plans.',
-        })
-      return
-    }
+    const siteUpload = ctx.folder || isSiteAdmin(ctx.req.user)
 
     const items = files.map(({ file }) => ({
       name: file.id,
@@ -118,24 +110,33 @@ export const lessonPlans: UploadKind = {
       setId: file.set,
       extract: () => file.json!,
     }))
-    const { base, prepared, official, refused } = await checkPlanUpload(
+    const { base, prepared, official, refused, subjectGradeOf } = await checkPlanUpload(
       ctx.req,
       items,
-      ctx.choices.taxonomy,
+      siteUpload ? ctx.choices.taxonomy : undefined,
     )
-    ctx.missing = base.missing
+    if (siteUpload) ctx.missing = base.missing
     const errors = new Map(base.rejected.map(({ file, error }) => [file, error]))
-    for (const failure of refused) {
-      if (failure.setId) ctx.refusedSets.set(failure.setId, failure.message)
+    const refusedSets = new Map(refused.map((failure) => [failure.setId, failure.message]))
+    if (siteUpload) {
+      for (const [setId, error] of refusedSets) {
+        if (setId) ctx.refusedSets.set(setId, error)
+      }
     }
     ctx.signatures.push(official)
     for (const { file } of files) {
-      const error = errors.get(file.id) ?? ctx.refusedSets.get(file.set)
-      if (error) addRow(ctx, file, { status: 'refused', sentence, detail: error })
+      const error = errors.get(file.id) ?? refusedSets.get(file.set)
+      if (error && (siteUpload || isSubjectAdminFor(ctx.req.user, subjectGradeOf.get(file.id))))
+        addRow(ctx, file, { status: 'refused', sentence, detail: error })
     }
     for (const plan of prepared) {
       const file = files.find(({ file }) => file.id === plan.name)!.file
       const decision = official.find((item) => item.file === plan.name)
+      if (
+        !siteUpload &&
+        !(decision?.retirement && isSubjectAdminFor(ctx.req.user, plan.subjectGrade ?? undefined))
+      )
+        continue
       const destination = planDestination(
         plan.data as Pick<LessonBundleVersion, 'meta' | 'lessons'>,
         {
@@ -146,6 +147,8 @@ export const lessonPlans: UploadKind = {
           title: plan.data.title,
         },
       )
+      if (decision?.retirement && decision.willMove)
+        destination.previousNumbers = decision.retirement.previousNumbers
       trackPlan(ctx, destination)
       ctx.signatures.push([destination.id, destination.subjectGrade])
       const description = `This appears to be the lesson plan for ${planLabel(destination)}.`
@@ -180,11 +183,13 @@ export const lessonPlans: UploadKind = {
               decision.previousSemver ? `Version ${decision.previousSemver} stays Official. ` : ''
             }${decision.reason}`
       addRow(ctx, file, {
-        status: decision?.willMove ? 'replace' : 'new',
+        status: decision?.willMove || decision?.retirement ? 'replace' : 'new',
         sentence: description,
         detail,
+        ...(decision?.retirement ? { individual: true, retirement: true } : {}),
         warnings: [
           ...plan.warnings,
+          ...(decision?.retirement?.retirements.map(retirementMessage) ?? []),
           ...(plan.release ? [`ARES release ${plan.release.id} dated ${plan.release.date}.`] : []),
           ...(decision?.olderContent
             ? [`This file matches the older version ${decision.olderContent}.`]
@@ -198,6 +203,18 @@ export const lessonPlans: UploadKind = {
         (!current || canonicalJson(current) !== canonicalJson({ ...destination, from: undefined }))
       )
         ctx.plans.push(destination)
+    }
+    if (!siteUpload) {
+      for (const { file } of files) {
+        if (ctx.rows.has(file.id)) continue
+        addRow(ctx, file, {
+          status: 'refused',
+          denied: true,
+          sentence,
+          detail:
+            'Only a site administrator can upload a lesson plan unless it retires a lesson in a subject and grade you administer.',
+        })
+      }
     }
 
     ctx.write.push(async (tx, selected) => {

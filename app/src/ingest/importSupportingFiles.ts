@@ -27,7 +27,7 @@ type Attachment = {
 
 type SupportingDestination =
   | {
-      target: Pick<SupportingFileTarget, 'id' | 'title'>
+      target: Pick<SupportingFileTarget, 'id' | 'title' | 'previousNumbers'>
       lessonNumber: number | null
       lessonKey?: string
     }
@@ -47,6 +47,7 @@ export type SupportingFileReport = {
 type Pending = {
   attachment: Attachment
   input: Extract<SupportingFileInput, { bytes: Buffer }>
+  previousLesson: string | number | null | undefined
 }
 
 async function targetsFor(prefixes: string[], req: IngestReq) {
@@ -110,8 +111,10 @@ async function storedHashes(matches: Pending[], req: IngestReq) {
   const hashes = new Set<string>()
   if (!matches.some(({ attachment }) => attachment.lessonPlan > 0)) return hashes
   const keys = new Set(
-    matches.map(({ attachment: { lessonPlan, lessonNumber, lessonKey, kind }, input }) =>
-      attachmentKey(lessonPlan, lessonKey ?? lessonNumber, kind, input.bytes.length),
+    matches.flatMap(({ attachment: { lessonPlan, kind }, input, previousLesson }) =>
+      previousLesson === undefined
+        ? []
+        : [attachmentKey(lessonPlan, previousLesson, kind, input.bytes.length)],
     ),
   )
   const { docs } = await req.payload.find({
@@ -205,6 +208,11 @@ export async function checkSupportingFiles(
     const { lessonNumber, lessonKey, target } = match
     return {
       input,
+      previousLesson:
+        lessonKey ??
+        (target.previousNumbers && lessonNumber != null
+          ? target.previousNumbers[lessonNumber]
+          : lessonNumber),
       attachment: {
         lessonPlan: target.id,
         title: target.title,
@@ -222,12 +230,16 @@ export async function checkSupportingFiles(
   const pending: Pending[] = []
   const rows = candidates.map((candidate): ReportRow => {
     if (!('input' in candidate)) return candidate
-    const { attachment, input } = candidate
+    const { attachment, input, previousLesson } = candidate
     const { lessonPlan, lessonNumber, lessonKey, kind } = attachment
     const key =
       attachmentKey(lessonPlan, lessonKey ?? lessonNumber, kind, input.bytes.length) + input.hash
     const info = { file: input.file, attachment }
-    if (hashes.has(key)) return { ...info, status: 'alreadyHere' }
+    if (
+      previousLesson !== undefined &&
+      hashes.has(attachmentKey(lessonPlan, previousLesson, kind, input.bytes.length) + input.hash)
+    )
+      return { ...info, status: 'alreadyHere' }
     if (queued.has(key))
       return { ...info, status: 'alreadyHere', reason: 'Same as another file in this upload.' }
     queued.add(key)

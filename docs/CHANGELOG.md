@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Accept an ARES release that retires a lesson (#683).** The upload check names the lesson and
+  says which files will be hidden. A Site administrator or the administrator of that subject and
+  grade must tick the release. The old lesson ID stays reserved. When an Official version leaves
+  out the retired lesson, its presentation and supporting files move to **Lesson removed** in Manage.
+
 - **Quick Checks and Answer Keys follow their lesson (#684).** Include the Quick Check list from
   the same ARES release when uploading Word or PDF copies. The upload uses the lesson ID to find
   the lesson even if its number has changed.

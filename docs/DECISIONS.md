@@ -11,6 +11,30 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-08 — An ARES release can retire a lesson with individual approval
+
+**Trigger.** Issue 683. An upstream release can leave out a lesson that was in a published unit.
+
+- The upload check names each lesson and counts its presentations and supporting files. A Site
+  administrator or the administrator of that subject and grade must tick the release individually.
+  The bulk replacement tick leaves it unselected. The Site administrator handles other lesson
+  plan uploads.
+- Approving the release records the retired IDs. When a teacher's version stays Official, the
+  files stay on its lessons. The upload gives older files attachment keys where needed so they
+  cannot follow a reused lesson number when someone opens the waiting release. An automatic or
+  manual move to an Official version that leaves out a retired lesson parks its files in the
+  same transaction as the pointer change. It uses the **Lesson removed** state from structural
+  saves and moves surviving attachments with their lesson IDs.
+- Later releases cannot reuse the retired ID. A verified copy of a retained shorter snapshot
+  reports that it is already here, including when it arrives with a manifest. A named release
+  dated before the newest one still reports that it is older. A fresh named release that brings
+  back a retired ID is refused even when it contains exactly the older content. Exchanges of IDs
+  on identical content still produce a conflict.
+- The server folder import requires individual approval for retirements. For the original Site
+  administrator upload endpoint, the preview token covers the retirements and attachment updates.
+
+---
+
 ## 2026-12-08 — Quick Checks join on lessonId through the quiz list
 
 **Decision.** ARES puts the lesson number in the name of a built Quick Check or Answer Key. The quiz

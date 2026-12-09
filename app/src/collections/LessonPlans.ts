@@ -10,6 +10,7 @@ import {
 import { canEditStructure, systemOnly } from '../access/bundle'
 import { siteAdminField } from '../access'
 import {
+  applyOfficialLessonRetirements,
   cascadeDeleteLessonPlanVersions,
   enforcePlanSubjectGradeImmutable,
   prewarmOfficialArtifacts,
@@ -54,7 +55,11 @@ export const LessonPlans: CollectionConfig = {
     ],
     // Any authenticated Official-pointer move pre-warms that version's export artifacts (T1);
     // any pointer move re-points follower (non-editor) favorites to the new Official (T4).
-    afterChange: [prewarmOfficialArtifacts, retargetFollowerFavorites],
+    afterChange: [
+      applyOfficialLessonRetirements,
+      prewarmOfficialArtifacts,
+      retargetFollowerFavorites,
+    ],
     // Remove supporting files and child versions before deleting the plan. Both require a plan,
     // so their ON DELETE SET NULL foreign keys would otherwise prevent the deletion.
     // Favorites are per-version (§10) and cascade from the version delete itself.
@@ -75,7 +80,15 @@ export const LessonPlans: CollectionConfig = {
       admin: { hidden: true, readOnly: true },
       access: { create: systemOnly, update: systemOnly },
       // Keep ownership even when a saved version is deleted.
-      fields: [{ ...aresIdentityField('lessonId'), required: true, unique: true }],
+      fields: [
+        { ...aresIdentityField('lessonId'), required: true, unique: true },
+        {
+          name: 'retired',
+          type: 'checkbox',
+          defaultValue: false,
+          access: { create: systemOnly, update: systemOnly },
+        },
+      ],
     },
     ...officialChangeFields,
     {

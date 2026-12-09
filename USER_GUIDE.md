@@ -274,6 +274,10 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
   6. Read any red warnings. Tick **Replace all N listed** to approve those replacements. A presentation
      with a version or draft saved by a person has its own box. Read what will be deleted before
      ticking it.
+     If a release retires a lesson, read which lesson and files are affected. Tick **Accept the
+     lesson retirement** for that file to import it. The files stay available while the Official
+     version still includes the lesson. When the Official version leaves it out, find the files
+     under **Lesson removed** in **Manage**.
   7. If you selected any files to replace, enter your current password.
   8. Choose **Import**. The import report says how many lesson plans, presentations, teacher aids,
      pictures and supporting documents were saved. Files that were not saved, and any warnings, stay listed
@@ -284,8 +288,9 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
   **Check files**.
 
   A subject-grade administrator can use the same screen for presentations, teacher aids and
-  presentation pictures in the subjects and grades they administer. Bulk upload of plans and supporting files
-  is for site administrators.
+  presentation pictures in the subjects and grades they administer. They can also accept releases
+  that retire lessons in those subjects and grades. Site administrators handle other lesson plan
+  uploads and bulk uploads of supporting files.
 
   Good to know:
 

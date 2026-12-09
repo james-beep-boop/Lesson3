@@ -59,6 +59,7 @@ export const supportingFiles: UploadKind = {
         id: plan.id,
         title: plan.title,
         lessons: new Set(plan.lessons.map(({ number }) => number)),
+        previousNumbers: plan.previousNumbers,
         quizListName: plan.lessonIds?.some(Boolean)
           ? plan.prefix
             ? `${plan.prefix}_quiz.json`

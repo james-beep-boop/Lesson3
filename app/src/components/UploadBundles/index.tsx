@@ -84,11 +84,16 @@ export default function UploadBundles() {
   /** The confirmation round: what to ask, the grade ticks, and each similar subject's answer. */
   const [missing, setMissing] = useState<MissingItem[] | null>(null)
   const [ticked, setTicked] = useState<Record<string, boolean>>({})
+  const [retirementApproval, setRetirementApproval] = useState<string>()
+  const acceptRetirement = Boolean(
+    report?.previewToken && retirementApproval === report.previewToken,
+  )
   const [answers, setAnswers] = useState<Record<string, 'new' | 'misspelling'>>({})
   const clearReport = () => {
     setResults([])
     setReport(null)
     setMissing(null)
+    setRetirementApproval(undefined)
   }
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -243,7 +248,7 @@ export default function UploadBundles() {
         <fieldset className="lp-upload-confirm" disabled={busy}>
           <legend>
             {groups.length === 0
-              ? 'Confirm Official updates'
+              ? 'Confirm lesson updates'
               : report?.official?.some((p) => p.willMove)
                 ? 'Confirm lesson updates and new subjects or grades'
                 : 'Create missing subjects and grades?'}
@@ -257,8 +262,20 @@ export default function UploadBundles() {
             {report?.official?.length ? 'Existing versions stay in the version history. ' : ''}
             {groups.length
               ? 'Tick what to create; files for anything left unticked are rejected. A new grade has no Subject Administrator until you assign one.'
-              : 'Confirm to apply these Official updates.'}
+              : 'Confirm to apply these lesson updates.'}
           </p>
+          {report?.official?.some((entry) => entry.retirement) && (
+            <label>
+              <input
+                type="checkbox"
+                checked={acceptRetirement}
+                onChange={(event) =>
+                  setRetirementApproval(event.target.checked ? report.previewToken : undefined)
+                }
+              />{' '}
+              Accept the listed lesson retirements
+            </label>
+          )}
           {groups.map((g) => (
             <div key={g.subject} className="lp-upload-confirm__subject">
               <p>
@@ -319,7 +336,11 @@ export default function UploadBundles() {
                   report?.previewToken,
                 )
               }
-              disabled={busy || unanswered}
+              disabled={
+                busy ||
+                unanswered ||
+                (!acceptRetirement && report?.official?.some((entry) => entry.retirement))
+              }
             >
               {busy
                 ? 'Uploading…'
