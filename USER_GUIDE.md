@@ -445,9 +445,11 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
   - **Make a backup now:** `cd /srv/lesson3 && scripts/backup-db.sh`. The schedule runs daily at
     02:00, weekly on Sunday at 02:10 and monthly on the 1st at 02:20, by the server’s clock.
   - **List the backups on the USB drive or online copy:** `cd /srv/lesson3 && scripts/restore-db.sh --list`.
-  - **Recover with a password-locked key:** you need the backup file, `school-recovery-key.age` and the
-    password from the recovery sheet.
-  - **Recover with a school-held key:** you need the backup file, the matching private key on the
+  - **Copy a backup to another drive:** keep the backup file in its folder and copy the `files/`
+    folder from the same backup place. Older backups keep their supporting files inside the backup file.
+  - **Recover with a password-locked key:** you need the backup file and its `files/` folder, plus
+    `school-recovery-key.age` and the password from the recovery sheet.
+  - **Recover with a school-held key:** you need the backup file and its `files/` folder, plus the matching private key on the
     machine where the restore will run (not on the ARES Lesson Plans server), and a temporary copy of
     the database software running on that machine. `OPS.md` shows how to start it.
   - **A live restore** replaces all data. It checks the backup in a separate database first, stops the

@@ -1504,8 +1504,25 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
 - **Automated, encrypted backups** (Postgres dumps and supporting files); snapshot before migrations.
   Supporting files live in the `supporting-files` directory of the app's named volume at
   `ARTIFACT_CACHE_DIR`. The database and its file directory stay paired during a staged restore,
-  swap and undo. When the database lists files, the same encrypted backup contains both the dump
-  and those files. Restore also accepts older database-only backups.
+  swap and undo. Each destination has a `files/` pool alongside the backup streams. Each distinct
+  supporting file is encrypted with `age` to the backup's recipients and stored at
+  `files/<plaintext-sha256>.age`. The outer encrypted archive keeps its existing name and holds
+  `database.dump` and `supporting-files-v1.tsv` (stored name, plaintext size and SHA-256). It is
+  accompanied by a plain `<backup name>.files` containing only the required hashes and a
+  `<backup name>.files.sha256` to detect damage to that list. Each pool records its recipient set.
+  Changed recovery keys require new backup folders and leave the earlier folders recoverable with
+  their original keys.
+  - Under the backup lock, upload only missing or wrong-length pool objects and verify every
+    referenced object's exact encrypted size before publishing the archive and its list. Disk and
+    USB copies are verified and flushed before an atomic rename publishes them into the pool.
+    Record success once the archive, metadata and pool objects are all present. After retention and only
+    after success, prune unreferenced pool entries across all four streams including `premigrate`.
+    If any retained archive lacks a verifiable list, warn and keep the pool. This includes older
+    archives as their filenames have the same shape.
+  - Restore reads pooled files from the same destination as the archive. `--local-file` uses
+    `../files/` relative to the stream folder or the path given with `--pool-dir`. Restore decrypts
+    and checks size and SHA-256 before creating the target database, and reports how many files
+    are missing or wrong. Old database-only and combined archives remain supported.
   **Two optional
   destinations, at least one enabled** (Part 3a, 2026-10-26; `docs/OPS.md`):
   - **Server disk:** `BACKUP_DISK_DIR`, default `/var/lib/lesson3-backups`; an explicit empty value
@@ -1517,16 +1534,16 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     Keep the newest daily, weekly and monthly copies by default (`BACKUP_DISK_DAILY_KEEP`,
     `BACKUP_DISK_WEEKLY_KEEP`, `BACKUP_DISK_MONTHLY_KEEP`), plus one older monthly copy as described
     below. Keep the newest `premigrate` copy by default (`BACKUP_DISK_PREMIGRATE_KEEP`).
-    Before copying, free bytes must cover the encrypted file plus `BACKUP_DISK_MIN_FREE_BYTES`
-    (default 5 GiB, or 5368709120 bytes).
-    USB uses the same encrypted-size check plus `BACKUP_USB_MIN_FREE_BYTES` (default 256 MiB),
+    Before copying, free bytes must cover the new archive, its metadata and any missing or
+    replacement pool files, plus `BACKUP_DISK_MIN_FREE_BYTES` (default 5 GiB, or 5368709120 bytes).
+    USB uses the same check with `BACKUP_USB_MIN_FREE_BYTES` (default 256 MiB),
     with its own "backup drive is nearly full" finding. Encrypted staging reserves 5 GiB by default
     and uses the disk copy's margin when that copy shares the staging filesystem.
   - **USB or cloud:** `BACKUP_RCLONE_REMOTE`, an absolute mounted path or rclone remote such as
     Google Drive. Keep 7 daily, 3 weekly and 3 monthly copies by default (`BACKUP_DAILY_KEEP`,
     `BACKUP_WEEKLY_KEEP`, `BACKUP_MONTHLY_KEEP`), plus one older monthly copy as described below.
     Keep `premigrate` snapshots for 90 days by default (`BACKUP_PREMIGRATE_RETENTION_DAYS`).
-    One dump and one encryption feed both copies; a destination error never stops the other copy.
+    One dump and one outer archive feed both copies; a destination error never stops the other copy.
     After both are attempted, a real error yields a nonzero exit, including partial success.
   - **Older monthly copy:** After keeping the newest monthly copies, keep the oldest remaining
     one no more than 183 days old. Determine its age from its UTC filename timestamp.
@@ -1615,8 +1632,8 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     records the recipient and dates; Manage reports "Password-locked (set up …)" only for a valid
     receipt matching its configured recipient. The recovery sheet names the school, installation,
     destinations, password and three steps: plug in the drive, run restore, type the password.
-    The locked identity, encrypted backup and password are all required for independent school
-    recovery. ARES keeps its private identity as the independent safety net. Without a school key,
+    Independent school recovery needs the locked identity, its password, the encrypted backup and
+    its destination's file pool when present. ARES keeps its private identity as the independent safety net. Without a school key,
     recovery still needs ARES; legacy manual school identities remain supported.
   - **Restore into the live database is staged, never destructive (design A1, 2026-10-21).**
     `scripts/restore-db.sh --force-prod` restores into a separate `lesson3_incoming_<UTC>`, checks it

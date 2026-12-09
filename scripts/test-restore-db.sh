@@ -93,7 +93,7 @@ case "$args" in
   *"SELECT datallowconn FROM"*)
     name="${args#*datname = \'}"; name="${name%%\'*}"
     [[ " ${BLOCKED_DBS:-} " == *" $name "* ]] && echo f || echo t ;;
-  *"FROM supporting_files ORDER BY filename"*) echo worksheet.pdf ;;
+  *"FROM supporting_files ORDER BY filename"*) printf '%s\n' "${FILE_NAMES_FIXTURE:-worksheet.pdf}" ;;
   *"--entrypoint sh app -ec"*)
     while [[ "$1" != -ec ]]; do shift; done
     exec sh "$@" ;;
@@ -131,16 +131,31 @@ esac
 exit 0
 EOF
 
+  cat >"$SANDBOX/home/bin/rclone" <<'EOF'
+#!/usr/bin/env bash
+printf 'rclone %s\n' "$*" >>"$CALLS"
+case "$1" in
+  cat) cat "${2#fixture:}" ;;
+  copyto) cp "${2#fixture:}" "$3" ;;
+  *) exit 1 ;;
+esac
+EOF
+
   cat >"$SANDBOX/home/bin/age" <<'EOF'
 #!/usr/bin/env bash
-out="" id=""
+out=/dev/stdout id="" input=""
 while [[ $# -gt 0 ]]; do
   [[ "$1" == "-o" ]] && { out="$2"; shift 2; continue; }
   [[ "$1" == "-i" ]] && { id="$2"; shift 2; continue; }
+  [[ "$1" == "-d" ]] || input="$1"
   shift
 done
 grep -q WRONG "$id" 2>/dev/null && { echo "age: error: no identity matched any of the recipients" >&2; exit 1; }
-if [[ -n "${ARCHIVE_FIXTURE:-}" ]]; then
+if [[ -z "$input" ]]; then
+  cat >"$out"
+elif [[ "${input##*/}" =~ ^[0-9a-f]{64}\.age$ ]]; then
+  cat "$input" >"$out"
+elif [[ -n "${ARCHIVE_FIXTURE:-}" ]]; then
   cp "$ARCHIVE_FIXTURE" "$out"
 else
   printf 'plain dump' >"$out"
@@ -169,7 +184,7 @@ echo "flock $*" >>"$CALLS"
 [[ "${LOCK_HELD:-0}" == "1" ]] && exit 1
 exit 0
 EOF
-  chmod +x "$SANDBOX/home/bin/docker" "$SANDBOX/home/bin/age" "$SANDBOX/home/bin/df" "$SANDBOX/home/bin/flock" "$SANDBOX/home/bin/find"
+  chmod +x "$SANDBOX/home/bin/docker" "$SANDBOX/home/bin/age" "$SANDBOX/home/bin/rclone" "$SANDBOX/home/bin/df" "$SANDBOX/home/bin/flock" "$SANDBOX/home/bin/find"
 }
 
 # run <stdin-answer> <args…>: run the real script against the stubs. Fixture env vars pass through.
@@ -182,7 +197,8 @@ run() {
     BACKUP_MIGRATIONS="${BACKUP_MIGRATIONS:-$INSTALLED}" INSTALLED_FIXTURE="$INSTALLED" DBS="${DBS:-lesson3}" \
     TMP_FREE_KB="${TMP_FREE_KB:-99999999}" VOLUME_FREE_KB="${VOLUME_FREE_KB:-99999999}" \
     LIVE_BYTES="${LIVE_BYTES:-1000}" CHECK_FAILS="${CHECK_FAILS:-0}" RESTORE_APP_WAIT_SECONDS=5 \
-    LOCK_HELD="${LOCK_HELD:-0}" ARCHIVE_FIXTURE="${ARCHIVE_FIXTURE:-}" \
+    LOCK_HELD="${LOCK_HELD:-0}" ARCHIVE_FIXTURE="${ARCHIVE_FIXTURE:-}" BACKUP_RCLONE_REMOTE="${BACKUP_RCLONE_REMOTE:-}" \
+    FILE_NAMES_FIXTURE="${FILE_NAMES_FIXTURE:-}" \
     ARTIFACT_CACHE_DIR="$SANDBOX/cache" CACHE_DELETE_FAIL="${CACHE_DELETE_FAIL:-0}" \
     CHECK_CACHE_EMPTY="${CHECK_CACHE_EMPTY:-0}" SHARED_KEY="${SHARED_KEY:-}" LEGACY_DBS="${LEGACY_DBS:-}" \
     BLOCKED_DBS="${BLOCKED_DBS:-}" UNREADABLE_DB="${UNREADABLE_DB:-}" SHARED_DBS="${SHARED_DBS:-}" \
@@ -274,6 +290,72 @@ check "the drill gives the copy a fresh storage key, not the one in the dump" \
   called 'DELETE FROM supporting_files_storage;
 INSERT INTO supporting_files_storage (id, storage_key) VALUES (1, gen_random_uuid());'
 check "a drill takes the restore lock" called 'flock -n 9'
+
+mkdir -p "$SANDBOX/place/daily" "$SANDBOX/place/files"
+POOL_BACKUP="$SANDBOX/place/daily/lesson3-20261020T030000Z.dump.age"
+cp "$SANDBOX/backup.dump.age" "$POOL_BACKUP"
+HASH="$(sha256sum <"$SANDBOX/archive/worksheet.pdf" | cut -d' ' -f1)"
+printf 'worksheet.pdf\t11\t%s\n' "$HASH" >"$SANDBOX/archive/supporting-files-v1.tsv"
+tar -cf "$SANDBOX/pooled.tar" -C "$SANDBOX/archive" database.dump supporting-files-v1.tsv
+cp "$SANDBOX/archive/worksheet.pdf" "$SANDBOX/place/files/$HASH.age"
+pooled() {
+  ARCHIVE_FIXTURE="$SANDBOX/pooled.tar" TABLES_FIXTURE="$ALL_TABLES"$'\nsupporting_files' \
+    COUNTS_FIXTURE="$FULL_COUNTS"$'\nsupporting_files 1' run "" "$@"
+}
+: >"$SANDBOX/calls"
+pooled --local-file "$POOL_BACKUP" --into lesson3_restore_check
+check "pooled backup restores from the files folder beside its stream" passed
+check "pooled restore gives pg_restore the same database bytes" called 'plain dump'
+check "pooled restore gives the database the same file bytes as the old format" \
+  cmp -s "$SANDBOX/archive/worksheet.pdf" "$SANDBOX/cache/supporting-files/$(stub_key lesson3_restore_check)/worksheet.pdf"
+
+BACKUP_RCLONE_REMOTE="fixture:$SANDBOX/place" pooled --from "daily/${POOL_BACKUP##*/}"
+check "remote restore uses files from the same backup place" passed
+check "remote restore reads the entry from the destination's files folder" called "rclone cat fixture:$SANDBOX/place/files/$HASH.age"
+
+printf 'alias.pdf\t11\t%s\n' "$HASH" >>"$SANDBOX/archive/supporting-files-v1.tsv"
+tar -cf "$SANDBOX/pooled.tar" -C "$SANDBOX/archive" database.dump supporting-files-v1.tsv
+ARCHIVE_FIXTURE="$SANDBOX/pooled.tar" FILE_NAMES_FIXTURE=$'alias.pdf\nworksheet.pdf' \
+  TABLES_FIXTURE="$ALL_TABLES"$'\nsupporting_files' COUNTS_FIXTURE="$FULL_COUNTS"$'\nsupporting_files 2' \
+  run "" --local-file "$POOL_BACKUP"
+check "same-content files restore under both names" passed
+COPY_FILES="$SANDBOX/cache/supporting-files/$(stub_key lesson3_restore_check)"
+check "the aliases have the same bytes" cmp -s "$COPY_FILES/worksheet.pdf" "$COPY_FILES/alias.pdf"
+check "the aliases have independent inodes" test ! "$COPY_FILES/worksheet.pdf" -ef "$COPY_FILES/alias.pdf"
+printf 'worksheet.pdf\t11\t%s\n' "$HASH" >"$SANDBOX/archive/supporting-files-v1.tsv"
+tar -cf "$SANDBOX/pooled.tar" -C "$SANDBOX/archive" database.dump supporting-files-v1.tsv
+
+mv "$SANDBOX/place/files" "$SANDBOX/another-pool"
+pooled --local-file "$POOL_BACKUP" --pool-dir "$SANDBOX/another-pool"
+check "an explicit pool folder works with a local backup" passed
+
+for problem in missing wrong-size wrong-hash; do
+  mkdir -p "$SANDBOX/place/files"
+  case "$problem" in
+    wrong-size) printf 'wrong length' >"$SANDBOX/place/files/$HASH.age" ;;
+    wrong-hash) printf 'a workbook!' >"$SANDBOX/place/files/$HASH.age" ;;
+  esac
+  : >"$SANDBOX/calls"
+  pooled --local-file "$POOL_BACKUP" --into lesson3 --force-prod
+  check "$problem pool file refuses the live restore" failed
+  check "$problem pool file is counted" has '1 supporting file(s) missing or wrong'
+  check "$problem pool file is detected before a database command" not_called 'compose'
+  check "$problem pool file leaves no journal" no_journal
+  rm -f "$SANDBOX/place/files/$HASH.age"
+done
+
+for invalid_row in traversal duplicate conflicting-hash-size; do
+  case "$invalid_row" in
+    traversal) printf '../worksheet.pdf\t11\t%s\n' "$HASH" ;;
+    duplicate) printf 'worksheet.pdf\t11\t%s\n' "$HASH" "$HASH" ;;
+    conflicting-hash-size) printf 'worksheet.pdf\t11\t%s\nalias.pdf\t12\t%s\n' "$HASH" "$HASH" ;;
+  esac >"$SANDBOX/archive/supporting-files-v1.tsv"
+  tar -cf "$SANDBOX/pooled.tar" -C "$SANDBOX/archive" database.dump supporting-files-v1.tsv
+  : >"$SANDBOX/calls"
+  pooled --local-file "$POOL_BACKUP" --into lesson3 --force-prod
+  check "manifest with $invalid_row is refused" failed
+  check "manifest with $invalid_row leaves the database alone" not_called 'compose'
+done
 
 # Re-running a drill removes the old copy's files, and only those.
 prepare_case

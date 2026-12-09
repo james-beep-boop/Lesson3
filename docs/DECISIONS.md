@@ -11,6 +11,30 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-09 — Keep one encrypted copy of each supporting file per backup place
+
+Issue #690. A full grade's supporting files can occupy about 1.6 GB, compared with about 130 MB for
+the database dump. The images seldom change. Each disk, USB drive or online folder now holds its own
+encrypted pool keyed by the SHA-256 of the original bytes, so a second backup usually adds only the
+database archive and its lists. A new school or ARES key starts a fresh backup folder. Keeping the
+old pool with its old backups preserves both recovery paths.
+
+The encrypted manifest is what restore trusts. The separate hash list and its checksum let
+retention clean up without a private key and catch a list truncated at a whole line. Archives keep
+their names, so missing metadata could mean an older self-contained archive or a damaged new one.
+Keep the entire pool until every remaining archive can be checked. That can temporarily keep unused
+files while the last old archive ages out. Restore verifies every referenced file before any
+database is created or replaced.
+
+An interrupted transfer can leave a ciphertext that is shorter than expected but still longer
+than the plaintext. Backup verifies the exact [age v1](https://age-encryption.org/v1) length
+for the active recipients and replaces wrong-length entries from the original bytes. Disk and USB
+uploads stage and flush each transfer before publishing it, including with older rclone releases
+that write directly to the copy's target. The next run clears abandoned staging files under the
+destination's installation marker before checking free space.
+
+---
+
 ## 2026-12-09 — Keep four routine copies on disk and up to fourteen on USB or online
 
 **Operator decision (David, #689).** School servers are moving to one partition. Keeping fourteen

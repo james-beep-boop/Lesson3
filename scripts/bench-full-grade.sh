@@ -268,7 +268,8 @@ backup() (
     BACKUP_AGE_RECIPIENT="$recipient" RCLONE_CONFIG=/dev/null "$root/scripts/backup-db.sh"
 )
 if backup >&2 && backup_name="$(jq -er '.lastSuccess.filename | strings' "$backup_status")" &&
-  backup_bytes="$(stat -c '%s' -- "$work/backup/daily/$backup_name")"; then
+  [[ -f "$work/backup/daily/$backup_name" ]] &&
+  backup_bytes="$(find "$work/backup" -type f -printf '%s\n' | awk '{total += $1} END {printf "%.0f\n", total}')"; then
   :
 else
   say "backup-db.sh could not produce a disk backup. Measuring a supporting-files tar instead."

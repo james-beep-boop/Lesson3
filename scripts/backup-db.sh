@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One encrypted backup of Postgres and any supporting files, copied to the server disk and USB/cloud.
+# One encrypted Postgres backup and a shared encrypted file pool on each destination.
 # Disk: BACKUP_DISK_DIR (default /var/lib/lesson3-backups; explicit empty disables it). The default
 #   folder is skipped as "not set up" until it exists (see below).
 # USB/cloud: BACKUP_RCLONE_REMOTE (optional). At least one destination is required.
@@ -229,7 +229,11 @@ migrate_records
 for target in "${TARGETS[@]}"; do reject_unsupported_json_controls "${ROOTS[$target]}" 'backup destination'; done
 reject_unsupported_json_controls "$DB_NAME" BACKUP_DB_NAME
 reject_unsupported_json_controls "$LABEL" --label
-for tool in docker age age-keygen rclone cmp tar truncate; do need "$tool"; done
+for part in "$DB_NAME" "$LABEL"; do
+  [[ "$part" != */* && "$part" != *$'\n'* && "$part" != *$'\r'* && "$part" != *$'\t'* ]] \
+    || die 'the database name and backup label must fit on one line and cannot contain a slash or tab'
+done
+for tool in docker age age-keygen rclone cmp tar truncate sha256sum sync; do need "$tool"; done
 # The outer archive's layout is the one restore-db.sh reads; an operator's tar defaults (a format, compression)
 # must not change it.
 unset TAR_OPTIONS
@@ -283,12 +287,33 @@ not_connected() {
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/backup-destinations.sh"
 
+verify_destination() {
+  verify_mount
+  [[ "$KIND" == remote || "$DEST_ROOT" -ef "$WRITE_ROOT" ]] || die 'the local backup directory changed during backup'
+  check_marker
+  [[ "$KIND" == remote || ! -L "$WRITE_ROOT/$STREAM" ]] \
+    || die 'backup stream directory must not be a symlink'
+}
+
+discard_incomplete_pool_copy() {
+  local pool="$WRITE_ROOT/files" incoming="$WRITE_ROOT/files/.lesson3-incoming"
+  [[ ! -L "$pool" && ! -L "$incoming" ]] || die 'the file pool and its temporary folder must not be symlinks'
+  [[ -e "$incoming" ]] || return 0
+  [[ -d "$incoming" ]] || die 'the temporary file pool path is not a directory'
+  verify_destination
+  # Reclaim space before checking the reserve. These files were never published to the pool.
+  rm -rf --one-file-system -- "$incoming" || die 'could not remove an interrupted file pool copy'
+}
+
 prepare_destination() (
   select_destination "$1"; STAGE=setup; FAIL_REASON=''; trap destination_exit EXIT
   retention
   STAGE=destination
   WRITE_ROOT="$DEST_ROOT"; MOUNT_INFO=''
-  [[ "$KIND" == remote ]] || open_local
+  if [[ "$KIND" != remote ]]; then
+    open_local
+    discard_incomplete_pool_copy
+  fi
   check_space
   claim_marker
   verify_mount
@@ -410,6 +435,8 @@ staged_dump | docker compose exec -T postgres sh -c \
     }
   ' >"$FILE_LIST" || die "could not read supporting filenames from the dump — nothing uploaded"
 
+MANIFEST="$TMP/$POOL_MANIFEST"
+: >"$MANIFEST"
 if [[ -s "$FILE_LIST" ]]; then
   # The storage key's folder, or the OID's before the migration that adds keys (a premigrate backup).
   # ⚑ AND THE OLD FOLDER THE MIGRATION RECORDED, WHILE THE APP HAS NOT YET MOVED IT. The migration writes
@@ -420,36 +447,54 @@ if [[ -s "$FILE_LIST" ]]; then
   FOUND="$(supporting_files_folder "$DB_USER" "$DB_NAME")" \
     || die "could not locate the supporting files — nothing uploaded"
   read -r FOLDER LEGACY <<<"$FOUND"
-  refresh_temp_limit
-  (
-    ulimit -f "$TEMP_LIMIT_KIB"
-    # Only whitespace-free filenames reach this list. BusyBox tar builds need no -T support.
-    supporting_files_volume "$FOLDER" \
-      'if [ ! -d "$dir" ] && [ "$2" != - ]; then dir="${dir%/*}/$2"; fi; cd "$dir"; set -f; set -- $(cat); exec tar -cf - "$@"' \
-      "$LEGACY"
-  ) <"$FILE_LIST" >"$TMP/supporting-files.tar" || die "could not archive supporting files — nothing uploaded"
-  # The outer tar's database.dump member gives its size before its bytes, so count the dump first. The
-  # count reads the staged file, the same bytes the member then streams from.
-  PLAIN_BYTES="$(staged_dump | wc -c | tr -d '[:space:]')" \
-    || die "cannot read the staged dump — nothing uploaded"
-  [[ "$PLAIN_BYTES" =~ ^[1-9][0-9]*$ ]] || die "the staged dump is empty — nothing uploaded"
-
-  # The plaintext dump is the first member of the outer tar, the format restore-db.sh reads. tar writes the
-  # member's header itself, from an empty sparse file of the same size, so the checksum is tar's own and no
-  # dump byte is copied to disk. Stopping after 512 bytes ends tar with a broken pipe, so its status is not
-  # checked; the block is. ⚑ IT MUST BE THE MEMBER'S OWN HEADER: a regular file named database.dump of exactly
-  # this size (octal, or GNU base-256 from 8 GiB). Anything else, such as a PAX extended header
-  # (TAR_OPTIONS=--format=posix, unset above) or a size the host's tar cannot write in one header, stops the
-  # backup here instead of publishing an archive restore cannot read.
-  mkdir "$TMP/header" && truncate -s "$PLAIN_BYTES" "$TMP/header/database.dump" \
-    || die "could not prepare the archive header — nothing uploaded"
-  tar -cf - -C "$TMP/header" database.dump 2>/dev/null | head -c 512 >"$TMP/header.bin" || true
-  header_field() { dd if="$TMP/header.bin" bs=1 skip="$1" count="$2" 2>/dev/null | tr -d '\0 '; } # offset length
-  HEADER_SIZE="$(tar_member_size "$TMP/header.bin")" || HEADER_SIZE=''
-  [[ "$(wc -c <"$TMP/header.bin" | tr -d '[:space:]')" == 512 && "$(header_field 0 100)" == database.dump \
-    && "$(header_field 156 1)" == 0 && "$HEADER_SIZE" == "$PLAIN_BYTES" ]] \
-    || die "tar did not write a plain header for the database dump ($PLAIN_BYTES bytes) — nothing uploaded"
+  VOLUME_CD='if [ ! -d "$dir" ] && [ "$2" != - ]; then dir="${dir%/*}/$2"; fi; cd "$dir"'
+  supporting_files_volume "$FOLDER" "$VOLUME_CD"'
+    while IFS= read -r name; do
+      [ -f "./$name" ] && [ ! -L "./$name" ] || { echo "Missing regular file: $name" >&2; exit 1; }
+      bytes="$(stat -c %s "./$name")"
+      hash="$(sha256sum <"./$name")"
+      printf "%s\t%s\t%s\n" "$name" "$bytes" "${hash%% *}"
+    done' "$LEGACY" <"$FILE_LIST" >"$MANIFEST" || die "could not read supporting files — nothing uploaded"
 fi
+# One name per row, one staged object per hash. Different names can have identical content.
+declare -A PLAIN_SIZES=() SEEN_NAMES=()
+while IFS=$'\t' read -r file bytes hash; do
+  [[ "$file" =~ $POOL_NAME_RE && "$bytes" =~ $POOL_SIZE_RE && "$hash" =~ $POOL_HASH_RE \
+    && ! -v 'SEEN_NAMES[$file]' && "${PLAIN_SIZES[$hash]:-$bytes}" == "$bytes" ]] \
+    || die 'invalid supporting files manifest — nothing uploaded'
+  SEEN_NAMES[$file]=1
+  PLAIN_SIZES[$hash]="$bytes"
+done <"$MANIFEST"
+cmp -s "$FILE_LIST" <(cut -f1 "$MANIFEST") || die 'incomplete supporting files manifest — nothing uploaded'
+SIDECAR="$TMP/$NAME.files"
+cut -f3 "$MANIFEST" | LC_ALL=C sort -u >"$SIDECAR"
+SIDECAR_CHECKSUM="$TMP/$NAME.files.sha256"
+SIDECAR_HASH="$(sha256_file "$SIDECAR")"
+printf '%s\n' "$SIDECAR_HASH" >"$SIDECAR_CHECKSUM"
+RECIPIENT_STAMP="$TMP/.recipients"
+pool_recipient_stamp "$BACKUP_AGE_RECIPIENT" "$BACKUP_AGE_RECIPIENT_SCHOOL" >"$RECIPIENT_STAMP"
+
+# The outer tar's database.dump member gives its size before its bytes, so count the dump first. The
+# count reads the staged file, the same bytes the member then streams from.
+PLAIN_BYTES="$(staged_dump | wc -c | tr -d '[:space:]')" \
+  || die "cannot read the staged dump — nothing uploaded"
+[[ "$PLAIN_BYTES" =~ ^[1-9][0-9]*$ ]] || die "the staged dump is empty — nothing uploaded"
+
+# The plaintext dump is the first member of the outer tar, the format restore-db.sh reads. tar writes the
+# member's header itself, from an empty sparse file of the same size, so the checksum is tar's own and no
+# dump byte is copied to disk. Stopping after 512 bytes ends tar with a broken pipe, so its status is not
+# checked; the block is. ⚑ IT MUST BE THE MEMBER'S OWN HEADER: a regular file named database.dump of exactly
+# this size (octal, or GNU base-256 from 8 GiB). Anything else, such as a PAX extended header
+# (TAR_OPTIONS=--format=posix, unset above) or a size the host's tar cannot write in one header, stops the
+# backup here instead of publishing an archive restore cannot read.
+mkdir "$TMP/header" && truncate -s "$PLAIN_BYTES" "$TMP/header/database.dump" \
+  || die "could not prepare the archive header — nothing uploaded"
+tar -cf - -C "$TMP/header" database.dump 2>/dev/null | head -c 512 >"$TMP/header.bin" || true
+header_field() { dd if="$TMP/header.bin" bs=1 skip="$1" count="$2" 2>/dev/null | tr -d '\0 '; } # offset length
+HEADER_SIZE="$(tar_member_size "$TMP/header.bin")" || HEADER_SIZE=''
+[[ "$(wc -c <"$TMP/header.bin" | tr -d '[:space:]')" == 512 && "$(header_field 0 100)" == database.dump \
+  && "$(header_field 156 1)" == 0 && "$HEADER_SIZE" == "$PLAIN_BYTES" ]] \
+  || die "tar did not write a plain header for the database dump ($PLAIN_BYTES bytes) — nothing uploaded"
 
 # The member: the checked header, the dump streamed from the staged file, then zero padding to 512 bytes.
 dump_member() {
@@ -460,30 +505,154 @@ dump_member() {
 
 # ⚑ Inside `backup_bytes | (…) || die`, bash ignores set -e, so every step here must return its own failure.
 backup_bytes() {
-  if [[ -s "$FILE_LIST" ]]; then
-    dump_member || return 1
-    tar -cf - -C "$TMP" supporting-files.tar || return 1
-  else
-    staged_dump || return 1
-  fi
+  dump_member || return 1
+  tar -cf - -C "$TMP" "$POOL_MANIFEST" || return 1
 }
 
 STAGE=encrypt
 refresh_temp_limit
 backup_bytes | (ulimit -f "$TEMP_LIMIT_KIB" && exec age "${AGE_RECIPIENT_ARGS[@]}" -o "$LOCAL") \
   || die "could not encrypt the backup — nothing uploaded"
-rm -rf "$STAGED" "$TMP/supporting-files.tar" "$TMP/header" "$TMP/header.bin"
+rm -rf "$STAGED" "$TMP/header" "$TMP/header.bin"
 SIZE="$(wc -c <"$LOCAL" | tr -d '[:space:]')"
 [[ "$SIZE" -gt 0 ]] || die 'encrypted dump is empty — nothing uploaded'
 
-verify_destination() {
-  verify_mount
-  check_marker
-  [[ "$KIND" == remote || ! -L "$WRITE_ROOT/$STREAM" ]] \
-    || die 'backup stream directory must not be a symlink'
+# An empty age v1 encryption gives the header for these recipients, the payload nonce and
+# the first 16-byte tag. A nonempty payload adds its own bytes and a tag per extra 64 KiB chunk.
+# See https://age-encryption.org/v1. Check new ciphertext against this length before publishing it.
+declare -A CIPHER_SIZES=()
+if [[ "${#PLAIN_SIZES[@]}" -gt 0 ]]; then
+  age "${AGE_RECIPIENT_ARGS[@]}" -o "$TMP/pool-size-probe.age" </dev/null \
+    || die 'could not determine the encrypted sizes for the file pool'
+  empty_bytes="$(wc -c <"$TMP/pool-size-probe.age")"
+  [[ "$empty_bytes" =~ $POOL_SIZE_RE && "$empty_bytes" -gt 16 ]] || die 'invalid age file pool size probe'
+  for hash in "${!PLAIN_SIZES[@]}"; do
+    bytes="${PLAIN_SIZES[$hash]}"
+    extra_chunks=$(( bytes == 0 ? 0 : (bytes - 1) / 65536 ))
+    CIPHER_SIZES[$hash]=$((empty_bytes + bytes + extra_chunks * 16))
+  done
+fi
+
+# List the root so missing stream and pool folders are normal. A failed or ambiguous listing is
+# never taken as an empty one. On Drive, ignore shortcuts instead of following them outside the root.
+list_destination() {
+  local listing line path bytes dir
+  INVENTORY=()
+  if [[ "$KIND" != remote ]]; then
+    for dir in files daily weekly monthly premigrate; do
+      [[ ! -L "$WRITE_ROOT/$dir" ]] || return 1
+    done
+  fi
+  listing="$(rclone lsf "$WRITE_ROOT" -R --max-depth 2 --files-only --format sp --separator $'\t' \
+    --drive-skip-shortcuts --include '/files/*' --include '/daily/*' --include '/weekly/*' \
+    --include '/monthly/*' --include '/premigrate/*')" || return 1
+  [[ -n "$listing" ]] || return 0
+  while IFS= read -r line; do
+    bytes="${line%%$'\t'*}"; path="${line#*$'\t'}"
+    [[ "$bytes" =~ $POOL_SIZE_RE && "$path" == */?* && "${path#*/}" != */* \
+      && "$path" != *$'\t'* && "$path" != *$'\r'* && ! -v 'INVENTORY[$path]' ]] || return 1
+    INVENTORY[$path]="$bytes"
+  done <<<"$listing"
 }
 
-prune_destination() {
+# Read just the missing files from the volume, in manifest order. Rehash the bytes fed to age:
+# a file removed or altered between the manifest scan and this read must fail the destination.
+encrypt_missing() {
+  local file bytes hash hash_fd hash_pid status
+  while IFS=$'\t' read -r file bytes hash; do
+    refresh_temp_limit
+    exec {hash_fd}> >(sha256sum >"$WORK/hash")
+    hash_pid=$!
+    status=0
+    head -c "$bytes" <&5 | tee "/dev/fd/$hash_fd" |
+      (ulimit -f "$TEMP_LIMIT_KIB" && age "${AGE_RECIPIENT_ARGS[@]}" -o "$WORK/files/$hash.age") || status=1
+    exec {hash_fd}>&-
+    wait "$hash_pid" || return 1
+    [[ "$status" == 0 && "$(cut -d' ' -f1 "$WORK/hash")" == "$hash" ]] || return 1
+    if [[ "$(wc -c <"$WORK/files/$hash.age")" != "${CIPHER_SIZES[$hash]}" ]]; then
+      echo "backup-db: age produced an unexpected ciphertext length for pool file $hash" >&2
+      return 1
+    fi
+  done <"$WORK/missing"  # read metadata on stdin; the raw byte stream arrives on fd 5
+  [[ "$(head -c 1 <&5 | wc -c)" == 0 ]]
+}
+
+stage_pool() {
+  local file bytes hash path stored
+  declare -A selected=()
+  : >"$WORK/missing"
+  while IFS=$'\t' read -r file bytes hash; do
+    path="files/$hash.age"
+    stored="${INVENTORY[$path]:-}"
+    [[ "$stored" != "${CIPHER_SIZES[$hash]}" && ! -v 'selected[$hash]' ]] || continue
+    if [[ -n "$stored" ]]; then
+      echo "backup-db: repairing pool file $hash ($stored bytes, expected ${CIPHER_SIZES[$hash]})"
+    fi
+    printf '%s\t%s\t%s\n' "$file" "$bytes" "$hash" >>"$WORK/missing"
+    selected[$hash]=1
+  done <"$MANIFEST"
+  [[ -s "$WORK/missing" ]] || return 0
+  mkdir "$WORK/files"
+  cut -f1 "$WORK/missing" | supporting_files_volume "$FOLDER" "$VOLUME_CD"'
+    while IFS= read -r name; do
+      [ -f "./$name" ] && [ ! -L "./$name" ] || exit 1
+      cat "./$name"
+    done' "$LEGACY" | encrypt_missing 5<&0 || die 'could not encrypt the supporting files listed in the dump'
+}
+
+# A pool is encrypted to one set of recipients. Reusing an entry after a key change would make
+# the new backup appear to work but fail to restore with the new key (or the old backup with its key).
+check_pool_recipients() {
+  local path
+  if [[ -v 'INVENTORY[files/.recipients]' ]]; then
+    rclone cat "$WRITE_ROOT/files/.recipients" --count 8192 >"$WORK/recipients" \
+      && cmp -s "$RECIPIENT_STAMP" "$WORK/recipients" \
+      || die 'file pool recovery keys differ or cannot be read; use a new backup folder for changed keys'
+  else
+    for path in "${!INVENTORY[@]}"; do
+      [[ "$path" != files/*.age ]] || die 'file pool recovery keys cannot be verified; keep this folder and use a new backup folder'
+    done
+  fi
+}
+
+check_pool_sizes() {
+  local hash path
+  for hash in "${!CIPHER_SIZES[@]}"; do
+    path="files/$hash.age"
+    [[ -v 'INVENTORY[$path]' ]] || die "backup pool is missing $hash"
+    [[ "${INVENTORY[$path]}" == "${CIPHER_SIZES[$hash]}" ]] || die "backup pool copy has the wrong size for $hash"
+  done
+}
+
+copy_pool() {
+  local source="$1" pool="$WRITE_ROOT/files" incoming="$WRITE_ROOT/files/.lesson3-incoming" file
+  local -a staged=()
+  shift
+  if [[ "$KIND" == remote ]]; then
+    # Sequential writes within each object keep interrupted direct-write remotes from reaching
+    # the expected length by writing the final chunk first. Files can still transfer in parallel.
+    rclone copy "$source" "$pool" --drive-skip-shortcuts --multi-thread-streams 0 "$@"
+    return
+  fi
+  # Older rclone versions write local transfers directly to the target. Keep those writes out of
+  # the pool until their bytes are verified and flushed. A rename on the same filesystem publishes
+  # each object atomically, including replacements used by older backups and the recipient record.
+  [[ ! -L "$pool" ]] && mkdir -p "$pool" && mkdir "$incoming" || return 1
+  rclone copy "$source" "$incoming" --checksum || return 1
+  for file in "$source/"*.age "$source/.recipients"; do
+    [[ -f "$file" ]] || continue
+    cmp -s "$file" "$incoming/${file##*/}" || return 1
+    staged+=("${file##*/}")
+  done
+  sync -f "$incoming" || return 1
+  verify_destination
+  for file in "${staged[@]}"; do
+    mv -fT -- "$incoming/$file" "$pool/$file" || return 1
+  done
+  rmdir "$incoming" && sync -f "$pool"
+}
+
+prune_backups() {
   STAGE=prune
   local stream_dir="${WRITE_ROOT%/}/$STREAM/" listing file stamp now epoch i remove long_copy='' saw_current=0
   local stamp_re='[0-9]{8}T[0-9]{6}Z' suffix_re="$STREAM"
@@ -492,7 +661,7 @@ prune_destination() {
   local name_re="^($stamp_re)(-$suffix_re)?\.dump\.age\$"
   (( KEEP_DAYS == 0 )) || age_filter=(--min-age "${KEEP_DAYS}d")
   verify_destination
-  listing="$(rclone lsf "$stream_dir" --files-only --max-depth 1 --csv "${age_filter[@]}" | LC_ALL=C sort -u)" \
+  listing="$(rclone lsf "$stream_dir" --files-only --max-depth 1 --csv --drive-skip-shortcuts "${age_filter[@]}" | LC_ALL=C sort -u)" \
     || return 1
   # CSV quotes names with line breaks. Refuse a quoted listing before treating lines as paths.
   [[ "$listing" != *'"'* ]] || return 1
@@ -529,29 +698,136 @@ prune_destination() {
   done
 }
 
+prune_pool() {
+  local path hash sidefile checksum
+  local -a objects=() backups=() digests=()
+  declare -A referenced=()
+  list_destination || return 1
+  [[ -v 'INVENTORY[$STREAM/$NAME]' ]] || return 1
+  for path in "${!INVENTORY[@]}"; do
+    hash="${path#files/}"; hash="${hash%.age}"
+    if [[ "$path" == files/*.age && "$hash" =~ $POOL_HASH_RE ]]; then
+      objects+=("$hash")
+    fi
+  done
+  # Take the union over all four streams and every database name in this installation. With the
+  # same backup names in both formats, an archive without verifiable metadata could be pooled.
+  if [[ "${#objects[@]}" -gt 0 ]]; then
+    : >"$WORK/sidecars" || return 1
+    for path in "${!INVENTORY[@]}"; do
+      [[ "$path" != files/* && "$path" == *.dump.age ]] || continue
+      if [[ ! -v 'INVENTORY[$path.files]' || ! -v 'INVENTORY[$path.files.sha256]' ]]; then
+        echo "backup-db: WARN no complete file list for $path" >&2
+        return 1
+      fi
+      printf '%s\n' "$path.files" "$path.files.sha256" >>"$WORK/sidecars" || return 1
+      backups+=("$path")
+    done
+    rclone copy "$WRITE_ROOT" "$WORK/sidecars-read" --files-from-raw "$WORK/sidecars" --drive-skip-shortcuts || return 1
+    for path in "${backups[@]}"; do
+      sidefile="$WORK/sidecars-read/$path.files"
+      mapfile -t digests <"$sidefile" || return 1
+      [[ "${INVENTORY[$path.files]}" == "$((65 * ${#digests[@]}))" ]] || return 1
+      # Check the bytes represented by the actual list used below, including its line endings.
+      checksum="$(printf '%s' "${digests[@]/%/$'\n'}" | sha256sum)" || return 1
+      cmp -s "$sidefile.sha256" <(printf '%s\n' "${checksum%% *}") || return 1
+      for hash in "${digests[@]}"; do
+        [[ "$hash" =~ $POOL_HASH_RE ]] || return 1
+        # If a retained backup is already incomplete, keep everything else for recovery.
+        [[ -v 'INVENTORY[files/$hash.age]' ]] || return 1
+        referenced[$hash]=1
+      done
+    done
+  fi
+  : >"$WORK/prune" || return 1
+  for hash in "${objects[@]}"; do
+    [[ -v 'referenced[$hash]' ]] || printf 'files/%s.age\n' "$hash" >>"$WORK/prune" || return 1
+  done
+  for path in "${!INVENTORY[@]}"; do
+    [[ "$path" != files/* && ( "$path" == *.dump.age.files || "$path" == *.dump.age.files.sha256 ) ]] || continue
+    [[ -v 'INVENTORY[${path%.files*}]' ]] || printf '%s\n' "$path" >>"$WORK/prune" || return 1
+  done
+  [[ -s "$WORK/prune" ]] || return 0
+  verify_destination
+  rclone delete "$WRITE_ROOT" --files-from-raw "$WORK/prune" --drive-skip-shortcuts
+}
+
 copy_destination() (
   select_destination "$1"; STAGE=destination; FAIL_REASON=''; trap destination_exit EXIT
   umask 077
   WRITE_ROOT="$DEST_ROOT"; MOUNT_INFO="${MOUNTS[$KIND]}"
   [[ "$KIND" == remote ]] || WRITE_ROOT="/proc/self/fd/${FDS[$KIND]}"
+  WORK="$TMP/copy-$KIND"
+  mkdir "$WORK"
+  declare -A INVENTORY=()
   retention
   verify_destination
-  check_space
-  STAGE=upload
-  rclone copyto "$LOCAL" "${WRITE_ROOT%/}/$STREAM/$NAME" --no-traverse || die 'backup copy failed'
-  [[ "$KIND" == remote ]] || sync -f "$WRITE_ROOT" || die 'could not sync the backup copy'
+  list_destination || die 'could not list backup destination safely'
+  if [[ -v 'INVENTORY[$STREAM/$NAME]' || -v 'INVENTORY[$STREAM/$NAME.files]' || -v 'INVENTORY[$STREAM/$NAME.files.sha256]' ]]; then
+    die 'a backup already has this name; retry to get a new timestamp'
+  fi
+  if [[ "${#PLAIN_SIZES[@]}" -gt 0 ]]; then check_pool_recipients; fi
+  STAGE=encrypt
+  stage_pool
+  local archive="$WRITE_ROOT/$STREAM/$NAME" added staged path
+  added=$((SIZE + $(wc -c <"$SIDECAR") + $(wc -c <"$SIDECAR_CHECKSUM")))
+  if [[ -d "$WORK/files" ]]; then
+    for staged in "$WORK/files/"*.age; do added=$((added + $(wc -c <"$staged"))); done
+    if [[ ! -v 'INVENTORY[files/.recipients]' ]]; then added=$((added + $(wc -c <"$RECIPIENT_STAMP"))); fi
+  fi
   verify_destination
-  echo "backup-db: uploaded ${DEST_ROOT%/}/$STREAM/$NAME"
+  check_space "$added"
+  STAGE=upload
+  if [[ ! -v 'INVENTORY[files/.recipients]' && ! -d "$WORK/files" ]]; then
+    rclone mkdir "$WRITE_ROOT/files" || die 'could not create the backup file pool'
+  fi
+  if [[ -d "$WORK/files" ]]; then
+    if [[ ! -v 'INVENTORY[files/.recipients]' ]]; then
+      mkdir "$WORK/key"
+      cp "$RECIPIENT_STAMP" "$WORK/key/.recipients"
+      copy_pool "$WORK/key" --immutable --checksum \
+        || die 'could not record the file pool recovery keys'
+      verify_destination
+    fi
+    # stage_pool selected missing or wrong-length entries. Force their transfer so an old object's
+    # timestamps can never suppress repair. A failed replacement leaves the backup unrecorded.
+    copy_pool "$WORK/files" --ignore-times || die 'backup file pool copy failed'
+    verify_destination
+    list_destination || die 'could not verify backup file pool copy'
+    check_pool_recipients
+    [[ "$KIND" == remote ]] || sync -f "$WRITE_ROOT"
+  fi
+  check_pool_sizes
+  rclone copyto "$LOCAL" "$archive" --no-traverse --drive-skip-shortcuts || die 'backup copy failed'
+  verify_destination
+  rclone copyto "$SIDECAR" "$archive.files" --no-traverse --drive-skip-shortcuts || die 'backup file list copy failed'
+  rclone copyto "$SIDECAR_CHECKSUM" "$archive.files.sha256" --no-traverse --drive-skip-shortcuts || die 'backup file list checksum copy failed'
+  verify_destination
+  list_destination || die 'could not verify backup copy'
+  check_pool_sizes
+  for path in "$STREAM/$NAME" "$STREAM/$NAME.files" "$STREAM/$NAME.files.sha256"; do
+    [[ "${INVENTORY[$path]:--1}" == "$(wc -c <"$TMP/${path#*/}")" ]] || die 'backup copy has the wrong size or is missing'
+  done
+  [[ "$KIND" == remote ]] || sync -f "$WRITE_ROOT" || die 'could not sync the backup copy and its file lists'
+  verify_destination
+  echo "backup-db: uploaded ${DEST_ROOT%/}/$STREAM/$NAME ($added new bytes including the pool and file list)"
   STAGE=record
   write_record success
   STAGE=done
   echo "backup-db: recorded success in $RECORD_FILE"
-  # Pruning is best effort only after a durable success, and never on an unverified destination.
-  (trap - EXIT; prune_destination) || echo 'backup-db: WARN prune step failed' >&2
+  # Both pruning steps run under the backup lock, after a durable success. The pool uses
+  # a fresh inventory after retention. A failed prune cannot replace the success record.
+  if (trap - EXIT; prune_backups); then
+    (trap - EXIT; STAGE=prune; verify_destination; prune_pool) \
+      || echo 'backup-db: WARN keeping the file pool because remaining backups could not be checked' >&2
+  else
+    echo 'backup-db: WARN prune step failed' >&2
+  fi
 )
 SUCCESS_COUNT=0
 for target in "${READY[@]}"; do
   isolated copy_destination "$target"; result=$RESULT
+  rm -rf "$TMP/copy-$target"
   DONE[$target]=1
   if [[ "$result" -eq 0 ]]; then SUCCESS_COUNT=$((SUCCESS_COUNT+1)); else ANY_ERROR=1; fi
 done

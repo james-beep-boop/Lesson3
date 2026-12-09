@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Backups share supporting files at each backup place (#690).** New backups send only missing
+  supporting files to an encrypted `files/` folder. Keep that folder with the backup when copying
+  it to another drive. Restore checks all the files before preparing a database and still accepts
+  older backups.
+
 - **Backups use less disk space (#689).** By default, the server keeps one daily, weekly and monthly
   copy, one older monthly copy up to 183 days old, and the newest pre-update copy. USB and online
   stores keep seven daily, three weekly, three monthly and one older monthly copy, plus 90 days

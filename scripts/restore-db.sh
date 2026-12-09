@@ -14,6 +14,7 @@
 #   # Restore a specific backup into a TARGET database (created if missing). Requires the age identity:
 #   AGE_IDENTITY=~/lesson3-backup.key \
 #     scripts/restore-db.sh --from daily/lesson3-20260629T030000Z.dump.age --into lesson3_restore_check
+#   For a copied backup, use --local-file /path/to/daily/name.dump.age [--pool-dir /path/to/files].
 #
 #   # Replace the LIVE database (design A1, docs/DESIGN-backup-recovery-2026-10-21.md). Staged and
 #   # journaled; the live database is renamed aside, never dropped, and stays until --discard-previous:
@@ -32,6 +33,7 @@ set -euo pipefail
 
 # Shared PATH + repo-root cd + env_get (reads .env keys without sourcing it). See scripts/lib.sh.
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/backup-common.sh"
 
 BACKUP_RCLONE_REMOTE="$(env_get BACKUP_RCLONE_REMOTE)"
 DB_USER="$(env_get BACKUP_DB_USER)"; DB_USER="${DB_USER:-lesson3}"
@@ -39,7 +41,7 @@ die() { echo "restore-db: ERROR: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "'$1' not found on PATH — see docs/OPS.md setup"; }
 need docker
 
-MODE=""; FROM=""; INTO="lesson3_restore_check"; FORCE_PROD=0; LOCAL_FILE=""; CHECK_PLAN=""
+MODE=""; FROM=""; INTO="lesson3_restore_check"; FORCE_PROD=0; LOCAL_FILE=""; LOCAL_POOL=""; CHECK_PLAN=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --list) MODE="list"; shift; STREAM="${1:-}"; [[ "$STREAM" == -* ]] && STREAM=""; [[ -n "$STREAM" ]] && shift || true ;;
@@ -53,6 +55,7 @@ while [[ $# -gt 0 ]]; do
     # and was far too clever to be the documented procedure. This option is that workflow, obvious and
     # supported: no remote, no rclone, just a file you already have beside the key.
     --local-file) LOCAL_FILE="${2:?--local-file needs a path}"; shift 2 ;;
+    --pool-dir) LOCAL_POOL="${2:?--pool-dir needs a path}"; shift 2 ;;
     --check-plan) CHECK_PLAN="${2:?--check-plan needs a lesson plan id}"; shift 2 ;;
     --status|--resume|--confirm|--undo|--discard-previous) MODE="${1#--}"; shift ;;
     *) die "unknown arg: $1" ;;
@@ -571,6 +574,7 @@ esac
 # ─── Restore (drill, or the first half of a live replacement) ─────────────────────────────────────
 
 need age
+[[ -z "$LOCAL_POOL" || -n "$LOCAL_FILE" ]] || die "--pool-dir requires --local-file"
 # Only a remote-backed run needs rclone and a destination; --local-file needs neither.
 if [[ -z "$LOCAL_FILE" ]]; then
   need rclone
@@ -609,7 +613,7 @@ if [[ "$INTO" == "$LIVE_DB" ]]; then
 fi
 
 TMP="$(mktemp -d)"
-ENC="$TMP/backup.dump.age"; PLAIN="$TMP/backup.dump"; ARCHIVE=""
+ENC="$TMP/backup.dump.age"; PLAIN="$TMP/backup.dump"; ARCHIVE=""; MANIFEST=""
 
 SOURCE_LABEL="${LOCAL_FILE:-$FROM}"
 
@@ -635,7 +639,7 @@ if [[ -n "$LOCAL_FILE" ]]; then
   ENC="$LOCAL_FILE"
 else
   echo "restore-db: fetching ${FROM}"
-  rclone copyto "${BACKUP_RCLONE_REMOTE%/}/${FROM}" "$ENC" --no-traverse
+  rclone copyto "${BACKUP_RCLONE_REMOTE%/}/${FROM}" "$ENC" --no-traverse --drive-skip-shortcuts
 fi
 
 ENC_BYTES="$(wc -c <"$ENC" | tr -d '[:space:]')"
@@ -647,25 +651,123 @@ if [[ "$LIVE" -eq 1 ]]; then
     || die "not enough space for the decrypted backup in $TMP: need ${NEED_KB} KB, have ${HAVE_KB} KB. Set TMPDIR to a larger disk. Nothing was changed."
 fi
 
+# A school's password-locked key is itself an age file. Unlock it once in memory, so the
+# same password opens the dump and every supporting file without one prompt per file.
+# As with the backup's temporary key, never put its contents in a file, environment or trace.
+unset UNLOCKED_IDENTITY
+{ RESTORE_XTRACE="${-//[^x]/}"; set +x; } 2>/dev/null
+if head -c 40 "$AGE_IDENTITY" | LC_ALL=C grep -aqE '^(age-encryption\.org/v1|-----BEGIN AGE ENCRYPTED FILE-----)'; then
+  UNLOCKED_IDENTITY="$(age -d "$AGE_IDENTITY")" && [[ -n "$UNLOCKED_IDENTITY" ]] \
+    || die 'the password did not unlock the recovery key. Nothing was changed.'
+  export -n UNLOCKED_IDENTITY
+fi
+[[ -z "$RESTORE_XTRACE" ]] || set -x
+age_decrypt() (
+  set +x
+  if [[ -n "${UNLOCKED_IDENTITY:-}" ]]; then
+    age -d -i <(printf '%s\n' "$UNLOCKED_IDENTITY") "$@"
+  else
+    age -d -i "$AGE_IDENTITY" "$@"
+  fi
+)
+
 echo "restore-db: decrypting"
-if ! age -d -i "$AGE_IDENTITY" -o "$PLAIN" "$ENC"; then
+if ! age_decrypt -o "$PLAIN" "$ENC"; then
   [[ "$LIVE" -eq 1 ]] \
     && die "the private key did not decrypt this backup (wrong key, or a damaged or truncated file). Nothing was changed."
   exit 1
 fi
 
-# New backups with supporting files wrap the dump and the files in a tar stream. Plain pg_dump
-# archives from older releases, or installations with no files, still take the original path.
+# Read the original raw dump, the old two-member tar, or the tar with a versioned manifest.
+unset TAR_OPTIONS
 if head -c 13 "$PLAIN" | cmp -s - <(printf database.dump); then
   need tar
   ARCHIVE="$PLAIN"
   PLAIN="$TMP/database.dump"
+  MEMBERS="$(tar -tf "$ARCHIVE")" || die "could not read the backup archive. Nothing was changed."
+  case "$MEMBERS" in
+    "database.dump"$'\n'"$POOL_MANIFEST") MANIFEST="$TMP/$POOL_MANIFEST" ;;
+    "database.dump"$'\n'"supporting-files.tar") ;;
+    *) die "unrecognized backup archive format. Nothing was changed." ;;
+  esac
   HAVE_KB="$(free_kb "$TMP")"
   [[ "$HAVE_KB" =~ ^[0-9]+$ && "$HAVE_KB" -gt 65536 ]] \
     || die "not enough space to unpack the database dump in $TMP. Set TMPDIR to a larger disk."
   (ulimit -f "$((HAVE_KB - 65536))" && tar -xOf "$ARCHIVE" database.dump >"$PLAIN") \
     || die "could not extract the database dump from the backup. Nothing was changed."
+  if [[ -n "$MANIFEST" ]]; then
+    tar -xOf "$ARCHIVE" "$POOL_MANIFEST" >"$MANIFEST" || die 'could not read the backup file list. Nothing was changed.'
+    rm -f "$ARCHIVE"
+  fi
 fi
+
+# Stage and verify all pooled files before creating a target database or journal. A second stored
+# name for the same hash gets a separate copy of the already verified bytes.
+if [[ -n "$MANIFEST" ]]; then
+  need sha256sum
+  if [[ -n "$LOCAL_FILE" ]]; then
+    POOL="${LOCAL_POOL:-$(dirname -- "$LOCAL_FILE")/../files}"
+  else
+    [[ "$FROM" =~ ^(daily|weekly|monthly|premigrate)/[^/]+$ ]] || die 'choose a backup in one of the destination’s backup streams'
+    POOL="${BACKUP_RCLONE_REMOTE%/}/files"
+  fi
+  SUPPORT="$TMP/supporting-files"
+  mkdir "$SUPPORT"
+  declare -A pool_names=() pool_sizes=() pool_entries=()
+  : >"$TMP/pool-names"
+  : >"$TMP/checked-manifest"
+  # Re-serialize the rows to reject malformed delimiters, NULs and missing final newlines.
+  while IFS=$'\t' read -r name bytes hash; do
+    [[ "$name" =~ $POOL_NAME_RE && "$bytes" =~ $POOL_SIZE_RE && "$hash" =~ $POOL_HASH_RE \
+      && ! -v 'pool_entries[$name]' && "${pool_sizes[$hash]:-$bytes}" == "$bytes" ]] \
+      || die 'invalid supporting files manifest. Nothing was changed.'
+    pool_entries[$name]="$hash"
+    pool_sizes[$hash]="$bytes"
+    printf '%s\t%s\t%s\n' "$name" "$bytes" "$hash" >>"$TMP/checked-manifest"
+    printf '%s\n' "$name" >>"$TMP/pool-names"
+  done <"$MANIFEST"
+  cmp -s "$TMP/checked-manifest" "$MANIFEST" || die 'invalid supporting files manifest. Nothing was changed.'
+  LC_ALL=C sort -o "$TMP/pool-names" "$TMP/pool-names"
+
+  decrypt_pool_entry() {
+    if [[ -n "$LOCAL_FILE" ]]; then
+      [[ -f "$POOL/$1.age" ]] && age_decrypt "$POOL/$1.age"
+    else
+      rclone cat "$POOL/$1.age" --drive-skip-shortcuts | age_decrypt
+    fi
+  }
+  INVALID=0
+  for name in "${!pool_entries[@]}"; do
+    hash="${pool_entries[$name]}"
+    bytes="${pool_sizes[$hash]}"
+    entry="$SUPPORT/$name"
+    if [[ ! -v 'pool_names[$hash]' || -n "${pool_names[$hash]}" ]]; then
+      HAVE_KB="$(free_kb "$TMP")"
+      [[ "$HAVE_KB" =~ ^[0-9]+$ && "$HAVE_KB" -gt "$((bytes / 1024 + 65536))" ]] \
+        || die "not enough space for the decrypted supporting files in $TMP. Set TMPDIR to a larger disk. Nothing was changed."
+    fi
+    if [[ ! -v 'pool_names[$hash]' ]]; then
+      # Bound the output even if the wrong object decrypts successfully. Leave rclone free to
+      # update its own files, such as its authentication configuration.
+      if decrypt_pool_entry "$hash" | head -c "$((bytes + 1))" >"$entry" \
+        && [[ "$(wc -c <"$entry")" == "$bytes" && "$(sha256_file "$entry")" == "$hash" ]]; then
+        pool_names[$hash]="$name"
+      else
+        pool_names[$hash]=''
+        rm -f -- "$entry"
+      fi
+    elif [[ -n "${pool_names[$hash]}" ]]; then
+      cp -- "$SUPPORT/${pool_names[$hash]}" "$entry" || die 'could not stage the supporting files. Nothing was changed.'
+    fi
+    if [[ -z "${pool_names[$hash]}" ]]; then
+      printf 'restore-db: missing or wrong supporting file %s (%s)\n' "$name" "$hash" >&2
+      INVALID=$((INVALID + 1))
+    fi
+  done
+  [[ "$INVALID" -eq 0 ]] || die "$INVALID supporting file(s) missing or wrong. Nothing was changed."
+fi
+# The unlocked key is no longer needed once the archives and pool entries have been decrypted.
+unset UNLOCKED_IDENTITY
 
 if [[ "$LIVE" -eq 1 ]]; then
   echo "restore-db: preflight —"
@@ -839,23 +941,36 @@ if [[ "$FAILED" -ne 0 ]]; then
 fi
 
 FILE_COUNT="$(printf '%s\n' "$COUNTS" | awk '$1=="supporting_files" {print $2}')"
-if [[ "${FILE_COUNT:-0}" -gt 0 ]]; then
+if [[ "${FILE_COUNT:-0}" -gt 0 || -n "$MANIFEST" ]]; then
   [[ -n "$ARCHIVE" ]] || restore_die "the backup is missing the supporting files listed in the database."
   FILE_LIST="$TMP/supporting-files.list"
-  psql_q "SELECT COALESCE(filename, '') FROM supporting_files ORDER BY filename;" >"$FILE_LIST" \
-    || restore_die "could not read the list of supporting files."
+  : >"$FILE_LIST"
+  if [[ "${FILE_COUNT:-0}" -gt 0 ]]; then
+    psql_q "SELECT COALESCE(filename, '') FROM supporting_files ORDER BY filename;" >"$FILE_LIST" \
+      || restore_die "could not read the list of supporting files."
+  fi
   if grep -qEv '^[[:alnum:]_][[:alnum:]_.-]*$' "$FILE_LIST"; then
     restore_die "the backup has an invalid supporting filename."
   fi
-  tar -xOf "$ARCHIVE" supporting-files.tar | LC_ALL=C tar -tvf - |
-    awk 'NF != 6 || $1 !~ /^-/ { exit 1 } { print $6 }' | LC_ALL=C sort >"$TMP/archive-files.list" \
-    || restore_die "could not read the supporting files archive."
-  LC_ALL=C sort "$FILE_LIST" | cmp -s - "$TMP/archive-files.list" \
-    || restore_die "the archived supporting files do not match the database."
-  tar -xOf "$ARCHIVE" supporting-files.tar |
-    supporting_files_volume "$FOLDER" 'umask 077; mkdir -p "$dir"; exec tar -xf - -C "$dir"' \
-    || restore_die "could not restore the supporting files."
-  echo "  restored $FILE_COUNT supporting files"
+  if [[ -n "$MANIFEST" ]]; then
+    [[ "$(wc -l <"$FILE_LIST")" == "${FILE_COUNT:-0}" ]] && LC_ALL=C sort "$FILE_LIST" | cmp -s - "$TMP/pool-names" \
+      || restore_die "the supporting files manifest does not match the database."
+    if [[ "${FILE_COUNT:-0}" -gt 0 ]]; then
+      tar -cf - -C "$SUPPORT" . |
+        supporting_files_volume "$FOLDER" 'umask 077; mkdir -p "$dir"; exec tar -xf - -C "$dir"' \
+        || restore_die "could not restore the supporting files."
+    fi
+  else
+    tar -xOf "$ARCHIVE" supporting-files.tar | LC_ALL=C tar -tvf - |
+      awk 'NF != 6 || $1 !~ /^-/ { exit 1 } { print $6 }' | LC_ALL=C sort >"$TMP/archive-files.list" \
+      || restore_die "could not read the supporting files archive."
+    LC_ALL=C sort "$FILE_LIST" | cmp -s - "$TMP/archive-files.list" \
+      || restore_die "the archived supporting files do not match the database."
+    tar -xOf "$ARCHIVE" supporting-files.tar |
+      supporting_files_volume "$FOLDER" 'umask 077; mkdir -p "$dir"; exec tar -xf - -C "$dir"' \
+      || restore_die "could not restore the supporting files."
+  fi
+  echo "  restored ${FILE_COUNT:-0} supporting files"
 fi
 
 if [[ "$LIVE" -ne 1 ]]; then

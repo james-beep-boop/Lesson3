@@ -1140,14 +1140,21 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     <code>cd /srv/lesson3 &amp;&amp; scripts/restore-db.sh --list</code>.
                   </li>
                   <li>
-                    <strong>Recover with a password-locked key:</strong> you need the backup file,{' '}
-                    <code>school-recovery-key.age</code> and the password from the recovery sheet.
+                    <strong>Copy a backup to another drive:</strong> keep the backup file in its
+                    folder and copy the <code>files/</code> folder from the same backup place. Older
+                    backups keep their supporting files inside the backup file.
                   </li>
                   <li>
-                    <strong>Recover with a school-held key:</strong> you need the backup file, the
-                    matching private key on the machine where the restore will run (not on the ARES
-                    Lesson Plans server), and a temporary copy of the database software running on
-                    that machine. <code>OPS.md</code> shows how to start it.
+                    <strong>Recover with a password-locked key:</strong> you need the backup file
+                    and its <code>files/</code> folder, plus <code>school-recovery-key.age</code>{' '}
+                    and the password from the recovery sheet.
+                  </li>
+                  <li>
+                    <strong>Recover with a school-held key:</strong> you need the backup file and
+                    its <code>files/</code> folder, plus the matching private key on the machine
+                    where the restore will run (not on the ARES Lesson Plans server), and a
+                    temporary copy of the database software running on that machine.{' '}
+                    <code>OPS.md</code> shows how to start it.
                   </li>
                   <li>
                     <strong>A live restore</strong> replaces all data. It checks the backup in a
