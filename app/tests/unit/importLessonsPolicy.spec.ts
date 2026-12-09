@@ -1,0 +1,127 @@
+import type { Payload } from 'payload'
+import { expect, it, vi } from 'vitest'
+
+import { checkAresUpload } from '../../src/ingest/aresUpload/check'
+import { commitAresUpload } from '../../src/ingest/aresUpload/commit'
+import { indexAresFolder } from '../../src/ingest/aresUpload/folder'
+import type { UploadContext, UploadRow } from '../../src/ingest/aresUpload/types'
+import { importLessons } from '../../src/ingest/importLessons'
+
+vi.mock('payload', async (original) => ({
+  ...(await original<typeof import('payload')>()),
+  createLocalReq: vi.fn(async () => ({})),
+}))
+vi.mock('../../src/ingest/aresUpload/folder', () => ({ indexAresFolder: vi.fn() }))
+vi.mock('../../src/ingest/aresUpload/check', () => ({ checkAresUpload: vi.fn() }))
+vi.mock('../../src/ingest/aresUpload/commit', async (original) => ({
+  ...(await original<typeof import('../../src/ingest/aresUpload/commit')>()),
+  commitAresUpload: vi.fn(),
+}))
+
+function row(id: string, status: UploadRow['status'], fields?: Partial<UploadRow>): UploadRow {
+  return { id, file: `${id}.json`, status, sentence: '', ...fields }
+}
+
+async function run(reports: UploadRow[][], yes: boolean, approve = true) {
+  vi.resetAllMocks()
+  const units = reports.map((_, i) => ({ label: `Unit ${i + 1}`, files: [] }))
+  vi.mocked(indexAresFolder).mockResolvedValue({
+    units,
+    warnings: [],
+    readUnit: async (unit) => ({
+      inputs: [],
+      digest: String(units.findIndex(({ files }) => files === unit.files)),
+    }),
+  })
+  vi.mocked(checkAresUpload).mockImplementation(async (_req, _inputs, digest) => ({
+    ctx: {} as UploadContext,
+    report: {
+      rows: reports[Number(digest)],
+      plans: [],
+      missing: [],
+      taxonomyDecided: true,
+      checkToken: digest,
+    },
+  }))
+  const print = vi.fn<(line: string) => void>()
+  const ask = vi.fn().mockResolvedValue(approve)
+  const exitCode = await importLessons({} as Payload, '/import', { yes, ask, print })
+  const commits = vi.mocked(commitAresUpload).mock.calls.map(([, selected]) => [...selected])
+  return { exitCode, lines: print.mock.calls.map(([line]) => line), ask, commits }
+}
+
+it('imports new presentations and supporting files with an older plan release', async () => {
+  const { exitCode, lines, commits } = await run(
+    [
+      [
+        row('plan', 'unchanged', { olderRelease: true, detail: 'This ARES release is older.' }),
+        row('presentation', 'new'),
+        row('picture', 'new', { requires: ['presentation'] }),
+        row('quick-check', 'new'),
+      ],
+    ],
+    true,
+  )
+  expect(exitCode).toBe(0)
+  expect(commits).toEqual([['presentation', 'picture', 'quick-check']])
+  expect(lines).toEqual(['Unit 1: imported 3 files. plan.json: This ARES release is older.'])
+})
+
+it.each([
+  'Deletes a saved version from a person. Official changes from 1.1.0 to 1.0.0.',
+  'Deletes one draft. Official changes from 1.0.0 to 1.0.0.',
+])('--yes refuses replacements that need individual confirmation (%s)', async (detail) => {
+  const { exitCode, lines, ask, commits } = await run(
+    [
+      [row('presentation', 'replace', { individual: true, detail }), row('quick-check', 'new')],
+      [row('other-presentation', 'replace', { detail: 'Deletes the imported version.' })],
+    ],
+    true,
+  )
+  expect(exitCode).toBe(4)
+  expect(ask).not.toHaveBeenCalled()
+  expect(commits).toEqual([['other-presentation']])
+  expect(lines[0]).toContain('refused')
+  expect(lines[0]).toContain(detail)
+  expect(lines[1]).toContain('imported 1 file')
+  expect(lines[1]).toContain('Deletes the imported version.')
+})
+
+it('asks separately and logs each replacement that deletes saved work', async () => {
+  const detail = 'Deletes one saved version and one draft.'
+  const { exitCode, lines, ask, commits } = await run(
+    [
+      [
+        row('plan', 'replace', { detail: 'Changes Official from version 1.0.0 to 2.0.0.' }),
+        row('first-presentation', 'replace', { individual: true, detail }),
+        row('second-presentation', 'replace', { individual: true, detail }),
+      ],
+    ],
+    false,
+  )
+  expect(exitCode).toBe(0)
+  expect(ask.mock.calls).toEqual([
+    [
+      'Unit 1. plan.json: Changes Official from version 1.0.0 to 2.0.0. Confirm these replacements?',
+      false,
+    ],
+    [`Unit 1. first-presentation.json: ${detail} Replace this presentation?`, false],
+    [`Unit 1. second-presentation.json: ${detail} Replace this presentation?`, false],
+  ])
+  expect(commits).toEqual([['plan', 'first-presentation', 'second-presentation']])
+  expect(lines).toEqual([
+    `Unit 1: imported 3 files. plan.json: Changes Official from version 1.0.0 to 2.0.0. / first-presentation.json: ${detail} / second-presentation.json: ${detail}`,
+  ])
+})
+
+it('writes nothing for a unit when its individual replacement is declined', async () => {
+  const { exitCode, lines, commits, ask } = await run(
+    [[row('presentation', 'replace', { individual: true }), row('quick-check', 'new')]],
+    false,
+    false,
+  )
+  expect(exitCode).toBe(4)
+  expect(ask).toHaveBeenCalledOnce()
+  expect(commits).toEqual([])
+  expect(lines).toEqual([expect.stringContaining('The replacements were not confirmed')])
+})

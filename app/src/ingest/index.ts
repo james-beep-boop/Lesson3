@@ -960,7 +960,7 @@ export async function checkPlanUpload(
 export async function writePrepared(
   payload: Payload,
   preparedIn: Prepared[],
-  upload?: { confirmOfficial?: string },
+  upload?: { confirmOfficial?: string; deferPrewarm?: (versionId: number) => void },
   transaction?: IngestReq,
 ): Promise<
   Pick<IngestReport, 'bundles' | 'skipped' | 'created' | 'alreadyHere' | 'olderNotImported'>
@@ -971,6 +971,7 @@ export async function writePrepared(
     ? { payload, transactionID: transaction.transactionID }
     : { payload }
   if (!transaction) await initTransaction(req)
+  const prewarm = upload?.deferPrewarm ?? ((id: number) => prewarmVersionArtifacts(req, id))
   try {
     if (preparedIn.some((p) => p.identity)) await takeAdvisoryLock(req, 'aresPlanIdentity')
     // Approved new taxonomy first, so a failed write below leaves no orphan Subject/SubjectGrade.
@@ -1167,7 +1168,7 @@ export async function writePrepared(
             overrideAccess: true,
             req,
           })
-          await prewarmVersionArtifacts(req, Number(version.id))
+          await prewarm(Number(version.id))
         }
         results.push({
           file: name,
@@ -1238,8 +1239,8 @@ export async function writePrepared(
       })
       // Pre-warm docx+pdf for the new Official (teacher-first track T1). Ingest is a system path
       // (no req.user), so the lesson-plans prewarm hook deliberately does not fire — this explicit
-      // opt-in is the one system caller that wants warming. Never throws; rides this transaction.
-      await prewarmVersionArtifacts(req, Number(version.id))
+      // opt-in queues warming. A folder import defers it until the unit commits.
+      await prewarm(Number(version.id))
       results.push({
         file: name,
         id: plan.id,

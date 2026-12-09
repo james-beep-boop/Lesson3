@@ -16,7 +16,7 @@ export const supportingFiles: UploadKind = {
     },
   },
   async preflight(ctx, files) {
-    if (!isSiteAdmin(ctx.req.user)) {
+    if (!ctx.folder && !isSiteAdmin(ctx.req.user)) {
       for (const { file } of files)
         addRow(ctx, file, {
           status: 'refused',

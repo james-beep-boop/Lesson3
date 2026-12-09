@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Import a whole grade from a server folder (#676).** The existing `import-lessons.ts` command
+  imports lesson plans, presentations, teacher aids, pictures and supporting documents one unit at a
+  time. It reports refused units, asks before replacements, and queues preparation of new Official
+  files. The operator guide includes the commands for the Rock and for a school USB stick.
 - **Background file preparation leaves existing downloads in place (#677).** It skips lesson plans
   and presentations when temporary document storage has too little room. Teachers can still download
   files on demand. **Manage → System facts** shows when background preparation skipped files.
