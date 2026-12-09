@@ -275,12 +275,31 @@ not_connected() {
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/backup-destinations.sh"
 
+verify_destination() {
+  verify_mount
+  [[ "$KIND" == remote || "$DEST_ROOT" -ef "$WRITE_ROOT" ]] || die 'the local backup directory changed during backup'
+  check_marker
+}
+
+discard_incomplete_pool_copy() {
+  local pool="$WRITE_ROOT/files" incoming="$WRITE_ROOT/files/.lesson3-incoming"
+  [[ ! -L "$pool" && ! -L "$incoming" ]] || die 'the file pool and its temporary folder must not be symlinks'
+  [[ -e "$incoming" ]] || return 0
+  [[ -d "$incoming" ]] || die 'the temporary file pool path is not a directory'
+  verify_destination
+  # Reclaim space before checking the reserve. These files were never published to the pool.
+  rm -rf --one-file-system -- "$incoming" || die 'could not remove an interrupted file pool copy'
+}
+
 prepare_destination() (
   select_destination "$1"; STAGE=setup; FAIL_REASON=''; trap destination_exit EXIT
   retention
   STAGE=destination
   WRITE_ROOT="$DEST_ROOT"; MOUNT_INFO=''
-  [[ "$KIND" == remote ]] || open_local
+  if [[ "$KIND" != remote ]]; then
+    open_local
+    discard_incomplete_pool_copy
+  fi
   check_space
   claim_marker
   verify_mount
@@ -473,11 +492,21 @@ rm -rf "$STAGED" "$TMP/header" "$TMP/header.bin"
 SIZE="$(wc -c <"$LOCAL" | tr -d '[:space:]')"
 [[ "$SIZE" -gt 0 ]] || die 'encrypted dump is empty — nothing uploaded'
 
-verify_destination() {
-  verify_mount
-  [[ "$KIND" == remote || "$DEST_ROOT" -ef "$WRITE_ROOT" ]] || die 'the local backup directory changed during backup'
-  check_marker
-}
+# An empty age v1 encryption gives the header for these recipients, the payload nonce and
+# the first 16-byte tag. A nonempty payload adds its own bytes and a tag per extra 64 KiB chunk.
+# See https://age-encryption.org/v1. Check new ciphertext against this length before publishing it.
+declare -A CIPHER_SIZES=()
+if [[ "${#PLAIN_SIZES[@]}" -gt 0 ]]; then
+  age "${AGE_RECIPIENT_ARGS[@]}" -o "$TMP/pool-size-probe.age" </dev/null \
+    || die 'could not determine the encrypted sizes for the file pool'
+  empty_bytes="$(wc -c <"$TMP/pool-size-probe.age")"
+  [[ "$empty_bytes" =~ $POOL_SIZE_RE && "$empty_bytes" -gt 16 ]] || die 'invalid age file pool size probe'
+  for hash in "${!PLAIN_SIZES[@]}"; do
+    bytes="${PLAIN_SIZES[$hash]}"
+    extra_chunks=$(( bytes == 0 ? 0 : (bytes - 1) / 65536 ))
+    CIPHER_SIZES[$hash]=$((empty_bytes + bytes + extra_chunks * 16))
+  done
+fi
 
 # List the root so missing stream and pool folders are normal. A failed or ambiguous listing is
 # never taken as an empty one. On Drive, ignore shortcuts instead of following them outside the root.
@@ -515,23 +544,25 @@ encrypt_missing() {
     exec {hash_fd}>&-
     wait "$hash_pid" || return 1
     [[ "$status" == 0 && "$(cut -d' ' -f1 "$WORK/hash")" == "$hash" ]] || return 1
+    if [[ "$(wc -c <"$WORK/files/$hash.age")" != "${CIPHER_SIZES[$hash]}" ]]; then
+      echo "backup-db: age produced an unexpected ciphertext length for pool file $hash" >&2
+      return 1
+    fi
   done <"$WORK/missing"  # read metadata on stdin; the raw byte stream arrives on fd 5
   [[ "$(head -c 1 <&5 | wc -c)" == 0 ]]
 }
 
 stage_pool() {
-  local file bytes hash path
+  local file bytes hash path stored
   declare -A selected=()
   : >"$WORK/missing"
-  for hash in "${!PLAIN_SIZES[@]}"; do
-    path="files/$hash.age"
-    if [[ -v 'INVENTORY[$path]' ]]; then
-      (( INVENTORY[$path] > PLAIN_SIZES[$hash] )) || die "invalid stored size for pool file $hash"
-    fi
-  done
   while IFS=$'\t' read -r file bytes hash; do
     path="files/$hash.age"
-    [[ ! -v 'INVENTORY[$path]' && ! -v 'selected[$hash]' ]] || continue
+    stored="${INVENTORY[$path]:-}"
+    [[ "$stored" != "${CIPHER_SIZES[$hash]}" && ! -v 'selected[$hash]' ]] || continue
+    if [[ -n "$stored" ]]; then
+      echo "backup-db: repairing pool file $hash ($stored bytes, expected ${CIPHER_SIZES[$hash]})"
+    fi
     printf '%s\t%s\t%s\n' "$file" "$bytes" "$hash" >>"$WORK/missing"
     selected[$hash]=1
   done <"$MANIFEST"
@@ -561,15 +592,39 @@ check_pool_recipients() {
 
 check_pool_sizes() {
   local hash path
-  for hash in "${!PLAIN_SIZES[@]}"; do
+  for hash in "${!CIPHER_SIZES[@]}"; do
     path="files/$hash.age"
     [[ -v 'INVENTORY[$path]' ]] || die "backup pool is missing $hash"
-    if [[ -f "$WORK/$path" ]]; then
-      [[ "${INVENTORY[$path]}" == "$(wc -c <"$WORK/$path")" ]] || die "backup pool copy has the wrong size for $hash"
-    else
-      (( INVENTORY[$path] > PLAIN_SIZES[$hash] )) || die "invalid stored size for pool file $hash"
-    fi
+    [[ "${INVENTORY[$path]}" == "${CIPHER_SIZES[$hash]}" ]] || die "backup pool copy has the wrong size for $hash"
   done
+}
+
+copy_pool() {
+  local source="$1" pool="$WRITE_ROOT/files" incoming="$WRITE_ROOT/files/.lesson3-incoming" file
+  local -a staged=()
+  shift
+  if [[ "$KIND" == remote ]]; then
+    # Sequential writes within each object keep interrupted direct-write remotes from reaching
+    # the expected length by writing the final chunk first. Files can still transfer in parallel.
+    rclone copy "$source" "$pool" --drive-skip-shortcuts --multi-thread-streams 0 "$@"
+    return
+  fi
+  # Older rclone versions write local transfers directly to the target. Keep those writes out of
+  # the pool until their bytes are verified and flushed. A rename on the same filesystem publishes
+  # each object atomically, including replacements used by older backups and the recipient record.
+  [[ ! -L "$pool" ]] && mkdir -p "$pool" && mkdir "$incoming" || return 1
+  rclone copy "$source" "$incoming" --checksum || return 1
+  for file in "$source/"*.age "$source/.recipients"; do
+    [[ -f "$file" ]] || continue
+    cmp -s "$file" "$incoming/${file##*/}" || return 1
+    staged+=("${file##*/}")
+  done
+  sync -f "$incoming" || return 1
+  verify_destination
+  for file in "${staged[@]}"; do
+    mv -fT -- "$incoming/$file" "$pool/$file" || return 1
+  done
+  rmdir "$incoming" && sync -f "$pool"
 }
 
 prune_backups() {
@@ -680,12 +735,13 @@ copy_destination() (
     if [[ ! -v 'INVENTORY[files/.recipients]' ]]; then
       mkdir "$WORK/key"
       cp "$RECIPIENT_STAMP" "$WORK/key/.recipients"
-      rclone copy "$WORK/key" "$WRITE_ROOT/files" --immutable --checksum --drive-skip-shortcuts \
+      copy_pool "$WORK/key" --immutable --checksum \
         || die 'could not record the file pool recovery keys'
-      [[ "$KIND" == remote ]] || sync -f "$WRITE_ROOT"
       verify_destination
     fi
-    rclone copy "$WORK/files" "$WRITE_ROOT/files" --immutable --checksum --drive-skip-shortcuts || die 'backup file pool copy failed'
+    # stage_pool selected missing or wrong-length entries. Force their transfer so an old object's
+    # timestamps can never suppress repair. A failed replacement leaves the backup unrecorded.
+    copy_pool "$WORK/files" --ignore-times || die 'backup file pool copy failed'
     verify_destination
     list_destination || die 'could not verify backup file pool copy'
     check_pool_recipients

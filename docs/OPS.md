@@ -483,8 +483,11 @@ add, including the archive, its metadata and any missing pool files. The default
 (`BACKUP_DISK_MIN_FREE_BYTES` or `BACKUP_USB_MIN_FREE_BYTES`). A full destination does not prevent
 the other copy. Staging also leaves a 256 MiB reserve.
 
-The script uploads and checks missing pool files before it copies the archive, its plain-text
-`.files` list of needed hashes and the `.files.sha256` checksum of that list. It records success last.
+The script checks the exact encrypted size of each pool file it needs. It copies missing files
+and replaces files of the wrong size before it copies the archive, its plain-text `.files` list
+of needed hashes and the `.files.sha256` checksum of that list. It records success last.
+On disk and USB, it uses a temporary folder on the same drive. After an interrupted copy, run
+the backup again. The next run discards the unfinished copies and fills in any missing files.
 After retention, it removes pool files that none of the remaining backups needs, including
 pre-update backups. If any remaining backup’s list is missing, unreadable or damaged, the script
 keeps the entire pool and logs a warning. Older archives share the same naming scheme and have no

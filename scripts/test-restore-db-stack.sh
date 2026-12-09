@@ -294,6 +294,15 @@ check "the two backups share one encrypted pool object" eq \
 check "only the first backup pays for the pool" test "$first_bytes" -gt "$second_bytes"
 say "Measured backup bytes added at one destination (one lesson plan and one supporting PDF): first $first_bytes, second $second_bytes"
 
+# A direct-write destination can leave an almost complete file after a power cut. Use a real age
+# object so the retry also verifies the ciphertext length calculated from the active recipients.
+MEASURE_OBJECT="$SANDBOX/measure-backup/files/$HASH.age"
+truncate -s -1 "$MEASURE_OBJECT" || die "could not truncate the measurement fixture"
+OUTPUT="$(measure --label premigrate-pool-repair 2>&1)"; EXIT=$?
+check "retry repairs one-byte truncation at a backup destination" ok_exit
+check "the repaired object decrypts to the original file" eq \
+  "$(T age -d -i "$SANDBOX/keys/identity" "$MEASURE_OBJECT")" "supporting PDF"
+
 # Production backups are private (0700 directories, 0600 files). The root tools container writes
 # them; hand fixture ownership back to the developer for host-side assertions and copies.
 T chown -R "$(id -u):$(id -g)" "$SANDBOX/disk-backups" "$SANDBOX/backups"

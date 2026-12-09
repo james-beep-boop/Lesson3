@@ -1512,8 +1512,10 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   `<backup name>.files.sha256` to detect damage to that list. Each pool records its recipient set.
   Changed recovery keys require new backup folders and leave the earlier folders recoverable with
   their original keys.
-  - Under the backup lock, upload only missing pool objects and verify their sizes before publishing
-    the archive and its list. Record success once they are all present. After retention and only
+  - Under the backup lock, upload only missing or wrong-length pool objects and verify every
+    referenced object's exact encrypted size before publishing the archive and its list. Disk and
+    USB copies are verified and flushed before an atomic rename publishes them into the pool.
+    Record success once the archive, metadata and pool objects are all present. After retention and only
     after success, prune unreferenced pool entries across all four streams including `premigrate`.
     If any retained archive lacks a verifiable list, warn and keep the pool. This includes older
     archives as their filenames have the same shape.

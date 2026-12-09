@@ -26,6 +26,13 @@ Keep the entire pool until every remaining archive can be checked. That can temp
 files while the last old archive ages out. Restore verifies every referenced file before any
 database is created or replaced.
 
+An interrupted transfer can leave a ciphertext that is shorter than expected but still longer
+than the plaintext. Backup verifies the exact [age v1](https://age-encryption.org/v1) length
+for the active recipients and replaces wrong-length entries from the original bytes. Disk and USB
+uploads stage and flush each transfer before publishing it, including with older rclone releases
+that write directly to the copy's target. The next run clears abandoned staging files under the
+destination's installation marker before checking free space.
+
 ---
 
 ## 2026-12-08 — An ARES release can retire a lesson with individual approval

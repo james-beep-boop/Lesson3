@@ -77,7 +77,7 @@ head -c 64 >/dev/null
 EOF
   chmod +x "$SANDBOX/container-bin/pg_restore"
 
-  # The age stand-in writes base64, so no ciphertext it makes can look like a dump. ⚑ THE PLAINTEXT PROBE
+  # The age stand-in uses base64 for dumps and models age's binary lengths for pool files. ⚑ THE PLAINTEXT PROBE
   # (issue 533): before every age call, no file under the temp folder may start with the dump's magic or
   # hold the run's key. AGE_PLAINTEXT=1 writes its input unencrypted, to show the probe catches a plain dump.
   # Its record is in plaintext-seen. FAIL_AGE=1 fails only the final encryption (the real recipient).
@@ -92,11 +92,12 @@ while IFS= read -r file; do
   fi
 done < <(find "$SANDBOX/tmp" -type f 2>/dev/null)
 [[ "\${FAIL_AGE:-}" == "1" && "\$1" != -d && " \$* " != *" age1ephemeralstub "* ]] && { cat >/dev/null; exit 4; }
-decrypt=0; out=""; input=""
+decrypt=0; recipients=0; out=""; input=""
 while [[ \$# -gt 0 ]]; do
   case "\$1" in
     -d) decrypt=1; shift ;;
-    -i|-r) shift 2 ;;
+    -i) shift 2 ;;
+    -r) recipients=\$((recipients + 1)); shift 2 ;;
     -o) out="\$2"; shift 2 ;;
     *) input="\$1"; shift ;;
   esac
@@ -108,6 +109,14 @@ if [[ "\$decrypt" == 1 ]]; then
   fi
   base64 -d "\$input"
 elif [[ "\${AGE_PLAINTEXT:-0}" == 1 ]]; then cat >"\$out"
+elif [[ "\$out" == */files/*.age || "\$out" == */pool-size-probe.age ]]; then
+  header=\$((86 + 98 * recipients))
+  head -c "\$header" /dev/zero | tr '\\0' 'X' >"\$out"
+  tr '\\000-\\376\\377' '\\001-\\377\\000' >>"\$out"
+  bytes=\$((\$(wc -c <"\$out") - header))
+  chunks=\$((bytes / 65536))
+  if (( bytes == 0 || bytes % 65536 != 0 )); then chunks=\$((chunks + 1)); fi
+  head -c "\$((16 * chunks))" /dev/zero >>"\$out"
 else base64 >"\$out"; fi
 EOF
 
@@ -177,8 +186,16 @@ case "$cmd" in
             error) exit 9 ;;
             missing) continue ;;
             short) printf 'short' >"$dst/${file##*/}"; continue ;;
+            interrupted) head -c -1 "$file" >"$dst/${file##*/}"; exit 9 ;;
+            wrong-bytes)
+              cp "$file" "$dst/${file##*/}"
+              printf '?' | dd of="$dst/${file##*/}" conv=notrunc status=none
+              continue ;;
           esac
           printf '%s\n' "${file##*/}" >>"$s/pool-uploads"
+        fi
+        if [[ " $* " == *" --immutable "* && -f "$dst/${file##*/}" ]]; then
+          cmp -s "$file" "$dst/${file##*/}" || exit 9
         fi
         cp "$file" "$dst/${file##*/}"
       done
@@ -264,13 +281,17 @@ group() { grep -m1 "^  \"$1\": " "$STATUS" 2>/dev/null; }
 no_success() { [[ "$(group lastSuccess)" == '  "lastSuccess": null,' ]]; }
 failed_at() { group lastAttempt | grep -Fq "\"stage\": \"$1\""; }
 ok() { "$@" && echo 0 || echo 1; }
-# The stub's "encryption" is base64: these read back what was uploaded, decrypted, and its outer tar's members.
+# Read back the stand-in's decrypted archive and its members, or the payload of a one-recipient object.
 uploaded_backup() { base64 -d "$SANDBOX/uploaded-backup"; }
 uploaded_member() { uploaded_backup | tar -xOf - "$1"; }
+pool_bytes() {
+  dd if="$1" bs=64K iflag=skip_bytes,count_bytes skip=184 count="$2" status=none |
+    tr '\001-\377\000' '\000-\376\377'
+}
 uploaded_support() { # name
-  local digest
-  digest="$(uploaded_member supporting-files-v1.tsv | awk -F '\t' -v name="$1" '$1 == name { print $3 }')"
-  base64 -d "$SANDBOX/cloud/lesson3-backups/files/$digest.age"
+  local bytes digest
+  read -r bytes digest < <(uploaded_member supporting-files-v1.tsv | awk -F '\t' -v name="$1" '$1 == name { print $2, $3 }')
+  pool_bytes "$SANDBOX/cloud/lesson3-backups/files/$digest.age" "$bytes"
 }
 archive_uploads() { awk '/^rclone copyto / && /[.]dump[.]age --no-traverse/ {n++} END {print n+0}' "$SANDBOX/calls"; }
 stored_bytes() {
@@ -613,7 +634,7 @@ H1="$(sha256sum <"$KEY_FILES/worksheet.pdf" | cut -d' ' -f1)"
 run_case "drive:lesson3-backups" 0 "" premigrate-pool
 check 'first backup uploads one pool object' 'expected exactly one object' "$(ok test "$(wc -l <"$SANDBOX/pool-uploads")" -eq 1)"
 check 'the pool contains the bytes named by the manifest hash' 'expected the fixture bytes' \
-  "$(ok cmp -s "$KEY_FILES/worksheet.pdf" <(base64 -d "$DEST/files/$H1.age"))"
+  "$(ok cmp -s "$KEY_FILES/worksheet.pdf" <(pool_bytes "$DEST/files/$H1.age" 4194304))"
 PRE="$(find "$DEST/premigrate" -name '*.dump.age' -print)"
 check 'the sidecar contains only needed hashes' 'expected the one digest' "$(ok test "$(cat "$PRE.files")" = "$H1")"
 FIRST_BYTES="$(stored_bytes "$DEST")"
@@ -673,6 +694,63 @@ for fault in error missing short; do
   check "$fault pool upload records no success and never uploads the archive" 'expected upload failure first' \
     "$([[ "$EXIT" -ne 0 ]] && no_success && no_upload && failed_at upload && echo 0 || echo 1)"
 done
+
+# A retry repairs wrong-length final names left by a direct-write backend, including a ciphertext
+# that lost only its last byte. Every retained backup still refers to the same plaintext hash.
+prepare_case; with_one_file
+run_case "drive:lesson3-backups"
+OBJECT="$SANDBOX/cloud/lesson3-backups/files/$(sha256sum <"$KEY_FILES/worksheet.pdf" | cut -d' ' -f1).age"
+cp "$OBJECT" "$SANDBOX/complete"
+SIZE="$(wc -c <"$OBJECT")"
+for size in 0 5 "$((SIZE - 1))" "$((SIZE + 1))"; do
+  truncate -s "$size" "$OBJECT"
+  run_case "drive:lesson3-backups"
+  check "remote object of $size bytes is replaced before success" 'expected the correct ciphertext' \
+    "$([[ "$EXIT" -eq 0 ]] && cmp -s "$OBJECT" "$SANDBOX/complete" && echo 0 || echo 1)"
+done
+check 'remote retries transfer each damaged object exactly once' 'expected an original and four repairs' \
+  "$(ok test "$(wc -l <"$SANDBOX/pool-uploads")" -eq 5)"
+
+prepare_case; with_one_file
+USB="$SANDBOX/usb/backups"
+mkdir -p "$USB"; touch "$USB/.lesson3-backup-volume"
+HASH="$(sha256sum <"$KEY_FILES/worksheet.pdf" | cut -d' ' -f1)"
+OBJECT="$USB/files/$HASH.age"
+INCOMING="$USB/files/.lesson3-incoming"
+FAIL_POOL=interrupted run_case "$USB"
+check 'an interrupted USB transfer leaves only an unpublished temporary file' 'expected a failed upload with no final name' \
+  "$([[ "$EXIT" -ne 0 && -f "$INCOMING/$HASH.age" && ! -e "$OBJECT" ]] && no_success && no_upload && echo 0 || echo 1)"
+cat >"$SANDBOX/home/bin/df" <<'EOF'
+#!/usr/bin/env bash
+if [[ "$2" == /proc/self/fd/* && -d "$2/files/.lesson3-incoming" ]]; then
+  printf 'Filesystem 1024-blocks Used Available Capacity Mounted\n/dev/test 1 1 0 100%% /\n'
+else exec /usr/bin/df "$@"; fi
+EOF
+chmod +x "$SANDBOX/home/bin/df"
+run_case "$USB"
+check 'the USB retry reclaims the temporary space before checking the reserve' 'expected a successful retry' \
+  "$([[ "$EXIT" -eq 0 && ! -e "$INCOMING" ]] && cmp -s "$KEY_FILES/worksheet.pdf" <(pool_bytes "$OBJECT" 11) && echo 0 || echo 1)"
+truncate -s -1 "$OBJECT"
+cp "$OBJECT" "$SANDBOX/damaged"
+LAST_SUCCESS="$(group lastSuccess)"
+FAIL_POOL=wrong-bytes run_case "$USB"
+check 'a same-length bad transfer cannot replace an existing USB object' 'expected upload failure without changing the final name or success' \
+  "$([[ "$EXIT" -ne 0 && "$(group lastSuccess)" == "$LAST_SUCCESS" ]] && cmp -s "$OBJECT" "$SANDBOX/damaged" && echo 0 || echo 1)"
+cat >"$SANDBOX/home/bin/sync" <<'EOF'
+#!/usr/bin/env bash
+[[ "$2" != */.lesson3-incoming ]] || exit 9
+exec /usr/bin/sync "$@"
+EOF
+chmod +x "$SANDBOX/home/bin/sync"
+run_case "$USB"
+check 'a failed USB flush cannot publish the replacement' 'expected upload failure with only a staged replacement' \
+  "$([[ "$EXIT" -ne 0 && "$(group lastSuccess)" == "$LAST_SUCCESS" && -f "$INCOMING/$HASH.age" ]] \
+    && cmp -s "$OBJECT" "$SANDBOX/damaged" && echo 0 || echo 1)"
+rm "$SANDBOX/home/bin/sync"
+run_case "$USB"
+check 'a complete replacement repairs the USB object on retry' 'expected matching bytes under the original name' \
+  "$([[ "$EXIT" -eq 0 && ! -e "$INCOMING" ]] && cmp -s "$KEY_FILES/worksheet.pdf" <(pool_bytes "$OBJECT" 11) && echo 0 || echo 1)"
+
 for fault in sidecar checksum; do
   prepare_case; with_one_file
   run_case "drive:lesson3-backups" "$fault"
@@ -696,12 +774,16 @@ check 'a changed recovery key requires a new backup folder' 'expected a clear fa
   "$([[ "$EXIT" -ne 0 && "$OUTPUT" == *'use a new backup folder'* ]] && echo 0 || echo 1)"
 
 prepare_case; with_one_file
-head -c 65537 /dev/zero >"$KEY_FILES/second.pdf"
-sed -i '/^1/i 2\tWorksheet\tsecond.pdf' "$SANDBOX/upload-list"
+for size in 0 65535 65536 65537; do
+  head -c "$size" /dev/zero >"$KEY_FILES/$size.pdf"
+  sed -i "/^1/i 2\tWorksheet\t$size.pdf" "$SANDBOX/upload-list"
+done
 run_case "drive:lesson3-backups"
-check 'one stream handles two missing files with different sizes' 'expected both original files' \
-  "$([[ "$EXIT" -eq 0 ]] && cmp -s "$KEY_FILES/worksheet.pdf" <(uploaded_support worksheet.pdf) \
-    && cmp -s "$KEY_FILES/second.pdf" <(uploaded_support second.pdf) && echo 0 || echo 1)"
+check 'one stream handles empty files and files around the age chunk boundary' 'expected a successful backup' "$(ok test "$EXIT" -eq 0)"
+for size in 0 65535 65536 65537; do
+  check "pool payload of $size bytes is exact" 'expected the complete file' \
+    "$(ok cmp -s "$KEY_FILES/$size.pdf" <(uploaded_support "$size.pdf"))"
+done
 
 # The dump is streamed into the outer tar behind a header tar writes for it. Sizes that fill whole 512-byte
 # blocks (512, 1024: no padding) and ones that do not (511, 513, 1326: padded) must all leave the whole dump in
@@ -1050,10 +1132,11 @@ check 'unplugged USB has a neutral record' 'expected notConnected and no failure
 check 'unplugged USB folder is not created' 'expected no directory on root filesystem' "$([[ ! -e "$SANDBOX/absent-usb" ]] && echo 0 || echo 1)"
 
 prepare_case
-mkdir -p "$SANDBOX/disk/daily" "$SANDBOX/disk/files"
+mkdir -p "$SANDBOX/disk/daily" "$SANDBOX/disk/files/.lesson3-incoming"
 printf '22222222-2222-2222-2222-222222222222\n' >"$SANDBOX/disk/.lesson3-installation"
 printf 'old backup' >"$SANDBOX/disk/daily/lesson3-20200101T000000Z.dump.age"
 printf 'foreign data' >"$SANDBOX/disk/files/$ORPHAN.age"
+printf 'foreign temporary copy' >"$SANDBOX/disk/files/.lesson3-incoming/$ORPHAN.age"
 run_dual 'drive:backups'
 check 'foreign disk marker fails the run' 'expected nonzero after trying cloud' "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
 check 'foreign disk marker is not overwritten' 'expected foreign identity' "$([[ $(cat "$SANDBOX/disk/.lesson3-installation") == 22222222-2222-2222-2222-222222222222 ]] && echo 0 || echo 1)"
@@ -1062,6 +1145,8 @@ check 'foreign disk does not prevent cloud backup' 'expected cloud success' "$(g
 check 'foreign disk is never pruned' 'expected no delete calls' "$([[ "$CALLS" != *'rclone delete'* ]] && echo 0 || echo 1)"
 check 'foreign installation pool is untouched' 'expected its own file bytes' \
   "$(ok test "$(cat "$SANDBOX/disk/files/$ORPHAN.age")" = 'foreign data')"
+check 'retry cleanup cannot remove a foreign installation’s temporary copy' 'expected its temporary file' \
+  "$(ok test -f "$SANDBOX/disk/files/.lesson3-incoming/$ORPHAN.age")"
 
 prepare_case
 mkdir -p "$SANDBOX/cloud/backups"
