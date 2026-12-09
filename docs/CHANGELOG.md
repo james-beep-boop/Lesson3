@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Backups share supporting files at each backup place (#690).** New backups send only missing
+  supporting files to an encrypted `files/` folder. Keep that folder with the backup when copying
+  it to another drive. Restore checks all the files before preparing a database and still accepts
+  older backups.
+
 - **Accept an ARES release that retires a lesson (#683).** The upload check names the lesson and
   says which files will be hidden. A Site administrator or the administrator of that subject and
   grade must tick the release. The old lesson ID stays reserved. When an Official version leaves

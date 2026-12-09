@@ -186,6 +186,26 @@ if [[ -n "$EXISTING_RECIPIENT" && "$EXISTING_RECIPIENT" != "$RECIPIENT" ]]; then
   [[ ! -f "$STATE_DIR/recipient" && -f "$STATE_DIR/previous-recipient" && "$(cat "$STATE_DIR/previous-recipient")" == "$EXISTING_RECIPIENT" ]] \
     || die 'the configured school key changed during setup; no key was replaced'
 fi
+# A backup place with a pool belongs to its original set of recovery keys. Check before
+# publishing a new key or changing the configured recipient.
+check_setup_pool() {
+  local listing
+  verify_mount; check_marker
+  [[ "$KIND" == remote || ! -L "$WRITE_ROOT/files" ]] || die 'the file pool must be a regular directory'
+  listing="$(rclone lsf "$WRITE_ROOT" -R --max-depth 2 --files-only --include '/files/.recipients' --drive-skip-shortcuts)" \
+    || die 'could not check the file pool recovery keys'
+  [[ -n "$listing" ]] || return 0
+  [[ "$listing" == files/.recipients ]] \
+    && rclone cat "$WRITE_ROOT/files/.recipients" --count 8192 |
+      cmp -s - <(pool_recipient_stamp "$(env_get BACKUP_AGE_RECIPIENT)" "$RECIPIENT") \
+    || die 'this backup folder uses other recovery keys. Keep it for those backups and use a new folder for the new key.'
+}
+KIND=disk; DEST_ROOT="$DISK_DIR"; open_local; check_setup_pool
+if [[ -n "$REMOTE" ]]; then
+  select_external
+  [[ "$KIND" == remote ]] || open_local
+  check_setup_pool
+fi
 if [[ "$KEY_FILE" == "$STAGED_KEY" ]]; then
   ln "$STAGED_KEY" "$CANONICAL_KEY" || die 'a recovery key already exists; it was not replaced'
   rm -f "$STAGED_KEY"; sync -f "$DISK_DIR"; KEY_FILE="$CANONICAL_KEY"
@@ -268,6 +288,6 @@ printf '{"version":1,"installationId":"%s","recipient":"%s","keyCreatedAt":"%s",
   "$INSTALLATION_ID" "$RECIPIENT" "$CREATED_AT" "$(cat "$STATE_DIR/completed-at")" >"$RECEIPT_TMP"
 chmod 0644 "$RECEIPT_TMP"; sync -f "$RECEIPT_TMP"
 mv -f "$RECEIPT_TMP" "$REPO_DIR/out/ops/backup-setup.json"; sync -f "$REPO_DIR/out/ops"
-printf '\nRECOVERY SHEET — ARES Lesson Plans\nSchool: %s\nInstallation ID: %s\nDisk backups: %s\nUSB/cloud backups: %s\nLocked school key: school-recovery-key.age (beside the backups)\nBackup password: %s\n\n1. Plug in the backup drive.\n2. From this installation, run:\n   AGE_IDENTITY=/path/to/school-recovery-key.age scripts/restore-db.sh --local-file /path/to/backup.dump.age --into lesson3 --force-prod\n3. Type the backup password when asked, then follow the restore checks and confirmation.\n\nKeep this sheet away from the server. ARES’s recovery key still opens the backups.\n' \
+printf '\nRECOVERY SHEET — ARES Lesson Plans\nSchool: %s\nInstallation ID: %s\nDisk backups: %s\nUSB/cloud backups: %s\nLocked school key: school-recovery-key.age (beside the backups)\nBackup password: %s\n\n1. Plug in the backup drive. Find the backup file and the files/ folder from that same backup place.\n2. From this installation, run (use the real paths):\n   AGE_IDENTITY=/path/to/school-recovery-key.age scripts/restore-db.sh --local-file /path/to/daily/backup.dump.age --into lesson3 --force-prod\n3. Type the backup password when asked, then follow the restore checks and confirmation.\n\nKeep this sheet away from the server. ARES’s recovery key still opens the backups.\n' \
   "$SCHOOL_NAME" "$INSTALLATION_ID" "$DISK_DIR" "${REMOTE:-not configured}" "$PASSWORD" >&6
 unset PASSWORD REPLY

@@ -10,6 +10,19 @@ destination_setting() {
 # Free space kept back on a local destination, and for staging, unless configured: 256 MiB.
 RESERVE_BYTES=268435456
 
+POOL_MANIFEST=supporting-files-v1.tsv
+POOL_HASH_RE='^[0-9a-f]{64}$'
+POOL_NAME_RE='^[[:alnum:]_][[:alnum:]_.-]*$'
+POOL_SIZE_RE='^(0|[1-9][0-9]{0,14})$'
+
+sha256_file() {
+  local result
+  result="$(sha256sum <"$1")" || return 1
+  printf '%s' "${result%% *}"
+}
+
+pool_recipient_stamp() { printf '%s\n' "$1" "$2" | LC_ALL=C sort; }
+
 # USB or cloud for BACKUP_RCLONE_REMOTE: an rclone remote is `name:path`; anything else is a local
 # (USB) path. ⚑ The ONE rule for the scripts; the Manage page's reader matches it (lib/backupStatus.ts).
 external_kind() { [[ "$1" != /* && "$1" == *:* ]] && printf remote || printf usb; }

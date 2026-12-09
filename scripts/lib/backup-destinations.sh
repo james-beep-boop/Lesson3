@@ -80,6 +80,6 @@ check_space() {
   available="$(free_kb "$WRITE_ROOT")" || die 'cannot read free disk space'
   [[ "$available" =~ ^[0-9]+$ ]] || die 'cannot read free disk space'
   STAGE=space
-  (( available * 1024 >= ${SIZE:-0} + margin )) || die "$description nearly full — not writing this backup"
+  (( available * 1024 >= ${1:-0} + margin )) || die "$description nearly full — not writing this backup"
   STAGE=destination
 }
