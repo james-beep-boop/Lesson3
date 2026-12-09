@@ -1,5 +1,6 @@
 import { APIError, type PayloadRequest } from 'payload'
 
+import { isSiteAdmin } from '../access'
 import {
   attachmentNeedsRepair,
   lessonKeysAt,
@@ -18,6 +19,8 @@ export type DeckTarget = {
   substrandId: string
   lessonNumber: number
 }
+
+export const replacePresentationRefusal = 'Ask a Site administrator to replace this presentation.'
 
 export async function findImportDeck(
   req: PayloadRequest,
@@ -81,6 +84,7 @@ export async function writeImportDeck(
   existing?: Deck,
 ) {
   if (existing) {
+    if (!isSiteAdmin(req.user)) throw new APIError(replacePresentationRefusal, 403)
     await req.payload.delete({
       collection: 'decks',
       id: existing.id,

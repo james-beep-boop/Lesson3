@@ -64,7 +64,7 @@ it('scopes listing and restore to current delete rights', async () => {
   // A different subject-grade makes the grade ceiling independent of the author ceiling.
   const outside = await fx.payload.create({
     collection: 'subject-grades',
-    data: { grade: 12, subject: fx.subject.id },
+    data: { grade: 11, subject: fx.subject.id },
   })
   const outsidePlan = await fx.payload.create({
     collection: 'lesson-plans',

@@ -692,11 +692,10 @@ it('imports the pilot with art and replaces changed decks', async () => {
     [JSON.stringify({ ...spec, lesson_title_short: 'Replacement title' })],
     'L1.spec.json',
   )
-  expect((await upload('subjectAdmin', changed)).status).toBe(409)
+  expect((await upload('subjectAdmin', changed, fx.plan.id, true)).status).toBe(403)
+  expect((await upload('siteAdmin', changed)).status).toBe(409)
   expect((await wire(`decks/${first.id}`, 'teacher')).status).toBe(200)
-  const replacement = await body<ImportResult>(
-    await upload('subjectAdmin', changed, fx.plan.id, true),
-  )
+  const replacement = await body<ImportResult>(await upload('siteAdmin', changed, fx.plan.id, true))
   expect(replacement.decks[0]).toMatchObject({
     lessonNumber: 1,
     status: 'replaced',

@@ -7,10 +7,10 @@ import {
   type PayloadRequest,
 } from 'payload'
 
-import { canImportDecks, isSubjectAdminFor, toId } from '../access'
+import { canImportDecks, isSiteAdmin, isSubjectAdminFor, toId } from '../access'
 import { findDeckArt, readDeckArt, removeReplacedDeckArt, type DeckArtKey } from '../decks/art'
 import { deckImportFingerprint, readDeckUpload } from '../decks/importFiles'
-import { findImportDeck, writeImportDeck } from '../decks/importDeck'
+import { findImportDeck, replacePresentationRefusal, writeImportDeck } from '../decks/importDeck'
 import { IngestError } from '../ingest/errors'
 import { MAX_ZIP_BYTES } from '../ingest/uploadFiles'
 import { prewarmDeckArtifacts } from '../jobs/prewarmDeckArtifacts'
@@ -118,6 +118,7 @@ export const uploadDecksEndpoint: Endpoint = {
           results.push({ id: existing.id, lessonNumber, status: 'already here' })
           continue
         }
+        if (existing && !isSiteAdmin(req.user)) throw new APIError(replacePresentationRefusal, 403)
         if (existing && form?.get('replace') !== 'yes') {
           throw new APIError(
             'Select “Replace changed presentations” and try again to remove the previous presentation versions.',
@@ -159,7 +160,11 @@ export const uploadDecksEndpoint: Endpoint = {
           })
         }
       }
-      if (!isSubjectAdminFor(await refreshCaller(req), subjectGrade)) {
+      const caller = await refreshCaller(req)
+      if (results.some(({ status }) => status === 'replaced') && !isSiteAdmin(caller)) {
+        throw new APIError(replacePresentationRefusal, 403)
+      }
+      if (!isSubjectAdminFor(caller, subjectGrade)) {
         throw new APIError(
           'You can upload presentations only for subjects and grades you administer.',
           403,

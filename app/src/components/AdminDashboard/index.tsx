@@ -843,6 +843,7 @@ export default async function AdminDashboard({
                 {id === 'presentations' && (
                   <RemovedDocuments
                     rows={removedDocuments.filter((row) => row.collection === 'decks')}
+                    canDelete={siteAdmin}
                   />
                 )}
                 {panels.map(({ id, title, count, children }) => (

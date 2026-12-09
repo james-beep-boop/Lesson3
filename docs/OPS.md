@@ -112,7 +112,10 @@ scripts/setup-school-backups.sh
 password never replaces the saved key.
 
 If the school already had a school key from an older, manual setup, this setup may make a **new** one.
-Backups made before that still need the earlier school key, or ARES; the new password cannot open them.
+Backups made before that still need the earlier school key or ARES. If the current backup folders
+already have a shared `files/` pool, keep those folders and set up the new key with fresh backup
+folders. Set `BACKUP_DISK_DIR` to the new disk path and choose a new folder on the USB drive or set
+`BACKUP_RCLONE_REMOTE` to the new online path before running setup.
 
 When setup has finished, **Manage → System → Backups** shows a line for each backup place and
 **School recovery key: Password-locked (set up …)**.
@@ -201,7 +204,9 @@ Then delete the test copy:
 docker compose exec -T postgres dropdb -U lesson3 lesson3_restore_check
 ```
 
-All three are needed: the backup file, the locked key `school-recovery-key.age`, and the password.
+Keep the backup file and the `files/` folder from the same backup place together. If you copy a
+backup to another drive, copy that folder too. Older backups keep their supporting files inside
+the backup file. To open the backup, use the locked key `school-recovery-key.age` and its password.
 ARES's own key can also open the same backup. Never change `--into lesson3_restore_check` to the live
 database to "try" a recovery; use [Recover lost data](#recover-lost-data) instead.
 
@@ -217,8 +222,9 @@ school's administrator first.
 
 **Before you start**, look at **School recovery key** in **Manage → System → Backups**:
 
-- **Password-locked (set up …)** — you need the backup drive (with the backup file and
-  `school-recovery-key.age`) and the password from the recovery sheet. Follow the steps below.
+- **Password-locked (set up …)** — you need the backup drive with the backup file, its `files/`
+  folder and `school-recovery-key.age`. Use the password from the recovery sheet. Follow the steps
+  below.
 - **School recovery key configured** — the school keeps an unlocked key somewhere safe, away from the
   server (the Backups page shows where, if it was recorded). That key is not on the drive. The steps are under "Restore
   into the live database" in Part 2; ask ARES for help if you need it.
@@ -228,12 +234,13 @@ school's administrator first.
 right moment):
 
 1. Plug in the backup drive and find the backup you want in its `daily`, `weekly` or `monthly` folder.
-   The date and time in the file name are when the backup was taken.
+   The date and time in the file name are when the backup was taken. Leave the backup in that folder.
+   The script looks for `files/` next to the stream folder.
 2. Run the command from the recovery sheet, with the real paths:
 
    ```bash
    AGE_IDENTITY=/path/to/school-recovery-key.age \
-     scripts/restore-db.sh --local-file /path/to/backup.dump.age --into lesson3 --force-prod
+     scripts/restore-db.sh --local-file /path/to/daily/backup.dump.age --into lesson3 --force-prod
    ```
 
    Type the backup password when it asks.
@@ -471,7 +478,15 @@ A real destination error makes the command exit nonzero **after trying both dest
 unplugged USB drive is a neutral "not connected", so the disk backup can succeed while it is away.
 Do not mistake this for an off-site copy: take the USB drive away when possible.
 
-Each destination holds `daily/`, `weekly/`, `monthly/`, and `premigrate/`. Change the defaults in `.env`.
+Each destination holds `daily/`, `weekly/`, `monthly/`, `premigrate/` and a shared `files/` folder.
+The encrypted backup archive holds the database and a versioned list of supporting files. Each
+supporting file is encrypted separately in `files/<sha256>.age`, where the SHA-256 is of its
+original bytes. The archive and pool entries use the same recovery keys. Each backup place has its
+own pool, so it can be restored independently. To change the keys, keep the old backup place and
+use a fresh folder for each destination. This also applies when adding a school key to a place that
+already has files encrypted only for ARES.
+
+Change the retention defaults in `.env`.
 
 | Copies | Server disk | USB or online |
 | --- | --- | --- |
@@ -485,12 +500,27 @@ After keeping the newest monthly copies, the script keeps the oldest remaining c
 day limit. It reads the UTC date and time from the filename. Set the extra monthly copy's day
 limit to 0 to turn it off. Each backup prunes its own stream after it succeeds.
 
-The disk needs room for the encrypted copy plus 5 GiB (5368709120 bytes,
-`BACKUP_DISK_MIN_FREE_BYTES`). The temporary files used to prepare the backup also reserve
-5 GiB by default. They use the disk copy's margin when both share a filesystem.
-USB needs room for the encrypted copy plus 256 MiB (`BACKUP_USB_MIN_FREE_BYTES`).
+Disk and USB check the space needed for the new archive, its lists and any missing or replacement
+pool files. The disk reserves 5 GiB (5368709120 bytes, `BACKUP_DISK_MIN_FREE_BYTES`). USB
+reserves 256 MiB (`BACKUP_USB_MIN_FREE_BYTES`). Temporary files used to prepare the backup
+reserve 5 GiB by default. They use the disk copy's margin when both share a filesystem.
 If a destination is nearly full, the backup records a space failure and tries the other destination.
 Both copies need room for the shared temporary files.
+
+The script checks the exact encrypted size of each pool file it needs. It copies missing files
+and replaces files of the wrong size before it copies the archive, its plain-text `.files` list
+of needed hashes and the `.files.sha256` checksum of that list. It records success last.
+On disk and USB, it uses a temporary folder on the same drive. After an interrupted copy, run
+the backup again. The next run discards the unfinished copies and fills in any missing files.
+After retention, it removes pool files that none of the remaining backups needs, including
+pre-update backups. If any remaining backup’s list is missing, unreadable or damaged, the script
+keeps the entire pool and logs a warning. Older archives share the same naming scheme and have no
+list, so the warning can continue until retention removes them.
+
+When copying backups to another drive or storage account, copy the whole backup folder if you
+can. Keep each archive in its stream folder, keep both list files beside it, and copy the shared
+`files/` folder from that same place. The two list files are for cleanup. Restore reads the list
+inside the encrypted archive. Use this version's restore script or a newer one for pooled backups.
 
 The first run writes `.lesson3-installation` at each destination root using the database's installation
 UUID. Old unmarked backups are adopted. A marker for another installation **refuses writes and
@@ -690,30 +720,34 @@ For the school's **password-locked** `school-recovery-key.age`, use the drill co
 asked. That locked file can stay beside the backups. The workstation procedure below is for an
 **unlocked private identity** kept off the server. Neither drill replaces the live school database.
 
-⚑ **BRING THE CIPHERTEXT TO THE KEY, NOT THE KEY TO THE CIPHERTEXT.** The private `age` identity is held
-off-box (SPEC §11: schools hold the public key; ARES retains the identity), and the backup is encrypted,
-so the encrypted file is the safe thing to move. Run the drill on the machine that holds the identity,
-with the file copied there:
+Keep the unlocked `age` identity off the server. Copy the encrypted backup file and the `files/`
+folder from the same backup place to the machine that holds the identity. Keep the stream folder so
+restore can find the files next to it.
 
 ```bash
-# 1. get one encrypted backup to the machine holding the identity (7 MB)
-rclone cat drive:lesson3-backups/daily/lesson3-<TS>.dump.age > /tmp/drill.dump.age
-#    …or, from a machine with no rclone remote configured, over ssh from the server:
-#    ssh Rock5b 'PATH=$HOME/bin:$PATH rclone cat drive:lesson3-backups/daily/lesson3-<TS>.dump.age' > /tmp/drill.dump.age
+# 1. Set the backup's actual file name and copy it with its pool.
+BACKUP_FILE=lesson3-YYYYMMDDTHHMMSSZ.dump.age
+DRILL_DIR="$(mktemp -d)"
+rclone copy drive:lesson3-backups/daily "$DRILL_DIR/daily" \
+  --include "/$BACKUP_FILE" --include "/$BACKUP_FILE.files" --include "/$BACKUP_FILE.files.sha256"
+rclone copy drive:lesson3-backups/files "$DRILL_DIR/files"
 
-# 2. run the drill against it. Needs a local Compose stack with `postgres` up.
+# 2. Run the drill against a local Compose stack with postgres up.
 AGE_IDENTITY=~/lesson3-backup.key \
-  scripts/restore-db.sh --local-file /tmp/drill.dump.age --into lesson3_restore_check
+  scripts/restore-db.sh --local-file "$DRILL_DIR/daily/$BACKUP_FILE" --into lesson3_restore_check
 
-# 3. drop the disposable database, and delete the copy
+# 3. Drop the disposable database and remove the temporary backup folder.
 docker compose exec -T postgres psql -U lesson3 -d postgres -c 'DROP DATABASE lesson3_restore_check;'
-rm -f /tmp/drill.dump.age
+rm -r -- "$DRILL_DIR"
 ```
+
+For an older backup with no `files/` folder, copy the archive in step 1 and continue with the
+drill. If the copied pool is somewhere else, add `--pool-dir /path/to/files` to the restore command.
 
 `--local-file` skips `rclone` and `BACKUP_RCLONE_REMOTE` entirely; `restore-db.sh` reaches Postgres via
 `docker compose exec`, so it restores into whatever stack you run it from — on a workstation that is the
-dev stack, which is already the disposable target a drill wants. The decrypted dump only ever exists in a
-`mktemp -d` directory removed by the script's `EXIT` trap.
+dev stack, which is already the disposable target a drill wants. The decrypted dump and pooled
+files are staged in a private `mktemp -d` directory. The script removes it on exit.
 
 ⚑ **The script prints `RESTORE DRILL PASSED` only if verification succeeded**, and exits non-zero
 otherwise. It counts **every table in the restored database** — 29 of them at the time of writing — and
@@ -745,8 +779,10 @@ script stops it at the right moment:
 ```bash
 AGE_IDENTITY=/path/to/lesson3-backup.key \
   scripts/restore-db.sh --from daily/lesson3-<TS>.dump.age --into lesson3 --force-prod
-# (or --local-file /path/to/lesson3-<TS>.dump.age; keep backup-db.sh's file name — the date in it is
-#  what you will type to confirm. Optional: --check-plan <lesson plan id> picks the plan it renders.)
+# For a local copy, use --local-file /path/to/daily/lesson3-<TS>.dump.age and keep its files/ folder
+# next to daily/. Keep the archive's original name. Its date is what you type to confirm.
+# Optional: --pool-dir /path/to/files sets a different local pool location.
+# Optional: --check-plan <lesson plan id> picks the plan it renders.
 ```
 
 ⚑ **The live database is never dropped by a restore.** Until 2026-10-21 `--force-prod` ran
@@ -755,7 +791,8 @@ backup destroyed the live data before anything had looked at it. Now:
 
 1. **Preflight, touching nothing:** the backup is named and carries its date; there is room in the
    temporary directory for the decrypted dump; the key decrypts it (authenticated, so a truncated file
-   fails here); `pg_restore` accepts it; the database volume has room for a second copy (the larger of
+   fails here); `pg_restore` accepts it; each pooled file decrypts and matches its size and SHA-256;
+   the database volume has room for a second copy (the larger of
    the live database and 8 × the dump, plus 10 % and 256 MB — an estimate, not a measurement on a large
    corpus; `RESTORE_DUMP_EXPANSION` changes the multiple); the installed version and its
    migration list are known.
@@ -831,9 +868,13 @@ Supporting files and deck pictures are not in the database dump. They live in
     [Prepare a machine for another school](#prepare-a-machine-for-another-school). Otherwise both schools
     share one installation ID and the same IDs for every person, version, message and post.
 
-  `restore-db.sh --into lesson3 --force-prod` on the new server does the restore below. To do it by hand
-  with plain `pg_restore` instead, on a new installation that holds nothing yet (the steps empty its
-  database), run this from the installation directory with your two paths filled in. It is one script on
+  For a backup with a shared file pool, bring the backup file and its `files/` folder. Run the
+  [staged live restore](#restore-into-the-live-database-staged-design-a1-2026-10-21). It checks every
+  file before preparing the new database.
+
+  The hand restore below is for older backups with the supporting files inside the archive or no
+  supporting files. Use it on an empty new installation. Run it from the installation directory with
+  your two paths filled in. It is one script on
   purpose: the decrypted backup goes only into a private temporary folder (`umask 077`, `mktemp -d`),
   which is removed however the script ends, as `restore-db.sh` does. It leaves the app stopped. ⚑ Every
   `docker compose` line reads its input from `/dev/null` or a file: the script itself arrives on standard
@@ -845,17 +886,21 @@ Supporting files and deck pictures are not in the database dump. They live in
   umask 077
   WORK="$(mktemp -d)"
   trap 'rm -rf "$WORK"' EXIT
-  docker compose stop app </dev/null
-  docker compose exec -T postgres dropdb -U lesson3 --if-exists lesson3 </dev/null
-  docker compose exec -T postgres createdb -U lesson3 lesson3 </dev/null
   age -d -i "$AGE_KEY" -o "$WORK/backup" "$BACKUP"
-  # A backup with supporting files is a tar holding database.dump and supporting-files.tar;
-  # one without them is the database dump itself.
   if head -c 13 "$WORK/backup" | grep -q '^database.dump'; then
+    MEMBERS="$(tar -tf "$WORK/backup")"
+    if [ "$MEMBERS" != "$(printf 'database.dump\nsupporting-files.tar')" ]; then
+      echo 'Use restore-db.sh and bring the files/ folder from the backup place.' >&2
+      exit 1
+    fi
     tar -xf "$WORK/backup" -C "$WORK"
   else
     mv "$WORK/backup" "$WORK/database.dump"
   fi
+  docker compose exec -T postgres pg_restore -l <"$WORK/database.dump" >/dev/null
+  docker compose stop app </dev/null
+  docker compose exec -T postgres dropdb -U lesson3 --if-exists lesson3 </dev/null
+  docker compose exec -T postgres createdb -U lesson3 lesson3 </dev/null
   docker compose exec -T postgres pg_restore -U lesson3 -d lesson3 --no-owner <"$WORK/database.dump"
   docker compose run --rm -T migrate </dev/null   # a backup from before storage keys gets its key here
   KEY="$(docker compose exec -T postgres psql -U lesson3 -d lesson3 -tAc \

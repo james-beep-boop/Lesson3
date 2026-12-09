@@ -301,10 +301,13 @@ check "the probe saw the backup's age calls (staging, reads, encryption)" \
 check "the probe looked at the backup's own files (its temp folder was not empty)" \
   grep -qE '^ *[1-9]' "$SANDBOX/probe/files-seen"
 T chown -R "$(id -u):$(id -g)" "$SANDBOX/backups"
-TRANSITION="$(ls "$SANDBOX/backups/premigrate/" 2>/dev/null | grep premigrate-transition | head -n1)"
-check "and it holds the file from the OID folder" eq "$(T sh -c \
-  'age -d -i keys/identity "$1" | tar -xOf - supporting-files.tar | tar -xOf - probe.pdf' \
-  sh "$SANDBOX/backups/premigrate/$TRANSITION")" "supporting PDF"
+TRANSITION="$(ls "$SANDBOX/backups/premigrate/" | grep -E 'premigrate-transition\.dump\.age$')"
+HASH="$(printf %s 'supporting PDF' | sha256sum | cut -d' ' -f1)"
+HELD_HASH="$(printf %s 'held worksheet' | sha256sum | cut -d' ' -f1)"
+check "the file pool holds the file from the OID folder" eq \
+  "$(T age -d -i keys/identity "$SANDBOX/backups/files/$HASH.age")" "supporting PDF"
+check "the file pool holds the deleted file from the OID folder" eq \
+  "$(T age -d -i keys/identity "$SANDBOX/backups/files/$HELD_HASH.age")" "held worksheet"
 dc up -d app >/dev/null 2>&1 || die "app did not restart"
 check "the app boots on the old layout" app_booted
 check "the app moved the OID folder to the storage key's" eq "$(supporting_bytes lesson3)" "supporting PDF"
@@ -317,10 +320,35 @@ check "a second start leaves the moved files in place" eq "$(supporting_bytes le
 
 say "backups: current schema (plan A only), older schema, newer schema"
 T bash scripts/backup-db.sh >/dev/null 2>&1 || die "backup-db.sh failed"
+
+# Measure two consecutive backups of the same fixture at one initially empty destination.
+# The weekly label gives the second run a different name even inside the same second.
+measure() {
+  T env BACKUP_DISK_DIR= BACKUP_RCLONE_REMOTE="probe:$SANDBOX/measure-backup" bash scripts/backup-db.sh "$@"
+}
+FIRST="$(measure 2>&1)" || die "first measurement backup failed: $FIRST"
+SECOND="$(measure --label weekly 2>&1)" || die "second measurement backup failed: $SECOND"
+first_bytes="$(sed -nE 's/.* \(([0-9]+) new bytes.*/\1/p' <<<"$FIRST")"
+second_bytes="$(sed -nE 's/.* \(([0-9]+) new bytes.*/\1/p' <<<"$SECOND")"
+T chown -R "$(id -u):$(id -g)" "$SANDBOX/measure-backup"
+check "the two backups share the same two encrypted pool objects" eq \
+  "$(find "$SANDBOX/measure-backup/files" -name '*.age' | wc -l | tr -d ' ')" 2
+check "only the first backup pays for the pool" test "$first_bytes" -gt "$second_bytes"
+say "Measured backup bytes added at one destination (one lesson plan, a live file and a held file): first $first_bytes, second $second_bytes"
+
+# A direct-write destination can leave an almost complete file after a power cut. Use a real age
+# object so the retry also verifies the ciphertext length calculated from the active recipients.
+MEASURE_OBJECT="$SANDBOX/measure-backup/files/$HASH.age"
+truncate -s -1 "$MEASURE_OBJECT" || die "could not truncate the measurement fixture"
+OUTPUT="$(measure --label premigrate-pool-repair 2>&1)"; EXIT=$?
+check "retry repairs one-byte truncation at a backup destination" ok_exit
+check "the repaired object decrypts to the original file" eq \
+  "$(T age -d -i "$SANDBOX/keys/identity" "$MEASURE_OBJECT")" "supporting PDF"
+
 # Production backups are private (0700 directories, 0600 files). The root tools container writes
 # them; hand fixture ownership back to the developer for host-side assertions and copies.
 T chown -R "$(id -u):$(id -g)" "$SANDBOX/disk-backups" "$SANDBOX/backups"
-B1="$(ls "$SANDBOX/backups/daily/" | head -n1)"
+B1="$(ls "$SANDBOX/backups/daily/" | grep -E '\.dump\.age$' | head -n1)"
 [[ -n "$B1" ]] || die "no backup written"
 check "disk and remote contain identical encrypted bytes" cmp -s "$SANDBOX/disk-backups/daily/$B1" "$SANDBOX/backups/daily/$B1"
 INSTALLATION_ID="$(sql lesson3 'SELECT installation_id FROM system_settings LIMIT 1;')"
@@ -331,6 +359,9 @@ check "remote has its own record" test -s "$SANDBOX/out/ops/backup/remote/daily.
 restore "" --local-file "$SANDBOX/disk-backups/daily/$B1" --into probe_disk_check
 check "disk copy restores through the real drill" has "RESTORE DRILL PASSED"
 check "disk restore holds the supporting PDF" eq "$(supporting_bytes probe_disk_check)" "supporting PDF"
+check "pooled restore keeps the held item and its bytes" eq \
+  "$(sql probe_disk_check "SELECT id FROM recently_deleted WHERE title = 'Held worksheet';") $(in_files 'cat "$1/held.pdf"' "$(supporting_key probe_disk_check)")" \
+  "$HELD_ITEM_ID held worksheet"
 check "disk restore holds plan A" eq "$(sql probe_disk_check 'SELECT count(*) FROM lesson_plans;')" 1
 check "disk restore retains the unit and lesson IDs on plan A and its Official version" eq "$(sql probe_disk_check "
   SELECT count(*) FROM lesson_plans p
@@ -341,7 +372,7 @@ check "disk restore retains the unit and lesson IDs on plan A and its Official v
     AND v.meta_unit_id = p.ares_unit_id AND ids.lesson_id = 'ARES-L-00000606'
     AND l.lesson_id = ids.lesson_id;")" 1
 sql postgres 'DROP DATABASE probe_disk_check;' >/dev/null
-restore "" --local-file "$SANDBOX/backups/daily/$B1" --into probe_remote_check
+restore "" --from "daily/$B1" --into probe_remote_check
 check "remote copy restores through the real drill" has "RESTORE DRILL PASSED"
 check "remote restore holds plan A" eq "$(sql probe_remote_check 'SELECT count(*) FROM lesson_plans;')" 1
 sql postgres 'DROP DATABASE probe_remote_check;' >/dev/null
@@ -422,9 +453,24 @@ sql postgres 'DROP DATABASE probe_lock_check;' >/dev/null
 sql postgres 'DROP DATABASE probe_locked;' >/dev/null
 
 # ─── A second site: a fresh cluster and its own file volume ──────────────────────────────────────────
-# What docs/OPS.md "Move a database without restore-db.sh" describes: plain pg_restore into a new
-# installation, the backup's files unpacked into the key the dump brought. The steps are taken from the
-# document itself, so a broken step there fails here.
+# Exercise the documented hand restore with the older combined format and the same fixture as B1.
+# Pooled backups go through restore-db.sh so the files are all verified before touching a database.
+LEGACY="$SANDBOX/lesson3-20261003T000000Z-legacy-combined.dump.age"
+T bash -euo pipefail -c '
+  work="$(mktemp -d)"
+  trap '\''rm -rf "$work"'\'' EXIT
+  age -d -i keys/identity "$1" | tar -xOf - database.dump >"$work/database.dump"
+  printf %s "supporting PDF" >"$work/probe.pdf"
+  printf %s "held worksheet" >"$work/held.pdf"
+  tar -cf "$work/supporting-files.tar" -C "$work" probe.pdf held.pdf
+  tar -cf - -C "$work" database.dump supporting-files.tar | age -r "$2" -o "$3"
+' _ "$SANDBOX/backups/daily/$B1" "$RECIPIENT" "$LEGACY" || die "could not make the legacy backup fixture"
+restore "" --local-file "$LEGACY" --into probe_legacy_check
+check "legacy combined backup still restores with restore-db.sh" has "RESTORE DRILL PASSED"
+check "legacy combined backup gives the same plan and file as the pooled backup" eq \
+  "$(sql probe_legacy_check 'SELECT count(*) FROM lesson_plans;') $(supporting_bytes probe_legacy_check)" "1 supporting PDF"
+sql postgres 'DROP DATABASE probe_legacy_check;' >/dev/null
+
 say "second site: plain pg_restore into a fresh cluster serves the files by the key from the dump"
 SITE="$SANDBOX/site2"
 mkdir -p "$SITE/out/ops" "$SITE/out/resource-library"
@@ -443,6 +489,10 @@ dc2 up -d --wait postgres >/dev/null 2>&1 || die "the second site's postgres did
 # On standard input, as the document runs them: a docker command there that reads its input would swallow
 # the rest of the steps, and the run would stop early without an error.
 OUTPUT="$(T2 env AGE_KEY="$SANDBOX/keys/identity" BACKUP="$SANDBOX/backups/daily/$B1" \
+  bash -euo pipefail <"$SITE/steps.sh" 2>&1)"; EXIT=$?
+check "site 2: hand restore directs a pooled backup to the verified restore script" has "Use restore-db.sh"
+check "site 2: hand restore stops before loading a pooled backup" bad_exit
+OUTPUT="$(T2 env AGE_KEY="$SANDBOX/keys/identity" BACKUP="$LEGACY" \
   bash -euo pipefail <"$SITE/steps.sh" 2>&1)"; EXIT=$?
 check "site 2: the documented steps succeed" ok_exit
 check "site 2: the database kept the key from the dump" eq "$(sql2 'SELECT storage_key FROM supporting_files_storage;')" "$LIVE_KEY"
@@ -471,6 +521,7 @@ SITE_OID="$(dc2 exec -T postgres psql -U lesson3 -d postgres -tAc "SELECT oid FR
 dc2 run --rm --no-deps -T --entrypoint sh app -ec '
   cd "$ARTIFACT_CACHE_DIR"; rm -rf supporting-files; mkdir -p "supporting-files/$1" "supporting-files/$2"
   printf "%s" "supporting PDF" >"supporting-files/$1/probe.pdf"
+  printf "%s" "held worksheet" >"supporting-files/$1/held.pdf"
   printf "%s" "another database" >"supporting-files/$2/probe.pdf"' sh "$LIVE_OID" "$SITE_OID" >/dev/null \
   || die "could not lay out the kept volume"
 dc2 up -d app >/dev/null 2>&1 || die "the second site's app did not restart"
@@ -483,8 +534,27 @@ OUTPUT="$(dc2 run --rm --no-deps -T --entrypoint sh app -ec \
   sh "$SITE_OID" "$LIVE_OID" 2>/dev/null)"; EXIT=$?  # stdout only: Compose reports container creation on stderr
 check "site 2: the leftover folder under the new OID is untouched" eq "$OUTPUT" "another database"
 check "site 2: and the recorded folder was moved, not copied" ok_exit
+
+SITE_ID=99999999-9999-4999-8999-999999999999
+sql2 "UPDATE system_settings SET installation_id = '$SITE_ID';" >/dev/null || die "could not assign the new school an ID"
+FOREIGN_POOL_HASH="$(sha256sum <"$SANDBOX/disk-backups/files/$HASH.age")"
+site_backup() {
+  T2 env BACKUP_REPO_DIR="$SITE" BACKUP_DISK_DIR="$1" BACKUP_RCLONE_REMOTE= \
+    bash "$SANDBOX/scripts/backup-db.sh"
+}
+OUTPUT="$(site_backup "$SANDBOX/disk-backups" 2>&1)"; EXIT=$?
+check "site 2: the first school's backup folder is refused" has "belongs to another installation"
+check "site 2: a refused backup exits nonzero" bad_exit
+check "site 2: the first school's pool is untouched" eq "$(sha256sum <"$SANDBOX/disk-backups/files/$HASH.age")" "$FOREIGN_POOL_HASH"
+OUTPUT="$(site_backup "$SITE/own-backups" 2>&1)"; EXIT=$?
+check "site 2: its own backup folder succeeds" ok_exit
+check "site 2: the second school's pool contains its own encrypted file" eq \
+  "$(T2 age -d -i "$SANDBOX/keys/identity" "$SITE/own-backups/files/$HASH.age")" "supporting PDF"
 dc2 down -v --remove-orphans >/dev/null 2>&1
-cp "$SANDBOX/backups/daily/$B1" "$SANDBOX/$B1"
+mkdir -p "$SANDBOX/local-copy/daily"
+cp "$SANDBOX/backups/daily/$B1" "$SANDBOX/local-copy/daily/$B1"
+cp -r "$SANDBOX/backups/files" "$SANDBOX/local-copy/files"
+B1_PATH="$SANDBOX/local-copy/daily/$B1"
 B1_DATE="$(echo "$B1" | sed -E 's/.*-([0-9]{4})([0-9]{2})([0-9]{2})T.*/\1-\2-\3/')"
 seed "Probe plan B (after the backup)" || die "seeding plan B failed"
 eq "$(plans)" 2 || die "expected two live plans"
@@ -589,17 +659,35 @@ sql postgres "DROP DATABASE probe_rename_a;" >/dev/null
 # ─── Refusals: nothing live changes ──────────────────────────────────────────────────────────────────
 say "refusals"
 BEFORE_DBS="$(dbs)"
-T_ENV="-e AGE_IDENTITY=$SANDBOX/keys/wrong" restore "" --local-file "$B1" --into lesson3 --force-prod
+T_ENV="-e AGE_IDENTITY=$SANDBOX/keys/wrong" restore "" --local-file "$B1_PATH" --into lesson3 --force-prod
 check "wrong key is refused" bad_exit
 check "wrong key says the key did not decrypt" has "did not decrypt"
 check "wrong key leaves no journal" no_journal
 check "wrong key leaves the databases as they were" eq "$(dbs)" "$BEFORE_DBS"
 
-T_ENV="--tmpfs /small:size=64k -e TMPDIR=/small" restore "" --local-file "$B1" --into lesson3 --force-prod
+# A copied backup with a missing or damaged pool entry must stop before even staging the database.
+OBJECT="$SANDBOX/local-copy/files/$HASH.age"
+mv "$OBJECT" "$OBJECT.good"
+for fault in missing unauthentic wrong-content; do
+  case "$fault" in
+    unauthentic) printf 'damaged age bytes' >"$OBJECT" ;;
+    wrong-content) printf 'different PDF!' | T age -r "$RECIPIENT" -o "$OBJECT" ;;
+  esac
+  restore "" --local-file "$B1_PATH" --into lesson3 --force-prod
+  check "$fault pool entry refuses the restore" bad_exit
+  check "$fault pool entry appears in the file count" has "1 supporting file(s) missing or wrong"
+  check "$fault pool entry leaves no journal" no_journal
+  check "$fault pool entry leaves the databases as they were" eq "$(dbs)" "$BEFORE_DBS"
+  check "$fault pool entry leaves the live data as it was" eq "$(plans)" 2
+  rm -f "$OBJECT"
+done
+mv "$OBJECT.good" "$OBJECT"
+
+T_ENV="--tmpfs /small:size=64k -e TMPDIR=/small" restore "" --local-file "$B1_PATH" --into lesson3 --force-prod
 check "no space for the decrypted dump is refused" has "not enough space for the decrypted backup"
 check "no tmp space leaves no journal" no_journal
 
-T_ENV="-e RESTORE_DUMP_EXPANSION=100000000" restore "" --local-file "$B1" --into lesson3 --force-prod
+T_ENV="-e RESTORE_DUMP_EXPANSION=100000000" restore "" --local-file "$B1_PATH" --into lesson3 --force-prod
 check "no space on the database volume is refused" has "not enough space on the database volume"
 check "no volume space leaves the databases as they were" eq "$(dbs)" "$BEFORE_DBS"
 
@@ -616,7 +704,7 @@ check "--discard-previous with nothing to discard is refused" bad_exit
 # ─── Pre-confirmation interruptions are reversed ─────────────────────────────────────────────────────
 for step in staging migrating checking; do
   say "interrupt after '$step', then --resume"
-  T_ENV="-e RESTORE_TEST_INTERRUPT_AFTER=$step" restore "" --local-file "$B1" --into lesson3 --force-prod
+  T_ENV="-e RESTORE_TEST_INTERRUPT_AFTER=$step" restore "" --local-file "$B1_PATH" --into lesson3 --force-prod
   check "[$step] the run was interrupted" eq "$(state)" "$step"
   restore "" --resume
   check "[$step] resume reverses it" has "reversing the unconfirmed restore"
@@ -682,7 +770,7 @@ in_files 'mkdir -p "$1"; printf "%s" "new support PDF" >"$1/probe.pdf"' "$(suppo
   || die "supporting file replacement failed"
 
 say "declining the typed confirmation"
-restore "not-the-date" --local-file "$B1" --into lesson3 --force-prod
+restore "not-the-date" --local-file "$B1_PATH" --into lesson3 --force-prod
 check "a wrong date is not a confirmation" has "not confirmed"
 check "declining reverses the staged copy" eq "$(dbs)" "$BEFORE_DBS"
 check "declining leaves live untouched" eq "$(plans)" 2
@@ -692,7 +780,7 @@ say "held connection; interrupt after 'writers-stopped'"
 dc exec -d -T postgres psql -U lesson3 -d lesson3 -c "SELECT pg_sleep(600);" >/dev/null
 sleep 2
 check "a connection is being held" eq "$(sql postgres "SELECT count(*) FROM pg_stat_activity WHERE datname = 'lesson3' AND query LIKE '%pg_sleep%' AND pid <> pg_backend_pid();")" 1
-T_ENV="-e RESTORE_TEST_INTERRUPT_AFTER=writers-stopped" restore "$B1_DATE" --local-file "$B1" --into lesson3 --force-prod
+T_ENV="-e RESTORE_TEST_INTERRUPT_AFTER=writers-stopped" restore "$B1_DATE" --local-file "$B1_PATH" --into lesson3 --force-prod
 PREVIOUS="$(jkey previous)"; INCOMING="$(jkey incoming)"
 check "[writers-stopped] the run stopped there" eq "$(state)" writers-stopped
 check "[writers-stopped] the held connection was terminated" eq "$(sql postgres "SELECT count(*) FROM pg_stat_activity WHERE datname = 'lesson3';")" 0
@@ -711,8 +799,8 @@ check "swap: exactly lesson3 and the previous database exist" eq "$(dbs)" "lesso
 check "swap: the app is running again" eq "$(dc ps --services --status running | grep -c '^app$')" 1
 # A repeated drill checks every database for a shared folder, the fenced previous one included. It must
 # use the folder the journal recorded and never reopen it: a run killed mid-check would leave it open.
-restore "" --local-file "$B1" --into probe_fenced_check
-restore "" --local-file "$B1" --into probe_fenced_check
+restore "" --local-file "$B1_PATH" --into probe_fenced_check
+restore "" --local-file "$B1_PATH" --into probe_fenced_check
 check "fenced: a repeated drill beside the previous database passes" has "RESTORE DRILL PASSED"
 check "fenced: the previous database still refuses connections" \
   eq "$(sql postgres "SELECT datallowconn FROM pg_database WHERE datname = '$PREVIOUS';")" f
@@ -728,7 +816,7 @@ T_ENV="-e RESTORE_TEST_INTERRUPT_AFTER=undo-backed-up" restore "undo" --undo
 check "[undo] the warning says post-restore work will be lost" has "WORK SAVED AFTER THE RESTORED DATABASE WENT LIVE WILL BE LOST BY UNDOING"
 check "[undo-backed-up] the undo stopped there" eq "$(state)" undo-backed-up
 T chown -R "$(id -u):$(id -g)" "$SANDBOX/backups"
-UNDO_BACKUP="$(ls "$SANDBOX/backups/premigrate/" 2>/dev/null | grep prerestore-undo | head -n1)"
+UNDO_BACKUP="$(ls "$SANDBOX/backups/premigrate/" 2>/dev/null | grep -E 'prerestore-undo.*\.dump\.age$' | head -n1)"
 check "[undo-backed-up] a prerestore-undo backup was taken" test -n "$UNDO_BACKUP"
 restore "" --resume
 check "[undo-backed-up] resume completes the undo" eq "$(state)" undone
@@ -736,8 +824,7 @@ check "undo: the previous PDF is live again" eq "$(supporting_bytes lesson3)" "n
 check "undo: the previous database is live again (two plans)" eq "$(plans)" 2
 UNDONE="$(jkey undone)"
 check "undo: the restored database is kept aside" eq "$(dbs)" "lesson3 $UNDONE"
-cp "$SANDBOX/backups/premigrate/$UNDO_BACKUP" "$SANDBOX/$UNDO_BACKUP"
-restore "" --local-file "$UNDO_BACKUP" --into probe_undo_check
+restore "" --local-file "$SANDBOX/backups/premigrate/$UNDO_BACKUP" --into probe_undo_check
 check "undo backup: it restores (drill path)" has "RESTORE DRILL PASSED"
 check "undo backup: it holds the post-swap work" eq "$(sql probe_undo_check "SELECT count(*) FROM lesson_plans WHERE title = 'Work saved after the restore went live';")" 1
 sql postgres "DROP DATABASE probe_undo_check;" >/dev/null
@@ -750,7 +837,7 @@ check "the closed journal is kept in history" test -n "$(ls "$SANDBOX/out/ops/re
 for pair in "approved undo-approved" "swapped undo-services-stopped" "starting undo-swapped"; do
   fwd="${pair% *}"; back="${pair#* }"
   say "interrupt after '$fwd', resume; then undo interrupted after '$back', resume"
-  T_ENV="-e RESTORE_TEST_INTERRUPT_AFTER=$fwd" restore "$B1_DATE" --local-file "$B1" --into lesson3 --force-prod
+  T_ENV="-e RESTORE_TEST_INTERRUPT_AFTER=$fwd" restore "$B1_DATE" --local-file "$B1_PATH" --into lesson3 --force-prod
   check "[$fwd] the run stopped there" eq "$(state)" "$fwd"
   restore "" --resume
   check "[$fwd] resume completes to provisional" eq "$(state)" provisional
@@ -769,7 +856,7 @@ say "restore cache deletion fault, repair and resume"
 CACHE_MODE="$(dc exec -T app sh -c 'stat -c %a "$ARTIFACT_CACHE_DIR"')"
 dc exec -T app sh -c 'echo retained > "$ARTIFACT_CACHE_DIR/probe-stale.bin"'
 dc run --rm --no-deps -T --user 0 --entrypoint sh app -c 'chmod 0555 "$ARTIFACT_CACHE_DIR"' >/dev/null
-restore "$B1_DATE" --local-file "$B1" --into lesson3 --force-prod
+restore "$B1_DATE" --local-file "$B1_PATH" --into lesson3 --force-prod
 PREVIOUS="$(jkey previous)"
 check "cache fault: restore fails" bad_exit
 check "cache fault: restore explains repair and resume" has 'could not empty the export cache'
@@ -806,7 +893,7 @@ check "cache repair: undo journal can be closed" no_journal
 
 # ─── Startup failure: offer --undo, never act alone ──────────────────────────────────────────────────
 say "startup failure after the swap"
-T_ENV="-e RESTORE_TEST_INTERRUPT_AFTER=swapped" restore "$B1_DATE" --local-file "$B1" --into lesson3 --force-prod
+T_ENV="-e RESTORE_TEST_INTERRUPT_AFTER=swapped" restore "$B1_DATE" --local-file "$B1_PATH" --into lesson3 --force-prod
 PREVIOUS="$(jkey previous)"
 sql lesson3 "DROP TABLE lesson_bundle_versions CASCADE;" >/dev/null   # break the swapped-in database
 restore "" --resume
@@ -822,7 +909,7 @@ restore "$(jkey undone)" --discard-previous
 # ─── The plain path: no interruption, --confirm, --discard-previous ──────────────────────────────────
 say "uninterrupted restore, --confirm, --discard-previous"
 dc exec -T app sh -c 'echo stale > "$ARTIFACT_CACHE_DIR/probe-stale.bin"'
-restore "$B1_DATE" --local-file "$B1" --into lesson3 --force-prod --check-plan 1
+restore "$B1_DATE" --local-file "$B1_PATH" --into lesson3 --force-prod --check-plan 1
 PREVIOUS="$(jkey previous)"
 check "restore completes" ok_exit
 check "it ends provisional and says what to do" has "restore-db.sh --confirm"
@@ -835,15 +922,20 @@ check "--discard-previous needs the database name typed" eq "$(dbs)" "lesson3 $P
 restore "$PREVIOUS" --discard-previous
 check "--discard-previous drops the previous database" eq "$(dbs)" "lesson3"
 check "live is the backup" eq "$(plans)" 1
+OUTPUT="$(held_file dc restore)"; EXIT=$?
+check "pooled restore: Recently deleted lists and restores the original held item" eq "$OUTPUT" "$HELD_ITEM_ID"
+check "pooled restore: the restored file retains its original ID" eq "$(sql lesson3 "SELECT id FROM supporting_files WHERE filename = 'held.pdf';")" "$HELD_FILE_ID"
+check "pooled restore: a signed-in download serves the held bytes" eq "$(download dc held.pdf)" "held worksheet"
 
 # ─── The drill path is unchanged ─────────────────────────────────────────────────────────────────────
-restore "" --local-file "$B1" --into lesson3_restore_check
+restore "" --local-file "$B1_PATH" --into lesson3_restore_check
 check "the drill still passes" has "RESTORE DRILL PASSED"
 check "the drill leaves no journal" no_journal
 
 fi
 
 say "school setup: real USB mount, age password prompts, power cuts and independent recovery"
+mv "$SANDBOX/disk-backups" "$SANDBOX/disk-before-school-key"
 mkdir -p "$SANDBOX/usb" "$SANDBOX/cron"
 docker run -d --init --name "$PROJECT-setup-tools" \
   -v /var/run/docker.sock:/var/run/docker.sock -v "$SANDBOX:$SANDBOX" -w "$SANDBOX" \

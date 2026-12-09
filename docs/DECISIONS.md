@@ -19,6 +19,9 @@ administrators can restore versions and supporting files for their grades. Teach
 access can restore only versions they authored where that access still applies. Drafts go with
 their version.
 
+- Whole-presentation deletion requires a Site administrator in Manage and when an ARES upload
+  replaces a presentation. Subject-grade administrators can add presentations, reattach them to
+  lessons and replace their pictures in the grades they administer.
 - Take the hold in the delete transaction, before a cascade can clear references. A whole item
   holds its dependent records together. Restore writes their original identity and metadata.
   A restored individual version stays Not Official.
@@ -28,6 +31,30 @@ their version.
   so a stopped job can continue without leaving a restorable item with missing bytes.
 - Use the same unavailable response for an out-of-scope hold and an unknown ID. A person with
   no applicable role receives a forbidden response regardless of the ID.
+
+---
+
+## 2026-12-09 — Keep one encrypted copy of each supporting file per backup place
+
+Issue #690. A full grade's supporting files can occupy about 1.6 GB, compared with about 130 MB for
+the database dump. The images seldom change. Each disk, USB drive or online folder now holds its own
+encrypted pool keyed by the SHA-256 of the original bytes, so a second backup usually adds only the
+database archive and its lists. A new school or ARES key starts a fresh backup folder. Keeping the
+old pool with its old backups preserves both recovery paths.
+
+The encrypted manifest is what restore trusts. The separate hash list and its checksum let
+retention clean up without a private key and catch a list truncated at a whole line. Archives keep
+their names, so missing metadata could mean an older self-contained archive or a damaged new one.
+Keep the entire pool until every remaining archive can be checked. That can temporarily keep unused
+files while the last old archive ages out. Restore verifies every referenced file before any
+database is created or replaced.
+
+An interrupted transfer can leave a ciphertext that is shorter than expected but still longer
+than the plaintext. Backup verifies the exact [age v1](https://age-encryption.org/v1) length
+for the active recipients and replaces wrong-length entries from the original bytes. Disk and USB
+uploads stage and flush each transfer before publishing it, including with older rclone releases
+that write directly to the copy's target. The next run clears abandoned staging files under the
+destination's installation marker before checking free space.
 
 ---
 

@@ -3,7 +3,10 @@ import { sql } from '@payloadcms/db-postgres'
 import { createLocalReq, initTransaction, killTransaction, type PayloadRequest } from 'payload'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 
+import { manageRemovedDocumentEndpoint } from '../../src/endpoints/manageRemovedDocument'
 import { recentlyDeletedEndpoints } from '../../src/endpoints/recentlyDeleted'
+import { uploadDecksEndpoint } from '../../src/endpoints/uploadDecks'
+import { makeOfficialEndpoint, saveAsNewEndpoint } from '../../src/endpoints/versionEdit'
 import { purgeDeletedItems } from '../../src/jobs/purgeDeletedItems'
 import {
   listDeletedItems,
@@ -11,17 +14,24 @@ import {
   supportingFilePath,
   type DeletedKind,
 } from '../../src/lib/deletedItems'
+import { relId } from '../../src/lib/relId'
 import { drizzleOf } from '../helpers/db'
 import { formDoc, recoveryHarness } from '../helpers/editRecovery'
-import { MARK, minimalBundleContent, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import {
+  MARK,
+  minimalBundleContent,
+  setupRoleFixture,
+  type RoleFixture,
+  type RoleKey,
+} from '../helpers/fixtures'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 import { storeDeckSpec } from '../../src/decks/storage'
 
 let fx: RoleFixture
 const bytes = Buffer.from('%PDF-1.4\nHeld worksheet\n%%EOF')
 
-const caller = async () =>
-  createLocalReq({ user: { ...fx.users.siteAdmin, collection: 'users' } }, fx.payload)
+const caller = (role: RoleKey = 'siteAdmin') =>
+  createLocalReq({ user: { ...fx.users[role], collection: 'users' } }, fx.payload)
 
 async function snapshot(collection: DeletedKind, id: number, req?: PayloadRequest) {
   const [doc] = await storedDocs(req ?? (await caller()), collection, { id: { equals: id } })
@@ -60,6 +70,7 @@ async function createLessonVersion(semver: string, plan = fx.plan.id, parent = f
 async function createFile(title: string) {
   return fx.payload.create({
     collection: 'supporting-files',
+    user: fx.users.siteAdmin,
     data: { lessonPlan: fx.plan.id, title, kind: 'quick-check' },
     file: { name: 'worksheet.pdf', mimetype: 'application/pdf', data: bytes, size: bytes.length },
   })
@@ -95,6 +106,207 @@ it('restores a lesson version with its native fields and ancestry, leaving it No
   expect(await countRows(version.id)).toBe(0)
   expect((await snapshot('lesson-plans', fx.plan.id)).officialVersion).toBe(fx.version.id)
   await expect(restore(item.id)).rejects.toMatchObject({ status: 404 })
+})
+
+it('holds the source when saving as a new version and rolls both writes back together', async () => {
+  const version = await createLessonVersion('6.0.0')
+  const original = await snapshot('lesson-bundle-versions', version.id)
+  const { startFor, countRows } = recoveryHarness(() => fx)
+  const token = await startFor(version.id, { sourceUpdatedAt: version.updatedAt })
+  const save = async (req: PayloadRequest) => {
+    const form = new FormData()
+    form.set(
+      'data',
+      JSON.stringify({
+        ...version,
+        lessons: version.lessons!.map((lesson) => ({ ...lesson, overview: 'A revised overview' })),
+      }),
+    )
+    form.set('recoveryGeneration', String(token.generation))
+    form.set('recoveryExpectedRevision', String(token.revision))
+    req.formData = async () => form
+    req.routeParams = { id: String(version.id) }
+    req.query = { deleteSource: 'true' }
+    const response = await saveAsNewEndpoint.handler(req)
+    expect(response.status).toBe(200)
+    const result = await response.json()
+    expect(result.sourceDeleted).toBe(true)
+    return result.id as number
+  }
+
+  const req = await caller('editor')
+  expect(await initTransaction(req)).toBe(true)
+  let savedId: number
+  try {
+    savedId = await save(req)
+    expect(await snapshot('lesson-bundle-versions', version.id, req)).toBeUndefined()
+    expect(await listDeletedItems(req)).toContainEqual(
+      expect.objectContaining({ title: version.title, version: version.semver }),
+    )
+  } finally {
+    await killTransaction(req)
+  }
+  expect(await snapshot('lesson-bundle-versions', savedId)).toBeUndefined()
+  expect(await snapshot('lesson-bundle-versions', version.id)).toEqual(original)
+  expect(await countRows(version.id)).toBe(1)
+  expect(
+    (await listDeletedItems(await caller())).some(({ title }) => title === version.title),
+  ).toBe(false)
+
+  await save(await caller('editor'))
+  const item = await held(version.title, version.semver)
+  expect(item.deletedBy).toBe(fx.users.editor.name)
+  expect((await restore(item.id)).status).toBe(200)
+  expect(await snapshot('lesson-bundle-versions', version.id)).toEqual(original)
+  expect(await countRows(version.id)).toBe(0)
+})
+
+it('holds the previous Official with the pointer change and can restore it as Not Official', async () => {
+  const previous = fx.version
+  const original = await snapshot('lesson-bundle-versions', previous.id)
+  const next = await createLessonVersion('6.1.0')
+  const promote = async (req: PayloadRequest) => {
+    req.routeParams = { id: String(next.id) }
+    req.query = { deletePrevious: 'true', expectedPreviousOfficialId: String(previous.id) }
+    const response = await makeOfficialEndpoint.handler(req)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ previousDeleted: true, officialVersion: next.id })
+  }
+
+  const req = await caller('subjectAdmin')
+  expect(await initTransaction(req)).toBe(true)
+  try {
+    await promote(req)
+    expect((await snapshot('lesson-plans', fx.plan.id, req)).officialVersion).toBe(next.id)
+    expect(await snapshot('lesson-bundle-versions', previous.id, req)).toBeUndefined()
+    expect(await listDeletedItems(req)).toContainEqual(
+      expect.objectContaining({ title: previous.title, version: previous.semver }),
+    )
+  } finally {
+    await killTransaction(req)
+  }
+  expect((await snapshot('lesson-plans', fx.plan.id)).officialVersion).toBe(previous.id)
+  expect(await snapshot('lesson-bundle-versions', previous.id)).toEqual(original)
+  expect(
+    (await listDeletedItems(await caller())).some(({ title }) => title === previous.title),
+  ).toBe(false)
+
+  await promote(await caller('subjectAdmin'))
+  const item = await held(previous.title, previous.semver)
+  expect(item.deletedBy).toBe(fx.users.subjectAdmin.name)
+  expect((await restore(item.id)).status).toBe(200)
+  expect(await snapshot('lesson-bundle-versions', previous.id)).toEqual(original)
+  expect((await snapshot('lesson-plans', fx.plan.id)).officialVersion).toBe(next.id)
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: fx.plan.id,
+    data: { officialVersion: previous.id },
+  })
+})
+
+it('holds the whole presentation on replacement and restores its history once the slot is free', async () => {
+  const importPresentation = async (title: string, req: PayloadRequest) => {
+    const form = new FormData()
+    form.set('lessonPlan', String(fx.plan.id))
+    form.set('replace', 'yes')
+    form.set(
+      'file',
+      new File([JSON.stringify({ ...pilotDeckSpec(), lesson_title_short: title })], 'L1.spec.json'),
+    )
+    req.formData = async () => form
+    const response = await uploadDecksEndpoint.handler(req)
+    expect(response.status).toBe(200)
+    const {
+      decks: [result],
+    } = await response.json()
+    return result as { id: number; status: string }
+  }
+  const title = `${MARK}Original upload`
+  const replacementTitle = `${MARK}Replacement upload`
+  const { id } = await importPresentation(title, await caller('subjectAdmin'))
+  const original = await snapshot('decks', id)
+  const officialId = relId(original.officialVersion)!
+  const official = await snapshot('deck-versions', officialId)
+  const saved = await fx.payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: id,
+      subjectGrade: fx.subjectGrade.id,
+      author: fx.users.editor.id,
+      sourceVersion: officialId,
+      semver: '1.0.1',
+      spec: storeDeckSpec({ ...pilotDeckSpec(), lesson_oneliner: 'A saved teaching note.' }),
+    } as never,
+  })
+  const savedBefore = await snapshot('deck-versions', saved.id)
+
+  const req = await caller()
+  expect(await initTransaction(req)).toBe(true)
+  try {
+    expect((await importPresentation(replacementTitle, req)).status).toBe('replaced')
+    expect(await snapshot('decks', id, req)).toBeUndefined()
+    expect(await listDeletedItems(req)).toContainEqual(
+      expect.objectContaining({ title, kind: 'decks' }),
+    )
+  } finally {
+    await killTransaction(req)
+  }
+  expect(await snapshot('decks', id)).toEqual(original)
+  expect(await snapshot('deck-versions', officialId)).toEqual(official)
+  expect(await snapshot('deck-versions', saved.id)).toEqual(savedBefore)
+  expect((await listDeletedItems(await caller())).some((item) => item.title === title)).toBe(false)
+
+  const replacement = await importPresentation(replacementTitle, await caller())
+  const item = await held(title, '1.0.0')
+  const replacementBefore = await snapshot('decks', replacement.id)
+  await expect(restore(item.id)).rejects.toMatchObject({ status: 409 })
+  expect(await snapshot('decks', replacement.id)).toEqual(replacementBefore)
+  expect(await snapshot('decks', id)).toBeUndefined()
+  expect(await snapshot('deck-versions', saved.id)).toBeUndefined()
+  await fx.payload.delete({ collection: 'decks', id: replacement.id, req: await caller() })
+  expect((await restore(item.id)).status).toBe(200)
+  expect(await snapshot('decks', id)).toEqual(original)
+  expect(await snapshot('deck-versions', officialId)).toEqual(official)
+  expect(await snapshot('deck-versions', saved.id)).toEqual(savedBefore)
+})
+
+it('holds a presentation and a supporting file deleted from Manage after their lessons are removed', async () => {
+  const deck = await fx.payload.create({
+    collection: 'decks',
+    data: {
+      lessonPlan: fx.plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      lessonNumber: 1,
+      substrandId: 'removed-test',
+      title: `${MARK}Removed presentation`,
+      importFingerprint: 'removed-test',
+    },
+  })
+  const file = await createFile(`${MARK}Removed supporting file`)
+  const db = drizzleOf(fx.payload)
+  await db.execute(
+    sql`UPDATE decks SET lesson_number = NULL, lesson_key = 'removed' WHERE id = ${deck.id}`,
+  )
+  await db.execute(
+    sql`UPDATE supporting_files SET lesson_number = NULL, lesson_key = 'removed' WHERE id = ${file.id}`,
+  )
+  for (const [collection, doc, role] of [
+    ['decks', deck, 'siteAdmin'],
+    ['supporting-files', file, 'subjectAdmin'],
+  ] as const) {
+    const before = await snapshot(collection, doc.id)
+    const req = await caller(role)
+    req.routeParams = { id: String(doc.id) }
+    req.query = { plan: String(fx.plan.id) }
+    expect((await manageRemovedDocumentEndpoint(collection, 'delete').handler(req)).status).toBe(
+      200,
+    )
+    expect(await snapshot(collection, doc.id)).toBeUndefined()
+    const item = await held(doc.title)
+    expect(item).toMatchObject({ kind: collection, deletedBy: fx.users[role].name })
+    expect((await restore(item.id)).status).toBe(200)
+    expect(await snapshot(collection, doc.id)).toEqual(before)
+  }
 })
 
 it('restores a whole plan, including the Official pointer, its presentation and file bytes', async () => {

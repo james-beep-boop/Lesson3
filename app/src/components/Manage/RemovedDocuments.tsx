@@ -17,24 +17,31 @@ export type RemovedDocument = {
   lessons: { number: number; title: string }[]
 }
 
-export default function RemovedDocuments({ rows }: { rows: RemovedDocument[] }) {
+export default function RemovedDocuments({
+  rows,
+  canDelete = true,
+}: {
+  rows: RemovedDocument[]
+  canDelete?: boolean
+}) {
   if (!rows.length) return null
   return (
     <section>
       <h3>Documents without a lesson</h3>
       <p className="lp-manage__desc">
-        Choose a lesson in the Official version to show a document there, or delete the document.
+        Choose a lesson in the Official version to show a document there
+        {canDelete ? ', or delete the document.' : '.'}
       </p>
       <ul className="lp-manage__list">
         {rows.map((row) => (
-          <DocumentRow key={`${row.collection}:${row.id}`} row={row} />
+          <DocumentRow key={`${row.collection}:${row.id}`} row={row} canDelete={canDelete} />
         ))}
       </ul>
     </section>
   )
 }
 
-function DocumentRow({ row }: { row: RemovedDocument }) {
+function DocumentRow({ row, canDelete }: { row: RemovedDocument; canDelete: boolean }) {
   const { config } = useConfig()
   const router = useRouter()
   const [number, setNumber] = useState('')
@@ -101,14 +108,16 @@ function DocumentRow({ row }: { row: RemovedDocument }) {
           </button>{' '}
         </>
       )}
-      <button
-        type="button"
-        className="btn lp-btn"
-        disabled={busy}
-        onClick={() => void change('delete')}
-      >
-        Delete
-      </button>
+      {canDelete && (
+        <button
+          type="button"
+          className="btn lp-btn"
+          disabled={busy}
+          onClick={() => void change('delete')}
+        >
+          Delete
+        </button>
+      )}
       {message && <p role="alert">{message}</p>}
     </li>
   )

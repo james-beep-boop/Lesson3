@@ -5,24 +5,24 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
     ALTER TYPE "public"."enum_payload_jobs_log_task_slug" ADD VALUE 'purgeDeletedItems' BEFORE 'messagePing';
   ALTER TYPE "public"."enum_payload_jobs_task_slug" ADD VALUE 'purgeDeletedItems' BEFORE 'messagePing';
   CREATE TABLE "recently_deleted" (
-  	"id" uuid PRIMARY KEY NOT NULL,
-  	"kind" text NOT NULL,
-  	"subject_grade" integer NOT NULL,
-  	"author" integer,
-  	"title" text NOT NULL,
-  	"semver" text,
-  	"deleted_by" text,
-  	"deleted_at" timestamp (3) with time zone DEFAULT now() NOT NULL,
-  	"snapshot" jsonb NOT NULL
+    "id" uuid PRIMARY KEY NOT NULL,
+    "kind" text NOT NULL,
+    "subject_grade" integer NOT NULL,
+    "author" integer,
+    "title" text NOT NULL,
+    "semver" text,
+    "deleted_by" text,
+    "deleted_at" timestamp (3) with time zone DEFAULT now() NOT NULL,
+    "snapshot" jsonb NOT NULL
   );
 
   CREATE TABLE "recently_deleted_files" (
-  	"filename" text PRIMARY KEY NOT NULL,
-  	"item_id" uuid NOT NULL
+    "filename" text PRIMARY KEY NOT NULL,
+    "item_id" uuid NOT NULL
   );
 
   CREATE TABLE "recently_deleted_file_cleanup" (
-  	"filename" text PRIMARY KEY NOT NULL
+    "filename" text PRIMARY KEY NOT NULL
   );
 
   ALTER TABLE "recently_deleted_files" ADD CONSTRAINT "recently_deleted_files_item_id_recently_deleted_id_fk" FOREIGN KEY ("item_id") REFERENCES "public"."recently_deleted"("id") ON DELETE cascade ON UPDATE no action;
