@@ -376,6 +376,7 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ### Tooling
 
+- `scripts/bench-full-grade.sh` measures synthetic grade import, presentation preparation, storage and Manage on an isolated Rock stack (#678).
 - `app/scripts/make-full-grade.ts` generates repeatable ARES lesson plans, presentations, teacher aids and pictures in a folder and optional ZIP for load tests (#675).
 
 ## v1.16 (2026-11-25)

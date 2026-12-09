@@ -41,6 +41,7 @@ import { captureException } from '../lib/errorTracking'
 import { enqueueDetached } from '../lib/enqueue'
 import { deckOnPlanVersion } from '../lib/derivedLessonEffects'
 import { relId } from '../lib/relId'
+import { startRenderTimings } from '../lib/renderTimings'
 import { poolDb, rowsOf } from '../lib/txDb'
 
 export const PREWARM_DECK_ARTIFACTS_SLUG = 'prewarmDeckArtifacts' as const
@@ -60,6 +61,10 @@ export const prewarmDeckArtifactsTask: TaskConfig<{
   handler: async ({ input, req }) => {
     const { deckVersionId } = input
     const { payload } = req
+    const timings = startRenderTimings(PREWARM_DECK_ARTIFACTS_SLUG)
+    let outcome = 'skipped'
+    let pptxReady = false
+    let pdfReady = false
     const skip = (reason: string) => {
       payload.logger.info({ deckVersionId }, `prewarmDeckArtifacts skipped: ${reason}`)
       return { output: {} }
@@ -96,19 +101,29 @@ export const prewarmDeckArtifactsTask: TaskConfig<{
         planVersion,
       })
       if ((await hasArtifact(renderer.pptxKey)) && (await hasArtifact(renderer.pdfKey))) {
+        outcome = 'cached'
         return { output: {} }
       }
       const prepared = await prewarmArtifacts(ESTIMATED_DECK_BYTES, async () => {
         // The PDF is made from the PowerPoint, so this order renders each file at most once.
-        await renderer.file('pptx')
-        await renderer.file('pdf')
+        await timings.time('pptx', () => renderer.file('pptx'))
+        pptxReady = true
+        await timings.time('pdf', () => renderer.file('pdf'))
+        pdfReady = true
       })
-      if (!prepared) return skip('cache full')
+      if (!prepared) {
+        outcome = 'cache-full'
+        return skip('cache full')
+      }
+      outcome = 'prepared'
       return { output: {} }
     } catch (err) {
+      outcome = 'failed'
       payload.logger.error({ err, deckVersionId }, 'prewarmDeckArtifacts failed')
       captureException(err, { job: 'prewarmDeckArtifacts', deckVersionId })
       throw err
+    } finally {
+      timings.report(payload.logger, { deckVersionId, outcome, pptxReady, pdfReady })
     }
   },
 }
