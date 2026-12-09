@@ -11,7 +11,7 @@
 # It runs the REAL scripts/deploy.sh — not a copy — so edits to it are actually covered. Isolation:
 #   * stubs live in $HOME/bin because lib.sh prepends /usr/bin to PATH and would otherwise shadow them;
 #   * BACKUP_REPO_DIR points lib.sh's `cd` at an empty temp dir, so no real .env is read, no real
-#     backup-db.sh runs, and nothing touches the working repo;
+#     backup-db.sh runs (a stub stands in for it), and nothing touches the working repo;
 #   * the stubs only log and echo — they never reach a daemon or a remote.
 #
 #   ./scripts/test-deploy-sidecar.sh          (prints one line per case)
@@ -27,13 +27,27 @@ pass=0 fail=0
 #   $1 what `git rev-parse --verify -q HEAD:gotenberg` prints ("" = unresolvable, exit 1)
 #   $2 what the image's provenance label prints ("" = unlabelled, "NOIMAGE" = inspect fails)
 #   rest: extra env assignments
+# TEST_BACKUP_CONFIGURED=1 writes the backup settings deploy.sh needs before it takes the pre-update
+# snapshot. The stub backup-db.sh exits with $BACKUP_FAIL (0 = success) and logs its arguments.
 run_case() {
   local tree="$1" label="$2"; shift 2
   SANDBOX="$(mktemp -d)"
-  mkdir -p "$SANDBOX/home/bin" "$SANDBOX/repo"
+  mkdir -p "$SANDBOX/home/bin" "$SANDBOX/repo/scripts"
   if [[ -n "${TEST_ENV_PORT:-}" ]]; then
     printf 'LESSON3_HTTP_PORT=%s\n' "$TEST_ENV_PORT" >"$SANDBOX/repo/.env"
   fi
+  if [[ -n "${TEST_BACKUP_CONFIGURED:-}" ]]; then
+    printf 'BACKUP_AGE_RECIPIENT=age1testrecipient\nBACKUP_RCLONE_REMOTE=drive:lesson3-backups\n' >>"$SANDBOX/repo/.env"
+  fi
+  cat >"$SANDBOX/repo/scripts/backup-db.sh" <<EOF
+#!/usr/bin/env bash
+echo "backup-db \$*" >>"$SANDBOX/calls"
+if [[ "\${BACKUP_FAIL:-0}" != 0 ]]; then
+  echo "backup-db: ERROR: stub failure (exit \${BACKUP_FAIL})" >&2
+  exit "\${BACKUP_FAIL}"
+fi
+EOF
+  chmod +x "$SANDBOX/repo/scripts/backup-db.sh"
 
   cat >"$SANDBOX/home/bin/git" <<EOF
 #!/usr/bin/env bash
@@ -88,10 +102,12 @@ EOF
 
   env -i HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" ALLOW_UNBACKED_DEPLOY=1 \
       PATH="$SANDBOX/home/bin:/usr/bin:/bin" "$@" \
-      bash "$DEPLOY" >"$SANDBOX/out" 2>&1
+      bash "$DEPLOY" >"$SANDBOX/out" 2>"$SANDBOX/err"
   EXIT=$?
   CALLS="$(cat "$SANDBOX/calls")"
-  OUT="$(cat "$SANDBOX/out")"
+  ERR="$(cat "$SANDBOX/err")"
+  # OUT holds both streams, as before; ERR holds stderr alone, for the cases that must say what went to it.
+  OUT="$(cat "$SANDBOX/out" "$SANDBOX/err")"
   rm -rf "$SANDBOX"
 }
 
@@ -201,6 +217,31 @@ check "readiness failure prints the boot refusal even with newer app logs" \
   "expected the refusal and its fix in place of the log tail" \
   "$([[ $EXIT -ne 0 ]] && grep -q 'refusing to boot.*ALLOW_FIRST_USER_BOOTSTRAP=1' <<<"$OUT" &&
      ! grep -q 'startup log' <<<"$OUT" && echo 0 || echo 1)"
+
+# 10. The pre-update snapshot protects the migration. When it fails for any reason, the deploy must say it
+#     stopped, exit non-zero, and build, migrate and start nothing. The stop line goes to stderr.
+STOP_LINE='deploy: stopped before building or migrating: the pre-update backup failed (see the message above). The site is still running the previous version.'
+for status in 1 10; do
+  TEST_BACKUP_CONFIGURED=1 run_case "$TREE_MATCH" "$TREE_MATCH" BACKUP_FAIL="$status"
+  check "a pre-update backup that exits $status is the snapshot that ran" "expected the premigrate snapshot call" \
+    "$(grep -q '^backup-db --label premigrate-deadbee$' <<<"$CALLS" && echo 0 || echo 1)"
+  check "a pre-update backup that exits $status stops the deploy" "expected non-zero exit" \
+    "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+  check "a pre-update backup that exits $status prints the stop line on stderr" "expected the exact line on stderr" \
+    "$(grep -qxF "$STOP_LINE" <<<"$ERR" && echo 0 || echo 1)"
+  check "a pre-update backup that exits $status builds, migrates and starts nothing" \
+    "expected no compose build, compose up or readiness probe" \
+    "$(! grep -Eq '^docker compose (build|up)|^curl ' <<<"$CALLS" && echo 0 || echo 1)"
+  check "a pre-update backup that exits $status never prints deploy OK" "unexpected success marker" \
+    "$(! grep -q 'deploy: OK' <<<"$OUT" && echo 0 || echo 1)"
+done
+
+# The stop line is for failures only: a successful snapshot carries on to build and start.
+TEST_BACKUP_CONFIGURED=1 run_case "$TREE_MATCH" "$TREE_MATCH"
+check "a successful pre-update backup does not print the stop line" "unexpected stop line" \
+  "$(! grep -q 'deploy: stopped' <<<"$OUT" && echo 0 || echo 1)"
+check "a successful pre-update backup goes on to build and start" "expected app build and compose up" \
+  "$(grep -q '^docker compose build app migrate$' <<<"$CALLS" && grep -q '^docker compose up -d --no-build$' <<<"$CALLS" && echo 0 || echo 1)"
 
 echo
 printf 'deploy.sh branches: %d passed, %d failed\n' "$pass" "$fail"

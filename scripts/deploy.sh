@@ -39,7 +39,10 @@ APP_RELEASE_VERSION="$(git describe --tags --exact-match HEAD 2>/dev/null || tru
 export APP_RELEASE_VERSION
 if [[ -f .env ]] && grep -q '^BACKUP_AGE_RECIPIENT=' .env && grep -q '^BACKUP_RCLONE_REMOTE=' .env; then
   echo "deploy: pre-migration snapshot (premigrate-$SHA)"
-  scripts/backup-db.sh --label "premigrate-$SHA"
+  if ! scripts/backup-db.sh --label "premigrate-$SHA"; then
+    echo "deploy: stopped before building or migrating: the pre-update backup failed (see the message above). The site is still running the previous version." >&2
+    exit 1
+  fi
 elif [[ "${ALLOW_UNBACKED_DEPLOY:-}" == "1" ]]; then
   echo "deploy: WARN backups not configured — proceeding WITHOUT a pre-migration snapshot (ALLOW_UNBACKED_DEPLOY=1)" >&2
 else
