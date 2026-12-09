@@ -259,6 +259,8 @@ export const uploadAresFilesEndpoint: Endpoint = {
     }
     if (!report.taxonomyDecided || !matchesToken(report.checkToken, token))
       throw new APIError(stale, 409)
+    if (report.rows.some((row) => row.denied && choices.replace.includes(row.id)))
+      throw new APIError('You do not have permission to import that file.', 403)
     const selected = selectedRows(report.rows, choices)
     if (!selected.size) return Response.json({ ...report, imported: [] })
 

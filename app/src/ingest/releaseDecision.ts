@@ -2,6 +2,7 @@ import { canonicalJson } from '../lib/canonicalJson'
 import { compareSemver } from '../lib/semver'
 import { sha256, type AresRelease } from './lessonManifest'
 import type { AresPlanIdentity } from './planIdentity'
+import type { previewLessonRetirements } from './lessonRetirements'
 
 export type ReleaseVersion = {
   id: number
@@ -69,6 +70,7 @@ export type OfficialPreview = {
   olderContent: string | null
   identity?: AresPlanIdentity
   adoption?: { id: number; semver: string; release?: AresRelease }
+  retirement?: Awaited<ReturnType<typeof previewLessonRetirements>>
 }
 export const officialDecision = (
   official: ReleaseVersion | undefined,
@@ -94,4 +96,4 @@ export function previewToken(preview: OfficialPreview[]): string {
  */
 export const confirmationRequired = (preview: OfficialPreview[], confirmOfficial?: string) =>
   confirmOfficial !== previewToken(preview) &&
-  (confirmOfficial !== undefined || preview.some((p) => p.willMove))
+  (confirmOfficial !== undefined || preview.some((p) => p.willMove || p.retirement))

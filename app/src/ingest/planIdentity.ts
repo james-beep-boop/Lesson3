@@ -82,9 +82,6 @@ export async function resolvePlanBinding(
   return plan
 }
 
-export const missingLessonId = (plan: PlanBinding | null, identity: AresPlanIdentity) =>
-  plan?.aresLessons?.find((row) => !identity.lessonIds.includes(row.lessonId))?.lessonId
-
 export const sameLessonIds = (
   version: Pick<LessonBundleVersion, 'meta' | 'lessons'>,
   identity: AresPlanIdentity,
@@ -93,17 +90,23 @@ export const sameLessonIds = (
   version.lessons?.length === identity.lessonIds.length &&
   version.lessons.every((row, index) => row.lessonId === identity.lessonIds[index])
 
-export function refuseMissingLesson(id: string): never {
-  return conflict(
-    `This file is missing saved lesson ID ${id}. Keep the ID when you renumber a lesson.`,
-  )
+export function refuseRetiredLesson(id: string): never {
+  return conflict(`${id} was retired in this unit.`)
 }
 
-/** Extend the list only for a release that is actually being written or adopted. */
-export function newLessonBindings(plan: PlanBinding | null, identity: AresPlanIdentity) {
+/** Keep the ownership rows even after a lesson is retired. */
+export function newLessonBindings(
+  plan: PlanBinding | null,
+  identity: AresPlanIdentity,
+  retiring: readonly string[] = [],
+) {
   const known = plan?.aresLessons ?? []
   const additions = identity.lessonIds.filter((id) => !known.some((row) => row.lessonId === id))
-  return additions.length ? [...known, ...additions.map((lessonId) => ({ lessonId }))] : null
+  if (!additions.length && !retiring.length) return null
+  return [
+    ...known.map((row) => (retiring.includes(row.lessonId) ? { ...row, retired: true } : row)),
+    ...additions.map((lessonId) => ({ lessonId })),
+  ]
 }
 
 /** Prove the complete content match and a unique mapping to this version's own lesson rows. */

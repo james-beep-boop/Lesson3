@@ -1,5 +1,6 @@
 import React from 'react'
 import type { OfficialPreview } from '../../ingest/releaseDecision'
+import { retirementMessage } from '../../ingest/lessonRetirements'
 import { aresReleaseLabel } from '../../lib/aresReleasePresentation'
 
 const release = (p: OfficialPreview) =>
@@ -38,6 +39,11 @@ export default function OfficialPreviewList({ preview }: { preview: OfficialPrev
                 <strong>{p.title}</strong>
                 <div>{detail(p)}</div>
                 {reason && <p>{p.reason}</p>}
+                {p.retirement?.retirements.map((lesson) => (
+                  <p key={lesson.lessonId} className="lp-confirm__warn">
+                    {retirementMessage(lesson)}
+                  </p>
+                ))}
                 {p.olderContent && (
                   <p className="lp-confirm__warn">
                     Same content as version {p.olderContent} (an earlier release).{' '}

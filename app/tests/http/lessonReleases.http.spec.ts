@@ -189,6 +189,11 @@ describe('ARES release upload', () => {
     expect(contractDrift(savedJson)).toEqual([])
 
     const withoutOneLesson = { ...reordered, LESSONS: reordered.LESSONS.slice(0, 1) }
+    const retirement = await upload(withoutOneLesson)
+    expect(retirement.status).toBe(409)
+    expect((await retirement.json()).official[0].retirement.retirements).toEqual([
+      expect.objectContaining({ lessonId: firstId, number: 2, title: 'Lesson' }),
+    ])
     const otherUnit = {
       ...identified,
       META: { ...identified.META, unitId: 'ARES-U-00000608', substrand_id: '99.reused' },
@@ -201,7 +206,6 @@ describe('ARES release upload', () => {
       })),
     }
     for (const [file, reason] of [
-      [withoutOneLesson, `missing saved lesson ID ${firstId}`],
       [otherUnit, `already belongs to unit ${unitId}`],
       [swappedIds, 'lesson IDs do not match'],
       [source, 'Upload the 1.2.0 file'],

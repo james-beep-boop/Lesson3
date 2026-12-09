@@ -34,6 +34,7 @@ export type SupportingFileReport = {
 type Pending = {
   attachment: Attachment
   input: Extract<SupportingFileInput, { bytes: Buffer }>
+  previousNumber: number | null | undefined
 }
 
 async function targetsFor(prefixes: string[], req: IngestReq) {
@@ -94,8 +95,10 @@ async function storedHashes(matches: Pending[], req: IngestReq) {
   const hashes = new Set<string>()
   if (!matches.some(({ attachment }) => attachment.lessonPlan > 0)) return hashes
   const keys = new Set(
-    matches.map(({ attachment: { lessonPlan, lessonNumber, kind }, input }) =>
-      attachmentKey(lessonPlan, lessonNumber, kind, input.bytes.length),
+    matches.flatMap(({ attachment: { lessonPlan, kind }, input, previousNumber }) =>
+      previousNumber === undefined
+        ? []
+        : [attachmentKey(lessonPlan, previousNumber, kind, input.bytes.length)],
     ),
   )
   const { docs } = await req.payload.find({
@@ -177,6 +180,10 @@ export async function checkSupportingFiles(
     return {
       input,
       attachment: { lessonPlan: match.target.id, title: match.target.title, lessonNumber, kind },
+      previousNumber:
+        match.target.previousNumbers && lessonNumber != null
+          ? match.target.previousNumbers[lessonNumber]
+          : lessonNumber,
     }
   })
   const hashes = await storedHashes(
@@ -187,11 +194,15 @@ export async function checkSupportingFiles(
   const pending: Pending[] = []
   const rows = candidates.map((candidate): ReportRow => {
     if (!('input' in candidate)) return candidate
-    const { attachment, input } = candidate
+    const { attachment, input, previousNumber } = candidate
     const { lessonPlan, lessonNumber, kind } = attachment
     const key = attachmentKey(lessonPlan, lessonNumber, kind, input.bytes.length) + input.hash
     const info = { file: input.file, attachment }
-    if (hashes.has(key)) return { ...info, status: 'alreadyHere' }
+    if (
+      previousNumber !== undefined &&
+      hashes.has(attachmentKey(lessonPlan, previousNumber, kind, input.bytes.length) + input.hash)
+    )
+      return { ...info, status: 'alreadyHere' }
     if (queued.has(key))
       return { ...info, status: 'alreadyHere', reason: 'Same as another file in this upload.' }
     queued.add(key)

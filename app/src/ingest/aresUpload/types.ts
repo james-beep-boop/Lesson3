@@ -23,6 +23,7 @@ export type UploadRow = {
   detail?: string
   warnings?: string[]
   individual?: boolean
+  retirement?: true
   picker?: boolean
   denied?: boolean
   requires?: string[]
@@ -56,6 +57,8 @@ export type PlanDestination = {
   from?: string
   unitId?: string
   lessonIds?: (string | null | undefined)[]
+  /** Match companions to the previous Official lesson by ID during a retirement. */
+  previousNumbers?: Record<number, number>
   subjectGrade: number | null
   subject: string
   grade: number

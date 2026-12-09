@@ -179,10 +179,15 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
     substrandId: plan.substrandId,
     lessonNumber: lesson,
   }
+  const previousNumber = plan.previousNumbers ? plan.previousNumbers[lesson] : lesson
   const existing =
-    plan.subjectGrade == null
+    plan.subjectGrade == null || previousNumber === undefined
       ? undefined
-      : await findImportDeck(ctx.req, key, await loadLayout(plan.id))
+      : await findImportDeck(
+          ctx.req,
+          { ...key, lessonNumber: previousNumber },
+          await loadLayout(plan.id),
+        )
   trackPlan(ctx, plan)
   ctx.signatures.push([
     plan.id,
@@ -321,15 +326,22 @@ async function checkPictures(
     for (const { file: spec, match } of usable) {
       const { plan, lesson } = match!
       const official = await loadLayout(plan.id)
-      const index = official?.lessons?.findIndex(({ number }) => number === lesson) ?? -1
+      const previousNumber = plan.previousNumbers ? plan.previousNumbers[lesson] : lesson
+      const index = official?.lessons?.findIndex(({ number }) => number === previousNumber) ?? -1
       const lessonKeys = official ? lessonKeysAt(official, index) : []
-      const key = { lessonPlan: plan.id, lessonNumber: lesson, artId, lessonKeys }
+      const lessonId = plan.lessonIds?.[lesson - 1]
+      const key = {
+        lessonPlan: plan.id,
+        lessonNumber: lesson,
+        artId,
+        lessonKeys: plan.previousNumbers ? (lessonId ? [`ares:${lessonId}`] : []) : lessonKeys,
+      }
       labels.push(lessonLabel(plan, lesson))
       const { docs: previous } =
-        plan.id > 0
+        plan.id > 0 && previousNumber !== undefined
           ? await ctx.req.payload.find({
               collection: 'supporting-files',
-              where: artWhere(key),
+              where: artWhere({ ...key, lessonNumber: previousNumber, lessonKeys }),
               sort: '-id',
               select: { filename: true },
               pagination: false,

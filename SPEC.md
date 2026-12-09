@@ -1003,13 +1003,19 @@ version remains a later phase, alongside stable row identity and support for str
   Legacy files can still update plans awaiting their first IDs. An identified plan requires its unit
   ID, and each previously bound lesson keeps its own ID across renumbering or reordering. A lesson ID
   belongs to one plan, and the plan retains that ownership after individual versions are deleted.
-  Adding a lesson is allowed when the existing IDs are present. An exact copy of a retained verified
-  version can be shared again after later releases add lessons. A conflict tells the administrator
-  which IDs to check. Uploads check the IDs before writing and again under the transaction locks.
+  A new release that leaves out an active lesson ID retires that lesson after individual approval.
+  Its ID stays reserved to the plan. A later release that includes the retired ID is refused.
+  A verified copy of a retained version still reports that it is already here. A conflict tells
+  the administrator which IDs to check. Uploads check the IDs before writing and again under the
+  transaction locks.
 - **Upload surfaces.** The dev-only CLI (`app/scripts/ingest.ts`, `payload run`) accepts `.js`
   and `.json`. **Manage → Upload ARES files** uses `POST /api/ares-upload`.
   Site administrators can bulk-upload all supported kinds. Subject-grade administrators can
   bulk-upload presentations, their teacher aids and their pictures in their assigned subject-grades.
+  They can also approve a release that retires lessons in those subject-grades. The check names
+  the retired lessons and counts the files that will be hidden. Approval requires ticking the release.
+  Its presentations and lesson-matched supporting files go to **Lesson removed** in Manage
+  in the same transaction as the release and retired ID flags.
   Teachers cannot bulk-upload. The previous lesson plan, presentation and supporting-file upload endpoints
   remain available to scripts.
 - **Extract `.js`/`.json` data to canonical JSON. Never `require()`/execute an uploaded `.js`** (arbitrary code execution). ARES's `extract_generator_data.py` is the model for safe extraction. The `.js` path (`app/src/ingest/extract.ts` → `extractAresData`) is a static **`acorn` AST parse that evaluates ONLY pure data literals** — strings/numbers/booleans/null/arrays/objects, plus **constant folding of `+` string concatenation** (the ARES `'a\n' + 'b\n'` multi-line-prose pattern; operands are themselves evaluated as literals, so nothing dynamic slips in) — and **rejects** anything executable or dynamic (a call, identifier reference, member access, non-`+` operator, template-with-expression, spread, getter, `__proto__` key). No `require`/`vm`/`eval`/`Function`. The `.json` path (`extractAresJson`) is `JSON.parse` (no execution surface) with matching structural guards (non-object root, recursive `__proto__` rejection, required groups). Both share the same downstream pipeline. Highest-risk surface → security-reviewed (re-review the web upload before exposing it).
@@ -1048,7 +1054,7 @@ version remains a later phase, alongside stable row identity and support for str
   subject-grade and plan locks, before any release is written. A conflict found under the locks
   rolls back the whole request.
 - **Bound confirmation on the original lesson-plan endpoint.** An upload to
-  `POST /api/lesson-plans/upload` that would replace any existing Official returns 409 with
+  `POST /api/lesson-plans/upload` that would replace any existing Official or retire a lesson returns 409 with
   `needsConfirmation`, the `official` preview and `previewToken`, writing nothing. Missing taxonomy
   and Official decisions share one round. Resubmit the same files with `confirmOfficial` equal to
   that token and the taxonomy answers. The hash binds every file's content, release, plan, current
@@ -1064,7 +1070,8 @@ version remains a later phase, alongside stable row identity and support for str
 - **Supported production import:** `docker compose run --rm -v /media/stick/lessons:/import:ro migrate
   npx payload run scripts/import-lessons.ts -- /import [--yes]`. It shares the web's partial-import
   and confirmation rules; prompts for missing taxonomy and Official updates. `--yes` accepts exact
-  new taxonomy, declines similar names and confirms the preview; changed decisions stop it. Exit
+  new taxonomy, declines similar names and confirms bulk replacements. Lesson retirements require
+  individual confirmation without `--yes`. Changed decisions stop it. Exit
   codes: 0 done (including unchanged, older and waiting files); 2 some files rejected; 3 set refused;
   4 not confirmed; 1 operational error. The dev-only `scripts/ingest.ts` retains its atomic revision
   behavior and requires pre-existing taxonomy.

@@ -83,9 +83,7 @@ export async function importLessons(
       const replacements = rows.filter(({ status }) => status === 'replace')
       const individual = replacements.filter((row) => row.individual)
       if (io.yes && individual.length) {
-        print(
-          `refused. Confirm each of these presentation replacements without --yes. ${reasons(individual)}`,
-        )
+        print(`refused. Confirm these changes one at a time without --yes. ${reasons(individual)}`)
         exitCode ||= 4
         continue
       }
@@ -96,8 +94,10 @@ export async function importLessons(
         (await io.ask(`${unit.label}. ${reasons(bulk)} Confirm these replacements?`, false))
       if (confirmed) {
         for (const row of individual) {
-          if (!(await io.ask(`${unit.label}. ${reasons([row])} Replace this presentation?`, false)))
-            break
+          const question = row.retirement
+            ? `${row.warnings?.join(' ')} Accept this release?`
+            : 'Replace this presentation?'
+          if (!(await io.ask(`${unit.label}. ${reasons([row])} ${question}`, false))) break
           choices.replace.push(row.id)
         }
       }

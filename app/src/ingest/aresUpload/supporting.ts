@@ -35,6 +35,7 @@ export const supportingFiles: UploadKind = {
         id: plan.id,
         title: plan.title,
         lessons: new Set(plan.lessons.map(({ number }) => number)),
+        previousNumbers: plan.previousNumbers,
       }
       targets.set(plan.prefix, [...(targets.get(plan.prefix) ?? []), target])
     }

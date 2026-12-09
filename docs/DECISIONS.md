@@ -11,6 +11,27 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-08 — An ARES release can retire a lesson with individual approval
+
+**Trigger.** Issue 683. An upstream release can leave out a lesson that was in a published unit.
+
+- The upload check names each lesson and counts its presentations and supporting files. A Site
+  administrator or the administrator of that subject and grade must tick the release individually.
+  The bulk replacement tick leaves it unselected. The Site administrator handles other lesson
+  plan uploads.
+- The release, the retired flags on the plan's permanent lesson ID list and the attachment updates
+  commit together. Removed documents use the same hidden state and **Lesson removed** list as a
+  structural save. If the release becomes Official, the remaining documents follow their lesson IDs
+  to their new numbers. A teacher's Official stays in place.
+- Later releases cannot reuse the retired ID. A verified copy of a retained snapshot can still
+  report that it is already here. A fresh named release that brings back the ID is refused even
+  when it contains exactly the older content. Exchanges of IDs on identical content still produce
+  a conflict.
+- The server folder import requires individual approval for retirements. For the original Site
+  administrator upload endpoint, the preview token covers the retirements and attachment updates.
+
+---
+
 ## 2026-12-08 — The welcome tour counts as seen when it is finished or skipped, not when it appears
 
 **Trigger.** Issue 671. A new user on an iPad tapped outside the tour and it vanished. Owner, 2026-12-08:

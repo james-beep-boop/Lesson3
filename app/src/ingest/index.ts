@@ -36,7 +36,7 @@ import { IngestError } from './errors'
 import { extractAresData, extractAresJson } from './extract'
 import { rawToBundle, type IngestBundleData } from './toBundle'
 import { deliverableWarnings, validateGeneratable } from './validateGeneratable'
-import { nextMajorForPlan, nextSemverFrom } from '../lib/semver'
+import { compareSemver, nextMajorForPlan, nextSemverFrom } from '../lib/semver'
 import { releaseFingerprint } from '../lib/identity/releaseFingerprint'
 import { LessonSetRefused, type AresRelease } from './lessonManifest'
 import {
@@ -49,6 +49,8 @@ import {
 } from './releaseDecision'
 import { prewarmVersionArtifacts } from '../jobs/prewarmVersionArtifacts'
 import { relId } from '../lib/relId'
+import { updateDerivedAttachments } from '../lib/derivedDocumentSave'
+import { lessonAttachmentSelect, type LessonForDocuments } from '../lib/derivedLessonEffects'
 import type { LessonBundleVersion } from '../payload-types'
 import { latestRelease, type ReleaseRow } from './releaseAncestry'
 import { withReleaseFingerprint } from './releaseFingerprintContext'
@@ -56,14 +58,14 @@ import {
   adoptVersionIdentity,
   checkIdentityAdoption,
   incomingIdentity,
-  missingLessonId,
   newLessonBindings,
-  refuseMissingLesson,
+  refuseRetiredLesson,
   resolvePlanBinding,
   sameLessonIds,
   type AresPlanIdentity,
   type PlanBinding,
 } from './planIdentity'
+import { previewLessonRetirements, retirementMessage } from './lessonRetirements'
 import {
   classifyMissingTaxonomy,
   MAX_SUBJECT_NAME_LENGTH,
@@ -493,12 +495,15 @@ async function releasePreview(
       aresIdentityReleaseId: true,
       aresIdentityReleaseDate: true,
       ...(existing.some((p) => p.identity)
-        ? { meta: { unitId: true }, lessons: { lessonId: true } }
+        ? { ...lessonAttachmentSelect, meta: { unitId: true, substrand_id: true } }
         : {}),
     },
   })
   const officialOf = new Map(plans.map((plan) => [plan.id, relId(plan.officialVersion)]))
-  const historyOf = new Map<number, typeof versions>()
+  const historyOf = new Map<
+    number,
+    ((typeof versions)[number] & Pick<LessonBundleVersion, 'meta' | 'lessons' | 'lessonKeys'>)[]
+  >()
   for (const v of versions) {
     const plan = relId(v.lessonPlan)!
     const history = historyOf.get(plan)
@@ -525,9 +530,16 @@ async function releasePreview(
       continue
     }
     let adoption: OfficialPreview['adoption']
+    let retiring: string[] | undefined
     if (p.identity) {
       try {
-        ;({ decision, adoption } = await previewIdentity(req, p, p.identity, history, decision))
+        ;({ decision, adoption, retiring } = await previewIdentity(
+          req,
+          p,
+          p.identity,
+          history,
+          decision,
+        ))
       } catch (error) {
         if (!(error instanceof IngestError)) throw error
         rejected.push({ item: p, error: error.message })
@@ -536,6 +548,19 @@ async function releasePreview(
     }
     const official = history.find((v) => v.id === officialOf.get(planId))
     const move = officialDecision(official)
+    const retirement = retiring?.length
+      ? await previewLessonRetirements(
+          req,
+          planId,
+          retiring,
+          history
+            .filter((v) => v.meta?.unitId && v.releaseFingerprint)
+            .sort((a, b) => compareSemver(b.semver, a.semver)),
+          official,
+          p.data.lessons as LessonForDocuments[],
+          move.willMove,
+        )
+      : undefined
     entries.push({
       setId: p.setId,
       entry: {
@@ -561,6 +586,7 @@ async function releasePreview(
               : move.reason,
         olderContent: decision.olderContent?.semver ?? null,
         ...(p.identity ? { identity: p.identity, adoption } : {}),
+        ...(retirement ? { retirement } : {}),
       },
     })
   }
@@ -580,10 +606,14 @@ async function previewIdentity(
   decision: ReturnType<typeof decideRelease>,
 ) {
   const equal = history.filter((v) => v.releaseFingerprint === p.fingerprint && v.meta?.unitId)
-  const missing = missingLessonId(p.binding, identity)
-  if (missing) {
-    // A retained snapshot can be shared after later releases add lessons. Its exact verified
-    // content and IDs are still recognised, without treating absent rows as a retirement.
+  const bindings = p.binding?.aresLessons ?? []
+  const retiring = bindings
+    .filter((row) => !row.retired && !identity.lessonIds.includes(row.lessonId))
+    .map(({ lessonId }) => lessonId)
+  const retired = bindings.find((row) => row.retired && identity.lessonIds.includes(row.lessonId))
+  if (!p.release && (retired || retiring.length)) {
+    // Recognise a retained copy with the same content and IDs. A new named release cannot
+    // restore a retired ID, even when it repeats the content of that older snapshot.
     for (const candidate of history.filter((v) => sameLessonIds(v, identity))) {
       const saved = candidate.releaseFingerprint
         ? candidate
@@ -596,12 +626,20 @@ async function previewIdentity(
       if ((saved.releaseFingerprint ?? releaseFingerprint({ ...saved })) === p.fingerprint)
         return { decision: { action: 'alreadyHere' as const, version: saved } }
     }
-    refuseMissingLesson(missing)
   }
+  if (
+    retired &&
+    !(
+      p.release &&
+      decision.action === 'alreadyHere' &&
+      history.some((v) => v.id === decision.version!.id && sameLessonIds(v, identity))
+    )
+  )
+    refuseRetiredLesson(retired.lessonId)
   // The fingerprint deliberately cannot detect an exchange of IDs on otherwise identical rows.
   if (equal.length && !equal.some((v) => sameLessonIds(v, identity))) {
     throw new IngestError(
-      'The lesson IDs do not match the same content already saved. Check the ID on each lesson in the upstream file.',
+      'ARES ID conflict. The lesson IDs do not match the same content already saved. Check the ID on each lesson in the upstream file.',
     )
   }
   // An R2 file can add identity to the latest release even if a manifest calls it a new release.
@@ -630,7 +668,7 @@ async function previewIdentity(
       )
     }
   }
-  return { decision }
+  return { decision, retiring: decision.action === 'new' ? retiring : undefined }
 }
 
 /** The decisions changed under the write locks; nothing was written, ask again with these. */
@@ -869,6 +907,16 @@ export async function ingestItems(payload: Payload, items: IngestItem[]): Promis
   rejected.push(
     ...identityPreview.rejected.map(({ item, error }) => ({ file: item.name, error })),
     ...identityPreview.refused.map(refusalOf),
+    ...identityPreview.preview.flatMap(({ file, retirement }) =>
+      retirement
+        ? [
+            {
+              file,
+              error: `${retirement.retirements.map(retirementMessage).join(' ')} Confirm this release in Manage → Upload ARES files.`,
+            },
+          ]
+        : [],
+    ),
   )
   if (rejected.length > 0) {
     throw new IngestError(
@@ -949,7 +997,7 @@ export async function checkPlanUpload(
     needsConfirmation: preflight.needsConfirmation && missing.length > 0,
     setRefused: refused.map(refusalOf),
   }
-  return { base, prepared, official, refused }
+  return { base, prepared, official, refused, identityRejected }
 }
 
 /**
@@ -1028,6 +1076,8 @@ export async function writePrepared(
     if (refused[0]) throw refused[0]
     if (upload && confirmationRequired(official, upload.confirmOfficial))
       throw new ConfirmOfficial(official)
+    if (!upload && official.some((entry) => entry.retirement))
+      throw new IngestError('Confirm the lesson retirement in Manage → Upload ARES files.')
     // Only existing plans receiving a release need ancestry. Read their metadata together, after
     // the locks and confirmation checks, rather than once per file in the write loop. A preceding
     // write cannot change a later file's predecessor because the batch targets each plan once.
@@ -1089,7 +1139,13 @@ export async function writePrepared(
       identity,
     } of prepared) {
       const decision = official.find((o) => o.file === name && o.plan === existingPlanId)
-      const newBindings = identity ? newLessonBindings(binding, identity) : null
+      const newBindings = identity
+        ? newLessonBindings(
+            binding,
+            identity,
+            decision?.retirement?.retirements.map(({ lessonId }) => lessonId),
+          )
+        : null
       const bindingUpdate = identity
         ? { aresUnitId: identity.unitId, ...(newBindings ? { aresLessons: newBindings } : {}) }
         : {}
@@ -1160,6 +1216,7 @@ export async function writePrepared(
           release,
         )
         const movesOfficial = Boolean(upload && decision?.willMove)
+        if (decision?.retirement) await updateDerivedAttachments(req, decision.retirement.updates)
         if (movesOfficial) {
           await payload.update({
             collection: LESSON_PLANS,

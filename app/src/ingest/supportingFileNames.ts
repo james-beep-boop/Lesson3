@@ -44,6 +44,7 @@ export type SupportingFileTarget = {
   id: number
   title: string
   lessons: ReadonlySet<number>
+  previousNumbers?: Record<number, number>
 }
 
 export function matchSupportingFileName(
