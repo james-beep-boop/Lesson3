@@ -295,12 +295,29 @@ it('holds a presentation and a supporting file deleted from Manage after their l
     ['supporting-files', file, 'subjectAdmin'],
   ] as const) {
     const before = await snapshot(collection, doc.id)
+    const remove = async (req: PayloadRequest) => {
+      req.routeParams = { id: String(doc.id) }
+      req.query = { plan: String(fx.plan.id) }
+      const response = await manageRemovedDocumentEndpoint(collection, 'delete').handler(req)
+      expect(response.status).toBe(200)
+    }
     const req = await caller(role)
-    req.routeParams = { id: String(doc.id) }
-    req.query = { plan: String(fx.plan.id) }
-    expect((await manageRemovedDocumentEndpoint(collection, 'delete').handler(req)).status).toBe(
-      200,
+    expect(await initTransaction(req)).toBe(true)
+    try {
+      await remove(req)
+      expect(await snapshot(collection, doc.id, req)).toBeUndefined()
+      expect(await listDeletedItems(req)).toContainEqual(
+        expect.objectContaining({ title: doc.title, kind: collection }),
+      )
+    } finally {
+      await killTransaction(req)
+    }
+    expect(await snapshot(collection, doc.id)).toEqual(before)
+    expect((await listDeletedItems(await caller())).some(({ title }) => title === doc.title)).toBe(
+      false,
     )
+
+    await remove(await caller(role))
     expect(await snapshot(collection, doc.id)).toBeUndefined()
     const item = await held(doc.title)
     expect(item).toMatchObject({ kind: collection, deletedBy: fx.users[role].name })

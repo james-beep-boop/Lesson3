@@ -75,6 +75,7 @@ function lessonKeysAtNumber(version: DocumentSnapshot, lessonNumber: number) {
 
 /**
  * Trusted writer. The caller holds the destination locks and has approved any replacement.
+ * trustedFolder is set only by the server folder importer, which gets approval at the terminal.
  * Returns the new deck and its Official version, which the caller prewarms after its commit.
  */
 export async function writeImportDeck(
@@ -82,9 +83,11 @@ export async function writeImportDeck(
   target: DeckTarget,
   spec: DeckImportSpec,
   existing?: Deck,
+  trustedFolder?: true,
 ) {
   if (existing) {
-    if (!isSiteAdmin(req.user)) throw new APIError(replacePresentationRefusal, 403)
+    if (!trustedFolder && !isSiteAdmin(req.user))
+      throw new APIError(replacePresentationRefusal, 403)
     await req.payload.delete({
       collection: 'decks',
       id: existing.id,

@@ -1165,7 +1165,7 @@ fi
 run_dual() {
   local stream="${TEST_LABEL:-daily}"
   env -i TMPDIR="$SANDBOX/tmp" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" \
-    BACKUP_DISK_DIR="$SANDBOX/disk" BACKUP_RCLONE_REMOTE="$1" \
+    BACKUP_DISK_DIR="${TEST_DISK_DIR:-$SANDBOX/disk}" BACKUP_RCLONE_REMOTE="$1" \
     BACKUP_AGE_RECIPIENT=age1testrecipient PATH="$SANDBOX/home/bin:/usr/bin:/bin" \
     BACKUP_DISK_MIN_FREE_BYTES="${TEST_MARGIN:-}" FAIL_COPY="${TEST_COPY_FAILURE:-0}" \
     TEST_INSTALLATION_ID="${TEST_ID-11111111-1111-1111-1111-111111111111}" \
@@ -1217,6 +1217,48 @@ run_dual 'drive:backups'
 check 'foreign cloud fails after disk succeeds' 'expected nonzero and disk success' "$([[ $EXIT -ne 0 ]] && group lastSuccess | grep -q '"seq":' && echo 0 || echo 1)"
 check 'foreign cloud is never written or pruned' 'expected only disk copy' "$([[ $(archive_uploads) == 1 && "$CALLS" != *'rclone delete'* ]] && echo 0 || echo 1)"
 
+# ── The installation-marker refusal names the folder and the setting to change ────────────────────
+#
+# The refusal is unchanged (nonzero exit, no write, no prune). What changed is its text, which is also the
+# Manage status record's reason. These cases pin the whole text, so a shortened or truncated message fails.
+FOREIGN_ID=22222222-2222-2222-2222-222222222222
+THIS_ID=11111111-1111-1111-1111-111111111111
+prepare_case
+mkdir -p "$SANDBOX/cloud/backups"
+printf '%s\n' "$FOREIGN_ID" >"$SANDBOX/cloud/backups/.lesson3-installation"
+run_case 'drive:backups'
+check 'foreign remote folder: refused with nonzero exit' 'expected nonzero exit' "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+check 'foreign remote folder: the message names the remote and BACKUP_RCLONE_REMOTE' \
+  'expected the full message in the status record' \
+  "$(grep -qF "\"reason\": \"Backup folder drive:backups belongs to another installation (its ID $FOREIGN_ID, this site's $THIS_ID). Use a new folder (change BACKUP_RCLONE_REMOTE in .env), or move the old backups and the .lesson3-installation file out of the folder. Then run again.\"" "$STATUS" && echo 0 || echo 1)"
+check 'foreign remote folder: marker is not overwritten' 'expected the foreign identity' \
+  "$(ok test "$(cat "$SANDBOX/cloud/backups/.lesson3-installation")" = "$FOREIGN_ID")"
+check 'foreign remote folder: no archive is written or pruned' 'expected no archive upload and no delete' \
+  "$([[ $(archive_uploads) == 0 && "$CALLS" != *'rclone delete'* ]] && echo 0 || echo 1)"
+
+prepare_case
+mkdir -p "$SANDBOX/disk/daily"
+printf '%s\n' "$FOREIGN_ID" >"$SANDBOX/disk/.lesson3-installation"
+printf 'old backup' >"$SANDBOX/disk/daily/lesson3-20200101T000000Z.dump.age"
+run_dual ''
+check 'foreign disk folder: refused with nonzero exit' 'expected nonzero exit' "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+check 'foreign disk folder: the message names the folder and BACKUP_DISK_DIR' \
+  'expected the full message in the status record' \
+  "$(grep -qF "\"reason\": \"Backup folder $SANDBOX/disk belongs to another installation (its ID $FOREIGN_ID, this site's $THIS_ID). Use a new folder (change BACKUP_DISK_DIR in .env), or move the old backups and the .lesson3-installation file out of the folder. Then run again.\"" "$STATUS" && echo 0 || echo 1)"
+check 'foreign disk folder: marker is not overwritten' 'expected the foreign identity' \
+  "$(ok test "$(cat "$SANDBOX/disk/.lesson3-installation")" = "$FOREIGN_ID")"
+check 'foreign disk folder: no archive is written or pruned' 'expected only the original backup' \
+  "$(ok test "$(ls "$SANDBOX/disk/daily" | wc -l)" = 1)"
+
+prepare_case
+mkdir -p "$SANDBOX/disk"
+printf 'not an installation ID\n' >"$SANDBOX/disk/.lesson3-installation"
+run_dual ''
+check 'unreadable disk marker: refused with nonzero exit' 'expected nonzero exit' "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+check 'unreadable disk marker: the message says the marker is unreadable and names the setting' \
+  'expected the unreadable-marker message in the status record' \
+  "$(grep -qF "\"reason\": \"Backup folder $SANDBOX/disk belongs to another installation (its marker is unreadable, this site's ID is $THIS_ID). Use a new folder (change BACKUP_DISK_DIR in .env), or move the old backups and the .lesson3-installation file out of the folder. Then run again.\"" "$STATUS" && echo 0 || echo 1)"
+
 prepare_case
 mkdir -p "$SANDBOX/disk/daily"
 printf 'old backup' >"$SANDBOX/disk/daily/lesson3-20200101T000000Z.dump.age"
@@ -1224,6 +1266,45 @@ printf 'BACKUP_DISK_DAILY_KEEP=7\n' >"$SANDBOX/repo/.env"
 run_dual ''
 check 'unmarked old disk is adopted' 'expected success and installation marker' "$([[ $EXIT -eq 0 && -f "$SANDBOX/disk/.lesson3-installation" ]] && echo 0 || echo 1)"
 check 'adoption preserves existing backups within retention' 'expected original backup' "$([[ -f "$SANDBOX/disk/daily/lesson3-20200101T000000Z.dump.age" ]] && echo 0 || echo 1)"
+
+# A long folder or remote is shortened in the middle (over 160 characters), so the setting and the fix at the
+# end still fit in the status record's reason. The shortened name is what the message shows.
+prepare_case
+LONG_DISK="$SANDBOX/$(printf 'a%.0s' $(seq 1 200))/disk"
+mkdir -p "$LONG_DISK"
+printf '%s\n' "$FOREIGN_ID" >"$LONG_DISK/.lesson3-installation"
+TEST_DISK_DIR="$LONG_DISK" run_dual ''
+SHORT_DISK="${LONG_DISK:0:100}...${LONG_DISK: -50}"
+check 'long disk folder: refused with nonzero exit' 'expected nonzero exit' "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+check 'long disk folder: the record shows the shortened folder and the whole fix' 'expected the shortened folder with the setting and the fix' \
+  "$(grep -qF "\"reason\": \"Backup folder $SHORT_DISK belongs to another installation (its ID $FOREIGN_ID, this site's $THIS_ID). Use a new folder (change BACKUP_DISK_DIR in .env), or move the old backups and the .lesson3-installation file out of the folder. Then run again.\"" "$STATUS" && echo 0 || echo 1)"
+check 'long disk folder: the marker is not overwritten' 'expected the foreign identity' \
+  "$(ok test "$(cat "$LONG_DISK/.lesson3-installation")" = "$FOREIGN_ID")"
+
+prepare_case
+LONG_REMOTE_NAME="$(printf 'b%.0s' $(seq 1 200))"
+mkdir -p "$SANDBOX/cloud/$LONG_REMOTE_NAME"
+printf '%s\n' "$FOREIGN_ID" >"$SANDBOX/cloud/$LONG_REMOTE_NAME/.lesson3-installation"
+LONG_REMOTE="drive:$LONG_REMOTE_NAME"
+run_dual "$LONG_REMOTE"
+STATUS="$SANDBOX/repo/out/ops/backup/remote/daily.json"
+SHORT_REMOTE="${LONG_REMOTE:0:100}...${LONG_REMOTE: -50}"
+check 'long remote folder: refused with nonzero exit' 'expected nonzero exit' "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+check 'long remote folder: the record shows the shortened remote and the whole fix' 'expected the shortened remote with the setting and the fix' \
+  "$(grep -qF "\"reason\": \"Backup folder $SHORT_REMOTE belongs to another installation (its ID $FOREIGN_ID, this site's $THIS_ID). Use a new folder (change BACKUP_RCLONE_REMOTE in .env), or move the old backups and the .lesson3-installation file out of the folder. Then run again.\"" "$STATUS" && echo 0 || echo 1)"
+
+# The fix in the message works: with the old backups and the marker moved out, the next run claims the folder.
+prepare_case
+mkdir -p "$SANDBOX/disk/daily"
+printf '%s\n' "$FOREIGN_ID" >"$SANDBOX/disk/.lesson3-installation"
+printf 'old backup' >"$SANDBOX/disk/daily/lesson3-20200101T000000Z.dump.age"
+run_dual ''
+check 'before the fix: the foreign folder is refused' 'expected nonzero exit' "$([[ $EXIT -ne 0 ]] && echo 0 || echo 1)"
+mkdir "$SANDBOX/old-backups"
+mv "$SANDBOX/disk/daily" "$SANDBOX/disk/.lesson3-installation" "$SANDBOX/old-backups/"
+run_dual ''
+check 'after moving the old backups and the marker out, the next run succeeds' 'expected success and this site’s marker' \
+  "$([[ $EXIT -eq 0 && "$(cat "$SANDBOX/disk/.lesson3-installation")" == "$THIS_ID" ]] && echo 0 || echo 1)"
 
 prepare_case
 TEST_MARGIN=999999999999999 run_dual 'drive:backups'

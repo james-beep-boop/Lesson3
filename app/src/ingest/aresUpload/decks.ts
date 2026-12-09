@@ -215,7 +215,7 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
   }
 
   const unchanged = existing?.importFingerprint === deckImportFingerprint(spec)
-  if (existing && !unchanged && !isSiteAdmin(ctx.req.user)) {
+  if (existing && !unchanged && !ctx.folder && !isSiteAdmin(ctx.req.user)) {
     addRow(ctx, file, {
       status: 'refused',
       denied: true,
@@ -289,6 +289,7 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
         { ...key, lessonPlan: target.plan, subjectGrade: target.subjectGrade },
         spec,
         existing,
+        ctx.folder,
       )
       tx.deckVersions.push(versionId)
     })

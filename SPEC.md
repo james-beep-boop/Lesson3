@@ -1200,8 +1200,9 @@ The check labels each file **New**, **Unchanged**, **Replaces existing** or give
 cannot be imported. Replacement warnings are red and start unticked. New plan versions follow
 the release rules above. A plan's previous Official stays in its history. During beta, a changed
 presentation or aids file replaces the presentation and all its saved versions with an Official 1.0.0.
-Only a Site administrator can approve this replacement. That line
-lists the number of versions deleted, how many were saved by a person, and any drafts also deleted.
+On the website, only a Site administrator can approve this replacement. The server folder import
+uses the operator's approval. The report lists the number of versions deleted, how many were saved
+by a person, and any drafts also deleted.
 A line that deletes a person's saved version or draft has its own tick box. All other
 replacements use **Replace all N listed**.
 

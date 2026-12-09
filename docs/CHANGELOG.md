@@ -15,6 +15,13 @@ Concise record of delivered product changes, newest first. Detailed implementati
   plans and presentations keep their Official version. Currently authorised users see only
   items they can restore. Backups include held items and their files.
 
+- **A refused backup folder says which folder to change, and a failed pre-update backup stops a deploy
+  clearly (#695).** When a backup folder belongs to another installation (for example after a database
+  wipe), the message names the folder and the setting to change: `BACKUP_DISK_DIR` for the disk copy,
+  `BACKUP_RCLONE_REMOTE` for USB or online. The folder is still never written to or pruned. If the
+  pre-update backup fails, `deploy.sh` says it stopped before building or migrating and that the site
+  still runs the previous version. See [a reused backup folder](OPS.md#backup-folder-another-installation).
+
 - **Backups share supporting files at each backup place (#690).** New backups send only missing
   supporting files to an encrypted `files/` folder. Keep that folder with the backup when copying
   it to another drive. Restore checks all the files before preparing a database and still accepts

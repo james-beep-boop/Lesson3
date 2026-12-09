@@ -19,9 +19,10 @@ administrators can restore versions and supporting files for their grades. Teach
 access can restore only versions they authored where that access still applies. Drafts go with
 their version.
 
-- Whole-presentation deletion requires a Site administrator in Manage and when an ARES upload
-  replaces a presentation. Subject-grade administrators can add presentations, reattach them to
-  lessons and replace their pictures in the grades they administer.
+- Whole-presentation deletion requires a Site administrator in Manage and when an ARES upload on
+  the website replaces a presentation. The trusted server folder import uses the operator's
+  approval. Subject-grade administrators can add presentations, reattach them to lessons and
+  replace their pictures in the grades they administer.
 - Take the hold in the delete transaction, before a cascade can clear references. A whole item
   holds its dependent records together. Restore writes their original identity and metadata.
   A restored individual version stays Not Official.

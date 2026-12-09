@@ -16,7 +16,7 @@ import {
 } from '../lib/derivedLessonEffects'
 import { updateDerivedAttachments } from '../lib/derivedDocumentSave'
 import { relId } from '../lib/relId'
-import { lockRows } from '../lib/txDb'
+import { lockRows, takeAdvisoryLock } from '../lib/txDb'
 import { json, readJsonBody, refreshCaller } from './respond'
 
 export const manageRemovedDocumentEndpoint = (
@@ -44,6 +44,8 @@ export const manageRemovedDocumentEndpoint = (
 
     const shouldCommit = await initTransaction(req)
     try {
+      // Match native deletes so a role change cannot pass the check while this delete waits.
+      if (method === 'delete') await takeAdvisoryLock(req, 'adminCount')
       await lockRows(req, 'lesson_plans', [planId])
       const plan = await req.payload.findByID({ collection: 'lesson-plans', id: planId, ...read })
       if (!plan) throw new APIError('Document not found.', 404)

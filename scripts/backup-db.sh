@@ -79,7 +79,8 @@ write_record() { # success|failure|notConnected
   fi
   attempt="$(printf '{"seq": %s, "at": "%s", "outcome": "%s"' "$seq" "$now" "$1")"
   if [[ "$1" == failure ]]; then
-    attempt+=", \"stage\": \"$STAGE\", \"reason\": \"$(json_escape "$(printf '%s' "$2" | tr '\n\r\t' '   ' | cut -c1-300)" 'failure reason')\""
+    # Manage reads at most 1024 characters of a reason (app/src/lib/backupStatus.ts); 1000 leaves a margin.
+    attempt+=", \"stage\": \"$STAGE\", \"reason\": \"$(json_escape "$(printf '%s' "$2" | tr '\n\r\t' '   ' | cut -c1-1000)" 'failure reason')\""
   elif [[ "$1" == notConnected ]]; then
     attempt+=', "reason": "The backup drive is not connected."'
   fi

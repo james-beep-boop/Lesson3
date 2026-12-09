@@ -751,14 +751,23 @@ it('keeps saved versions with bulk approval and needs fresh separate approval if
 
   expect((await body<UploadReport>(await replace(fx.password))).imported).toEqual(['1'])
   const list = async (role: RoleKey) =>
-    body<{ items: { title: string; kind: string }[] }>(
+    body<{ items: { id: string; title: string; kind: string }[] }>(
       await fetch(`${base}/api/recently-deleted`, {
         headers: { Authorization: `JWT ${tokens[role]}` },
       }),
     )
-  const previous = { title: deck.title, kind: 'decks' }
-  expect((await list('siteAdmin')).items).toContainEqual(expect.objectContaining(previous))
-  expect((await list('subjectAdmin')).items).not.toContainEqual(expect.objectContaining(previous))
+  const previous = (await list('siteAdmin')).items.find(
+    ({ title, kind }) => title === deck.title && kind === 'decks',
+  )
+  expect(previous).toBeDefined()
+  expect((await list('subjectAdmin')).items).not.toContainEqual(previous)
+  const restore = (role: RoleKey) =>
+    fetch(`${base}/api/recently-deleted/${previous!.id}/restore`, {
+      method: 'POST',
+      headers: { Authorization: `JWT ${tokens[role]}` },
+    })
+  expect((await restore('subjectAdmin')).status).toBe(404)
+  expect((await restore('siteAdmin')).status).toBe(409)
   const { docs: replacements } = await fx.payload.find({
     collection: 'decks',
     where: { lessonPlan: { equals: relId(deck.lessonPlan) }, lessonNumber: { equals: 9 } },

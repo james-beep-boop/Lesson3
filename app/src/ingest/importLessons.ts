@@ -1,6 +1,7 @@
 /** Trusted server-folder import. The shell operator supplies approval and no messages are sent. */
 import { createLocalReq, type Payload } from 'payload'
 
+import { restoreAfterDelete } from '../lib/deletedItemsCopy'
 import { checkAresUpload } from './aresUpload/check'
 import { commitAresUpload, staleUpload } from './aresUpload/commit'
 import { indexAresFolder } from './aresUpload/folder'
@@ -88,15 +89,21 @@ export async function importLessons(
         continue
       }
       const bulk = replacements.filter((row) => !row.individual)
+      const restoreNote = bulk.some(({ kind }) => kind !== 'lesson-plan')
+        ? ` ${restoreAfterDelete}`
+        : ''
       const confirmed =
         io.yes ||
         !bulk.length ||
-        (await io.ask(`${unit.label}. ${reasons(bulk)} Confirm these replacements?`, false))
+        (await io.ask(
+          `${unit.label}. ${reasons(bulk)} Confirm these replacements?${restoreNote}`,
+          false,
+        ))
       if (confirmed) {
         for (const row of individual) {
           const question = row.retirement
             ? `${row.warnings?.join(' ')} Accept this release?`
-            : 'Replace this presentation?'
+            : `Replace this presentation? ${restoreAfterDelete}`
           if (!(await io.ask(`${unit.label}. ${reasons([row])} ${question}`, false))) break
           choices.replace.push(row.id)
         }
