@@ -611,7 +611,10 @@ async function previewIdentity(
     .filter((row) => !row.retired && !identity.lessonIds.includes(row.lessonId))
     .map(({ lessonId }) => lessonId)
   const retired = bindings.find((row) => row.retired && identity.lessonIds.includes(row.lessonId))
-  if (!p.release && (retired || retiring.length)) {
+  const checkRetainedCopy = retired
+    ? !p.release
+    : retiring.length > 0 && !(p.release && decision.action === 'alreadyHere')
+  if (checkRetainedCopy) {
     // Recognise a retained copy with the same content and IDs. A new named release cannot
     // restore a retired ID, even when it repeats the content of that older snapshot.
     for (const candidate of history.filter((v) => sameLessonIds(v, identity))) {
@@ -629,6 +632,7 @@ async function previewIdentity(
   }
   if (
     retired &&
+    decision.action !== 'olderNotImported' &&
     !(
       p.release &&
       decision.action === 'alreadyHere' &&
@@ -708,12 +712,14 @@ async function prepareItems(
 ): Promise<{
   prepared: Prepared[]
   rejected: IngestRejection[]
+  subjectGradeOf: Map<string, number>
   missing: MissingTaxonomy[]
   needsConfirmation: boolean
 }> {
   // Phase 1 — pre-flight (read-only).
   const prepared: Prepared[] = []
   const rejected: IngestRejection[] = []
+  const subjectGradeOf = new Map<string, number>()
   /** Web upload: validated files whose taxonomy is missing, held until classification below. */
   const pending: (Omit<Prepared, 'subjectGrade' | 'existingPlanId' | 'binding'> & {
     subjectExists: boolean
@@ -742,6 +748,7 @@ async function prepareItems(
       const taxonomy = { subject: resolved.subject, grade: resolved.grade }
       const substrandId = substrandIdOf(raw)
       const subjectGrade = resolved.subjectGradeId
+      if (subjectGrade != null) subjectGradeOf.set(name, subjectGrade)
       const candidate = {
         name,
         label,
@@ -805,6 +812,7 @@ async function prepareItems(
         }
         const { subjectExists: _, ...rest } = p
         const candidate = { ...rest, subjectGrade: again.subjectGradeId }
+        subjectGradeOf.set(p.name, again.subjectGradeId)
         const binding = await resolvePreparedBinding(preflightReq, candidate)
         prepared.push({ ...candidate, binding, existingPlanId: binding?.id ?? null })
       } catch (e) {
@@ -856,6 +864,7 @@ async function prepareItems(
   return {
     prepared: kept,
     rejected,
+    subjectGradeOf,
     missing,
     needsConfirmation: needsConfirmation && missing.length > 0,
   }
@@ -997,7 +1006,7 @@ export async function checkPlanUpload(
     needsConfirmation: preflight.needsConfirmation && missing.length > 0,
     setRefused: refused.map(refusalOf),
   }
-  return { base, prepared, official, refused, identityRejected }
+  return { base, prepared, official, refused, subjectGradeOf: preflight.subjectGradeOf }
 }
 
 /**

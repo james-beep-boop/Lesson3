@@ -15,6 +15,9 @@ Concise record of delivered product changes, newest first. Detailed implementati
   grade must tick the release. The old lesson ID stays reserved. When an Official version leaves
   out the retired lesson, its presentation and supporting files move to **Lesson removed** in Manage.
 
+- **Quick Checks and Answer Keys follow their lesson (#684).** Include the Quick Check list from
+  the same ARES release when uploading Word or PDF copies. The upload uses the lesson ID to find
+  the lesson even if its number has changed.
 - **Import a whole grade from a server folder (#676).** The existing `import-lessons.ts` command
   imports lesson plans, presentations, teacher aids, pictures and supporting documents one unit at a
   time. It reports refused units, asks before replacements, and queues preparation of new Official

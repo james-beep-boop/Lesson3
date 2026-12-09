@@ -190,6 +190,17 @@ it('commits a lesson retirement only with an individual tick from an administrat
   expect((await importChecked([makeFile('old-release.json', earlier)])).imported).toHaveLength(1)
   const files = shorter(earlier)
   const admin = 'subjectAdmin'
+  const duplicate = await body<UploadReport>(
+    await send('check', [...files, new File(files, 'copy.json')], admin),
+  )
+  expect(duplicate.rows).toHaveLength(2)
+  for (const row of duplicate.rows) {
+    expect(row).toMatchObject({
+      status: 'refused',
+      detail: expect.stringContaining('duplicate of'),
+    })
+    expect(row.denied).toBeUndefined()
+  }
   const checked = await body<UploadReport>(await send('check', files, admin))
   const [row] = checked.rows
   expect(row).toMatchObject({ status: 'replace', retirement: true, individual: true })
@@ -440,6 +451,33 @@ it('gates uploads before writing and refuses out-of-scope files by kind and dest
   })
   const missing = { ...noChoices, destinations: { '1': { plan: 2_147_483_647, lesson: 1 } } }
   expect((await send('check', [outside], 'siteAdmin', missing)).status).toBe(404)
+}, 60_000)
+
+it('refuses Quick Checks and their quiz list for callers without Site administrator access', async () => {
+  const files = [
+    new File(['%PDF-1.7'], 'Biology_G10_SS1.2_Chemicals_of_Life_L3_QuickCheck.pdf'),
+    makeFile('Biology_Chemicals_of_Life_quiz.json', {
+      quizSchemaVersion: '1.0.0',
+      meta: {
+        unitId: 'ARES-U-B1010684',
+        subject: 'Biology',
+        grade: 10,
+        substrandId: '1.2',
+        substrandName: 'Chemicals of Life',
+        filePrefix: 'Biology_Chemicals_of_Life',
+      },
+      lessons: [{ number: 3, title: 'Lesson Three', lessonId: 'ARES-L-B1010683', quiz: [] }],
+    }),
+  ]
+  const before = await fx.payload.count({ collection: 'supporting-files' })
+  expect((await send('check', files)).status).toBe(401)
+  expect((await send('check', files, 'teacher')).status).toBe(403)
+  const refused = await body<UploadReport>(await send('check', files, 'subjectAdmin'), 403)
+  expect(refused.rows).toEqual([
+    expect.objectContaining({ kind: 'supporting-file', status: 'refused', denied: true }),
+    expect.objectContaining({ kind: 'quick-check-list', status: 'refused', denied: true }),
+  ])
+  expect(await fx.payload.count({ collection: 'supporting-files' })).toEqual(before)
 }, 60_000)
 
 it('checks and writes a mixed batch, then skips unchanged copies', async () => {

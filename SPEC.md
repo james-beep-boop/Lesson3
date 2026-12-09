@@ -1005,7 +1005,9 @@ version remains a later phase, alongside stable row identity and support for str
   belongs to one plan, and the plan retains that ownership after individual versions are deleted.
   A new release that leaves out an active lesson ID retires that lesson after individual approval.
   Its ID stays reserved to the plan. A later release that includes the retired ID is refused.
-  A verified copy of a retained version still reports that it is already here. A conflict tells
+  A verified copy of a retained shorter version still reports that it is already here, including
+  when it arrives with a new manifest. The older-release rule still applies to dated uploads that
+  contain a retired lesson. A conflict tells
   the administrator which IDs to check. Uploads check the IDs before writing and again under the
   transaction locks.
 - **Upload surfaces.** The dev-only CLI (`app/scripts/ingest.ts`, `payload run`) accepts `.js`
@@ -1111,6 +1113,16 @@ version remains a later phase, alongside stable row identity and support for str
   its `ARTIFACT_CACHE_DIR`. Run `npx payload run src/ingest/importSupportingFilesCli.ts -- <zip-or-folder>`
   to see the report. Add `--confirm <preview-token>` from that report to save the matches.
 
+  **Lesson Quick Checks and Answer Keys (#684).** For a plan with lesson IDs, include the
+  `<prefix>_quiz.json` list from the same build in **Upload ARES files** or the combined server-folder
+  import. These imports recognise the ARES builder’s `Subject_G<grade>_SS<id>_Name_L<n>_<Kind>`
+  names alongside the file-prefix names. The list maps the stem to the lesson ID and names the
+  unit ID. Attach the Word or PDF copy to that lesson in the Official plan even if its number has
+  changed. The report shows **Check this** for a missing list, an unknown or conflicting ID, or an
+  ambiguous stem. A different lesson title adds a warning. The list and PowerPoint and HTML copies
+  are reported for information and are not stored. The supporting-files-only importer reports
+  that a quiz list is needed for lesson Quick Checks and Answer Keys on plans with lesson IDs.
+
 ### Upload ARES files together
 
 Choose individual files, a folder or a ZIP. Files in nested folders are included. The combined
@@ -1118,7 +1130,7 @@ check reports every file once before it writes any lessons, presentations or sup
 width the screen gives reading guidance. Use a wider screen to upload.
 
 A root `LESSONS.json` can declare `lesson-plan`, `lesson-deck` (also `deck-spec`),
-`teacher-aids`, `deck-art`, or `supporting-file`. A declared kind still has to pass its content
+`teacher-aids`, `deck-art`, `supporting-file`, or `quick-check-list`. A declared kind still has to pass its content
 check. An omitted kind in a manifest entry means `lesson-plan`. A declared kind the program does not
 know waits for a program update without being parsed. Without a declaration, one registered content
 check must pass. The check skips files with no match or more than one kind match. Upload data never

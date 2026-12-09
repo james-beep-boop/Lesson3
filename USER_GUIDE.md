@@ -293,6 +293,9 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
   uploads and bulk uploads of supporting files.
 
   Good to know:
+
+  - Include the Quick Check list from the same release when you upload Quick Checks or Answer Keys.
+    The list helps the app find the right lesson even if lessons have moved. Choose Word or PDF copies.
   - You can keep a presentation file and its teacher aids in the same folder. Keep the ARES file names
     on supporting Word and PDF files so the upload can find the right lessons.
   - A new plan becomes Official as version 1.0.0. A new ARES release can take over as Official

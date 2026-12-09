@@ -225,6 +225,8 @@ describe('re-ingest (SPEC §7)', () => {
       collection: 'supporting-files',
       data: { lessonPlan: id, lessonNumber: 2, title: `${MARK}Quick check`, kind: 'quick-check' },
       file: { name: 'quick-check.pdf', mimetype: 'application/pdf', data: pdf, size: pdf.length },
+      user: admin,
+      overrideAccess: false,
     })
     const revised = {
       ...original,
@@ -233,7 +235,30 @@ describe('re-ingest (SPEC §7)', () => {
     const upload = await readAresUpload([
       new File([JSON.stringify(revised)], 'revised.json'),
       ...(movesOfficial
-        ? [new File([new Uint8Array(pdf)], `G10_Biology_Retirement_${group}_L2_QuickCheck.pdf`)]
+        ? [
+            new File([new Uint8Array(pdf)], `${original.META.filePrefix}_L2_QuickCheck.pdf`),
+            new File(
+              [
+                JSON.stringify({
+                  quizSchemaVersion: '1.0.0',
+                  meta: {
+                    unitId: original.META.unitId,
+                    subject: `${MARK}Biology`,
+                    grade: GRADE,
+                    substrandId,
+                    substrandName: `${MARK}${substrandId} name`,
+                    filePrefix: original.META.filePrefix,
+                  },
+                  lessons: revised.LESSONS.map(({ lessonId, number, title }) => ({
+                    lessonId,
+                    number,
+                    title,
+                  })),
+                }),
+              ],
+              `${original.META.filePrefix}_quiz.json`,
+            ),
+          ]
         : []),
     ])
     const choices: UploadChoices = { destinations: {}, replaceAll: true, replace: [] }

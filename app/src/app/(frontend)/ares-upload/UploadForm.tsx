@@ -84,6 +84,7 @@ const kindNouns: Record<string, [singular: string, plural: string]> = {
 function groupKey(row: UploadRow) {
   const kind = row.status === 'refused' ? undefined : row.kind
   if (kind === 'deck-spec') return 'lesson-deck'
+  if (kind === 'quick-check-list') return 'supporting-file'
   return kind ?? (row.status === 'info' ? 'supporting-file' : '')
 }
 

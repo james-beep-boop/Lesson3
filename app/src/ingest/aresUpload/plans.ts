@@ -18,14 +18,12 @@ type DestinationLesson = Pick<
 export function planDestination(
   version: { meta?: LessonBundleVersion['meta']; lessons?: DestinationLesson[] | null },
   target: Pick<PlanDestination, 'id' | 'official' | 'subjectGrade' | 'from'> & { title: string },
-  withIdentity?: true,
 ): PlanDestination {
   const { meta, lessons } = version
   return {
     ...target,
-    ...(withIdentity
-      ? { unitId: meta?.unitId ?? undefined, lessonIds: lessons?.map(({ lessonId }) => lessonId) }
-      : {}),
+    unitId: meta?.unitId ?? undefined,
+    lessonIds: lessons?.map(({ lessonId }) => lessonId ?? null),
     subject: meta?.subject ?? '',
     grade: meta?.grade ?? 0,
     title: meta?.substrand_name ?? target.title,
@@ -36,7 +34,7 @@ export function planDestination(
   }
 }
 
-export async function loadOfficialPlans(req: PayloadRequest, withIdentity?: true) {
+export async function loadOfficialPlans(req: PayloadRequest) {
   const { payload } = req
   const { docs: plans } = await payload.find({
     collection: 'lesson-plans',
@@ -60,9 +58,9 @@ export async function loadOfficialPlans(req: PayloadRequest, withIdentity?: true
         substrand_name: true,
         filePrefix: true,
         outputDir: true,
-        ...(withIdentity ? { unitId: true } : {}),
+        unitId: true,
       },
-      lessons: { title: true, ...(withIdentity ? { lessonId: true } : {}) },
+      lessons: { title: true, lessonId: true },
     },
     pagination: false,
     depth: 0,
@@ -75,16 +73,12 @@ export async function loadOfficialPlans(req: PayloadRequest, withIdentity?: true
     const version = official == null ? undefined : versions.get(official)
     if (!version) continue
     destinations.push(
-      planDestination(
-        version,
-        {
-          id: plan.id,
-          official,
-          title: plan.title,
-          subjectGrade: relId(plan.subjectGrade),
-        },
-        withIdentity,
-      ),
+      planDestination(version, {
+        id: plan.id,
+        official,
+        title: plan.title,
+        subjectGrade: relId(plan.subjectGrade),
+      }),
     )
   }
   return destinations
@@ -116,20 +110,24 @@ export const lessonPlans: UploadKind = {
       setId: file.set,
       extract: () => file.json!,
     }))
-    const { base, prepared, official, refused, identityRejected } = await checkPlanUpload(
+    const { base, prepared, official, refused, subjectGradeOf } = await checkPlanUpload(
       ctx.req,
       items,
       siteUpload ? ctx.choices.taxonomy : undefined,
     )
     if (siteUpload) ctx.missing = base.missing
     const errors = new Map(base.rejected.map(({ file, error }) => [file, error]))
-    for (const failure of refused) {
-      if (siteUpload && failure.setId) ctx.refusedSets.set(failure.setId, failure.message)
+    const refusedSets = new Map(refused.map((failure) => [failure.setId, failure.message]))
+    if (siteUpload) {
+      for (const [setId, error] of refusedSets) {
+        if (setId) ctx.refusedSets.set(setId, error)
+      }
     }
     ctx.signatures.push(official)
     for (const { file } of files) {
-      const error = errors.get(file.id) ?? ctx.refusedSets.get(file.set)
-      if (error && siteUpload) addRow(ctx, file, { status: 'refused', sentence, detail: error })
+      const error = errors.get(file.id) ?? refusedSets.get(file.set)
+      if (error && (siteUpload || isSubjectAdminFor(ctx.req.user, subjectGradeOf.get(file.id))))
+        addRow(ctx, file, { status: 'refused', sentence, detail: error })
     }
     for (const plan of prepared) {
       const file = files.find(({ file }) => file.id === plan.name)!.file
@@ -148,7 +146,6 @@ export const lessonPlans: UploadKind = {
           subjectGrade: plan.subjectGrade,
           title: plan.data.title,
         },
-        ctx.folder || (decision?.retirement ? true : undefined),
       )
       if (decision?.retirement && decision.willMove)
         destination.previousNumbers = decision.retirement.previousNumbers
@@ -156,6 +153,7 @@ export const lessonPlans: UploadKind = {
       ctx.signatures.push([destination.id, destination.subjectGrade])
       const description = `This appears to be the lesson plan for ${planLabel(destination)}.`
       if (decision?.adoption) {
+        if (decision.adoption.id === destination.official) ctx.plans.push(destination)
         addRow(ctx, file, {
           status: 'new',
           sentence: description,
@@ -207,11 +205,6 @@ export const lessonPlans: UploadKind = {
         ctx.plans.push(destination)
     }
     if (!siteUpload) {
-      for (const { item, error } of identityRejected) {
-        if (!isSubjectAdminFor(ctx.req.user, item.subjectGrade ?? undefined)) continue
-        const { file } = files.find(({ file }) => file.id === item.name)!
-        addRow(ctx, file, { status: 'refused', sentence, detail: error })
-      }
       for (const { file } of files) {
         if (ctx.rows.has(file.id)) continue
         addRow(ctx, file, {

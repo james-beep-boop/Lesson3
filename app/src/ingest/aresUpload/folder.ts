@@ -16,6 +16,7 @@ import {
 } from '../lessonManifest'
 import { isObject } from '../resourceLinks'
 import {
+  isQuizDocument,
   matchSupportingFileName,
   parseSupportingFileName,
   type SupportingFileTarget,
@@ -31,6 +32,7 @@ import {
 } from './deckMatching'
 import { fileStem, inspectJson, readAresFile, safePath } from './inputs'
 import { loadOfficialPlans, planDestination } from './plans'
+import { indexQuizStems, officialQuizFilePrefix, parseQuizList, type QuizList } from './quizLists'
 import { knownUploadKind, recogniseFile } from './registry'
 import type { PlanDestination, UploadInput } from './types'
 
@@ -38,6 +40,7 @@ type IndexedFile = Omit<UploadInput, 'bytes' | 'json'> & {
   hash: string
   kind?: string
   plan?: PlanDestination
+  quizList?: QuizList
   deck?: {
     match: Record<string, unknown>
     titles?: ReturnType<typeof deckTitles>
@@ -188,9 +191,9 @@ export async function indexAresFolder(req: PayloadRequest, directory: string) {
       entry.plan = planDestination(
         { meta, lessons },
         { id: -Number(id), official: null, subjectGrade: null, title: name },
-        true,
       )
     }
+    if (kind === 'quick-check-list') entry.quizList = parseQuizList(id, json)
     if (
       json &&
       (file.lessonId ||
@@ -220,7 +223,7 @@ export async function indexAresFolder(req: PayloadRequest, directory: string) {
 
   const incoming = files.flatMap(({ plan }) => (plan ? [plan] : []))
 
-  const official = await loadOfficialPlans(req, true)
+  const official = await loadOfficialPlans(req)
   const plans = [...incoming, ...official]
   const incomingByLegacy = new Map(incoming.map((plan) => [legacyKey(plan), plan]))
   const officialByLegacy = new Map(official.map((plan) => [legacyKey(plan), plan]))
@@ -280,8 +283,16 @@ export async function indexAresFolder(req: PayloadRequest, directory: string) {
   }
 
   // Index the whole folder's destinations so splitting it cannot hide an ambiguous title or prefix.
+  const quizStems = indexQuizStems(files.flatMap(({ quizList }) => (quizList ? [quizList] : [])))
+  const quizUnits = new Map<string, Set<string>>()
   const targets = new Map<string, SupportingFileTarget[]>()
   for (const plan of plans) {
+    for (const prefix of new Set([plan.prefix, officialQuizFilePrefix(plan)])) {
+      if (!prefix) continue
+      const units = quizUnits.get(prefix) ?? new Set<string>()
+      units.add(keyOf(plan))
+      quizUnits.set(prefix, units)
+    }
     if (!plan.prefix) continue
     const target = {
       id: plan.id,
@@ -339,7 +350,23 @@ export async function indexAresFolder(req: PayloadRequest, directory: string) {
       if (!kind) file.error ??= 'The presentation picture could not be read.'
       if (pictureUnits?.size) for (const key of pictureUnits) add(file, key)
       else add(file)
+    } else if (file.quizList) {
+      add(file, file.quizList.unitId)
     } else if (supporting && (kind === 'supporting-file' || !file.declared)) {
+      if (isQuizDocument(supporting.kind) && supporting.lessonNumber !== null) {
+        const quiz = quizStems.get(supporting.stem)
+        const keys = quizUnits.get(supporting.prefix)
+        if (quiz === null) file.error ??= 'More than one quiz-list entry matches this file name.'
+        if (quiz === undefined) {
+          if (supporting.literalPrefix && quizUnits.has(supporting.literalPrefix))
+            file.error ??= 'The name also matches a whole sub-strand.'
+          else if (keys && keys.size > 1)
+            file.error ??= 'More than one sub-strand has this file prefix.'
+        }
+        if (!kind) file.error ??= 'Use a matching Word or PDF file.'
+        add(file, quiz?.list.unitId ?? (keys?.size === 1 ? [...keys][0] : undefined))
+        continue
+      }
       const match = matchSupportingFileName(supporting, targets)
       if (!kind) file.error ??= 'Use a matching Word or PDF file.'
       if ('target' in match) add(file, keyOf(byId.get(match.target.id)!))

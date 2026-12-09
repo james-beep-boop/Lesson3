@@ -84,13 +84,16 @@ export default function UploadBundles() {
   /** The confirmation round: what to ask, the grade ticks, and each similar subject's answer. */
   const [missing, setMissing] = useState<MissingItem[] | null>(null)
   const [ticked, setTicked] = useState<Record<string, boolean>>({})
-  const [acceptRetirement, setAcceptRetirement] = useState(false)
+  const [retirementApproval, setRetirementApproval] = useState<string>()
+  const acceptRetirement = Boolean(
+    report?.previewToken && retirementApproval === report.previewToken,
+  )
   const [answers, setAnswers] = useState<Record<string, 'new' | 'misspelling'>>({})
   const clearReport = () => {
     setResults([])
     setReport(null)
     setMissing(null)
-    setAcceptRetirement(false)
+    setRetirementApproval(undefined)
   }
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -266,7 +269,9 @@ export default function UploadBundles() {
               <input
                 type="checkbox"
                 checked={acceptRetirement}
-                onChange={(event) => setAcceptRetirement(event.target.checked)}
+                onChange={(event) =>
+                  setRetirementApproval(event.target.checked ? report.previewToken : undefined)
+                }
               />{' '}
               Accept the listed lesson retirements
             </label>

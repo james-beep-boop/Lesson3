@@ -11,14 +11,27 @@ import { lockRows } from '@/lib/txDb'
 import type { SupportingFile } from '@/payload-types'
 import type { IngestReq } from './index'
 import type { SupportingFileInput } from './supportingFileInputs'
-import { matchSupportingFileName, type SupportingFileTarget } from './supportingFileNames'
+import {
+  matchSupportingFileName,
+  type SupportingFileName,
+  type SupportingFileTarget,
+} from './supportingFileNames'
 
 type Attachment = {
   lessonPlan: number
   title: string
   lessonNumber: number | null
+  lessonKey?: string
   kind: SupportingFile['kind']
 }
+
+type SupportingDestination =
+  | {
+      target: Pick<SupportingFileTarget, 'id' | 'title' | 'previousNumbers'>
+      lessonNumber: number | null
+      lessonKey?: string
+    }
+  | { reason: string }
 
 type ReportRow = { file: string } & (
   | { status: 'unmatched'; reason: string }
@@ -34,7 +47,7 @@ export type SupportingFileReport = {
 type Pending = {
   attachment: Attachment
   input: Extract<SupportingFileInput, { bytes: Buffer }>
-  previousNumber: number | null | undefined
+  previousLesson: string | number | null | undefined
 }
 
 async function targetsFor(prefixes: string[], req: IngestReq) {
@@ -43,7 +56,7 @@ async function targetsFor(prefixes: string[], req: IngestReq) {
   const { docs: versions } = await req.payload.find({
     collection: 'lesson-bundle-versions',
     where: { 'meta.filePrefix': { in: prefixes } },
-    select: { meta: { filePrefix: true }, lessons: { number: true } },
+    select: { meta: { filePrefix: true }, lessons: { number: true, lessonId: true } },
     depth: 0,
     pagination: false,
     req,
@@ -69,6 +82,9 @@ async function targetsFor(prefixes: string[], req: IngestReq) {
       lessons: new Set(
         (version.lessons ?? []).flatMap(({ number }) => (number == null ? [] : [number])),
       ),
+      quizListName: version.lessons?.some(({ lessonId }) => lessonId)
+        ? `${prefix}_quiz.json`
+        : undefined,
     }
     targets.set(prefix, [...(targets.get(prefix) ?? []), target])
   }
@@ -77,7 +93,7 @@ async function targetsFor(prefixes: string[], req: IngestReq) {
 
 function attachmentKey(
   plan: number | null,
-  lesson: number | null | undefined,
+  lesson: string | number | null | undefined,
   kind: SupportingFile['kind'],
   size: number,
 ): string {
@@ -95,10 +111,10 @@ async function storedHashes(matches: Pending[], req: IngestReq) {
   const hashes = new Set<string>()
   if (!matches.some(({ attachment }) => attachment.lessonPlan > 0)) return hashes
   const keys = new Set(
-    matches.flatMap(({ attachment: { lessonPlan, kind }, input, previousNumber }) =>
-      previousNumber === undefined
+    matches.flatMap(({ attachment: { lessonPlan, kind }, input, previousLesson }) =>
+      previousLesson === undefined
         ? []
-        : [attachmentKey(lessonPlan, previousNumber, kind, input.bytes.length)],
+        : [attachmentKey(lessonPlan, previousLesson, kind, input.bytes.length)],
     ),
   )
   const { docs } = await req.payload.find({
@@ -123,39 +139,46 @@ async function storedHashes(matches: Pending[], req: IngestReq) {
     pagination: false,
     req,
   })
-  const trackedPlans = [
-    ...new Set(
-      docs.flatMap((doc) =>
-        doc.lessonKey && doc.lessonNumber != null ? (relId(doc.lessonPlan) ?? []) : [],
-      ),
+  if (!docs.length) return hashes
+  const trackedPlans = new Set(
+    docs.flatMap((doc) =>
+      doc.lessonKey && doc.lessonNumber != null ? (relId(doc.lessonPlan) ?? []) : [],
     ),
-  ]
+  )
+  for (const { attachment } of matches) {
+    if (attachment.lessonKey && attachment.lessonPlan > 0) trackedPlans.add(attachment.lessonPlan)
+  }
   const layouts = new Map(
     await Promise.all(
-      trackedPlans.map(async (id) => [id, await officialAttachmentLayout(req, id)] as const),
+      [...trackedPlans].map(async (id) => [id, await officialAttachmentLayout(req, id)] as const),
     ),
   )
   const directory = storageDirectory(req.payload)
   for (const doc of docs) {
-    if (doc.filesize == null || !doc.filename) continue
+    const { filesize, filename } = doc
+    if (filesize == null || !filename) continue
     const planId = relId(doc.lessonPlan)!
     const layout = layouts.get(planId)
     const lessonNumber = doc.lessonKey
       ? layout && attachedLessonNumber(doc, layout)
       : doc.lessonNumber
     if (doc.lessonKey && lessonNumber == null) continue
-    const key = attachmentKey(planId, lessonNumber, doc.kind, doc.filesize)
-    if (!keys.has(key)) continue
-    if (basename(doc.filename) !== doc.filename) throw new Error('Invalid supporting file name.')
+    const lessonId = layout?.lessons?.find((lesson) => lesson.number === lessonNumber)?.lessonId
+    const matchingKeys = [lessonNumber, ...(lessonId ? [`ares:${lessonId}`] : [])]
+      .map((lesson) => attachmentKey(planId, lesson, doc.kind, filesize))
+      .filter((key) => keys.has(key))
+    if (!matchingKeys.length) continue
+    if (basename(filename) !== filename) throw new Error('Invalid supporting file name.')
     const hash = createHash('sha256')
     try {
-      for await (const chunk of createReadStream(join(directory, doc.filename))) hash.update(chunk)
+      for await (const chunk of createReadStream(join(directory, filename))) hash.update(chunk)
     } catch (error) {
       // A removed row's file may disappear after the query.
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue
       throw error
     }
-    hashes.add(key + hash.digest('hex'))
+    const digest = hash.digest('hex')
+    for (const key of matchingKeys) hashes.add(key + digest)
   }
   return hashes
 }
@@ -163,27 +186,40 @@ async function storedHashes(matches: Pending[], req: IngestReq) {
 export async function checkSupportingFiles(
   inputs: SupportingFileInput[],
   req: IngestReq,
-  uploadTargets?: ReadonlyMap<string, SupportingFileTarget[]>,
+  resolve?: (name: SupportingFileName) => SupportingDestination,
 ) {
-  const prefixes = new Set<string>()
-  for (const input of inputs) {
-    if ('reason' in input) continue
-    prefixes.add(input.name.prefix)
-    if (input.name.literalPrefix) prefixes.add(input.name.literalPrefix)
+  if (!resolve) {
+    const prefixes = new Set<string>()
+    for (const input of inputs) {
+      if ('reason' in input) continue
+      prefixes.add(input.name.prefix)
+      if (input.name.literalPrefix) prefixes.add(input.name.literalPrefix)
+    }
+    const targets = await targetsFor([...prefixes], req)
+    resolve = (name) => ({
+      ...matchSupportingFileName(name, targets),
+      lessonNumber: name.lessonNumber,
+    })
   }
-  const targets = uploadTargets ?? (await targetsFor([...prefixes], req))
   const candidates = inputs.map((input): Pending | ReportRow => {
     if ('reason' in input) return { ...input, status: 'unmatched' }
-    const match = matchSupportingFileName(input.name, targets)
+    const match = resolve(input.name)
     if ('reason' in match) return { file: input.file, status: 'unmatched', reason: match.reason }
-    const { lessonNumber, kind } = input.name
+    const { lessonNumber, lessonKey, target } = match
     return {
       input,
-      attachment: { lessonPlan: match.target.id, title: match.target.title, lessonNumber, kind },
-      previousNumber:
-        match.target.previousNumbers && lessonNumber != null
-          ? match.target.previousNumbers[lessonNumber]
-          : lessonNumber,
+      previousLesson:
+        lessonKey ??
+        (target.previousNumbers && lessonNumber != null
+          ? target.previousNumbers[lessonNumber]
+          : lessonNumber),
+      attachment: {
+        lessonPlan: target.id,
+        title: target.title,
+        lessonNumber,
+        lessonKey,
+        kind: input.name.kind,
+      },
     }
   })
   const hashes = await storedHashes(
@@ -194,13 +230,14 @@ export async function checkSupportingFiles(
   const pending: Pending[] = []
   const rows = candidates.map((candidate): ReportRow => {
     if (!('input' in candidate)) return candidate
-    const { attachment, input, previousNumber } = candidate
-    const { lessonPlan, lessonNumber, kind } = attachment
-    const key = attachmentKey(lessonPlan, lessonNumber, kind, input.bytes.length) + input.hash
+    const { attachment, input, previousLesson } = candidate
+    const { lessonPlan, lessonNumber, lessonKey, kind } = attachment
+    const key =
+      attachmentKey(lessonPlan, lessonKey ?? lessonNumber, kind, input.bytes.length) + input.hash
     const info = { file: input.file, attachment }
     if (
-      previousNumber !== undefined &&
-      hashes.has(attachmentKey(lessonPlan, previousNumber, kind, input.bytes.length) + input.hash)
+      previousLesson !== undefined &&
+      hashes.has(attachmentKey(lessonPlan, previousLesson, kind, input.bytes.length) + input.hash)
     )
       return { ...info, status: 'alreadyHere' }
     if (queued.has(key))

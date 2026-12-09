@@ -73,7 +73,7 @@ export async function checkAresUpload(
   }
 
   if (uploadKinds.slice(1).some((kind) => matched.has(kind)))
-    ctx.plans = await loadOfficialPlans(req, folder)
+    ctx.plans = await loadOfficialPlans(req)
   for (const entry of uploadKinds) {
     const files = matched.get(entry)
     if (!files) continue
