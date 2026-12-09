@@ -44,11 +44,11 @@ function request(history: ReturnType<typeof version>[], retired?: string, userGr
     id: 7,
     subjectGrade: 9,
     aresUnitId: unitId,
-    officialVersion: history.at(-1)!.id,
+    officialVersion: history.at(-1)?.id,
     aresLessons: lessonIds.map((lessonId) => ({ lessonId, retired: lessonId === retired })),
   }
   const docs: Record<string, unknown[]> = {
-    'lesson-plans': [saved],
+    'lesson-plans': history.length ? [saved] : [],
     'lesson-bundle-versions': history,
     subjects: [{ id: 4 }],
     'subject-grades': [{ id: 9 }],
@@ -119,6 +119,36 @@ it('reports plan validation and duplicate retirement files to the administrator 
   expect(report.rows[2].detail).toContain('duration')
   const otherGrade = await check(10)
   expect(otherGrade.report.rows.slice(0, 2).every((row) => row.denied)).toBe(true)
+})
+
+it.each([
+  { label: 'a new plan', req: () => request([]), rows: [0, 1, 2] },
+  {
+    label: 'a revision without a retirement',
+    req: () => request([version([0, 1, 2], 2)]),
+    rows: [0, 1, 2],
+  },
+  {
+    label: 'a retirement outside the assigned grade',
+    req: () => request([version([0, 1, 2], 2)], undefined, 10),
+    rows: [0, 2],
+  },
+])('explains who can upload $label', async ({ req, rows }) => {
+  const release = plan(rows)
+  release.META.titleDoc = 'Updated lesson plan'
+  const { inputs, digest } = await readAresUpload([
+    new File([JSON.stringify(release)], 'plan.json'),
+  ])
+  const { report } = await checkAresUpload(req(), inputs, digest, {
+    destinations: {},
+    replace: [],
+    replaceAll: false,
+  })
+  expect(report.rows[0]).toMatchObject({
+    status: 'refused',
+    denied: true,
+    detail: expect.stringContaining('Only a site administrator'),
+  })
 })
 
 it('deduplicates companions of a renumbered lesson against its own stored files', async () => {

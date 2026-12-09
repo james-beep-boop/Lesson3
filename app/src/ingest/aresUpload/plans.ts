@@ -212,7 +212,7 @@ export const lessonPlans: UploadKind = {
           denied: true,
           sentence,
           detail:
-            'A subject-grade administrator can accept a lesson retirement for a subject and grade they administer. Other lesson plan uploads need a site administrator.',
+            'Only a site administrator can upload a lesson plan unless it retires a lesson in a subject and grade you administer.',
         })
       }
     }
