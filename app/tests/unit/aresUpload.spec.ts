@@ -278,6 +278,9 @@ it('accepts optional ARES IDs on specs and aids, and validates each supplied val
   ] as const) {
     expect(validate(content)).toEqual([])
     expect(validate({ ...content, ...ids })).toEqual([])
+    expect(
+      validate({ ...content, unitId: 'ARES-U-IOUL2026', lessonId: 'ARES-L-UILO2026' }),
+    ).toEqual([])
     expect(validate({ ...content, lessonId: ids.lessonId })).toEqual([])
     expect(validate({ ...content, unitId: ids.unitId })).toEqual([])
     for (const unitId of ['ARES-L-1234ABCD', 'ARES-U-1234ABCa', 'ARES-U-1234ABC', null])
