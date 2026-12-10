@@ -73,9 +73,13 @@ jobs:
         run: ./scripts/test-restore-db-stack.sh
 
   gate:
-    needs: [native_arm, checks, restore_stack]
+    needs: [native_arm, quick, suite, restore_stack]
     # Skipped checks can satisfy branch protection. Always report an explicit result, including
     # cancellation, using a short job that does no checkout, networking or build work.
+    #
+    # `gate` stays the ONE required check. `needs.suite.result` is the matrix's combined result: it is
+    # `success` only when every shard succeeded, so adding or splitting shards needs no change here
+    # and none in branch protection.
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 1
@@ -85,22 +89,26 @@ jobs:
         shell: bash
         env:
           NATIVE_ARM_RESULT: ${{ needs.native_arm.result }}
-          CHECKS_RESULT: ${{ needs.checks.result }}
+          QUICK_RESULT: ${{ needs.quick.result }}
+          SUITE_RESULT: ${{ needs.suite.result }}
           RESTORE_STACK_RESULT: ${{ needs.restore_stack.result }}
         run: |
           test "$NATIVE_ARM_RESULT" = success
-          test "$CHECKS_RESULT" = success
+          test "$QUICK_RESULT" = success
+          test "$SUITE_RESULT" = success
           test "$RESTORE_STACK_RESULT" = success
       - name: Refuse a cancelled run
         if: ${{ cancelled() }}
         run: exit 1
 
-  checks:
+  # Everything that needs no running stack: stubbed script branches, unit, lint, format, the contract
+  # probe and the dependency audit. These used to wait behind the image builds and the stack start in
+  # one long serial job; on their own they finish in a few minutes.
+  quick:
     # Pin the runner image so GitHub's scheduled `ubuntu-latest` migration cannot change the gate
     # underneath an unrelated application commit. Advance this deliberately after testing.
     runs-on: ubuntu-24.04
-    # Normally 25–30 minutes; the limit only catches a hung job, so it must not cut off a slow healthy run.
-    timeout-minutes: 50
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -135,28 +143,6 @@ jobs:
         # the dependency-hash LABEL that the freshness checks read, and an unlabelled image would make
         # the first wrapped step rebuild it a second time.
         run: scripts/in-deps.sh
-
-      - name: Build e2e image (browser runner — glibc + pinned Node + chromium)
-        run: docker build --target e2e -t lesson3-e2e ./app
-
-      - name: Stack up (postgres → migrate → app + gotenberg)
-        # `up --build` also runs `next build` (builder stage) + applies migrations to `lesson3`, so a
-        # build break or migration failure fails CI here.
-        run: docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build
-
-      - name: Wait for app health
-        run: |
-          deadline=$((SECONDS + 300))
-          for i in $(seq 1 60); do
-            remaining=$((deadline - SECONDS))
-            ((remaining > 0)) || break
-            code=$(curl --max-time "$((remaining < 5 ? remaining : 5))" -s -o /dev/null -w '%{http_code}' http://localhost:3001/ || true)
-            if [ "$code" = "307" ]; then echo "app healthy (/ -> 307)"; exit 0; fi
-            remaining=$((deadline - SECONDS))
-            ((remaining > 0)) || break
-            sleep "$((remaining < 5 ? remaining : 5))"
-          done
-          echo "::error::app did not become healthy"; docker compose logs --tail 80; exit 1
 
       - name: installer and CI readiness branches (stubbed)
         run: ./scripts/test-readiness.sh
@@ -219,7 +205,101 @@ jobs:
         # tracked follow-up (pairs with the PDF-fidelity-gate item).
         run: scripts/in-deps.sh npx tsx scripts/contract-check.ts
 
+      - name: audit:prod
+        # Keep the supply-chain check fail-closed, but never let it block behavioral evidence. A registry
+        # outage once aborted the job before test:int, test:http, and test:e2e could execute; those now
+        # run in `suite`, a separate job, so an audit failure cannot stop them at all.
+        # `always()` also runs the audit after an earlier step here fails, so neither side masks the other.
+        # No `--network none` here: `npm audit` queries the registry.
+        if: always()
+        run: scripts/in-deps.sh npm run audit:prod
+
+  # The stack-backed suites, one fresh stack (postgres + migrate + app + gotenberg) per entry, all at
+  # once. Until 2026-12 these ran one after another in a single job (~31 min median); the slowest
+  # entry now sets the wall clock.
+  #
+  # Each entry has its OWN database. That is what makes sharding safe: the suites run one file at a
+  # time (vitest `fileParallelism: false`, Playwright `workers: 1`) because their fixtures purge a
+  # shared MARK namespace, and two shards on two runners share nothing.
+  #
+  # test:http is deliberately NOT sharded: its first-user spec depends on running before the private
+  # app's first user exists (see the `public-empty` service in docker-compose.test.yml).
+  suite:
+    name: suite (${{ matrix.suite }} ${{ matrix.shard }})
+    runs-on: ubuntu-24.04
+    # Normally 10–15 minutes; the limit only catches a hung job, so it must not cut off a slow healthy run.
+    timeout-minutes: 40
+    strategy:
+      # Let every shard finish: one red shard should not hide a second, unrelated failure.
+      fail-fast: false
+      matrix:
+        include:
+          - { suite: int, shard: 1/2 }
+          - { suite: int, shard: 2/2 }
+          - { suite: http, shard: 1/1 }
+          - { suite: e2e, shard: 1/2 }
+          - { suite: e2e, shard: 2/2 }
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          # `persist-credentials: true` (the default) writes an `http.extraheader` holding the
+          # GITHUB_TOKEN into `.git/config`. Nothing here needs it: no step runs an authenticated git
+          # command after checkout (`test-deploy-sidecar.sh` STUBS git rather than invoking it), and the
+          # test containers must never be able to read a token out of the checkout.
+          persist-credentials: false
+
+      - name: Write a synthetic CI .env
+        run: |
+          cat > .env <<'EOF'
+          DATABASE_URI=postgres://lesson3:ci_password@postgres:5432/lesson3
+          POSTGRES_PASSWORD=ci_password
+          PAYLOAD_SECRET=ci_only_throwaway_secret_do_not_use_in_prod
+          ADMIN_URL=http://localhost:3001
+          SERVER_URL=
+          GOTENBERG_URL=http://gotenberg:3000
+          GOTENBERG_TIMEOUT_MS=120000
+          ARTIFACT_CACHE_DIR=/var/cache/lesson3
+          EOF
+
+      - name: Build deps image (test/lint/audit runner)
+        # `scripts/in-deps.sh` with no command builds the image and exits.
+        #
+        # ⚑ This step is NOT load-bearing for correctness — every wrapped step below ensures the image
+        # itself, so deleting it would change nothing but which step's log the build time lands in.
+        # It is kept for fail-fast and attribution: a broken dependency install surfaces here, under a
+        # step named for it, rather than inside `test:unit`.
+        #
+        # It must stay a wrapper call rather than a bare `docker build`, though: the wrapper stamps
+        # the dependency-hash LABEL that the freshness checks read, and an unlabelled image would make
+        # the first wrapped step rebuild it a second time.
+        if: matrix.suite != 'e2e'
+        run: scripts/in-deps.sh
+
+      - name: Build e2e image (browser runner — glibc + pinned Node + chromium)
+        if: matrix.suite == 'e2e'
+        run: docker build --target e2e -t lesson3-e2e ./app
+
+      - name: Stack up (postgres → migrate → app + gotenberg)
+        # `up --build` also runs `next build` (builder stage) + applies migrations to `lesson3`, so a
+        # build break or migration failure fails CI here.
+        run: docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build
+
+      - name: Wait for app health
+        run: |
+          deadline=$((SECONDS + 300))
+          for i in $(seq 1 60); do
+            remaining=$((deadline - SECONDS))
+            ((remaining > 0)) || break
+            code=$(curl --max-time "$((remaining < 5 ? remaining : 5))" -s -o /dev/null -w '%{http_code}' http://localhost:3001/ || true)
+            if [ "$code" = "307" ]; then echo "app healthy (/ -> 307)"; exit 0; fi
+            remaining=$((deadline - SECONDS))
+            ((remaining > 0)) || break
+            sleep "$((remaining < 5 ? remaining : 5))"
+          done
+          echo "::error::app did not become healthy"; docker compose logs --tail 80; exit 1
+
       - name: test:int (isolated lesson3_test DB, built by push)
+        if: matrix.suite == 'int'
         run: |
           # Create an EMPTY disposable test DB and point test.env at it (the checkout is ephemeral, so
           # no restore needed). test:int boots Payload in dev `push` mode, which builds the full schema
@@ -229,9 +309,10 @@ jobs:
           # against `lesson3`). vitest.setup loads test.env with override.
           docker compose exec -T postgres psql -U lesson3 -d postgres -c "CREATE DATABASE lesson3_test;"
           sed -i -E "s#^DATABASE_URI=.*#DATABASE_URI=postgres://lesson3:ci_password@postgres:5432/lesson3_test#" app/test.env
-          scripts/in-deps.sh --network lesson3_default --env-file .env -- npm run test:int
+          scripts/in-deps.sh --network lesson3_default --env-file .env -- npm run test:int -- --shard=${{ matrix.shard }}
 
       - name: test:http (over the wire, hits the running app)
+        if: matrix.suite == 'http'
         # ⚑ `-e NODE_ENV=production` is a SCHEMA-SAFETY control, not a performance setting, and it is
         # the fix for the blind spot that made the edit-recovery migration's absence invisible.
         #
@@ -256,6 +337,7 @@ jobs:
             -e NODE_ENV=production -e E2E_BASE_URL=http://app:3000 -- npm run test:http
 
       - name: test:e2e (BROWSER — role-scoped Manage UI, real Chromium)
+        if: matrix.suite == 'e2e'
         # Closes the L3-07 assurance gap: role-specific UI, admin customisations, retired-route
         # redirects and the edit-view shell had NO automated coverage, so browser-only regressions
         # (which leave Local-API and HTTP behaviour intact) reached production on manually-reported
@@ -280,15 +362,7 @@ jobs:
         run: |
           docker run --rm --network lesson3_default -v "$PWD/app:/app" -v /app/node_modules -w /app \
             --env-file .env -e E2E_BASE_URL=http://lesson3-e2e:3000 -e CI=true \
-            lesson3-e2e npm run test:e2e -- --reporter=line
-
-      - name: audit:prod
-        # Keep the supply-chain check fail-closed, but run it AFTER behavioral evidence. A registry
-        # outage previously aborted the job before test:int, test:http, and test:e2e could execute.
-        # `always()` also runs the audit after a test failure, so neither side masks the other.
-        # No `--network none` here: `npm audit` queries the registry.
-        if: always()
-        run: scripts/in-deps.sh npm run audit:prod
+            lesson3-e2e npm run test:e2e -- --reporter=line --shard=${{ matrix.shard }}
 
       - name: Dump logs on failure
         if: failure()
