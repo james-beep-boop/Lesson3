@@ -1154,15 +1154,16 @@ Official, can also supply destinations for its presentations and supporting file
 these plans is imported only when the plan is imported. An updated plan waiting for a subject-grade
 administrator keeps its current Official version as the destination for other files.
 
-When a presentation spec has a `lessonId`, find that lesson in the Official plan with the same
-`unitId`. If the titles, folder or file name disagree, the upload warns and names the destination it
-found by ID. An unknown lesson, a mismatched unit, or more than one spec for the same lesson ID
-stays under **Check this**. A manual choice that points elsewhere is refused. An `L<nn>.ids.json`
+When a presentation spec has a `lessonId`, find that lesson in the Official plan and verify its
+`unitId` if the spec supplies one. If the titles, folder or file name disagree, the upload warns
+and names the destination it found by ID. An unknown lesson, a mismatched unit, or more than one
+spec for the same lesson ID stays under **Check this**. A manual choice that points elsewhere is refused. An `L<nn>.ids.json`
 file can confirm the IDs in the spec with the same file number in that folder. A disagreement holds
 the spec for checking. The IDs and `L<n>.layout.json` companion files appear in the report as
 information and are discarded after the upload.
 
-For a presentation without a lesson ID, the title list must match the count and order of the plan's lessons. Compare each
+Use the title list for a presentation without a lesson ID or an older plan with no lesson IDs.
+The list must match the count and order of the plan's lessons. Compare each
 short title with the matching part of the lesson title after normalising case and punctuation.
 The position of the presentation's own short title gives its lesson number. If the file path supplies a
 subject, sub-strand folder, grade or lesson number, check it against that match and the plan's

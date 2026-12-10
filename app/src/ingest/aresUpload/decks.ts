@@ -22,6 +22,7 @@ import {
   aidReferences,
   deckDestinations,
   deckFileKey,
+  deckIdentityKnown,
   deckPlacementWarnings,
   deckTitles,
   fileLesson,
@@ -45,7 +46,7 @@ const deckDescription = 'This appears to be a presentation.'
 const aidsDescription = 'This appears to be a teacher aids file.'
 const pictureDescription = 'This appears to be a presentation picture.'
 
-type Match = { plan: PlanDestination; lesson: number; manual?: boolean }
+type Match = { plan: PlanDestination; lesson: number; manual?: boolean; byId?: boolean }
 type LoadLayout = (planId: number) => ReturnType<typeof officialAttachmentLayout>
 
 function previousLessonNumber({ plan, lesson }: Match, official: Awaited<ReturnType<LoadLayout>>) {
@@ -78,12 +79,14 @@ function matchDeck(ctx: UploadContext, file: UploadInput): Match | undefined {
   const raw = file.json!
   const { lessonId, unitId } = raw
   const choice = ctx.choices.destinations[file.id]
+  const chosen = choice && ctx.plans.find(({ id }) => id === choice.plan)
   const matches = deckDestinations(raw, ctx.plans)
   const [match] = matches
-  if (typeof lessonId === 'string') {
+  if (typeof lessonId === 'string' && ctx.plans.some((plan) => deckIdentityKnown(raw, plan))) {
     if (matches.length === 1) {
       if (denyDeck(ctx, file, match.plan)) return
-      if (!choice || (choice.plan === match.plan.id && choice.lesson === match.lesson)) return match
+      if (!choice || (choice.plan === match.plan.id && choice.lesson === match.lesson))
+        return { ...match, byId: true }
       addRow(ctx, file, {
         status: 'refused',
         sentence: deckDescription,
@@ -97,18 +100,27 @@ function matchDeck(ctx: UploadContext, file: UploadInput): Match | undefined {
       sentence: deckDescription,
       detail:
         matches.length > 1
-          ? `More than one Official plan has lesson ID ${lessonId} for unit ID ${unitId}.`
-          : !otherUnit
-            ? `Lesson ID ${lessonId} is missing from the current Official plans.`
-            : unitId
-              ? `Unit ID ${unitId} does not match the Official plan for lesson ID ${lessonId}.`
-              : `This presentation has lesson ID ${lessonId} but is missing its unit ID.`,
+          ? `More than one Official plan has lesson ID ${lessonId}.`
+          : unitId && otherUnit
+            ? `Unit ID ${unitId} does not match the Official plan for lesson ID ${lessonId}.`
+            : `Lesson ID ${lessonId} is missing from the current Official plans.`,
+    })
+    return
+  }
+  if (
+    typeof lessonId === 'string' &&
+    (choice ? chosen?.lessonIds?.some(Boolean) : !matches.length)
+  ) {
+    addRow(ctx, file, {
+      status: 'check',
+      sentence: deckDescription,
+      detail: `Lesson ID ${lessonId} is missing from the current Official plans.`,
     })
     return
   }
 
   if (choice) {
-    const plan = ctx.plans.find(({ id }) => id === choice.plan)
+    const plan = chosen
     if (plan && denyDeck(ctx, file, plan)) return
     if (plan?.substrandId && plan.lessons.some(({ number }) => number === choice.lesson)) {
       return { plan, lesson: choice.lesson, manual: true }
@@ -203,9 +215,8 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
     }
     return
   }
-  const { plan, lesson, manual } = match
+  const { plan, lesson, manual, byId } = match
   const label = lessonLabel(plan, lesson)
-  const byId = typeof file.json!.lessonId === 'string'
   const sentence = `This appears to be the presentation for ${label}${byId ? ', matched by its lesson ID' : manual ? ', using your choice' : ', matched by its lesson titles'}.`
   const spec: DeckImportSpec = {
     raw: file.json!,

@@ -1,5 +1,7 @@
 import { APIError, type PayloadRequest } from 'payload'
 
+import { attachmentAtUpload } from '../hooks/derivedDocumentAttachment'
+import { PREWARM_AFTER_COMMIT } from '../jobs/prewarmDeckArtifacts'
 import {
   attachmentNeedsRepair,
   attachmentSubstrandMatches,
@@ -11,7 +13,6 @@ import type { Deck } from '../payload-types'
 import { deckImportFingerprint, type DeckImportSpec } from './importFiles'
 import { storeDeckAids, storeDeckSpec } from './storage'
 import { DECK_IMPORT_CONTENT } from './versionIdentity'
-import { PREWARM_AFTER_COMMIT } from '../jobs/prewarmDeckArtifacts'
 
 export type DeckTarget = {
   lessonPlan: number
@@ -90,6 +91,11 @@ export async function writeImportDeck(
   spec: DeckImportSpec,
   existing?: Deck,
 ) {
+  const tracked = existing?.lessonKey && existing.lessonNumber != null ? existing : undefined
+  const attachment =
+    tracked && !tracked.lessonKey?.startsWith('ares:')
+      ? await attachmentAtUpload(req, target.lessonPlan, target.lessonNumber)
+      : null
   if (existing) {
     await req.payload.delete({
       collection: 'decks',
@@ -102,14 +108,11 @@ export async function writeImportDeck(
     collection: 'decks',
     data: {
       ...target,
-      ...(existing?.lessonKey && existing.lessonNumber != null
+      ...(tracked
         ? {
-            substrandId: existing.substrandId,
-            lessonKey:
-              typeof spec.raw.lessonId === 'string'
-                ? `ares:${spec.raw.lessonId}`
-                : existing.lessonKey,
-            lessonNumber: existing.lessonNumber,
+            substrandId: tracked.substrandId,
+            lessonKey: attachment?.key?.startsWith('ares:') ? attachment.key : tracked.lessonKey,
+            lessonNumber: tracked.lessonNumber,
           }
         : {}),
       title: spec.title,

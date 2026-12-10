@@ -231,7 +231,16 @@ it('imports Lesson 9 and saves changes to its big idea and stop topic', async ()
     data: { officialVersion: planVersion.id },
   })
 
-  const file = new File([JSON.stringify(lessonNineSpec)], 'L9.spec.json')
+  const file = new File(
+    [
+      JSON.stringify({
+        ...lessonNineSpec,
+        unitId: 'ARES-U-DK702100',
+        lessonId: 'ARES-L-DK702109',
+      }),
+    ],
+    'L9.spec.json',
+  )
   const imported = await body<ImportResult>(await upload('subjectAdmin', file, plan.id))
   const [record] = imported.decks
   expect(record).toMatchObject({ lessonNumber: 9, status: 'imported' })

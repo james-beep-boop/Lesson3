@@ -84,16 +84,29 @@ function folderAgrees(path: string, plan: PlanDestination) {
   return true
 }
 
+export function deckIdentityKnown(raw: Record<string, unknown>, plan: PlanDestination) {
+  const { lessonId, unitId } = raw
+  return (
+    typeof lessonId === 'string' &&
+    (plan.lessonIds?.includes(lessonId) ||
+      (typeof unitId === 'string' && unitId === plan.unitId && plan.lessonIds?.some(Boolean)))
+  )
+}
+
 export function deckDestinations(raw: Record<string, unknown>, plans: PlanDestination[]) {
   const matches = new Map<string, { plan: PlanDestination; lesson: number }>()
   const { lessonId, unitId } = raw
-  for (const plan of plans) {
+  // A known lesson or unit takes precedence over any title match against an older plan.
+  const identified = plans.filter((plan) => deckIdentityKnown(raw, plan))
+  for (const plan of identified.length ? identified : plans) {
     if (!plan.substrandId) continue
-    const index =
-      typeof lessonId === 'string' && unitId && plan.unitId === unitId
-        ? (plan.lessonIds?.indexOf(lessonId) ?? -1)
-        : -1
-    const lesson = lessonId ? plan.lessons[index]?.number : deckLesson(raw, plan)
+    let lesson: number | null | undefined
+    if (identified.length && typeof lessonId === 'string') {
+      if (unitId && plan.unitId !== unitId) continue
+      lesson = plan.lessons[plan.lessonIds?.indexOf(lessonId) ?? -1]?.number
+    } else if (!lessonId || !plan.lessonIds?.some(Boolean)) {
+      lesson = deckLesson(raw, plan)
+    }
     if (lesson != null) {
       const key = `${plan.id}/${lesson}`
       if (!matches.has(key)) matches.set(key, { plan, lesson })

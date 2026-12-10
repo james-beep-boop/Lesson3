@@ -15,8 +15,9 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 Issue #702. ARES puts the KICD sub-strand number in presentation file paths, which can differ from
 the number in the current lesson data. Reviewers can also edit lesson titles. The upload places a
-spec with a lesson ID on that lesson in the Official plan with the matching unit ID. Titles and
-paths can warn about a difference. An unknown or conflicting ID, duplicate spec, or disagreement
+spec with a lesson ID on that lesson in the Official plan and checks the unit ID when supplied.
+Plans without lesson IDs can still match by title. Titles and paths can warn about a difference
+when the lesson ID gives the destination. An unknown or conflicting ID, duplicate spec, or disagreement
 with the optional IDs file holds the presentation for checking. The layout and IDs companion
 files are listed in the report and discarded.
 

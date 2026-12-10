@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { PayloadRequest } from 'payload'
@@ -166,4 +166,47 @@ it('checks each synthetic unit independently with the web upload registry', asyn
     pictures += report.rows.filter(({ kind }) => kind === 'deck-art').length
   }
   expect(pictures).toBe(generated.pictures)
+})
+
+it('groups a renamed presentation and aids with the unit matched by lesson ID alone', async () => {
+  const directory = join(root, 'grade')
+  await makeFullGrade({ out: directory, units: 2, lessons: 2, pictureMb: 0.55, seed: 'id' })
+  const unit = join(directory, 'Biology/SS99.2_Synthetic_Cell_Structure_2')
+  const bundle = JSON.parse(
+    await readFile(join(unit, 'Biology_Synthetic_Cell_Structure_2_data.json'), 'utf8'),
+  )
+  const spec = JSON.parse(await readFile(join(unit, 'L1.spec.json'), 'utf8'))
+  spec.lessonId = bundle.LESSONS[0].lessonId
+  spec.unit_map_titles = ['A different title']
+  const remote = join(directory, 'Moved')
+  await mkdir(remote)
+  await rename(join(unit, 'L1.spec.json'), join(remote, 'lesson.presentation'))
+  await writeFile(join(remote, 'lesson.presentation'), JSON.stringify(spec))
+  await rename(join(unit, 'L1.aids.json'), join(remote, 'lesson.aids.json'))
+
+  const req = {
+    payload: {
+      find: async ({ collection }: { collection: string }) => ({
+        docs: ['subjects', 'subject-grades'].includes(collection) ? [{ id: 1 }] : [],
+      }),
+    },
+  } as unknown as PayloadRequest
+  const folder = await indexAresFolder(req, directory)
+  expect(folder.units).toHaveLength(2)
+  const target = folder.units.find(({ label }) => label.startsWith(bundle.META.unitId))!
+  const { inputs, digest } = await folder.readUnit(target)
+  const { report } = await checkAresUpload(
+    req,
+    inputs,
+    digest,
+    { destinations: {}, replace: [], replaceAll: false },
+    true,
+  )
+  expect(report.rows).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ file: 'Moved/lesson.presentation', status: 'new' }),
+      expect.objectContaining({ file: 'Moved/lesson.aids.json', status: 'new' }),
+    ]),
+  )
+  expect(report.rows.every(({ status }) => status === 'new')).toBe(true)
 })

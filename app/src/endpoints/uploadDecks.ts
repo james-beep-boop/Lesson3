@@ -12,7 +12,7 @@ import { findDeckArt, readDeckArt, removeReplacedDeckArt, type DeckArtKey } from
 import { deckImportFingerprint, readDeckUpload } from '../decks/importFiles'
 import { findImportDeck, writeImportDeck } from '../decks/importDeck'
 import { IngestError } from '../ingest/errors'
-import { deckPlacementWarnings } from '../ingest/aresUpload/deckMatching'
+import { deckLesson, deckPlacementWarnings } from '../ingest/aresUpload/deckMatching'
 import { planDestination } from '../ingest/aresUpload/plans'
 import { lessonLabel } from '../ingest/aresUpload/types'
 import { MAX_ZIP_BYTES } from '../ingest/uploadFiles'
@@ -109,9 +109,9 @@ export const uploadDecksEndpoint: Endpoint = {
       const occupied = new Set<number>()
       for (const spec of input.specs) {
         const { lessonId, unitId } = spec.raw
-        if (typeof lessonId === 'string') {
+        if (typeof lessonId === 'string' && destinationPlan.lessonIds?.some(Boolean)) {
           const lesson = planVersion.lessons?.find((row) => row.lessonId === lessonId)
-          if (!lesson?.number || !unitId || unitId !== destinationPlan.unitId) {
+          if (!lesson?.number || (unitId && unitId !== destinationPlan.unitId)) {
             throw new APIError(
               `This presentation was made for ${spec.title}. Check the unit and lesson IDs against the Official plan.`,
               400,
@@ -128,6 +128,8 @@ export const uploadDecksEndpoint: Endpoint = {
           spec.lessonNumber = lesson.number
         } else if (unitId && destinationPlan.unitId && unitId !== destinationPlan.unitId) {
           throw new APIError(`Unit ID ${unitId} does not match the selected Official plan.`, 400)
+        } else if (!spec.lessonNumber && lessonId) {
+          spec.lessonNumber = deckLesson(spec.raw, destinationPlan) ?? 0
         }
         if (!lessonNumbers.has(spec.lessonNumber)) {
           throw new APIError(`Lesson ${spec.lessonNumber} is not in the selected sub-strand.`, 404)

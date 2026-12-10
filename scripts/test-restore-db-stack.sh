@@ -535,6 +535,12 @@ PENDING_MIGRATIONS=(
   "$ARES_ID_MIGRATION" "$PREWARM_MIGRATION" "$REFERENCES_MIGRATION" "$ATTACHMENTS_MIGRATION"
   "$RETIREMENT_MIGRATION" "$ACCOUNT_CONFIRMATION_MIGRATION" "$FIRST_SIGN_IN_MIGRATION" "$LATEST_MIGRATION"
 )
+# Check that the manually reversed schema still describes the registered migration tail.
+REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT/app/src/migrations/index.ts" |
+  awk -v first="$ARES_ID_MIGRATION" 'found || $0 == first { found = 1; print }')"
+[[ "$REGISTERED_PENDING" == "$(printf '%s\n' "${PENDING_MIGRATIONS[@]}")" ]] \
+  || die "update the older-schema fixture to match the migration registry"
+PENDING_COUNT="$(printf '%s\n' "$REGISTERED_PENDING" | wc -l | tr -d ' ')"
 PENDING_NAMES="$(printf "'%s'," "${PENDING_MIGRATIONS[@]}")"
 JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail'"
 ONE_MIGRATION_BEHIND="ALTER TABLE deck_versions DROP COLUMN spec_unit_id, DROP COLUMN spec_lesson_id,
@@ -686,7 +692,7 @@ sql lesson3 "$ONE_MIGRATION_BEHIND" >/dev/null
 T_ENV="-e RESTORE_TEST_INTERRUPT_AFTER=checked" restore "" --local-file "$OLD" --into lesson3 --force-prod
 INCOMING="$(jkey incoming)"
 check "[checked] the run reached the confirmation" eq "$(state)" checked
-check "[checked] the schema check counted the pending migrations" has "; ${#PENDING_MIGRATIONS[@]} to apply"
+check "[checked] the schema check counted the pending migrations" has "; $PENDING_COUNT to apply"
 check "[checked] the in-server check rendered DOCX and PDF" has "rendered PDF through Gotenberg"
 check "[checked] incoming got the migration" eq "$(sql "$INCOMING" "SELECT count(*) FROM payload_migrations WHERE name = '$LATEST_MIGRATION';")" 1
 check "[checked] incoming got the presentation ID columns" eq "$(sql "$INCOMING" "$DECK_IDS_PROBE")" 4

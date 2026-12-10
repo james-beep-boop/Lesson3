@@ -318,13 +318,18 @@ it('places a Chemistry presentation with older titles and a different KICD folde
   const spec = { ...deck, ...ids }
   const path = 'Grade10/Chemistry/SS2.1_Acids_and_Bases/L1.spec.json'
   expect(deckDestinations(spec, [plan, chemistry])).toEqual([{ plan: chemistry, lesson: 1 }])
+  expect(deckDestinations({ ...deck, lessonId: ids.lessonId }, [plan, chemistry])).toEqual([
+    { plan: chemistry, lesson: 1 },
+  ])
   expect(deckPlacementWarnings(path, spec, chemistry, 1)).toEqual([
     expect.stringContaining('titles or lesson order differ'),
     expect.stringMatching(
       /folder says .*SS2\.1.*Placed by lesson ID on Chemistry Grade 10 · 3\.1 Acids and Bases/,
     ),
   ])
-  expect(deckDestinations({ ...spec, unitId: 'ARES-U-DIFFER01' }, [chemistry])).toEqual([])
+  expect(deckDestinations({ ...spec, unitId: 'ARES-U-DIFFER01' }, [plan, chemistry])).toEqual([])
+  expect(deckDestinations({ ...spec, lessonId: 'ARES-L-DIFFER01' }, [plan, chemistry])).toEqual([])
+  expect(deckDestinations(spec, [plan])).toEqual([{ plan, lesson: 9 }])
   expect(deckDestinations(deck, [plan, chemistry])).toEqual([{ plan, lesson: 9 }])
 })
 
