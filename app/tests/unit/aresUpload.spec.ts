@@ -343,6 +343,21 @@ it('uses IDs to pair aids in the original presentation upload and checks sidecar
   await expect(readDeckUpload([files[0], badIds])).rejects.toThrow('IDs disagree')
 })
 
+it.each([
+  ['acids.json', 1, 'L01.ids.json'],
+  ['bases.json', 12, 'L12.ids.json'],
+] as const)(
+  'checks the IDs file for a loose upload of %s into lesson %d',
+  async (name, number, sidecar) => {
+    const raw = { ...deck, ...ids }
+    const spec = new File([JSON.stringify(raw)], name)
+    const good = new File([JSON.stringify(ids)], sidecar)
+    const bad = new File([JSON.stringify({ ...ids, lessonId: 'ARES-L-DIFFER01' })], sidecar)
+    await expect(readDeckUpload([spec, good], number)).resolves.toMatchObject({ specs: [{ raw }] })
+    await expect(readDeckUpload([spec, bad], number)).rejects.toThrow('IDs disagree')
+  },
+)
+
 it('requires separate consent for person-saved versions and skips their dependent files', () => {
   const rows = [
     { id: '1', status: 'new', file: 'new.json' },

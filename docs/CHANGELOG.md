@@ -14,6 +14,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
   find the right lesson even after a title or number changes. The check names the destination and
   shows disagreements with the file or folder name. Older presentations can still match by title.
 
+- **Add teachers from a file (#698).** Site administrators can add up to 500 teachers from a
+  CSV and see which lines need fixing. Print the sign-in sheet for teachers to use over the
+  ARES network. Each teacher uses their code once to choose a password. Accounts shows who has
+  signed in and lets administrators issue a new code when needed.
+
 - **New accounts wait for Site Administrator approval by default (#697).** This also applies
   to existing sites that already send email. To confirm new accounts by email, open
   **Manage → System → Features** and choose **Emailed link** when email is set up. Accounts

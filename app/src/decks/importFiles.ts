@@ -119,7 +119,8 @@ function attachAids(
 function checkSidecar(specs: ParsedSpec[], name: string, text: string) {
   const lesson = lessonOf(name, idsName)
   for (const spec of specs) {
-    if (folderOf(spec.name) !== folderOf(name) || lessonOf(spec.name) !== lesson) continue
+    const specNumber = lessonOf(spec.name) || spec.lessonNumber
+    if (folderOf(spec.name) !== folderOf(name) || specNumber !== lesson) continue
     const raw = parseJson(name, text)
     if (!isObject(raw) || !deckIdsAgree(spec.raw, raw))
       throw new IngestError(`${name}: The presentation IDs disagree with its matching IDs file.`)

@@ -89,6 +89,46 @@ describe('login admission', () => {
     ).rejects.toThrow('failure')
     await expect(withLoginCapacity(b, '', async () => 2)).resolves.toBe(2)
   })
+  it('admits two first sign-ins on a shared network while preserving capacity for other clients', async () => {
+    vi.stubEnv('LOGIN_MAX_CONCURRENT', '3')
+    const shared = req('shared', '192.0.2.1')
+    const other = req('other', '192.0.2.2')
+    const thirdClient = req('third', '192.0.2.3')
+    const options = { perTarget: true }
+    await withLoginCapacity(
+      shared,
+      'first@example.test',
+      async () => {
+        await expect(
+          withLoginCapacity(shared, 'first@example.test', async () => 1, options),
+        ).rejects.toMatchObject({ status: 429 })
+        await withLoginCapacity(
+          shared,
+          'second@example.test',
+          async () => {
+            await expect(
+              withLoginCapacity(shared, 'third@example.test', async () => 3, options),
+            ).rejects.toMatchObject({ status: 429 })
+            await withLoginCapacity(
+              other,
+              'third@example.test',
+              async () => {
+                await expect(
+                  withLoginCapacity(thirdClient, 'fourth@example.test', async () => 4, options),
+                ).rejects.toMatchObject({ status: 503 })
+              },
+              options,
+            )
+          },
+          options,
+        )
+      },
+      options,
+    )
+    await expect(
+      withLoginCapacity(shared, 'third@example.test', async () => 3, options),
+    ).resolves.toBe(3)
+  })
   it('shares capacity across separate loads of the server module', async () => {
     const a = req('a')
     let release!: () => void

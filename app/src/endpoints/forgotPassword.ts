@@ -131,12 +131,13 @@ export const forgotPasswordQueuedEndpoint: Endpoint = {
           depth: 0,
           overrideAccess: true,
         })
-        const userId = docs[0]?.id
-        if (userId != null) {
+        const user = docs[0]
+        // An imported teacher needs a first sign-in code before a reset link can work.
+        if (user && user.firstSignInPending !== true) {
           // Detached from any caller transaction, like every other best-effort enqueue (L3-03).
           await enqueueDetached(req.payload, {
             task: PASSWORD_RESET_EMAIL_SLUG,
-            input: { userId: Number(userId) },
+            input: { userId: Number(user.id) },
           })
         }
       } catch (err) {

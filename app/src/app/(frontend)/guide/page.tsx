@@ -80,7 +80,14 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
 
             {can('teachers.sign-in') && (
               <GuideAccordionPanel id="teachers.sign-in" title="Sign in or manage your account">
-                <p>To create and use your account:</p>
+                <p>
+                  If your Site administrator added you from a file, connect to the ARES network.
+                  Open the address on the sheet, or choose <em>First time? Use your code</em> on the
+                  sign-in page. Enter your name, your email and your code. Choose a password with at
+                  least 8 characters and click <em>Confirm</em>. You are signed in. Ask for a new
+                  code if yours has expired or stopped working after five wrong tries.
+                </p>
+                <p>To create and use your own account:</p>
                 <ol className="guide-steps">
                   <li>
                     Choose the <em>Create an account</em> tab on the sign-in page and fill in your
@@ -777,6 +784,46 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     to check that the account works.
                   </li>
                 </ol>
+              </GuideAccordionPanel>
+            )}
+
+            {can('site-admins.import-teachers') && (
+              <GuideAccordionPanel
+                id="site-admins.import-teachers"
+                title="Add teachers from a file"
+              >
+                <ol className="guide-steps">
+                  <li>
+                    Open Manage at the school address. Teachers will see this address on the sheet.
+                  </li>
+                  <li>
+                    Save a CSV UTF-8 file with the headings <em>First name</em>, <em>Last name</em>{' '}
+                    and <em>Email</em>. Use up to 500 teacher rows.
+                  </li>
+                  <li>
+                    Open <em>Manage → Users → Add teachers from a file</em>. Choose the file and
+                    click <em>Add teachers</em>.
+                  </li>
+                  <li>
+                    Print the sign-in sheet while it is open. Post it in the staff room or cut it
+                    into slips. The site cannot show the same codes again after you close the sheet.
+                  </li>
+                  <li>
+                    Read the report. Fix any rows it lists and upload only those rows. The teachers
+                    already added can use their codes.
+                  </li>
+                  <li>
+                    If a code is lost or expires, choose{' '}
+                    <em>New codes for people who haven’t signed in</em> in the report, or open the
+                    person in <em>Manage → Users → Accounts</em> and choose{' '}
+                    <em>New sign-in code</em>. Print the new sheet. The old codes for those teachers
+                    stop working.
+                  </li>
+                </ol>
+                <p>
+                  Accounts shows who has signed in. Wait for teachers to sign in before giving them
+                  extra access.
+                </p>
               </GuideAccordionPanel>
             )}
 

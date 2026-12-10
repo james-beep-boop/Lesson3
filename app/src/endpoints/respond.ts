@@ -143,6 +143,9 @@ export function assertDeclaredBodyWithin(
  */
 export const MAX_CONTROL_BODY_BYTES = 16 * 1024
 
+export const hasJsonContentType = (headers: Headers): boolean =>
+  headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() === 'application/json'
+
 /**
  * Read a JSON request body with a declared-size ceiling — the DEFAULT way an endpoint should touch
  * `req.json()`, and the reason this exists rather than four hand-rolled copies.
