@@ -1207,8 +1207,8 @@ or saved versions require the administrator to check the files again.
   Administrator's `reveal-reset-link` hands over the same token in person: as a link and QR code
   (built on the administrator's browser address, not `ADMIN_URL`), and as a short one-time code
   (8 characters, 15 minutes, 5 tries, only an HMAC stored) that the person trades with their email
-  on Forgot password (`redeem-reset-code`) for that token. No path other than `/reset-password`
-  sets a password. **Email verification (added 2026-07-09,
+  on Forgot password (`redeem-reset-code`) for that token. The reset code itself never sets
+  a password. **Email verification (added 2026-07-09,
   Payload `auth.verify`):** a new account cannot sign in until the emailed link (frontend
   `/verify-email` page) is used; manual verify/unverify is a Site-Admin repair action. **On a site
   without email (no SMTP — an offline school server; amended 2026-10-19) that manual verify is the
@@ -1221,6 +1221,24 @@ or saved versions require the administrator to check the files again.
   Site-Admin remedy. **Changing an account's email is Site-Admin-only** (verification happens
   only at create, so a self-service change would claim an unproven address); the verify
   endpoint is rate-capped site-globally.
+- **Add teachers from a file (#698, 2026-12-09).** Only a Site Administrator can upload a CSV
+  in Manage → Users → Add teachers from a file. The file holds up to 500 rows headed First name,
+  Last name and Email. Either comma or semicolon works, including Excel's UTF-8 BOM. The report
+  counts added and rejected rows and gives a reason and line number for each rejection. Valid rows
+  become approved Teachers with a unique, required email and no password or verification email.
+  No role or editing access can be granted until the teacher signs in.
+- **First sign-in.** The upload shows an A4 sign-in sheet with the school name, the address the
+  administrator used to open Manage, and a code for each teacher. The sheet can be posted in the
+  staff room or cut into slips. Each code uses the reset-code format and HMAC, bound to its account
+  and issuance token. It works once, expires after `SIGNIN_CODE_TTL_DAYS` (14 days by default),
+  and stops working after five wrong tries. Only the hash of the code is stored. A Site
+  Administrator can issue replacements for eligible pending accounts from the upload report or
+  an individual account. Replacement invalidates the old code. Accounts shows whether each
+  imported teacher has signed in.
+- At **First time? Use your code**, the teacher enters their name, email, code and password.
+  Email and code prove the claim. Confirm sets the display name and password, uses up the code
+  and signs the teacher in as one transaction. A disabled or unverified account cannot use its
+  code. Every refused claim has the same response and timing floor.
 - **First-user bootstrap (amended 2026-09-18):** an empty private/local installation presents a
   one-time setup form at `/login`. It uses Payload's native transactional `first-register` operation
   plus Lesson3's advisory-lock recheck: exactly one concurrent caller can become user #1, be

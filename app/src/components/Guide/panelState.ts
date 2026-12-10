@@ -31,6 +31,7 @@ export const GUIDE_PANEL_IDS = [
   'site-admins',
   'site-admins.first-admin',
   'site-admins.accounts',
+  'site-admins.import-teachers',
   'site-admins.passwords',
   'site-admins.roles',
   'site-admins.curriculum',

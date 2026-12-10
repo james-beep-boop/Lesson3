@@ -16,6 +16,7 @@
  */
 import React, { useRef, useState } from 'react'
 import Link from 'next/link'
+import { FIRST_SIGN_IN_PATH } from '@/lib/teacherSignInContract'
 
 import { LoginForm, SIGN_IN_IDLE, type SignInStatus } from './LoginForm'
 import { SignupForm, SIGNUP_IDLE, type SignupStatus } from '../signup/SignupForm'
@@ -73,6 +74,9 @@ export function AuthPanel({
         />
         <p className="login-links login-forgot">
           <Link href="/forgot-password">Forgot password?</Link>
+        </p>
+        <p className="login-links login-forgot">
+          <Link href={FIRST_SIGN_IN_PATH}>First time? Use your code</Link>
         </p>
       </>
     ),

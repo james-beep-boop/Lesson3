@@ -336,6 +336,23 @@ export const guardPasswordChange: CollectionBeforeChangeHook = ({
   throw new Forbidden(req.t)
 }
 
+/** Staff-room codes belong to ordinary Teachers. In particular, a pending account must
+ * never count toward the installation's usable administrators. */
+export const guardPendingTeacherGrants: CollectionBeforeChangeHook = ({
+  data,
+  operation,
+  originalDoc,
+}) => {
+  if (
+    operation === 'update' &&
+    originalDoc?.firstSignInPending === true &&
+    (data?.roles?.length || data?.assignments?.length)
+  ) {
+    throw new APIError('This teacher must sign in before you can give them extra access.', 409)
+  }
+  return data
+}
+
 /**
  * Scope assignment edits for non-site-admin actors (SPEC §8).
  *

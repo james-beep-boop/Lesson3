@@ -1,4 +1,4 @@
-import type { CollectionAfterReadHook, CollectionConfig } from 'payload'
+import { Forbidden, type CollectionAfterReadHook, type CollectionConfig } from 'payload'
 import type { User } from '../payload-types'
 
 import {
@@ -22,6 +22,7 @@ import {
   guardLastSiteAdmin,
   guardLastSiteAdminOnDelete,
   guardPasswordChange,
+  guardPendingTeacherGrants,
   lockDeletingUser,
   refuseDisabledLogin,
 } from '../hooks/userRoles'
@@ -49,6 +50,8 @@ import { userSearchEndpoint } from '../endpoints/userSearch'
 import { verifyEmailThrottledEndpoint } from '../endpoints/verifyEmail'
 import { forgotPasswordQueuedEndpoint } from '../endpoints/forgotPassword'
 import { redeemResetCodeEndpoint } from '../endpoints/resetCode'
+import { firstSignInEndpoint } from '../endpoints/firstSignIn'
+import { importTeachersEndpoint, newTeacherCodesEndpoint } from '../endpoints/teacherImport'
 import { cascadeDeleteUserFavorites } from './Favorites'
 import { cascadeDeleteUserRecovery } from './EditRecovery'
 import { cascadeDeleteUserMessages } from './Messages'
@@ -164,7 +167,15 @@ export const Users: CollectionConfig = {
     // ⚑ `beforeLogin` runs in BOTH `login` and `resetPassword` (the latter inline, before it signs
     // the token — verified in auth/operations/resetPassword.js:113). One hook, two entry points;
     // see `refuseDisabledLogin` for why that is intended rather than incidental.
-    beforeLogin: [refuseDisabledLogin],
+    beforeLogin: [
+      refuseDisabledLogin,
+      ({ req, user }) => {
+        // Native login and password reset both run this hook. The first sign-in endpoint
+        // clears the pending flag inside the same transaction that sets the new password.
+        if ((user as User).firstSignInPending === true) throw new Forbidden(req.t)
+        return user
+      },
+    ],
     // ⚑ `guardLastSiteAdmin` runs LAST of the beforeChange hooks, so the other three do their work
     // before the shared advisory key is taken. That is ordering hygiene, NOT a hold-duration
     // optimisation — `pg_advisory_xact_lock` releases at commit, so the key is held across the
@@ -173,6 +184,7 @@ export const Users: CollectionConfig = {
     beforeChange: [
       grantSiteAdminToFirstUser,
       guardPasswordChange,
+      guardPendingTeacherGrants,
       enforceAssignmentScope,
       // After the guard: no point stamping provenance onto a write that is about to be refused.
       // Before `guardLastSiteAdmin`, which its own comment says must stay last.
@@ -202,6 +214,9 @@ export const Users: CollectionConfig = {
     // an ORDER dependency, and therefore pinned by `tests/unit/userSearchWiring.spec.ts` rather than
     // left to this comment.
     userSearchEndpoint,
+    importTeachersEndpoint,
+    newTeacherCodesEndpoint,
+    firstSignInEndpoint,
     // Narrow, freshness-guarded editing-access grant/removal for the Manage Editors widget — replaces the
     // widget's full-array PATCH (lost-update hazard on authorization data). See endpoints/userAssignments.
     assignEditorEndpoint,
@@ -286,6 +301,25 @@ export const Users: CollectionConfig = {
       hidden: true,
       access: { create: () => false, update: () => false },
     },
+    // Null for other accounts, true until an imported Teacher completes first sign-in.
+    {
+      name: 'firstSignInPending',
+      type: 'checkbox',
+      admin: { hidden: true },
+      access: { read: siteAdminField, create: () => false, update: () => false },
+    },
+    ...(
+      [
+        { name: 'firstSignInHash', type: 'text' },
+        { name: 'firstSignInNonce', type: 'text' },
+        { name: 'firstSignInExpiresAt', type: 'date' },
+        { name: 'firstSignInAttempts', type: 'number' },
+      ] as const
+    ).map((field) => ({
+      ...field,
+      hidden: true,
+      access: { read: () => false, create: () => false, update: () => false },
+    })),
     // A person's permanent worldwide id is read like their email: themselves and Site Administrators
     // only, so the Users API cannot be used to list everyone's durable identifiers (2026-10-19).
     worldwideIdField(emailReadAccess),

@@ -74,6 +74,7 @@
 export const PANEL_IDS = [
   'users',
   'users.accounts',
+  'users.import-teachers',
   'users.access',
   // ⚑ `curriculum.subjects` and `curriculum.subject-grades` were RETIRED when the two-panel design
   // was replaced by the unified SubjectsAndGradesPanel matrix. Old links carrying those ids are

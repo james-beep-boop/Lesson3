@@ -36,6 +36,11 @@ library rows, and on a lesson page _Versions & details_ holds the versions list 
   Wi-Fi. On a laptop, ask them for the short reset code instead, then open _Forgot password?_ and
   enter your email and the code. For security your session ends after a while and signs you out automatically — just
   sign in again to continue.
+- **Use your first sign-in code:** if your Site administrator added you from a file, connect to the
+  ARES network. Open the address on the sheet, or choose _First time? Use your code_ on the
+  sign-in page. Enter your name, your email and your code. Choose a password with at least 8
+  characters and click _Confirm_. You are signed in. Ask your Site administrator for a new code
+  if yours has expired or stopped working after five wrong tries.
 - **Browse lesson plans:** the home page groups lessons by subject and grade, then by strand and sub-strand in
   curriculum order.
 - **Search and filter:** use the search box to find a subject, grade, strand, or sub-strand, and use
@@ -329,6 +334,20 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
   only needed when someone cannot use their emailed link.) Use _Make Site
   Administrator_ when the new account should be another Site administrator, and test it in a private
   browser window.
+- **Add teachers from a file:**
+  1. Open Manage at the school address. This is the address teachers will see on the sheet.
+  2. Save a CSV UTF-8 file with the headings _First name_, _Last name_ and _Email_. Use up to 500
+     teacher rows.
+  3. Open **Manage → Users → Add teachers from a file**. Choose the file and click _Add teachers_.
+  4. Print the sign-in sheet while it is open. You can post it in the staff room or cut it into
+     slips. The site cannot show the same codes again after you close the sheet.
+  5. Read the report. If it lists lines that were not added, fix those rows and upload only those
+     rows. The teachers already added can use their codes.
+  6. If a code is lost or expires, choose _New codes for people who haven't signed in_ in the
+     report, or open that person in **Manage → Users → Accounts** and choose _New sign-in code_.
+     Print the new sheet. The old codes for those teachers stop working.
+
+  Accounts shows who has signed in. Wait for teachers to sign in before giving them extra access.
 - **Manage people:** make someone a Site administrator only if they need to manage the whole site.
   Give editing access or appoint a Subject-grade administrator for each subject and grade they
   manage. Only a Site administrator can appoint, replace, or remove a Subject-grade administrator.

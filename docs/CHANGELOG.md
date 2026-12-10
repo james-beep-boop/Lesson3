@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Add teachers from a file (#698).** Site administrators can add up to 500 teachers from a
+  CSV and see which lines need fixing. Print the sign-in sheet for teachers to use over the
+  ARES network. Each teacher uses their code once to choose a password. Accounts shows who has
+  signed in and lets administrators issue a new code when needed.
+
 - **A refused backup folder says which folder to change, and a failed pre-update backup stops a deploy
   clearly (#695).** When a backup folder belongs to another installation (for example after a database
   wipe), the message names the folder and the setting to change: `BACKUP_DISK_DIR` for the disk copy,

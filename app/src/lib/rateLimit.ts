@@ -187,6 +187,11 @@ const LIMITS = {
     max: positiveIntEnv('RATE_LIMIT_RESET_CODE_CLIENT_MAX', 30),
     windowMs: positiveIntEnv('RATE_LIMIT_RESET_CODE_CLIENT_WINDOW_MS', 3_600_000),
   },
+  // A whole school may be setting up at once, including sites behind one proxy address.
+  firstSignInClient: {
+    max: 1000,
+    windowMs: 3_600_000,
+  },
   // Email-verification attempts (Codex 2026-07-10): the verify endpoint is public and token-only,
   // so there is no per-target identifier to key on (an attacker varies the token) and no reliable
   // IP without the Phase-5 edge proxy — a site-global daily ceiling is the honest app-level bound.

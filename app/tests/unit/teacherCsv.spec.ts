@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest'
+import { parseTeacherCsv } from '@/lib/teacherCsv'
+import { MAX_TEACHER_ROWS } from '@/lib/teacherSignInContract'
+
+describe('teacher CSV', () => {
+  it('reads Excel quotes, a BOM, semicolons and reordered headings with extra spaces', () => {
+    expect(
+      parseTeacherCsv(
+        '\uFEFF" EMAIL "; "  Last   Name "; "First Name";"Editing access"\r\n' +
+          '"  Pat@School.org  ";"A;B";"Pat ""P""";"Science"\r\n',
+      ),
+    ).toEqual([
+      {
+        line: 2,
+        firstName: 'Pat "P"',
+        lastName: 'A;B',
+        email: 'pat@school.org',
+        extraCells: false,
+      },
+    ])
+  })
+
+  it('keeps physical line numbers across a quoted line break and blank lines', () => {
+    const rows = parseTeacherCsv(
+      'First name,Last name,Email\n"Pat\nSam",Test,p@school.org\n\nSam,,s@school.org\n',
+    )
+    expect(rows.map(({ line }) => line)).toEqual([2, 5])
+    expect(rows[1].lastName).toBe('')
+  })
+
+  it('accepts 500 rows and rejects a larger file before import', () => {
+    const header = 'First name,Last name,Email\n'
+    const row = 'Teacher,Name,teacher@school.org\n'
+    expect(parseTeacherCsv(header + row.repeat(MAX_TEACHER_ROWS))).toHaveLength(MAX_TEACHER_ROWS)
+    expect(() => parseTeacherCsv(header + row.repeat(MAX_TEACHER_ROWS + 1))).toThrow(
+      '500 teacher rows',
+    )
+  })
+
+  it.each([
+    ['Name,Email\nPat,p@school.org', 'Start the file'],
+    ['First name,Last name,Email,Email\nPat,Test,p@school.org,q@school.org', 'each heading once'],
+    ['First name,Last name,Email\n"Pat,Test,p@school.org', 'Line 2 has an unclosed quote'],
+    ['First name,Last name,Email\n', 'no teacher rows'],
+  ])('reports the problem in a structurally invalid file (%s)', (source, message) => {
+    expect(() => parseTeacherCsv(source)).toThrow(message)
+  })
+})

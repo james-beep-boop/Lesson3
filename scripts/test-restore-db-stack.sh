@@ -522,14 +522,17 @@ variant() { # file-name sql
 OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # Behind = the NEWEST migrations undone, as one missing tail. ⚑ Update this when a newer migration lands,
 # or the backup has a gap instead of a missing tail and the restore refuses it.
-# This backup predates lesson retirement, attachment keys, presentation references, prewarm and ARES IDs.
-LATEST_MIGRATION='20261209_031239_ares_lesson_retirement'
+# This backup predates first sign-in, lesson retirement, attachment keys, presentation references, prewarm and ARES IDs.
+LATEST_MIGRATION='20261209_180000_teacher_first_sign_in'
+RETIREMENT_MIGRATION='20261209_031239_ares_lesson_retirement'
 ATTACHMENTS_MIGRATION='20261208_160324_lesson_document_attachments'
 ARES_ID_MIGRATION='20261205_040000_ares_r2_identity'
 PREWARM_MIGRATION='20261207_050000_prewarm_deck_artifacts_task'
 REFERENCES_MIGRATION='20261207_120000_presentation_references'
 JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail'"
-ONE_MIGRATION_BEHIND="ALTER TABLE decks ALTER COLUMN lesson_number SET NOT NULL, DROP COLUMN lesson_key;
+ONE_MIGRATION_BEHIND="ALTER TABLE users DROP COLUMN first_sign_in_pending, DROP COLUMN first_sign_in_hash,
+  DROP COLUMN first_sign_in_nonce, DROP COLUMN first_sign_in_expires_at, DROP COLUMN first_sign_in_attempts;
+ALTER TABLE decks ALTER COLUMN lesson_number SET NOT NULL, DROP COLUMN lesson_key;
 ALTER TABLE supporting_files DROP COLUMN lesson_key;
 ALTER TABLE messages DROP COLUMN deck_version_id;
 ALTER TABLE discussion_topics DROP COLUMN ref_deck_version_id;
@@ -552,7 +555,7 @@ ALTER TABLE lesson_plans DROP COLUMN ares_unit_id;
 ALTER TABLE lesson_bundle_versions DROP COLUMN meta_unit_id,
   DROP COLUMN ares_identity_release_id, DROP COLUMN ares_identity_release_date;
 ALTER TABLE lesson_bundle_versions_lessons DROP COLUMN lesson_id;
-DELETE FROM payload_migrations WHERE name IN ('$LATEST_MIGRATION', '$ATTACHMENTS_MIGRATION', '$ARES_ID_MIGRATION', '$PREWARM_MIGRATION', '$REFERENCES_MIGRATION');"
+DELETE FROM payload_migrations WHERE name IN ('$LATEST_MIGRATION', '$RETIREMENT_MIGRATION', '$ATTACHMENTS_MIGRATION', '$ARES_ID_MIGRATION', '$PREWARM_MIGRATION', '$REFERENCES_MIGRATION');"
 SCHEMA_PROBE="SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public'
   AND (table_name, column_name) IN (('lesson_plans', 'ares_unit_id'),
     ('lesson_bundle_versions', 'meta_unit_id'), ('lesson_bundle_versions_lessons', 'lesson_id'));"
@@ -564,6 +567,9 @@ JOB_TASK_PROBE="SELECT count(*) FROM pg_enum e JOIN pg_type t ON t.oid = e.enumt
     AND e.enumlabel = 'prewarmDeckArtifacts';"
 ATTACHMENTS_PROBE="SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public'
   AND (table_name, column_name) IN (('decks', 'lesson_key'), ('supporting_files', 'lesson_key'));"
+FIRST_SIGN_IN_PROBE="SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public'
+  AND table_name = 'users' AND column_name IN ('first_sign_in_pending', 'first_sign_in_hash',
+    'first_sign_in_nonce', 'first_sign_in_expires_at', 'first_sign_in_attempts');"
 RETIREMENT_PROBE="SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public'
   AND table_name = 'lesson_plans_ares_lessons' AND column_name = 'retired';"
 NEW="lesson3-20261002T000000Z-newer-schema.dump.age"
@@ -662,9 +668,10 @@ sql lesson3 "$ONE_MIGRATION_BEHIND" >/dev/null
 T_ENV="-e RESTORE_TEST_INTERRUPT_AFTER=checked" restore "" --local-file "$OLD" --into lesson3 --force-prod
 INCOMING="$(jkey incoming)"
 check "[checked] the run reached the confirmation" eq "$(state)" checked
-check "[checked] the schema check counted the pending migrations" has "5 to apply"
+check "[checked] the schema check counted the pending migrations" has "6 to apply"
 check "[checked] the in-server check rendered DOCX and PDF" has "rendered PDF through Gotenberg"
 check "[checked] incoming got the migration" eq "$(sql "$INCOMING" "SELECT count(*) FROM payload_migrations WHERE name = '$LATEST_MIGRATION';")" 1
+check "[checked] incoming got the first sign-in columns" eq "$(sql "$INCOMING" "$FIRST_SIGN_IN_PROBE")" 5
 check "[checked] incoming got the lesson retirement column" eq "$(sql "$INCOMING" "$RETIREMENT_PROBE")" 1
 check "[checked] incoming got the lesson attachment columns" eq "$(sql "$INCOMING" "$ATTACHMENTS_PROBE")" 2
 check "[checked] incoming got the ARES identity migration" eq "$(sql "$INCOMING" "SELECT count(*) FROM payload_migrations WHERE name = '$ARES_ID_MIGRATION';")" 1
@@ -689,6 +696,7 @@ check "[checked] incoming version records its surviving parent's key" eq "$(sql 
     AND ARRAY(SELECT text FROM deck_versions_texts WHERE parent_id = v.id AND path = 'lineageKeys'
               ORDER BY \"order\") = ARRAY[p.uid];")" 1
 check "[checked] live did NOT get the migration" eq "$(sql lesson3 "SELECT count(*) FROM payload_migrations WHERE name = '$LATEST_MIGRATION';")" 0
+check "[checked] live did NOT get the first sign-in columns" eq "$(sql lesson3 "$FIRST_SIGN_IN_PROBE")" 0
 check "[checked] live did NOT get the lesson retirement column" eq "$(sql lesson3 "$RETIREMENT_PROBE")" 0
 check "[checked] live did NOT get the attachment columns" eq "$(sql lesson3 "$ATTACHMENTS_PROBE")" 0
 check "[checked] live did NOT get the schema change" eq "$(sql lesson3 "$SCHEMA_PROBE")" 0

@@ -56,6 +56,8 @@ import * as migration_20261207_120000_presentation_references from './20261207_1
 import * as migration_20261208_160324_lesson_document_attachments from './20261208_160324_lesson_document_attachments'
 import * as migration_20261209_031239_ares_lesson_retirement from './20261209_031239_ares_lesson_retirement'
 
+import * as migration_20261209_180000_teacher_first_sign_in from './20261209_180000_teacher_first_sign_in'
+
 export const migrations = [
   {
     up: migration_20260608_024132_initial.up,
@@ -341,5 +343,10 @@ export const migrations = [
     up: migration_20261209_031239_ares_lesson_retirement.up,
     down: migration_20261209_031239_ares_lesson_retirement.down,
     name: '20261209_031239_ares_lesson_retirement',
+  },
+  {
+    up: migration_20261209_180000_teacher_first_sign_in.up,
+    down: migration_20261209_180000_teacher_first_sign_in.down,
+    name: '20261209_180000_teacher_first_sign_in',
   },
 ]

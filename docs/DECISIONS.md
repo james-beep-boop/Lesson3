@@ -11,6 +11,28 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-09 — Set up a school’s teachers with a CSV and a printed sign-in sheet
+
+David chose a sheet that a small school can post in its staff room or cut into slips (#698).
+It uses the browser's address, as hand-delivered reset links do, so a phone on the school
+network can open it. The teacher types the name they want displayed. The sheet lives on screen
+until closed. The administrator can issue fresh codes for pending accounts without uploading
+the CSV again.
+
+Payload's native create needs a password and always prepares a verification token. A narrow
+transactional insert creates verified Teachers with neither and retains the usual installation
+and worldwide IDs. The email index resolves duplicate races. Every saved row gets its code
+in that transaction. The importer keeps the first valid row for a repeated email and reports
+later valid occurrences.
+
+First sign-in uses the reset code's HMAC, five-attempt limit and common timing floor. A separate
+issuance nonce and the current email bind the code to its account. The first sign-in transaction
+temporarily hands Payload a private reset token so its native operation sets the password and
+creates the session. The token is removed before commit. A pending account cannot use native
+reset or gain elevated access. Failed password or session writes roll back the claim.
+
+---
+
 ## 2026-12-09 — Keep one encrypted copy of each supporting file per backup place
 
 Issue #690. A full grade's supporting files can occupy about 1.6 GB, compared with about 130 MB for
