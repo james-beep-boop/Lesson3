@@ -28,6 +28,24 @@ describe('teacher CSV', () => {
     expect(rows[1].lastName).toBe('')
   })
 
+  it.each([',', ';'])('ignores empty spreadsheet rows separated by %s', (separator) => {
+    const header = ['First name', 'Last name', 'Email'].join(separator)
+    const empty = [separator.repeat(2), ['""', '  ', '" "'].join(separator)]
+    const incomplete = ['Pat', '', 'p@school.org'].join(separator)
+    const row = ['Teacher', 'Name', 'teacher@school.org'].join(separator)
+    const source = [
+      header,
+      ...empty,
+      incomplete,
+      ...Array<string>(MAX_TEACHER_ROWS - 1).fill(row),
+      ...empty,
+    ].join('\r\n')
+    const teachers = parseTeacherCsv(source)
+    expect(teachers).toHaveLength(MAX_TEACHER_ROWS)
+    expect(teachers[0]).toMatchObject({ line: 4, firstName: 'Pat', lastName: '' })
+    expect(() => parseTeacherCsv([header, ...empty].join('\r\n'))).toThrow('no teacher rows')
+  })
+
   it('accepts 500 rows and rejects a larger file before import', () => {
     const header = 'First name,Last name,Email\n'
     const row = 'Teacher,Name,teacher@school.org\n'

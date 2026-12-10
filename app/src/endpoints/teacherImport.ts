@@ -24,14 +24,16 @@ import { lockRows, rowsOf, sqlIdList, txDb } from '../lib/txDb'
 import {
   assertDeclaredBodyWithin,
   assertSiteAdmin,
+  hasJsonContentType,
   json,
-  MAX_CONTROL_BODY_BYTES,
   readJsonBody,
   reassertSiteAdmin,
 } from './respond'
 
 const NO_STORE = { 'Cache-Control': 'no-store' }
 const MAX_UPLOAD_BYTES = MAX_TEACHER_CSV_BYTES + 16 * 1024
+// 500 Postgres integer IDs take at most 5.5 kB in compact JSON.
+const MAX_NEW_CODES_BODY_BYTES = 16 * 1024
 const TOO_LARGE = 'Use a CSV file smaller than 1 MB.'
 
 async function readCsv(req: PayloadRequest): Promise<string> {
@@ -166,14 +168,12 @@ export const newTeacherCodesEndpoint: Endpoint = {
   method: 'post',
   handler: async (req) => {
     assertSiteAdmin(req)
-    if (
-      req.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() !== 'application/json'
-    ) {
+    if (!hasJsonContentType(req.headers)) {
       throw new APIError('Open Manage to make new sign-in codes.', 400)
     }
     const body = await readJsonBody<{ ids?: unknown; skipMissing?: unknown }>(
       req,
-      MAX_CONTROL_BODY_BYTES,
+      MAX_NEW_CODES_BODY_BYTES,
     )
     if (
       !Array.isArray(body?.ids) ||

@@ -19,7 +19,7 @@ import { teacherCodeBinding, teacherSignInTransaction } from '../lib/teacherSign
 import { FIRST_SIGN_IN_FAILURE, MAX_TEACHER_NAME_LENGTH } from '../lib/teacherSignInContract'
 import { rowsOf, txDb } from '../lib/txDb'
 import { padResetCodeResponse } from './resetCode'
-import { json, MAX_CONTROL_BODY_BYTES, readJsonBody } from './respond'
+import { hasJsonContentType, json, MAX_CONTROL_BODY_BYTES, readJsonBody } from './respond'
 
 const NO_STORE = { 'Cache-Control': 'no-store' }
 const failure = () => json({ errors: [{ message: FIRST_SIGN_IN_FAILURE }] }, 400, NO_STORE)
@@ -30,9 +30,7 @@ export const firstSignInEndpoint: Endpoint = {
   handler: async (req) => {
     const startedAt = Date.now()
     // Setting a session cookie through a cross-origin HTML form must fail.
-    if (
-      req.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() !== 'application/json'
-    ) {
+    if (!hasJsonContentType(req.headers)) {
       await padResetCodeResponse(startedAt)
       return failure()
     }
@@ -71,7 +69,9 @@ export const firstSignInEndpoint: Endpoint = {
         minLength: 8,
       } as Parameters<typeof validatePassword>[1]) === true
     ) {
-      token = await withLoginCapacity(req, email, () => redeem(req, name, email, code, password))
+      token = await withLoginCapacity(req, email, () => redeem(req, name, email, code, password), {
+        perTarget: true,
+      })
     }
     await padResetCodeResponse(startedAt)
     if (!token) return failure()

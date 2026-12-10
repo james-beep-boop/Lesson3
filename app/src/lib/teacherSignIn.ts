@@ -24,6 +24,8 @@ export async function issueTeacherCode(
   expiresAt: string,
   previous?: { hash: string; nonce: string },
 ): Promise<TeacherCode> {
+  // A fresh nonce changes the hash but can still generate the same characters on the sheet.
+  // Exclude the previous code so the old slip stops working even if the generator repeats it.
   let code: string
   let normalized: string
   do {

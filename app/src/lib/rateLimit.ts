@@ -189,8 +189,8 @@ const LIMITS = {
   },
   // A whole school may be setting up at once, including sites behind one proxy address.
   firstSignInClient: {
-    max: 1000,
-    windowMs: 3_600_000,
+    max: positiveIntEnv('RATE_LIMIT_FIRST_SIGN_IN_CLIENT_MAX', 1000),
+    windowMs: positiveIntEnv('RATE_LIMIT_FIRST_SIGN_IN_CLIENT_WINDOW_MS', 3_600_000),
   },
   // Email-verification attempts (Codex 2026-07-10): the verify endpoint is public and token-only,
   // so there is no per-target identifier to key on (an attacker varies the token) and no reliable

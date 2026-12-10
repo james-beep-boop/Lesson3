@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import {
   FIRST_SIGN_IN_FAILURE,
+  MAX_TEACHER_ROWS,
   type TeacherCode,
   type TeacherCodeSheet,
   type TeacherImportReport,
@@ -30,7 +31,7 @@ function upload(lines: string[], role?: RoleKey, fileName = 'teachers.csv') {
 function renew(ids: number[], role?: RoleKey, skipMissing?: boolean) {
   return fetch(url('/api/users/new-sign-in-codes'), {
     method: 'POST',
-    headers: { ...auth(role), 'Content-Type': 'application/json' },
+    headers: { ...auth(role), 'Content-Type': 'application/json; charset=utf-8' },
     body: JSON.stringify({ ids, skipMissing }),
   })
 }
@@ -96,6 +97,14 @@ describe('teacher-account endpoints over HTTP', () => {
     expect((await redeem(original.email, original.code)).status).toBe(200)
   })
 
+  it('accepts a full sheet of large account ids and rejects an extra id', async () => {
+    const ids = Array.from({ length: MAX_TEACHER_ROWS }, (_, index) => 2_147_483_647 - index)
+    const response = await renew(ids, 'siteAdmin', true)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ codes: [] })
+    expect((await renew([...ids, 1], 'siteAdmin', true)).status).toBe(400)
+  })
+
   it('reissues codes for pending accounts when an upload report contains missing ids', async () => {
     const pending = await importOne('report-replacement')
     const missing = [2_000_000_000, 2_000_000_001]
@@ -149,6 +158,16 @@ describe('teacher-account endpoints over HTTP', () => {
 
   it('replaces pending codes, signs in with a session cookie, and reports signed-in status', async () => {
     const teacher = await importOne('session')
+    const pendingList = await fetch(
+      url(`/api/users/search?q=${encodeURIComponent(teacher.email)}`),
+      {
+        headers: auth('siteAdmin'),
+      },
+    )
+    expect(pendingList.status).toBe(200)
+    expect((await pendingList.json()).docs).toMatchObject([
+      { id: teacher.id, firstSignInPending: true },
+    ])
     const response = await renew([teacher.id, fx.users.teacher.id], 'siteAdmin')
     expect(response.status).toBe(200)
     expect(response.headers.get('cache-control')).toBe('no-store')
@@ -173,6 +192,19 @@ describe('teacher-account endpoints over HTTP', () => {
     expect(
       ((await (await renew([teacher.id], 'siteAdmin')).json()) as TeacherCodeSheet).codes,
     ).toEqual([])
+  })
+
+  it('admits simultaneous first sign-ins for two teachers on the same network', async () => {
+    const first = await importOne('shared-network-first')
+    const second = await importOne('shared-network-second')
+    const responses = await Promise.all([
+      redeem(first.email, first.code),
+      redeem(second.email, second.code),
+    ])
+    for (const response of responses) {
+      expect(response.status).toBe(200)
+      expect(response.headers.get('set-cookie')).toMatch(/^payload-token=/)
+    }
   })
 
   it('returns the same failure and timing floor for unknown, wrong, expired, used, exhausted and disabled codes', async () => {

@@ -40,11 +40,17 @@ export function TeacherSignInSheet({
     timeZone: 'Africa/Nairobi',
   }).format(new Date(sheet.expiresAt))
 
+  const confirmClose = () => {
+    if (window.confirm('Close this sheet? Print it first if you still need these codes.')) {
+      onClose()
+    }
+  }
+
   return (
     <Modal
       title="Teacher sign-in sheet"
       className={styles.dialog}
-      onClose={onClose}
+      onClose={confirmClose}
       closeOnBackdrop={false}
     >
       <p className={styles.screenOnly}>
@@ -61,7 +67,11 @@ export function TeacherSignInSheet({
         <ol>
           <li>Connect to the ARES network.</li>
           <li>
-            Go to <a href={address}>{address}</a>.
+            Go to{' '}
+            <a href={address} target="_blank" rel="noreferrer">
+              {address}
+            </a>
+            .
           </li>
           <li>Enter your name, email address, and the special code shown on this list.</li>
           <li>Choose your password.</li>
@@ -96,7 +106,7 @@ export function TeacherSignInSheet({
         <Button type="button" buttonStyle="primary" onClick={() => window.print()}>
           Print sign-in sheet
         </Button>
-        <button type="button" className="btn" onClick={onClose}>
+        <button type="button" className="btn" onClick={confirmClose}>
           Close sheet
         </button>
       </div>

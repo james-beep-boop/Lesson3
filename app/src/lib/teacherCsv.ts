@@ -87,6 +87,7 @@ export function parseTeacherCsv(source: string): TeacherCsvRow[] {
     const [first, last, email] = REQUIRED_HEADERS.map((label) => header.indexOf(label))
     const teachers: TeacherCsvRow[] = []
     for (const { line, cells } of rows) {
+      if (cells.every((cell) => cell === '')) continue
       if (teachers.length === MAX_TEACHER_ROWS) {
         throw new TeacherCsvError(`Use a file with up to ${MAX_TEACHER_ROWS} teacher rows.`)
       }

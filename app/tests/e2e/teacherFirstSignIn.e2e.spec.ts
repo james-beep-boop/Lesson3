@@ -54,7 +54,17 @@ for (const width of [360, 1280]) {
       await dialog.evaluate((el) => el.clientWidth),
     )
 
+    page.once('dialog', (confirmation) => confirmation.dismiss())
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeVisible()
+    page.once('dialog', (confirmation) => confirmation.dismiss())
+    await dialog.getByRole('button', { name: 'Close sheet' }).click()
+    await expect(dialog).toBeVisible()
+    await expect(firstRow.getByRole('cell').last()).toHaveText(String(code))
+
     await page.emulateMedia({ media: 'print' })
+    await expect(dialog.locator('.modal__title')).toHaveCSS('display', 'none')
+    await expect(dialog.getByRole('heading', { name: SCHOOL_NAME })).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Print sign-in sheet' })).toBeHidden()
     await expect(page.getByRole('button', { name: 'Add teachers from a file' })).toBeHidden()
     await expect(firstRow.getByRole('cell').last()).toHaveCSS('border-bottom-style', 'dashed')
@@ -64,6 +74,7 @@ for (const width of [360, 1280]) {
     expect(Math.abs(paper.width - 595)).toBeLessThan(2)
     expect(Math.abs(paper.height - 842)).toBeLessThan(2)
     await page.emulateMedia({ media: 'screen' })
+    page.once('dialog', (confirmation) => confirmation.accept())
     await dialog.getByRole('button', { name: 'Close sheet' }).click()
     await expect(page.getByText('2 added, 1 not added')).toBeVisible()
     await expect(page.getByText('Line 4 — First or last name is missing.')).toBeVisible()
@@ -78,6 +89,7 @@ for (const width of [360, 1280]) {
     await expect(dialog.getByRole('row')).toHaveCount(2)
     const replacementCode = await firstRow.getByRole('cell').last().textContent()
     expect(replacementCode).not.toBe(code)
+    page.once('dialog', (confirmation) => confirmation.accept())
     await dialog.getByRole('button', { name: 'Close sheet' }).click()
 
     await page.context().clearCookies()

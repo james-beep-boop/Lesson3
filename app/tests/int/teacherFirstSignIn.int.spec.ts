@@ -3,6 +3,7 @@ import { createLocalReq } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { firstSignInEndpoint } from '@/endpoints/firstSignIn'
+import { forgotPasswordQueuedEndpoint } from '@/endpoints/forgotPassword'
 import { importTeachersEndpoint, newTeacherCodesEndpoint } from '@/endpoints/teacherImport'
 import { listAwaitingApproval } from '@/lib/awaitingApproval'
 import type {
@@ -92,6 +93,29 @@ const stored = async ({ id }: TeacherCode) =>
   )[0]
 
 describe('teacher import and first sign-in', () => {
+  it('answers password reset requests uniformly and queues no email for a pending teacher', async () => {
+    const teacher = await imported('pending-reset')
+    vi.stubEnv('SMTP_HOST', 'smtp.example.test')
+    const queue = vi.spyOn(fx.payload.jobs, 'queue')
+    try {
+      async function requestReset(email: string) {
+        const req = await createLocalReq({}, fx.payload)
+        req.json = async () => ({ email })
+        const response = await forgotPasswordQueuedEndpoint.handler(req)
+        expect(response.status).toBe(200)
+        return response.text()
+      }
+
+      const unknown = await requestReset(address('unknown-reset'))
+      expect(await requestReset(` ${teacher.email.toUpperCase()} `)).toBe(unknown)
+      expect(queue).not.toHaveBeenCalled()
+      expect((await signIn(teacher)).status).toBe(200)
+    } finally {
+      queue.mockRestore()
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('keeps imported teachers approved and skips confirmation email when emailed links are enabled', async () => {
     const before = await fx.payload.findGlobal({ slug: 'system-settings', depth: 0 })
     vi.stubEnv('SMTP_HOST', 'smtp.example.test')
