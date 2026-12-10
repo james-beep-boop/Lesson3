@@ -110,9 +110,20 @@ for (const width of [360, 1280]) {
           await expect(setting).toHaveValue('admin')
           await setting.selectOption({ label: 'Emailed link' })
           await admin.getByRole('button', { name: 'Save', exact: true }).click()
-          await admin.getByLabel('Your password').fill(fx.password)
-          await admin.getByRole('button', { name: 'Save settings' }).click()
-          await expect(admin.getByRole('button', { name: 'Save settings' })).toHaveCount(0)
+          const dialog = admin.getByRole('dialog', { name: 'Save settings' })
+          await dialog.getByLabel('Your password').fill(fx.password)
+          // The button changes to "Saving…" before the password check and database write finish.
+          // Wait for the committed setting before opening sign-up in the other browser context.
+          const saving = admin.waitForResponse(
+            (response) =>
+              response.url().endsWith('/system-settings/save') &&
+              response.request().method() === 'POST',
+          )
+          await dialog.getByRole('button', { name: 'Save settings' }).click()
+          const saved = await saving
+          expect(saved.status()).toBe(200)
+          expect(await saved.json()).toMatchObject({ features: { emailConfirmation: true } })
+          await expect(dialog).toHaveCount(0)
           await expect(setting).toHaveValue('email')
         }
 
