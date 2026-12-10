@@ -21,12 +21,18 @@ const fakePayload = (findGlobal: () => Promise<unknown>) => {
 describe('readSystemFlags', () => {
   it('reads an explicit true as on and an explicit false as off', async () => {
     const { payload, error } = fakePayload(async () => ({
-      features: { forumEnabled: true, publicLibraryLive: false, advancedTools: false },
+      features: {
+        forumEnabled: true,
+        publicLibraryLive: false,
+        advancedTools: false,
+        emailConfirmation: false,
+      },
     }))
     expect(await readSystemFlags(payload)).toEqual({
       forumEnabled: true,
       publicLibraryLive: false,
       advancedTools: false,
+      emailConfirmation: false,
     })
     expect(error).not.toHaveBeenCalled()
   })
@@ -51,12 +57,18 @@ describe('readSystemFlags', () => {
 
   it('reports only malformed flags and preserves the other stored values', async () => {
     const { payload, error } = fakePayload(async () => ({
-      features: { forumEnabled: true, publicLibraryLive: 'false', advancedTools: true },
+      features: {
+        forumEnabled: true,
+        publicLibraryLive: 'false',
+        advancedTools: true,
+        emailConfirmation: false,
+      },
     }))
     expect(await readSystemFlags(payload)).toEqual({
       forumEnabled: true,
       publicLibraryLive: false,
       advancedTools: true,
+      emailConfirmation: false,
     })
     expect(error).toHaveBeenCalledTimes(1)
     expect(error.mock.calls[0][0]).toEqual({
@@ -73,6 +85,7 @@ describe('readSystemFlags', () => {
       forumEnabled: false,
       publicLibraryLive: false,
       advancedTools: false,
+      emailConfirmation: false,
     })
     expect(error).toHaveBeenCalledTimes(1)
     expect(error.mock.calls[0][0]).toMatchObject({ event: 'system_settings_read_failed' })

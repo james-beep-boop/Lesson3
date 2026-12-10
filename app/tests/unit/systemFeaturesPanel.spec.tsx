@@ -33,7 +33,7 @@ afterEach(() => {
 
 const INITIAL = {
   schoolName: '',
-  features: { forumEnabled: true, advancedTools: false },
+  features: { forumEnabled: true, advancedTools: false, emailConfirmation: false },
   updatedAt: '2026-10-11T01:00:00.000Z',
 }
 
@@ -60,6 +60,16 @@ it('lists every advanced action under the switch, with its menu and email requir
 })
 
 describe('System Features Save', () => {
+  it('shows administrator approval and disables the emailed link choice without SMTP', () => {
+    render(<SystemFeaturesPanel initial={INITIAL} />)
+    const mode = screen.getByLabelText('New accounts are confirmed by') as HTMLSelectElement
+    expect(mode.value).toBe('admin')
+    expect(
+      (within(mode).getByRole('option', { name: 'Emailed link' }) as HTMLOptionElement).disabled,
+    ).toBe(true)
+    expect(screen.getByText(/Email is not set up on this site/)).toBeTruthy()
+  })
+
   it('never writes when toggled or when confirmation is cancelled', () => {
     const fetch = vi.fn()
     vi.stubGlobal('fetch', fetch)
@@ -75,7 +85,7 @@ describe('System Features Save', () => {
       Response.json({
         updatedAt: '2026-10-11T02:00:00.000Z',
         schoolName: '',
-        features: { forumEnabled: false, advancedTools: false },
+        features: { forumEnabled: false, advancedTools: false, emailConfirmation: false },
       }),
     )
     vi.stubGlobal('fetch', fetch)
@@ -100,7 +110,7 @@ describe('System Features Save', () => {
       Response.json({
         updatedAt: '2026-10-11T02:00:00.000Z',
         schoolName: '',
-        features: { forumEnabled: true, advancedTools: true },
+        features: { forumEnabled: true, advancedTools: true, emailConfirmation: false },
       }),
     )
     vi.stubGlobal('fetch', fetch)

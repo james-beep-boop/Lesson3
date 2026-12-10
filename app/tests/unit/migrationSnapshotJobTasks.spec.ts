@@ -11,6 +11,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
 
+import { accountConfirmationEmailTask } from '../../src/jobs/accountConfirmationEmail'
 import { emailVersionArtifactTask } from '../../src/jobs/emailVersionArtifact'
 import { expireEditRecoveryTask } from '../../src/jobs/expireEditRecovery'
 import { generateVersionArtifactTask } from '../../src/jobs/generateVersionArtifact'
@@ -25,6 +26,7 @@ const tasks = [
   expireEditRecoveryTask,
   messagePingTask,
   passwordResetEmailTask,
+  accountConfirmationEmailTask,
   prewarmDeckArtifactsTask,
 ]
 

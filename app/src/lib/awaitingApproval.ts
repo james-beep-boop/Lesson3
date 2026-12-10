@@ -1,17 +1,32 @@
 import { sql } from '@payloadcms/db-postgres'
 import type { PayloadRequest } from 'payload'
 
-import { rowsOf, txDb } from './txDb'
+import { isSiteAdmin } from '../access'
+import type { User } from '../payload-types'
+import { rowsOf, txDb, type TxSource } from './txDb'
+
+export type PendingAccount = Pick<User, 'id' | 'name' | 'email' | 'createdAt'>
 
 /**
- * How many accounts cannot sign in yet because nobody has verified them — on an email-less site,
- * the Site Administrator's approval queue (Manage → Users → Accounts).
- *
- * A trusted aggregate: a count, no identities, for a caller the dashboard has already established is
- * a Site Administrator. `IS NOT TRUE`, matching the Users search filter: Payload's verify rejects any
- * falsy `_verified`, NULL included.
+ * The Site Administrator's queue includes both false and NULL, as does the Users search filter.
  */
-export async function countAwaitingApproval(req: PayloadRequest): Promise<number> {
+export async function listAwaitingApproval(req: PayloadRequest): Promise<PendingAccount[]> {
+  if (!isSiteAdmin(req.user as User | null)) return []
+  const { docs } = await req.payload.find({
+    collection: 'users',
+    where: { or: [{ _verified: { equals: false } }, { _verified: { exists: false } }] },
+    select: { name: true, email: true, createdAt: true },
+    sort: ['createdAt', 'id'],
+    pagination: false,
+    depth: 0,
+    overrideAccess: false,
+    req,
+  })
+  return docs
+}
+
+/** A count without identities, for the Site Administrator's Manage badge. */
+export async function countAwaitingApproval(req: TxSource): Promise<number> {
   const db = await txDb(req)
   const count = Number(
     rowsOf(

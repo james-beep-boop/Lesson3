@@ -29,7 +29,7 @@ const TABS: { id: AuthTab; label: string }[] = [
 
 export function AuthPanel({
   initialTab = 'signin',
-  emailEnabled = true,
+  emailEnabled = false,
   next = '/',
 }: {
   initialTab?: AuthTab

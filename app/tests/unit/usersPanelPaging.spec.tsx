@@ -112,7 +112,8 @@ describe('approving the only account on the last page', () => {
     await screen.findByText('Teacher 1')
     await waitFor(() => expect(screen.queryByText('Teacher 21')).toBeNull())
     expect(screen.queryByText('No accounts are waiting for approval.')).toBeNull()
-    expect(refresh).not.toHaveBeenCalled()
+    // Approving also refreshes the server-rendered pending list, notice and Manage badge.
+    expect(refresh).toHaveBeenCalledTimes(1)
     expect(screen.getAllByRole('button', { name: /^Teacher \d+/ })).toHaveLength(20)
     // Renders two pages of accounts and waits on each. The default 5 seconds timed out once on a loaded CI run.
   }, 15000)

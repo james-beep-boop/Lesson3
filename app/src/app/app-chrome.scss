@@ -5,8 +5,7 @@
  * rules used to live twice, in `(frontend)/styles.css` and nested under `.lp-admin-header` in
  * `(payload)/custom.scss`, and the two copies had drifted: the avatar badge was 1.1rem at -5px on one
  * surface and 1rem at -4px on the other, the dropdown white on one and grey on the other, the Messages
- * row blue on one and black on the other. The frontend's look was chosen for every difference (and the
- * admin's `.app-nav__badge`, which no component renders, was dropped). The rules now live only here:
+ * row blue on one and black on the other. The frontend's styling is shared by both surfaces:
  * imported by the frontend layout (after `app-tokens.scss`, before `styles.css`) and `@use`d by
  * `custom.scss`. Both surfaces use the same colour-role values (the admin's temporary re-pointing at
  * Payload's greys was retired 2026-10-25), so the rules render identically on both.
@@ -55,7 +54,8 @@
 /* ONE badge geometry app-wide (D5): the menu count and the avatar's unread badge share this rule —
    tweak it here and both move together. Per-site rules below carry only placement. */
 .user-menu__badge,
-.user-menu__avatar-badge {
+.user-menu__avatar-badge,
+.app-nav__badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -68,6 +68,10 @@
   font-size: 0.68rem;
   font-weight: 700;
   line-height: 1;
+}
+
+.app-nav__badge {
+  margin-inline-start: 0.25rem;
 }
 
 /* The forum's unread dot (discussions §16.1: BLUE, with accessible text beside it) — ONE geometry for the

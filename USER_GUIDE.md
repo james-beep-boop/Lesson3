@@ -25,17 +25,16 @@ library rows, and on a lesson page _Versions & details_ holds the versions list 
   not supply a release date. Teacher versions have no ARES release label. An **Official updated**
   notice shows when an import changed Official and names the previous Official when it is still
   available. Its change date is separate from the ARES release date.
-- **Your account:** create one from the sign-in page's _Create an account_ tab, then follow the
-  verification link we email you before signing in. If you try to sign in before you have an
-  account, the message offers _Create an account_ too. _Forgot password?_ on the _Sign in_ tab
-  emails you a reset link.
-  If your school's ARES Lesson Plans site cannot send email — most school servers run with no internet — the
-  _Create an account_ tab says so: create your account as usual, then ask your school's Site
-  administrator to approve your account, and sign in once they have. They can also create a reset link and give it to you
-  directly. It appears on their screen as a QR code you can scan with your phone on the school
-  Wi-Fi. On a laptop, ask them for the short reset code instead, then open _Forgot password?_ and
-  enter your email and the code. For security your session ends after a while and signs you out automatically — just
-  sign in again to continue.
+- **Your account:** open the _Create an account_ tab on the sign-in page and fill in your details.
+  - If the form asks you to get approval, tell your school's Site Administrator you have signed
+    up. Sign in once they approve your account.
+  - If the form says you will get a link by email, open it before you sign in. If the email does
+    not arrive, ask your Site Administrator to approve your account.
+  - If you forget your password, open _Forgot password?_. Follow the steps on that page.
+  - If email is unavailable, your Site Administrator can create a reset link and give it to you
+    directly. Scan the QR code with your phone on the school Wi-Fi. On a laptop, ask for the
+    short code and enter it with your email on _Forgot password?_.
+  - The site signs you out after a while. Sign in again to continue.
 - **Browse lesson plans:** the home page groups lessons by subject and grade, then by strand and sub-strand in
   curriculum order.
 - **Search and filter:** use the search box to find a subject, grade, strand, or sub-strand, and use
@@ -322,13 +321,17 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
   **Manage → Presentations → Delete a presentation (all versions)**.
   To view or delete stored files such as Quick Checks, open **Manage → Supporting documents** and
   choose **View and delete supporting documents**.
-- **Approve accounts on a site without email:** teachers who sign up cannot sign in until you approve
-  them. _Manage_ shows how many are waiting; choose _Review them in Accounts_, open each account and
-  choose _Approve_. You can also create an account yourself with _Manage → Users → Accounts → Create
-  user_, then approve it. (On a site that sends email, the same button reads _Mark verified_ and is
-  only needed when someone cannot use their emailed link.) Use _Make Site
-  Administrator_ when the new account should be another Site administrator, and test it in a private
-  browser window.
+- **Approve accounts:** New accounts need Site Administrator approval by default.
+  The number by _Manage_ shows how many accounts are waiting.
+  - Open _Manage → Users → Pending approvals_.
+  - Tick the accounts you want to approve and choose _Approve selected_. Choose _Approve all_
+    if everyone on the list should be able to sign in.
+  - To create an account yourself, use _Manage → Users → Accounts → Create user_.
+  - To use email for confirmation, open _Manage → System → Features_. Set _New accounts are
+    confirmed by_ to _Emailed link_ and save with your password. This choice is available when email
+    is set up. You can still approve accounts from _Pending approvals_.
+  - Use _Make Site Administrator_ when the new account should be another Site administrator.
+    Check that they can sign in using a private browser window.
 - **Manage people:** make someone a Site administrator only if they need to manage the whole site.
   Give editing access or appoint a Subject-grade administrator for each subject and grade they
   manage. Only a Site administrator can appoint, replace, or remove a Subject-grade administrator.

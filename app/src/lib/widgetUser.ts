@@ -49,7 +49,8 @@ export const userDisplayName = (u: { id: number; name?: string | null }): string
  * same kind of decision as granting it, and a name-only dialog is identical for two people who
  * share a display name.
  */
-export const personLabel = (u: WidgetUser): string => (u.email ? `${u.name} — ${u.email}` : u.name)
+export const personLabel = (u: Pick<WidgetUser, 'name' | 'email'>): string =>
+  u.email ? `${u.name} — ${u.email}` : u.name
 
 /**
  * Build the widget payload for one user.
