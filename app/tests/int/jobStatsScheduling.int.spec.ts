@@ -11,8 +11,8 @@
  * A pass starting with empty statistics must record both nightly tasks. A second pass must keep
  * those entries and leave one pending job per task.
  */
-import { describe, it, expect } from 'vitest'
-import { createLocalReq, getPayload, initTransaction, killTransaction } from 'payload'
+import { beforeAll, describe, it, expect } from 'vitest'
+import { createLocalReq, getPayload, initTransaction, killTransaction, type Payload } from 'payload'
 
 import config from '../../src/payload.config.js'
 import { JOB_STATS_GLOBAL_SLUG } from '../../src/access/generatedSurfaces.js'
@@ -30,17 +30,33 @@ type Stats = {
 }
 
 describe('job-statistics global stays writable by the scheduler', () => {
+  let payload: Payload
+
+  // Schema introspection runs on every Payload boot in CI. Give it the same setup budget
+  // as the restore integration fixtures and keep the scheduler itself under the test timeout.
+  beforeAll(async () => {
+    payload = await getPayload({ config, cron: false })
+  }, 60_000)
+
   it('records both nightly tasks on the first pass and keeps one pending job per task', async () => {
-    const payload = await getPayload({ config, cron: false })
     const req = await createLocalReq({}, payload)
     expect(await initTransaction(req)).toBe(true)
     try {
-      // Reproduce a first pass deterministically and roll back the test's changes to the shared DB.
+      // Start with no schedule history or jobs for these tasks. The rollback restores both.
+      await payload.db.deleteMany({
+        collection: 'payload-jobs',
+        where: { taskSlug: { in: nightlyTasks }, 'meta.scheduled': { equals: true } },
+        req,
+      })
       await payload.db.updateGlobal({ slug: JOB_STATS_GLOBAL_SLUG, data: { stats: {} }, req })
       for (let pass = 0; pass < 2; pass += 1) {
         const before = Date.now()
         const result = await payload.jobs.handleSchedules({ queue: 'default', req })
         expect(result.errored).toEqual([])
+        const scheduled = pass === 0 ? result.queued : result.skipped
+        expect(scheduled.map(({ taskConfig }) => taskConfig?.slug).sort()).toEqual(
+          [...nightlyTasks].sort(),
+        )
         const stats = (await payload.findGlobal({
           slug: JOB_STATS_GLOBAL_SLUG,
           overrideAccess: true,
@@ -57,7 +73,7 @@ describe('job-statistics global stays writable by the scheduler', () => {
 
       const { docs } = await payload.find({
         collection: 'payload-jobs',
-        where: { taskSlug: { in: nightlyTasks } },
+        where: { taskSlug: { in: nightlyTasks }, 'meta.scheduled': { equals: true } },
         limit: 100,
         depth: 0,
         overrideAccess: true,

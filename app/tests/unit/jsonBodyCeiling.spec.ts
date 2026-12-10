@@ -28,11 +28,29 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import ts from 'typescript'
 
-import { MAX_CONTROL_BODY_BYTES, readJsonBody } from '../../src/endpoints/respond.js'
+import {
+  hasJsonContentType,
+  MAX_CONTROL_BODY_BYTES,
+  readJsonBody,
+} from '../../src/endpoints/respond.js'
 import { MAX_MARK_READ_BODY_BYTES, readMarkReadIds } from '../../src/endpoints/markMessagesRead.js'
 import { readEmailRecipient } from '../../src/endpoints/emailVersion.js'
 import { readAssignmentBody } from '../../src/endpoints/userAssignments.js'
 import { bodylessReq, jsonReq, statusOf } from '../helpers/fakeReq.js'
+
+describe('JSON-only requests', () => {
+  it.each(['application/json', 'Application/JSON; charset=utf-8'])('accepts %s', (type) => {
+    expect(hasJsonContentType(new Headers({ 'content-type': type }))).toBe(true)
+  })
+
+  it.each(['text/plain', 'multipart/form-data', 'application/json-other'])('refuses %s', (type) => {
+    expect(hasJsonContentType(new Headers({ 'content-type': type }))).toBe(false)
+  })
+
+  it('refuses a missing content type', () => {
+    expect(hasJsonContentType(new Headers())).toBe(false)
+  })
+})
 
 describe('readJsonBody — the ceiling', () => {
   it('413s when Content-Length exceeds the cap, WITHOUT reading the body', async () => {

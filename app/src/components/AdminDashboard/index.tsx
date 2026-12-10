@@ -45,6 +45,7 @@ import {
 } from '../Manage/SubjectsAndGradesPanel'
 import { UsersPanel } from '../Manage/UsersPanel'
 import { PendingApprovals } from '../Manage/PendingApprovals'
+import { TeacherImportPanel } from '../Manage/TeacherImportPanel'
 import { UnsavedWorkList, type UnsavedWorkItem } from '../Manage/UnsavedWorkList'
 import { ClockCheck } from '../Manage/ClockCheck'
 import { listUnsavedWork } from '../../lib/editRecovery/unsavedWork'
@@ -667,6 +668,7 @@ export default async function AdminDashboard({
     (
       [
         siteAdmin && 'users.accounts',
+        siteAdmin && 'users.import-teachers',
         canSeeRolesAccess && 'users.access',
         siteAdmin && 'curriculum',
         ...seriesPanels.flatMap(({ panels }) => panels.map(({ id }) => id)),
@@ -716,6 +718,8 @@ export default async function AdminDashboard({
       ? await readAdminWelcome(payload, user, { settings: systemSettings, facts: siteFacts })
       : null
 
+  const schoolName = await schoolNameForRender(payload)
+
   return (
     <Gutter className="lp-admin-dash lp-manage">
       {user && adminWelcome && <AdminWelcomeDialog name={user.name} welcome={adminWelcome} />}
@@ -731,7 +735,7 @@ export default async function AdminDashboard({
           systemSettings?.gettingStarted?.panelHidden &&
           !systemSettings.gettingStarted.finished && <ReviewSetupItemsButton />}
       </div>
-      <SchoolName name={await schoolNameForRender(payload)} />
+      <SchoolName name={schoolName} />
       {panelEnabled && siteFacts && <GettingStartedPanel facts={siteFacts} />}
       {roleLines.length > 0 && (
         <div className="lp-admin-dash__identity">
@@ -776,10 +780,17 @@ export default async function AdminDashboard({
                   </p>
                 )}
                 <UsersPanel
+                  schoolName={schoolName}
                   emailEnabled={emailEnabled}
                   awaitingApprovalCount={awaitingApproval}
                   initialStatus={searchParams?.accounts === 'awaiting' ? 'awaiting' : ''}
                 />
+              </AccordionPanel>
+            )}
+
+            {siteAdmin && (
+              <AccordionPanel id="users.import-teachers" title="Add teachers from a file">
+                <TeacherImportPanel schoolName={schoolName} />
               </AccordionPanel>
             )}
 

@@ -61,6 +61,7 @@ export interface UserSearchDocument {
   type: UserTypeLabel
   verified: boolean
   signInDisabled: boolean
+  firstSignInPending: boolean | null
   siteAdmin: boolean
   grants: UserSearchGrant[]
   updatedAt: string

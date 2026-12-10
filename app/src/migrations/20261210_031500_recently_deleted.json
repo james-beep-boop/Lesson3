@@ -8544,6 +8544,36 @@
           "notNull": false,
           "default": 0
         },
+        "first_sign_in_pending": {
+          "name": "first_sign_in_pending",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "first_sign_in_hash": {
+          "name": "first_sign_in_hash",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "first_sign_in_nonce": {
+          "name": "first_sign_in_nonce",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "first_sign_in_expires_at": {
+          "name": "first_sign_in_expires_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "first_sign_in_attempts": {
+          "name": "first_sign_in_attempts",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
         "uid": {
           "name": "uid",
           "type": "varchar",
@@ -12000,5 +12030,5 @@
     "columns": {}
   },
   "id": "b639cada-20d6-4fb5-ac30-8127cba65578",
-  "prevId": "3bc18858-c371-4971-9ecb-6bf26ce502ab"
+  "prevId": "7e60c5e7-0cf5-4e07-8760-12709d921da2"
 }

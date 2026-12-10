@@ -113,6 +113,7 @@ describe('GET /api/users/search', () => {
       [
         'authoredVersions',
         'email',
+        'firstSignInPending',
         'grants',
         'id',
         'name',
@@ -124,6 +125,7 @@ describe('GET /api/users/search', () => {
         'verified',
       ].sort(),
     )
+    expect(byEmail.body.docs[0]?.firstSignInPending).toBeNull()
   })
 
   it('paginates on the server', async () => {

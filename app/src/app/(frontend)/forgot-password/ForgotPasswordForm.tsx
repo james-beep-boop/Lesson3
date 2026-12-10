@@ -65,7 +65,8 @@ export function ForgotPasswordForm() {
   if (sent) {
     return (
       <p className="login-note" role="status">
-        If an account exists for that address, a reset link is on its way. Check your inbox.
+        If you have already set a password, a reset link is on its way. Check your inbox. If you
+        still need your first sign-in code, ask your Site administrator for a new one.
       </p>
     )
   }

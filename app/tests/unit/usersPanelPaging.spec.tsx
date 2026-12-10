@@ -37,6 +37,7 @@ const account = (id: number): UserSearchDocument => ({
   type: 'Teacher',
   verified: false,
   signInDisabled: false,
+  firstSignInPending: null,
   siteAdmin: false,
   grants: [],
   authoredVersions: 0,

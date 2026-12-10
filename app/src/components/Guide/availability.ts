@@ -46,6 +46,7 @@ export function computeGuideAvailablePanels(
 
     siteAdmin && 'site-admins.first-admin',
     siteAdmin && 'site-admins.accounts',
+    siteAdmin && 'site-admins.import-teachers',
     siteAdmin && 'site-admins.passwords',
     siteAdmin && 'site-admins.roles',
     siteAdmin && 'site-admins.curriculum',

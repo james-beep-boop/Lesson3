@@ -38,7 +38,7 @@ export const RESET_CODE_FAILURE =
 const RESPONSE_FLOOR_MS = positiveIntEnv('RESET_CODE_RESPONSE_FLOOR_MS', 400)
 const NO_STORE = { 'Cache-Control': 'no-store' }
 
-const padToFloor = async (startedAt: number): Promise<void> => {
+export const padResetCodeResponse = async (startedAt: number): Promise<void> => {
   const remaining = RESPONSE_FLOOR_MS - (Date.now() - startedAt)
   if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining))
 }
@@ -72,7 +72,7 @@ export const redeemResetCodeEndpoint: Endpoint = {
     }
 
     const token = await redeem(req, email, typed)
-    await padToFloor(startedAt)
+    await padResetCodeResponse(startedAt)
     return token
       ? json({ token }, 200, NO_STORE)
       : json({ errors: [{ message: RESET_CODE_FAILURE }] }, 400, NO_STORE)

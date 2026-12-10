@@ -173,6 +173,9 @@ const revealResetLinkEndpoint: Endpoint = {
           409,
         )
       }
+      if (target.firstSignInPending === true) {
+        throw new APIError('Make a new first sign-in code for this teacher.', 409)
+      }
 
       // Only NOW is the allowance granted, and only AROUND this one call. Both preconditions have
       // been met: the caller is an authorized Site Admin, and the admin cap above was consumed.

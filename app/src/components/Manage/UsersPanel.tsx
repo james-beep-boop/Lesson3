@@ -27,6 +27,8 @@ import { usePanelJump, usePanelOpen } from './Accordion'
 import { subjectGradeAnchor } from './panelState'
 import { PersonIdentity } from './PersonIdentity'
 import { ResetLinkQr } from './ResetLinkQr'
+import { requestNewTeacherCodes, TeacherSignInSheet } from './TeacherSignInSheet'
+import type { TeacherCodeSheet } from '../../lib/teacherSignInContract'
 
 /**
  * The Accounts directory uses the confirmation wording selected in Settings.
@@ -53,11 +55,13 @@ function UserRow({
   apiBase,
   emailEnabled,
   onChanged,
+  onSheet,
 }: {
   user: UserSearchDocument
   apiBase: string
   emailEnabled: boolean
   onChanged: () => Promise<void>
+  onSheet: (sheet: TeacherCodeSheet) => void
 }) {
   const words = unverifiedWords(emailEnabled)
   const router = useRouter()
@@ -252,6 +256,8 @@ function UserRow({
           {user.type}
           {user.signInDisabled ? ' · Sign-in disabled' : ''}
           {!user.verified ? ` · ${words.status}` : ''}
+          {user.firstSignInPending === true ? ' · Has not signed in' : ''}
+          {user.firstSignInPending === false ? ' · Has signed in' : ''}
         </span>
       </button>
 
@@ -326,7 +332,31 @@ function UserRow({
           >
             {user.signInDisabled ? 'Enable sign-in' : 'Disable sign-in'}
           </Button>
-          {!user.signInDisabled && (
+          {!user.signInDisabled &&
+            user.firstSignInPending === true &&
+            user.verified &&
+            !user.siteAdmin &&
+            user.grants.length === 0 && (
+              <Button
+                className="lp-btn"
+                buttonStyle="secondary"
+                size="small"
+                disabled={disabled}
+                onClick={() =>
+                  void run('New sign-in code', async () => {
+                    const sheet = await requestNewTeacherCodes(apiBase, [user.id])
+                    if (!sheet.codes.length) {
+                      await onChanged()
+                      throw new Error('This account can no longer use a new sign-in code.')
+                    }
+                    onSheet(sheet)
+                  })
+                }
+              >
+                {busy === 'New sign-in code' ? 'Creating code…' : 'New sign-in code'}
+              </Button>
+            )}
+          {!user.signInDisabled && user.firstSignInPending !== true && (
             <Button
               className="lp-btn"
               buttonStyle="secondary"
@@ -432,12 +462,14 @@ export function UsersPanel({
   emailEnabled = false,
   awaitingApprovalCount = 0,
   initialStatus = '',
+  schoolName = null,
 }: {
   /** True when new accounts are confirmed by emailed link. */
   emailEnabled?: boolean
   awaitingApprovalCount?: number
   /** Preserve existing links to the filtered Accounts directory. */
   initialStatus?: UserSearchStatus | ''
+  schoolName?: string | null
 }) {
   const words = unverifiedWords(emailEnabled)
   // ⚑ The panel's OWN id, which stopped being `users` in the 2026-08-18 regrouping — `users` is now
@@ -449,6 +481,7 @@ export function UsersPanel({
   const apiBase = apiBaseFrom(config)
   const createUserPath = `${config.routes.admin}/collections/users/create`
   const [query, setQuery] = useState('')
+  const [sheet, setSheet] = useState<TeacherCodeSheet>()
   // The typed value and the value a request may be built from. Splitting them is what confines the
   // debounce to TYPING: with one piece of state the delay rode on `load`'s identity, so changing the
   // page or the type filter — neither of which can arrive keystroke-by-keystroke — also waited 250ms
@@ -594,11 +627,19 @@ export function UsersPanel({
               apiBase={apiBase}
               emailEnabled={emailEnabled}
               onChanged={load}
+              onSheet={setSheet}
             />
           ))}
         </ul>
       )}
 
+      {sheet && (
+        <TeacherSignInSheet
+          sheet={sheet}
+          schoolName={schoolName}
+          onClose={() => setSheet(undefined)}
+        />
+      )}
       {result && result.totalPages > 1 && (
         <nav className="lp-users__pagination" aria-label="Users pages">
           <Button

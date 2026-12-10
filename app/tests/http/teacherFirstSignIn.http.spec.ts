@@ -1,0 +1,280 @@
+import { sql } from '@payloadcms/db-postgres'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+import {
+  FIRST_SIGN_IN_FAILURE,
+  MAX_TEACHER_ROWS,
+  type TeacherCode,
+  type TeacherCodeSheet,
+  type TeacherImportReport,
+} from '@/lib/teacherSignInContract'
+import { clearRateLimitBuckets, drizzleOf } from '../helpers/db'
+import { MARK, setupRoleFixture, type RoleFixture, type RoleKey } from '../helpers/fixtures'
+import { login, url } from '../helpers/httpWire'
+
+let fx: RoleFixture
+const tokens = new Map<RoleKey, string>()
+const address = (label: string) => `${MARK}${label}@lesson3.local`.toLowerCase()
+const auth = (role?: RoleKey): HeadersInit =>
+  role ? { Authorization: `JWT ${tokens.get(role)}` } : {}
+
+function upload(lines: string[], role?: RoleKey, fileName = 'teachers.csv') {
+  const form = new FormData()
+  form.set('file', new File([`First name,Last name,Email\n${lines.join('\n')}`], fileName))
+  return fetch(url('/api/users/import-teachers'), {
+    method: 'POST',
+    headers: { ...auth(role), 'X-Requested-With': 'XMLHttpRequest' },
+    body: form,
+  })
+}
+
+function renew(ids: number[], role?: RoleKey, skipMissing?: boolean) {
+  return fetch(url('/api/users/new-sign-in-codes'), {
+    method: 'POST',
+    headers: { ...auth(role), 'Content-Type': 'application/json; charset=utf-8' },
+    body: JSON.stringify({ ids, skipMissing }),
+  })
+}
+
+function redeem(
+  email: string,
+  code: string,
+  name = `${MARK}Corrected name`,
+  password = fx.password,
+) {
+  return fetch(url('/api/users/first-sign-in'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, code, name, password }),
+  })
+}
+
+async function importOne(label: string): Promise<TeacherCode> {
+  const response = await upload([`${MARK}${label},Teacher,${address(label)}`], 'siteAdmin')
+  expect(response.status).toBe(200)
+  expect(response.headers.get('cache-control')).toBe('no-store')
+  const report = (await response.json()) as TeacherImportReport
+  expect(report.added).toBe(1)
+  expect(report.codes[0].code).toMatch(/^[2-9A-HJKMNP-TV-Z]{4}-[2-9A-HJKMNP-TV-Z]{4}$/)
+  return report.codes[0]
+}
+
+beforeAll(async () => {
+  fx = await setupRoleFixture()
+  await clearRateLimitBuckets(fx.payload, 'firstSignInClient:%')
+  for (const role of Object.keys(fx.users) as RoleKey[]) {
+    tokens.set(role, await login(fx.users[role].email, fx.password))
+  }
+})
+
+afterAll(async () => {
+  if (fx) await clearRateLimitBuckets(fx.payload, 'firstSignInClient:%')
+  await fx?.teardown()
+})
+
+describe('teacher-account endpoints over HTTP', () => {
+  it.each([
+    ['signed out', undefined, 401],
+    ['Teacher', 'teacher', 403],
+    ['Teacher with editing access', 'editor', 403],
+    ['Subject-grade administrator', 'subjectAdmin', 403],
+  ] as const)('refuses %s on upload and replacement', async (_label, role, status) => {
+    expect((await upload([`${MARK}Denied,Teacher,${address('denied')}`], role)).status).toBe(status)
+    expect((await renew([2_000_000_000], role)).status).toBe(status)
+    expect((await renew([2_000_000_000], role, true)).status).toBe(status)
+  })
+
+  it('requires a CSV and leaves a whole replacement request untouched for an unknown id', async () => {
+    const invalid = await upload(
+      [`${MARK}Denied,Teacher,${address('denied')}`],
+      'siteAdmin',
+      'teachers.xlsx',
+    )
+    expect(invalid.status).toBe(400)
+    const original = await importOne('missing-id')
+    expect((await renew([2_000_000_000], 'siteAdmin')).status).toBe(404)
+    expect((await renew([original.id, 2_000_000_000], 'siteAdmin')).status).toBe(404)
+    expect((await redeem(original.email, original.code)).status).toBe(200)
+  })
+
+  it('accepts a full sheet of large account ids and rejects an extra id', async () => {
+    const ids = Array.from({ length: MAX_TEACHER_ROWS }, (_, index) => 2_147_483_647 - index)
+    const response = await renew(ids, 'siteAdmin', true)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ codes: [] })
+    expect((await renew([...ids, 1], 'siteAdmin', true)).status).toBe(400)
+  })
+
+  it('reissues codes for pending accounts when an upload report contains missing ids', async () => {
+    const pending = await importOne('report-replacement')
+    const missing = [2_000_000_000, 2_000_000_001]
+    const renewed = await renew(
+      [missing[0], pending.id, fx.users.teacher.id, missing[1]],
+      'siteAdmin',
+      true,
+    )
+    expect(renewed.status).toBe(200)
+    const { codes } = (await renewed.json()) as TeacherCodeSheet
+    expect(codes.map(({ id }) => id)).toEqual([pending.id])
+    expect((await redeem(pending.email, pending.code)).status).toBe(400)
+    expect((await redeem(pending.email, codes[0].code)).status).toBe(200)
+
+    const empty = await renew(missing, 'siteAdmin', true)
+    expect(empty.status).toBe(200)
+    expect(await empty.json()).toMatchObject({ codes: [] })
+  })
+
+  it('refuses plain browser form submissions and keeps the code available', async () => {
+    const teacher = await importOne('plain-form')
+    const plain = await fetch(url('/api/users/first-sign-in'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({
+        name: teacher.name,
+        email: teacher.email,
+        code: teacher.code,
+        password: fx.password,
+      }),
+    })
+    expect(plain.status).toBe(400)
+    expect(plain.headers.get('set-cookie')).toBeNull()
+    expect((await redeem(teacher.email, teacher.code)).status).toBe(200)
+  })
+
+  it('returns a duplicate report when two uploads contain the same address', async () => {
+    const csv = [`${MARK}Concurrent,Teacher,${address('duplicate-race')}`]
+    const reports = await Promise.all(
+      [upload(csv, 'siteAdmin'), upload(csv, 'siteAdmin')].map(async (pending) => {
+        const response = await pending
+        expect(response.status).toBe(200)
+        return (await response.json()) as TeacherImportReport
+      }),
+    )
+    expect(reports.map(({ added }) => added).sort()).toEqual([0, 1])
+    expect(reports.find(({ notAdded }) => notAdded)?.rejected).toEqual([
+      { line: 2, reason: 'This email already has an account.' },
+    ])
+  })
+
+  it('replaces pending codes, signs in with a session cookie, and reports signed-in status', async () => {
+    const teacher = await importOne('session')
+    const pendingList = await fetch(
+      url(`/api/users/search?q=${encodeURIComponent(teacher.email)}`),
+      {
+        headers: auth('siteAdmin'),
+      },
+    )
+    expect(pendingList.status).toBe(200)
+    expect((await pendingList.json()).docs).toMatchObject([
+      { id: teacher.id, firstSignInPending: true },
+    ])
+    const response = await renew([teacher.id, fx.users.teacher.id], 'siteAdmin')
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    const sheet = (await response.json()) as TeacherCodeSheet
+    expect(sheet.codes).toHaveLength(1)
+    expect(sheet.codes[0].code).not.toBe(teacher.code)
+    expect((await redeem(teacher.email, teacher.code)).status).toBe(400)
+    const name = `${MARK}Correct Name`
+    const signedIn = await redeem(teacher.email, sheet.codes[0].code, name)
+    expect(signedIn.status).toBe(200)
+    expect(signedIn.headers.get('cache-control')).toBe('no-store')
+    expect(await signedIn.json()).toEqual({ ok: true })
+    const cookie = signedIn.headers.get('set-cookie')?.split(';')[0]
+    expect(cookie).toMatch(/^payload-token=/)
+    const me = await fetch(url('/api/users/me'), { headers: { Cookie: String(cookie) } })
+    expect((await me.json()).user).toMatchObject({ id: teacher.id, name })
+    expect(await login(teacher.email, fx.password)).toBeTruthy()
+    const list = await fetch(url(`/api/users/search?q=${encodeURIComponent(teacher.email)}`), {
+      headers: auth('siteAdmin'),
+    })
+    expect((await list.json()).docs).toMatchObject([{ id: teacher.id, firstSignInPending: false }])
+    expect(
+      ((await (await renew([teacher.id], 'siteAdmin')).json()) as TeacherCodeSheet).codes,
+    ).toEqual([])
+  })
+
+  it('admits simultaneous first sign-ins for two teachers on the same network', async () => {
+    const first = await importOne('shared-network-first')
+    const second = await importOne('shared-network-second')
+    const responses = await Promise.all([
+      redeem(first.email, first.code),
+      redeem(second.email, second.code),
+    ])
+    for (const response of responses) {
+      expect(response.status).toBe(200)
+      expect(response.headers.get('set-cookie')).toMatch(/^payload-token=/)
+    }
+  })
+
+  it('returns the same failure and timing floor for unknown, wrong, expired, used, exhausted and disabled codes', async () => {
+    const expired = await importOne('expired')
+    const used = await importOne('used')
+    const exhausted = await importOne('exhausted')
+    const disabled = await importOne('disabled')
+    const pending = await importOne('pending')
+    expect((await redeem(used.email, used.code)).status).toBe(200)
+    const db = drizzleOf(fx.payload)
+    await db.execute(
+      sql`UPDATE users SET first_sign_in_expires_at = now() - interval '1 second' WHERE id = ${expired.id}`,
+    )
+    await db.execute(sql`UPDATE users SET sign_in_disabled = true WHERE id = ${disabled.id}`)
+    for (let i = 0; i < 5; i++)
+      expect((await redeem(exhausted.email, '0000-0000')).status).toBe(400)
+
+    const cases: [string, string][] = [
+      [address('unknown'), pending.code],
+      [pending.email, '0000-0000'],
+      [expired.email, expired.code],
+      [used.email, used.code],
+      [exhausted.email, exhausted.code],
+      [disabled.email, disabled.code],
+      [fx.users.teacher.email, pending.code],
+    ]
+    const floor = Number(process.env.RESET_CODE_RESPONSE_FLOOR_MS || 400)
+    for (const [email, code] of cases) {
+      const start = Date.now()
+      const denied = await redeem(email, code)
+      expect(denied.status).toBe(400)
+      expect(await denied.text()).toBe(
+        JSON.stringify({ errors: [{ message: FIRST_SIGN_IN_FAILURE }] }),
+      )
+      expect(denied.headers.get('cache-control')).toBe('no-store')
+      expect(denied.headers.get('set-cookie')).toBeNull()
+      expect(Date.now() - start).toBeGreaterThanOrEqual(floor - 20)
+    }
+  })
+
+  it('keeps onboarding fields system-owned and refuses a posted code on an elevated account', async () => {
+    const teacher = await importOne('elevated')
+    const edited = await fetch(url(`/api/users/${teacher.id}`), {
+      method: 'PATCH',
+      headers: { ...auth('siteAdmin'), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ firstSignInPending: false, firstSignInHash: 'forged' }),
+    })
+    expect(edited.status).toBe(200)
+    const { doc } = await edited.json()
+    expect(doc).toMatchObject({ firstSignInPending: true })
+    expect(doc.firstSignInHash).toBeUndefined()
+    const resetLink = await fetch(url(`/api/users/${teacher.id}/reveal-reset-link`), {
+      method: 'POST',
+      headers: { ...auth('siteAdmin'), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ expectedUpdatedAt: doc.updatedAt }),
+    })
+    expect(resetLink.status).toBe(409)
+    const elevated = await fetch(url(`/api/users/${teacher.id}`), {
+      method: 'PATCH',
+      headers: { ...auth('siteAdmin'), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ roles: ['siteAdmin'] }),
+    })
+    expect(elevated.status).toBe(409)
+    // A malformed legacy row must still fail closed if it carries an elevated grant.
+    await drizzleOf(fx.payload).execute(sql`
+      INSERT INTO users_roles ("order", parent_id, value) VALUES (1, ${teacher.id}, 'siteAdmin')
+    `)
+    expect((await redeem(teacher.email, teacher.code)).status).toBe(400)
+    expect(
+      ((await (await renew([teacher.id], 'siteAdmin')).json()) as TeacherCodeSheet).codes,
+    ).toEqual([])
+  })
+})
