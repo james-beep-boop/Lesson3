@@ -21,6 +21,10 @@ Queries then go to the pool and can wait on locks held by the delete itself.
 Each child request gets its own loader. Cascades request depth zero because they discard the
 returned documents. The outer delete can then finish the batch and commit or roll it back together.
 
+When a related version has already been held and deleted, the next hold reads the missing source
+and merge links from that earlier hold. This keeps the links when the versions are restored in
+either order. A hold marker belongs to the delete transaction, so a retry starts with fresh markers.
+
 ---
 
 ## 2026-12-09 — Recently deleted keeps 30 days of deleted work
@@ -37,7 +41,8 @@ their version.
   replace their pictures in the grades they administer.
 - Take the hold in the delete transaction, before a cascade can clear references. A whole item
   holds its dependent records together. Restore writes their original identity and metadata.
-  A restored individual version stays Not Official.
+  A restored individual version stays Not Official. Presentations and supporting files follow
+  their original lesson when it moves while they are held.
 - Keep the copy in a private database archive. File bytes stay at their immutable storage names,
   where the encrypted backup can include them using the filenames from the same database dump.
   The nightly job makes expired items unavailable and records file cleanup before unlinking,
@@ -46,7 +51,8 @@ their version.
   no applicable role receives a forbidden response regardless of the ID.
 - Payload reads the scheduling statistics once per pass and replaces the full JSON field on every
   write. The draft expiry and Recently deleted purge tasks refresh the statistics under a shared
-  transaction lock before invoking Payload's write, so each task keeps the other's entry.
+  transaction lock before invoking Payload's write, so each task keeps the other's entry. A repeated
+  statistics write failure is logged and the scheduler continues with the other task.
 
 ---
 

@@ -10,16 +10,26 @@ export const scheduleStatsHooks: Schedule['hooks'] = {
   // each task. Refresh before its default write so all tasks retain their entries, including on
   // the first pass when the global has no schedule history.
   afterSchedule: async (args) => {
-    const { req, defaultAfterSchedule } = args
-    const shouldCommit = await initTransaction(req)
+    const { req, defaultAfterSchedule, status, queueable } = args
+    const ownsTransaction = req.transactionID == null
     try {
+      const shouldCommit = await initTransaction(req)
       await takeAdvisoryLock(req, 'jobScheduleStats')
       const jobStats = await req.payload.db.findGlobal({ slug: JOB_STATS_GLOBAL_SLUG, req })
       await defaultAfterSchedule({ ...args, jobStats })
       if (shouldCommit) await commitTransaction(req)
     } catch (error) {
-      if (shouldCommit) await killTransaction(req)
-      throw error
+      if (ownsTransaction) {
+        await killTransaction(req)
+        delete req.transactionID
+      }
+      // Payload retries this hook with status 'error'. A second failure must leave the
+      // scheduler free to process the other tasks.
+      if (status !== 'error') throw error
+      req.payload.logger.error(
+        { err: error, task: queueable.taskConfig?.slug },
+        'Could not record the job schedule',
+      )
     }
   },
 }

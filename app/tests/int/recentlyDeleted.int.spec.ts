@@ -113,13 +113,13 @@ async function createFile(title: string, plan: number, lessonNumber?: number) {
   })
 }
 
-async function createDeckOnPlan(plan: number, title: string) {
+async function createDeckOnPlan(plan: number, title: string, lessonNumber = 1) {
   return fx.payload.create({
     collection: 'decks',
     data: {
       lessonPlan: plan,
       subjectGrade: fx.subjectGrade.id,
-      lessonNumber: 1,
+      lessonNumber,
       substrandId: `99.1.${plan}`,
       title: `${MARK}${title}`,
       importFingerprint: 'held-test',
@@ -646,6 +646,85 @@ it('keeps the eligible holds and reports the Official versions refused in a bulk
   }
 })
 
+it('discards hold markers after rollback when a reused request meets an Official refusal', async () => {
+  const { plan, official } = await createPlanWithOfficial('Plan for a delete retry')
+  const candidate = await createLessonVersion('1.0.1', plan.id, official.id)
+  const req = await caller()
+  expect(await initTransaction(req)).toBe(true)
+  try {
+    await fx.payload.delete({
+      collection: 'lesson-bundle-versions',
+      id: candidate.id,
+      req,
+      depth: 0,
+    })
+  } finally {
+    await killTransaction(req)
+  }
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: plan.id,
+    data: { officialVersion: candidate.id },
+  })
+
+  const result = await fx.payload.delete({
+    collection: 'lesson-bundle-versions',
+    where: { id: { in: [official.id, candidate.id] } },
+    req,
+    depth: 0,
+  })
+  expect(result.errors).toEqual([
+    expect.objectContaining({ id: candidate.id, message: expect.stringContaining('Official') }),
+  ])
+  expect(result.docs.map(({ id }) => id)).toEqual([official.id])
+  expect(await snapshot('lesson-bundle-versions', candidate.id)).toBeDefined()
+  expect(await held(official.title, official.semver)).toMatchObject({
+    kind: 'lesson-bundle-versions',
+  })
+})
+
+it.each(['ancestors first', 'descendants first'] as const)(
+  'restores source and merge relationships with %s',
+  async (order) => {
+    const { plan, official } = await createPlanWithOfficial(`Plan for lineage, ${order}`)
+    const ancestor = await createLessonVersion('1.0.1', plan.id, official.id)
+    const merged = await createLessonVersion('1.0.2', plan.id, official.id)
+    const child = await createLessonVersion('1.0.3', plan.id, ancestor.id, {
+      mergedFrom: merged.id,
+    })
+    const deck = await createDeckOnPlan(plan.id, `Presentation for lineage, ${order}`)
+    const deckAncestor = await createDeckVersion(deck.id, '1.0.1')
+    const deckChild = await createDeckVersion(deck.id, '1.0.2', deckAncestor.id)
+    const lessonVersions = [ancestor, merged, child]
+    const deckVersions = [deckAncestor, deckChild]
+
+    for (const [collection, versions] of [
+      ['lesson-bundle-versions', lessonVersions],
+      ['deck-versions', deckVersions],
+    ] as const) {
+      const before = await Promise.all(versions.map(({ id }) => snapshot(collection, id)))
+      const reverse = [...versions].reverse()
+      // Force both interleavings of the holds and physical deletes within one transaction.
+      const deleteOrder = order === 'ancestors first' ? versions : reverse
+      const req = await caller()
+      await initTransaction(req)
+      try {
+        for (const { id } of deleteOrder) {
+          await fx.payload.delete({ collection, id, req, depth: 0 })
+        }
+        await commitTransaction(req)
+      } finally {
+        await killTransaction(req)
+      }
+      for (const version of deleteOrder) {
+        const title = 'title' in version ? version.title : deck.title
+        expect((await restore((await held(title, version.semver)).id)).status).toBe(200)
+      }
+      expect(await Promise.all(versions.map(({ id }) => snapshot(collection, id)))).toEqual(before)
+    }
+  },
+)
+
 it('rolls back a bulk delete when a nested operation fails', async () => {
   const { plan, official } = await createPlanWithOfficial('Bulk delete plan with a nested failure')
   const version = await createLessonVersion('5.0.6', plan.id, official.id)
@@ -774,6 +853,63 @@ it('restores a supporting file to its renumbered lesson and parks a file whose l
   expect(await snapshot('supporting-files', removed.id)).toEqual({
     ...removedBefore,
     lessonNumber: null,
+  })
+})
+
+it('restores moved presentations by lesson identity and parks a presentation for a removed lesson', async () => {
+  const plan = await createPlan('Plan with moved and removed presentation lessons')
+  const [lesson] = minimalBundleContent().lessons
+  const otherLesson = { ...lesson, title: 'Other lesson' }
+  const official = await createLessonVersion('1.0.0', plan.id, null, {
+    lessons: [lesson, otherLesson, { ...lesson, title: 'Removed lesson' }],
+  })
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: plan.id,
+    data: { officialVersion: official.id },
+  })
+  const legacy = await createDeckOnPlan(plan.id, 'Moved legacy presentation')
+  const keyed = await createDeckOnPlan(plan.id, 'Moved keyed presentation', 2)
+  const removed = await createDeckOnPlan(plan.id, 'Presentation for a removed lesson', 3)
+  const [legacyKey, keyedKey, removedKey] = [0, 1, 2].map((index) =>
+    localLessonKey(official, index)!,
+  )
+  const db = drizzleOf(fx.payload)
+  await db.execute(sql`UPDATE decks SET lesson_key = ${keyedKey} WHERE id = ${keyed.id}`)
+  const decks = [legacy, keyed, removed]
+  const holds = []
+  for (const deck of decks) {
+    await fx.payload.delete({ collection: 'decks', id: deck.id, req: await caller() })
+    holds.push(await held(deck.title))
+  }
+  const next = await createLessonVersion('1.0.1', plan.id, official.id, {
+    lessons: [otherLesson, { ...lesson, title: 'Replacement lesson' }, lesson],
+    lessonKeys: [keyedKey, 'local:replacement', legacyKey],
+  })
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: plan.id,
+    data: { officialVersion: next.id },
+  })
+  const replacement = await createDeckOnPlan(plan.id, 'Occupant at the new number', 3)
+  await db.execute(sql`UPDATE decks SET lesson_key = NULL WHERE id = ${replacement.id}`)
+  await expect(restore(holds[0].id)).rejects.toMatchObject({
+    status: 409,
+    message: 'This lesson already has a presentation.',
+  })
+  expect(await snapshot('decks', legacy.id)).toBeUndefined()
+  expect(await held(legacy.title)).toEqual(holds[0])
+  await fx.payload.delete({ collection: 'decks', id: replacement.id, req: await caller() })
+
+  for (const hold of holds) expect((await restore(hold.id)).status).toBe(200)
+  expect(await snapshot('decks', legacy.id)).toMatchObject({
+    lessonNumber: 3,
+    lessonKey: legacyKey,
+  })
+  expect(await snapshot('decks', keyed.id)).toMatchObject({ lessonNumber: 1, lessonKey: keyedKey })
+  expect(await snapshot('decks', removed.id)).toMatchObject({
+    lessonNumber: null,
+    lessonKey: removedKey,
   })
 })
 

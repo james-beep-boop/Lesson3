@@ -279,8 +279,15 @@ describe('initialOpen', () => {
         'presentations',
         'presentations.mine',
         'presentations.drafts',
+        'recently-deleted',
       ]),
     ).toEqual(['plans', 'plans.mine'])
+  })
+
+  it('opens Recently deleted explicitly without opening the other sections', () => {
+    expect(
+      initialOpen('?open=recently-deleted', ['plans', 'plans.mine', 'recently-deleted']),
+    ).toEqual(['recently-deleted'])
   })
 
   it('"first" is first on the page, whatever order `available` arrives in', () => {

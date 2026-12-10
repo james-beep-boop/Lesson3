@@ -157,7 +157,7 @@ test('J3 deleting a version warns that someone’s draft goes with it', async ({
   const dialog = admin.waitForEvent('dialog')
   await admin.getByRole('button', { name: 'Delete' }).click()
   const d = await dialog
-  expect(d.message()).toContain('cannot be undone')
+  expect(d.message()).toContain('You can restore it from Manage → Recently deleted for 30 days.')
   expect(d.message()).toContain('1 other person has a draft based on this version')
   await d.dismiss()
 

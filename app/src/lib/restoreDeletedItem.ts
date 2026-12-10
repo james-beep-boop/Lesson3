@@ -82,19 +82,21 @@ async function checkDestination(req: PayloadRequest, row: Held) {
       await checkPlanIdentity(req, planId, row.subject_grade, plan.aresUnitId ?? meta?.unitId)
     }
     if (
-      kind === 'supporting-files' &&
+      (kind === 'supporting-files' || kind === 'decks') &&
       typeof root.lessonNumber === 'number' &&
       snapshot.attachment?.officialVersion !== relId(plan.officialVersion)
     ) {
-      // A number can now belong to a different lesson. Follow the saved key, or park the file
-      // so an administrator can reattach it. Whole plans restore their original layout together.
+      // A number can now belong to a different lesson. Follow the saved key, or park the
+      // attachment so an administrator can reattach it. Whole plans restore their own layout.
       const layout = await officialAttachmentLayout(req, planId)
       const lessonKey =
-        snapshot.attachment?.lessonKey ??
-        (typeof root.lessonKey === 'string' ? root.lessonKey : `missing:${root.id}`)
-      root.lessonNumber = layout
-        ? attachedLessonNumber({ lessonKey, lessonNumber: root.lessonNumber }, layout)
-        : null
+        snapshot.attachment?.lessonKey ||
+        (typeof root.lessonKey === 'string' && root.lessonKey) ||
+        `missing:${root.id}`
+      root.lessonNumber =
+        layout && (kind !== 'decks' || root.substrandId === layout.meta?.substrand_id?.trim())
+          ? attachedLessonNumber({ lessonKey, lessonNumber: root.lessonNumber }, layout)
+          : null
       root.lessonKey = lessonKey
     }
   }
@@ -114,11 +116,24 @@ async function checkDestination(req: PayloadRequest, row: Held) {
     )
   }
   for (const deck of snapshot.decks ?? []) {
-    if (deck.lessonNumber == null || !deck.lessonKey) continue
+    if (deck.lessonNumber == null) continue
     const occupied = await storedDocs(req, 'decks', {
-      lessonPlan: { equals: deck.lessonPlan },
-      lessonKey: { equals: deck.lessonKey },
-      lessonNumber: { exists: true },
+      or: [
+        {
+          subjectGrade: { equals: deck.subjectGrade },
+          substrandId: { equals: deck.substrandId },
+          lessonNumber: { equals: deck.lessonNumber },
+        },
+        ...(deck.lessonKey
+          ? [
+              {
+                lessonPlan: { equals: deck.lessonPlan },
+                lessonKey: { equals: deck.lessonKey },
+                lessonNumber: { exists: true },
+              },
+            ]
+          : []),
+      ],
     })
     if (occupied.length) throw conflict('This lesson already has a presentation.')
   }
@@ -222,7 +237,7 @@ function constraintCode(error: unknown): unknown {
   return 'cause' in error ? constraintCode(error.cause) : undefined
 }
 
-/** The caller opens the transaction. Scope is checked again after the existing write locks. */
+/** The caller opens the transaction. The adminCount lock holds the caller's roles stable. */
 export async function restoreDeletedItem(req: PayloadRequest, id: string): Promise<void> {
   await takeAdvisoryLock(req, 'adminCount')
   await takeAdvisoryLock(req, 'aresPlanIdentity')
@@ -243,10 +258,8 @@ export async function restoreDeletedItem(req: PayloadRequest, id: string): Promi
   try {
     await lockRows(req, 'subject_grades', [row.subject_grade])
     await checkDestination(req, row)
-    await refreshCaller(req)
     await writeSnapshot(req, row.snapshot)
     await restoreVersionReferences(req, row)
-    await refreshCaller(req)
     await db.execute(sql`DELETE FROM recently_deleted WHERE id = ${id}`)
   } catch (error) {
     if (error instanceof ValidationError || constraintCode(error) === '23505') {

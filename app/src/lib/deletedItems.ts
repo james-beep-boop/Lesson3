@@ -10,7 +10,7 @@ import { officialAttachmentLayout } from '../hooks/derivedDocumentAttachment'
 import { deletedItemsRetentionDays } from './deletedItemsRetention'
 import { lessonKeysAt } from './derivedLessonEffects'
 import { relId } from './relId'
-import { lockRows, rowsOf, txDb } from './txDb'
+import { lockRows, rowsOf, txDb, type DrizzleHandle } from './txDb'
 
 const DAY_MS = 86_400_000
 export const deletedItemsCutoff = () => new Date(Date.now() - deletedItemsRetentionDays * DAY_MS)
@@ -126,11 +126,69 @@ async function one(req: PayloadRequest, kind: Kind, id: number) {
 // Child hooks still perform their usual cascades. Only the outer delete records the snapshot,
 // taken before any FK can clear an Official or ancestry reference within the group.
 const covered = new WeakMap<PayloadRequest, Set<string>>()
-const started = new WeakMap<PayloadRequest, Set<string>>()
+const started = new WeakMap<
+  PayloadRequest,
+  { transaction: PayloadRequest['transactionID']; keys: Set<string> }
+>()
 const docKey = (kind: string, id: number | string) => `${kind}:${id}`
 
-export function deleteHoldStarted(req: PayloadRequest, kind: string, id: number | string) {
-  return started.get(req)?.has(docKey(kind, id)) ?? false
+export function finishDeleteHold(req: PayloadRequest, kind: string, id: number | string) {
+  const batch = started.get(req)
+  if (!batch || batch.transaction !== req.transactionID) return false
+  const wasStarted = batch.keys.delete(docKey(kind, id))
+  if (!batch.keys.size) started.delete(req)
+  return wasStarted
+}
+
+async function captureVersionReferences(
+  db: DrizzleHandle,
+  kind: 'lesson-bundle-versions' | 'deck-versions',
+  grade: number,
+  root: Doc,
+  snapshot: Snapshot,
+) {
+  const lesson = kind === 'lesson-bundle-versions'
+  const table = lesson ? sql`lesson_bundle_versions` : sql`deck_versions`
+  const mergedFrom = lesson ? sql`merged_from_id` : sql`NULL`
+  const { id } = root
+  const mergedMatch = lesson ? sql`OR merged_from_id = ${id}` : sql``
+  const live = rowsOf(
+    await db.execute(sql`
+    SELECT id, source_version_id, ${mergedFrom} AS merged_from_id FROM ${table}
+    WHERE source_version_id = ${id} ${mergedMatch}
+  `),
+  )
+  snapshot.sourceOf = live
+    .filter((row) => row.source_version_id === id)
+    .map((row) => Number(row.id))
+  if (lesson) {
+    snapshot.mergedInto = live
+      .filter((row) => row.merged_from_id === id)
+      .map((row) => Number(row.id))
+  }
+
+  // A sibling may have been deleted before these reads, including earlier in the same bulk
+  // operation. Its hold is already visible and contains the other end of any FK link.
+  const member = sql`snapshot -> ${kind}::text -> 0`
+  const idArray = JSON.stringify([id])
+  const sourceParent = sql`(snapshot -> 'sourceOf') @> ${idArray}::jsonb`
+  const mergeParent = sql`(snapshot -> 'mergedInto') @> ${idArray}::jsonb`
+  const prior = rowsOf(
+    await db.execute(sql`
+    SELECT ${member} ->> 'id' AS id, ${member} ->> 'sourceVersion' AS source,
+      ${member} ->> 'mergedFrom' AS merged, ${sourceParent} AS source_parent,
+      ${mergeParent} AS merge_parent
+    FROM recently_deleted WHERE kind = ${kind} AND subject_grade = ${grade}
+      AND (${member} ->> 'sourceVersion' = ${String(id)} OR ${member} ->> 'mergedFrom' = ${String(id)}
+        OR ${sourceParent} OR ${mergeParent})
+  `),
+  )
+  for (const row of prior) {
+    if (row.source_parent && root.sourceVersion == null) root.sourceVersion = Number(row.id)
+    if (row.source === String(id)) snapshot.sourceOf.push(Number(row.id))
+    if (lesson && row.merge_parent && root.mergedFrom == null) root.mergedFrom = Number(row.id)
+    if (row.merged === String(id)) snapshot.mergedInto?.push(Number(row.id))
+  }
 }
 
 export async function holdDeletedItem(
@@ -139,9 +197,12 @@ export async function holdDeletedItem(
   id: number,
   cascade?: (req: PayloadRequest) => Promise<void>,
 ) {
-  const keysStarted = started.get(req) ?? new Set<string>()
-  keysStarted.add(docKey(kind, id))
-  started.set(req, keysStarted)
+  let batch = started.get(req)
+  if (!batch || batch.transaction !== req.transactionID) {
+    batch = { transaction: req.transactionID, keys: new Set() }
+    started.set(req, batch)
+  }
+  batch.keys.add(docKey(kind, id))
   if (covered.get(req)?.has(docKey(kind, id))) {
     await cascade?.(req)
     return
@@ -153,9 +214,10 @@ export async function holdDeletedItem(
   let title = root.title
   let grade = relId(root.subjectGrade)
 
-  if (kind === 'supporting-files') {
+  if (kind === 'supporting-files' || kind === 'decks') {
     const planId = relId(root.lessonPlan)!
     await lockRows(req, 'lesson_plans', [planId])
+    if (kind === 'decks') await lockRows(req, 'decks', [id])
     root = await one(req, kind, id)
     snapshot[kind] = [root]
     const plan = await one(req, 'lesson-plans', planId)
@@ -169,7 +231,9 @@ export async function holdDeletedItem(
       }
       snapshot.attachment = { officialVersion: relId(plan.officialVersion), lessonKey }
     }
-  } else if (kind === 'lesson-plans') {
+  }
+
+  if (kind === 'lesson-plans') {
     const decks = await related(req, 'decks', 'lessonPlan', id)
     await lockRows(
       req,
@@ -193,20 +257,7 @@ export async function holdDeletedItem(
     snapshot['deck-versions'] = await related(req, 'deck-versions', 'deck', id)
   } else if (kind === 'deck-versions') {
     title = (await one(req, 'decks', relId(root.deck)!)).title
-    snapshot.sourceOf = rowsOf(
-      await db.execute(sql`SELECT id FROM deck_versions WHERE source_version_id = ${id}`),
-    ).map(({ id }) => Number(id))
   } else if (kind === 'lesson-bundle-versions') {
-    const references = rowsOf(
-      await db.execute(sql`SELECT id, source_version_id, merged_from_id FROM lesson_bundle_versions
-        WHERE source_version_id = ${id} OR merged_from_id = ${id}`),
-    )
-    snapshot.sourceOf = references
-      .filter((row) => row.source_version_id === id)
-      .map(({ id }) => Number(id))
-    snapshot.mergedInto = references
-      .filter((row) => row.merged_from_id === id)
-      .map(({ id }) => Number(id))
     const [change] = rowsOf(
       await db.execute(sql`SELECT official_version_id, official_changed_at::text AS changed_at
         FROM lesson_plans WHERE id = ${relId(root.lessonPlan)} AND official_changed_from_id = ${id}`),
@@ -215,6 +266,9 @@ export async function holdDeletedItem(
   }
 
   if (grade === null) throw new Error('A deleted item must have a subject and grade.')
+  if (kind === 'lesson-bundle-versions' || kind === 'deck-versions') {
+    await captureVersionReferences(db, kind, grade, root, snapshot)
+  }
   const official = relId(root.officialVersion)
   const versions = kind === 'decks' ? snapshot['deck-versions'] : snapshot['lesson-bundle-versions']
   const semver = root.semver ?? versions?.find((version) => version.id === official)?.semver ?? null

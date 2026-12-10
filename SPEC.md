@@ -738,8 +738,9 @@ resolver (`resolveMode`, today the site switch alone) decides the mode.
 - If the parent is gone, restore the whole lesson plan or presentation first. Restore refuses a
   reused identity or version number, a clash with current ARES content, or a missing required
   reference or file. A failed restore leaves the held item and current records as they were.
-- A supporting file follows its lesson if the Official version moved it while the file was held.
-  If the lesson cannot be found, the file appears under **Documents without a lesson** in Manage.
+- A presentation or supporting file follows its lesson if the Official version moved it while the
+  item was held. If the lesson cannot be found, the item appears under **Documents without a
+  lesson** in Manage.
 - The hold and delete commit together. The hold stores a private, temporary adapter snapshot in
   JSONB so it can preserve hidden metadata and nested row IDs across all five record types without
   maintaining a second authoring schema. The held copy has no Payload collection, field-level API

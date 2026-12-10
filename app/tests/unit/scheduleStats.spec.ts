@@ -49,3 +49,40 @@ it.each([
   expect(db.commitTransaction).toHaveBeenCalledTimes(2)
   expect(req.transactionID).toBeUndefined()
 })
+
+it('continues to the purge task when the draft schedule statistics fail twice', async () => {
+  const payload = new BasePayload()
+  payload.config = {
+    jobs: { tasks: [expireEditRecoveryTask, purgeDeletedItemsTask] },
+  } as typeof payload.config
+  const logError = vi.fn()
+  payload.logger = { error: logError } as unknown as typeof payload.logger
+  const req = { payload } as PayloadRequest
+  const failure = new Error('Cannot write draft schedule stats')
+  const db = {
+    sessions: { stats: { db: { execute: vi.fn() } } },
+    beginTransaction: vi.fn().mockResolvedValue('stats'),
+    commitTransaction: vi.fn(),
+    rollbackTransaction: vi.fn(),
+    findGlobal: async () => ({}),
+    updateGlobal: vi.fn().mockRejectedValueOnce(failure).mockRejectedValueOnce(failure),
+    count: async () => ({ totalDocs: 1 }),
+  }
+  payload.db = db as unknown as typeof payload.db
+
+  const result = await payload.jobs.handleSchedules({ queue: 'default', req })
+
+  expect(result.errored.map(({ taskConfig }) => taskConfig?.slug)).toEqual([
+    expireEditRecoveryTask.slug,
+  ])
+  expect(result.skipped.map(({ taskConfig }) => taskConfig?.slug)).toEqual([
+    purgeDeletedItemsTask.slug,
+  ])
+  expect(db.rollbackTransaction).toHaveBeenCalledTimes(2)
+  expect(db.commitTransaction).toHaveBeenCalledTimes(1)
+  expect(logError).toHaveBeenCalledWith(
+    { err: failure, task: expireEditRecoveryTask.slug },
+    'Could not record the job schedule',
+  )
+  expect(req.transactionID).toBeUndefined()
+})
