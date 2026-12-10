@@ -26,11 +26,12 @@ import { staleUpload } from './commit'
 import {
   aidReferences,
   deckDestinations,
+  deckFileKey,
   deckTitles,
   fileLesson,
   matchingAidSpec,
 } from './deckMatching'
-import { fileStem, inspectJson, readAresFile, safePath } from './inputs'
+import { fileStem, readAresFile, safePath, inspectJson } from './inputs'
 import { loadOfficialPlans, planDestination } from './plans'
 import { indexQuizStems, officialQuizFilePrefix, parseQuizList, type QuizList } from './quizLists'
 import { knownUploadKind, recogniseFile } from './registry'
@@ -46,7 +47,7 @@ type IndexedFile = Omit<UploadInput, 'bytes' | 'json'> & {
     titles?: ReturnType<typeof deckTitles>
     art: Set<string>
   }
-  aid?: string[]
+  aid?: { references: string[]; ids: Record<string, unknown> }
 }
 
 async function listFiles(root: string, directory = ''): Promise<string[]> {
@@ -86,27 +87,6 @@ async function readFile(filename: string, max: number) {
   }
 }
 
-function readLessonId(file: UploadInput) {
-  inspectJson(file)
-  const raw = file.json
-  if (
-    !raw ||
-    !Object.hasOwn(raw, 'lessonId') ||
-    !(
-      file.declared === 'lesson-deck' ||
-      file.declared === 'deck-spec' ||
-      'lesson_title_short' in raw
-    )
-  )
-    return
-  if (typeof raw.lessonId !== 'string' || !raw.lessonId.trim()) {
-    file.error = 'The presentation has an invalid lesson ID.'
-    return
-  }
-  file.lessonId = raw.lessonId
-  delete raw.lessonId
-}
-
 function legacyKey(plan: PlanDestination) {
   return JSON.stringify([plan.subject.trim(), plan.grade, plan.substrandId])
 }
@@ -143,7 +123,7 @@ export async function indexAresFolder(req: PayloadRequest, directory: string) {
       bytes: Buffer.alloc(0),
       ...fields,
     }
-    if (!file.error && (!file.declared || knownUploadKind(file.declared))) readLessonId(file)
+    if (!file.error && (!file.declared || knownUploadKind(file.declared))) inspectJson(file)
     return file
   }
 
@@ -196,20 +176,22 @@ export async function indexAresFolder(req: PayloadRequest, directory: string) {
     if (kind === 'quick-check-list') entry.quizList = parseQuizList(id, json)
     if (
       json &&
-      (file.lessonId ||
-        (typeof json.lesson_title_short === 'string' &&
-          Array.isArray(json.unit_map_titles) &&
-          json.unit_map_titles.every((title) => typeof title === 'string')))
+      typeof json.lesson_title_short === 'string' &&
+      Array.isArray(json.unit_map_titles) &&
+      json.unit_map_titles.every((title) => typeof title === 'string')
     ) {
-      const { lesson_title_short, unit_map_titles } = json
+      const { lesson_title_short, unit_map_titles, lessonId, unitId } = json
       const valid = kind === 'lesson-deck' || kind === 'deck-spec'
       entry.deck = {
-        match: { lesson_title_short, unit_map_titles },
+        match: { lesson_title_short, unit_map_titles, lessonId, unitId },
         titles: valid ? deckTitles(json) : undefined,
         art: valid ? deckArtIds(json) : new Set(),
       }
     }
-    if (json && kind === 'teacher-aids') entry.aid = aidReferences(json)
+    if (json && kind === 'teacher-aids') {
+      const { lessonId, unitId } = json
+      entry.aid = { references: aidReferences(json), ids: { lessonId, unitId } }
+    }
     if (!kind && !result?.waiting && (entry.plan || entry.deck || /\.json$/i.test(name)))
       entry.error ??= result?.reason ?? 'This file does not match a known kind of ARES file.'
     return entry
@@ -310,27 +292,45 @@ export async function indexAresFolder(req: PayloadRequest, directory: string) {
     targets.set(plan.prefix, entries)
   }
   const art = new Map<string, Set<string>>()
+  const decksByFile = new Map<string, Set<string>>()
+  const decksByLesson = new Map<string, IndexedFile>()
   const decks: {
     file: IndexedFile
     unit: string
     titles: ReturnType<typeof deckTitles>
     lesson: number | null
+    lessonId?: unknown
+    unitId?: unknown
   }[] = []
   for (const file of files) {
     if (file.plan) {
       add(file, keyOf(file.plan))
     } else if (file.deck) {
-      const matches = deckDestinations(file.deck.match, plans, file.lessonId)
+      const { lessonId, unitId } = file.deck.match
+      const matches = deckDestinations(file.deck.match, plans)
       const keys = new Set(matches.map(({ plan }) => keyOf(plan)))
       const key = keys.size === 1 ? [...keys][0] : (nearby(file.path) ?? file.path)
       if (keys.size > 1) file.error = 'This presentation matches more than one unit.'
       add(file, key)
       if (file.deck.titles) {
+        const fileKey = deckFileKey(file)
+        if (fileKey !== undefined) {
+          const units = decksByFile.get(fileKey) ?? new Set()
+          units.add(key)
+          decksByFile.set(fileKey, units)
+        }
+        if (typeof lessonId === 'string') {
+          const previous = decksByLesson.get(lessonId)
+          if (previous) file.duplicateDeckLessonId = previous.duplicateDeckLessonId = true
+          decksByLesson.set(lessonId, file)
+        }
         decks.push({
           file,
           unit: key,
           titles: file.deck.titles,
           lesson: fileLesson(file.path) ?? matches[0]?.lesson ?? null,
+          lessonId,
+          unitId,
         })
         for (const id of file.deck.art) {
           const keys = art.get(id) ?? new Set()
@@ -352,6 +352,11 @@ export async function indexAresFolder(req: PayloadRequest, directory: string) {
       else add(file)
     } else if (file.quizList) {
       add(file, file.quizList.unitId)
+    } else if (kind === 'presentation-ids') {
+      const fileKey = deckFileKey(file)
+      const units = fileKey && decksByFile.get(fileKey)
+      if (units && units.size) for (const unit of units) add(file, unit)
+      else add(file)
     } else if (supporting && (kind === 'supporting-file' || !file.declared)) {
       if (isQuizDocument(supporting.kind) && supporting.lessonNumber !== null) {
         const quiz = quizStems.get(supporting.stem)
@@ -378,7 +383,7 @@ export async function indexAresFolder(req: PayloadRequest, directory: string) {
       const folder = decks.filter(
         (deck) => path.posix.dirname(deck.file.path) === path.posix.dirname(name),
       )
-      const match = matchingAidSpec(aid, fileLesson(name), folder)
+      const match = matchingAidSpec(aid.references, fileLesson(name), folder, aid.ids)
       add(file, match?.unit)
     } else if (file.error || kind || file.declared) {
       add(file)
@@ -404,6 +409,7 @@ export async function indexAresFolder(req: PayloadRequest, directory: string) {
         }
         const input = await load(file.path, file.id)
         if (input.error || sha256(input.bytes) !== file.hash) throw new IngestError(staleUpload)
+        input.duplicateDeckLessonId = file.duplicateDeckLessonId
         input.bytes = input.json ? Buffer.alloc(0) : input.bytes
         inputs.push(input)
       }

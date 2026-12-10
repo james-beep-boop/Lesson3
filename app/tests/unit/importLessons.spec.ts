@@ -6,8 +6,10 @@ import sharp from 'sharp'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { makeFullGrade } from '../../scripts/make-full-grade'
+import deck from '../../src/decks/vendor/fixtures/L9.spec.json'
 import { checkAresUpload } from '../../src/ingest/aresUpload/check'
 import { indexAresFolder } from '../../src/ingest/aresUpload/folder'
+import { loadOfficialPlans } from '../../src/ingest/aresUpload/plans'
 
 vi.mock('../../src/ingest/aresUpload/plans', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/ingest/aresUpload/plans')>()),
@@ -70,6 +72,61 @@ it('keeps picture metadata in the unit and reads the bytes from disk on demand',
   expect(await picture.read()).toEqual(bytes)
   await writeFile(file, Buffer.alloc(bytes.length))
   await expect(picture.read()).rejects.toThrow('may have changed')
+})
+
+it('checks a presentation and its companions together even in a differently numbered folder', async () => {
+  const ids = { unitId: 'ARES-U-ABCDEF01', lessonId: 'ARES-L-ABCDEF01' }
+  const path = 'Chemistry/SS2.1_Acids_and_Bases'
+  const wrongIds = { ...ids, unitId: 'ARES-U-ABCDEF02' }
+  await mkdir(join(root, path), { recursive: true })
+  for (const [name, value] of [
+    ['L3.spec.json', { ...deck, ...ids }],
+    ['L4.aids.json', { ...ids, aids: [] }],
+    ['L03.ids.json', wrongIds],
+  ] as const) {
+    await writeFile(join(root, path, name), JSON.stringify(value))
+  }
+  const plans = [
+    {
+      id: 1,
+      official: 1,
+      subjectGrade: 1,
+      subject: 'Chemistry',
+      grade: 10,
+      title: 'Acids and Bases',
+      substrandId: '3.1',
+      prefix: 'Chemistry_Acids_and_Bases',
+      outputDir: 'Chemistry/SS3.1_Acids_and_Bases',
+      unitId: ids.unitId,
+      lessonIds: [ids.lessonId],
+      lessons: [{ number: 1, title: 'Comparing acids and bases' }],
+    },
+  ]
+  vi.mocked(loadOfficialPlans).mockResolvedValueOnce(plans).mockResolvedValueOnce(plans)
+  const req = {} as PayloadRequest
+  const folder = await indexAresFolder(req, root)
+  expect(folder.units).toHaveLength(1)
+  const { inputs, digest } = await folder.readUnit(folder.units[0])
+  const { report } = await checkAresUpload(
+    req,
+    inputs,
+    digest,
+    {
+      destinations: {},
+      replace: [],
+      replaceAll: false,
+    },
+    true,
+  )
+  expect(report.rows).toMatchObject([
+    { kind: 'lesson-deck', status: 'check', detail: expect.stringContaining('IDs disagree') },
+    { kind: 'presentation-ids', status: 'info' },
+    {
+      kind: 'teacher-aids',
+      status: 'check',
+      detail: expect.stringContaining('matching presentation'),
+    },
+  ])
 })
 
 it('checks each synthetic unit independently with the web upload registry', async () => {

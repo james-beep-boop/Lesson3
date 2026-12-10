@@ -11,7 +11,7 @@ import type { Schema } from '../ingest/contract'
 import { isObject } from '../ingest/resourceLinks'
 import { canonicalJson } from '../lib/canonicalJson'
 import { deckAidsSchema } from './aids'
-import { deckSchemaNode, deckSpecErrors, deckSpecSchema } from './spec'
+import { deckSchemaNode, deckSpecErrors, deckSpecSchema, withoutDeckIds } from './spec'
 import {
   blockFieldTakesIcon,
   blocksPath,
@@ -75,7 +75,17 @@ function nativeFields(schema: Schema, parent = '', system = false): Field[] {
 }
 
 export const deckSpecFields = nativeFields(deckSpecSchema)
-export const deckAidsFields = nativeFields(deckAidsSchema, '', true)
+export const deckAidsFields = nativeFields(
+  {
+    properties: {
+      aids: deckAidsSchema.properties!.aids,
+      aidsUnitId: deckAidsSchema.properties!.unitId,
+      aidsLessonId: deckAidsSchema.properties!.lessonId,
+    },
+  },
+  '',
+  true,
+)
 
 /** Translate primitive arrays and packed illustration fields to and from native rows. */
 function translate(
@@ -132,13 +142,25 @@ export const storeDeckSpec = (spec: Record<string, unknown>): Doc =>
 
 export const readDeckSpec = (spec: unknown): unknown => translate(spec, deckSpecSchema, 'read')
 
-export const storeDeckAids = (aids: Doc): Doc => translate(aids, deckAidsSchema, 'store') as Doc
+export function storeDeckAids(aids: Doc): Doc {
+  const { unitId, lessonId, ...content } = translate(aids, deckAidsSchema, 'store') as Doc
+  return {
+    ...content,
+    ...(unitId === undefined ? {} : { aidsUnitId: unitId }),
+    ...(lessonId === undefined ? {} : { aidsLessonId: lessonId }),
+  }
+}
 
 export const readDeckAids = (rows: unknown): Doc =>
   translate({ aids: rows }, deckAidsSchema, 'read') as Doc
 
-export const comparableDeckContent = (content: Doc): string =>
-  canonicalJson({ spec: readDeckSpec(content.spec), ...readDeckAids(content.aids) })
+export function comparableDeckContent(content: Doc): string {
+  const spec = readDeckSpec(content.spec)
+  return canonicalJson({
+    spec: isObject(spec) ? withoutDeckIds(spec) : spec,
+    ...readDeckAids(content.aids),
+  })
+}
 
 export function deckFieldErrors(
   content: Record<string, unknown>,
@@ -290,6 +312,8 @@ export const deckFieldSplit: FieldSplitPolicy = {
         ? prepareGroup(spec, asDoc(source.spec), deckSpecSchema, authenticated)
         : spec,
       aids: source.aids,
+      aidsUnitId: source.aidsUnitId,
+      aidsLessonId: source.aidsLessonId,
       updatedAt: data.updatedAt,
     }
   },
@@ -303,6 +327,8 @@ export const deckFieldSplit: FieldSplitPolicy = {
         reject,
       ),
       aids: source.aids,
+      aidsUnitId: source.aidsUnitId,
+      aidsLessonId: source.aidsLessonId,
       updatedAt: data.updatedAt,
     }
   },

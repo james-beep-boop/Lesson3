@@ -1,5 +1,6 @@
 import { isObject } from '../ingest/resourceLinks'
 import { schemaDrift, type Schema } from '../ingest/contract'
+import { deckIdFields } from './spec'
 
 const text = { type: 'string', maxLength: 20_000 }
 const stringList = (maxItems: number) => ({ type: 'array', items: text, maxItems })
@@ -10,6 +11,7 @@ const cellRow = { type: 'array', items: text, minItems: 1, maxItems: 12 }
 export const deckAidsSchema = {
   type: 'object',
   properties: {
+    ...deckIdFields,
     aids: {
       type: 'array',
       maxItems: 10,

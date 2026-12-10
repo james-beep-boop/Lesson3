@@ -720,8 +720,10 @@ resolver (`resolveMode`, today the site switch alone) decides the mode.
 
 ### Presentations (beta)
 
-Each lesson can have one presentation, keyed by subject-grade, sub-strand ID and lesson number. Presentations use
-their own version history and Official pointer. An import starts at version 1.0.0. A save creates
+Each lesson can have one presentation. A presentation attached to a permanent ARES lesson ID follows
+that lesson when its number or the sub-strand number changes. Older attachments use the existing
+subject-grade, sub-strand and lesson-number match, or a local lesson key after a structural save.
+Presentations use their own version history and Official pointer. An import starts at version 1.0.0. A save creates
 the next patch as Not Official. Site and subject-grade administrators can make a version Official
 for the subject-grades they administer.
 
@@ -769,7 +771,8 @@ Save as draft does not build.
 
 A presentation version can also store teacher aids in system-only nested fields. Aid text is stored as
 given. Saving a new version from the editing screen or from a restored draft carries over the
-source version's aids.
+source version's aids. Supplied unit and lesson IDs in the presentation and aids are system fields.
+They carry over unchanged and do not count as a change to the presentation's content.
 
 Signed-in users can download the Official presentation in PowerPoint or PDF from **Share → Download one
 document → Presentations** on the lesson page. The presentation uses the lesson plan version open on that page.
@@ -790,11 +793,9 @@ shared editing screen opens the Official presentation version. **Save as new ver
 version with its own PowerPoint and PDF downloads. Use the presentation version list to reopen a saved
 version. Downloads from the lesson page still use the Official presentation version.
 
-A presentation is tied to its lesson only by sub-strand and lesson number, and a plan re-import can renumber
-or retitle lessons. So each presentation version stores the title of the plan lesson it was made for, in the
-system-only field `planLessonTitle`. The title is read from the plan’s Official version when the
-version is created, whether by import or by a save. If that version’s sub-strand ID no longer
-matches the presentation’s, nothing is recorded. When the lesson page’s lesson title differs from
+Each presentation version stores the title of the plan lesson it was made for, in the system-only
+field `planLessonTitle`. The title is read from the plan’s Official version when the
+version is created, whether by import or by a save. When the lesson page’s lesson title differs from
 that record, the presentation row shows “This presentation was made for “<title>”. The lesson plan has changed
 since.” Downloads still work, and nothing is blocked or deleted. A presentation made before this field has no
 record, and shows nothing.
@@ -804,8 +805,8 @@ edit-recovery rules as lesson plans. Drafts keep text on existing rows. For an a
 changes to answer keys or minutes, save a new version.
 
 Administrators add ARES presentations through **Manage → Upload ARES files**. The upload
-compares the complete list of lesson titles in the presentation with the plan and checks any folder and
-lesson-number hints. See §7 for how to confirm a match or choose a destination. During beta, a
+uses the permanent IDs when the file has them. See §7 for how to check a match or choose a
+destination for an older file. During beta, a
 changed presentation replaces its history only after explicit approval. The report counts saved versions
 and drafts that would be deleted.
 
@@ -1153,7 +1154,15 @@ Official, can also supply destinations for its presentations and supporting file
 these plans is imported only when the plan is imported. An updated plan waiting for a subject-grade
 administrator keeps its current Official version as the destination for other files.
 
-The title list in a presentation spec must match the count and order of the plan's lessons. Compare each
+When a presentation spec has a `lessonId`, find that lesson in the Official plan with the same
+`unitId`. If the titles, folder or file name disagree, the upload warns and names the destination it
+found by ID. An unknown lesson, a mismatched unit, or more than one spec for the same lesson ID
+stays under **Check this**. A manual choice that points elsewhere is refused. An `L<nn>.ids.json`
+file can confirm the IDs in the spec with the same file number in that folder. A disagreement holds
+the spec for checking. The IDs and `L<n>.layout.json` companion files appear in the report as
+information and are discarded after the upload.
+
+For a presentation without a lesson ID, the title list must match the count and order of the plan's lessons. Compare each
 short title with the matching part of the lesson title after normalising case and punctuation.
 The position of the presentation's own short title gives its lesson number. If the file path supplies a
 subject, sub-strand folder, grade or lesson number, check it against that match and the plan's
@@ -1161,8 +1170,9 @@ subject, sub-strand folder, grade or lesson number, check it against that match 
 **Check this**. The administrator can choose a sub-strand and lesson for that file and check
 the new choice without changing the other files.
 
-Teacher aids go with a matching presentation spec in the same folder. The importer looks for matching
-titles first and falls back to the same `L<n>` when needed. An unmatched aids file is skipped.
+Teacher aids go with a matching presentation spec in the same folder. Where both carry a lesson ID,
+the IDs must match. Otherwise, the importer looks for matching titles and falls back to the same
+`L<n>` when needed. The upload skips unmatched aids files.
 If an aid names a slide title missing from the spec, the report shows a warning. A valid PNG,
 JPEG or WebP named for an `art_id` referenced by a presentation can be included in the same set.
 Matching picture bytes are unchanged. The report warns about older pictures that a replacement

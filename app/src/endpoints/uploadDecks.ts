@@ -12,6 +12,9 @@ import { findDeckArt, readDeckArt, removeReplacedDeckArt, type DeckArtKey } from
 import { deckImportFingerprint, readDeckUpload } from '../decks/importFiles'
 import { findImportDeck, writeImportDeck } from '../decks/importDeck'
 import { IngestError } from '../ingest/errors'
+import { deckPlacementWarnings } from '../ingest/aresUpload/deckMatching'
+import { planDestination } from '../ingest/aresUpload/plans'
+import { lessonLabel } from '../ingest/aresUpload/types'
 import { MAX_ZIP_BYTES } from '../ingest/uploadFiles'
 import { prewarmDeckArtifacts } from '../jobs/prewarmDeckArtifacts'
 import { relId } from '../lib/relId'
@@ -86,21 +89,55 @@ export const uploadDecksEndpoint: Endpoint = {
           : await req.payload.findByID({
               collection: 'lesson-bundle-versions',
               id: officialVersion,
-              select: { meta: { substrand_id: true }, ...lessonAttachmentSelect },
+              select: { meta: true, ...lessonAttachmentSelect },
               depth: 0,
               overrideAccess: true,
               disableErrors: true,
               req,
             })
       const substrandId = planVersion?.meta?.substrand_id?.trim()
-      if (!substrandId) {
+      if (!planVersion || !substrandId) {
         throw new APIError('Choose a sub-strand with an Official plan and a sub-strand ID.', 400)
       }
-      const lessonNumbers = new Set(planVersion?.lessons?.map(({ number }) => number))
+      const destinationPlan = planDestination(planVersion, {
+        id: lessonPlan,
+        official: officialVersion,
+        subjectGrade,
+        title: '',
+      })
+      const lessonNumbers = new Set(planVersion.lessons?.map(({ number }) => number))
+      const occupied = new Set<number>()
       for (const spec of input.specs) {
+        const { lessonId, unitId } = spec.raw
+        if (typeof lessonId === 'string') {
+          const lesson = planVersion.lessons?.find((row) => row.lessonId === lessonId)
+          if (!lesson?.number || !unitId || unitId !== destinationPlan.unitId) {
+            throw new APIError(
+              `This presentation was made for ${spec.title}. Check the unit and lesson IDs against the Official plan.`,
+              400,
+            )
+          }
+          if (lessonNumber && lesson.number !== relId(lessonNumber))
+            throw new APIError(
+              `This presentation was made for ${lessonLabel(destinationPlan, lesson.number)}.`,
+              400,
+            )
+          input.warnings.push(
+            ...deckPlacementWarnings(spec.name, spec.raw, destinationPlan, lesson.number),
+          )
+          spec.lessonNumber = lesson.number
+        } else if (unitId && destinationPlan.unitId && unitId !== destinationPlan.unitId) {
+          throw new APIError(`Unit ID ${unitId} does not match the selected Official plan.`, 400)
+        }
         if (!lessonNumbers.has(spec.lessonNumber)) {
           throw new APIError(`Lesson ${spec.lessonNumber} is not in the selected sub-strand.`, 404)
         }
+        if (occupied.has(spec.lessonNumber))
+          throw new APIError(
+            `More than one presentation would go to Lesson ${spec.lessonNumber}.`,
+            400,
+          )
+        occupied.add(spec.lessonNumber)
       }
 
       for (const spec of input.specs) {

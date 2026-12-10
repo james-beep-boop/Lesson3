@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **ARES presentations follow their lesson IDs (#702).** A presentation and its teacher aids can
+  find the right lesson even after a title or number changes. The check names the destination and
+  shows disagreements with the file or folder name. Older presentations can still match by title.
+
 - **New accounts wait for Site Administrator approval by default (#697).** This also applies
   to existing sites that already send email. To confirm new accounts by email, open
   **Manage → System → Features** and choose **Emailed link** when email is set up. Accounts

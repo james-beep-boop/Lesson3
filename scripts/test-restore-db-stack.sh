@@ -522,8 +522,9 @@ variant() { # file-name sql
 OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # Behind = the NEWEST migrations undone, as one missing tail. ⚑ Update this when a newer migration lands,
 # or the backup has a gap instead of a missing tail and the restore refuses it.
-# This backup also predates the account confirmation setting and its email job.
-LATEST_MIGRATION='20261210_002048_account_confirmation'
+# This backup also predates the presentation IDs and the account confirmation setting.
+LATEST_MIGRATION='20261210_040112_deck_ares_ids'
+ACCOUNT_CONFIRMATION_MIGRATION='20261210_002048_account_confirmation'
 RETIREMENT_MIGRATION='20261209_031239_ares_lesson_retirement'
 ATTACHMENTS_MIGRATION='20261208_160324_lesson_document_attachments'
 ARES_ID_MIGRATION='20261205_040000_ares_r2_identity'
@@ -531,6 +532,8 @@ PREWARM_MIGRATION='20261207_050000_prewarm_deck_artifacts_task'
 REFERENCES_MIGRATION='20261207_120000_presentation_references'
 JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail'"
 ONE_MIGRATION_BEHIND="ALTER TABLE decks ALTER COLUMN lesson_number SET NOT NULL, DROP COLUMN lesson_key;
+ALTER TABLE deck_versions DROP COLUMN spec_unit_id, DROP COLUMN spec_lesson_id,
+  DROP COLUMN aids_unit_id, DROP COLUMN aids_lesson_id;
 ALTER TABLE system_settings DROP COLUMN features_email_confirmation;
 ALTER TABLE supporting_files DROP COLUMN lesson_key;
 ALTER TABLE messages DROP COLUMN deck_version_id;
@@ -554,7 +557,7 @@ ALTER TABLE lesson_plans DROP COLUMN ares_unit_id;
 ALTER TABLE lesson_bundle_versions DROP COLUMN meta_unit_id,
   DROP COLUMN ares_identity_release_id, DROP COLUMN ares_identity_release_date;
 ALTER TABLE lesson_bundle_versions_lessons DROP COLUMN lesson_id;
-DELETE FROM payload_migrations WHERE name IN ('$LATEST_MIGRATION', '$RETIREMENT_MIGRATION', '$ATTACHMENTS_MIGRATION', '$ARES_ID_MIGRATION', '$PREWARM_MIGRATION', '$REFERENCES_MIGRATION');"
+DELETE FROM payload_migrations WHERE name IN ('$LATEST_MIGRATION', '$ACCOUNT_CONFIRMATION_MIGRATION', '$RETIREMENT_MIGRATION', '$ATTACHMENTS_MIGRATION', '$ARES_ID_MIGRATION', '$PREWARM_MIGRATION', '$REFERENCES_MIGRATION');"
 SCHEMA_PROBE="SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public'
   AND (table_name, column_name) IN (('lesson_plans', 'ares_unit_id'),
     ('lesson_bundle_versions', 'meta_unit_id'), ('lesson_bundle_versions_lessons', 'lesson_id'));"

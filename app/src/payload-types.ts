@@ -539,6 +539,8 @@ export interface DeckVersion {
   author?: (number | null) | User;
   semver: string;
   spec?: {
+    unitId?: string | null;
+    lessonId?: string | null;
     unit_map_minutes?: number | null;
     goals_minutes?: number | null;
     hero?: {
@@ -998,6 +1000,8 @@ export interface DeckVersion {
         id?: string | null;
       }[]
     | null;
+  aidsUnitId?: string | null;
+  aidsLessonId?: string | null;
   planLessonTitle?: string | null;
   updatedAt: string;
   createdAt: string;
@@ -1592,6 +1596,8 @@ export interface DeckVersionsSelect<T extends boolean = true> {
   spec?:
     | T
     | {
+        unitId?: T;
+        lessonId?: T;
         unit_map_minutes?: T;
         goals_minutes?: T;
         hero?:
@@ -2018,6 +2024,8 @@ export interface DeckVersionsSelect<T extends boolean = true> {
             };
         id?: T;
       };
+  aidsUnitId?: T;
+  aidsLessonId?: T;
   planLessonTitle?: T;
   updatedAt?: T;
   createdAt?: T;

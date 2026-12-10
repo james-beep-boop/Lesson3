@@ -1,5 +1,6 @@
 import type { AttachmentUpdate } from '../lib/derivedDocumentSave'
 import {
+  attachmentSubstrandMatches,
   lessonKeysAt,
   type DocumentSnapshot,
   type LessonForDocuments,
@@ -86,8 +87,7 @@ export async function previewLessonRetirements(
   ]
   for (const doc of documents) {
     if (doc.lessonNumber == null) continue
-    const matchesSubstrand = (version: DocumentSnapshot) =>
-      doc.collection !== 'decks' || doc.substrandId === version.meta?.substrand_id?.trim()
+    const matchesSubstrand = (version: DocumentSnapshot) => attachmentSubstrandMatches(doc, version)
     const index =
       layout && matchesSubstrand(layout)
         ? (layout.lessons?.findIndex((lesson, i) =>

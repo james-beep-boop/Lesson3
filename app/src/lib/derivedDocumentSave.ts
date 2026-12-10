@@ -6,6 +6,7 @@ import { officialAttachmentLayout } from '../hooks/derivedDocumentAttachment'
 import { canonicalJson } from './canonicalJson'
 import {
   attachedLessonNumber,
+  attachmentSubstrandMatches,
   derivedLessonEffects,
   lessonKeysAt,
   lessonStructureChanged,
@@ -103,8 +104,7 @@ export async function checkDerivedSave(
   const lostAttachments: DerivedEffect[] = []
   for (const doc of attachments) {
     if (doc.lessonNumber == null) continue
-    if (doc.collection === 'decks' && doc.substrandId !== source.meta?.substrand_id?.trim())
-      continue
+    if (!attachmentSubstrandMatches(doc, source)) continue
     const legacyIndex =
       official.lessons?.findIndex((lesson) => lesson.number === doc.lessonNumber) ?? -1
     const sourceIndex = before.findIndex((lesson) => lesson.number === doc.lessonNumber)

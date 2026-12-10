@@ -47,6 +47,8 @@ const notesProse = new Set([
   'science_note',
 ])
 const systemFields = new Set([
+  'unitId',
+  'lessonId',
   'build_log',
   'figure_coverage',
   'hero.prompt',

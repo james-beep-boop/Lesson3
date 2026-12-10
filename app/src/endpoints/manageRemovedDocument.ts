@@ -11,6 +11,7 @@ import { officialAttachmentLayout } from '../hooks/derivedDocumentAttachment'
 import {
   attachedLessonNumber,
   attachmentNeedsRepair,
+  attachmentSubstrandMatches,
   lessonKeysAt,
   type DerivedDocument,
 } from '../lib/derivedLessonEffects'
@@ -68,14 +69,19 @@ export const manageRemovedDocumentEndpoint = (
         if (number === null || !official || !key)
           throw new APIError('Choose a lesson from the current Official version.', 400)
         if ('substrandId' in doc) {
-          if (doc.substrandId !== official.meta?.substrand_id?.trim()) {
+          if (!attachmentSubstrandMatches(doc, official)) {
             throw new APIError('The Official version has a different sub-strand ID.', 409)
           }
           const { docs: decks } = await req.payload.find({
             collection: 'decks',
             where: {
-              subjectGrade: { equals: toId(plan.subjectGrade) },
-              substrandId: { equals: doc.substrandId },
+              or: [
+                {
+                  subjectGrade: { equals: toId(plan.subjectGrade) },
+                  substrandId: { equals: doc.substrandId },
+                },
+                { lessonPlan: { equals: planId } },
+              ],
               lessonNumber: { exists: true },
             },
             pagination: false,
@@ -85,7 +91,7 @@ export const manageRemovedDocumentEndpoint = (
             decks.some(
               (deck) =>
                 deck.id !== doc.id &&
-                (deck.lessonNumber === number ||
+                ((deck.substrandId === doc.substrandId && deck.lessonNumber === number) ||
                   (relId(deck.lessonPlan) === planId &&
                     attachedLessonNumber(deck, official) === number)),
             )

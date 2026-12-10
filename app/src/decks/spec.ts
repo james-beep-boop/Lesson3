@@ -1,4 +1,5 @@
 import { resolveNode, schemaDrift, type Schema } from '../ingest/contract'
+import lessonSchema from '../ingest/ares-contract.schema.json'
 import { isObject, isSafeHttpUrl } from '../ingest/resourceLinks'
 import schema from './vendor/config/deck_spec.schema.json'
 
@@ -28,10 +29,24 @@ const {
 const { fixed_notes: _fixedNotes, ...partB } = b.properties
 const glance = b.properties.glance
 
+export const deckIdFields = {
+  unitId: lessonSchema.properties.META.properties.unitId,
+  lessonId: lessonSchema.properties.LESSONS.items.properties.lessonId,
+}
+
+export function withoutDeckIds({
+  unitId: _unitId,
+  lessonId: _lessonId,
+  ...content
+}: Record<string, unknown>) {
+  return content
+}
+
 export const deckSpecSchema: Schema = {
   type: 'object',
   $defs: a.$defs,
   properties: {
+    ...deckIdFields,
     ...partA,
     ...partB,
     slides: {

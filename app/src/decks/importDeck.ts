@@ -2,6 +2,7 @@ import { APIError, type PayloadRequest } from 'payload'
 
 import {
   attachmentNeedsRepair,
+  attachmentSubstrandMatches,
   lessonKeysAt,
   type DocumentSnapshot,
 } from '../lib/derivedLessonEffects'
@@ -28,17 +29,21 @@ export async function findImportDeck(
   const { docs } = await req.payload.find({
     collection: 'decks',
     where: {
-      and: [
-        { subjectGrade: { equals: subjectGrade } },
-        { substrandId: { equals: substrandId } },
+      or: [
         {
-          or: [
-            { lessonNumber: { equals: lessonNumber } },
-            ...(keys.length
-              ? [{ and: [{ lessonKey: { in: keys } }, { lessonNumber: { exists: true } }] }]
-              : []),
-          ],
+          subjectGrade: { equals: subjectGrade },
+          substrandId: { equals: substrandId },
+          lessonNumber: { equals: lessonNumber },
         },
+        ...(keys.length
+          ? [
+              {
+                lessonPlan: { equals: lessonPlan },
+                lessonKey: { in: keys },
+                lessonNumber: { exists: true },
+              },
+            ]
+          : []),
       ],
     },
     depth: 0,
@@ -46,10 +51,15 @@ export async function findImportDeck(
     overrideAccess: true,
     req,
   })
-  const numbered = docs.find((deck) => deck.lessonNumber === lessonNumber)
+  const numbered = docs.find(
+    (deck) => deck.substrandId === substrandId && deck.lessonNumber === lessonNumber,
+  )
   const linked = docs.find(
     (deck) =>
-      relId(deck.lessonPlan) === lessonPlan && deck.lessonKey && keys.includes(deck.lessonKey),
+      relId(deck.lessonPlan) === lessonPlan &&
+      deck.lessonKey &&
+      keys.includes(deck.lessonKey) &&
+      attachmentSubstrandMatches(deck, official),
   )
   if (linked) return linked
   if (numbered?.lessonKey && relId(numbered.lessonPlan) === lessonPlan) {
@@ -93,7 +103,14 @@ export async function writeImportDeck(
     data: {
       ...target,
       ...(existing?.lessonKey && existing.lessonNumber != null
-        ? { lessonKey: existing.lessonKey, lessonNumber: existing.lessonNumber }
+        ? {
+            substrandId: existing.substrandId,
+            lessonKey:
+              typeof spec.raw.lessonId === 'string'
+                ? `ares:${spec.raw.lessonId}`
+                : existing.lessonKey,
+            lessonNumber: existing.lessonNumber,
+          }
         : {}),
       title: spec.title,
       importFingerprint: deckImportFingerprint(spec),
