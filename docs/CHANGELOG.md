@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **ARES presentations follow their lesson IDs (#702).** A presentation and its teacher aids can
+  find the right lesson even after a title or number changes. The check names the destination and
+  shows disagreements with the file or folder name. Older presentations and older plans can still
+  match by title.
+
 - **Add teachers from a file (#698).** Site administrators can add up to 500 teachers from a
   CSV and see which lines need fixing. Print the sign-in sheet for teachers to use over the
   ARES network. Each teacher uses their code once to choose a password. Accounts shows who has

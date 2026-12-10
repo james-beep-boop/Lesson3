@@ -1,5 +1,3 @@
-import { officialAttachmentLayout } from '../../hooks/derivedDocumentAttachment'
-import { lessonKeysAt } from '../../lib/derivedLessonEffects'
 import { dirname } from 'node:path'
 
 import { isSiteAdmin, isSubjectAdminFor } from '../../access'
@@ -7,11 +5,15 @@ import { deckAidsErrors, deckAidsWarnings } from '../../decks/aids'
 import { artWhere, readDeckArt } from '../../decks/art'
 import { findImportDeck, replacePresentationRefusal, writeImportDeck } from '../../decks/importDeck'
 import {
+  deckIdsAgree,
   deckImportFingerprint,
+  deckSidecarKind,
   readImportPicture,
   type DeckImportSpec,
 } from '../../decks/importFiles'
 import { artIdPattern, deckArtIds, deckSpecErrors } from '../../decks/spec'
+import { officialAttachmentLayout } from '../../hooks/derivedDocumentAttachment'
+import { lessonKeysAt } from '../../lib/derivedLessonEffects'
 import { deckDraftsForReplacement } from '../../lib/editRecovery/kernel'
 import { relId } from '../../lib/relId'
 import { writeImportAttachment } from '../importSupportingFiles'
@@ -19,6 +21,9 @@ import { sha256 } from '../lessonManifest'
 import {
   aidReferences,
   deckDestinations,
+  deckFileKey,
+  deckIdentityKnown,
+  deckPlacementWarnings,
   deckTitles,
   fileLesson,
   hintsAgree,
@@ -41,8 +46,16 @@ const deckDescription = 'This appears to be a presentation.'
 const aidsDescription = 'This appears to be a teacher aids file.'
 const pictureDescription = 'This appears to be a presentation picture.'
 
-type Match = { plan: PlanDestination; lesson: number; manual?: boolean }
+type Match = { plan: PlanDestination; lesson: number; manual?: boolean; byId?: boolean }
 type LoadLayout = (planId: number) => ReturnType<typeof officialAttachmentLayout>
+
+function previousLessonNumber({ plan, lesson }: Match, official: Awaited<ReturnType<LoadLayout>>) {
+  const id = plan.lessonIds?.[lesson - 1]
+  if (plan.from && id && official?.lessons?.some((row) => row.lessonId))
+    return official.lessons.find((row) => row.lessonId === id)?.number
+  return plan.previousNumbers ? plan.previousNumbers[lesson] : lesson
+}
+
 function mayUpload(ctx: UploadContext, plan: PlanDestination) {
   return (
     ctx.folder ||
@@ -51,19 +64,64 @@ function mayUpload(ctx: UploadContext, plan: PlanDestination) {
   )
 }
 
+function denyDeck(ctx: UploadContext, file: UploadInput, plan: PlanDestination, lesson?: number) {
+  if (mayUpload(ctx, plan)) return false
+  addRow(ctx, file, {
+    status: 'refused',
+    denied: true,
+    sentence: `This appears to be the presentation for ${lessonLabel(plan, lesson)}.`,
+    detail: refusal,
+  })
+  return true
+}
+
 function matchDeck(ctx: UploadContext, file: UploadInput): Match | undefined {
+  const raw = file.json!
+  const { lessonId, unitId } = raw
   const choice = ctx.choices.destinations[file.id]
-  if (choice) {
-    const plan = ctx.plans.find(({ id }) => id === choice.plan)
-    if (plan && !mayUpload(ctx, plan)) {
+  const chosen = choice && ctx.plans.find(({ id }) => id === choice.plan)
+  const matches = deckDestinations(raw, ctx.plans)
+  const [match] = matches
+  if (typeof lessonId === 'string' && ctx.plans.some((plan) => deckIdentityKnown(raw, plan))) {
+    if (matches.length === 1) {
+      if (denyDeck(ctx, file, match.plan, match.lesson)) return
+      if (!choice || (choice.plan === match.plan.id && choice.lesson === match.lesson))
+        return { ...match, byId: true }
       addRow(ctx, file, {
         status: 'refused',
-        denied: true,
         sentence: deckDescription,
-        detail: refusal,
+        detail: `This presentation was made for ${lessonLabel(match.plan, match.lesson)}.`,
       })
       return
     }
+    const otherUnit = ctx.plans.some((plan) => plan.lessonIds?.includes(lessonId))
+    addRow(ctx, file, {
+      status: 'check',
+      sentence: deckDescription,
+      detail:
+        matches.length > 1
+          ? `More than one Official plan has lesson ID ${lessonId}.`
+          : unitId && otherUnit
+            ? `Unit ID ${unitId} does not match the Official plan for lesson ID ${lessonId}.`
+            : `Lesson ID ${lessonId} is missing from the current Official plans.`,
+    })
+    return
+  }
+  if (
+    typeof lessonId === 'string' &&
+    (choice ? chosen?.lessonIds?.some(Boolean) : !matches.length)
+  ) {
+    addRow(ctx, file, {
+      status: 'check',
+      sentence: deckDescription,
+      detail: `Lesson ID ${lessonId} is missing from the current Official plans.`,
+    })
+    return
+  }
+
+  if (choice) {
+    const plan = chosen
+    if (plan && denyDeck(ctx, file, plan)) return
     if (plan?.substrandId && plan.lessons.some(({ number }) => number === choice.lesson)) {
       return { plan, lesson: choice.lesson, manual: true }
     }
@@ -77,29 +135,16 @@ function matchDeck(ctx: UploadContext, file: UploadInput): Match | undefined {
     return
   }
 
-  const lessonId = ctx.folder ? file.lessonId : undefined
-  const matches = deckDestinations(file.json!, ctx.plans, lessonId)
-  const [match] = matches
   const detail =
     matches.length === 0
-      ? lessonId
-        ? 'The lesson ID does not match a lesson in an Official plan.'
-        : 'The lesson titles do not match a lesson plan.'
+      ? 'The lesson titles do not match a lesson plan.'
       : matches.length > 1
         ? 'The lesson titles match more than one destination.'
-        : !lessonId && !hintsAgree(file.path, match.plan, match.lesson)
+        : !hintsAgree(file.path, match.plan, match.lesson)
           ? 'The lesson titles match, but the folder or file name points somewhere else.'
           : undefined
 
-  if (matches.length === 1 && !mayUpload(ctx, match.plan)) {
-    addRow(ctx, file, {
-      status: 'refused',
-      denied: true,
-      sentence: `This appears to be the presentation for ${lessonLabel(match.plan, match.lesson)}.`,
-      detail: refusal,
-    })
-    return
-  }
+  if (matches.length === 1 && denyDeck(ctx, file, match.plan, match.lesson)) return
   if (!detail) return match
   addRow(ctx, file, {
     status: 'check',
@@ -120,12 +165,19 @@ function pairAids(ctx: UploadContext, aids: UploadInput[], specs: Attempt[]) {
     spec,
     titles: deckTitles(spec.file.json!),
     lesson: fileLesson(spec.file.path) ?? spec.match?.lesson ?? null,
+    lessonId: spec.file.json!.lessonId,
+    unitId: spec.file.json!.unitId,
   }))
   for (const file of aids) {
     const folder = candidates.filter(
       ({ spec }) => spec.file.set === file.set && dirname(spec.file.path) === dirname(file.path),
     )
-    const match = matchingAidSpec(aidReferences(file.json!), fileLesson(file.path), folder)
+    const match = matchingAidSpec(
+      aidReferences(file.json!),
+      fileLesson(file.path),
+      folder,
+      file.json!,
+    )
     if (match) {
       const { spec } = match
       pairs.set(spec, [...(pairs.get(spec) ?? []), file])
@@ -163,9 +215,9 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
     }
     return
   }
-  const { plan, lesson, manual } = match
+  const { plan, lesson, manual, byId } = match
   const label = lessonLabel(plan, lesson)
-  const sentence = `This appears to be the presentation for ${label}${manual ? ', using your choice' : ', matched by its lesson titles'}.`
+  const sentence = `This appears to be the presentation for ${label}${byId ? ', matched by its lesson ID' : manual ? ', using your choice' : ', matched by its lesson titles'}.`
   const spec: DeckImportSpec = {
     raw: file.json!,
     title: file.json!.lesson_title_short as string,
@@ -179,14 +231,19 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
     substrandId: plan.substrandId,
     lessonNumber: lesson,
   }
-  const previousNumber = plan.previousNumbers ? plan.previousNumbers[lesson] : lesson
+  const official = plan.id > 0 ? await loadLayout(plan.id) : null
+  const previousNumber = previousLessonNumber(match, official)
   const existing =
-    plan.subjectGrade == null || previousNumber === undefined
+    plan.subjectGrade == null || previousNumber == null
       ? undefined
       : await findImportDeck(
           ctx.req,
-          { ...key, lessonNumber: previousNumber },
-          await loadLayout(plan.id),
+          {
+            ...key,
+            substrandId: official?.meta?.substrand_id?.trim() || key.substrandId,
+            lessonNumber: previousNumber,
+          },
+          official,
         )
   trackPlan(ctx, plan)
   ctx.signatures.push([
@@ -266,6 +323,7 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
     status: unchanged ? 'unchanged' : existing ? 'replace' : 'new',
     sentence,
     detail,
+    warnings: byId ? deckPlacementWarnings(file.path, spec.raw, plan, lesson) : [],
     individual,
     picker: manual,
     requires,
@@ -343,7 +401,7 @@ async function checkPictures(
     for (const { file: spec, match } of usable) {
       const { plan, lesson } = match!
       const official = await loadLayout(plan.id)
-      const previousNumber = plan.previousNumbers ? plan.previousNumbers[lesson] : lesson
+      const previousNumber = previousLessonNumber(match!, official)
       const index = official?.lessons?.findIndex(({ number }) => number === previousNumber) ?? -1
       const lessonKeys = official ? lessonKeysAt(official, index) : []
       const lessonId = plan.lessonIds?.[lesson - 1]
@@ -351,11 +409,11 @@ async function checkPictures(
         lessonPlan: plan.id,
         lessonNumber: lesson,
         artId,
-        lessonKeys: plan.previousNumbers ? (lessonId ? [`ares:${lessonId}`] : []) : lessonKeys,
+        lessonKeys: plan.from && lessonId ? [`ares:${lessonId}`] : lessonKeys,
       }
       labels.push(lessonLabel(plan, lesson))
       const { docs: previous } =
-        plan.id > 0 && previousNumber !== undefined
+        plan.id > 0 && previousNumber != null
           ? await ctx.req.payload.find({
               collection: 'supporting-files',
               where: artWhere({ ...key, lessonNumber: previousNumber, lessonKeys }),
@@ -436,6 +494,10 @@ export const lessonDecks: UploadKind = {
       !json
         ? 'The teacher aids need a JSON object.'
         : deckAidsErrors(json).slice(0, 4).join(' · ') || null,
+    'presentation-ids': ({ path }) =>
+      deckSidecarKind(path) === 'presentation-ids' ? null : 'Use a presentation ID file.',
+    'presentation-layout': ({ path }) =>
+      deckSidecarKind(path) === 'presentation-layout' ? null : 'Use a presentation layout file.',
     'deck-art': async (file) => {
       const id = fileStem(file.path)
       if (file.picture) return null
@@ -452,13 +514,51 @@ export const lessonDecks: UploadKind = {
     },
   },
   async preflight(ctx, files) {
-    const specs = files
-      .filter(({ kind }) => kind === 'lesson-deck' || kind === 'deck-spec')
-      .map(({ file }) => ({
+    const specFiles = files.filter(({ kind }) => kind === 'lesson-deck' || kind === 'deck-spec')
+    const counts = new Map<unknown, number>()
+    for (const { file } of specFiles) {
+      const id = file.json!.lessonId
+      if (id) counts.set(id, (counts.get(id) ?? 0) + 1)
+    }
+    const sidecars = new Map<string, UploadInput[]>()
+    for (const { file, kind } of files) {
+      if (kind !== 'presentation-ids' && kind !== 'presentation-layout') continue
+      addRow(ctx, file, {
+        status: 'info',
+        sentence:
+          kind === 'presentation-ids'
+            ? 'This file lists the presentation IDs.'
+            : 'This file records the presentation layout.',
+        detail: 'This file is not stored.',
+      })
+      if (kind === 'presentation-ids') {
+        const key = deckFileKey(file)
+        if (key) sidecars.set(key, [...(sidecars.get(key) ?? []), file])
+      }
+    }
+    const specs: Attempt[] = specFiles.map(({ file }) => {
+      let match = matchDeck(ctx, file)
+      const { lessonId, unitId } = file.json!
+      const key = deckFileKey(file)
+      const ids = key ? sidecars.get(key) : undefined
+      const detail =
+        file.duplicateDeckLessonId || (counts.get(lessonId) ?? 0) > 1
+          ? `More than one presentation has lesson ID ${lessonId} in this upload.`
+          : ids?.some(({ json }) => !deckIdsAgree(file.json!, json))
+            ? 'The presentation IDs disagree with its matching IDs file.'
+            : unitId && match?.plan.unitId && unitId !== match.plan.unitId
+              ? `Unit ID ${unitId} does not match the Official plan for this presentation.`
+              : undefined
+      if (detail && ctx.rows.get(file.id)?.status !== 'refused') {
+        addRow(ctx, file, { status: 'check', sentence: deckDescription, detail })
+        match = undefined
+      }
+      return {
         file,
-        match: matchDeck(ctx, file),
+        match,
         artIds: deckArtIds(file.json!),
-      }))
+      }
+    })
     const groups = new Map<string, Attempt[]>()
     for (const spec of specs) {
       if (!spec.match) continue

@@ -28,10 +28,24 @@ const {
 const { fixed_notes: _fixedNotes, ...partB } = b.properties
 const glance = b.properties.glance
 
+export const deckIdFields = {
+  unitId: { type: 'string', pattern: '^ARES-U-[A-Z0-9]{8}$' },
+  lessonId: { type: 'string', pattern: '^ARES-L-[A-Z0-9]{8}$' },
+}
+
+export function withoutDeckIds({
+  unitId: _unitId,
+  lessonId: _lessonId,
+  ...content
+}: Record<string, unknown>) {
+  return content
+}
+
 export const deckSpecSchema: Schema = {
   type: 'object',
   $defs: a.$defs,
   properties: {
+    ...deckIdFields,
     ...partA,
     ...partB,
     slides: {

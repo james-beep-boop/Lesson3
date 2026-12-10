@@ -43,7 +43,7 @@ export type UploadInput = {
   json?: Record<string, unknown>
   picture?:
     DeckArtFile | (Omit<DeckArtFile, 'data'> & { hash: string; read: () => Promise<Buffer> })
-  lessonId?: string
+  duplicateDeckLessonId?: true
   declared?: string
   release?: AresRelease
   warnings: string[]

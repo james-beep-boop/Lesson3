@@ -447,10 +447,88 @@ it('gates uploads before writing and refuses out-of-scope files by kind and dest
   )
   expect(outsideReport.rows[0]).toMatchObject({
     status: 'refused',
-    sentence: expect.stringContaining('Grade 11'),
+    sentence: expect.stringMatching(/Grade 11.*Lesson 9/),
   })
   const missing = { ...noChoices, destinations: { '1': { plan: 2_147_483_647, lesson: 1 } } }
   expect((await send('check', [outside], 'siteAdmin', missing)).status).toBe(404)
+}, 60_000)
+
+it('refuses an ID-matched presentation for callers who do not administer its subject and grade', async () => {
+  const unitId = 'ARES-U-DK702200'
+  const identified = plan('99.702', 11)
+  await fx.payload.create({
+    collection: 'subject-grades',
+    data: { subject: fx.subject.id, grade: 11 },
+  })
+  const seed = await importChecked([
+    makeFile('plan.json', {
+      ...identified,
+      schemaVersion: '1.2.0',
+      META: { ...identified.META, unitId },
+      LESSONS: identified.LESSONS.map((lesson) => ({
+        ...lesson,
+        lessonId: `ARES-L-DK7022${String(lesson.number).padStart(2, '0')}`,
+      })),
+      // The 1.0.0 fixture's rubric predates the fourth level required by 1.2.0.
+      FINAL_EXPLANATION: null,
+    }),
+  ])
+  expect(seed.imported, JSON.stringify(seed.rows)).toHaveLength(1)
+  const files = [
+    makeFile('L3.spec.json', {
+      ...specFixture,
+      unitId,
+      lessonId: 'ARES-L-DK702209',
+    }),
+  ]
+  const before = await fx.payload.count({ collection: 'decks' })
+  expect((await send('check', files)).status).toBe(401)
+  expect((await send('check', files, 'teacher')).status).toBe(403)
+  expect(
+    (await body<UploadReport>(await send('check', files, 'subjectAdmin'), 403)).rows[0],
+  ).toMatchObject({
+    status: 'refused',
+    sentence: expect.stringMatching(/Grade 11.*Lesson 9/),
+    detail: expect.stringContaining('subjects and grades you administer'),
+  })
+  expect((await body<UploadReport>(await send('check', files, 'siteAdmin'))).rows[0]).toMatchObject(
+    {
+      status: 'new',
+      sentence: expect.stringMatching(/Grade 11.*Lesson 9/),
+    },
+  )
+  expect(await fx.payload.count({ collection: 'decks' })).toEqual(before)
+
+  const {
+    docs: [target],
+  } = await fx.payload.find({
+    collection: 'lesson-plans',
+    where: { aresUnitId: { equals: unitId } },
+    depth: 0,
+  })
+  const direct = (role: RoleKey, lesson?: number, planId = target.id) => {
+    const form = new FormData()
+    form.set('lessonPlan', String(planId))
+    form.set('file', files[0])
+    if (lesson !== undefined) form.set('lessonNumber', String(lesson))
+    return fetch(`${base}/api/decks/upload`, {
+      method: 'POST',
+      headers: { Authorization: `JWT ${tokens[role]}` },
+      body: form,
+    })
+  }
+  expect((await direct('subjectAdmin')).status).toBe(403)
+  expect(await body(await direct('siteAdmin', 1, fx.plan.id), 400)).toMatchObject({
+    errors: [{ message: 'The lesson number does not match the file name.' }],
+  })
+  expect(
+    (await body<{ errors: { message: string }[] }>(await direct('siteAdmin', 3), 400)).errors[0]
+      .message,
+  ).toMatch(/This presentation was made for .*Lesson 9/)
+  const imported = await body<{ decks: { lessonNumber: number; status: string }[] }>(
+    await direct('siteAdmin'),
+  )
+  expect(imported.decks).toMatchObject([{ lessonNumber: 9, status: 'imported' }])
 }, 60_000)
 
 it('refuses Quick Checks and their quiz list for callers without Site administrator access', async () => {

@@ -3,7 +3,16 @@ import { describe, expect, it } from 'vitest'
 
 import bundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import deck from '../../src/decks/vendor/fixtures/L9.spec.json'
-import { deckLesson, hintsAgree } from '../../src/ingest/aresUpload/deckMatching'
+import { deckAidsErrors } from '../../src/decks/aids'
+import { deckImportFingerprint, readDeckUpload } from '../../src/decks/importFiles'
+import { deckSpecErrors } from '../../src/decks/spec'
+import { comparableDeckContent, storeDeckAids, storeDeckSpec } from '../../src/decks/storage'
+import {
+  deckDestinations,
+  deckLesson,
+  deckPlacementWarnings,
+  hintsAgree,
+} from '../../src/ingest/aresUpload/deckMatching'
 import { readAresUpload } from '../../src/ingest/aresUpload/inputs'
 import {
   ARES_PART_BYTES,
@@ -259,6 +268,100 @@ describe('deck title matching', () => {
     ).toBeNull()
   })
 })
+
+const ids = { unitId: 'ARES-U-1234ABCD', lessonId: 'ARES-L-1234ABCD' }
+
+it('accepts optional ARES IDs on specs and aids, and validates each supplied value', () => {
+  for (const [validate, content] of [
+    [deckSpecErrors, deck],
+    [deckAidsErrors, { aids: [] }],
+  ] as const) {
+    expect(validate(content)).toEqual([])
+    expect(validate({ ...content, ...ids })).toEqual([])
+    expect(
+      validate({ ...content, unitId: 'ARES-U-IOUL2026', lessonId: 'ARES-L-UILO2026' }),
+    ).toEqual([])
+    expect(validate({ ...content, lessonId: ids.lessonId })).toEqual([])
+    expect(validate({ ...content, unitId: ids.unitId })).toEqual([])
+    for (const unitId of ['ARES-L-1234ABCD', 'ARES-U-1234ABCa', 'ARES-U-1234ABC', null])
+      expect(validate({ ...content, unitId })[0]).toMatch(/^unitId:/)
+    for (const lessonId of ['ARES-U-1234ABCD', 'ARES-L-1234ABCD9', 'ARES-L-1234-BCD', 42])
+      expect(validate({ ...content, lessonId })[0]).toMatch(/^lessonId:/)
+  }
+})
+
+it('keeps IDs out of presentation import and save content comparisons', () => {
+  const aids = { aids: [] }
+  const content = { title: deck.lesson_title_short, lessonNumber: 9, artIds: new Set<string>() }
+  expect(
+    deckImportFingerprint({ ...content, raw: { ...deck, ...ids }, aids: { ...aids, ...ids } }),
+  ).toBe(deckImportFingerprint({ ...content, raw: deck, aids }))
+  expect(
+    comparableDeckContent({
+      spec: storeDeckSpec({ ...deck, ...ids }),
+      ...storeDeckAids({ ...aids, ...ids }),
+    }),
+  ).toBe(comparableDeckContent({ spec: storeDeckSpec(deck), ...storeDeckAids(aids) }))
+})
+
+it('places a Chemistry presentation with older titles and a different KICD folder number by ID', () => {
+  const chemistry = {
+    ...plan,
+    subject: 'Chemistry',
+    substrandId: '3.1',
+    title: 'Acids and Bases',
+    outputDir: 'Grade10/Chemistry/SS3.1_Acids_and_Bases',
+    unitId: ids.unitId,
+    lessonIds: [ids.lessonId],
+    lessons: [{ number: 1, title: 'Reviewing acids and bases' }],
+  }
+  const spec = { ...deck, ...ids }
+  const path = 'Grade10/Chemistry/SS2.1_Acids_and_Bases/L1.spec.json'
+  expect(deckDestinations(spec, [plan, chemistry])).toEqual([{ plan: chemistry, lesson: 1 }])
+  expect(deckDestinations({ ...deck, lessonId: ids.lessonId }, [plan, chemistry])).toEqual([
+    { plan: chemistry, lesson: 1 },
+  ])
+  expect(deckPlacementWarnings(path, spec, chemistry, 1)).toEqual([
+    expect.stringContaining('titles or lesson order differ'),
+    expect.stringMatching(
+      /folder says .*SS2\.1.*Placed by lesson ID on Chemistry Grade 10 · 3\.1 Acids and Bases/,
+    ),
+  ])
+  expect(deckDestinations({ ...spec, unitId: 'ARES-U-DIFFER01' }, [plan, chemistry])).toEqual([])
+  expect(deckDestinations({ ...spec, lessonId: 'ARES-L-DIFFER01' }, [plan, chemistry])).toEqual([])
+  expect(deckDestinations(spec, [plan])).toEqual([{ plan, lesson: 9 }])
+  expect(deckDestinations(deck, [plan, chemistry])).toEqual([{ plan, lesson: 9 }])
+})
+
+it('uses IDs to pair aids in the original presentation upload and checks sidecars', async () => {
+  const spec = { ...deck, ...ids }
+  const aids = { ...ids, aids: [] }
+  const files = [
+    new File([JSON.stringify(spec)], 'L9.spec.json'),
+    new File([JSON.stringify(aids)], 'L4.aids.json'),
+    new File([JSON.stringify(ids)], 'L09.ids.json'),
+    new File(['{}'], 'L9.layout.json'),
+  ]
+  const input = await readDeckUpload(files, 4)
+  expect(input.specs[0]).toMatchObject({ raw: spec, aids })
+  const badIds = new File([JSON.stringify({ ...ids, unitId: 'ARES-U-DIFFER01' })], 'L09.ids.json')
+  await expect(readDeckUpload([files[0], badIds])).rejects.toThrow('IDs disagree')
+})
+
+it.each([
+  ['acids.json', 1, 'L01.ids.json'],
+  ['bases.json', 12, 'L12.ids.json'],
+] as const)(
+  'checks the IDs file for a loose upload of %s into lesson %d',
+  async (name, number, sidecar) => {
+    const raw = { ...deck, ...ids }
+    const spec = new File([JSON.stringify(raw)], name)
+    const good = new File([JSON.stringify(ids)], sidecar)
+    const bad = new File([JSON.stringify({ ...ids, lessonId: 'ARES-L-DIFFER01' })], sidecar)
+    await expect(readDeckUpload([spec, good], number)).resolves.toMatchObject({ specs: [{ raw }] })
+    await expect(readDeckUpload([spec, bad], number)).rejects.toThrow('IDs disagree')
+  },
+)
 
 it('requires separate consent for person-saved versions and skips their dependent files', () => {
   const rows = [

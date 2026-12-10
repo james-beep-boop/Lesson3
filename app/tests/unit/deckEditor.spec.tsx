@@ -107,6 +107,18 @@ it('lets an administrator change minutes and answer keys', () => {
   expect(document.querySelector('#field-spec__slides__1__phase')).toBeNull()
 })
 
+it('hides the unit and lesson IDs even when they are present in the form state', () => {
+  const unitId = 'ARES-U-ABCDEF01'
+  const lessonId = 'ARES-L-ABCDEF01'
+  form.user = administrator
+  form.state = deckFormState(storeDeckSpec({ ...spec, unitId, lessonId }))
+  expect(form.state['spec.unitId']?.value).toBe(unitId)
+  expect(form.state['spec.lessonId']?.value).toBe(lessonId)
+  const { container } = editor()
+  expect(container.textContent).not.toMatch(/unitId|lessonId|ARES-[UL]-ABCDEF01/i)
+  expect(container.querySelector('[id$="unitId"], [id$="lessonId"]')).toBeNull()
+})
+
 it('writes a typed note to the form and updates the quick preview after a pause', () => {
   vi.useFakeTimers()
   editor()

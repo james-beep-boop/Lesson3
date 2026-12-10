@@ -8,10 +8,8 @@ import type { Deck } from '../payload-types'
 /**
  * The plan lesson title a deck version was made for (issue 535).
  *
- * A deck is tied to its lesson only by sub-strand and lesson number. A plan re-import can renumber or
- * retitle lessons, and then the deck silently stays on whichever lesson now has its number. So every new
- * deck version stores the title of the lesson it was made for, read from the plan's Official version at
- * that moment. Imports and saves both create deck versions, so this hook covers both.
+ * Every new deck version records the lesson title from the plan's Official version at that moment.
+ * This is used to warn about later title edits.
  *
  * Decks made before this column existed have no title, and nothing is shown for them.
  */
@@ -56,11 +54,6 @@ export const recordPlanLessonTitle: CollectionBeforeChangeHook = async ({
           overrideAccess: true,
           req,
         })
-  // A corrected sub-strand ID means the Official plan is no longer the one this deck belongs to
-  // (the same check as the slide download), so there is no lesson to record.
-  if (version?.meta?.substrand_id?.trim() !== deck.substrandId) {
-    return { ...data, planLessonTitle: null }
-  }
   const shown = version && deckOnPlanVersion(deck, version)
   const title =
     shown && version?.lessons?.find(({ number }) => number === shown.lessonNumber)?.title

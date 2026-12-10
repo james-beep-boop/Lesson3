@@ -14,7 +14,7 @@ import {
   type DeletedEntry,
   type DeletedSnapshot,
 } from './deletedItems'
-import { attachedLessonNumber } from './derivedLessonEffects'
+import { attachedLessonNumber, attachmentSubstrandMatches } from './derivedLessonEffects'
 import { relId } from './relId'
 import { lockRows, rowsOf, sqlIdList, takeAdvisoryLock, txDb } from './txDb'
 
@@ -93,9 +93,14 @@ async function checkDestination(req: PayloadRequest, row: Held) {
         snapshot.attachment?.lessonKey ||
         (typeof root.lessonKey === 'string' && root.lessonKey) ||
         `missing:${root.id}`
+      const attachment = { lessonKey, lessonNumber: root.lessonNumber }
+      const { substrandId } = root
       root.lessonNumber =
-        layout && (kind !== 'decks' || root.substrandId === layout.meta?.substrand_id?.trim())
-          ? attachedLessonNumber({ lessonKey, lessonNumber: root.lessonNumber }, layout)
+        layout &&
+        (kind !== 'decks' ||
+          (typeof substrandId === 'string' &&
+            attachmentSubstrandMatches({ ...attachment, substrandId }, layout)))
+          ? attachedLessonNumber(attachment, layout)
           : null
       root.lessonKey = lessonKey
     }

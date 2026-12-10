@@ -3,7 +3,11 @@ import type { Payload, Where } from 'payload'
 import { isSiteAdmin, subjectGradeIdsByRole } from '../access'
 import type { RemovedDocument } from '../components/Manage/RemovedDocuments'
 import type { User } from '../payload-types'
-import { attachmentNeedsRepair, lessonAttachmentSelect } from './derivedLessonEffects'
+import {
+  attachmentNeedsRepair,
+  attachmentSubstrandMatches,
+  lessonAttachmentSelect,
+} from './derivedLessonEffects'
 import { relId } from './relId'
 
 export async function readRemovedDocuments(payload: Payload, user: User | null) {
@@ -59,8 +63,6 @@ export async function readRemovedDocuments(payload: Payload, user: User | null) 
     if (!plan) return []
     const official = versionsById.get(relId(plan.officialVersion) ?? -1)
     if (!attachmentNeedsRepair(doc, official)) return []
-    const sameSubstrand =
-      !('substrandId' in doc) || doc.substrandId === official?.meta?.substrand_id?.trim()
     return [
       {
         id: doc.id,
@@ -69,7 +71,7 @@ export async function readRemovedDocuments(payload: Payload, user: User | null) 
         planId: plan.id,
         planTitle: plan.title,
         lessonRemoved: doc.lessonNumber == null,
-        lessons: sameSubstrand
+        lessons: attachmentSubstrandMatches(doc, official)
           ? (official?.lessons ?? []).flatMap((lesson) =>
               lesson.number == null ? [] : [{ number: lesson.number, title: lesson.title ?? '' }],
             )

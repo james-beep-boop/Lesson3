@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { PayloadRequest } from 'payload'
@@ -6,8 +6,10 @@ import sharp from 'sharp'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { makeFullGrade } from '../../scripts/make-full-grade'
+import deck from '../../src/decks/vendor/fixtures/L9.spec.json'
 import { checkAresUpload } from '../../src/ingest/aresUpload/check'
 import { indexAresFolder } from '../../src/ingest/aresUpload/folder'
+import { loadOfficialPlans } from '../../src/ingest/aresUpload/plans'
 
 vi.mock('../../src/ingest/aresUpload/plans', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/ingest/aresUpload/plans')>()),
@@ -72,6 +74,61 @@ it('keeps picture metadata in the unit and reads the bytes from disk on demand',
   await expect(picture.read()).rejects.toThrow('may have changed')
 })
 
+it('checks a presentation and its companions together even in a differently numbered folder', async () => {
+  const ids = { unitId: 'ARES-U-ABCDEF01', lessonId: 'ARES-L-ABCDEF01' }
+  const path = 'Chemistry/SS2.1_Acids_and_Bases'
+  const wrongIds = { ...ids, unitId: 'ARES-U-ABCDEF02' }
+  await mkdir(join(root, path), { recursive: true })
+  for (const [name, value] of [
+    ['L3.spec.json', { ...deck, ...ids }],
+    ['L4.aids.json', { ...ids, aids: [] }],
+    ['L03.ids.json', wrongIds],
+  ] as const) {
+    await writeFile(join(root, path, name), JSON.stringify(value))
+  }
+  const plans = [
+    {
+      id: 1,
+      official: 1,
+      subjectGrade: 1,
+      subject: 'Chemistry',
+      grade: 10,
+      title: 'Acids and Bases',
+      substrandId: '3.1',
+      prefix: 'Chemistry_Acids_and_Bases',
+      outputDir: 'Chemistry/SS3.1_Acids_and_Bases',
+      unitId: ids.unitId,
+      lessonIds: [ids.lessonId],
+      lessons: [{ number: 1, title: 'Comparing acids and bases' }],
+    },
+  ]
+  vi.mocked(loadOfficialPlans).mockResolvedValueOnce(plans).mockResolvedValueOnce(plans)
+  const req = {} as PayloadRequest
+  const folder = await indexAresFolder(req, root)
+  expect(folder.units).toHaveLength(1)
+  const { inputs, digest } = await folder.readUnit(folder.units[0])
+  const { report } = await checkAresUpload(
+    req,
+    inputs,
+    digest,
+    {
+      destinations: {},
+      replace: [],
+      replaceAll: false,
+    },
+    true,
+  )
+  expect(report.rows).toMatchObject([
+    { kind: 'lesson-deck', status: 'check', detail: expect.stringContaining('IDs disagree') },
+    { kind: 'presentation-ids', status: 'info' },
+    {
+      kind: 'teacher-aids',
+      status: 'check',
+      detail: expect.stringContaining('matching presentation'),
+    },
+  ])
+})
+
 it('checks each synthetic unit independently with the web upload registry', async () => {
   const directory = join(root, 'grade')
   const generated = await makeFullGrade({
@@ -109,4 +166,47 @@ it('checks each synthetic unit independently with the web upload registry', asyn
     pictures += report.rows.filter(({ kind }) => kind === 'deck-art').length
   }
   expect(pictures).toBe(generated.pictures)
+})
+
+it('groups a renamed presentation and aids with the unit matched by lesson ID alone', async () => {
+  const directory = join(root, 'grade')
+  await makeFullGrade({ out: directory, units: 2, lessons: 2, pictureMb: 0.55, seed: 'id' })
+  const unit = join(directory, 'Biology/SS99.2_Synthetic_Cell_Structure_2')
+  const bundle = JSON.parse(
+    await readFile(join(unit, 'Biology_Synthetic_Cell_Structure_2_data.json'), 'utf8'),
+  )
+  const spec = JSON.parse(await readFile(join(unit, 'L1.spec.json'), 'utf8'))
+  spec.lessonId = bundle.LESSONS[0].lessonId
+  spec.unit_map_titles = ['A different title']
+  const remote = join(directory, 'Moved')
+  await mkdir(remote)
+  await rename(join(unit, 'L1.spec.json'), join(remote, 'lesson.presentation'))
+  await writeFile(join(remote, 'lesson.presentation'), JSON.stringify(spec))
+  await rename(join(unit, 'L1.aids.json'), join(remote, 'lesson.aids.json'))
+
+  const req = {
+    payload: {
+      find: async ({ collection }: { collection: string }) => ({
+        docs: ['subjects', 'subject-grades'].includes(collection) ? [{ id: 1 }] : [],
+      }),
+    },
+  } as unknown as PayloadRequest
+  const folder = await indexAresFolder(req, directory)
+  expect(folder.units).toHaveLength(2)
+  const target = folder.units.find(({ label }) => label.startsWith(bundle.META.unitId))!
+  const { inputs, digest } = await folder.readUnit(target)
+  const { report } = await checkAresUpload(
+    req,
+    inputs,
+    digest,
+    { destinations: {}, replace: [], replaceAll: false },
+    true,
+  )
+  expect(report.rows).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ file: 'Moved/lesson.presentation', status: 'new' }),
+      expect.objectContaining({ file: 'Moved/lesson.aids.json', status: 'new' }),
+    ]),
+  )
+  expect(report.rows.every(({ status }) => status === 'new')).toBe(true)
 })

@@ -129,9 +129,20 @@ export function deckOnPlanVersion<T extends Attachment & { substrandId: string }
   deck: T,
   version: DocumentSnapshot,
 ): (T & { lessonNumber: number }) | null {
-  if (deck.substrandId !== version.meta?.substrand_id?.trim()) return null
+  if (!attachmentSubstrandMatches(deck, version)) return null
   const lessonNumber = attachedLessonNumber(deck, version)
   return lessonNumber === null ? null : { ...deck, lessonNumber }
+}
+
+export function attachmentSubstrandMatches(
+  doc: Attachment & { substrandId?: string },
+  snapshot?: DocumentSnapshot | null,
+) {
+  return (
+    doc.substrandId === undefined ||
+    doc.lessonKey?.startsWith('ares:') ||
+    doc.substrandId === snapshot?.meta?.substrand_id?.trim()
+  )
 }
 
 /** A tracked document can require manual reattachment after an independent plan revision. */
@@ -142,8 +153,7 @@ export function attachmentNeedsRepair(
   if (!doc.lessonKey) return false
   if (doc.lessonNumber == null) return true
   if (!official) return false
-  if (doc.substrandId !== undefined && doc.substrandId !== official.meta?.substrand_id?.trim())
-    return true
+  if (!attachmentSubstrandMatches(doc, official)) return true
   return attachedLessonNumber(doc, official) === null
 }
 

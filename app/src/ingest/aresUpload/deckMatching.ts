@@ -1,5 +1,5 @@
 import { basename, dirname } from 'node:path'
-import type { PlanDestination } from './types'
+import { lessonLabel, type PlanDestination } from './types'
 
 export function normalTitle(title: string) {
   return title
@@ -29,14 +29,22 @@ export function deckLesson(raw: Record<string, unknown>, plan: PlanDestination) 
 }
 
 export function fileLesson(path: string) {
-  const match = /^L(\d+)(?:\.(?:spec|aids))?\.json$/i.exec(basename(path))
+  const match = /^L(\d+)(?:\.(?:spec|aids|ids))?\.json$/i.exec(basename(path))
   return match ? Number(match[1]) : null
+}
+
+export function deckFileKey({ set, path }: { set: string; path: string }) {
+  const lesson = fileLesson(path)
+  return lesson === null ? undefined : JSON.stringify([set, dirname(path), lesson])
 }
 
 export function hintsAgree(path: string, plan: PlanDestination, lesson: number) {
   const statedLesson = fileLesson(path)
   if (statedLesson !== null && statedLesson !== lesson) return false
+  return folderAgrees(path, plan)
+}
 
+function folderAgrees(path: string, plan: PlanDestination) {
   const folders = dirname(path)
     .split('/')
     .filter((part) => part !== '.')
@@ -76,22 +84,52 @@ export function hintsAgree(path: string, plan: PlanDestination, lesson: number) 
   return true
 }
 
-export function deckDestinations(
-  raw: Record<string, unknown>,
-  plans: PlanDestination[],
-  lessonId?: string,
-) {
+export function deckIdentityKnown(raw: Record<string, unknown>, plan: PlanDestination) {
+  const { lessonId, unitId } = raw
+  return (
+    typeof lessonId === 'string' &&
+    (plan.lessonIds?.includes(lessonId) ||
+      (typeof unitId === 'string' && unitId === plan.unitId && plan.lessonIds?.some(Boolean)))
+  )
+}
+
+export function deckDestinations(raw: Record<string, unknown>, plans: PlanDestination[]) {
   const matches = new Map<string, { plan: PlanDestination; lesson: number }>()
-  for (const plan of plans) {
+  const { lessonId, unitId } = raw
+  // A known lesson or unit takes precedence over any title match against an older plan.
+  const identified = plans.filter((plan) => deckIdentityKnown(raw, plan))
+  for (const plan of identified.length ? identified : plans) {
     if (!plan.substrandId) continue
-    const index = lessonId ? (plan.lessonIds?.indexOf(lessonId) ?? -1) : -1
-    const lesson = lessonId ? plan.lessons[index]?.number : deckLesson(raw, plan)
+    let lesson: number | null | undefined
+    if (identified.length && typeof lessonId === 'string') {
+      if (unitId && plan.unitId !== unitId) continue
+      lesson = plan.lessons[plan.lessonIds?.indexOf(lessonId) ?? -1]?.number
+    } else if (!lessonId || !plan.lessonIds?.some(Boolean)) {
+      lesson = deckLesson(raw, plan)
+    }
     if (lesson != null) {
       const key = `${plan.id}/${lesson}`
       if (!matches.has(key)) matches.set(key, { plan, lesson })
     }
   }
   return [...matches.values()]
+}
+
+export function deckPlacementWarnings(
+  path: string,
+  raw: Record<string, unknown>,
+  plan: PlanDestination,
+  lesson: number,
+) {
+  const placed = `Placed by lesson ID on ${lessonLabel(plan, lesson)}.`
+  const warnings = []
+  if (deckLesson(raw, plan) !== lesson)
+    warnings.push(`The presentation and plan titles or lesson order differ. ${placed}`)
+  if (!folderAgrees(path, plan)) warnings.push(`The folder says “${dirname(path)}”. ${placed}`)
+  const number = fileLesson(path)
+  if (number !== null && number !== lesson)
+    warnings.push(`The file name says Lesson ${number}. ${placed}`)
+  return warnings
 }
 
 export function aidReferences(json: Record<string, unknown>) {
@@ -106,14 +144,26 @@ export function deckTitles(json: Record<string, unknown>) {
 }
 
 export function matchingAidSpec<
-  T extends { titles: ReturnType<typeof deckTitles>; lesson: number | null },
->(references: string[], lesson: number | null, specs: T[]) {
-  const byContent = specs.filter(
+  T extends {
+    titles: ReturnType<typeof deckTitles>
+    lesson: number | null
+    lessonId?: unknown
+    unitId?: unknown
+  },
+>(references: string[], lesson: number | null, specs: T[], ids: Record<string, unknown>) {
+  const { lessonId, unitId } = ids
+  const unitMatches = (spec: T) => !unitId || !spec.unitId || spec.unitId === unitId
+  if (lessonId) {
+    const byId = specs.filter((spec) => spec.lessonId === lessonId)
+    if (byId.length) return byId.length === 1 && unitMatches(byId[0]) ? byId[0] : undefined
+  }
+  const fallback = specs.filter((spec) => (!lessonId || !spec.lessonId) && unitMatches(spec))
+  const byContent = fallback.filter(
     ({ titles }) =>
       references.some((title) => title === titles.own) ||
       (references.length > 0 && references.every((title) => titles.slides.has(title))),
   )
   if (byContent.length === 1) return byContent[0]
-  const byLesson = specs.filter((spec) => lesson !== null && lesson === spec.lesson)
+  const byLesson = fallback.filter((spec) => lesson !== null && lesson === spec.lesson)
   if (byLesson.length === 1) return byLesson[0]
 }

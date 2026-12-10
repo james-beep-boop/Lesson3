@@ -156,25 +156,22 @@ export default async function LessonView({
   // The caller's favorite row for the VIEWED version (§10, per-version by design 2026-07-06:
   // favoriting 1.0.2 pins that snapshot). Explicitly own-only, including Site Admins; presence + row
   // id drive the heading star, which follows the version selector.
-  const substrandId = selected.meta?.substrand_id?.trim()
   const [{ docs: favRows }, { docs: decks }] = await Promise.all([
     findPersonalFavorites(payload, { user, versionId: selectedId }),
-    substrandId
-      ? payload.find({
-          collection: 'decks',
-          where: {
-            lessonPlan: { equals: plan.id },
-            substrandId: { equals: substrandId },
-            officialVersion: { exists: true },
-          },
-          overrideAccess: false,
-          user,
-          depth: 0,
-          pagination: false,
-          sort: 'lessonNumber',
-          select: { lessonNumber: true, lessonKey: true, substrandId: true, officialVersion: true },
-        })
-      : { docs: [] },
+    // An ARES lesson key can match even after the plan's sub-strand number has changed.
+    payload.find({
+      collection: 'decks',
+      where: {
+        lessonPlan: { equals: plan.id },
+        officialVersion: { exists: true },
+      },
+      overrideAccess: false,
+      user,
+      depth: 0,
+      pagination: false,
+      sort: 'lessonNumber',
+      select: { lessonNumber: true, lessonKey: true, substrandId: true, officialVersion: true },
+    }),
   ])
   const favoriteId = favRows[0]?.id ?? null
 

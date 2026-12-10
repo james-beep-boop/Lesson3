@@ -1,3 +1,4 @@
+import { deckSidecarKind } from '../../decks/importFiles'
 import { lessonDecks } from './decks'
 import { inspectJson } from './inputs'
 import { lessonPlans } from './plans'
@@ -19,7 +20,7 @@ const contentChecks = [
 export const knownUploadKind = (kind: string) => recognisers.some((entry) => entry.kind === kind)
 
 export async function recogniseFile(file: UploadInput) {
-  const { declared } = file
+  const declared = deckSidecarKind(file.path) ?? file.declared
   const checks =
     declared === undefined ? contentChecks : recognisers.filter(({ kind }) => kind === declared)
   if (!checks.length) return { waiting: declared }

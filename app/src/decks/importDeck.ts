@@ -1,8 +1,11 @@
 import { APIError, type PayloadRequest } from 'payload'
 
 import { isSiteAdmin } from '../access'
+import { attachmentAtUpload } from '../hooks/derivedDocumentAttachment'
+import { PREWARM_AFTER_COMMIT } from '../jobs/prewarmDeckArtifacts'
 import {
   attachmentNeedsRepair,
+  attachmentSubstrandMatches,
   lessonKeysAt,
   type DocumentSnapshot,
 } from '../lib/derivedLessonEffects'
@@ -11,7 +14,6 @@ import type { Deck } from '../payload-types'
 import { deckImportFingerprint, type DeckImportSpec } from './importFiles'
 import { storeDeckAids, storeDeckSpec } from './storage'
 import { DECK_IMPORT_CONTENT } from './versionIdentity'
-import { PREWARM_AFTER_COMMIT } from '../jobs/prewarmDeckArtifacts'
 
 export type DeckTarget = {
   lessonPlan: number
@@ -31,17 +33,21 @@ export async function findImportDeck(
   const { docs } = await req.payload.find({
     collection: 'decks',
     where: {
-      and: [
-        { subjectGrade: { equals: subjectGrade } },
-        { substrandId: { equals: substrandId } },
+      or: [
         {
-          or: [
-            { lessonNumber: { equals: lessonNumber } },
-            ...(keys.length
-              ? [{ and: [{ lessonKey: { in: keys } }, { lessonNumber: { exists: true } }] }]
-              : []),
-          ],
+          subjectGrade: { equals: subjectGrade },
+          substrandId: { equals: substrandId },
+          lessonNumber: { equals: lessonNumber },
         },
+        ...(keys.length
+          ? [
+              {
+                lessonPlan: { equals: lessonPlan },
+                lessonKey: { in: keys },
+                lessonNumber: { exists: true },
+              },
+            ]
+          : []),
       ],
     },
     depth: 0,
@@ -49,10 +55,15 @@ export async function findImportDeck(
     overrideAccess: true,
     req,
   })
-  const numbered = docs.find((deck) => deck.lessonNumber === lessonNumber)
+  const numbered = docs.find(
+    (deck) => deck.substrandId === substrandId && deck.lessonNumber === lessonNumber,
+  )
   const linked = docs.find(
     (deck) =>
-      relId(deck.lessonPlan) === lessonPlan && deck.lessonKey && keys.includes(deck.lessonKey),
+      relId(deck.lessonPlan) === lessonPlan &&
+      deck.lessonKey &&
+      keys.includes(deck.lessonKey) &&
+      attachmentSubstrandMatches(deck, official),
   )
   if (linked) return linked
   if (numbered?.lessonKey && relId(numbered.lessonPlan) === lessonPlan) {
@@ -85,6 +96,11 @@ export async function writeImportDeck(
   existing?: Deck,
   trustedFolder?: true,
 ) {
+  const tracked = existing?.lessonKey && existing.lessonNumber != null ? existing : undefined
+  const attachment =
+    tracked && !tracked.lessonKey?.startsWith('ares:')
+      ? await attachmentAtUpload(req, target.lessonPlan, target.lessonNumber)
+      : null
   if (existing) {
     if (!trustedFolder && !isSiteAdmin(req.user))
       throw new APIError(replacePresentationRefusal, 403)
@@ -99,8 +115,12 @@ export async function writeImportDeck(
     collection: 'decks',
     data: {
       ...target,
-      ...(existing?.lessonKey && existing.lessonNumber != null
-        ? { lessonKey: existing.lessonKey, lessonNumber: existing.lessonNumber }
+      ...(tracked
+        ? {
+            substrandId: tracked.substrandId,
+            lessonKey: attachment?.key?.startsWith('ares:') ? attachment.key : tracked.lessonKey,
+            lessonNumber: tracked.lessonNumber,
+          }
         : {}),
       title: spec.title,
       importFingerprint: deckImportFingerprint(spec),

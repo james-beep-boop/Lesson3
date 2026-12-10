@@ -11,6 +11,24 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-10 — Presentations join their Official lesson by permanent ARES ID
+
+Issue #702. ARES puts the KICD sub-strand number in presentation file paths, which can differ from
+the number in the current lesson data. Reviewers can also edit lesson titles. The upload places a
+spec with a lesson ID on that lesson in the Official plan and checks the unit ID when supplied.
+Plans without lesson IDs can still match by title. Titles and paths can warn about a difference
+when the lesson ID gives the destination. An unknown or conflicting ID, duplicate spec, or disagreement
+with the optional IDs file holds the presentation for checking. The layout and IDs companion
+files are listed in the report and discarded.
+
+Teacher aids match by lesson ID when both files have it. Older specs and aids keep the existing
+matching rules. The uploaded IDs are stored as system fields and carried over on saves. They are
+excluded from import and save content comparisons. The frozen release fingerprint still records
+the original parsed files. An attachment keyed by ARES lesson ID stays visible even when the
+plan's sub-strand number changes.
+
+---
+
 ## 2026-12-10 — Keep bulk delete cascades in the owning transaction
 
 The hold uses a child request that borrows the owning transaction. Payload's relationship loader

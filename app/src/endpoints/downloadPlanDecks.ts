@@ -57,24 +57,17 @@ export async function readablePlanDecks(req: PayloadRequest) {
   const plan = planId ? await findReadablePlan(payload, { id: planId, req, user }) : null
   if (!planVersion || !planId || !plan) throw new APIError('Lesson plan not found.', 404)
 
-  // The decks the lesson plan page shows for this version: Official, same sub-strand, and a
-  // lesson this version has.
-  const substrandId = planVersion.meta?.substrand_id?.trim()
-  const { docs: decks } = substrandId
-    ? await payload.find({
-        collection: 'decks',
-        where: {
-          lessonPlan: { equals: planId },
-          substrandId: { equals: substrandId },
-          officialVersion: { exists: true },
-        },
-        sort: 'lessonNumber',
-        pagination: false,
-        depth: 0,
-        overrideAccess: false,
-        req,
-      })
-    : { docs: [] }
+  const { docs: decks } = await payload.find({
+    collection: 'decks',
+    where: {
+      lessonPlan: { equals: planId },
+      officialVersion: { exists: true },
+    },
+    pagination: false,
+    depth: 0,
+    overrideAccess: false,
+    req,
+  })
   const shown = decks
     .flatMap((deck) => deckOnPlanVersion(deck, planVersion) ?? [])
     .sort((a, b) => a.lessonNumber - b.lessonNumber)
