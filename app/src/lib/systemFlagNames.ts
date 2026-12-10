@@ -9,7 +9,12 @@
  */
 
 /** Every stored flag. Must match the global's `features` fields — `systemSettingsFlags.spec.ts` pins it. */
-export const SYSTEM_FLAGS = ['publicLibraryLive', 'forumEnabled', 'advancedTools'] as const
+export const SYSTEM_FLAGS = [
+  'publicLibraryLive',
+  'forumEnabled',
+  'advancedTools',
+  'emailConfirmation',
+] as const
 export type SystemFlag = (typeof SYSTEM_FLAGS)[number]
 
 /**
@@ -23,5 +28,6 @@ export type SystemFlag = (typeof SYSTEM_FLAGS)[number]
 export const SAVEABLE_FLAGS = [
   'forumEnabled',
   'advancedTools',
+  'emailConfirmation',
 ] as const satisfies readonly SystemFlag[]
 export type SaveableFlag = (typeof SAVEABLE_FLAGS)[number]

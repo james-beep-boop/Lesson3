@@ -90,21 +90,26 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 <p>To create and use your own account:</p>
                 <ol className="guide-steps">
                   <li>
-                    Choose the <em>Create an account</em> tab on the sign-in page and follow the
-                    verification link we email you.
+                    Choose the <em>Create an account</em> tab on the sign-in page and fill in your
+                    details.
                   </li>
                   <li>
-                    Sign in with your verified account. Use <em>Forgot password?</em> if you need a
-                    reset link.
+                    If the form asks you to get approval, tell your school’s Site Administrator you
+                    have signed up. Sign in once they approve your account.
                   </li>
                   <li>
-                    If this ARES Lesson Plans site cannot send email (most school servers have no
-                    internet), the <em>Create an account</em> tab says so. Create your account as
-                    usual, ask your school’s Site administrator to approve your account, then sign
-                    in. They can also create a reset link and give it to you directly. It appears on
-                    their screen as a QR code you can scan with your phone on the school Wi-Fi. On a
-                    laptop, ask them for the short reset code instead, then open{' '}
-                    <em>Forgot password?</em> and enter your email and the code.
+                    If the form says you will get a link by email, open it before you sign in. If
+                    the email does not arrive, ask your Site Administrator to approve your account.
+                  </li>
+                  <li>
+                    If you forget your password, open <em>Forgot password?</em> and follow the steps
+                    on that page.
+                  </li>
+                  <li>
+                    If email is unavailable, your Site Administrator can create a reset link and
+                    give it to you directly. Scan the QR code with your phone on the school Wi-Fi.
+                    On a laptop, ask for the short code and enter it with your email on{' '}
+                    <em>Forgot password?</em>.
                   </li>
                 </ol>
                 <p>
@@ -752,21 +757,26 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
             {can('site-admins.accounts') && (
               <GuideAccordionPanel id="site-admins.accounts" title="Approve or create an account">
                 <p>
-                  On a site that cannot send email, teachers who sign up cannot sign in until you
-                  approve them. <em>Manage</em> shows how many are waiting.
+                  New accounts need Site Administrator approval by default. The number by{' '}
+                  <em>Manage</em> shows how many accounts are waiting for approval.
                 </p>
                 <ol className="guide-steps">
                   <li>
-                    Choose <em>Review them in Accounts</em>, open each waiting account and choose{' '}
-                    <em>Approve</em>.
+                    Open <em>Manage → Users → Pending approvals</em>.
+                  </li>
+                  <li>
+                    Tick the accounts to approve and choose <em>Approve selected</em>. Choose{' '}
+                    <em>Approve all</em> if everyone on the list should be able to sign in.
                   </li>
                   <li>
                     To create an account yourself, open <em>Manage → Users → Accounts</em>, choose{' '}
                     <em>Create user</em>, save it, then approve it.
                   </li>
                   <li>
-                    On a site that sends email, the same button reads <em>Mark verified</em>. You
-                    only need it when someone cannot use their emailed link.
+                    To use email for confirmation, open <em>Manage → System → Features</em>. Set{' '}
+                    <em>New accounts are confirmed by</em> to <em>Emailed link</em> and save with
+                    your password. This choice is available when email is set up. You can still
+                    approve accounts from <em>Pending approvals</em>.
                   </li>
                   <li>
                     Use <em>Make Site Administrator</em> only when the person needs to manage the

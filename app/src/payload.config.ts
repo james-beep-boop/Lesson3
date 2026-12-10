@@ -31,6 +31,7 @@ import { emailVersionArtifactTask } from './jobs/emailVersionArtifact'
 import { expireEditRecoveryTask } from './jobs/expireEditRecovery'
 import { messagePingTask } from './jobs/messagePing'
 import { passwordResetEmailTask } from './jobs/passwordResetEmail'
+import { accountConfirmationEmailTask } from './jobs/accountConfirmationEmail'
 import { prewarmDeckArtifactsTask } from './jobs/prewarmDeckArtifacts'
 import { isSiteAdmin } from './access'
 import { applyGeneratedSurfacePolicy } from './access/generatedSurfaces'
@@ -214,6 +215,7 @@ export default buildConfig({
       expireEditRecoveryTask,
       messagePingTask,
       passwordResetEmailTask,
+      accountConfirmationEmailTask,
       prewarmDeckArtifactsTask,
     ],
     // LOCK DOWN the job surface (Payload's defaults are permissive). Without this, the

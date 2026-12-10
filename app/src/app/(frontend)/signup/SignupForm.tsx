@@ -3,13 +3,8 @@
 /**
  * Open self-registration (2026-07-09). Standard Payload REST end to end: POST /api/users creates
  * the account (server strips any privileged fields; new users are plain Teachers). With email
- * verification on (auth.verify), the account can't sign in until the emailed link is used — so
- * success shows a check-your-email note instead of starting a session (a login attempt here
- * would just 403 UnverifiedEmail). Server-side signup caps surface as 429s.
- *
- * ⚑ WITHOUT EMAIL (no SMTP — an offline school server) no link is ever sent: the account waits for a
- * Site Administrator to approve it (Manage → Users → Accounts). The form says that BEFORE the teacher
- * signs up and again after, rather than promising an email that cannot arrive (2026-10-19).
+ * verification on (auth.verify), the account waits for confirmation, so the form shows how to
+ * confirm it before and after sign-up. Server-side signup caps surface as 429s.
  *
  * It is the Create an account tab of the sign-in box (`login/AuthPanel.tsx`, issue 672): the email
  * typed on either tab is carried to the other, and "may already exist" switches to Sign in.
@@ -28,7 +23,7 @@ export type SignupStatus = { busy: boolean; error: React.ReactNode; created: str
 export const SIGNUP_IDLE: SignupStatus = { busy: false, error: null, created: null }
 
 export function SignupForm({
-  emailEnabled = true,
+  emailEnabled = false,
   initialEmail = '',
   onEmailChange,
   onSignIn,
@@ -83,8 +78,6 @@ export function SignupForm({
         )
         return
       }
-      // Account created — unverified until the emailed link is used (or, without email, until a Site
-      // Administrator approves it), so no login attempt here.
       onStatus({ busy: false, error: null, created: email })
     } catch {
       fail('Sign-up failed — please try again.')
@@ -94,8 +87,8 @@ export function SignupForm({
   if (created) {
     return emailEnabled ? (
       <p className="login-note" role="status">
-        Account created — we&apos;ve emailed a verification link to <strong>{created}</strong>.
-        Follow it to activate your account, then sign in.
+        Account created. We&apos;ll send a verification link to <strong>{created}</strong>. Open the
+        link, then sign in. No email? Ask your Site Administrator to approve your account.
       </p>
     ) : (
       <p className="login-note" role="status">
@@ -108,13 +101,11 @@ export function SignupForm({
 
   return (
     <form className="login-form" onSubmit={onSubmit}>
-      {!emailEnabled && (
-        <p className="login-note">
-          This site does not send email. After you sign up, your school&apos;s Site Administrator
-          approves your account, then you can sign in. Your email address is your sign-in name, so
-          use one you will remember.
-        </p>
-      )}
+      <p className="login-note">
+        {emailEnabled
+          ? 'After you sign up, we will email you a link to confirm your account. Open it before signing in.'
+          : 'After you sign up, your school’s Site Administrator approves your account. Use an email address you will remember. You will need it to sign in.'}
+      </p>
       <label>
         Display name
         <input

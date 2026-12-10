@@ -94,14 +94,12 @@ test('Left and Right arrow keys move between the tabs', async ({ page }) => {
   await expect(page.getByLabel('Display name')).toHaveCount(0)
 })
 
-test('the no-email approval note shows on the Create an account tab', async ({ page }) => {
-  test.skip(!!process.env.SMTP_HOST?.trim(), 'applies only to a site without email')
+test('the default approval note shows on the Create an account tab', async ({ page }) => {
   await page.goto(`${BASE}/login`)
-  await expect(page.getByText('This site does not send email.', { exact: false })).toHaveCount(0)
+  const note = page.getByText(/Site Administrator approves your account/)
+  await expect(note).toHaveCount(0)
   await tab(page, 'Create an account').click()
-  await expect(page.getByText('This site does not send email.', { exact: false })).toContainText(
-    'Site Administrator approves your account',
-  )
+  await expect(note).toBeVisible()
 })
 
 test('at 320px both tab labels fit on one line, and the tabs are 44px tap targets', async ({

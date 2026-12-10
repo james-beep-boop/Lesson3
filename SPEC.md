@@ -1208,25 +1208,29 @@ or saved versions require the administrator to check the files again.
   (built on the administrator's browser address, not `ADMIN_URL`), and as a short one-time code
   (8 characters, 15 minutes, 5 tries, only an HMAC stored) that the person trades with their email
   on Forgot password (`redeem-reset-code`) for that token. The reset code itself never sets
-  a password. **Email verification (added 2026-07-09,
-  Payload `auth.verify`):** a new account cannot sign in until the emailed link (frontend
-  `/verify-email` page) is used; manual verify/unverify is a Site-Admin repair action. **On a site
-  without email (no SMTP — an offline school server; amended 2026-10-19) that manual verify is the
-  approval route:** the sign-up form says before and after that a Site Administrator approves the
-  account; signing in unverified says "waiting for approval" rather than naming an email; Manage
-  shows a Site Administrator how many accounts are waiting, with a link to Accounts filtered to them
-  (`GET /api/users/search?status=awaiting`, Site-Admin-only), where the action reads **Approve**.
-  The account model is unchanged — this is wording and a filter over `_verified`. There is
-  deliberately no resend endpoint in v1 — the signup caps bound abuse, and a lost email is a
-  Site-Admin remedy. **Changing an account's email is Site-Admin-only** (verification happens
-  only at create, so a self-service change would claim an unproven address); the verify
-  endpoint is rate-capped site-globally.
+  a password. **New accounts require confirmation once before sign-in (Payload
+  `auth.verify`).** Site Administrator approval is the default on all sites, including existing
+  installations. The sign-up form tells the teacher to contact their Site Administrator after
+  creating the account. In Manage → System → Features, a Site Administrator can choose
+  **Emailed link** under **New accounts are confirmed by** when `SMTP_HOST` is set. The switch uses
+  the same password-confirmed save and change record as the other features. A failed settings read
+  or missing SMTP configuration means Site Administrator approval. The switch governs new accounts.
+  The account and its email job are saved together, and the worker retries delivery after save.
+  The link opens `/verify-email`. The teacher can also ask the Site Administrator for approval.
+  Password reset and sharing use their own email rules.
+- In both modes, Site Administrators see the waiting count on Manage and in the top menu.
+  **Manage → Users → Pending approvals** lists each waiting account with its sign-up date.
+  **Approve selected** and **Approve all** apply the usual Site Administrator verification update to
+  the submitted accounts. Approve all covers the accounts shown on the list. Existing emailed
+  links remain usable until consumed or cleared. There is no resend endpoint. **Changing an
+  account's email is Site-Admin-only** (a self-service change would claim an unproven address).
+  The verify endpoint is rate-capped site-globally.
 - **Add teachers from a file (#698, 2026-12-09).** Only a Site Administrator can upload a CSV
   in Manage → Users → Add teachers from a file. The file holds up to 500 rows headed First name,
   Last name and Email. Either comma or semicolon works, including Excel's UTF-8 BOM. The report
   counts added and rejected rows and gives a reason and line number for each rejection. Valid rows
-  become approved Teachers with a unique, required email and no password or verification email.
-  No role or editing access can be granted until the teacher signs in.
+  become approved Teachers with a unique, required email and no password or verification email
+  in either confirmation mode. No role or editing access can be granted until the teacher signs in.
 - **First sign-in.** The upload shows an A4 sign-in sheet with the school name, the address the
   administrator used to open Manage, and a code for each teacher. The sheet can be posted in the
   staff room or cut into slips. Each code uses the reset-code format and HMAC, bound to its account
@@ -1245,7 +1249,7 @@ or saved versions require the administrator to check the files again.
   automatically verified, receive `siteAdmin`, and be signed in without depending on outbound email.
   Ordinary anonymous `POST /api/users` is refused while the users table is empty, so a direct request
   or stale `/signup` page cannot strand an unverified first administrator. Once any user exists,
-  first-register refuses further use and normal signup plus email verification resume.
+  first-register refuses further use and normal sign-up and confirmation begin.
   Public-posture startup refusal remains unchanged: an internet-facing empty installation must be
   deliberately bootstrapped before exposure.
 

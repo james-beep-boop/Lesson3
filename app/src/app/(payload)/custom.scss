@@ -440,8 +440,7 @@ body {
     margin: 0;
   }
 
-  // Accounts awaiting approval (2026-10-19): the email-less site's queue, above the accordion and
-  // only when non-empty — the same placement and weight as the wrong-clock warning above.
+  // The notice links to the Site Administrator's approval list in Users.
   &__awaiting {
     margin: var(--app-space-3) 0 var(--app-space-4);
   }
@@ -828,6 +827,88 @@ body {
 
       .lp-admin-list__search {
         flex-basis: 100%;
+      }
+    }
+  }
+}
+
+.lp-pending-approvals {
+  border: 1px solid var(--app-border);
+  border-radius: 0.5rem;
+  margin-block-end: var(--app-space-4);
+  padding: var(--app-space-3);
+
+  h3 {
+    margin: 0;
+    font-size: 1.1rem;
+  }
+
+  &__list {
+    list-style: none;
+    padding: 0;
+    margin: var(--app-space-2) 0 var(--app-space-3);
+
+    li {
+      border-block-end: 1px solid var(--app-border);
+    }
+  }
+
+  &__row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    min-height: 44px;
+    padding-block: 0.5rem;
+    cursor: pointer;
+
+    input {
+      margin: 0;
+      accent-color: var(--app-accent);
+    }
+
+    .lp-manage__who {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  &__date {
+    color: var(--app-text-muted);
+    font-size: var(--app-secondary-size);
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--app-space-2);
+
+    .btn {
+      margin: 0;
+    }
+  }
+
+  @media (max-width: 640px) {
+    &__row {
+      grid-template-columns: auto minmax(0, 1fr);
+
+      .lp-manage__who {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0;
+      }
+    }
+
+    &__date {
+      grid-column: 2;
+    }
+
+    &__actions {
+      flex-direction: column;
+
+      .btn {
+        width: 100%;
+        min-height: var(--app-btn-touch-min-height);
       }
     }
   }

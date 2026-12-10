@@ -35,22 +35,22 @@ const signUp = async () => {
   return screen.findByRole('status')
 }
 
-describe('sign-up on a site that sends email', () => {
-  it('promises a verification link, and says nothing about approval', async () => {
+describe('sign-up with emailed confirmation', () => {
+  it('explains the link and gives a way forward if the email does not arrive', async () => {
     render(<SignupForm emailEnabled />)
-    expect(screen.queryByText(/does not send email/i)).toBeNull()
+    expect(screen.getByText(/email you a link to confirm your account/i)).toBeTruthy()
     const done = await signUp()
-    expect(done.textContent).toMatch(/emailed a verification link to amina@example\.com/i)
-    expect(done.textContent).not.toMatch(/approve/i)
+    expect(done.textContent).toMatch(/send a verification link to amina@example\.com/i)
+    expect(done.textContent).toContain(
+      'No email? Ask your Site Administrator to approve your account.',
+    )
   })
 })
 
-describe('sign-up on a site without email', () => {
+describe('sign-up with administrator approval', () => {
   it('explains administrator approval before the teacher signs up', () => {
     render(<SignupForm emailEnabled={false} />)
-    expect(screen.getByText(/This site does not send email/i).textContent).toMatch(
-      /Site Administrator approves your account/i,
-    )
+    expect(screen.getByText(/Site Administrator approves your account/i)).toBeTruthy()
   })
 
   it('confirms the account and names who approves it, never an email that cannot arrive', async () => {
@@ -58,6 +58,7 @@ describe('sign-up on a site without email', () => {
     const done = await signUp()
     expect(done.textContent).toMatch(/Account created for amina@example\.com/i)
     expect(done.textContent).toMatch(/Site Administrator needs to approve it/i)
+    expect(done.textContent).toContain('Let them know you have signed up.')
     expect(done.textContent).not.toMatch(/emailed|verification link|inbox/i)
   })
 })

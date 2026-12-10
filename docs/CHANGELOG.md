@@ -15,6 +15,13 @@ Concise record of delivered product changes, newest first. Detailed implementati
   ARES network. Each teacher uses their code once to choose a password. Accounts shows who has
   signed in and lets administrators issue a new code when needed.
 
+- **New accounts wait for Site Administrator approval by default (#697).** This also applies
+  to existing sites that already send email. To confirm new accounts by email, open
+  **Manage → System → Features** and choose **Emailed link** when email is set up. Accounts
+  are saved even if email delivery fails. **Manage → Users → Pending approvals** lets you
+  approve selected accounts or everyone on the list in either mode. The Manage link shows
+  how many accounts are waiting.
+
 - **A refused backup folder says which folder to change, and a failed pre-update backup stops a deploy
   clearly (#695).** When a backup folder belongs to another installation (for example after a database
   wipe), the message names the folder and the setting to change: `BACKUP_DISK_DIR` for the disk copy,

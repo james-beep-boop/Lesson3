@@ -2,6 +2,7 @@
 
 /** Lazy Site-Admin user directory and account actions (design PR 2b). */
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { Button, toast, useConfig } from '@payloadcms/ui'
 
 import { apiBaseFrom } from '../../lib/apiBase'
@@ -30,9 +31,7 @@ import { requestNewTeacherCodes, TeacherSignInSheet } from './TeacherSignInSheet
 import type { TeacherCodeSheet } from '../../lib/teacherSignInContract'
 
 /**
- * How an unverified account is named, per site (2026-10-19). With email, the person confirms their
- * own emailed link and an administrator's verify is a repair; without email (an offline school
- * server) nobody else can, so it is the administrator's approval — and the words say so.
+ * The Accounts directory uses the confirmation wording selected in Settings.
  */
 const LOAD_USERS_FAILED = "Couldn't load the list of users. Please try again."
 
@@ -65,6 +64,7 @@ function UserRow({
   onSheet: (sheet: TeacherCodeSheet) => void
 }) {
   const words = unverifiedWords(emailEnabled)
+  const router = useRouter()
   const jumpTo = usePanelJump()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState(user.name)
@@ -121,6 +121,7 @@ function UserRow({
         await responseErrorMessage(response, "Couldn't save that change. Please try again."),
       )
     toast.success(success)
+    if (!user.verified) router.refresh()
     await onChanged()
   }
 
@@ -224,6 +225,7 @@ function UserRow({
           await responseErrorMessage(response, "Couldn't delete that account. Please try again."),
         )
       toast.success(`Deleted ${personLabel(user)}.`)
+      if (!user.verified) router.refresh()
       await onChanged()
     })
   }
@@ -457,13 +459,15 @@ export const pageWithinRange = (response: UserSearchResponse): number | null =>
     : null
 
 export function UsersPanel({
-  emailEnabled = true,
+  emailEnabled = false,
+  awaitingApprovalCount = 0,
   initialStatus = '',
   schoolName = null,
 }: {
-  /** False on a site without SMTP: unverified accounts wait for this administrator's approval. */
+  /** True when new accounts are confirmed by emailed link. */
   emailEnabled?: boolean
-  /** `'awaiting'` when the administrator arrived from the "waiting for your approval" notice. */
+  awaitingApprovalCount?: number
+  /** Preserve existing links to the filtered Accounts directory. */
   initialStatus?: UserSearchStatus | ''
   schoolName?: string | null
 }) {
@@ -545,7 +549,7 @@ export function UsersPanel({
     // changes into one request. The 250ms belongs to typing alone — see `debouncedQuery` above.
     const timer = window.setTimeout(() => void load(), 0)
     return () => window.clearTimeout(timer)
-  }, [debouncedQuery, load, open, query])
+  }, [awaitingApprovalCount, debouncedQuery, load, open, query])
 
   useEffect(() => () => request.current?.abort(), [])
 

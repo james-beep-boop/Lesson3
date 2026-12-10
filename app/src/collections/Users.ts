@@ -32,8 +32,10 @@ import { equalizeLoginPasswordWork } from '../hooks/loginPasswordWork'
 import { rateLimitAuthOperations } from '../hooks/authRateLimit'
 import { refreshMutationAuthority } from '../hooks/mutationAuthority'
 import { preserveAccountDisabledWire } from '../errors/AccountDisabled'
-import { emailLinkBase } from '../lib/emailLinkBase'
-import { suppressFirstUserVerificationEmail } from '../lib/firstUserBootstrap'
+import {
+  queueAccountConfirmationEmail,
+  suppressInlineConfirmationEmail,
+} from '../hooks/accountConfirmation'
 import { isHttpsServerUrl } from '../lib/publicPosture'
 import {
   assignEditorEndpoint,
@@ -47,6 +49,7 @@ import {
   setSiteAdminEndpoint,
 } from '../endpoints/userAdminActions'
 import { userSearchEndpoint } from '../endpoints/userSearch'
+import { approveAccountsEndpoint } from '../endpoints/approveAccounts'
 import { verifyEmailThrottledEndpoint } from '../endpoints/verifyEmail'
 import { forgotPasswordQueuedEndpoint } from '../endpoints/forgotPassword'
 import { redeemResetCodeEndpoint } from '../endpoints/resetCode'
@@ -107,21 +110,9 @@ export const Users: CollectionConfig = {
     // retrying `passwordResetEmail` job, which now owns the template. Re-adding a generator here
     // would be dead code on the app's own path (the endpoint disables it), so if you need to change
     // the reset email, change `jobs/passwordResetEmail.ts`.
-    // Email verification on signup (2026-07-09 follow-up hardening to open registration): a new
-    // account cannot log in until its address is verified — Payload enforces this in BOTH the
-    // login op (UnverifiedEmail 403) and the JWT strategy. The link targets the FRONTEND page for
-    // the same reason as the reset link above. Payload's default link would point at
-    // /admin/users/verify/<token> — a panel route teachers can't use.
-    verify: {
-      generateEmailHTML: (args) => {
-        const token = (args as { token?: string } | undefined)?.token ?? ''
-        const url = `${emailLinkBase()}/verify-email?token=${token}`
-        return `<p>Welcome to ARES Lesson Plans.</p>
-<p><a href="${url}">Verify your email address</a> (or paste this link): ${url}</p>
-<p>You'll be able to sign in once your address is verified. If you didn't create this account, ignore this email.</p>`
-      },
-      generateEmailSubject: () => 'Verify your email — ARES Lesson Plans',
-    },
+    // Payload enforces confirmation for login and JWTs and generates the verification token.
+    // Delivery, when selected, belongs to the accountConfirmationEmail job.
+    verify: true,
   },
   admin: {
     useAsTitle: 'name',
@@ -155,10 +146,8 @@ export const Users: CollectionConfig = {
     afterError: [preserveAccountDisabledWire],
     // Throttle the unauthenticated auth surface (SPEC §11 "generation, auth"): login and
     // forgot-password mail budgets and client-scoped login budgets. See hooks/authRateLimit.
-    // Payload otherwise emails a verification link during first-register and only then marks that
-    // same account verified. Suppress only that trusted bootstrap send; ordinary signup still mails.
     beforeOperation: [
-      suppressFirstUserVerificationEmail,
+      suppressInlineConfirmationEmail,
       rateLimitAuthOperations,
       equalizeLoginPasswordWork,
       refuseBlankPassword,
@@ -191,7 +180,7 @@ export const Users: CollectionConfig = {
       stampAssignmentProvenance,
       guardLastSiteAdmin,
     ],
-    afterChange: [autoDemotePriorSubjectAdmins],
+    afterChange: [autoDemotePriorSubjectAdmins, queueAccountConfirmationEmail],
     // A user's favorites and messages are personal rows with NOT NULL user FKs — cascade them, or
     // the delete 23502s (same shape as the lesson-plan cascades). See collections/Favorites and
     // collections/Messages.
@@ -214,6 +203,7 @@ export const Users: CollectionConfig = {
     // an ORDER dependency, and therefore pinned by `tests/unit/userSearchWiring.spec.ts` rather than
     // left to this comment.
     userSearchEndpoint,
+    approveAccountsEndpoint,
     importTeachersEndpoint,
     newTeacherCodesEndpoint,
     firstSignInEndpoint,

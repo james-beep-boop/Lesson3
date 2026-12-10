@@ -207,8 +207,8 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim: 'There is no default username or password',
   },
   {
-    what: 'on a no-email installation, new accounts wait for a Site administrator to approve them',
-    claim: 'teachers who sign up cannot sign in until you approve them',
+    what: 'Site Administrator approval is the default for new accounts on every site',
+    claim: 'New accounts need Site Administrator approval by default.',
   },
   {
     what: 'Combine and Show details are Advanced tools (2026-10-20), so a teacher knows whom to ask',

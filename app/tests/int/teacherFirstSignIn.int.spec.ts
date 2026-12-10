@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { firstSignInEndpoint } from '@/endpoints/firstSignIn'
 import { importTeachersEndpoint, newTeacherCodesEndpoint } from '@/endpoints/teacherImport'
+import { listAwaitingApproval } from '@/lib/awaitingApproval'
 import type {
   TeacherCode,
   TeacherCodeSheet,
@@ -91,6 +92,38 @@ const stored = async ({ id }: TeacherCode) =>
   )[0]
 
 describe('teacher import and first sign-in', () => {
+  it('keeps imported teachers approved and skips confirmation email when emailed links are enabled', async () => {
+    const before = await fx.payload.findGlobal({ slug: 'system-settings', depth: 0 })
+    vi.stubEnv('SMTP_HOST', 'smtp.example.test')
+    const queue = vi.spyOn(fx.payload.jobs, 'queue')
+    const send = vi.spyOn(fx.payload.email, 'sendEmail')
+    try {
+      await fx.payload.updateGlobal({
+        slug: 'system-settings',
+        data: { features: { emailConfirmation: true } },
+      })
+      const teacher = await imported('emailed-mode')
+      expect(await stored(teacher)).toMatchObject({
+        _verified: true,
+        _verificationtoken: null,
+        first_sign_in_pending: true,
+      })
+      const req = await createLocalReq({ user: fx.users.siteAdmin }, fx.payload)
+      const waiting = await listAwaitingApproval(req)
+      expect(waiting.some(({ id }) => id === teacher.id)).toBe(false)
+      expect(queue).not.toHaveBeenCalled()
+      expect(send).not.toHaveBeenCalled()
+    } finally {
+      queue.mockRestore()
+      send.mockRestore()
+      vi.unstubAllEnvs()
+      await fx.payload.updateGlobal({
+        slug: 'system-settings',
+        data: { features: before.features },
+      })
+    }
+  })
+
   it('adds valid rows, reports each rejection, and saves approved teachers with no password or email', async () => {
     const sendEmail = vi.spyOn(fx.payload.email, 'sendEmail')
     try {

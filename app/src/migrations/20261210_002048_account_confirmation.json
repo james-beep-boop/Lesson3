@@ -8386,36 +8386,6 @@
           "notNull": false,
           "default": 0
         },
-        "first_sign_in_pending": {
-          "name": "first_sign_in_pending",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "first_sign_in_hash": {
-          "name": "first_sign_in_hash",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "first_sign_in_nonce": {
-          "name": "first_sign_in_nonce",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "first_sign_in_expires_at": {
-          "name": "first_sign_in_expires_at",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "first_sign_in_attempts": {
-          "name": "first_sign_in_attempts",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false
-        },
         "uid": {
           "name": "uid",
           "type": "varchar",
@@ -11584,6 +11554,13 @@
           "notNull": false,
           "default": false
         },
+        "features_email_confirmation": {
+          "name": "features_email_confirmation",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp(3) with time zone",
@@ -11825,6 +11802,7 @@
         "expireEditRecovery",
         "messagePing",
         "passwordResetEmail",
+        "accountConfirmationEmail",
         "prewarmDeckArtifacts"
       ]
     },
@@ -11846,6 +11824,7 @@
         "expireEditRecovery",
         "messagePing",
         "passwordResetEmail",
+        "accountConfirmationEmail",
         "prewarmDeckArtifacts"
       ]
     }
@@ -11860,6 +11839,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "7e60c5e7-0cf5-4e07-8760-12709d921da2",
+  "id": "3bc18858-c371-4971-9ecb-6bf26ce502ab",
   "prevId": "5aedf318-9f87-426f-a5b7-8e56361bded1"
 }
