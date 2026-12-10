@@ -44,6 +44,9 @@ their version.
   so a stopped job can continue without leaving a restorable item with missing bytes.
 - Use the same unavailable response for an out-of-scope hold and an unknown ID. A person with
   no applicable role receives a forbidden response regardless of the ID.
+- Payload reads the scheduling statistics once per pass and replaces the full JSON field on every
+  write. The draft expiry and Recently deleted purge tasks refresh the statistics under a shared
+  transaction lock before invoking Payload's write, so each task keeps the other's entry.
 
 ---
 

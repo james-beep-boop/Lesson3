@@ -4,6 +4,7 @@ import type { Payload, TaskConfig } from 'payload'
 
 import { deletedItemsCutoff, supportingFilePath } from '../lib/deletedItems'
 import { poolDb, rowsOf } from '../lib/txDb'
+import { scheduleStatsHooks } from './scheduleStats'
 
 export const PURGE_DELETED_ITEMS_SLUG = 'purgeDeletedItems'
 
@@ -49,6 +50,6 @@ export const purgeDeletedItemsTask: TaskConfig<{
   output: { removed: number; files: number }
 }> = {
   slug: PURGE_DELETED_ITEMS_SLUG,
-  schedule: [{ cron: '0 45 3 * * *', queue: 'default' }],
+  schedule: [{ cron: '0 45 3 * * *', queue: 'default', hooks: scheduleStatsHooks }],
   handler: async ({ req }) => ({ output: await purgeDeletedItems(req.payload) }),
 }

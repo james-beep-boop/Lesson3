@@ -8,18 +8,18 @@
  * access checks, scheduling would silently stop and 30-day draft expiry with it. Nothing else would
  * notice.
  *
- * The in-process autoRun cron may tick during this test and write the same row, so assertions compare
- * against a timestamp taken before the call rather than exact values.
+ * A pass starting with empty statistics must record both nightly tasks. A second pass must keep
+ * those entries and leave one pending job per task.
  */
-import { describe, it, beforeAll, afterAll, expect } from 'vitest'
-import { getPayload, type Payload } from 'payload'
+import { describe, it, expect } from 'vitest'
+import { createLocalReq, getPayload, initTransaction, killTransaction } from 'payload'
 
 import config from '../../src/payload.config.js'
 import { JOB_STATS_GLOBAL_SLUG } from '../../src/access/generatedSurfaces.js'
 import { EXPIRE_EDIT_RECOVERY_SLUG } from '../../src/jobs/expireEditRecovery.js'
+import { PURGE_DELETED_ITEMS_SLUG } from '../../src/jobs/purgeDeletedItems.js'
 
-let payload: Payload
-let jobIdsBefore: Set<string | number>
+const nightlyTasks = [EXPIRE_EDIT_RECOVERY_SLUG, PURGE_DELETED_ITEMS_SLUG]
 
 type Stats = {
   stats?: {
@@ -29,54 +29,47 @@ type Stats = {
   }
 }
 
-const expiryJobIds = async () => {
-  const { docs } = await payload.find({
-    collection: 'payload-jobs',
-    where: { taskSlug: { equals: EXPIRE_EDIT_RECOVERY_SLUG } },
-    limit: 100,
-    depth: 0,
-    overrideAccess: true,
-  })
-  return docs
-}
-
-beforeAll(async () => {
-  payload = await getPayload({ config })
-  jobIdsBefore = new Set((await expiryJobIds()).map((job) => job.id))
-})
-
-afterAll(async () => {
-  // Remove only what this file queued; the cron re-queues the daily run on its next tick anyway.
-  for (const job of await expiryJobIds()) {
-    if (!jobIdsBefore.has(job.id) && !job.completedAt && !job.processing) {
-      await payload.delete({ collection: 'payload-jobs', id: job.id, overrideAccess: true })
-    }
-  }
-})
-
 describe('job-statistics global stays writable by the scheduler', () => {
-  it('handleSchedules records the expiry run and keeps one scheduled expiry job', async () => {
-    const before = Date.now()
+  it('records both nightly tasks on the first pass and keeps one pending job per task', async () => {
+    const payload = await getPayload({ config, cron: false })
+    const req = await createLocalReq({}, payload)
+    expect(await initTransaction(req)).toBe(true)
+    try {
+      // Reproduce a first pass deterministically and roll back the test's changes to the shared DB.
+      await payload.db.updateGlobal({ slug: JOB_STATS_GLOBAL_SLUG, data: { stats: {} }, req })
+      for (let pass = 0; pass < 2; pass += 1) {
+        const before = Date.now()
+        const result = await payload.jobs.handleSchedules({ queue: 'default', req })
+        expect(result.errored).toEqual([])
+        const stats = (await payload.findGlobal({
+          slug: JOB_STATS_GLOBAL_SLUG,
+          overrideAccess: true,
+          req,
+        })) as Stats
+        for (const task of nightlyTasks) {
+          const recorded =
+            stats.stats?.scheduledRuns?.queues?.default?.tasks?.[task]?.lastScheduledRun
+          expect(recorded, `the scheduler must still write statistics for ${task}`).toBeDefined()
+          // Allow for the database round-trip truncating milliseconds.
+          expect(new Date(recorded as string).getTime()).toBeGreaterThanOrEqual(before - 1000)
+        }
+      }
 
-    await payload.jobs.handleSchedules({ queue: 'default' })
-
-    const stats = (await payload.findGlobal({
-      slug: JOB_STATS_GLOBAL_SLUG,
-      overrideAccess: true,
-    })) as Stats
-    const recorded =
-      stats.stats?.scheduledRuns?.queues?.default?.tasks?.[EXPIRE_EDIT_RECOVERY_SLUG]
-        ?.lastScheduledRun
-    expect(recorded, 'the scheduler must still write its statistics').toBeDefined()
-    // Second resolution: allow for the database round-trip truncating milliseconds.
-    expect(new Date(recorded as string).getTime()).toBeGreaterThanOrEqual(before - 1000)
-
-    // Either this call queued the daily run or one was already pending (Payload's default guard skips
-    // a second). Both are correct; what must never happen is no pending scheduled expiry at all.
-    const pending = (await expiryJobIds()).filter(
-      (job) =>
-        !job.completedAt && !job.hasError && (job.meta as { scheduled?: boolean })?.scheduled,
-    )
-    expect(pending.length, 'exactly one pending scheduled expiry run').toBe(1)
+      const { docs } = await payload.find({
+        collection: 'payload-jobs',
+        where: { taskSlug: { in: nightlyTasks } },
+        limit: 100,
+        depth: 0,
+        overrideAccess: true,
+        req,
+      })
+      const pending = docs.filter(
+        (job) =>
+          !job.completedAt && !job.hasError && (job.meta as { scheduled?: boolean })?.scheduled,
+      )
+      expect(pending.map(({ taskSlug }) => taskSlug).sort()).toEqual([...nightlyTasks].sort())
+    } finally {
+      await killTransaction(req)
+    }
   })
 })
