@@ -70,164 +70,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.recently_deleted": {
-      "name": "recently_deleted",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subject_grade": {
-          "name": "subject_grade",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "author": {
-          "name": "author",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "semver": {
-          "name": "semver",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "deleted_by": {
-          "name": "deleted_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "timestamp (3) with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "snapshot": {
-          "name": "snapshot",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "recently_deleted_deleted_at_idx": {
-          "name": "recently_deleted_deleted_at_idx",
-          "columns": [
-            {
-              "expression": "deleted_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.recently_deleted_files": {
-      "name": "recently_deleted_files",
-      "schema": "",
-      "columns": {
-        "filename": {
-          "name": "filename",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "item_id": {
-          "name": "item_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "recently_deleted_files_item_id_idx": {
-          "name": "recently_deleted_files_item_id_idx",
-          "columns": [
-            {
-              "expression": "item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "recently_deleted_files_item_id_recently_deleted_id_fk": {
-          "name": "recently_deleted_files_item_id_recently_deleted_id_fk",
-          "tableFrom": "recently_deleted_files",
-          "tableTo": "recently_deleted",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.recently_deleted_file_cleanup": {
-      "name": "recently_deleted_file_cleanup",
-      "schema": "",
-      "columns": {
-        "filename": {
-          "name": "filename",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.lesson_plans_ares_lessons": {
       "name": "lesson_plans_ares_lessons",
       "schema": "",
@@ -11712,6 +11554,13 @@
           "notNull": false,
           "default": false
         },
+        "features_email_confirmation": {
+          "name": "features_email_confirmation",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp(3) with time zone",
@@ -11951,9 +11800,9 @@
         "generateVersionArtifact",
         "emailVersionArtifact",
         "expireEditRecovery",
-        "purgeDeletedItems",
         "messagePing",
         "passwordResetEmail",
+        "accountConfirmationEmail",
         "prewarmDeckArtifacts"
       ]
     },
@@ -11973,9 +11822,9 @@
         "generateVersionArtifact",
         "emailVersionArtifact",
         "expireEditRecovery",
-        "purgeDeletedItems",
         "messagePing",
         "passwordResetEmail",
+        "accountConfirmationEmail",
         "prewarmDeckArtifacts"
       ]
     }
@@ -11990,6 +11839,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "b639cada-20d6-4fb5-ac30-8127cba65578",
+  "id": "3bc18858-c371-4971-9ecb-6bf26ce502ab",
   "prevId": "5aedf318-9f87-426f-a5b7-8e56361bded1"
 }

@@ -34,7 +34,7 @@ import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 import { storeDeckSpec } from '../../src/decks/storage'
 
 let fx: RoleFixture
-const bytes = Buffer.from('%PDF-1.4\nHeld worksheet\n%%EOF')
+const bytes = await readFile(new URL('../fixtures/pdf-library/public-wire.pdf', import.meta.url))
 
 const caller = (role: RoleKey = 'siteAdmin') =>
   createLocalReq({ user: { ...fx.users[role], collection: 'users' } }, fx.payload)
@@ -58,26 +58,42 @@ async function restore(id: string) {
   return recentlyDeletedEndpoints[1].handler(req)
 }
 
-async function createLessonVersion(
-  semver: string,
-  plan = fx.plan.id,
-  parent: number | null = fx.version.id,
-) {
+async function createPlan(title: string) {
+  return fx.payload.create({
+    collection: 'lesson-plans',
+    data: { title: `${MARK}${title}`, subjectGrade: fx.subjectGrade.id },
+  })
+}
+
+async function createPlanWithOfficial(title: string) {
+  const plan = await createPlan(title)
+  const official = await createLessonVersion('1.0.0', plan.id, null)
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: plan.id,
+    data: { officialVersion: official.id },
+  })
+  return { plan, official }
+}
+
+async function createLessonVersion(semver: string, plan: number, parent: number | null) {
+  const content = minimalBundleContent()
   return fx.payload.create({
     collection: 'lesson-bundle-versions',
     data: {
-      ...minimalBundleContent(),
+      ...content,
+      meta: { ...content.meta, substrand_id: `99.1.${plan}` },
       lessonPlan: plan,
       subjectGrade: fx.subjectGrade.id,
       author: fx.users.editor.id,
       sourceVersion: parent,
-      title: `${MARK}Held lesson version ${semver}`,
+      title: `${MARK}Plan ${plan} version ${semver}`,
       semver,
     } as never,
   })
 }
 
-async function createFile(title: string, plan = fx.plan.id) {
+async function createFile(title: string, plan: number) {
   return fx.payload.create({
     collection: 'supporting-files',
     user: fx.users.siteAdmin,
@@ -96,9 +112,14 @@ afterAll(async () => {
 })
 
 it('restores a lesson version with its native fields and ancestry, leaving it Not Official', async () => {
-  const version = await createLessonVersion('5.0.1')
+  const { plan, official } = await createPlanWithOfficial('Plan with private drafts')
+  const version = await createLessonVersion('5.0.1', plan.id, official.id)
   const before = await snapshot('lesson-bundle-versions', version.id)
-  const { startFor, captureFor, countRows } = recoveryHarness(() => fx)
+  const { startFor, captureFor, countRows } = recoveryHarness(() => ({
+    ...fx,
+    plan,
+    version: official,
+  }))
   const session = await startFor(version.id)
   expect(
     (await captureFor(version.id, session.generation, session.revision, formDoc('My draft'))).ok,
@@ -114,14 +135,15 @@ it('restores a lesson version with its native fields and ancestry, leaving it No
   expect((await restore(item.id)).status).toBe(200)
   expect(await snapshot('lesson-bundle-versions', version.id)).toEqual(before)
   expect(await countRows(version.id)).toBe(0)
-  expect((await snapshot('lesson-plans', fx.plan.id)).officialVersion).toBe(fx.version.id)
+  expect((await snapshot('lesson-plans', plan.id)).officialVersion).toBe(official.id)
   await expect(restore(item.id)).rejects.toMatchObject({ status: 404 })
 })
 
 it('holds the source when saving as a new version and rolls both writes back together', async () => {
-  const version = await createLessonVersion('6.0.0')
+  const { plan, official } = await createPlanWithOfficial('Plan for Save as new version')
+  const version = await createLessonVersion('6.0.0', plan.id, official.id)
   const original = await snapshot('lesson-bundle-versions', version.id)
-  const { startFor, countRows } = recoveryHarness(() => fx)
+  const { startFor, countRows } = recoveryHarness(() => ({ ...fx, plan, version: official }))
   const token = await startFor(version.id, { sourceUpdatedAt: version.updatedAt })
   const save = async (req: PayloadRequest) => {
     const form = new FormData()
@@ -172,9 +194,9 @@ it('holds the source when saving as a new version and rolls both writes back tog
 })
 
 it('holds the previous Official with the pointer change and can restore it as Not Official', async () => {
-  const previous = fx.version
+  const { plan, official: previous } = await createPlanWithOfficial('Plan for Make Official')
   const original = await snapshot('lesson-bundle-versions', previous.id)
-  const next = await createLessonVersion('6.1.0')
+  const next = await createLessonVersion('6.1.0', plan.id, previous.id)
   const promote = async (req: PayloadRequest) => {
     req.routeParams = { id: String(next.id) }
     req.query = { deletePrevious: 'true', expectedPreviousOfficialId: String(previous.id) }
@@ -187,7 +209,7 @@ it('holds the previous Official with the pointer change and can restore it as No
   expect(await initTransaction(req)).toBe(true)
   try {
     await promote(req)
-    expect((await snapshot('lesson-plans', fx.plan.id, req)).officialVersion).toBe(next.id)
+    expect((await snapshot('lesson-plans', plan.id, req)).officialVersion).toBe(next.id)
     expect(await snapshot('lesson-bundle-versions', previous.id, req)).toBeUndefined()
     expect(await listDeletedItems(req)).toContainEqual(
       expect.objectContaining({ title: previous.title, version: previous.semver }),
@@ -195,7 +217,7 @@ it('holds the previous Official with the pointer change and can restore it as No
   } finally {
     await killTransaction(req)
   }
-  expect((await snapshot('lesson-plans', fx.plan.id)).officialVersion).toBe(previous.id)
+  expect((await snapshot('lesson-plans', plan.id)).officialVersion).toBe(previous.id)
   expect(await snapshot('lesson-bundle-versions', previous.id)).toEqual(original)
   expect(
     (await listDeletedItems(await caller())).some(({ title }) => title === previous.title),
@@ -206,18 +228,14 @@ it('holds the previous Official with the pointer change and can restore it as No
   expect(item.deletedBy).toBe(fx.users.subjectAdmin.name)
   expect((await restore(item.id)).status).toBe(200)
   expect(await snapshot('lesson-bundle-versions', previous.id)).toEqual(original)
-  expect((await snapshot('lesson-plans', fx.plan.id)).officialVersion).toBe(next.id)
-  await fx.payload.update({
-    collection: 'lesson-plans',
-    id: fx.plan.id,
-    data: { officialVersion: previous.id },
-  })
+  expect((await snapshot('lesson-plans', plan.id)).officialVersion).toBe(next.id)
 })
 
 it('holds the whole presentation on replacement and restores its history once the slot is free', async () => {
+  const { plan } = await createPlanWithOfficial('Plan for presentation replacement')
   const importPresentation = async (title: string, req: PayloadRequest) => {
     const form = new FormData()
-    form.set('lessonPlan', String(fx.plan.id))
+    form.set('lessonPlan', String(plan.id))
     form.set('replace', 'yes')
     form.set(
       'file',
@@ -281,10 +299,11 @@ it('holds the whole presentation on replacement and restores its history once th
 })
 
 it('holds a presentation and a supporting file deleted from Manage after their lessons are removed', async () => {
+  const { plan } = await createPlanWithOfficial('Plan with removed documents')
   const deck = await fx.payload.create({
     collection: 'decks',
     data: {
-      lessonPlan: fx.plan.id,
+      lessonPlan: plan.id,
       subjectGrade: fx.subjectGrade.id,
       lessonNumber: 1,
       substrandId: 'removed-test',
@@ -292,7 +311,7 @@ it('holds a presentation and a supporting file deleted from Manage after their l
       importFingerprint: 'removed-test',
     },
   })
-  const file = await createFile(`${MARK}Removed supporting file`)
+  const file = await createFile(`${MARK}Removed supporting file`, plan.id)
   const db = drizzleOf(fx.payload)
   await db.execute(
     sql`UPDATE decks SET lesson_number = NULL, lesson_key = 'removed' WHERE id = ${deck.id}`,
@@ -307,7 +326,7 @@ it('holds a presentation and a supporting file deleted from Manage after their l
     const before = await snapshot(collection, doc.id)
     const remove = async (req: PayloadRequest) => {
       req.routeParams = { id: String(doc.id) }
-      req.query = { plan: String(fx.plan.id) }
+      req.query = { plan: String(plan.id) }
       const response = await manageRemovedDocumentEndpoint(collection, 'delete').handler(req)
       expect(response.status).toBe(200)
     }
@@ -337,16 +356,9 @@ it('holds a presentation and a supporting file deleted from Manage after their l
 })
 
 it('holds and restores whole plans from a bulk delete using one transaction for every row', async () => {
-  const plan = await fx.payload.create({
-    collection: 'lesson-plans',
-    data: { title: `${MARK}First plan in the bulk delete`, subjectGrade: fx.subjectGrade.id },
-  })
-  const planOfficial = await createLessonVersion('1.0.0', plan.id, null)
-  await fx.payload.update({
-    collection: 'lesson-plans',
-    id: plan.id,
-    data: { officialVersion: planOfficial.id },
-  })
+  const { plan, official: planOfficial } = await createPlanWithOfficial(
+    'First plan in the bulk delete',
+  )
   const candidate = await createLessonVersion('5.0.2', plan.id, planOfficial.id)
   const deck = await fx.payload.create({
     collection: 'decks',
@@ -401,11 +413,9 @@ it('holds and restores whole plans from a bulk delete using one transaction for 
   expect(await snapshot('decks', deck.id)).toEqual(deckWithPointer)
 
   const file = await createFile(`${MARK}Held with plan`, plan.id)
-  const otherPlan = await fx.payload.create({
-    collection: 'lesson-plans',
-    data: { title: `${MARK}Second plan in the bulk delete`, subjectGrade: fx.subjectGrade.id },
-  })
-  const otherVersion = await createLessonVersion('1.0.0', otherPlan.id, null)
+  const { plan: otherPlan, official: otherVersion } = await createPlanWithOfficial(
+    'Second plan in the bulk delete',
+  )
   const records = [
     ['lesson-plans', plan.id],
     ['lesson-plans', otherPlan.id],
@@ -472,7 +482,8 @@ it('holds and restores whole plans from a bulk delete using one transaction for 
 })
 
 it('refuses a reused version number and a missing parent without consuming the hold', async () => {
-  const version = await createLessonVersion('5.0.3')
+  const { plan, official } = await createPlanWithOfficial('Plan with a version number clash')
+  const version = await createLessonVersion('5.0.3', plan.id, official.id)
   const original = await snapshot('lesson-bundle-versions', version.id)
   await fx.payload.delete({
     collection: 'lesson-bundle-versions',
@@ -480,34 +491,40 @@ it('refuses a reused version number and a missing parent without consuming the h
     req: await caller(),
   })
   const item = await held(version.title, version.semver)
-  const clash = await createLessonVersion(version.semver)
+  const clash = await createLessonVersion(version.semver, plan.id, official.id)
   await expect(restore(item.id)).rejects.toMatchObject({ status: 409, message: /version number/ })
   expect(await snapshot('lesson-bundle-versions', clash.id)).toBeDefined()
   expect(await snapshot('lesson-bundle-versions', version.id)).toBeUndefined()
   await fx.payload.delete({ collection: 'lesson-bundle-versions', id: clash.id })
-  await fx.payload.delete({ collection: 'lesson-plans', id: fx.plan.id, req: await caller() })
+  await fx.payload.delete({ collection: 'lesson-plans', id: plan.id, req: await caller() })
   await expect(restore(item.id)).rejects.toMatchObject({
     status: 409,
     message: /lesson plan first/,
   })
-  await restore((await held(fx.plan.title)).id)
+  expect((await restore((await held(plan.title)).id)).status).toBe(200)
   expect((await restore(item.id)).status).toBe(200)
   expect(await snapshot('lesson-bundle-versions', version.id)).toEqual(original)
 })
 
 it('rolls back a bulk delete when a nested operation fails', async () => {
-  const version = await createLessonVersion('5.0.6')
-  const before = await snapshot('lesson-bundle-versions', version.id)
-  const otherPlan = await fx.payload.create({
-    collection: 'lesson-plans',
-    data: { title: `${MARK}Bulk delete other plan`, subjectGrade: fx.subjectGrade.id },
-  })
+  const { plan, official } = await createPlanWithOfficial('Bulk delete plan with a nested failure')
+  const version = await createLessonVersion('5.0.6', plan.id, official.id)
+  const otherPlan = await createPlan('Bulk delete plan without a nested failure')
+  const records = [
+    ['lesson-plans', plan.id],
+    ['lesson-plans', otherPlan.id],
+    ['lesson-bundle-versions', official.id],
+    ['lesson-bundle-versions', version.id],
+  ] as const
+  const before = await Promise.all(records.map(([collection, id]) => snapshot(collection, id)))
   const removeMany = fx.payload.db.deleteMany.bind(fx.payload.db)
+  let failed = false
   const failure = vi.spyOn(fx.payload.db, 'deleteMany').mockImplementation((args) => {
     if (
       args.collection === 'payload-preferences' &&
       JSON.stringify(args.where).includes(`collection-lesson-bundle-versions-${version.id}"`)
     ) {
+      failed = true
       return Promise.reject(new Error('Could not remove version preferences'))
     }
     return removeMany(args)
@@ -516,23 +533,24 @@ it('rolls back a bulk delete when a nested operation fails', async () => {
     await expect(
       fx.payload.delete({
         collection: 'lesson-plans',
-        where: { id: { in: [fx.plan.id, otherPlan.id] } },
+        where: { id: { in: [plan.id, otherPlan.id] } },
         req: await caller(),
       }),
     ).rejects.toMatchObject({ status: 409 })
   } finally {
     failure.mockRestore()
   }
-  expect(await snapshot('lesson-bundle-versions', version.id)).toEqual(before)
-  expect(await snapshot('lesson-plans', otherPlan.id)).toBeDefined()
-  const items = await listDeletedItems(await caller())
-  expect(items.some(({ title }) => title === otherPlan.title || title === fx.plan.title)).toBe(
-    false,
+  expect(failed).toBe(true)
+  expect(await Promise.all(records.map(([collection, id]) => snapshot(collection, id)))).toEqual(
+    before,
   )
+  const items = await listDeletedItems(await caller())
+  expect(items.some(({ title }) => title === otherPlan.title || title === plan.title)).toBe(false)
 })
 
 it('refuses an occupied worldwide identity and a new upload for the same ARES unit', async () => {
-  const version = await createLessonVersion('5.0.4')
+  const { plan, official } = await createPlanWithOfficial('Plan with an ARES identity clash')
+  const version = await createLessonVersion('5.0.4', plan.id, official.id)
   const original = await snapshot('lesson-bundle-versions', version.id)
   await fx.payload.delete({
     collection: 'lesson-bundle-versions',
@@ -540,7 +558,7 @@ it('refuses an occupied worldwide identity and a new upload for the same ARES un
     req: await caller(),
   })
   const item = await held(version.title, version.semver)
-  const other = await createLessonVersion('5.0.5')
+  const other = await createLessonVersion('5.0.5', plan.id, official.id)
   const db = drizzleOf(fx.payload)
   await db.execute(
     sql`UPDATE lesson_bundle_versions SET uid = ${version.uid} WHERE id = ${other.id}`,
@@ -552,31 +570,29 @@ it('refuses an occupied worldwide identity and a new upload for the same ARES un
   expect((await restore(item.id)).status).toBe(200)
   expect(await snapshot('lesson-bundle-versions', version.id)).toEqual(original)
 
-  const unit = 'ARES-U-00000693'
-  await db.execute(sql`UPDATE lesson_plans SET ares_unit_id = ${unit} WHERE id = ${fx.plan.id}`)
-  const before = await snapshot('lesson-plans', fx.plan.id)
-  await fx.payload.delete({ collection: 'lesson-plans', id: fx.plan.id, req: await caller() })
-  const whole = await held(fx.plan.title)
-  const replacement = await fx.payload.create({
-    collection: 'lesson-plans',
-    data: { title: `${MARK}New upload`, subjectGrade: fx.subjectGrade.id },
-  })
+  const unit = `ARES-U-${String(plan.id).padStart(8, '0')}`
+  await db.execute(sql`UPDATE lesson_plans SET ares_unit_id = ${unit} WHERE id = ${plan.id}`)
+  const before = await snapshot('lesson-plans', plan.id)
+  await fx.payload.delete({ collection: 'lesson-plans', id: plan.id, req: await caller() })
+  const whole = await held(plan.title)
+  const replacement = await createPlan('New upload')
   try {
     await db.execute(
       sql`UPDATE lesson_plans SET ares_unit_id = ${unit} WHERE id = ${replacement.id}`,
     )
     await expect(restore(whole.id)).rejects.toMatchObject({ status: 409, message: /ARES unit/ })
-    expect(await snapshot('lesson-plans', fx.plan.id)).toBeUndefined()
+    expect(await snapshot('lesson-plans', plan.id)).toBeUndefined()
     expect((await snapshot('lesson-plans', replacement.id)).aresUnitId).toBe(unit)
   } finally {
     await fx.payload.delete({ collection: 'lesson-plans', id: replacement.id })
   }
   expect((await restore(whole.id)).status).toBe(200)
-  expect(await snapshot('lesson-plans', fx.plan.id)).toEqual(before)
+  expect(await snapshot('lesson-plans', plan.id)).toEqual(before)
 })
 
 it('rolls back a file deletion with its bytes intact, then restores and finally purges it', async () => {
-  const file = await createFile(`${MARK}Worksheet for purge`)
+  const { plan } = await createPlanWithOfficial('Plan with a worksheet to purge')
+  const file = await createFile(`${MARK}Worksheet for purge`, plan.id)
   const original = await snapshot('supporting-files', file.id)
   const path = supportingFilePath(fx.payload, file.filename)
   const req = await caller()

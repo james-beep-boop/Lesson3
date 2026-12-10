@@ -34,6 +34,7 @@ import {
   type PayloadRequest,
 } from 'payload'
 import { reauthenticate } from './reauthenticate'
+import { canEmailAccountConfirmation } from '../lib/accountConfirmation'
 import { parseSchoolName } from '../lib/schoolName'
 import { assertFresh, takeAdvisoryLock } from '../lib/txDb'
 import { SAVEABLE_FLAGS, type SaveableFlag } from '../lib/systemFlagNames'
@@ -110,6 +111,9 @@ export const saveSystemSettingsEndpoint: Endpoint = {
   handler: async (req: PayloadRequest): Promise<Response> => {
     assertSiteAdmin(req)
     const body = parseSaveBody(await readJsonBody(req, MAX_CONTROL_BODY_BYTES))
+    if (body.changes.emailConfirmation && !canEmailAccountConfirmation()) {
+      throw new APIError('Email is not set up on this site.', 400)
+    }
     await reauthenticate(req, body.password)
 
     const shouldCommit = await initTransaction(req)

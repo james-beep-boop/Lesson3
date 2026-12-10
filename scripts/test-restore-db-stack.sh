@@ -574,8 +574,10 @@ variant() { # file-name sql
 OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # Behind = the NEWEST migrations undone, as one missing tail. ⚑ Update this when a newer migration lands,
 # or the backup has a gap instead of a missing tail and the restore refuses it.
-# This backup predates lesson retirement, attachment keys, presentation references, prewarm and ARES IDs.
-LATEST_MIGRATION='20261209_195645_recently_deleted'
+# This backup predates Recently deleted, account confirmation, lesson retirement, attachment keys,
+# presentation references, prewarm and ARES IDs.
+LATEST_MIGRATION='20261210_031500_recently_deleted'
+ACCOUNT_CONFIRMATION_MIGRATION='20261210_002048_account_confirmation'
 RETIREMENT_MIGRATION='20261209_031239_ares_lesson_retirement'
 ATTACHMENTS_MIGRATION='20261208_160324_lesson_document_attachments'
 ARES_ID_MIGRATION='20261205_040000_ares_r2_identity'
@@ -585,8 +587,11 @@ JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireE
 ONE_MIGRATION_BEHIND="DROP TABLE recently_deleted_files, recently_deleted, recently_deleted_file_cleanup;
 DELETE FROM payload_jobs WHERE task_slug = 'purgeDeletedItems';
 DELETE FROM payload_jobs_log WHERE task_slug = 'purgeDeletedItems';
+DELETE FROM payload_jobs WHERE task_slug = 'accountConfirmationEmail';
+DELETE FROM payload_jobs_log WHERE task_slug = 'accountConfirmationEmail';
 ALTER TABLE lesson_plans_ares_lessons DROP COLUMN retired;
 ALTER TABLE decks ALTER COLUMN lesson_number SET NOT NULL, DROP COLUMN lesson_key;
+ALTER TABLE system_settings DROP COLUMN features_email_confirmation;
 ALTER TABLE supporting_files DROP COLUMN lesson_key;
 ALTER TABLE messages DROP COLUMN deck_version_id;
 ALTER TABLE discussion_topics DROP COLUMN ref_deck_version_id;
@@ -609,7 +614,7 @@ ALTER TABLE lesson_plans DROP COLUMN ares_unit_id;
 ALTER TABLE lesson_bundle_versions DROP COLUMN meta_unit_id,
   DROP COLUMN ares_identity_release_id, DROP COLUMN ares_identity_release_date;
 ALTER TABLE lesson_bundle_versions_lessons DROP COLUMN lesson_id;
-DELETE FROM payload_migrations WHERE name IN ('$LATEST_MIGRATION', '$RETIREMENT_MIGRATION', '$ATTACHMENTS_MIGRATION', '$ARES_ID_MIGRATION', '$PREWARM_MIGRATION', '$REFERENCES_MIGRATION');"
+DELETE FROM payload_migrations WHERE name IN ('$LATEST_MIGRATION', '$ACCOUNT_CONFIRMATION_MIGRATION', '$RETIREMENT_MIGRATION', '$ATTACHMENTS_MIGRATION', '$ARES_ID_MIGRATION', '$PREWARM_MIGRATION', '$REFERENCES_MIGRATION');"
 SCHEMA_PROBE="SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public'
   AND (table_name, column_name) IN (('lesson_plans', 'ares_unit_id'),
     ('lesson_bundle_versions', 'meta_unit_id'), ('lesson_bundle_versions_lessons', 'lesson_id'));"
@@ -719,12 +724,15 @@ sql lesson3 "$ONE_MIGRATION_BEHIND" >/dev/null
 T_ENV="-e RESTORE_TEST_INTERRUPT_AFTER=checked" restore "" --local-file "$OLD" --into lesson3 --force-prod
 INCOMING="$(jkey incoming)"
 check "[checked] the run reached the confirmation" eq "$(state)" checked
-check "[checked] the schema check counted the pending migrations" has "6 to apply"
+check "[checked] the schema check counted the pending migrations" has "7 to apply"
 check "[checked] the in-server check rendered DOCX and PDF" has "rendered PDF through Gotenberg"
 check "[checked] incoming got the migration" eq "$(sql "$INCOMING" "SELECT count(*) FROM payload_migrations WHERE name = '$LATEST_MIGRATION';")" 1
 check "[checked] incoming got the Recently deleted tables" eq "$(sql "$INCOMING" "
   SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'
     AND table_name IN ('recently_deleted', 'recently_deleted_files', 'recently_deleted_file_cleanup');")" 3
+check "[checked] incoming got the account confirmation setting" eq "$(sql "$INCOMING" "
+  SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public'
+    AND table_name = 'system_settings' AND column_name = 'features_email_confirmation';")" 1
 check "[checked] incoming got the lesson retirement column" eq "$(sql "$INCOMING" "$RETIREMENT_PROBE")" 1
 check "[checked] incoming got the lesson attachment columns" eq "$(sql "$INCOMING" "$ATTACHMENTS_PROBE")" 2
 check "[checked] incoming got the ARES identity migration" eq "$(sql "$INCOMING" "SELECT count(*) FROM payload_migrations WHERE name = '$ARES_ID_MIGRATION';")" 1

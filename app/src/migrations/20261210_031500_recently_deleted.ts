@@ -40,12 +40,20 @@ export async function down({ db }: MigrateDownArgs): Promise<void> {
   DROP TABLE "recently_deleted_files", "recently_deleted", "recently_deleted_file_cleanup";
   DELETE FROM "payload_jobs" WHERE "task_slug" = 'purgeDeletedItems';
   DELETE FROM "payload_jobs_log" WHERE "task_slug" = 'purgeDeletedItems';
+  DROP INDEX IF EXISTS "payload_jobs_generate_version_artifact_pending_unique";
   ALTER TABLE "payload_jobs_log" ALTER COLUMN "task_slug" SET DATA TYPE text;
   DROP TYPE "public"."enum_payload_jobs_log_task_slug";
-  CREATE TYPE "public"."enum_payload_jobs_log_task_slug" AS ENUM('inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail', 'prewarmDeckArtifacts');
+  CREATE TYPE "public"."enum_payload_jobs_log_task_slug" AS ENUM('inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail', 'accountConfirmationEmail', 'prewarmDeckArtifacts');
   ALTER TABLE "payload_jobs_log" ALTER COLUMN "task_slug" SET DATA TYPE "public"."enum_payload_jobs_log_task_slug" USING "task_slug"::"public"."enum_payload_jobs_log_task_slug";
   ALTER TABLE "payload_jobs" ALTER COLUMN "task_slug" SET DATA TYPE text;
   DROP TYPE "public"."enum_payload_jobs_task_slug";
-  CREATE TYPE "public"."enum_payload_jobs_task_slug" AS ENUM('inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail', 'prewarmDeckArtifacts');
-  ALTER TABLE "payload_jobs" ALTER COLUMN "task_slug" SET DATA TYPE "public"."enum_payload_jobs_task_slug" USING "task_slug"::"public"."enum_payload_jobs_task_slug";`)
+  CREATE TYPE "public"."enum_payload_jobs_task_slug" AS ENUM('inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail', 'accountConfirmationEmail', 'prewarmDeckArtifacts');
+  ALTER TABLE "payload_jobs" ALTER COLUMN "task_slug" SET DATA TYPE "public"."enum_payload_jobs_task_slug" USING "task_slug"::"public"."enum_payload_jobs_task_slug";
+  CREATE UNIQUE INDEX "payload_jobs_generate_version_artifact_pending_unique"
+    ON "payload_jobs" (("input" ->> 'versionId'), ("input" ->> 'kind'))
+    WHERE "task_slug" = 'generateVersionArtifact'
+      AND "completed_at" IS NULL
+      AND "has_error" IS NOT TRUE
+      AND "input" ->> 'versionId' IS NOT NULL
+      AND "input" ->> 'kind' IS NOT NULL;`)
 }

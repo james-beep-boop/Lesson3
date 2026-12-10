@@ -34,11 +34,12 @@ describe('login — all three outcomes', () => {
 
   it('an UNVERIFIED account still gets the verification message', () => {
     // 403 with no code — the original meaning of this status on the login op.
-    expect(signInErrorMessage(undefined, 403)).toMatch(/verified/i)
+    const msg = signInErrorMessage(undefined, 403, true)
+    expect(msg).toMatch(/open the link in your email/i)
+    expect(msg).toMatch(/ask your Site Administrator/i)
   })
 
-  it('on a site WITHOUT email, an unverified account is sent to its administrator, not a mailbox', () => {
-    // No SMTP (an offline school server): no link was ever emailed, so naming one strands the user.
+  it('tells an account waiting for administrator approval who to ask', () => {
     const msg = signInErrorMessage(undefined, 403, false)
     expect(msg).toMatch(/waiting for approval/i)
     expect(msg).toMatch(/Site Administrator/)

@@ -33,7 +33,9 @@ const SWITCHES: Record<SaveableFlag, { name: string; label: string; description?
     description:
       'Shows additional editing and sharing tools. It does not change anyone’s permissions.',
   },
+  emailConfirmation: { name: 'New account confirmation', label: 'New accounts are confirmed by' },
 }
+const confirmationMethod = (emailed: boolean) => (emailed ? 'Emailed link' : 'Site Administrator')
 const ADVANCED_TOOL_DESCRIPTIONS: Record<AdvancedAction, string> = {
   combineVersions: 'Combine versions (in the editor’s More menu)',
   showDetails: 'Show details (in the editor’s More menu)',
@@ -41,7 +43,9 @@ const ADVANCED_TOOL_DESCRIPTIONS: Record<AdvancedAction, string> = {
   emailDocuments: 'Email all (in a lesson’s Share menu, when email is set up)',
 }
 const change = (flag: SaveableFlag, enabled: boolean) =>
-  `switch ${SWITCHES[flag].name} ${enabled ? 'on' : 'off'}`
+  flag === 'emailConfirmation'
+    ? `set new account confirmation to ${confirmationMethod(enabled)}`
+    : `switch ${SWITCHES[flag].name} ${enabled ? 'on' : 'off'}`
 const sentence = (text: string) => `${text[0].toUpperCase()}${text.slice(1)}.`
 /** One pending change, as a clause: "switch Discussions off", "set school name to “Kisumu”". */
 const describe = (changes: SettingsChanges) =>
@@ -63,11 +67,18 @@ const withoutRetry = (message: string): string =>
     .replace(/(?:^|[.!?]\s+|\s*[—–-]\s*)(?:please\s+)?try again\b[^.!?]*[.!?]?\s*$/i, '')
     .replace(/[\s.!?,;:—–-]+$/, '') || 'The settings were not saved'
 
-export function SystemFeaturesPanel({ initial }: { initial: FeaturesSnapshot }) {
+export function SystemFeaturesPanel({
+  initial,
+  smtpConfigured = false,
+}: {
+  initial: FeaturesSnapshot
+  smtpConfigured?: boolean
+}) {
   const { config } = useConfig()
   const router = useRouter()
   const passwordId = useId()
   const schoolNameId = useId()
+  const confirmationId = useId()
   const inFlight = useRef(false)
   const [state, dispatch] = useReducer(featuresReducer, {
     saved: initial.features,
@@ -153,7 +164,9 @@ export function SystemFeaturesPanel({ initial }: { initial: FeaturesSnapshot }) 
           .map((flag) =>
             flag === 'schoolName'
               ? 'School name saved.'
-              : `${SWITCHES[flag as SaveableFlag].name} switched ${saved[flag as SaveableFlag] ? 'on' : 'off'}.`,
+              : flag === 'emailConfirmation'
+                ? `New accounts are confirmed by ${confirmationMethod(saved.emailConfirmation)}.`
+                : `${SWITCHES[flag as SaveableFlag].name} switched ${saved[flag as SaveableFlag] ? 'on' : 'off'}.`,
           )
           .join(' '),
       )
@@ -197,7 +210,7 @@ export function SystemFeaturesPanel({ initial }: { initial: FeaturesSnapshot }) 
           hide it.
         </span>
       </div>
-      {SAVEABLE_FLAGS.map((flag) => (
+      {SAVEABLE_FLAGS.filter((flag) => flag !== 'emailConfirmation').map((flag) => (
         <div key={flag} className="lp-manage__row lp-manage__row--tight">
           <label>
             <input
@@ -228,6 +241,34 @@ export function SystemFeaturesPanel({ initial }: { initial: FeaturesSnapshot }) 
           )}
         </div>
       ))}
+      <div className="lp-manage__row lp-manage__row--tight">
+        <label htmlFor={confirmationId}>{SWITCHES.emailConfirmation.label}</label>
+        <select
+          id={confirmationId}
+          className="lp-manage__select"
+          value={state.pending.emailConfirmation ? 'email' : 'admin'}
+          disabled={busy || needsReload}
+          aria-describedby={smtpConfigured ? undefined : `${confirmationId}-help`}
+          onChange={(event) => {
+            dispatch({
+              type: 'toggle',
+              flag: 'emailConfirmation',
+              enabled: event.target.value === 'email',
+            })
+            setMessage(null)
+          }}
+        >
+          <option value="admin">Site Administrator</option>
+          <option value="email" disabled={!smtpConfigured}>
+            Emailed link
+          </option>
+        </select>
+        {!smtpConfigured && (
+          <span id={`${confirmationId}-help`} className="lp-manage__fact-description">
+            Email is not set up on this site. A Site Administrator approves new accounts.
+          </span>
+        )}
+      </div>
       <Button
         className="lp-btn lp-btn--compact"
         buttonStyle="primary"

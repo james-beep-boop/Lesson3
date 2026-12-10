@@ -44,6 +44,7 @@ import {
   type SubjectGradeRow,
 } from '../Manage/SubjectsAndGradesPanel'
 import { UsersPanel } from '../Manage/UsersPanel'
+import { PendingApprovals } from '../Manage/PendingApprovals'
 import { UnsavedWorkList, type UnsavedWorkItem } from '../Manage/UnsavedWorkList'
 import { ClockCheck } from '../Manage/ClockCheck'
 import { listUnsavedWork } from '../../lib/editRecovery/unsavedWork'
@@ -57,7 +58,8 @@ import {
 import { deckSeries, planSeries, type VersionSeries } from '../../lib/versionSeries'
 import { captureKeptUntil } from '../../lib/editRecovery/ttl'
 import { formatDay } from '../../lib/formatDate'
-import { countAwaitingApproval } from '../../lib/awaitingApproval'
+import { listAwaitingApproval } from '../../lib/awaitingApproval'
+import { canEmailAccountConfirmation, usesEmailedConfirmation } from '../../lib/accountConfirmation'
 import { readInstallationId } from '../../lib/identity/installationId'
 
 /**
@@ -132,9 +134,6 @@ export default async function AdminDashboard({
   // the `Promise.all` barrier is deliberately NOT wrapped, since it is just the largest of them.
   const t = startRenderTimings('/admin')
   const deletable = deletableVersionsWhere(user)
-  // Same test as Sign up, Sign in and Forgot password. Without SMTP (an offline school server) new
-  // accounts wait for a Site Administrator's approval rather than an emailed link (2026-10-19).
-  const emailEnabled = !!process.env.SMTP_HOST?.trim()
   const [
     // ⚑ `typeLabel` is deliberately NOT taken. The user type stopped being printed beside the page
     // title on 2026-08-18 (operator decision): a signed-in user knows which kind of account they hold,
@@ -156,7 +155,7 @@ export default async function AdminDashboard({
     unsavedWork,
     seriesWork,
     decksRes,
-    awaitingApproval,
+    pendingAccounts,
     installationId,
   ] = await Promise.all([
     showRecentlyDeleted ? t.time('recentlyDeleted', () => listDeletedItems(req)) : [],
@@ -270,12 +269,12 @@ export default async function AdminDashboard({
         )
       : null,
     // ---- Accounts awaiting approval (Site-Admin only) ----
-    // A count, no identities. Only an email-less site needs it surfaced: elsewhere a new account
-    // confirms its own emailed link, and nothing is waiting on an administrator.
-    siteAdmin && !emailEnabled ? t.time('awaitingApproval', () => countAwaitingApproval(req)) : 0,
+    siteAdmin ? t.time('awaitingApproval', () => listAwaitingApproval(req)) : [],
     // ---- Installation id (Site-Admin only; never throws) ----
     siteAdmin ? t.time('installationId', () => readInstallationId(payload)) : null,
   ])
+  const awaitingApproval = pendingAccounts.length
+  const emailEnabled = usesEmailedConfirmation(systemSettings?.features?.emailConfirmation)
   // Hoisted beside the other unwraps because `sgById` below reads it for a Site Admin — see wave 2.
   const taxonomyGradeDocs = taxonomyGradesRes?.docs ?? []
   const planDocs = plansRes?.docs ?? []
@@ -754,15 +753,8 @@ export default async function AdminDashboard({
               : `${awaitingApproval} new accounts are waiting for your approval`}
           </h2>
           <p className="lp-manage__desc">
-            Teachers who sign up on this site cannot sign in until you approve them, because it does
-            not send email.{' '}
-            {/* A plain <a>, not next/link: a soft navigation keeps the already-mounted Accounts
-                panel and its filter state, so the queue would not open. A full load renders the
-                panel open (`?open=`) with the awaiting filter applied (`initialStatus`). */}
-            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- full load intended, see above */}
-            <a href="/admin?open=users.accounts&at=users.accounts&accounts=awaiting">
-              Review them in Accounts
-            </a>
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- open the Users panel on a full load */}
+            <a href="/admin?open=users&at=users">Review pending approvals</a>
           </p>
         </section>
       )}
@@ -770,6 +762,7 @@ export default async function AdminDashboard({
       <AccordionProvider available={availablePanels} initialOpen={serverOpen} initialAt={serverAt}>
         {(siteAdmin || canSeeRolesAccess) && (
           <AccordionPanel id="users" title="Users">
+            {pendingAccounts.length > 0 && <PendingApprovals accounts={pendingAccounts} />}
             {siteAdmin && (
               <AccordionPanel id="users.accounts" title="Accounts">
                 <p className="lp-manage__desc">
@@ -784,8 +777,7 @@ export default async function AdminDashboard({
                 )}
                 <UsersPanel
                   emailEnabled={emailEnabled}
-                  // Arriving from the notice above opens the list on the approval queue; anywhere
-                  // else it opens on every account, so searching for a colleague still finds them.
+                  awaitingApprovalCount={awaitingApproval}
                   initialStatus={searchParams?.accounts === 'awaiting' ? 'awaiting' : ''}
                 />
               </AccordionPanel>
@@ -895,6 +887,7 @@ export default async function AdminDashboard({
                 typeof systemSettings.features?.forumEnabled === 'boolean' ? (
                   <SystemFeaturesPanel
                     key={systemSettings.updatedAt}
+                    smtpConfigured={canEmailAccountConfirmation()}
                     initial={{
                       // Every saveable switch, read as stored; a missing value reads as off.
                       features: Object.fromEntries(

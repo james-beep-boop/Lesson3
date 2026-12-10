@@ -41,7 +41,7 @@ export async function loginAs(
   page: Page,
   fx: RoleFixture,
   key: RoleKey,
-  opts: { showWelcome?: boolean } = {},
+  opts: { showWelcome?: boolean; serverURL?: string } = {},
 ): Promise<void> {
   await loginUser(page, fx, fx.users[key], opts)
 }
@@ -54,7 +54,7 @@ export async function loginUser(
   page: Page,
   fx: RoleFixture,
   user: { id: number; email: string },
-  opts: { showWelcome?: boolean } = {},
+  opts: { showWelcome?: boolean; serverURL?: string } = {},
 ): Promise<void> {
   await clearLoginTargetBudget(fx.payload, user.email.toLowerCase())
   // ⚑ THE WELCOME DIALOG IS PRE-DISMISSED. Fixture accounts are brand new every run, so the first-login
@@ -106,5 +106,9 @@ export async function loginUser(
       }
     }, storageKeys)
   }
-  await login({ page, serverURL: E2E_BASE, user: { email: user.email, password: fx.password } })
+  await login({
+    page,
+    serverURL: opts.serverURL ?? E2E_BASE,
+    user: { email: user.email, password: fx.password },
+  })
 }

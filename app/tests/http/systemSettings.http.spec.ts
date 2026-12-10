@@ -242,18 +242,48 @@ async function sessionIds(userId: number): Promise<string[]> {
 const messageOf = (r: SaveResult) => r.body?.errors?.[0]?.message ?? ''
 
 describe('Save endpoint — who may call it', () => {
-  it('refuses an unauthenticated Save, and writes nothing', async () => {
-    await expectRefused(undefined, 401)
+  it('refuses an unauthenticated Save of the confirmation setting, and writes nothing', async () => {
+    await expectRefused(undefined, 401, { changes: { emailConfirmation: true } })
   })
 
   for (const role of ['subjectAdmin', 'editor', 'teacher'] as const) {
     it(`refuses a ${LABEL[role]}, even with their own correct password, and writes nothing`, async () => {
-      await expectRefused(token[role], 403)
+      await expectRefused(token[role], 403, { changes: { emailConfirmation: true } })
     })
   }
 })
 
 describe('Save endpoint — a Site Administrator', () => {
+  it('saves administrator approval and records who changed it', async () => {
+    const before = await stored()
+    try {
+      await fx.payload.updateGlobal({
+        slug: 'system-settings',
+        data: { features: { emailConfirmation: true } },
+      })
+      const result = await save(
+        token.siteAdmin,
+        bodyFor(await stored(), { changes: { emailConfirmation: false } }),
+      )
+      expect(result.status, messageOf(result)).toBe(200)
+      const after = (await stored()).document
+      expect(after.features?.emailConfirmation).toBe(false)
+      expect(after.flagChanges).toContainEqual(
+        expect.objectContaining({
+          flag: 'emailConfirmation',
+          enabled: false,
+          changedBy: fx.users.siteAdmin.id,
+          changedAt: expect.any(String),
+        }),
+      )
+    } finally {
+      await fx.payload.updateGlobal({
+        slug: 'system-settings',
+        data: { features: before.document.features },
+      })
+    }
+  })
+
   /**
    * ⚑ THE OTHER HALF OF THE PAIR. The first describe proves this same Site Administrator cannot write
    * the global through the ordinary door; this proves the Save is the door that works — with provenance

@@ -1,4 +1,5 @@
 import { schoolPageMetadata } from '@/lib/schoolMetadata'
+import { usesEmailedConfirmation } from '@/lib/accountConfirmation'
 import React from 'react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
@@ -65,8 +66,7 @@ export default async function LoginPage({
     systemSettingsForRender(payload),
     hasRegisteredUsers(payload),
   ])
-  // Same test as Forgot password: without SMTP, new accounts wait for administrator approval.
-  const emailEnabled = !!process.env.SMTP_HOST?.trim()
+  const emailEnabled = usesEmailedConfirmation(flags.emailConfirmation)
   return (
     <div className="login-page">
       {/*

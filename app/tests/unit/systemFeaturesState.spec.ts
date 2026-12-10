@@ -3,8 +3,8 @@ import { featuresReducer, pendingChanges } from '../../src/components/Manage/sys
 
 describe('pending System settings', () => {
   const initial = {
-    saved: { forumEnabled: true, advancedTools: false },
-    pending: { forumEnabled: true, advancedTools: false },
+    saved: { forumEnabled: true, advancedTools: false, emailConfirmation: false },
+    pending: { forumEnabled: true, advancedTools: false, emailConfirmation: false },
     savedName: 'Kisumu',
     pendingName: 'Kisumu',
     updatedAt: 'before-save',
@@ -31,13 +31,13 @@ describe('pending System settings', () => {
   it('only a confirmed Save adopts the persisted values and new freshness token', () => {
     const state = featuresReducer(initial, {
       type: 'saved',
-      features: { forumEnabled: false, advancedTools: true },
+      features: { forumEnabled: false, advancedTools: true, emailConfirmation: false },
       schoolName: 'Kisumu Boys',
       updatedAt: 'after-save',
     })
     expect(state).toEqual({
-      saved: { forumEnabled: false, advancedTools: true },
-      pending: { forumEnabled: false, advancedTools: true },
+      saved: { forumEnabled: false, advancedTools: true, emailConfirmation: false },
+      pending: { forumEnabled: false, advancedTools: true, emailConfirmation: false },
       savedName: 'Kisumu Boys',
       pendingName: 'Kisumu Boys',
       updatedAt: 'after-save',

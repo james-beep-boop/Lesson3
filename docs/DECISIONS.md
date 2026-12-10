@@ -47,6 +47,25 @@ their version.
 
 ---
 
+## 2026-12-09 — Site Administrators approve new accounts by default
+
+**Operator decision (David, #697).** Schools need to accept sign-ups even while the internet or
+mail server is down. All installations start with Site Administrator approval. David can choose
+Emailed link on test.kenyalessons.org in Manage → System → Features. SMTP is required to enable it.
+The settings save records who changed it. A failed read falls back to administrator approval.
+
+Payload still generates verification tokens and enforces confirmation at sign-in. With emailed
+confirmation on, account creation commits the account and a job containing only its user ID.
+The job reads the current token and retries delivery. It skips accounts that have already been
+confirmed or removed. First-time setup still verifies its account directly. Linking, approving,
+and retrying use the same account record.
+
+The pending list and Manage badge count all unconfirmed accounts in both modes. Bulk approval
+uses the same verification write as the Accounts directory. Both bulk buttons send the IDs the
+administrator saw, so an account created after the list was shown waits for review.
+
+---
+
 ## 2026-12-09 — Keep one encrypted copy of each supporting file per backup place
 
 Issue #690. A full grade's supporting files can occupy about 1.6 GB, compared with about 130 MB for

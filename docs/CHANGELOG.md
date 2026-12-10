@@ -10,6 +10,13 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **New accounts wait for Site Administrator approval by default (#697).** This also applies
+  to existing sites that already send email. To confirm new accounts by email, open
+  **Manage → System → Features** and choose **Emailed link** when email is set up. Accounts
+  are saved even if email delivery fails. **Manage → Users → Pending approvals** lets you
+  approve selected accounts or everyone on the list in either mode. The Manage link shows
+  how many accounts are waiting.
+
 - **Recently deleted (#693).** Restore deleted lesson plans, presentations, saved versions and
   supporting files from Manage for 30 days. A restored version is Not Official. Whole lesson
   plans and presentations keep their Official version. Currently authorised users see only

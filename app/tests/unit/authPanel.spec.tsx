@@ -130,11 +130,9 @@ describe('the two tabs', () => {
 
   it('shows the no-email approval note on the Create an account tab of an offline site', () => {
     render(<AuthPanel emailEnabled={false} />)
-    expect(screen.queryByText(/This site does not send email/i)).toBeNull()
+    expect(screen.queryByText(/Site Administrator approves your account/i)).toBeNull()
     fireEvent.click(tab('Create an account'))
-    expect(screen.getByText(/This site does not send email/i).textContent).toMatch(
-      /Site Administrator approves your account/i,
-    )
+    expect(screen.getByText(/Site Administrator approves your account/i)).toBeTruthy()
   })
 })
 
