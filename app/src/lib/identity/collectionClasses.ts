@@ -19,6 +19,7 @@ export const collectionClasses = {
   'discussion-topics': { kind: 'shared', origin: true },
   'discussion-replies': { kind: 'shared', origin: true },
   favorites: { kind: 'local' },
+  'editing-access-requests': { kind: 'local' },
   'edit-recovery': { kind: 'local' },
   'discussion-participation': { kind: 'local' },
   'payload-kv': { kind: 'local' },

@@ -74,7 +74,7 @@ export const createUserVerified = (
 ): Promise<User> =>
   payload.create({
     collection: 'users',
-    data: { _verified: true, ...data } as never,
+    data: { _verified: true, teachingGridCompleted: true, ...data } as never,
     disableVerificationEmail: true,
     overrideAccess: true,
   })

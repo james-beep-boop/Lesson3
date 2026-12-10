@@ -2306,6 +2306,13 @@ describe('request-editing (teacher-first T3) — POST /api/lesson-plans/:id/requ
     const body = (await res.json()) as { sent: number }
     expect(body.sent).toBe(expected.size)
 
+    const pending = await fx.payload.find({
+      collection: 'editing-access-requests',
+      where: { requester: { equals: fx.users.teacher.id } },
+      depth: 0,
+    })
+    expect(pending.docs).toMatchObject([{ status: 'pending', subjectGrade: fx.subjectGrade.id }])
+
     const { docs } = await fx.payload.find({
       collection: 'messages',
       where: requestMessagesWhere(),

@@ -11,6 +11,26 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-10 — Ask for editing access in a subject and grade grid
+
+David chose the first sign-in grid and bulk approval for a school’s onboarding (#699).
+Send or Skip saves the teacher’s choice to finish this step across devices. On existing sites,
+already confirmed accounts start with the automatic step complete, except teachers still
+waiting to use a staff-room code. Everyone can open the grid from **What I teach**.
+
+A grade becomes selectable when it has a lesson plan anywhere on the site. Requests from
+lesson pages cover the plan’s own grade, including older grades that are outside the teacher
+grid. The approval grid includes those requests. Subject-grade administrators see the names
+and requests within their scope. The Accounts email privacy rule still applies here.
+
+A new request after a decision gets a new ID. An administrator’s selection applies to the
+request IDs they saw, so a later request cannot inherit an earlier decision. The shared
+administrator lock serializes submissions, decisions and role changes. Approval uses the
+existing assignment delta and access hooks. Saving the in-app Message is part of the same
+transaction. Regular grants also close requests for the granted scope.
+
+---
+
 ## 2026-12-10 — Presentations join their Official lesson by permanent ARES ID
 
 Issue #702. ARES puts the KICD sub-strand number in presentation file paths, which can differ from

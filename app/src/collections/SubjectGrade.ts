@@ -2,6 +2,8 @@ import type { CollectionBeforeDeleteHook, CollectionConfig } from 'payload'
 import { APIError } from 'payload'
 
 import { authenticated, canManageCurriculum, siteAdminOnly, toId } from '../access'
+import { deleteSubjectGradeEditingRequests } from '../hooks/editingAccessRequests'
+import { takeAdminCountLock } from '../hooks/userRoles'
 import { isGradeLevel, MAX_GRADE, MIN_GRADE } from '../lib/gradeLevels'
 import type { User } from '../payload-types'
 
@@ -21,6 +23,8 @@ import type { User } from '../payload-types'
  * callers that legitimately clear a subject-grade (fixture teardown) delete its content first.
  */
 const guardSubjectGradeDelete: CollectionBeforeDeleteHook = async ({ id, req }) => {
+  // Role changes and request writes use this same lock before locking user or curriculum rows.
+  await takeAdminCountLock(req)
   const plans = await req.payload.count({
     collection: 'lesson-plans',
     where: { subjectGrade: { equals: id } },
@@ -119,7 +123,7 @@ export const SubjectGrade: CollectionConfig = {
   },
   hooks: {
     // Actionable block on referenced content + assignment-row cascade (see guardSubjectGradeDelete).
-    beforeDelete: [guardSubjectGradeDelete],
+    beforeDelete: [guardSubjectGradeDelete, deleteSubjectGradeEditingRequests],
     beforeValidate: [
       // Friendly duplicate check (the hard guarantee is the compound unique index above).
       //

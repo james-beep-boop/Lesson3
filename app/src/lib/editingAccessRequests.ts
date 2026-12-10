@@ -1,0 +1,159 @@
+import { sql } from '@payloadcms/db-postgres'
+import { APIError, type Payload, type PayloadRequest, type Where } from 'payload'
+
+import { canUseAdminPanel, isEditorFor, isSiteAdmin, subjectGradeIdsByRole } from '../access'
+import type { EditingAccessRequest, SubjectGrade, User } from '../payload-types'
+import { relId } from './relId'
+import { subjectGradeLabel } from './substrand'
+import { TEACHING_GRADES, type GridColumn, type GridRow, type PendingTeacher } from './teachingGrid'
+import { rowsOf, txDb, type TxSource } from './txDb'
+
+export const teachingGridDue = (user: User): boolean =>
+  !user.teachingGridCompleted && !canUseAdminPanel(user)
+
+export async function availableTeachingGrades(source: TxSource): Promise<Set<number>> {
+  const db = await txDb(source)
+  const rows = rowsOf(
+    await db.execute(sql`
+    SELECT DISTINCT sg.grade
+    FROM subject_grades sg
+    JOIN lesson_plans lp ON lp.subject_grade_id = sg.id
+    WHERE sg.grade IN (10, 11, 12)
+  `),
+  )
+  return new Set(rows.map(({ grade }) => Number(grade)))
+}
+
+export async function loadTeachingGrid(
+  payload: Payload,
+  user: User,
+): Promise<{ rows: GridRow[]; columns: GridColumn[] }> {
+  const [{ docs: subjects }, { docs: grades }, available, { docs: pending }] = await Promise.all([
+    payload.find({ collection: 'subjects', depth: 0, pagination: false, sort: 'name' }),
+    payload.find({
+      collection: 'subject-grades',
+      where: { grade: { in: TEACHING_GRADES } },
+      depth: 0,
+      pagination: false,
+    }),
+    availableTeachingGrades({ payload }),
+    payload.find({
+      collection: 'editing-access-requests',
+      where: { requester: { equals: user.id }, status: { equals: 'pending' } },
+      depth: 0,
+      pagination: false,
+    }),
+  ])
+  const pendingIds = new Set(pending.map((request) => relId(request.subjectGrade)))
+  const rows = new Map<number, GridRow>(
+    subjects.map(({ id, name }) => [id, { id, name, cells: {} }]),
+  )
+  for (const sg of grades) {
+    const subject = rows.get(relId(sg.subject) ?? 0)
+    if (!subject) continue
+    subject.cells[sg.grade] = {
+      id: sg.id,
+      state: isEditorFor(user, sg.id) ? 'granted' : pendingIds.has(sg.id) ? 'pending' : 'available',
+    }
+  }
+  return {
+    rows: [...rows.values()],
+    columns: TEACHING_GRADES.map((grade) => ({ grade, comingLater: !available.has(grade) })),
+  }
+}
+
+/** These lookups return only the details used by the approval panel. Email stays Site-Admin-only. */
+export async function listPendingEditingAccess(req: PayloadRequest): Promise<PendingTeacher[]> {
+  const user = req.user as User | null
+  const siteAdmin = isSiteAdmin(user)
+  const scopes = subjectGradeIdsByRole(user, ['subjectAdmin'])
+  if (!siteAdmin && !scopes.length) return []
+  const where: Where = { status: { equals: 'pending' } }
+  if (!siteAdmin) where.subjectGrade = { in: scopes }
+
+  const { docs } = await req.payload.find({
+    collection: 'editing-access-requests',
+    where,
+    pagination: false,
+    depth: 2,
+    sort: ['createdAt', 'id'],
+    req,
+    overrideAccess: true,
+  })
+  const teachers = new Map<number, PendingTeacher>()
+  for (const request of docs) {
+    const { requester, subjectGrade } = request
+    if (typeof requester !== 'object' || typeof subjectGrade !== 'object') {
+      throw new Error('Editing access request is missing its teacher or subject grade.')
+    }
+    const { subject, grade, id: subjectGradeId } = subjectGrade
+    if (typeof subject !== 'object')
+      throw new Error('Editing access request is missing its subject.')
+    const { id, name, email } = requester
+    let teacher = teachers.get(id)
+    if (!teacher) {
+      teacher = { id, name, ...(siteAdmin ? { email } : {}), requests: [] }
+      teachers.set(id, teacher)
+    }
+    teacher.requests.push({
+      id: request.id,
+      subjectGradeId,
+      subjectId: subject.id,
+      subject: subject.name,
+      grade,
+    })
+  }
+  return [...teachers.values()]
+}
+
+export async function findOwnEditingRequests(
+  req: PayloadRequest,
+  requester: number,
+  ids: number[],
+): Promise<EditingAccessRequest[]> {
+  const { docs } = await req.payload.find({
+    collection: 'editing-access-requests',
+    where: { requester: { equals: requester }, subjectGrade: { in: ids } },
+    depth: 0,
+    pagination: false,
+    overrideAccess: true,
+    req,
+  })
+  return docs
+}
+
+/** Caller holds the shared administrator lock. A new attempt gets a fresh id so a stale approval
+ * can never decide a request made after the administrator opened the queue. */
+export async function storeEditingRequest(
+  req: PayloadRequest,
+  user: User,
+  subjectGradeId: number,
+  previous?: EditingAccessRequest,
+): Promise<void> {
+  if (isEditorFor(user, subjectGradeId)) {
+    throw new APIError('You already have editing access for that subject and grade.', 409)
+  }
+  if (previous?.status === 'pending') return
+  if (previous) {
+    await req.payload.delete({
+      collection: 'editing-access-requests',
+      id: previous.id,
+      depth: 0,
+      overrideAccess: true,
+      req,
+    })
+  }
+  await req.payload.create({
+    collection: 'editing-access-requests',
+    data: { requester: user.id, subjectGrade: subjectGradeId, status: 'pending' },
+    depth: 0,
+    overrideAccess: true,
+    req,
+  })
+}
+
+export function requestScopeLabel(sg: SubjectGrade): string {
+  return typeof sg.subject === 'object'
+    ? subjectGradeLabel(sg.subject.name, sg.grade)
+    : (sg.displayName ?? `Grade ${sg.grade}`)
+}

@@ -159,6 +159,29 @@ export function nextRows(
   ]
 }
 
+/** Apply the same assignment delta and Payload guards for direct and requested grants.
+ * Callers hold the administrator and target locks and have refreshed the caller. */
+export async function changeUserAssignments(
+  req: PayloadRequest,
+  target: User,
+  mode: 'assign' | 'unassign',
+  role: AssignmentRole,
+  subjectGradeIds: number[],
+): Promise<User> {
+  const next = subjectGradeIds.reduce(
+    (rows, id) => nextRows(mode, role, rows, id),
+    (target.assignments ?? []) as Assignment[],
+  )
+  return req.payload.update({
+    collection: 'users',
+    id: target.id,
+    data: { assignments: next },
+    depth: 0,
+    overrideAccess: false,
+    req,
+  })
+}
+
 /**
  * Shared handler: apply a one-row grant/removal of `role` for `subjectGradeId` on user `:id`.
  *
@@ -255,19 +278,7 @@ function assignmentEndpoint(mode: 'assign' | 'unassign', role: GrantableRole): E
               : true // editing access: scope is the hook's to decide, now on fresh roles
         if (!stillPermitted) throw new APIError('Forbidden', 403)
 
-        const rows: Assignment[] = (target.assignments ?? []) as Assignment[]
-        const next = nextRows(mode, role, rows, subjectGradeId)
-
-        // As the CALLER — all existing guards apply (collection/field access + scope hook + demote,
-        // including the site-admin-target rule in `enforceAssignmentScope`).
-        const updated = (await req.payload.update({
-          collection: 'users',
-          id: targetId,
-          data: { assignments: next } as never,
-          overrideAccess: false,
-          user: req.user,
-          req,
-        })) as User
+        const updated = await changeUserAssignments(req, target, mode, role, [subjectGradeId])
 
         if (shouldCommit) await commitTransaction(req)
         return json({ ok: true, updatedAt: updated.updatedAt })

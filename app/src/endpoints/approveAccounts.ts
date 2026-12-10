@@ -4,6 +4,7 @@ import {
   initTransaction,
   killTransaction,
   type Endpoint,
+  type PayloadRequest,
 } from 'payload'
 
 import { lockRows, takeAdvisoryLock } from '../lib/txDb'
@@ -40,32 +41,7 @@ export const approveAccountsEndpoint: Endpoint = {
       await takeAdvisoryLock(req, 'adminCount')
       await lockRows(req, 'users', uniqueIds)
       await reassertSiteAdmin(req)
-      const { docs } = await req.payload.find({
-        collection: 'users',
-        where: { id: { in: uniqueIds } },
-        select: { _verified: true },
-        pagination: false,
-        depth: 0,
-        overrideAccess: false,
-        req,
-      })
-      if (docs.length !== uniqueIds.length) {
-        throw new APIError('An account could not be found. Review the list and try again.', 404)
-      }
-
-      // Use the same access checks and verification update as Approve in the Accounts directory.
-      // A teacher who confirmed by email while the list was open already has the intended status.
-      for (const user of docs) {
-        if (user._verified) continue
-        await req.payload.update({
-          collection: 'users',
-          id: user.id,
-          data: { _verified: true },
-          depth: 0,
-          overrideAccess: false,
-          req,
-        })
-      }
+      await approveLockedAccounts(req, uniqueIds)
       if (shouldCommit) await commitTransaction(req)
       return json({ ok: true })
     } catch (err) {
@@ -73,4 +49,35 @@ export const approveAccountsEndpoint: Endpoint = {
       throw err
     }
   },
+}
+
+/** The caller is a fresh Site Administrator and holds locks on the accounts. */
+export async function approveLockedAccounts(req: PayloadRequest, ids: number[]) {
+  if (!ids.length) return
+  const { docs } = await req.payload.find({
+    collection: 'users',
+    where: { id: { in: ids } },
+    select: { _verified: true },
+    pagination: false,
+    depth: 0,
+    overrideAccess: false,
+    req,
+  })
+  if (docs.length !== ids.length) {
+    throw new APIError('An account could not be found. Review the list and try again.', 404)
+  }
+
+  // Use the same access checks and verification update as Approve in the Accounts directory.
+  // A teacher who confirmed by email while the list was open already has the intended status.
+  for (const user of docs) {
+    if (user._verified) continue
+    await req.payload.update({
+      collection: 'users',
+      id: user.id,
+      data: { _verified: true },
+      depth: 0,
+      overrideAccess: false,
+      req,
+    })
+  }
 }

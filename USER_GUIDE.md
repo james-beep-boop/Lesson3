@@ -89,10 +89,16 @@ library rows, and on a lesson page _Versions & details_ holds the versions list 
   generated documents (as a .zip of that format) to any email address — your own, or a colleague's. Sends are limited per
   day. _Email all_ and _Download as JSON_ appear when Advanced tools is switched on, and Email all only
   when the site can send email.
-- **Want to edit?** use _Request editing access_ on a lesson page. ARES Lesson Plans notifies the administrators
-  for that subject and grade. You can request access once a day for each subject and grade. The
-  limit applies separately to each teacher. On a phone held upright the button is hidden; turn the
-  phone sideways, or use a computer or tablet.
+- **Want to edit?** On your first sign-in, tick your subjects and grades under _What do you teach?_
+  Choose _Send request_ or _I don't teach these. Skip_. You can return from the account menu under
+  _What I teach_. Grades marked _Coming later_ open when the school adds lesson plans for that grade.
+  You can use the lesson plans while you wait. When an administrator approves your request, you
+  get a Message.
+- You can also choose _Request editing access_ on a lesson page. This sends a message to the
+  administrators. While a request is waiting, you can send that message once a day for each subject
+  and grade. The limit applies separately to each teacher. If an administrator refuses a request,
+  you can ask again. On a phone held upright, use _What I teach_ or turn the phone sideways to see
+  the lesson page button.
 - **Messages:** open _Messages_ from the menu under your avatar (top right) to send a note to anyone
   with an ARES Lesson Plans account — a lesson page's _Share → Message a colleague_ item attaches that lesson
   to your note. Each message you receive has a _Reply_ button that opens a box to write straight back. Unread
@@ -225,6 +231,9 @@ structure, and choose which version is Official for their subjects and grades.
 - **Restore deleted items:** in *Manage → Recently deleted*, you can restore saved versions and
   supporting files for your subjects and grades. Ask a Site administrator to restore a whole
   lesson plan or presentation.
+- **Review editing requests:** open *Manage → Users → Pending approvals* to see requests for
+  your subjects and grades. Choose *Review requests* to tick which ones to grant. To approve
+  several teachers’ requests at once, tick their names and choose *Approve selected*.
 - **Roles & Access:** *Manage → Users → Roles & Access* lets you give or remove editing access for a
   subject and grade. Check the person's email address before changing access; two people can have the
   same display name.
@@ -342,14 +351,21 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
 - **Approve accounts:** New accounts need Site Administrator approval by default.
   The number by _Manage_ shows how many accounts are waiting.
   - Open _Manage → Users → Pending approvals_.
-  - Tick the accounts you want to approve and choose _Approve selected_. Choose _Approve all_
-    if everyone on the list should be able to sign in.
+  - Tick the people you want to approve and choose _Approve selected_. Choose _Approve all_
+    to approve every account and editing request shown.
   - To create an account yourself, use _Manage → Users → Accounts → Create user_.
   - To use email for confirmation, open _Manage → System → Features_. Set _New accounts are
     confirmed by_ to _Emailed link_ and save with your password. This choice is available when email
     is set up. You can still approve accounts from _Pending approvals_.
   - Use _Make Site Administrator_ when the new account should be another Site administrator.
     Check that they can sign in using a private browser window.
+- **Approve editing access:** Open _Manage → Users → Pending approvals_.
+  - Choose _Review requests_ by a teacher’s name to see what they asked for.
+  - Use the boxes by a subject or above a grade to tick or clear that group of requests.
+  - Choose _Approve N_ to grant the ticked requests, or _Refuse all_ to clear that teacher’s
+    requests shown on your screen.
+  - To approve several teachers at once, tick their names and choose _Approve selected_.
+  - Subject-grade administrators see requests for their own subject-grades.
 - **Add teachers from a file:**
   1. Open Manage at the school address. This is the address teachers will see on the sheet.
   2. Save a CSV UTF-8 file with the headings _First name_, _Last name_ and _Email_. Use up to 500
