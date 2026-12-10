@@ -67,7 +67,7 @@ export function TeacherImportPanel({ schoolName }: { schoolName: string | null }
 
   function renew(ids: number[]) {
     void run(async () => {
-      const replacement = await requestNewTeacherCodes(apiBase, ids)
+      const replacement = await requestNewTeacherCodes(apiBase, ids, { skipMissing: true })
       if (replacement.codes.length) setSheet(replacement)
       else setNotice('No accounts in this upload can use a new sign-in code.')
     })

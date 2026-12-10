@@ -27,11 +27,11 @@ function upload(lines: string[], role?: RoleKey, fileName = 'teachers.csv') {
   })
 }
 
-function renew(ids: number[], role?: RoleKey) {
+function renew(ids: number[], role?: RoleKey, skipMissing?: boolean) {
   return fetch(url('/api/users/new-sign-in-codes'), {
     method: 'POST',
     headers: { ...auth(role), 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify({ ids, skipMissing }),
   })
 }
 
@@ -80,6 +80,7 @@ describe('teacher-account endpoints over HTTP', () => {
   ] as const)('refuses %s on upload and replacement', async (_label, role, status) => {
     expect((await upload([`${MARK}Denied,Teacher,${address('denied')}`], role)).status).toBe(status)
     expect((await renew([2_000_000_000], role)).status).toBe(status)
+    expect((await renew([2_000_000_000], role, true)).status).toBe(status)
   })
 
   it('requires a CSV and leaves a whole replacement request untouched for an unknown id', async () => {
@@ -90,8 +91,28 @@ describe('teacher-account endpoints over HTTP', () => {
     )
     expect(invalid.status).toBe(400)
     const original = await importOne('missing-id')
+    expect((await renew([2_000_000_000], 'siteAdmin')).status).toBe(404)
     expect((await renew([original.id, 2_000_000_000], 'siteAdmin')).status).toBe(404)
     expect((await redeem(original.email, original.code)).status).toBe(200)
+  })
+
+  it('reissues codes for pending accounts when an upload report contains missing ids', async () => {
+    const pending = await importOne('report-replacement')
+    const missing = [2_000_000_000, 2_000_000_001]
+    const renewed = await renew(
+      [missing[0], pending.id, fx.users.teacher.id, missing[1]],
+      'siteAdmin',
+      true,
+    )
+    expect(renewed.status).toBe(200)
+    const { codes } = (await renewed.json()) as TeacherCodeSheet
+    expect(codes.map(({ id }) => id)).toEqual([pending.id])
+    expect((await redeem(pending.email, pending.code)).status).toBe(400)
+    expect((await redeem(pending.email, codes[0].code)).status).toBe(200)
+
+    const empty = await renew(missing, 'siteAdmin', true)
+    expect(empty.status).toBe(200)
+    expect(await empty.json()).toMatchObject({ codes: [] })
   })
 
   it('refuses plain browser form submissions and keeps the code available', async () => {

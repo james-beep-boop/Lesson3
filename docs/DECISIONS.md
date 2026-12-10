@@ -17,7 +17,8 @@ David chose a sheet that a small school can post in its staff room or cut into s
 It uses the browser's address, as hand-delivered reset links do, so a phone on the school
 network can open it. The teacher types the name they want displayed. The sheet lives on screen
 until closed. The administrator can issue fresh codes for pending accounts without uploading
-the CSV again.
+the CSV again. Reissuing from an upload report skips deleted accounts so the remaining teachers
+can still get fresh codes. Reissuing from an individual account returns an error if it was deleted.
 
 Payload's native create needs a password and always prepares a verification token. A narrow
 transactional insert creates verified Teachers with neither and retains the usual installation

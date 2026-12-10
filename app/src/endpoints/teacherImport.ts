@@ -171,7 +171,10 @@ export const newTeacherCodesEndpoint: Endpoint = {
     ) {
       throw new APIError('Open Manage to make new sign-in codes.', 400)
     }
-    const body = await readJsonBody<{ ids?: unknown }>(req, MAX_CONTROL_BODY_BYTES)
+    const body = await readJsonBody<{ ids?: unknown; skipMissing?: unknown }>(
+      req,
+      MAX_CONTROL_BODY_BYTES,
+    )
     if (
       !Array.isArray(body?.ids) ||
       !body.ids.length ||
@@ -199,7 +202,10 @@ export const newTeacherCodesEndpoint: Endpoint = {
         FROM users WHERE id IN (${sqlIdList(ids)})
       `),
       )
-      if (rows.length !== ids.length) throw new APIError('An account could not be found.', 404)
+      // An upload report can outlive an account that was on it.
+      if (body.skipMissing !== true && rows.length !== ids.length) {
+        throw new APIError('An account could not be found.', 404)
+      }
 
       const byId = new Map(rows.map((row) => [Number(row.id), row]))
       const expiresAt = newTeacherCodeExpiry()

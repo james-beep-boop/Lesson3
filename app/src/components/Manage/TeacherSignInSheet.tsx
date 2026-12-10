@@ -11,11 +11,12 @@ import styles from './teacherSignInSheet.module.css'
 export async function requestNewTeacherCodes(
   apiBase: string,
   ids: number[],
+  options?: { skipMissing: boolean },
 ): Promise<TeacherCodeSheet> {
   const response = await fetch(`${apiBase}/users/new-sign-in-codes`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify({ ids, ...options }),
   })
   if (!response.ok) {
     throw new Error(await responseErrorMessage(response, 'Could not make new codes. Try again.'))

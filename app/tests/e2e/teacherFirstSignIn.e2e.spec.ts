@@ -68,6 +68,18 @@ for (const width of [360, 1280]) {
     await expect(page.getByText('2 added, 1 not added')).toBeVisible()
     await expect(page.getByText('Line 4 — First or last name is missing.')).toBeVisible()
 
+    const { docs: deleted } = await fx.payload.delete({
+      collection: 'users',
+      where: { email: { equals: secondEmail } },
+      overrideAccess: true,
+    })
+    expect(deleted).toHaveLength(1)
+    await page.getByRole('button', { name: "New codes for people who haven't signed in" }).click()
+    await expect(dialog.getByRole('row')).toHaveCount(2)
+    const replacementCode = await firstRow.getByRole('cell').last().textContent()
+    expect(replacementCode).not.toBe(code)
+    await dialog.getByRole('button', { name: 'Close sheet' }).click()
+
     await page.context().clearCookies()
     await page.goto(`${BASE}/login`)
     await page.getByRole('link', { name: 'First time? Use your code' }).click()
@@ -77,7 +89,7 @@ for (const width of [360, 1280]) {
     )
     await page.getByLabel('Name', { exact: true }).fill(`${MARK}Pat Corrected`)
     await page.getByLabel('Email', { exact: true }).fill(email)
-    await page.getByLabel('Code', { exact: true }).fill(String(code))
+    await page.getByLabel('Code', { exact: true }).fill(String(replacementCode))
     await page.getByLabel('Password', { exact: true }).fill(fx.password)
     await page.getByRole('button', { name: 'Show password' }).click()
     await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('type', 'text')
