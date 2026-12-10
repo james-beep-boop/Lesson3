@@ -4,8 +4,8 @@ import { useConfig } from '@payloadcms/ui'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
-import { restoreAfterDelete } from '@/lib/deletedItemsCopy'
 import { responseErrorMessage } from '@/lib/wireError'
+import { useRestoreAfterDelete } from './DeletedItemsRetention'
 
 export type RemovedDocument = {
   id: number
@@ -42,6 +42,7 @@ export default function RemovedDocuments({
 }
 
 function DocumentRow({ row, canDelete }: { row: RemovedDocument; canDelete: boolean }) {
+  const restoreAfterDelete = useRestoreAfterDelete()
   const { config } = useConfig()
   const router = useRouter()
   const [number, setNumber] = useState('')

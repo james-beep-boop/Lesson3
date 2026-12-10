@@ -732,11 +732,14 @@ resolver (`resolveMode`, today the site switch alone) decides the mode.
   use current authority. Whole lesson plans and presentations are reserved for Site administrators.
 - Restore uses the original database IDs, worldwide IDs, ARES unit and lesson IDs, version numbers,
   author, dates and lineage. An individual version is Not Official. A whole lesson plan or
-  presentation keeps its Official version. The saved lineage and worldwide ancestry keys are kept
-  even when a nullable reference to a deleted ancestor cannot be linked.
+  presentation keeps its Official version. References from surviving versions are put back when
+  their ancestor is restored. The saved lineage and worldwide ancestry keys are kept when an
+  ancestor is still gone. A deleted account's author or Official-change reference stays empty.
 - If the parent is gone, restore the whole lesson plan or presentation first. Restore refuses a
   reused identity or version number, a clash with current ARES content, or a missing required
   reference or file. A failed restore leaves the held item and current records as they were.
+- A supporting file follows its lesson if the Official version moved it while the file was held.
+  If the lesson cannot be found, the file appears under **Documents without a lesson** in Manage.
 - The hold and delete commit together. The hold stores a private, temporary adapter snapshot in
   JSONB so it can preserve hidden metadata and nested row IDs across all five record types without
   maintaining a second authoring schema. The held copy has no Payload collection, field-level API

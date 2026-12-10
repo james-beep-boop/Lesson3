@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import { useMemo, type ReactNode } from 'react'
 
 import { restoreAfterDelete } from '../../lib/deletedItemsCopy'
+import { DeletedItemsRetention } from './DeletedItemsRetention'
 
 const restorable = new Set([
   'lesson-plans',
@@ -16,7 +17,13 @@ const restorable = new Set([
 ])
 
 /** Add the same notice to Payload's single and bulk delete dialogs for the five collections. */
-export function DeleteConfirmationCopy({ children }: { children: ReactNode }) {
+export function DeleteConfirmationCopy({
+  children,
+  retentionDays,
+}: {
+  children: ReactNode
+  retentionDays: number
+}) {
   const pathname = usePathname()
   const { config } = useConfig()
   const { i18n, languageOptions, switchLanguage } = useTranslation()
@@ -32,11 +39,11 @@ export function DeleteConfirmationCopy({ children }: { children: ReactNode }) {
         typeof text === 'string' &&
         (key === 'aboutToDelete' || key.startsWith('aboutToDeleteCount'))
       ) {
-        updated[key] = `${text} ${restoreAfterDelete}`
+        updated[key] = `${text} ${restoreAfterDelete(retentionDays)}`
       }
     }
     return { ...i18n.translations, general: updated }
-  }, [applies, i18n.translations])
+  }, [applies, i18n.translations, retentionDays])
 
   return (
     <TranslationProvider
@@ -49,7 +56,7 @@ export function DeleteConfirmationCopy({ children }: { children: ReactNode }) {
       }}
       translations={translations}
     >
-      {children}
+      <DeletedItemsRetention days={retentionDays}>{children}</DeletedItemsRetention>
     </TranslationProvider>
   )
 }

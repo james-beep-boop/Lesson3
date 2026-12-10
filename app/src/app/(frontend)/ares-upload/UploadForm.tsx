@@ -1,6 +1,6 @@
 'use client'
 
-import { restoreAfterDelete } from '@/lib/deletedItemsCopy'
+import { useRestoreAfterDelete } from '@/components/Manage/DeletedItemsRetention'
 import {
   Fragment,
   useRef,
@@ -163,6 +163,7 @@ function GroupSummary({ heading, rows }: { heading: string; rows: UploadRow[] })
 // `headingLevel` ranks the receipt's headings under the page's own heading: h2 on the direct upload
 // page, h3 inside the Manage row, whose title is already an h2.
 export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h2' | 'h3' }) {
+  const restoreAfterDelete = useRestoreAfterDelete()
   const filesInput = useRef<HTMLInputElement>(null)
   const folderInput = useRef<HTMLInputElement>(null)
   const previousSelection = useRef<FileList | null>(null)

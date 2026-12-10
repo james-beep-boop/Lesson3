@@ -6,7 +6,9 @@ import { useState } from 'react'
 
 import { apiBaseFrom } from '../../lib/apiBase'
 import type { DeletedItem } from '../../lib/deletedItems'
+import { deletedItemsPeriod } from '../../lib/deletedItemsCopy'
 import { caughtErrorMessage, responseErrorMessage } from '../../lib/wireError'
+import { useDeletedItemsRetention } from './DeletedItemsRetention'
 
 const deletedAtFormat = new Intl.DateTimeFormat('en-KE', {
   dateStyle: 'medium',
@@ -23,6 +25,7 @@ const kindLabel: Record<DeletedItem['kind'], string> = {
 }
 
 export function RecentlyDeleted({ items }: { items: DeletedItem[] }) {
+  const retentionDays = useDeletedItemsRetention()
   const { config } = useConfig()
   const router = useRouter()
   const [restored, setRestored] = useState<string[]>([])
@@ -57,7 +60,7 @@ export function RecentlyDeleted({ items }: { items: DeletedItem[] }) {
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
       {visible.length === 0 ? (
-        <p>Nothing deleted in the last 30 days.</p>
+        <p>Nothing deleted in the last {deletedItemsPeriod(retentionDays)}.</p>
       ) : (
         <ul className="lp-manage__list">
           {visible.map((item) => (

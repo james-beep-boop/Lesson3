@@ -149,8 +149,9 @@ ARES Lesson Plans, not in a Word file.
   Choose one to continue editing, or delete one you no longer need. Versions of yours that
   are Official are listed too, marked Official; they cannot be deleted.
 - **Restore something you deleted:** open *Manage → Recently deleted*. Find the item and choose
-  *Restore* within 30 days. You can restore your own lesson plan and presentation versions in
-  subjects and grades where you still have editing access. A restored version is Not Official.
+  *Restore*. The list shows how many days each item has left. You can restore your own lesson plan
+  and presentation versions in subjects and grades where you still have editing access. A restored
+  version is Not Official.
   Private drafts are deleted for good when their version is deleted.
 - **Post about these changes:** after saving a version, choose this button beside **Compare to
   Official** on your saved version. It opens a discussion with that version attached. Explain what

@@ -38,7 +38,7 @@ import {
 } from '@payloadcms/ui'
 
 import { isEditorFor, isSubjectAdminFor, toId } from '../../access'
-import { restoreAfterDelete } from '../../lib/deletedItemsCopy'
+import { useRestoreAfterDelete } from '../Manage/DeletedItemsRetention'
 import { canDeleteVersionDoc } from '../../access/versioning'
 import { displayTitle } from '../../lib/displayTitle'
 import {
@@ -139,6 +139,7 @@ export default function LessonControls({
   versions?: VersionChoice[]
   draftCombineSuggestion?: DraftCombineSuggestion | null
 }) {
+  const restoreAfterDelete = useRestoreAfterDelete()
   const { id, savedDocumentData } = useDocumentInfo()
   const {
     dispatchFields,

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { getSession } from '@/lib/session'
 import { AppNav } from '@/components/AppNav'
 import AppMain from '@/components/AppMain'
+import { DeletedItemsRetention } from '@/components/Manage/DeletedItemsRetention'
 import SiteShellBoundary from '@/components/SiteShellBoundary'
 import WelcomeDialog from '@/components/WelcomeDialog'
 import {
@@ -22,6 +23,7 @@ import {
   type EditingTourGrant,
 } from '@/lib/editingTour'
 import { systemFlagsForRender } from '@/lib/systemFlags'
+import { deletedItemsRetentionDays } from '@/lib/deletedItemsRetention'
 import { SITE_ICONS } from '@/app/siteIcons'
 
 import '../app-tokens.scss'
@@ -119,7 +121,9 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
           <AppNav user={user} watchNavigation />
         </header>
       )}
-      <AppMain>{children}</AppMain>
+      <DeletedItemsRetention days={deletedItemsRetentionDays}>
+        <AppMain>{children}</AppMain>
+      </DeletedItemsRetention>
       {user && tour && <WelcomeDialog user={user} {...tour} checklist={welcome} />}
     </>
   )

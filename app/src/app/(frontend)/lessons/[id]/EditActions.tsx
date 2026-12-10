@@ -10,7 +10,7 @@
  *                    created on Save (Stage 2 model).
  *   - Make Official → POST …/make-official → reload so the new Official is reflected.
  */
-import { restoreAfterDelete } from '@/lib/deletedItemsCopy'
+import { useRestoreAfterDelete } from '@/components/Manage/DeletedItemsRetention'
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
 
@@ -40,6 +40,7 @@ export default function EditActions({
    *  display AND the stale-consent anchor for delete-previous. */
   officialVersionId: number | null
 }) {
+  const restoreAfterDelete = useRestoreAfterDelete()
   const isOfficial = officialVersionId != null && versionId === officialVersionId
   const router = useRouter()
   const [busy, setBusy] = useState<null | 'official'>(null)

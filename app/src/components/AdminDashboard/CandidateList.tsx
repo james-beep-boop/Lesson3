@@ -29,7 +29,7 @@ import {
 import CompareToOfficialLink from '../CompareToOfficialLink'
 import { planSeries, type VersionSeries } from '../../lib/versionSeries'
 import { editVersionHref } from '../../lib/editVersionHref'
-import { restoreAfterDelete } from '../../lib/deletedItemsCopy'
+import { useRestoreAfterDelete } from '../Manage/DeletedItemsRetention'
 import { withUnsavedWarning } from '../EditRecovery/unsavedWarning'
 
 export interface CandidateRow {
@@ -68,6 +68,7 @@ export function CandidateList({
   searchLabel: string
   collection?: VersionSeries['versions']
 }) {
+  const restoreAfterDelete = useRestoreAfterDelete()
   const router = useRouter()
   const { config } = useConfig()
   const [busyId, setBusyId] = useState<number | null>(null)

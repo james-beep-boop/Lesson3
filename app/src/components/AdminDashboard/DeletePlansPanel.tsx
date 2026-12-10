@@ -30,7 +30,7 @@ import { useRouter } from 'next/navigation'
 import { Button, toast, useConfig } from '@payloadcms/ui'
 
 import Modal from '../Modal'
-import { restoreAfterDelete } from '../../lib/deletedItemsCopy'
+import { useRestoreAfterDelete } from '../Manage/DeletedItemsRetention'
 import { apiBaseFrom } from '../../lib/apiBase'
 import { curriculumContextLabel, filterRows, groupLessons, orderLessons } from '../../lib/substrand'
 import { caughtErrorMessage, responseErrorMessage } from '../../lib/wireError'
@@ -398,6 +398,7 @@ function ConfirmDelete({
   onCancel: () => void
   onConfirm: () => void
 }) {
+  const restoreAfterDelete = useRestoreAfterDelete()
   // Owned here, not by the panel: this component unmounts on cancel and on confirm, so the field
   // resets by construction rather than by a `setTyped('')` the next caller has to remember.
   const [typed, setTyped] = useState('')

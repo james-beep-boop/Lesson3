@@ -2,38 +2,32 @@ import { sql } from '@payloadcms/db-postgres'
 import { APIError, ValidationError, type PayloadRequest } from 'payload'
 
 import { refreshCaller } from '../endpoints/respond'
+import { officialAttachmentLayout } from '../hooks/derivedDocumentAttachment'
 import {
   canRestoreDeleted,
   canUseRecentlyDeleted,
   checkHeldBytes,
   deletedItemsCutoff,
+  deletedKinds,
   storedDocs,
   type DeletedDoc,
   type DeletedEntry,
-  type DeletedKind,
   type DeletedSnapshot,
 } from './deletedItems'
+import { attachedLessonNumber } from './derivedLessonEffects'
 import { relId } from './relId'
-import { lockRows, rowsOf, takeAdvisoryLock, txDb } from './txDb'
+import { lockRows, rowsOf, sqlIdList, takeAdvisoryLock, txDb } from './txDb'
 
 type Held = DeletedEntry & { snapshot: DeletedSnapshot }
 const missing = () => new APIError('This deleted item is no longer available.', 404)
 const conflict = (message: string) => new APIError(message, 409)
-
-const restoreOrder = [
-  'lesson-plans',
-  'lesson-bundle-versions',
-  'decks',
-  'deck-versions',
-  'supporting-files',
-] as const satisfies readonly DeletedKind[]
 
 async function checkPlanIdentity(
   req: PayloadRequest,
   planId: number,
   grade: number,
   unitId: unknown,
-  versions: DeletedDoc[],
+  versions: DeletedDoc[] = [],
 ) {
   const db = await txDb(req)
   if (typeof unitId === 'string') {
@@ -83,9 +77,25 @@ async function checkDestination(req: PayloadRequest, row: Held) {
     if (!plan) throw conflict('Restore the lesson plan first.')
     if (kind === 'lesson-bundle-versions') {
       const meta = root.meta as { unitId?: string } | null
-      await checkPlanIdentity(req, planId, row.subject_grade, plan.aresUnitId ?? meta?.unitId, [
-        root,
-      ])
+      // The existing plan already occupies its sub-strand. Restoring one of its versions does
+      // not create another plan, but its permanent ARES unit must still be available.
+      await checkPlanIdentity(req, planId, row.subject_grade, plan.aresUnitId ?? meta?.unitId)
+    }
+    if (
+      kind === 'supporting-files' &&
+      typeof root.lessonNumber === 'number' &&
+      snapshot.attachment?.officialVersion !== relId(plan.officialVersion)
+    ) {
+      // A number can now belong to a different lesson. Follow the saved key, or park the file
+      // so an administrator can reattach it. Whole plans restore their original layout together.
+      const layout = await officialAttachmentLayout(req, planId)
+      const lessonKey =
+        snapshot.attachment?.lessonKey ??
+        (typeof root.lessonKey === 'string' ? root.lessonKey : `missing:${root.id}`)
+      root.lessonNumber = layout
+        ? attachedLessonNumber({ lessonKey, lessonNumber: root.lessonNumber }, layout)
+        : null
+      root.lessonKey = lessonKey
     }
   }
   if (kind === 'deck-versions') {
@@ -134,12 +144,14 @@ async function checkDestination(req: PayloadRequest, row: Held) {
 async function writeSnapshot(req: PayloadRequest, snapshot: DeletedSnapshot) {
   // References within the group (including Official) are written once their target exists.
   // The adapter inserts native nested fields but does not run create hooks that stamp new identity.
-  for (const collection of restoreOrder) {
+  for (const collection of deletedKinds) {
     for (const doc of snapshot[collection] ?? []) {
       const {
         id,
         officialVersion: _officialVersion,
         officialChangedFrom: _officialChangedFrom,
+        officialChangedBy: _officialChangedBy,
+        author: _author,
         sourceVersion: _sourceVersion,
         mergedFrom: _mergedFrom,
         ...data
@@ -152,6 +164,7 @@ async function writeSnapshot(req: PayloadRequest, snapshot: DeletedSnapshot) {
   for (const doc of snapshot['lesson-bundle-versions'] ?? []) {
     await db.execute(sql`
       UPDATE lesson_bundle_versions SET
+        author_id = (SELECT id FROM users WHERE id = ${relId(doc.author)}),
         source_version_id = (SELECT id FROM lesson_bundle_versions WHERE id = ${doc.sourceVersion ?? null}),
         merged_from_id = (SELECT id FROM lesson_bundle_versions WHERE id = ${doc.mergedFrom ?? null})
       WHERE id = ${doc.id}
@@ -160,6 +173,7 @@ async function writeSnapshot(req: PayloadRequest, snapshot: DeletedSnapshot) {
   for (const doc of snapshot['deck-versions'] ?? []) {
     await db.execute(sql`
       UPDATE deck_versions SET
+        author_id = (SELECT id FROM users WHERE id = ${relId(doc.author)}),
         source_version_id = (SELECT id FROM deck_versions WHERE id = ${doc.sourceVersion ?? null})
       WHERE id = ${doc.id}
     `)
@@ -167,7 +181,8 @@ async function writeSnapshot(req: PayloadRequest, snapshot: DeletedSnapshot) {
   for (const doc of snapshot['lesson-plans'] ?? []) {
     await db.execute(sql`
       UPDATE lesson_plans SET official_version_id = ${doc.officialVersion ?? null},
-        official_changed_from_id = ${doc.officialChangedFrom ?? null}
+        official_changed_by_id = (SELECT id FROM users WHERE id = ${relId(doc.officialChangedBy)}),
+        official_changed_from_id = (SELECT id FROM lesson_bundle_versions WHERE id = ${relId(doc.officialChangedFrom)})
       WHERE id = ${doc.id}
     `)
   }
@@ -175,6 +190,29 @@ async function writeSnapshot(req: PayloadRequest, snapshot: DeletedSnapshot) {
     await db.execute(sql`
       UPDATE decks SET official_version_id = ${doc.officialVersion ?? null} WHERE id = ${doc.id}
     `)
+  }
+}
+
+async function restoreVersionReferences(req: PayloadRequest, { kind, snapshot }: Held) {
+  if (kind !== 'lesson-bundle-versions' && kind !== 'deck-versions') return
+  const [version] = snapshot[kind]!
+  const db = await txDb(req, { requireTransaction: true })
+  const table = kind === 'deck-versions' ? sql`deck_versions` : sql`lesson_bundle_versions`
+  // FK SET NULL cleared these references. Put back links to this exact version on surviving rows.
+  const { sourceOf, mergedInto, previousOfficial } = snapshot
+  if (sourceOf?.length) {
+    await db.execute(sql`UPDATE ${table} SET source_version_id = ${version.id}
+      WHERE id IN (${sqlIdList(sourceOf)}) AND source_version_id IS NULL`)
+  }
+  if (kind === 'lesson-bundle-versions' && mergedInto?.length) {
+    await db.execute(sql`UPDATE lesson_bundle_versions SET merged_from_id = ${version.id}
+      WHERE id IN (${sqlIdList(mergedInto)}) AND merged_from_id IS NULL`)
+  }
+  if (previousOfficial) {
+    await db.execute(sql`UPDATE lesson_plans SET official_changed_from_id = ${version.id}
+      WHERE id = ${relId(version.lessonPlan)} AND official_changed_from_id IS NULL
+        AND official_version_id IS NOT DISTINCT FROM ${previousOfficial.official_version_id}
+        AND official_changed_at IS NOT DISTINCT FROM ${previousOfficial.changed_at}::timestamptz`)
   }
 }
 
@@ -207,6 +245,7 @@ export async function restoreDeletedItem(req: PayloadRequest, id: string): Promi
     await checkDestination(req, row)
     await refreshCaller(req)
     await writeSnapshot(req, row.snapshot)
+    await restoreVersionReferences(req, row)
     await refreshCaller(req)
     await db.execute(sql`DELETE FROM recently_deleted WHERE id = ${id}`)
   } catch (error) {
@@ -218,7 +257,7 @@ export async function restoreDeletedItem(req: PayloadRequest, id: string): Promi
       throw conflict(detail)
     }
     if (constraintCode(error) === '23503') {
-      throw conflict('A record this item needs, such as its original author, is gone.')
+      throw conflict('A record this item needs is gone.')
     }
     throw error
   }

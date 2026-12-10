@@ -6,18 +6,30 @@ import { APIError, createLocalReq, type Payload, type PayloadRequest, type Where
 
 import { isSiteAdmin, isSubjectAdminFor } from '../access'
 import { canDeleteVersionDoc, deletableVersionsWhere } from '../access/versioning'
-import { positiveIntEnv } from './env'
+import { officialAttachmentLayout } from '../hooks/derivedDocumentAttachment'
+import { deletedItemsRetentionDays } from './deletedItemsRetention'
+import { lessonKeysAt } from './derivedLessonEffects'
 import { relId } from './relId'
 import { lockRows, rowsOf, txDb } from './txDb'
 
-export const deletedItemsRetentionDays = positiveIntEnv('DELETED_ITEMS_RETENTION_DAYS', 30)
 const DAY_MS = 86_400_000
 export const deletedItemsCutoff = () => new Date(Date.now() - deletedItemsRetentionDays * DAY_MS)
 
-type Kind =
-  'lesson-plans' | 'lesson-bundle-versions' | 'decks' | 'deck-versions' | 'supporting-files'
+export const deletedKinds = [
+  'lesson-plans',
+  'lesson-bundle-versions',
+  'decks',
+  'deck-versions',
+  'supporting-files',
+] as const
+type Kind = (typeof deletedKinds)[number]
 type Doc = Record<string, unknown> & { id: number }
-type Snapshot = Partial<Record<Kind, Doc[]>>
+type Snapshot = Partial<Record<Kind, Doc[]>> & {
+  attachment?: { officialVersion: number | null; lessonKey: string | null }
+  sourceOf?: number[]
+  mergedInto?: number[]
+  previousOfficial?: { official_version_id: number | null; changed_at: string | null }
+}
 
 type Entry = {
   id: string
@@ -114,7 +126,12 @@ async function one(req: PayloadRequest, kind: Kind, id: number) {
 // Child hooks still perform their usual cascades. Only the outer delete records the snapshot,
 // taken before any FK can clear an Official or ancestry reference within the group.
 const covered = new WeakMap<PayloadRequest, Set<string>>()
-const docKey = (kind: Kind, id: number) => `${kind}:${id}`
+const started = new WeakMap<PayloadRequest, Set<string>>()
+const docKey = (kind: string, id: number | string) => `${kind}:${id}`
+
+export function deleteHoldStarted(req: PayloadRequest, kind: string, id: number | string) {
+  return started.get(req)?.has(docKey(kind, id)) ?? false
+}
 
 export async function holdDeletedItem(
   req: PayloadRequest,
@@ -122,6 +139,9 @@ export async function holdDeletedItem(
   id: number,
   cascade?: (req: PayloadRequest) => Promise<void>,
 ) {
+  const keysStarted = started.get(req) ?? new Set<string>()
+  keysStarted.add(docKey(kind, id))
+  started.set(req, keysStarted)
   if (covered.get(req)?.has(docKey(kind, id))) {
     await cascade?.(req)
     return
@@ -138,7 +158,17 @@ export async function holdDeletedItem(
     await lockRows(req, 'lesson_plans', [planId])
     root = await one(req, kind, id)
     snapshot[kind] = [root]
-    grade = relId((await one(req, 'lesson-plans', planId)).subjectGrade)
+    const plan = await one(req, 'lesson-plans', planId)
+    grade = relId(plan.subjectGrade)
+    if (root.lessonNumber != null) {
+      let lessonKey = typeof root.lessonKey === 'string' ? root.lessonKey : null
+      if (!lessonKey) {
+        const layout = await officialAttachmentLayout(req, planId)
+        const index = layout?.lessons?.findIndex(({ number }) => number === root.lessonNumber) ?? -1
+        lessonKey = layout ? (lessonKeysAt(layout, index)[0] ?? null) : null
+      }
+      snapshot.attachment = { officialVersion: relId(plan.officialVersion), lessonKey }
+    }
   } else if (kind === 'lesson-plans') {
     const decks = await related(req, 'decks', 'lessonPlan', id)
     await lockRows(
@@ -163,6 +193,25 @@ export async function holdDeletedItem(
     snapshot['deck-versions'] = await related(req, 'deck-versions', 'deck', id)
   } else if (kind === 'deck-versions') {
     title = (await one(req, 'decks', relId(root.deck)!)).title
+    snapshot.sourceOf = rowsOf(
+      await db.execute(sql`SELECT id FROM deck_versions WHERE source_version_id = ${id}`),
+    ).map(({ id }) => Number(id))
+  } else if (kind === 'lesson-bundle-versions') {
+    const references = rowsOf(
+      await db.execute(sql`SELECT id, source_version_id, merged_from_id FROM lesson_bundle_versions
+        WHERE source_version_id = ${id} OR merged_from_id = ${id}`),
+    )
+    snapshot.sourceOf = references
+      .filter((row) => row.source_version_id === id)
+      .map(({ id }) => Number(id))
+    snapshot.mergedInto = references
+      .filter((row) => row.merged_from_id === id)
+      .map(({ id }) => Number(id))
+    const [change] = rowsOf(
+      await db.execute(sql`SELECT official_version_id, official_changed_at::text AS changed_at
+        FROM lesson_plans WHERE id = ${relId(root.lessonPlan)} AND official_changed_from_id = ${id}`),
+    ) as NonNullable<Snapshot['previousOfficial']>[]
+    if (change) snapshot.previousOfficial = change
   }
 
   if (grade === null) throw new Error('A deleted item must have a subject and grade.')
@@ -186,8 +235,8 @@ export async function holdDeletedItem(
   }
   if (!cascade) return
   const keys = new Set(
-    (Object.entries(snapshot) as [Kind, Doc[]][]).flatMap(([collection, docs]) =>
-      docs.map((doc) => docKey(collection, doc.id)),
+    deletedKinds.flatMap((collection) =>
+      (snapshot[collection] ?? []).map((doc) => docKey(collection, doc.id)),
     ),
   )
   // Payload skips killTransaction for an ID promise. The outer bulk delete must finish all
@@ -223,7 +272,9 @@ export function supportingFilePath(payload: Payload, filename: unknown) {
 export async function checkHeldBytes(payload: Payload, docs: Doc[]) {
   for (const { filename, filesize } of docs) {
     const path = supportingFilePath(payload, filename)
-    const file = await lstat(path, { throwIfNoEntry: false })
+    const file = await lstat(path).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error
+    })
     if (!file?.isFile() || (filesize != null && file.size !== Number(filesize))) {
       throw new APIError('The stored copy of a supporting file is missing or incomplete.', 409)
     }

@@ -400,13 +400,13 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 </p>
                 <p>
                   To bring back a deleted item, open <em>Manage → Recently deleted</em>. Find the
-                  item and choose <em>Restore</em> within 30 days. Teachers with editing access can
-                  restore their own saved versions in subjects and grades where they can still edit.
-                  Subject-grade administrators can also restore other saved versions and supporting
-                  files in their subjects and grades. Site administrators can restore whole lesson
-                  plans and presentations, with their Official version. A restored individual
-                  version is Not Official. Private drafts are deleted for good when their version is
-                  deleted.
+                  item and choose <em>Restore</em>. The list shows how many days each item has left.
+                  Teachers with editing access can restore their own saved versions in subjects and
+                  grades where they can still edit. Subject-grade administrators can also restore
+                  other saved versions and supporting files in their subjects and grades. Site
+                  administrators can restore whole lesson plans and presentations, with their
+                  Official version. A restored individual version is Not Official. Private drafts
+                  are deleted for good when their version is deleted.
                 </p>
                 <p>
                   To edit a presentation, choose <em>Edit presentation</em> in its lesson’s

@@ -45,6 +45,7 @@ import {
   deletedFilesTable,
   deletedItemsTable,
 } from './lib/deletedItemsSchema'
+import { deletedItemsRetentionDays } from './lib/deletedItemsRetention'
 import { supportingFilesStorageTable } from './lib/supportingFileStorage'
 import {
   resourceLibraryFileEndpoint,
@@ -165,7 +166,10 @@ export default buildConfig({
       // deadline (Payload's single-timer auto-logout is unreliable when suspended).
       providers: [
         '@/components/IdleLogout#default',
-        '@/components/Manage/DeleteConfirmationCopy#DeleteConfirmationCopy',
+        {
+          path: '@/components/Manage/DeleteConfirmationCopy#DeleteConfirmationCopy',
+          clientProps: { retentionDays: deletedItemsRetentionDays },
+        },
       ],
       // Top-of-page header carrying the SAME user menu as the frontend (username · Lessons ·
       // logout · avatar), so both surfaces match. Payload's own nav logout is hidden in
