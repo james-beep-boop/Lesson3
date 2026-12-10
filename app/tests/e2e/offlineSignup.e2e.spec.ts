@@ -1,106 +1,201 @@
-/**
- * Signing up on a site that cannot send email (an offline school server), end to end (2026-10-19).
- *
- * No verification link can ever arrive there, so the journey is: the sign-up form says before and
- * after that a Site Administrator approves the account → signing in early says "waiting for
- * approval", never "check your email" → the administrator sees a notice on Manage, follows it to the
- * filtered Accounts list and approves → the teacher can sign in.
- *
- * The browser stack runs without SMTP, so this is the stack's own shape; with SMTP the wording
- * differs by design and this spec does not apply.
- */
 import { randomUUID } from 'node:crypto'
 import { test, expect, type Page } from '@playwright/test'
 
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { clearLoginTargetBudget } from '../helpers/db'
-import { deleteUserFixture, MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import {
+  createUserVerified,
+  deleteUserFixture,
+  MARK,
+  setupRoleFixture,
+  type RoleFixture,
+} from '../helpers/fixtures'
 
-test.skip(!!process.env.SMTP_HOST?.trim(), 'applies only to a site without email')
+// The disposable CI stack already has a second app sharing its database. That app has SMTP
+// configured for this spec. On a separate test stack, point E2E_SMTP_BASE_URL at its SMTP-enabled app.
+const emailedBase =
+  process.env.E2E_SMTP_BASE_URL ??
+  (new URL(BASE).hostname === 'lesson3-e2e' ? 'http://pdf-private:3000' : BASE)
+const accountEmail = () => `${MARK.toLowerCase()}${randomUUID()}@example.test`
+const password = 'account-confirmation-1234'
 
 let fx: RoleFixture
-const email = `${MARK.toLowerCase()}${randomUUID()}_offline-signup@example.com`
-const password = 'offline-signup-1234'
+let previousMode: boolean | null | undefined
+let emails: string[]
 
 test.beforeAll(async () => {
   fx = await setupRoleFixture()
 })
 
-test.afterAll(async () => {
-  // Setup may have failed before `fx` was assigned; and the signed-up account's removal must not be
-  // able to skip the fixture's own teardown (#415 review).
-  if (!fx) return
-  try {
-    const { docs } = await fx.payload.find({
-      collection: 'users',
-      where: { email: { equals: email } },
-      overrideAccess: true,
-      depth: 0,
+test.beforeEach(async () => {
+  emails = [accountEmail(), accountEmail()]
+  const settings = await fx.payload.findGlobal({ slug: 'system-settings', depth: 0 })
+  previousMode = settings.features?.emailConfirmation
+  if (previousMode) {
+    await fx.payload.updateGlobal({
+      slug: 'system-settings',
+      data: { features: { emailConfirmation: false } },
     })
-    for (const user of docs) await deleteUserFixture(fx.payload, user.id)
-  } finally {
-    await fx.teardown()
   }
 })
 
-const signIn = async (page: Page) => {
+test.afterEach(async () => {
+  if (!fx || !emails) return
+  try {
+    const { docs } = await fx.payload.find({
+      collection: 'users',
+      where: { email: { in: emails } },
+      pagination: false,
+      depth: 0,
+    })
+    const ids = new Set(docs.map(({ id }) => id))
+    const { docs: jobs } = await fx.payload.find({
+      collection: 'payload-jobs',
+      where: { taskSlug: { equals: 'accountConfirmationEmail' } },
+      pagination: false,
+      depth: 0,
+    })
+    for (const { id, input } of jobs) {
+      if (
+        input &&
+        typeof input === 'object' &&
+        'userId' in input &&
+        typeof input.userId === 'number' &&
+        ids.has(input.userId)
+      ) {
+        await fx.payload.delete({
+          collection: 'payload-jobs',
+          where: { id: { equals: id } },
+        })
+      }
+    }
+    for (const user of docs) await deleteUserFixture(fx.payload, user.id)
+  } finally {
+    await fx.payload.updateGlobal({
+      slug: 'system-settings',
+      data: { features: { emailConfirmation: previousMode ?? false } },
+    })
+  }
+})
+
+test.afterAll(async () => {
+  await fx?.teardown()
+})
+
+const signIn = async (page: Page, base: string, email: string) => {
   await clearLoginTargetBudget(fx.payload, email)
-  await page.goto(`${BASE}/login`)
+  await page.goto(`${base}/login`)
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()
 }
 
-test('a teacher signs up without email, waits for approval, and signs in once approved', async ({
-  page,
-  browser,
-}) => {
-  // 1. Sign up: approval is explained before and after, and no email is promised. `/signup` opens
-  // the sign-in page on its Create an account tab (issue 672).
-  await page.goto(`${BASE}/signup`)
-  await expect(page.getByRole('tab', { name: 'Create an account' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  )
-  await expect(page.getByText('This site does not send email.', { exact: false })).toBeVisible()
-  await page.getByLabel('Display name').fill(`${MARK}Offline teacher`)
-  await page.getByLabel('Email').fill(email)
-  await page.getByLabel('Password', { exact: true }).fill(password)
-  await page.getByRole('button', { name: 'Create an account' }).click()
-  const done = page.getByRole('status')
-  await expect(done).toContainText('needs to approve it')
-  await expect(done).not.toContainText('emailed')
+for (const width of [360, 1280]) {
+  for (const emailed of [false, true]) {
+    test(`${emailed ? 'Emailed link' : 'Administrator approval'} at ${width}px`, async ({
+      page,
+      browser,
+    }) => {
+      test.setTimeout(60_000)
+      const base = emailed ? emailedBase : BASE
+      const [email, otherEmail] = emails as [string, string]
+      await page.setViewportSize({ width, height: 820 })
+      const adminContext = await browser.newContext({ viewport: { width, height: 820 } })
+      const admin = await adminContext.newPage()
+      try {
+        await loginAs(admin, fx, 'siteAdmin', { serverURL: base })
+        if (emailed) {
+          await admin.goto(`${base}/admin?open=system.features`)
+          const setting = admin.getByLabel('New accounts are confirmed by')
+          await expect(setting).toHaveValue('admin')
+          await setting.selectOption({ label: 'Emailed link' })
+          await admin.getByRole('button', { name: 'Save', exact: true }).click()
+          await admin.getByLabel('Your password').fill(fx.password)
+          await admin.getByRole('button', { name: 'Save settings' }).click()
+          await expect(admin.getByRole('button', { name: 'Save settings' })).toHaveCount(0)
+          await expect(setting).toHaveValue('email')
+        }
 
-  // 2. Signing in before approval names the administrator, not a mailbox.
-  await signIn(page)
-  // The form's own error, not `getByRole('alert')`: Next.js's route announcer is also an alert.
-  const refused = page.locator('.form-error')
-  await expect(refused).toContainText('waiting for approval')
-  await expect(refused).not.toContainText('email')
+        await page.goto(`${base}/signup`)
+        await expect(page.getByRole('tab', { name: 'Create an account' })).toHaveAttribute(
+          'aria-selected',
+          'true',
+        )
+        await expect(
+          page.getByText(
+            emailed
+              ? /email you a link to confirm your account/
+              : /Site Administrator approves your account/,
+          ),
+        ).toBeVisible()
+        await page.getByLabel('Display name').fill(`${MARK}New teacher`)
+        await page.getByLabel('Email').fill(email)
+        await page.getByLabel('Password', { exact: true }).fill(password)
+        await page.getByRole('button', { name: 'Create an account' }).click()
+        await expect(page.getByRole('status')).toContainText(
+          emailed
+            ? 'No email? Ask your Site Administrator to approve your account.'
+            : 'Let them know you have signed up.',
+        )
+        await signIn(page, base, email)
+        await expect(page.locator('.form-error')).toContainText(
+          emailed ? 'Ask your Site Administrator' : 'waiting for approval',
+        )
 
-  // 3. The Site Administrator is told, follows the notice to the queue, and approves.
-  const adminContext = await browser.newContext()
-  const admin = await adminContext.newPage()
-  try {
-    await loginAs(admin, fx, 'siteAdmin')
-    await admin.goto(`${BASE}/admin`)
-    await expect(admin.getByRole('heading', { name: /waiting for your approval/ })).toBeVisible()
-    await admin.getByRole('link', { name: 'Review them in Accounts' }).click()
-    await expect(admin.getByLabel('Filter users by status')).toHaveValue('awaiting')
-    const row = admin.locator('.lp-users .lp-users__row').filter({ hasText: email })
-    await expect(row).toBeVisible()
-    await row.locator('.lp-users__summary').click()
-    await expect(row.locator('.lp-users__summary-meta')).toContainText('Awaiting approval')
-    await row.getByRole('button', { name: 'Approve', exact: true }).click()
-    // Approved accounts leave the queue.
-    await expect(admin.locator('.lp-users .lp-users__row').filter({ hasText: email })).toHaveCount(
-      0,
-    )
-  } finally {
-    await adminContext.close()
+        await createUserVerified(fx.payload, {
+          name: `${MARK}Another teacher`,
+          email: otherEmail,
+          password,
+          _verified: false,
+        })
+        await admin.goto(`${base}/admin`)
+        await expect(
+          admin.getByRole('heading', { name: /waiting for your approval/ }),
+        ).toBeVisible()
+        await expect(
+          admin.getByRole('link', { name: /^Manage.*waiting for approval/ }),
+        ).toBeVisible()
+        await admin.getByRole('link', { name: 'Review pending approvals' }).click()
+
+        const queue = admin.getByRole('region', { name: 'Pending approvals' })
+        const first = queue.getByRole('listitem').filter({ hasText: email })
+        const second = queue.getByRole('listitem').filter({ hasText: otherEmail })
+        await expect(first).toContainText('New teacher')
+        await expect(first.locator('time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}T/)
+        await expect(second).toBeVisible()
+        const approveSelected = queue.getByRole('button', { name: 'Approve selected' })
+        const approveAll = queue.getByRole('button', { name: 'Approve all' })
+        await expect(approveSelected).toBeDisabled()
+        const date = (await first.locator('time').boundingBox())!
+        const identity = (await first.getByText(email, { exact: true }).boundingBox())!
+        if (width === 360) {
+          expect(date.y).toBeGreaterThanOrEqual(identity.y + identity.height)
+          const selectedButton = (await approveSelected.boundingBox())!
+          const allButton = (await approveAll.boundingBox())!
+          const actions = (await queue.locator('.lp-pending-approvals__actions').boundingBox())!
+          expect(selectedButton.width).toBeCloseTo(actions.width, 0)
+          expect(allButton.width).toBeCloseTo(actions.width, 0)
+          expect(allButton.y).toBeGreaterThan(selectedButton.y)
+          expect(
+            await admin.evaluate(() => document.documentElement.scrollWidth),
+          ).toBeLessThanOrEqual(width)
+        } else {
+          expect(date.x).toBeGreaterThan(identity.x)
+        }
+
+        await first.getByRole('checkbox').check()
+        await approveSelected.click()
+        await expect(first).toHaveCount(0)
+        await expect(second).toBeVisible()
+        await approveAll.click()
+        await expect(queue).toHaveCount(0)
+        await expect(admin.locator('.app-nav__badge')).toHaveCount(0)
+
+        await signIn(page, base, email)
+        await page.waitForURL(`${base}/`)
+      } finally {
+        await adminContext.close()
+      }
+    })
   }
-
-  // 4. Now the teacher can sign in.
-  await signIn(page)
-  await expect(page).not.toHaveURL(/\/login/)
-})
+}

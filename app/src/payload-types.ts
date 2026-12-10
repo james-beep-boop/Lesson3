@@ -133,6 +133,7 @@ export interface Config {
       expireEditRecovery: TaskExpireEditRecovery;
       messagePing: TaskMessagePing;
       passwordResetEmail: TaskPasswordResetEmail;
+      accountConfirmationEmail: TaskAccountConfirmationEmail;
       prewarmDeckArtifacts: TaskPrewarmDeckArtifacts;
       inline: {
         input: unknown;
@@ -1205,6 +1206,7 @@ export interface PayloadJob {
           | 'expireEditRecovery'
           | 'messagePing'
           | 'passwordResetEmail'
+          | 'accountConfirmationEmail'
           | 'prewarmDeckArtifacts';
         taskID: string;
         input?:
@@ -1246,6 +1248,7 @@ export interface PayloadJob {
         | 'expireEditRecovery'
         | 'messagePing'
         | 'passwordResetEmail'
+        | 'accountConfirmationEmail'
         | 'prewarmDeckArtifacts'
       )
     | null;
@@ -2299,6 +2302,7 @@ export interface SystemSetting {
      * Shows additional editing and sharing tools. It does not change anyone’s permissions.
      */
     advancedTools?: boolean | null;
+    emailConfirmation?: boolean | null;
   };
   /**
    * System-written. The last change to each flag.
@@ -2355,6 +2359,7 @@ export interface SystemSettingsSelect<T extends boolean = true> {
         publicLibraryLive?: T;
         forumEnabled?: T;
         advancedTools?: T;
+        emailConfirmation?: T;
       };
   flagChanges?:
     | T
@@ -2458,6 +2463,16 @@ export interface TaskMessagePing {
  * via the `definition` "TaskPasswordResetEmail".
  */
 export interface TaskPasswordResetEmail {
+  input: {
+    userId: number;
+  };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskAccountConfirmationEmail".
+ */
+export interface TaskAccountConfirmationEmail {
   input: {
     userId: number;
   };

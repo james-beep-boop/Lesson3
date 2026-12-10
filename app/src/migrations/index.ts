@@ -55,6 +55,7 @@ import * as migration_20261207_050000_prewarm_deck_artifacts_task from './202612
 import * as migration_20261207_120000_presentation_references from './20261207_120000_presentation_references'
 import * as migration_20261208_160324_lesson_document_attachments from './20261208_160324_lesson_document_attachments'
 import * as migration_20261209_031239_ares_lesson_retirement from './20261209_031239_ares_lesson_retirement'
+import * as migration_20261210_002048_account_confirmation from './20261210_002048_account_confirmation'
 
 export const migrations = [
   {
@@ -341,5 +342,10 @@ export const migrations = [
     up: migration_20261209_031239_ares_lesson_retirement.up,
     down: migration_20261209_031239_ares_lesson_retirement.down,
     name: '20261209_031239_ares_lesson_retirement',
+  },
+  {
+    up: migration_20261210_002048_account_confirmation.up,
+    down: migration_20261210_002048_account_confirmation.down,
+    name: '20261210_002048_account_confirmation',
   },
 ]

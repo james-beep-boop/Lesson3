@@ -260,6 +260,12 @@ export const SystemSettings: GlobalConfig = {
               'Shows additional editing and sharing tools. It does not change anyone’s permissions.',
           },
         },
+        {
+          name: 'emailConfirmation',
+          type: 'checkbox',
+          defaultValue: false,
+          label: 'Confirm new accounts by emailed link',
+        },
       ],
     },
     {

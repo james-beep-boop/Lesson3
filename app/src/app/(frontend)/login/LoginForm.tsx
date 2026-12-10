@@ -31,7 +31,7 @@ export const SIGN_IN_IDLE: SignInStatus = { busy: false, error: null }
 export function signInErrorMessage(
   code: string | undefined,
   status: number,
-  emailEnabled = true,
+  emailEnabled = false,
 ): string {
   if (code === ACCOUNT_DISABLED_CODE) return 'This account is disabled — contact an administrator.'
   // ⚑ 403 NO LONGER HAS ONE CAUSE, which is why the code is checked first. This branch used to read
@@ -45,10 +45,8 @@ export function signInErrorMessage(
   if (status === 429 || status === 503)
     return 'Sign-in is busy — please wait a moment and try again.'
   if (status === 403) {
-    // Without email no link was ever sent: the account is waiting for a Site Administrator
-    // (Manage → Users → Accounts), so name that instead of a mailbox to search (2026-10-19).
     return emailEnabled
-      ? 'This account isn’t verified yet — use the verification link we emailed you, then sign in.'
+      ? 'This account isn’t confirmed yet. Open the link in your email. No email? Ask your Site Administrator to approve your account.'
       : 'This account is waiting for approval. Ask your school’s Site Administrator to approve it, then sign in.'
   }
   // Only 401 is "these credentials were not accepted". Anything else (a 500, a proxy's 502) is the
@@ -58,7 +56,7 @@ export function signInErrorMessage(
 }
 
 export function LoginForm({
-  emailEnabled = true,
+  emailEnabled = false,
   next = '/',
   initialEmail = '',
   onEmailChange,

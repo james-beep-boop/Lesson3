@@ -2,9 +2,10 @@ import React from 'react'
 import { getPayload } from 'payload'
 import config from '@payload-config'
 
-import { canUseAdminPanel, userTypeLabel } from '../../access'
+import { canUseAdminPanel, isSiteAdmin, userTypeLabel } from '../../access'
 import { resolveAccessSummary } from '../../lib/accessScopes'
 import { appVersionLabel, currentAppVersion } from '../../lib/appVersion'
+import { countAwaitingApproval } from '../../lib/awaitingApproval'
 import { hasUnread } from '../../lib/discussions'
 import { schoolNameForRender, systemFlagsForRender } from '../../lib/systemFlags'
 import SchoolName from '../SchoolName'
@@ -49,7 +50,7 @@ export async function AppNav({
   // it does not misstate: editing access is server-enforced and unaffected, and the type is unchanged
   // (an editor is a "Teacher" with or without the line). A "(unavailable)" placeholder would be
   // uglier and no more useful, so we show the type alone.
-  const [unread, summary, forum, schoolName] = await Promise.all([
+  const [unread, summary, forum, schoolName, pendingApprovals] = await Promise.all([
     countUnread(payload, user),
     resolveAccessSummary(payload, user).catch(() => ({
       typeLabel: userTypeLabel(user),
@@ -57,6 +58,7 @@ export async function AppNav({
     })),
     forumState(payload, user),
     schoolNameForRender(payload),
+    isSiteAdmin(user) ? countAwaitingApproval({ payload }).catch(() => 0) : 0,
   ])
   return (
     <nav className="app-nav" aria-label="Primary">
@@ -84,6 +86,14 @@ export async function AppNav({
       {canUseAdminPanel(user) && (
         <a className="app-nav__link" href="/admin">
           Manage
+          {pendingApprovals > 0 && (
+            <>
+              <span className="app-nav__badge" aria-hidden="true">
+                {pendingApprovals}
+              </span>
+              <span className="visually-hidden"> ({pendingApprovals} waiting for approval)</span>
+            </>
+          )}
         </a>
       )}
       <a className="app-nav__link" href="/guide">
