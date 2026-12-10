@@ -1,5 +1,5 @@
 /**
- * Deck pictures replaced by a newer upload leave the disk, but only once that upload commits.
+ * Deck pictures replaced by a newer upload stay on disk as held files once that upload commits.
  *
  * The HTTP spec cannot see the app's upload volume, so the disk checks live here: this drives the
  * upload endpoint in-process, against the same file store it writes. MARK-tagged; requires a DB.
@@ -11,6 +11,7 @@ import { createLocalReq, type Payload } from 'payload'
 import sharp from 'sharp'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 
+import { listDeletedItems } from '../../src/lib/deletedItems'
 import { deckArtIds } from '../../src/decks/spec.js'
 import { uploadDecksEndpoint } from '../../src/endpoints/uploadDecks.js'
 import { setupRoleFixture, type RoleFixture } from '../helpers/fixtures.js'
@@ -81,7 +82,7 @@ afterAll(async () => {
   await fx.teardown()
 })
 
-it('removes the rows and files of replaced pictures and keeps the rest', async () => {
+it('holds replaced pictures and keeps their bytes', async () => {
   await upload()
   const first = await pictures()
   expect(first.map(({ title }) => title).sort()).toEqual([...artIds].sort())
@@ -99,15 +100,23 @@ it('removes the rows and files of replaced pictures and keeps the rest', async (
     const now = second.find(({ title }) => title === old.title)!
     const changed = old.title === a || old.title === b
     expect(now.id !== old.id).toBe(changed)
-    expect(await onDisk(old.path)).toBe(!changed)
+    expect(await onDisk(old.path)).toBe(true)
     expect(await onDisk(now.path)).toBe(true)
   }
+
+  const req = await createLocalReq(
+    { user: { ...fx.users.subjectAdmin, collection: 'users' } },
+    payload,
+  )
+  expect((await listDeletedItems(req)).map(({ title }) => title)).toEqual(
+    expect.arrayContaining([a, b]),
+  )
 
   // A third change of the same picture replaces the second one as well.
   await upload({ [a]: '#c62828', [b]: '#1565c0' })
   const third = await pictures()
   expect(third.filter(({ title }) => title === a)).toHaveLength(1)
-  expect(await onDisk(second.find(({ title }) => title === a)!.path)).toBe(false)
+  expect(await onDisk(second.find(({ title }) => title === a)!.path)).toBe(true)
 }, 60_000)
 
 it('keeps the old pictures and their files when the upload rolls back', async () => {
@@ -166,5 +175,5 @@ it('finishes an interrupted cleanup on the next upload of the deck, even an iden
   expect(now.map(({ id }) => id)).toEqual(
     kept.filter(({ id }) => id !== old.id).map(({ id }) => id),
   )
-  expect(await onDisk(old.path)).toBe(false)
+  expect(await onDisk(old.path)).toBe(true)
 }, 60_000)

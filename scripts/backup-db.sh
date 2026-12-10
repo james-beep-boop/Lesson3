@@ -413,16 +413,17 @@ tar_member_size() { # header-file
 
 # Select the immutable filenames from the COPY section of this exact dump. A concurrent upload
 # is outside the snapshot. If a concurrent removal makes a snapshot file unavailable, tar fails
-# and we keep the last good backup. Older schemas have no supporting_files COPY section.
+# and we keep the last good backup. Older schemas may have neither COPY section.
 # ⚑ THE LOOKUP READS THE WHOLE STREAM. pg_restore --table may stop once it has what it needs (a schema
 # without the table: after the table of contents). Compose then closes its input, and the decrypt still
 # writing would die of a broken pipe and fail a good backup. So the container drains what is left, and
 # keeps pg_restore's own status.
 FILE_LIST="$TMP/supporting-files.list"
 staged_dump | docker compose exec -T postgres sh -c \
-  'pg_restore --file=- --data-only --schema=public --table=supporting_files; status=$?; cat >/dev/null; exit "$status"' |
+  'pg_restore --file=- --data-only --schema=public --table=supporting_files --table=recently_deleted_files; status=$?; cat >/dev/null; exit "$status"' |
   awk -F '\t' '
-    /^COPY public.supporting_files \(/ {
+    /^COPY public\.(supporting_files|recently_deleted_files) \(/ {
+      col = 0
       n = split($0, columns, /[(), ]+/)
       for (i = 3; i <= n; i++) if (columns[i] == "filename") col = i - 2
       if (!col) exit 1

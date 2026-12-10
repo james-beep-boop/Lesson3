@@ -11,6 +11,51 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-10 — Keep bulk delete cascades in the owning transaction
+
+The hold uses a child request that borrows the owning transaction. Payload's relationship loader
+serializes that child's transaction promise as an empty object and writes it back onto the request
+that owns the loader. With a shared loader this can replace the outer transaction ID mid-delete.
+Queries then go to the pool and can wait on locks held by the delete itself.
+
+Each child request gets its own loader. Cascades request depth zero because they discard the
+returned documents. The outer delete can then finish the batch and commit or roll it back together.
+
+When a related version has already been held and deleted, the next hold reads the missing source
+and merge links from that earlier hold. This keeps the links when the versions are restored in
+either order. A hold marker belongs to the delete transaction, so a retry starts with fresh markers.
+
+---
+
+## 2026-12-09 — Recently deleted keeps 30 days of deleted work
+
+**Operator decision (David, #693).** Manage offers restore for lesson plans, presentations, their
+saved versions and supporting files. Site administrators can restore whole items. Subject-grade
+administrators can restore versions and supporting files for their grades. Teachers with editing
+access can restore only versions they authored where that access still applies. Drafts go with
+their version.
+
+- Whole-presentation deletion requires a Site administrator in Manage and when an ARES upload on
+  the website replaces a presentation. The trusted server folder import uses the operator's
+  approval. Subject-grade administrators can add presentations, reattach them to lessons and
+  replace their pictures in the grades they administer.
+- Take the hold in the delete transaction, before a cascade can clear references. A whole item
+  holds its dependent records together. Restore writes their original identity and metadata.
+  A restored individual version stays Not Official. Presentations and supporting files follow
+  their original lesson when it moves while they are held.
+- Keep the copy in a private database archive. File bytes stay at their immutable storage names,
+  where the encrypted backup can include them using the filenames from the same database dump.
+  The nightly job makes expired items unavailable and records file cleanup before unlinking,
+  so a stopped job can continue without leaving a restorable item with missing bytes.
+- Use the same unavailable response for an out-of-scope hold and an unknown ID. A person with
+  no applicable role receives a forbidden response regardless of the ID.
+- Payload reads the scheduling statistics once per pass and replaces the full JSON field on every
+  write. The draft expiry and Recently deleted purge tasks refresh the statistics under a shared
+  transaction lock before invoking Payload's write, so each task keeps the other's entry. A repeated
+  statistics write failure is logged and the scheduler continues with the other task.
+
+---
+
 ## 2026-12-09 — Set up a school’s teachers with a CSV and a printed sign-in sheet
 
 David chose a sheet that a small school can post in its staff room or cut into slips (#698).

@@ -30,6 +30,7 @@ import { useRouter } from 'next/navigation'
 import { Button, toast, useConfig } from '@payloadcms/ui'
 
 import Modal from '../Modal'
+import { useRestoreAfterDelete } from '../Manage/DeletedItemsRetention'
 import { apiBaseFrom } from '../../lib/apiBase'
 import { curriculumContextLabel, filterRows, groupLessons, orderLessons } from '../../lib/substrand'
 import { caughtErrorMessage, responseErrorMessage } from '../../lib/wireError'
@@ -374,7 +375,7 @@ function PlanLine({
 }
 
 /**
- * The confirmation. Always names what is being deleted and always says it cannot be undone; above one
+ * The confirmation names what is being deleted and where to restore it. Above one
  * plan it also requires the word DELETE to be typed.
  *
  * Typing a WORD rather than transcribing the target's name is deliberate (2026-08-04): the group
@@ -397,6 +398,7 @@ function ConfirmDelete({
   onCancel: () => void
   onConfirm: () => void
 }) {
+  const restoreAfterDelete = useRestoreAfterDelete()
   // Owned here, not by the panel: this component unmounts on cancel and on confirm, so the field
   // resets by construction rather than by a `setTyped('')` the next caller has to remember.
   const [typed, setTyped] = useState('')
@@ -427,7 +429,7 @@ function ConfirmDelete({
           grades.
         </p>
       )}
-      <p className="lp-confirm__warn">This cannot be undone.</p>
+      <p>{restoreAfterDelete} Drafts are deleted for good.</p>
       {needsTyped && (
         <label className="modal__field">
           <span>

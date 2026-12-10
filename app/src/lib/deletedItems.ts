@@ -1,0 +1,343 @@
+import { randomUUID } from 'node:crypto'
+import { lstat } from 'node:fs/promises'
+import { join } from 'node:path'
+import { sql } from '@payloadcms/db-postgres'
+import { APIError, createLocalReq, type Payload, type PayloadRequest, type Where } from 'payload'
+
+import { isSiteAdmin, isSubjectAdminFor } from '../access'
+import { canDeleteVersionDoc, deletableVersionsWhere } from '../access/versioning'
+import { officialAttachmentLayout } from '../hooks/derivedDocumentAttachment'
+import { deletedItemsRetentionDays } from './deletedItemsRetention'
+import { lessonKeysAt } from './derivedLessonEffects'
+import { relId } from './relId'
+import { lockRows, rowsOf, txDb, type DrizzleHandle } from './txDb'
+
+const DAY_MS = 86_400_000
+export const deletedItemsCutoff = () => new Date(Date.now() - deletedItemsRetentionDays * DAY_MS)
+
+export const deletedKinds = [
+  'lesson-plans',
+  'lesson-bundle-versions',
+  'decks',
+  'deck-versions',
+  'supporting-files',
+] as const
+type Kind = (typeof deletedKinds)[number]
+type Doc = Record<string, unknown> & { id: number }
+type Snapshot = Partial<Record<Kind, Doc[]>> & {
+  attachment?: { officialVersion: number | null; lessonKey: string | null }
+  sourceOf?: number[]
+  mergedInto?: number[]
+  previousOfficial?: { official_version_id: number | null; changed_at: string | null }
+}
+
+type Entry = {
+  id: string
+  kind: Kind
+  subject_grade: number
+  author: number | null
+  title: string
+  semver: string | null
+  deleted_by: string | null
+  deleted_at: string | Date
+}
+
+export type DeletedItem = {
+  id: string
+  kind: Kind
+  title: string
+  version: string | null
+  deletedBy: string | null
+  deletedAt: string
+  daysLeft: number
+}
+
+export const canUseRecentlyDeleted = (user: PayloadRequest['user']) =>
+  deletableVersionsWhere(user) !== false
+
+export function canRestoreDeleted(
+  user: PayloadRequest['user'],
+  kind: Kind,
+  subjectGrade: number,
+  author: number | null,
+) {
+  if (kind === 'lesson-plans' || kind === 'decks') return isSiteAdmin(user)
+  if (kind === 'supporting-files') return isSubjectAdminFor(user, subjectGrade)
+  return (
+    (kind === 'lesson-bundle-versions' || kind === 'deck-versions') &&
+    canDeleteVersionDoc(user, { subjectGrade, author })
+  )
+}
+
+export async function listDeletedItems(req: PayloadRequest): Promise<DeletedItem[]> {
+  if (!canUseRecentlyDeleted(req.user)) return []
+  const db = await txDb(req)
+  const entries = rowsOf(
+    await db.execute(sql`
+      SELECT id, kind, subject_grade, author, title, semver, deleted_by, deleted_at
+      FROM recently_deleted WHERE deleted_at > ${deletedItemsCutoff().toISOString()}
+      ORDER BY deleted_at DESC, id
+    `),
+  ) as Entry[]
+  const now = Date.now()
+  return entries
+    .filter((row) => canRestoreDeleted(req.user, row.kind, row.subject_grade, row.author))
+    .map((row) => {
+      const date = new Date(row.deleted_at)
+      return {
+        id: row.id,
+        kind: row.kind,
+        title: row.title,
+        version: row.semver,
+        deletedBy: row.deleted_by,
+        deletedAt: date.toISOString(),
+        daysLeft: Math.max(
+          0,
+          Math.ceil((date.getTime() - now) / DAY_MS + deletedItemsRetentionDays),
+        ),
+      }
+    })
+}
+
+// Read the adapter's stored document directly, including hidden system fields and parked
+// attachments. The restore path writes the same native fields with the original IDs.
+export async function storedDocs(req: PayloadRequest, collection: Kind, where: Where) {
+  const { docs } = await req.payload.db.find<Doc>({
+    collection,
+    where,
+    pagination: false,
+    limit: 0,
+    sort: 'id',
+    req,
+  })
+  return docs
+}
+
+function related(req: PayloadRequest, kind: Kind, key: string, id: number) {
+  return storedDocs(req, kind, { [key]: { equals: id } })
+}
+
+async function one(req: PayloadRequest, kind: Kind, id: number) {
+  const [doc] = await related(req, kind, 'id', id)
+  if (!doc) throw new APIError('This item is no longer here.', 404)
+  return doc
+}
+
+// Child hooks still perform their usual cascades. Only the outer delete records the snapshot,
+// taken before any FK can clear an Official or ancestry reference within the group.
+const covered = new WeakMap<PayloadRequest, Set<string>>()
+const started = new WeakMap<
+  PayloadRequest,
+  { transaction: PayloadRequest['transactionID']; keys: Set<string> }
+>()
+const docKey = (kind: string, id: number | string) => `${kind}:${id}`
+
+export function finishDeleteHold(req: PayloadRequest, kind: string, id: number | string) {
+  const batch = started.get(req)
+  if (!batch || batch.transaction !== req.transactionID) return false
+  const wasStarted = batch.keys.delete(docKey(kind, id))
+  if (!batch.keys.size) started.delete(req)
+  return wasStarted
+}
+
+async function captureVersionReferences(
+  db: DrizzleHandle,
+  kind: 'lesson-bundle-versions' | 'deck-versions',
+  grade: number,
+  root: Doc,
+  snapshot: Snapshot,
+) {
+  const lesson = kind === 'lesson-bundle-versions'
+  const table = lesson ? sql`lesson_bundle_versions` : sql`deck_versions`
+  const mergedFrom = lesson ? sql`merged_from_id` : sql`NULL`
+  const { id } = root
+  const mergedMatch = lesson ? sql`OR merged_from_id = ${id}` : sql``
+  const live = rowsOf(
+    await db.execute(sql`
+    SELECT id, source_version_id, ${mergedFrom} AS merged_from_id FROM ${table}
+    WHERE source_version_id = ${id} ${mergedMatch}
+  `),
+  )
+  snapshot.sourceOf = live
+    .filter((row) => row.source_version_id === id)
+    .map((row) => Number(row.id))
+  if (lesson) {
+    snapshot.mergedInto = live
+      .filter((row) => row.merged_from_id === id)
+      .map((row) => Number(row.id))
+  }
+
+  // A sibling may have been deleted before these reads, including earlier in the same bulk
+  // operation. Its hold is already visible and contains the other end of any FK link.
+  const member = sql`snapshot -> ${kind}::text -> 0`
+  const idArray = JSON.stringify([id])
+  const sourceParent = sql`(snapshot -> 'sourceOf') @> ${idArray}::jsonb`
+  const mergeParent = sql`(snapshot -> 'mergedInto') @> ${idArray}::jsonb`
+  const prior = rowsOf(
+    await db.execute(sql`
+    SELECT ${member} ->> 'id' AS id, ${member} ->> 'sourceVersion' AS source,
+      ${member} ->> 'mergedFrom' AS merged, ${sourceParent} AS source_parent,
+      ${mergeParent} AS merge_parent
+    FROM recently_deleted WHERE kind = ${kind} AND subject_grade = ${grade}
+      AND (${member} ->> 'sourceVersion' = ${String(id)} OR ${member} ->> 'mergedFrom' = ${String(id)}
+        OR ${sourceParent} OR ${mergeParent})
+  `),
+  )
+  for (const row of prior) {
+    if (row.source_parent && root.sourceVersion == null) root.sourceVersion = Number(row.id)
+    if (row.source === String(id)) snapshot.sourceOf.push(Number(row.id))
+    if (lesson && row.merge_parent && root.mergedFrom == null) root.mergedFrom = Number(row.id)
+    if (row.merged === String(id)) snapshot.mergedInto?.push(Number(row.id))
+  }
+}
+
+export async function holdDeletedItem(
+  req: PayloadRequest,
+  kind: Kind,
+  id: number,
+  cascade?: (req: PayloadRequest) => Promise<void>,
+) {
+  let batch = started.get(req)
+  if (!batch || batch.transaction !== req.transactionID) {
+    batch = { transaction: req.transactionID, keys: new Set() }
+    started.set(req, batch)
+  }
+  batch.keys.add(docKey(kind, id))
+  if (covered.get(req)?.has(docKey(kind, id))) {
+    await cascade?.(req)
+    return
+  }
+  const db = await txDb(req, { requireTransaction: true })
+  if (kind === 'lesson-plans') await lockRows(req, 'lesson_plans', [id])
+  let root = await one(req, kind, id)
+  const snapshot: Snapshot = { [kind]: [root] }
+  let title = root.title
+  let grade = relId(root.subjectGrade)
+
+  if (kind === 'supporting-files' || kind === 'decks') {
+    const planId = relId(root.lessonPlan)!
+    await lockRows(req, 'lesson_plans', [planId])
+    if (kind === 'decks') await lockRows(req, 'decks', [id])
+    root = await one(req, kind, id)
+    snapshot[kind] = [root]
+    const plan = await one(req, 'lesson-plans', planId)
+    grade = relId(plan.subjectGrade)
+    if (root.lessonNumber != null) {
+      let lessonKey = typeof root.lessonKey === 'string' ? root.lessonKey : null
+      if (!lessonKey) {
+        const layout = await officialAttachmentLayout(req, planId)
+        const index = layout?.lessons?.findIndex(({ number }) => number === root.lessonNumber) ?? -1
+        lessonKey = layout ? (lessonKeysAt(layout, index)[0] ?? null) : null
+      }
+      snapshot.attachment = { officialVersion: relId(plan.officialVersion), lessonKey }
+    }
+  }
+
+  if (kind === 'lesson-plans') {
+    const decks = await related(req, 'decks', 'lessonPlan', id)
+    await lockRows(
+      req,
+      'decks',
+      decks.map((deck) => deck.id),
+    )
+    snapshot.decks = await related(req, 'decks', 'lessonPlan', id)
+    if (snapshot.decks.length) {
+      snapshot['deck-versions'] = await storedDocs(req, 'deck-versions', {
+        deck: { in: snapshot.decks.map((deck) => deck.id) },
+      })
+    }
+    snapshot['lesson-bundle-versions'] = await related(
+      req,
+      'lesson-bundle-versions',
+      'lessonPlan',
+      id,
+    )
+    snapshot['supporting-files'] = await related(req, 'supporting-files', 'lessonPlan', id)
+  } else if (kind === 'decks') {
+    snapshot['deck-versions'] = await related(req, 'deck-versions', 'deck', id)
+  } else if (kind === 'deck-versions') {
+    title = (await one(req, 'decks', relId(root.deck)!)).title
+  } else if (kind === 'lesson-bundle-versions') {
+    const [change] = rowsOf(
+      await db.execute(sql`SELECT official_version_id, official_changed_at::text AS changed_at
+        FROM lesson_plans WHERE id = ${relId(root.lessonPlan)} AND official_changed_from_id = ${id}`),
+    ) as NonNullable<Snapshot['previousOfficial']>[]
+    if (change) snapshot.previousOfficial = change
+  }
+
+  if (grade === null) throw new Error('A deleted item must have a subject and grade.')
+  if (kind === 'lesson-bundle-versions' || kind === 'deck-versions') {
+    await captureVersionReferences(db, kind, grade, root, snapshot)
+  }
+  const official = relId(root.officialVersion)
+  const versions = kind === 'decks' ? snapshot['deck-versions'] : snapshot['lesson-bundle-versions']
+  const semver = root.semver ?? versions?.find((version) => version.id === official)?.semver ?? null
+  const entryId = randomUUID()
+  await db.execute(sql`
+    INSERT INTO recently_deleted (id, kind, subject_grade, author, title, semver, deleted_by, snapshot)
+    VALUES (${entryId}, ${kind}, ${grade}, ${relId(root.author)}, ${String(title ?? 'Untitled')},
+      ${semver}, ${req.user?.name ?? req.context.deletedItemActorName ?? null},
+      ${JSON.stringify(snapshot)}::jsonb)
+  `)
+  for (const { filename } of snapshot['supporting-files'] ?? []) {
+    if (filename == null) continue
+    // Validate legacy names as well as names produced by the current uploader.
+    supportingFilePath(req.payload, filename)
+    await db.execute(sql`
+      INSERT INTO recently_deleted_files (filename, item_id) VALUES (${filename}, ${entryId})
+    `)
+  }
+  if (!cascade) return
+  const keys = new Set(
+    deletedKinds.flatMap((collection) =>
+      (snapshot[collection] ?? []).map((doc) => docKey(collection, doc.id)),
+    ),
+  )
+  // Payload skips killTransaction for an ID promise. The outer bulk delete must finish all
+  // children before it can roll back, or a sibling's remaining queries can go to the pool.
+  // Give the child its own loader. Payload's loader writes the transaction ID from its
+  // population cache key back onto the request it was created with. A promise becomes `{}`
+  // in that key, so all cascade deletes also use depth 0.
+  const childReq = await createLocalReq(
+    {
+      req: {
+        ...req,
+        context: { ...req.context },
+        headers: req.headers,
+        url: req.url,
+        query: { ...req.query },
+        payloadDataLoader: undefined,
+        transactionID: Promise.resolve((await req.transactionID)!),
+      },
+    },
+    req.payload,
+  )
+  covered.set(childReq, keys)
+  await cascade(childReq)
+}
+
+export function supportingFilePath(payload: Payload, filename: unknown) {
+  const directory = payload.collections['supporting-files'].config.upload?.staticDir
+  if (!directory || typeof filename !== 'string' || !/^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/.test(filename))
+    throw new Error('The supporting file has an invalid storage name.')
+  return join(directory, filename)
+}
+
+export async function checkHeldBytes(payload: Payload, docs: Doc[]) {
+  for (const { filename, filesize } of docs) {
+    const path = supportingFilePath(payload, filename)
+    const file = await lstat(path).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error
+    })
+    if (!file?.isFile() || (filesize != null && file.size !== Number(filesize))) {
+      throw new APIError('The stored copy of a supporting file is missing or incomplete.', 409)
+    }
+  }
+}
+
+export type {
+  Doc as DeletedDoc,
+  Entry as DeletedEntry,
+  Kind as DeletedKind,
+  Snapshot as DeletedSnapshot,
+}

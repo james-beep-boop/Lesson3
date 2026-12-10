@@ -89,10 +89,14 @@ it.each([
 
 it('asks separately and logs each replacement that deletes saved work', async () => {
   const detail = 'Deletes one saved version and one draft.'
+  const restoreNote = 'You can restore it from Manage → Recently deleted for 30 days.'
   const { exitCode, lines, ask, commits } = await run(
     [
       [
-        row('plan', 'replace', { detail: 'Changes Official from version 1.0.0 to 2.0.0.' }),
+        row('plan', 'replace', {
+          kind: 'lesson-plan',
+          detail: 'Changes Official from version 1.0.0 to 2.0.0.',
+        }),
         row('first-presentation', 'replace', { individual: true, detail }),
         row('second-presentation', 'replace', { individual: true, detail }),
       ],
@@ -105,8 +109,11 @@ it('asks separately and logs each replacement that deletes saved work', async ()
       'Unit 1. plan.json: Changes Official from version 1.0.0 to 2.0.0. Confirm these replacements?',
       false,
     ],
-    [`Unit 1. first-presentation.json: ${detail} Replace this presentation?`, false],
-    [`Unit 1. second-presentation.json: ${detail} Replace this presentation?`, false],
+    [`Unit 1. first-presentation.json: ${detail} Replace this presentation? ${restoreNote}`, false],
+    [
+      `Unit 1. second-presentation.json: ${detail} Replace this presentation? ${restoreNote}`,
+      false,
+    ],
   ])
   expect(commits).toEqual([['plan', 'first-presentation', 'second-presentation']])
   expect(lines).toEqual([

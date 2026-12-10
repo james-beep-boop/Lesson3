@@ -204,7 +204,7 @@ describe('the destructive confirmations name the version', () => {
     const text = await clickAndReadConfirm('Delete')
     expect(text).toContain('version 1.2.0')
     expect(text).toContain('Biology Grade 10: Cell Structure')
-    expect(text).toContain('cannot be undone')
+    expect(text).toContain('You can restore it from Manage → Recently deleted for 30 days.')
     // ⚑ The defect this replaces: the title alone, which every version shares.
     expect(text).not.toMatch(/^Delete this version/)
   })
@@ -233,6 +233,7 @@ describe('the destructive confirmations name the version', () => {
     const text = await clickAndReadConfirm('Save as new version')
     expect(text).toContain('version 1.2.0')
     expect(text).not.toContain('the one you are editing')
+    expect(text).toContain('You can restore it from Manage → Recently deleted for 30 days.')
   })
 
   it('a cancelled Delete confirmation performs no delete', async () => {
@@ -268,7 +269,7 @@ describe('the destructive confirmations name the version', () => {
     await screen.findByRole('button', { name: 'Delete' })
 
     const text = await clickAndReadConfirm('Delete')
-    expect(text).toContain('cannot be undone')
+    expect(text).toContain('You can restore it from Manage → Recently deleted for 30 days.')
     expect(text).toContain('2 other people have drafts based on this version')
   })
 })

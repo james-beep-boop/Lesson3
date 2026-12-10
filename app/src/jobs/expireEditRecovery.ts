@@ -32,6 +32,7 @@ import type { TaskConfig } from 'payload'
 import { EXPIRY_BATCH_LIMIT, expireCaptures } from '../lib/editRecovery/kernel'
 import { captureExpiryCutoff } from '../lib/editRecovery/ttl'
 import { captureException } from '../lib/errorTracking'
+import { scheduleStatsHooks } from './scheduleStats'
 
 export const EXPIRE_EDIT_RECOVERY_SLUG = 'expireEditRecovery' as const
 
@@ -43,7 +44,7 @@ export const expireEditRecoveryTask: TaskConfig<{
   output: { retired: number; skipped: number }
 }> = {
   slug: EXPIRE_EDIT_RECOVERY_SLUG,
-  schedule: [{ cron: EXPIRE_EDIT_RECOVERY_CRON, queue: 'default' }],
+  schedule: [{ cron: EXPIRE_EDIT_RECOVERY_CRON, queue: 'default', hooks: scheduleStatsHooks }],
   handler: async ({ req }) => {
     const cutoff = captureExpiryCutoff()
     try {

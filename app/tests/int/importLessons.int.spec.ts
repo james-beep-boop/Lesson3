@@ -13,6 +13,7 @@ import type { UploadReport } from '../../src/ingest/aresUpload/types'
 import { importLessons } from '../../src/ingest/importLessons'
 import { sha256 } from '../../src/ingest/lessonManifest'
 import { jobMatchesVersion } from '../../src/jobs/generateVersionArtifact'
+import { listDeletedItems } from '../../src/lib/deletedItems'
 import { relId } from '../../src/lib/relId'
 import {
   deckPrewarmsSince,
@@ -459,6 +460,54 @@ describe('full grade folder import', () => {
     expect(code, lines.join('\n')).toBe(4)
     expect(await snapshot()).toEqual(saved)
     expect(await lastJobId(fx.payload)).toBe(before)
+  }, 120_000)
+
+  it('holds the previous presentation when the server folder operator approves replacement', async () => {
+    const { out, plans } = await grade('replace-deck', { units: 1, lessons: 1, pictureMb: 0.55 })
+    const first = await importGrade(out)
+    expect(first.code, first.lines.join('\n')).toBe(0)
+    const before = await snapshot()
+    const req = await createLocalReq(
+      { user: { ...fx.users.siteAdmin, collection: 'users' } },
+      fx.payload,
+    )
+    const existing = new Set((await listDeletedItems(req)).map(({ id }) => id))
+
+    const specPath = path.join(path.dirname(plans[0]), 'L1.spec.json')
+    const spec = JSON.parse(await readFile(specPath, 'utf8'))
+    const overview = 'A revised presentation for this lesson.'
+    await writeFile(specPath, JSON.stringify({ ...spec, lesson_oneliner: overview }))
+
+    const confirm = async (approved: boolean) => {
+      const prompts: string[] = []
+      const lines: string[] = []
+      const code = await importLessons(fx.payload, out, {
+        yes: false,
+        ask: async (prompt) => {
+          prompts.push(prompt)
+          return approved
+        },
+        print: (line) => lines.push(line),
+      })
+      expect(prompts).toEqual([
+        expect.stringContaining('You can restore it from Manage → Recently deleted for 30 days.'),
+      ])
+      return { code, lines }
+    }
+    expect((await confirm(false)).code).toBe(4)
+    expect(await snapshot()).toEqual(before)
+    expect((await listDeletedItems(req)).every(({ id }) => existing.has(id))).toBe(true)
+
+    const replaced = await confirm(true)
+    expect(replaced.code, replaced.lines.join('\n')).toBe(0)
+    const after = await snapshot()
+    expect(after.deckVersionIds).not.toEqual(before.deckVersionIds)
+    expect(after.data[0].presentations[0].versions[0].spec).toMatchObject({
+      lesson_oneliner: overview,
+    })
+    expect((await listDeletedItems(req)).filter(({ id }) => !existing.has(id))).toEqual([
+      expect.objectContaining({ kind: 'decks', title: spec.lesson_title_short, version: '1.0.0' }),
+    ])
   }, 120_000)
 
   async function measure(lessons: number) {

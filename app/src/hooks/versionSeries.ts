@@ -250,11 +250,16 @@ export async function deleteSeriesVersions(
   ids.add(String(parentId))
   req.context[series.parent] = ids
 
-  const result = await req.payload.delete({
-    collection: series.versions,
-    where: { [series.parentKey]: { equals: parentId } },
-    overrideAccess: true,
-    req,
-  })
-  if (result.errors.length) throw new APIError('Could not remove the saved versions.', 500)
+  try {
+    const result = await req.payload.delete({
+      collection: series.versions,
+      where: { [series.parentKey]: { equals: parentId } },
+      depth: 0,
+      overrideAccess: true,
+      req,
+    })
+    if (result.errors.length) throw new APIError('Could not remove the saved versions.', 500)
+  } finally {
+    ids.delete(String(parentId))
+  }
 }

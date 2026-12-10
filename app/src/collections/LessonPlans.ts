@@ -23,6 +23,7 @@ import { requestEditingEndpoint } from '../endpoints/requestEditing'
 import { officialChangeFields } from '../fields/officialChange'
 import { worldwideIdField } from '../fields/identity'
 import { aresIdentityField } from '../fields/aresIdentity'
+import { requireCompleteDelete } from '../hooks/deletedItems'
 import { refreshMutationAuthority } from '../hooks/mutationAuthority'
 
 export const LessonPlans: CollectionConfig = {
@@ -64,6 +65,7 @@ export const LessonPlans: CollectionConfig = {
     // so their ON DELETE SET NULL foreign keys would otherwise prevent the deletion.
     // Favorites are per-version (§10) and cascade from the version delete itself.
     beforeDelete: [cascadeDeleteLessonPlanVersions],
+    afterOperation: [requireCompleteDelete],
   },
   endpoints: [
     // POST /api/lesson-plans/upload — Site-Admin-only JSON ingest (SPEC §7 deviation).

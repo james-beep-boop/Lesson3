@@ -16,7 +16,7 @@ import {
 } from '../lib/derivedLessonEffects'
 import { updateDerivedAttachments } from '../lib/derivedDocumentSave'
 import { relId } from '../lib/relId'
-import { lockRows } from '../lib/txDb'
+import { lockRows, takeAdvisoryLock } from '../lib/txDb'
 import { json, readJsonBody, refreshCaller } from './respond'
 
 export const manageRemovedDocumentEndpoint = (
@@ -27,6 +27,9 @@ export const manageRemovedDocumentEndpoint = (
   method,
   handler: async (req) => {
     if (!req.user) throw new APIError('Sign in to manage this document.', 401)
+    const deletesPresentation = method === 'delete' && collection === 'decks'
+    if (deletesPresentation && !isSiteAdmin(req.user))
+      throw new APIError('Only a Site administrator can delete a whole presentation.', 403)
     if (!isSiteAdmin(req.user) && !isSubjectAdminForAny(req.user))
       throw new APIError('Not allowed', 403)
     const planId = relId(req.query?.plan)
@@ -41,10 +44,14 @@ export const manageRemovedDocumentEndpoint = (
 
     const shouldCommit = await initTransaction(req)
     try {
+      // Match native deletes so a role change cannot pass the check while this delete waits.
+      if (method === 'delete') await takeAdvisoryLock(req, 'adminCount')
       await lockRows(req, 'lesson_plans', [planId])
       const plan = await req.payload.findByID({ collection: 'lesson-plans', id: planId, ...read })
       if (!plan) throw new APIError('Document not found.', 404)
       const caller = await refreshCaller(req)
+      if (deletesPresentation && !isSiteAdmin(caller))
+        throw new APIError('Only a Site administrator can delete a whole presentation.', 403)
       if (!isSubjectAdminFor(caller, toId(plan.subjectGrade)))
         throw new APIError('Not allowed', 403)
       const {

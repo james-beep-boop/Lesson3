@@ -271,6 +271,9 @@ test.describe('Manage page', () => {
       'aria-expanded',
       'false',
     )
+    await expect(
+      page.getByRole('button', { name: 'Recently deleted', exact: true }),
+    ).toHaveAttribute('aria-expanded', 'false')
     // The named return path to their own work — the half of the role split the Subject Admin test
     // below asserts the other side of. And Delete: the projection must carry `author`, or a teacher's
     // own version would offer no Delete (Codex review of the plan, P2).
@@ -369,7 +372,7 @@ test.describe('Manage page', () => {
       if (role === 'siteAdmin') {
         await openPanel(page, 'Delete a presentation (all versions)')
         await expect(await panelRegion(page, 'Delete a presentation (all versions)')).toContainText(
-          'This cannot be undone.',
+          'This removes their saved versions and drafts.',
         )
       }
     })
@@ -675,6 +678,7 @@ test.describe('Manage page', () => {
       'Presentations',
       'Supporting documents',
       'Upload ARES files',
+      'Recently deleted',
       'System',
     ])
     await expect(
@@ -984,7 +988,9 @@ test.describe('Manage page', () => {
     await expect(dialog).toContainText(`in ${sgLabel}`)
     // The taxonomy carve-out: a group delete removes PLANS, and says so.
     await expect(dialog).toContainText('The subject grade itself stays')
-    await expect(dialog).toContainText('This cannot be undone.')
+    await expect(dialog).toContainText(
+      'You can restore it from Manage → Recently deleted for 30 days.',
+    )
     await expect(dialog.getByRole('button', { name: 'Delete', exact: true })).toBeDisabled()
 
     await dialog.getByRole('button', { name: 'Cancel' }).click()
@@ -1007,10 +1013,12 @@ test.describe('Manage page', () => {
     await checkbox.check()
     await page.getByRole('button', { name: /Delete selected/ }).click()
 
-    // ONE plan: the confirmation still says it cannot be undone, but asks for no typed word.
+    // ONE plan: the confirmation offers restore and asks for no typed word.
     const dialog = page.getByRole('dialog')
     await expect(dialog).toContainText('Delete 1 lesson plan, including all of its saved versions.')
-    await expect(dialog).toContainText('This cannot be undone.')
+    await expect(dialog).toContainText(
+      'You can restore it from Manage → Recently deleted for 30 days.',
+    )
     await expect(dialog.getByLabel('Type DELETE to confirm')).toHaveCount(0)
     // The admin surface's danger button once carried an extra margin past the row (Codex, #433).
     await expectPairedAtBothWidths(page, dialog, 'Delete', (w) =>
@@ -1041,7 +1049,9 @@ test.describe('Manage page', () => {
     const dialog = page.getByRole('dialog')
     // Named, not just counted — the confirmation says WHICH strand.
     await expect(dialog).toContainText(`Delete ALL 2 lesson plans in ${GROUP_STRAND}`)
-    await expect(dialog).toContainText('This cannot be undone.')
+    await expect(dialog).toContainText(
+      'You can restore it from Manage → Recently deleted for 30 days.',
+    )
 
     // Above one plan the word must be typed before Delete is live.
     const confirm = dialog.getByRole('button', { name: 'Delete', exact: true })

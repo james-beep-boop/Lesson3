@@ -590,15 +590,21 @@ it('checks and writes a mixed batch, then skips unchanged copies', async () => {
 
 it('requires a choice for mismatched hints, ambiguous titles and no match, without holding the rest of the upload', async () => {
   await seedDeck()
-  const initial = await body<UploadReport>(
-    await send(
-      'check',
-      [makeFile('notes.json', specFixture), makeFile('plan.json', plan('1.1'))],
-      'subjectAdmin',
-    ),
-  )
+  // The saved presentation includes teacher aids, so checking the spec alone requests replacement.
+  const files = [makeFile('notes.json', specFixture), makeFile('plan.json', plan('1.1'))]
+  const refused = await body<UploadReport>(await send('check', files, 'subjectAdmin'), 403)
+  expect(refused.rows).toEqual([
+    expect.objectContaining({
+      status: 'refused',
+      denied: true,
+      detail: 'Ask a Site administrator to replace this presentation.',
+    }),
+    expect.objectContaining({ status: 'refused', denied: true }),
+  ])
+
+  const initial = await body<UploadReport>(await send('check', files, 'siteAdmin'))
   expect(initial.rows[0].sentence).toContain('Specialised Plant Cells')
-  expect(initial.rows.map(({ status }) => status)).toEqual(['replace', 'refused'])
+  expect(initial.rows.map(({ status }) => status)).toEqual(['replace', 'unchanged'])
   const z = new JSZip().file(
     'Chemistry/SS1.1_Cell_Structure/L9.spec.json',
     JSON.stringify(specFixture),
@@ -663,7 +669,31 @@ it('keeps saved versions with bulk approval and needs fresh separate approval if
     ...noChoices,
     destinations: { '1': { plan: relId(deck.lessonPlan)!, lesson: 9 } },
   }
-  const report = await body<UploadReport>(await send('check', [changed], 'subjectAdmin', choices))
+  const refused = await body<UploadReport>(
+    await send('check', [changed], 'subjectAdmin', choices),
+    403,
+  )
+  expect(refused.rows[0]).toMatchObject({
+    status: 'refused',
+    detail: 'Ask a Site administrator to replace this presentation.',
+  })
+  const approved = { ...choices, replace: ['1'] }
+  expect(
+    (
+      await send(
+        'import',
+        [changed],
+        'subjectAdmin',
+        approved,
+        refused.checkToken,
+        await confirm(refused, 'subjectAdmin', approved),
+        fx.password,
+      )
+    ).status,
+  ).toBe(403)
+  expect((await storedDeckVersion(original.id)).id).toBe(original.id)
+
+  const report = await body<UploadReport>(await send('check', [changed], 'siteAdmin', choices))
   expect(report.rows[0]).toMatchObject({
     status: 'replace',
     individual: true,
@@ -674,34 +704,24 @@ it('keeps saved versions with bulk approval and needs fresh separate approval if
     await send(
       'import',
       [changed],
-      'subjectAdmin',
+      'siteAdmin',
       bulk,
       report.checkToken,
-      await confirm(report, 'subjectAdmin', bulk),
+      await confirm(report, 'siteAdmin', bulk),
     ),
   )
   expect(held.imported).toEqual([])
 
-  const approved = { ...choices, replace: ['1'] }
-  const confirmation = await confirm(report, 'subjectAdmin', approved)
+  const confirmation = await confirm(report, 'siteAdmin', approved)
   await save('1.0.2')
   expect(
-    (await send('import', [changed], 'subjectAdmin', approved, report.checkToken, confirmation))
+    (await send('import', [changed], 'siteAdmin', approved, report.checkToken, confirmation))
       .status,
   ).toBe(409)
-  const fresh = await body<UploadReport>(await send('check', [changed], 'subjectAdmin', approved))
-  const confirmed = await confirm(fresh, 'subjectAdmin', approved)
+  const fresh = await body<UploadReport>(await send('check', [changed], 'siteAdmin', approved))
+  const confirmed = await confirm(fresh, 'siteAdmin', approved)
   const replace = (password?: string, client?: string) =>
-    send(
-      'import',
-      [changed],
-      'subjectAdmin',
-      approved,
-      fresh.checkToken,
-      confirmed,
-      password,
-      client,
-    )
+    send('import', [changed], 'siteAdmin', approved, fresh.checkToken, confirmed, password, client)
 
   expect((await replace()).status).toBe(400)
   expect((await replace('wrong password')).status).toBe(401)
@@ -709,7 +729,7 @@ it('keeps saved versions with bulk approval and needs fresh separate approval if
 
   const client = '198.18.0.125'
   const clientKey = createHash('sha256').update(client).digest('hex')
-  const email = fx.users.subjectAdmin.email
+  const email = fx.users.siteAdmin.email
   const targetKey = createHash('sha256').update(email.toLowerCase()).digest('hex')
   const bucket = `login:${clientKey}:${targetKey}`
   const windowMs = positiveIntEnv('RATE_LIMIT_LOGIN_WINDOW_MS', 3_600_000)
@@ -736,6 +756,24 @@ it('keeps saved versions with bulk approval and needs fresh separate approval if
   }
 
   expect((await body<UploadReport>(await replace(fx.password))).imported).toEqual(['1'])
+  const list = async (role: RoleKey) =>
+    body<{ items: { id: string; title: string; kind: string }[] }>(
+      await fetch(`${base}/api/recently-deleted`, {
+        headers: { Authorization: `JWT ${tokens[role]}` },
+      }),
+    )
+  const previous = (await list('siteAdmin')).items.find(
+    ({ title, kind }) => title === deck.title && kind === 'decks',
+  )
+  expect(previous).toBeDefined()
+  expect((await list('subjectAdmin')).items).not.toContainEqual(previous)
+  const restore = (role: RoleKey) =>
+    fetch(`${base}/api/recently-deleted/${previous!.id}/restore`, {
+      method: 'POST',
+      headers: { Authorization: `JWT ${tokens[role]}` },
+    })
+  expect((await restore('subjectAdmin')).status).toBe(404)
+  expect((await restore('siteAdmin')).status).toBe(409)
   const { docs: replacements } = await fx.payload.find({
     collection: 'decks',
     where: { lessonPlan: { equals: relId(deck.lessonPlan) }, lessonNumber: { equals: 9 } },
@@ -755,20 +793,20 @@ it('keeps saved versions with bulk approval and needs fresh separate approval if
     unit_map_titles: ['Manually placed'],
     lesson_oneliner: 'A second revision.',
   })
-  const nextReport = await body<UploadReport>(await send('check', [next], 'subjectAdmin', bulk))
+  const nextReport = await body<UploadReport>(await send('check', [next], 'siteAdmin', bulk))
   expect(nextReport.rows[0]?.status).toBe('replace')
   expect(
-    (await send('import', [next], 'subjectAdmin', bulk, nextReport.checkToken, confirmed)).status,
+    (await send('import', [next], 'siteAdmin', bulk, nextReport.checkToken, confirmed)).status,
   ).toBe(409)
   expect(
     (
       await send(
         'import',
         [next],
-        'subjectAdmin',
+        'siteAdmin',
         bulk,
         nextReport.checkToken,
-        await confirm(nextReport, 'subjectAdmin', bulk),
+        await confirm(nextReport, 'siteAdmin', bulk),
       )
     ).status,
   ).toBe(400)

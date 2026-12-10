@@ -1,5 +1,6 @@
 'use client'
 
+import { useRestoreAfterDelete } from '@/components/Manage/DeletedItemsRetention'
 import {
   Fragment,
   useRef,
@@ -162,6 +163,7 @@ function GroupSummary({ heading, rows }: { heading: string; rows: UploadRow[] })
 // `headingLevel` ranks the receipt's headings under the page's own heading: h2 on the direct upload
 // page, h3 inside the Manage row, whose title is already an h2.
 export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h2' | 'h3' }) {
+  const restoreAfterDelete = useRestoreAfterDelete()
   const filesInput = useRef<HTMLInputElement>(null)
   const folderInput = useRef<HTMLInputElement>(null)
   const previousSelection = useRef<FileList | null>(null)
@@ -374,6 +376,9 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
     report?.rows.filter(({ status, individual }) => status === 'replace' && !individual).length ?? 0
   const selected = report ? selectedRows(report.rows, choices) : new Set<string>()
   const needsPassword = report && includesReplacement(report.rows, selected)
+  const deletesItems = report?.rows.some(
+    (row) => selected.has(row.id) && row.status === 'replace' && row.kind !== 'lesson-plan',
+  )
   const imported = report?.imported && new Set(report.imported)
   const importedRows = report && imported ? report.rows.filter(({ id }) => imported.has(id)) : []
   const groups = groupRows(
@@ -526,6 +531,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
                   Replace all {bulk} listed
                 </label>
               )}
+              {deletesItems && <p>{restoreAfterDelete}</p>}
               {needsPassword && (
                 <label>
                   Enter your current password to replace files
