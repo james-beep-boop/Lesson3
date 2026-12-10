@@ -590,15 +590,21 @@ it('checks and writes a mixed batch, then skips unchanged copies', async () => {
 
 it('requires a choice for mismatched hints, ambiguous titles and no match, without holding the rest of the upload', async () => {
   await seedDeck()
-  const initial = await body<UploadReport>(
-    await send(
-      'check',
-      [makeFile('notes.json', specFixture), makeFile('plan.json', plan('1.1'))],
-      'subjectAdmin',
-    ),
-  )
+  // The saved presentation includes teacher aids, so checking the spec alone requests replacement.
+  const files = [makeFile('notes.json', specFixture), makeFile('plan.json', plan('1.1'))]
+  const refused = await body<UploadReport>(await send('check', files, 'subjectAdmin'), 403)
+  expect(refused.rows).toEqual([
+    expect.objectContaining({
+      status: 'refused',
+      denied: true,
+      detail: 'Ask a Site administrator to replace this presentation.',
+    }),
+    expect.objectContaining({ status: 'refused', denied: true }),
+  ])
+
+  const initial = await body<UploadReport>(await send('check', files, 'siteAdmin'))
   expect(initial.rows[0].sentence).toContain('Specialised Plant Cells')
-  expect(initial.rows.map(({ status }) => status)).toEqual(['replace', 'refused'])
+  expect(initial.rows.map(({ status }) => status)).toEqual(['replace', 'unchanged'])
   const z = new JSZip().file(
     'Chemistry/SS1.1_Cell_Structure/L9.spec.json',
     JSON.stringify(specFixture),
