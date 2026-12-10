@@ -1,5 +1,6 @@
 'use client'
 
+import { TEACHING_PATH } from '@/lib/teachingGrid'
 import React, { useEffect, useRef, useState } from 'react'
 
 import type { UserTypeLabel } from '../../access'
@@ -126,6 +127,9 @@ export function UserMenu({
           <a className="user-menu__item" href="/messages">
             Messages
             {unread > 0 && <span className="user-menu__badge">{unread}</span>}
+          </a>
+          <a className="user-menu__item" href={TEACHING_PATH}>
+            What I teach
           </a>
           <button type="button" className="user-menu__logout" onClick={onLogout}>
             Log Out

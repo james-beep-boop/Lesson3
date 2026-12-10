@@ -75,7 +75,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
       }
       // Payload has just signed the user in, so this is an auth transition: same
       // one-document-navigation rule as LoginForm, for the reason documented there.
-      window.location.replace('/')
+      window.location.replace('/login')
     } catch {
       setError('Could not reset the password — please try again.')
     } finally {

@@ -4,6 +4,8 @@ import React from 'react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 
+import { teachingGridDue } from '@/lib/editingAccessRequests'
+import { TEACHING_PATH } from '@/lib/teachingGrid'
 import { getSession } from '@/lib/session'
 import { safeReturnPath } from '@/lib/signInReturn'
 import { hasRegisteredUsers } from '@/lib/firstUserBootstrap'
@@ -59,7 +61,13 @@ export default async function LoginPage({
   // `?tab=create` is where `/signup` lands (issue 672); anything else opens on Sign in.
   const initialTab = params.tab === 'create' ? 'create' : 'signin'
   const { payload, user } = await getSession()
-  if (user) redirect(next)
+  if (user) {
+    if (teachingGridDue(user)) {
+      const afterGrid = next === TEACHING_PATH ? '/' : next
+      redirect(`${TEACHING_PATH}?first=1&next=${encodeURIComponent(afterGrid)}`)
+    }
+    redirect(next)
+  }
   // One settings read carries both the school name and the forum flag (lib/systemFlags.ts); no
   // signed-out request has to be built for the flag, and nothing else from the row reaches the page.
   const [{ schoolName, flags }, initialized] = await Promise.all([

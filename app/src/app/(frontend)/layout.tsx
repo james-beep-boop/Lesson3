@@ -2,6 +2,7 @@ import { schoolPageMetadata } from '@/lib/schoolMetadata'
 import React from 'react'
 import Link from 'next/link'
 
+import { teachingGridDue } from '@/lib/editingAccessRequests'
 import { getSession } from '@/lib/session'
 import { AppNav } from '@/components/AppNav'
 import AppMain from '@/components/AppMain'
@@ -31,6 +32,7 @@ import '../app-chrome.scss'
 import '../app-dialog.scss'
 import './styles.css'
 import '../app-ares-upload.scss'
+import '../app-teaching-grid.scss'
 
 export const generateMetadata = async () => ({
   ...(await schoolPageMetadata()),
@@ -86,7 +88,7 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
     editingGrants: EditingTourGrant[]
     canEdit: boolean
   } | null = null
-  if (user) {
+  if (user && !teachingGridDue(user)) {
     const [{ forumEnabled }, editingGrants] = await Promise.all([
       systemFlagsForRender(payload),
       // Losing the editing-access tour must not take down the page either; it shows another time.

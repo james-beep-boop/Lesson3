@@ -26,6 +26,10 @@ import {
   lockDeletingUser,
   refuseDisabledLogin,
 } from '../hooks/userRoles'
+import {
+  closeGrantedEditingRequests,
+  deleteUserEditingRequests,
+} from '../hooks/editingAccessRequests'
 import { protectedLoginEndpoint } from '../endpoints/login'
 import { refuseBlankPassword } from '../hooks/blankPassword'
 import { equalizeLoginPasswordWork } from '../hooks/loginPasswordWork'
@@ -180,7 +184,11 @@ export const Users: CollectionConfig = {
       stampAssignmentProvenance,
       guardLastSiteAdmin,
     ],
-    afterChange: [autoDemotePriorSubjectAdmins, queueAccountConfirmationEmail],
+    afterChange: [
+      autoDemotePriorSubjectAdmins,
+      closeGrantedEditingRequests,
+      queueAccountConfirmationEmail,
+    ],
     // A user's favorites and messages are personal rows with NOT NULL user FKs — cascade them, or
     // the delete 23502s (same shape as the lesson-plan cascades). See collections/Favorites and
     // collections/Messages.
@@ -189,6 +197,7 @@ export const Users: CollectionConfig = {
       guardLastSiteAdminOnDelete,
       // Then lock the account's row, so no cascade below can be outrun by a concurrent insert.
       lockDeletingUser,
+      deleteUserEditingRequests,
       cascadeDeleteUserFavorites,
       cascadeDeleteUserMessages,
       cascadeDeleteUserRecovery,
@@ -231,6 +240,13 @@ export const Users: CollectionConfig = {
     setSignInDisabledEndpoint,
   ],
   fields: [
+    {
+      name: 'teachingGridCompleted',
+      type: 'checkbox',
+      defaultValue: false,
+      admin: { hidden: true },
+      access: { read: emailReadAccess, create: () => false, update: () => false },
+    },
     // Welcome state can reveal administrator roles and grants. Keep it private like email.
     {
       name: 'siteWelcomeRead',

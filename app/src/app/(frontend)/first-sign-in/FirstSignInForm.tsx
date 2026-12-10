@@ -3,6 +3,7 @@
 import React, { useState } from 'react'
 import PasswordInput from '@/components/PasswordInput'
 import { FIRST_SIGN_IN_FAILURE, MAX_TEACHER_NAME_LENGTH } from '@/lib/teacherSignInContract'
+import { TEACHING_PATH } from '@/lib/teachingGrid'
 
 export function FirstSignInForm() {
   const [busy, setBusy] = useState(false)
@@ -19,7 +20,7 @@ export function FirstSignInForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       })
-      if (response.ok) window.location.replace('/')
+      if (response.ok) window.location.replace(`${TEACHING_PATH}?first=1`)
       else if (response.status === 400) setError(FIRST_SIGN_IN_FAILURE)
       else setError('Could not sign in. Please wait and try again.')
     } catch {

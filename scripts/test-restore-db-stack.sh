@@ -575,7 +575,8 @@ OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # Behind = the NEWEST migrations undone, as one missing tail. ⚑ Update this when a newer migration lands,
 # or the backup has a gap instead of a missing tail and the restore refuses it.
 # This backup predates ARES identity and the migrations that followed it.
-LATEST_MIGRATION='20261210_040112_deck_ares_ids'
+LATEST_MIGRATION='20261210_193711_editing_access_requests'
+DECK_IDS_MIGRATION='20261210_040112_deck_ares_ids'
 RECENTLY_DELETED_MIGRATION='20261210_031500_recently_deleted'
 FIRST_SIGN_IN_MIGRATION='20261210_002049_teacher_first_sign_in'
 ACCOUNT_CONFIRMATION_MIGRATION='20261210_002048_account_confirmation'
@@ -587,7 +588,7 @@ REFERENCES_MIGRATION='20261207_120000_presentation_references'
 PENDING_MIGRATIONS=(
   "$ARES_ID_MIGRATION" "$PREWARM_MIGRATION" "$REFERENCES_MIGRATION" "$ATTACHMENTS_MIGRATION"
   "$RETIREMENT_MIGRATION" "$ACCOUNT_CONFIRMATION_MIGRATION" "$FIRST_SIGN_IN_MIGRATION"
-  "$RECENTLY_DELETED_MIGRATION" "$LATEST_MIGRATION"
+  "$RECENTLY_DELETED_MIGRATION" "$DECK_IDS_MIGRATION" "$LATEST_MIGRATION"
 )
 # Check that the manually reversed schema still describes the registered migration tail.
 REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT/app/src/migrations/index.ts" |
@@ -597,7 +598,10 @@ REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT
 PENDING_COUNT="$(printf '%s\n' "$REGISTERED_PENDING" | wc -l | tr -d ' ')"
 PENDING_NAMES="$(printf "'%s'," "${PENDING_MIGRATIONS[@]}")"
 JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail'"
-ONE_MIGRATION_BEHIND="ALTER TABLE deck_versions DROP COLUMN spec_unit_id, DROP COLUMN spec_lesson_id,
+ONE_MIGRATION_BEHIND="DROP TABLE editing_access_requests;
+DROP TYPE enum_editing_access_requests_status;
+ALTER TABLE users DROP COLUMN teaching_grid_completed;
+ALTER TABLE deck_versions DROP COLUMN spec_unit_id, DROP COLUMN spec_lesson_id,
   DROP COLUMN aids_unit_id, DROP COLUMN aids_lesson_id;
 DROP TABLE recently_deleted_files, recently_deleted, recently_deleted_file_cleanup;
 ALTER TABLE users DROP COLUMN first_sign_in_pending, DROP COLUMN first_sign_in_hash,
@@ -632,6 +636,9 @@ ALTER TABLE lesson_bundle_versions DROP COLUMN meta_unit_id,
   DROP COLUMN ares_identity_release_id, DROP COLUMN ares_identity_release_date;
 ALTER TABLE lesson_bundle_versions_lessons DROP COLUMN lesson_id;
 DELETE FROM payload_migrations WHERE name IN (${PENDING_NAMES%,});"
+EDITING_ACCESS_PROBE="SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public'
+  AND (table_name, column_name) IN (('editing_access_requests', 'status'),
+    ('users', 'teaching_grid_completed'));"
 SCHEMA_PROBE="SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public'
   AND (table_name, column_name) IN (('lesson_plans', 'ares_unit_id'),
     ('lesson_bundle_versions', 'meta_unit_id'), ('lesson_bundle_versions_lessons', 'lesson_id'));"
@@ -757,6 +764,7 @@ check "[checked] the run reached the confirmation" eq "$(state)" checked
 check "[checked] the schema check counted the pending migrations" has "; $PENDING_COUNT to apply"
 check "[checked] the in-server check rendered DOCX and PDF" has "rendered PDF through Gotenberg"
 check "[checked] incoming got the migration" eq "$(sql "$INCOMING" "SELECT count(*) FROM payload_migrations WHERE name = '$LATEST_MIGRATION';")" 1
+check "[checked] incoming got the editing access schema" eq "$(sql "$INCOMING" "$EDITING_ACCESS_PROBE")" 2
 check "[checked] incoming got the presentation ID columns" eq "$(sql "$INCOMING" "$DECK_IDS_PROBE")" 4
 check "[checked] incoming got the Recently deleted tables" eq "$(sql "$INCOMING" "$RECENTLY_DELETED_PROBE")" 3
 check "[checked] incoming got the first sign-in columns" eq "$(sql "$INCOMING" "$FIRST_SIGN_IN_PROBE")" 5
@@ -786,6 +794,7 @@ check "[checked] incoming version records its surviving parent's key" eq "$(sql 
     AND ARRAY(SELECT text FROM deck_versions_texts WHERE parent_id = v.id AND path = 'lineageKeys'
               ORDER BY \"order\") = ARRAY[p.uid];")" 1
 check "[checked] live did NOT get the migration" eq "$(sql lesson3 "SELECT count(*) FROM payload_migrations WHERE name = '$LATEST_MIGRATION';")" 0
+check "[checked] live did NOT get the editing access schema" eq "$(sql lesson3 "$EDITING_ACCESS_PROBE")" 0
 check "[checked] live did NOT get the presentation ID columns" eq "$(sql lesson3 "$DECK_IDS_PROBE")" 0
 check "[checked] live did NOT get the Recently deleted tables" eq "$(sql lesson3 "$RECENTLY_DELETED_PROBE")" 0
 check "[checked] live did NOT get the first sign-in columns" eq "$(sql lesson3 "$FIRST_SIGN_IN_PROBE")" 0
