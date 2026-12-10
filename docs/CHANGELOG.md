@@ -10,6 +10,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Security and maintenance updates (#704).** Node 24.24.0 (security release: TLS, HTTP/2 and
+  crypto fixes, OpenSSL 3.5.10), Payload 3.95.0 (a failed database commit now reports an error,
+  scheduled-publish fixes), Gotenberg 9.13.0 (Go security fixes), nodemailer 10.6.5 (security),
+  Next.js 16.5.1, and patch releases of sharp, DOMPurify, mammoth and js-yaml. No new
+  database migration.
+
 - **ARES presentations follow their lesson IDs (#702).** A presentation and its teacher aids can
   find the right lesson even after a title or number changes. The check names the destination and
   shows disagreements with the file or folder name. Older presentations and older plans can still

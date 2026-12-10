@@ -2,7 +2,7 @@
  * iOS Safari text sizing in the PRODUCTION build (issue 621), over the wire against the running app.
  *
  * The source had `-webkit-text-size-adjust: 100%` and `text-size-adjust: 100%` in one `html` rule, but
- * Next.js 16.4.6 / Turbopack emitted only the standard and `-moz-` forms. iOS WebKit reads only the
+ * Next.js / Turbopack (seen on 16.4.6, workaround kept on 16.5.1) emitted only the standard and `-moz-` forms. iOS WebKit reads only the
  * prefixed one, so it stayed at `auto` and inflated headings in phone landscape (16px became 24px).
  * Both shared stylesheets now repeat the prefixed form in an `@supports` block. A source check cannot
  * see what the build drops, so this reads the CSS the app actually serves on each surface.

@@ -6,8 +6,8 @@
 # so a rebuilt tag upstream cannot change the runtime under an unchanged Dockerfile. To re-pin:
 #   docker buildx imagetools inspect node:<version>-alpine     → the index "Digest:" line, not a platform's
 #   docker buildx imagetools inspect node:<version>-bookworm
-# Resolved 2026-11-20: Node 24.22.3 on Alpine 3.24 / Debian bookworm.
-FROM node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS base
+# Resolved 2026-12-10: Node 24.24.0 on Alpine / Debian bookworm.
+FROM node:24.24.0-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS base
 
 # The deck builder measures text using Carlito from this system font directory.
 COPY src/decks/vendor/fonts/carlito/ /usr/share/fonts/truetype/crosextra/
@@ -42,7 +42,7 @@ RUN \
 # the same legacy-peer-deps reason as `deps` above. npm ci AND the chromium download happen at
 # BUILD time so the test step doesn't redo them on every run, matching how `deps` front-loads
 # installs for the other test steps.
-FROM node:24.22.3-bookworm@sha256:9d266751ca3d7fdbe651c878ffd5ad0a42fed49a18c283509267c97f025b7496 AS e2e
+FROM node:24.24.0-bookworm@sha256:2eff7bfe375e165896a9398f15ec98647a1882909c9fb31fca16dd3e1dfe3624 AS e2e
 WORKDIR /app
 COPY package.json package-lock.json* .npmrc* ./
 # Same `postinstall` patch as `deps` above.

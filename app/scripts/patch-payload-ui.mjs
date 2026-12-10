@@ -21,9 +21,8 @@
  *     revision of this patch) → exit non-zero;
  *   - both patches must end up applied; one applied and one not is an error.
  *
- * ⚑ The strings are tied to the pinned `@payloadcms/ui` (3.94.2; re-derived 2026-11-20 for 3.94.0, and
- * 3.94.2 matches them unchanged — the patched code is unchanged from 3.93.0, only its minified names
- * moved). On every deliberate Payload upgrade,
+ * ⚑ The strings are tied to the pinned `@payloadcms/ui` (3.95.0; re-derived 2026-12-10 — the patched
+ * code is unchanged from 3.93.0, only its minified names moved). On every deliberate Payload upgrade,
  * re-derive them from the new bundle. If Payload fixes either problem upstream, delete the patch on
  * that upgrade. Rollback: remove the `postinstall` line and rebuild.
  *
@@ -39,30 +38,30 @@ export const DEFAULT_TARGET = createRequire(import.meta.url).resolve('@payloadcm
 
 /** Strings that must each occur exactly once before anything is written. */
 export const NAME_CHECKS = [
-  // The inlined library's React imports: `Zb` is useRef, `AL` useLayoutEffect, `FL` useContext.
-  'import{createElement as RL,createContext as _L,useContext as FL,useEffect as DL,useLayoutEffect as AL,useReducer as PL,useRef as Zb,useState as EL}from"react";',
-  // `l2` is the isomorphic layout effect.
-  'l2=LL?DL:AL',
+  // The inlined library's React imports: `Gb` is useRef, `fL` useLayoutEffect, `dL` useContext.
+  'import{createElement as cL,createContext as uL,useContext as dL,useEffect as mL,useLayoutEffect as fL,useReducer as pL,useRef as Gb,useState as hL}from"react";',
+  // `t2` is the isomorphic layout effect.
+  't2=bL?mL:fL',
   // useContextSelector's head: `o` is the provider handle, `r` the value this render read, `l`/`a`
   // the reducer state and dispatch, `s` the listener set — every name the ucs replacement uses.
-  'function Jb(t,e){let o=FL(t)[ff],{v:{current:r},n:{current:n},l:s}=o,i=e(r),[l,a]=PL(',
-  // Ge and Cf, as used by the rowlabel replacement.
+  'function zb(t,e){let o=dL(t)[cf],{v:{current:r},n:{current:n},l:s}=o,i=e(r),[l,a]=pL(',
+  // Ge and gf, as used by the rowlabel replacement.
   'Ge as useForm',
-  'Cf as useWatchForm',
+  'gf as useWatchForm',
 ]
 
 export const PATCHES = [
   {
     name: 'ucs',
     marker: '/*lesson3-patch:ucs*/',
-    from: 'return Object.is(l[1],i)||a(),l2(()=>(s.add(a),()=>{s.delete(a)}),[s]),l[1]}',
-    to: '/*lesson3-patch:ucs*/let R=Zb(null);l2(()=>{R.current={e,s:l[1]};let v=o.v.current;if(!Object.is(v,r))try{Object.is(l[1],e(v))||a()}catch{a()}});return Object.is(l[1],i)||a(),l2(()=>{let L=u=>{if(u&&"v"in u&&!("p"in u)&&R.current)try{if(Object.is(R.current.s,R.current.e(u.v)))return}catch{}a(u)};return s.add(L),()=>{s.delete(L)}},[s]),l[1]}',
+    from: 'return Object.is(l[1],i)||a(),t2(()=>(s.add(a),()=>{s.delete(a)}),[s]),l[1]}',
+    to: '/*lesson3-patch:ucs*/let R=Gb(null);t2(()=>{R.current={e,s:l[1]};let v=o.v.current;if(!Object.is(v,r))try{Object.is(l[1],e(v))||a()}catch{a()}});return Object.is(l[1],i)||a(),t2(()=>{let L=u=>{if(u&&"v"in u&&!("p"in u)&&R.current)try{if(Object.is(R.current.s,R.current.e(u.v)))return}catch{}a(u)};return s.add(L),()=>{s.delete(L)}},[s]),l[1]}',
   },
   {
     name: 'rowlabel',
     marker: '/*lesson3-patch:rowlabel*/',
-    from: 't1=({children:t,path:e,rowNumber:o})=>{let{getDataByPath:r,getSiblingData:n}=Cf(),',
-    to: 't1=({children:t,path:e,rowNumber:o})=>{/*lesson3-patch:rowlabel*/let{getDataByPath:r,getSiblingData:n}=Ge(),',
+    from: 'Yb=({children:t,path:e,rowNumber:o})=>{let{getDataByPath:r,getSiblingData:n}=gf(),',
+    to: 'Yb=({children:t,path:e,rowNumber:o})=>{/*lesson3-patch:rowlabel*/let{getDataByPath:r,getSiblingData:n}=Ge(),',
   },
 ]
 

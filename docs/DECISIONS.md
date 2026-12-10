@@ -11,6 +11,49 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-10 — Node 24.24.0, Payload 3.95.0, Gotenberg 9.13.0 and small bumps
+
+Issue #704, operator-approved on 2026-12-09. Not urgent: nothing Lesson3 runs today is exposed to a
+known problem, but it takes the day's Node security release before the next deploy to test.
+
+- **Node 24.24.0** (security release of 2026-12-09): 4 High and about 11 Medium fixes in TLS, `http2`
+  and crypto PEM parsing, with OpenSSL 3.5.10. Both Node stages and the restore-probe image are
+  re-pinned to the multi-architecture index digests (`24.24.0-alpine@sha256:0b019592…`,
+  `24.24.0-bookworm@sha256:2eff7bfe…`); `.nvmrc` follows. `engines`/`devEngines` stay at
+  `>=24.22.3 <25`.
+- **Payload 3.95.0** (all six packages): `bson-objectid` is replaced for a security fix, a failed
+  Postgres `COMMIT` now rejects instead of reporting success, and scheduled publishing is fixed. The
+  seven Payload advisories of 2026-12-04 were already fixed in 3.94.2. The typing-speed patch failed
+  its name checks as designed; the patched code is unchanged and only the minified names moved
+  (`RL`→`cL`, `_L`→`uL`, `FL`→`dL`, `DL`→`mL`, `AL`→`fL`, `PL`→`pL`, `Zb`→`Gb`, `EL`→`hL`, `l2`→`t2`,
+  `LL`→`bL`, `Jb`→`zb`, `ff`→`cf`, `t1`→`Yb`, `Cf`→`gf`; `Ge` is still useForm), re-derived against
+  the published `@payloadcms/ui@3.95.0` client bundle.
+- **nodemailer 10.6.5** (override): GHSA-w5r8-mmxv-957g and GHSA-qmf5-h269-h7pm (moderate). Neither is
+  reachable, because Lesson3 attaches Buffers only, but the fix is taken anyway.
+- **Gotenberg 9.13.0** (`9.13.0-libreoffice@sha256:a38a3414…` in both stages of the Arial image and
+  the school-tier compose file): Go 1.27.5 security fixes in `net/http` and `mime/multipart`.
+  LibreOffice makes no outbound requests for non-HTML documents. The hardening flags are unchanged.
+- **Next.js and eslint-config-next 16.5.1**: minor, no Next advisory since 2026-11-03. The Safari
+  `-webkit-text-size-adjust` workaround stays; `tests/http/safariTextSize.http.spec.ts` checks the
+  served CSS still carries it.
+- Patch releases: sharp 0.35.6 (dependency and override), DOMPurify 3.5.1, mammoth 1.13.1, js-yaml
+  5.5.1 (dependency and override).
+- **drizzle-orm stays at 0.45.2**, although the plan bumped it to 0.45.4. Payload's adapter pins its
+  own exact 0.45.2, so the bump installed two copies. `src/payload.config.ts` builds the custom tables
+  (`rate_limit_counters`, `supporting_files_storage`, the `recently_deleted` tables) with the app's
+  copy and hands them to the adapter's copy: `tsc` failed on all five (`SQL` from separate
+  declarations), and at runtime one copy's objects would reach the other. The app's `drizzle-orm`
+  follows Payload's pin and moves when Payload moves it.
+
+The lockfile was regenerated with `npm install --package-lock-only --ignore-scripts --no-audit
+--no-fund` on Node 24.22.3 (registry reachable from the coder run after all). `npm audit` is unchanged
+from main: 12 moderate, the same packages. The Rock
+benchmark (`scripts/bench-rock.sh`, last median 40 ms/key) and the Gotenberg PDF comparison
+(`scripts/compare-gotenberg-rock.sh`, 9.9.3 against 9.13.0) are run by the owner and recorded here
+after merge.
+
+---
+
 ## 2026-12-10 — Presentations join their Official lesson by permanent ARES ID
 
 Issue #702. ARES puts the KICD sub-strand number in presentation file paths, which can differ from
