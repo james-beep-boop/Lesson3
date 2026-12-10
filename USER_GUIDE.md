@@ -153,6 +153,11 @@ ARES Lesson Plans, not in a Word file.
   saved. For presentations, open *Manage → Presentations → Your saved versions*.
   Choose one to continue editing, or delete one you no longer need. Versions of yours that
   are Official are listed too, marked Official; they cannot be deleted.
+- **Restore something you deleted:** open *Manage → Recently deleted*. Find the item and choose
+  *Restore*. The list shows how many days each item has left. You can restore your own lesson plan
+  and presentation versions in subjects and grades where you still have editing access. A restored
+  version is Not Official.
+  Private drafts are deleted for good when their version is deleted.
 - **Post about these changes:** after saving a version, choose this button beside **Compare to
   Official** on your saved version. It opens a discussion with that version attached. Explain what
   changed and invite colleagues’ suggestions. Starting a discussion that references someone else’s
@@ -217,6 +222,9 @@ structure, and choose which version is Official for their subjects and grades.
   optionally deleting the version it replaces.
 - **Review saved versions:** *Manage → Lesson plans → Delete individual versions* lists saved versions that
   are not Official for your subjects and grades. Open one to review it or delete one you no longer need.
+- **Restore deleted items:** in *Manage → Recently deleted*, you can restore saved versions and
+  supporting files for your subjects and grades. Ask a Site administrator to restore a whole
+  lesson plan or presentation.
 - **Roles & Access:** *Manage → Users → Roles & Access* lets you give or remove editing access for a
   subject and grade. Check the person's email address before changing access; two people can have the
   same display name.
@@ -228,6 +236,9 @@ structure, and choose which version is Official for their subjects and grades.
 
 Site administrators can manage all accounts, subjects, grades, and lesson plans.
 
+- **Restore a whole lesson plan or presentation:** go to *Manage → Recently deleted* and choose
+  *Restore*. Its Official version comes back with it. If another upload uses the same unit or a
+  different version now uses the same number, the page explains why it cannot put the item back.
 - **Get your site ready:** if no account exists yet, the sign-in page shows a one-time
   _Create the first Site administrator_ form. There is no default username or password.
 
@@ -266,8 +277,7 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
   lesson plans: you upload those yourself (see **Upload ARES files** below).
 - **Upload ARES files:** add lesson plans, presentations, teacher aids, pictures and other
   files such as Quick Checks and Answer Keys.
-  1. On a wider screen, open **Manage** and choose **Upload ARES files** to expand it. It is the row
-     above **System**, or the last row if you administer a subject grade but not the whole site.
+  1. On a wider screen, open **Manage** and choose **Upload ARES files** to expand it.
   2. Choose a ZIP, a folder or individual files. For a whole release, use one ZIP up to 256 MB.
   3. Choose **Check files**. Keep the page open while the ZIP is sent. Read what each file appears
      to be and which lesson or sub-strand it is for.
@@ -294,7 +304,8 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
   A subject-grade administrator can use the same screen for presentations, teacher aids and
   presentation pictures in the subjects and grades they administer. They can also accept releases
   that retire lessons in those subjects and grades. Site administrators handle other lesson plan
-  uploads and bulk uploads of supporting files.
+  uploads and bulk uploads of supporting files. Ask a Site administrator to replace or delete
+  a whole presentation.
 
   Good to know:
 

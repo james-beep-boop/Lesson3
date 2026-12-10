@@ -28,6 +28,7 @@ import {
   JOB_QUEUE_PROCESSING_ORDER,
 } from './jobs/generateVersionArtifact'
 import { emailVersionArtifactTask } from './jobs/emailVersionArtifact'
+import { purgeDeletedItemsTask } from './jobs/purgeDeletedItems'
 import { expireEditRecoveryTask } from './jobs/expireEditRecovery'
 import { messagePingTask } from './jobs/messagePing'
 import { passwordResetEmailTask } from './jobs/passwordResetEmail'
@@ -39,11 +40,18 @@ import { isPublicLibraryEnabled, publicLibraryBootRefusal } from './lib/publicLi
 import { firstUserBootRefusal, isUndefinedTableError } from './lib/publicPosture'
 import { ensureInstallationIdForPush } from './lib/identity/installationId'
 import { positiveIntEnv } from './lib/env'
+import {
+  deletedFileCleanupTable,
+  deletedFilesTable,
+  deletedItemsTable,
+} from './lib/deletedItemsSchema'
+import { deletedItemsRetentionDays } from './lib/deletedItemsRetention'
 import { supportingFilesStorageTable } from './lib/supportingFileStorage'
 import {
   resourceLibraryFileEndpoint,
   resourceLibraryListEndpoint,
 } from './endpoints/resourceLibrary'
+import { recentlyDeletedEndpoints } from './endpoints/recentlyDeleted'
 import { serverTimeEndpoint } from './endpoints/serverTime'
 import { gettingStartedEndpoint } from './endpoints/gettingStarted'
 import { uploadAresFilesEndpoint } from './endpoints/uploadAresFiles'
@@ -106,6 +114,7 @@ export default buildConfig({
   // lesson plan page's all-presentations ZIP (`endpoints/downloadPlanDecks.ts`: POST prepares, GET
   // downloads) and its email (`endpoints/emailVersion.ts`, issue 654).
   endpoints: [
+    ...recentlyDeletedEndpoints,
     resourceLibraryListEndpoint,
     resourceLibraryFileEndpoint,
     serverTimeEndpoint,
@@ -155,7 +164,13 @@ export default buildConfig({
       },
       // Wall-clock backstop that reliably logs out an idle/backgrounded tab at the token
       // deadline (Payload's single-timer auto-logout is unreliable when suspended).
-      providers: ['@/components/IdleLogout#default'],
+      providers: [
+        '@/components/IdleLogout#default',
+        {
+          path: '@/components/Manage/DeleteConfirmationCopy#DeleteConfirmationCopy',
+          clientProps: { retentionDays: deletedItemsRetentionDays },
+        },
+      ],
       // Top-of-page header carrying the SAME user menu as the frontend (username · Lessons ·
       // logout · avatar), so both surfaces match. Payload's own nav logout is hidden in
       // custom.scss for one logout everywhere. See src/components/AdminHeaderMenu.
@@ -213,6 +228,7 @@ export default buildConfig({
       generateVersionArtifactTask,
       emailVersionArtifactTask,
       expireEditRecoveryTask,
+      purgeDeletedItemsTask,
       messagePingTask,
       passwordResetEmailTask,
       accountConfirmationEmailTask,
@@ -334,6 +350,9 @@ export default buildConfig({
           // The supporting files storage key (lib/supportingFileStorage.ts), for the same reason:
           // migration 20261129_120000 creates it in production, and push must create and keep it.
           supporting_files_storage: supportingFilesStorageTable,
+          recently_deleted: deletedItemsTable,
+          recently_deleted_files: deletedFilesTable,
+          recently_deleted_file_cleanup: deletedFileCleanupTable,
         },
       }),
     ],

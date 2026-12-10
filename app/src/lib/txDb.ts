@@ -222,6 +222,8 @@ export const ADVISORY_LOCKS = {
   taxonomyCreate: { classifier: 1413568591, key: 1 },
   /** R2 IDs are global across subject-grades. Acquire before taxonomy and row locks. */
   aresPlanIdentity: { classifier: 1095910739, key: 1 },
+  /** Scheduler statistics are one JSON field shared by all scheduled tasks. */
+  jobScheduleStats: { classifier: 1246975059, key: 1 }, // ASCII "JSTS"
 } as const
 export type AdvisoryLockName = keyof typeof ADVISORY_LOCKS
 

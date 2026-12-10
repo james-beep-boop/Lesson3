@@ -226,6 +226,45 @@ SELECT 'Probe file', id, 'quick-check', 'probe.pdf', 14, gen_random_uuid()::text
 in_files 'mkdir -p "$1"; printf "%s" "supporting PDF" >"$1/probe.pdf"' "$(supporting_key lesson3)" >/dev/null \
   || die "supporting file seed failed"
 
+# Hold a second file through the actual delete endpoint before the backup.
+held_file() { # compose runner, delete (with numeric ID) or restore
+  "$1" exec -T app node -e '
+const base = "http://localhost:3000/api"
+const [operation, id] = process.argv.slice(1)
+async function run() {
+  const login = await fetch(base + "/users/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: "probe-admin@restore.test", password: "probe-only-1234" }),
+  })
+  if (!login.ok) throw new Error("login " + login.status)
+  const headers = { Authorization: "JWT " + (await login.json()).token }
+  if (operation === "delete") {
+    const deleted = await fetch(base + "/supporting-files/" + id, { headers, method: "DELETE" })
+    if (!deleted.ok) throw new Error("delete " + deleted.status + " " + await deleted.text())
+  }
+  const listed = await fetch(base + "/recently-deleted", { headers })
+  if (!listed.ok) throw new Error("list " + listed.status)
+  const item = (await listed.json()).items.find(item => item.title === "Held worksheet")
+  if (!item) throw new Error("held worksheet is missing")
+  if (operation === "restore") {
+    const restored = await fetch(base + "/recently-deleted/" + item.id + "/restore", { headers, method: "POST" })
+    if (!restored.ok) throw new Error("restore " + restored.status + " " + await restored.text())
+  }
+  process.stdout.write(item.id)
+}
+run().catch(error => { console.error(error.message); process.exit(1) })' "${@:2}" 2>&1
+}
+HELD_FILE_ID="$(sql lesson3 "INSERT INTO supporting_files
+  (title, lesson_plan_id, kind, filename, filesize, uid, origin_installation)
+  SELECT 'Held worksheet', id, 'quick-check', 'held.pdf', 14, gen_random_uuid()::text,
+    (SELECT installation_id FROM system_settings ORDER BY id LIMIT 1) FROM lesson_plans
+  RETURNING id;" | head -n1)"
+in_files 'printf "%s" "held worksheet" >"$1/held.pdf"' "$(supporting_key lesson3)" >/dev/null \
+  || die "held file seed failed"
+app_booted || die "app did not boot for the held file test"
+HELD_ITEM_ID="$(held_file dc delete "$HELD_FILE_ID")" || die "$HELD_ITEM_ID"
+
 say "one-time move of a supporting files folder named by the OID (the layout before storage keys)"
 LIVE_KEY="$(supporting_key lesson3)"; LIVE_OID="$(supporting_oid lesson3)"
 dc stop app >/dev/null 2>&1
@@ -263,9 +302,12 @@ check "the probe looked at the backup's own files (its temp folder was not empty
   grep -qE '^ *[1-9]' "$SANDBOX/probe/files-seen"
 T chown -R "$(id -u):$(id -g)" "$SANDBOX/backups"
 TRANSITION="$(ls "$SANDBOX/backups/premigrate/" | grep -E 'premigrate-transition\.dump\.age$')"
-HASH="$(cat "$SANDBOX/backups/premigrate/$TRANSITION.files")"
+HASH="$(printf %s 'supporting PDF' | sha256sum | cut -d' ' -f1)"
+HELD_HASH="$(printf %s 'held worksheet' | sha256sum | cut -d' ' -f1)"
 check "the file pool holds the file from the OID folder" eq \
   "$(T age -d -i keys/identity "$SANDBOX/backups/files/$HASH.age")" "supporting PDF"
+check "the file pool holds the deleted file from the OID folder" eq \
+  "$(T age -d -i keys/identity "$SANDBOX/backups/files/$HELD_HASH.age")" "held worksheet"
 dc up -d app >/dev/null 2>&1 || die "app did not restart"
 check "the app boots on the old layout" app_booted
 check "the app moved the OID folder to the storage key's" eq "$(supporting_bytes lesson3)" "supporting PDF"
@@ -289,10 +331,10 @@ SECOND="$(measure --label weekly 2>&1)" || die "second measurement backup failed
 first_bytes="$(sed -nE 's/.* \(([0-9]+) new bytes.*/\1/p' <<<"$FIRST")"
 second_bytes="$(sed -nE 's/.* \(([0-9]+) new bytes.*/\1/p' <<<"$SECOND")"
 T chown -R "$(id -u):$(id -g)" "$SANDBOX/measure-backup"
-check "the two backups share one encrypted pool object" eq \
-  "$(find "$SANDBOX/measure-backup/files" -name '*.age' | wc -l | tr -d ' ')" 1
+check "the two backups share the same two encrypted pool objects" eq \
+  "$(find "$SANDBOX/measure-backup/files" -name '*.age' | wc -l | tr -d ' ')" 2
 check "only the first backup pays for the pool" test "$first_bytes" -gt "$second_bytes"
-say "Measured backup bytes added at one destination (one lesson plan and one supporting PDF): first $first_bytes, second $second_bytes"
+say "Measured backup bytes added at one destination (one lesson plan, a live file and a held file): first $first_bytes, second $second_bytes"
 
 # A direct-write destination can leave an almost complete file after a power cut. Use a real age
 # object so the retry also verifies the ciphertext length calculated from the active recipients.
@@ -317,6 +359,9 @@ check "remote has its own record" test -s "$SANDBOX/out/ops/backup/remote/daily.
 restore "" --local-file "$SANDBOX/disk-backups/daily/$B1" --into probe_disk_check
 check "disk copy restores through the real drill" has "RESTORE DRILL PASSED"
 check "disk restore holds the supporting PDF" eq "$(supporting_bytes probe_disk_check)" "supporting PDF"
+check "pooled restore keeps the held item and its bytes" eq \
+  "$(sql probe_disk_check "SELECT id FROM recently_deleted WHERE title = 'Held worksheet';") $(in_files 'cat "$1/held.pdf"' "$(supporting_key probe_disk_check)")" \
+  "$HELD_ITEM_ID held worksheet"
 check "disk restore holds plan A" eq "$(sql probe_disk_check 'SELECT count(*) FROM lesson_plans;')" 1
 check "disk restore retains the unit and lesson IDs on plan A and its Official version" eq "$(sql probe_disk_check "
   SELECT count(*) FROM lesson_plans p
@@ -416,7 +461,8 @@ T bash -euo pipefail -c '
   trap '\''rm -rf "$work"'\'' EXIT
   age -d -i keys/identity "$1" | tar -xOf - database.dump >"$work/database.dump"
   printf %s "supporting PDF" >"$work/probe.pdf"
-  tar -cf "$work/supporting-files.tar" -C "$work" probe.pdf
+  printf %s "held worksheet" >"$work/held.pdf"
+  tar -cf "$work/supporting-files.tar" -C "$work" probe.pdf held.pdf
   tar -cf - -C "$work" database.dump supporting-files.tar | age -r "$2" -o "$3"
 ' _ "$SANDBOX/backups/daily/$B1" "$RECIPIENT" "$LEGACY" || die "could not make the legacy backup fixture"
 restore "" --local-file "$LEGACY" --into probe_legacy_check
@@ -454,6 +500,11 @@ dc2 up -d app >/dev/null 2>&1 || die "the second site's app did not start"
 check "site 2: the app boots" app_booted dc2
 OUTPUT="$(download dc2 probe.pdf)"
 check "site 2: a signed-in download serves the file" eq "$OUTPUT" "supporting PDF"
+OUTPUT="$(held_file dc2 restore)"; EXIT=$?
+check "site 2: Recently deleted lists and restores the original held item" eq "$OUTPUT" "$HELD_ITEM_ID"
+check "site 2: the held file has its original database ID" eq "$(sql2 "SELECT id FROM supporting_files WHERE filename = 'held.pdf';")" "$HELD_FILE_ID"
+check "site 2: the restored supporting file serves its original bytes" eq "$(download dc2 held.pdf)" "held worksheet"
+
 
 # A database dumped after the migration recorded its old folder, before the app moved it, then restored
 # into a new cluster on the same file volume (a Postgres major upgrade): its new OID differs, and a
@@ -470,6 +521,7 @@ SITE_OID="$(dc2 exec -T postgres psql -U lesson3 -d postgres -tAc "SELECT oid FR
 dc2 run --rm --no-deps -T --entrypoint sh app -ec '
   cd "$ARTIFACT_CACHE_DIR"; rm -rf supporting-files; mkdir -p "supporting-files/$1" "supporting-files/$2"
   printf "%s" "supporting PDF" >"supporting-files/$1/probe.pdf"
+  printf "%s" "held worksheet" >"supporting-files/$1/held.pdf"
   printf "%s" "another database" >"supporting-files/$2/probe.pdf"' sh "$LIVE_OID" "$SITE_OID" >/dev/null \
   || die "could not lay out the kept volume"
 dc2 up -d app >/dev/null 2>&1 || die "the second site's app did not restart"
@@ -514,7 +566,7 @@ variant() { # file-name sql
   sql postgres "CREATE DATABASE probe_variant;" >/dev/null
   dc exec -T postgres sh -c 'pg_dump -U lesson3 -Fc lesson3 | pg_restore -U lesson3 -d probe_variant --no-owner' >/dev/null 2>&1
   local result
-  result="$(sql probe_variant "DELETE FROM supporting_files; $2")" \
+  result="$(sql probe_variant "DELETE FROM supporting_files; DELETE FROM recently_deleted; $2")" \
     || die "preparing backup variant $1 failed: $result"
   dc exec -T postgres pg_dump -U lesson3 -Fc probe_variant | T age -r "$RECIPIENT" -o "$SANDBOX/$1"
   sql postgres "DROP DATABASE probe_variant;" >/dev/null
@@ -522,8 +574,9 @@ variant() { # file-name sql
 OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # Behind = the NEWEST migrations undone, as one missing tail. ⚑ Update this when a newer migration lands,
 # or the backup has a gap instead of a missing tail and the restore refuses it.
-# This backup predates the presentation IDs, first sign-in, and the account confirmation setting.
+# This backup predates ARES identity and the migrations that followed it.
 LATEST_MIGRATION='20261210_040112_deck_ares_ids'
+RECENTLY_DELETED_MIGRATION='20261210_031500_recently_deleted'
 FIRST_SIGN_IN_MIGRATION='20261210_002049_teacher_first_sign_in'
 ACCOUNT_CONFIRMATION_MIGRATION='20261210_002048_account_confirmation'
 RETIREMENT_MIGRATION='20261209_031239_ares_lesson_retirement'
@@ -533,7 +586,8 @@ PREWARM_MIGRATION='20261207_050000_prewarm_deck_artifacts_task'
 REFERENCES_MIGRATION='20261207_120000_presentation_references'
 PENDING_MIGRATIONS=(
   "$ARES_ID_MIGRATION" "$PREWARM_MIGRATION" "$REFERENCES_MIGRATION" "$ATTACHMENTS_MIGRATION"
-  "$RETIREMENT_MIGRATION" "$ACCOUNT_CONFIRMATION_MIGRATION" "$FIRST_SIGN_IN_MIGRATION" "$LATEST_MIGRATION"
+  "$RETIREMENT_MIGRATION" "$ACCOUNT_CONFIRMATION_MIGRATION" "$FIRST_SIGN_IN_MIGRATION"
+  "$RECENTLY_DELETED_MIGRATION" "$LATEST_MIGRATION"
 )
 # Check that the manually reversed schema still describes the registered migration tail.
 REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT/app/src/migrations/index.ts" |
@@ -545,8 +599,14 @@ PENDING_NAMES="$(printf "'%s'," "${PENDING_MIGRATIONS[@]}")"
 JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail'"
 ONE_MIGRATION_BEHIND="ALTER TABLE deck_versions DROP COLUMN spec_unit_id, DROP COLUMN spec_lesson_id,
   DROP COLUMN aids_unit_id, DROP COLUMN aids_lesson_id;
+DROP TABLE recently_deleted_files, recently_deleted, recently_deleted_file_cleanup;
 ALTER TABLE users DROP COLUMN first_sign_in_pending, DROP COLUMN first_sign_in_hash,
   DROP COLUMN first_sign_in_nonce, DROP COLUMN first_sign_in_expires_at, DROP COLUMN first_sign_in_attempts;
+DELETE FROM payload_jobs WHERE task_slug = 'purgeDeletedItems';
+DELETE FROM payload_jobs_log WHERE task_slug = 'purgeDeletedItems';
+DELETE FROM payload_jobs WHERE task_slug = 'accountConfirmationEmail';
+DELETE FROM payload_jobs_log WHERE task_slug = 'accountConfirmationEmail';
+ALTER TABLE lesson_plans_ares_lessons DROP COLUMN retired;
 ALTER TABLE decks ALTER COLUMN lesson_number SET NOT NULL, DROP COLUMN lesson_key;
 ALTER TABLE system_settings DROP COLUMN features_email_confirmation;
 ALTER TABLE supporting_files DROP COLUMN lesson_key;
@@ -596,6 +656,8 @@ DECK_IDS_PROBE="SELECT count(*) FROM information_schema.columns WHERE table_sche
     'aids_unit_id', 'aids_lesson_id');"
 RETIREMENT_PROBE="SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public'
   AND table_name = 'lesson_plans_ares_lessons' AND column_name = 'retired';"
+RECENTLY_DELETED_PROBE="SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'
+  AND table_name IN ('recently_deleted', 'recently_deleted_files', 'recently_deleted_file_cleanup');"
 NEW="lesson3-20261002T000000Z-newer-schema.dump.age"
 # Pre-existing deck identity and ancestry must also survive the additive migration.
 variant "$OLD" "$ONE_MIGRATION_BEHIND
@@ -696,6 +758,7 @@ check "[checked] the schema check counted the pending migrations" has "; $PENDIN
 check "[checked] the in-server check rendered DOCX and PDF" has "rendered PDF through Gotenberg"
 check "[checked] incoming got the migration" eq "$(sql "$INCOMING" "SELECT count(*) FROM payload_migrations WHERE name = '$LATEST_MIGRATION';")" 1
 check "[checked] incoming got the presentation ID columns" eq "$(sql "$INCOMING" "$DECK_IDS_PROBE")" 4
+check "[checked] incoming got the Recently deleted tables" eq "$(sql "$INCOMING" "$RECENTLY_DELETED_PROBE")" 3
 check "[checked] incoming got the first sign-in columns" eq "$(sql "$INCOMING" "$FIRST_SIGN_IN_PROBE")" 5
 check "[checked] incoming got the account confirmation setting" eq "$(sql "$INCOMING" "$ACCOUNT_CONFIRMATION_PROBE")" 1
 check "[checked] incoming got the account confirmation job task" eq "$(sql "$INCOMING" "$ACCOUNT_CONFIRMATION_TASK_PROBE")" 2
@@ -724,6 +787,7 @@ check "[checked] incoming version records its surviving parent's key" eq "$(sql 
               ORDER BY \"order\") = ARRAY[p.uid];")" 1
 check "[checked] live did NOT get the migration" eq "$(sql lesson3 "SELECT count(*) FROM payload_migrations WHERE name = '$LATEST_MIGRATION';")" 0
 check "[checked] live did NOT get the presentation ID columns" eq "$(sql lesson3 "$DECK_IDS_PROBE")" 0
+check "[checked] live did NOT get the Recently deleted tables" eq "$(sql lesson3 "$RECENTLY_DELETED_PROBE")" 0
 check "[checked] live did NOT get the first sign-in columns" eq "$(sql lesson3 "$FIRST_SIGN_IN_PROBE")" 0
 check "[checked] live did NOT get the account confirmation setting" eq "$(sql lesson3 "$ACCOUNT_CONFIRMATION_PROBE")" 0
 check "[checked] live did NOT get the account confirmation job task" eq "$(sql lesson3 "$ACCOUNT_CONFIRMATION_TASK_PROBE")" 0
@@ -900,6 +964,10 @@ check "--discard-previous needs the database name typed" eq "$(dbs)" "lesson3 $P
 restore "$PREVIOUS" --discard-previous
 check "--discard-previous drops the previous database" eq "$(dbs)" "lesson3"
 check "live is the backup" eq "$(plans)" 1
+OUTPUT="$(held_file dc restore)"; EXIT=$?
+check "pooled restore: Recently deleted lists and restores the original held item" eq "$OUTPUT" "$HELD_ITEM_ID"
+check "pooled restore: the restored file retains its original ID" eq "$(sql lesson3 "SELECT id FROM supporting_files WHERE filename = 'held.pdf';")" "$HELD_FILE_ID"
+check "pooled restore: a signed-in download serves the held bytes" eq "$(download dc held.pdf)" "held worksheet"
 
 # ─── The drill path is unchanged ─────────────────────────────────────────────────────────────────────
 restore "" --local-file "$B1_PATH" --into lesson3_restore_check

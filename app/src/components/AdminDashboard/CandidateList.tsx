@@ -29,6 +29,7 @@ import {
 import CompareToOfficialLink from '../CompareToOfficialLink'
 import { planSeries, type VersionSeries } from '../../lib/versionSeries'
 import { editVersionHref } from '../../lib/editVersionHref'
+import { useRestoreAfterDelete } from '../Manage/DeletedItemsRetention'
 import { withUnsavedWarning } from '../EditRecovery/unsavedWarning'
 
 export interface CandidateRow {
@@ -67,6 +68,7 @@ export function CandidateList({
   searchLabel: string
   collection?: VersionSeries['versions']
 }) {
+  const restoreAfterDelete = useRestoreAfterDelete()
   const router = useRouter()
   const { config } = useConfig()
   const [busyId, setBusyId] = useState<number | null>(null)
@@ -102,7 +104,7 @@ export function CandidateList({
     setBusyId(row.id)
     // Deleting a version discards the unsaved work kept on it (SPEC §5) — say so when there is some.
     const question = await withUnsavedWarning(
-      `Delete “${row.label}” v${row.semver}? This cannot be undone.`,
+      `Delete “${row.label}” v${row.semver}? ${restoreAfterDelete}`,
       row.id,
       { apiBase, collection },
     )

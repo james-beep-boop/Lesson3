@@ -21,6 +21,7 @@ import { relId } from '../lib/relId'
 import { compareSemver } from '../lib/semver'
 import type { LessonPlan, User } from '../payload-types'
 import { planSeries } from '../lib/versionSeries'
+import { holdDeletedItem } from '../lib/deletedItems'
 import { deleteSeriesVersions, guardOfficialPointer } from './versionSeries'
 
 const idFrom = (value: unknown): number | undefined => {
@@ -266,21 +267,26 @@ async function firstFreeSlug(
  * being deleted. Mirrors the `purgeMarked` teardown order (versions before plans).
  */
 export const cascadeDeleteLessonPlanVersions: CollectionBeforeDeleteHook = async ({ id, req }) => {
-  await deleteSeriesVersions(req, planSeries, id)
-  const decks = await req.payload.delete({
-    collection: 'decks',
-    where: { lessonPlan: { equals: id } },
-    overrideAccess: true,
-    req,
+  await holdDeletedItem(req, 'lesson-plans', Number(id), async (req) => {
+    await deleteSeriesVersions(req, planSeries, id)
+    const decks = await req.payload.delete({
+      collection: 'decks',
+      where: { lessonPlan: { equals: id } },
+      depth: 0,
+      overrideAccess: true,
+      req,
+    })
+    if (decks.errors.length) throw new APIError('Could not remove this plan’s presentations.', 500)
+    const files = await req.payload.delete({
+      collection: 'supporting-files',
+      where: { lessonPlan: { equals: id } },
+      depth: 0,
+      overrideAccess: true,
+      req,
+    })
+    if (files.errors.length)
+      throw new APIError('Could not remove this plan’s supporting files.', 500)
   })
-  if (decks.errors.length) throw new APIError('Could not remove this plan’s presentations.', 500)
-  const files = await req.payload.delete({
-    collection: 'supporting-files',
-    where: { lessonPlan: { equals: id } },
-    overrideAccess: true,
-    req,
-  })
-  if (files.errors.length) throw new APIError('Could not remove this plan’s supporting files.', 500)
 }
 
 /** Park retired documents only once the Official version leaves their lesson out. */

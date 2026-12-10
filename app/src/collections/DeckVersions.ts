@@ -25,6 +25,7 @@ import { deckRecoveryEndpoints } from '../endpoints/recovery'
 import { promoteVersionEndpoint, saveVersionEndpoint } from '../endpoints/versionEdit'
 import { ancestryKeyFields, originInstallationField, worldwideIdField } from '../fields/identity'
 import { versionAuthorField, versionNumberField } from '../fields/versionMetadata'
+import { holdBeforeDelete, requireCompleteDelete } from '../hooks/deletedItems'
 import { refreshMutationAuthority } from '../hooks/mutationAuthority'
 import { guardOfficialDeletion, guardVersionSubjectGrade } from '../hooks/versionSeries'
 import { deckSeries } from '../lib/versionSeries'
@@ -75,7 +76,11 @@ export const DeckVersions: CollectionConfig = {
     beforeChange: [enforceVersionImmutable, recordPlanLessonTitle, stampDeckAncestry],
     // ⚑ The same delete race as plans (`decks.official_version_id` is ON DELETE SET NULL). The lock and
     // its reasoning are the ⚑ on `guardOfficialDeletion` in hooks/versionSeries.ts; no deck test pins it yet.
-    beforeDelete: [guardOfficialDeletion(deckSeries), cascadeDeleteDeckVersionRecovery],
+    beforeDelete: [
+      guardOfficialDeletion(deckSeries),
+      holdBeforeDelete('deck-versions', cascadeDeleteDeckVersionRecovery),
+    ],
+    afterOperation: [requireCompleteDelete],
   },
   endpoints: [
     ...deckRecoveryEndpoints,

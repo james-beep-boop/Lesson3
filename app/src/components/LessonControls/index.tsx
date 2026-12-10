@@ -38,6 +38,7 @@ import {
 } from '@payloadcms/ui'
 
 import { isEditorFor, isSubjectAdminFor, toId } from '../../access'
+import { useRestoreAfterDelete } from '../Manage/DeletedItemsRetention'
 import { canDeleteVersionDoc } from '../../access/versioning'
 import { displayTitle } from '../../lib/displayTitle'
 import {
@@ -138,6 +139,7 @@ export default function LessonControls({
   versions?: VersionChoice[]
   draftCombineSuggestion?: DraftCombineSuggestion | null
 }) {
+  const restoreAfterDelete = useRestoreAfterDelete()
   const { id, savedDocumentData } = useDocumentInfo()
   const {
     dispatchFields,
@@ -877,7 +879,7 @@ export default function LessonControls({
         plan.token !== null &&
         window.confirm(
           await withUnsavedWarning(
-            `Save your edits as a new version and delete ${versionPhrase}?`,
+            `Save your edits as a new version and delete ${versionPhrase}? ${restoreAfterDelete}`,
             id ?? '',
             { countCaller: false, collection },
           ),
@@ -986,7 +988,7 @@ export default function LessonControls({
         await withUnsavedWarning(
           // Version FIRST, title second: the title is shared by every version of the plan, so
           // leading with it was the least informative thing the dialog could say.
-          `Delete ${versionPhrase}${title ? ` of “${title}”` : ''}? This cannot be undone.`,
+          `Delete ${versionPhrase}${title ? ` of “${title}”` : ''}? ${restoreAfterDelete}`,
           id ?? '',
           { collection },
         ),

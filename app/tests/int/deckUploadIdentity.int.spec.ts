@@ -5,12 +5,14 @@ import { DeckVersions } from '../../src/collections/DeckVersions'
 import planFixture from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import deckFixture from '../../src/decks/vendor/fixtures/L9.spec.json'
 import { readablePlanDecks } from '../../src/endpoints/downloadPlanDecks'
+import { recentlyDeletedEndpoints } from '../../src/endpoints/recentlyDeleted'
 import { ingestItems } from '../../src/ingest'
 import { checkAresUpload } from '../../src/ingest/aresUpload/check'
 import { commitAresUpload } from '../../src/ingest/aresUpload/commit'
 import { readAresUpload } from '../../src/ingest/aresUpload/inputs'
 import { selectedRows } from '../../src/ingest/aresUpload/selection'
 import type { UploadChoices } from '../../src/ingest/aresUpload/types'
+import { listDeletedItems } from '../../src/lib/deletedItems'
 import { deckOnPlanVersion } from '../../src/lib/derivedLessonEffects'
 import { readRemovedDocuments } from '../../src/lib/readRemovedDocuments'
 import { relId } from '../../src/lib/relId'
@@ -248,4 +250,38 @@ it('imports on the new lesson number, pairs aids by ID, and keeps the IDs throug
     aidsLessonId: ids.lessonId,
     planLessonTitle: official.lessons?.[3].title,
   })
+
+  const admin = await createLocalReq(
+    { user: { ...fx.users.siteAdmin, collection: 'users' } },
+    fx.payload,
+  )
+  const previousHolds = new Set((await listDeletedItems(admin)).map(({ id }) => id))
+  await fx.payload.delete({ collection: 'decks', id: deck.id, req: admin })
+  const held = (await listDeletedItems(admin)).find(
+    ({ id, kind, title }) => !previousHolds.has(id) && kind === 'decks' && title === deck.title,
+  )
+  expect(held).toBeDefined()
+
+  const nextPlan = await upload(
+    [
+      jsonFile('renumbered-again.json', {
+        ...renumbered,
+        META: { ...renumbered.META, substrand_id: '4.1' },
+      }),
+    ],
+    { ...choices, replaceAll: true },
+  )
+  expect(nextPlan.rows[0].status).toBe('replace')
+  await nextPlan.commit()
+  const current = await officialPlan()
+  expect(current.meta?.substrand_id).toBe('4.1')
+
+  admin.routeParams = { id: held!.id }
+  expect((await recentlyDeletedEndpoints[1].handler(admin)).status).toBe(200)
+  const {
+    docs: [restored],
+  } = await decks()
+  expect(restored).toMatchObject({ id: deck.id, lessonKey: deck.lessonKey })
+  expect(deckOnPlanVersion(restored, current)?.lessonNumber).toBe(4)
+  expect(await storedVersion(version.id)).toMatchObject({ spec: ids })
 }, 60_000)

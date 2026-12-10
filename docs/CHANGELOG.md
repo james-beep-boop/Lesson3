@@ -27,6 +27,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
   approve selected accounts or everyone on the list in either mode. The Manage link shows
   how many accounts are waiting.
 
+- **Recently deleted (#693).** Restore deleted lesson plans, presentations, saved versions and
+  supporting files from Manage for 30 days. A restored version is Not Official. Whole lesson
+  plans and presentations keep their Official version. Currently authorised users see only
+  items they can restore. Backups include held items and their files.
+
 - **A refused backup folder says which folder to change, and a failed pre-update backup stops a deploy
   clearly (#695).** When a backup folder belongs to another installation (for example after a database
   wipe), the message names the folder and the setting to change: `BACKUP_DISK_DIR` for the disk copy,

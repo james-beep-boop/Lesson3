@@ -718,6 +718,37 @@ resolver (`resolveMode`, today the site switch alone) decides the mode.
   including first ingest, import and Make Official. A system import has no actor; related deletions
   clear the nullable references. Existing rows are not backfilled. Submitted audit values are ignored.
 
+### Recently deleted
+
+- Deliberate deletes hold a copy for 30 days by default. This includes whole lesson plans and
+  presentations, their saved versions, and supporting files. The same rule applies when Save as new
+  version deletes its source, Make Official deletes the previous version, or an upload replaces a
+  presentation or picture. A whole lesson plan includes its presentations and supporting files.
+  Private drafts go with their version and cannot be restored.
+- Manage → **Recently deleted** shows the item, version, who deleted it, when, and the days left.
+  Site administrators can restore everything. Subject-grade administrators can restore individual
+  versions and supporting files in the subject-grades they administer. Teachers with editing access
+  can restore versions they authored where they still have editing access. Both listing and restore
+  use current authority. Whole lesson plans and presentations are reserved for Site administrators.
+- Restore uses the original database IDs, worldwide IDs, ARES unit and lesson IDs, version numbers,
+  author, dates and lineage. An individual version is Not Official. A whole lesson plan or
+  presentation keeps its Official version. References from surviving versions are put back when
+  their ancestor is restored. The saved lineage and worldwide ancestry keys are kept when an
+  ancestor is still gone. A deleted account's author or Official-change reference stays empty.
+- If the parent is gone, restore the whole lesson plan or presentation first. Restore refuses a
+  reused identity or version number, a clash with current ARES content, or a missing required
+  reference or file. A failed restore leaves the held item and current records as they were.
+- A presentation or supporting file follows its lesson if the Official version moved it while the
+  item was held. If the lesson cannot be found, the item appears under **Documents without a
+  lesson** in Manage.
+- The hold and delete commit together. The hold stores a private, temporary adapter snapshot in
+  JSONB so it can preserve hidden metadata and nested row IDs across all five record types without
+  maintaining a second authoring schema. The held copy has no Payload collection, field-level API
+  or generator surface. Restored content returns to its existing native fields. File bytes stay
+  under their immutable names in the supporting-files store and are included in backups. The
+  nightly Payload job purges expired holds and their file bytes. Operators can set
+  `DELETED_ITEMS_RETENTION_DAYS` (default 30).
+
 ### Presentations (beta)
 
 Each lesson can have one presentation. A presentation attached to a permanent ARES lesson ID follows
@@ -735,7 +766,8 @@ transaction as the new version. Every retained version shows a tracked attachmen
 lesson's number in that version. Permanent ARES lesson IDs identify lessons when available. Local
 lesson keys carry the identity of older lesson rows into saves. Attachments from a removed lesson
 are hidden, and administrators of that subject-grade or the site can delete them or reattach them
-to a lesson in the Official version from **Lesson removed** in Manage.
+to a lesson in the Official version from **Lesson removed** in Manage. Deleting a whole
+presentation requires a Site administrator.
 
 The presentation spec uses nested fields. Text in the spec follows the lesson plan’s plain-text grammar. A teacher
 with editing access can change slide text, the text in speaker notes, goals, key words, big ideas and
@@ -806,18 +838,18 @@ changes to answer keys or minutes, save a new version.
 
 Administrators add ARES presentations through **Manage → Upload ARES files**. The upload
 uses the permanent IDs when the file has them. See §7 for how to check a match or choose a
-destination for an older file. During beta, a
-changed presentation replaces its history only after explicit approval. The report counts saved versions
-and drafts that would be deleted.
+destination for an older file. During beta, replacing a changed presentation on the website
+requires explicit approval by a Site administrator. The report counts the saved versions and
+drafts that would be deleted. The previous presentation and its versions go to **Recently deleted**.
 
 ### Manage by document type
 
 Manage shows the rows the signed-in person can use, in this order: **Users**,
 **Subjects and grades**, **Lesson plans**, **Presentations**, **Supporting documents**,
-**Upload ARES files**, **System**. **Upload ARES files** is an accordion row like the others, and
+**Upload ARES files**, **Recently deleted**, **System**. **Upload ARES files** is an accordion row like the others, and
 its form opens in place with its picker, check, receipt and any import in progress kept while the row
 is closed. `/ares-upload` still opens the same form on its own page. Subject-grade administrators,
-who have no **System**, see **Upload ARES files** as the last row. All Site administrators and
+who have no **System**, see **Recently deleted** as the last row. All Site administrators and
 subject-grade administrators can open the upload. The Getting started checklist links to that same
 row on a new site.
 
@@ -1177,13 +1209,15 @@ the IDs must match. Otherwise, the importer looks for matching titles and falls 
 If an aid names a slide title missing from the spec, the report shows a warning. A valid PNG,
 JPEG or WebP named for an `art_id` referenced by a presentation can be included in the same set.
 Matching picture bytes are unchanged. The report warns about older pictures that a replacement
-deletes after the new copy commits.
+moves to Recently deleted after the new copy commits.
 
 The check labels each file **New**, **Unchanged**, **Replaces existing** or gives a reason it
 cannot be imported. Replacement warnings are red and start unticked. New plan versions follow
 the release rules above. A plan's previous Official stays in its history. During beta, a changed
-presentation or aids file replaces the presentation and all its saved versions with an Official 1.0.0. That line
-lists the number of versions deleted, how many were saved by a person, and any drafts also deleted.
+presentation or aids file replaces the presentation and all its saved versions with an Official 1.0.0.
+On the website, only a Site administrator can approve this replacement. The server folder import
+uses the operator's approval. The report lists the number of versions deleted, how many were saved
+by a person, and any drafts also deleted.
 A line that deletes a person's saved version or draft has its own tick box. All other
 replacements use **Replace all N listed**.
 

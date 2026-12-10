@@ -7,10 +7,10 @@ import {
   type PayloadRequest,
 } from 'payload'
 
-import { canImportDecks, isSubjectAdminFor, toId } from '../access'
+import { canImportDecks, isSiteAdmin, isSubjectAdminFor, toId } from '../access'
 import { findDeckArt, readDeckArt, removeReplacedDeckArt, type DeckArtKey } from '../decks/art'
 import { deckImportFingerprint, readDeckUpload } from '../decks/importFiles'
-import { findImportDeck, writeImportDeck } from '../decks/importDeck'
+import { findImportDeck, replacePresentationRefusal, writeImportDeck } from '../decks/importDeck'
 import { IngestError } from '../ingest/errors'
 import { deckLesson, deckPlacementWarnings, fileLesson } from '../ingest/aresUpload/deckMatching'
 import { planDestination } from '../ingest/aresUpload/plans'
@@ -162,6 +162,7 @@ export const uploadDecksEndpoint: Endpoint = {
           results.push({ id: existing.id, lessonNumber, status: 'already here' })
           continue
         }
+        if (existing && !isSiteAdmin(req.user)) throw new APIError(replacePresentationRefusal, 403)
         if (existing && form?.get('replace') !== 'yes') {
           throw new APIError(
             'Select “Replace changed presentations” and try again to remove the previous presentation versions.',
@@ -203,7 +204,11 @@ export const uploadDecksEndpoint: Endpoint = {
           })
         }
       }
-      if (!isSubjectAdminFor(await refreshCaller(req), subjectGrade)) {
+      const caller = await refreshCaller(req)
+      if (results.some(({ status }) => status === 'replaced') && !isSiteAdmin(caller)) {
+        throw new APIError(replacePresentationRefusal, 403)
+      }
+      if (!isSubjectAdminFor(caller, subjectGrade)) {
         throw new APIError(
           'You can upload presentations only for subjects and grades you administer.',
           403,
@@ -214,9 +219,9 @@ export const uploadDecksEndpoint: Endpoint = {
       await killTransaction(req)
       throw error
     }
-    // Only now: a rolled-back upload must still find the old pictures' files.
+    // Clean up only after confirming the new pictures committed.
     if (shouldCommit) {
-      await removeReplacedDeckArt(req.payload, pictures)
+      await removeReplacedDeckArt(req.payload, pictures, req.user?.name)
       await prewarmDeckArtifacts(req.payload, { versions: written, pictures: newPictures })
     }
     return json({ decks: results, warnings: input.warnings })

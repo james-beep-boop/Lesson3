@@ -131,6 +131,7 @@ export interface Config {
       generateVersionArtifact: TaskGenerateVersionArtifact;
       emailVersionArtifact: TaskEmailVersionArtifact;
       expireEditRecovery: TaskExpireEditRecovery;
+      purgeDeletedItems: TaskPurgeDeletedItems;
       messagePing: TaskMessagePing;
       passwordResetEmail: TaskPasswordResetEmail;
       accountConfirmationEmail: TaskAccountConfirmationEmail;
@@ -1213,6 +1214,7 @@ export interface PayloadJob {
           | 'generateVersionArtifact'
           | 'emailVersionArtifact'
           | 'expireEditRecovery'
+          | 'purgeDeletedItems'
           | 'messagePing'
           | 'passwordResetEmail'
           | 'accountConfirmationEmail'
@@ -1255,6 +1257,7 @@ export interface PayloadJob {
         | 'generateVersionArtifact'
         | 'emailVersionArtifact'
         | 'expireEditRecovery'
+        | 'purgeDeletedItems'
         | 'messagePing'
         | 'passwordResetEmail'
         | 'accountConfirmationEmail'
@@ -2461,6 +2464,14 @@ export interface TaskEmailVersionArtifact {
  * via the `definition` "TaskExpireEditRecovery".
  */
 export interface TaskExpireEditRecovery {
+  input?: unknown;
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskPurgeDeletedItems".
+ */
+export interface TaskPurgeDeletedItems {
   input?: unknown;
   output?: unknown;
 }

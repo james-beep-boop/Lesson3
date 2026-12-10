@@ -40,11 +40,10 @@ export async function findDeckArt(
 
 /**
  * After a deck upload has committed, delete every picture row older than the newest committed one
- * for each key. Going through the Local API removes their files too. Only the newest row is ever
+ * for each key. The Local API holds their rows and bytes for Recently deleted. Only the newest row is ever
  * read, so the rest would otherwise pile up on every changed re-upload.
  *
- * ⚑ Call this only after the commit, and without the upload's `req`. Payload unlinks a file as soon
- * as it deletes the row, and a rollback cannot bring the file back. The newest row is read again
+ * Call this only after the commit, with a fresh transaction. The newest row is read again
  * here, outside the upload's transaction, so only a picture that really committed replaces another
  * (a commit failure the adapter swallowed leaves the old one in place). Every upload cleans every
  * key it names, changed or not, so re-uploading the deck finishes a cleanup that was interrupted.
@@ -52,6 +51,7 @@ export async function findDeckArt(
 export async function removeReplacedDeckArt(
   payload: Payload,
   keys: (DeckArtKey & { replaceIds?: number[] })[],
+  deletedItemActorName?: string | null,
 ) {
   for (const key of keys) {
     try {
@@ -76,6 +76,7 @@ export async function removeReplacedDeckArt(
           ],
         },
         overrideAccess: true,
+        context: { deletedItemActorName },
       })
       if (errors.length) throw new Error(errors.map(({ message }) => message).join('; '))
     } catch (error) {

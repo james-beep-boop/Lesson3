@@ -940,13 +940,18 @@ if [[ "$FAILED" -ne 0 ]]; then
   die "RESTORE DRILL FAILED — decryption and pg_restore completed, but verification did not. Do NOT treat this backup as recoverable."
 fi
 
-FILE_COUNT="$(printf '%s\n' "$COUNTS" | awk '$1=="supporting_files" {print $2}')"
+FILE_COUNT="$(printf '%s\n' "$COUNTS" | awk '$1=="supporting_files" || $1=="recently_deleted_files" {n+=$2} END {print n+0}')"
+FILE_QUERY="SELECT COALESCE(filename, '') FROM supporting_files ORDER BY filename;"
+if printf '%s\n' "$COUNTS" | grep -q '^recently_deleted_files '; then
+  FILE_QUERY="SELECT COALESCE(filename, '') FROM supporting_files
+    UNION ALL SELECT filename FROM recently_deleted_files ORDER BY 1;"
+fi
 if [[ "${FILE_COUNT:-0}" -gt 0 || -n "$MANIFEST" ]]; then
   [[ -n "$ARCHIVE" ]] || restore_die "the backup is missing the supporting files listed in the database."
   FILE_LIST="$TMP/supporting-files.list"
   : >"$FILE_LIST"
   if [[ "${FILE_COUNT:-0}" -gt 0 ]]; then
-    psql_q "SELECT COALESCE(filename, '') FROM supporting_files ORDER BY filename;" >"$FILE_LIST" \
+    psql_q "$FILE_QUERY" >"$FILE_LIST" \
       || restore_die "could not read the list of supporting files."
   fi
   if grep -qEv '^[[:alnum:]_][[:alnum:]_.-]*$' "$FILE_LIST"; then

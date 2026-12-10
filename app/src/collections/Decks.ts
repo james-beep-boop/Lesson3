@@ -14,11 +14,12 @@ import { uploadDecksEndpoint } from '../endpoints/uploadDecks'
 import { manageRemovedDocumentEndpoint } from '../endpoints/manageRemovedDocument'
 import { worldwideIdField } from '../fields/identity'
 import { checkOfficialDeckLinks } from '../hooks/deckOfficialLinks'
+import { holdDeletedItem } from '../lib/deletedItems'
+import { requireCompleteDelete } from '../hooks/deletedItems'
 import { refreshMutationAuthority } from '../hooks/mutationAuthority'
 import { deleteSeriesVersions, guardOfficialPointer } from '../hooks/versionSeries'
 import { prewarmOfficialDeck } from '../jobs/prewarmDeckArtifacts'
 import { relId } from '../lib/relId'
-import { lockRows } from '../lib/txDb'
 import { bindDeckOnCreate } from '../hooks/derivedDocumentAttachment'
 import { deckSeries } from '../lib/versionSeries'
 import type { User } from '../payload-types'
@@ -83,11 +84,12 @@ export const Decks: CollectionConfig = {
     // A new Official version's slides are rendered in the background (issue 653).
     afterChange: [prewarmOfficialDeck],
     beforeDelete: [
-      async ({ id, req }) => {
-        await lockRows(req, deckSeries.table, [Number(id)])
-        await deleteSeriesVersions(req, deckSeries, id)
-      },
+      ({ id, req }) =>
+        holdDeletedItem(req, 'decks', Number(id), (req) =>
+          deleteSeriesVersions(req, deckSeries, id),
+        ),
     ],
+    afterOperation: [requireCompleteDelete],
   },
   endpoints: [
     uploadDecksEndpoint,

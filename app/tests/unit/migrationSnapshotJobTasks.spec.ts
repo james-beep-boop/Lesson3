@@ -17,6 +17,7 @@ import { expireEditRecoveryTask } from '../../src/jobs/expireEditRecovery'
 import { generateVersionArtifactTask } from '../../src/jobs/generateVersionArtifact'
 import { messagePingTask } from '../../src/jobs/messagePing'
 import { passwordResetEmailTask } from '../../src/jobs/passwordResetEmail'
+import { purgeDeletedItemsTask } from '../../src/jobs/purgeDeletedItems'
 import { prewarmDeckArtifactsTask } from '../../src/jobs/prewarmDeckArtifacts'
 
 // The order of `jobs.tasks` in `payload.config.ts`.
@@ -24,6 +25,7 @@ const tasks = [
   generateVersionArtifactTask,
   emailVersionArtifactTask,
   expireEditRecoveryTask,
+  purgeDeletedItemsTask,
   messagePingTask,
   passwordResetEmailTask,
   accountConfirmationEmailTask,

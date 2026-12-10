@@ -593,7 +593,7 @@ check "a run without the lock writes no record" "the holder owns the record" "$(
 check "a held lock waits before giving up" "flock -w must run" "$([[ "$CALLS" == *"flock -w"* ]] && echo 0 || echo 1)"
 check "a held lock dumps nothing" "docker must not run" "$([[ "$CALLS" != *"pg_dump "* ]] && echo 0 || echo 1)"
 
-# File bytes travel in the same encrypted artifact as their database snapshot.
+# The encrypted manifest ties file bytes in the pool to their database snapshot.
 prepare_case
 KEY_FILES="$SANDBOX/cache/supporting-files/0b0c0d0e-1111-4222-8333-444455556666"
 mkdir -p "$KEY_FILES" "$SANDBOX/cache/supporting-files/12345"
@@ -611,6 +611,26 @@ check "a missing supporting file fails the backup" "expected a failed dump stage
 check "a missing supporting file uploads nothing" "expected no upload during this run" \
   "$([[ "$(archive_uploads)" == 1 ]] && echo 0 || echo 1)"
 printf '%s' 'a worksheet' >"$KEY_FILES/worksheet.pdf"
+# The held file's COPY section has a different layout. Its immutable name comes from the same dump.
+prepare_case
+KEY_FILES="$SANDBOX/cache/supporting-files/0b0c0d0e-1111-4222-8333-444455556666"
+mkdir -p "$KEY_FILES"
+printf '%s' 'held worksheet' >"$KEY_FILES/held.pdf"
+printf '%s\n' 'COPY public.recently_deleted_files (filename, item_id) FROM stdin;' \
+  $'held.pdf\t10101010-2222-4333-8888-444444444444' '\.' >"$SANDBOX/upload-list"
+run_case "drive:lesson3-backups"
+check "a held file alone is archived" "expected the held worksheet bytes" \
+  "$(ok test "$(uploaded_support held.pdf)" = 'held worksheet')"
+rm "$KEY_FILES/held.pdf"
+run_case "drive:lesson3-backups"
+check "a missing held file fails the backup" "expected a failed dump stage" "$(ok failed_at dump)"
+
+prepare_case
+KEY_FILES="$SANDBOX/cache/supporting-files/0b0c0d0e-1111-4222-8333-444455556666"
+mkdir -p "$KEY_FILES"
+printf '%s' 'a worksheet' >"$KEY_FILES/worksheet.pdf"
+printf '%s\n' 'COPY public.supporting_files (id, title, filename) FROM stdin;' \
+  $'1\tWorksheet\tworksheet.pdf' '\.' >"$SANDBOX/upload-list"
 # An operator's database name need not be a plain identifier. Every call that connects to it (the
 # installation ID read, the folder probe, pg_dump) takes it as a literal PGDATABASE, and none also
 # names it on the command line, where '=' would make libpq read it as connection options.

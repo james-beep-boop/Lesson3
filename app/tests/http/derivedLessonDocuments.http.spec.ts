@@ -1,6 +1,8 @@
+import { sql } from '@payloadcms/db-postgres'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 
 import type { DerivedEffect } from '../../src/lib/derivedLessonEffects'
+import { ADVISORY_LOCKS } from '../../src/lib/txDb'
 import type { LessonBundleVersion } from '../../src/payload-types'
 import {
   derivedLessonFixture,
@@ -17,9 +19,11 @@ import {
   type RoleFixture,
 } from '../helpers/fixtures'
 import { login, url } from '../helpers/httpWire'
+import { stillPendingAfterWindow, whileLockHeld } from '../helpers/rowLocks'
 
 let fx: RoleFixture
 let fixture: Awaited<ReturnType<typeof derivedLessonFixture>>
+let siteAdministrator: string
 let administrator: string
 let teacher: string
 let editingTeacher: string
@@ -29,11 +33,12 @@ let otherPlanId: number
 beforeAll(async () => {
   fx = await setupRoleFixture()
   fixture = await derivedLessonFixture(fx)
-  const signIn = async (role: 'subjectAdmin' | 'teacher' | 'editor') => {
+  const signIn = async (role: 'siteAdmin' | 'subjectAdmin' | 'teacher' | 'editor') => {
     const { email } = fx.users[role]
     await clearLoginTargetBudget(fx.payload, email)
     return login(email, fx.password)
   }
+  siteAdministrator = await signIn('siteAdmin')
   administrator = await signIn('subjectAdmin')
   teacher = await signIn('teacher')
   editingTeacher = await signIn('editor')
@@ -103,6 +108,14 @@ it('checks the subject-grade on removed-document actions and reports missing doc
       expect((await manage(`${collection}/2147483647`, method, otherAdministrator)).status).toBe(
         403,
       )
+      if (collection === 'decks' && method === 'DELETE') {
+        expect((await manage(`${collection}/${id}`, method, administrator)).status).toBe(403)
+        expect((await manage(`${collection}/2147483647`, method, administrator)).status).toBe(403)
+        expect((await manage(`${collection}/2147483647`, method, siteAdministrator)).status).toBe(
+          404,
+        )
+        continue
+      }
       expect(
         (await manage(`${collection}/${id}`, method, otherAdministrator, 1, otherPlanId)).status,
       ).toBe(404)
@@ -212,7 +225,30 @@ it('confirms a swap, keeps attachments on both versions, and hides removed ones 
   expect((await manage(`decks/${deckId}`, 'POST', administrator, 1)).status).toBe(409)
   expect((await manage(`supporting-files/${file.id}`, 'POST', administrator, 1)).status).toBe(200)
   expect((await readFile()).lessonNumber).toBe(1)
-  expect((await manage(`decks/${deckId}`, 'DELETE', administrator)).status).toBe(200)
+  expect((await manage(`decks/${deckId}`, 'DELETE', administrator)).status).toBe(403)
+
+  const departingAdmin = await createUserVerified(fx.payload, {
+    email: `${MARK.toLowerCase()}departing@example.com`,
+    password: fx.password,
+    name: `${MARK}Departing Site administrator`,
+    roles: ['siteAdmin'],
+    assignments: [{ subjectGrade: fx.subjectGrade.id, role: 'editor' }],
+  })
+  const departingToken = await login(departingAdmin.email, fx.password)
+  const { classifier, key } = ADVISORY_LOCKS.adminCount
+  const pending = await whileLockHeld(
+    fx.payload,
+    sql`SELECT pg_advisory_xact_lock(${classifier}, ${key})`,
+    async (tx) => {
+      const deleting = manage(`decks/${deckId}`, 'DELETE', departingToken)
+      expect(await stillPendingAfterWindow(deleting)).toBe(true)
+      await tx.execute(sql`DELETE FROM users_roles WHERE parent_id = ${departingAdmin.id}`)
+      return { deleting }
+    },
+  )
+  expect((await pending.deleting).status).toBe(403)
+  expect((await readDeck(deckId)).id).toBe(deckId)
+  expect((await manage(`decks/${deckId}`, 'DELETE', siteAdministrator)).status).toBe(200)
   expect(
     await fx.payload.findByID({ collection: 'decks', id: deckId, disableErrors: true }),
   ).toBeNull()

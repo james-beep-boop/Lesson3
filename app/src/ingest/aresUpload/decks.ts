@@ -3,7 +3,7 @@ import { dirname } from 'node:path'
 import { isSiteAdmin, isSubjectAdminFor } from '../../access'
 import { deckAidsErrors, deckAidsWarnings } from '../../decks/aids'
 import { artWhere, readDeckArt } from '../../decks/art'
-import { findImportDeck, writeImportDeck } from '../../decks/importDeck'
+import { findImportDeck, replacePresentationRefusal, writeImportDeck } from '../../decks/importDeck'
 import {
   deckIdsAgree,
   deckImportFingerprint,
@@ -272,6 +272,22 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
   }
 
   const unchanged = existing?.importFingerprint === deckImportFingerprint(spec)
+  if (existing && !unchanged && !ctx.folder && !isSiteAdmin(ctx.req.user)) {
+    addRow(ctx, file, {
+      status: 'refused',
+      denied: true,
+      sentence,
+      detail: replacePresentationRefusal,
+    })
+    if (aid)
+      addRow(ctx, aid, {
+        status: 'refused',
+        denied: true,
+        sentence: aidsDescription,
+        detail: 'This file goes with the presentation that needs replacing.',
+      })
+    return
+  }
   const requires = plan.from ? [plan.from] : []
   let detail = unchanged
     ? 'The matching presentation and its saved versions stay as they are.'
@@ -331,6 +347,7 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
         { ...key, lessonPlan: target.plan, subjectGrade: target.subjectGrade },
         spec,
         existing,
+        ctx.folder,
       )
       tx.deckVersions.push(versionId)
     })

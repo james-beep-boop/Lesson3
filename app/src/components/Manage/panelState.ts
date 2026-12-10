@@ -97,10 +97,8 @@ export const PANEL_IDS = [
   'presentations.repair',
   // Supporting documents: the label changed in 2026-12, the id did not, because it is a bookmark.
   'other-files',
-  // Upload ARES files, an expandable row since 2026-12 (it was a link to /ares-upload). Always after
-  // `other-files` and before `system`: Site administrators see System below it, and subject-grade
-  // administrators, who have no System, get it as the last row.
   'upload',
+  'recently-deleted',
   'system',
   'system.features',
   'system.deployment',
@@ -267,6 +265,7 @@ export function serialiseOpen(pathname: string, search: string, open: readonly s
  *
  *   1. A valid `?open=` wins outright: a deep link or a reload restores exactly what was open.
  *   2. Otherwise, open the sole top-level section and its first available child.
+ *      Recently deleted is opened on demand and leaves the other defaults alone.
  *   3. With only Lesson plans and Presentations available, open Lesson plans and Your saved
  *      versions, preserving the teacher's landing from Proposal B.
  *   4. Other multi-section pages start collapsed.
@@ -276,7 +275,7 @@ export function serialiseOpen(pathname: string, search: string, open: readonly s
 export function initialOpen(search: string, available: readonly string[]): PanelId[] {
   const fromUrl = parseOpen(search, available)
   if (fromUrl.length > 0) return fromUrl
-  const topLevel = available.filter((id) => parentOf(id) === null)
+  const topLevel = available.filter((id) => id !== 'recently-deleted' && parentOf(id) === null)
   const onlyDocumentSections =
     topLevel.length === 2 && topLevel.includes('plans') && topLevel.includes('presentations')
   const section = onlyDocumentSections ? 'plans' : topLevel.length === 1 ? topLevel[0] : null

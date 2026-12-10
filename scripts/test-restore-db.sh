@@ -93,6 +93,7 @@ case "$args" in
   *"SELECT datallowconn FROM"*)
     name="${args#*datname = \'}"; name="${name%%\'*}"
     [[ " ${BLOCKED_DBS:-} " == *" $name "* ]] && echo f || echo t ;;
+  *"UNION ALL SELECT filename FROM recently_deleted_files"*) printf '%s\n' "${FILE_NAMES_FIXTURE:-held.pdf}" ;;
   *"FROM supporting_files ORDER BY filename"*) printf '%s\n' "${FILE_NAMES_FIXTURE:-worksheet.pdf}" ;;
   *"--entrypoint sh app -ec"*)
     while [[ "$1" != -ec ]]; do shift; done
@@ -356,6 +357,40 @@ for invalid_row in traversal duplicate conflicting-hash-size; do
   check "manifest with $invalid_row is refused" failed
   check "manifest with $invalid_row leaves the database alone" not_called 'compose'
 done
+
+# A backup can have bytes only for a held file. Check both archive formats.
+prepare_case
+mkdir -p "$SANDBOX/archive" "$SANDBOX/place/daily" "$SANDBOX/place/files"
+printf 'plain dump' >"$SANDBOX/archive/database.dump"
+printf 'held worksheet' >"$SANDBOX/archive/held.pdf"
+tar -cf "$SANDBOX/archive/supporting-files.tar" -C "$SANDBOX/archive" held.pdf
+tar -cf "$SANDBOX/combined.tar" -C "$SANDBOX/archive" database.dump supporting-files.tar
+ARCHIVE_FIXTURE="$SANDBOX/combined.tar" \
+  run_case "$ALL_TABLES"$'\nsupporting_files\nrecently_deleted_files' "$FULL_COUNTS"$'\nsupporting_files 0\nrecently_deleted_files 1'
+check "the older backup with only a held supporting file passes" passed
+check "the older backup restores the held supporting file bytes" \
+  cmp -s "$SANDBOX/archive/held.pdf" "$SANDBOX/cache/supporting-files/$(stub_key lesson3_restore_check)/held.pdf"
+
+HASH="$(sha256sum <"$SANDBOX/archive/held.pdf" | cut -d' ' -f1)"
+printf 'held.pdf\t14\t%s\n' "$HASH" >"$SANDBOX/archive/supporting-files-v1.tsv"
+tar -cf "$SANDBOX/pooled.tar" -C "$SANDBOX/archive" database.dump supporting-files-v1.tsv
+POOL_BACKUP="$SANDBOX/place/daily/lesson3-20261020T030000Z.dump.age"
+cp "$SANDBOX/backup.dump.age" "$POOL_BACKUP"
+cp "$SANDBOX/archive/held.pdf" "$SANDBOX/place/files/$HASH.age"
+run_held_pool() {
+  ARCHIVE_FIXTURE="$SANDBOX/pooled.tar" TABLES_FIXTURE="$ALL_TABLES"$'\nsupporting_files\nrecently_deleted_files' \
+    COUNTS_FIXTURE="$FULL_COUNTS"$'\nsupporting_files 0\nrecently_deleted_files 1' \
+    run "" --local-file "$POOL_BACKUP" --into lesson3_restore_check
+}
+run_held_pool
+check "the pooled backup with only a held supporting file passes" passed
+check "the pooled backup restores the held supporting file bytes" \
+  cmp -s "$SANDBOX/archive/held.pdf" "$SANDBOX/cache/supporting-files/$(stub_key lesson3_restore_check)/held.pdf"
+: >"$SANDBOX/archive/supporting-files-v1.tsv"
+tar -cf "$SANDBOX/pooled.tar" -C "$SANDBOX/archive" database.dump supporting-files-v1.tsv
+run_held_pool
+check "a manifest missing the held file is refused" failed
+check "the refusal identifies the mismatched manifest" has 'the supporting files manifest does not match the database'
 
 # Re-running a drill removes the old copy's files, and only those.
 prepare_case
