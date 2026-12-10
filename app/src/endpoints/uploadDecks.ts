@@ -12,7 +12,7 @@ import { findDeckArt, readDeckArt, removeReplacedDeckArt, type DeckArtKey } from
 import { deckImportFingerprint, readDeckUpload } from '../decks/importFiles'
 import { findImportDeck, writeImportDeck } from '../decks/importDeck'
 import { IngestError } from '../ingest/errors'
-import { deckLesson, deckPlacementWarnings } from '../ingest/aresUpload/deckMatching'
+import { deckLesson, deckPlacementWarnings, fileLesson } from '../ingest/aresUpload/deckMatching'
 import { planDestination } from '../ingest/aresUpload/plans'
 import { lessonLabel } from '../ingest/aresUpload/types'
 import { MAX_ZIP_BYTES } from '../ingest/uploadFiles'
@@ -60,12 +60,13 @@ export const uploadDecksEndpoint: Endpoint = {
     const files = form?.getAll('file').filter((file): file is File => typeof file !== 'string')
     if (!files?.length) throw new APIError('Choose a JSON or ZIP file.', 400)
     const lessonNumber = form?.get('lessonNumber')
-    if (lessonNumber && relId(lessonNumber) == null) {
+    const enteredNumber = relId(lessonNumber)
+    if (lessonNumber && enteredNumber === null) {
       throw new APIError('Enter a whole lesson number.', 400)
     }
     let input: Awaited<ReturnType<typeof readDeckUpload>>
     try {
-      input = await readDeckUpload(files, relId(lessonNumber) ?? undefined)
+      input = await readDeckUpload(files, enteredNumber ?? undefined)
     } catch (error) {
       if (error instanceof IngestError) throw new APIError(error.message, 400)
       throw error
@@ -117,7 +118,7 @@ export const uploadDecksEndpoint: Endpoint = {
               400,
             )
           }
-          if (lessonNumber && lesson.number !== relId(lessonNumber))
+          if (enteredNumber !== null && lesson.number !== enteredNumber)
             throw new APIError(
               `This presentation was made for ${lessonLabel(destinationPlan, lesson.number)}.`,
               400,
@@ -128,8 +129,12 @@ export const uploadDecksEndpoint: Endpoint = {
           spec.lessonNumber = lesson.number
         } else if (unitId && destinationPlan.unitId && unitId !== destinationPlan.unitId) {
           throw new APIError(`Unit ID ${unitId} does not match the selected Official plan.`, 400)
-        } else if (!spec.lessonNumber && lessonId) {
-          spec.lessonNumber = deckLesson(spec.raw, destinationPlan) ?? 0
+        } else if (lessonId) {
+          const namedNumber = fileLesson(spec.name)
+          if (namedNumber && enteredNumber !== null && namedNumber !== enteredNumber) {
+            throw new APIError('The lesson number does not match the file name.', 400)
+          }
+          if (!spec.lessonNumber) spec.lessonNumber = deckLesson(spec.raw, destinationPlan) ?? 0
         }
         if (!lessonNumbers.has(spec.lessonNumber)) {
           throw new APIError(`Lesson ${spec.lessonNumber} is not in the selected sub-strand.`, 404)

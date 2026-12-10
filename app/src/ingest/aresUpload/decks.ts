@@ -64,12 +64,12 @@ function mayUpload(ctx: UploadContext, plan: PlanDestination) {
   )
 }
 
-function denyDeck(ctx: UploadContext, file: UploadInput, plan: PlanDestination) {
+function denyDeck(ctx: UploadContext, file: UploadInput, plan: PlanDestination, lesson?: number) {
   if (mayUpload(ctx, plan)) return false
   addRow(ctx, file, {
     status: 'refused',
     denied: true,
-    sentence: `This appears to be the presentation for ${lessonLabel(plan)}.`,
+    sentence: `This appears to be the presentation for ${lessonLabel(plan, lesson)}.`,
     detail: refusal,
   })
   return true
@@ -84,7 +84,7 @@ function matchDeck(ctx: UploadContext, file: UploadInput): Match | undefined {
   const [match] = matches
   if (typeof lessonId === 'string' && ctx.plans.some((plan) => deckIdentityKnown(raw, plan))) {
     if (matches.length === 1) {
-      if (denyDeck(ctx, file, match.plan)) return
+      if (denyDeck(ctx, file, match.plan, match.lesson)) return
       if (!choice || (choice.plan === match.plan.id && choice.lesson === match.lesson))
         return { ...match, byId: true }
       addRow(ctx, file, {
@@ -144,7 +144,7 @@ function matchDeck(ctx: UploadContext, file: UploadInput): Match | undefined {
           ? 'The lesson titles match, but the folder or file name points somewhere else.'
           : undefined
 
-  if (matches.length === 1 && denyDeck(ctx, file, match.plan)) return
+  if (matches.length === 1 && denyDeck(ctx, file, match.plan, match.lesson)) return
   if (!detail) return match
   addRow(ctx, file, {
     status: 'check',
