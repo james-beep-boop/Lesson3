@@ -70,6 +70,7 @@ describe('forgot-password never leaks whether an account exists', () => {
     )
     expect(role).toBe('status')
     expect(html).toMatch(/reset link is on its way/i)
+    expect(html).toMatch(/first sign-in code, ask your Site administrator for a new one/i)
   })
 
   it('429 is the one server status that may differ — it describes the requester, not the account', async () => {

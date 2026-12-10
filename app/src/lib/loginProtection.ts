@@ -51,19 +51,30 @@ export async function withLoginCapacity<T>(
   req: PayloadRequest,
   target: string,
   work: () => Promise<T>,
+  options?: { perTarget: boolean },
 ): Promise<T> {
   const client = loginClient(req, target)
-  if (capacity.active.has(client))
+  // Teachers can share a school network while claiming different codes. The total cap still
+  // applies to all sign-ins. One client can claim up to two different accounts at a time.
+  const prefix = `${client}:`
+  const key = options?.perTarget
+    ? prefix + createHash('sha256').update(target).digest('hex')
+    : client
+  if (
+    capacity.active.has(key) ||
+    (options?.perTarget &&
+      [...capacity.active].filter((active) => active.startsWith(prefix)).length >= 2)
+  )
     throw new APIError('Sign-in is busy — please try again shortly.', 429)
   if (capacity.total >= positiveIntEnv('LOGIN_MAX_CONCURRENT', 4)) {
     throw new APIError('Sign-in is busy — please try again shortly.', 503)
   }
-  capacity.active.add(client)
+  capacity.active.add(key)
   capacity.total++
   try {
     return await work()
   } finally {
-    capacity.active.delete(client)
+    capacity.active.delete(key)
     capacity.total--
   }
 }

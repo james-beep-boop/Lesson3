@@ -1,0 +1,136 @@
+.dialog:global(.modal) {
+  max-width: 46rem;
+  max-height: calc(100dvh - 2 * var(--app-space-3));
+  overflow: auto;
+}
+
+.sheet {
+  overflow-wrap: anywhere;
+}
+
+.sheet :is(h3, ol, p) {
+  margin-block: 0.6rem;
+}
+
+.sheet table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: start;
+}
+
+.sheet :is(th, td) {
+  padding: 0.4rem;
+  text-align: start;
+  vertical-align: top;
+  border-block-end: 1px dashed currentColor;
+}
+
+.sheet thead th {
+  border-block-end-style: solid;
+}
+
+.codeColumn {
+  width: 5.25rem;
+}
+
+.sheet .code {
+  font-size: 0.9em;
+  font-family: monospace;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.actions,
+.upload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin-block: 0.75rem;
+}
+
+.upload input {
+  display: block;
+  max-width: 100%;
+}
+
+@media (min-width: 480px) {
+  .codeColumn {
+    width: 12ch;
+  }
+}
+
+@media (max-width: 479px) {
+  .actions > *,
+  .upload > * {
+    width: 100%;
+  }
+
+  .sheet :is(th, td) {
+    padding-inline: 0.2rem;
+  }
+}
+
+@page teacher-sign-in {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  :global(html):has(.dialog),
+  :global(body):has(.dialog) {
+    height: auto !important;
+    overflow: visible !important;
+    background: white !important;
+  }
+
+  /* Modal is portalled as a direct child of body. Only that backdrop belongs on paper. */
+  :global(body):has(> :global(.modal-backdrop) > .dialog) > :not(:has(> .dialog)),
+  .screenOnly {
+    display: none !important;
+  }
+
+  :global(.modal-backdrop):has(> .dialog),
+  .dialog,
+  .dialog :global(.modal__content) {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: white !important;
+    color: black !important;
+    box-shadow: none !important;
+  }
+
+  .dialog {
+    page: teacher-sign-in;
+    font: 11pt/1.35 sans-serif;
+  }
+
+  .dialog :global(.modal__title) {
+    display: none !important;
+  }
+
+  .sheet a {
+    color: black;
+  }
+
+  .codeColumn {
+    width: 12ch;
+  }
+
+  .sheet thead {
+    display: table-header-group;
+  }
+
+  .sheet tr {
+    break-inside: avoid;
+  }
+}

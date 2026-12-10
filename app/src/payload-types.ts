@@ -396,6 +396,11 @@ export interface User {
   resetCodeHash?: string | null;
   resetCodeExpiresAt?: string | null;
   resetCodeAttempts?: number | null;
+  firstSignInPending?: boolean | null;
+  firstSignInHash?: string | null;
+  firstSignInNonce?: string | null;
+  firstSignInExpiresAt?: string | null;
+  firstSignInAttempts?: number | null;
   uid?: string | null;
   originInstallation?: string | null;
   /**
@@ -2061,6 +2066,11 @@ export interface UsersSelect<T extends boolean = true> {
   resetCodeHash?: T;
   resetCodeExpiresAt?: T;
   resetCodeAttempts?: T;
+  firstSignInPending?: T;
+  firstSignInHash?: T;
+  firstSignInNonce?: T;
+  firstSignInExpiresAt?: T;
+  firstSignInAttempts?: T;
   uid?: T;
   originInstallation?: T;
   name?: T;
