@@ -272,6 +272,7 @@ export const cascadeDeleteLessonPlanVersions: CollectionBeforeDeleteHook = async
     const decks = await req.payload.delete({
       collection: 'decks',
       where: { lessonPlan: { equals: id } },
+      depth: 0,
       overrideAccess: true,
       req,
     })
@@ -279,6 +280,7 @@ export const cascadeDeleteLessonPlanVersions: CollectionBeforeDeleteHook = async
     const files = await req.payload.delete({
       collection: 'supporting-files',
       where: { lessonPlan: { equals: id } },
+      depth: 0,
       overrideAccess: true,
       req,
     })

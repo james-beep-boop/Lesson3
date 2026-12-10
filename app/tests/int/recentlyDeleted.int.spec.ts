@@ -1,6 +1,12 @@
 import { readFile, rename } from 'node:fs/promises'
 import { sql } from '@payloadcms/db-postgres'
-import { createLocalReq, initTransaction, killTransaction, type PayloadRequest } from 'payload'
+import {
+  commitTransaction,
+  createLocalReq,
+  initTransaction,
+  killTransaction,
+  type PayloadRequest,
+} from 'payload'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 
 import { manageRemovedDocumentEndpoint } from '../../src/endpoints/manageRemovedDocument'
@@ -52,7 +58,11 @@ async function restore(id: string) {
   return recentlyDeletedEndpoints[1].handler(req)
 }
 
-async function createLessonVersion(semver: string, plan = fx.plan.id, parent = fx.version.id) {
+async function createLessonVersion(
+  semver: string,
+  plan = fx.plan.id,
+  parent: number | null = fx.version.id,
+) {
   return fx.payload.create({
     collection: 'lesson-bundle-versions',
     data: {
@@ -67,11 +77,11 @@ async function createLessonVersion(semver: string, plan = fx.plan.id, parent = f
   })
 }
 
-async function createFile(title: string) {
+async function createFile(title: string, plan = fx.plan.id) {
   return fx.payload.create({
     collection: 'supporting-files',
     user: fx.users.siteAdmin,
-    data: { lessonPlan: fx.plan.id, title, kind: 'quick-check' },
+    data: { lessonPlan: plan, title, kind: 'quick-check' },
     file: { name: 'worksheet.pdf', mimetype: 'application/pdf', data: bytes, size: bytes.length },
   })
 }
@@ -326,12 +336,22 @@ it('holds a presentation and a supporting file deleted from Manage after their l
   }
 })
 
-it('restores a whole plan, including the Official pointer, its presentation and file bytes', async () => {
-  const candidate = await createLessonVersion('5.0.2')
+it('holds and restores whole plans from a bulk delete using one transaction for every row', async () => {
+  const plan = await fx.payload.create({
+    collection: 'lesson-plans',
+    data: { title: `${MARK}First plan in the bulk delete`, subjectGrade: fx.subjectGrade.id },
+  })
+  const planOfficial = await createLessonVersion('1.0.0', plan.id, null)
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: plan.id,
+    data: { officialVersion: planOfficial.id },
+  })
+  const candidate = await createLessonVersion('5.0.2', plan.id, planOfficial.id)
   const deck = await fx.payload.create({
     collection: 'decks',
     data: {
-      lessonPlan: fx.plan.id,
+      lessonPlan: plan.id,
       subjectGrade: fx.subjectGrade.id,
       lessonNumber: 1,
       substrandId: 'held-test',
@@ -380,10 +400,17 @@ it('restores a whole plan, including the Official pointer, its presentation and 
   expect((await restore((await held(deck.title)).id)).status).toBe(200)
   expect(await snapshot('decks', deck.id)).toEqual(deckWithPointer)
 
-  const file = await createFile(`${MARK}Held with plan`)
+  const file = await createFile(`${MARK}Held with plan`, plan.id)
+  const otherPlan = await fx.payload.create({
+    collection: 'lesson-plans',
+    data: { title: `${MARK}Second plan in the bulk delete`, subjectGrade: fx.subjectGrade.id },
+  })
+  const otherVersion = await createLessonVersion('1.0.0', otherPlan.id, null)
   const records = [
-    ['lesson-plans', fx.plan.id],
-    ['lesson-bundle-versions', fx.version.id],
+    ['lesson-plans', plan.id],
+    ['lesson-plans', otherPlan.id],
+    ['lesson-bundle-versions', planOfficial.id],
+    ['lesson-bundle-versions', otherVersion.id],
     ['lesson-bundle-versions', candidate.id],
     ['decks', deck.id],
     ['deck-versions', official.id],
@@ -392,10 +419,53 @@ it('restores a whole plan, including the Official pointer, its presentation and 
   ] as const
   const original = await Promise.all(records.map(([collection, id]) => snapshot(collection, id)))
   const path = supportingFilePath(fx.payload, file.filename)
-  await fx.payload.delete({ collection: 'lesson-plans', id: fx.plan.id, req: await caller() })
+  const req = await caller()
+  expect(await initTransaction(req)).toBe(true)
+  const transactionID = await req.transactionID
+  const { db } = fx.payload
+  const findDocs = db.find.bind(db)
+  const deleteDoc = db.deleteOne.bind(db)
+  const deleted: [string, unknown][] = []
+  // Check before reaching Postgres so losing the transaction fails here instead of waiting on
+  // a row lock held by the outer delete. This also catches relationship reads on the pool.
+  const find = vi.spyOn(db, 'find').mockImplementation(async (args) => {
+    expect(await args.req?.transactionID).toBe(transactionID)
+    return findDocs(args)
+  })
+  const deleteOne = vi.spyOn(db, 'deleteOne').mockImplementation(async (args) => {
+    expect(await args.req?.transactionID).toBe(transactionID)
+    deleted.push([args.collection, args.where])
+    return deleteDoc(args)
+  })
+  try {
+    const result = await fx.payload.delete({
+      collection: 'lesson-plans',
+      where: { id: { in: [plan.id, otherPlan.id] } },
+      req,
+    })
+    expect(result.errors).toEqual([])
+    expect(result.docs.map(({ id }) => id)).toEqual(expect.arrayContaining([plan.id, otherPlan.id]))
+    expect(deleted).toHaveLength(records.length)
+    expect(deleted).toEqual(
+      expect.arrayContaining(
+        records.map(([collection, id]) => [collection, { id: { equals: id } }]),
+      ),
+    )
+    expect(req.transactionID).toBe(transactionID)
+    const holds = (await listDeletedItems(req)).filter(({ title }) =>
+      [plan.title, otherPlan.title, file.title, deck.title].includes(title),
+    )
+    expect(holds.map(({ title }) => title).sort()).toEqual([plan.title, otherPlan.title].sort())
+    await commitTransaction(req)
+  } finally {
+    deleteOne.mockRestore()
+    find.mockRestore()
+    await killTransaction(req)
+  }
   for (const [collection, id] of records) expect(await snapshot(collection, id)).toBeUndefined()
   expect(await readFile(path)).toEqual(bytes)
-  expect((await restore((await held(fx.plan.title)).id)).status).toBe(200)
+  expect((await restore((await held(plan.title)).id)).status).toBe(200)
+  expect((await restore((await held(otherPlan.title)).id)).status).toBe(200)
   expect(await Promise.all(records.map(([collection, id]) => snapshot(collection, id)))).toEqual(
     original,
   )

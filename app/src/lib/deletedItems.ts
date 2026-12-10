@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { sql } from '@payloadcms/db-postgres'
-import { APIError, type Payload, type PayloadRequest, type Where } from 'payload'
+import { APIError, createLocalReq, type Payload, type PayloadRequest, type Where } from 'payload'
 
 import { isSiteAdmin, isSubjectAdminFor } from '../access'
 import { canDeleteVersionDoc, deletableVersionsWhere } from '../access/versioning'
@@ -190,17 +190,25 @@ export async function holdDeletedItem(
       docs.map((doc) => docKey(collection, doc.id)),
     ),
   )
-  // A child borrows the transaction. Payload resolves the ID promise for reads and writes but
-  // skips killTransaction for promises. This lets a parent bulk delete finish all in-flight
-  // children before it rolls back. Otherwise a failing child can end their shared transaction
-  // early and the adapter falls back to the pool for a sibling's remaining deletes.
-  const childReq = {
-    ...req,
-    context: { ...req.context },
-    headers: req.headers,
-    url: req.url,
-    transactionID: Promise.resolve(await req.transactionID!),
-  }
+  // Payload skips killTransaction for an ID promise. The outer bulk delete must finish all
+  // children before it can roll back, or a sibling's remaining queries can go to the pool.
+  // Give the child its own loader. Payload's loader writes the transaction ID from its
+  // population cache key back onto the request it was created with. A promise becomes `{}`
+  // in that key, so all cascade deletes also use depth 0.
+  const childReq = await createLocalReq(
+    {
+      req: {
+        ...req,
+        context: { ...req.context },
+        headers: req.headers,
+        url: req.url,
+        query: { ...req.query },
+        payloadDataLoader: undefined,
+        transactionID: Promise.resolve((await req.transactionID)!),
+      },
+    },
+    req.payload,
+  )
   covered.set(childReq, keys)
   await cascade(childReq)
 }

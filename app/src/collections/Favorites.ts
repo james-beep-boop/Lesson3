@@ -95,6 +95,7 @@ const cascadeDeleteFavoritesBy =
     await req.payload.delete({
       collection: 'favorites',
       where: { [field]: { equals: id } },
+      depth: 0,
       overrideAccess: true,
       req,
     })

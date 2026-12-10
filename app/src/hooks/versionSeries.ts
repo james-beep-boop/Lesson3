@@ -254,6 +254,7 @@ export async function deleteSeriesVersions(
     const result = await req.payload.delete({
       collection: series.versions,
       where: { [series.parentKey]: { equals: parentId } },
+      depth: 0,
       overrideAccess: true,
       req,
     })

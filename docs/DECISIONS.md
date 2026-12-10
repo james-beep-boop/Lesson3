@@ -11,6 +11,18 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-10 — Keep bulk delete cascades in the owning transaction
+
+The hold uses a child request that borrows the owning transaction. Payload's relationship loader
+serializes that child's transaction promise as an empty object and writes it back onto the request
+that owns the loader. With a shared loader this can replace the outer transaction ID mid-delete.
+Queries then go to the pool and can wait on locks held by the delete itself.
+
+Each child request gets its own loader. Cascades request depth zero because they discard the
+returned documents. The outer delete can then finish the batch and commit or roll it back together.
+
+---
+
 ## 2026-12-09 — Recently deleted keeps 30 days of deleted work
 
 **Operator decision (David, #693).** Manage offers restore for lesson plans, presentations, their
