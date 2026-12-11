@@ -9,6 +9,7 @@ import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_
 import { rawToBundle } from '../../src/ingest/toBundle'
 import type { Deck, DeckVersion } from '../../src/payload-types'
 import { MARK, setupRoleFixture, type RoleFixture, type RoleKey } from '../helpers/fixtures'
+import { libreOfficePdfText } from '../helpers/libreOfficePdfText'
 import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
 import { withAresIds } from '../helpers/pilotV2Fixture'
 
@@ -122,17 +123,21 @@ it('refuses an oversized body before building', async () => {
 })
 
 it('returns the chosen slide as one PDF page, with no builder errors for the pilot', async () => {
+  const slideTitle = 'Cells in view'
   const result = await body<RealSlide>(
-    await realSlide(official.id, 'editor', official, `?slide=${titled}`),
+    await realSlide(official.id, 'editor', withTitle(slideTitle), `?slide=${titled}`),
   )
   expect(result.errors).toEqual([])
   const page = await PDFDocument.load(Buffer.from(result.pdf!, 'base64'))
   expect(page.getPageCount()).toBe(1)
   const { width, height } = page.getPage(0).getSize()
   expect(width / height).toBeCloseTo(16 / 9, 1)
+  expect(libreOfficePdfText(page.getPage(0))).toContain(slideTitle)
   // About this lesson shows the title slide.
   const title = await body<RealSlide>(await realSlide(official.id, 'subjectAdmin'))
-  expect((await PDFDocument.load(Buffer.from(title.pdf!, 'base64'))).getPageCount()).toBe(1)
+  const titlePdf = await PDFDocument.load(Buffer.from(title.pdf!, 'base64'))
+  expect(titlePdf.getPageCount()).toBe(1)
+  expect(libreOfficePdfText(titlePdf.getPage(0))).toContain(spec.lesson_title_short)
 }, 120_000)
 
 it('shows a far too long title in plain words and refuses to save it; a normal edit saves', async () => {

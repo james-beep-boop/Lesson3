@@ -11,7 +11,15 @@
  */
 import React, { useEffect, useRef, useState } from 'react'
 import type { FormState, GroupFieldClientProps } from 'payload'
-import { useAllFormFields, useAuth, useDocumentInfo, useField, useForm } from '@payloadcms/ui'
+import {
+  useAllFormFields,
+  useAuth,
+  useDocumentInfo,
+  useField,
+  useForm,
+  useFormInitializing,
+  useWatchForm,
+} from '@payloadcms/ui'
 import { useSearchParams } from 'next/navigation'
 
 import { isEditorFor, isSubjectAdminFor, toId } from '../../access'
@@ -42,7 +50,7 @@ const rowsFor = (text: string) =>
     text.split('\n').reduce((sum, line) => sum + 1 + Math.floor(line.length / 80), 0),
   )
 
-function EditableText({ leaf, readOnly }: { leaf: DeckLeaf; readOnly: boolean }) {
+function EditableText({ leaf }: { leaf: DeckLeaf }) {
   const { value, setValue, disabled } = useField<string | number | null>({ path: leaf.path })
   const id = fieldId(leaf.path)
   const stored = value == null ? '' : String(value)
@@ -62,7 +70,7 @@ function EditableText({ leaf, readOnly }: { leaf: DeckLeaf; readOnly: boolean })
           min={0}
           step={1}
           value={stored}
-          disabled={readOnly || disabled}
+          disabled={disabled}
           onChange={(event) =>
             setValue(event.target.value === '' ? null : Number(event.target.value))
           }
@@ -72,7 +80,7 @@ function EditableText({ leaf, readOnly }: { leaf: DeckLeaf; readOnly: boolean })
           id={id}
           value={text}
           rows={rowsFor(text)}
-          disabled={readOnly || disabled}
+          disabled={disabled}
           onChange={(event) => setValue(icon + event.target.value)}
         />
       )}
@@ -90,10 +98,13 @@ const shown = (value: unknown) =>
         : String(value)
 
 function LockedValue({ leaf }: { leaf: DeckLeaf }) {
+  const value = leaf.takesIcon
+    ? String(leaf.value ?? '').slice(iconPrefix(leaf.value).length)
+    : leaf.value
   return (
     <div className="slide-editor__locked">
       <dt>{leaf.label}</dt>
-      <dd>{shown(leaf.value)}</dd>
+      <dd>{shown(value)}</dd>
     </div>
   )
 }
@@ -420,11 +431,14 @@ function Preview({
 
 export default function DeckEditor({ path, readOnly = false }: GroupFieldClientProps) {
   const [fields] = useAllFormFields()
+  const { disabled } = useWatchForm()
+  const initializing = useFormInitializing()
   const { user } = useAuth()
   const { savedDocumentData } = useDocumentInfo()
   const subjectGrade = toId((savedDocumentData?.subjectGrade ?? null) as never)
   const admin = isSubjectAdminFor(user as User | null, subjectGrade)
   const editor = isEditorFor(user as User | null, subjectGrade)
+  const lockedForm = readOnly || initializing || disabled || !editor
   const [entry, setEntry] = useState<DeckEntry>('deck')
   // The quick preview and thumbnails follow typing after the same short pause.
   const [previewFields, setPreviewFields] = useState(fields)
@@ -490,16 +504,21 @@ export default function DeckEditor({ path, readOnly = false }: GroupFieldClientP
             {selected === 'deck' ? ABOUT_ENTRY : `Slide ${heading}`}
           </h2>
           {entrySections(fields, selected, admin, path).map((section) => {
-            const editable = section.fields.filter((leaf) => leaf.editable)
-            const locked = section.fields.filter((leaf) => !leaf.editable)
+            const editable = lockedForm ? [] : section.fields.filter((leaf) => leaf.editable)
+            const locked = lockedForm
+              ? section.fields
+              : section.fields.filter((leaf) => !leaf.editable)
             return (
               <fieldset key={section.heading} className="slide-editor__section">
                 <legend>{section.heading}</legend>
                 {editable.map((leaf) => (
-                  <EditableText key={leaf.path} leaf={leaf} readOnly={readOnly} />
+                  <EditableText key={leaf.path} leaf={leaf} />
                 ))}
                 {locked.length > 0 && (
-                  <dl className="slide-editor__locked-list" aria-label="Fixed by ARES">
+                  <dl
+                    className="slide-editor__locked-list"
+                    aria-label={lockedForm ? undefined : 'Fixed by ARES'}
+                  >
                     {locked.map((leaf) => (
                       <LockedValue key={leaf.path} leaf={leaf} />
                     ))}

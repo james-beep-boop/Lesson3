@@ -18,11 +18,12 @@ import { lessonKeysAt } from '../lib/derivedLessonEffects'
 import { isObject } from '../ingest/resourceLinks'
 import type { DeckVersion, LessonBundleVersion } from '../payload-types'
 
-/** Increment when the builder or its inputs of record would render a fixed deck differently. */
+/** Increment when a fixed deck would produce different download bytes. */
 // 5: the deck and aids files carry the version's creation date, not the build time.
 // 6: ARES presentations @ 01f16241 (issue 712): two-part CFU slides, and the builder's own fixed
 // date 2026-01-01 and `unitId lessonId` Keywords in place of the version's creation date.
-export const DECK_RENDER_VERSION = 6
+// 7: the presentation PDF leaves out hidden teacher slides (issue 719).
+export const DECK_RENDER_VERSION = 7
 
 /**
  * The builder's lesson data for a plan version: the generator's data object with the plan's unit

@@ -121,7 +121,7 @@ export const deckSlidePreviewEndpoint: Endpoint = {
         })
         const notes = builderNotes(report, spec)
         if (!pptx) return { page: null, notes }
-        const pdf = await pptxToPdf(pptx)
+        const pdf = await pptxToPdf(pptx, { includeHiddenSlides: true })
         const page = deckEntryPage(report.slides, slide)
         if (page < 0) throw new Error(`The built deck has no page for slide ${slide}.`)
         return { page: await singlePagePdf(pdf, page), notes }

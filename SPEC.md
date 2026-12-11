@@ -829,9 +829,10 @@ They carry over unchanged and do not count as a change to the presentation's con
 
 Signed-in users can download the Official presentation in PowerPoint or PDF from **Share → Download one
 document → Presentations** on the lesson page. The presentation uses the lesson plan version open on that page.
-The existing Gotenberg sidecar converts the PowerPoint file to PDF with one page for each slide,
-including the slides hidden during the slideshow. Both downloads use the export cache. Its key
-includes the presentation version, presentation render version, lesson plan version and the pictures used.
+The existing Gotenberg sidecar converts the PowerPoint file to PDF with one page for each slide shown
+during the slideshow, matching Mark's PDFs. The PowerPoint keeps the hidden teacher slides. Both
+downloads use the export cache. Its key includes the presentation version, presentation render
+version, lesson plan version and the pictures used.
 
 Signed-in users can also download teacher aids with `GET /api/decks/:id/download?as=aids`.
 Like the presentation download, it accepts `planVersion` and `deckVersion` and defaults to the Official
