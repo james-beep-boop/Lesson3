@@ -99,6 +99,15 @@ const CLAIMS: { what: string; claim: string }[] = [
     what: 'upload skips older releases',
     claim: 'A release dated earlier than the newest one already here is not imported',
   },
+  // Issue 740. Split at the emphasis: the flattened JSX keeps a space before the full stop.
+  {
+    what: 'presentation versions are made Official from Manage',
+    claim: 'To make a saved presentation version Official, open it from Manage → Presentations',
+  },
+  {
+    what: 'presentation version numbers are their own',
+    claim: 'A presentation has its own version numbers, separate from the lesson plan’s.',
+  },
   { what: 'search does not search reply bodies', claim: 'Search covers titles only' },
   {
     what: 'immutable posts and administrator thread deletion',

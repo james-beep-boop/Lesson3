@@ -653,6 +653,11 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </li>
                 </ol>
                 <p>The Official version is the one Teachers see by default.</p>
+                <p>
+                  To make a saved presentation version Official, open it from{' '}
+                  <em>Manage → Presentations</em> and choose <em>Make Official</em>. A presentation
+                  has its own version numbers, separate from the lesson plan’s.
+                </p>
               </GuideAccordionPanel>
             )}
 

@@ -8,23 +8,21 @@
  *   - Edit         → open this version in the admin editor with edit intent (`?edit=1`), landing
  *                    unlocked; "Save" writes a new candidate. No fork-on-open — a DB row is only
  *                    created on Save (Stage 2 model).
- *   - Make Official → POST …/make-official → reload so the new Official is reflected.
+ *   - Make Official → the shared `useMakeOfficial` (POST …/make-official) → refresh so the new
+ *                    Official is reflected.
  */
-import { useRestoreAfterDelete } from '@/components/Manage/DeletedItemsRetention'
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
 
-import { withUnsavedWarning } from '@/components/EditRecovery/unsavedWarning'
 import Modal from '@/components/Modal'
-import { caughtErrorMessage, responseErrorMessage } from '@/lib/wireError'
+import { useMakeOfficial } from '@/components/useMakeOfficial'
 import { editVersionHref } from '@/lib/editVersionHref'
+import { planSeries } from '@/lib/versionSeries'
 import {
   editingAvailableAtWidth,
   EDITING_WIDER_SCREEN_BODY,
   EDITING_WIDER_SCREEN_TITLE,
 } from '@/lib/editingViewport'
-
-const MARK_OFFICIAL_FAILED = "Couldn't mark this version Official. Please try again."
 
 export default function EditActions({
   versionId,
@@ -40,11 +38,14 @@ export default function EditActions({
    *  display AND the stale-consent anchor for delete-previous. */
   officialVersionId: number | null
 }) {
-  const restoreAfterDelete = useRestoreAfterDelete()
   const isOfficial = officialVersionId != null && versionId === officialVersionId
   const router = useRouter()
-  const [busy, setBusy] = useState<null | 'official'>(null)
-  const [error, setError] = useState<string | null>(null)
+  const { busy, error, makeOfficial } = useMakeOfficial({
+    series: planSeries,
+    versionId,
+    officialVersionId,
+    onDone: () => router.refresh(),
+  })
   const [tooNarrow, setTooNarrow] = useState(false)
 
   // Edit opens the admin editor for THIS version with edit intent (`?edit=1`), so the form lands
@@ -65,39 +66,6 @@ export default function EditActions({
     router.push(editVersionHref({ versionId, lesson: m?.[1] }))
   }
 
-  const onMakeOfficial = async () => {
-    // Promote always; the prompt only governs whether the previously-Official version is also deleted
-    // (atomically, server-side). Cancel keeps it. When deleting, we also send WHICH version the user
-    // consented to delete (the Official as this page rendered it) — the server 409s if the pointer
-    // moved meanwhile, so a concurrent admin's promotion is never destroyed by stale consent.
-    // Held across the warning lookup, so a second click cannot open a second confirmation.
-    setBusy('official')
-    // The previous Official is the version the delete would remove; warn when unsaved work is kept on
-    // it (SPEC §5). Advisory and fail-open — see `unsavedWorkWarning`.
-    const question = `Make this the Official version.\n\nAlso delete the previously-Official version? (Cancel keeps it.) ${restoreAfterDelete}`
-    const deletePrevious = window.confirm(
-      officialVersionId != null && String(officialVersionId) !== String(versionId)
-        ? await withUnsavedWarning(question, officialVersionId)
-        : question,
-    )
-    setError(null)
-    try {
-      const expected = deletePrevious
-        ? `&expectedPreviousOfficialId=${officialVersionId ?? ''}`
-        : ''
-      const res = await fetch(
-        `/api/lesson-bundle-versions/${versionId}/make-official?deletePrevious=${deletePrevious}${expected}`,
-        { method: 'POST', credentials: 'same-origin' },
-      )
-      if (!res.ok) throw new Error(await responseErrorMessage(res, MARK_OFFICIAL_FAILED))
-      router.refresh()
-      setBusy(null)
-    } catch (e) {
-      setError(caughtErrorMessage(e, MARK_OFFICIAL_FAILED))
-      setBusy(null)
-    }
-  }
-
   // A fragment, not a wrapper: the buttons must be DIRECT children
   // of the .export-bar flex row to pick up its gap — a wrapping span left them flush together.
   return (
@@ -108,7 +76,7 @@ export default function EditActions({
           not: this never claims to enter edit mode.) The editor still self-guards on mount, so a
           hand-typed `?edit=1` lands read-only regardless. Make Official stays at all widths — a
           small confirm-gated action, not content editing. */}
-      <button type="button" className="btn" disabled={busy !== null} onClick={onEdit}>
+      <button type="button" className="btn" disabled={busy} onClick={onEdit}>
         {hasDraft ? 'Continue editing' : 'Edit'}
       </button>
       {tooNarrow && (
@@ -127,8 +95,8 @@ export default function EditActions({
         </Modal>
       )}
       {canMakeOfficial && !isOfficial && (
-        <button type="button" className="btn" disabled={busy !== null} onClick={onMakeOfficial}>
-          {busy === 'official' ? 'Updating…' : 'Make Official'}
+        <button type="button" className="btn" disabled={busy} onClick={() => void makeOfficial()}>
+          {busy ? 'Updating…' : 'Make Official'}
         </button>
       )}
       {error && (
