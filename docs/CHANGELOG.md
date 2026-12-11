@@ -10,6 +10,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Backup steps for the technician are in the Operations manual (#741).** The Backups section of
+  the Guide (in the browser and in `USER_GUIDE.md`) no longer lists server commands. It says that
+  setting up backups, making a backup by hand and recovering data need a login to the server, and
+  points to Part 1 of `docs/OPS.md`. Everything a Site Administrator does in the browser stays in the
+  Guide. Part 1 now also names the backup limit settings and the list command. No app behaviour change.
+
 - **Make Official for presentation versions (#740).** A Subject-grade administrator of that subject
   and grade, or a Site administrator, viewing a saved presentation version that is not Official now
   sees **Make Official**, also in the edit mode Manage → Presentations opens it in (until there are

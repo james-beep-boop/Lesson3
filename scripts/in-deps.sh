@@ -105,6 +105,11 @@ if [ ! -f USER_GUIDE.md ]; then
   echo "       tests/unit/guideParity.spec.ts compares it against the in-app /guide page." >&2
   exit 1
 fi
+if [ ! -f docs/OPS.md ]; then
+  echo "error: no docs/OPS.md at the repo root ($PWD)." >&2
+  echo "       tests/unit/guideParity.spec.ts checks the technician steps in its Part 1." >&2
+  exit 1
+fi
 if [ ! -f .env.example ]; then
   echo "error: no .env.example at the repo root ($PWD)." >&2
   echo "  It is tracked, so this means the checkout is incomplete or the root was resolved wrong." >&2
@@ -135,11 +140,13 @@ fi
 # list was inline in the CI step making the claim; consolidating here made it MORE consequential
 # (one edit now falsifies it at five call sites), so the reasoning lives with the code.
 #
-# THREE MORE SINGLE-FILE MOUNTS have since been added, each for one parity spec, and each still ONE
+# FOUR MORE SINGLE-FILE MOUNTS have since been added, each for one parity spec, and each still ONE
 # FILE — never a directory. A directory mount would put `.git`, and the GITHUB_TOKEN a checkout
 # persists in it, inside a container running third-party dev dependencies:
 #   - `USER_GUIDE.md` (2026-08-21) — `guideParity.spec.ts`; the in-app `/guide` page and that file must
 #     state the same rules, and the obligation had been documented-only through two drifts.
+#   - `docs/OPS.md` (2026-12-11) — the same spec, Part 1: the technician's steps moved out of the Guide
+#     and their pins are checked against that file. It is one file, not the `docs/` folder.
 #   - `docker-compose.yml` + `scripts/backup-db.sh` (2026-08-21) — `backupStatusPathParity.spec.ts`.
 #     The app reads the backup record at a hardcoded container path, the script writes it at a host
 #     path, and compose is the only thing joining them; rename any one and the System row reports
@@ -153,6 +160,7 @@ exec docker run --rm \
   "${DEV_DEPS_MOUNTS[@]}" \
   -v "$PWD/.env.example:/repo/.env.example:ro" \
   -v "$PWD/USER_GUIDE.md:/repo/USER_GUIDE.md:ro" \
+  -v "$PWD/docs/OPS.md:/repo/docs/OPS.md:ro" \
   -v "$PWD/docker-compose.yml:/repo/docker-compose.yml:ro" \
   -v "$PWD/scripts/backup-db.sh:/repo/scripts/backup-db.sh:ro" \
   -v "$PWD/scripts/restore-db.sh:/repo/scripts/restore-db.sh:ro" \
