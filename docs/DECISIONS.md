@@ -28,6 +28,28 @@ and a failed record never fails the send. A job that ends without sending record
   attention. The last write decides; the time is only shown.
 - Only a time is stored, so the row cannot show an address or error text.
 
+---
+
+## 2026-12-11 — Email sends give up after 15 seconds per stage
+
+Issue #736. The SMTP transport set no time limits, so nodemailer's defaults applied: 2 minutes to
+connect, 30 seconds for the greeting, 10 minutes of silence. Every email job (account confirmation,
+password reset, version email, message ping) runs on the same job runner as PDF and Word export, and
+that runner waits for each batch to finish (`protect: true`). One hung send on a flaky school
+connection could therefore hold up every waiting export for minutes, once per retry.
+
+- **`lib/smtpTransport.ts`** sets `connectionTimeout`, `greetingTimeout`, `socketTimeout` and
+  `dnsTimeout` to 15 seconds. `connectionTimeout` covers the DNS lookup, the connection and the
+  greeting together (nodemailer 10 caps the greeting at what is left of it), so a silent server fails
+  within about 30 seconds in total. Not an env setting: a fixed safety limit, and a school that needs
+  longer should be told about it rather than given a knob.
+- **No change** to retry counts, the job runner, the job limit or which jobs send email.
+- **Tests:** `tests/unit/smtpTransportTimeouts.spec.ts` pins that the limits are set and ≤ 20 s.
+  `tests/int/smtpTimeouts.int.spec.ts` points a send at a local TCP server that never greets and
+  checks it rejects with `ETIMEDOUT` in about the lowered limit.
+
+---
+
 ## 2026-12-11 — The welcome tours are remembered on the account, not only the browser
 
 **Trigger.** Issue 730, found in the onboarding trial of `de0806c`: a teacher who skipped the tour
