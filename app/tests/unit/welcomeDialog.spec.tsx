@@ -66,7 +66,22 @@ const heading = () => screen.getAllByRole('heading', { level: 3 }).at(-1)!
 const line = () => screen.getByRole('heading', { level: 2 }).textContent
 const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }))
 
-function tourElement(forumEnabled = true, canEdit = false, showManage = false) {
+const NOTHING_SEEN = { teacher: false, subjectGradeIds: [] }
+const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ ok: true }))
+/** The bodies of the account saves (issue 730), in order. */
+const saves = () =>
+  fetchMock.mock.calls.map(([url, init]) => {
+    expect(url).toBe(`/api/users/${user.id}/tour-seen`)
+    expect(init?.method).toBe('POST')
+    return JSON.parse(String(init?.body))
+  })
+
+function tourElement(
+  forumEnabled = true,
+  canEdit = false,
+  showManage = false,
+  toursSeen = NOTHING_SEEN,
+) {
   return (
     <WelcomeDialog
       user={user}
@@ -76,12 +91,18 @@ function tourElement(forumEnabled = true, canEdit = false, showManage = false) {
       editingGrants={[]}
       canEdit={canEdit}
       checklist={null}
+      toursSeen={toursSeen}
     />
   )
 }
 
-function renderTour(forumEnabled = true, canEdit = false, showManage = false) {
-  return render(tourElement(forumEnabled, canEdit, showManage))
+function renderTour(
+  forumEnabled = true,
+  canEdit = false,
+  showManage = false,
+  toursSeen = NOTHING_SEEN,
+) {
+  return render(tourElement(forumEnabled, canEdit, showManage, toursSeen))
 }
 
 /**
@@ -131,6 +152,8 @@ function walk() {
 }
 
 beforeEach(() => {
+  vi.stubGlobal('fetch', fetchMock)
+  fetchMock.mockClear()
   localStorage.clear()
   window.history.replaceState({}, '', '/')
 })
@@ -542,6 +565,92 @@ describe('teacher welcome tour', () => {
   })
 })
 
+describe('remembered on the account (issue 730)', () => {
+  const ACCOUNT_SEEN = { teacher: true, subjectGradeIds: [] }
+
+  it.each([
+    ['Skip tour', () => fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }))],
+    ['Escape', () => fireEvent.keyDown(document, { key: 'Escape' })],
+    [
+      'Start browsing',
+      () => {
+        walk()
+        fireEvent.click(screen.getByRole('button', { name: 'Start browsing' }))
+      },
+    ],
+  ])('saves it to the account when closed with %s', (_label, close) => {
+    renderTour()
+    expect(fetchMock).not.toHaveBeenCalled()
+    close()
+    expect(dialog()).toBeNull()
+    expect(saves()).toEqual([{ teacher: true, subjectGradeIds: [] }])
+  })
+
+  it('does not save it when it appears or moves between steps', () => {
+    renderTour()
+    next()
+    next()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('stays away on a browser that has never stored it when the account remembers it', () => {
+    renderTour(true, false, false, ACCOUNT_SEEN)
+    expect(dialog()).toBeNull()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('saves to the account, once, a tour this browser remembers from before', () => {
+    localStorage.setItem(welcomeDismissedKey(user.id), '1')
+    const { rerender } = renderTour()
+    expect(dialog()).toBeNull()
+    expect(saves()).toEqual([{ teacher: true, subjectGradeIds: [] }])
+    // Client navigation: the layout's account props are stale, and nothing is saved again.
+    window.history.pushState({}, '', '/guide')
+    rerender(tourElement())
+    expect(dialog()).toBeNull()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('saves nothing when the browser and the account both remember it', () => {
+    localStorage.setItem(welcomeDismissedKey(user.id), '1')
+    renderTour(true, false, false, ACCOUNT_SEEN)
+    expect(dialog()).toBeNull()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('stays away on the next page after it was skipped, even where this browser cannot store it', () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('storage blocked')
+    })
+    try {
+      const { rerender } = renderTour()
+      fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }))
+      expect(saves()).toEqual([{ teacher: true, subjectGradeIds: [] }])
+      window.history.pushState({}, '', '/guide')
+      rerender(tourElement())
+      expect(dialog()).toBeNull()
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    } finally {
+      setItem.mockRestore()
+    }
+  })
+
+  it('still shows when a save fails, until the browser copy is saved on a later page load', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    const first = renderTour()
+    fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }))
+    await Promise.resolve()
+    first.unmount()
+    // The next page load: the account still lacks it, the browser has it, and saves it again.
+    renderTour()
+    expect(dialog()).toBeNull()
+    expect(saves()).toEqual([
+      { teacher: true, subjectGradeIds: [] },
+      { teacher: true, subjectGradeIds: [] },
+    ])
+  })
+})
+
 const ADAPT = 'Want to adapt a lesson?'
 const site: AdminWelcome = { kind: 'site', facts: {} }
 const checklistDialog = () => screen.queryByRole('dialog', { name: 'Welcome, Amina Odhiambo!' })
@@ -556,6 +665,7 @@ function renderAdmin(checklist: AdminWelcome | null = site) {
       editingGrants={[]}
       canEdit
       checklist={checklist}
+      toursSeen={NOTHING_SEEN}
     />,
   )
 }

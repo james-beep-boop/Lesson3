@@ -61,6 +61,7 @@ import * as migration_20261210_031500_recently_deleted from './20261210_031500_r
 import * as migration_20261210_040112_deck_ares_ids from './20261210_040112_deck_ares_ids'
 import * as migration_20261210_193711_editing_access_requests from './20261210_193711_editing_access_requests'
 import * as migration_20261211_063653_deck_pilot_cfu from './20261211_063653_deck_pilot_cfu'
+import * as migration_20261211_200951_tour_seen from './20261211_200951_tour_seen'
 
 export const migrations = [
   {
@@ -377,5 +378,10 @@ export const migrations = [
     up: migration_20261211_063653_deck_pilot_cfu.up,
     down: migration_20261211_063653_deck_pilot_cfu.down,
     name: '20261211_063653_deck_pilot_cfu',
+  },
+  {
+    up: migration_20261211_200951_tour_seen.up,
+    down: migration_20261211_200951_tour_seen.down,
+    name: '20261211_200951_tour_seen',
   },
 ]

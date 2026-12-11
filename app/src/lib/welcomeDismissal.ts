@@ -1,5 +1,7 @@
 /**
- * The browser-storage key that records "Don't show this again" for the first-login Welcome dialog.
+ * The browser-storage key that records the teacher tour as seen in this browser. Since issue 730 the
+ * account remembers it too (`tourSeenAt`); this key is still written, and a browser that has it saves it
+ * to an account that does not.
  *
  * Its own import-free module so the dialog and the browser-test sign-in helper share ONE spelling:
  * the tests pre-dismiss the dialog for the pages they exercise, and a key that drifted would leave
