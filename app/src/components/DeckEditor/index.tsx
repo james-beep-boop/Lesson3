@@ -6,7 +6,7 @@
  * and edits the same form state, so Save as new version, drafts and restoring a draft are unchanged.
  *
  * Only words (and, for administrators, answer keys and minutes) are editable; everything else is
- * shown as a locked value, and nothing can be added, removed or moved. That is the hint. The rule
+ * shown as a locked value, a CFU slide's question, options and answer included (issue 718), and nothing can be added, removed or moved. That is the hint. The rule
  * is `deckFieldSplit` (decks/storage.ts) on the server.
  */
 import React, { useEffect, useRef, useState } from 'react'
@@ -105,6 +105,18 @@ function QuickSlide({ fields, entry }: { fields: FormState; entry: DeckEntry }) 
       <div className="slide-editor__slide" data-testid="quick-preview" tabIndex={0}>
         {slide.title && <h3 className="slide-editor__slide-title">{slide.title}</h3>}
         {slide.subtitle && <p className="slide-editor__slide-subtitle">{slide.subtitle}</p>}
+        {slide.check && (
+          <div className="slide-editor__slide-block">
+            <p>{slide.check.question}</p>
+            {slide.check.options.length > 0 && (
+              <ol type="A">
+                {slide.check.options.map((option, i) => (
+                  <li key={i}>{option}</li>
+                ))}
+              </ol>
+            )}
+          </div>
+        )}
         {slide.blocks.map((block, index) => (
           <div key={index} className="slide-editor__slide-block">
             {block.text.map((part, i) =>

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { storeDeckSpec } from '@/decks/storage'
 import { deckFormState } from '../helpers/deckFormState'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { pilotV2 } from '../helpers/pilotV2Fixture'
 
 // A small stand-in for Payload's form: one flat state that every hook reads and `setValue` writes.
 const form = vi.hoisted(() => {
@@ -117,6 +118,34 @@ it('hides the unit and lesson IDs even when they are present in the form state',
   const { container } = editor()
   expect(container.textContent).not.toMatch(/unitId|lessonId|ARES-[UL]-ABCDEF01/i)
   expect(container.querySelector('[id$="unitId"], [id$="lessonId"]')).toBeNull()
+})
+
+it("shows a CFU slide's question, options and answer as locked values and in the quick preview (issue 718)", () => {
+  const ninth = structuredClone(pilotV2[9].spec)
+  const check = ninth.slides[6]!.cfu!
+  form.state = deckFormState(storeDeckSpec(ninth)) as FormState
+  for (const user of [teacher, administrator]) {
+    form.user = user
+    editor()
+    fireEvent.click(list().getByRole('button', { name: `7 · ${ninth.slides[6]!.title}` }))
+    const cfu = screen.getByRole('group', { name: 'Check for understanding' })
+    const locked = within(cfu.querySelector<HTMLElement>('dl[aria-label="Fixed by ARES"]')!)
+    expect(locked.getByText(check.question)).toBeTruthy()
+    for (const option of check.options) expect(locked.getByText(option)).toBeTruthy()
+    expect(locked.getByText('Option D')).toBeTruthy()
+    expect(locked.getByText('Correct answer').nextSibling?.textContent).toBe('B')
+    expect(cfu.querySelector('textarea, input, select')).toBeNull()
+    const preview = screen.getByTestId('quick-preview')
+    expect(preview.textContent).toContain(check.question)
+    for (const option of check.options) expect(preview.textContent).toContain(option)
+    // LOOK FOR holds part 1's answer key: a box for an administrator only. DO is everyone's.
+    const lookFor = '#field-spec__slides__6__notes__ordered__2__items__0__value'
+    expect(document.querySelector(lookFor) == null).toBe(user === teacher)
+    expect(
+      document.querySelector('#field-spec__slides__6__notes__ordered__1__items__0__value'),
+    ).not.toBeNull()
+    cleanup()
+  }
 })
 
 it('writes a typed note to the form and updates the quick preview after a pause', () => {

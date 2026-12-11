@@ -1219,7 +1219,7 @@ it('downloads every Official presentation of a plan version as one ZIP, in lesso
   expect(texts.some((text) => text.includes('All the cells'))).toBe(true)
 }, 240_000)
 
-it("refuses every role's change to a check for understanding or the IDs, and saves CFU notes (issue 712)", async () => {
+it("refuses every role's change to a check for understanding or the IDs, and saves CFU notes (issues 712, 718)", async () => {
   const release = pilotV2Release()
   const plan = await fx.payload.create({
     collection: 'lesson-plans',
@@ -1247,12 +1247,19 @@ it("refuses every role's change to a check for understanding or the IDs, and sav
   const deck = await body<Deck>(await wire(`decks/${imported.decks[0]!.id}?depth=0`, 'editor'))
   const official = Number(deck.officialVersion)
 
-  // The editor never sees them: they come only from ARES.
+  // The editor never sees the IDs: they come only from ARES. Of the check it reads the question,
+  // options and answer, which it shows locked, and the part (issue 718); never the rest.
   const shown = await version(official, 'editor')
-  expect(shown.spec?.slides?.[6]).not.toHaveProperty('cfu')
   expect(shown.spec).not.toHaveProperty('lessonId')
   const stored = (await storedVersion(official)).spec!
   const stop = stored.slides![6]!.cfu!
+  const seen = shown.spec!.slides![6]!.cfu!
+  expect(seen.question).toBe(stop.question)
+  expect(seen.options?.map(({ value }) => value)).toEqual(ninth.slides[6]!.cfu!.options)
+  expect([seen.answer, seen.part]).toEqual(['B', 1])
+  for (const key of ['figure_id', 'module', 'lesson_id', 'returned']) {
+    expect(shown.spec!.slides![7]!.cfu, key).not.toHaveProperty(key)
+  }
   expect(stop.question).toBe(ninth.slides[6]!.cfu!.question)
   expect(stored.lessonId).toBe(ninth.lessonId)
 
@@ -1322,7 +1329,31 @@ it("refuses every role's change to a check for understanding or the IDs, and sav
     stop.options!.map(({ value }) => value),
   )
   expect([after.unitId, after.lessonId]).toEqual([stored.unitId, stored.lessonId])
-}, 90_000)
+
+  // Part 1's answer key in its notes is an administrator's to change (issue 718), by its label.
+  const answerKey = (label: string) => {
+    const edited = structuredClone(shown)
+    const row = edited.spec!.slides![6]!.notes!.ordered!.find((r) => r.label === label)!
+    row.items![0]!.value = `${label} in my words.`
+    return edited
+  }
+  for (const label of ['LOOK FOR', 'WHAT EACH WRONG ANSWER MEANS']) {
+    const refused = await body<{ errors: { message: string }[] }>(
+      await save(official, 'editor', answerKey(label)),
+      403,
+    )
+    expect(refused.errors[0]?.message).toBe(
+      `Only an administrator can change the answer key in Slide 7's speaker notes (${label}).`,
+    )
+  }
+  const byAdmin = await body<{ id: number }>(
+    await save(official, 'subjectAdmin', answerKey('LOOK FOR')),
+  )
+  const lookFor = (await storedVersion(byAdmin.id)).spec!.slides![6]!.notes!.ordered!.find(
+    (r) => r.label === 'LOOK FOR',
+  )!
+  expect(lookFor.items![0]!.value).toBe('LOOK FOR in my words.')
+}, 150_000)
 
 it('says in plain words that a lesson plan without ARES IDs cannot build its presentation (issue 712)', async () => {
   const plan = await fx.payload.create({

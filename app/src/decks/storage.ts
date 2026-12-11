@@ -19,7 +19,9 @@ import {
   cfuListedKey,
   deckFieldAccess,
   describeDeckPath,
+  editorReads,
   iconPrefix,
+  isAnswerKeyRow,
   mayEditDeckField,
   nativeName,
   nativeProperties,
@@ -38,7 +40,7 @@ function nativeFields(schema: Schema, parent = '', system = false): Field[] {
     const node = deckSchemaNode(unresolved)
     const role = system ? 'system' : visibility(path)
     const hidden =
-      role === 'system'
+      role === 'system' && (system || !editorReads(path))
         ? {
             // Payload otherwise puts an empty array back after denying read access.
             hidden: true,
@@ -227,7 +229,9 @@ function prepareGroup(
     const childPath = path ? `${path}.${key}` : key
     const node = deckSchemaNode(child)
     let value = name in data ? data[name] : source[name]
-    if (authenticated && visibility(childPath) === 'system') {
+    // The editor holds part of a CFU slide's check (`editorReads`): it is completed from the stored
+    // row here, the parts sent kept as sent for `restrict` to compare.
+    if (authenticated && visibility(childPath) === 'system' && !editorReads(childPath)) {
       // A sent value of a field only ARES may change is left for `restrict`, which refuses it when
       // it differs; it is never stored. Every other system field keeps its stored value.
       if (!aresOwnedField(childPath)) value = source[name]
@@ -269,6 +273,12 @@ const UNUSED_NOTES =
 const MALFORMED = 'This save is not in the form the editor sends. Reload the page and try again.'
 
 /**
+ * Where the overlay is: the CFU part of the slide it is in, and the label of the answer-key notes
+ * row it is in ({@link isAnswerKeyRow}), whose words only an administrator changes.
+ */
+type Within = { part?: unknown; answerKey?: string }
+
+/**
  * The source with only the fields this role may change taken from the submission (SPEC §5, owner
  * decision 2026-12-07). Every array keeps its rows, in order, for every role. A changed value the
  * role may not edit is refused by name rather than quietly put back, so a hand-made request cannot
@@ -282,6 +292,7 @@ function overlayDeckEdits(
   reject: (message: string) => never,
   path = '',
   place = '',
+  within: Within = {},
 ): Doc {
   const out = { ...source }
   // A CFU slide's notes in their fixed order are the only notes both builders read (issue 712).
@@ -317,6 +328,7 @@ function overlayDeckEdits(
         reject,
         childPath,
         childPlace,
+        within,
       )
     } else if (node.type === 'array') {
       const rows = guardRowOrder(source[name], data[name], () =>
@@ -333,16 +345,23 @@ function overlayDeckEdits(
           reject,
           childPath,
           `${childPlace}.${index}`,
+          childPath === 'slides'
+            ? { part: asDoc(before[index]!.cfu).part }
+            : childPath === orderedNotesPath
+              ? { ...within, answerKey: answerKeyLabel(within.part, before[index]!.label) }
+              : within,
         ),
       )
-    } else if (mayEditDeckField(childPath, admin)) {
+    } else if (mayEditDeckField(childPath, admin) && (admin || within.answerKey == null)) {
       out[name] = data[name]
     } else if (blank(data[name]) !== blank(source[name])) {
       const field = describeDeckPath(childPlace)
       reject(
-        deckFieldAccess(childPath) === 'admin'
-          ? `Only an administrator can change ${field}.`
-          : `${capitalise(field)} can't be changed. A presentation's structure comes only from ARES; you can change its words.`,
+        mayEditDeckField(childPath, admin)
+          ? `Only an administrator can change the answer key in ${field.split(' › ')[0]}'s speaker notes (${within.answerKey}).`
+          : deckFieldAccess(childPath) === 'admin'
+            ? `Only an administrator can change ${field}.`
+            : `${capitalise(field)} can't be changed. A presentation's structure comes only from ARES; you can change its words.`,
       )
     }
   }
@@ -364,6 +383,9 @@ function overlayDeckEdits(
   }
   return out
 }
+
+const answerKeyLabel = (part: unknown, label: unknown) =>
+  isAnswerKeyRow(part, label) ? String(label) : undefined
 
 const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
