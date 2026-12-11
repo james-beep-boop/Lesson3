@@ -369,7 +369,11 @@ const OPS_CLAIMS: { what: string; claim: string }[] = [
   },
   { what: 'the backup tools are installed first', claim: 'The backup tools are installed.' },
   {
-    what: 'the USB drive is mounted by the school; setup does not format or mount it',
+    what: 'the USB drive is plugged in and mounted before setup',
+    claim: "The school's USB drive is plugged in and mounted",
+  },
+  {
+    what: 'setup does not format or mount the USB drive',
     claim: 'Setup does not format or mount drives.',
   },
   {
@@ -379,6 +383,10 @@ const OPS_CLAIMS: { what: string; claim: string }[] = [
   {
     what: 'the backup password is typed back from paper',
     claim: 'Then type it back from the paper',
+  },
+  {
+    what: 'setup locks the school recovery key with the backup password',
+    claim: "It makes the school's recovery key and locks it with the password.",
   },
   { what: 'setup installs the nightly schedule', claim: 'install the nightly schedule' },
   {
@@ -398,8 +406,9 @@ const OPS_CLAIMS: { what: string; claim: string }[] = [
     claim: "It is not anyone's sign-in password.",
   },
   {
-    what: 'setup resumes after a power cut with the same password',
-    claim: 'run the same command again and type the same password',
+    what: 'setup resumes after a power cut: same command, same password, completed steps skipped',
+    claim:
+      'run the same command again and type the same password. It skips the steps already done and reuses the key it already made.',
   },
   {
     what: 'a new school key cannot open older backups',
@@ -410,8 +419,9 @@ const OPS_CLAIMS: { what: string; claim: string }[] = [
     claim: 'cd /srv/lesson3 && scripts/backup-db.sh',
   },
   {
-    what: 'the nightly, weekly and monthly backup times',
-    claim: 'weekly copies on Sunday at 02:10, monthly copies on the 1st at 02:20',
+    what: 'the nightly, weekly and monthly backup times, by the server’s clock',
+    claim:
+      "backups run every night at 02:00, by the server's clock (weekly copies on Sunday at 02:10, monthly copies on the 1st at 02:20).",
   },
   {
     what: 'the backup-list command',
@@ -426,18 +436,24 @@ const OPS_CLAIMS: { what: string; claim: string }[] = [
     claim: 'Older backups keep their supporting files inside the backup file.',
   },
   {
-    // Also pinned on both guides in CLAIMS: the browser's recovery paragraph names the same two things.
-    what: 'password-locked recovery needs the key file and the recovery-sheet password',
-    claim: 'and the password from the recovery sheet',
-  },
-  {
-    what: 'school-held key recovery runs on the machine that holds the key, not the ARES server',
+    // The browser's recovery paragraph also names the sheet password, so CLAIMS pins it on both guides.
+    what: 'password-locked recovery needs the backup file, its files/ folder, the key file and the sheet password',
     claim:
-      'the matching private key on the machine where the restore will run (not on the ARES Lesson Plans server)',
+      'you need the backup drive with the backup file, its files/ folder and school-recovery-key.age, and the password from the recovery sheet.',
   },
   {
-    what: 'school-held key recovery needs a temporary copy of the database software',
-    claim: 'a temporary copy of the database software running on that machine',
+    what: 'school-held key recovery needs the backup file, its files/ folder and the private key',
+    claim:
+      'you need the backup file and its files/ folder, plus the matching private key on the machine where the restore will run (not on the ARES Lesson Plans server)',
+  },
+  {
+    what: 'school-held key recovery needs a temporary copy of the database software on that machine',
+    claim: 'a temporary copy of the database software running on that machine.',
+  },
+  {
+    what: 'recovery replaces all data, and work saved after the backup is lost',
+    claim:
+      'Recovery replaces everything in ARES Lesson Plans with the contents of one backup. Work saved after that backup is lost.',
   },
   {
     // Design A1 (2026-10-21): a live restore is staged and reversible until the previous database is
@@ -449,6 +465,10 @@ const OPS_CLAIMS: { what: string; claim: string }[] = [
   {
     what: 'the agreed limits are named, and their settings live in .env',
     claim: 'agreed limits are BACKUP_MAX_DATA_LOSS and RECOVERY_TARGET_TIME',
+  },
+  {
+    what: 'the limit settings take a number and a unit, such as 1d',
+    claim: 'Write each one as a number and a unit, such as 12h, 1d or 1w.',
   },
   {
     what: 'the USB limit and its 30-day default',
