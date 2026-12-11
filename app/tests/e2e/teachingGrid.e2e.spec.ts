@@ -149,7 +149,7 @@ for (const width of [320, 360, 1280]) {
       const review = row.getByRole('table', { name: 'Editing access requests' })
       await expect(review.locator('tbody th .teaching-grid__subject > span').first()).toHaveCSS(
         'overflow-wrap',
-        'break-word',
+        'anywhere',
       )
       for (const subject of [secondSubject, thirdSubject, fourthSubject, fifthSubject]) {
         await expect(review.getByRole('row', { name: new RegExp(subject) })).toBeVisible()
