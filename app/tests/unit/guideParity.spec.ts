@@ -334,8 +334,11 @@ const CLAIMS: { what: string; claim: string }[] = [
     // subject-grade); `/guide` said "per subject" (wrong unit entirely) and also missing "per
     // teacher". `requestEditing.ts`'s own docblock is unambiguous: the throttle bucket is keyed
     // `${userId}:${sgId}` — one request per user per subject-grade per day. Neither guide said that.
-    what: 'the editing-request throttle is per user AND per subject-grade, not shared or subject-wide',
-    claim: 'once a day for each subject and grade. The limit applies separately to each teacher',
+    // Issue 729 replaced the per-day resend with this: while the teacher's own request is pending, the
+    // lesson page shows a disabled "Editing access requested", and the button returns once it is refused.
+    what: 'a pending request shows on the lesson page instead of the button, which returns after a refusal',
+    claim:
+      'While your request for that subject and grade is waiting, the lesson page shows Editing access requested instead',
   },
   {
     what: 'a subject-grade is subject + grade together, e.g. Biology Grade 10 vs. Biology Grade 11',

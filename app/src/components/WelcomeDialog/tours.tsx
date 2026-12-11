@@ -155,7 +155,7 @@ function TopMenu({
 
 /**
  * The lesson page's action row (`.export-bar`, drawn as its twin `.tour-export-bar`): an optional first
- * button (Edit, or Request editing access) at the left, then PDF (filled), Word and Share ▾ at the right,
+ * button (Edit) at the left, then PDF (filled), Word and Share ▾ at the right,
  * as `DocButtons` (toolbar) and `ShareMenu` draw them. The page's own margin pushes the group right.
  * On a phone Word hides by the page's own rule.
  */
@@ -373,8 +373,9 @@ export function teacherSteps({
       heading: 'Want to adapt a lesson?',
       body: (
         <>
-          Open the lesson plan on a computer and choose <strong>Request editing access</strong>.
-          Your subject administrator decides. The{' '}
+          Tap your initials, then <strong>What I teach</strong>, to ask for editing access. On a
+          computer you can also choose <strong>Request editing access</strong> on a lesson plan.
+          Your administrator decides. The{' '}
           <strong>
             <Link href="/guide">Guide</Link>
           </strong>{' '}
@@ -382,7 +383,23 @@ export function teacherSteps({
         </>
       ),
       diagram: (
-        <Toolbar lead="Request editing access" hi="lead" caption="Asks your administrator" />
+        <>
+          <TopMenu name={name} header={header} hi="initials" lead="Tap your initials →" />
+          {/* The open account menu, drawn as on the Messages step with What I teach in Messages'
+              place (issue 729), so the caption is level with it. */}
+          <div className="tour-menu">
+            <span className="tour-lead">Ask here →</span>
+            <div className="tour-user-menu__dropdown tour-mini">
+              <span className="tour-user-menu__type">{header.typeLabel}</span>
+              <span className="tour-user-menu__item">
+                <Real className="tour-menu-hi" hi>
+                  What I teach
+                </Real>
+              </span>
+              <span className="tour-user-menu__logout tour-faded">Log Out</span>
+            </div>
+          </div>
+        </>
       ),
     },
   ]

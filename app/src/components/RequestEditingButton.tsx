@@ -5,13 +5,23 @@
  * subject-grade. One click messages the right admins server-side (the roster is names-only, so
  * the teacher never needs to know who they are). The server enforces one request per
  * subject-grade per day — a repeat click surfaces its friendly 429 message.
+ *
+ * `requested`: the teacher already has a pending request for this subject-grade (from What I teach
+ * or an earlier click), so the page shows a disabled "Editing access requested" instead (issue 729).
+ * Once that request is approved or refused the page passes false and the button returns.
  */
 import React, { useState } from 'react'
 import { caughtErrorMessage, responseErrorMessage } from '../lib/wireError'
 
 const SEND_FAILED = "Couldn't send the request. Please try again."
 
-export default function RequestEditingButton({ planId }: { planId: number | string }) {
+export default function RequestEditingButton({
+  planId,
+  requested = false,
+}: {
+  planId: number | string
+  requested?: boolean
+}) {
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle')
   const [error, setError] = useState<string | null>(null)
 
@@ -32,6 +42,13 @@ export default function RequestEditingButton({ planId }: { planId: number | stri
     }
   }
 
+  if (requested) {
+    return (
+      <button type="button" className="btn request-editing-btn" disabled>
+        Editing access requested
+      </button>
+    )
+  }
   if (state === 'sent') {
     return <span className="muted">Request sent — an administrator will be in touch.</span>
   }

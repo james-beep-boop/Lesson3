@@ -238,3 +238,51 @@ test('the subject admin sees a teacher’s grid request in the Manage badge and 
     await adminContext.close()
   }
 })
+
+test('the lesson page shows a grid request as Editing access requested until it is refused (#729)', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(90_000)
+  // On a computer: phones held upright drop the request button from the lesson page.
+  await page.setViewportSize({ width: 1280, height: 820 })
+  const teacher = await createUserVerified(fx.payload, {
+    name: `${MARK}Teacher who asked on the grid`,
+    email: `${MARK.toLowerCase()}${randomUUID()}@example.com`,
+    password: fx.password,
+    teachingGridCompleted: false,
+  })
+  const adminContext = await browser.newContext()
+  const admin = await adminContext.newPage()
+  try {
+    await page.goto(`${BASE}/login?next=%2Fguide`)
+    await page.getByLabel('Email', { exact: true }).fill(teacher.email)
+    await page.getByLabel('Password', { exact: true }).fill(fx.password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    // fx.plan is the fixture subject's Grade 12 plan, with an Official version.
+    const grid = page.getByRole('table', { name: 'What you teach' })
+    await grid.getByRole('checkbox', { name: `${fx.subject.name}, Grade 12` }).check()
+    await page.getByRole('button', { name: 'Send request (1)' }).click()
+    await page.waitForURL(`${BASE}/guide`)
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    await page.goto(`${BASE}/lessons/${fx.plan.id}`)
+    await expect(page.getByRole('button', { name: 'Editing access requested' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Request editing access' })).toHaveCount(0)
+
+    await loginAs(admin, fx, 'siteAdmin')
+    await admin.goto(`${BASE}/admin?open=users&at=users`)
+    const queue = admin.getByRole('region', { name: 'Pending approvals' })
+    const row = queue.getByRole('listitem').filter({ hasText: teacher.email })
+    await row.getByRole('button', { name: /Review requests/ }).click()
+    await row.getByRole('button', { name: 'Refuse all' }).click()
+    await expect(row).toHaveCount(0)
+
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Request editing access' })).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Editing access requested' })).toHaveCount(0)
+  } finally {
+    await adminContext.close()
+  }
+})

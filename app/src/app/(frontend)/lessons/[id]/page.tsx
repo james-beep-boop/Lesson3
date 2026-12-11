@@ -34,6 +34,7 @@ import FavoriteToggle from '@/components/FavoriteToggle'
 import PageBackLink from '@/components/PageBackLink'
 import PageHeader from '@/components/PageHeader'
 import RequestEditingButton from '@/components/RequestEditingButton'
+import { hasPendingEditingRequest } from '@/lib/editingAccessRequests'
 import VersionsChip from '@/components/VersionsChip'
 import { versionDeliverables } from '@/generator/adapter'
 import { findPersonalFavorites } from '@/lib/personalFavorites'
@@ -91,9 +92,12 @@ export default async function LessonView({
   const sgId = toId(plan.subjectGrade as never)
   const canEdit = isEditorFor(user, sgId)
   const canMakeOfficial = isSubjectAdminFor(user, sgId)
-  const [versions, { forumEnabled, advancedTools }] = await Promise.all([
+  // A teacher who already asked for this subject-grade (on What I teach or here) sees that, not the
+  // button again (issue 729). Only the signed-in user's own pending request counts.
+  const [versions, { forumEnabled, advancedTools }, editingRequested] = await Promise.all([
     findReadableVersions(payload, { planId: plan.id, user }, { withAncestry: canEdit }),
     systemFlagsForRender(payload),
+    !canEdit && sgId != null ? hasPendingEditingRequest(payload, user, sgId) : false,
   ])
   const mode = resolveMode({ advancedTools })
 
@@ -394,7 +398,7 @@ export default async function LessonView({
             />
           )}
           {/* T3: viewers without edit rights can ask for them — recipients resolve server-side. */}
-          {!canEdit && <RequestEditingButton planId={plan.id} />}
+          {!canEdit && <RequestEditingButton planId={plan.id} requested={editingRequested} />}
           {/* ⚑ THE LESSON PLAN'S OWN PDF / WORD, back on this page (user, 2026-08-30) — this
               PARTLY REVERSES the 2026-07-17 "every download lives in ONE place" consolidation, and
               deliberately. That decision was sound about the FULL per-document strip and it stays

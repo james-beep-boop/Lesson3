@@ -86,7 +86,7 @@ test('W1 a new account sees it once, and skipping it keeps it away', async ({ pa
 
 /**
  * The drawn action row in the step on screen holds `labels` left to right, as the lesson page lays it
- * out: the first `lead` buttons (Edit, or Request editing access) at the left, and the rest (PDF, Word,
+ * out: the first `lead` buttons (Edit) at the left, and the rest (PDF, Word,
  * Share) as one group at the right, each close to the next (the page's 0.6rem gap, scaled).
  */
 async function expectActionRow(dialog: Locator, labels: string[], lead: number) {
@@ -328,10 +328,12 @@ test('W6 on a computer the drawn menu, lesson bar and downloads sit as on the pa
   // The note about Word is for phones only.
   await expect(dialog.locator('.tour-step:not([inert]) .tour-word-note')).toBeHidden()
 
-  // The last step: Request editing access at the left, the downloads at the right, as on the lesson page.
+  // The last step: the open account menu hangs under the initials at the right, What I teach in it.
   await walkToEnd(page)
   await expect(dialog.getByRole('heading', { name: 'Want to adapt a lesson?' })).toBeVisible()
-  await expectActionRow(dialog, ['Request editing access', 'PDF', 'Word', 'Share ▾'], 1)
+  const lastBand = await box(page, '.tour-band')
+  const teach = await box(page, '.tour-user-menu__dropdown .tour-ctl--hi', 'What I teach')
+  expect(teach.left + teach.width / 2).toBeGreaterThan(lastBand.left + lastBand.width / 2)
 })
 
 test('W7 on a computer the tour is wide, its drawings are the page size, and every step is the same size', async ({
@@ -375,12 +377,9 @@ test('W7 on a computer the tour is wide, its drawings are the page size, and eve
       expect(diagram.bottom).toBeLessThanOrEqual(caption.bottom + diagram.pad + diagram.border + 1)
     }
     if (title === 'Want to adapt a lesson?') {
-      // Request editing access at the left of the dialog, Share at the right, as on the lesson page.
-      const request = await box(page, '.tour-export-bar .btn', 'Request editing access')
-      const share = await box(page, '.tour-export-bar .share-wrap .btn')
-      const middle = first!.x + first!.width / 2
-      expect(request.left + (request.right - request.left) / 2).toBeLessThan(middle)
-      expect(share.left + (share.right - share.left) / 2).toBeGreaterThan(middle)
+      // The account menu, with What I teach, at the right of the dialog, as under the real initials.
+      const teach = await box(page, '.tour-user-menu__dropdown .tour-ctl--hi', 'What I teach')
+      expect(teach.left + teach.width / 2).toBeGreaterThan(first!.x + first!.width / 2)
     }
   })
   expect(seen).toContain('Want to adapt a lesson?')

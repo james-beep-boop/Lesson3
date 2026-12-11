@@ -1317,8 +1317,10 @@ or saved versions require the administrator to check the files again.
   for that grade exists anywhere on the site. A missing subject-grade cannot be selected.
 - Each selected cell saves one pending editing access request for the signed-in teacher and
   subject-grade. The lesson page’s **Request editing access** saves the same request and still
-  sends a Message to administrators. The daily limit applies to repeated messages for a pending
-  request. Each decision records its status, administrator and time. A new request after a
+  sends a Message to administrators. While the signed-in teacher's own request for the plan's
+  subject-grade is pending, the lesson page shows a disabled **Editing access requested** in its
+  place (#729); a decided request does not count. The daily limit still applies server-side to
+  repeated messages for a pending request. Each decision records its status, administrator and time. A new request after a
   decision receives a fresh ID.
 - **Manage → Users → Pending approvals** includes waiting accounts and editing access requests.
   The number by **Manage** in the top menu and the banner on Manage count everything waiting for
