@@ -10,6 +10,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Lesson page shows a request already sent (#729).** After a teacher asks for editing access
+  (in **What I teach** or on a lesson page), lesson plans in that subject and grade show a greyed
+  **Editing access requested** instead of the button. If the request is refused, the button comes
+  back. The last step of the guided tour now points to **What I teach** in the account menu, and
+  mentions the lesson page button as the other way to ask.
+
 - **Administrators see waiting editing requests (#728).** The number by **Manage** and the banner
   on Manage now count editing requests as well as new accounts. A Site Administrator sees every
   waiting account and request; a subject-grade administrator sees the requests for their own

@@ -6,7 +6,7 @@ import { editingAccessEndpoints } from '../../src/endpoints/editingAccessRequest
 import { requestEditingEndpoint } from '../../src/endpoints/requestEditing.js'
 import { assignEditorEndpoint } from '../../src/endpoints/userAssignments.js'
 import { countWaitingForApproval } from '../../src/lib/awaitingApproval.js'
-import { loadTeachingGrid } from '../../src/lib/editingAccessRequests.js'
+import { hasPendingEditingRequest, loadTeachingGrid } from '../../src/lib/editingAccessRequests.js'
 import type { User } from '../../src/payload-types.js'
 import {
   createUserVerified,
@@ -295,4 +295,31 @@ it('counts what each administrator may approve for the Manage badge (#728)', asy
   expect(await count(siteAdmin)).toBe(before.site + 1)
   await decide([own(anotherGrade)])
   expect(await count(siteAdmin)).toBe(before.site)
+})
+
+it('the lesson page sees only the signed-in teacher’s own pending request (#729)', async () => {
+  const [asker, other] = await Promise.all([user(), user()])
+  const pending = (actor: User, sg: number) => hasPendingEditingRequest(fx.payload, actor, sg)
+
+  // Another teacher's pending request for the same subject-grade is not this teacher's.
+  await submit(other, [fx.subjectGrade.id])
+  expect(await pending(other, fx.subjectGrade.id)).toBe(true)
+  expect(await pending(asker, fx.subjectGrade.id)).toBe(false)
+
+  // The teacher's own request counts only for its own subject-grade.
+  await submit(asker, [anotherGrade])
+  expect(await pending(asker, anotherGrade)).toBe(true)
+  expect(await pending(asker, fx.subjectGrade.id)).toBe(false)
+
+  // Refused or approved: decided, so the button returns.
+  const [asked] = await stored(asker.id)
+  await decide([asked.id], 'refuse')
+  expect(await pending(asker, anotherGrade)).toBe(false)
+  const [theirs] = await stored(other.id)
+  await decide([theirs.id])
+  expect(await pending(other, fx.subjectGrade.id)).toBe(false)
+
+  // Asking again makes it pending again.
+  await submit(asker, [anotherGrade])
+  expect(await pending(asker, anotherGrade)).toBe(true)
 })

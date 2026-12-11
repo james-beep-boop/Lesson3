@@ -62,6 +62,24 @@ export async function loadTeachingGrid(
   }
 }
 
+/** Whether this user has a pending editing access request for one subject-grade (the lesson page's
+ * "Editing access requested"). Only the user's own requests are read; a decided one does not count. */
+export async function hasPendingEditingRequest(
+  payload: Payload,
+  user: User,
+  subjectGradeId: number,
+): Promise<boolean> {
+  const { totalDocs } = await payload.count({
+    collection: 'editing-access-requests',
+    where: {
+      requester: { equals: user.id },
+      subjectGrade: { equals: subjectGradeId },
+      status: { equals: 'pending' },
+    },
+  })
+  return totalDocs > 0
+}
+
 /** The pending requests this user may decide: all for a Site Administrator, their own subject-grades
  * for a Subject-grade administrator, none (null) for anyone else. The queue and the Manage badge share it. */
 export function pendingRequestsWhere(user: User | null): Where | null {

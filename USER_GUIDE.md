@@ -95,10 +95,10 @@ library rows, and on a lesson page _Versions & details_ holds the versions list 
   You can use the lesson plans while you wait. When an administrator approves your request, you
   get a Message.
 - You can also choose _Request editing access_ on a lesson page. This sends a message to the
-  administrators. While a request is waiting, you can send that message once a day for each subject
-  and grade. The limit applies separately to each teacher. If an administrator refuses a request,
-  you can ask again. On a phone held upright, use _What I teach_ or turn the phone sideways to see
-  the lesson page button.
+  administrators. While your request for that subject and grade is waiting, the lesson page shows
+  _Editing access requested_ instead. If an administrator refuses a request, the button comes back
+  and you can ask again. On a phone held upright, use _What I teach_ or turn the phone sideways to
+  see the lesson page button.
 - **Messages:** open _Messages_ from the menu under your avatar (top right) to send a note to anyone
   with an ARES Lesson Plans account — a lesson page's _Share → Message a colleague_ item attaches that lesson
   to your note. Each message you receive has a _Reply_ button that opens a box to write straight back. Unread

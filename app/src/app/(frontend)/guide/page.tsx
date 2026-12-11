@@ -341,9 +341,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 </p>
                 <p>
                   <em>Request editing access</em> on a lesson page also sends a message to the
-                  administrators. While a request is waiting, you can send that message once a day
-                  for each subject and grade. The limit applies separately to each teacher. If a
-                  request is refused, you can ask again.
+                  administrators. While your request for that subject and grade is waiting, the
+                  lesson page shows <em>Editing access requested</em> instead. If a request is
+                  refused, the button comes back and you can ask again.
                 </p>
                 <p>
                   On a phone held upright, use <em>What I teach</em> or turn the phone sideways to

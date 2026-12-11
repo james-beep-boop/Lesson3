@@ -54,7 +54,7 @@ const STEPS = [
   ],
   [
     'Want to adapt a lesson?',
-    'Open the lesson plan on a computer and choose Request editing access. Your subject administrator decides. The Guide explains everything else.',
+    'Tap your initials, then What I teach, to ask for editing access. On a computer you can also choose Request editing access on a lesson plan. Your administrator decides. The Guide explains everything else.',
   ],
 ]
 
@@ -151,7 +151,7 @@ describe('teacher welcome tour', () => {
       ['My favorites'],
       ['Discuss'],
       ['Messages'],
-      ['Request editing access', 'Guide'],
+      ['What I teach', 'Request editing access', 'Guide'],
     ])
   })
 
@@ -202,7 +202,7 @@ describe('teacher welcome tour', () => {
     expect(shown().querySelector('.tour-diagram')!.textContent).toContain('▸ Unit overview')
   })
 
-  it('draws the buttons in the lesson page order: PDF, Word, Share, and Request editing access first', () => {
+  it('draws the buttons in the lesson page order: PDF, Word, Share', () => {
     renderTour()
     const seen = walk()
     expect(seen.map(({ buttons }) => buttons)).toEqual([
@@ -212,7 +212,7 @@ describe('teacher welcome tour', () => {
       ['PDF', 'Word'],
       [],
       [],
-      ['Request editing access', 'PDF', 'Word', 'Share ▾'],
+      [],
     ])
     expect(seen.map(({ numbers }) => numbers)).toEqual([
       [],
@@ -348,6 +348,26 @@ describe('teacher welcome tour', () => {
     expect(diagram.querySelector('.welcome-nav-arrow')).toBeNull()
   })
 
+  it('draws the open account menu with What I teach highlighted on the last step (issue 729)', () => {
+    renderTour()
+    walk()
+    expect(heading().textContent).toBe('Want to adapt a lesson?')
+    const diagram = shown().querySelector('.tour-diagram')!
+    const avatar = diagram.querySelector('.tour-app-nav .tour-user-menu__avatar')!
+    expect(avatar.classList.contains('tour-ctl--hi')).toBe(true)
+    const menu = diagram.querySelector('.tour-menu .tour-user-menu__dropdown')!
+    expect(Array.from(menu.children, (el) => [el.className, el.textContent])).toEqual([
+      ['tour-user-menu__type', 'Teacher'],
+      ['tour-user-menu__item', 'What I teach'],
+      ['tour-user-menu__logout tour-faded', 'Log Out'],
+    ])
+    expect(menu.querySelector('.tour-ctl--hi')!.textContent).toBe('What I teach')
+    expect(diagram.querySelector('.tour-band .tour-lead')!.textContent).toBe('Tap your initials →')
+    expect(menu.previousElementSibling!.textContent).toBe('Ask here →')
+    // No lesson page action row any more: the drawing is the account menu.
+    expect(diagram.querySelector('.tour-export-bar')).toBeNull()
+  })
+
   it('leaves out the Discuss step when discussions are off, and counts six', () => {
     renderTour(false)
     const seen = walk()
@@ -363,7 +383,7 @@ describe('teacher welcome tour', () => {
       null,
       null,
       ['Lessons', 'Guide'],
-      null,
+      ['Lessons', 'Guide'],
     ])
   })
 

@@ -251,10 +251,13 @@ describe('diagrams', () => {
       const { container, unmount } = render(<div>{step.diagram}</div>)
       const highlights = [...container.querySelectorAll('.tour-ctl--hi')]
       expect(highlights.length, step.heading).toBeGreaterThan(0)
-      // The Messages step's captions sit beside the drawn menu, pointing at it (issue 644).
+      // The Messages step's captions sit beside the drawn menu, pointing at it (issue 644), and so do
+      // the last step's, which draws the same menu with What I teach (issue 729).
       const beside = [...container.querySelectorAll('.tour-lead')].map((el) => el.textContent)
       if (step.heading === 'Message someone directly') {
         expect(beside).toEqual(['Tap your initials →', '2 new messages →'])
+      } else if (step.heading === 'Want to adapt a lesson?') {
+        expect(beside).toEqual(['Tap your initials →', 'Ask here →'])
       } else {
         expect(beside, step.heading).toEqual([])
         for (const hi of highlights) {
