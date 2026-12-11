@@ -135,12 +135,13 @@ for (const width of [320, 360, 1280]) {
       await row.getByRole('button', { name: /Review requests/ }).click()
 
       const review = row.getByRole('table', { name: 'Editing access requests' })
-      await expect(review.locator('tbody th .teaching-grid__subject > span').first()).toHaveCSS(
-        'overflow-wrap',
-        'break-word',
-      )
       for (const subject of [secondSubject, thirdSubject, fourthSubject]) {
-        await expect(review.getByRole('row', { name: new RegExp(subject) })).toBeVisible()
+        const subjectRow = review.getByRole('row', { name: new RegExp(subject) })
+        await expect(subjectRow).toBeVisible()
+        await expect(subjectRow.locator('th .teaching-grid__subject > span')).toHaveCSS(
+          'overflow-wrap',
+          'break-word',
+        )
       }
       for (const subject of [thirdSubject, fourthSubject]) {
         await review.getByRole('checkbox', { name: `Select all ${subject} requests` }).uncheck()
