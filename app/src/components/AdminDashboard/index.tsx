@@ -61,6 +61,7 @@ import { captureKeptUntil } from '../../lib/editRecovery/ttl'
 import { formatDay } from '../../lib/formatDate'
 import { listPendingEditingAccess } from '../../lib/editingAccessRequests'
 import { listAwaitingApproval } from '../../lib/awaitingApproval'
+import { awaitingApprovalHeading } from '../../lib/teachingGrid'
 import { canEmailAccountConfirmation, usesEmailedConfirmation } from '../../lib/accountConfirmation'
 import { readInstallationId } from '../../lib/identity/installationId'
 
@@ -278,6 +279,11 @@ export default async function AdminDashboard({
     siteAdmin ? t.time('installationId', () => readInstallationId(payload)) : null,
   ])
   const awaitingApproval = pendingAccounts.length
+  // Same scope as the Manage badge (`countWaitingForApproval`): accounts plus decidable requests.
+  const awaitingHeading = awaitingApprovalHeading(
+    awaitingApproval,
+    pendingTeachers.reduce((sum, teacher) => sum + teacher.requests.length, 0),
+  )
   const emailEnabled = usesEmailedConfirmation(systemSettings?.features?.emailConfirmation)
   // Hoisted beside the other unwraps because `sgById` below reads it for a Site Admin — see wave 2.
   const taxonomyGradeDocs = taxonomyGradesRes?.docs ?? []
@@ -752,12 +758,10 @@ export default async function AdminDashboard({
 
       {/* Site Administrators only: an offline server's clock can drift years after a power cut. */}
       {siteAdmin && <ClockCheck />}
-      {awaitingApproval > 0 && (
+      {awaitingHeading && (
         <section className="lp-manage__awaiting" aria-labelledby="lp-awaiting-heading">
           <h2 id="lp-awaiting-heading" className="lp-manage__awaiting-title">
-            {awaitingApproval === 1
-              ? '1 new account is waiting for your approval'
-              : `${awaitingApproval} new accounts are waiting for your approval`}
+            {awaitingHeading}
           </h2>
           <p className="lp-manage__desc">
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- open the Users panel on a full load */}

@@ -1321,7 +1321,12 @@ or saved versions require the administrator to check the files again.
   request. Each decision records its status, administrator and time. A new request after a
   decision receives a fresh ID.
 - **Manage → Users → Pending approvals** includes waiting accounts and editing access requests.
-  A Site Administrator can review all requests. A Subject-grade administrator sees only their
+  The number by **Manage** in the top menu and the banner on Manage count everything waiting for
+  this administrator (#728): waiting accounts for a Site Administrator, plus the pending requests
+  they may decide. A Subject-grade administrator's count covers only requests in their own
+  subject-grades; a Teacher with editing access sees no number. The banner names each kind, for
+  example "1 new account and 3 editing requests are waiting for your approval". No Message is sent
+  for a request made from the grid. A Site Administrator can review all requests. A Subject-grade administrator sees only their
   subject-grades and the teachers who requested them. The review grid includes any additional
   grades requested from lesson pages. Approve selected and Approve all apply to the requests
   shown for the chosen teachers. In a teacher’s grid, the row and column boxes select their

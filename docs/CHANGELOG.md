@@ -10,6 +10,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Administrators see waiting editing requests (#728).** The number by **Manage** and the banner
+  on Manage now count editing requests as well as new accounts. A Site Administrator sees every
+  waiting account and request; a subject-grade administrator sees the requests for their own
+  subjects and grades. The banner names both, for example "1 new account and 3 editing requests
+  are waiting for your approval".
+
 - **Saved presentations show their slides (#721).** Open a saved version to browse the slides,
   read the slide text and speaker notes, and use Quick preview. When you save a new version,
   a message confirms its number.

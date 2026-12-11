@@ -695,12 +695,13 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 title="Grant or remove editing access"
               >
                 <p>
-                  In <em>Manage → Users → Pending approvals</em>, you see requests for the subjects
-                  and grades you manage. Choose <em>Review requests</em> by a teacher’s name. Use
-                  the boxes by a subject or above a grade to tick or clear a group. Choose{' '}
-                  <em>Approve N</em> to grant the ticked requests or <em>Refuse all</em> to clear
-                  the requests shown. To approve requests from several teachers, tick their names
-                  and choose <em>Approve selected</em>.
+                  The number by <em>Manage</em> shows how many editing requests for your subjects
+                  and grades are waiting. In <em>Manage → Users → Pending approvals</em>, you see
+                  requests for the subjects and grades you manage. Choose <em>Review requests</em>{' '}
+                  by a teacher’s name. Use the boxes by a subject or above a grade to tick or clear
+                  a group. Choose <em>Approve N</em> to grant the ticked requests or{' '}
+                  <em>Refuse all</em> to clear the requests shown. To approve requests from several
+                  teachers, tick their names and choose <em>Approve selected</em>.
                 </p>
                 <ol className="guide-steps">
                   <li>
@@ -785,7 +786,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
               <GuideAccordionPanel id="site-admins.accounts" title="Approve or create an account">
                 <p>
                   New accounts need Site Administrator approval by default. The number by{' '}
-                  <em>Manage</em> shows how many accounts are waiting for approval.
+                  <em>Manage</em> shows how many accounts and editing requests are waiting for
+                  approval.
                 </p>
                 <ol className="guide-steps">
                   <li>

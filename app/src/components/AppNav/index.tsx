@@ -2,10 +2,10 @@ import React from 'react'
 import { getPayload } from 'payload'
 import config from '@payload-config'
 
-import { canUseAdminPanel, isSiteAdmin, userTypeLabel } from '../../access'
+import { canUseAdminPanel, userTypeLabel } from '../../access'
 import { resolveAccessSummary } from '../../lib/accessScopes'
 import { appVersionLabel, currentAppVersion } from '../../lib/appVersion'
-import { countAwaitingApproval } from '../../lib/awaitingApproval'
+import { countWaitingForApproval } from '../../lib/awaitingApproval'
 import { hasUnread } from '../../lib/discussions'
 import { schoolNameForRender, systemFlagsForRender } from '../../lib/systemFlags'
 import SchoolName from '../SchoolName'
@@ -58,7 +58,8 @@ export async function AppNav({
     })),
     forumState(payload, user),
     schoolNameForRender(payload),
-    isSiteAdmin(user) ? countAwaitingApproval({ payload }).catch(() => 0) : 0,
+    // New accounts (Site admins) + editing requests in the administrator's scope; 0 for others.
+    countWaitingForApproval(payload, user).catch(() => 0),
   ])
   return (
     <nav className="app-nav" aria-label="Primary">

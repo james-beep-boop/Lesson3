@@ -1,8 +1,9 @@
 import { sql } from '@payloadcms/db-postgres'
-import type { PayloadRequest } from 'payload'
+import type { Payload, PayloadRequest } from 'payload'
 
 import { isSiteAdmin } from '../access'
 import type { User } from '../payload-types'
+import { pendingRequestsWhere } from './editingAccessRequests'
 import { rowsOf, txDb, type TxSource } from './txDb'
 
 export type PendingAccount = Pick<User, 'id' | 'name' | 'email' | 'createdAt'>
@@ -25,7 +26,7 @@ export async function listAwaitingApproval(req: PayloadRequest): Promise<Pending
   return docs
 }
 
-/** A count without identities, for the Site Administrator's Manage badge. */
+/** A count of new accounts without identities. Site Administrators only: the caller checks. */
 export async function countAwaitingApproval(req: TxSource): Promise<number> {
   const db = await txDb(req)
   const count = Number(
@@ -34,4 +35,19 @@ export async function countAwaitingApproval(req: TxSource): Promise<number> {
     )[0]?.count ?? 0,
   )
   return Number.isSafeInteger(count) && count > 0 ? count : 0
+}
+
+/**
+ * Everything waiting for this administrator, for the Manage badge: new accounts (Site Administrators
+ * only) plus the pending editing access requests they may decide (`pendingRequestsWhere`, the same
+ * scope as the Pending approvals queue). 0 for anyone who is not an administrator.
+ */
+export async function countWaitingForApproval(payload: Payload, user: User): Promise<number> {
+  const where = pendingRequestsWhere(user)
+  if (!where) return 0
+  const [accounts, { totalDocs: requests }] = await Promise.all([
+    isSiteAdmin(user) ? countAwaitingApproval({ payload }) : 0,
+    payload.count({ collection: 'editing-access-requests', where, overrideAccess: true }),
+  ])
+  return accounts + requests
 }
