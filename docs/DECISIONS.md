@@ -49,6 +49,11 @@ known problem, but it takes the day's Node security release before the next depl
   `age-keygen` whose recipients are `age1pq1…` and about 2,000 characters long, so
   `scripts/setup-school-backups.sh` now reads public keys of any length (`age1[0-9a-z]{40,}`); the
   old `{40,100}` cut the key off and `age` refused it with an invalid checksum.
+- **Every int `beforeAll` that boots Payload passes its own timeout (`60_000`).** Booting Payload in
+  CI already takes about 9 s (`api.int.spec.ts` alone took 9.1 s), and vitest's default hook
+  timeout is 10 s. On this branch `assignmentProvenance` and `bestEffortEnqueue` crossed it, while
+  the 40-odd specs that already passed `60_000` did not. The 11 hooks without a timeout now pass
+  one, and `tests/unit/intBootHookTimeout.spec.ts` fails when a new one leaves it out.
 
 The lockfile was regenerated in the coder run with `npm install --package-lock-only --ignore-scripts
 --no-audit --no-fund` on Node 24.22.3 (the registry was reachable), instead of the planned owner

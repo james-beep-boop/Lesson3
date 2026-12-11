@@ -14,7 +14,7 @@ let fx: RoleFixture
 
 beforeAll(async () => {
   fx = await setupRoleFixture()
-})
+}, 60_000)
 
 afterAll(async () => {
   await fx?.teardown()

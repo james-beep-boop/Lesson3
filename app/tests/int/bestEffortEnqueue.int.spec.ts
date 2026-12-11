@@ -130,7 +130,7 @@ beforeAll(async () => {
     email: `${MARK}enq-sender@example.test`.toLowerCase(),
     password: 'enqueue-probe-pass',
   })) as unknown as { id: number }
-})
+}, 60_000)
 
 afterAll(async () => {
   vi.restoreAllMocks()

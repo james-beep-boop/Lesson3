@@ -9,7 +9,7 @@ beforeAll(async () => {
   original =
     (await fx.payload.findGlobal({ slug: 'system-settings', overrideAccess: true })).schoolName ??
     ''
-})
+}, 60_000)
 afterAll(async () => {
   if (fx) await setSchoolName(fx.payload, original)
   await fx?.teardown()

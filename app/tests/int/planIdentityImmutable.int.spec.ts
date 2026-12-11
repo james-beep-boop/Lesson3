@@ -42,7 +42,7 @@ beforeAll(async () => {
     overrideAccess: true,
   })
   otherSubjectGrade = Number(sg.id)
-})
+}, 60_000)
 
 afterAll(async () => {
   // ⚑ The explicit delete is kept even though `purgeMarked` would sweep this row too (its

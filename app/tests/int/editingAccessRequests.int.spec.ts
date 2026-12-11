@@ -59,7 +59,7 @@ beforeAll(async () => {
   anotherGrade = await grade(subject.id, 12)
   grade10 = await grade(subject.id, 10)
   grade9 = await grade(subject.id, 9)
-})
+}, 60_000)
 
 afterAll(async () => {
   await fx?.teardown()
