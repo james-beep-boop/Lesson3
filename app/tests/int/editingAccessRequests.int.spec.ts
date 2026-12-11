@@ -5,6 +5,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { editingAccessEndpoints } from '../../src/endpoints/editingAccessRequests.js'
 import { requestEditingEndpoint } from '../../src/endpoints/requestEditing.js'
 import { assignEditorEndpoint } from '../../src/endpoints/userAssignments.js'
+import { countWaitingForApproval } from '../../src/lib/awaitingApproval.js'
 import { loadTeachingGrid } from '../../src/lib/editingAccessRequests.js'
 import type { User } from '../../src/payload-types.js'
 import {
@@ -265,4 +266,33 @@ it('lets a refused teacher ask again from the lesson page that day', async () =>
     where: { sender: { equals: teacher.id }, recipient: { equals: fx.users.siteAdmin.id } },
   })
   expect(totalDocs).toBe(2)
+})
+
+it('counts what each administrator may approve for the Manage badge (#728)', async () => {
+  const { siteAdmin, subjectAdmin, editor, teacher } = fx.users
+  const count = (actor: User) => countWaitingForApproval(fx.payload, actor)
+  const before = { site: await count(siteAdmin), subject: await count(subjectAdmin) }
+  const [first, second] = await Promise.all([user(), user()])
+  // fx.subjectGrade is the subject admin's own; anotherGrade is a different subject-grade.
+  await submit(first, [fx.subjectGrade.id, anotherGrade])
+  await submit(second, [anotherGrade])
+  await fx.payload.update({ collection: 'users', id: second.id, data: { _verified: false } })
+
+  expect(await count(siteAdmin)).toBe(before.site + 3 + 1)
+  expect(await count(subjectAdmin)).toBe(before.subject + 1)
+  expect(await count(editor)).toBe(0)
+  expect(await count(teacher)).toBe(0)
+
+  const firstRows = await stored(first.id)
+  const own = (id: number) => firstRows.find(({ subjectGrade }) => subjectGrade === id)!.id
+  await decide([own(fx.subjectGrade.id)], 'refuse')
+  await decide(
+    (await stored(second.id)).map(({ id }) => id),
+    'approve',
+    [second.id],
+  )
+  expect(await count(subjectAdmin)).toBe(before.subject)
+  expect(await count(siteAdmin)).toBe(before.site + 1)
+  await decide([own(anotherGrade)])
+  expect(await count(siteAdmin)).toBe(before.site)
 })

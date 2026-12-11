@@ -231,8 +231,8 @@ structure, and choose which version is Official for their subjects and grades.
 - **Restore deleted items:** in *Manage → Recently deleted*, you can restore saved versions and
   supporting files for your subjects and grades. Ask a Site administrator to restore a whole
   lesson plan or presentation.
-- **Review editing requests:** open *Manage → Users → Pending approvals* to see requests for
-  your subjects and grades. Choose *Review requests* to tick which ones to grant. To approve
+- **Review editing requests:** the number by *Manage* shows how many editing requests for your
+  subjects and grades are waiting. Open *Manage → Users → Pending approvals* to see them. Choose *Review requests* to tick which ones to grant. To approve
   several teachers’ requests at once, tick their names and choose *Approve selected*.
 - **Roles & Access:** *Manage → Users → Roles & Access* lets you give or remove editing access for a
   subject and grade. Check the person's email address before changing access; two people can have the
@@ -349,7 +349,7 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
   To view or delete stored files such as Quick Checks, open **Manage → Supporting documents** and
   choose **View and delete supporting documents**.
 - **Approve accounts:** New accounts need Site Administrator approval by default.
-  The number by _Manage_ shows how many accounts are waiting.
+  The number by _Manage_ shows how many accounts and editing requests are waiting.
   - Open _Manage → Users → Pending approvals_.
   - Tick the people you want to approve and choose _Approve selected_. Choose _Approve all_
     to approve every account and editing request shown.

@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 
-import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
+import { E2E_BASE as BASE, loginAs, loginUser } from '../helpers/e2e'
 import { createUserVerified, MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 
 let fx: RoleFixture
+let biologyGrade10: number
 let secondSubject: string
 let thirdSubject: string
 let fourthSubject: string
@@ -23,6 +24,7 @@ test.beforeAll(async () => {
     collection: 'lesson-plans',
     data: { title: `${MARK}Grade 10 plan`, subjectGrade: firstGrade10.id },
   })
+  biologyGrade10 = firstGrade10.id
   secondSubject = `${namePrefix} Mathematics`
   const math = await payload.create({ collection: 'subjects', data: { name: secondSubject } })
   extraSubjectIds.push(math.id)
@@ -182,3 +184,57 @@ for (const width of [320, 360, 1280]) {
     }
   })
 }
+
+test('the subject admin sees a teacher’s grid request in the Manage badge and banner', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(90_000)
+  const teacher = await createUserVerified(fx.payload, {
+    name: `${MARK}Grade 10 teacher`,
+    email: `${MARK.toLowerCase()}${randomUUID()}@example.com`,
+    password: fx.password,
+    teachingGridCompleted: false,
+  })
+  const grade10Admin = await createUserVerified(fx.payload, {
+    name: `${MARK}Grade 10 admin`,
+    email: `${MARK.toLowerCase()}${randomUUID()}@example.com`,
+    password: fx.password,
+    assignments: [{ subjectGrade: biologyGrade10, role: 'subjectAdmin' }],
+  })
+  const adminContext = await browser.newContext()
+  const admin = await adminContext.newPage()
+  try {
+    await page.goto(`${BASE}/login?next=%2Fguide`)
+    await page.getByLabel('Email', { exact: true }).fill(teacher.email)
+    await page.getByLabel('Password', { exact: true }).fill(fx.password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+    const grid = page.getByRole('table', { name: 'What you teach' })
+    await grid.getByRole('checkbox', { name: `${fx.subject.name}, Grade 10` }).check()
+    await page.getByRole('button', { name: 'Send request (1)' }).click()
+    await page.waitForURL(`${BASE}/guide`)
+
+    await loginUser(admin, fx, grade10Admin)
+    await admin.goto(`${BASE}/admin`)
+    const manage = admin.getByRole('link', { name: 'Manage (1 waiting for approval)' })
+    await expect(manage).toBeVisible()
+    await expect(manage.locator('.app-nav__badge')).toHaveText('1')
+    await expect(
+      admin.getByRole('heading', { name: '1 editing request is waiting for your approval' }),
+    ).toBeVisible()
+    await admin.getByRole('link', { name: 'Review pending approvals' }).click()
+
+    const queue = admin.getByRole('region', { name: 'Pending approvals' })
+    const row = queue.getByRole('listitem').filter({ hasText: teacher.name! })
+    await row.getByRole('button', { name: /Review requests/ }).click()
+    await row.getByRole('button', { name: 'Approve 1', exact: true }).click()
+    await expect(row).toHaveCount(0)
+
+    await admin.goto(`${BASE}/admin`)
+    await expect(admin.getByRole('heading', { name: 'Manage', level: 1 })).toBeVisible()
+    await expect(admin.locator('.app-nav__badge')).toHaveCount(0)
+    await expect(admin.getByRole('heading', { name: /waiting for your approval/ })).toHaveCount(0)
+  } finally {
+    await adminContext.close()
+  }
+})

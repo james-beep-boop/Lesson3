@@ -62,14 +62,21 @@ export async function loadTeachingGrid(
   }
 }
 
+/** The pending requests this user may decide: all for a Site Administrator, their own subject-grades
+ * for a Subject-grade administrator, none (null) for anyone else. The queue and the Manage badge share it. */
+export function pendingRequestsWhere(user: User | null): Where | null {
+  if (isSiteAdmin(user)) return { status: { equals: 'pending' } }
+  const scopes = subjectGradeIdsByRole(user, ['subjectAdmin'])
+  if (!scopes.length) return null
+  return { status: { equals: 'pending' }, subjectGrade: { in: scopes } }
+}
+
 /** These lookups return only the details used by the approval panel. Email stays Site-Admin-only. */
 export async function listPendingEditingAccess(req: PayloadRequest): Promise<PendingTeacher[]> {
   const user = req.user as User | null
   const siteAdmin = isSiteAdmin(user)
-  const scopes = subjectGradeIdsByRole(user, ['subjectAdmin'])
-  if (!siteAdmin && !scopes.length) return []
-  const where: Where = { status: { equals: 'pending' } }
-  if (!siteAdmin) where.subjectGrade = { in: scopes }
+  const where = pendingRequestsWhere(user)
+  if (!where) return []
 
   const { docs } = await req.payload.find({
     collection: 'editing-access-requests',
