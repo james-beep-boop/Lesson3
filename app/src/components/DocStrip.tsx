@@ -48,7 +48,8 @@ export default function DocStrip({
 
   // The catalogue row renders the primary Lesson plan buttons on its title line.
   if (condensed) {
-    const count = secondary.length + supportingFiles.length
+    const visibleFiles = supportingFiles.filter((file) => file.kind !== 'deck-art')
+    const count = secondary.length + visibleFiles.length
     if (count === 0) return null
     return (
       <details className="doc-strip-more">
@@ -61,7 +62,7 @@ export default function DocStrip({
           </ul>
         )}
         {SUPPORTING_FILE_KINDS.map(({ value, label }) => {
-          const files = supportingFiles.filter((file) => file.kind === value)
+          const files = visibleFiles.filter((file) => file.kind === value)
           if (!files.length) return null
           return (
             <div className="doc-strip-kind" key={value}>

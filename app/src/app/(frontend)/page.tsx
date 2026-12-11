@@ -91,6 +91,7 @@ export default async function BrowsePage({
     t.time('supportingFiles', () =>
       payload.find({
         collection: 'supporting-files',
+        where: { kind: { not_equals: 'deck-art' } },
         overrideAccess: false,
         user,
         depth: 0,
