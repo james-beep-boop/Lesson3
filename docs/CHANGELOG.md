@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Supporting documents leave out presentation pictures (#717).** On the home page, the count
+  includes generated supporting documents and uploaded files such as worksheets and answer keys.
+  The list appears only when there is a supporting document to download.
+
 - **The presentation editor shows a check for understanding's question (#718).** On a
   check-for-understanding slide the editor lists the question, its options A–D and the correct
   letter as locked values, and the quick preview shows them. Nobody can change them. On part 1, the
