@@ -41,6 +41,7 @@ import { isPublicLibraryEnabled, publicLibraryBootRefusal } from './lib/publicLi
 import { firstUserBootRefusal, isUndefinedTableError } from './lib/publicPosture'
 import { ensureInstallationIdForPush } from './lib/identity/installationId'
 import { positiveIntEnv } from './lib/env'
+import { buildSmtpTransportOptions } from './lib/smtpTransport'
 import {
   deletedFileCleanupTable,
   deletedFilesTable,
@@ -83,19 +84,14 @@ if (process.env.NODE_ENV === 'production' && !isNextBuild && !payloadSecret) {
 // skipVerify keeps app boot decoupled from SMTP reachability; delivery is tested
 // separately. Port 465 = implicit TLS; anything else (e.g. 587) = STARTTLS.
 const smtpPort = Number(process.env.SMTP_PORT) || 465
-// nodemailer 10 moved `auth` from the base connection options to the transport options (types only;
-// `createTransport` accepts it at runtime), but Payload's adapter still types `transportOptions` as
-// the connection options. Widen the type here, derived from the adapter's own signature so it keeps
-// tracking whatever Payload declares.
-type SmtpTransportOptions = NonNullable<
-  NonNullable<Parameters<typeof nodemailerAdapter>[0]>['transportOptions']
-> & { auth?: { user?: string; pass?: string } }
-const smtpTransportOptions: SmtpTransportOptions = {
+// Time limits on each send (lib/smtpTransport.ts): a dead mail server must fail fast, not hold up
+// the job runner that PDF exports also use.
+const smtpTransportOptions = buildSmtpTransportOptions({
   host: process.env.SMTP_HOST,
   port: smtpPort,
-  secure: smtpPort === 465,
-  auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-}
+  user: process.env.SMTP_USER,
+  pass: process.env.SMTP_PASS,
+})
 const email = process.env.SMTP_HOST
   ? await nodemailerAdapter({
       defaultFromName: process.env.EMAIL_FROM_NAME || 'ARES Lesson Plans',
