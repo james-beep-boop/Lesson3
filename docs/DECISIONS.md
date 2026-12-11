@@ -11,15 +11,48 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
-## 2026-12-11 — Email failures are recorded at the adapter, not read from job rows
+## 2026-12-11 — Email failures are recorded at the adapter, in their own table, by write order
 
-Issue #737. Manage → System's Email row needs "the newest failure is newer than the newest
-success". Failed email jobs are kept, but successful ones are deleted (`deleteJobOnComplete`), so job
-rows can never show that email has worked since. Instead the email adapter is wrapped
-(`lib/emailOutcome.ts`): each real send sets `system_settings.email_last_sent_at` or
-`email_last_failed_at` with one SQL UPDATE on the pool, so a job's rollback cannot undo it and a
-failed record never fails the send. Only the two times are stored, so the row cannot show an address
-or error text. A job that ends without sending (a reset already used) records nothing.
+Issue #737. Manage → System's Email row needs "the last send failed and none has gone out since".
+Failed email jobs are kept, but successful ones are deleted (`deleteJobOnComplete`), so job rows can
+never show that email has worked since. Instead the email adapter is wrapped
+(`lib/emailOutcome.ts`): a failed send sets `email_outcome.failing` and the failure time; the next
+send that goes out clears `failing`. Both writes use the pool, so a job's rollback cannot undo them,
+and a failed record never fails the send. A job that ends without sending records nothing.
+
+- **Its own table, not fields on `system-settings`** (review of round 1). A settings Save writes every
+  column of that global back from the copy it read, so it could put back a stale "not failing" during
+  an outage. Payload never writes `email_outcome`; it is in the drizzle schema only so push keeps it.
+- **A flag, not two timestamps compared** (review of round 1). An offline school's clock can be
+  corrected backwards, and a later success stamped earlier than the failure would keep the row in
+  attention. The last write decides; the time is only shown.
+- Only a time is stored, so the row cannot show an address or error text.
+
+## 2026-12-11 — The welcome tours are remembered on the account, not only the browser
+
+**Trigger.** Issue 730, found in the onboarding trial of `de0806c`: a teacher who skipped the tour
+signed in from a fresh browser and got step 1 again. Teachers use a phone and a school computer, and
+school computers may clear storage.
+
+**Decision.** The user record carries `tourSeenAt` (teacher tour) and `editingToursSeen` (one row per
+subject-grade whose editing-access tour was seen). Both are read like email (the user and Site
+Administrators), have `create`/`update: () => false`, and are written only by
+`POST /api/users/:id/tour-seen`, which refuses any `:id` but the caller's own (Site Administrators
+included) and keeps only subject-grades where the caller holds editing access. The #671 rule is
+unchanged: a tour is recorded only when it is finished, skipped, left with Escape or by a link inside
+it. "Take the tour again" still records nothing.
+
+The browser keys (`welcomeDismissedKey`, `editingTourSeenKey`) are still written beside the account.
+A tour counts as seen when either remembers it, and on each page load the dialog saves to the account
+whatever the browser remembers and the account does not. That one path both migrates browsers from
+before issue 730 and retries a save that failed offline. The browser-test sign-in helper pre-dismisses
+through the account and the browser; with `showWelcome` it clears the account's record so each test
+meets the tours as a new account.
+
+**How to apply.** Read tour state from the account first. Do not add another browser-only "seen" flag
+for something a user expects to follow them between devices.
+
+---
 
 ## 2026-12-11 — Presentation PDFs match Mark's slideshow pages
 

@@ -8,7 +8,7 @@ import { AppNav } from '@/components/AppNav'
 import AppMain from '@/components/AppMain'
 import { DeletedItemsRetention } from '@/components/Manage/DeletedItemsRetention'
 import SiteShellBoundary from '@/components/SiteShellBoundary'
-import WelcomeDialog from '@/components/WelcomeDialog'
+import WelcomeDialog, { type ToursSeen } from '@/components/WelcomeDialog'
 import {
   canUseAdminPanel,
   isSiteAdmin,
@@ -87,6 +87,7 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
     typeLabel: UserTypeLabel
     editingGrants: EditingTourGrant[]
     canEdit: boolean
+    toursSeen: ToursSeen
   } | null = null
   if (user && !teachingGridDue(user)) {
     const [{ forumEnabled }, editingGrants] = await Promise.all([
@@ -101,6 +102,11 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
       typeLabel: userTypeLabel(user),
       editingGrants,
       canEdit: canEditSomewhere(user),
+      // Remembered on the account, so a finished or skipped tour counts on every device (issue 730).
+      toursSeen: {
+        teacher: Boolean(user.tourSeenAt),
+        subjectGradeIds: (user.editingToursSeen ?? []).map((row) => row.subjectGradeId),
+      },
     }
   }
 

@@ -16,6 +16,9 @@
  *   W8  a click outside the tour leaves it on its step; Escape closes it, and it stays away
  *   W9  the editing-access tour follows the teacher tour on the next page load, once; finishing or
  *       skipping it keeps it away
+ *   W10 skipping it in one browser keeps it away in another (issue 730: remembered on the account)
+ *   W11 the same after finishing it
+ *   W12 a browser that remembers it from before issue 730 shows nothing and saves it to the account
  *
  * Since issue 634 the welcome is a short guided tour: `<title> · Step N of M`, Back / Next, Skip tour.
  *
@@ -36,7 +39,10 @@
 import { randomUUID } from 'node:crypto'
 import { test, expect, type Locator, type Page } from '@playwright/test'
 
+import { clearLoginTargetBudget } from '../helpers/db'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
+import { login } from '../helpers/login'
+import { welcomeDismissedKey } from '../../src/lib/welcomeDismissal'
 import {
   createUserVerified,
   deleteUserFixture,
@@ -188,6 +194,66 @@ test('W9 the editing-access tour follows the teacher tour on the next page load,
   await page.reload()
   await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+/** When the account records the teacher tour as seen (issue 730), or null. */
+const accountTourSeenAt = async () =>
+  (await fx.payload.findByID({ collection: 'users', id: fx.users.teacher.id, depth: 0 }))
+    .tourSeenAt ?? null
+
+for (const [id, how] of [
+  ['W10', 'skipping'],
+  ['W11', 'finishing'],
+] as const) {
+  test(`${id} ${how} the tour in one browser keeps it away in another`, async ({
+    page,
+    browser,
+  }) => {
+    await loginAs(page, fx, 'teacher', { showWelcome: true })
+    await expect(welcome(page)).toBeVisible()
+    if (how === 'skipping') {
+      await welcome(page).getByRole('button', { name: 'Skip tour' }).click()
+    } else {
+      await walkToEnd(page)
+      await welcome(page).getByRole('button', { name: 'Start browsing' }).click()
+    }
+    await expect(welcome(page)).toHaveCount(0)
+    await expect.poll(accountTourSeenAt).not.toBeNull()
+
+    // Another device: a new browser that has stored nothing, signed in as the same teacher.
+    const other = await browser.newContext()
+    try {
+      const otherPage = await other.newPage()
+      await clearLoginTargetBudget(fx.payload, fx.users.teacher.email.toLowerCase())
+      await login({
+        page: otherPage,
+        serverURL: BASE,
+        user: { email: fx.users.teacher.email, password: fx.password },
+      })
+      expect(await otherPage.evaluate(() => window.localStorage.length)).toBe(0)
+      await expect(otherPage.getByRole('navigation', { name: 'Primary' })).toBeVisible()
+      await expect(welcome(otherPage)).toHaveCount(0)
+      await otherPage.goto(`${BASE}/guide`)
+      await expect(otherPage.getByRole('navigation', { name: 'Primary' })).toBeVisible()
+      await expect(welcome(otherPage)).toHaveCount(0)
+    } finally {
+      await other.close()
+    }
+  })
+}
+
+test('W12 a browser that remembers the tour from before shows nothing and saves it to the account', async ({
+  page,
+}) => {
+  // Stored the way every browser stored it before issue 730; `showWelcome` clears the account's record.
+  await page.addInitScript(
+    (key) => window.localStorage.setItem(key, '1'),
+    welcomeDismissedKey(fx.users.teacher.id),
+  )
+  await loginAs(page, fx, 'teacher', { showWelcome: true })
+  await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible()
+  await expect.poll(accountTourSeenAt).not.toBeNull()
+  await expect(welcome(page)).toHaveCount(0)
 })
 
 /**
@@ -394,6 +460,8 @@ test('W5 Take the tour again on the Guide replays it and changes nothing stored'
   await expect(welcome(page)).toHaveCount(0)
   const stored = () => page.evaluate(() => JSON.stringify({ ...window.localStorage }))
   const before = await stored()
+  const accountBefore = await accountTourSeenAt()
+  expect(accountBefore).not.toBeNull()
 
   await page.getByRole('button', { name: 'Take the tour again' }).click()
   await expect(welcome(page)).toHaveAccessibleName(/· Step 1 of \d+$/)
@@ -401,6 +469,7 @@ test('W5 Take the tour again on the Guide replays it and changes nothing stored'
   await welcome(page).getByRole('button', { name: 'Start browsing' }).click()
   await expect(welcome(page)).toHaveCount(0)
   expect(await stored()).toBe(before)
+  expect(await accountTourSeenAt()).toBe(accountBefore)
 
   // Escape closes it, like Skip tour.
   await page.getByRole('button', { name: 'Take the tour again' }).click()

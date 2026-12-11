@@ -193,12 +193,8 @@
           "name": "recently_deleted_files_item_id_recently_deleted_id_fk",
           "tableFrom": "recently_deleted_files",
           "tableTo": "recently_deleted",
-          "columnsFrom": [
-            "item_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["item_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -316,12 +312,8 @@
           "name": "lesson_plans_ares_lessons_parent_id_fk",
           "tableFrom": "lesson_plans_ares_lessons",
           "tableTo": "lesson_plans",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -561,12 +553,8 @@
           "name": "lesson_plans_official_changed_by_id_users_id_fk",
           "tableFrom": "lesson_plans",
           "tableTo": "users",
-          "columnsFrom": [
-            "official_changed_by_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["official_changed_by_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -574,12 +562,8 @@
           "name": "lesson_plans_subject_grade_id_subject_grades_id_fk",
           "tableFrom": "lesson_plans",
           "tableTo": "subject_grades",
-          "columnsFrom": [
-            "subject_grade_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["subject_grade_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -587,12 +571,8 @@
           "name": "lesson_plans_official_version_id_lesson_bundle_versions_id_fk",
           "tableFrom": "lesson_plans",
           "tableTo": "lesson_bundle_versions",
-          "columnsFrom": [
-            "official_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["official_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -600,12 +580,8 @@
           "name": "lesson_plans_official_changed_from_id_lesson_bundle_7e937f22_fk",
           "tableFrom": "lesson_plans",
           "tableTo": "lesson_bundle_versions",
-          "columnsFrom": [
-            "official_changed_from_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["official_changed_from_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -797,12 +773,8 @@
           "name": "lesson_bundle_versions_lessons_resource_links_parent_id_fk",
           "tableFrom": "lesson_bundle_versions_lessons_resource_links",
           "tableTo": "lesson_bundle_versions_lessons",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -904,12 +876,8 @@
           "name": "lesson_bundle_versions_lessons_framework_parent_id_fk",
           "tableFrom": "lesson_bundle_versions_lessons_framework",
           "tableTo": "lesson_bundle_versions_lessons",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1088,12 +1056,8 @@
           "name": "lesson_bundle_versions_lessons_parent_id_fk",
           "tableFrom": "lesson_bundle_versions_lessons",
           "tableTo": "lesson_bundle_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1182,12 +1146,8 @@
           "name": "lesson_bundle_versions_final_explanation_sections_parent_id_fk",
           "tableFrom": "lesson_bundle_versions_final_explanation_sections",
           "tableTo": "lesson_bundle_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1288,12 +1248,8 @@
           "name": "lesson_bundle_versions_final_explanation_rubric_parent_id_fk",
           "tableFrom": "lesson_bundle_versions_final_explanation_rubric",
           "tableTo": "lesson_bundle_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1394,12 +1350,8 @@
           "name": "lesson_bundle_versions_summary_table_lessons_parent_id_fk",
           "tableFrom": "lesson_bundle_versions_summary_table_lessons",
           "tableTo": "lesson_bundle_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1932,12 +1884,8 @@
           "name": "lesson_bundle_versions_lesson_plan_id_lesson_plans_id_fk",
           "tableFrom": "lesson_bundle_versions",
           "tableTo": "lesson_plans",
-          "columnsFrom": [
-            "lesson_plan_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["lesson_plan_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -1945,12 +1893,8 @@
           "name": "lesson_bundle_versions_author_id_users_id_fk",
           "tableFrom": "lesson_bundle_versions",
           "tableTo": "users",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -1958,12 +1902,8 @@
           "name": "lesson_bundle_versions_subject_grade_id_subject_grades_id_fk",
           "tableFrom": "lesson_bundle_versions",
           "tableTo": "subject_grades",
-          "columnsFrom": [
-            "subject_grade_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["subject_grade_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -1971,12 +1911,8 @@
           "name": "lesson_bundle_versions_source_version_id_lesson_bun_9f3489e5_fk",
           "tableFrom": "lesson_bundle_versions",
           "tableTo": "lesson_bundle_versions",
-          "columnsFrom": [
-            "source_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["source_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -1984,12 +1920,8 @@
           "name": "lesson_bundle_versions_merged_from_id_lesson_bundle_f2b6d5fc_fk",
           "tableFrom": "lesson_bundle_versions",
           "tableTo": "lesson_bundle_versions",
-          "columnsFrom": [
-            "merged_from_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["merged_from_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -2063,12 +1995,8 @@
           "name": "lesson_bundle_versions_texts_parent_fk",
           "tableFrom": "lesson_bundle_versions_texts",
           "tableTo": "lesson_bundle_versions",
-          "columnsFrom": [
-            "parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2142,12 +2070,8 @@
           "name": "lesson_bundle_versions_numbers_parent_fk",
           "tableFrom": "lesson_bundle_versions_numbers",
           "tableTo": "lesson_bundle_versions",
-          "columnsFrom": [
-            "parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2371,12 +2295,8 @@
           "name": "supporting_files_lesson_plan_id_lesson_plans_id_fk",
           "tableFrom": "supporting_files",
           "tableTo": "lesson_plans",
-          "columnsFrom": [
-            "lesson_plan_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["lesson_plan_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -2590,12 +2510,8 @@
           "name": "decks_lesson_plan_id_lesson_plans_id_fk",
           "tableFrom": "decks",
           "tableTo": "lesson_plans",
-          "columnsFrom": [
-            "lesson_plan_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["lesson_plan_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -2603,12 +2519,8 @@
           "name": "decks_subject_grade_id_subject_grades_id_fk",
           "tableFrom": "decks",
           "tableTo": "subject_grades",
-          "columnsFrom": [
-            "subject_grade_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["subject_grade_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -2616,12 +2528,8 @@
           "name": "decks_official_version_id_deck_versions_id_fk",
           "tableFrom": "decks",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "official_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["official_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -2698,12 +2606,8 @@
           "name": "deck_versions_spec_cfu_expected_parent_id_fk",
           "tableFrom": "deck_versions_spec_cfu_expected",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2780,12 +2684,8 @@
           "name": "deck_versions_spec_cfu_held_parent_id_fk",
           "tableFrom": "deck_versions_spec_cfu_held",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2868,12 +2768,8 @@
           "name": "deck_versions_spec_slides_timers_parent_id_fk",
           "tableFrom": "deck_versions_spec_slides_timers",
           "tableTo": "deck_versions_spec_slides",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2950,12 +2846,8 @@
           "name": "deck_versions_spec_slides_blocks_items_parent_id_fk",
           "tableFrom": "deck_versions_spec_slides_blocks_items",
           "tableTo": "deck_versions_spec_slides_blocks",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3032,12 +2924,8 @@
           "name": "deck_versions_spec_slides_blocks_rows_cells_parent_id_fk",
           "tableFrom": "deck_versions_spec_slides_blocks_rows_cells",
           "tableTo": "deck_versions_spec_slides_blocks_rows",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3108,12 +2996,8 @@
           "name": "deck_versions_spec_slides_blocks_rows_parent_id_fk",
           "tableFrom": "deck_versions_spec_slides_blocks_rows",
           "tableTo": "deck_versions_spec_slides_blocks",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3190,12 +3074,8 @@
           "name": "deck_versions_spec_slides_blocks_labels_parent_id_fk",
           "tableFrom": "deck_versions_spec_slides_blocks_labels",
           "tableTo": "deck_versions_spec_slides_blocks",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3311,12 +3191,8 @@
           "name": "deck_versions_spec_slides_blocks_parent_id_fk",
           "tableFrom": "deck_versions_spec_slides_blocks",
           "tableTo": "deck_versions_spec_slides",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3393,12 +3269,8 @@
           "name": "deck_versions_spec_slides_resources_parent_id_fk",
           "tableFrom": "deck_versions_spec_slides_resources",
           "tableTo": "deck_versions_spec_slides",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3475,12 +3347,8 @@
           "name": "deck_versions_spec_slides_notes_do_parent_id_fk",
           "tableFrom": "deck_versions_spec_slides_notes_do",
           "tableTo": "deck_versions_spec_slides",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3557,12 +3425,8 @@
           "name": "deck_versions_spec_slides_notes_say_parent_id_fk",
           "tableFrom": "deck_versions_spec_slides_notes_say",
           "tableTo": "deck_versions_spec_slides",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3639,12 +3503,8 @@
           "name": "deck_versions_spec_slides_notes_look_for_parent_id_fk",
           "tableFrom": "deck_versions_spec_slides_notes_look_for",
           "tableTo": "deck_versions_spec_slides",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3721,12 +3581,8 @@
           "name": "deck_versions_spec_slides_notes_if_then_parent_id_fk",
           "tableFrom": "deck_versions_spec_slides_notes_if_then",
           "tableTo": "deck_versions_spec_slides",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3803,12 +3659,8 @@
           "name": "deck_versions_spec_slides_notes_answer_key_parent_id_fk",
           "tableFrom": "deck_versions_spec_slides_notes_answer_key",
           "tableTo": "deck_versions_spec_slides",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3885,12 +3737,8 @@
           "name": "deck_versions_spec_slides_notes_ordered_items_parent_id_fk",
           "tableFrom": "deck_versions_spec_slides_notes_ordered_items",
           "tableTo": "deck_versions_spec_slides_notes_ordered",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3967,12 +3815,8 @@
           "name": "deck_versions_spec_slides_notes_ordered_parent_id_fk",
           "tableFrom": "deck_versions_spec_slides_notes_ordered",
           "tableTo": "deck_versions_spec_slides",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4049,12 +3893,8 @@
           "name": "deck_versions_spec_slides_quiz_links_parent_id_fk",
           "tableFrom": "deck_versions_spec_slides_quiz_links",
           "tableTo": "deck_versions_spec_slides",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4131,12 +3971,8 @@
           "name": "deck_versions_spec_slides_cfu_options_parent_id_fk",
           "tableFrom": "deck_versions_spec_slides_cfu_options",
           "tableTo": "deck_versions_spec_slides",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4328,12 +4164,8 @@
           "name": "deck_versions_spec_slides_parent_id_fk",
           "tableFrom": "deck_versions_spec_slides",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4429,12 +4261,8 @@
           "name": "deck_versions_spec_figure_coverage_parent_id_fk",
           "tableFrom": "deck_versions_spec_figure_coverage",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4536,12 +4364,8 @@
           "name": "deck_versions_spec_build_log_parent_id_fk",
           "tableFrom": "deck_versions_spec_build_log",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4618,12 +4442,8 @@
           "name": "deck_versions_spec_purpose_parent_id_fk",
           "tableFrom": "deck_versions_spec_purpose",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4700,12 +4520,8 @@
           "name": "deck_versions_spec_before_class_parent_id_fk",
           "tableFrom": "deck_versions_spec_before_class",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4782,12 +4598,8 @@
           "name": "deck_versions_spec_do_not_show_parent_id_fk",
           "tableFrom": "deck_versions_spec_do_not_show",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4864,12 +4676,8 @@
           "name": "deck_versions_spec_unit_map_titles_parent_id_fk",
           "tableFrom": "deck_versions_spec_unit_map_titles",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4946,12 +4754,8 @@
           "name": "deck_versions_spec_goals_parent_id_fk",
           "tableFrom": "deck_versions_spec_goals",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5034,12 +4838,8 @@
           "name": "deck_versions_spec_key_words_parent_id_fk",
           "tableFrom": "deck_versions_spec_key_words",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5116,12 +4916,8 @@
           "name": "deck_versions_spec_safety_rules_parent_id_fk",
           "tableFrom": "deck_versions_spec_safety_rules",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5198,12 +4994,8 @@
           "name": "deck_versions_spec_safety_notes_do_parent_id_fk",
           "tableFrom": "deck_versions_spec_safety_notes_do",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5280,12 +5072,8 @@
           "name": "deck_versions_spec_safety_notes_say_parent_id_fk",
           "tableFrom": "deck_versions_spec_safety_notes_say",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5362,12 +5150,8 @@
           "name": "deck_versions_spec_safety_notes_look_for_parent_id_fk",
           "tableFrom": "deck_versions_spec_safety_notes_look_for",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5444,12 +5228,8 @@
           "name": "deck_versions_spec_safety_notes_if_then_parent_id_fk",
           "tableFrom": "deck_versions_spec_safety_notes_if_then",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5526,12 +5306,8 @@
           "name": "deck_versions_spec_safety_notes_answer_key_parent_id_fk",
           "tableFrom": "deck_versions_spec_safety_notes_answer_key",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5621,12 +5397,8 @@
           "name": "deck_versions_spec_glance_rows_parent_id_fk",
           "tableFrom": "deck_versions_spec_glance_rows",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5703,12 +5475,8 @@
           "name": "deck_versions_spec_glance_materials_parent_id_fk",
           "tableFrom": "deck_versions_spec_glance_materials",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5798,12 +5566,8 @@
           "name": "deck_versions_spec_glance_resource_notes_parent_id_fk",
           "tableFrom": "deck_versions_spec_glance_resource_notes",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5880,12 +5644,8 @@
           "name": "deck_versions_spec_glance_big_ideas_parent_id_fk",
           "tableFrom": "deck_versions_spec_glance_big_ideas",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5962,12 +5722,8 @@
           "name": "deck_versions_spec_summary_reflection_parent_id_fk",
           "tableFrom": "deck_versions_spec_summary_reflection",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6044,12 +5800,8 @@
           "name": "deck_versions_spec_summary_notes_do_parent_id_fk",
           "tableFrom": "deck_versions_spec_summary_notes_do",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6126,12 +5878,8 @@
           "name": "deck_versions_spec_summary_notes_say_parent_id_fk",
           "tableFrom": "deck_versions_spec_summary_notes_say",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6208,12 +5956,8 @@
           "name": "deck_versions_spec_summary_notes_look_for_parent_id_fk",
           "tableFrom": "deck_versions_spec_summary_notes_look_for",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6290,12 +6034,8 @@
           "name": "deck_versions_spec_summary_notes_if_then_parent_id_fk",
           "tableFrom": "deck_versions_spec_summary_notes_if_then",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6372,12 +6112,8 @@
           "name": "deck_versions_spec_summary_notes_answer_key_parent_id_fk",
           "tableFrom": "deck_versions_spec_summary_notes_answer_key",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6454,12 +6190,8 @@
           "name": "deck_versions_spec_unit_map_notes_do_parent_id_fk",
           "tableFrom": "deck_versions_spec_unit_map_notes_do",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6536,12 +6268,8 @@
           "name": "deck_versions_spec_unit_map_notes_say_parent_id_fk",
           "tableFrom": "deck_versions_spec_unit_map_notes_say",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6618,12 +6346,8 @@
           "name": "deck_versions_spec_unit_map_notes_look_for_parent_id_fk",
           "tableFrom": "deck_versions_spec_unit_map_notes_look_for",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6700,12 +6424,8 @@
           "name": "deck_versions_spec_unit_map_notes_if_then_parent_id_fk",
           "tableFrom": "deck_versions_spec_unit_map_notes_if_then",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6782,12 +6502,8 @@
           "name": "deck_versions_spec_unit_map_notes_answer_key_parent_id_fk",
           "tableFrom": "deck_versions_spec_unit_map_notes_answer_key",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6864,12 +6580,8 @@
           "name": "deck_versions_spec_goals_notes_do_parent_id_fk",
           "tableFrom": "deck_versions_spec_goals_notes_do",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6946,12 +6658,8 @@
           "name": "deck_versions_spec_goals_notes_say_parent_id_fk",
           "tableFrom": "deck_versions_spec_goals_notes_say",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7028,12 +6736,8 @@
           "name": "deck_versions_spec_goals_notes_look_for_parent_id_fk",
           "tableFrom": "deck_versions_spec_goals_notes_look_for",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7110,12 +6814,8 @@
           "name": "deck_versions_spec_goals_notes_if_then_parent_id_fk",
           "tableFrom": "deck_versions_spec_goals_notes_if_then",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7192,12 +6892,8 @@
           "name": "deck_versions_spec_goals_notes_answer_key_parent_id_fk",
           "tableFrom": "deck_versions_spec_goals_notes_answer_key",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7274,12 +6970,8 @@
           "name": "deck_versions_aids_sections_table_cells_parent_id_fk",
           "tableFrom": "deck_versions_aids_sections_table_cells",
           "tableTo": "deck_versions_aids_sections_table",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7350,12 +7042,8 @@
           "name": "deck_versions_aids_sections_table_parent_id_fk",
           "tableFrom": "deck_versions_aids_sections_table",
           "tableTo": "deck_versions_aids_sections",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7432,12 +7120,8 @@
           "name": "deck_versions_aids_sections_cards_parent_id_fk",
           "tableFrom": "deck_versions_aids_sections_cards",
           "tableTo": "deck_versions_aids_sections",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7526,12 +7210,8 @@
           "name": "deck_versions_aids_sections_parent_id_fk",
           "tableFrom": "deck_versions_aids_sections",
           "tableTo": "deck_versions_aids",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7608,12 +7288,8 @@
           "name": "deck_versions_aids_answers_parent_id_fk",
           "tableFrom": "deck_versions_aids_answers",
           "tableTo": "deck_versions_aids",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7708,12 +7384,8 @@
           "name": "deck_versions_aids_parent_id_fk",
           "tableFrom": "deck_versions_aids",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8228,12 +7900,8 @@
           "name": "deck_versions_deck_id_decks_id_fk",
           "tableFrom": "deck_versions",
           "tableTo": "decks",
-          "columnsFrom": [
-            "deck_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["deck_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -8241,12 +7909,8 @@
           "name": "deck_versions_subject_grade_id_subject_grades_id_fk",
           "tableFrom": "deck_versions",
           "tableTo": "subject_grades",
-          "columnsFrom": [
-            "subject_grade_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["subject_grade_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -8254,12 +7918,8 @@
           "name": "deck_versions_source_version_id_deck_versions_id_fk",
           "tableFrom": "deck_versions",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "source_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["source_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -8267,12 +7927,8 @@
           "name": "deck_versions_author_id_users_id_fk",
           "tableFrom": "deck_versions",
           "tableTo": "users",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -8346,12 +8002,8 @@
           "name": "deck_versions_texts_parent_fk",
           "tableFrom": "deck_versions_texts",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8563,12 +8215,8 @@
           "name": "subject_grades_subject_id_subjects_id_fk",
           "tableFrom": "subject_grades",
           "tableTo": "subjects",
-          "columnsFrom": [
-            "subject_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["subject_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -8651,12 +8299,86 @@
           "name": "users_admin_grant_reads_parent_id_fk",
           "tableFrom": "users_admin_grant_reads",
           "tableTo": "users",
-          "columnsFrom": [
-            "_parent_id"
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.users_editing_tours_seen": {
+      "name": "users_editing_tours_seen",
+      "schema": "",
+      "columns": {
+        "_order": {
+          "name": "_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "_parent_id": {
+          "name": "_parent_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "varchar",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "subject_grade_id": {
+          "name": "subject_grade_id",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "users_editing_tours_seen_order_idx": {
+          "name": "users_editing_tours_seen_order_idx",
+          "columns": [
+            {
+              "expression": "_order",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
           ],
-          "columnsTo": [
-            "id"
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "users_editing_tours_seen_parent_id_idx": {
+          "name": "users_editing_tours_seen_parent_id_idx",
+          "columns": [
+            {
+              "expression": "_parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
           ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "users_editing_tours_seen_parent_id_fk": {
+          "name": "users_editing_tours_seen_parent_id_fk",
+          "tableFrom": "users_editing_tours_seen",
+          "tableTo": "users",
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8734,12 +8456,8 @@
           "name": "users_roles_parent_fk",
           "tableFrom": "users_roles",
           "tableTo": "users",
-          "columnsFrom": [
-            "parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8865,12 +8583,8 @@
           "name": "users_assignments_subject_grade_id_subject_grades_id_fk",
           "tableFrom": "users_assignments",
           "tableTo": "subject_grades",
-          "columnsFrom": [
-            "subject_grade_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["subject_grade_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -8878,12 +8592,8 @@
           "name": "users_assignments_granted_by_id_users_id_fk",
           "tableFrom": "users_assignments",
           "tableTo": "users",
-          "columnsFrom": [
-            "granted_by_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["granted_by_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -8891,12 +8601,8 @@
           "name": "users_assignments_parent_id_fk",
           "tableFrom": "users_assignments",
           "tableTo": "users",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8979,12 +8685,8 @@
           "name": "users_sessions_parent_id_fk",
           "tableFrom": "users_sessions",
           "tableTo": "users",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -9021,6 +8723,12 @@
         },
         "admin_welcome_deferred_at": {
           "name": "admin_welcome_deferred_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tour_seen_at": {
+          "name": "tour_seen_at",
           "type": "timestamp(3) with time zone",
           "primaryKey": false,
           "notNull": false
@@ -9399,12 +9107,8 @@
           "name": "favorites_user_id_users_id_fk",
           "tableFrom": "favorites",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -9412,12 +9116,8 @@
           "name": "favorites_version_id_lesson_bundle_versions_id_fk",
           "tableFrom": "favorites",
           "tableTo": "lesson_bundle_versions",
-          "columnsFrom": [
-            "version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["version_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -9655,12 +9355,8 @@
           "name": "messages_sender_id_users_id_fk",
           "tableFrom": "messages",
           "tableTo": "users",
-          "columnsFrom": [
-            "sender_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sender_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -9668,12 +9364,8 @@
           "name": "messages_recipient_id_users_id_fk",
           "tableFrom": "messages",
           "tableTo": "users",
-          "columnsFrom": [
-            "recipient_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["recipient_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -9681,12 +9373,8 @@
           "name": "messages_lesson_plan_id_lesson_plans_id_fk",
           "tableFrom": "messages",
           "tableTo": "lesson_plans",
-          "columnsFrom": [
-            "lesson_plan_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["lesson_plan_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -9694,12 +9382,8 @@
           "name": "messages_version_id_lesson_bundle_versions_id_fk",
           "tableFrom": "messages",
           "tableTo": "lesson_bundle_versions",
-          "columnsFrom": [
-            "version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["version_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -9707,12 +9391,8 @@
           "name": "messages_deck_version_id_deck_versions_id_fk",
           "tableFrom": "messages",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "deck_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["deck_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -9898,12 +9578,8 @@
           "name": "editing_access_requests_requester_id_users_id_fk",
           "tableFrom": "editing_access_requests",
           "tableTo": "users",
-          "columnsFrom": [
-            "requester_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["requester_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -9911,12 +9587,8 @@
           "name": "editing_access_requests_subject_grade_id_subject_grades_id_fk",
           "tableFrom": "editing_access_requests",
           "tableTo": "subject_grades",
-          "columnsFrom": [
-            "subject_grade_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["subject_grade_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -9924,12 +9596,8 @@
           "name": "editing_access_requests_decided_by_id_users_id_fk",
           "tableFrom": "editing_access_requests",
           "tableTo": "users",
-          "columnsFrom": [
-            "decided_by_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["decided_by_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -10185,12 +9853,8 @@
           "name": "edit_recovery_user_id_users_id_fk",
           "tableFrom": "edit_recovery",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -10198,12 +9862,8 @@
           "name": "edit_recovery_source_version_id_lesson_bundle_versions_id_fk",
           "tableFrom": "edit_recovery",
           "tableTo": "lesson_bundle_versions",
-          "columnsFrom": [
-            "source_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["source_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -10211,12 +9871,8 @@
           "name": "edit_recovery_deck_version_id_deck_versions_id_fk",
           "tableFrom": "edit_recovery",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "deck_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["deck_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -10224,12 +9880,8 @@
           "name": "edit_recovery_lesson_plan_id_lesson_plans_id_fk",
           "tableFrom": "edit_recovery",
           "tableTo": "lesson_plans",
-          "columnsFrom": [
-            "lesson_plan_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["lesson_plan_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -10585,12 +10237,8 @@
           "name": "discussion_topics_author_id_users_id_fk",
           "tableFrom": "discussion_topics",
           "tableTo": "users",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -10598,12 +10246,8 @@
           "name": "discussion_topics_ref_version_id_lesson_bundle_versions_id_fk",
           "tableFrom": "discussion_topics",
           "tableTo": "lesson_bundle_versions",
-          "columnsFrom": [
-            "ref_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["ref_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -10611,12 +10255,8 @@
           "name": "discussion_topics_ref_deck_version_id_deck_versions_id_fk",
           "tableFrom": "discussion_topics",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "ref_deck_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["ref_deck_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -10624,12 +10264,8 @@
           "name": "discussion_topics_ref_plan_id_lesson_plans_id_fk",
           "tableFrom": "discussion_topics",
           "tableTo": "lesson_plans",
-          "columnsFrom": [
-            "ref_plan_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["ref_plan_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -10637,12 +10273,8 @@
           "name": "discussion_topics_redacted_by_id_users_id_fk",
           "tableFrom": "discussion_topics",
           "tableTo": "users",
-          "columnsFrom": [
-            "redacted_by_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["redacted_by_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -10650,12 +10282,8 @@
           "name": "discussion_topics_title_redacted_by_id_users_id_fk",
           "tableFrom": "discussion_topics",
           "tableTo": "users",
-          "columnsFrom": [
-            "title_redacted_by_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["title_redacted_by_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -10968,12 +10596,8 @@
           "name": "discussion_replies_topic_id_discussion_topics_id_fk",
           "tableFrom": "discussion_replies",
           "tableTo": "discussion_topics",
-          "columnsFrom": [
-            "topic_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["topic_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -10981,12 +10605,8 @@
           "name": "discussion_replies_author_id_users_id_fk",
           "tableFrom": "discussion_replies",
           "tableTo": "users",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -10994,12 +10614,8 @@
           "name": "discussion_replies_ref_version_id_lesson_bundle_versions_id_fk",
           "tableFrom": "discussion_replies",
           "tableTo": "lesson_bundle_versions",
-          "columnsFrom": [
-            "ref_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["ref_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -11007,12 +10623,8 @@
           "name": "discussion_replies_ref_deck_version_id_deck_versions_id_fk",
           "tableFrom": "discussion_replies",
           "tableTo": "deck_versions",
-          "columnsFrom": [
-            "ref_deck_version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["ref_deck_version_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -11020,12 +10632,8 @@
           "name": "discussion_replies_ref_plan_id_lesson_plans_id_fk",
           "tableFrom": "discussion_replies",
           "tableTo": "lesson_plans",
-          "columnsFrom": [
-            "ref_plan_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["ref_plan_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -11033,12 +10641,8 @@
           "name": "discussion_replies_redacted_by_id_users_id_fk",
           "tableFrom": "discussion_replies",
           "tableTo": "users",
-          "columnsFrom": [
-            "redacted_by_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["redacted_by_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -11180,12 +10784,8 @@
           "name": "discussion_participation_user_id_users_id_fk",
           "tableFrom": "discussion_participation",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -11193,12 +10793,8 @@
           "name": "discussion_participation_topic_id_discussion_topics_id_fk",
           "tableFrom": "discussion_participation",
           "tableTo": "discussion_topics",
-          "columnsFrom": [
-            "topic_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["topic_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -11366,12 +10962,8 @@
           "name": "payload_jobs_log_parent_id_fk",
           "tableFrom": "payload_jobs_log",
           "tableTo": "payload_jobs",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -11887,12 +11479,8 @@
           "name": "payload_locked_documents_rels_parent_fk",
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "payload_locked_documents",
-          "columnsFrom": [
-            "parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -11900,12 +11488,8 @@
           "name": "payload_locked_documents_rels_lesson_plans_fk",
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "lesson_plans",
-          "columnsFrom": [
-            "lesson_plans_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["lesson_plans_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -11913,12 +11497,8 @@
           "name": "payload_locked_documents_rels_lesson_bundle_versions_fk",
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "lesson_bundle_versions",
-          "columnsFrom": [
-            "lesson_bundle_versions_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["lesson_bundle_versions_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -11926,12 +11506,8 @@
           "name": "payload_locked_documents_rels_subjects_fk",
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "subjects",
-          "columnsFrom": [
-            "subjects_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["subjects_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -11939,12 +11515,8 @@
           "name": "payload_locked_documents_rels_subject_grades_fk",
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "subject_grades",
-          "columnsFrom": [
-            "subject_grades_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["subject_grades_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -11952,12 +11524,8 @@
           "name": "payload_locked_documents_rels_users_fk",
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "users",
-          "columnsFrom": [
-            "users_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["users_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -12161,12 +11729,8 @@
           "name": "payload_preferences_rels_parent_fk",
           "tableFrom": "payload_preferences_rels",
           "tableTo": "payload_preferences",
-          "columnsFrom": [
-            "parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -12174,12 +11738,8 @@
           "name": "payload_preferences_rels_users_fk",
           "tableFrom": "payload_preferences_rels",
           "tableTo": "users",
-          "columnsFrom": [
-            "users_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["users_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -12365,12 +11925,8 @@
           "name": "system_settings_flag_changes_changed_by_id_users_id_fk",
           "tableFrom": "system_settings_flag_changes",
           "tableTo": "users",
-          "columnsFrom": [
-            "changed_by_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["changed_by_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -12378,12 +11934,8 @@
           "name": "system_settings_flag_changes_parent_id_fk",
           "tableFrom": "system_settings_flag_changes",
           "tableTo": "system_settings",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -12479,18 +12031,6 @@
           "notNull": false,
           "default": false
         },
-        "email_last_sent_at": {
-          "name": "email_last_sent_at",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "email_last_failed_at": {
-          "name": "email_last_failed_at",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp(3) with time zone",
@@ -12554,22 +12094,12 @@
     "public.enum_lesson_plans_visibility": {
       "name": "enum_lesson_plans_visibility",
       "schema": "public",
-      "values": [
-        "private",
-        "unlisted",
-        "listed"
-      ]
+      "values": ["private", "unlisted", "listed"]
     },
     "public.enum_lesson_bundle_versions_lessons_resource_links_phase": {
       "name": "enum_lesson_bundle_versions_lessons_resource_links_phase",
       "schema": "public",
-      "values": [
-        "predict",
-        "observe",
-        "explain",
-        "dqb",
-        "model"
-      ]
+      "values": ["predict", "observe", "explain", "dqb", "model"]
     },
     "public.enum_lesson_bundle_versions_lessons_framework_phase": {
       "name": "enum_lesson_bundle_versions_lessons_framework_phase",
@@ -12615,12 +12145,7 @@
     "public.enum_deck_versions_spec_slides_blocks_style": {
       "name": "enum_deck_versions_spec_slides_blocks_style",
       "schema": "public",
-      "values": [
-        "normal",
-        "question",
-        "emphasis",
-        "caption"
-      ]
+      "values": ["normal", "question", "emphasis", "caption"]
     },
     "public.enum_deck_versions_spec_slides_blocks_template": {
       "name": "enum_deck_versions_spec_slides_blocks_template",
@@ -12651,21 +12176,12 @@
     "public.enum_deck_versions_spec_slides_phase": {
       "name": "enum_deck_versions_spec_slides_phase",
       "schema": "public",
-      "values": [
-        "predict",
-        "observe",
-        "explain",
-        "dqb",
-        "model"
-      ]
+      "values": ["predict", "observe", "explain", "dqb", "model"]
     },
     "public.enum_deck_versions_spec_figure_coverage_status": {
       "name": "enum_deck_versions_spec_figure_coverage_status",
       "schema": "public",
-      "values": [
-        "drawn",
-        "declined"
-      ]
+      "values": ["drawn", "declined"]
     },
     "public.enum_deck_versions_spec_build_log_type": {
       "name": "enum_deck_versions_spec_build_log_type",
@@ -12687,49 +12203,27 @@
     "public.enum_deck_versions_spec_glance_rows_group": {
       "name": "enum_deck_versions_spec_glance_rows_group",
       "schema": "public",
-      "values": [
-        "opening",
-        "predict",
-        "observe",
-        "explain",
-        "dqb",
-        "model",
-        "summary"
-      ]
+      "values": ["opening", "predict", "observe", "explain", "dqb", "model", "summary"]
     },
     "public.enum_deck_versions_spec_glance_resource_notes_match": {
       "name": "enum_deck_versions_spec_glance_resource_notes_match",
       "schema": "public",
-      "values": [
-        "best_match",
-        "preview_first",
-        "use_later",
-        "do_not_use"
-      ]
+      "values": ["best_match", "preview_first", "use_later", "do_not_use"]
     },
     "public.enum_users_roles": {
       "name": "enum_users_roles",
       "schema": "public",
-      "values": [
-        "siteAdmin"
-      ]
+      "values": ["siteAdmin"]
     },
     "public.enum_users_assignments_role": {
       "name": "enum_users_assignments_role",
       "schema": "public",
-      "values": [
-        "subjectAdmin",
-        "editor"
-      ]
+      "values": ["subjectAdmin", "editor"]
     },
     "public.enum_editing_access_requests_status": {
       "name": "enum_editing_access_requests_status",
       "schema": "public",
-      "values": [
-        "pending",
-        "approved",
-        "refused"
-      ]
+      "values": ["pending", "approved", "refused"]
     },
     "public.enum_payload_jobs_log_task_slug": {
       "name": "enum_payload_jobs_log_task_slug",
@@ -12749,10 +12243,7 @@
     "public.enum_payload_jobs_log_state": {
       "name": "enum_payload_jobs_log_state",
       "schema": "public",
-      "values": [
-        "failed",
-        "succeeded"
-      ]
+      "values": ["failed", "succeeded"]
     },
     "public.enum_payload_jobs_task_slug": {
       "name": "enum_payload_jobs_task_slug",
@@ -12780,6 +12271,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "f087463f-b7a2-4231-83d4-e2957d697dc0",
+  "id": "830d5549-0fcc-4e64-b2e0-4862ce194d9f",
   "prevId": "b99b9ccb-3690-45ce-8046-e1c56f787c52"
 }

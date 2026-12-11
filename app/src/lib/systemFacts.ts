@@ -197,13 +197,10 @@ export async function collectSystemFacts(
   const publicLibrary = isPublicLibraryEnabled()
   const smtpHost = process.env.SMTP_HOST
   const errorTracking = errorTrackingEnabled()
-  // Issue 737: the newest failed send is newer than the newest one that went out. Only the two times
-  // are known here (`lib/emailOutcome.ts`), so the row can never show an address or an error.
-  const { lastFailedAt, lastSentAt } = emailOutcome ?? {}
-  const emailFailedAt =
-    smtpHost && lastFailedAt && (!lastSentAt || Date.parse(lastFailedAt) > Date.parse(lastSentAt))
-      ? lastFailedAt
-      : null
+  // Issue 737: the last send failed and none has gone out since (`lib/emailOutcome.ts`, which keeps
+  // that order by write, not by clock). Only a time is known here, so the row can never show an
+  // address or an error.
+  const emailFailedAt = smtpHost && emailOutcome?.failing ? emailOutcome.lastFailedAt : null
 
   return [
     {

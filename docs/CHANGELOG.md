@@ -10,11 +10,16 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
-- **Manage → System shows when email last failed (#737).** If the newest email failed to send,
-  the Email service row in Installation status needs attention and says when it failed, so a Site
+- **Manage → System shows when email last failed (#737).** If the last email failed to send, the
+  Email service row in Installation status needs attention and says when it failed, so a Site
   Administrator knows to approve new accounts in Users and give out reset links or codes. It goes
-  back to Ready once an email is sent. It never shows an address or the error. (Adds two columns to
-  System settings; migration `20261211_130000_email_outcome`.)
+  back to Ready once an email is sent. It never shows an address or the error. (Adds the
+  `email_outcome` table; migration `20261211_210000_email_outcome`.)
+
+- **The guided tour is remembered on your account (#730).** Once you finish or skip the tour (or
+  the editing tour for a subject and grade), it no longer opens again when you sign in on another
+  computer, phone or browser. Browsers that already remembered the tour save it to your account
+  the next time you open a page. **Take the tour again** on the Guide still works.
 
 - **Lesson page shows a request already sent (#729).** After a teacher asks for editing access
   (in **What I teach** or on a lesson page), lesson plans in that subject and grade show a greyed

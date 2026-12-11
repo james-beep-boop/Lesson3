@@ -395,6 +395,13 @@ export interface User {
         id?: string | null;
       }[]
     | null;
+  tourSeenAt?: string | null;
+  editingToursSeen?:
+    | {
+        subjectGradeId: number;
+        id?: string | null;
+      }[]
+    | null;
   loginAttempts?: number | null;
   lockUntil?: string | null;
   resetCodeHash?: string | null;
@@ -2186,6 +2193,13 @@ export interface UsersSelect<T extends boolean = true> {
         grantedAt?: T;
         id?: T;
       };
+  tourSeenAt?: T;
+  editingToursSeen?:
+    | T
+    | {
+        subjectGradeId?: T;
+        id?: T;
+      };
   loginAttempts?: T;
   lockUntil?: T;
   resetCodeHash?: T;
@@ -2464,8 +2478,6 @@ export interface SystemSetting {
         id?: string | null;
       }[]
     | null;
-  emailLastSentAt?: string | null;
-  emailLastFailedAt?: string | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -2520,8 +2532,6 @@ export interface SystemSettingsSelect<T extends boolean = true> {
         changedAt?: T;
         id?: T;
       };
-  emailLastSentAt?: T;
-  emailLastFailedAt?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

@@ -39,7 +39,19 @@ const shown = () => document.querySelector<HTMLElement>('.tour-step:not([inert])
 const body = () => shown().querySelector('.welcome-body')!.textContent
 const next = () => fireEvent.click(screen.getByRole('button', { name: 'Next' }))
 
-function show(editingGrants: (typeof biology)[], forumEnabled = true) {
+const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ ok: true }))
+/** The bodies of the account saves (issue 730), in order. */
+const saves = () =>
+  fetchMock.mock.calls.map(([url, init]) => {
+    expect(url).toBe(`/api/users/${user.id}/tour-seen`)
+    return JSON.parse(String(init?.body))
+  })
+
+function show(
+  editingGrants: (typeof biology)[],
+  forumEnabled = true,
+  toursSeen = { teacher: false, subjectGradeIds: [] as number[] },
+) {
   return render(
     <WelcomeDialog
       user={user}
@@ -48,11 +60,14 @@ function show(editingGrants: (typeof biology)[], forumEnabled = true) {
       editingGrants={editingGrants}
       canEdit={editingGrants.length > 0}
       checklist={null}
+      toursSeen={toursSeen}
     />,
   )
 }
 
 beforeEach(() => {
+  vi.stubGlobal('fetch', fetchMock)
+  fetchMock.mockClear()
   localStorage.clear()
   // This browser has already shown the teacher tour.
   localStorage.setItem(welcomeDismissedKey(user.id), '1')
@@ -149,6 +164,46 @@ describe('editing-access tour', () => {
     expect(line()).toBe('You can now edit Biology · Grade 10 · Step 1 of 4')
   })
 
+  it('is remembered on the account, so another browser does not show it again (issue 730)', () => {
+    const first = show([biology, chemistry], true, { teacher: true, subjectGradeIds: [] })
+    expect(fetchMock).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }))
+    expect(saves()).toEqual([{ subjectGradeIds: [biology.id, chemistry.id] }])
+    first.unmount()
+
+    // A new browser: nothing stored here, and the account remembers both tours.
+    localStorage.clear()
+    fetchMock.mockClear()
+    show([biology, chemistry], true, { teacher: true, subjectGradeIds: [biology.id, chemistry.id] })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('shows only the subject-grades the account does not remember', () => {
+    show([biology, chemistry], true, { teacher: true, subjectGradeIds: [biology.id] })
+    expect(line()).toBe('You can now edit Chemistry · Grade 11 · Step 1 of 4')
+  })
+
+  it('saves to the account, once, the subject-grades this browser remembers from before', () => {
+    localStorage.setItem(editingTourSeenKey(user.id, biology.id), '1')
+    const { rerender } = show([biology], true, { teacher: true, subjectGradeIds: [] })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(saves()).toEqual([{ subjectGradeIds: [biology.id] }])
+    // The layout draws again with the same (stale) account props: no second save.
+    rerender(
+      <WelcomeDialog
+        user={user}
+        forumEnabled
+        {...nav}
+        editingGrants={[biology]}
+        canEdit
+        checklist={null}
+        toursSeen={{ teacher: true, subjectGradeIds: [] }}
+      />,
+    )
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
   it('counts a user who can edit anywhere as able to edit, and an administrator too', () => {
     const editor = { assignments: [{ subjectGrade: 21, role: 'editor' }] } as User
     const subjectAdmin = { assignments: [{ subjectGrade: 22, role: 'subjectAdmin' }] } as User
@@ -210,6 +265,7 @@ describe('Take the tour again', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Got it' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(localStorage.length).toBe(0)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('runs the teacher tour alone for someone without editing access', () => {

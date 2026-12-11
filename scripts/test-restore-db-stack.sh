@@ -584,7 +584,8 @@ OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # Behind = the NEWEST migrations undone, as one missing tail. ⚑ Update this when a newer migration lands,
 # or the backup has a gap instead of a missing tail and the restore refuses it.
 # This backup predates ARES identity and the migrations that followed it.
-LATEST_MIGRATION='20261211_130000_email_outcome'
+LATEST_MIGRATION='20261211_210000_email_outcome'
+TOUR_SEEN_MIGRATION='20261211_200951_tour_seen'
 DECK_PILOT_CFU_MIGRATION='20261211_063653_deck_pilot_cfu'
 EDITING_ACCESS_MIGRATION='20261210_193711_editing_access_requests'
 DECK_IDS_MIGRATION='20261210_040112_deck_ares_ids'
@@ -600,7 +601,7 @@ PENDING_MIGRATIONS=(
   "$ARES_ID_MIGRATION" "$PREWARM_MIGRATION" "$REFERENCES_MIGRATION" "$ATTACHMENTS_MIGRATION"
   "$RETIREMENT_MIGRATION" "$ACCOUNT_CONFIRMATION_MIGRATION" "$FIRST_SIGN_IN_MIGRATION"
   "$RECENTLY_DELETED_MIGRATION" "$DECK_IDS_MIGRATION" "$EDITING_ACCESS_MIGRATION"
-  "$DECK_PILOT_CFU_MIGRATION" "$LATEST_MIGRATION"
+  "$DECK_PILOT_CFU_MIGRATION" "$TOUR_SEEN_MIGRATION" "$LATEST_MIGRATION"
 )
 # Check that the manually reversed schema still describes the registered migration tail.
 REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT/app/src/migrations/index.ts" |
@@ -610,8 +611,9 @@ REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT
 PENDING_COUNT="$(printf '%s\n' "$REGISTERED_PENDING" | wc -l | tr -d ' ')"
 PENDING_NAMES="$(printf "'%s'," "${PENDING_MIGRATIONS[@]}")"
 JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail'"
-ONE_MIGRATION_BEHIND="ALTER TABLE system_settings DROP COLUMN email_last_sent_at,
-  DROP COLUMN email_last_failed_at;
+ONE_MIGRATION_BEHIND="DROP TABLE email_outcome;
+DROP TABLE users_editing_tours_seen;
+ALTER TABLE users DROP COLUMN tour_seen_at;
 DROP TABLE deck_versions_spec_slides_notes_ordered_items,
   deck_versions_spec_slides_notes_ordered, deck_versions_spec_slides_cfu_options,
   deck_versions_spec_cfu_expected, deck_versions_spec_cfu_held;
@@ -662,6 +664,9 @@ DECK_PILOT_CFU_PROBE="SELECT count(*) FROM information_schema.columns WHERE tabl
   AND (table_name, column_name) IN (('deck_versions', 'spec_exit_ticket'),
     ('deck_versions', 'aids_no_aid_reason'), ('deck_versions_spec_slides', 'cfu_question'),
     ('deck_versions_spec_slides_cfu_options', 'value'));"
+TOUR_SEEN_PROBE="SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public'
+  AND (table_name, column_name) IN (('users', 'tour_seen_at'),
+    ('users_editing_tours_seen', 'subject_grade_id'));"
 EDITING_ACCESS_PROBE="SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public'
   AND (table_name, column_name) IN (('editing_access_requests', 'status'),
     ('users', 'teaching_grid_completed'));"
@@ -800,6 +805,7 @@ check "[checked] the run reached the confirmation" eq "$(state)" checked
 check "[checked] the schema check counted the pending migrations" has "; $PENDING_COUNT to apply"
 check "[checked] the in-server check rendered DOCX and PDF" has "rendered PDF through Gotenberg"
 check "[checked] incoming got the migration" eq "$(sql "$INCOMING" "SELECT count(*) FROM payload_migrations WHERE name = '$LATEST_MIGRATION';")" 1
+check "[checked] incoming got the welcome tour schema" eq "$(sql "$INCOMING" "$TOUR_SEEN_PROBE")" 2
 check "[checked] incoming got the presentation CFU schema" eq "$(sql "$INCOMING" "$DECK_PILOT_CFU_PROBE")" 4
 check "[checked] incoming got the editing access schema" eq "$(sql "$INCOMING" "$EDITING_ACCESS_PROBE")" 2
 check "[checked] incoming got the presentation ID columns" eq "$(sql "$INCOMING" "$DECK_IDS_PROBE")" 4
@@ -831,6 +837,7 @@ check "[checked] incoming version records its surviving parent's key" eq "$(sql 
     AND ARRAY(SELECT text FROM deck_versions_texts WHERE parent_id = v.id AND path = 'lineageKeys'
               ORDER BY \"order\") = ARRAY[p.uid];")" 1
 check "[checked] live did NOT get the migration" eq "$(sql lesson3 "SELECT count(*) FROM payload_migrations WHERE name = '$LATEST_MIGRATION';")" 0
+check "[checked] live did NOT get the welcome tour schema" eq "$(sql lesson3 "$TOUR_SEEN_PROBE")" 0
 check "[checked] live did NOT get the presentation CFU schema" eq "$(sql lesson3 "$DECK_PILOT_CFU_PROBE")" 0
 check "[checked] live did NOT get the editing access schema" eq "$(sql lesson3 "$EDITING_ACCESS_PROBE")" 0
 check "[checked] live did NOT get the presentation ID columns" eq "$(sql lesson3 "$DECK_IDS_PROBE")" 0
