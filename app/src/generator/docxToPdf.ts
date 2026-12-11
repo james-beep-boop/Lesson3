@@ -51,9 +51,14 @@ export async function docxToPdf(docx: Buffer, filename = 'document.docx'): Promi
 
 export const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
 
-/** Export every slide once, including the teacher slides hidden during a slideshow. */
-export function pptxToPdf(pptx: Buffer): Promise<Buffer> {
-  return officeToPdf(pptx, 'slides.pptx', PPTX_MIME, { exportHiddenSlides: 'true' })
+/** By default the PDF follows the slideshow and leaves out hidden teacher slides. */
+export function pptxToPdf(
+  pptx: Buffer,
+  { includeHiddenSlides = false }: { includeHiddenSlides?: boolean } = {},
+): Promise<Buffer> {
+  return officeToPdf(pptx, 'slides.pptx', PPTX_MIME, {
+    exportHiddenSlides: String(includeHiddenSlides),
+  })
 }
 
 async function officeToPdf(

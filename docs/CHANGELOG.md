@@ -10,6 +10,9 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Presentation PDFs follow the slideshow (#719).** The PDF leaves out the hidden teacher slides
+  to match Mark's PDF. You can still find those slides in PowerPoint.
+
 - **The presentation editor shows a check for understanding's question (#718).** On a
   check-for-understanding slide the editor lists the question, its options A–D and the correct
   letter as locked values, and the quick preview shows them. Nobody can change them. On part 1, the
