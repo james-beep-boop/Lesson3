@@ -134,9 +134,22 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim: 'Lesson plan 1.0.4 can use presentation 1.0.1',
   },
   {
-    what: 'during testing a new ARES upload of a changed presentation deletes saved versions and drafts',
+    // The upload fingerprints the presentation and its teacher aids together (`deckImportFingerprint`),
+    // and only a Site administrator may approve replacing a presentation.
+    what: 'during testing an approved ARES replacement of a changed presentation or its aids deletes saved versions and drafts',
     claim:
-      'When ARES sends a changed presentation and an administrator uploads it, everyone’s saved versions and drafts of that presentation are deleted. It starts again at Official 1.0.0.',
+      'When ARES sends a changed presentation or changed teacher aids and a Site administrator approves replacing it, everyone’s saved versions and drafts of that presentation are deleted. It starts again at Official 1.0.0.',
+  },
+  {
+    // A draft is not a version: only a saved version can be downloaded, so a draft must be saved first.
+    what: 'only Save as new version makes a numbered version; a draft has no number',
+    claim:
+      'Save as new version makes a new numbered version; Save as draft keeps a private draft with no number',
+  },
+  {
+    what: 'to keep work through a replacement, save the draft as a version and download that version',
+    claim:
+      'open that version from Manage → Presentations → Your saved versions and choose Download PowerPoint',
   },
   {
     what: 'teacher notes are for the teacher, not the projector',

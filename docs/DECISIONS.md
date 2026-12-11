@@ -23,9 +23,15 @@ test pins shared facts. What changed:
   role headings visible as orientation). *Who can do what* takes over orientation and is always open
   on arrival.
 - **Panel ids follow the sections** (`teach.kit`, `adapt.writing`, `manage.backups`).
-  `LEGACY_PANEL_IDS` in `components/Guide/panelState.ts` maps every old id. A former top-level
-  section maps to every section its tasks moved to (`teachers` → find, teach, talk). Do not delete
-  the map: bookmarks and emailed links carry the old ids.
+  `LEGACY_PANEL_IDS` in `components/Guide/panelState.ts` maps every old id to every panel that now
+  holds part of its content (`teachers` → find, teach, talk; `editing.save` → the plan, presentation,
+  drafts and Recently deleted panels), and `?at=` opens them all while focusing the first. The old
+  section fragments (`#teachers`, `#editors`, `#subject-admins`, `#site-admins`, `#writing`) stay as
+  markers in the sections that replaced them. Do not delete either: bookmarks and emailed links
+  carry them.
+- **Upload ARES files is labelled for both administrator types**, as Manage offers the screen to a
+  Subject-grade administrator (`canImportDecks`); the panel names what only a Site administrator
+  may do there.
 - **Role labels are one component** (`components/Guide/RoleChips.tsx`) with four fixed texts. The
   inline copy on a section heading is `aria-hidden` so the heading button keeps its short name; each
   task's own labels are readable.
@@ -17845,3 +17851,4 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-08, #656: Refuse a save only for problems the edit adds, not ones the presentation already had (like a missing picture)? — Yes <!-- agentd #656 q:1dba412e42e9ff28 -->
 - 2026-12-08, #656: The page's security settings block a PDF shown inside it, so the real slide opens in a new tab. Show it on the page instead? — Keep the new tab <!-- agentd #656 q:bd6e66d894e6e3b8 -->
 - 2026-12-10, #704: Keep drizzle-orm at 0.45.2 (Payload's own pin) instead of forcing 0.45.4 on Payload too? — Yes <!-- agentd #704 q:e8154bee9ec2e879 -->
+- 2026-12-11, #742: Show 'Versions and Official presentations' to teachers with editing access too? — Yes <!-- agentd #742 q:395f437c377365a4 -->

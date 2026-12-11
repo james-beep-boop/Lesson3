@@ -55,12 +55,43 @@ describe('the ids from before the guide was arranged by task', () => {
     ['editing.writing', 'adapt.writing', ['adapt', 'adapt.writing']],
     ['site-admins.backups', 'manage.backups', ['manage', 'manage.backups']],
     ['role-notes', 'role-notes', ['role-notes']],
-    ['teachers.documents', 'teach.share', ['teach', 'teach.share']],
     ['teachers.discussions', 'talk.discussions', ['talk', 'talk.discussions']],
     ['subject-admins.promote', 'manage.make-official', ['manage', 'manage.make-official']],
     ['editing.recovery', 'adapt.drafts', ['adapt', 'adapt.drafts']],
   ])('?at=%s focuses %s', (at, target, open) => {
     expect(resolveGuidePanelState({ at }, everything)).toEqual({ open, focusTarget: target })
+  })
+
+  // A task whose text was split across panels opens all of them, whether the link used ?at= or
+  // ?open=, and ?at= focuses the first (issue 742 review R1).
+  it.each([
+    ['teachers.documents', ['teach', 'teach.present', 'teach.share'], 'teach.share'],
+    [
+      'editing.save',
+      [
+        'adapt',
+        'adapt.edit-plan',
+        'adapt.edit-presentation',
+        'adapt.drafts',
+        'manage',
+        'manage.recently-deleted',
+      ],
+      'adapt.edit-plan',
+    ],
+  ])('an old task split in parts, %s, opens every part', (old, open, target) => {
+    expect(resolveGuidePanelState({ at: old }, everything)).toEqual({ open, focusTarget: target })
+    expect(resolveGuidePanelState({ open: old }, everything)).toEqual({ open, focusTarget: null })
+  })
+
+  it('opens only the parts of a split task that the reader can see', () => {
+    const editing = computeGuideAvailablePanels(
+      user({ assignments: [{ subjectGrade: 10, role: 'editor' }] as User['assignments'] }),
+      { forumEnabled: true },
+    )
+    expect(resolveGuidePanelState({ at: 'editing.save' }, editing)).toEqual({
+      open: ['adapt', 'adapt.edit-plan', 'adapt.edit-presentation', 'adapt.drafts'],
+      focusTarget: 'adapt.edit-plan',
+    })
   })
 
   it('opens every section an old role heading was split into', () => {
@@ -115,6 +146,19 @@ describe('which guide sections a reader sees', () => {
     expect(sections(editing)).toEqual(['who', 'find', 'teach', 'adapt', 'talk', 'role-notes'])
     expect(tasks(editing, 'adapt')).toContain('adapt.edit-presentation')
     expect(tasks(editing, 'manage')).toEqual([])
+  })
+
+  it('a Subject-grade administrator sees Upload ARES files, as Manage offers them the screen', () => {
+    const admin = user({
+      assignments: [{ subjectGrade: 10, role: 'subjectAdmin' }] as User['assignments'],
+    })
+    expect(tasks(admin, 'manage')).toContain('manage.upload')
+    expect(
+      tasks(
+        user({ assignments: [{ subjectGrade: 10, role: 'editor' }] as User['assignments'] }),
+        'manage',
+      ),
+    ).toEqual([])
   })
 
   it('a Site administrator sees every section and every task', () => {

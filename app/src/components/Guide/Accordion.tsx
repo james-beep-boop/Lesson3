@@ -110,6 +110,7 @@ export function GuideAccordionPanel({
   subtitle,
   who,
   anchorId,
+  legacyAnchors = [],
   children,
 }: {
   id: GuidePanelId
@@ -119,6 +120,11 @@ export function GuideAccordionPanel({
   who?: readonly RoleChipKind[]
   /** Retain the previous public guide anchors when a section becomes an accordion. */
   anchorId?: string
+  /**
+   * Fragments of the earlier role-based sections that now land here (`/guide#editors` → Adapt a
+   * lesson), kept for links already published. Each is an empty marker at the top of the section.
+   */
+  legacyAnchors?: readonly string[]
   children: React.ReactNode
 }) {
   const nested = parentOf(id) !== null
@@ -135,6 +141,9 @@ export function GuideAccordionPanel({
       className={`guide-accordion__item${nested ? ' guide-accordion__item--nested' : ''}`}
       id={anchorId ?? id}
     >
+      {legacyAnchors.map((anchor) => (
+        <span key={anchor} id={anchor} />
+      ))}
       <Heading className="guide-accordion__heading">
         <button
           id={triggerId}

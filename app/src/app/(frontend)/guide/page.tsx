@@ -145,6 +145,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
             <GuideAccordionPanel
               id="find"
               title="Find and read"
+              legacyAnchors={['teachers']}
               subtitle="Sign in, search the library, open a lesson, save favorites."
               who={['all']}
             >
@@ -527,6 +528,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
             <GuideAccordionPanel
               id="adapt"
               title="Adapt a lesson"
+              legacyAnchors={['editors']}
               subtitle="Edit lesson plans and presentations, save versions, and make a version Official."
               who={['edit', 'sga']}
             >
@@ -645,7 +647,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   who={EDITORS}
                 >
                   <p>
-                    Every save makes a new numbered version. Teachers see the{' '}
+                    Each <em>Save as new version</em> makes a new numbered version;{' '}
+                    <em>Save as draft</em> keeps a private draft with no number. Teachers see the{' '}
                     <strong>Official</strong> one. An administrator decides when a saved version
                     becomes Official: to make a saved presentation version Official, open it from{' '}
                     <em>Manage → Presentations</em> and choose <em>Make Official</em>.
@@ -672,10 +675,13 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <div className="guide-box guide-box--warn">
                     <h4>During testing: a new ARES upload replaces a presentation</h4>
                     <p>
-                      When ARES sends a changed presentation and an administrator uploads it,
-                      everyone’s saved versions and drafts of that presentation are deleted. It
-                      starts again at Official 1.0.0. The administrator is warned first. To keep
-                      your work, download your version as PowerPoint.
+                      When ARES sends a changed presentation or changed teacher aids and a Site
+                      administrator approves replacing it, everyone’s saved versions and drafts of
+                      that presentation are deleted. It starts again at Official 1.0.0. The Site
+                      administrator is warned first. To keep your work, save any draft with{' '}
+                      <em>Save as new version</em>, open that version from{' '}
+                      <em>Manage → Presentations → Your saved versions</em> and choose{' '}
+                      <em>Download PowerPoint</em>.
                     </p>
                   </div>
                 </GuideAccordionPanel>
@@ -983,6 +989,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
             <GuideAccordionPanel
               id="manage"
               title="Manage"
+              legacyAnchors={['subject-admins', 'site-admins']}
               subtitle="Approve accounts and editing requests, add teachers from a file, upload ARES files, check backups."
               who={ADMINS}
             >
@@ -1292,7 +1299,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
               )}
 
               {can('manage.upload') && (
-                <GuideAccordionPanel id="manage.upload" title="Upload ARES files" who={['site']}>
+                <GuideAccordionPanel id="manage.upload" title="Upload ARES files" who={ADMINS}>
                   <p>
                     Upload lesson plans, presentations, teacher aids, pictures and other files
                     together.
@@ -1339,8 +1346,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </ol>
                   <p>
                     Subject-grade administrators can use the same screen for presentations, teacher
-                    aids and pictures in the subjects and grades they administer. Ask a Site
-                    administrator to replace a whole presentation.
+                    aids and pictures in the subjects and grades they administer. Only a Site
+                    administrator can upload lesson plans and bulk supporting files, or replace or
+                    delete a whole presentation; ask one when you need that.
                   </p>
                   <p>Good to know:</p>
                   <ul>
@@ -1357,10 +1365,10 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       administrator. They decide whether to use the new release.
                     </li>
                     <li>
-                      During testing, a changed presentation starts again at Official 1.0.0 after an
-                      approved replacement, and everyone’s saved versions and drafts of that
-                      presentation are deleted. A presentation marked <strong>Unchanged</strong>{' '}
-                      keeps all its versions.
+                      During testing, a presentation whose content or teacher aids changed starts
+                      again at Official 1.0.0 after an approved replacement, and everyone’s saved
+                      versions and drafts of that presentation are deleted. A presentation marked{' '}
+                      <strong>Unchanged</strong> keeps all its versions.
                     </li>
                     <li>
                       A release dated earlier than the newest one already here is not imported.

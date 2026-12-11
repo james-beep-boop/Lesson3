@@ -246,7 +246,8 @@ too: the slide list runs across the top.
 
 *Who: Editing access, Subject-grade admin, Site admin*
 
-Every save makes a new numbered version. Teachers see the **Official** one. An administrator decides
+Each *Save as new version* makes a new numbered version; *Save as draft* keeps a private draft with
+no number. Teachers see the **Official** one. An administrator decides
 when a saved version becomes Official: to make a saved presentation version Official, open it from
 *Manage → Presentations* and choose *Make Official*. For example, 1.0.0 (Official, from ARES) is
 followed by 1.0.1, a teacher's edit; after *Make Official*, 1.0.1 is Official.
@@ -255,9 +256,11 @@ A presentation has its own version numbers, separate from the lesson plan’s. L
 use presentation 1.0.1.
 
 **During testing: a new ARES upload replaces a presentation.** When ARES sends a changed
-presentation and an administrator uploads it, everyone’s saved versions and drafts of that
-presentation are deleted. It starts again at Official 1.0.0. The administrator is warned first.
-To keep your work, download your version as PowerPoint.
+presentation or changed teacher aids and a Site administrator approves replacing it, everyone’s
+saved versions and drafts of that presentation are deleted. It starts again at Official 1.0.0. The
+Site administrator is warned first. To keep your work, save any draft with *Save as new version*,
+open that version from *Manage → Presentations → Your saved versions* and choose *Download
+PowerPoint*.
 
 ### Drafts, saved versions and Recently deleted
 
@@ -572,7 +575,7 @@ Add subjects and grades, or create them when an upload asks.
 
 ### Upload ARES files
 
-*Who: Site admin*
+*Who: Subject-grade admin, Site admin*
 
 Add lesson plans, presentations, teacher aids, pictures and other files such as Quick Checks and
 Answer Keys.
@@ -603,9 +606,8 @@ Choose files again for the next batch. The report stays on the screen until you 
 
 A subject-grade administrator can use the same screen for presentations, teacher aids and
 presentation pictures in the subjects and grades they administer. They can also accept releases
-that retire lessons in those subjects and grades. Site administrators handle other lesson plan
-uploads and bulk uploads of supporting files. Ask a Site administrator to replace or delete
-a whole presentation.
+that retire lessons in those subjects and grades. Only a Site administrator can upload lesson plans
+and bulk supporting files, or replace or delete a whole presentation; ask one when you need that.
 
 Good to know:
 
@@ -622,8 +624,8 @@ Good to know:
 - After the upload, the subject-grade administrator gets a message about the uploaded releases.
   A long list ends with “…and N more”. See the full list in the upload report. A message failure
   appears in the report.
-- During testing, a changed presentation starts again at Official 1.0.0 after an approved
-  replacement, and everyone’s saved versions and drafts of that presentation are deleted. A
+- During testing, a presentation whose content or teacher aids changed starts again at Official
+  1.0.0 after an approved replacement, and everyone’s saved versions and drafts of that presentation are deleted. A
   presentation marked **Unchanged** keeps all its versions.
 - A release dated earlier than the newest one already here is not imported. A file that is
   already here or a replacement you leave unticked is skipped.

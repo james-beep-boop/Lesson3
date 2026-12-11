@@ -1,6 +1,6 @@
 import type { User } from '@/payload-types'
 
-import { canUseAdminPanel, isSiteAdmin, isSubjectAdminForAny } from '@/access'
+import { canImportDecks, canUseAdminPanel, isSiteAdmin, isSubjectAdminForAny } from '@/access'
 
 import { withAncestors, type GuidePanelId } from './panelState'
 
@@ -19,6 +19,7 @@ export function computeGuideAvailablePanels(
   // Same predicate the admin panel link uses: Site Admin, or any subject-grade assignment row
   // (Subject Admin or editing access) — see `canUseAdminPanel`'s own docblock in `access/index.ts`.
   const canEdit = canUseAdminPanel(user)
+  const canUpload = canImportDecks(user)
 
   const availableLeaves: (GuidePanelId | false)[] = [
     'find.sign-in',
@@ -54,7 +55,8 @@ export function computeGuideAvailablePanels(
     siteAdmin && 'manage.passwords',
     siteAdmin && 'manage.roles',
     siteAdmin && 'manage.curriculum',
-    siteAdmin && 'manage.upload',
+    // Same predicate as Manage's upload screen: Subject-grade administrators upload within their scope.
+    canUpload && 'manage.upload',
     siteAdmin && 'manage.repair',
     siteAdmin && 'manage.delete',
     subjectOrSiteAdmin && 'manage.recently-deleted',

@@ -162,10 +162,25 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     expect(
       screen.getByRole('button', { name: 'Hand administration to another person' }),
     ).not.toBeNull()
+    expect(screen.getByRole('button', { name: 'Upload ARES files' })).not.toBeNull()
     expect(screen.queryByRole('button', { name: 'Approve or create an account' })).toBeNull()
     expect(
       screen.queryByRole('button', { name: 'Backups and recovery for server operators' }),
     ).toBeNull()
+  })
+
+  // Links published before issue 742 point at the role sections' fragments (review R2).
+  it.each([
+    ['teachers', 'find'],
+    ['editors', 'adapt'],
+    ['subject-admins', 'manage'],
+    ['site-admins', 'manage'],
+    ['writing', 'writing'],
+  ])('keeps the old #%s fragment, inside the %s section', async (fragment, section) => {
+    const { container } = await renderGuide(user({ roles: ['siteAdmin'] }))
+    const target = container.querySelector(`[id="${fragment}"]`)
+    expect(target, `#${fragment}`).not.toBeNull()
+    expect(target!.closest('section.guide-accordion__item')?.id).toBe(section)
   })
 
   it('shows Adapt to a Teacher with a scoped editing grant, without Manage', async () => {
