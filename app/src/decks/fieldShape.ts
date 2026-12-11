@@ -52,6 +52,7 @@ const systemFields = new Set([
   'unitId',
   'lessonId',
   'cfu_expected',
+  'cfu_expected_listed',
   'cfu_held',
   'exit_ticket',
   'slides.cfu_id',
@@ -153,8 +154,16 @@ export const orderedNotesRows: Schema = {
   },
 }
 
+/**
+ * Stored only, beside the spec's fields: whether the spec listed `cfu_expected`, even empty. The
+ * builder turns quiz links off for a spec that lists it, and stored rows cannot tell an empty list
+ * from none (issue 712).
+ */
+export const cfuListedKey = 'cfu_expected_listed'
+
 export function nativeProperties(schema: Schema, path: string): Record<string, Schema> {
   const properties = deckSchemaNode(schema).properties ?? {}
+  if (schema === deckSpecSchema) return { ...properties, [cfuListedKey]: { type: 'boolean' } }
   if (path === blocksPath) return { ...properties, art_id: stringNode, art_prompt: stringNode }
   if (`${path}.ordered` === orderedNotesPath && properties.ordered) {
     return { ...properties, ordered: orderedNotesRows }

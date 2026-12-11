@@ -16,7 +16,6 @@ import { deckSpecErrors, deckSpecSchema } from '../../src/decks/spec'
 import { deckBuildData } from '../../src/decks/renderVersion'
 import { readDeckSpec, storeDeckSpec } from '../../src/decks/storage'
 import { bundleToAresData } from '../../src/generator/adapter'
-import { RESOURCE_PHASE_KEYS } from '../../src/ingest/resourceLinks'
 import { rawToBundle } from '../../src/ingest/toBundle'
 import { canonicalJson } from '../../src/lib/canonicalJson'
 import type { LessonBundleVersion } from '../../src/payload-types'
@@ -52,9 +51,10 @@ describe('the pilot specs, aids and IDs files', () => {
       expect(validate(spec), JSON.stringify(validate.errors)).toBe(true)
       expect(deckAidsErrors(aids), `L${lesson} aids`).toEqual([])
 
-      // Stored rows cannot tell an empty list from no list, so the empty CFU lists read back absent.
+      // Stored rows cannot tell an empty list from no list, so these read back absent. An empty
+      // `cfu_expected` is kept: it turns the quiz links off.
       const expected = specOf(lesson)
-      for (const key of ['cfu_expected', 'cfu_held', 'figure_coverage']) {
+      for (const key of ['cfu_held', 'figure_coverage']) {
         if (!(expected[key] as unknown[]).length) delete expected[key]
       }
       expect(canonicalJson(readDeckSpec(storeDeckSpec(spec)))).toBe(canonicalJson(expected))
@@ -158,15 +158,26 @@ describe('building the pilot presentations', () => {
     expect(existsSync(ledgerOnDisk)).toBe(false)
   }, 60_000)
 
+  it('keeps an empty cfu_expected through storage, so the quiz links stay off', async () => {
+    const spec = specOf(1)
+    expect(spec.cfu_expected).toEqual([])
+    const slide = spec.slides.findIndex(({ phase }) => phase === 'observe')
+    spec.slides[slide]!.quiz_links = ['https://example.org/quiz']
+    const { cfu_expected: _listed, ...unlisted } = spec
+    const art = await stubArt(spec)
+    const build = async (deckSpec: object) =>
+      sha256(await buildDeck(deckSpec, pilotV2Plan(), 1, art))
+
+    const stored = readDeckSpec(storeDeckSpec(spec)) as Spec
+    expect(stored.cfu_expected).toEqual([])
+    expect(readDeckSpec(storeDeckSpec(unlisted))).not.toHaveProperty('cfu_expected')
+    expect(await build(stored)).toBe(await build(spec))
+    // Without the list the builder draws the quiz link, so the stored spec must keep it.
+    expect(await build(unlisted)).not.toBe(await build(spec))
+  }, 60_000)
+
   it('builds from a stored plan version, putting back the IDs its Word data leaves out', async () => {
-    // A stored plan always has its resource links; here every phase has none.
-    const plan = pilotV2Plan()
-    const noLinks = Object.fromEntries(RESOURCE_PHASE_KEYS.map((phase) => [phase, null]))
-    const raw = {
-      ...plan,
-      LESSONS: plan.LESSONS.map((row) => ({ ...row, resourceLinks: noLinks })),
-    }
-    const version = rawToBundle(raw as never) as unknown as LessonBundleVersion
+    const version = rawToBundle(pilotV2Plan()) as unknown as LessonBundleVersion
     // The Word documents' data has no IDs, so a download would refuse every deck without them.
     expect(bundleToAresData(version).META).not.toHaveProperty('unitId')
     for (const lesson of [1, 9] as const) {

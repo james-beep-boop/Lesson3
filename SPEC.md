@@ -778,7 +778,8 @@ coverage and prompts used to make pictures are system fields. Quiz links store H
 addresses for Kolibri. The unit and lesson IDs, a check for understanding's question, options and
 answer (`slides[].cfu`, `cfu_id`), the lesson's expected and held-back checks and the exit ticket
 come only from ARES (issue 712). They are hidden system fields, and a save that changes one is
-refused for every role. The speaker notes of a check-for-understanding slide stay editable.
+refused for every role. The speaker notes of a check-for-understanding slide stay editable in
+their fixed order (`notes.ordered`), the only notes the builders read on that slide.
 
 The builder stamps every presentation with one fixed date and the lesson's ARES IDs as Keywords,
 and Lesson3 keeps its file as written. It checks the plan's IDs against a ledger that Lesson3 makes

@@ -325,6 +325,8 @@ type V2Spec = Doc & {
   })[]
 }
 
+type Notes = { do: Doc[]; say: Doc[]; look_for: Doc[]; wait_time: string }
+
 /** P2's lesson 9, whose slides 7 and 8 are the two parts of check for understanding C1. */
 const storedV2 = () => ({
   spec: withRowIds(storeDeckSpec(structuredClone(pilotV2[9].spec))) as V2Spec,
@@ -378,6 +380,25 @@ describe('a presentation with checks for understanding (issue 712)', () => {
       expect(deckLinkChangeMessage(['the lesson ID'])).toBe(
         'This would change the lesson ID. These come from ARES with the lesson, so only a new file from ARES can change them. Nothing was changed.',
       )
+    })
+
+    it(`refuses ${role}'s change to a CFU slide's notes outside their fixed order`, () => {
+      // Both builders read only `notes.ordered` on these slides, so a change elsewhere would be lost.
+      const notes = (spec: V2Spec, index: number) => spec.slides[index]!.notes as unknown as Notes
+      const edits: [string, (spec: V2Spec) => void][] = [
+        ['Slide 7 › notes › do', (spec) => void (notes(spec, 6).do[0]!.value = 'Changed.')],
+        ['Slide 7 › notes › wait time', (spec) => void (notes(spec, 6).wait_time = '1 minute')],
+        ['Slide 8 › notes › look for', (spec) => void (notes(spec, 7).look_for[1]!.value = 'B')],
+        ['Slide 8 › notes › say', (spec) => void notes(spec, 7).say.push({ value: 'Hello.' })],
+      ]
+      for (const [field, edit] of edits) {
+        expect(() => save(storedV2(), edit, admin), field).toThrow(
+          `${field} isn't used: this slide's speaker notes are in their fixed order. Change the words there.`,
+        )
+      }
+      // Other slides' notes are unaffected.
+      const saved = save(storedV2(), (spec) => void (notes(spec, 5).wait_time = 'A minute'), admin)
+      expect(saved.spec.slides[5]!.notes.wait_time).toBe('A minute')
     })
 
     it(`saves ${role}'s notes on a CFU slide and keeps its question and options`, () => {

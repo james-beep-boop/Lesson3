@@ -4,8 +4,13 @@ import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 import { buildAidsZip } from '../decks/buildAids'
 import { buildReferenceFiguresPdf, selectReferenceFigureSlides } from '../decks/referenceFigures'
 import { DeckBuildError } from '../decks'
-import { deckBuildData, deckRenderer, findDeckPictures } from '../decks/renderVersion'
-import { readDeckAids, readDeckSpec } from '../decks/storage'
+import {
+  deckBuildData,
+  deckRenderer,
+  findDeckPictures,
+  storedDeckSpec,
+} from '../decks/renderVersion'
+import { readDeckAids } from '../decks/storage'
 import { artifactKey } from '../generator/artifactCache'
 import { PdfConversionError, PPTX_MIME } from '../generator/docxToPdf'
 import { mimeFor, safePrefix } from '../generator/exportArtifacts'
@@ -131,7 +136,7 @@ export const downloadDeckEndpoint: Endpoint = {
       }
     }
 
-    const spec = readDeckSpec(version.spec)
+    const spec = await storedDeckSpec(req, version.id)
     if (!isObject(spec)) throw new APIError('Could not read this presentation.', 500)
     const referenceFigures = aids ? selectReferenceFigureSlides(spec) : undefined
     const pictures =

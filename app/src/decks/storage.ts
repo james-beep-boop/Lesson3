@@ -16,6 +16,7 @@ import { deckSchemaNode, deckSpecErrors, deckSpecSchema, withoutDeckIds } from '
 import {
   blockFieldTakesIcon,
   blocksPath,
+  cfuListedKey,
   deckFieldAccess,
   describeDeckPath,
   iconPrefix,
@@ -166,10 +167,19 @@ function translateOrderedNotes(value: unknown[], direction: 'store' | 'read'): u
   return rows.map((row) => [row.label, row.items])
 }
 
-export const storeDeckSpec = (spec: Record<string, unknown>): Doc =>
-  translate(spec, deckSpecSchema, 'store') as Doc
+export function storeDeckSpec(spec: Record<string, unknown>): Doc {
+  const stored = translate(spec, deckSpecSchema, 'store') as Doc
+  return Array.isArray(spec.cfu_expected) ? { ...stored, [cfuListedKey]: true } : stored
+}
 
-export const readDeckSpec = (spec: unknown): unknown => translate(spec, deckSpecSchema, 'read')
+export function readDeckSpec(spec: unknown): unknown {
+  const read = translate(spec, deckSpecSchema, 'read')
+  // An empty `cfu_expected` still turns the deck's quiz links off (`cfuListedKey`).
+  if (isObject(spec) && spec[cfuListedKey] === true && isObject(read) && !read.cfu_expected) {
+    return { ...read, cfu_expected: [] }
+  }
+  return read
+}
 
 export function storeDeckAids(aids: Doc): Doc {
   const {
@@ -254,6 +264,8 @@ const blank = (value: unknown) => (value == null || value === '' || value === fa
 
 const ROWS_FIXED =
   "can't be added to, removed from or reordered. A presentation's structure comes only from ARES."
+const UNUSED_NOTES =
+  "isn't used: this slide's speaker notes are in their fixed order. Change the words there."
 const MALFORMED = 'This save is not in the form the editor sends. Reload the page and try again.'
 
 /**
@@ -272,12 +284,23 @@ function overlayDeckEdits(
   place = '',
 ): Doc {
   const out = { ...source }
+  // A CFU slide's notes in their fixed order are the only notes both builders read (issue 712).
+  const ordered =
+    `${path}.ordered` === orderedNotesPath &&
+    Array.isArray(source.ordered) &&
+    source.ordered.length > 0
   for (const [key, child] of Object.entries(nativeProperties(schema, path))) {
     const name = nativeName(key)
     const childPath = path ? `${path}.${key}` : key
     const childPlace = place ? `${place}.${key}` : key
     const node = deckSchemaNode(child)
     if (!(name in data)) continue
+    if (ordered && key !== 'ordered') {
+      if (storedValueChanged(data[name], source[name])) {
+        reject(`${capitalise(describeDeckPath(childPlace))} ${UNUSED_NOTES}`)
+      }
+      continue
+    }
     if (visibility(childPath) === 'system') {
       const owned = aresOwnedField(childPath, childPlace)
       if (owned && storedValueChanged(data[name], source[name])) {

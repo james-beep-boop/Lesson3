@@ -614,7 +614,8 @@ ONE_MIGRATION_BEHIND="DROP TABLE deck_versions_spec_slides_notes_ordered_items,
 ALTER TABLE deck_versions_spec_slides DROP COLUMN cfu_id, DROP COLUMN cfu_figure_id,
   DROP COLUMN cfu_question, DROP COLUMN cfu_answer, DROP COLUMN cfu_module, DROP COLUMN cfu_lesson_id,
   DROP COLUMN cfu_part, DROP COLUMN cfu_returned_side, DROP COLUMN cfu_returned_title;
-ALTER TABLE deck_versions DROP COLUMN spec_exit_ticket, DROP COLUMN aids_no_aid_reason;
+ALTER TABLE deck_versions DROP COLUMN spec_exit_ticket, DROP COLUMN spec_cfu_expected_listed,
+  DROP COLUMN aids_no_aid_reason;
 DROP TABLE editing_access_requests;
 DROP TYPE enum_editing_access_requests_status;
 ALTER TABLE users DROP COLUMN teaching_grid_completed;

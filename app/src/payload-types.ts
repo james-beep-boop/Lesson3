@@ -1012,6 +1012,7 @@ export interface DeckVersion {
         | null;
       science_note?: string | null;
     };
+    cfu_expected_listed?: boolean | null;
   };
   aids?:
     | {
@@ -2101,6 +2102,7 @@ export interface DeckVersionsSelect<T extends boolean = true> {
                   };
               science_note?: T;
             };
+        cfu_expected_listed?: T;
       };
   aids?:
     | T

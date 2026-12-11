@@ -51,12 +51,18 @@ Issue #712. The deck builder is re-vendored from P2's branch `p2/pilot-v2-cfu-20
   silently. A CFU slide's `notes.ordered` is stored as `{ label, items }` rows. The labels are
   fixed and the lines are editable words, like the other notes.
 - **Stored natively.** Migration `20261211_063653_deck_pilot_cfu` adds the columns and child
-  tables, generated offline from the config; stored decks gain only empty fields. ⚑ An empty
-  `cfu_expected`/`cfu_held` list reads back as absent, as every empty optional list does. The
-  builder turns quiz links off only when `cfu_expected` is present. After storage, an L01-style
-  spec with an empty list falls back to Lesson3's quiz hook, which reads only each slide's
-  `quiz_links`. P2's specs have none, so the decks are the same today. Revisit this if P2 specs
-  ever carry quiz links.
+  tables, generated offline from the config; stored decks gain only empty fields. Stored rows
+  cannot tell an empty list from none, but the builder turns quiz links off whenever `cfu_expected`
+  is present, even empty. So a hidden stored flag, `spec.cfu_expected_listed`, records that the
+  spec listed it, and an empty list reads back as `[]` (review R2). `cfu_held` still reads back
+  absent when empty; the builder does not use it.
+- **Every render reads the whole stored spec.** The CFU question and options are hidden fields, so a
+  read with the caller's access leaves them out. The single download, the all-presentations ZIP,
+  email and prewarm all build from `storedDeckSpec` (overrideAccess, showHiddenFields), after the
+  caller's own read checks (review R1).
+- **A CFU slide's notes are only its fixed-order notes.** When `notes.ordered` is there, both
+  builders read nothing else in that slide's notes. The editor shows only `ordered` there, and a
+  save that changes another notes field on that slide is refused by name (review R3).
 
 ## 2026-12-10 — Node 24.24.0, Payload 3.95.0, Gotenberg 9.13.0 and small bumps
 

@@ -8005,6 +8005,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "spec_cfu_expected_listed": {
+          "name": "spec_cfu_expected_listed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
         "aids_unit_id": {
           "name": "aids_unit_id",
           "type": "varchar",

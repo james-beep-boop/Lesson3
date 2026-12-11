@@ -10,6 +10,7 @@ import {
 import { storeDeckSpec } from '../../src/decks/storage'
 import { deckFormState as formState } from '../helpers/deckFormState'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { pilotV2 } from '../helpers/pilotV2Fixture'
 
 const fields = formState(storeDeckSpec(pilotDeckSpec()))
 const labels = (sections: DeckSection[], heading: string, editable: boolean) =>
@@ -166,4 +167,19 @@ it('keeps a column heading in the preview and drops only catalogued icon names',
   expect(columns.items[0]).toMatch(/^Yellow :: /)
   const text = { ...fields, 'spec.slides.1.blocks.0.text': { value: 'eyes :: Look' } }
   expect(slidePreview(text, 1).blocks[0]!.text).toEqual([{ list: false, text: 'eyes :: Look' }])
+})
+
+it("shows a CFU slide's notes only in their fixed order, the only notes the builders read there", () => {
+  const v2 = formState(storeDeckSpec(structuredClone(pilotV2[9].spec)))
+  for (const admin of [false, true]) {
+    const notes = entrySections(v2, 6, admin).find(({ heading }) => heading === 'Speaker notes')!
+    expect(notes.fields.length).toBeGreaterThan(0)
+    expect(notes.fields.every(({ path }) => path.startsWith('spec.slides.6.notes.ordered.'))).toBe(
+      true,
+    )
+    expect(notes.fields.filter(({ editable }) => editable).length).toBeGreaterThan(0)
+  }
+  // A slide without them shows its notes as before.
+  const plain = entrySections(v2, 5, false).find(({ heading }) => heading === 'Speaker notes')!
+  expect(plain.fields.map(({ label }) => label)).toContain('Do 1')
 })

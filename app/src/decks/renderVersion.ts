@@ -180,6 +180,24 @@ export function deckRenderer(
   return { slidesScope, pptxKey, pdfKey, timestamp, readCache, writeCache, file }
 }
 
+/**
+ * A deck version's whole stored spec, read back for the builder, hidden fields included: a check for
+ * understanding's question and options and the IDs are system fields no reader is shown, and the
+ * builder draws the CFU slides from them (issue 712). Call only after the caller's read checks.
+ */
+export async function storedDeckSpec(req: PayloadRequest, versionId: number): Promise<unknown> {
+  const stored = await req.payload.findByID({
+    collection: 'deck-versions',
+    id: versionId,
+    depth: 0,
+    select: { spec: true },
+    overrideAccess: true,
+    showHiddenFields: true,
+    req,
+  })
+  return readDeckSpec(stored.spec)
+}
+
 /** A renderer for a stored deck version, with its pictures looked up. Same checks as above. */
 export async function deckVersionRenderer(
   req: PayloadRequest,
@@ -191,11 +209,11 @@ export async function deckVersionRenderer(
   }: {
     planId: number
     lessonNumber: number
-    version: Pick<DeckVersion, 'id' | 'createdAt' | 'spec'>
+    version: Pick<DeckVersion, 'id' | 'createdAt'>
     planVersion: LessonBundleVersion
   },
 ) {
-  const spec = readDeckSpec(version.spec)
+  const spec = await storedDeckSpec(req, version.id)
   if (!isObject(spec)) throw new Error(`Presentation version ${version.id} could not be read`)
   return deckRenderer(req, {
     versionId: version.id,

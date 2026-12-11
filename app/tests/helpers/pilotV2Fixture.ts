@@ -53,8 +53,9 @@ export function withAresIds<T extends { META: object; LESSONS: { number: number 
 /**
  * The lesson data the pilot specs were written for: a 1.2.0 plan of the ten SS2.1 lessons, titled as
  * the specs' unit map, 40 minutes each, carrying the specs' unit ID and the IDs of Lessons 1 and 9.
- * The words of each lesson come from the vendored Cell Structure plan; the builder reads only the
- * titles, durations, IDs and resources from it.
+ * The words and resource links of each lesson come from the vendored Cell Structure plan, so it can
+ * be stored as a lesson plan version too; the builder reads only the titles, durations, IDs and
+ * resources from it.
  */
 export function pilotV2Plan() {
   const plan = withAresIds(plantNutritionLessons())
@@ -100,7 +101,6 @@ function plantNutritionLessons() {
       ...structuredClone(template),
       number: index + 1,
       title,
-      resourceLinks: null,
     })),
   }
 }
