@@ -234,9 +234,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # int stays whole for now: `restore_stack` (~11.5 min) already sets the floor, so halving int
-          # pays off only after Docker layer caching trims that job.
-          - { suite: int, shard: 1/1 }
+          - { suite: int, shard: 1/2 }
+          - { suite: int, shard: 2/2 }
           - { suite: http, shard: 1/1 }
           - { suite: e2e, shard: 1/2 }
           - { suite: e2e, shard: 2/2 }
