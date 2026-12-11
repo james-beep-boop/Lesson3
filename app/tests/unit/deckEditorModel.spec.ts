@@ -7,6 +7,7 @@ import {
   slidePreview,
   type DeckSection,
 } from '../../src/components/DeckEditor/model'
+import { deckSpecErrors } from '../../src/decks/spec'
 import { storeDeckSpec } from '../../src/decks/storage'
 import { deckFormState as formState } from '../helpers/deckFormState'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
@@ -227,4 +228,31 @@ it('draws the question and its options A–D on part 1 of a check, and the quest
   expect(slidePreview(v2, 6).check).toEqual({ question: check.question, options: check.options })
   expect(slidePreview(v2, 7).check).toEqual({ question: check.question, options: [] })
   expect(slidePreview(v2, 5).check).toBeUndefined()
+})
+
+it('shows the options, answer and preview of a check whose question is empty or blank', () => {
+  for (const question of ['', '   ']) {
+    const spec = structuredClone(pilotV2[9].spec)
+    spec.slides[6]!.cfu!.question = question
+    spec.slides[7]!.cfu!.question = question
+    // An empty question is a valid spec, so the editor must still show the rest of the check.
+    expect(deckSpecErrors(spec)).toEqual([])
+    const v2 = formState(storeDeckSpec(spec))
+    const check = spec.slides[6]!.cfu!
+    for (const index of [6, 7]) {
+      const cfu = entrySections(v2, index, false).find(
+        ({ heading }) => heading === 'Check for understanding',
+      )!
+      expect(cfu.fields.map(({ label }) => label)).toEqual([
+        'Question',
+        'Option A',
+        'Option B',
+        'Option C',
+        'Option D',
+        'Correct answer',
+      ])
+    }
+    expect(slidePreview(v2, 6).check).toEqual({ question, options: check.options })
+    expect(slidePreview(v2, 7).check).toEqual({ question, options: [] })
+  }
 })

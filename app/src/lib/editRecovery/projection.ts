@@ -56,7 +56,14 @@ import {
 } from '../proseFields'
 
 import type { Schema } from '../../ingest/contract'
-import { nativeName, nativeProperties, rowSchema, visibility } from '../../decks/fieldShape'
+import {
+  isAnswerKeyRow,
+  nativeName,
+  nativeProperties,
+  orderedNotesPath,
+  rowSchema,
+  visibility,
+} from '../../decks/fieldShape'
 import { deckSchemaNode, deckSpecSchema } from '../../decks/spec'
 import { deckSeries, type VersionSeries } from '../versionSeries'
 
@@ -181,7 +188,12 @@ const put = (map: CaptureMap, key: string | null, leaves: Record<string, ProseVa
   if (key && Object.keys(leaves).length > 0) map[key] = leaves
 }
 
-/** Visit deck prose through the same native schema and access rules used to save a version. */
+/**
+ * Visit deck prose through the same native schema and access rules used to save a version. A CFU
+ * part-1 slide's answer-key notes rows (`isAnswerKeyRow`, issue 718) are answer keys, which drafts
+ * never keep (SPEC §5): they are not captured, restored or named, so a draft from before the rule
+ * cannot put an answer-key change into a row the teacher can no longer edit.
+ */
 function mapDeckGroups(
   source: Doc,
   visit: (key: string, heading: string, group: Doc, leaves: string[]) => Doc,
@@ -193,6 +205,7 @@ function mapDeckGroups(
     heading: string,
     label: string,
     rowId?: unknown,
+    part?: unknown,
   ): Doc {
     const fields = Object.entries(nativeProperties(schema, scope))
     const leaves = fields
@@ -209,14 +222,17 @@ function mapDeckGroups(
       const value = group[stored]
       const fieldLabel = name.replaceAll('_', ' ')
       if (node.type === 'object' && asDoc(value)) {
-        out[stored] = walk(asDoc(value)!, node, path, `${heading} · ${fieldLabel}`, label, rowId)
+        const at = `${heading} · ${fieldLabel}`
+        out[stored] = walk(asDoc(value)!, node, path, at, label, rowId, part)
       } else if (node.type === 'array' && Array.isArray(value)) {
         const row = rowSchema(node.items!).schema
         out[stored] = asRows(value).map((item, index) => {
           if (!asDoc(item) || item.id == null) return item
+          if (path === orderedNotesPath && isAnswerKeyRow(part, item.label)) return item
           const rowLabel =
             path === 'slides' ? `Slide ${index + 1}` : `${label} · ${fieldLabel} ${index + 1}`
-          return walk(item, row, path, rowLabel, rowLabel, item.id)
+          const rowPart = path === 'slides' ? asDoc(item.cfu)?.part : part
+          return walk(item, row, path, rowLabel, rowLabel, item.id, rowPart)
         })
       }
     }

@@ -131,8 +131,12 @@ function leafLabel(fields: FormState, base: string, relative: string[]): string 
   return parts.join(' · ')
 }
 
+/**
+ * Whether the slide has a check: its part, which the spec check requires to be 1 or 2. Not the
+ * question text, which may be empty in a valid spec and would hide the options and answer.
+ */
 const hasCheck = (fields: FormState, slide: string) =>
-  Boolean(fields[`${slide}.cfu.question`]?.value)
+  [1, 2].includes(Number(fields[`${slide}.cfu.part`]?.value))
 
 /** Whether a field is in a CFU part-1 slide's answer-key notes row, which administrators edit. */
 function inAnswerKeyRow(fields: FormState, slide: string, relative: string[]): boolean {

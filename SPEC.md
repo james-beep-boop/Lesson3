@@ -790,6 +790,8 @@ part 1 the rows labelled **LOOK FOR** and **WHAT EACH WRONG ANSWER MEANS** hold 
 every answer key. A Teacher with editing access sees them locked, and a save of theirs that changes
 one is refused with a message naming the slide. The rule follows the row's label, which nobody can
 change, and the slide's part, not the row's position (operator decision 2026-12-11, issue 718).
+Like every answer key, those two rows are not kept in drafts: a draft never captures them, and
+restoring an older draft that holds them puts back only its other text.
 
 The builder stamps every presentation with one fixed date and the lesson's ARES IDs as Keywords,
 and Lesson3 keeps its file as written. It checks the plan's IDs against a ledger that Lesson3 makes

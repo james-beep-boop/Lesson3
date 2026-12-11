@@ -32,6 +32,11 @@ the other note text only. SPEC §5 already gave answer keys to administrators.
   stay everyone's. A teacher's change is refused with "Only an administrator can change the answer
   key in Slide N's speaker notes (LABEL)." Matched case-insensitively and trimmed. In all 31 pilot
   CFUs the "Correct answer" line is in part 1's LOOK FOR (issue #718).
+- **Not in drafts.** SPEC §5 keeps answer keys out of drafts, so the deck projection
+  (`mapDeckGroups` in `lib/editRecovery/projection.ts`) skips these two rows when it captures,
+  restores or names a draft's text. A draft saved before this rule, holding an edited LOOK FOR,
+  restores only its other rows; otherwise the restored answer key sits in a row the teacher can't
+  edit and every save of the draft is refused.
 - Not changed: the builder, what the PDF and PowerPoint contain, stored data (no migration), and
   lesson plans.
 
