@@ -10,6 +10,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Email to a bad connection fails fast (#736).** Sending email now gives up after 15 seconds
+  while connecting and waiting for the server's greeting, and after 15 seconds of silence mid-send,
+  instead of nodemailer's 2 minutes to connect and 10 minutes of silence. A school's unreachable or
+  half-dead mail server can no longer hold up the background jobs, so PDF and Word exports keep
+  moving. Retry counts and which jobs send email are unchanged. No new settings.
+
 - **Lesson page shows a request already sent (#729).** After a teacher asks for editing access
   (in **What I teach** or on a lesson page), lesson plans in that subject and grade show a greyed
   **Editing access requested** instead of the button. If the request is refused, the button comes
