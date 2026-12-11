@@ -1480,13 +1480,16 @@ export default function LessonControls({
             />
           )}
           {/* A subject-grade administrator (or Site administrator) promotes a presentation version
-              here. Plans are promoted from the lesson page, so they get no second button. */}
-          {isDeck && !editing && canEditStructure && sourceIsOfficial === false && (
+              here. Plans are promoted from the lesson page, so they get no second button. Offered in
+              edit mode too, because Manage opens saved versions there; with unsaved changes it would
+              promote the saved version, not what is on screen, so it waits until they are dealt with. */}
+          {isDeck && canEditStructure && sourceIsOfficial === false && (
             <Button
               buttonStyle="secondary"
               size="small"
               onClick={() => void promotion.makeOfficial()}
-              disabled={promotion.busy}
+              disabled={promotion.busy || busy || (editing && modified)}
+              tooltip={editing && modified ? 'Save or discard your changes first' : undefined}
             >
               {promotion.busy ? 'Updating…' : 'Make Official'}
             </Button>

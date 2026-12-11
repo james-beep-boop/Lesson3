@@ -11,11 +11,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 ## Unreleased
 
 - **Make Official for presentation versions (#740).** A Subject-grade administrator of that subject
-  and grade, or a Site administrator, viewing a saved presentation version that is not Official
-  (from Manage → Presentations) now sees **Make Official**. It asks the same question as for a
-  lesson plan, including the offer to delete the previously-Official version, and the bar then reads
-  Official. The lesson page's Make Official is unchanged; both now share one piece of code
-  (`useMakeOfficial`). No server change.
+  and grade, or a Site administrator, viewing a saved presentation version that is not Official now
+  sees **Make Official**, also in the edit mode Manage → Presentations opens it in (until there are
+  unsaved changes). It asks the same question as for a lesson plan, including the offer to delete the
+  previously-Official version, and the bar then reads Official. The lesson page's Make Official is
+  unchanged; both now share one piece of code (`useMakeOfficial`). No server change.
 
 - **Manage → System shows when email last failed (#737).** If the last email failed to send, the
   Email service row in Installation status needs attention and says when it failed, so a Site
