@@ -9,8 +9,10 @@ const mocks = vi.hoisted(() => ({
   setModified: vi.fn(),
   prepareForSave: vi.fn(),
   push: vi.fn(),
+  success: vi.fn(),
   adoptToken: vi.fn(),
   id: 1,
+  savedDocumentId: 1,
   fields: {},
   initializing: true,
   dispatchFields: vi.fn(),
@@ -23,16 +25,24 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(mocks.search),
 }))
 vi.mock('@payloadcms/ui', () => ({
+  useFormInitializing: () => false,
   Button: ({ children, disabled, onClick }: React.ComponentProps<'button'>) => (
     <button disabled={disabled} onClick={onClick}>
       {children}
     </button>
   ),
+  toast: { success: mocks.success },
   useAllFormFields: () => [mocks.fields],
   useAuth: () => ({ user: { id: 1, roles: ['siteAdmin'], assignments: [] } }),
   useDocumentInfo: () => ({
     id: mocks.id,
-    savedDocumentData: { lessonPlan: 2, subjectGrade: 5, author: 1 },
+    savedDocumentData: {
+      id: mocks.savedDocumentId,
+      lessonPlan: 2,
+      subjectGrade: 5,
+      author: 1,
+      semver: mocks.savedDocumentId === 1 ? '1.0.0' : '1.0.1',
+    },
   }),
   useForm: () => ({
     initializing: mocks.initializing,
@@ -74,6 +84,7 @@ function deferred<T>() {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.id = 1
+  mocks.savedDocumentId = 1
   mocks.search = 'edit=1'
   mocks.fields = {}
   mocks.initializing = true
@@ -151,6 +162,34 @@ describe('save snapshot lifecycle', () => {
     expect(fetcher.mock.calls.find(([url]) => url.includes('save-as-new'))![0]).toBe(
       '/api/deck-versions/1/save-as-new?planVersion=7',
     )
+  })
+
+  it('confirms the number on the newly saved presentation and shows the message once', async () => {
+    const adminUrl = '/admin/collections/deck-versions/3'
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        Promise.resolve(
+          Response.json(
+            url.includes('save-as-new') ? { id: 3, adminUrl } : { officialVersion: 99 },
+          ),
+        ),
+      ),
+    )
+    const view = render(<LessonControls collection="deck-versions" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save as new version' }))
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith(adminUrl))
+    expect(mocks.success).not.toHaveBeenCalled()
+
+    mocks.id = 3
+    mocks.search = ''
+    view.rerender(<LessonControls key="saved" collection="deck-versions" />)
+    expect(mocks.success).not.toHaveBeenCalled()
+    mocks.savedDocumentId = 3
+    view.rerender(<LessonControls key="saved" collection="deck-versions" />)
+    expect(mocks.success).toHaveBeenCalledWith('Saved as version 1.0.1')
+    view.rerender(<LessonControls key="reopened" collection="deck-versions" />)
+    expect(mocks.success).toHaveBeenCalledTimes(1)
   })
 
   it.each([false, true])(

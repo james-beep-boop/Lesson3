@@ -18,6 +18,7 @@ const form = vi.hoisted(() => {
   const store = {
     state: {} as Record<string, { value?: unknown }>,
     user: null as unknown,
+    disabled: false,
     /** What `useForm().getData()` returns: the whole form as data. */
     data: {} as Record<string, unknown>,
     subscribe: (listener: () => void) => {
@@ -48,6 +49,8 @@ vi.mock('@payloadcms/ui', () => ({
   useAuth: () => ({ user: form.user }),
   useDocumentInfo: () => ({ id: 41, savedDocumentData: { subjectGrade: 7 } }),
   useForm: () => ({ getData: () => form.data }),
+  useFormInitializing: () => false,
+  useWatchForm: () => ({ disabled: form.disabled }),
 }))
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams('planVersion=12') }))
 
@@ -60,6 +63,7 @@ const administrator = { id: 2, assignments: [{ subjectGrade: 7, role: 'subjectAd
 beforeEach(() => {
   form.state = deckFormState(storeDeckSpec(spec)) as FormState
   form.user = teacher
+  form.disabled = false
   form.data = { spec: { lesson_title_short: 'Form data' } }
 })
 afterEach(() => {
@@ -135,6 +139,24 @@ it('lets an administrator change minutes and answer keys', () => {
   expect(screen.getByLabelText('Minutes')).toHaveProperty('value', String(spec.slides[1]!.minutes))
   expect(screen.getByLabelText('Answer key')).toBeTruthy()
   expect(document.querySelector('#field-spec__slides__1__phase')).toBeNull()
+})
+
+it('shows a slide as text while the shared form is locked and lets Edit unlock it', () => {
+  form.user = administrator
+  form.disabled = true
+  const { container, rerender } = editor()
+  const slide = spec.slides[1]!
+  fireEvent.click(list().getByRole('button', { name: `2 · ${slide.title}` }))
+  const onSlide = within(screen.getByRole('group', { name: 'On the slide' }))
+  expect(onSlide.getByText(slide.title)).toBeTruthy()
+  expect(onSlide.getByText(String(slide.minutes))).toBeTruthy()
+  expect(container.querySelector('textarea, input')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Show real slide' })).toBeTruthy()
+
+  form.disabled = false
+  rerender(<DeckEditor {...({ path: 'spec' } as GroupFieldClientProps)} />)
+  expect(onSlide.getByLabelText('Title')).toHaveProperty('value', slide.title)
+  expect(onSlide.getByLabelText('Minutes')).toHaveProperty('value', String(slide.minutes))
 })
 
 it('hides the unit and lesson IDs even when they are present in the form state', () => {

@@ -39,6 +39,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(mocks.search),
 }))
 vi.mock('@payloadcms/ui', () => ({
+  useFormInitializing: () => false,
   Button: ({ children, disabled, onClick }: React.ComponentProps<'button'>) => (
     <button disabled={disabled} onClick={onClick}>
       {children}

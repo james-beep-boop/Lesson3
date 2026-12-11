@@ -75,6 +75,31 @@ test.afterAll(async () => {
   await fx?.teardown()
 })
 
+test('a saved presentation opens with the slide list, preview and locked slide text', async ({
+  page,
+}) => {
+  await loginAs(page, fx, 'editor')
+  await page.goto(`${BASE}/admin/collections/deck-versions/${withoutAidsId}`)
+  const list = page.getByRole('navigation', { name: 'Slide list' })
+  await expect(list).toBeVisible()
+  await expect(list.getByRole('button')).toHaveCount(spec.slides.length + 1)
+  const slideTitle = spec.slides[0]!.title
+  await list.getByRole('button', { name: `1 · ${slideTitle}` }).click()
+  await expect(
+    page.getByTestId('quick-preview').getByText(slideTitle, { exact: true }),
+  ).toBeVisible()
+  const fields = page.getByRole('group', { name: 'On the slide' })
+  await expect(fields.getByText(slideTitle, { exact: true })).toBeVisible()
+  await expect(page.locator('.slide-editor textarea:enabled')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Show real slide' })).toBeVisible()
+  await expect(page.getByText(/^Saved as version /)).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  const titleInput = page.locator('#field-spec__slides__0__title')
+  await expect(titleInput).toBeEnabled()
+  await expect(titleInput).toHaveValue(slideTitle)
+})
+
 test('a teacher with editing access restores a slide draft and saves version 1.0.1', async ({
   page,
 }) => {
@@ -123,6 +148,8 @@ test('a teacher with editing access restores a slide draft and saves version 1.0
   await expect(title).toHaveValue(newTitle)
   await page.getByRole('button', { name: 'Save as new version' }).click()
   await expect(page.locator('.lesson-controls__semver')).toHaveText('v1.0.1')
+  await expect(page.getByText('Saved as version 1.0.1', { exact: true })).toBeVisible()
+  await expect(firstSlide).toHaveAccessibleName(`1 · ${newTitle}`)
   const savedId = Number(new URL(page.url()).pathname.split('/').pop())
   const download = `/api/decks/${deckId}/download?deckVersion=${savedId}`
   await expect(page.getByRole('link', { name: 'Download PowerPoint' })).toHaveAttribute(
