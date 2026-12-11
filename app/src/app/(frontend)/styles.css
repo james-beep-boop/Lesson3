@@ -45,7 +45,7 @@ html {
   text-size-adjust: 100%;
 }
 /* ⚑ THE PREFIXED DECLARATION NEEDS ITS OWN @supports BLOCK (issue 621). In the rule above, the
-   production build (Next.js 16.4.6 / Turbopack) keeps only the standard and `-moz-` forms, so iOS
+   production build (Next.js / Turbopack; seen on 16.4.6, workaround kept on 16.5.1) keeps only the standard and `-moz-` forms, so iOS
    WebKit, which reads only the prefixed one, stayed at `auto` and inflated headings in landscape
    (16px titles became 24px). This block survives the build and applied in iOS WebKit.
    `tests/http/safariTextSize.http.spec.ts` checks the served CSS for it. */

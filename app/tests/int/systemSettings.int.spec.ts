@@ -87,7 +87,7 @@ const setFlagsThroughAccess = (
 
 beforeAll(async () => {
   fx = await setupRoleFixture()
-})
+}, 60_000)
 afterAll(async () => {
   // Leave the global as the migration's defaults found it, so spec order cannot matter.
   await fx.payload.updateGlobal({

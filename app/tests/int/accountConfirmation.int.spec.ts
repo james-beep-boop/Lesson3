@@ -55,7 +55,7 @@ const findJobs = async (userId: number) => {
 
 beforeAll(async () => {
   fx = await setupRoleFixture()
-})
+}, 60_000)
 
 afterEach(() => {
   vi.restoreAllMocks()

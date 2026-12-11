@@ -10,7 +10,7 @@ and verify them. The issue text is the specification, and `SPEC.md` still wins.
 
 ## Stack conventions
 
-- **Language:** TypeScript on Node.js (Docker and `.nvmrc` pin **24.22.3**; `devEngines` accepts
+- **Language:** TypeScript on Node.js (Docker and `.nvmrc` pin **24.24.0**; `devEngines` accepts
   supported 24.x patches and rejects other majors). One runtime end to end — do not add a second
   language on the core path.
 - **Framework:** Payload CMS 3 (Postgres adapter) on Next.js. Define content as **native nested

@@ -10,6 +10,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Security and maintenance updates (#704).** Node 24.24.0 (security release: TLS, HTTP/2 and
+  crypto fixes, OpenSSL 3.5.10), Payload 3.95.0 (a failed database commit now reports an error,
+  scheduled-publish fixes), Gotenberg 9.13.0 (Go security fixes), nodemailer 10.6.5 (security),
+  Next.js 16.5.1, and patch releases of sharp, DOMPurify, mammoth and js-yaml. No new
+  database migration.
+
 - **Ask for editing access by subject and grade (#699).** New teachers without editing access
   can tick what they teach after signing in. **What I teach** in the account menu opens the
   form again. In **Manage → Users → Pending approvals**, administrators can approve one

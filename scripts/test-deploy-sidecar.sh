@@ -129,7 +129,7 @@ echo "deploy.sh branch decisions:"
 # The sidecar is an internal file-conversion service, not a general Gotenberg API. Keep the browser
 # dependency out of the final image and keep every unused request surface disabled in Compose.
 static_check "Arial image uses the LibreOffice-only base" "expected the pinned -libreoffice base" \
-  grep -Fq 'FROM gotenberg/gotenberg:9.9.3-libreoffice@sha256:d7c238a1b1f5726c0e82e5838b2b5acbbead95a4f4a367c6ffa05c2dc20485f6' \
+  grep -Fq 'FROM gotenberg/gotenberg:9.13.0-libreoffice@sha256:a38a3414a8b22b78eb8f912a6160907907a6c9fd66db0bd2c0295089b469d33a' \
   "$ROOT/gotenberg/Dockerfile"
 static_check "font download tools stay in the builder" "expected a multi-stage font copy" \
   grep -Fq 'COPY --from=fonts' "$ROOT/gotenberg/Dockerfile"

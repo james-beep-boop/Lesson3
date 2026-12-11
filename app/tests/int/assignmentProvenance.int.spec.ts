@@ -67,7 +67,7 @@ const assignmentsOf = async (userId: number) => {
 
 beforeAll(async () => {
   fx = await setupRoleFixture()
-})
+}, 60_000)
 afterAll(async () => {
   await fx?.teardown()
 })

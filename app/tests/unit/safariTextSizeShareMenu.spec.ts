@@ -2,9 +2,9 @@
  * Issue 621, stylesheet half (the browser half is in `tests/e2e/compactShareSafari.e2e.spec.ts`, and
  * the served-production half in `tests/http/safariTextSize.http.spec.ts`).
  *
- *  - iOS Safari text sizing. Next.js 16.4.6 / Turbopack drops `-webkit-text-size-adjust` from a rule
- *    that also has the standard declaration, so iOS WebKit stayed at `auto` and inflated headings in
- *    phone landscape. Both shared stylesheets now repeat the prefixed form in its own `@supports`
+ *  - iOS Safari text sizing. Next.js / Turbopack (seen on 16.4.6, workaround kept on 16.5.1) drops
+ *    `-webkit-text-size-adjust` from a rule that also has the standard declaration, so iOS WebKit
+ *    stayed at `auto` and inflated headings in phone landscape. Both shared stylesheets now repeat the prefixed form in its own `@supports`
  *    block, which survives the build. The standard declaration stays, and neither uses `none`.
  *    The last describe below runs Next's own CSS minifier over the two sheets with Next's default
  *    browser targets, so a regression that the build would reintroduce fails here, with no server.

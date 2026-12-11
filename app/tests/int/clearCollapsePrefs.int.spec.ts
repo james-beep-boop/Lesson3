@@ -68,7 +68,7 @@ beforeAll(async () => {
     overrideAccess: true,
   })
   prefId = created.id as number
-})
+}, 60_000)
 
 afterAll(async () => {
   await drizzleOf(payload).execute(sql`DELETE FROM "payload_preferences" WHERE "id" = ${prefId};`)

@@ -392,7 +392,7 @@ surface, and leaves `SERVER_URL` empty. Public service requires HTTPS, a reverse
 - `ghcr.io/james-beep-boop/lesson3-app:<release>` — the minimal production application.
 - `ghcr.io/james-beep-boop/lesson3-migrate:<release>` — the matching one-shot migration image.
 - PostgreSQL 16.16, pinned by multi-architecture digest.
-- Gotenberg 9.9.3’s LibreOffice-only image, pinned by multi-architecture digest.
+- Gotenberg 9.13.0’s LibreOffice-only image, pinned by multi-architecture digest.
 
 The installer generates a 256-bit Payload secret and a separate 256-bit Postgres password, and writes
 them to `.env` with mode `0600`. Its health check probes `127.0.0.1`, which is why a separate computer
@@ -481,7 +481,7 @@ container, so the paths Compose passes to Docker Desktop stay valid.
 
 ```bash
 docker build -t lesson3-ops-tools - <<'EOF'
-FROM node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+FROM node:24.24.0-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4
 RUN apk add --no-cache bash coreutils docker-cli docker-cli-compose age rclone procps util-linux
 EOF
 ops() {
