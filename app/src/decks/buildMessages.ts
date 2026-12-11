@@ -32,6 +32,10 @@ export type BuilderPlace = { kind: string; slide: number | null }
 
 const TOO_MUCH = "This slide's text doesn't fit, even at the smallest size. Shorten it."
 
+/** The words shown when the lesson plan version has no ARES IDs, so the builder cannot run. */
+export const NO_PLAN_IDS =
+  'This lesson plan has no ARES IDs. Upload the newer version of the plan to build its presentation.'
+
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 
 const KIND_NAMES: Record<string, string> = {
@@ -181,6 +185,20 @@ const RULES: Rule[] = [
         `The picture “${id}” is missing. Ask an administrator to upload the ARES files again.`,
       ),
       problem: `picture ${id}`,
+    }),
+  ],
+  [
+    new RegExp(`^${NO_PLAN_IDS.replace(/[.]/g, '\\.')}$`),
+    () => ({ text: NO_PLAN_IDS, problem: 'ids' }),
+  ],
+  [
+    // build_deck.js `checkIds`: the plan's IDs, or the spec made for another lesson (issue 712).
+    /^ID check failed: (.*)$/s,
+    ([, detail]) => ({
+      text: /spec was authored for|spec unitId/.test(detail!)
+        ? 'This presentation was made for a different lesson. Upload the presentation made for this lesson.'
+        : "The lesson plan's ARES IDs are not in the right form. Upload the newer version of the plan to build its presentation.",
+      problem: 'ids',
     }),
   ],
   [

@@ -1,12 +1,19 @@
 # Vendored ARES deck builder (do not edit)
 
-Source: https://github.com/markknit/cbe-generation-system branch `presentations` at `cd13c577` (2026-11-30). MIT licence (`LICENSE`).
+Source: https://github.com/markknit/cbe-generation-system branch `p2/pilot-v2-cfu-2026-12-09` at `5ea4959b`, copied 2026-12-10; the builder files are unchanged there since `01f16241`. MIT licence (`LICENSE`). Before that: branch `presentations` at `cd13c577` (2026-11-30), whose provisional copy from Mark's checkout this replaces.
 
-⚑ **Provisional.** Neither 163af651 nor cd13c577 was on GitHub when copied. Both were taken from Mark's checkout on the Spark (`/home/markk/ares/cbe-presentations`) as git bundles: 163af651 on 2026-11-29 (the 8 commits after the last pushed commit, `51033f4fd7ba8ad73441d0e0ff0d51a2a6163246`, 2026-11-24), and cd13c577 on 2026-12-01 (the 6 commits after 163af651). When Mark pushes, re-copy from GitHub and replace this paragraph. If he rewrote those commits, record the new hash.
+Changes since cd13c577 (issue 712), in `build_deck.js`, `build_aids.js`, `lib/figures.js`, `lib/quizlinks.js` and the new `lib/normalise.js`:
+
+- A check-for-understanding slide whose spec carries `slides[].cfu` is drawn as a two-part slide ("PART 1 OF 2: ANSWER", "PART 2 OF 2: REASON") from that item's question and four options; the banner reads "STOP – CHECK FOR UNDERSTANDING" (en dash). Speaker notes may carry `notes.ordered` (label and lines, in the approved template's order), which both builders print as given.
+- A spec with `cfu_expected` (the unit's CFU items for this lesson) turns quiz links off for the deck.
+- An optional `exit_ticket` in the spec.
+- The ID check (`checkIds`): the lesson data must carry `META.unitId` and the lesson's `lessonId` in ARES form, the spec's `unitId`/`lessonId` must match them, and both must be active in `data/id_ledger.json`. Lesson3 does not ship that ledger: `src/decks/index.ts` answers that one path with a ledger made for the build in progress.
+- Fixed dates via `lib/normalise.js`: every file the builders write (the .pptx and each .docx) has `2026-01-01T00:00:00Z` in docProps/core.xml and as every ZIP entry's date, and the .pptx has `<unitId> <lessonId>` as its Keywords. The same inputs give the same bytes, so Lesson3 no longer re-zips them.
+- Maths figures (`lib/figures.js`) in black and white.
 
 Changes since 51033f4: the System-A look (top phase bar, square tabs, emoji icons off unless `DECK_ICONS=1`), real light micrographs, quiz icons numbered in deck order (`quizlinks.js` `seq`/`total`), and the teacher-aids builder `build_aids.js`. Changes from 163af651 to cd13c577: a fixed "STOP - CHECK FOR UNDERSTANDING" slide layout for check-for-understanding slides (placeholder question until the unit's pre/post exists), the lesson-at-a-glance slide lists the big ideas and "Where the stops are", 6 more micrographs (13 in all), and `lib/art.js`'s default art folder (Lesson3 overrides `artPath`, so that default is unused).
 
-The deck spec schema is now at `cd13c577` too.
+The deck spec schema (`config/deck_spec.schema.json`) is still the one from `cd13c577`; Lesson3's own schema (`src/decks/spec.ts`) accepts the new fields.
 
 The folder **mirrors upstream's layout** because the builder finds its config, logos and quiz registry relative to its own path (`lib/theme.js`: ROOT = three levels above `lib/`). Keep that shape when moving it.
 
@@ -25,12 +32,13 @@ Re-checked 2026-11-29 at 163af651: the same command still builds 21 slides with 
 
 Re-checked 2026-12-01 at cd13c577: the same command, with `DECK_ALLOW_MISSING_ART=1`, builds 21 slides with 0 layout errors (the same three `addImage()` messages). ⚑ The pilot spec predates upstream's CFU rules and flags seven slides as checks for understanding. The new builder draws each of those as the fixed STOP slide, which shows a placeholder question and leaves out that slide's title, text and pictures. Specs written under the new rules flag one or two slides, with a `PLACEHOLDER CFU` text block.
 
+Re-checked 2026-12-10 at 5ea4959b, through Lesson3's wrapper (`tests/unit/deckPilotV2.spec.ts`, with P2's Plant Nutrition L01 and L09 specs in `app/tests/fixtures/pilot-bio-2-1/`): both decks build with no `id_ledger.json` on disk, L09 has its two-part CFU slides, and two builds give the same SHA-256. The CLI command above now stops at the ID check, because the vendored fixture's lesson data has no ARES IDs and there is no ledger.
+
 Plan: `docs/PLAN-presentations-and-quizzes-2026-11-27.md`. Issue #516 wires this in.
 
 ## sha256
 
 ```
-9c531a2a5774730eb2eea7fdaf5f4f36c7ae5bf31d5088b269c92f0f145193a5  ./LICENSE
 0f20f7dba14508f7eeb74b78bf82d4b38657d06801f97a33109669d8ebe4649c  ./config/attribution.yaml
 5f4afbd8247af38961270cf6a016459f1a33055f0caa87d91b9b401835e67fc4  ./config/deck_generation.yaml
 4d14f94d69aaa436462ac97e7d86a009913de7692b04b9ea4fc5d9a8cd233d34  ./config/deck_spec.schema.json
@@ -54,18 +62,17 @@ a2f732ae24898890ecc29a6504b0ae4903e7e84750936da6482620a6ee756c51  ./fixtures/Bio
 587b2906bedf29a3c614203adf0721aca58294a9fb8012399e67a0c2e3d393b9  ./fixtures/L1.manifest.json
 4e466d7295f7fc7bb7489883e61ad673f5090d07d055b8d9f16bca08fa843ab3  ./fixtures/L1.spec.json
 1a64853b9cbe8f94613a7b489893acfb6bd1a9fa2c4eb121e666328380c20a6b  ./fixtures/L9.spec.json
-207ec1cf5426235729d4a5b869377e41b6aacf17abd181480096a1a05ef80b65  ./fonts/carlito/COPYRIGHT
-bb5d20f79b82599ec72983597437373a80f2d2085fa91fc144fd74e876a594db  ./fonts/carlito/Carlito-Bold.ttf
 b32928186c119599e03ca6a1ffc680fdcb7fac95772f4b95d989cf6cd3861517  ./fonts/carlito/Carlito-BoldItalic.ttf
+bb5d20f79b82599ec72983597437373a80f2d2085fa91fc144fd74e876a594db  ./fonts/carlito/Carlito-Bold.ttf
 0b019225e58d702bfedcbd35c21696769f8ee115cb6343f84c2f240312450d1c  ./fonts/carlito/Carlito-Italic.ttf
 f6418f708baede9789daef5d458c0f53d2a888af9820e8062934e504fedc6595  ./fonts/carlito/Carlito-Regular.ttf
-601a4bf32fed89fff494fdf6540fb086d144c076483964d4bc8ea7f6cf1d1447  ./generators/presentations/assets/emoji/LICENSE-noto-emoji.txt
+207ec1cf5426235729d4a5b869377e41b6aacf17abd181480096a1a05ef80b65  ./fonts/carlito/COPYRIGHT
 3b999b9e72b66fb62055769e82550db2a6ef3a49338a99b257e71c7f94ac5379  ./generators/presentations/assets/emoji/ant.png
 8d7efa8b2352bce103c3de55bcc6eceb0faa0dd9f2f54adc6e21534eea99406a  ./generators/presentations/assets/emoji/apple.png
 85e274a8705cf447b2d9edfcbbf0d4dc53e0ad2dc87aaebdfa143d7c4bfb4648  ./generators/presentations/assets/emoji/arrow_down.png
 2d526555626e80c83d125425cfed131d9dc7310c03c3b2e4141b8bb23039c914  ./generators/presentations/assets/emoji/arrow_right.png
-4f24dfef956f708d91fc14cd1fb00d525c95eda4072e9b52cd02f5815de7ba9e  ./generators/presentations/assets/emoji/arrow_up.png
 00c4bc126717a97d9bf41b00e5672f7448d5dc464ef2d09e08b9afcca177dd56  ./generators/presentations/assets/emoji/arrows_cycle.png
+4f24dfef956f708d91fc14cd1fb00d525c95eda4072e9b52cd02f5815de7ba9e  ./generators/presentations/assets/emoji/arrow_up.png
 34055e9e0b31820b75c9771e4b37eb4854f06be228516c025a838f1b8d8df550  ./generators/presentations/assets/emoji/atom.png
 03b0eeb80051baa59c13f5c45a65c43ca2bb1b94b65e7dea54a951d89b9e415d  ./generators/presentations/assets/emoji/baby.png
 2753366e0877a0aef1437e2e1870400767f71747ebe828eb7dfcea4ab4278fcd  ./generators/presentations/assets/emoji/banana.png
@@ -108,8 +115,8 @@ e34b8c5af4abd1f3b4cffd52daee4f5eafcec93d0fc2a0dabd2b5240ce273280  ./generators/p
 a23c12e92205a110d9f866773f390cf7a2e4abb6d7639705c8efe8fc4033f952  ./generators/presentations/assets/emoji/goggles.png
 e9a6f5d46d586e7ee6f4f315bf536fafdb0bdbe6cb51a5deea1d0842e5ee5de1  ./generators/presentations/assets/emoji/green_circle.png
 9aff204c2de5072623df7eae25bc971b09cb2d8a3b15c6cdc5d7b6e2bf30d1ab  ./generators/presentations/assets/emoji/hand.png
-622fe626654195732630b7be5683109dc48944001f23688099d03ead4c023bd8  ./generators/presentations/assets/emoji/hands_together.png
 ece70d50775522b067df9824e0288a167cc240c08c679805be060936b2a52df8  ./generators/presentations/assets/emoji/handshake.png
+622fe626654195732630b7be5683109dc48944001f23688099d03ead4c023bd8  ./generators/presentations/assets/emoji/hands_together.png
 1d41a1bc85be895f01f0b07997e3a5619ab3f685e3edbf8c0ad6853d378e6fe0  ./generators/presentations/assets/emoji/heart.png
 96badf5fb024f2ebb057ef7d5c58fcc7bec1c68baecd2a58250baf924efff861  ./generators/presentations/assets/emoji/herb.png
 c02feaa3819724352163607236741807d24fc77925737b315681b22b8dfee5dd  ./generators/presentations/assets/emoji/hospital.png
@@ -117,6 +124,7 @@ c02feaa3819724352163607236741807d24fc77925737b315681b22b8dfee5dd  ./generators/p
 4a0915a7c2fc04fcc742e64a7d4424e528dad7b4782be67a10b590992bee2822  ./generators/presentations/assets/emoji/house.png
 9e0122bd187ea27f35be72cfd33966c367e801e273e9ea30cb6c6df88fff8ecc  ./generators/presentations/assets/emoji/lab_coat.png
 643bac2f331131f83dad26e809dae6eb7d27d98342539378e1a02c2a3ca2c653  ./generators/presentations/assets/emoji/leaf.png
+601a4bf32fed89fff494fdf6540fb086d144c076483964d4bc8ea7f6cf1d1447  ./generators/presentations/assets/emoji/LICENSE-noto-emoji.txt
 3b57447c18ca9a6bd2df7f17fdf22fb5ee1135bd07fda592e2a34c705060c1c2  ./generators/presentations/assets/emoji/lightbulb.png
 20ba944c0ba2d9e067c50754d860ea58df0cfa269b8f630cf9a65e0c847bf03d  ./generators/presentations/assets/emoji/lightning.png
 7a872ad8104755c6838c2f4af4a4242398c0a5c86fa84e72b48cd9d236c92705  ./generators/presentations/assets/emoji/link.png
@@ -183,18 +191,20 @@ dfc7f3ae6ce81f13370c7c27388ba71ab06003a1ab11288807919aeb8f16feb7  ./generators/p
 76e5cc0a36f7bc1345c8040a49d29593d4d868984aa73e012e78a9f8ce38e7db  ./generators/presentations/assets/icon_video.png
 ed41973f6368295c3004f7aa4d558291bf8ba9487ecfcaa37b36b2f74fd12b38  ./generators/presentations/assets/icon_web.png
 04992f5ccd7beccbdd6f5471f629fe7b03cb80aa76447d838338be53659739fd  ./generators/presentations/assets/logo_ares_trimmed.png
-2dd0de00667e8307b315bacc88407da9d00bdd142fd3f77dc6320b783c5352f8  ./generators/presentations/build_aids.js
-0b8013163db99ada458f4626989f76719dd05a9de006546c724998aea80d8b80  ./generators/presentations/build_deck.js
+6c517f794215e17e60b9286bbc86f678f51980b1761e625136d22bced6833585  ./generators/presentations/build_aids.js
+2eff62ebf366ca1d158ce104be57b61898785a127383acbc35ae37b93e42e7f8  ./generators/presentations/build_deck.js
 d1d1433ac5f0b0fb210c262025d793caa03e3f36abde0d80be87f3268f249fbb  ./generators/presentations/lib/art.js
 dc7cce1885d3639e7f889ea561b7c894438eb474e43427973971b670b46befda  ./generators/presentations/lib/attr.js
 da4404ebed24d9d8918d446543c66bf5d9440ba8ffa743e62ca7da68d6385471  ./generators/presentations/lib/blocks.js
 15da1ca14419893cda11e28f11a5ba2afbb23d5f702bcb342eeb67857cf28573  ./generators/presentations/lib/diagrams.js
 07cc8334a5e4026e33eb0511aad42f687cd3130d701dd3fd87ab0f9018041918  ./generators/presentations/lib/diagrams_specialised.js
-50ce8b45e3151b693d2f7ae82f388ded96660073170fc622e2398476b942e9d1  ./generators/presentations/lib/figures.js
+62091dfefdc662678caa8c6f123d17a3abfc375ee18daee37fd329e6d7f9045b  ./generators/presentations/lib/figures.js
 c8360c8fb8ccd089f7cae02d917a1a5fcde90ce2d2994e824429f97ae764e8ad  ./generators/presentations/lib/icons.js
 69806b5a102ac4aaa1ea692c24ea0ef4f3f35b59cb5d71d5693dea48965b93a1  ./generators/presentations/lib/measure.js
-5b2ed6e8315614593b54a65bb7331f4cda55344e7b19e6d445a10e8b5c239f1c  ./generators/presentations/lib/quizlinks.js
+bb7ae6dee1202290d45b34d74e87aa62aa0e704732c6170f2ba8f4ccc641ab9b  ./generators/presentations/lib/normalise.js
+edcafabec3c1d2c625b803603c956b48799331bc7d6af567766112ce56d74b4b  ./generators/presentations/lib/quizlinks.js
 e9cfe5c5455cffa89c66594c580bcc2f145056cf245bbbfc23d7ae59b29acf91  ./generators/presentations/lib/resources.js
 365a643855b97c20839025f3dcf4216e9f4e97e6fa245d64b715d7e1264cbc51  ./generators/presentations/lib/theme.js
 62dcd29b905d5f2d725f457ffc31e1f13fb8a6dedaa4a163e93269fa7f016c47  ./generators/presentations/lib/unit.js
+9c531a2a5774730eb2eea7fdaf5f4f36c7ae5bf31d5088b269c92f0f145193a5  ./LICENSE
 ```

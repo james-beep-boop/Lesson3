@@ -22,6 +22,42 @@ file changes, the existing scripts-enabled `npm ci` path remains. The install st
 package files and path so checks reject a tree installed by the other path. The linux-arm64 optional
 binary check remains in place; this change does not add a package-specific install step.
 
+## 2026-12-10 — P2's pilot presentations: the builder's own bytes, a ledger per build, ARES-owned CFUs
+
+Issue #712. The deck builder is re-vendored from P2's branch `p2/pilot-v2-cfu-2026-12-09` @
+`5ea4959b` (builder files unchanged since `01f16241`); see `app/src/decks/vendor/PROVENANCE.md`.
+
+- **Keep the builder's bytes.** The builder now stamps 2026-01-01T00:00:00Z in docProps/core.xml
+  and on every ZIP entry, with `<unitId> <lessonId>` as Keywords, so the same inputs already give
+  the same bytes. Lesson3 no longer re-zips the .pptx with the version's date. `normaliseOfficeZip`
+  is removed entirely: `build_aids.js` fixes its own .docx files the same way. The teacher aids ZIP
+  around them and ReferenceFigures.pdf are still dated with the version. `DECK_RENDER_VERSION` is 6,
+  so cached files are rebuilt.
+- **A ledger per build, not P1's.** `checkIds` reads `data/id_ledger.json`. Lesson3 does not ship
+  it. `src/decks/index.ts` answers only that one path, through the vendored `fs`, with a ledger
+  listing only this build's unit and lesson as active. It lives in the same per-build
+  AsyncLocalStorage as the picture paths, so builds running at the same time never see each
+  other's. No vendored file is edited.
+- **A plan without IDs is refused before the builder runs**, in plain words ("This lesson plan has
+  no ARES IDs. …"). Downloads turn a refused build into a 422 with the plain lines
+  (`DeckBuildError`), never a bare 500. A stored picture whose file is gone now gets the same
+  plain refusal, naming the picture; it was a 500 before. The editor's real slide and the save
+  check already showed these as builder notes. Lesson3 accepts any 8 capitals or digits in an ID;
+  the builder takes only ARES's alphabet, and anything else is "not in the right form".
+- **The new fields are ARES's.** `cfu_expected`, `cfu_held`, `exit_ticket`, each slide's `cfu_id`
+  and `cfu`, and the IDs are system fields (#655): hidden in the editor and fixed for every role. A
+  save that sends a different value for one of them is now **refused** (403 from the field split,
+  400 from the link-check backstop), not quietly put back. Other system fields are still kept
+  silently. A CFU slide's `notes.ordered` is stored as `{ label, items }` rows. The labels are
+  fixed and the lines are editable words, like the other notes.
+- **Stored natively.** Migration `20261211_063653_deck_pilot_cfu` adds the columns and child
+  tables, generated offline from the config; stored decks gain only empty fields. ⚑ An empty
+  `cfu_expected`/`cfu_held` list reads back as absent, as every empty optional list does. The
+  builder turns quiz links off only when `cfu_expected` is present. After storage, an L01-style
+  spec with an empty list falls back to Lesson3's quiz hook, which reads only each slide's
+  `quiz_links`. P2's specs have none, so the decks are the same today. Revisit this if P2 specs
+  ever carry quiz links.
+
 ## 2026-12-10 — Node 24.24.0, Payload 3.95.0, Gotenberg 9.13.0 and small bumps
 
 Issue #704, operator-approved on 2026-12-09. Not urgent: nothing Lesson3 runs today is exposed to a

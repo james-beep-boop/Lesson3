@@ -20,6 +20,7 @@ import { Readable } from 'node:stream'
 import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 import JSZip from 'jszip'
 
+import { DeckBuildError } from '../decks'
 import { DECK_RENDER_VERSION, deckVersionRenderer } from '../decks/renderVersion'
 import {
   ArtifactTooLargeError,
@@ -212,6 +213,7 @@ export const preparePlanDecksEndpoint: Endpoint = {
           507,
         )
       }
+      if (err instanceof DeckBuildError) throw new APIError(err.lines.join(' '), 422)
       throw new APIError('Could not prepare these presentations.', 500)
     }
     if (!built) throw new APIError('Downloads are busy. Try again in a moment.', 503)

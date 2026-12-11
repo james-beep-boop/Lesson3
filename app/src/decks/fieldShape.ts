@@ -45,10 +45,17 @@ const notesProse = new Set([
   'if_then.value',
   'why_this_works',
   'science_note',
+  'ordered.items.value',
 ])
+/** A system field's whole subtree is system too (`slides.cfu.question`). */
 const systemFields = new Set([
   'unitId',
   'lessonId',
+  'cfu_expected',
+  'cfu_held',
+  'exit_ticket',
+  'slides.cfu_id',
+  'slides.cfu',
   'build_log',
   'figure_coverage',
   'hero.prompt',
@@ -58,7 +65,9 @@ const systemFields = new Set([
 const notesLeaf = (path: string) => /(?:^|\.)(?:notes|\w+_notes)\.(.+)$/.exec(path)?.[1]
 
 export function visibility(path: string): Visibility {
-  if (systemFields.has(path)) return 'system'
+  for (let at = path; at; at = at.slice(0, Math.max(0, at.lastIndexOf('.')))) {
+    if (systemFields.has(at)) return 'system'
+  }
   const leaf = notesLeaf(path)
   return prose.has(path) || (leaf != null && notesProse.has(leaf)) ? 'prose' : 'structure'
 }
@@ -131,11 +140,26 @@ export function rowSchema(items: Schema): { name?: string; schema: Schema } {
 export const nativeName = (key: string) => (key === 'id' ? 'figure_id' : key)
 const stringNode: Schema = { type: 'string' }
 
+/** A CFU slide's notes in their fixed order: `[label, lines]` pairs in the spec (`spec.ts`). */
+export const orderedNotesPath = 'slides.notes.ordered'
+/** The same pairs as stored rows, `{ label, items }`, since a stored row cannot be a pair. */
+export const orderedNotesRows: Schema = {
+  type: 'array',
+  items: {
+    type: 'object',
+    properties: { label: stringNode, items: { type: 'array', items: stringNode } },
+    required: ['label', 'items'],
+    additionalProperties: false,
+  },
+}
+
 export function nativeProperties(schema: Schema, path: string): Record<string, Schema> {
   const properties = deckSchemaNode(schema).properties ?? {}
-  return path === blocksPath
-    ? { ...properties, art_id: stringNode, art_prompt: stringNode }
-    : properties
+  if (path === blocksPath) return { ...properties, art_id: stringNode, art_prompt: stringNode }
+  if (`${path}.ordered` === orderedNotesPath && properties.ordered) {
+    return { ...properties, ordered: orderedNotesRows }
+  }
+  return properties
 }
 
 /**

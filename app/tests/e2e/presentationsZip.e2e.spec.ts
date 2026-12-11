@@ -12,6 +12,7 @@ import { clearLoginTargetBudget } from '../helpers/db'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { withAresIds } from '../helpers/pilotV2Fixture'
 
 const PDF_ROW = 'Download all presentations — PDF (.zip)'
 const PPTX_ROW = 'Download all presentations — PowerPoint (.zip)'
@@ -22,7 +23,8 @@ let planId: number
 test.beforeAll(async () => {
   test.setTimeout(120_000)
   fx = await setupRoleFixture()
-  const bundle = rawToBundle(pilotBundle) as { meta: Record<string, unknown> }
+  // With ARES IDs: the builder refuses lesson data without them (issue 712).
+  const bundle = rawToBundle(withAresIds(pilotBundle)) as { meta: Record<string, unknown> }
   const plan = await fx.payload.create({
     collection: 'lesson-plans',
     data: { title: `${MARK}Presentations ZIP`, subjectGrade: fx.subjectGrade.id },

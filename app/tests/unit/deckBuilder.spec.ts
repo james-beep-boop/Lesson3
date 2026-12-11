@@ -7,14 +7,16 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { buildDeck } from '../../src/decks'
 import { deckSpecErrors, deckSpecSchema } from '../../src/decks/spec'
 import { readDeckSpec, storeDeckSpec } from '../../src/decks/storage'
-import bundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
+import rawBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import manifest from '../../src/decks/vendor/fixtures/L1.manifest.json'
 import rawPilotSpec from '../../src/decks/vendor/fixtures/L1.spec.json'
 import lessonNineSpec from '../../src/decks/vendor/fixtures/L9.spec.json'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { withAresIds } from '../helpers/pilotV2Fixture'
 
 const spec = pilotDeckSpec()
-const builtAt = new Date('2026-01-01T00:00:00Z')
+// The builder refuses lesson data without ARES IDs (issue 712).
+const bundle = withAresIds(rawBundle)
 
 afterEach(() => vi.unstubAllEnvs())
 
@@ -40,7 +42,7 @@ it('requires big ideas and a topic for each check-for-understanding stop', () =>
 
 it('renders the big idea and stop topic at a glance and one STOP banner in Lesson 9', async () => {
   vi.stubEnv('DECK_ALLOW_MISSING_ART', '1')
-  const deck = await JSZip.loadAsync(await buildDeck(lessonNineSpec, bundle, 9, builtAt))
+  const deck = await JSZip.loadAsync(await buildDeck(lessonNineSpec, bundle, 9))
   const files = deck.file(/^ppt\/slides\/slide\d+\.xml$/)
   const { window } = new JSDOM()
   try {
@@ -61,7 +63,7 @@ it('renders the big idea and stop topic at a glance and one STOP banner in Lesso
       ]),
     )
     expect(
-      slideTexts.filter((text) => text.includes('STOP - CHECK FOR UNDERSTANDING')),
+      slideTexts.filter((text) => text.includes('STOP – CHECK FOR UNDERSTANDING')),
     ).toHaveLength(1)
   } finally {
     window.close()
@@ -90,7 +92,7 @@ it('validates nested fields and quiz links before accepting a deck', () => {
 it('renders the pilot slide count and titles in order with placeholder art', async () => {
   vi.stubEnv('DECK_ALLOW_MISSING_ART', '1')
   const lessonNumber = manifest.lesson
-  const deck = await JSZip.loadAsync(await buildDeck(spec, bundle, lessonNumber, builtAt))
+  const deck = await JSZip.loadAsync(await buildDeck(spec, bundle, lessonNumber))
   const files = deck.file(/^ppt\/slides\/slide\d+\.xml$/)
   const titles = [
     spec.lesson_title_short,
@@ -101,8 +103,9 @@ it('renders the pilot slide count and titles in order with placeholder art', asy
     'By the end of this lesson you can…',
     // Since upstream cd13c577 a check-for-understanding slide uses one fixed STOP layout in place of
     // its title, so the old-style pilot spec (seven CFU flags) shows the banner on those slides.
+    // Since 01f16241 that banner is the first part of the two-part template, with an en dash.
     ...spec.slides.map(({ title, check_for_understanding }) =>
-      check_for_understanding ? 'STOP - CHECK FOR UNDERSTANDING' : title,
+      check_for_understanding ? 'STOP – CHECK FOR UNDERSTANDING' : title,
     ),
     `Summary Table: Lesson ${lessonNumber}`,
   ]
@@ -134,7 +137,7 @@ it('places uploaded art on the title slide with the spec alt text', async () => 
     .png()
     .toBuffer()
   const art = new Map([[spec.hero.art_id, png]])
-  const deck = await JSZip.loadAsync(await buildDeck(spec, bundle, manifest.lesson, builtAt, art))
+  const deck = await JSZip.loadAsync(await buildDeck(spec, bundle, manifest.lesson, art))
   const xml = await deck.file('ppt/slides/slide1.xml')!.async('string')
   const { window } = new JSDOM()
   try {

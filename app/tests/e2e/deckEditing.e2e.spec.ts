@@ -12,6 +12,7 @@ import { indicator, restorePrompt } from '../helpers/editRecoveryUi'
 import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { panelRegion } from '../helpers/manageUi'
 import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { withAresIds } from '../helpers/pilotV2Fixture'
 
 const spec = pilotDeckSpec()
 
@@ -406,7 +407,8 @@ test('the real slide names a far too long title, and Save as new version refuses
   const planVersion = await fx.payload.create({
     collection: 'lesson-bundle-versions',
     data: {
-      ...rawToBundle(pilotBundle),
+      // With ARES IDs: the builder refuses lesson data without them (issue 712).
+      ...rawToBundle(withAresIds(pilotBundle)),
       title: `${MARK} Real slide plan v1.0.0`,
       lessonPlan: plan.id,
       subjectGrade: fx.subjectGrade.id,

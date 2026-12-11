@@ -9,12 +9,14 @@ import { join } from 'node:path'
 import type { PayloadRequest } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { DeckBuildError } from '../../src/decks'
 import { builderNotes, newBuilderErrors } from '../../src/decks/buildMessages'
 import { deckArtIds } from '../../src/decks/spec'
 import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import { rawToBundle } from '../../src/ingest/toBundle'
 import type { LessonBundleVersion } from '../../src/payload-types'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { withAresIds } from '../helpers/pilotV2Fixture'
 
 vi.mock('../../src/decks/art', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/decks/art')>()),
@@ -31,7 +33,7 @@ const { buildDeckFromSpec, findDeckPictures, loadDeckArt } =
 
 const spec = pilotDeckSpec()
 const [keptId, ...goneIds] = [...deckArtIds(spec)].filter(Boolean)
-const planVersion = rawToBundle(pilotBundle) as unknown as LessonBundleVersion
+const planVersion = rawToBundle(withAresIds(pilotBundle)) as unknown as LessonBundleVersion
 let staticDir: string
 let req: PayloadRequest
 
@@ -58,10 +60,14 @@ afterAll(async () => {
 })
 
 describe('a picture record whose file is missing', () => {
-  it('fails a download, as before', async () => {
+  it('fails a download, as before, now naming the picture in plain words (issue 712)', async () => {
     expect(goneIds.length).toBeGreaterThan(0)
     const pictures = await findDeckPictures(req, 1, 1, spec, planVersion)
-    await expect(loadDeckArt(req, pictures)).rejects.toThrow(/is missing from storage/)
+    const refusal = await loadDeckArt(req, pictures).catch((error: unknown) => error)
+    expect(refusal).toBeInstanceOf(DeckBuildError)
+    expect((refusal as DeckBuildError).lines).toEqual([
+      `The picture “${goneIds[0]}” is missing. Ask an administrator to upload the ARES files again.`,
+    ])
     const art = await loadDeckArt(req, pictures, { leaveOutMissing: true })
     expect([...art.keys()]).toEqual([keptId])
   })

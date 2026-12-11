@@ -1,8 +1,9 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { deckLinkChangeMessage, deckLinkChanges } from '../../src/decks/linkCheck'
 import { storeDeckSpec } from '../../src/decks/storage'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { pilotV2 } from '../helpers/pilotV2Fixture'
 
 type Doc = Record<string, unknown>
 type Block = Doc & { type: string; template: string; figure: string; art_id?: string }
@@ -274,4 +275,63 @@ it('names every change in one plain message', () => {
   expect(deckLinkChangeMessage(found)).toBe(
     "This would change the cover picture, slide 6's phase (explain → model). These decide where links and pictures appear, so only a new file from ARES can change them. Nothing was changed.",
   )
+})
+
+describe('the fields only ARES may change (issue 712)', () => {
+  type V2 = Doc & {
+    cfu_expected: Doc[]
+    slides: (Doc & { cfu_id: string; cfu?: Doc & { options: Doc[] } })[]
+  }
+  /** P2's lesson 9 as stored, with every row given an id `prefix-n`. */
+  const storedV2 = (prefix: string) => {
+    let next = 0
+    const label = (value: unknown): unknown =>
+      Array.isArray(value)
+        ? value.map((row) =>
+            row && typeof row === 'object'
+              ? { ...(label(row) as Doc), id: `${prefix}-${next++}` }
+              : row,
+          )
+        : value && typeof value === 'object'
+          ? Object.fromEntries(Object.entries(value).map(([key, child]) => [key, label(child)]))
+          : value
+    return label(storeDeckSpec(structuredClone(pilotV2[9].spec))) as V2
+  }
+
+  it('passes the same IDs and checks for understanding in another saved version', () => {
+    expect(deckLinkChanges(storedV2('a'), storedV2('b'))).toEqual([])
+  })
+
+  it('refuses a change to the IDs or to a check for understanding', () => {
+    const edits: [string, (spec: V2) => void][] = [
+      ['the unit ID', (spec) => void (spec.unitId = 'ARES-U-AAAAAAAA')],
+      ['the lesson ID', (spec) => void delete spec.lessonId],
+      ['the checks for understanding the lesson expects', (spec) => void (spec.cfu_expected = [])],
+      [
+        'the checks for understanding held back',
+        (spec) => void (spec.cfu_held = [{ value: 'C1' }]),
+      ],
+      ['the exit ticket', (spec) => void (spec.exit_ticket = 'One sentence')],
+      ["slide 7's check for understanding", (spec) => void (spec.slides[6]!.cfu_id = '')],
+      [
+        "slide 8's check for understanding",
+        (spec) => void (spec.slides[7]!.cfu!.options[2]!.value = 'Another option'),
+      ],
+      ["slide 8's check for understanding", (spec) => void delete spec.slides[7]!.cfu],
+    ]
+    for (const [change, edit] of edits) {
+      const after = storedV2('b')
+      edit(after)
+      expect(deckLinkChanges(storedV2('a'), after), change).toEqual([change])
+    }
+  })
+
+  it('says why in the refusal', () => {
+    expect(deckLinkChangeMessage(["slide 7's check for understanding", 'the unit ID'])).toBe(
+      "This would change slide 7's check for understanding, the unit ID. These come from ARES with the lesson, so only a new file from ARES can change them. Nothing was changed.",
+    )
+    expect(deckLinkChangeMessage(['the cover picture', 'the lesson ID'])).toBe(
+      'This would change the cover picture, the lesson ID. These decide where links and pictures appear or come from ARES with the lesson, so only a new file from ARES can change them. Nothing was changed.',
+    )
+  })
 })

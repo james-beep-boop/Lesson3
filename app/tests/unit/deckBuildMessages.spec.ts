@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { buildDeck, buildDeckWithReport } from '../../src/decks'
+import { buildDeck, buildDeckWithReport, DeckBuildError } from '../../src/decks'
 import {
   builderNotes,
   deckEntryPage,
@@ -9,8 +9,11 @@ import {
   OTHER_NOTES,
   plainBuilderMessage,
 } from '../../src/decks/buildMessages'
-import bundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
+import rawBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { withAresIds } from '../helpers/pilotV2Fixture'
+
+const bundle = withAresIds(rawBundle)
 
 const spec = pilotDeckSpec()
 const second = spec.slides[1]!.title
@@ -223,8 +226,11 @@ describe('the real builder', () => {
       text: `Slide ${titled + 1} · ${longTitle}: The title is too long for two lines.`,
       plain: true,
     })
-    await expect(buildDeck(edited, bundle, 1, new Date(0))).rejects.toThrow(
-      /Lesson 1 deck failed to render:\ntitle too long for 2 lines/,
+    // A download refuses the deck in the same plain words (issue 712).
+    const refusal = await buildDeck(edited, bundle, 1).catch((error: unknown) => error)
+    expect(refusal).toBeInstanceOf(DeckBuildError)
+    expect((refusal as DeckBuildError).lines.join('\n')).toContain(
+      'The title is too long for two lines.',
     )
   }, 40_000)
 
@@ -271,5 +277,24 @@ describe('the real builder', () => {
     expect(pptx).toBeNull()
     expect(report.errors).toEqual([expect.stringContaining("duration '40 min'")])
     expect(builderNotes(report, spec).errors[0]!.plain).toBe(false)
+  }, 20_000)
+
+  it('puts IDs the builder cannot read, or a spec for another lesson, into plain words', async () => {
+    // Lesson3 accepts any 8 capitals or digits; the builder only ARES's alphabet (no I, L, O, U).
+    const lessons = bundle.LESSONS.map((lesson) => ({ ...lesson, lessonId: 'ARES-L-ILOU0000' }))
+    const unreadable = await buildDeckWithReport(spec, { ...bundle, LESSONS: lessons }, 1)
+    expect(unreadable.pptx).toBeNull()
+    expect(builderNotes(unreadable.report, spec).errors).toEqual([
+      {
+        text: "The lesson plan's ARES IDs are not in the right form. Upload the newer version of the plan to build its presentation.",
+        plain: true,
+      },
+    ])
+
+    const another = await buildDeckWithReport({ ...spec, lessonId: 'ARES-L-00000000' }, bundle, 1)
+    expect(another.pptx).toBeNull()
+    expect(fitRefusalLines(builderNotes(another.report, spec).errors)).toEqual([
+      'This presentation was made for a different lesson. Upload the presentation made for this lesson.',
+    ])
   }, 20_000)
 })

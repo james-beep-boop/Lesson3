@@ -1,0 +1,1045 @@
+{
+ "unitId": "ARES-U-H3E699PQ",
+ "lessonId": "ARES-L-B5HGAXZ7",
+ "unit_map_minutes": 1,
+ "goals_minutes": 1,
+ "hero": {
+  "art_id": "nairobi_sukuma_wiki_midday",
+  "prompt": "A friendly flat cartoon of a Nairobi kitchen garden at midday, with broad sukuma wiki leaves drooping over dark soil and a leafy mango tree casting shade along one edge.",
+  "alt": "A drawing, not a photograph, of drooping sukuma wiki leaves over dark soil in a Nairobi kitchen garden.",
+  "icon": "leaf"
+ },
+ "slides": [
+  {
+   "phase": "predict",
+   "title": "Early morning in Amina’s garden",
+   "subtitle": "Kasarani, Nairobi",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "illustration",
+     "style": "normal",
+     "text": "A drawing, not a photograph, of upright green sukuma wiki in Amina’s garden.",
+     "items": [
+      "nairobi_sukuma_wiki_early_morning",
+      "A friendly flat cartoon of a Kasarani kitchen garden in soft morning light, with upright green sukuma wiki leaves over a dark soil bed and a mango tree beside it."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Show the morning photograph if available. Otherwise, use the drawing and read the story aloud.",
+     "Have learners open their notebooks, but leave the writing until all three scenes have been shown."
+    ],
+    "say": [
+     "Amina is a Grade 10 student in Kasarani, Nairobi. One morning she noticed that the sukuma wiki in her family’s kitchen garden stood upright and looked green.",
+     "This slide shows a drawing of what Amina noticed."
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Look across the room to see whether learners can see the shape and position of the leaves."
+    ],
+    "if_then": [
+     "If the image is hard to see, say: The leaves are green and stand upright. Listen for what changed later that day."
+    ],
+    "why_this_works": "The familiar garden gives the class a shared starting point without supplying an explanation.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "predict",
+   "title": "Midday in the same garden",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "illustration",
+     "style": "normal",
+     "text": "A drawing, not a photograph, of drooping sukuma wiki leaves over dark soil.",
+     "items": [
+      "nairobi_sukuma_wiki_midday",
+      "A friendly flat cartoon of a Nairobi kitchen garden at midday, with broad sukuma wiki leaves drooping over dark soil and a leafy mango tree casting shade along one edge."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Show the midday photograph if available. Otherwise, use the drawing.",
+     "Point to the drooping leaves and the dark-looking soil.",
+     "Tell learners what Amina noticed the following morning."
+    ],
+    "say": [
+     "By midday the sun was strong and the leaves were drooping. We call that wilting. The soil still looked moist to Amina.",
+     "The next morning the leaves were upright again."
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Notice whether learners distinguish the drooping leaves in the picture from the overnight recovery reported in the story."
+    ],
+    "if_then": [
+     "If a learner offers a cause, say: Keep that idea for your notebook. For now, notice what changed and what the soil looked like."
+    ],
+    "why_this_works": "The contrast makes the puzzle clear without treating the soil’s appearance as a measurement.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "predict",
+   "title": "Several weeks under the mango tree",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 1,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "illustration",
+     "style": "normal",
+     "text": "A drawing, not a photograph, of pale, small sukuma wiki plants in mango-tree shade.",
+     "items": [
+      "nairobi_sukuma_wiki_mango_shade",
+      "A friendly flat cartoon of a Kasarani kitchen garden several weeks later, with small sukuma wiki plants bearing upright pale yellowish-green leaves beneath the broad canopy of a mango tree."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Show the shaded-plant photograph if available. Otherwise, use the drawing.",
+     "Finish Amina’s story before opening the writing prompt."
+    ],
+    "say": [
+     "Amina moved the plants into the shade of a mango tree. The midday wilting stopped. But over several weeks, the leaves became pale yellowish-green and the plants grew more slowly."
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Notice whether learners pick up both changes: leaf colour and slower growth."
+    ],
+    "if_then": [
+     "If learners say shade solved the problem, say: It stopped the wilting. What other changes did Amina notice over the next few weeks?"
+    ],
+    "why_this_works": "The change in shade gives learners a second pattern to explain, rather than presenting shade as a simple solution.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "predict",
+   "title": "Write your own predictions",
+   "subtitle": "Work silently. Give a reason for each prediction.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Silent writing",
+     "time": "4:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "Why might sukuma wiki wilt at midday even though the soil looks wet?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Why might it recover by the next morning?",
+      "Why might it turn pale and grow slowly in shade?"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Ask learners to answer all three prompts in full sentences in their notebooks.",
+     "Start the timer and circulate silently.",
+     "Remember two or three contrasting ideas for the sharing slide."
+    ],
+    "say": [
+     "I want to know what you think is happening. Give a reason that fits something Amina noticed. I am not looking for the right answer yet."
+    ],
+    "wait_time": "Give the full 4 minutes of silent individual writing. Do not hint, prompt or correct during this time.",
+    "look_for": [
+     "Read four or five notebooks as you circulate. Note who links the changes to water, sunlight, heat or food-making.",
+     "Look for a reason, not just a one-word answer."
+    ],
+    "if_then": [
+     "If a learner has only a guess and no reason, wait until pair time and say: Which part of Amina’s story made you think that?"
+    ],
+    "why_this_works": "Silent writing captures each learner’s starting ideas before they hear their partner’s thinking.",
+    "answer_key": [
+     "Example starting ideas, not conclusions: I think the plant might use water faster than its roots take it in at midday, because it droops even though the soil looks wet. It might recover when the night is cooler, because it is upright again in the morning. I think it might not make enough food in shade because it gets less light and grows more slowly."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "BEFORE - Our Predictions",
+   "subtitle": "Our Current Thinking",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": false,
+   "minutes": 5,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Pair talk",
+     "time": "2:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "speech :: Share your predictions and reasons.",
+      "ear :: Listen for an idea different from yours."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Give pairs 2 minutes to share the ideas they wrote.",
+     "Head the board list BEFORE - Our Predictions, with Our Current Thinking beneath it.",
+     "Invite three learners who heard contrasting ideas to share what their partners said.",
+     "Record four or five predictions from different pairs in the learners’ own words. Do not mark them right or wrong."
+    ],
+    "say": [
+     "Tell your partner your prediction and what made you think that.",
+     "Who heard something different from their own idea? Tell us what made you think."
+    ],
+    "wait_time": "Keep the full 2 minutes for pair talk before calling on the class.",
+    "look_for": [
+     "Listen to three pairs. Look for contrasting reasons, such as the soil drying or the plant using water faster than roots take it in.",
+     "Notice whether both partners have a chance to speak."
+    ],
+    "if_then": [
+     "If one learner dominates, say: Let’s hear your partner’s prediction now.",
+     "If the class agrees too quickly, say: Let’s keep both ideas on the board. We have not tested them yet."
+    ],
+    "why_this_works": "Pair talk makes it easier to share an unfinished idea. The board keeps different ideas visible so the class can return to them.",
+    "answer_key": [],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "observe",
+   "title": "Mushroom and maize",
+   "subtitle": "Record only what you can see.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 5,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Think silently",
+     "time": "0:30"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "illustration",
+     "style": "normal",
+     "text": "Drawings, not photographs: a mushroom on a log and green maize on a Rift Valley farm.",
+     "items": [
+      "log_mushroom_rift_valley_maize",
+      "A friendly flat cartoon with two side-by-side scenes: a mushroom growing on a decaying log on the left and a healthy green maize plant growing on an open Rift Valley farm on the right."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "table",
+     "style": "normal",
+     "text": "",
+     "items": [],
+     "rows": [
+      [
+       "Organism",
+       "What I can see"
+      ],
+      [
+       "Mushroom",
+       ""
+      ],
+      [
+       "Maize",
+       ""
+      ]
+     ],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Show the two photographs if available. Otherwise, use the paired drawing.",
+     "Have each learner write one visible detail for each organism in their notebook.",
+     "Ask the feeding question after learners have recorded their observations.",
+     "Allow silent thinking, then let pairs compare ideas.",
+     "Take responses from a pair that noticed the log and one that noticed the green leaves. Gather the food-making contrast in everyday words before showing the next slide."
+    ],
+    "say": [
+     "First write only what you can see. How each organism gets food is a separate question.",
+     "What is the most important difference between how a mushroom gets its food and how a maize plant gets its food?"
+    ],
+    "wait_time": "Give 30 seconds of silence after the feeding question. Do not rephrase it during the pause.",
+    "look_for": [
+     "Scan four notebooks for visible details rather than claims about what the organisms eat.",
+     "Listen to two pairs for the idea that maize makes food using sunlight, while the mushroom depends on organic matter. Listen for the misconception that plants eat soil or drink their food."
+    ],
+    "if_then": [
+     "If a learner says plants eat soil or drink their food, ask: A willow tree grown in a pot gained about 75 kg in five years while the soil lost only a few grams. So what does the tree’s new material come from? Record ideas without settling the question; return to it in Lessons 4 and 9.",
+     "If learners write a cause in the observation column, say: Could you point to that in the picture? If not, save it as an idea to discuss."
+    ],
+    "why_this_works": "Separating visible details from ideas about feeding helps learners build the contrast before they meet its scientific names.",
+    "answer_key": [
+     "Observation table: The mushroom is growing on a log. The maize plant has green leaves and is growing in an open field."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Two ways to get food",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "How do plants obtain food?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "table",
+     "style": "normal",
+     "text": "",
+     "items": [],
+     "rows": [
+      [
+       "Autotrophic nutrition",
+       "Heterotrophic nutrition"
+      ],
+      [
+       "Makes organic food from simple inorganic materials.",
+       "Cannot make its own food; gets ready-made organic molecules from other organisms."
+      ],
+      [
+       "Uses energy from outside, such as light.",
+       "Depends on existing organic matter."
+      ],
+      [
+       "All green plants, algae and some bacteria",
+       "All animals, fungi and most bacteria"
+      ]
+     ],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Before advancing from the mushroom and maize pictures, ask the short questions below one at a time.",
+     "Ask learners to reread their opening predictions. In a different colour, underline any idea the feeding comparison supports and mark untested causes with a question mark.",
+     "Once learners can describe the feeding contrast, show and name the two kinds of nutrition.",
+     "Point out that auto means self and trophe means feeding.",
+     "Have learners copy the two-column comparison.",
+     "Write the Kiswahili words beside the key terms on the board: mmea (plant), chakula (food), mwanga (light), jani (leaf), usanisinuru (photosynthesis). Invite learners to share words they use at home."
+    ],
+    "say": [
+     "Which organism makes its own food?",
+     "What gives the maize energy to do that?",
+     "Where does the mushroom get its food instead?",
+     "We call these two ways of feeding autotrophic and heterotrophic nutrition. Sukuma wiki, like maize, uses light energy to make its own food.",
+     "This helps us think about food-making. It does not tell us yet why Amina’s plant wilted or turned pale."
+    ],
+    "wait_time": "Pause briefly after each question so learners can answer before you ask the next.",
+    "look_for": [
+     "Listen to two learners use everyday words to describe the difference before you name it. Choose one who mentioned light and one who focused on soil.",
+     "Glance at three notebook comparisons for a distinction between making food and obtaining existing organic food."
+    ],
+    "if_then": [
+     "If learners call sunlight food, say: Light gives the green plant energy to make food. Light is not the food.",
+     "If learners mark a wilting prediction as settled, say: Which observation tested that cause? If we do not have one yet, leave the question mark."
+    ],
+    "why_this_works": "Naming the distinction after learners can describe it makes the vocabulary useful for thinking about Amina’s plant.",
+    "answer_key": [
+     "Comparison: An autotroph such as maize or sukuma wiki makes organic food from simple inorganic materials using energy such as light. A heterotroph such as the mushroom depends on ready-made organic matter."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "Special ways some plants feed",
+   "subtitle": "Write these four words. We will return to them in Lesson 2.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "Parasitic",
+      "Saprophytic",
+      "Symbiotic",
+      "Insectivorous"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Read the four words aloud and ask learners to copy the list.",
+     "Keep this to a preview. Save the examples and explanations for Lesson 2 and the return to nitrogen for Lesson 9."
+    ],
+    "say": [
+     "Some plants feed in special ways. In our next lesson we’ll look closely at these words using local examples."
+    ],
+    "wait_time": "",
+    "look_for": [
+     "Check three nearby notebooks for all four words."
+    ],
+    "if_then": [
+     "If learners ask how one of these ways works, say: Keep that question. We’ll look at examples next lesson before we decide what each word means."
+    ],
+    "why_this_works": "A brief preview links today’s distinction to the next lesson without giving away its classifications.",
+    "answer_key": [
+     "Parasitic; saprophytic; symbiotic; insectivorous."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "explain",
+   "title": "What might sukuma wiki need?",
+   "subtitle": "Complete the sentence on your own.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 4,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Silent writing",
+     "time": "2:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "callout",
+     "style": "normal",
+     "text": "If sukuma wiki is autotrophic, it must need ______ to make food, and if it cannot do this, the plant will ______.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Give each learner 2 silent minutes to complete the sentence in their notebook.",
+     "Take four or five responses and write them on the board in the learners’ own words.",
+     "Read two or three contrasting responses aloud. Leave proposed causes open for later lessons."
+    ],
+    "say": [
+     "Amina’s sukuma wiki makes its own food. Think about what it would need to do that and what might happen if it could not make enough.",
+     "Hold on to these ideas. Over the next lessons we’ll use evidence to test and improve them."
+    ],
+    "wait_time": "Give 2 full minutes of silent writing before asking for responses.",
+    "look_for": [
+     "Read four or five sentences. Notice whether learners mention light, water, air or soil and whether they link food-making to growth, colour or wilting.",
+     "Choose one response that mentions light and another that names a different possible need."
+    ],
+    "if_then": [
+     "If a learner writes that the plant gets its food from the soil, say: If sukuma wiki makes its own food, what might the soil supply instead? We’ll return to that question.",
+     "If a learner states a cause of wilting as certain, say: Keep it as a prediction. What evidence would we need to decide?"
+    ],
+    "why_this_works": "The sentence makes learners apply the new distinction to the same plant they started with and reveals which needs they already associate with food-making.",
+    "answer_key": [
+     "If sukuma wiki is autotrophic, it must need light energy to make food, and if it cannot do this, the plant may grow more slowly."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "dqb",
+   "title": "Open the Driving Question Board",
+   "subtitle": "",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 2,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Think silently",
+     "time": "0:20"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "text",
+     "style": "question",
+     "text": "Why does our sukuma wiki wilt in the midday sun even when the soil is wet — and what does a plant actually need to stay green, grow, and make its own food?",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "leaf :: Note 1: A question about wilting or pale leaves.",
+      "lightbulb :: Note 2: A question about how plants make food."
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Read the driving question from the top of the manila sheet or designated wall space.",
+     "Give each learner two sticky notes or two small squares of scrap paper.",
+     "Ask each learner to write one question on each note. Have them bring both to the board."
+    ],
+    "say": [
+     "This board belongs to you. What question are you most curious about from today?",
+     "Write one question about Amina’s plant and another about how plants make their own food. Choose questions you really want answered."
+    ],
+    "wait_time": "Pause for 20 seconds after asking what learners are most curious about.",
+    "look_for": [
+     "Scan five learners’ notes for two questions per learner and for questions that could be answered with evidence."
+    ],
+    "if_then": [
+     "If a learner writes a statement, say: What would you still like to find out about that?",
+     "If a learner is stuck, say: Pick the change in Amina’s garden that surprised you most and turn it into a question."
+    ],
+    "why_this_works": "Two individual notes give every learner a way to contribute, even if they did not speak in the whole-class discussion.",
+    "answer_key": [
+     "Note 1: Why do the leaves droop at midday when the soil still looks moist?",
+     "Note 2: What does a green plant need to make its own food?"
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "dqb",
+   "title": "Group our questions",
+   "subtitle": "Where does each question fit?",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 3,
+   "time_note": "",
+   "timers": [],
+   "blocks": [
+    {
+     "type": "tiles",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "droplet :: Water and wilting",
+      "sun :: Light and colour",
+      "leaf :: Making food",
+      "cloud :: Soil and air"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Read five or six learner questions aloud. Model sorting the first one, then let the class suggest where the others fit.",
+     "Label the clusters with card strips and have learners place the remaining notes.",
+     "Use one colour for the question notes and a different colour, if available, for a shared evidence note. If only plain scrap is available, separate Evidence and Questions on the board.",
+     "Write one observation from Amina’s account as class evidence. Ask for a quick show of hands on whether it supports the claim that the drooping did not last overnight.",
+     "Photograph the board or copy the questions after the lesson. Keep the board for the next lesson."
+    ],
+    "say": [
+     "Does this question fit better with water and wilting or with light and colour?",
+     "Amina reports that the leaves drooped at midday and stood upright the next morning. Hands up if that supports the claim that the drooping did not last overnight.",
+     "We’ll return to this board each lesson and use evidence to answer our questions."
+    ],
+    "wait_time": "Pause briefly before the class votes.",
+    "look_for": [
+     "Scan the four clusters for misplaced notes, repeated ideas and themes with few questions.",
+     "Notice whether learners treat the vote as being about what happened, rather than why it happened."
+    ],
+    "if_then": [
+     "If a question fits two clusters, say: Put it where you think we should start. We can move it later.",
+     "If learners treat recovery as proof of a cause, say: Amina saw the plant recover. Did she measure what made it recover?"
+    ],
+    "why_this_works": "Sorting shows how learners’ questions connect. The vote distinguishes a claim supported by today’s account from a cause the class still needs to test.",
+    "answer_key": [
+     "Place ‘Why do the leaves droop at midday when the soil still looks moist?’ under Water and wilting. Place ‘What does a green plant need to make its own food?’ under Making food.",
+     "Evidence note: Amina reports drooping leaves at midday and upright leaves the next morning. This supports the claim that the drooping did not last overnight, not a claim about its cause."
+    ],
+    "science_note": ""
+   }
+  },
+  {
+   "phase": "model",
+   "title": "My Starting Model — Lesson 1",
+   "subtitle": "Date your sketch of Amina’s sukuma wiki.",
+   "check_for_understanding": false,
+   "cfu_about": "",
+   "cfu_id": "",
+   "student_task": true,
+   "minutes": 5,
+   "time_note": "",
+   "timers": [
+    {
+     "label": "Starting model",
+     "time": "5:00"
+    }
+   ],
+   "blocks": [
+    {
+     "type": "bullets",
+     "style": "normal",
+     "text": "",
+     "items": [
+      "arrow_right :: What goes in?",
+      "leaf :: What happens inside?",
+      "arrow_up :: What comes out?"
+     ],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    },
+    {
+     "type": "text",
+     "style": "normal",
+     "text": "Use arrows or labels. Name one clue from today. Predict one way another organism might get food.",
+     "items": [],
+     "rows": [],
+     "template": "none",
+     "labels": [],
+     "figure": ""
+    }
+   ],
+   "resources": [],
+   "notes": {
+    "do": [
+     "Have each learner date the notebook sketch and title it My Starting Model — Lesson 1.",
+     "Point out the three parts of the sketch: in, inside and out.",
+     "Give the full 5 minutes for the sketch, one clue from today and a one-sentence prediction for Lesson 2. Do not show a textbook model.",
+     "Circulate quietly and note patterns. Save or photograph samples for comparison with Lesson 10.",
+     "Tell learners before they start that they will keep this one model and revise it in a new colour each lesson."
+    ],
+    "say": [
+     "A model shows how you think something works. This is your starting idea, not your final answer.",
+     "Show what you think goes into the plant, happens inside it and comes out. Name one thing you saw or heard today that shaped your model.",
+     "Finish with one sentence predicting how another organism might get food. Next lesson we’ll look at more examples."
+    ],
+    "wait_time": "Give the full 5 minutes without a whole-class interruption.",
+    "look_for": [
+     "Scan five sketches for arrows or labels showing in, inside and out.",
+     "Note which learners include light and which focus on soil and water. Notice any arrows labelled soil, oxygen or food without correcting models during the task.",
+     "Look for a clue from the lesson that is distinct from the learner’s prediction."
+    ],
+    "if_then": [
+     "If a learner asks for the right drawing, say quietly: What do you think goes into the plant? Show your best idea and mark anything you are unsure about with a question mark."
+    ],
+    "why_this_works": "One dated model makes learners’ starting ideas visible. Later changes in a new colour will show how their explanations change with evidence.",
+    "answer_key": [
+     "Example starting model, not a finished answer: An arrow shows light reaching a leaf and another shows water entering the roots. Inside is labelled ‘makes food’. An outward arrow is marked ‘?’ because the learner is not sure what leaves the plant. Clue: Amina reported slower growth after the plant spent several weeks in shade.",
+     "Example prediction: I predict that another organism might get its food from something that was once alive, as the mushroom does."
+    ],
+    "science_note": ""
+   }
+  }
+ ],
+ "figure_coverage": [],
+ "build_log": [
+  {
+   "slide": "whole lesson",
+   "type": "trimmed_time",
+   "sow_says": "Predict Phase 7 min, Observe Phase 11 min, Explain Phase 11 min, Driving Question Board (DQB) Creation 6 min, Model Building Phase 5 min = 40 minutes.",
+   "deck_does": "Uses phase totals of 7, 10, 10, 5 and 5 minutes. Adds 1 minute each for the unit map, goals and summary. Shares and transitions are shorter; the specified silent-writing, pair-talk and model-building times are preserved.",
+   "why": "The provisional phase plan uses all 40 minutes before the opening and summary. The revised plan totals 40 minutes without cutting an activity."
+  },
+  {
+   "slide": "whole lesson",
+   "type": "missing_detail",
+   "sow_says": "\"cfus_to_place\": []",
+   "deck_does": "Includes no formal Check for Understanding slide. Keeps the SoW’s teacher observation, notebook sampling and discussion prompts in the relevant slide notes.",
+   "why": "The binding placement rule gives a count of zero when no authored CFUs are supplied."
+  },
+  {
+   "slide": "whole lesson",
+   "type": "resource_note",
+   "sow_says": "Learners are shown two high-quality photographs displayed on the board or printed on A4 sheets: Photograph A shows a healthy upright sukuma wiki plant in the early morning in a Nairobi kitchen garden, and Photograph B shows the same patch of sukuma wiki visibly wilted at midday with the soil appearing dark and moist.",
+   "deck_does": "Labels the supplied or commissioned scene art as drawings and gives the teacher the option to show the intended photographs if available. Uses the same approach for the shaded plants and mushroom–maize comparison. Adds no resource keys or links.",
+   "why": "The lesson names photographs but provides no photo files or ARES keys for these scenes. Drawings can represent the reported observations offline without being presented as photographs."
+  },
+  {
+   "slide": "Midday in the same garden",
+   "type": "inconsistency",
+   "sow_says": "We observed photographs showing sukuma wiki wilting at midday despite moist soil, recovering overnight, and turning pale when moved into shade under a mango tree in a Nairobi kitchen garden",
+   "deck_does": "Presents the recovery in Amina’s narrative, not as a fourth photograph. Keeps the exact driving question on the board, while describing the soil in the observation sequence as looking moist.",
+   "why": "The named photographs show early morning, midday and the later shaded plant. None documents recovery the next morning, and dark soil in a picture is not a measurement of moisture."
+  },
+  {
+   "slide": "Mushroom and maize",
+   "type": "inconsistency",
+   "sow_says": "After recording predictions, the teacher displays a third image: a photograph of a mushroom growing on a log next to a photograph of a succulent green maize plant growing in a Rift Valley farm.",
+   "deck_does": "Uses the mushroom–maize pair after the three anchor scenes and the prediction share, without calling the pair the third image.",
+   "why": "Predict already calls the shaded sukuma wiki scene the third image. The content and order of both activities are unchanged."
+  },
+  {
+   "slide": "Mushroom and maize",
+   "type": "science_flag",
+   "sow_says": "A willow tree grown in a pot gained about 75 kg in five years while the soil lost only a few grams (van Helmont's experiment).",
+   "deck_does": "Keeps the quoted quantities in the teacher’s conditional prompt and does not display them as student results.",
+   "why": "The soil loss is commonly reported as about two ounces, or roughly 57 g, rather than only a few grams. Verify the quantity before release."
+  },
+  {
+   "slide": "Two ways to get food",
+   "type": "science_flag",
+   "sow_says": "examples include all green plants, algae, and some bacteria",
+   "deck_does": "Keeps the SoW’s example groups in the comparison table. Uses maize and sukuma wiki as the named plant examples in the explanation.",
+   "why": "Some green parasitic plants also draw organic resources from a host. The universal wording may blur distinctions needed in Lesson 2."
+  },
+  {
+   "slide": "Two ways to get food",
+   "type": "science_flag",
+   "sow_says": "the organism cannot manufacture its own food and must consume ready-made organic molecules from other organisms; examples include all animals, fungi, and most bacteria.",
+   "deck_does": "Keeps the stated contrast and example groups in the student comparison.",
+   "why": "The wording can imply that heterotrophs cannot build any organic molecules and that fungi ingest food like animals. The contrast is about how organisms obtain organic carbon, and fungi generally absorb breakdown products. The broad statement about most bacteria also merits review."
+  },
+  {
+   "slide": "Special ways some plants feed",
+   "type": "science_flag",
+   "sow_says": "some plants feed in special ways (KICD: parasitic, saprophytic, symbiotic and insectivorous)",
+   "deck_does": "Keeps the four terms as an unclassified preview and leaves their examples for Lesson 2.",
+   "why": "The saprophytic example in Lesson 2 is a mushroom, which is a fungus, not a plant. The grouping may also hide that a symbiotic or insectivorous plant can still photosynthesise."
+  },
+  {
+   "slide": "Group our questions",
+   "type": "missing_detail",
+   "sow_says": "Each learner receives two sticky notes (or cuts two small squares from scrap paper if sticky notes are unavailable).",
+   "deck_does": "Keeps both learner notes as questions. Uses the board for one shared observation and the required quick vote. Uses a second colour for evidence if available, or separate labelled areas if there is only one colour.",
+   "why": "The SoW supplies two question notes per learner but does not specify two colours or a separate evidence note. The shared note fits the board activity without requiring a third note per learner."
+  },
+  {
+   "slide": "My Starting Model — Lesson 1",
+   "type": "science_flag",
+   "sow_says": "Look for common starting points: do learners show soil going in (correct), sun shining on the plant (correct, partially), water being absorbed (correct), oxygen or food coming out (rare at this stage)?",
+   "deck_does": "Keeps the listed arrows as teacher look-fors in an uncorrected starting model. Does not show a worked model or label soil as a correct input on the student slide.",
+   "why": "Soil itself does not enter the plant. Labelling a ‘soil going in’ arrow correct could reinforce the misconception about plants eating soil that the same lesson asks the teacher to listen for."
+  },
+  {
+   "slide": "whole lesson",
+   "type": "sow_problem",
+   "sow_says": "They write individual predictions about why it wilts and why shade causes pallor, and contribute opening questions to the class Driving Question Board (DQB). The teacher introduces autotrophic vs. heterotrophic nutrition to frame the unit question.",
+   "deck_does": "Follows the detailed Lesson 1 framework: Explain before Driving Question Board, then Model Building.",
+   "why": "The unit storyline lists question posting before naming the nutrition types, while the detailed lesson puts the phases in the opposite order."
+  },
+  {
+   "slide": "whole lesson",
+   "type": "inconsistency",
+   "sow_says": "\"substrand_name\": \"Plant Nutrition\"; \"substrand\": \"Sub-Strand 2.1: Nutrition\"; \"substrand\": \"2.1 Nutrition\"",
+   "deck_does": "Builds Lesson 1 from the named plant nutrition sequence without introducing a third sub-strand label.",
+   "why": "The metadata and curriculum fields use different names for sub-strand 2.1. Confirm which wording should appear in the generated unit map and credits."
+  },
+  {
+   "slide": "Several weeks under the mango tree",
+   "type": "sow_problem",
+   "sow_says": "students then revisit the sukuma wiki phenomenon",
+   "deck_does": "Keeps midday wilting and the later change in shade as the open problems of Lesson 1, without displaying a causal model or diagnosing the pale leaves.",
+   "why": "The later sequence treats midday stomatal opening and shade-induced pallor as established explanations in Lesson 3, but the anchor observations do not establish either cause. Lesson 9 itself raises another possible cause of pallor. Review the evidence-to-explanation sequence before building those lessons."
+  },
+  {
+   "slide": "Lesson at a glance",
+   "type": "missing_detail",
+   "sow_says": "The clusters are labelled with card strips. Learners spend the final 5 minutes drawing an initial model in their notebooks.",
+   "deck_does": "Lists card strips as shared class materials and notebooks and writing materials per learner without numeric quantities. Gives counts for the photographs and question notes.",
+   "why": "The SoW specifies the photograph counts and two notes per learner, but does not give quantities for card strips, notebooks or writing materials."
+  }
+ ],
+ "lesson_title_short": "Why Does Our Sukuma Wiki Wilt?",
+ "lesson_oneliner": "Use clues from Amina’s garden to make predictions and ask how plants get food.",
+ "purpose": [
+  "Introduce the puzzle in Amina’s Kasarani garden: sukuma wiki droops at midday even though the soil looks moist, recovers overnight, then grows slowly and turns pale in shade.",
+  "Help learners distinguish between organisms that make their own food and those that get food from existing organic matter. Leave the causes of wilting and pallor open.",
+  "Save each learner’s predictions and starting model, and open a Driving Question Board that the class can revisit as it gathers evidence."
+ ],
+ "before_class": [
+  "Set out the three garden photographs and the mushroom and maize photographs if available. Check that any printed photographs have no sharp edges.",
+  "Check that the deck drawings can be shown offline if the photographs are unavailable.",
+  "Set aside board space for BEFORE - Our Predictions, with Our Current Thinking beneath it.",
+  "Write the unit driving question at the top of a manila sheet or a section of wall.",
+  "Prepare two sticky notes or scrap-paper squares per learner, and card strips for the question clusters.",
+  "Ask learners to have their notebooks ready for predictions, observations and the dated starting model."
+ ],
+ "do_not_show": [
+  "Do not show Mushroom and maize until learners have written and shared their own predictions about Amina’s plants.",
+  "Do not show Two ways to get food until learners have recorded visible details and discussed how maize and the mushroom get food.",
+  "Do not show a finished model or textbook diagram during My Starting Model — Lesson 1."
+ ],
+ "is_practical": false,
+ "so_far": "",
+ "unit_map_titles": [
+  "Why Does Our Sukuma Wiki Wilt?",
+  "How Plants Feed",
+  "Leaf Structure",
+  "Raw Materials for Photosynthesis",
+  "Starch Test Practical",
+  "Light-Dependent Reactions",
+  "Light-Independent (Dark) Stage",
+  "Factors Affecting Photosynthesis",
+  "Mineral Nutrition",
+  "Putting the Sukuma Wiki Story Together"
+ ],
+ "goals": [
+  "Record observations and write predictions with reasons.",
+  "Distinguish two ways organisms get food.",
+  "Generate two questions you can investigate."
+ ],
+ "key_words": [
+  {
+   "word": "Phenomenon",
+   "definition": "Something that happens and can be studied."
+  },
+  {
+   "word": "Observation",
+   "definition": "Something you notice or measure."
+  },
+  {
+   "word": "Prediction",
+   "definition": "An idea about what might happen or why."
+  }
+ ],
+ "safety": {
+  "title": "",
+  "rules": [],
+  "minutes": 0,
+  "notes": {
+   "do": [],
+   "say": [],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "glance": {
+  "rows": [
+   {
+    "group": "opening",
+    "minutes": 2,
+    "what": "Locate Lesson 1 and read the goals."
+   },
+   {
+    "group": "predict",
+    "minutes": 7,
+    "what": "Hear Amina’s story and write three predictions with reasons."
+   },
+   {
+    "group": "observe",
+    "minutes": 10,
+    "what": "Share predictions, then record and compare visible mushroom and maize features."
+   },
+   {
+    "group": "explain",
+    "minutes": 10,
+    "what": "Compare feeding types, note four terms and complete a sentence."
+   },
+   {
+    "group": "dqb",
+    "minutes": 5,
+    "what": "Post two questions, group them and vote on evidence."
+   },
+   {
+    "group": "model",
+    "minutes": 5,
+    "what": "Sketch a starting model, cite a clue and predict."
+   },
+   {
+    "group": "summary",
+    "minutes": 1,
+    "what": "Review observations, food-making and what remains unexplained."
+   }
+  ],
+  "materials": [
+   "Class: three garden photographs, mushroom photograph and maize photograph",
+   "Class: board space for predictions and the feeding comparison",
+   "Class: manila paper or wall space",
+   "Class: card strips for question clusters",
+   "Per learner: notebook and writing materials",
+   "Per learner: two sticky notes or two scrap-paper squares"
+  ],
+  "fallback": "Use the deck drawings if photographs are unavailable. If the display fails, use A4 prints or describe the scenes aloud. Use scrap-paper squares instead of sticky notes and wall space instead of manila paper.",
+  "resource_notes": [],
+  "big_ideas": [
+   "Green plants such as sukuma wiki use light energy to make their own food, while organisms such as mushrooms get their food from existing organic matter."
+  ]
+ },
+ "summary": {
+  "observe_prompt": "Recall the leaves in the morning, at midday, the next morning and after weeks in shade.",
+  "learn_prompt": "Use maize and the mushroom to compare how organisms get food.",
+  "explain_prompt": "Link food-making to Amina’s puzzle and name what still needs evidence.",
+  "next_lesson": "Compare how organisms in Kenyan settings get their food.",
+  "answer_observe": "In the garden scenes, the sukuma wiki was upright and green early in the morning, but the leaves drooped at midday even though the soil looked moist. Amina said the leaves were upright again the next morning. Under the mango tree, the wilting stopped, but over several weeks the leaves turned pale yellowish-green and the plants grew more slowly.",
+  "answer_learn": "Sukuma wiki and maize are autotrophs. They use light energy to make their own organic food from simple inorganic materials. A mushroom is a heterotroph: it gets food from existing organic matter, such as the decaying log.",
+  "answer_explain": "Sukuma wiki uses light to make food, so less light might help explain slower growth in shade. We do not yet know why the leaves turned pale or why they wilted at midday and recovered overnight. We saved our predictions in our notebooks and posted questions on the Driving Question Board to revisit with evidence.",
+  "reflection": [
+   "Which part of Amina’s story genuinely puzzled learners, and which part did they think they could already explain? What could you probe in Lesson 3?",
+   "Which ideas about plants eating soil, heat drying the soil or shade being cold should you revisit in later lessons?",
+   "Who did not contribute to the Driving Question Board, and how could you invite their questions privately?",
+   "Which question cluster is thin: water and wilting, light and colour, making food, or soil and air?",
+   "Did learners write predictions in full sentences with reasons, or should you model that in the Lesson 3 notebook prompt?"
+  ],
+  "minutes": 1,
+  "notes": {
+   "do": [
+    "Ask learners to use the three prompts to sum up the lesson in their notebooks.",
+    "Point to the Driving Question Board as a reminder of what is still open.",
+    "If time runs out, ask learners to finish the table at home."
+   ],
+   "say": [
+    "Name what Amina noticed, what we learnt about food-making, and what we still need evidence to explain."
+   ],
+   "wait_time": "",
+   "look_for": [],
+   "if_then": [],
+   "why_this_works": "The three prompts separate what the class observed, what it learnt and what it still needs to investigate.",
+   "answer_key": [],
+   "science_note": ""
+  }
+ },
+ "unit_map_notes": {
+  "do": [
+   "Point to Lesson 1 and read the driving question aloud."
+  ],
+  "say": [
+   "We start with something Amina noticed in her garden. We’ll return to her puzzle as we gather evidence in later lessons."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "The map shows learners that today’s questions will guide the whole unit.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "goals_notes": {
+  "do": [
+   "Read the goals and key words aloud.",
+   "Save the names and definitions of the two feeding types for after the maize and mushroom discussion."
+  ],
+  "say": [
+   "First notice what happened. Then write what you think might explain it and say what gave you that idea."
+  ],
+  "wait_time": "",
+  "look_for": [],
+  "if_then": [],
+  "why_this_works": "Separating an observation from a prediction lets learners share their own ideas before hearing an explanation.",
+  "answer_key": [],
+  "science_note": ""
+ },
+ "cfu_expected": [],
+ "cfu_held": []
+}

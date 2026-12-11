@@ -1,0 +1,132 @@
+{
+ "unitId": "ARES-U-H3E699PQ",
+ "lessonId": "ARES-L-MTW7ZE2K",
+ "aids": [
+  {
+   "kind": "matching_cards",
+   "title": "Kenyan Crop Symptom Cards",
+   "slide": "Read the crop clues",
+   "intro": "Cut out one set per group of four. Record what changed and where it changed before naming a mineral.",
+   "sections": [
+    {
+     "heading": "Crop cards A–D",
+     "text": "",
+     "table": [],
+     "cards": [
+      "A · Nakuru maize\nOlder leaves are yellow all over.\nGrowth is stunted.",
+      "B · Kisii beans\nLeaves and stems have a purple tinge.\nThe roots are small.",
+      "C · Sukuma wiki\nThe leaf edges are brown and look scorched.",
+      "D · Kericho tea\nOlder leaves have yellow patches between green veins."
+     ],
+     "lines": 0
+    }
+   ],
+   "answers": []
+  },
+  {
+   "kind": "reference_sheet",
+   "title": "Mineral Shortage Reference Table",
+   "slide": "Match each crop clue to a mineral",
+   "intro": "Use the table after you have recorded the crop clues. For each card, name the likely mineral shortage, describe the clue and explain how it matches the table.",
+   "sections": [
+    {
+     "heading": "Mineral roles and shortage clues",
+     "text": "A symptom is a clue, not proof of a shortage.",
+     "table": [
+      [
+       "Mineral",
+       "Needed for",
+       "Clue to a shortage"
+      ],
+      [
+       "Nitrogen (N)",
+       "Making proteins and chlorophyll",
+       "Older leaves turn yellow all over; growth slows"
+      ],
+      [
+       "Phosphorus (P)",
+       "Energy transfer and root growth",
+       "Purple tinge on leaves or stems; weak roots"
+      ],
+      [
+       "Potassium (K)",
+       "Water balance and enzyme action",
+       "Brown, scorched leaf edges"
+      ],
+      [
+       "Magnesium (Mg)",
+       "Forms part of chlorophyll",
+       "Yellowing between green veins on older leaves"
+      ],
+      [
+       "Iron (Fe)",
+       "Essential in very small amounts (a micronutrient)",
+       "Yellowing between green veins on young leaves"
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    }
+   ],
+   "answers": [
+    "A — Nitrogen: older leaves yellow all over and stunted growth match the nitrogen row.",
+    "B — Phosphorus: the purple tinge and small roots match the phosphorus row.",
+    "C — Potassium: the brown, scorched leaf edges match the potassium row.",
+    "D — Magnesium: yellowing between green veins on older leaves matches magnesium; the iron row describes young leaves."
+   ]
+  },
+  {
+   "kind": "blank_task",
+   "title": "Crop Match Summary Table",
+   "slide": "Compare your crop matches",
+   "intro": "Copy and complete the table as groups report. Use short phrases.",
+   "sections": [
+    {
+     "heading": "Roles, shortage clues and crop examples",
+     "text": "",
+     "table": [
+      [
+       "Mineral",
+       "Needed for",
+       "Clue to a shortage",
+       "Kenyan crop example"
+      ],
+      [
+       "Nitrogen (N)",
+       "",
+       "",
+       ""
+      ],
+      [
+       "Phosphorus (P)",
+       "",
+       "",
+       ""
+      ],
+      [
+       "Potassium (K)",
+       "",
+       "",
+       ""
+      ],
+      [
+       "Magnesium (Mg)",
+       "",
+       "",
+       ""
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    }
+   ],
+   "answers": [
+    "Nitrogen — Making proteins and chlorophyll; older leaves yellow all over and slow growth; Nakuru maize.",
+    "Phosphorus — Energy transfer and root growth; purple tinge and weak roots; Kisii beans.",
+    "Potassium — Water balance and enzyme action; brown, scorched leaf edges; sukuma wiki.",
+    "Magnesium — Part of chlorophyll; older leaves yellow between green veins; Kericho tea."
+   ]
+  }
+ ],
+ "no_aid_reason": ""
+}

@@ -31,6 +31,7 @@ function plan(meta, lessonNo, specSlides) {
   for (const [ph, items] of Object.entries(grouped)) {
     const sl = byPhase[ph] || [];
     items.forEach(({ q, rec }, j) => {
+      if (!rec) { out.unplaced.push(`question ${j + 1} of the ${ph} phase has no registry record (data/quiz_registry.json is older than the lesson's quiz file; not regenerated, to keep IDs stable)`); return; }
       if (!sl.length) { out.unplaced.push(rec.id); return; }
       const idx = sl[Math.min(sl.length - 1, Math.max(0, Math.round((j + 1) * sl.length / items.length) - 1))];
       const link = { quiz: e.id, version: e.version, q: rec.id, url: URL(e.id, e.version, rec.id), n: Number(rec.id.slice(1)), phase: ph, placement: q.placement, slideIdx: idx };

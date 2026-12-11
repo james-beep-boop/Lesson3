@@ -9,7 +9,7 @@ export type DeckDifference = {
 export type DeckComparison = { same: boolean; differences: DeckDifference[] }
 
 const CORE = 'docProps/core.xml'
-// The build time exactly as PptxGenJS writes it (the form normaliseOfficeZip in ./index.ts also
+// The build time exactly as PptxGenJS writes it (the form the builder's lib/normalise.js also
 // rewrites). Only the value inside this markup is ignored; any other form of the element is
 // compared byte for byte. Comments, CDATA sections and processing instructions are matched first
 // and kept, so stamp-shaped text inside them is still compared.

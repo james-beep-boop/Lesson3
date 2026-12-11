@@ -60,6 +60,7 @@ import * as migration_20261210_002049_teacher_first_sign_in from './20261210_002
 import * as migration_20261210_031500_recently_deleted from './20261210_031500_recently_deleted'
 import * as migration_20261210_040112_deck_ares_ids from './20261210_040112_deck_ares_ids'
 import * as migration_20261210_193711_editing_access_requests from './20261210_193711_editing_access_requests'
+import * as migration_20261211_063653_deck_pilot_cfu from './20261211_063653_deck_pilot_cfu'
 
 export const migrations = [
   {
@@ -371,5 +372,10 @@ export const migrations = [
     up: migration_20261210_193711_editing_access_requests.up,
     down: migration_20261210_193711_editing_access_requests.down,
     name: '20261210_193711_editing_access_requests',
+  },
+  {
+    up: migration_20261211_063653_deck_pilot_cfu.up,
+    down: migration_20261211_063653_deck_pilot_cfu.down,
+    name: '20261211_063653_deck_pilot_cfu',
   },
 ]

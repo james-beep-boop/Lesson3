@@ -7,7 +7,6 @@ import JSZip from 'jszip'
 import { PDFDocument } from 'pdf-lib'
 
 import type { AresDataObject } from '../generator'
-import { normaliseOfficeZip } from '.'
 
 const run = promisify(execFile)
 
@@ -16,7 +15,10 @@ export async function buildAidsZip(
   data: AresDataObject,
   lessonNumber: number,
   aids: object,
-  /** Written as the dates in the ZIP and its documents, so the same inputs give the same bytes. */
+  /**
+   * Written as the dates of the ZIP's entries, so the same inputs give the same bytes. build_aids.js
+   * stamps its own documents with one fixed date (`lib/normalise.js`, issue 712).
+   */
   timestamp: Date,
   referenceFiguresPdf?: Buffer | null,
 ): Promise<Buffer> {
@@ -40,9 +42,7 @@ export async function buildAidsZip(
     const zip = new JSZip()
     for (const name of (await readdir(out)).sort()) {
       const bytes = await readFile(join(out, name))
-      zip.file(name, name.endsWith('.docx') ? await normaliseOfficeZip(bytes, timestamp) : bytes, {
-        date: timestamp,
-      })
+      zip.file(name, bytes, { date: timestamp })
     }
     if (referenceFiguresPdf) {
       zip.file('ReferenceFigures.pdf', await stampPdf(referenceFiguresPdf, timestamp), {

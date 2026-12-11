@@ -33,6 +33,39 @@ export const deckIdFields = {
   lessonId: { type: 'string', pattern: '^ARES-L-[A-Z0-9]{8}$' },
 }
 
+const text = { type: 'string' }
+
+/**
+ * P2's pilot check-for-understanding fields (issue 712), taken from the pilot package's Biology
+ * SS2.1 specs: a CFU slide carries its question from P1 in `cfu`, in two parts (answer, then reason),
+ * and its notes in the fixed order of the approved template (`notes.ordered`, pairs of a label and
+ * its lines). The deck lists the CFU ids it expects and those it holds back. All are optional, so
+ * stored specs from before stay valid.
+ */
+const cfu = {
+  type: 'object',
+  properties: {
+    id: text,
+    question: text,
+    options: { type: 'array', items: text, minItems: 4 },
+    answer: text,
+    module: text,
+    lesson_id: deckIdFields.lessonId,
+    part: { type: 'integer', minimum: 1 },
+    returned: {
+      type: 'object',
+      properties: { side: text, title: text },
+      required: ['side', 'title'],
+      additionalProperties: false,
+    },
+  },
+  required: ['id', 'question', 'options', 'answer', 'module', 'lesson_id', 'part'],
+  additionalProperties: false,
+}
+/** `[label, lines]` pairs; {@link deckSpecErrors} checks each pair's shape. */
+export const orderedNotes = { type: 'array', items: { type: 'array', minItems: 2 } }
+const cfuFields = { cfu_expected: strings, cfu_held: strings, exit_ticket: text }
+
 export function withoutDeckIds({
   unitId: _unitId,
   lessonId: _lessonId,
@@ -46,6 +79,7 @@ export const deckSpecSchema: Schema = {
   $defs: a.$defs,
   properties: {
     ...deckIdFields,
+    ...cfuFields,
     ...partA,
     ...partB,
     slides: {
@@ -57,6 +91,12 @@ export const deckSpecSchema: Schema = {
         properties: {
           ...slide.properties,
           quiz_links: strings,
+          cfu_id: text,
+          cfu,
+          notes: {
+            ...a.$defs.notes,
+            properties: { ...a.$defs.notes.properties, ordered: orderedNotes },
+          },
           blocks: {
             ...slide.properties.blocks,
             items: { ...block, required: block.required.filter((key) => key !== 'figure') },
@@ -110,6 +150,26 @@ export function deckSpecErrors(raw: unknown): string[] {
     if ((slide.quiz_links as string[] | undefined)?.some((url) => !isSafeHttpUrl(url))) {
       errors.push(`${path}.quiz_links: use only HTTP or HTTPS links`)
     }
+    const check = slide.cfu as Record<string, unknown> | undefined
+    if (check) {
+      if ((check.options as string[]).length !== 4) {
+        errors.push(`${path}.cfu.options: give exactly 4 options`)
+      }
+      if (!/^[A-D]$/.test(String(check.answer))) errors.push(`${path}.cfu.answer: use A, B, C or D`)
+      if (check.part !== 1 && check.part !== 2) errors.push(`${path}.cfu.part: use 1 or 2`)
+    }
+    const ordered = (slide.notes as { ordered?: unknown[] }).ordered ?? []
+    ordered.forEach((pair, pairIndex) => {
+      const [label, lines, ...extra] = pair as unknown[]
+      if (
+        typeof label !== 'string' ||
+        !Array.isArray(lines) ||
+        lines.some((line) => typeof line !== 'string') ||
+        extra.length
+      ) {
+        errors.push(`${path}.notes.ordered[${pairIndex}]: give a label and a list of lines`)
+      }
+    })
     const blocks = slide.blocks as Record<string, unknown>[]
     blocks.forEach((block, blockIndex) => {
       const pathToBlock = `${path}.blocks[${blockIndex}]`

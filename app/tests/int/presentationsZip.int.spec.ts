@@ -35,6 +35,7 @@ import {
   type RoleKey,
 } from '../helpers/fixtures'
 import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { withAresIds } from '../helpers/pilotV2Fixture'
 
 const spec = pilotDeckSpec()
 const ninthOnly = [...deckArtIds(lessonNineSpec)].filter((id) => !deckArtIds(spec).has(id))
@@ -159,7 +160,8 @@ async function notFound(role: RoleKey, id: number) {
 beforeAll(async () => {
   fx = await setupRoleFixture()
   payload = fx.payload
-  const bundle = rawToBundle(planFixture) as { meta: Record<string, unknown> }
+  // With ARES IDs: the builder refuses lesson data without them (issue 712).
+  const bundle = rawToBundle(withAresIds(planFixture)) as { meta: Record<string, unknown> }
   plan = (
     await payload.create({
       collection: 'lesson-plans',
