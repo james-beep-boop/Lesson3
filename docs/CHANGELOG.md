@@ -10,6 +10,13 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **The presentation editor shows a check for understanding's question (#718).** On a
+  check-for-understanding slide the editor lists the question, its options A–D and the correct
+  letter as locked values, and the quick preview shows them. Nobody can change them. On part 1, the
+  speaker-notes rows LOOK FOR and WHAT EACH WRONG ANSWER MEANS hold the answer key, so only
+  administrators can change them; Teachers with editing access still edit the other notes. No
+  database migration.
+
 - **Lesson-plan Word files are the same bytes every time (#714).** The ARES generator is re-pinned to
   upstream `5a59f41`, and every lesson-plan Word file goes through upstream's own `normaliseOfficeZip`:
   hyperlink ids are `rIdH1`, `rIdH2`, … instead of random, and the file date is 2026-01-01 instead of

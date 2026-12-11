@@ -52,11 +52,13 @@ export const storedValueChanged = (a: unknown, b: unknown) => !same(significant(
 
 /**
  * The fields that come only from ARES with the lesson's IDs and its checks for understanding (issue
- * 712): P1 owns a CFU slide's question and options. Each is hidden in the editor and fixed for every
- * role; a save that changes one is refused, not quietly put back. `place` is the field's place in
- * the spec (`slides.6.cfu`). Undefined for any other field.
+ * 712): P1 owns a CFU slide's question and options. Each is fixed for every role, and hidden in the
+ * editor apart from the question, options and answer, shown locked (issue 718); a save that changes
+ * one is refused, not quietly put back. `place` is the field's place in the spec (`slides.6.cfu`).
+ * Every field inside `slides.cfu` is its slide's check. Undefined for any other field.
  */
 export function aresOwnedField(path: string, place = path): string | undefined {
+  if (path.startsWith('slides.cfu.')) path = 'slides.cfu'
   const slide = /^slides\.(\d+)\./.exec(place)?.[1]
   const slideName = `slide ${Number(slide) + 1}'s check for understanding`
   return {

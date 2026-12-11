@@ -183,3 +183,48 @@ it("shows a CFU slide's notes only in their fixed order, the only notes the buil
   const plain = entrySections(v2, 5, false).find(({ heading }) => heading === 'Speaker notes')!
   expect(plain.fields.map(({ label }) => label)).toContain('Do 1')
 })
+
+it("shows a CFU slide's question, options and answer locked to every role, and its answer key to administrators (issue 718)", () => {
+  const spec = structuredClone(pilotV2[9].spec)
+  const v2 = formState(storeDeckSpec(spec))
+  const check = spec.slides[6]!.cfu!
+  // A Teacher with editing access, then an administrator: a Subject Administrator for the
+  // subject-grade or a Site Administrator, which `isSubjectAdminFor` both count.
+  for (const admin of [false, true]) {
+    const sections = entrySections(v2, 6, admin)
+    const cfu = sections.find(({ heading }) => heading === 'Check for understanding')!
+    expect(cfu.fields.map(({ label, value, editable }) => [label, value, editable])).toEqual([
+      ['Question', check.question, false],
+      ...check.options.map((option, i) => [`Option ${'ABCD'[i]}`, option, false]),
+      ['Correct answer', 'B', false],
+    ])
+    // Part 2 shows the same check; the rest of it (id, module, part…) is never shown.
+    const second = entrySections(v2, 7, admin).find(({ heading }) => heading === cfu.heading)!
+    expect(second.fields.map(({ label }) => label)).toEqual(cfu.fields.map(({ label }) => label))
+
+    const notes = sections.find(({ heading }) => heading === 'Speaker notes')!
+    const row = (n: number) =>
+      notes.fields.filter(({ path }) => path.includes(`ordered.${n}.items`))
+    // LOOK FOR (row 3) and WHAT EACH WRONG ANSWER MEANS (row 4) hold part 1's answer key.
+    for (const n of [2, 3]) expect(row(n).every(({ editable }) => editable === admin)).toBe(true)
+    for (const n of [0, 1, 4]) expect(row(n).every(({ editable }) => editable)).toBe(true)
+    // Part 2's LOOK FOR is everyone's.
+    const partTwo = entrySections(v2, 7, admin).find(({ heading }) => heading === 'Speaker notes')!
+    expect(partTwo.fields.filter(({ editable }) => !editable).map(({ label }) => label)).toEqual(
+      partTwo.fields.filter(({ label }) => /Label$/.test(label)).map(({ label }) => label),
+    )
+  }
+  // A slide without a check shows none.
+  expect(entrySections(v2, 5, false).map(({ heading }) => heading)).not.toContain(
+    'Check for understanding',
+  )
+})
+
+it('draws the question and its options A–D on part 1 of a check, and the question on part 2', () => {
+  const spec = structuredClone(pilotV2[9].spec)
+  const v2 = formState(storeDeckSpec(spec))
+  const check = spec.slides[6]!.cfu!
+  expect(slidePreview(v2, 6).check).toEqual({ question: check.question, options: check.options })
+  expect(slidePreview(v2, 7).check).toEqual({ question: check.question, options: [] })
+  expect(slidePreview(v2, 5).check).toBeUndefined()
+})

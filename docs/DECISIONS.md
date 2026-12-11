@@ -11,6 +11,30 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-11 — The editor shows a CFU's question locked; part 1's answer-key notes rows are admin-only
+
+Issue #718. Operator rule (David): only administrators edit CFUs; Teachers with editing access edit
+the other note text only. SPEC §5 already gave answer keys to administrators.
+
+- **Shown, still ARES's.** `slides.cfu.question`, `options` and `answer` are `nobody` in
+  `deckFieldAccess` instead of `hidden`, so the editor lists them under **Check for understanding**
+  as locked values for every role, and the quick preview draws them (options on part 1 only). They
+  stay `system` in `visibility()`: the save still compares the whole `slides.cfu` group and refuses
+  any change with #712's message. `slides.cfu.part` is also read by the form (`editorReads`), for
+  the preview and the answer-key rule, but not shown. `id`, `module`, `lesson_id` and `returned` stay
+  hidden. Because the form now sends part of the group, `prepare` completes it from the stored row,
+  and every field inside `slides.cfu` counts as the slide's check in `aresOwnedField`, so a forged
+  change to a hidden part is still refused rather than put back.
+- **Answer key by label.** On a part-1 slide (`cfu.part === 1`), the `notes.ordered` rows labelled
+  `LOOK FOR` and `WHAT EACH WRONG ANSWER MEANS` are administrators only (`isAnswerKeyRow`, used by
+  both `deckFieldSplit` and the editor model). It follows the stored label, which no role can
+  change, not the row's position. Part 2's rows (its LOOK FOR included) and the other part-1 rows
+  stay everyone's. A teacher's change is refused with "Only an administrator can change the answer
+  key in Slide N's speaker notes (LABEL)." Matched case-insensitively and trimmed. In all 31 pilot
+  CFUs the "Correct answer" line is in part 1's LOOK FOR (issue #718).
+- Not changed: the builder, what the PDF and PowerPoint contain, stored data (no migration), and
+  lesson plans.
+
 ## 2026-12-11 — Lesson-plan Word files: upstream's normaliser, byte-identical builds
 
 Issue #714 (coordination #30). The generator library is re-vendored at upstream `5a59f41` (lib files

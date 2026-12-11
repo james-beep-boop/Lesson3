@@ -6,6 +6,7 @@ import {
   deckFieldType,
   deckSchemaPath,
   iconPrefix,
+  isAnswerKeyRow,
   mayEditDeckField,
 } from '../../decks/fieldShape'
 
@@ -30,6 +31,7 @@ export type DeckLeaf = {
 export type DeckSection = { heading: string; fields: DeckLeaf[] }
 
 const LABELS: Record<string, string> = {
+  answer: 'Correct answer',
   answer_explain: 'Answer key: explain',
   answer_key: 'Answer key',
   answer_learn: 'Answer key: learn',
@@ -39,6 +41,7 @@ const LABELS: Record<string, string> = {
   big_ideas: 'Big ideas',
   blocks: 'Block',
   cells: 'cell',
+  cfu: 'Check for understanding',
   cfu_about: 'Check for understanding: topic',
   check_for_understanding: 'Check for understanding',
   do: 'Do',
@@ -55,6 +58,7 @@ const LABELS: Record<string, string> = {
   lesson_title_short: 'Title',
   look_for: 'Look for',
   notes: 'Speaker notes',
+  options: 'Option',
   quiz_links: 'Quiz link',
   rows: 'Row',
   say: 'Say',
@@ -115,7 +119,8 @@ function leafLabel(fields: FormState, base: string, relative: string[]): string 
     if (/^\d+$/.test(part)) {
       const list = [base, ...relative.slice(0, index)].join('.')
       const owner = index ? relative[index - 1]! : base.split('.').at(-1)!
-      const n = Number(part) + 1
+      // A check's options are lettered, as on the slide.
+      const n = owner === 'options' ? 'ABCD'.charAt(Number(part)) : Number(part) + 1
       if (owner === 'cells') parts.push(`cell ${n}`)
       else if ((fields[list]?.rows?.length ?? 0) > 1 || owner === 'rows' || owner === 'blocks') {
         if (index) parts[parts.length - 1] = `${parts.at(-1)} ${n}`
@@ -124,6 +129,16 @@ function leafLabel(fields: FormState, base: string, relative: string[]): string 
     } else if (part !== 'value' && part !== 'cells') parts.push(label(part))
   })
   return parts.join(' · ')
+}
+
+const hasCheck = (fields: FormState, slide: string) =>
+  Boolean(fields[`${slide}.cfu.question`]?.value)
+
+/** Whether a field is in a CFU part-1 slide's answer-key notes row, which administrators edit. */
+function inAnswerKeyRow(fields: FormState, slide: string, relative: string[]): boolean {
+  if (relative[0] !== 'notes' || relative[1] !== 'ordered') return false
+  const row = `${slide}.notes.ordered.${relative[2]}`
+  return isAnswerKeyRow(fields[`${slide}.cfu.part`]?.value, fields[`${row}.label`]?.value)
 }
 
 /** Every visible field of one list entry, in the form's (schema) order, in its sections. */
@@ -143,6 +158,8 @@ export function entrySections(
     const schemaPath = deckSchemaPath(path.slice(prefix.length + 1))
     const type = deckFieldType(schemaPath)
     if (!isLeaf(type) || deckFieldAccess(schemaPath) === 'hidden') continue
+    // Every slide has the group; only a CFU slide has a check in it.
+    if (relative[0] === 'cfu' && !hasCheck(fields, base)) continue
     // A CFU slide's notes in their fixed order are the only notes the builders read (issue 712).
     if (
       relative[0] === 'notes' &&
@@ -158,11 +175,15 @@ export function entrySections(
     } else if (relative[0] === 'notes') {
       heading = 'Speaker notes'
       rest = relative.slice(1)
+    } else if (relative[0] === 'cfu') {
+      heading = label('cfu')
+      rest = relative.slice(1)
     } else heading = 'On the slide'
     const restBase = [base, ...relative.slice(0, relative.length - rest.length)].join('.')
     const leaf: DeckLeaf = {
       path,
-      editable: mayEditDeckField(schemaPath, admin),
+      editable:
+        mayEditDeckField(schemaPath, admin) && (admin || !inAnswerKeyRow(fields, base, relative)),
       value: state.value,
       numeric: type === 'integer' || type === 'number',
       takesIcon: takesIcon(fields, path),
@@ -190,7 +211,14 @@ export function proseParts(text: string): ProsePart[] {
 }
 
 export type PreviewBlock = { type: string; text: ProsePart[]; items: string[]; rows: string[][] }
-export type SlidePreview = { title: string; subtitle: string; blocks: PreviewBlock[] }
+/** A CFU slide's check: its question, and its options A–D on part 1 only, as the builder draws it. */
+export type PreviewCheck = { question: string; options: string[] }
+export type SlidePreview = {
+  title: string
+  subtitle: string
+  blocks: PreviewBlock[]
+  check?: PreviewCheck
+}
 
 const words = (value: unknown) => String(value ?? '')
 
@@ -232,9 +260,18 @@ export function slidePreview(fields: FormState, entry: DeckEntry, prefix = 'spec
       rows,
     })
   }
+  const options: string[] = []
+  if (Number(fields[`${slide}.cfu.part`]?.value) === 1) {
+    for (let o = 0; o < count(fields, `${slide}.cfu.options`); o++) {
+      options.push(words(fields[`${slide}.cfu.options.${o}.value`]?.value))
+    }
+  }
   return {
     title: words(fields[`${slide}.title`]?.value),
     subtitle: words(fields[`${slide}.subtitle`]?.value),
     blocks,
+    ...(hasCheck(fields, slide)
+      ? { check: { question: words(fields[`${slide}.cfu.question`]?.value), options } }
+      : {}),
   }
 }
