@@ -99,5 +99,13 @@
 /* The approval grid has a select-all control beside each subject. Keep each subject word whole
    there; the teacher's grid keeps the tighter anywhere wrapping used to fit its phone layout. */
 .lp-pending-approvals__review .teaching-grid__subject {
-  overflow-wrap: normal;
+  overflow-wrap: break-word;
+}
+
+.lp-pending-approvals__review .teaching-grid__subject > .teaching-grid__check {
+  flex: 0 0 auto;
+}
+
+.lp-pending-approvals__review .teaching-grid__subject > span {
+  min-width: 0;
 }

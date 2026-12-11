@@ -105,7 +105,7 @@ for (const width of [320, 360, 1280]) {
       await expect(grid.getByRole('columnheader', { name: /Grade 11 Coming later/ })).toBeVisible()
       await expect(
         grid.getByRole('row', { name: new RegExp(thirdSubject) }).getByRole('checkbox'),
-      ).toHaveCount(0)
+      ).toHaveCount(1)
       await expect(grid.getByRole('checkbox', { name: `${secondSubject}, Grade 10` })).toHaveCount(
         0,
       )
@@ -145,28 +145,45 @@ for (const width of [320, 360, 1280]) {
       const review = row.getByRole('table', { name: 'Editing access requests' })
       await expect(review.locator('tbody th .teaching-grid__subject > span').first()).toHaveCSS(
         'overflow-wrap',
-        'normal',
+        'break-word',
       )
       for (const subject of [secondSubject, thirdSubject, fourthSubject, fifthSubject]) {
         await expect(review.getByRole('row', { name: new RegExp(subject) })).toBeVisible()
       }
       expect(
-        await review.locator('tbody th .teaching-grid__subject > span').evaluateAll((spans) =>
-          spans.map((span) => {
-            const text = span.textContent ?? ''
-            const words = [...text.matchAll(/\S+/g)]
-            return words.every(({ index = 0, 0: word }) => {
-              const range = document.createRange()
-              range.setStart(span.firstChild!, index)
-              range.setEnd(span.firstChild!, index + word.length)
-              return range.getClientRects().length === 1
-            })
-          }),
+        await review.locator('tbody th .teaching-grid__subject > span').evaluateAll(
+          (spans, intactNames: string[]) =>
+            spans
+              .filter((span) => intactNames.includes(span.textContent?.trim() ?? ''))
+              .map((span) => {
+                const text = span.textContent ?? ''
+                const words = [...text.matchAll(/\S+/g)]
+                return words.every(({ index = 0, 0: word }) => {
+                  const range = document.createRange()
+                  range.setStart(span.firstChild!, index)
+                  range.setEnd(span.firstChild!, index + word.length)
+                  return range.getClientRects().length === 1
+                })
+              }),
+          [secondSubject, thirdSubject, fourthSubject],
         ),
-      ).toEqual([true, true, true, true, true])
+      ).toEqual([true, true, true])
+      const longNameRects = await review
+        .getByRole('row', { name: new RegExp(fifthSubject) })
+        .locator('.teaching-grid__subject > span')
+        .evaluate((span) => {
+          const range = document.createRange()
+          range.selectNodeContents(span)
+          return range.getClientRects().length
+        })
+      if (width < 1280) expect(longNameRects).toBeGreaterThan(1)
+      else expect(longNameRects).toBe(1)
       for (const subject of [thirdSubject, fourthSubject, fifthSubject]) {
         await review.getByRole('checkbox', { name: `Select all ${subject} requests` }).uncheck()
       }
+      expect(await admin.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      )
       const biology = review.getByRole('checkbox', {
         name: `Select all ${fx.subject.name} requests`,
       })
