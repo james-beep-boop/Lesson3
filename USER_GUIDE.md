@@ -226,6 +226,8 @@ structure, and choose which version is Official for their subjects and grades.
   lesson phases, assessment examples, and rubric rows.
 - **Make Official:** on a lesson page, promote a saved version to the Official one Teachers see —
   optionally deleting the version it replaces.
+  To make a saved presentation version Official, open it from *Manage → Presentations* and choose
+  *Make Official*. A presentation has its own version numbers, separate from the lesson plan’s.
 - **Review saved versions:** *Manage → Lesson plans → Delete individual versions* lists saved versions that
   are not Official for your subjects and grades. Open one to review it or delete one you no longer need.
 - **Restore deleted items:** in *Manage → Recently deleted*, you can restore saved versions and

@@ -101,6 +101,7 @@ import EditJumpNav from './EditJumpNav'
 import { beginEntryPhase, endEntryPhaseOnFirstInput, isEntryPhaseOpen } from './entryPhase'
 import { initialCollapseActions } from './initialCollapse'
 import CompareToOfficialLink from '../CompareToOfficialLink'
+import { useMakeOfficial } from '../useMakeOfficial'
 import { focusField, invalidFields, requestErrorMessage, rowsToReveal } from './validation'
 
 const NEVER_CHANGES = () => () => {}
@@ -668,6 +669,19 @@ export default function LessonControls({
       cancelled = true
     }
   }, [id, parentId, series.parent])
+
+  // Make Official for a presentation version (issue 740), the lesson page's own logic for plans.
+  // On success the bar's pointer is set here: the effect above does not re-run for the same id, and
+  // the refresh brings the server-rendered version picker up to date (delete-previous may remove one).
+  const promotion = useMakeOfficial({
+    series,
+    versionId: id ?? '',
+    officialVersionId: officialVersionId ?? null,
+    onDone: () => {
+      if (parentId != null) setOfficialPointer({ planId: parentId, versionId: Number(id) })
+      router.refresh()
+    },
+  })
 
   // No id → unsaved/new document; nothing to act on yet.
   // ⚑ ABOVE the early return: hooks must run in the same order every render, and `if (!id) return
@@ -1465,6 +1479,21 @@ export default function LessonControls({
               candidateVersionId={Number(id)}
             />
           )}
+          {/* A subject-grade administrator (or Site administrator) promotes a presentation version
+              here. Plans are promoted from the lesson page, so they get no second button. Offered in
+              edit mode too, because Manage opens saved versions there; with unsaved changes it would
+              promote the saved version, not what is on screen, so it waits until they are dealt with. */}
+          {isDeck && canEditStructure && sourceIsOfficial === false && (
+            <Button
+              buttonStyle="secondary"
+              size="small"
+              onClick={() => void promotion.makeOfficial()}
+              disabled={promotion.busy || busy || (editing && modified)}
+              tooltip={editing && modified ? 'Save or discard your changes first' : undefined}
+            >
+              {promotion.busy ? 'Updating…' : 'Make Official'}
+            </Button>
+          )}
           {!editing && canDelete && (
             <Button buttonStyle="error" size="small" onClick={onDelete} disabled={saving}>
               Delete
@@ -1494,6 +1523,11 @@ export default function LessonControls({
         {msg ? (
           <span role="alert" className="lesson-controls__msg">
             {msg}
+          </span>
+        ) : null}
+        {promotion.error ? (
+          <span role="alert" className="lesson-controls__msg">
+            {promotion.error}
           </span>
         ) : null}
       </div>
