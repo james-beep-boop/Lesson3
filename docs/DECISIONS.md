@@ -232,8 +232,21 @@ The lockfile was regenerated in the coder run with `npm install --package-lock-o
 step; the owner reviewed it and kept it as is on 2026-12-10. `npm audit` is unchanged from main:
 12 moderate, the same packages. The Rock
 benchmark (`scripts/bench-rock.sh`, last median 40 ms/key) and the Gotenberg PDF comparison
-(`scripts/compare-gotenberg-rock.sh`, 9.9.3 against 9.13.0) are run by the owner and recorded here
-after merge.
+(`scripts/compare-gotenberg-rock.sh`, 9.9.3 against 9.13.0) were run by the owner and are recorded
+below.
+
+**Rock checks (2026-12-11, operator-run).** Both were run from a separate clone on the Rock, base
+`bd3fe4e` (main just before #707) and head `5a564862` (main at #739).
+
+- `scripts/bench-rock.sh` (1x CPU, 3 rounds, lesson row 5 of
+  `app/src/decks/vendor/fixtures/Biology_Cell_Structure_data.json`, because the Animal Transport plan
+  file is no longer on the Rock): base 40/40/48, median 40 ms/key; head 48/48/48, median 48 ms/key.
+  Patched baseline 40, unpatched 176-184 ms/key. The script's readings step by 8 ms, and the
+  2026-11-24 run went the other way (48 → 40), so this is within jitter. The re-derived 3.95.0 typing
+  patch works.
+- `scripts/compare-gotenberg-rock.sh` (3 DOCX from `/srv/lesson3/out`, Biology Chemicals of Life):
+  9.9.3 → 9.13.0, identical documents 3 of 3, identical page images 44 of 44. Total conversion 5.3 s →
+  4.3 s.
 
 ---
 
