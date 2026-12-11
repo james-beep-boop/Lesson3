@@ -330,7 +330,9 @@ start_services() { # services
 }
 
 wait_for_app() {
-  local waited=0 limit="${RESTORE_APP_WAIT_SECONDS:-180}"
+  # RESTORE_APP_POLL_SECONDS is for the stack test, which restarts the app dozens of times; an operator
+  # never needs it, and the default keeps the live restore's behaviour unchanged.
+  local waited=0 limit="${RESTORE_APP_WAIT_SECONDS:-180}" poll="${RESTORE_APP_POLL_SECONDS:-5}"
   while (( waited < limit )); do
     if docker compose exec -T app node -e \
       "fetch('http://localhost:3000/',{redirect:'manual'}).then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))" \
@@ -338,7 +340,7 @@ wait_for_app() {
       echo "restore-db: the app answers"
       return 0
     fi
-    sleep 5; waited=$((waited + 5))
+    sleep "$poll"; waited=$((waited + poll))
   done
   return 1
 }

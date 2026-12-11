@@ -19,6 +19,11 @@
 #   docker build -t lesson3-restore-probe-app ./app
 #   scripts/test-restore-db-stack.sh
 # Override the images with RESTORE_PROBE_APP_IMAGE / RESTORE_PROBE_MIGRATE_IMAGE (CI reuses its own).
+#
+# RESTORE_PROBE_PART=1 or 2 runs the shared setup (and its checks) and then only that part's scenarios;
+# unset, every scenario runs. CI runs the two parts as parallel jobs. Each scenario after the setup ends
+# with live holding both plans and no open journal, which is the state the next part starts from, so
+# the split changes when a scenario runs, never what it checks. Keep that true when adding one.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -26,11 +31,15 @@ PROJECT="lesson3-restore-probe"
 APP_IMAGE="${RESTORE_PROBE_APP_IMAGE:-lesson3-restore-probe-app}"
 MIGRATE_IMAGE="${RESTORE_PROBE_MIGRATE_IMAGE:-lesson3-restore-probe-migrate}"
 TOOLS_IMAGE="lesson3-restore-probe-tools"
+PART="${RESTORE_PROBE_PART:-all}"
 pass=0 fail=0
 OUTPUT="" EXIT=0
 
 say() { echo "── $*"; }
 die() { echo "test-restore-db-stack: ERROR: $*" >&2; exit 1; }
+
+[[ "$PART" == all || "$PART" == 1 || "$PART" == 2 ]] || die "RESTORE_PROBE_PART must be 1, 2 or unset (got '$PART')"
+in_part() { [[ "$PART" == all || "$PART" == "$1" ]]; }
 
 docker image inspect "$APP_IMAGE" >/dev/null 2>&1 || die "image $APP_IMAGE not found (see USAGE)"
 docker image inspect "$MIGRATE_IMAGE" >/dev/null 2>&1 || die "image $MIGRATE_IMAGE not found (see USAGE)"
@@ -62,7 +71,7 @@ T() {
   docker run --rm -i --init \
     -v /var/run/docker.sock:/var/run/docker.sock -v "$SANDBOX:$SANDBOX" -w "$SANDBOX" \
     -e COMPOSE_PROJECT_NAME="$PROJECT" -e RCLONE_CONFIG_PROBE_TYPE=local \
-    -e AGE_IDENTITY="$SANDBOX/keys/identity" -e RESTORE_APP_WAIT_SECONDS=240 \
+    -e AGE_IDENTITY="$SANDBOX/keys/identity" -e RESTORE_APP_WAIT_SECONDS=240 -e RESTORE_APP_POLL_SECONDS=1 \
     ${T_ENV:+$T_ENV} "$TOOLS_IMAGE" "$@"
 }
 dc() { T docker compose "$@"; }
@@ -200,7 +209,7 @@ app_booted() { # [compose runner, default dc]
     "fetch('http://localhost:3000/api/users/me').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))" \
     >/dev/null 2>&1; do
     (( waited < 240 )) || return 1
-    sleep 5; waited=$((waited + 5))
+    sleep 1; waited=$((waited + 1))
   done
 }
 # An authenticated download through the app's own route, as a signed-in user's browser makes it.
@@ -698,6 +707,16 @@ SQL
 check "a failed second rename rolls back the first" eq "$(sql postgres "SELECT string_agg(datname, ' ') FROM pg_database WHERE datname LIKE 'probe_rename%';")" probe_rename_a
 sql postgres "DROP DATABASE probe_rename_a;" >/dev/null
 
+# The live state every scenario from here on starts from: a changed file record, and different bytes so
+# swap and undo can tell the two files apart. Part 2 starts here directly (see RESTORE_PROBE_PART).
+prepare_swap_state() {
+  sql lesson3 "UPDATE supporting_files SET filesize = 15 WHERE filename = 'probe.pdf';" >/dev/null \
+    || die "supporting file metadata update failed"
+  in_files 'mkdir -p "$1"; printf "%s" "new support PDF" >"$1/probe.pdf"' "$(supporting_key lesson3)" >/dev/null \
+    || die "supporting file replacement failed"
+}
+
+if in_part 1; then
 # ─── Refusals: nothing live changes ──────────────────────────────────────────────────────────────────
 say "refusals"
 BEFORE_DBS="$(dbs)"
@@ -814,11 +833,7 @@ check "re-migrating live kept the supporting file's worldwide ID and origin" eq 
   SELECT count(*) FROM supporting_files WHERE filename = 'probe.pdf' AND uid::uuid IS NOT NULL
     AND origin_installation = (SELECT installation_id FROM system_settings ORDER BY id LIMIT 1)
     AND content_hash IS NULL;")" 1
-sql lesson3 "UPDATE supporting_files SET filesize = 15 WHERE filename = 'probe.pdf';" >/dev/null \
-  || die "supporting file metadata update failed"
-# Give the live copy different bytes so swap and undo can tell the two files apart.
-in_files 'mkdir -p "$1"; printf "%s" "new support PDF" >"$1/probe.pdf"' "$(supporting_key lesson3)" >/dev/null \
-  || die "supporting file replacement failed"
+prepare_swap_state
 
 say "declining the typed confirmation"
 restore "not-the-date" --local-file "$B1_PATH" --into lesson3 --force-prod
@@ -884,8 +899,13 @@ check "--discard-previous after undo drops the undone database" eq "$(dbs)" "les
 check "--discard-previous closes the journal" no_journal
 check "the closed journal is kept in history" test -n "$(ls "$SANDBOX/out/ops/restore-history/")"
 
+fi
+in_part 1 || prepare_swap_state
+
 # ─── The remaining interruption points, each completed by --resume, each followed by an undo ─────────
-for pair in "approved undo-approved" "swapped undo-services-stopped" "starting undo-swapped"; do
+for pair in "1 approved undo-approved" "2 swapped undo-services-stopped" "2 starting undo-swapped"; do
+  in_part "${pair%% *}" || continue
+  pair="${pair#* }"
   fwd="${pair% *}"; back="${pair#* }"
   say "interrupt after '$fwd', resume; then undo interrupted after '$back', resume"
   T_ENV="-e RESTORE_TEST_INTERRUPT_AFTER=$fwd" restore "$B1_DATE" --local-file "$B1_PATH" --into lesson3 --force-prod
@@ -902,6 +922,7 @@ for pair in "approved undo-approved" "swapped undo-services-stopped" "starting u
   check "[$back] discarded and closed" no_journal
 done
 
+if in_part 2; then
 # ─── Cache deletion faults: no startup until repair, in both directions ─────────────────────────────
 say "restore cache deletion fault, repair and resume"
 CACHE_MODE="$(dc exec -T app sh -c 'stat -c %a "$ARTIFACT_CACHE_DIR"')"
@@ -982,9 +1003,11 @@ check "pooled restore: a signed-in download serves the held bytes" eq "$(downloa
 restore "" --local-file "$B1_PATH" --into lesson3_restore_check
 check "the drill still passes" has "RESTORE DRILL PASSED"
 check "the drill leaves no journal" no_journal
+fi
 
 fi
 
+if in_part 1; then
 say "school setup: real USB mount, age password prompts, power cuts and independent recovery"
 mv "$SANDBOX/disk-backups" "$SANDBOX/disk-before-school-key"
 mkdir -p "$SANDBOX/usb" "$SANDBOX/cron"
@@ -997,6 +1020,7 @@ docker run -d --init --name "$PROJECT-setup-tools" \
 OUTPUT="$(docker exec -i "$PROJECT-setup-tools" node "$SANDBOX/scripts/lib/setup-school-backups-probe.mjs" 2>&1)"; EXIT=$?
 printf '%s\n' "$OUTPUT"
 check "school setup and password recovery checks" ok_exit
+fi
 
-echo "restore-db live replacement (stack): $pass passed, $fail failed"
+echo "restore-db live replacement (stack, part $PART): $pass passed, $fail failed"
 [[ "$fail" -eq 0 ]]
