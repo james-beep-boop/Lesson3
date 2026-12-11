@@ -15,6 +15,7 @@ const extraSubjectGradeIds: (number | string)[] = []
 test.beforeAll(async () => {
   fx = await setupRoleFixture()
   const { payload } = fx
+  const namePrefix = `Qa${randomUUID().slice(0, 6)}`
   const firstGrade10 = await payload.create({
     collection: 'subject-grades',
     data: { subject: fx.subject.id, grade: 10 },
@@ -23,7 +24,7 @@ test.beforeAll(async () => {
     collection: 'lesson-plans',
     data: { title: `${MARK}Grade 10 plan`, subjectGrade: firstGrade10.id },
   })
-  secondSubject = 'Mathematics'
+  secondSubject = `${namePrefix} Mathematics`
   const math = await payload.create({ collection: 'subjects', data: { name: secondSubject } })
   extraSubjectIds.push(math.id)
   const mathGrade = await payload.create({
@@ -31,7 +32,7 @@ test.beforeAll(async () => {
     data: { subject: math.id, grade: 12 },
   })
   extraSubjectGradeIds.push(mathGrade.id)
-  thirdSubject = 'Physics'
+  thirdSubject = `${namePrefix} Physics`
   const physics = await payload.create({ collection: 'subjects', data: { name: thirdSubject } })
   extraSubjectIds.push(physics.id)
   const physicsGrade = await payload.create({
@@ -39,7 +40,7 @@ test.beforeAll(async () => {
     data: { subject: physics.id, grade: 10 },
   })
   extraSubjectGradeIds.push(physicsGrade.id)
-  fourthSubject = 'Essential Mathematics'
+  fourthSubject = `${namePrefix} Essential Mathematics`
   const essentialMath = await payload.create({
     collection: 'subjects',
     data: { name: fourthSubject },
@@ -50,9 +51,9 @@ test.beforeAll(async () => {
     data: { subject: essentialMath.id, grade: 10 },
   })
   extraSubjectGradeIds.push(essentialMathGrade.id)
-  // Longer than the review column's available text width on a phone. With `overflow-wrap: anywhere`
-  // this word gets multiple line fragments, so the regression assertion fails on the base styles.
-  fifthSubject = 'MathematicsMathematicsMathematics'
+  // Longer than the review column's available text width on a phone. Keep it one word so the
+  // review grid must wrap the word without making the page scroll sideways.
+  fifthSubject = `${randomUUID().replaceAll('-', '')}MathematicsMathematics`
   const longWord = await payload.create({ collection: 'subjects', data: { name: fifthSubject } })
   extraSubjectIds.push(longWord.id)
   const longWordGrade = await payload.create({
@@ -106,12 +107,11 @@ for (const width of [320, 360, 1280]) {
       await expect(
         grid.getByRole('row', { name: new RegExp(thirdSubject) }).getByRole('checkbox'),
       ).toHaveCount(1)
-      const mathRow = grid.getByRole('row').filter({
-        has: grid.getByRole('checkbox', { name: `${secondSubject}, Grade 12`, exact: true }),
-      })
-      await expect(mathRow).toHaveCount(1)
       await expect(
-        mathRow.getByRole('checkbox', { name: `${secondSubject}, Grade 10`, exact: true }),
+        grid.getByRole('checkbox', { name: `${secondSubject}, Grade 12`, exact: true }),
+      ).toHaveCount(1)
+      await expect(
+        grid.getByRole('checkbox', { name: `${secondSubject}, Grade 10`, exact: true }),
       ).toHaveCount(0)
       const more = grid.getByRole('checkbox', { name: `${fx.subject.name}, Grade 10` })
       const main = grid.getByRole('checkbox', { name: `${fx.subject.name}, Grade 12` })
