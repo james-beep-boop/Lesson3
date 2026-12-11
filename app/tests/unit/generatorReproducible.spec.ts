@@ -12,16 +12,25 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import rawBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import { bundleToAresData } from '../../src/generator/adapter'
+import {
+  buildCompactTeacherGuide,
+  buildStudentSummaryTable,
+} from '../../src/generator/companionDocuments'
 import { generateBundleDocx, type AresDataObject } from '../../src/generator/index'
 import { withParenthesizedProseLinks } from '../../src/generator/proseLinks'
 import { rawToBundle } from '../../src/ingest/toBundle'
 import type { LessonBundleVersion } from '../../src/payload-types'
 
 const require = createRequire(import.meta.url)
-const { buildSoW, buildFinalExplanation } = require('../../src/generator/vendor/lib/build_docs.js')
+const {
+  buildSoW,
+  buildFinalExplanation,
+  buildSummaryTable,
+} = require('../../src/generator/vendor/lib/build_docs.js')
 const { Packer } = require('docx') as { Packer: { toBuffer: (doc: unknown) => Promise<Buffer> } }
 
 const FIXED = '2026-01-01T00:00:00Z'
+const CORE_DATES = /(<dcterms:(created|modified)\b[^>]*>)[^<]*/g
 const RANDOM_ID = /^rId[A-Za-z0-9_-]{12,}$/
 const PROSE = {
   overview: 'https://example.org/overview?a=1&b=2',
@@ -84,11 +93,16 @@ function dosStamp(date: Date) {
 
 const attr = (tag: string, name: string) => new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1]
 
-/** Each part's relationships: id → { target, external }. */
-async function relationships(zip: JSZip, part: string) {
-  const slash = part.lastIndexOf('/')
-  const relsName = `${part.slice(0, slash)}/_rels/${part.slice(slash + 1)}.rels`
-  const rels = (await zip.file(relsName)?.async('string')) ?? ''
+/** The .rels entry of a part: `word/document.xml` → `word/_rels/document.xml.rels`. */
+const relsOf = (part: string) => part.replace(/([^/]+)$/, '_rels/$1.rels')
+
+/** The part a .rels entry belongs to, or null for the package's own `_rels/.rels`. */
+const partOf = (relsName: string) =>
+  relsName === '_rels/.rels' ? null : relsName.replace(/_rels\/([^/]+)\.rels$/, '$1')
+
+/** The relationships in one .rels entry, read by its real ZIP path: id → { target, external }. */
+async function relationships(zip: JSZip, relsName: string) {
+  const rels = await zip.file(relsName)!.async('string')
   return new Map(
     [...rels.matchAll(/<Relationship\b[^>]*>/g)].map(([tag]) => [
       attr(tag, 'Id')!,
@@ -100,7 +114,7 @@ async function relationships(zip: JSZip, part: string) {
 /** The visible text and resolved target of every hyperlink in a part, in document order. */
 async function hyperlinks(zip: JSZip, part: string) {
   const xml = await zip.file(part)!.async('string')
-  const rels = await relationships(zip, part)
+  const rels = await relationships(zip, relsOf(part))
   return [...xml.matchAll(/<w:hyperlink\b([^>]*)>([\s\S]*?)<\/w:hyperlink>/g)].map(
     ([, a, body]) => {
       const id = attr(a!, 'r:id')!
@@ -127,20 +141,81 @@ async function expectNormalised(name: string, bytes: Buffer) {
   expect(entries.length, name).toBe(Object.keys(zip.files).length)
   expect(entries, name).toEqual(entries.map(({ name: n }) => ({ name: n, ...stamp })))
 
-  for (const relsName of Object.keys(zip.files).filter((n) => n.endsWith('.rels'))) {
-    const part = relsName.replace(/_rels\/([^/]+)\.rels$/, '$1')
-    const rels = await relationships(zip, part)
+  const relsNames = Object.keys(zip.files).filter((n) => n.endsWith('.rels'))
+  // The package's own relationships are checked too, not only the parts'.
+  expect(relsNames, name).toEqual(
+    expect.arrayContaining(['_rels/.rels', 'word/_rels/document.xml.rels']),
+  )
+  for (const relsName of relsNames) {
+    const rels = await relationships(zip, relsName)
     for (const id of rels.keys()) expect(id, `${name} ${relsName}`).not.toMatch(RANDOM_ID)
     // Hyperlinks (the only external relationships here) are rIdH1…rIdHn, in order.
     const external = [...rels].filter(([, r]) => r.external).map(([id]) => id)
     expect(external, `${name} ${relsName}`).toEqual(external.map((_, i) => `rIdH${i + 1}`))
     // Every r:id the part uses points at a relationship that exists.
-    const xml = (await zip.file(part)?.async('string')) ?? ''
+    const part = partOf(relsName)
+    if (part === null) continue
+    const xml = await zip.file(part)!.async('string')
     for (const [, id] of xml.matchAll(/\br:id="([^"]+)"/g)) {
       expect(rels.has(id!), `${name} ${part} uses ${id}`).toBe(true)
     }
   }
   return hyperlinks(zip, 'word/document.xml')
+}
+
+/**
+ * Every entry of a .docx with relationship ids taken out: each .rels loses its Ids, each part has
+ * every reference to one of its relationships replaced by that relationship's target, and core.xml
+ * loses its dates. Two files with the same result differ only in ids and dates, so every link,
+ * picture and footer reference resolves to the same target in both.
+ */
+async function resolvedEntries(bytes: Buffer) {
+  const zip = await JSZip.loadAsync(bytes)
+  const out: Record<string, string> = {}
+  for (const name of Object.keys(zip.files).filter((n) => !zip.files[n]!.dir)) {
+    let text = await zip.file(name)!.async('string')
+    if (name.endsWith('.rels')) text = text.replace(/ Id="[^"]*"/g, '')
+    else if (name === 'docProps/core.xml') text = text.replace(CORE_DATES, '$1')
+    else if (zip.file(relsOf(name))) {
+      const rels = await relationships(zip, relsOf(name))
+      text = text.replace(/"([^"]*)"/g, (whole, value: string) =>
+        rels.has(value) ? `"=> ${rels.get(value)!.target}"` : whole,
+      )
+    }
+    out[name] = text
+  }
+  return out
+}
+
+/** The plan's six deliverables built WITHOUT the normaliser: the docx package's own output. */
+async function rawDeliverables(source: AresDataObject) {
+  // Fresh link objects for every document, as generator/index.ts does: a docx hyperlink object
+  // packed into one document has no relationship in the next.
+  const linked = () => withParenthesizedProseLinks(source)
+  const fe = (mode: 'student' | 'teacher') => {
+    const { META, FINAL_EXPLANATION } = linked()
+    return buildFinalExplanation(META, FINAL_EXPLANATION, mode).then(Packer.toBuffer)
+  }
+  const sow = linked()
+  const st = linked()
+  return {
+    lessonSequence: await Packer.toBuffer(await buildSoW(sow.META, sow.UNIT, sow.LESSONS)),
+    finalExplanation: await fe('student'),
+    teacherKey: await fe('teacher'),
+    summaryTable: await Packer.toBuffer(await buildSummaryTable(st.META, st.SUMMARY_TABLE)),
+    compactTeacherGuide: await Packer.toBuffer(buildCompactTeacherGuide(source)),
+    studentSummaryTable: await Packer.toBuffer(buildStudentSummaryTable(source)),
+  }
+}
+
+/** Rewrite one entry of a .docx, keeping the fixed entry date (to doctor a file in a test). */
+async function doctor(bytes: Buffer, name: string, edit: (text: string) => string) {
+  const zip = await JSZip.loadAsync(bytes)
+  zip.file(name, edit(await zip.file(name)!.async('string')))
+  zip.forEach((_path, entry) => {
+    entry.date = new Date(FIXED)
+  })
+  return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
 }
 
 describe('lesson-plan Word files are the same bytes on every build (issue 714)', () => {
@@ -170,29 +245,64 @@ describe('lesson-plan Word files are the same bytes on every build (issue 714)',
     for (const url of resourceUrls) expect(targets).toContain(url!.replace(/&/g, '&amp;'))
   }, 60_000)
 
-  it('renaming the ids keeps every link on its own target (lesson sequence and teacher key)', async () => {
-    // Build the same documents without the normaliser: the docx package's random ids.
-    const data = withParenthesizedProseLinks(plan())
-    const raw = {
-      lessonSequence: await Packer.toBuffer(await buildSoW(data.META, data.UNIT, data.LESSONS)),
-      teacherKey: await Packer.toBuffer(
-        await buildFinalExplanation(data.META, data.FINAL_EXPLANATION, 'teacher'),
-      ),
-    }
+  it('renaming the ids keeps every reference of every deliverable on its original target', async () => {
+    const raw = await rawDeliverables(plan())
     const built = await generateBundleDocx(plan())
-    for (const name of ['lessonSequence', 'teacherKey'] as const) {
-      const before = await hyperlinks(await JSZip.loadAsync(raw[name]), 'word/document.xml')
-      expect(
-        before.some((l) => RANDOM_ID.test(l.id)),
-        name,
-      ).toBe(true)
+    expect(Object.keys(raw).sort()).toEqual(Object.keys(built).sort())
+    for (const name of Object.keys(raw) as (keyof typeof raw)[]) {
       const after = await expectNormalised(name, built[name]!)
+      // Same text and target for every hyperlink, in document order …
+      const before = await hyperlinks(await JSZip.loadAsync(raw[name]), 'word/document.xml')
       const pairs = (ls: typeof before) => ls.map(({ text, target }) => ({ text, target }))
       expect(pairs(after), name).toEqual(pairs(before))
       expect(
         after.every((l) => l.target),
         name,
       ).toBe(true)
+      // … and every part and relationship file, the package's included, is the same once each
+      // reference is resolved: the normaliser renamed ids and dates and changed nothing else.
+      expect(await resolvedEntries(built[name]!), name).toEqual(await resolvedEntries(raw[name]))
+    }
+    // The documents with links really had random ids before (the companion documents have none).
+    for (const name of [
+      'lessonSequence',
+      'finalExplanation',
+      'teacherKey',
+      'summaryTable',
+    ] as const) {
+      const before = await hyperlinks(await JSZip.loadAsync(raw[name]), 'word/document.xml')
+      expect(before.length, name).toBeGreaterThan(0)
+      expect(
+        before.every((l) => RANDOM_ID.test(l.id)),
+        name,
+      ).toBe(true)
+    }
+  }, 60_000)
+
+  it('the checks catch a random id in the package rels and a link moved to another target', async () => {
+    const built = await generateBundleDocx(plan())
+    const raw = await rawDeliverables(plan())
+
+    // A random-looking id in the package's own _rels/.rels (and its user) is refused.
+    for (const name of ['lessonSequence', 'compactTeacherGuide'] as const) {
+      const bad = await doctor(built[name]!, '_rels/.rels', (t) =>
+        t.replace('Id="rId1"', 'Id="rIdabcdefghijkl"'),
+      )
+      await expect(expectNormalised(name, bad)).rejects.toThrow(/_rels\/\.rels/)
+    }
+
+    // The same id pointing at a different page is refused, in every deliverable with a link.
+    for (const name of [
+      'summaryTable',
+      'finalExplanation',
+      'teacherKey',
+      'lessonSequence',
+    ] as const) {
+      const moved = await doctor(built[name]!, 'word/_rels/document.xml.rels', (t) =>
+        t.replace(/(Id="rIdH1"[^>]*Target=")[^"]*/, '$1https://example.org/wrong-page'),
+      )
+      await expectNormalised(name, moved)
+      expect(await resolvedEntries(moved), name).not.toEqual(await resolvedEntries(raw[name]))
     }
   }, 60_000)
 
