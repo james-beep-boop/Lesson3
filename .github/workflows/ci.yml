@@ -54,13 +54,21 @@ jobs:
 
   # The live-replacement restore (design A1) against a real, isolated stack: renames, terminated and
   # refused connections, migrate on the staged copy only, every interruption point, startup failure,
-  # undo and --discard-previous. Its own job so it adds no wall-clock to `checks`; it builds the two
+  # undo and --discard-previous. Its own job so it adds no wall-clock to the suites; it builds the two
   # images it needs one after the other. scripts/test-restore-db-stack.sh explains the isolation.
+  #
+  # Two parts on two runners (RESTORE_PROBE_PART): each repeats the shared setup and its checks, then
+  # runs half of the scenarios. Run as one job it was the slowest in CI (11-16 min).
   restore_stack:
+    name: restore_stack (part ${{ matrix.part }})
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -70,6 +78,8 @@ jobs:
           docker build --target builder -t lesson3-restore-probe-migrate ./app
           docker build --target runner -t lesson3-restore-probe-app ./app
       - name: Live restore against an isolated stack
+        env:
+          RESTORE_PROBE_PART: ${{ matrix.part }}
         run: ./scripts/test-restore-db-stack.sh
 
   gate:
