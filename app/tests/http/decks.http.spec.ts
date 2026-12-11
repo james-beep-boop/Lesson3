@@ -4,6 +4,8 @@ import { PDFArray, PDFDocument, PDFStream, type PDFPage } from 'pdf-lib'
 import sharp from 'sharp'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 
+import { NO_PLAN_IDS } from '../../src/decks/buildMessages'
+import { deckLinkChangeMessage } from '../../src/decks/linkCheck'
 import { deckArtIds } from '../../src/decks/spec'
 import { readDeckAids, readDeckSpec, storeDeckSpec } from '../../src/decks/storage'
 import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
@@ -23,6 +25,7 @@ import {
   type RoleKey,
 } from '../helpers/fixtures'
 import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { pilotV2Release, withAresIds } from '../helpers/pilotV2Fixture'
 
 const spec = pilotDeckSpec()
 
@@ -831,6 +834,8 @@ it('allows only a Site administrator to delete a presentation with its versions 
 }, 60_000)
 
 it('downloads all 21 pilot slides and teacher aids and caches repeated requests', async () => {
+  // The builder refuses lesson data without ARES IDs (issue 712); both versions are of one plan.
+  const pilotPlan = rawToBundle(withAresIds(pilotBundle))
   const plan = await fx.payload.create({
     collection: 'lesson-plans',
     data: { title: `${MARK}Pilot slides`, subjectGrade: fx.subjectGrade.id },
@@ -838,7 +843,7 @@ it('downloads all 21 pilot slides and teacher aids and caches repeated requests'
   const planVersion = await fx.payload.create({
     collection: 'lesson-bundle-versions',
     data: {
-      ...rawToBundle(pilotBundle),
+      ...pilotPlan,
       title: `${MARK}Pilot slides v1.0.0`,
       lessonPlan: plan.id,
       subjectGrade: fx.subjectGrade.id,
@@ -855,7 +860,7 @@ it('downloads all 21 pilot slides and teacher aids and caches repeated requests'
   const selectedVersion = await fx.payload.create({
     collection: 'lesson-bundle-versions',
     data: {
-      ...rawToBundle(pilotBundle),
+      ...pilotPlan,
       title: `${MARK}Pilot slides v1.0.1`,
       lessonPlan: plan.id,
       subjectGrade: fx.subjectGrade.id,
@@ -1085,7 +1090,7 @@ it('downloads all 21 pilot slides and teacher aids and caches repeated requests'
 }, 90_000)
 
 it('downloads every Official presentation of a plan version as one ZIP, in lesson order', async () => {
-  const bundle = rawToBundle(pilotBundle) as {
+  const bundle = rawToBundle(withAresIds(pilotBundle)) as {
     meta: Record<string, unknown>
     lessons: { number: number }[]
   }
@@ -1213,3 +1218,143 @@ it('downloads every Official presentation of a plan version as one ZIP, in lesso
   )
   expect(texts.some((text) => text.includes('All the cells'))).toBe(true)
 }, 240_000)
+
+it("refuses every role's change to a check for understanding or the IDs, and saves CFU notes (issue 712)", async () => {
+  const release = pilotV2Release()
+  const plan = await fx.payload.create({
+    collection: 'lesson-plans',
+    data: { title: `${MARK}Plant nutrition`, subjectGrade: fx.subjectGrade.id },
+  })
+  const planVersion = await fx.payload.create({
+    collection: 'lesson-bundle-versions',
+    data: {
+      ...rawToBundle(release.plan),
+      title: `${MARK}Plant nutrition v1.0.0`,
+      lessonPlan: plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.0',
+    } as never,
+  })
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: plan.id,
+    data: { officialVersion: planVersion.id },
+  })
+  const { spec: ninth } = release[9]
+  const file = await deckUploadZip({ 9: ninth }, {}, 'L09.zip')
+  const imported = await body<ImportResult>(await upload('subjectAdmin', file, plan.id))
+  expect(imported.decks[0]).toMatchObject({ lessonNumber: 9, status: 'imported' })
+  const deck = await body<Deck>(await wire(`decks/${imported.decks[0]!.id}?depth=0`, 'editor'))
+  const official = Number(deck.officialVersion)
+
+  // The editor never sees them: they come only from ARES.
+  const shown = await version(official, 'editor')
+  expect(shown.spec?.slides?.[6]).not.toHaveProperty('cfu')
+  expect(shown.spec).not.toHaveProperty('lessonId')
+  const stored = (await storedVersion(official)).spec!
+  const stop = stored.slides![6]!.cfu!
+  expect(stop.question).toBe(ninth.slides[6]!.cfu!.question)
+  expect(stored.lessonId).toBe(ninth.lessonId)
+
+  // Every download builds from the whole stored spec, the hidden CFU fields included: part 1 shows
+  // the question's options and part 2 follows it.
+  const expectStops = async (pptx: Buffer) => {
+    const zip = await JSZip.loadAsync(pptx)
+    const xml = await Promise.all(
+      zip.file(/^ppt\/slides\/slide\d+\.xml$/).map((slide) => slide.async('string')),
+    )
+    const parts = (n: number) => xml.filter((slide) => slide.includes(`PART ${n} OF 2`))
+    expect(parts(1)).toHaveLength(1)
+    expect(parts(2)).toHaveLength(1)
+    for (const option of ninth.slides[6]!.cfu!.options) expect(parts(1)[0]).toContain(option)
+  }
+  const single = await wire(`decks/${deck.id}/download?as=pptx`, 'teacher')
+  expect(single.status, single.ok ? undefined : await single.text()).toBe(200)
+  await expectStops(Buffer.from(await single.arrayBuffer()))
+  const all = `lesson-plan-presentations/${planVersion.id}?as=pptx`
+  expect((await wire(all, 'teacher', { method: 'POST' })).status).toBe(200)
+  const zipped = await wire(all, 'teacher')
+  expect(zipped.status).toBe(200)
+  const slides = await JSZip.loadAsync(await zipped.arrayBuffer())
+  await expectStops(
+    await slides.file('Biology_Plant_Nutrition_L9_Slides.pptx')!.async('nodebuffer'),
+  )
+
+  type Spec = NonNullable<DeckVersion['spec']>
+  const forged: [string, (spec: Spec) => void][] = [
+    [
+      "slide 7's check for understanding",
+      (spec) => void (spec.slides![6]!.cfu = { ...stop, question: 'A question of my own?' }),
+    ],
+    [
+      "slide 7's check for understanding",
+      (spec) =>
+        void (spec.slides![6]!.cfu = {
+          ...stop,
+          options: stop.options!.map((option, index) =>
+            index ? option : { ...option, value: 'An option of my own.' },
+          ),
+        }),
+    ],
+    ['the unit ID', (spec) => void (spec.unitId = release.plan.META.unitId.replace(/00$/, '99'))],
+    ['the lesson ID', (spec) => void (spec.lessonId = release.plan.LESSONS[0]!.lessonId)],
+  ]
+  for (const role of ['editor', 'subjectAdmin', 'siteAdmin'] as const) {
+    for (const [change, edit] of forged) {
+      const candidate = structuredClone(shown)
+      edit(candidate.spec!)
+      const result = await body<{ errors: { message: string }[] }>(
+        await save(official, role, candidate),
+        403,
+      )
+      expect(result.errors[0]?.message).toBe(deckLinkChangeMessage([change]))
+    }
+  }
+
+  // The notes of a CFU slide stay the teacher's to edit; its question and the IDs stay ARES's.
+  const candidate = structuredClone(shown)
+  candidate.spec!.slides![6]!.notes!.ordered![0]!.items![0]!.value = 'A big idea in my words.'
+  const saved = await body<{ id: number }>(await save(official, 'editor', candidate))
+  const after = (await storedVersion(saved.id)).spec!
+  expect(after.slides![6]!.notes!.ordered![0]!.items![0]!.value).toBe('A big idea in my words.')
+  expect(after.slides![6]!.cfu?.question).toBe(stop.question)
+  expect(after.slides![6]!.cfu?.options?.map(({ value }) => value)).toEqual(
+    stop.options!.map(({ value }) => value),
+  )
+  expect([after.unitId, after.lessonId]).toEqual([stored.unitId, stored.lessonId])
+}, 90_000)
+
+it('says in plain words that a lesson plan without ARES IDs cannot build its presentation (issue 712)', async () => {
+  const plan = await fx.payload.create({
+    collection: 'lesson-plans',
+    data: { title: `${MARK}Plan without IDs`, subjectGrade: fx.subjectGrade.id },
+  })
+  // A sub-strand of its own: the 21-slide pilot test keeps its Lesson 1 presentation in 1.1.
+  const bundle = rawToBundle(pilotBundle) as { meta: Record<string, unknown> }
+  const planVersion = await fx.payload.create({
+    collection: 'lesson-bundle-versions',
+    data: {
+      ...bundle,
+      meta: { ...bundle.meta, substrand_id: '96.71' },
+      title: `${MARK}Plan without IDs v1.0.0`,
+      lessonPlan: plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.0',
+    } as never,
+  })
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: plan.id,
+    data: { officialVersion: planVersion.id },
+  })
+  const imported = await body<ImportResult>(await upload('subjectAdmin', pilot, plan.id))
+  expect(imported.decks.map(({ status }) => status)).toEqual(['imported'])
+  const url = `decks/${imported.decks[0]!.id}/download`
+  for (const kind of ['pptx', 'pdf'] as const) {
+    const result = await body<{ errors: { message: string }[] }>(
+      await wire(`${url}?as=${kind}`, 'teacher'),
+      422,
+    )
+    expect(result.errors[0]?.message).toBe(NO_PLAN_IDS)
+  }
+}, 60_000)

@@ -10,6 +10,7 @@ import { rawToBundle } from '../../src/ingest/toBundle'
 import type { Deck, DeckVersion } from '../../src/payload-types'
 import { MARK, setupRoleFixture, type RoleFixture, type RoleKey } from '../helpers/fixtures'
 import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { withAresIds } from '../helpers/pilotV2Fixture'
 
 const base = process.env.E2E_BASE_URL ?? 'http://app:3000'
 const missing = 2_147_483_647
@@ -68,7 +69,8 @@ beforeAll(async () => {
     )
     tokens[role] = login.token
   }
-  // The pilot lesson plan, so the slides build as Mark's pilot does, with its pictures.
+  // The pilot lesson plan, so the slides build as Mark's pilot does, with its pictures, and with ARES
+  // IDs, which the builder needs (issue 712).
   const plan = await fx.payload.create({
     collection: 'lesson-plans',
     data: { title: `${MARK}Real slide plan`, subjectGrade: fx.subjectGrade.id },
@@ -76,7 +78,7 @@ beforeAll(async () => {
   const planVersion = await fx.payload.create({
     collection: 'lesson-bundle-versions',
     data: {
-      ...rawToBundle(pilotBundle),
+      ...rawToBundle(withAresIds(pilotBundle)),
       title: `${MARK}Real slide plan v1.0.0`,
       lessonPlan: plan.id,
       subjectGrade: fx.subjectGrade.id,
@@ -164,10 +166,13 @@ it('checks a save with the lesson plan version the editor shows, not an Official
   const dropped = await fx.payload.create({
     collection: 'lesson-bundle-versions',
     data: {
-      ...rawToBundle({
-        ...pilotBundle,
-        META: { ...pilotBundle.META, substrand_id: `${pilotBundle.META.substrand_id}.9` },
-      }),
+      // Other IDs too: none of its lessons is this deck's lesson.
+      ...rawToBundle(
+        withAresIds({
+          ...pilotBundle,
+          META: { ...pilotBundle.META, substrand_id: `${pilotBundle.META.substrand_id}.9` },
+        }),
+      ),
       title: `${MARK}Real slide plan v1.1.0`,
       lessonPlan: planId,
       subjectGrade: fx.subjectGrade.id,

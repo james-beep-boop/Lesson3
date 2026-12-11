@@ -3,6 +3,8 @@
 //   TeacherNotes.docx  - everything a teacher needs beside the deck: preparation, per-slide notes, handout answer keys (no model call)
 //   <NN>_<Kind>_<Title>.docx - each handout the model authored (student-facing, no answers)
 const fs = require('fs');
+const JSZip = require('jszip');
+const { normaliseBuffer } = require('./lib/normalise');   // fixed dates: same content, same bytes (issue 30)
 const path = require('path');
 const D = require('docx');
 const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, BorderStyle, ShadingType, AlignmentType, PageBreak } = D;
@@ -63,6 +65,7 @@ const slug = s => s.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0
     t.push(h2(`${NAME[s.phase]} · ${s.title}${s.minutes ? ` (${s.minutes} min)` : ''}`, c));
     if (s.check_for_understanding) t.push(para('Check for understanding', { run: { bold: true, color: 'B00020' } }));
     const L = (name, v) => { if (!v || (Array.isArray(v) && !v.length)) return; t.push(para(name, { run: { bold: true } })); [].concat(v).forEach(x => t.push(bullet(x))); };
+    if (n.ordered) { n.ordered.forEach(([name, v]) => L(name, v)); return; }   // CFU slides: the fixed order of the approved template
     L('DO', n.do); L('SAY', n.say); if (n.wait_time) t.push(label('WAIT TIME', n.wait_time));
     L('LOOK FOR', n.look_for); L('IF…', n.if_then); if (n.why_this_works) t.push(label('WHY THIS WORKS', n.why_this_works));
     L('ANSWER KEY', n.answer_key); if (n.science_note) t.push(label('SCIENCE NOTE', n.science_note));
@@ -72,7 +75,7 @@ const slug = s => s.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0
     aids.aids.filter(a => a.answers && a.answers.length).forEach(a => { t.push(h2(a.title)); a.answers.forEach((x, i) => t.push(para(`${i + 1}. ${x}`))); });
   }
   const tp = path.join(outDir, `Lesson${lessonNo}_TeacherNotes.docx`);
-  fs.writeFileSync(tp, await Packer.toBuffer(mk(t))); written.push(path.basename(tp));
+  fs.writeFileSync(tp, await normaliseBuffer(await Packer.toBuffer(mk(t)), JSZip)); written.push(path.basename(tp));
   // ---------------- handouts
   let i = 0;
   for (const a of aids.aids) {
@@ -80,7 +83,7 @@ const slug = s => s.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0
     const k = [h1(a.title), para(a.intro, { run: { color: '555555' } }), ...a.sections.flatMap(sectionKids), para(footer, { run: { size: 16, color: '777777' } })];
     if (a.kind !== 'matching_cards') k.splice(2, 0, para('Name: ____________________    Date: ____________', { run: { size: 20 } }));
     const fp = path.join(outDir, `Lesson${lessonNo}_${String(i).padStart(2, '0')}_${slug(a.kind)}_${slug(a.title)}.docx`);
-    fs.writeFileSync(fp, await Packer.toBuffer(mk(k))); written.push(path.basename(fp));
+    fs.writeFileSync(fp, await normaliseBuffer(await Packer.toBuffer(mk(k)), JSZip)); written.push(path.basename(fp));
   }
   console.log(`Lesson ${lessonNo}: ${written.length} aid file(s): ${written.join(', ')}`);
 })();

@@ -775,7 +775,16 @@ what each check for understanding is about. Administrators can also change answe
 Nobody can change the rest of the structure (phases, slide order, timing notes, pictures, quiz
 links) or add, remove or reorder anything (§5, owner decision 2026-12-07). The build log, figure
 coverage and prompts used to make pictures are system fields. Quiz links store HTTP or HTTPS
-addresses for Kolibri.
+addresses for Kolibri. The unit and lesson IDs, a check for understanding's question, options and
+answer (`slides[].cfu`, `cfu_id`), the lesson's expected and held-back checks and the exit ticket
+come only from ARES (issue 712). They are hidden system fields, and a save that changes one is
+refused for every role. The speaker notes of a check-for-understanding slide stay editable in
+their fixed order (`notes.ordered`), the only notes the builders read on that slide.
+
+The builder stamps every presentation with one fixed date and the lesson's ARES IDs as Keywords,
+and Lesson3 keeps its file as written. It checks the plan's IDs against a ledger that Lesson3 makes
+for each build. A lesson plan version without ARES IDs cannot build presentations, and downloads say
+so in plain words.
 
 The editing screen is slide by slide: a list on the left with **About this lesson** and then one entry per
 slide ("3 · Root hair cell"), the selected entry's fields in the middle (for a slide, grouped as

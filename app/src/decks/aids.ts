@@ -12,6 +12,8 @@ export const deckAidsSchema = {
   type: 'object',
   properties: {
     ...deckIdFields,
+    // P2's note on why a lesson has no aids (issue 712); empty when it has some.
+    no_aid_reason: text,
     aids: {
       type: 'array',
       maxItems: 10,

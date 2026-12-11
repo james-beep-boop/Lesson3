@@ -910,13 +910,18 @@ function buildFigure(json) {
 }
 
 // Draw a built figure into box {x,y,w,h} inches. Returns {errors, warnings}.
+// Maths decks print in black and white: every colour is mapped to black, a mid grey or white (tell lines apart by dash and label)
+let BW = false;
+const setBW = v => { BW = !!v; };
+const bwHex = c => { if (!c || !/^[0-9A-Fa-f]{6}$/.test(c)) return c; const [r, g, b] = [0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16)), y = 0.299 * r + 0.587 * g + 0.114 * b; return y < 170 ? '1A1A1A' : y < 235 ? 'C8C8C8' : 'FFFFFF'; };
 function drawFigure(pptx, slide, boxIn, fig, opts = {}) {
   const rep = { errors: [], warnings: [] };
   const s = Math.min(boxIn.w / fig.w, boxIn.h / fig.h);
   const ox = boxIn.x + (boxIn.w - fig.w * s) / 2, oy = boxIn.y + (boxIn.h - fig.h * s) / 2;
   const X = v => ox + v * s, Y = v => oy + v * s;
   const font = opts.font || 'Calibri', texts = [];
-  for (const sh of fig.shapes) {
+  for (const sh0 of fig.shapes) {
+    const sh = BW ? { ...sh0, color: bwHex(sh0.color), line: bwHex(sh0.line), fill: bwHex(sh0.fill) } : sh0;
     if (sh.t === 'line') {
       const x1 = X(sh.x1), y1 = Y(sh.y1); let x2 = X(sh.x2), y2 = Y(sh.y2);
       if (Math.abs(x2 - x1) < 1e-6) x2 = x1; if (Math.abs(y2 - y1) < 1e-6) y2 = y1; // float noise (cos 270 deg = -1.8e-16) must not flip a vertical or horizontal line
@@ -956,4 +961,4 @@ function drawFigure(pptx, slide, boxIn, fig, opts = {}) {
   return rep;
 }
 
-module.exports = { buildFigure, drawFigure, FAMILIES, FAMILY_DOCS };
+module.exports = { buildFigure, drawFigure, setBW, FAMILIES, FAMILY_DOCS };

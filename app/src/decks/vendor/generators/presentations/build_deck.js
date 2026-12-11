@@ -45,7 +45,8 @@ function composeNotes(n, o = {}) {
   const L = [];
   const sec = (label, items) => { const v = (Array.isArray(items) ? items : [items]).filter(s => s && String(s).trim()); if (v.length) { L.push('', label, ...v.map(s => (Array.isArray(items) ? '• ' + s : s))); } };
   if (o.phaseHeader) L.push(o.phaseHeader);
-  if (o.time !== undefined) L.push(`TIME: ${plural(o.time)}${o.timeNote ? ' ' + o.timeNote : ''}`);
+  if (o.time !== undefined) L.push(/^\d+(\.\d+)? min$/.test(o.timeNote || '') ? `TIME: ${o.timeNote}` : `TIME: ${plural(o.time)}${o.timeNote ? ' ' + o.timeNote : ''}`);   // CFU slides: 'TIME: 1.5 min' / 'TIME: 2.5 min' (P1, 2026-12-09)
+  if (n.ordered) { for (const [label, items] of n.ordered) sec(label, items); if (o.resourceLines && o.resourceLines.length) sec('RESOURCE LINKS (plain URLs, for printed copies)', o.resourceLines); return L.join('\n').replace(/^\n+/, ''); }   // CFU slides: the fixed order of the approved template
   if (o.lead) sec(o.lead.label, o.lead.items);
   sec('DO', n.do); sec('SAY', n.say);
   if (n.wait_time && n.wait_time.trim()) sec('WAIT TIME', n.wait_time);
@@ -56,11 +57,33 @@ function composeNotes(n, o = {}) {
   return L.join('\n').replace(/^\n+/, '');
 }
 
+function checkIds(data, lesson, spec) {
+  const unitId = data.META.unitId, lessonId = lesson.lessonId;
+  const bad = [];
+  if (!/^ARES-U-[0-9A-HJKMNP-TV-Z]{8}$/.test(unitId || '')) bad.push(`META.unitId missing or malformed (${unitId})`);
+  if (!/^ARES-L-[0-9A-HJKMNP-TV-Z]{8}$/.test(lessonId || '')) bad.push(`lessonId missing or malformed (${lessonId})`);
+  const lp = path.join(__dirname, '..', '..', 'data', 'id_ledger.json');
+  if (fs.existsSync(lp)) {
+    const led = JSON.parse(fs.readFileSync(lp, 'utf8')), L = (led.lessons || {})[lessonId], U = (led.units || {})[unitId];
+    if (!U || U.status !== 'active') bad.push(`unit ${unitId} is not active in data/id_ledger.json`);
+    if (!L || L.status !== 'active') bad.push(`lesson ${lessonId} is not active in data/id_ledger.json`);
+    else if (L.unitId !== unitId) bad.push(`lesson ${lessonId} belongs to unit ${L.unitId} in the ledger, not ${unitId}`);
+  } else bad.push('data/id_ledger.json not found');
+  if (spec.lessonId && spec.lessonId !== lessonId) bad.push(`spec was authored for ${spec.lessonId}, the lesson data says ${lessonId}`);
+  if (spec.unitId && spec.unitId !== unitId) bad.push(`spec unitId ${spec.unitId} differs from the lesson data ${unitId}`);
+  if (bad.length) throw new Error('ID check failed: ' + bad.join('; '));
+  return { unitId, lessonId };
+}
+
 function build(dataPath, lessonNo, specPath, outPath) {
   const data = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
+  require('./lib/figures').setBW(/^math/i.test(String(data.META.subject)));   // Maths diagrams print in black and white
   const spec = JSON.parse(fs.readFileSync(specPath, 'utf8'));
   const lesson = data.LESSONS.find(l => l.number === lessonNo);
   if (!lesson) throw new Error(`lesson ${lessonNo} not in ${dataPath}`);
+  // IDs (coordination issue 23): the deck is tied to the lesson by lessonId, never by lesson number. Fail the build if the IDs are
+  // missing, not active in P1's ledger, or the spec was authored for a different lesson.
+  const ids = checkIds(data, lesson, spec);
   const meta = data.META, nLessons = data.LESSONS.length, lessonLen = lessonLength(lesson);
   const attr = deckAttribution();
   const res = resourceIndex(lesson);
@@ -146,52 +169,72 @@ function build(dataPath, lessonNo, specPath, outPath) {
     slide.addText(t.time, { x: x + 0.1, y: yy + 0.04, w: w - 0.2, h: 0.6, align: 'center', valign: 'middle', fontFace: CFG.font, fontSize: 30, bold: true, color: 'FFFFFF', margin: 0 });
     slide.addText(t.label, { x: x + 0.1, y: yy + 0.63, w: w - 0.2, h: 0.28, align: 'center', valign: 'middle', fontFace: CFG.font, fontSize: 12, color: 'DDDDDD', margin: 0 });
   }
-  // CFU slide: one fixed layout in every deck (banner, stop sign, question, A-D, two-tier reasons, instruction, timer)
-  const CFU_HEX = '6A1B9A'; // used for nothing else in the deck
-  function cfuSlide(s, sl) {
-    const W = T.W, mx = T.MX, cw = T.contentW;
-    const blk = (sl.blocks || []).find(b => b.type === 'text');
-    const isPh = !!blk && /^PLACEHOLDER CFU/i.test(blk.text || '');
+  // CFU slides: the approved SeaVuria two-part template (SeaVuria_CFU_TwoPart_Mockup_v3.pptx), copied at 4/3 scale (10 in -> 13.333 in).
+  // Banner colour is used for nothing else in the deck. Change only the question, the options and the notes.
+  const CFU_HEX = '1F3B8C', STOP_HEX = 'D84040', K = T.W / 10;
+  const fitPt = (t, w, h, list, bold) => { for (const pt of list) if (heightIn(t, pt, w, !!bold) <= h) return pt; return list[list.length - 1]; };
+  function cfuChrome(s, sl, title) {
+    s.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: T.W, h: 0.75 * K, fill: { color: CFU_HEX }, line: { color: CFU_HEX, width: 0 } });
+    s.addText(title, { x: 0.4 * K, y: 0, w: 6.9 * K, h: 0.75 * K, fontFace: CFG.font, fontSize: 32, bold: true, color: 'FFFFFF', margin: 0, valign: 'middle', fit: 'none' });
+    const lab = CFG.phases[sl.phase].label.toUpperCase(), pw = widthIn(lab, 12, true) + 0.5, px = 8.55 * K - pw;
+    s.addShape(pptx.ShapeType.rect, { x: px, y: 0.24 * K, w: pw, h: 0.28 * K, fill: { color: CFG.phases[sl.phase].hex }, line: { color: 'FFFFFF', width: 0 } });
+    s.addText(lab, { x: px, y: 0.24 * K, w: pw, h: 0.28 * K, align: 'center', valign: 'middle', fontFace: CFG.font, fontSize: 12, bold: true, color: onColour(CFG.phases[sl.phase].hex), margin: 0, charSpacing: 1.5 });
+    s.addShape(pptx.ShapeType.octagon, { x: 8.85 * K, y: 0.06 * K, w: 0.65 * K, h: 0.65 * K, fill: { color: STOP_HEX }, line: { color: 'FFFFFF', width: 1 } });
+    s.addText('STOP', { x: 8.85 * K, y: 0.06 * K, w: 0.65 * K, h: 0.65 * K, align: 'center', valign: 'middle', fontFace: CFG.font, fontSize: 15, bold: true, color: 'FFFFFF', margin: 0 });
+  }
+  function cfuTimer(s, t, y, h) {
+    s.addShape(pptx.ShapeType.roundRect, { x: 7.7 * K, y, w: 1.9 * K, h, rectRadius: 0.06, fill: { color: CFU_HEX }, line: { color: CFU_HEX, width: 0 } });
+    s.addText(t.time, { x: 7.7 * K, y: y + 0.08, w: 1.9 * K, h: h * 0.58, align: 'center', valign: 'middle', fontFace: CFG.font, fontSize: 32, bold: true, color: 'FFFFFF', margin: 0 });
+    s.addText(t.label, { x: 7.7 * K, y: y + h * 0.6, w: 1.9 * K, h: h * 0.3, align: 'center', valign: 'middle', fontFace: CFG.font, fontSize: 12, color: 'FFFFFF', margin: 0 });
+  }
+  // Part 2 of 2: why did you choose that?
+  function cfuReasonSlide(s, sl) {
     const q = sl.cfu || {};
-    s.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: W, h: 0.95, fill: { color: CFU_HEX }, line: { color: CFU_HEX, width: 0 } });
-    s.addText('STOP - CHECK FOR UNDERSTANDING', { x: mx, y: 0.1, w: cw - 3.6, h: 0.75, fontFace: CFG.font, fontSize: 32, bold: true, color: 'FFFFFF', margin: 0, valign: 'middle', fit: 'none' });
-    { const lab = CFG.phases[sl.phase].label.toUpperCase(), pw = widthIn(lab, 11, true) + 0.55, px = W - mx - 0.85 - 0.2 - pw;
-      s.addShape(pptx.ShapeType.rect, { x: px, y: 0.33, w: pw, h: 0.3, fill: { color: CFG.phases[sl.phase].hex }, line: { color: 'FFFFFF', width: 1 } });
-      s.addText(lab, { x: px, y: 0.33, w: pw, h: 0.3, align: 'center', valign: 'middle', fontFace: CFG.font, fontSize: 11, bold: true, color: onColour(CFG.phases[sl.phase].hex), margin: 0, charSpacing: 1.5 }); }
-    s.addShape(pptx.ShapeType.octagon, { x: W - mx - 0.85, y: 0.08, w: 0.8, h: 0.8, fill: { color: 'FFFFFF' }, line: { color: 'FFFFFF', width: 0 } });
-    s.addText('STOP', { x: W - mx - 0.85, y: 0.08, w: 0.8, h: 0.8, align: 'center', valign: 'middle', fontFace: CFG.font, fontSize: 15, bold: true, color: CFU_HEX, margin: 0 });
+    cfuChrome(s, sl, 'STOP – WHY DID YOU CHOOSE THAT?');
+    footer(s, false, false);
+    s.addText('PART 2 OF 2: REASON', { x: 0.4 * K, y: 0.92 * K, w: 4 * K, h: 0.25 * K, fontFace: CFG.font, fontSize: 13, bold: true, color: CFU_HEX, margin: 0, charSpacing: 1 });
+    // the question recap sits in the template's grey box; a long question gets a taller box (up to 1.05 in) and a smaller size, never an overflow
+    const qw = 6.8 * K, rq = q.question || '', pts = [19, 18, 17, 16, 15, 14, 13];
+    const boxH = Math.min(1.05, Math.max(0.62 * K, heightIn(rq, 14, qw, false) + 0.16)), qh = boxH - 0.06;
+    s.addShape(pptx.ShapeType.rect, { x: 0.4 * K, y: 1.22 * K, w: 7.0 * K, h: boxH, fill: { color: 'F1F2F4' }, line: { color: 'D9DCE1', width: 1 } });
+    s.addText(rq, { x: 0.55 * K, y: 1.22 * K, w: qw, h: boxH, fontFace: CFG.font, fontSize: fitPt(rq, qw, qh, pts), italic: true, color: T.ink, margin: 0, valign: 'middle', fit: 'none' });
+    cfuTimer(s, (sl.timers && sl.timers[0]) || { time: '2:30', label: 'Talk, share, show again' }, 0.95 * K, 0.89 * K);
+    s.addText([{ text: 'I chose ', options: { color: T.ink } }, { text: '____', options: { color: CFU_HEX } }, { text: ' because ', options: { color: T.ink } }, { text: '_______________________', options: { color: CFU_HEX } }, { text: ' .', options: { color: T.ink } }],
+      { x: 0.4 * K, y: 2.05 * K, w: 9.2 * K, h: 0.75 * K, fontFace: CFG.font, fontSize: 37, bold: true, margin: 0, valign: 'middle', fit: 'none' });
+    const steps = [['1', 'Tell your partner', '1 min', 'Use the sentence. Say your reason, not just the letter.'], ['2', 'Share with the class', '1 min', 'Your teacher asks one person from each answer group.'], ['3', 'Show me again', '30 sec', 'Changed your mind? Show your new answer.']];
+    steps.forEach((st, i) => {
+      const x = [0.4, 3.5, 6.6][i] * K, y = 3.0 * K, w = 2.9 * K, h = 1.55 * K;
+      s.addShape(pptx.ShapeType.rect, { x, y, w, h, fill: { color: 'F1F2F4' }, line: { color: 'D9DCE1', width: 1 } });
+      s.addShape(pptx.ShapeType.ellipse, { x: x + 0.15 * K, y: y + 0.15 * K, w: 0.5 * K, h: 0.5 * K, fill: { color: CFU_HEX }, line: { color: CFU_HEX, width: 0 } });
+      s.addText(st[0], { x: x + 0.15 * K, y: y + 0.15 * K, w: 0.5 * K, h: 0.5 * K, align: 'center', valign: 'middle', fontFace: CFG.font, fontSize: 24, bold: true, color: 'FFFFFF', margin: 0 });
+      s.addText(st[1], { x: x + 0.75 * K, y: y + 0.15 * K, w: 1.45 * K, h: 0.5 * K, fontFace: CFG.font, fontSize: 20, bold: true, color: T.ink, margin: 0, valign: 'middle', fit: 'none' });
+      s.addText(st[2], { x: x + 2.15 * K, y: y + 0.15 * K, w: 0.65 * K, h: 0.5 * K, align: 'right', fontFace: CFG.font, fontSize: 13, bold: true, color: CFU_HEX, margin: 0, valign: 'top' });
+      s.addText(st[3], { x: x + 0.15 * K, y: y + 0.75 * K, w: 2.6 * K, h: 0.7 * K, fontFace: CFG.font, fontSize: 19, color: T.ink, margin: 0, valign: 'top', fit: 'none' });
+    });
+  }
+  // Part 1 of 2: answer (question, options A-D, timer, instruction line; no reason row)
+  function cfuSlide(s, sl) {
+    if (sl.cfu && sl.cfu.part === 2) return cfuReasonSlide(s, sl);
+    const q = sl.cfu || {}, blk = (sl.blocks || []).find(b => b.type === 'text'), isPh = !q.question && !!blk && /^PLACEHOLDER CFU/i.test(blk.text || '');
+    cfuChrome(s, sl, 'STOP – CHECK FOR UNDERSTANDING');
     const fb = footer(s, false, false);
-    let y = 1.2;
     const qText = isPh ? '[Question: write after pre/post is finished]' : (q.question || '');
-    const qh = 1.15;
-    s.addText(qText, { x: mx, y, w: cw - 2.5, h: qh, fontFace: CFG.font, fontSize: 28, bold: true, color: isPh ? T.muted : T.ink, margin: 0, valign: 'top', fit: 'none' });
-    const tm = (sl.timers && sl.timers[0]) || { time: '3:00', label: 'Answer and reason' };
-    timerPill(s, tm, W - mx - 2.3, y, 2.3);
-    if (isPh) s.addText(blk.text, { x: mx, y: y + qh - 0.05, w: cw - 2.5, h: 0.35, fontFace: CFG.font, fontSize: 14, bold: true, color: CFU_HEX, margin: 0, valign: 'middle' });
-    y += qh + 0.35;
+    const qw = 7.0 * K, qh = 0.95 * K;
+    s.addText(qText, { x: 0.4 * K, y: 0.95 * K, w: qw, h: qh, fontFace: CFG.font, fontSize: fitPt(qText, qw, qh, [27, 25, 23, 21, 20, 19, 18, 17, 16, 15], true), bold: true, color: isPh ? T.muted : T.ink, margin: 0, valign: 'top', fit: 'none' });
+    cfuTimer(s, (sl.timers && sl.timers[0]) || { time: '1:30', label: 'Think, then show' }, 0.95 * K, 0.85 * K);
+    s.addText('PART 1 OF 2: ANSWER', { x: 0.4 * K, y: 1.95 * K, w: 7.0 * K, h: 0.25 * K, fontFace: CFG.font, fontSize: 13, bold: true, color: CFU_HEX, margin: 0, charSpacing: 1 });
     const opts = ['A', 'B', 'C', 'D'].map((L, i) => ({ L, text: isPh ? '[answer option]' : ((q.options || [])[i] || '') }));
-    const gw = (cw - 0.3) / 2, gh = 0.78;
+    const tw = 3.5 * K, th = 0.95 * K - 0.12;
+    const optPt = Math.min(...opts.map(o => fitPt(o.text, tw, th, [21, 20, 19, 18, 17, 16, 15])));
     opts.forEach((o, i) => {
-      const x = mx + (i % 2) * (gw + 0.3), yy = y + Math.floor(i / 2) * (gh + 0.18);
-      s.addShape(pptx.ShapeType.rect, { x, y: yy, w: gw, h: gh, fill: { color: 'F3F4F6' }, line: { color: 'C9CDD3', width: 1 } });
-      s.addShape(pptx.ShapeType.rect, { x, y: yy, w: 0.8, h: gh, fill: { color: T.dark }, line: { color: T.dark, width: 0 } });
-      s.addText(o.L, { x, y: yy, w: 0.8, h: gh, align: 'center', valign: 'middle', fontFace: CFG.font, fontSize: 32, bold: true, color: 'FFFFFF', margin: 0 });
-      s.addText(o.text, { x: x + 0.95, y: yy, w: gw - 1.05, h: gh, fontFace: CFG.font, fontSize: 24, color: isPh ? T.muted : T.ink, margin: 0, valign: 'middle', fit: 'none' });
+      const x = (i % 2 ? 5.1 : 0.4) * K, y = (i < 2 ? 2.3 : 3.4) * K;
+      s.addShape(pptx.ShapeType.rect, { x, y, w: 4.5 * K, h: 0.95 * K, fill: { color: 'F1F2F4' }, line: { color: 'D9DCE1', width: 1 } });
+      s.addShape(pptx.ShapeType.rect, { x, y, w: 0.75 * K, h: 0.95 * K, fill: { color: CFU_HEX }, line: { color: CFU_HEX, width: 0 } });
+      s.addText(o.L, { x, y, w: 0.75 * K, h: 0.95 * K, align: 'center', valign: 'middle', fontFace: CFG.font, fontSize: 37, bold: true, color: 'FFFFFF', margin: 0 });
+      s.addText(o.text, { x: x + 0.9 * K, y, w: tw, h: 0.95 * K, fontFace: CFG.font, fontSize: optPt, color: isPh ? T.muted : T.ink, margin: 0, valign: 'middle', fit: 'none' });
     });
-    y += 2 * gh + 0.18 + 0.3;
-    s.addText('Why? Choose the reason:', { x: mx, y, w: cw, h: 0.4, fontFace: CFG.font, fontSize: 22, bold: true, color: T.ink, margin: 0, valign: 'middle' });
-    y += 0.5;
-    const rs = ['P', 'Q', 'R'].map((L, i) => ({ L, text: isPh ? '[reason]' : ((q.reasons || [])[i] || '') })).filter(r => isPh || r.text);
-    const rw = (cw - 0.2 * (rs.length - 1)) / rs.length, rh = 0.7;
-    rs.forEach((r, i) => {
-      const x = mx + i * (rw + 0.2);
-      s.addShape(pptx.ShapeType.rect, { x, y, w: rw, h: rh, fill: { color: 'F3F4F6' }, line: { color: 'C9CDD3', width: 1 } });
-      s.addShape(pptx.ShapeType.rect, { x, y, w: 0.6, h: rh, fill: { color: '4A5560' }, line: { color: '4A5560', width: 0 } });
-      s.addText(r.L, { x, y, w: 0.6, h: rh, align: 'center', valign: 'middle', fontFace: CFG.font, fontSize: 24, bold: true, color: 'FFFFFF', margin: 0 });
-      s.addText(r.text, { x: x + 0.72, y, w: rw - 0.8, h: rh, fontFace: CFG.font, fontSize: 18, color: isPh ? T.muted : T.ink, margin: 0, valign: 'middle', fit: 'none' });
-    });
-    y += rh + 0.2;
-    s.addText("Think quietly. When I say 'show me', everyone shows at once.", { x: mx, y: Math.min(y, fb - 0.5), w: cw, h: 0.4, fontFace: CFG.font, fontSize: 20, italic: true, color: T.ink, margin: 0, valign: 'middle' });
+    s.addText("Think quietly. When I say 'show me', everyone shows at once.", { x: 0.4 * K, y: 4.55 * K, w: 9.2 * K, h: 0.35 * K, fontFace: CFG.font, fontSize: 21, italic: true, color: T.ink, margin: 0, valign: 'middle' });
+    if (4.9 * K > fb) report.errors.push(`CFU slide content ends at ${(4.9 * K).toFixed(2)} in, footer starts at ${fb.toFixed(2)} in`);
   }
   function timerColumn(slide, timers, y) { timers.forEach((t, i) => timerPill(slide, t, T.W - T.MX - 2.3, y + i * 1.1, 2.3)); }
   // generated illustration (or a clearly marked placeholder if the art step has not produced it yet)
@@ -287,9 +330,22 @@ function build(dataPath, lessonNo, specPath, outPath) {
     const total = gl.rows.reduce((a, r) => a + r.minutes, 0);
     const tw = 8.0;
     const rows = [['Phase', 'Time', 'What students do'], ...gl.rows.map(r => [groupLabel(r.group), `${r.minutes} min`, r.what]), ['Total', `${total} min`, '']];
-    const hpt = 12;
-    const tg = { x: T.MX, y, w: tw };
+    const stops0 = [];
+    { let at = spec.unit_map_minutes + spec.goals_minutes + (spec.safety.rules.length ? spec.safety.minutes : 0);
+      for (const sl of spec.slides) { if (sl.check_for_understanding && !(sl.cfu && sl.cfu.part === 2)) stops0.push(`STOP at minute ${at} - CFU${sl.cfu_about ? ' on ' + sl.cfu_about : ''}`); at += sl.minutes; }
+      if (spec.exit_ticket) stops0.push(`Exit ticket at the end (${spec.exit_ticket})`); }
+    const gMats = gl.materials.map(m => '• ' + m).join('\n'), gIdeas = (gl.big_ideas || []).map((b, i) => `${i + 1}. ${b}`).join('\n'), gStops = stops0.map(x => '• ' + x).join('\n');
     const colW = [1.9, 0.9, tw - 2.8];
+    // the glance slide must fit: take the largest text size (12 down to 9 pt) whose left and right columns end above the footer
+    const glanceBottom = p => {
+      const tbl = rows.reduce((a, r, i) => a + Math.max(0.3, heightIn(r[2] || ' ', p, colW[2] - 0.2, i === 0) + 0.1), 0), rw0 = T.W - T.MX - (T.MX + tw + 0.3);
+      let ry = y + heightIn('Materials per group', 13, rw0, true) + heightIn(gMats || 'None', p, rw0) + 0.1 + 0.2;
+      if (gIdeas) ry += heightIn('Big ideas', 13, rw0, true) + heightIn(gIdeas, p, rw0) + 0.1 + 0.2;
+      if (gStops) ry += heightIn('Where the stops are', 13, rw0, true) + heightIn(gStops, p, rw0) + 0.1;
+      return Math.max(ry, y + tbl + 0.2 + heightIn('If equipment is short', 13, tw, true) + heightIn(gl.fallback, p + 1, tw) + 0.1);
+    };
+    let hpt = 12; while (hpt > 9 && glanceBottom(hpt) > fb) hpt -= 1;
+    const tg = { x: T.MX, y, w: tw };
     const rowH = rows.map((r, i) => Math.max(0.3, heightIn(r[2] || ' ', hpt, colW[2] - 0.2, i === 0) + 0.1));
     const cells = rows.map((r, i) => r.map((c, ci) => {
       const g = i > 0 && i < rows.length - 1 ? gl.rows[i - 1].group : null, fill = i === 0 ? '555555' : (g && g !== 'opening' && g !== 'summary' ? tint(CFG.phases[g].hex, 0.75) : 'F3F4F6');
@@ -313,11 +369,11 @@ function build(dataPath, lessonNo, specPath, outPath) {
     {
       let at = spec.unit_map_minutes + spec.goals_minutes + (spec.safety.rules.length ? spec.safety.minutes : 0);
       const stops = [];
-      for (const sl of spec.slides) { if (sl.check_for_understanding) stops.push(`STOP at minute ${at} - CFU${sl.cfu_about ? ' on ' + sl.cfu_about : ''}`); at += sl.minutes; }
+      for (const sl of spec.slides) { if (sl.check_for_understanding && !(sl.cfu && sl.cfu.part === 2)) stops.push(`STOP at minute ${at} - CFU${sl.cfu_about ? ' on ' + sl.cfu_about : ''}`); at += sl.minutes; }
       if (spec.exit_ticket) stops.push(`Exit ticket at the end (${spec.exit_ticket})`);
       if (stops.length) {
         const txt = stops.map(x => '• ' + x).join('\n'), sh = heightIn('Where the stops are', 13, rw, true) + heightIn(txt, hpt, rw) + 0.1;
-        s.addText([{ text: 'Where the stops are', options: { bold: true, fontSize: 13, breakLine: true } }, { text: txt, options: { fontSize: hpt } }], { x: rx, y: sideY, w: rw, h: sh, fontFace: CFG.font, color: '6A1B9A', margin: 0, valign: 'top', fit: 'none' });
+        s.addText([{ text: 'Where the stops are', options: { bold: true, fontSize: 13, breakLine: true } }, { text: txt, options: { fontSize: hpt } }], { x: rx, y: sideY, w: rw, h: sh, fontFace: CFG.font, color: CFU_HEX, margin: 0, valign: 'top', fit: 'none' });
         sideY += sh;
       }
     }
@@ -437,7 +493,9 @@ function build(dataPath, lessonNo, specPath, outPath) {
   const phaseMinutes = {};
   for (const sl of spec.slides) phaseMinutes[sl.phase] = (phaseMinutes[sl.phase] || 0) + sl.minutes;
   const seenPhase = new Set();
-  const quizPlan = quizLinks.plan(meta, lessonNo, spec.slides);
+  // The lesson sequence is the master: a check that is not in the lesson sequence does not appear in the deck. Decks built from the CFU files
+  // carry no quiz-question links (those were the old per-question checks).
+  const quizPlan = Array.isArray(spec.cfu_expected) ? { unplaced: [], bySlide: new Map() } : quizLinks.plan(meta, lessonNo, spec.slides);
   if (quizPlan.unplaced.length) report.warnings.push(`quiz questions with no slide in their phase (no link placed): ${quizPlan.unplaced.join(', ')}`);
   for (const [slideIdx, sl] of spec.slides.entries()) {
     const ph = CFG.phases[sl.phase], s = startSlide('phase', { label: sl.phase });
@@ -501,7 +559,7 @@ function build(dataPath, lessonNo, specPath, outPath) {
 
   report.notes_count = notesOf.length;
   return pptx.write({ outputType: 'nodebuffer' }).then(async buf => {
-    const out = await withNotes(buf, notesOf);
+    const out = await withNotes(buf, notesOf, ids);
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
     fs.writeFileSync(outPath, out);
     fs.writeFileSync(outPath.replace(/\.pptx$/, '.layout.json'), JSON.stringify(report, null, 1));
@@ -515,7 +573,7 @@ function build(dataPath, lessonNo, specPath, outPath) {
 // pptxgenjs writes a notes string as ONE text run, so line breaks are lost in PowerPoint. Rewrite each
 // notes body as real paragraphs with the labels in bold.
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const LABEL = /^(PURPOSE OF THIS LESSON|BEFORE CLASS|DO NOT SHOW YET|TIME:|DO$|SAY$|WAIT TIME$|LOOK FOR$|IF…$|WHY THIS WORKS$|ANSWER KEY$|SCIENCE NOTE FOR YOU$|TEACHER REFLECTION$|RESOURCE LINKS|RESOURCES FROM|IF EQUIPMENT|HOW TO USE|TEACHER ONLY|[A-Z][A-Z ]+ PHASE \(|DRIVING QUESTION BOARD \()/;
+const LABEL = /^(BIG IDEA BEING CHECKED$|WHAT EACH WRONG ANSWER MEANS$|NEXT$|PURPOSE$|PURPOSE OF THIS LESSON|BEFORE CLASS|DO NOT SHOW YET|TIME:|DO$|SAY$|WAIT TIME$|LOOK FOR$|IF…$|WHY THIS WORKS$|ANSWER KEY$|SCIENCE NOTE FOR YOU$|TEACHER REFLECTION$|RESOURCE LINKS|RESOURCES FROM|IF EQUIPMENT|HOW TO USE|TEACHER ONLY|[A-Z][A-Z ]+ PHASE \(|DRIVING QUESTION BOARD \()/;
 // pptxgenjs embeds a separate copy of an image for every use (the logos on every slide, each icon...). Collapse identical
 // media files to one and repoint the slide relationships: a deck drops from ~12 MB to a few MB.
 async function dedupeMedia(zip) {
@@ -533,7 +591,7 @@ async function dedupeMedia(zip) {
   for (const f of remap.keys()) zip.remove('ppt/media/' + f);
   return remap.size;
 }
-async function withNotes(buf, notesOf) {
+async function withNotes(buf, notesOf, ids) {
   const zip = await JSZip.loadAsync(buf);
   for (let i = 0; i < notesOf.length; i++) {
     const p = `ppt/notesSlides/notesSlide${i + 1}.xml`;
@@ -549,7 +607,8 @@ async function withNotes(buf, notesOf) {
     zip.file(p, xml);
   }
   await dedupeMedia(zip);
-  return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+  await require('./lib/normalise').normaliseOfficeZip(zip, { keywords: `${ids.unitId} ${ids.lessonId}` });   // IDs in docProps keywords; fixed dates: same content, same bytes (issue 30)
+  return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', platform: 'UNIX' });
 }
 
 if (require.main === module) {

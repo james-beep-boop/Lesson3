@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import { deckFieldAccess, describeDeckPath } from '../../src/decks/fieldShape'
+import { deckLinkChangeMessage } from '../../src/decks/linkCheck'
 import { deckFieldSplit, readDeckSpec, storeDeckSpec } from '../../src/decks/storage'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { pilotV2 } from '../helpers/pilotV2Fixture'
 
 type Doc = Record<string, unknown>
 type Spec = Doc & {
@@ -32,8 +34,8 @@ type Spec = Doc & {
   })[]
 }
 
-/** The stored pilot spec with a row id on every array row, as Payload stores and posts it. */
-function storedWithIds(): { spec: Spec } {
+/** A stored spec with a row id on every array row, as Payload stores and posts it. */
+function withRowIds(stored: Doc): Doc {
   let next = 0
   const label = (value: unknown): unknown => {
     if (Array.isArray(value)) {
@@ -44,7 +46,12 @@ function storedWithIds(): { spec: Spec } {
     if (!value || typeof value !== 'object') return value
     return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, label(child)]))
   }
-  const spec = label(storeDeckSpec(pilotDeckSpec())) as Spec
+  return label(stored) as Doc
+}
+
+/** The stored pilot spec with a row id on every array row, as Payload stores and posts it. */
+function storedWithIds(): { spec: Spec } {
+  const spec = withRowIds(storeDeckSpec(pilotDeckSpec())) as Spec
   // The pilot has no answer key in these notes; give it one so administrators have one to edit.
   spec.unit_map_notes.answer_key = [{ value: 'Cells', id: 'unit-map-key' }]
   spec.safety.notes.answer_key = [{ value: 'Wash hands', id: 'safety-key' }]
@@ -56,13 +63,13 @@ const roles = [
   { role: 'an administrator', admin: true },
 ] as const
 
-function save(source: { spec: Spec }, edit: (spec: Spec) => void, admin: boolean) {
+function save<S>(source: { spec: S }, edit: (spec: S) => void, admin: boolean) {
   const candidate = structuredClone(source)
   edit(candidate.spec)
   const prepared = deckFieldSplit.prepare(candidate, source, true)
   return deckFieldSplit.restrict(prepared, source, admin, (message) => {
     throw new Error(message)
-  }) as { spec: Spec }
+  }) as { spec: S }
 }
 
 describe('who may change which presentation field', () => {
@@ -296,4 +303,127 @@ describe('saving a presentation', () => {
     const saved = save(source, (spec) => void (spec.hero.prompt = 'A forged prompt'), true)
     expect(saved.spec.hero.prompt).toBe(source.spec.hero.prompt)
   })
+})
+
+type Cfu = Doc & {
+  figure_id: string
+  question: string
+  options: Doc[]
+  answer: string
+  part: number
+  returned?: Doc | null
+}
+type V2Spec = Doc & {
+  unitId: string
+  lessonId: string
+  cfu_expected: Doc[]
+  slides: (Doc & {
+    title: string
+    cfu_id: string
+    cfu?: Cfu
+    notes: Doc & { ordered: (Doc & { label: string; items: Doc[] })[] }
+  })[]
+}
+
+type Notes = { do: Doc[]; say: Doc[]; look_for: Doc[]; wait_time: string }
+
+/** P2's lesson 9, whose slides 7 and 8 are the two parts of check for understanding C1. */
+const storedV2 = () => ({
+  spec: withRowIds(storeDeckSpec(structuredClone(pilotV2[9].spec))) as V2Spec,
+})
+
+describe('a presentation with checks for understanding (issue 712)', () => {
+  it('hides the IDs and the checks for understanding, and keeps CFU notes editable', () => {
+    for (const path of [
+      'unitId',
+      'lessonId',
+      'cfu_expected',
+      'cfu_held',
+      'exit_ticket',
+      'slides.cfu_id',
+      'slides.cfu',
+      'slides.cfu.question',
+      'slides.cfu.options.value',
+      'slides.cfu.answer',
+      'slides.cfu.returned.title',
+    ]) {
+      expect(deckFieldAccess(path), path).toBe('hidden')
+    }
+    expect(deckFieldAccess('slides.notes.ordered.items.value')).toBe('everyone')
+    expect(deckFieldAccess('slides.notes.ordered.label')).toBe('nobody')
+  })
+
+  for (const { role, admin } of roles) {
+    it(`refuses ${role}'s change to a CFU question or option, or to the IDs`, () => {
+      const cfu = (spec: V2Spec, index: number) => spec.slides[index]!.cfu!
+      const edits: [string, (spec: V2Spec) => void][] = [
+        ["slide 7's check for understanding", (spec) => void (cfu(spec, 6).question = 'Changed?')],
+        [
+          "slide 7's check for understanding",
+          (spec) => void (cfu(spec, 6).options[1]!.value = 'Changed.'),
+        ],
+        ["slide 8's check for understanding", (spec) => void (cfu(spec, 7).answer = 'A')],
+        ["slide 8's check for understanding", (spec) => void (cfu(spec, 7).returned = null)],
+        ["slide 7's check for understanding", (spec) => void (spec.slides[6]!.cfu_id = 'C2')],
+        ["slide 3's check for understanding", (spec) => void (spec.slides[2]!.cfu = cfu(spec, 6))],
+        ['the unit ID', (spec) => void (spec.unitId = 'ARES-U-AAAAAAAA')],
+        ['the lesson ID', (spec) => void (spec.lessonId = 'ARES-L-AAAAAAAA')],
+        [
+          'the checks for understanding the lesson expects',
+          (spec) => void spec.cfu_expected.push({ value: 'C2' }),
+        ],
+        ['the exit ticket', (spec) => void (spec.exit_ticket = 'Write one sentence.')],
+      ]
+      for (const [field, edit] of edits) {
+        expect(() => save(storedV2(), edit, admin), field).toThrow(deckLinkChangeMessage([field]))
+      }
+      expect(deckLinkChangeMessage(['the lesson ID'])).toBe(
+        'This would change the lesson ID. These come from ARES with the lesson, so only a new file from ARES can change them. Nothing was changed.',
+      )
+    })
+
+    it(`refuses ${role}'s change to a CFU slide's notes outside their fixed order`, () => {
+      // Both builders read only `notes.ordered` on these slides, so a change elsewhere would be lost.
+      const notes = (spec: V2Spec, index: number) => spec.slides[index]!.notes as unknown as Notes
+      const edits: [string, (spec: V2Spec) => void][] = [
+        ['Slide 7 › notes › do', (spec) => void (notes(spec, 6).do[0]!.value = 'Changed.')],
+        ['Slide 7 › notes › wait time', (spec) => void (notes(spec, 6).wait_time = '1 minute')],
+        ['Slide 8 › notes › look for', (spec) => void (notes(spec, 7).look_for[1]!.value = 'B')],
+        ['Slide 8 › notes › say', (spec) => void notes(spec, 7).say.push({ value: 'Hello.' })],
+      ]
+      for (const [field, edit] of edits) {
+        expect(() => save(storedV2(), edit, admin), field).toThrow(
+          `${field} isn't used: this slide's speaker notes are in their fixed order. Change the words there.`,
+        )
+      }
+      // Other slides' notes are unaffected.
+      const saved = save(storedV2(), (spec) => void (notes(spec, 5).wait_time = 'A minute'), admin)
+      expect(saved.spec.slides[5]!.notes.wait_time).toBe('A minute')
+    })
+
+    it(`saves ${role}'s notes on a CFU slide and keeps its question and options`, () => {
+      const source = storedV2()
+      const saved = save(
+        source,
+        (spec) => {
+          const notes = spec.slides[6]!.notes
+          notes.ordered[0]!.items[0]!.value = 'A new big idea'
+          notes.ordered[3]!.items[1]!.value = 'A new reading of answer A'
+          // A form that leaves the hidden fields out, or sends them back unchanged, is not a change.
+          delete spec.slides[6]!.cfu
+          delete (spec as Doc).unitId
+        },
+        admin,
+      )
+      const ordered = saved.spec.slides[6]!.notes.ordered
+      expect(ordered[0]!.items[0]!.value).toBe('A new big idea')
+      expect(ordered[3]!.items[1]!.value).toBe('A new reading of answer A')
+      expect(ordered.map(({ label }) => label)).toEqual(
+        source.spec.slides[6]!.notes.ordered.map(({ label }) => label),
+      )
+      expect(saved.spec.slides[6]!.cfu).toEqual(source.spec.slides[6]!.cfu)
+      expect(saved.spec.unitId).toBe(source.spec.unitId)
+      expect(save(source, () => {}, admin).spec).toEqual(source.spec)
+    })
+  }
 })

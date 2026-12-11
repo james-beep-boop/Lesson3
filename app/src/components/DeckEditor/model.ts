@@ -143,6 +143,13 @@ export function entrySections(
     const schemaPath = deckSchemaPath(path.slice(prefix.length + 1))
     const type = deckFieldType(schemaPath)
     if (!isLeaf(type) || deckFieldAccess(schemaPath) === 'hidden') continue
+    // A CFU slide's notes in their fixed order are the only notes the builders read (issue 712).
+    if (
+      relative[0] === 'notes' &&
+      relative[1] !== 'ordered' &&
+      count(fields, `${base}.notes.ordered`)
+    )
+      continue
     let heading: string
     let rest = relative
     if (entry === 'deck') {

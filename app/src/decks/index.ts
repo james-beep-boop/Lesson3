@@ -3,12 +3,13 @@ import { statSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import JSZip from 'jszip'
+import { dirname, join, resolve } from 'node:path'
 
 import '../generator/attributionEnvironment'
 import type { AresDataObject } from '../generator'
-import type { DeckBuildReport } from './buildMessages'
+import { builderNotes, fitRefusalLines, NO_PLAN_IDS, type DeckBuildReport } from './buildMessages'
+
+export { NO_PLAN_IDS }
 
 type VendorReport = Pick<DeckBuildReport, 'errors' | 'warnings' | 'slides'>
 
@@ -19,8 +20,23 @@ type VendorBuild = (
   outputPath: string,
 ) => Promise<VendorReport>
 
-const renderArt = new AsyncLocalStorage<ReadonlyMap<string, string>>()
+/**
+ * What one build in progress reads beside the builder: the paths of its pictures, and the ID ledger
+ * the builder checks the plan's unit and lesson IDs against (`data/id_ledger.json`). Lesson3 does not
+ * ship P1's ledger (issue 712): each build gets one listing only its own unit and lesson as active,
+ * so builds running at the same time never see each other's.
+ */
+type RenderInputs = { art: ReadonlyMap<string, string>; ledger: string }
+const renderInputs = new AsyncLocalStorage<RenderInputs>()
 let vendorBuild: VendorBuild | undefined
+
+/** A deck that could not be built, with the reasons in plain words. */
+export class DeckBuildError extends Error {
+  constructor(readonly lines: string[]) {
+    super(lines.join('\n'))
+    this.name = 'DeckBuildError'
+  }
+}
 
 /** The builder page each message of a report's `errors` or `warnings` list was written on. */
 const messagePages = new WeakMap<string[], (number | null)[]>()
@@ -77,7 +93,30 @@ function loadVendorBuild(): VendorBuild {
   const art = requireVendor('./lib/art.js') as { artPath: (id: string) => string | null }
   const vendorArtPath = art.artPath
   // The builder captures this function at load time. The paths themselves are per render.
-  art.artPath = (id) => renderArt.getStore()?.get(id) ?? vendorArtPath(id)
+  art.artPath = (id) => renderInputs.getStore()?.art.get(id) ?? vendorArtPath(id)
+
+  // `checkIds` in build_deck.js reads the ledger through `fs` at this one path, the way the builder
+  // itself names it. Answer that path from the build in progress; every other path, and that path
+  // outside a build, goes to the file system as before.
+  const ledgerPath = resolve(
+    dirname(requireVendor.resolve('./build_deck.js')),
+    '..',
+    '..',
+    'data',
+    'id_ledger.json',
+  )
+  const fs = requireVendor('fs') as typeof import('node:fs')
+  const ledgerFor = (path: unknown) =>
+    typeof path === 'string' && resolve(path) === ledgerPath
+      ? renderInputs.getStore()?.ledger
+      : undefined
+  const { existsSync, readFileSync } = fs
+  fs.existsSync = (path) => ledgerFor(path) !== undefined || existsSync(path)
+  fs.readFileSync = ((path: Parameters<typeof readFileSync>[0], options?: unknown) => {
+    const ledger = ledgerFor(path)
+    if (ledger === undefined) return readFileSync(path, options as never)
+    return options ? ledger : Buffer.from(ledger)
+  }) as typeof readFileSync
 
   const quiz = requireVendor('./lib/quizlinks.js') as {
     plan: (meta: unknown, lesson: number, slides: { quiz_links?: string[] }[]) => unknown
@@ -124,34 +163,6 @@ function loadVendorBuild(): VendorBuild {
   return (requireVendor('./build_deck.js') as { build: VendorBuild }).build
 }
 
-const coreDate = /(<dcterms:(created|modified) xsi:type="dcterms:W3CDTF">)([^<]*)(<\/dcterms:\2>)/g
-
-/**
- * Make an Office file (PPTX, DOCX) independent of when it was built. Both dates in
- * docProps/core.xml and every ZIP entry date become `timestamp`; entry order, the DEFLATE
- * compression the vendored builders use and every other part stay as they were.
- */
-export async function normaliseOfficeZip(bytes: Buffer, timestamp: Date): Promise<Buffer> {
-  const zip = await JSZip.loadAsync(bytes)
-  const core = 'docProps/core.xml'
-  const xml = await zip.file(core)?.async('string')
-  if (xml === undefined) throw new Error(`${core} is missing`)
-  const iso = timestamp.toISOString()
-  let dates = 0
-  const stamped = xml.replace(coreDate, (_match, open: string, _name, value: string, close) => {
-    dates++
-    // Keep the builder's format: pptxgenjs writes whole seconds, docx writes milliseconds.
-    return open + (value.includes('.') ? iso : iso.replace(/\.\d{3}Z$/, 'Z')) + close
-  })
-  if (dates !== 2) throw new Error(`${core} has ${dates} of its 2 dates`)
-  // Replacing an existing entry keeps its place in the ZIP.
-  zip.file(core, stamped)
-  zip.forEach((_path, file) => {
-    file.date = timestamp
-  })
-  return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
-}
-
 /**
  * Run the builder on one lesson's merged ARES spec and bundle data, and return its file with its
  * report, errors included: the caller decides what they mean. The builder still writes a file when
@@ -164,6 +175,22 @@ export async function buildDeckWithReport(
   lessonNumber: number,
   art: ReadonlyMap<string, Buffer> = new Map(),
 ): Promise<{ pptx: Buffer | null; report: DeckBuildReport }> {
+  const lesson = data.LESSONS.find(
+    (row) => (row as { number?: unknown } | null)?.number === lessonNumber,
+  ) as { lessonId?: unknown } | undefined
+  const unitId = (data.META as { unitId?: unknown } | null)?.unitId
+  const lessonId = lesson?.lessonId
+  // A plan from before contract 1.2.0. (A lesson that is not in the plan is the builder's error.)
+  if (
+    lesson &&
+    (typeof unitId !== 'string' || !unitId || typeof lessonId !== 'string' || !lessonId)
+  ) {
+    return { pptx: null, report: refused(NO_PLAN_IDS) }
+  }
+  const ledger = JSON.stringify({
+    units: { [String(unitId)]: { status: 'active' } },
+    lessons: { [String(lessonId)]: { status: 'active', unitId } },
+  })
   const build = (vendorBuild ??= loadVendorBuild())
 
   // Upstream's exported build takes paths and writes a layout report alongside the deck.
@@ -183,20 +210,11 @@ export async function buildDeckWithReport(
     }
     let report: VendorReport
     try {
-      report = await renderArt.run(artPaths, () =>
+      report = await renderInputs.run({ art: artPaths, ledger }, () =>
         build(dataPath, lessonNumber, specPath, outputPath),
       )
     } catch (error) {
-      return {
-        pptx: null,
-        report: {
-          errors: [(error as Error).message],
-          warnings: [],
-          slides: [],
-          errorPages: [null],
-          warningPages: [],
-        },
-      }
+      return { pptx: null, report: refused((error as Error).message) }
     }
     return {
       pptx: await readFile(outputPath),
@@ -213,20 +231,29 @@ export async function buildDeckWithReport(
   }
 }
 
+/** The report of a build that stopped before the builder wrote a file. */
+const refused = (message: string): DeckBuildReport => ({
+  errors: [message],
+  warnings: [],
+  slides: [],
+  errorPages: [null],
+  warningPages: [],
+})
+
 /**
- * Render one lesson's deck from the merged ARES spec and bundle data. `timestamp` is written as
- * the file's dates, so the same inputs always give the same bytes.
+ * Render one lesson's deck from the merged ARES spec and bundle data, as the builder writes it: it
+ * stamps one fixed date, the IDs as Keywords and the ZIP itself, so the same inputs always give the
+ * same bytes. A deck with errors throws a {@link DeckBuildError} in plain words.
  */
 export async function buildDeck(
   spec: object,
   data: AresDataObject,
   lessonNumber: number,
-  timestamp: Date,
   art: ReadonlyMap<string, Buffer> = new Map(),
 ): Promise<Buffer> {
   const { pptx, report } = await buildDeckWithReport(spec, data, lessonNumber, art)
   if (!pptx || report.errors.length) {
-    throw new Error(`Lesson ${lessonNumber} deck failed to render:\n${report.errors.join('\n')}`)
+    throw new DeckBuildError(fitRefusalLines(builderNotes(report, spec).errors))
   }
-  return normaliseOfficeZip(pptx, timestamp)
+  return pptx
 }

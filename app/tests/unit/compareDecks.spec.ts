@@ -1,7 +1,8 @@
 /**
- * `compareDecks` proves a Lesson3 deck matches ARES's from the same inputs. Two builds never match byte for
- * byte (PptxGenJS stamps the build time into docProps/core.xml, and every ZIP entry carries a date), so it
- * compares part contents and ignores only those stamps. These tests build real decks from the pilot spec.
+ * `compareDecks` proves a Lesson3 deck matches ARES's from the same inputs. Two builds need not match
+ * byte for byte (an older builder stamps the build time into docProps/core.xml, and every ZIP entry
+ * carries a date), so it compares part contents and ignores only those stamps. These tests build real
+ * decks from the pilot spec.
  */
 import JSZip from 'jszip'
 import sharp from 'sharp'
@@ -9,9 +10,12 @@ import { beforeAll, expect, it, vi } from 'vitest'
 
 import { buildDeck } from '../../src/decks'
 import { compareDecks } from '../../src/decks/compareDecks'
-import bundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
+import rawBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import manifest from '../../src/decks/vendor/fixtures/L1.manifest.json'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { withAresIds } from '../helpers/pilotV2Fixture'
+
+const bundle = withAresIds(rawBundle)
 
 // Deck builds and whole-deck comparisons take about half a second each; leave room on a busy runner.
 vi.setConfig({ testTimeout: 20_000 })
@@ -33,9 +37,22 @@ const SMALL_PARTS = [
   'ppt/slides/slide3.xml',
 ]
 
-// buildDeck writes `time` as the deck's dates, as a build at that moment would.
-function buildAt(time: string, spec = pilotDeckSpec(), art?: Map<string, Buffer>) {
-  return buildDeck(spec, bundle, lesson, new Date(time), art)
+// The builder now stamps one fixed date (issue 712), but a deck from ARES may still carry the time
+// it was built. Restamp the build with `time`, as a build at that moment by such a builder would.
+async function buildAt(time: string, spec = pilotDeckSpec(), art?: Map<string, Buffer>) {
+  const deck = await JSZip.loadAsync(await buildDeck(spec, bundle, lesson, art))
+  const stamp = new Date(time)
+  const core = await deck.file('docProps/core.xml')!.async('string')
+  const restamped = new JSZip()
+  for (const file of Object.values(deck.files)) {
+    if (file.dir) continue
+    const bytes =
+      file.name === 'docProps/core.xml'
+        ? core.replaceAll('2026-01-01T00:00:00Z', time.replace(/\.\d+Z$/, 'Z'))
+        : await file.async('uint8array')
+    restamped.file(file.name, bytes, { date: stamp })
+  }
+  return restamped.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
 }
 
 async function part(deck: Buffer, name: string) {

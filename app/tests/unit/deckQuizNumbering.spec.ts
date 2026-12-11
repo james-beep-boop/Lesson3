@@ -3,12 +3,13 @@ import JSZip from 'jszip'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { buildDeck } from '../../src/decks'
-import bundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
+import rawBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import manifest from '../../src/decks/vendor/fixtures/L1.manifest.json'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { withAresIds } from '../helpers/pilotV2Fixture'
 
 const spec = pilotDeckSpec()
-const builtAt = new Date('2026-01-01T00:00:00Z')
+const bundle = withAresIds(rawBundle)
 
 afterEach(() => vi.unstubAllEnvs())
 
@@ -58,7 +59,7 @@ it('numbers quiz icons in deck order when the ids are out of order across slides
       ...spec.slides.slice(3),
     ],
   }
-  const deck = await JSZip.loadAsync(await buildDeck(quizSpec, bundle, manifest.lesson, builtAt))
+  const deck = await JSZip.loadAsync(await buildDeck(quizSpec, bundle, manifest.lesson))
 
   expect(await quizIcons(deck)).toEqual([
     {
@@ -83,7 +84,7 @@ it('shows the icons on one slide in question order', async () => {
       ...spec.slides.slice(1),
     ],
   }
-  const deck = await JSZip.loadAsync(await buildDeck(quizSpec, bundle, manifest.lesson, builtAt))
+  const deck = await JSZip.loadAsync(await buildDeck(quizSpec, bundle, manifest.lesson))
 
   expect(await quizIcons(deck)).toEqual([
     {

@@ -1,10 +1,11 @@
 import type { PayloadRequest } from 'payload'
 import sharp from 'sharp'
 
-import { buildDeck, buildDeckWithReport } from '.'
+import { buildDeck, buildDeckWithReport, DeckBuildError } from '.'
 import { findDeckArt, readDeckArt } from './art'
 import { deckArtIds } from './spec'
 import { readDeckSpec } from './storage'
+import type { AresDataObject } from '../generator'
 import { bundleToAresData } from '../generator/adapter'
 import {
   artifactKey,
@@ -19,7 +20,27 @@ import type { DeckVersion, LessonBundleVersion } from '../payload-types'
 
 /** Increment when the builder or its inputs of record would render a fixed deck differently. */
 // 5: the deck and aids files carry the version's creation date, not the build time.
-export const DECK_RENDER_VERSION = 5 // ARES presentations @ cd13c577 (provisional, unpushed; schema still 163af651)
+// 6: ARES presentations @ 01f16241 (issue 712): two-part CFU slides, and the builder's own fixed
+// date 2026-01-01 and `unitId lessonId` Keywords in place of the version's creation date.
+export const DECK_RENDER_VERSION = 6
+
+/**
+ * The builder's lesson data for a plan version: the generator's data object with the plan's unit
+ * and lesson IDs put back, since build_deck.js checks them (issue 712). `bundleToAresData` leaves
+ * them out for the Word documents.
+ */
+export function deckBuildData(planVersion: LessonBundleVersion): AresDataObject {
+  const data = bundleToAresData(planVersion)
+  const unitId = planVersion.meta?.unitId
+  return {
+    ...data,
+    META: { ...(data.META as object), ...(unitId ? { unitId } : {}) },
+    LESSONS: data.LESSONS.map((lesson, index) => {
+      const lessonId = planVersion.lessons?.[index]?.lessonId
+      return lessonId ? { ...(lesson as object), lessonId } : lesson
+    }),
+  }
+}
 
 export type DeckPicture = { artId: string; file: Awaited<ReturnType<typeof findDeckArt>> }
 
@@ -43,8 +64,9 @@ export function findDeckPictures(
 
 /**
  * The builder's picture bytes for each stored picture: PNG, as the builder reads them. A record
- * whose file is missing throws, unless `leaveOutMissing`: then that picture is left out (and logged),
- * so the builder reports it as missing like a picture that was never uploaded (issue 656).
+ * whose file is missing throws a {@link DeckBuildError} naming the picture, unless
+ * `leaveOutMissing`: then that picture is left out (and logged), so the builder reports it as missing
+ * like a picture that was never uploaded (issue 656).
  */
 export async function loadDeckArt(
   req: PayloadRequest,
@@ -57,8 +79,13 @@ export async function loadDeckArt(
     const picture = file.filename ? await readDeckArt(req, file.filename) : null
     if (!picture) {
       const message = `Presentation picture ${file.id} is missing from storage`
-      if (!leaveOutMissing) throw new Error(message)
       req.payload.logger.warn({ artId, fileId: file.id }, message)
+      if (!leaveOutMissing) {
+        // A download refuses in the words the builder's own missing picture gets (issue 712).
+        throw new DeckBuildError([
+          `The picture “${artId}” is missing. Ask an administrator to upload the ARES files again.`,
+        ])
+      }
       continue
     }
     art.set(artId, file.mimeType === 'image/png' ? picture : await sharp(picture).png().toBuffer())
@@ -89,7 +116,7 @@ export async function buildDeckFromSpec(
   const pictures = await findDeckPictures(req, planId, lessonNumber, spec, planVersion)
   return buildDeckWithReport(
     spec,
-    bundleToAresData(planVersion),
+    deckBuildData(planVersion),
     lessonNumber,
     // A missing picture file is one of the builder's errors here, so the editor still sees the slide
     // and a save can tell that the version already had it.
@@ -127,7 +154,8 @@ export function deckRenderer(
   const slidesScope = `${scope}:art:${pictures.map(({ file }) => file?.id ?? 0).join(',')}`
   const pptxKey = artifactKey({ scope: slidesScope, kind: 'pptx', doc: 'slides' })
   const pdfKey = artifactKey({ scope: slidesScope, kind: 'pdf', doc: 'slides' })
-  // A rebuild of the same version gives the same bytes: the files carry the version's own date.
+  // A rebuild of the same version gives the same bytes: the builder stamps the slides with its own
+  // fixed date, and the teacher aids ZIP carries the version's own date.
   const timestamp = new Date(createdAt)
   const readCache = (key: string) =>
     bestEffortArtifact(payload.logger, 'read', () => getArtifact(key), null)
@@ -135,7 +163,7 @@ export function deckRenderer(
     bestEffortArtifact(payload.logger, 'write', () => putArtifact(key, bytes), undefined)
   const renderPptx = async () => {
     const art = await loadDeckArt(req, pictures)
-    const pptx = await buildDeck(spec, bundleToAresData(planVersion), lessonNumber, timestamp, art)
+    const pptx = await buildDeck(spec, deckBuildData(planVersion), lessonNumber, art)
     await writeCache(pptxKey, pptx)
     return pptx
   }
@@ -152,6 +180,24 @@ export function deckRenderer(
   return { slidesScope, pptxKey, pdfKey, timestamp, readCache, writeCache, file }
 }
 
+/**
+ * A deck version's whole stored spec, read back for the builder, hidden fields included: a check for
+ * understanding's question and options and the IDs are system fields no reader is shown, and the
+ * builder draws the CFU slides from them (issue 712). Call only after the caller's read checks.
+ */
+export async function storedDeckSpec(req: PayloadRequest, versionId: number): Promise<unknown> {
+  const stored = await req.payload.findByID({
+    collection: 'deck-versions',
+    id: versionId,
+    depth: 0,
+    select: { spec: true },
+    overrideAccess: true,
+    showHiddenFields: true,
+    req,
+  })
+  return readDeckSpec(stored.spec)
+}
+
 /** A renderer for a stored deck version, with its pictures looked up. Same checks as above. */
 export async function deckVersionRenderer(
   req: PayloadRequest,
@@ -163,11 +209,11 @@ export async function deckVersionRenderer(
   }: {
     planId: number
     lessonNumber: number
-    version: Pick<DeckVersion, 'id' | 'createdAt' | 'spec'>
+    version: Pick<DeckVersion, 'id' | 'createdAt'>
     planVersion: LessonBundleVersion
   },
 ) {
-  const spec = readDeckSpec(version.spec)
+  const spec = await storedDeckSpec(req, version.id)
   if (!isObject(spec)) throw new Error(`Presentation version ${version.id} could not be read`)
   return deckRenderer(req, {
     versionId: version.id,

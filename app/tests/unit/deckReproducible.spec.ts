@@ -1,26 +1,25 @@
 import { createHash } from 'node:crypto'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import JSZip from 'jszip'
 import { PDFDocument } from 'pdf-lib'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import { buildDeck } from '../../src/decks'
+import { buildDeck, buildDeckWithReport } from '../../src/decks'
 import { buildAidsZip } from '../../src/decks/buildAids'
 import {
   buildReferenceFiguresPdf,
   selectReferenceFigureSlides,
 } from '../../src/decks/referenceFigures'
-import bundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
+import rawBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import manifest from '../../src/decks/vendor/fixtures/L1.manifest.json'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { withAresIds } from '../helpers/pilotV2Fixture'
 
 const spec = pilotDeckSpec()
+const bundle = withAresIds(rawBundle)
 const lesson = manifest.lesson
 const versionDate = new Date('2026-03-04T05:06:08.123Z')
-const otherDate = new Date('2026-11-30T22:41:16.456Z')
+/** The one date the vendored builders stamp on every file they write (`lib/normalise.js`). */
+const builderDate = new Date('2026-01-01T00:00:00Z')
 
 afterEach(() => {
   vi.useRealTimers()
@@ -75,75 +74,36 @@ async function parts(bytes: Buffer) {
   return out
 }
 
-/** The vendored builder's own output, as buildDeck sees it before normalising. */
-async function rawDeck(): Promise<Buffer> {
-  // buildDeck has loaded the builder and applied Lesson3's art and quiz hooks to the shared modules.
-  const requireVendor = createRequire(
-    join(process.cwd(), 'src/decks/vendor/generators/presentations/build_deck.js'),
-  )
-  const { build } = requireVendor('./build_deck.js') as {
-    build: (data: string, lesson: number, spec: string, out: string) => Promise<unknown>
-  }
-  const dir = await mkdtemp(join(tmpdir(), 'lesson3-raw-deck-'))
-  try {
-    await writeFile(join(dir, 'bundle.json'), JSON.stringify(bundle))
-    await writeFile(join(dir, 'spec.json'), JSON.stringify(spec))
-    await build(join(dir, 'bundle.json'), lesson, join(dir, 'spec.json'), join(dir, 'deck.pptx'))
-    return await readFile(join(dir, 'deck.pptx'))
-  } finally {
-    await rm(dir, { recursive: true, force: true })
-  }
-}
-
-it('gives the same bytes for the same version date, whenever the deck is built', async () => {
+it('gives the same bytes whenever the deck is built', async () => {
   vi.stubEnv('DECK_ALLOW_MISSING_ART', '1')
   const clocks = ['2026-12-06T10:00:01Z', '2026-12-06T10:00:06Z', '2027-07-19T23:59:58Z']
   const decks = []
-  for (const clock of clocks)
-    decks.push(await at(clock, () => buildDeck(spec, bundle, lesson, versionDate)))
+  for (const clock of clocks) decks.push(await at(clock, () => buildDeck(spec, bundle, lesson)))
   expect(new Set(decks.map(sha256)).size).toBe(1)
 }, 60_000)
 
-it('changes only docProps/core.xml for a different version date', async () => {
+it("keeps the builder's own file: one fixed date, the IDs as Keywords, one ZIP date", async () => {
   vi.stubEnv('DECK_ALLOW_MISSING_ART', '1')
-  const first = await parts(await buildDeck(spec, bundle, lesson, versionDate))
-  const second = await parts(await buildDeck(spec, bundle, lesson, otherDate))
-  expect([...second.keys()]).toEqual([...first.keys()])
-  const changed = [...first].filter(([name, bytes]) => !bytes.equals(second.get(name)!))
-  expect(changed.map(([name]) => name)).toEqual(['docProps/core.xml'])
-  const core = second.get('docProps/core.xml')!.toString()
-  expect(core).toContain('<dcterms:created xsi:type="dcterms:W3CDTF">2026-11-30T22:41:16Z<')
-  expect(core).toContain('<dcterms:modified xsi:type="dcterms:W3CDTF">2026-11-30T22:41:16Z<')
-}, 60_000)
+  // Since upstream 01f16241 the builder stamps these itself (lib/normalise.js), so Lesson3 no
+  // longer re-zips the file with the version's date (issue 712).
+  const deck = await at('2026-12-06T19:18:27.900Z', () => buildDeck(spec, bundle, lesson))
+  const { pptx } = await at('2027-07-19T23:59:58Z', () => buildDeckWithReport(spec, bundle, lesson))
+  expect(pptx!.equals(deck)).toBe(true)
 
-it('changes nothing but the two dates and the ZIP entry dates of the builder output', async () => {
-  vi.stubEnv('DECK_ALLOW_MISSING_ART', '1')
-  // The same clock for both builds, so the raw output and the normalised one share one build time.
-  const clock = '2026-12-06T19:18:27.900Z'
-  const normalised = await at(clock, () => buildDeck(spec, bundle, lesson, versionDate))
-  const raw = await at(clock, rawDeck)
+  const deckParts = await parts(deck)
+  const core = deckParts.get('docProps/core.xml')!.toString()
+  expect(core.match(/<dcterms:(?:created|modified)[^>]*>[^<]*</g)).toEqual([
+    '<dcterms:created xsi:type="dcterms:W3CDTF">2026-01-01T00:00:00Z<',
+    '<dcterms:modified xsi:type="dcterms:W3CDTF">2026-01-01T00:00:00Z<',
+  ])
+  const ids = `${bundle.META.unitId} ${bundle.LESSONS[lesson - 1]!.lessonId}`
+  expect(core).toContain(`<cp:keywords>${ids}</cp:keywords>`)
 
-  const rawParts = await parts(raw)
-  const normalisedParts = await parts(normalised)
-  expect([...normalisedParts.keys()]).toEqual([...rawParts.keys()])
-  for (const [name, bytes] of rawParts) {
-    const expected =
-      name === 'docProps/core.xml'
-        ? Buffer.from(bytes.toString().replaceAll('2026-12-06T19:18:27Z', '2026-03-04T05:06:08Z'))
-        : bytes
-    expect(normalisedParts.get(name)!.equals(expected), name).toBe(true)
-  }
-  expect(rawParts.get('docProps/core.xml')!.toString()).toContain('2026-12-06T19:18:27Z')
-
-  const rawEntries = zipEntries(raw)
-  expect(rawEntries.length).toBe(rawParts.size)
-  expect(zipEntries(normalised)).toEqual(
-    rawEntries.map(({ name, method }) => ({ name, method, ...dosStamp(versionDate) })),
+  const entries = zipEntries(deck)
+  expect(entries.length).toBe(deckParts.size)
+  expect(entries).toEqual(
+    entries.map(({ name, method }) => ({ name, method, ...dosStamp(builderDate) })),
   )
-  // Files are DEFLATE (8); only folder entries are stored (0).
-  expect(
-    rawEntries.filter(({ name }) => !name.endsWith('/')).every(({ method }) => method === 8),
-  ).toBe(true)
 }, 60_000)
 
 const aids = {
@@ -188,8 +148,8 @@ it('gives the same teacher aids bytes for the same version date', async () => {
   ]
   expect(new Set(figures.map(sha256)).size).toBe(3)
 
-  // The aids builder runs in its own process on the real clock. Its documents record the time to
-  // the millisecond, so two builds always differ unless the wrapper fixes the dates.
+  // The aids builder runs in its own process on the real clock; it fixes its documents' dates
+  // itself, and the wrapper dates the outer ZIP and the figures PDF with the version.
   const zips = []
   for (const pdf of figures)
     zips.push(await buildAidsZip(spec, bundle, lesson, aids, versionDate, pdf))
@@ -205,16 +165,18 @@ it('gives the same teacher aids bytes for the same version date', async () => {
   ])
   expect(outer.every(({ time, date }) => time === stamp.time && date === stamp.date)).toBe(true)
 
+  // build_aids.js stamps its own documents with the builders' one fixed date (issue 712).
+  const fixed = dosStamp(builderDate)
   const zip = await JSZip.loadAsync(first)
   for (const { name } of outer.filter(({ name }) => name.endsWith('.docx'))) {
     const docx = await zip.file(name)!.async('nodebuffer')
     expect(
-      zipEntries(docx).every(({ time, date }) => time === stamp.time && date === stamp.date),
+      zipEntries(docx).every(({ time, date }) => time === fixed.time && date === fixed.date),
     ).toBe(true)
     const core = await (await JSZip.loadAsync(docx)).file('docProps/core.xml')!.async('string')
     expect(core.match(/<dcterms:(created|modified)[^>]*>[^<]*</g)).toEqual([
-      '<dcterms:created xsi:type="dcterms:W3CDTF">2026-03-04T05:06:08.123Z<',
-      '<dcterms:modified xsi:type="dcterms:W3CDTF">2026-03-04T05:06:08.123Z<',
+      '<dcterms:created xsi:type="dcterms:W3CDTF">2026-01-01T00:00:00Z<',
+      '<dcterms:modified xsi:type="dcterms:W3CDTF">2026-01-01T00:00:00Z<',
     ])
   }
 

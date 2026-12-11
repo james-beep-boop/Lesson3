@@ -223,25 +223,38 @@ it('imports on the new lesson number, pairs aids by ID, and keeps the IDs throug
   expect((await readablePlanDecks(req)).entries).toMatchObject([
     { deck: { id: deck.id, lessonNumber: 4 }, version: { id: version.id } },
   ])
-  const form = new FormData()
   const oneliner = 'Compare the two cells.'
-  form.set(
-    'data',
-    JSON.stringify({
-      updatedAt: version.updatedAt,
-      spec: { lesson_oneliner: oneliner, unitId: 'ARES-U-DK702999', lessonId: lessonId(1) },
-      aidsUnitId: 'ARES-U-DK702999',
-      aidsLessonId: lessonId(1),
-    }),
-  )
-  Object.assign(req, {
-    headers: new Headers(),
-    routeParams: { id: String(version.id) },
-    query: {},
-    formData: async () => form,
-  })
+  const sendSave = (data: Record<string, unknown>) => {
+    const form = new FormData()
+    form.set('data', JSON.stringify({ updatedAt: version.updatedAt, ...data }))
+    Object.assign(req, {
+      headers: new Headers(),
+      routeParams: { id: String(version.id) },
+      query: {},
+      formData: async () => form,
+    })
+    return save.handler(req)
+  }
   const save = (DeckVersions.endpoints || []).find(({ path }) => path === '/:id/save-as-new')!
-  const response = await save.handler(req)
+  // Issue 712: the spec's IDs come only from ARES, so a save that changes them is refused.
+  for (const changed of [
+    { unitId: 'ARES-U-DK702999' },
+    { lessonId: lessonId(1) },
+    { unitId: 'ARES-U-DK702999', lessonId: lessonId(1) },
+  ]) {
+    await expect(
+      sendSave({ spec: { lesson_oneliner: oneliner, ...changed } }),
+    ).rejects.toMatchObject({
+      status: 403,
+      message: expect.stringMatching(/the (unit|lesson) ID.*only a new file from ARES/),
+    })
+  }
+  // The aids' IDs are never editable: a sent value is ignored and the stored IDs are kept.
+  const response = await sendSave({
+    spec: { lesson_oneliner: oneliner, ...ids },
+    aidsUnitId: 'ARES-U-DK702999',
+    aidsLessonId: lessonId(1),
+  })
   const result = await response.json()
   expect(response.status, JSON.stringify(result)).toBe(200)
   expect(await storedVersion(result.id)).toMatchObject({

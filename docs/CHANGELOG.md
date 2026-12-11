@@ -10,6 +10,13 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **P2's pilot presentations (#712).** The presentation builder now comes from P2's pilot
+  branch. Checks for understanding are drawn as two-part slides from ARES's question and four
+  options. Every file has the same fixed date and the lesson's ARES IDs as its Keywords, so
+  rebuilding gives the same file. Nobody can change a check for understanding's question or
+  options, or the IDs, in the editor; its speaker notes stay editable. A lesson plan without
+  ARES IDs says so in plain words instead of failing. New database migration.
+
 - **Dependency branches run local checks (#708).** Coder setup installs changed package files with
   npm scripts disabled, then runs Lesson3's UI patch explicitly. Changes to `.npmrc` or `app/scripts/`
   still stop setup; unchanged branches keep the normal install.

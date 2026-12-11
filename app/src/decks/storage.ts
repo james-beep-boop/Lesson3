@@ -11,16 +11,20 @@ import type { Schema } from '../ingest/contract'
 import { isObject } from '../ingest/resourceLinks'
 import { canonicalJson } from '../lib/canonicalJson'
 import { deckAidsSchema } from './aids'
+import { aresOwnedField, deckLinkChangeMessage, storedValueChanged } from './linkCheck'
 import { deckSchemaNode, deckSpecErrors, deckSpecSchema, withoutDeckIds } from './spec'
 import {
   blockFieldTakesIcon,
   blocksPath,
+  cfuListedKey,
   deckFieldAccess,
   describeDeckPath,
   iconPrefix,
   mayEditDeckField,
   nativeName,
   nativeProperties,
+  orderedNotesPath,
+  orderedNotesRows,
   rowSchema,
   visibility,
 } from './fieldShape'
@@ -81,6 +85,7 @@ export const deckAidsFields = nativeFields(
       aids: deckAidsSchema.properties!.aids,
       aidsUnitId: deckAidsSchema.properties!.unitId,
       aidsLessonId: deckAidsSchema.properties!.lessonId,
+      aidsNoAidReason: deckAidsSchema.properties!.no_aid_reason,
     },
   },
   '',
@@ -118,9 +123,14 @@ function translate(
       if (childNode.type === 'array' && (raw === 0 || raw == null)) raw = []
       if (!required && (raw == null || (Array.isArray(raw) && !raw.length))) continue
       if (required && childNode.type === 'string' && !childNode.enum && raw == null) raw = ''
+      // A stored group always comes back, its fields empty when the spec had no such group.
+      if (!required && childNode.type === 'object' && !hasStoredValue(raw)) continue
     }
     if (raw !== undefined) {
-      out[direction === 'store' ? storedKey : key] = translate(raw, child, direction, childPath)
+      out[direction === 'store' ? storedKey : key] =
+        childPath === orderedNotesPath && Array.isArray(raw)
+          ? translateOrderedNotes(raw, direction)
+          : translate(raw, child, direction, childPath)
     }
   }
 
@@ -137,17 +147,52 @@ function translate(
   return out
 }
 
-export const storeDeckSpec = (spec: Record<string, unknown>): Doc =>
-  translate(spec, deckSpecSchema, 'store') as Doc
+const hasStoredValue = (value: unknown): boolean =>
+  Array.isArray(value)
+    ? value.length > 0
+    : isObject(value)
+      ? Object.entries(value).some(([key, child]) => key !== 'id' && hasStoredValue(child))
+      : value != null
 
-export const readDeckSpec = (spec: unknown): unknown => translate(spec, deckSpecSchema, 'read')
+/** `[label, lines]` pairs in a spec; `{ label, items }` rows when stored. */
+function translateOrderedNotes(value: unknown[], direction: 'store' | 'read'): unknown {
+  if (direction === 'store') {
+    const rows = value.map((pair) => {
+      const [label, items] = pair as [unknown, unknown]
+      return { label, items }
+    })
+    return translate(rows, orderedNotesRows, 'store', orderedNotesPath)
+  }
+  const rows = translate(value, orderedNotesRows, 'read', orderedNotesPath) as Doc[]
+  return rows.map((row) => [row.label, row.items])
+}
+
+export function storeDeckSpec(spec: Record<string, unknown>): Doc {
+  const stored = translate(spec, deckSpecSchema, 'store') as Doc
+  return Array.isArray(spec.cfu_expected) ? { ...stored, [cfuListedKey]: true } : stored
+}
+
+export function readDeckSpec(spec: unknown): unknown {
+  const read = translate(spec, deckSpecSchema, 'read')
+  // An empty `cfu_expected` still turns the deck's quiz links off (`cfuListedKey`).
+  if (isObject(spec) && spec[cfuListedKey] === true && isObject(read) && !read.cfu_expected) {
+    return { ...read, cfu_expected: [] }
+  }
+  return read
+}
 
 export function storeDeckAids(aids: Doc): Doc {
-  const { unitId, lessonId, ...content } = translate(aids, deckAidsSchema, 'store') as Doc
+  const {
+    unitId,
+    lessonId,
+    no_aid_reason: noAidReason,
+    ...content
+  } = translate(aids, deckAidsSchema, 'store') as Doc
   return {
     ...content,
     ...(unitId === undefined ? {} : { aidsUnitId: unitId }),
     ...(lessonId === undefined ? {} : { aidsLessonId: lessonId }),
+    ...(noAidReason === undefined ? {} : { aidsNoAidReason: noAidReason }),
   }
 }
 
@@ -182,8 +227,11 @@ function prepareGroup(
     const childPath = path ? `${path}.${key}` : key
     const node = deckSchemaNode(child)
     let value = name in data ? data[name] : source[name]
-    if (authenticated && visibility(childPath) === 'system') value = source[name]
-    else if (node.type === 'object' && isObject(value)) {
+    if (authenticated && visibility(childPath) === 'system') {
+      // A sent value of a field only ARES may change is left for `restrict`, which refuses it when
+      // it differs; it is never stored. Every other system field keeps its stored value.
+      if (!aresOwnedField(childPath)) value = source[name]
+    } else if (node.type === 'object' && isObject(value)) {
       value = prepareGroup(value, asDoc(source[name]), node, authenticated, childPath)
     } else if (node.type === 'array') {
       if (value === 0) value = []
@@ -216,6 +264,8 @@ const blank = (value: unknown) => (value == null || value === '' || value === fa
 
 const ROWS_FIXED =
   "can't be added to, removed from or reordered. A presentation's structure comes only from ARES."
+const UNUSED_NOTES =
+  "isn't used: this slide's speaker notes are in their fixed order. Change the words there."
 const MALFORMED = 'This save is not in the form the editor sends. Reload the page and try again.'
 
 /**
@@ -234,12 +284,30 @@ function overlayDeckEdits(
   place = '',
 ): Doc {
   const out = { ...source }
+  // A CFU slide's notes in their fixed order are the only notes both builders read (issue 712).
+  const ordered =
+    `${path}.ordered` === orderedNotesPath &&
+    Array.isArray(source.ordered) &&
+    source.ordered.length > 0
   for (const [key, child] of Object.entries(nativeProperties(schema, path))) {
     const name = nativeName(key)
     const childPath = path ? `${path}.${key}` : key
     const childPlace = place ? `${place}.${key}` : key
     const node = deckSchemaNode(child)
-    if (!(name in data) || visibility(childPath) === 'system') continue
+    if (!(name in data)) continue
+    if (ordered && key !== 'ordered') {
+      if (storedValueChanged(data[name], source[name])) {
+        reject(`${capitalise(describeDeckPath(childPlace))} ${UNUSED_NOTES}`)
+      }
+      continue
+    }
+    if (visibility(childPath) === 'system') {
+      const owned = aresOwnedField(childPath, childPlace)
+      if (owned && storedValueChanged(data[name], source[name])) {
+        reject(deckLinkChangeMessage([owned]))
+      }
+      continue
+    }
     if (node.type === 'object') {
       out[name] = overlayDeckEdits(
         asDoc(source[name]),
@@ -314,6 +382,7 @@ export const deckFieldSplit: FieldSplitPolicy = {
       aids: source.aids,
       aidsUnitId: source.aidsUnitId,
       aidsLessonId: source.aidsLessonId,
+      aidsNoAidReason: source.aidsNoAidReason,
       updatedAt: data.updatedAt,
     }
   },
@@ -329,6 +398,7 @@ export const deckFieldSplit: FieldSplitPolicy = {
       aids: source.aids,
       aidsUnitId: source.aidsUnitId,
       aidsLessonId: source.aidsLessonId,
+      aidsNoAidReason: source.aidsNoAidReason,
       updatedAt: data.updatedAt,
     }
   },

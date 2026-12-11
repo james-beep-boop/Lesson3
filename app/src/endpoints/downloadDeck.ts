@@ -3,9 +3,14 @@ import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 
 import { buildAidsZip } from '../decks/buildAids'
 import { buildReferenceFiguresPdf, selectReferenceFigureSlides } from '../decks/referenceFigures'
-import { deckRenderer, findDeckPictures } from '../decks/renderVersion'
-import { readDeckAids, readDeckSpec } from '../decks/storage'
-import { bundleToAresData } from '../generator/adapter'
+import { DeckBuildError } from '../decks'
+import {
+  deckBuildData,
+  deckRenderer,
+  findDeckPictures,
+  storedDeckSpec,
+} from '../decks/renderVersion'
+import { readDeckAids } from '../decks/storage'
 import { artifactKey } from '../generator/artifactCache'
 import { PdfConversionError, PPTX_MIME } from '../generator/docxToPdf'
 import { mimeFor, safePrefix } from '../generator/exportArtifacts'
@@ -131,7 +136,7 @@ export const downloadDeckEndpoint: Endpoint = {
       }
     }
 
-    const spec = readDeckSpec(version.spec)
+    const spec = await storedDeckSpec(req, version.id)
     if (!isObject(spec)) throw new APIError('Could not read this presentation.', 500)
     const referenceFigures = aids ? selectReferenceFigureSlides(spec) : undefined
     const pictures =
@@ -183,7 +188,7 @@ export const downloadDeckEndpoint: Endpoint = {
             }
             const zip = await buildAidsZip(
               spec,
-              bundleToAresData(planVersion),
+              deckBuildData(planVersion),
               deck.lessonNumber,
               aids,
               timestamp,
@@ -202,6 +207,8 @@ export const downloadDeckEndpoint: Endpoint = {
         if (err instanceof PdfConversionError) {
           throw new APIError('Could not make a PDF of this presentation. Try again.', 502)
         }
+        // The words the builder's errors were put into (a plan without ARES IDs, a missing picture).
+        if (err instanceof DeckBuildError) throw new APIError(err.lines.join(' '), 422)
         throw new APIError(
           aids ? 'Could not prepare the teacher aids.' : 'Could not prepare this presentation.',
           500,

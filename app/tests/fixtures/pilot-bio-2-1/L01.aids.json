@@ -1,0 +1,136 @@
+{
+ "unitId": "ARES-U-H3E699PQ",
+ "lessonId": "ARES-L-B5HGAXZ7",
+ "aids": [
+  {
+   "kind": "observation_sheet",
+   "title": "Mushroom and maize: observation table",
+   "slide": "Mushroom and maize",
+   "intro": "Copy the table into your notebook. Write one detail you can see for each organism. Save your ideas about how they get food for the pair discussion.",
+   "sections": [
+    {
+     "heading": "What I can see",
+     "text": "",
+     "table": [
+      [
+       "Organism",
+       "What I can see"
+      ],
+      [
+       "Mushroom",
+       ""
+      ],
+      [
+       "Maize",
+       ""
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    }
+   ],
+   "answers": [
+    "Mushroom: It is growing on a log.",
+    "Maize: It has green leaves and is growing in an open field."
+   ]
+  },
+  {
+   "kind": "reference_sheet",
+   "title": "Autotrophic and heterotrophic nutrition",
+   "slide": "Two ways to get food",
+   "intro": "Copy this comparison after discussing how maize and the mushroom get food.",
+   "sections": [
+    {
+     "heading": "How organisms get food",
+     "text": "Auto means self. Trophe means feeding.",
+     "table": [
+      [
+       "Autotrophic nutrition",
+       "Heterotrophic nutrition"
+      ],
+      [
+       "Makes organic food from simple inorganic materials.",
+       "Gets ready-made organic food from other organisms or their remains."
+      ],
+      [
+       "Uses an outside energy source. Green plants use light energy.",
+       "Gets energy from the organic food it takes in."
+      ],
+      [
+       "Examples: green plants such as maize and sukuma wiki, algae and some bacteria.",
+       "Examples: animals, fungi such as mushrooms, and most bacteria."
+      ]
+     ],
+     "cards": [],
+     "lines": 0
+    }
+   ],
+   "answers": []
+  },
+  {
+   "kind": "blank_task",
+   "title": "Two notes for the Driving Question Board",
+   "slide": "Open the Driving Question Board",
+   "intro": "Copy the heading onto the board once. Give each learner two sticky notes or scrap-paper squares. Write one question on each note.",
+   "sections": [
+    {
+     "heading": "Board heading",
+     "text": "Why does our sukuma wiki wilt in the midday sun even when the soil is wet — and what does a plant actually need to stay green, grow, and make its own food?",
+     "table": [],
+     "cards": [],
+     "lines": 0
+    },
+    {
+     "heading": "Note 1",
+     "text": "Write one question about Amina’s sukuma wiki wilting or turning pale.",
+     "table": [],
+     "cards": [],
+     "lines": 2
+    },
+    {
+     "heading": "Note 2",
+     "text": "Write one question about how plants make their own food.",
+     "table": [],
+     "cards": [],
+     "lines": 2
+    }
+   ],
+   "answers": [
+    "Example note 1: Why do the leaves droop at midday when the soil still looks moist?",
+    "Example note 2: What does a green plant need to make its own food?"
+   ]
+  },
+  {
+   "kind": "other_handout",
+   "title": "Question-cluster strips and shared evidence note",
+   "slide": "Group our questions",
+   "intro": "Copy or cut out one strip per cluster. Keep the shared evidence note separate from the question notes.",
+   "sections": [
+    {
+     "heading": "Question-cluster strips",
+     "text": "Place each question under the heading where the class wants to start.",
+     "table": [],
+     "cards": [
+      "Water and wilting",
+      "Light and colour",
+      "Making food",
+      "Soil and air"
+     ],
+     "lines": 0
+    },
+    {
+     "heading": "Evidence",
+     "text": "Record one observation from Amina’s account. Leave the cause open.",
+     "table": [],
+     "cards": [],
+     "lines": 2
+    }
+   ],
+   "answers": [
+    "Example sorting: Put the midday drooping question under Water and wilting and the food-making needs question under Making food.",
+    "Evidence: Amina reports drooping leaves at midday and upright leaves the next morning. This shows the drooping had ended by morning, not why."
+   ]
+  }
+ ],
+ "no_aid_reason": ""
+}

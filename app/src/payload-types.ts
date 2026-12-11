@@ -550,6 +550,19 @@ export interface DeckVersion {
   spec?: {
     unitId?: string | null;
     lessonId?: string | null;
+    cfu_expected?:
+      | {
+          value?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+    cfu_held?:
+      | {
+          value?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+    exit_ticket?: string | null;
     unit_map_minutes?: number | null;
     goals_minutes?: number | null;
     hero?: {
@@ -687,6 +700,18 @@ export interface DeckVersion {
                 }[]
               | null;
             science_note?: string | null;
+            ordered?:
+              | {
+                  label?: string | null;
+                  items?:
+                    | {
+                        value?: string | null;
+                        id?: string | null;
+                      }[]
+                    | null;
+                  id?: string | null;
+                }[]
+              | null;
           };
           quiz_links?:
             | {
@@ -694,6 +719,25 @@ export interface DeckVersion {
                 id?: string | null;
               }[]
             | null;
+          cfu_id?: string | null;
+          cfu?: {
+            figure_id?: string | null;
+            question?: string | null;
+            options?:
+              | {
+                  value?: string | null;
+                  id?: string | null;
+                }[]
+              | null;
+            answer?: string | null;
+            module?: string | null;
+            lesson_id?: string | null;
+            part?: number | null;
+            returned?: {
+              side?: string | null;
+              title?: string | null;
+            };
+          };
           id?: string | null;
         }[]
       | null;
@@ -968,6 +1012,7 @@ export interface DeckVersion {
         | null;
       science_note?: string | null;
     };
+    cfu_expected_listed?: boolean | null;
   };
   aids?:
     | {
@@ -1011,6 +1056,7 @@ export interface DeckVersion {
     | null;
   aidsUnitId?: string | null;
   aidsLessonId?: string | null;
+  aidsNoAidReason?: string | null;
   planLessonTitle?: string | null;
   updatedAt: string;
   createdAt: string;
@@ -1623,6 +1669,19 @@ export interface DeckVersionsSelect<T extends boolean = true> {
     | {
         unitId?: T;
         lessonId?: T;
+        cfu_expected?:
+          | T
+          | {
+              value?: T;
+              id?: T;
+            };
+        cfu_held?:
+          | T
+          | {
+              value?: T;
+              id?: T;
+            };
+        exit_ticket?: T;
         unit_map_minutes?: T;
         goals_minutes?: T;
         hero?:
@@ -1728,12 +1787,47 @@ export interface DeckVersionsSelect<T extends boolean = true> {
                           id?: T;
                         };
                     science_note?: T;
+                    ordered?:
+                      | T
+                      | {
+                          label?: T;
+                          items?:
+                            | T
+                            | {
+                                value?: T;
+                                id?: T;
+                              };
+                          id?: T;
+                        };
                   };
               quiz_links?:
                 | T
                 | {
                     value?: T;
                     id?: T;
+                  };
+              cfu_id?: T;
+              cfu?:
+                | T
+                | {
+                    figure_id?: T;
+                    question?: T;
+                    options?:
+                      | T
+                      | {
+                          value?: T;
+                          id?: T;
+                        };
+                    answer?: T;
+                    module?: T;
+                    lesson_id?: T;
+                    part?: T;
+                    returned?:
+                      | T
+                      | {
+                          side?: T;
+                          title?: T;
+                        };
                   };
               id?: T;
             };
@@ -2008,6 +2102,7 @@ export interface DeckVersionsSelect<T extends boolean = true> {
                   };
               science_note?: T;
             };
+        cfu_expected_listed?: T;
       };
   aids?:
     | T
@@ -2051,6 +2146,7 @@ export interface DeckVersionsSelect<T extends boolean = true> {
       };
   aidsUnitId?: T;
   aidsLessonId?: T;
+  aidsNoAidReason?: T;
   planLessonTitle?: T;
   updatedAt?: T;
   createdAt?: T;
