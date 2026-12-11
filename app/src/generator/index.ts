@@ -24,6 +24,17 @@ const { buildSoW, buildFinalExplanation, buildSummaryTable } =
     buildSummaryTable: (META: unknown, ST: unknown) => Promise<unknown>
   }
 const { Packer } = require('docx') as { Packer: { toBuffer: (doc: unknown) => Promise<Buffer> } }
+const { normaliseOfficeZip } = require('./vendor/lib/normalise.js') as {
+  normaliseOfficeZip: (buf: Buffer) => Promise<Buffer>
+}
+
+/**
+ * Pack a built document exactly as upstream's `build_docs.js` writes it (`writeOffice`, coordination
+ * #30): hyperlink ids renamed `rIdH1…` in order, and 2026-01-01T00:00:00Z in core.xml and on every
+ * ZIP entry. The same data then gives the same bytes.
+ */
+const packDocx = async (doc: unknown): Promise<Buffer> =>
+  normaliseOfficeZip(await Packer.toBuffer(doc))
 
 /**
  * Upstream renders the Final Explanation twice from the same data: `student` (prompts, blank answer
@@ -56,7 +67,7 @@ export type GeneratedDocx = Record<AlwaysGenerated, Buffer> &
  */
 export async function generateLessonSequenceDocx(data: AresDataObject): Promise<Buffer> {
   const { META, UNIT, LESSONS } = withParenthesizedProseLinks(data)
-  return Packer.toBuffer(await buildSoW(META, UNIT, LESSONS))
+  return packDocx(await buildSoW(META, UNIT, LESSONS))
 }
 
 async function generateFinalExplanation(
@@ -65,7 +76,7 @@ async function generateFinalExplanation(
 ): Promise<Buffer | null> {
   const { META, FINAL_EXPLANATION } = withParenthesizedProseLinks(data)
   return FINAL_EXPLANATION
-    ? Packer.toBuffer(await buildFinalExplanation(META, FINAL_EXPLANATION, mode))
+    ? packDocx(await buildFinalExplanation(META, FINAL_EXPLANATION, mode))
     : null
 }
 
@@ -79,14 +90,14 @@ export const generateTeacherKeyDocx = (data: AresDataObject): Promise<Buffer | n
 
 export async function generateSummaryTableDocx(data: AresDataObject): Promise<Buffer | null> {
   const { META, SUMMARY_TABLE } = withParenthesizedProseLinks(data)
-  return SUMMARY_TABLE ? Packer.toBuffer(await buildSummaryTable(META, SUMMARY_TABLE)) : null
+  return SUMMARY_TABLE ? packDocx(await buildSummaryTable(META, SUMMARY_TABLE)) : null
 }
 
 const generateCompactTeacherGuideDocx = (data: AresDataObject): Promise<Buffer> =>
-  Packer.toBuffer(buildCompactTeacherGuide(data))
+  packDocx(buildCompactTeacherGuide(data))
 
 const generateStudentSummaryTableDocx = (data: AresDataObject): Promise<Buffer> =>
-  Packer.toBuffer(buildStudentSummaryTable(data))
+  packDocx(buildStudentSummaryTable(data))
 
 export async function generateBundleDocx(data: AresDataObject): Promise<GeneratedDocx> {
   return {

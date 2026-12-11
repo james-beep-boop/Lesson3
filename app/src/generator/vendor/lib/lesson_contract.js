@@ -125,6 +125,16 @@ function checkModule(mod, opts = {}) {
     if (META.grade == null) errs.push('META.grade is missing');
   }
 
+  // Permanent IDs (contract R2, issue 23): FORMAT here, so the renderer refuses a module without them.
+  // Ledger membership / non-reuse is checked in lesson_ids.js (validate_corpus.js, scripts/ids.js check).
+  if (opts.requireIds !== false && !process.env.CBE_ALLOW_NO_IDS) {
+    const { UNIT_RE, LESSON_RE } = require('./lesson_ids');
+    if (META && !UNIT_RE.test(META.unitId || '')) errs.push('META.unitId is missing or malformed (expected ARES-U- plus 8 characters; mint with scripts/ids.js)');
+    if (Array.isArray(LESSONS)) LESSONS.forEach((l, i) => {
+      if (l && !LESSON_RE.test(l.lessonId || '')) errs.push(`L${l.number !== undefined ? l.number : `@${i}`}: lessonId is missing or malformed (expected ARES-L- plus 8 characters; mint with scripts/ids.js)`);
+    });
+  }
+
   if (typeof UNIT !== 'object' || UNIT === null) errs.push('UNIT is missing');
   else {
     need(UNIT, ['gradeLevel', 'subject', 'strand', 'substrand'], 'UNIT');

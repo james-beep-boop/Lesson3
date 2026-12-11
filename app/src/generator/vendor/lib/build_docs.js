@@ -26,6 +26,7 @@
 const path     = require('path');
 const fs       = require('fs');
 const { Document, Packer, PageOrientation } = require('docx');
+const { writeOffice } = require('./normalise');  // fixed build date, issue #30
 const { W, C, SZ, SZ_H, SPACE, PAGE_BREAK, para, cell, richCell, fullHeader, labelRow, makeTable } = require('./docx_kit');
 const { TableRow } = require('docx');
 const { takeDiagnostics } = require('../aresResources');
@@ -287,7 +288,7 @@ async function run(dataModule) {
   // 1. SoW
   const sowDoc = await buildSoW(META, UNIT, LESSONS);
   const sowPath = path.join(outBase, `${META.filePrefix}_CBE_LessonSequence.docx`);
-  await Packer.toBuffer(sowDoc).then(buf => fs.writeFileSync(sowPath, buf));
+  await Packer.toBuffer(sowDoc).then(buf => writeOffice(sowPath, buf));
   files.push(sowPath);
   console.log(`    Saved: ${sowPath}  (${Math.round(fs.statSync(sowPath).size / 1024)} KB)`);
 
@@ -309,7 +310,7 @@ async function run(dataModule) {
     for (const [mode, suffix] of [['student', 'FinalExplanation'], ['teacher', 'FinalExplanation_TeacherKey']]) {
       const feDoc  = await buildFinalExplanation(META, FINAL_EXPLANATION, mode);
       const fePath = path.join(outBase, `${META.filePrefix}_${suffix}.docx`);
-      await Packer.toBuffer(feDoc).then(buf => fs.writeFileSync(fePath, buf));
+      await Packer.toBuffer(feDoc).then(buf => writeOffice(fePath, buf));
       files.push(fePath);
       console.log(`    Saved: ${fePath}  (${Math.round(fs.statSync(fePath).size / 1024)} KB)`);
     }
@@ -321,7 +322,7 @@ async function run(dataModule) {
   if (SUMMARY_TABLE) {
     const stDoc  = await buildSummaryTable(META, SUMMARY_TABLE);
     const stPath = path.join(outBase, `${META.filePrefix}_SummaryTable.docx`);
-    await Packer.toBuffer(stDoc).then(buf => fs.writeFileSync(stPath, buf));
+    await Packer.toBuffer(stDoc).then(buf => writeOffice(stPath, buf));
     files.push(stPath);
     console.log(`    Saved: ${stPath}  (${Math.round(fs.statSync(stPath).size / 1024)} KB)`);
   } else {

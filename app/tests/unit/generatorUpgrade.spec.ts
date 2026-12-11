@@ -146,7 +146,7 @@ it('R2 IDs leave the generator input and lesson sequence document content unchan
     generateLessonSequenceDocx(legacy).then(parts),
     generateLessonSequenceDocx(identified).then(parts),
   ])
-  // docx assigns random relationship IDs for hyperlinks. Compare XML and targets with those IDs removed.
+  // Hyperlink IDs depend on link order (rIdH1…, issue 714). Compare XML and targets with the IDs removed.
   const normalize = ({ xml, rels }: Awaited<ReturnType<typeof parts>>) => ({
     xml: xml.replace(/r:id="[^"]+"/g, 'r:id=""'),
     rels: rels.replace(/ Id="[^"]+"/g, ' Id=""'),

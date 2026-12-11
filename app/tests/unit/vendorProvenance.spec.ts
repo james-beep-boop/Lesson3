@@ -30,6 +30,8 @@ describe('vendored generator provenance', () => {
     'lib/docx_kit.js',
     'lib/attribution.js',
     'lib/lesson_contract.js',
+    'lib/lesson_ids.js',
+    'lib/normalise.js',
   ])('%s matches its recorded SHA-256', (file) => {
     expect(table[file], `${file} must be listed in PROVENANCE.md`).toBeDefined()
     expect(sha(`vendor/${file}`)).toBe(table[file])

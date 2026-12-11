@@ -132,6 +132,8 @@ const COMPOSE_ONLY = new Set(['POSTGRES_PASSWORD', 'GOTENBERG_TREE', 'NODE_ENV',
  * `lesson_contract.js` `checkModule()` accepts three-level rubrics under `CBE_LEGACY_RUBRIC=1` for upstream's
  * tracked-change baseline renders. Lesson3 calls neither function (it uses the builders directly), so
  * neither variable has any effect here, and offering them as settings would only mislead.
+ * `CBE_ALLOW_NO_IDS` (re-pin to upstream 5a59f41) is the same kind: `checkModule()` skips its unit/lesson ID
+ * format check when it is set. Lesson3 never calls `checkModule()`, so it has no effect here either.
  *
  * `DECK_ALLOW_MISSING_ART` is used by the deck pilot test to render upstream's placeholder art.
  *
@@ -146,6 +148,7 @@ const NEVER_IN_TEMPLATE = new Set([
   'ATTRIBUTION_YAML',
   'CBE_OUTPUT_ROOT',
   'CBE_LEGACY_RUBRIC',
+  'CBE_ALLOW_NO_IDS',
   'DECK_ALLOW_MISSING_ART',
   'DECK_ART_DIR',
   'DECK_ICONS',
