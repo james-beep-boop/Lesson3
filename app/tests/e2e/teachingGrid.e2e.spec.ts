@@ -8,6 +8,7 @@ let fx: RoleFixture
 let secondSubject: string
 let thirdSubject: string
 let fourthSubject: string
+let fifthSubject: string
 const extraSubjectIds: (number | string)[] = []
 const extraSubjectGradeIds: (number | string)[] = []
 
@@ -49,6 +50,16 @@ test.beforeAll(async () => {
     data: { subject: essentialMath.id, grade: 10 },
   })
   extraSubjectGradeIds.push(essentialMathGrade.id)
+  // Longer than the review column's available text width on a phone. With `overflow-wrap: anywhere`
+  // this word gets multiple line fragments, so the regression assertion fails on the base styles.
+  fifthSubject = 'MathematicsMathematicsMathematics'
+  const longWord = await payload.create({ collection: 'subjects', data: { name: fifthSubject } })
+  extraSubjectIds.push(longWord.id)
+  const longWordGrade = await payload.create({
+    collection: 'subject-grades',
+    data: { subject: longWord.id, grade: 10 },
+  })
+  extraSubjectGradeIds.push(longWordGrade.id)
 })
 
 test.afterAll(async () => {
@@ -105,17 +116,18 @@ for (const width of [320, 360, 1280]) {
       await grid.getByRole('checkbox', { name: `${secondSubject}, Grade 12` }).check()
       await grid.getByRole('checkbox', { name: `${thirdSubject}, Grade 10` }).check()
       await grid.getByRole('checkbox', { name: `${fourthSubject}, Grade 10` }).check()
+      await grid.getByRole('checkbox', { name: `${fifthSubject}, Grade 10` }).check()
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         width,
       )
-      await page.getByRole('button', { name: 'Send request (5)' }).click()
+      await page.getByRole('button', { name: 'Send request (6)' }).click()
       await page.waitForURL(`${BASE}/guide`)
       await expect(page.getByRole('dialog')).toBeVisible()
       await page.keyboard.press('Escape')
 
       await page.getByRole('button', { name: 'Account menu' }).click()
       await page.getByRole('link', { name: 'What I teach' }).click()
-      await expect(page.getByRole('table').getByText('Pending', { exact: true })).toHaveCount(5)
+      await expect(page.getByRole('table').getByText('Pending', { exact: true })).toHaveCount(6)
       await page.context().clearCookies()
       await page.goto(`${BASE}/login`)
       await page.getByLabel('Email', { exact: true }).fill(teacher.email)
@@ -127,7 +139,7 @@ for (const width of [320, 360, 1280]) {
       await admin.goto(`${BASE}/admin?open=users&at=users`)
       const queue = admin.getByRole('region', { name: 'Pending approvals' })
       const row = queue.getByRole('listitem').filter({ hasText: teacher.email })
-      await expect(row.getByText('5 requests', { exact: true })).toBeVisible()
+      await expect(row.getByText('6 requests', { exact: true })).toBeVisible()
       await row.getByRole('button', { name: /Review requests/ }).click()
 
       const review = row.getByRole('table', { name: 'Editing access requests' })
@@ -135,7 +147,7 @@ for (const width of [320, 360, 1280]) {
         'overflow-wrap',
         'normal',
       )
-      for (const subject of [secondSubject, thirdSubject, fourthSubject]) {
+      for (const subject of [secondSubject, thirdSubject, fourthSubject, fifthSubject]) {
         await expect(review.getByRole('row', { name: new RegExp(subject) })).toBeVisible()
       }
       expect(
@@ -151,7 +163,10 @@ for (const width of [320, 360, 1280]) {
             })
           }),
         ),
-      ).toEqual([true, true, true, true])
+      ).toEqual([true, true, true, true, true])
+      for (const subject of [thirdSubject, fourthSubject, fifthSubject]) {
+        await review.getByRole('checkbox', { name: `Select all ${subject} requests` }).uncheck()
+      }
       const biology = review.getByRole('checkbox', {
         name: `Select all ${fx.subject.name} requests`,
       })
@@ -172,7 +187,7 @@ for (const width of [320, 360, 1280]) {
       )
 
       await row.getByRole('button', { name: 'Approve 1', exact: true }).click()
-      await expect(row.getByText('4 requests', { exact: true })).toBeVisible()
+      await expect(row.getByText('5 requests', { exact: true })).toBeVisible()
       if (width < 1280) {
         await row.getByRole('checkbox', { name: new RegExp(teacher.name) }).check()
         await queue.getByRole('button', { name: 'Approve selected' }).click()
