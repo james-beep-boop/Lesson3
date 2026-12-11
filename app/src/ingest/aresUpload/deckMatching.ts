@@ -123,7 +123,9 @@ export function deckPlacementWarnings(
 ) {
   const placed = `Placed by lesson ID on ${lessonLabel(plan, lesson)}.`
   const warnings = []
-  if (deckLesson(raw, plan) !== lesson)
+  const placedByLessonId =
+    typeof raw.lessonId === 'string' && plan.lessonIds?.includes(raw.lessonId)
+  if (!placedByLessonId && deckLesson(raw, plan) !== lesson)
     warnings.push(`The presentation and plan titles or lesson order differ. ${placed}`)
   if (!folderAgrees(path, plan)) warnings.push(`The folder says “${dirname(path)}”. ${placed}`)
   const number = fileLesson(path)
