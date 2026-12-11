@@ -59,6 +59,7 @@ import {
 import { deckSeries, planSeries, type VersionSeries } from '../../lib/versionSeries'
 import { captureKeptUntil } from '../../lib/editRecovery/ttl'
 import { formatDay } from '../../lib/formatDate'
+import { listPendingEditingAccess } from '../../lib/editingAccessRequests'
 import { listAwaitingApproval } from '../../lib/awaitingApproval'
 import { canEmailAccountConfirmation, usesEmailedConfirmation } from '../../lib/accountConfirmation'
 import { readInstallationId } from '../../lib/identity/installationId'
@@ -157,6 +158,7 @@ export default async function AdminDashboard({
     seriesWork,
     decksRes,
     pendingAccounts,
+    pendingTeachers,
     installationId,
   ] = await Promise.all([
     showRecentlyDeleted ? t.time('recentlyDeleted', () => listDeletedItems(req)) : [],
@@ -271,6 +273,7 @@ export default async function AdminDashboard({
       : null,
     // ---- Accounts awaiting approval (Site-Admin only) ----
     siteAdmin ? t.time('awaitingApproval', () => listAwaitingApproval(req)) : [],
+    isAdmin ? t.time('pendingEditingAccess', () => listPendingEditingAccess(req)) : [],
     // ---- Installation id (Site-Admin only; never throws) ----
     siteAdmin ? t.time('installationId', () => readInstallationId(payload)) : null,
   ])
@@ -766,7 +769,13 @@ export default async function AdminDashboard({
       <AccordionProvider available={availablePanels} initialOpen={serverOpen} initialAt={serverAt}>
         {(siteAdmin || canSeeRolesAccess) && (
           <AccordionPanel id="users" title="Users">
-            {pendingAccounts.length > 0 && <PendingApprovals accounts={pendingAccounts} />}
+            {(pendingAccounts.length > 0 || pendingTeachers.length > 0) && (
+              <PendingApprovals
+                accounts={pendingAccounts}
+                teachers={pendingTeachers}
+                subjects={siteAdmin ? (taxonomySubjectsRes?.docs ?? []) : null}
+              />
+            )}
             {siteAdmin && (
               <AccordionPanel id="users.accounts" title="Accounts">
                 <p className="lp-manage__desc">

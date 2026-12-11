@@ -3,6 +3,7 @@
 // can't drift from the frontend pages. `@use` must lead the file.
 @use '../app-tokens';
 @use '../app-chrome';
+@use '../app-teaching-grid';
 @use '../app-dialog';
 @use '../app-ares-upload';
 
@@ -876,6 +877,16 @@ body {
   &__date {
     color: var(--app-text-muted);
     font-size: var(--app-secondary-size);
+  }
+
+  &__open {
+    grid-column: 2;
+    justify-self: start;
+    padding-inline: 0;
+  }
+
+  &__review {
+    padding-block-start: 0.5rem;
   }
 
   &__actions {

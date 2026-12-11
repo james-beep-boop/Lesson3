@@ -1288,6 +1288,25 @@ or saved versions require the administrator to check the files again.
   Email and code prove the claim. Confirm sets the display name and password, uses up the code
   and signs the teacher in as one transaction. A disabled or unverified account cannot use its
   code. Every refused claim has the same response and timing floor.
+- **What do you teach? (#699, 2026-12-09).** On first sign-in, a Teacher without editing
+  access sees this page before the tour. Sending the form or choosing **I don't teach these. Skip**
+  finishes this step for the account. **What I teach** in the account menu reopens it. The rows are
+  the current Subjects. The columns are Grades 10, 11 and 12. A grade opens when the first plan
+  for that grade exists anywhere on the site. A missing subject-grade cannot be selected.
+- Each selected cell saves one pending editing access request for the signed-in teacher and
+  subject-grade. The lesson page’s **Request editing access** saves the same request and still
+  sends a Message to administrators. The daily limit applies to repeated messages for a pending
+  request. Each decision records its status, administrator and time. A new request after a
+  decision receives a fresh ID.
+- **Manage → Users → Pending approvals** includes waiting accounts and editing access requests.
+  A Site Administrator can review all requests. A Subject-grade administrator sees only their
+  subject-grades and the teachers who requested them. The review grid includes any additional
+  grades requested from lesson pages. Approve selected and Approve all apply to the requests
+  shown for the chosen teachers. In a teacher’s grid, the row and column boxes select their
+  requests, **Approve N** grants the checked cells, and **Refuse all** closes the requests shown
+  for that teacher without a grant. Approval uses the regular assignment checks and records a
+  Message that names the subjects and grades granted. The grant, decision and Message save
+  together. A grant made from Roles & Access also closes the matching request.
 - **First-user bootstrap (amended 2026-09-18):** an empty private/local installation presents a
   one-time setup form at `/login`. It uses Payload's native transactional `first-register` operation
   plus Lesson3's advisory-lock recheck: exactly one concurrent caller can become user #1, be

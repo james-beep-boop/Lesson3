@@ -179,7 +179,7 @@ fi
 [[ ! -L "$KEY_FILE" ]] || die 'the recovery key must not be a symlink'
 with_backup_password bash -o pipefail -c 'age -d "$1" | age-keygen -y' _ "$KEY_FILE" \
   || die 'that password did not unlock the saved school key; no key was replaced'
-RECIPIENT="$(printf '%s' "$AGE_OUTPUT" | tr -d '\r' | grep -oE 'age1[0-9a-z]{40,100}' | tail -n1)" || die 'could not read the school public key'
+RECIPIENT="$(printf '%s' "$AGE_OUTPUT" | tr -d '\r' | grep -oE 'age1[0-9a-z]{40,}' | tail -n1)" || die 'could not read the school public key'
 [[ -n "$RECIPIENT" ]] || die 'could not read the school public key'
 AGE_OUTPUT=''
 if [[ -n "$EXISTING_RECIPIENT" && "$EXISTING_RECIPIENT" != "$RECIPIENT" ]]; then

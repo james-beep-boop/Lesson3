@@ -203,6 +203,8 @@ for (const width of [360, 1280]) {
         await expect(admin.locator('.app-nav__badge')).toHaveCount(0)
 
         await signIn(page, base, email)
+        await expect(page.getByRole('heading', { name: 'What do you teach?' })).toBeVisible()
+        await page.getByRole('button', { name: "I don't teach these. Skip" }).click()
         await page.waitForURL(`${base}/`)
       } finally {
         await adminContext.close()

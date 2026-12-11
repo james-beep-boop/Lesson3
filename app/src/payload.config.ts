@@ -20,6 +20,7 @@ import { Favorites } from './collections/Favorites'
 import { EDIT_RECOVERY_CHECKS, EditRecovery } from './collections/EditRecovery'
 import { SystemSettings } from './globals/SystemSettings'
 import { Messages } from './collections/Messages'
+import { EditingAccessRequests } from './collections/EditingAccessRequests'
 import { DiscussionTopics } from './collections/DiscussionTopics'
 import { DiscussionReplies } from './collections/DiscussionReplies'
 import { DiscussionParticipation } from './collections/DiscussionParticipation'
@@ -203,6 +204,7 @@ export default buildConfig({
     Users,
     Favorites,
     Messages,
+    EditingAccessRequests,
     EditRecovery,
     // Discussions (`docs/DESIGN-discussions-2026-10-09.md`): gated by the `forumEnabled` setting.
     DiscussionTopics,

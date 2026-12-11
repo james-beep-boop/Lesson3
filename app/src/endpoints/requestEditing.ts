@@ -1,16 +1,9 @@
 /**
  * POST /api/lesson-plans/:id/request-editing (teacher-first T3, DECISIONS 2026-07-08 §6).
  *
- * A viewer asks for editing access to this plan's subject-grade. The server composes a standard
- * internal message to the subject-grade's Subject Admin plus every Site Admin — the roster is
- * deliberately names-only (SPEC §8), so a teacher CANNOT know who the admins are; resolving the
- * recipients is this endpoint's one privileged step. The messages themselves are created AS THE
- * CALLER with `overrideAccess: false`, so sender stamping, the per-sender daily message cap,
- * context-link validation, and the notification ping all run exactly as for a hand-written
- * message. The grant itself stays manual (Manage → Editing access widget).
- *
- * Throttle: ONE request per user per subject-grade per day (`editRequest` bucket, keyed
- * `${userId}:${sgId}`) — checked BEFORE any work, same probing-spends-budget posture as email.
+ * Store a request and message the subject-grade administrator and Site Administrators.
+ * A fresh request after a decision can send a new message. Repeated messages for a pending
+ * request retain the existing daily throttle.
  */
 import {
   APIError,
@@ -21,12 +14,14 @@ import {
   type PayloadRequest,
 } from 'payload'
 
-import { json } from './respond'
+import { json, refreshCaller } from './respond'
+import { findOwnEditingRequests, storeEditingRequest } from '../lib/editingAccessRequests'
+import { lockRows, takeAdvisoryLock } from '../lib/txDb'
 import { toId, isEditorFor } from '../access'
 import { findReadablePlan } from '../lib/readBundle'
 import { enforceSharedRateLimit } from '../lib/rateLimit'
 import { subjectGradeLabel } from '../lib/substrand'
-import type { SubjectGrade, User } from '../payload-types'
+import type { User } from '../payload-types'
 
 /**
  * The users to notify: every Site Admin + the subject-grade's Subject Admin (≤1 by invariant),
@@ -75,68 +70,69 @@ export const requestEditingEndpoint: Endpoint = {
   method: 'post',
   handler: async (req: PayloadRequest): Promise<Response> => {
     if (!req.user) throw new APIError('Unauthorized', 401)
-    const user = req.user as User
-
-    const id = req.routeParams?.id as string | undefined
-    if (!id) throw new APIError('Missing lesson plan id', 400)
-    const plan = await findReadablePlan(req.payload, { id, user, req })
-    if (!plan) throw new APIError('Lesson plan not found', 404)
-
-    const sgId = toId(plan.subjectGrade as never)
-    if (sgId == null) throw new APIError('Lesson plan has no subject-grade', 409)
-    if (isEditorFor(user, sgId)) {
-      throw new APIError('You already have editing access for this subject.', 409)
-    }
-
-    const limited = await enforceSharedRateLimit(
-      req,
-      'editRequest',
-      `${user.id}:${sgId}`,
-      'You already requested editing access for this subject recently — an administrator will be in touch.',
-    )
-    if (limited) return limited
-
-    // Subject + grade for the message body (the sender line already attributes the requester).
-    const sg = (await req.payload.findByID({
-      collection: 'subject-grades',
-      id: sgId,
-      depth: 1,
-      overrideAccess: true,
-      req,
-    })) as SubjectGrade
-    const subjectName =
-      typeof sg.subject === 'object' && sg.subject ? sg.subject.name : 'this subject'
-    const scopeLabel = subjectGradeLabel(subjectName, sg.grade)
-
-    const recipients = await resolveRecipients(req, sgId, user.id)
-    if (recipients.length === 0) {
-      // Practically unreachable (a Site Admin always exists) — but never fail silently.
-      throw new APIError('No administrator is available to receive the request.', 503)
-    }
-
-    const body =
-      `Please grant me editing access for ${scopeLabel}. ` +
-      `(Sent from the lesson page — grant via Manage → Editing access.)`
-
-    // One message per recipient, all-or-nothing: a mid-loop failure (e.g. the sender's daily
-    // message cap) must not leave a half-notified admin set.
     const shouldCommit = await initTransaction(req)
     try {
-      for (const r of recipients) {
+      await takeAdvisoryLock(req, 'adminCount')
+      await lockRows(req, 'users', [Number(req.user.id)])
+      const user = await refreshCaller(req)
+
+      const id = req.routeParams?.id as string | undefined
+      if (!id) throw new APIError('Missing lesson plan id', 400)
+      const plan = await findReadablePlan(req.payload, { id, user, req })
+      if (!plan) throw new APIError('Lesson plan not found', 404)
+
+      const sgId = toId(plan.subjectGrade as never)
+      if (sgId == null) throw new APIError('Lesson plan has no subject-grade', 409)
+      if (isEditorFor(user, sgId)) {
+        throw new APIError('You already have editing access for this subject.', 409)
+      }
+
+      const [previous] = await findOwnEditingRequests(req, user.id, [sgId])
+      if (!previous || previous.status === 'pending') {
+        const limited = await enforceSharedRateLimit(
+          req,
+          'editRequest',
+          `${user.id}:${sgId}`,
+          'You already requested editing access for this subject recently. An administrator will be in touch.',
+        )
+        if (limited) {
+          if (shouldCommit) await commitTransaction(req)
+          return limited
+        }
+      }
+
+      const sg = await req.payload.findByID({
+        collection: 'subject-grades',
+        id: sgId,
+        depth: 1,
+        req,
+      })
+      const subjectName =
+        typeof sg.subject === 'object' && sg.subject ? sg.subject.name : 'this subject'
+      const scopeLabel = subjectGradeLabel(subjectName, sg.grade)
+      const recipients = await resolveRecipients(req, sgId, user.id)
+      if (recipients.length === 0) {
+        throw new APIError('No administrator is available to receive the request.', 503)
+      }
+
+      await storeEditingRequest(req, user, sgId, previous)
+      const body =
+        `Please grant me editing access for ${scopeLabel}. ` +
+        '(Sent from the lesson page. Review in Manage → Users → Pending approvals.)'
+      for (const recipient of recipients) {
         await req.payload.create({
           collection: 'messages',
-          data: { recipient: r.id, body, lessonPlan: plan.id } as never,
+          data: { recipient: recipient.id, body, lessonPlan: plan.id } as never,
+          depth: 0,
           overrideAccess: false,
-          user,
           req,
         })
       }
       if (shouldCommit) await commitTransaction(req)
-    } catch (e) {
+      return json({ sent: recipients.length })
+    } catch (error) {
       await killTransaction(req)
-      throw e
+      throw error
     }
-
-    return json({ sent: recipients.length })
   },
 }

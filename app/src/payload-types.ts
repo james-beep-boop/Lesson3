@@ -77,6 +77,7 @@ export interface Config {
     users: User;
     favorites: Favorite;
     messages: Message;
+    'editing-access-requests': EditingAccessRequest;
     'edit-recovery': EditRecovery;
     'discussion-topics': DiscussionTopic;
     'discussion-replies': DiscussionReply;
@@ -99,6 +100,7 @@ export interface Config {
     users: UsersSelect<false> | UsersSelect<true>;
     favorites: FavoritesSelect<false> | FavoritesSelect<true>;
     messages: MessagesSelect<false> | MessagesSelect<true>;
+    'editing-access-requests': EditingAccessRequestsSelect<false> | EditingAccessRequestsSelect<true>;
     'edit-recovery': EditRecoverySelect<false> | EditRecoverySelect<true>;
     'discussion-topics': DiscussionTopicsSelect<false> | DiscussionTopicsSelect<true>;
     'discussion-replies': DiscussionRepliesSelect<false> | DiscussionRepliesSelect<true>;
@@ -383,6 +385,7 @@ export interface LessonBundleVersion {
  */
 export interface User {
   id: number;
+  teachingGridCompleted?: boolean | null;
   siteWelcomeRead?: boolean | null;
   adminWelcomeDeferredAt?: string | null;
   adminGrantReads?:
@@ -1040,6 +1043,20 @@ export interface Message {
   versionLabel?: string | null;
   replyTo?: number | null;
   readAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "editing-access-requests".
+ */
+export interface EditingAccessRequest {
+  id: number;
+  requester: number | User;
+  subjectGrade: number | SubjectGrade;
+  status: 'pending' | 'approved' | 'refused';
+  decidedBy?: (number | null) | User;
+  decidedAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -2063,6 +2080,7 @@ export interface SubjectGradesSelect<T extends boolean = true> {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  teachingGridCompleted?: T;
   siteWelcomeRead?: T;
   adminWelcomeDeferredAt?: T;
   adminGrantReads?:
@@ -2140,6 +2158,19 @@ export interface MessagesSelect<T extends boolean = true> {
   versionLabel?: T;
   replyTo?: T;
   readAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "editing-access-requests_select".
+ */
+export interface EditingAccessRequestsSelect<T extends boolean = true> {
+  requester?: T;
+  subjectGrade?: T;
+  status?: T;
+  decidedBy?: T;
+  decidedAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

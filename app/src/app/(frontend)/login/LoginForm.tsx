@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react'
 
+import { signInHref } from '@/lib/signInReturn'
 import PasswordInput from '@/components/PasswordInput'
 import { ACCOUNT_DISABLED_CODE, readErrorCode } from '@/errors/AccountDisabled'
 
@@ -108,7 +109,7 @@ export function LoginForm({
       // ONE document navigation, not `router.replace('/')` + `router.refresh()` — that pair rendered
       // the catalogue TWICE, and dropping just the `refresh()` would land a logged-out header.
       // `replace`, not `assign`: keeps Back off /login. See DECISIONS.md 2026-08-03.
-      window.location.replace(next)
+      window.location.replace(signInHref(next))
       onStatus(SIGN_IN_IDLE)
     } catch {
       onStatus({ busy: false, error: SIGN_IN_ERROR })

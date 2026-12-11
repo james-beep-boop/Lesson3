@@ -45,12 +45,38 @@ known problem, but it takes the day's Node security release before the next depl
   declarations), and at runtime one copy's objects would reach the other. The app's `drizzle-orm`
   follows Payload's pin and moves when Payload moves it.
 
-The lockfile was regenerated with `npm install --package-lock-only --ignore-scripts --no-audit
---no-fund` on Node 24.22.3 (registry reachable from the coder run after all). `npm audit` is unchanged
-from main: 12 moderate, the same packages. The Rock
+- **Alpine 3.25's `age` makes post-quantum keys by default.** The Node 24.24.0 Alpine base ships an
+  `age-keygen` whose recipients are `age1pq1…` and about 2,000 characters long, so
+  `scripts/setup-school-backups.sh` now reads public keys of any length (`age1[0-9a-z]{40,}`); the
+  old `{40,100}` cut the key off and `age` refused it with an invalid checksum.
+
+The lockfile was regenerated in the coder run with `npm install --package-lock-only --ignore-scripts
+--no-audit --no-fund` on Node 24.22.3 (the registry was reachable), instead of the planned owner
+step; the owner reviewed it and kept it as is on 2026-12-10. `npm audit` is unchanged from main:
+12 moderate, the same packages. The Rock
 benchmark (`scripts/bench-rock.sh`, last median 40 ms/key) and the Gotenberg PDF comparison
 (`scripts/compare-gotenberg-rock.sh`, 9.9.3 against 9.13.0) are run by the owner and recorded here
 after merge.
+
+---
+
+## 2026-12-10 — Ask for editing access in a subject and grade grid
+
+David chose the first sign-in grid and bulk approval for a school’s onboarding (#699).
+Send or Skip saves the teacher’s choice to finish this step across devices. On existing sites,
+already confirmed accounts start with the automatic step complete, except teachers still
+waiting to use a staff-room code. Everyone can open the grid from **What I teach**.
+
+A grade becomes selectable when it has a lesson plan anywhere on the site. Requests from
+lesson pages cover the plan’s own grade, including older grades that are outside the teacher
+grid. The approval grid includes those requests. Subject-grade administrators see the names
+and requests within their scope. The Accounts email privacy rule still applies here.
+
+A new request after a decision gets a new ID. An administrator’s selection applies to the
+request IDs they saw, so a later request cannot inherit an earlier decision. The shared
+administrator lock serializes submissions, decisions and role changes. Approval uses the
+existing assignment delta and access hooks. Saving the in-app Message is part of the same
+transaction. Regular grants also close requests for the granted scope.
 
 ---
 
@@ -17604,3 +17630,4 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-08, #656: The real slide shows as a PDF page in the browser. Add one library so it can be a true PNG picture instead? — Yes <!-- agentd #656 q:17da556a6590eb31 -->
 - 2026-12-08, #656: Refuse a save only for problems the edit adds, not ones the presentation already had (like a missing picture)? — Yes <!-- agentd #656 q:1dba412e42e9ff28 -->
 - 2026-12-08, #656: The page's security settings block a PDF shown inside it, so the real slide opens in a new tab. Show it on the page instead? — Keep the new tab <!-- agentd #656 q:bd6e66d894e6e3b8 -->
+- 2026-12-10, #704: Keep drizzle-orm at 0.45.2 (Payload's own pin) instead of forcing 0.45.4 on Payload too? — Yes <!-- agentd #704 q:e8154bee9ec2e879 -->

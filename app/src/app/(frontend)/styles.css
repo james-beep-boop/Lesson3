@@ -3243,3 +3243,13 @@ summary.strand-head::before,
 .page-placeholder__bar:last-child {
   width: 60%;
 }
+
+.teaching-page {
+  width: min(100%, 44rem);
+  margin-inline: auto;
+  padding-block: 1rem;
+}
+
+.teaching-page h1 {
+  margin-block: 0 0.5rem;
+}

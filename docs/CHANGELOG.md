@@ -16,6 +16,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
   Next.js 16.5.1, and patch releases of sharp, DOMPurify, mammoth and js-yaml. No new
   database migration.
 
+- **Ask for editing access by subject and grade (#699).** New teachers without editing access
+  can tick what they teach after signing in. **What I teach** in the account menu opens the
+  form again. In **Manage → Users → Pending approvals**, administrators can approve one
+  teacher’s choices or approve several teachers together. Teachers receive a Message with
+  the subjects and grades approved.
+
 - **ARES presentations follow their lesson IDs (#702).** A presentation and its teacher aids can
   find the right lesson even after a title or number changes. The check names the destination and
   shows disagreements with the file or folder name. Older presentations and older plans can still

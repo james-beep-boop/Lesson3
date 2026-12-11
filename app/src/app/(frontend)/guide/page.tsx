@@ -323,22 +323,31 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
             {can('teachers.request-editing') && (
               <GuideAccordionPanel id="teachers.request-editing" title="Request editing access">
                 <ol className="guide-steps">
-                  <li>Open the lesson in the subject and grade you want to edit.</li>
                   <li>
-                    Choose <em>Request editing access</em> on the lesson page.
+                    On your first sign-in, tick your subjects and grades under{' '}
+                    <em>What do you teach?</em>
                   </li>
                   <li>
-                    ARES Lesson Plans notifies the administrators for that subject and grade. If
-                    they give you access, editing controls appear for those lessons.
+                    Choose <em>Send request</em> or <em>{"I don't teach these. Skip"}</em>.
+                  </li>
+                  <li>
+                    Open <em>What I teach</em> from the account menu to send more requests later.
                   </li>
                 </ol>
                 <p>
-                  You can request access once a day for each subject and grade. The limit applies
-                  separately to each teacher.
+                  Grades marked <em>Coming later</em> open when the school adds lesson plans for
+                  that grade. You can use the plans while you wait. When an administrator approves
+                  your request, you get a Message.
                 </p>
                 <p>
-                  On a phone held upright the button is hidden to keep the page uncluttered. Turn
-                  the phone sideways, or use a computer or tablet.
+                  <em>Request editing access</em> on a lesson page also sends a message to the
+                  administrators. While a request is waiting, you can send that message once a day
+                  for each subject and grade. The limit applies separately to each teacher. If a
+                  request is refused, you can ask again.
+                </p>
+                <p>
+                  On a phone held upright, use <em>What I teach</em> or turn the phone sideways to
+                  see the lesson page button.
                 </p>
                 <p>
                   <a href="/guide?open=editing" target="_blank" rel="noopener noreferrer">
@@ -685,6 +694,14 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 id="subject-admins.access"
                 title="Grant or remove editing access"
               >
+                <p>
+                  In <em>Manage → Users → Pending approvals</em>, you see requests for the subjects
+                  and grades you manage. Choose <em>Review requests</em> by a teacher’s name. Use
+                  the boxes by a subject or above a grade to tick or clear a group. Choose{' '}
+                  <em>Approve N</em> to grant the ticked requests or <em>Refuse all</em> to clear
+                  the requests shown. To approve requests from several teachers, tick their names
+                  and choose <em>Approve selected</em>.
+                </p>
                 <ol className="guide-steps">
                   <li>
                     Open <em>Manage → Users → Roles &amp; Access</em>.
@@ -775,8 +792,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     Open <em>Manage → Users → Pending approvals</em>.
                   </li>
                   <li>
-                    Tick the accounts to approve and choose <em>Approve selected</em>. Choose{' '}
-                    <em>Approve all</em> if everyone on the list should be able to sign in.
+                    Tick the people to approve and choose <em>Approve selected</em>. Choose{' '}
+                    <em>Approve all</em> to approve every account and editing request shown.
                   </li>
                   <li>
                     To create an account yourself, open <em>Manage → Users → Accounts</em>, choose{' '}
