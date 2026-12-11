@@ -41,6 +41,7 @@ import { isPublicLibraryEnabled, publicLibraryBootRefusal } from './lib/publicLi
 import { firstUserBootRefusal, isUndefinedTableError } from './lib/publicPosture'
 import { ensureInstallationIdForPush } from './lib/identity/installationId'
 import { positiveIntEnv } from './lib/env'
+import { recordingEmailOutcomes } from './lib/emailOutcome'
 import {
   deletedFileCleanupTable,
   deletedFilesTable,
@@ -96,14 +97,17 @@ const smtpTransportOptions: SmtpTransportOptions = {
   secure: smtpPort === 465,
   auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
 }
+// Every send records when email last went out or failed, for Manage → System (`lib/emailOutcome.ts`).
 const email = process.env.SMTP_HOST
-  ? await nodemailerAdapter({
-      defaultFromName: process.env.EMAIL_FROM_NAME || 'ARES Lesson Plans',
-      defaultFromAddress:
-        process.env.EMAIL_FROM_ADDRESS || process.env.SMTP_USER || 'no-reply@localhost',
-      skipVerify: true,
-      transportOptions: smtpTransportOptions,
-    })
+  ? recordingEmailOutcomes(
+      await nodemailerAdapter({
+        defaultFromName: process.env.EMAIL_FROM_NAME || 'ARES Lesson Plans',
+        defaultFromAddress:
+          process.env.EMAIL_FROM_ADDRESS || process.env.SMTP_USER || 'no-reply@localhost',
+        skipVerify: true,
+        transportOptions: smtpTransportOptions,
+      }),
+    )
   : undefined
 
 export default buildConfig({

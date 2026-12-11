@@ -1,5 +1,7 @@
 import { artifactCacheUsage, hasPrewarmSkippedForCapacity } from '../generator/artifactCache'
 import { gotenbergUrl } from '../generator/docxToPdf'
+import type { Text } from './backupStatus'
+import type { EmailOutcome } from './emailOutcome'
 import { emailLinkBase, linkIsLoopback } from './emailLinkBase'
 import { errorTrackingEnabled } from './errorTracking'
 import { isPublicLibraryEnabled } from './publicLibrary'
@@ -54,7 +56,8 @@ export interface SystemFact {
    * screen. `detail` now carries only state-specific consequences.
    */
   description?: string
-  detail?: string
+  /** A string, or text with instants the panel shows in the viewer's local time (as Backups does). */
+  detail?: string | Text
 }
 
 /**
@@ -184,7 +187,9 @@ export const mb = (bytes: number): string => {
  * The two probes run concurrently — they are independent, and the network one is normally the slow
  * one.
  */
-export async function collectSystemFacts(): Promise<SystemFact[]> {
+export async function collectSystemFacts(
+  emailOutcome: EmailOutcome | null = null,
+): Promise<SystemFact[]> {
   const [pdfEngine, artifactCache] = await Promise.all([probePdfEngine(), probeArtifactCache()])
 
   const serverUrl = process.env.SERVER_URL?.trim()
@@ -192,6 +197,13 @@ export async function collectSystemFacts(): Promise<SystemFact[]> {
   const publicLibrary = isPublicLibraryEnabled()
   const smtpHost = process.env.SMTP_HOST
   const errorTracking = errorTrackingEnabled()
+  // Issue 737: the newest failed send is newer than the newest one that went out. Only the two times
+  // are known here (`lib/emailOutcome.ts`), so the row can never show an address or an error.
+  const { lastFailedAt, lastSentAt } = emailOutcome ?? {}
+  const emailFailedAt =
+    smtpHost && lastFailedAt && (!lastSentAt || Date.parse(lastFailedAt) > Date.parse(lastSentAt))
+      ? lastFailedAt
+      : null
 
   return [
     {
@@ -266,13 +278,20 @@ export async function collectSystemFacts(): Promise<SystemFact[]> {
        */
       description:
         'Sends account-confirmation and password-reset emails, notifications, and lesson documents.',
-      value: smtpHost ? 'Ready' : 'Not set up',
-      status: smtpHost ? 'ok' : 'off',
+      value: !smtpHost ? 'Not set up' : emailFailedAt ? 'Not getting through' : 'Ready',
+      status: !smtpHost ? 'off' : emailFailedAt ? 'attention' : 'ok',
       envVar: 'SMTP_HOST',
-      detail: smtpHost
-        ? undefined
-        : 'Automatic emails cannot be sent. A Site Administrator can still create a password-reset ' +
-          'link and hand it to the person directly.',
+      detail: !smtpHost
+        ? 'Automatic emails cannot be sent. A Site Administrator can still create a password-reset ' +
+          'link and hand it to the person directly.'
+        : emailFailedAt
+          ? [
+              'Email last failed ',
+              { at: emailFailedAt },
+              '. New accounts and password resets can still be handled here: approve accounts in ' +
+                'Users, and give people a reset link or code.',
+            ]
+          : undefined,
     },
     {
       key: 'errorTracking',

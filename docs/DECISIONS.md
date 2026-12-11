@@ -11,6 +11,16 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-11 — Email failures are recorded at the adapter, not read from job rows
+
+Issue #737. Manage → System's Email row needs "the newest failure is newer than the newest
+success". Failed email jobs are kept, but successful ones are deleted (`deleteJobOnComplete`), so job
+rows can never show that email has worked since. Instead the email adapter is wrapped
+(`lib/emailOutcome.ts`): each real send sets `system_settings.email_last_sent_at` or
+`email_last_failed_at` with one SQL UPDATE on the pool, so a job's rollback cannot undo it and a
+failed record never fails the send. Only the two times are stored, so the row cannot show an address
+or error text. A job that ends without sending (a reset already used) records nothing.
+
 ## 2026-12-11 — Presentation PDFs match Mark's slideshow pages
 
 Issue #719, operator decision (David). Presentation PDFs leave out the hidden teacher slides, as

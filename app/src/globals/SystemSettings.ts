@@ -290,5 +290,19 @@ export const SystemSettings: GlobalConfig = {
         { name: 'changedAt', type: 'date' },
       ],
     },
+    // When email last went out and last failed (issue 737), for Manage → System's Email row.
+    // System-written by `lib/emailOutcome.ts` with one SQL UPDATE per send; nobody writes them here.
+    {
+      name: 'emailLastSentAt',
+      type: 'date',
+      admin: { readOnly: true },
+      access: { create: () => false, update: () => false },
+    },
+    {
+      name: 'emailLastFailedAt',
+      type: 'date',
+      admin: { readOnly: true },
+      access: { create: () => false, update: () => false },
+    },
   ],
 }

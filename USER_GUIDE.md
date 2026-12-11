@@ -399,7 +399,9 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
   succeeded, and whether new backups are encrypted for a recovery key held by the school. A
   successful backup means an encrypted copy was sent; it does not prove the backup can be restored.
   *Manage → System → Installation status* reports status only; it cannot start a backup or restore
-  data. Ask the person who manages the server to change its settings.
+  data. Ask the person who manages the server to change its settings. If the last email failed to
+  send, the Email service row says when. Until email works again, approve new accounts in Users and
+  give people a reset link or code yourself.
 - **If Manage says the server and this device show different times:** a school server with no
   internet cannot set its own clock, and can lose the time after a power cut. Saved dates, draft
   expiry and sign-in timeouts depend on the server's clock, so ask the person who manages the server

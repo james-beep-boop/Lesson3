@@ -2,6 +2,7 @@
 
 import React, { useSyncExternalStore } from 'react'
 
+import type { Text } from '../../lib/backupStatus'
 import { formatCalendarDay, formatDay } from '../../lib/formatDate'
 
 /**
@@ -48,5 +49,23 @@ export function LocalDay({ at }: { at: string }) {
     <time dateTime={at}>
       {useAfterHydration() ? formatDay(at) : (formatCalendarDay(at.slice(0, 10)) ?? at)}
     </time>
+  )
+}
+
+/** Text with instants in it (Backups statements, the System Email row), each in local time. */
+export function TimedText({ text }: { text: string | Text }) {
+  if (typeof text === 'string') return <>{text}</>
+  return (
+    <>
+      {text.map((part, i) =>
+        typeof part === 'string' ? (
+          <React.Fragment key={i}>{part}</React.Fragment>
+        ) : part.dayOnly ? (
+          <LocalDay key={i} at={part.at} />
+        ) : (
+          <LocalTime key={i} at={part.at} />
+        ),
+      )}
+    </>
   )
 }

@@ -10,6 +10,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Manage → System shows when email last failed (#737).** If the newest email failed to send,
+  the Email service row in Installation status needs attention and says when it failed, so a Site
+  Administrator knows to approve new accounts in Users and give out reset links or codes. It goes
+  back to Ready once an email is sent. It never shows an address or the error. (Adds two columns to
+  System settings; migration `20261211_130000_email_outcome`.)
+
 - **Lesson page shows a request already sent (#729).** After a teacher asks for editing access
   (in **What I teach** or on a lesson page), lesson plans in that subject and grade show a greyed
   **Editing access requested** instead of the button. If the request is refused, the button comes

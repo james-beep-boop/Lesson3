@@ -2464,6 +2464,8 @@ export interface SystemSetting {
         id?: string | null;
       }[]
     | null;
+  emailLastSentAt?: string | null;
+  emailLastFailedAt?: string | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -2518,6 +2520,8 @@ export interface SystemSettingsSelect<T extends boolean = true> {
         changedAt?: T;
         id?: T;
       };
+  emailLastSentAt?: T;
+  emailLastFailedAt?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;
