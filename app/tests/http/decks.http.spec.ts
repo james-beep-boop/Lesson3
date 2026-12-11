@@ -24,6 +24,7 @@ import {
   type RoleFixture,
   type RoleKey,
 } from '../helpers/fixtures'
+import { libreOfficePdfText } from '../helpers/libreOfficePdfText'
 import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
 import { pilotV2Release, withAresIds } from '../helpers/pilotV2Fixture'
 
@@ -833,7 +834,7 @@ it('allows only a Site administrator to delete a presentation with its versions 
   expect(await otherRecords()).toEqual(before)
 }, 60_000)
 
-it('downloads all 21 pilot slides and teacher aids and caches repeated requests', async () => {
+it('keeps hidden pilot slides in PowerPoint, leaves them out of PDF, and caches slides and aids', async () => {
   // The builder refuses lesson data without ARES IDs (issue 712); both versions are of one plan.
   const pilotPlan = rawToBundle(withAresIds(pilotBundle))
   const plan = await fx.payload.create({
@@ -993,7 +994,12 @@ it('downloads all 21 pilot slides and teacher aids and caches repeated requests'
 
   const pptx = await download('pptx', 'teacher', 'MISS')
   const slides = await JSZip.loadAsync(pptx)
-  expect(slides.file(/^ppt\/slides\/slide\d+\.xml$/)).toHaveLength(manifest.slideCount)
+  const slideFiles = slides.file(/^ppt\/slides\/slide\d+\.xml$/)
+  expect(slideFiles).toHaveLength(manifest.slideCount)
+  const slideXml = await Promise.all(slideFiles.map((slide) => slide.async('string')))
+  const hiddenSlides = slideXml.filter((xml) => /<p:sld\b[^>]*\bshow="0"/.test(xml))
+  expect(hiddenSlides).toHaveLength(manifest.slides.filter(({ hidden }) => hidden).length)
+  expect(hiddenSlides.some((xml) => xml.includes('How these lessons work'))).toBe(true)
   const firstSlide = await slides.file('ppt/slides/slide1.xml')!.async('string')
   expect(firstSlide).toContain(spec.lesson_title_short)
   expect(firstSlide).toContain(spec.hero.alt)
@@ -1022,10 +1028,15 @@ it('downloads all 21 pilot slides and teacher aids and caches repeated requests'
 
   const pdf = await download('pdf', 'teacher', 'HIT')
   const deckPdf = await PDFDocument.load(pdf)
-  expect(deckPdf.getPageCount()).toBe(manifest.slideCount)
-  const tableSlide = manifest.slides.filter(({ kind }) => kind === 'phase')[tableSlideIndex]!
+  expect(deckPdf.getPageCount()).toBe(slideFiles.length - hiddenSlides.length)
+  const pageTexts = deckPdf.getPages().map(libreOfficePdfText)
+  expect(pageTexts[0]).toContain(spec.lesson_title_short)
+  for (const text of pageTexts) expect(text.trim()).not.toBe('')
+  expect(pageTexts.join('\n')).not.toContain('How these lessons work')
+  const visibleSlides = manifest.slides.filter(({ hidden }) => !hidden)
+  const tableSlide = visibleSlides.filter(({ kind }) => kind === 'phase')[tableSlideIndex]!
   expect(pageContents(referencePdf.getPage(0))).toEqual(
-    pageContents(deckPdf.getPage(tableSlide.n - 1)),
+    pageContents(deckPdf.getPage(visibleSlides.indexOf(tableSlide))),
   )
   expect(await download('pdf', 'subjectAdmin', 'HIT')).toEqual(pdf)
   expect(await download('pdf', 'siteAdmin', 'HIT')).toEqual(pdf)

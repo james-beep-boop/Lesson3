@@ -11,6 +11,17 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-11 — Presentation PDFs match Mark's slideshow pages
+
+Issue #719, operator decision (David). Presentation PDFs leave out the hidden teacher slides, as
+Mark's LibreOffice PDFs do. The single download, all-presentations ZIP, email and prewarm use the
+same renderer. PowerPoint still carries the hidden slides.
+
+The real-slide preview asks Gotenberg to include hidden slides so its page numbers match the
+builder's slide list. Reference Figures uses the cached download PDF. Its existing page selection
+counts backward from the summary and already works with the slideshow pages. Presentation render
+version 7 gives the new PDFs a fresh cache key.
+
 ## 2026-12-11 — The editor shows a CFU's question locked; part 1's answer-key notes rows are admin-only
 
 Issue #718. Operator rule (David): only administrators edit CFUs; Teachers with editing access edit
