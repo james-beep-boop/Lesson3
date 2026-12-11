@@ -10,6 +10,9 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Presentation PDFs follow the slideshow (#719).** The PDF leaves out the hidden teacher slides
+  to match Mark's PDF. You can still find those slides in PowerPoint.
+
 - **Slide thumbnails in the presentation editor (#720).** The slide list shows each slide’s
   title and phase colour, with a red STOP badge for checks for understanding. On narrow phones,
   the list hides thumbnails and wraps the titles so they fit without sideways scrolling.
