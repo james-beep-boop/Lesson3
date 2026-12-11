@@ -106,9 +106,13 @@ for (const width of [320, 360, 1280]) {
       await expect(
         grid.getByRole('row', { name: new RegExp(thirdSubject) }).getByRole('checkbox'),
       ).toHaveCount(1)
-      await expect(grid.getByRole('checkbox', { name: `${secondSubject}, Grade 10` })).toHaveCount(
-        0,
-      )
+      const mathRow = grid.getByRole('row').filter({
+        has: grid.getByRole('checkbox', { name: `${secondSubject}, Grade 12`, exact: true }),
+      })
+      await expect(mathRow).toHaveCount(1)
+      await expect(
+        mathRow.getByRole('checkbox', { name: `${secondSubject}, Grade 10`, exact: true }),
+      ).toHaveCount(0)
       const more = grid.getByRole('checkbox', { name: `${fx.subject.name}, Grade 10` })
       const main = grid.getByRole('checkbox', { name: `${fx.subject.name}, Grade 12` })
       await more.check()
