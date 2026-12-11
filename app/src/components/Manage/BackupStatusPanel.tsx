@@ -1,8 +1,8 @@
 import Link from 'next/link'
 import React from 'react'
 
-import type { BackupStatus, Text } from '../../lib/backupStatus'
-import { LocalDay, LocalTime } from './LocalTime'
+import type { BackupStatus } from '../../lib/backupStatus'
+import { TimedText } from './LocalTime'
 
 /**
  * Manage → System → Backups (design A5). Factual statements, each with its own state, then what a
@@ -11,22 +11,6 @@ import { LocalDay, LocalTime } from './LocalTime'
  *
  * ⚑ REPORTED, NOT CONTROLLED (DECISIONS 2026-10-04): no button here starts a backup or a restore.
  */
-function Render({ text }: { text: Text }) {
-  return (
-    <>
-      {text.map((part, i) =>
-        typeof part === 'string' ? (
-          <React.Fragment key={i}>{part}</React.Fragment>
-        ) : part.dayOnly ? (
-          <LocalDay key={i} at={part.at} />
-        ) : (
-          <LocalTime key={i} at={part.at} />
-        ),
-      )}
-    </>
-  )
-}
-
 export function BackupStatusPanel({ status }: { status: BackupStatus }) {
   return (
     <>
@@ -41,14 +25,14 @@ export function BackupStatusPanel({ status }: { status: BackupStatus }) {
               {s.label}
               {s.detail && (
                 <span className="lp-manage__fact-detail">
-                  <Render text={s.detail} />
+                  <TimedText text={s.detail} />
                 </span>
               )}
             </span>
             {/* `data-state`, not the facts' `data-status`: three different states (up to date /
                 attention / unknown), so their colours are keyed separately in custom.scss. */}
             <span className="lp-manage__fact-value" data-state={s.state}>
-              <Render text={s.value} />
+              <TimedText text={s.value} />
             </span>
           </li>
         ))}

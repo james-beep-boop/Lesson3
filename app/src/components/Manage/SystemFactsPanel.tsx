@@ -1,6 +1,7 @@
 import React from 'react'
 
 import type { SystemFact } from '../../lib/systemFacts'
+import { TimedText } from './LocalTime'
 
 /**
  * Manage → System → Deployment: the read-only half.
@@ -12,7 +13,9 @@ import type { SystemFact } from '../../lib/systemFacts'
  *
  * ⚑ NO CLIENT COMPONENT. There is nothing interactive, so this stays a server-rendered list: facts are
  * collected per request by `lib/systemFacts.ts` from environment, probes and the host's read-only backup
- * record. Shipping a client bundle to display these strings would be the wrong trade.
+ * record. Shipping a client bundle to display these strings would be the wrong trade. The one
+ * exception is a time in a detail (the Email row's last failure), shown in the viewer's local time by
+ * the same small formatter the Backups panel uses.
  *
  * Presentational only — it receives facts and renders them, so the probing (which does I/O and a
  * network call) is testable without React and this is testable without a database.
@@ -46,7 +49,11 @@ export function SystemFactsPanel({ facts }: { facts: SystemFact[] }) {
             {fact.envVar && (
               <span className="lp-manage__fact-env">Server setting: {fact.envVar}</span>
             )}
-            {fact.detail && <span className="lp-manage__fact-detail">{fact.detail}</span>}
+            {fact.detail && (
+              <span className="lp-manage__fact-detail">
+                <TimedText text={fact.detail} />
+              </span>
+            )}
           </span>
           {/* `data-status` rather than three class names: the three states are one axis, and the
               stylesheet can then key off it without this component knowing the colours. */}

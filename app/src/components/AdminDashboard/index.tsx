@@ -20,6 +20,7 @@ import { resolveAccessSummary } from '../../lib/accessScopes'
 import { assignmentCountsBySubjectGrade, NO_ASSIGNMENTS } from '../../lib/assignmentCounts'
 import { collectBackupStatus } from '../../lib/backupStatus'
 import { collectSystemFacts } from '../../lib/systemFacts'
+import { readEmailOutcome } from '../../lib/emailOutcome'
 import { relId, distinctIds } from '../../lib/relId'
 import { lessonDisplayName } from '../../lib/substrand'
 import type { User } from '../../payload-types'
@@ -227,8 +228,11 @@ export default async function AdminDashboard({
     // ---- Manage → System (Site-Admin only) ----
     // Computed, never stored, and skipped entirely for everyone else — it probes the PDF sidecar over
     // the network and stats the artifact cache, which nobody but a Site Admin can see the result of.
-    // `collectSystemFacts` never throws; a failed probe reports `unknown`.
-    siteAdmin ? t.time('systemFacts', () => collectSystemFacts()) : null,
+    // `collectSystemFacts` never throws; a failed probe reports `unknown`. Nor does
+    // `readEmailOutcome` (when email last went out or failed, issue 737): unreadable means no record.
+    siteAdmin
+      ? t.time('systemFacts', async () => collectSystemFacts(await readEmailOutcome(payload)))
+      : null,
     // Host-written records and the restore journal, read through the read-only `out/ops` mount, plus
     // the agreement settings. Never throws: an unreadable record is simply absent (design A5).
     siteAdmin ? t.time('backupStatus', () => collectBackupStatus()) : null,

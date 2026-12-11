@@ -41,6 +41,7 @@ import { isPublicLibraryEnabled, publicLibraryBootRefusal } from './lib/publicLi
 import { firstUserBootRefusal, isUndefinedTableError } from './lib/publicPosture'
 import { ensureInstallationIdForPush } from './lib/identity/installationId'
 import { positiveIntEnv } from './lib/env'
+import { emailOutcomeTable, recordingEmailOutcomes } from './lib/emailOutcome'
 import { buildSmtpTransportOptions } from './lib/smtpTransport'
 import {
   deletedFileCleanupTable,
@@ -92,14 +93,17 @@ const smtpTransportOptions = buildSmtpTransportOptions({
   user: process.env.SMTP_USER,
   pass: process.env.SMTP_PASS,
 })
+// Every send records whether email is getting through, for Manage → System (`lib/emailOutcome.ts`).
 const email = process.env.SMTP_HOST
-  ? await nodemailerAdapter({
-      defaultFromName: process.env.EMAIL_FROM_NAME || 'ARES Lesson Plans',
-      defaultFromAddress:
-        process.env.EMAIL_FROM_ADDRESS || process.env.SMTP_USER || 'no-reply@localhost',
-      skipVerify: true,
-      transportOptions: smtpTransportOptions,
-    })
+  ? recordingEmailOutcomes(
+      await nodemailerAdapter({
+        defaultFromName: process.env.EMAIL_FROM_NAME || 'ARES Lesson Plans',
+        defaultFromAddress:
+          process.env.EMAIL_FROM_ADDRESS || process.env.SMTP_USER || 'no-reply@localhost',
+        skipVerify: true,
+        transportOptions: smtpTransportOptions,
+      }),
+    )
   : undefined
 
 export default buildConfig({
@@ -351,6 +355,8 @@ export default buildConfig({
           recently_deleted: deletedItemsTable,
           recently_deleted_files: deletedFilesTable,
           recently_deleted_file_cleanup: deletedFileCleanupTable,
+          // Whether email is failing (lib/emailOutcome.ts); migration 20261211_210000 in production.
+          email_outcome: emailOutcomeTable,
         },
       }),
     ],

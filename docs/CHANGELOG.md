@@ -10,6 +10,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Manage → System shows when email last failed (#737).** If the last email failed to send, the
+  Email service row in Installation status needs attention and says when it failed, so a Site
+  Administrator knows to approve new accounts in Users and give out reset links or codes. It goes
+  back to Ready once an email is sent. It never shows an address or the error. (Adds the
+  `email_outcome` table; migration `20261211_210000_email_outcome`.)
+
 - **Email to a bad connection fails fast (#736).** Sending email now gives up after 15 seconds
   while connecting and waiting for the server's greeting, and after 15 seconds of silence mid-send,
   instead of nodemailer's 2 minutes to connect and 10 minutes of silence. A school's unreachable or

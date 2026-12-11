@@ -11,6 +11,25 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-11 — Email failures are recorded at the adapter, in their own table, by write order
+
+Issue #737. Manage → System's Email row needs "the last send failed and none has gone out since".
+Failed email jobs are kept, but successful ones are deleted (`deleteJobOnComplete`), so job rows can
+never show that email has worked since. Instead the email adapter is wrapped
+(`lib/emailOutcome.ts`): a failed send sets `email_outcome.failing` and the failure time; the next
+send that goes out clears `failing`. Both writes use the pool, so a job's rollback cannot undo them,
+and a failed record never fails the send. A job that ends without sending records nothing.
+
+- **Its own table, not fields on `system-settings`** (review of round 1). A settings Save writes every
+  column of that global back from the copy it read, so it could put back a stale "not failing" during
+  an outage. Payload never writes `email_outcome`; it is in the drizzle schema only so push keeps it.
+- **A flag, not two timestamps compared** (review of round 1). An offline school's clock can be
+  corrected backwards, and a later success stamped earlier than the failure would keep the row in
+  attention. The last write decides; the time is only shown.
+- Only a time is stored, so the row cannot show an address or error text.
+
+---
+
 ## 2026-12-11 — Email sends give up after 15 seconds per stage
 
 Issue #736. The SMTP transport set no time limits, so nodemailer's defaults applied: 2 minutes to
