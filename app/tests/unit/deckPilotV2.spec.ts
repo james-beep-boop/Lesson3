@@ -13,8 +13,13 @@ import { buildDeck, buildDeckWithReport, DeckBuildError, NO_PLAN_IDS } from '../
 import { deckAidsErrors } from '../../src/decks/aids'
 import { readDeckUpload } from '../../src/decks/importFiles'
 import { deckSpecErrors, deckSpecSchema } from '../../src/decks/spec'
+import { deckBuildData } from '../../src/decks/renderVersion'
 import { readDeckSpec, storeDeckSpec } from '../../src/decks/storage'
+import { bundleToAresData } from '../../src/generator/adapter'
+import { RESOURCE_PHASE_KEYS } from '../../src/ingest/resourceLinks'
+import { rawToBundle } from '../../src/ingest/toBundle'
 import { canonicalJson } from '../../src/lib/canonicalJson'
+import type { LessonBundleVersion } from '../../src/payload-types'
 import { pilotV2, pilotV2Plan, pilotV2Release, stubArt } from '../helpers/pilotV2Fixture'
 
 type Spec = Record<string, unknown> & { slides: Record<string, unknown>[] }
@@ -151,6 +156,35 @@ describe('building the pilot presentations', () => {
       }
     }
     expect(existsSync(ledgerOnDisk)).toBe(false)
+  }, 60_000)
+
+  it('builds from a stored plan version, putting back the IDs its Word data leaves out', async () => {
+    // A stored plan always has its resource links; here every phase has none.
+    const plan = pilotV2Plan()
+    const noLinks = Object.fromEntries(RESOURCE_PHASE_KEYS.map((phase) => [phase, null]))
+    const raw = {
+      ...plan,
+      LESSONS: plan.LESSONS.map((row) => ({ ...row, resourceLinks: noLinks })),
+    }
+    const version = rawToBundle(raw as never) as unknown as LessonBundleVersion
+    // The Word documents' data has no IDs, so a download would refuse every deck without them.
+    expect(bundleToAresData(version).META).not.toHaveProperty('unitId')
+    for (const lesson of [1, 9] as const) {
+      const { spec, ids } = pilotV2[lesson]
+      const pptx = await buildDeck(spec, deckBuildData(version), lesson, await stubArt(spec))
+      const core = await (await JSZip.loadAsync(pptx)).file('docProps/core.xml')!.async('string')
+      expect(core).toContain(`<cp:keywords>${ids.unitId} ${ids.lessonId}</cp:keywords>`)
+    }
+
+    const withoutIds = structuredClone(version) as unknown as {
+      meta: Record<string, unknown>
+      lessons: Record<string, unknown>[]
+    }
+    delete withoutIds.meta.unitId
+    for (const row of withoutIds.lessons) delete row.lessonId
+    const data = deckBuildData(withoutIds as unknown as LessonBundleVersion)
+    const { report } = await buildDeckWithReport(pilotV2[9].spec, data, 9)
+    expect(report.errors).toEqual([NO_PLAN_IDS])
   }, 60_000)
 
   it('gives builds running at the same time their own ID ledger', async () => {
