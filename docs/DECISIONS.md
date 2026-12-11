@@ -11,6 +11,30 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-11 — The Guide is arranged by task; old panel ids are aliases (#742)
+
+Owner decision 2026-12-11 supersedes the 2026-09-24 role-based layout: `/guide` and `USER_GUIDE.md`
+have seven sections in one order (Who can do what, Find and read, Teach a lesson, Adapt a lesson, Talk
+to colleagues, Manage, Role notes). The rest of 2026-09-24 still holds: the page shows detailed steps
+only for tasks the reader can do, `USER_GUIDE.md` is the complete unscoped reference, and the parity
+test pins shared facts. What changed:
+
+- **A section with nothing available is hidden**, with its task card (2026-09-24 kept all five
+  role headings visible as orientation). *Who can do what* takes over orientation and is always open
+  on arrival.
+- **Panel ids follow the sections** (`teach.kit`, `adapt.writing`, `manage.backups`).
+  `LEGACY_PANEL_IDS` in `components/Guide/panelState.ts` maps every old id. A former top-level
+  section maps to every section its tasks moved to (`teachers` → find, teach, talk). Do not delete
+  the map: bookmarks and emailed links carry the old ids.
+- **Role labels are one component** (`components/Guide/RoleChips.tsx`) with four fixed texts. The
+  inline copy on a section heading is `aria-hidden` so the heading button keeps its short name; each
+  task's own labels are readable.
+- **Corrections to the approved mockup, checked against the code.** Quick Check and Answer Key are
+  behind *Supporting documents* on the lesson's row in *Lessons*, not on the lesson page (stored
+  files are listed only by the catalogue's `DocStrip`). The menu item is *Download teacher aids (.zip)*.
+  *Versions and Official presentations* is shown to everyone with editing access, labelled Editing
+  access, Subject-grade admin and Site admin, because its testing warning is about their work.
+
 ## 2026-12-11 — Email failures are recorded at the adapter, in their own table, by write order
 
 Issue #737. Manage → System's Email row needs "the last send failed and none has gone out since".

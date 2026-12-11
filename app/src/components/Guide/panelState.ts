@@ -3,53 +3,112 @@
  *
  * Guide links only need to open a known panel and optionally focus one known task. Panel toggles
  * remain local UI state; the guide does not mirror every click into browser history.
+ *
+ * The sections follow tasks (issue 742, owner decision 2026-12-11). The ids of the earlier role-based
+ * sections still arrive from bookmarks and other pages, so {@link LEGACY_PANEL_IDS} maps each one to
+ * where its content lives now.
  */
 export const GUIDE_PANEL_IDS = [
-  'teachers',
-  'teachers.sign-in',
-  'teachers.find-read',
-  'teachers.favorites',
-  'teachers.documents',
-  'teachers.messages',
-  'teachers.discussions',
-  'teachers.discussion-references',
-  'teachers.request-editing',
-  'editing',
-  'editing.open-edit',
-  'editing.save',
-  'editing.saved-versions',
-  'editing.recovery',
-  'editing.compare',
-  'editing.discuss-changes',
-  'editing.writing',
-  'subject-admins',
-  'subject-admins.promote',
-  'subject-admins.structure',
-  'subject-admins.access',
-  'subject-admins.handover',
-  'subject-admins.candidates',
-  'site-admins',
-  'site-admins.first-admin',
-  'site-admins.accounts',
-  'site-admins.import-teachers',
-  'site-admins.passwords',
-  'site-admins.roles',
-  'site-admins.curriculum',
-  'site-admins.upload',
-  'site-admins.repair',
-  'site-admins.delete',
-  'site-admins.system',
-  'site-admins.backups',
-  'site-admins.discussions',
+  'who',
+  'find',
+  'find.sign-in',
+  'find.read',
+  'find.favorites',
+  'find.request-editing',
+  'teach',
+  'teach.kit',
+  'teach.present',
+  'teach.share',
+  'adapt',
+  'adapt.edit-plan',
+  'adapt.edit-presentation',
+  'adapt.versions',
+  'adapt.drafts',
+  'adapt.compare',
+  'adapt.writing',
+  'adapt.discuss-changes',
+  'talk',
+  'talk.messages',
+  'talk.discussions',
+  'talk.references',
+  'manage',
+  'manage.make-official',
+  'manage.candidates',
+  'manage.structure',
+  'manage.access',
+  'manage.handover',
+  'manage.first-admin',
+  'manage.accounts',
+  'manage.import-teachers',
+  'manage.passwords',
+  'manage.roles',
+  'manage.curriculum',
+  'manage.upload',
+  'manage.repair',
+  'manage.delete',
+  'manage.recently-deleted',
+  'manage.system',
+  'manage.backups',
+  'manage.discussions',
   'role-notes',
 ] as const
 
 export type GuidePanelId = (typeof GUIDE_PANEL_IDS)[number]
 
+/**
+ * The role-based ids used before issue 742. A task maps to the panel that now holds its content. A
+ * former top-level section maps to every section its tasks moved to, so `?open=teachers` still opens
+ * all the teacher tasks; as an `?at=` target it focuses the first.
+ */
+export const LEGACY_PANEL_IDS: Readonly<Record<string, readonly GuidePanelId[]>> = {
+  teachers: ['find', 'teach', 'talk'],
+  'teachers.sign-in': ['find.sign-in'],
+  'teachers.find-read': ['find.read'],
+  'teachers.favorites': ['find.favorites'],
+  'teachers.documents': ['teach.share'],
+  'teachers.messages': ['talk.messages'],
+  'teachers.discussions': ['talk.discussions'],
+  'teachers.discussion-references': ['talk.references'],
+  'teachers.request-editing': ['find.request-editing'],
+  editing: ['adapt'],
+  'editing.open-edit': ['adapt.edit-plan'],
+  'editing.save': ['adapt.edit-plan'],
+  'editing.saved-versions': ['adapt.compare'],
+  'editing.recovery': ['adapt.drafts'],
+  'editing.compare': ['adapt.compare'],
+  'editing.discuss-changes': ['adapt.discuss-changes'],
+  'editing.writing': ['adapt.writing'],
+  'subject-admins': ['manage'],
+  'subject-admins.promote': ['manage.make-official'],
+  'subject-admins.structure': ['manage.structure'],
+  'subject-admins.access': ['manage.access'],
+  'subject-admins.handover': ['manage.handover'],
+  'subject-admins.candidates': ['manage.candidates'],
+  'site-admins': ['manage'],
+  'site-admins.first-admin': ['manage.first-admin'],
+  'site-admins.accounts': ['manage.accounts'],
+  'site-admins.import-teachers': ['manage.import-teachers'],
+  'site-admins.passwords': ['manage.passwords'],
+  'site-admins.roles': ['manage.roles'],
+  'site-admins.curriculum': ['manage.curriculum'],
+  'site-admins.upload': ['manage.upload'],
+  'site-admins.repair': ['manage.repair'],
+  'site-admins.delete': ['manage.delete'],
+  'site-admins.system': ['manage.system'],
+  'site-admins.backups': ['manage.backups'],
+  'site-admins.discussions': ['manage.discussions'],
+}
+
 const GUIDE_PANEL_ID_SET: ReadonlySet<string> = new Set(GUIDE_PANEL_IDS)
 
 export function isGuidePanelId(value: string): value is GuidePanelId {
   return GUIDE_PANEL_ID_SET.has(value)
+}
+
+/** The current panels an incoming id names: itself, its replacements, or none. */
+function resolveId(value: string): readonly GuidePanelId[] {
+  if (isGuidePanelId(value)) return [value]
+  return Object.hasOwn(LEGACY_PANEL_IDS, value) ? LEGACY_PANEL_IDS[value]! : []
 }
 
 export function parentOf(id: GuidePanelId): GuidePanelId | null {
@@ -79,12 +138,13 @@ export function resolveGuidePanelState(
   const allowed = new Set(available)
   const requested = asArray(searchParams?.open)
     .flatMap((value) => value.split(','))
-    .map((value) => value.trim())
-    .filter((value): value is GuidePanelId => isGuidePanelId(value) && allowed.has(value))
+    .flatMap((value) => resolveId(value.trim()))
+    .filter((id) => allowed.has(id))
 
   const rawTarget = asArray(searchParams?.at)[0]
-  const focusTarget =
-    rawTarget && isGuidePanelId(rawTarget) && allowed.has(rawTarget) ? rawTarget : null
+  const focusTarget = rawTarget
+    ? (resolveId(rawTarget).find((id) => allowed.has(id)) ?? null)
+    : null
   if (focusTarget) requested.push(focusTarget)
 
   return { open: withAncestors(requested), focusTarget }

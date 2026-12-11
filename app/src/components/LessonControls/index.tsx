@@ -1688,11 +1688,7 @@ export default function LessonControls({
             )}
           </dl>
           <p className="help-guide-link">
-            <a
-              href="/guide?open=editing&at=editing.writing"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
+            <a href="/guide?open=adapt&at=adapt.writing" target="_blank" rel="noopener noreferrer">
               Open the full writing guide
             </a>
           </p>

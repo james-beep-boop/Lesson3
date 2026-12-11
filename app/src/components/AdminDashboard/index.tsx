@@ -966,7 +966,7 @@ export default async function AdminDashboard({
                   reports status only; it cannot start a backup or restore data. Site Administrator
                   access does not grant access to the server command line or the private recovery
                   key. See the{' '}
-                  <Link href="/guide?open=site-admins&at=site-admins.backups">
+                  <Link href="/guide?open=manage&at=manage.backups">
                     backup and recovery instructions
                   </Link>
                   .

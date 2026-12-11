@@ -48,10 +48,7 @@ export function BackupStatusPanel({ status }: { status: BackupStatus }) {
         <p>
           Recovery is done on the server by the person recorded above, with the private key — never
           from this page. Instructions:{' '}
-          <Link href="/guide?open=site-admins&at=site-admins.backups">
-            Guide → Backups and recovery
-          </Link>
-          .
+          <Link href="/guide?open=manage&at=manage.backups">Guide → Backups and recovery</Link>.
         </p>
       </div>
       <details className="lp-manage__technical">
