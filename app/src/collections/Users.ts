@@ -58,6 +58,7 @@ import { verifyEmailThrottledEndpoint } from '../endpoints/verifyEmail'
 import { forgotPasswordQueuedEndpoint } from '../endpoints/forgotPassword'
 import { redeemResetCodeEndpoint } from '../endpoints/resetCode'
 import { firstSignInEndpoint } from '../endpoints/firstSignIn'
+import { tourSeenEndpoint } from '../endpoints/tourSeen'
 import { importTeachersEndpoint, newTeacherCodesEndpoint } from '../endpoints/teacherImport'
 import { cascadeDeleteUserFavorites } from './Favorites'
 import { cascadeDeleteUserRecovery } from './EditRecovery'
@@ -73,6 +74,7 @@ const omitPrivateGrantReads: CollectionAfterReadHook<User> = async ({
 }) => {
   if (!overrideAccess && !(await emailReadAccess({ id: doc.id, req }))) {
     delete doc.adminGrantReads
+    delete doc.editingToursSeen
   }
   return doc
 }
@@ -216,6 +218,8 @@ export const Users: CollectionConfig = {
     importTeachersEndpoint,
     newTeacherCodesEndpoint,
     firstSignInEndpoint,
+    // The signed-in user records a welcome tour as finished or skipped on their own account (issue 730).
+    tourSeenEndpoint,
     // Narrow, freshness-guarded editing-access grant/removal for the Manage Editors widget — replaces the
     // widget's full-array PATCH (lost-update hazard on authorization data). See endpoints/userAssignments.
     assignEditorEndpoint,
@@ -270,6 +274,21 @@ export const Users: CollectionConfig = {
         { name: 'subjectGradeId', type: 'number', required: true },
         { name: 'grantedAt', type: 'date', required: true },
       ],
+    },
+    // The welcome tours this account has finished or skipped (issue 730), so they count on every
+    // device. Written only by the user themselves through POST /api/users/:id/tour-seen.
+    {
+      name: 'tourSeenAt',
+      type: 'date',
+      admin: { hidden: true },
+      access: { read: emailReadAccess, create: () => false, update: () => false },
+    },
+    {
+      name: 'editingToursSeen',
+      type: 'array',
+      admin: { hidden: true },
+      access: { read: emailReadAccess, create: () => false, update: () => false },
+      fields: [{ name: 'subjectGradeId', type: 'number', required: true }],
     },
     // Retain the old columns for restore compatibility; the login hook clears old lock state.
     {

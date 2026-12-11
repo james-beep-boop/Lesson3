@@ -253,7 +253,8 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
 
   After you create the account, the short tour of the lesson plan pages opens first. It stays open
   until you choose **Skip tour** or **Start browsing** (or press Escape), so tapping outside it does
-  nothing. Then a short welcome lists the seven steps that get your site ready.
+  nothing. Once you finish or skip it, it does not open again on any computer or phone you sign in
+  on. Then a short welcome lists the seven steps that get your site ready.
   Choose **Go to Manage** to open Manage at the top, with the **Getting started** panel visible. You
   do not need to finish any step first. Choose **Remind me next time** to see the welcome again the
   next time you sign in.

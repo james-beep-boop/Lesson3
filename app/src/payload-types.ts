@@ -395,6 +395,13 @@ export interface User {
         id?: string | null;
       }[]
     | null;
+  tourSeenAt?: string | null;
+  editingToursSeen?:
+    | {
+        subjectGradeId: number;
+        id?: string | null;
+      }[]
+    | null;
   loginAttempts?: number | null;
   lockUntil?: string | null;
   resetCodeHash?: string | null;
@@ -2184,6 +2191,13 @@ export interface UsersSelect<T extends boolean = true> {
     | {
         subjectGradeId?: T;
         grantedAt?: T;
+        id?: T;
+      };
+  tourSeenAt?: T;
+  editingToursSeen?:
+    | T
+    | {
+        subjectGradeId?: T;
         id?: T;
       };
   loginAttempts?: T;
