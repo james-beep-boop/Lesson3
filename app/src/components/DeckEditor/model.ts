@@ -138,6 +138,25 @@ function leafLabel(fields: FormState, base: string, relative: string[]): string 
 const hasCheck = (fields: FormState, slide: string) =>
   [1, 2].includes(Number(fields[`${slide}.cfu.part`]?.value))
 
+// The builder's palette in vendor/config/deck_generation.yaml.
+const phaseColours = new Map([
+  ['predict', '#47C6E4'],
+  ['observe', '#D7DF23'],
+  ['explain', '#CF128C'],
+  ['dqb', '#FCBA63'],
+  ['model', '#E44145'],
+])
+
+/** The thumbnail and quick preview share the slide's heading data. */
+export function slideHeading(fields: FormState, index: number, prefix: string) {
+  const slide = `${prefix}.${SLIDES}.${index}`
+  return {
+    title: slideTitle(fields, index, prefix),
+    phaseColour: phaseColours.get(String(fields[`${slide}.phase`]?.value ?? '')),
+    isCheck: hasCheck(fields, slide) || fields[`${slide}.check_for_understanding`]?.value === true,
+  }
+}
+
 /** Whether a field is in a CFU part-1 slide's answer-key notes row, which administrators edit. */
 function inAnswerKeyRow(fields: FormState, slide: string, relative: string[]): boolean {
   if (relative[0] !== 'notes' || relative[1] !== 'ordered') return false
@@ -219,6 +238,7 @@ export type PreviewBlock = { type: string; text: ProsePart[]; items: string[]; r
 export type PreviewCheck = { question: string; options: string[] }
 export type SlidePreview = {
   title: string
+  phaseColour?: string
   subtitle: string
   blocks: PreviewBlock[]
   check?: PreviewCheck
@@ -270,8 +290,10 @@ export function slidePreview(fields: FormState, entry: DeckEntry, prefix = 'spec
       options.push(words(fields[`${slide}.cfu.options.${o}.value`]?.value))
     }
   }
+  const { title, phaseColour } = slideHeading(fields, entry, prefix)
   return {
-    title: words(fields[`${slide}.title`]?.value),
+    title,
+    phaseColour,
     subtitle: words(fields[`${slide}.subtitle`]?.value),
     blocks,
     ...(hasCheck(fields, slide)

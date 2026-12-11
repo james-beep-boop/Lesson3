@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import React, { useSyncExternalStore } from 'react'
 import type { FormState, GroupFieldClientProps } from 'payload'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { load } from 'js-yaml'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { storeDeckSpec } from '@/decks/storage'
@@ -67,18 +70,44 @@ afterEach(() => {
 
 const editor = () => render(<DeckEditor {...({ path: 'spec' } as GroupFieldClientProps)} />)
 const list = () => within(screen.getByRole('navigation', { name: 'Slide list' }))
+const thumbnail = (index: number) =>
+  list().getAllByRole('button')[index + 1]!.querySelector<HTMLElement>('.slide-editor__thumb')!
 
 it('lists About this lesson and then every slide by number and title', () => {
   editor()
   const entries = list().getAllByRole('button')
-  expect(entries.map((entry) => entry.textContent)).toEqual([
-    'About this lesson',
-    ...spec.slides.map((slide, index) => `${index + 1} · ${slide.title}`),
-  ])
+  const names = ['About this lesson', ...spec.slides.map((slide, i) => `${i + 1} · ${slide.title}`)]
+  expect(entries).toEqual(names.map((name) => list().getByRole('button', { name })))
   expect(entries[0]).toHaveProperty('ariaCurrent', 'true')
   expect(screen.getByRole('heading', { name: 'About this lesson' })).toBeTruthy()
   const title = within(screen.getByRole('group', { name: 'Title' })).getByLabelText('Title')
   expect((title as HTMLTextAreaElement).value).toBe(spec.lesson_title_short)
+})
+
+it('draws the builder’s phase colours on thumbnails and in the quick preview', () => {
+  const { phases } = load(
+    readFileSync(resolve('src/decks/vendor/config/deck_generation.yaml'), 'utf8'),
+  ) as { phases: Record<string, { hex: string }> }
+  editor()
+  expect(thumbnail(-1).style.borderTopColor).toBe('')
+  expect(thumbnail(-1).textContent).toBe('')
+  expect(screen.getByTestId('quick-preview').style.borderTopColor).toBe('')
+  for (const [phase, { hex }] of Object.entries(phases)) {
+    const index = spec.slides.findIndex((slide) => slide.phase === phase)
+    const colour = document.createElement('span').style
+    colour.borderTopColor = `#${hex}`
+    expect(thumbnail(index).style.borderTopColor).toBe(colour.borderTopColor)
+    fireEvent.click(list().getAllByRole('button')[index + 1]!)
+    expect(screen.getByTestId('quick-preview').style.borderTopColor).toBe(colour.borderTopColor)
+  }
+})
+
+it('marks both parts of a check for understanding with a STOP badge', () => {
+  form.state = deckFormState(storeDeckSpec(pilotV2[9].spec)) as FormState
+  editor()
+  expect(thumbnail(5).textContent).not.toContain('STOP')
+  expect(thumbnail(6).textContent).toContain('STOP')
+  expect(thumbnail(7).textContent).toContain('STOP')
 })
 
 it('shows only the selected slide, its words to edit and its structure locked, with no add, remove or move control', () => {
@@ -148,21 +177,27 @@ it("shows a CFU slide's question, options and answer as locked values and in the
   }
 })
 
-it('writes a typed note to the form and updates the quick preview after a pause', () => {
+it('writes edits to the form and updates the thumbnail and quick preview after the same pause', () => {
   vi.useFakeTimers()
   editor()
   fireEvent.click(list().getByRole('button', { name: `3 · ${spec.slides[2]!.title}` }))
   const preview = screen.getByTestId('quick-preview')
   expect(preview.textContent).toContain(spec.slides[2]!.title)
+  expect(thumbnail(2).textContent).toContain(spec.slides[2]!.title)
 
   fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'A typed title' } })
   expect(form.state['spec.slides.2.title']?.value).toBe('A typed title')
   expect(list().getByRole('button', { name: '3 · A typed title' })).toBeTruthy()
-  expect(preview.textContent).not.toContain('A typed title')
   act(() => {
-    vi.advanceTimersByTime(300)
+    vi.advanceTimersByTime(249)
+  })
+  expect(preview.textContent).not.toContain('A typed title')
+  expect(thumbnail(2).textContent).not.toContain('A typed title')
+  act(() => {
+    vi.advanceTimersByTime(1)
   })
   expect(preview.textContent).toContain('A typed title')
+  expect(thumbnail(2).textContent).toContain('A typed title')
 
   fireEvent.change(screen.getByLabelText('Say 1'), { target: { value: 'A new note' } })
   expect(form.state['spec.slides.2.notes.say.0.value']?.value).toBe('A new note')
