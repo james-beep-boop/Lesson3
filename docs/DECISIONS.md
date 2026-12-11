@@ -11,6 +11,20 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-11 — Lesson-plan Word files: upstream's normaliser, byte-identical builds
+
+Issue #714 (coordination #30). The generator library is re-vendored at upstream `5a59f41` (lib files
+from `1eec44dd`); see `app/src/generator/vendor/PROVENANCE.md`. Upstream's `run()` now writes every
+lesson-plan Word file through `lib/normalise.js`. Lesson3 never calls `run()`, so
+`generator/index.ts` passes each of its five `Packer.toBuffer` results through the same vendored
+`normaliseOfficeZip` (one helper, `packDocx`), rather than a Lesson3 copy of it. The aim is the same
+bytes as upstream's builders, so Lesson3 must not tune it: random hyperlink ids become `rIdH1…` in
+order, core.xml and every ZIP entry carry 2026-01-01T00:00:00Z, nothing else changes.
+`GENERATOR_RENDER_VERSION` is 13. `lib/lesson_ids.js` is vendored only so `lesson_contract.js`'s
+require resolves; its new `CBE_ALLOW_NO_IDS` switch is listed as upstream tooling in
+`envTemplateParity.spec.ts`. Not covered: PDFs (Gotenberg stamps its own dates), the "all documents"
+ZIP's entry dates, and a byte comparison with Mark's own files.
+
 ## 2026-12-11 — Dependency changes use scripts-off coder setup
 
 Issue #708 allows local checks on branches that change only `app/package.json` and/or

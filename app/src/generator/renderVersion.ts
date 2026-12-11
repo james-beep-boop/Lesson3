@@ -4,6 +4,11 @@
  * Increment whenever a fixed immutable lesson snapshot would produce different DOCX/PDF/preview
  * bytes because the pinned generator or rendering pipeline changed.
  *
+ * 13 (2026-12): re-pinned to upstream 5a59f41 (coordination #30). Every lesson-plan DOCX now goes through
+ * upstream's `normaliseOfficeZip`: hyperlink relationship ids are `rIdH1…` instead of random, and
+ * docProps/core.xml and every ZIP entry carry 2026-01-01T00:00:00Z instead of the build time. The same
+ * plan now gives the same bytes on every build; every cached DOCX/PDF/preview must regenerate once.
+ *
  * 12 (2026-11): the Compact Teacher Guide and Student Summary Table join every plan export.
  * Regenerate manifests to include both downloads for existing versions.
  *
@@ -34,4 +39,4 @@
  * copyright year is FIXED (generator/config/attribution.yaml) so this output does not change in January;
  * changing that year is a deliberate act that must accompany a bump here.
  */
-export const GENERATOR_RENDER_VERSION = 12
+export const GENERATOR_RENDER_VERSION = 13

@@ -10,6 +10,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Lesson-plan Word files are the same bytes every time (#714).** The ARES generator is re-pinned to
+  upstream `5a59f41`, and every lesson-plan Word file goes through upstream's own `normaliseOfficeZip`:
+  hyperlink ids are `rIdH1`, `rIdH2`, … instead of random, and the file date is 2026-01-01 instead of
+  the build time. Building the same version twice now gives the same file, as upstream's builders do.
+  Renderer revision 13, so cached Word, PDF and preview files rebuild once. No database migration.
+
 - **P2's pilot presentations (#712).** The presentation builder now comes from P2's pilot
   branch. Checks for understanding are drawn as two-part slides from ARES's question and four
   options. Every file has the same fixed date and the lesson's ARES IDs as its Keywords, so
