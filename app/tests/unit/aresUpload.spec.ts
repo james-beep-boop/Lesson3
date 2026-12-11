@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import bundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import deck from '../../src/decks/vendor/fixtures/L9.spec.json'
+import { pilotV2, pilotV2Plan } from '../helpers/pilotV2Fixture'
 import { deckAidsErrors } from '../../src/decks/aids'
 import { deckImportFingerprint, readDeckUpload } from '../../src/decks/importFiles'
 import { deckSpecErrors } from '../../src/decks/spec'
@@ -322,7 +323,6 @@ it('places a Chemistry presentation with older titles and a different KICD folde
     { plan: chemistry, lesson: 1 },
   ])
   expect(deckPlacementWarnings(path, spec, chemistry, 1)).toEqual([
-    expect.stringContaining('titles or lesson order differ'),
     expect.stringMatching(
       /folder says .*SS2\.1.*Placed by lesson ID on Chemistry Grade 10 · 3\.1 Acids and Bases/,
     ),
@@ -331,6 +331,36 @@ it('places a Chemistry presentation with older titles and a different KICD folde
   expect(deckDestinations({ ...spec, lessonId: 'ARES-L-DIFFER01' }, [plan, chemistry])).toEqual([])
   expect(deckDestinations(spec, [plan])).toEqual([{ plan, lesson: 9 }])
   expect(deckDestinations(deck, [plan, chemistry])).toEqual([{ plan, lesson: 9 }])
+})
+
+it('does not warn about pilot titles when placement uses lesson ID, and keeps the title fallback warning', () => {
+  const pilot = pilotV2Plan()
+  const destination: PlanDestination = {
+    ...plan,
+    unitId: pilot.META.unitId,
+    lessonIds: pilot.LESSONS.map(({ lessonId }) => lessonId),
+    lessons: pilot.LESSONS.map(({ number, title }) => ({ number, title })),
+    outputDir: pilot.META.outputDir,
+    substrandId: pilot.META.substrand_id,
+    title: pilot.META.substrand_name,
+  }
+  const spec = pilotV2[1].spec as Record<string, unknown>
+  const id = spec.lessonId
+  expect(
+    deckPlacementWarnings('Biology/SS2.1_Plant_Nutrition/L1.spec.json', spec, destination, 1),
+  ).not.toContainEqual(expect.stringContaining('titles or lesson order differ'))
+  const withoutId = { ...spec }
+  delete withoutId.lessonId
+  delete withoutId.unitId
+  expect(
+    deckPlacementWarnings(
+      'Biology/SS2.1_Plant_Nutrition/L1.spec.json',
+      withoutId,
+      { ...destination, lessonIds: undefined },
+      1,
+    ),
+  ).toContainEqual(expect.stringContaining('titles or lesson order differ'))
+  expect(id).toBe(destination.lessonIds?.[0])
 })
 
 it('uses IDs to pair aids in the original presentation upload and checks sidecars', async () => {
