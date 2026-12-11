@@ -318,7 +318,8 @@ CI.
   before these hooks are on `main`. Setup runs only once per worktree, and agentd deletes ignored
   files between rounds unless `clean_keep` lists them. Without it, every coder round after the first
   stops in `coder-check.sh` before any check runs.
-- Setup runs `npm ci` only when `app/package.json`, `app/package-lock.json`, `app/.npmrc` and
-  `app/scripts/` match `main`, because `npm ci` runs their code outside the coder's sandbox. An issue
-  that changes dependencies or the postinstall patch gets no setup, and its checks run only after the
-  coder.
+- Setup stops when `app/.npmrc` or `app/scripts/` differs from `main`, because those inputs choose
+  what npm fetches or runs outside the coder's sandbox. A branch changing only `app/package.json`
+  and/or `app/package-lock.json` gets `npm ci --ignore-scripts`, then runs Lesson3's own
+  `scripts/patch-payload-ui.mjs`; branches with no changed npm inputs keep the normal scripts-enabled
+  install. The install stamp records which path built `app/node_modules`.

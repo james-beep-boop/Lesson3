@@ -11,6 +11,17 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-11 — Dependency changes use scripts-off coder setup
+
+Issue #708 allows local checks on branches that change only `app/package.json` and/or
+`app/package-lock.json`. Setup runs `npm ci --no-audit --no-fund --include=dev --include=optional
+--ignore-scripts`, then runs Lesson3's own `node scripts/patch-payload-ui.mjs`. The package install
+scripts stay off because npm is run outside the coder's sandbox. `.npmrc` and `app/scripts/` remain
+hard stops, since they control npm's fetch source or the code setup could execute. With no package
+file changes, the existing scripts-enabled `npm ci` path remains. The install stamp includes the
+package files and path so checks reject a tree installed by the other path. The linux-arm64 optional
+binary check remains in place; this change does not add a package-specific install step.
+
 ## 2026-12-10 — Node 24.24.0, Payload 3.95.0, Gotenberg 9.13.0 and small bumps
 
 Issue #704, operator-approved on 2026-12-09. Not urgent: nothing Lesson3 runs today is exposed to a
