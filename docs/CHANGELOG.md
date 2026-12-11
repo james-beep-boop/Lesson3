@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Supporting documents leave out presentation pictures (#717).** On the home page, the count
+  includes generated supporting documents and uploaded files such as worksheets and answer keys.
+  The list appears only when there is a supporting document to download.
+
 - **Lesson-plan Word files are the same bytes every time (#714).** The ARES generator is re-pinned to
   upstream `5a59f41`, and every lesson-plan Word file goes through upstream's own `normaliseOfficeZip`:
   hyperlink ids are `rIdH1`, `rIdH2`, … instead of random, and the file date is 2026-01-01 instead of
