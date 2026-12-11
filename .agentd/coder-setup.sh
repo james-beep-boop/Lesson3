@@ -8,13 +8,12 @@
 #   1. Node: needs the Node 24 that app/package.json's engines allows (>=24.22.3 <25; see .nvmrc).
 #      It takes the node on PATH if that is 24.22.3 or later, else an nvm install of it. If neither
 #      exists it fails. It never downloads Node.
-#   2. npm ci in app/, from app/package-lock.json (never npm install), with dev and optional packages
-#      and the postinstall step (scripts/patch-payload-ui.mjs). It is skipped when app/node_modules
-#      was already made from the same inputs (see install_stamp).
-#   3. npm ci runs code from the worktree (package scripts, the packages the lockfile names, and
-#      app/.npmrc settings) with agentd's permissions. So it only runs when those inputs are the same
-#      as on the base branch; a branch that changes them gets no setup, and its checks run only after
-#      the coder.
+#   2. npm ci in app/, from app/package-lock.json (never npm install), with dev and optional packages.
+#      Dependency-only changes use --ignore-scripts, then run Lesson3's own patch explicitly. Other
+#      branches keep the normal scripts-enabled install. It is skipped when app/node_modules was
+#      already made from the same inputs and install path (see install_stamp).
+#   3. npm ci can run code from app/scripts/ and use app/.npmrc settings with agentd's permissions.
+#      A change to either stops setup. Package-only changes are installed with scripts disabled.
 #   4. On Linux arm64 (the Spark), the native packages must have their linux-arm64 binaries.
 #
 # Operator prerequisite: agentd's [repos.lesson3] needs clean_keep = ["app/node_modules"], or agentd
@@ -51,14 +50,15 @@ node24_bin() {
   return 1
 }
 
-# What app/node_modules is made from: Node, OS and CPU, the lockfile and the postinstall patch
-# script (it changes the installed tree without changing the lockfile). Same in coder-check.sh.
+# What app/node_modules is made from: Node, OS and CPU, package files, the postinstall patch script
+# (it changes the installed tree without changing the lockfile), and install path. Same in check.
 install_stamp() {
   hash=$({
+    cat "$app/package.json"
     cat "$app/package-lock.json"
     if [ -f "$app/scripts/patch-payload-ui.mjs" ]; then cat "$app/scripts/patch-payload-ui.mjs"; fi
   } | sha256sum | cut -d' ' -f1)
-  echo "$(node -v) $(uname -sm) $hash"
+  echo "$(node -v) $(uname -sm) $install_path $hash"
 }
 
 if ! bin=$(node24_bin); then
@@ -73,33 +73,42 @@ app="$root/app"
 stamp="$app/node_modules/.agentd-coder-setup"
 [ -f "$app/package-lock.json" ] || { echo "coder-setup: $app/package-lock.json not found" >&2; exit 1; }
 
-want=$(install_stamp)
-if [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$want" ]; then
-  echo "coder-setup: app/node_modules matches its inputs; npm ci skipped"
-  exit 0
-fi
-
 # Everything npm ci reads from the worktree that can run code or choose what it installs.
-set -- app/package.json app/package-lock.json app/.npmrc app/scripts
 base=$(git symbolic-ref -q --short refs/remotes/origin/HEAD || echo origin/main)
 if ! fork=$(git merge-base HEAD "$base"); then
   echo "coder-setup: cannot find where this branch left $base, so its npm inputs cannot be trusted" >&2
   exit 1
 fi
 cd "$root"
-if ! git diff --quiet --no-ext-diff --no-textconv "$fork" -- "$@" ||
-  [ -n "$(git ls-files --others --exclude-standard -- "$@")" ]; then
-  echo "coder-setup: this branch changes npm's install inputs compared with $base:" >&2
-  git diff --stat --no-ext-diff "$fork" -- "$@" >&2 || true
-  git ls-files --others --exclude-standard -- "$@" >&2 || true
-  echo "coder-setup: npm ci would run that code outside the coder's sandbox, so setup stops here." >&2
+if ! git diff --quiet --no-ext-diff --no-textconv "$fork" -- app/.npmrc app/scripts ||
+  [ -n "$(git ls-files --others --exclude-standard -- app/.npmrc app/scripts)" ]; then
+  echo "coder-setup: app/.npmrc or app/scripts differs from $base; setup stops because npm ci could use or run those inputs outside the coder's sandbox:" >&2
+  git diff --stat --no-ext-diff "$fork" -- app/.npmrc app/scripts >&2 || true
+  git ls-files --others --exclude-standard -- app/.npmrc app/scripts >&2 || true
   exit 1
 fi
 
-echo "coder-setup: npm ci in app/ ($(node -v), $(uname -sm))"
-# --include and --ignore-scripts=false undo any NODE_ENV=production or npm config that would drop
-# the dev tools, the native packages or the postinstall patch the checks need.
-(cd "$app" && npm ci --no-audit --no-fund --include=dev --include=optional --ignore-scripts=false)
+install_path=full
+if ! git diff --quiet --no-ext-diff --no-textconv "$fork" -- app/package.json app/package-lock.json; then
+  install_path=scripts-off
+fi
+want=$(install_stamp)
+if [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$want" ]; then
+  echo "coder-setup: $install_path install already matches its inputs; npm ci skipped"
+  exit 0
+fi
+
+if [ "$install_path" = scripts-off ]; then
+  echo "coder-setup: changed package.json/package-lock.json; npm ci scripts-off in app/ ($(node -v), $(uname -sm))"
+  (cd "$app" && npm ci --no-audit --no-fund --include=dev --include=optional --ignore-scripts)
+  echo "coder-setup: running Lesson3 postinstall patch explicitly"
+  (cd "$app" && node scripts/patch-payload-ui.mjs)
+else
+  echo "coder-setup: unchanged install inputs; npm ci with scripts in app/ ($(node -v), $(uname -sm))"
+  # --include and --ignore-scripts=false undo any NODE_ENV=production or npm config that would drop
+  # the dev tools, native packages or postinstall patch the checks need.
+  (cd "$app" && npm ci --no-audit --no-fund --include=dev --include=optional --ignore-scripts=false)
+fi
 
 # Native packages: the lockfile lists the linux-arm64 builds as optional packages, and npm installs
 # them only if it chose them. A missing one would fail later, far from here, so check now. (The

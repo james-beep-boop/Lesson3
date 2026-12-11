@@ -41,14 +41,16 @@ node24_bin() {
   return 1
 }
 
-# What app/node_modules is made from: Node, OS and CPU, the lockfile and the postinstall patch
-# script (it changes the installed tree without changing the lockfile). Same in coder-setup.sh.
+# What app/node_modules is made from: Node, OS and CPU, package files, the postinstall patch
+# script (it changes the installed tree without changing the lockfile), and install path. Same in
+# coder-setup.sh.
 install_stamp() {
   hash=$({
+    cat "$app/package.json"
     cat "$app/package-lock.json"
     if [ -f "$app/scripts/patch-payload-ui.mjs" ]; then cat "$app/scripts/patch-payload-ui.mjs"; fi
   } | sha256sum | cut -d' ' -f1)
-  echo "$(node -v) $(uname -sm) $hash"
+  echo "$(node -v) $(uname -sm) $install_path $hash"
 }
 
 if ! bin=$(node24_bin); then
@@ -61,12 +63,20 @@ export PATH="$bin:$PATH"
 root=$(git rev-parse --show-toplevel)
 app="$root/app"
 stamp="$app/node_modules/.agentd-coder-setup"
+base=$(git symbolic-ref -q --short refs/remotes/origin/HEAD || echo origin/main)
+if ! fork=$(git merge-base HEAD "$base"); then
+  echo "coder-check: cannot find where this branch left $base, so its install path cannot be checked" >&2
+  exit 1
+fi
+install_path=full
+if ! git diff --quiet --no-ext-diff --no-textconv "$fork" -- app/package.json app/package-lock.json; then
+  install_path=scripts-off
+fi
 if [ ! -f "$stamp" ] || [ "$(cat "$stamp")" != "$(install_stamp)" ]; then
   echo "coder-check: app/node_modules is missing, or was not made from the current lockfile and" >&2
-  echo "coder-check: postinstall patch. Nothing was checked. Run sh .agentd/coder-setup.sh outside the" >&2
-  echo "coder-check: sandbox. Under agentd: setup runs once per worktree, so a later round needs" >&2
-  echo "coder-check: clean_keep = [\"app/node_modules\"], and a branch that changes the npm inputs gets" >&2
-  echo "coder-check: no setup; its checks run only after the coder." >&2
+  echo "coder-check: postinstall patch and install path. Nothing was checked. Run sh" >&2
+  echo "coder-check: .agentd/coder-setup.sh outside the sandbox. Under agentd: setup runs once per" >&2
+  echo "coder-check: worktree, so a later round needs clean_keep = [\"app/node_modules\"]." >&2
   exit 1
 fi
 

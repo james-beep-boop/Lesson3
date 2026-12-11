@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Dependency branches run local checks (#708).** Coder setup installs changed package files with
+  npm scripts disabled, then runs Lesson3's UI patch explicitly. Changes to `.npmrc` or `app/scripts/`
+  still stop setup; unchanged branches keep the normal install.
+
 - **Security and maintenance updates (#704).** Node 24.24.0 (security release: TLS, HTTP/2 and
   crypto fixes, OpenSSL 3.5.10), Payload 3.95.0 (a failed database commit now reports an error,
   scheduled-publish fixes), Gotenberg 9.13.0 (Go security fixes), nodemailer 10.6.5 (security),
