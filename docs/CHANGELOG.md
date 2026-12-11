@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Slide thumbnails in the presentation editor (#720).** The slide list shows each slide’s
+  title and phase colour, with a red STOP badge for checks for understanding. On narrow phones,
+  the list hides thumbnails and wraps the titles so they fit without sideways scrolling.
+
 - **Supporting documents leave out presentation pictures (#717).** On the home page, the count
   includes generated supporting documents and uploaded files such as worksheets and answer keys.
   The list appears only when there is a supporting document to download.
