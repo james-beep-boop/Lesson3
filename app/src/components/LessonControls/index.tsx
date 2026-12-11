@@ -25,15 +25,24 @@
  */
 import { derivedDocumentLabel, type DerivedEffect } from '@/lib/derivedLessonEffects'
 import { LINKABLE_FIELD_LIST } from '../../lib/frameworkProse'
-import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { flushSync } from 'react-dom'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
   Button,
+  toast,
   useAllFormFields,
   useAuth,
   useDocumentInfo,
   useForm,
+  useFormInitializing,
   useFormModified,
 } from '@payloadcms/ui'
 
@@ -110,6 +119,9 @@ async function errorMessage(res: Response, fallback: string): Promise<string> {
 const SAVE_FAILED = "Couldn't save your changes. Please try again."
 const DELETE_FAILED = "Couldn't delete this version. Please try again."
 
+// The save navigates client-side. The destination supplies the confirmed version number.
+let pendingPresentationSave: number | undefined
+
 /** Why "Save as draft" stayed in the editor. Each names what the teacher can do next. */
 const DRAFT_FAILED: Record<Extract<KeepResult, { kind: 'notKept' }>['reason'], string> = {
   unavailable:
@@ -153,6 +165,7 @@ export default function LessonControls({
     reset,
     setModified,
   } = useForm()
+  const formInitializing = useFormInitializing()
   // Pristine-form Save gate (user decision 2026-07-17, "disabled" variant): an untouched form has
   // nothing to save, so Save is disabled with a tooltip saying why. Payload's `modified` means
   // "touched", not "different" — type a char and delete it and the form counts as modified — so the
@@ -355,6 +368,21 @@ export default function LessonControls({
   // Deriving rather than gating the initial state matters because `savedDocumentData` — and so
   // `canEdit` — can resolve after first render; a one-shot initialiser would latch the wrong answer.
   const editing = editIntent && canEdit
+  // The title is shared by every version. Use this document's number in the bar and confirmations.
+  const semver = typeof savedDocumentData?.semver === 'string' ? savedDocumentData.semver : null
+  const savedDocumentId = relId(savedDocumentData?.id)
+  useEffect(() => {
+    if (
+      !isDeck ||
+      editing ||
+      !semver ||
+      pendingPresentationSave !== Number(id) ||
+      savedDocumentId !== pendingPresentationSave
+    )
+      return
+    pendingPresentationSave = undefined
+    toast.success(`Saved as version ${semver}`)
+  }, [editing, id, isDeck, savedDocumentId, semver])
   const linkTargetReady = useSyncExternalStore(
     subscribeToActiveLinkTarget,
     hasActiveLinkTarget,
@@ -438,18 +466,18 @@ export default function LessonControls({
   // the Edit/Discard changes buttons flip it), extended over the recovery entry so a save cannot land while an
   // offer is undecided.
   //
-  // ⚑ **`setDisabled` does NOT make fields read-only.** Payload's `useField()` derives its
-  // `disabled` from `processing || initializing` alone — verified in installed source — and never
-  // consumes `useForm().disabled`. So this gates SUBMISSION, and calling it "locking the form" (as an
-  // earlier version of this comment did) describes something the framework does not do.
+  // DeckEditor reads this lock via useWatchForm. Payload's native useField ignores it and derives
+  // its own `disabled` from processing and initialization.
   //
   // What actually protects an unread capture is therefore NOT this line, and must not be assumed to
   // be: the restore prompt covers the page (asserted in `tests/e2e/editRecoveryRestore.e2e.spec.ts`),
   // and `useEditRecovery` refuses to capture at all while an offer is unresolved — so even a teacher
   // who does type cannot overwrite the work they have not been shown yet.
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // Payload applies its initial disabled prop on mount. Set our mode once the form is ready.
+    if (formInitializing) return
     setDisabled(!editing || recoveryGate)
-  }, [editing, recoveryGate, setDisabled])
+  }, [editing, formInitializing, recoveryGate, setDisabled])
   const [restoring, setRestoring] = useState(false)
 
   // An unseen draft always gets its existing restore/discard decision before a Combine overlay.
@@ -670,16 +698,6 @@ export default function LessonControls({
       ? `/api/decks/${parentId}/download?deckVersion=${id}${deckPlanQuery}`
       : null
 
-  /**
-   * WHICH version this is — `1.2.0`, or null while the doc is still loading.
-   *
-   * ⚑ THE TITLE DOES NOT IDENTIFY A VERSION. Every version of a plan carries the SAME title, so the
-   * bar could say `Viewing: Biology Grade 10: Cell Structure · Not Official` for any of a dozen
-   * versions, and the Delete confirmation named that same title — looking as though it told you what
-   * you were about to destroy while distinguishing nothing. `semver` is the only thing that does, and
-   * it is already in `savedDocumentData` beside the title, so this costs no extra read.
-   */
-  const semver = typeof savedDocumentData?.semver === 'string' ? savedDocumentData.semver : null
   /** For prose: "version 1.2.0", or "this version" when the semver is not known yet. */
   const versionPhrase = semver ? `version ${semver}` : 'this version'
 
@@ -696,7 +714,6 @@ export default function LessonControls({
       author: savedDocumentData?.author,
     })
 
-  // The effect above turns `editing` into the form's locked/unlocked state, so these just flip it.
   // Press-time width check (not render-time: reading `window` during render breaks SSR and a resize
   // between paint and click would make the answer stale). Below the threshold Edit explains itself
   // instead of unlocking the form. The once-on-mount guard elsewhere in this file still neutralises
@@ -951,7 +968,11 @@ export default function LessonControls({
         }
         throw new Error(await errorMessage(res, SAVE_FAILED))
       }
-      const out = (await res.json()) as { adminUrl: string; recoveryToken?: RecoveryToken }
+      const out = (await res.json()) as {
+        id: number
+        adminUrl: string
+        recoveryToken?: RecoveryToken
+      }
       // Retirement advances the token one last time; adopt it rather than keeping the pair we sent.
       recovery.adoptToken(out.recoveryToken)
       // Navigate CLIENT-SIDE (router.push), not a full-page load. Payload's LeaveWithoutSaving guard
@@ -967,6 +988,7 @@ export default function LessonControls({
           ? restoredDraftSuggestion.target
           : null
       const nextQuery = suggestion ? `?draftCombineWith=${suggestion.id}` : versionQuery
+      if (isDeck) pendingPresentationSave = out.id
       router.push(out.adminUrl + nextQuery)
     } catch (e) {
       setMsg(caughtErrorMessage(e, SAVE_FAILED))

@@ -1778,18 +1778,11 @@ body:has(.lesson-controls-wrap--prose-only) .collection-edit--deck-versions {
   }
 }
 
-// Decks open on saved downloads. Reveal the native spec fields for an active editing session.
-.collection-edit--deck-versions:has(.lesson-controls-wrap:not(.lesson-controls-wrap--editing)) {
-  .document-fields__main {
-    display: none;
-  }
-}
-
 // The slide-by-slide presentation editor (components/DeckEditor, issue 655): slide list | fields |
 // quick preview on a wide screen; the preview moves above the fields when narrower, and the list
 // becomes a sideways strip at phone width. The editor gets a wider column than the 960px page shell,
 // because three columns do not fit in it.
-body:has(.lesson-controls-wrap--editing) .collection-edit--deck-versions {
+.collection-edit--deck-versions {
   max-width: 1280px;
 }
 .slide-editor {
@@ -2019,7 +2012,7 @@ body:has(.lesson-controls-wrap--editing) .collection-edit--deck-versions {
   }
   &__locked-list {
     display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
+    grid-template-columns: fit-content(45%) minmax(0, 1fr);
     gap: 0.2rem 0.75rem;
     margin: 0.5rem 0 0;
     font-size: var(--app-secondary-size);
@@ -2028,10 +2021,12 @@ body:has(.lesson-controls-wrap--editing) .collection-edit--deck-versions {
     display: contents;
     dt {
       color: var(--app-text-muted);
+      overflow-wrap: anywhere;
     }
     dd {
       margin: 0;
       overflow-wrap: anywhere;
+      white-space: pre-wrap;
     }
   }
 }

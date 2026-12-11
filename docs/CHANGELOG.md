@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Saved presentations show their slides (#721).** Open a saved version to browse the slides,
+  read the slide text and speaker notes, and use Quick preview. When you save a new version,
+  a message confirms its number.
+
 - **Slide thumbnails in the presentation editor (#720).** The slide list shows each slide’s
   title and phase colour, with a red STOP badge for checks for understanding. On narrow phones,
   the list hides thumbnails and wraps the titles so they fit without sideways scrolling.

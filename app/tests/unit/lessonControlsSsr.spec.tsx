@@ -31,6 +31,7 @@ vi.mock('next/navigation', () => ({
 // The component only needs enough of the admin form context to render its bar: a saved document
 // with an id, a no-op form API, and a Button that surfaces `disabled`.
 vi.mock('@payloadcms/ui', () => ({
+  useFormInitializing: () => false,
   Button: ({ children, disabled, onClick }: React.ComponentProps<'button'>) => (
     <button type="button" disabled={disabled} onClick={onClick}>
       {children}
