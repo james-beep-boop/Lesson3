@@ -100,7 +100,7 @@ test('a teacher with editing access restores a slide draft and saves version 1.0
     .getByRole('navigation', { name: 'Slide list' })
     .getByRole('button', { name: /^1 · / })
   const title = page.locator('#field-spec__slides__0__title')
-  await expect(firstSlide).toHaveText(`1 · ${spec.slides[0]!.title}`)
+  await expect(firstSlide).toHaveAccessibleName(`1 · ${spec.slides[0]!.title}`)
   await firstSlide.click()
   const newTitle = 'A closer look at cells'
   await title.fill(newTitle)
@@ -118,7 +118,7 @@ test('a teacher with editing access restores a slide draft and saves version 1.0
   await prompt.getByRole('button', { name: 'Restore my draft' }).click()
   await expect(prompt).toBeHidden()
   // The restored draft renames slide 1 in the list. Pick it again, whichever entry is shown now.
-  await expect(firstSlide).toHaveText(`1 · ${newTitle}`)
+  await expect(firstSlide).toHaveAccessibleName(`1 · ${newTitle}`)
   await firstSlide.click()
   await expect(title).toHaveValue(newTitle)
   await page.getByRole('button', { name: 'Save as new version' }).click()
@@ -146,6 +146,7 @@ test('a teacher with editing access edits slide 3’s notes in the slide list an
   page,
 }) => {
   test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1280, height: 800 })
   await loginAs(page, fx, 'editor')
   await page.goto(`${BASE}/lessons/${fx.plan.id}`)
   await page.getByRole('button', { name: 'Lesson 1 presentation' }).click()
@@ -155,6 +156,9 @@ test('a teacher with editing access edits slide 3’s notes in the slide list an
   const list = page.getByRole('navigation', { name: 'Slide list' })
   await expect(list.getByRole('button')).toHaveCount(spec.slides.length + 1)
   await expect(list.getByRole('button').first()).toHaveText('About this lesson')
+  const thumbnailTitles = list.locator('.slide-editor__thumb-title')
+  await expect(thumbnailTitles).toHaveText(spec.slides.map((slide) => slide.title))
+  await expect(thumbnailTitles.nth(2)).toBeVisible()
   await list.getByRole('button', { name: `3 · ${spec.slides[2]!.title}` }).click()
   await expect(
     page.getByRole('heading', { name: `Slide 3 · ${spec.slides[2]!.title}` }),
@@ -183,6 +187,7 @@ test('a teacher with editing access edits slide 3’s notes in the slide list an
   const typedTitle = 'Talk to the person beside you'
   await page.locator('#field-spec__slides__2__title').fill(typedTitle)
   await expect(preview).toContainText(typedTitle)
+  await expect(thumbnailTitles.nth(2)).toHaveText(typedTitle)
   await expect(page.getByText('Quick preview', { exact: false }).first()).toBeVisible()
 
   const notes = page.getByRole('group', { name: 'Speaker notes' })
@@ -200,7 +205,7 @@ test('a teacher with editing access edits slide 3’s notes in the slide list an
 
 test('a teacher with editing access edits a presentation on a phone', async ({ page }) => {
   test.setTimeout(90_000)
-  await page.setViewportSize({ width: 390, height: 844 })
+  await page.setViewportSize({ width: 360, height: 800 })
   await loginAs(page, fx, 'editor')
   await page.goto(`${BASE}/lessons/${fx.plan.id}`)
   await page.getByRole('button', { name: 'Lesson 1 presentation' }).click()
@@ -211,8 +216,9 @@ test('a teacher with editing access edits a presentation on a phone', async ({ p
   // is hydrated and the editor has stopped settling before the slide list is tapped.
   await expect(indicator(page)).toBeVisible()
 
-  // The slide list is a sideways strip above the fields, and the fields can be typed into.
+  // At 360 px the titles wrap above the fields without horizontal scroll.
   const list = page.getByRole('navigation', { name: 'Slide list' })
+  await expect(list.locator('.slide-editor__thumb').first()).toBeHidden()
   await list.getByRole('button', { name: `3 · ${spec.slides[2]!.title}` }).click()
   await expect(
     page.getByRole('heading', { name: `Slide 3 · ${spec.slides[2]!.title}` }),
@@ -224,18 +230,16 @@ test('a teacher with editing access edits a presentation on a phone', async ({ p
       const rect = document.querySelector(selector)!.getBoundingClientRect()
       return { top: Math.round(rect.top), bottom: Math.round(rect.bottom) }
     }
-    const entries = [...document.querySelectorAll('.slide-editor__entry')].map(
-      (entry) => entry.getBoundingClientRect().top,
-    )
+    const list = document.querySelector('.slide-editor__list')!
     return {
       strip: box('.slide-editor__list'),
       fields: box('.slide-editor__fields'),
-      sideways: entries.length > 1 && entries.every((top) => Math.abs(top - entries[0]!) < 1),
-      scrollY: Math.round(window.scrollY),
+      clientWidth: list.clientWidth,
+      scrollWidth: list.scrollWidth,
     }
   })
   const seen = JSON.stringify(layout)
-  expect(layout.sideways, `slide list entries share one row: ${seen}`).toBe(true)
+  expect(layout.scrollWidth, `slide list fits its width: ${seen}`).toBe(layout.clientWidth)
   expect(layout.strip.bottom, `slide list sits above the fields: ${seen}`).toBeLessThanOrEqual(
     layout.fields.top,
   )

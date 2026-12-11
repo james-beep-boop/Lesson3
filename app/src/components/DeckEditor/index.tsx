@@ -24,6 +24,7 @@ import {
   ABOUT_ENTRY,
   entrySections,
   slideCount,
+  slideHeading,
   slideName,
   slidePreview,
   type DeckEntry,
@@ -97,12 +98,48 @@ function LockedValue({ leaf }: { leaf: DeckLeaf }) {
   )
 }
 
-function QuickSlide({ fields, entry }: { fields: FormState; entry: DeckEntry }) {
-  const slide = slidePreview(fields, entry)
+function SlideThumbnail({
+  fields,
+  entry,
+  path,
+}: {
+  fields: FormState
+  entry: DeckEntry
+  path: string
+}) {
+  if (entry === 'deck') return <span className="slide-editor__thumb" aria-hidden="true" />
+  const { title, phaseColour, isCheck } = slideHeading(fields, entry, path)
+  return (
+    <span
+      className="slide-editor__thumb slide-editor__thumb--slide"
+      style={{ borderTopColor: phaseColour }}
+      aria-hidden="true"
+    >
+      <span className="slide-editor__thumb-title">{title || entry + 1}</span>
+      {isCheck && <span className="slide-editor__thumb-stop">STOP</span>}
+    </span>
+  )
+}
+
+function QuickSlide({
+  fields,
+  entry,
+  path,
+}: {
+  fields: FormState
+  entry: DeckEntry
+  path: string
+}) {
+  const slide = slidePreview(fields, entry, path)
   return (
     <>
       {/* Focusable, so a keyboard can scroll a slide that holds more than the box shows. */}
-      <div className="slide-editor__slide" data-testid="quick-preview" tabIndex={0}>
+      <div
+        className="slide-editor__slide"
+        style={{ borderTop: slide.phaseColour && `4px solid ${slide.phaseColour}` }}
+        data-testid="quick-preview"
+        tabIndex={0}
+      >
         {slide.title && <h3 className="slide-editor__slide-title">{slide.title}</h3>}
         {slide.subtitle && <p className="slide-editor__slide-subtitle">{slide.subtitle}</p>}
         {slide.check && (
@@ -223,10 +260,12 @@ function BuilderMessages({ errors, warnings }: { errors: BuilderNote[]; warnings
 function Preview({
   fields,
   entry,
+  path,
   canBuild,
 }: {
   fields: FormState
   entry: DeckEntry
+  path: string
   /** Whether the caller may edit this version, which the real slide requires. */
   canBuild: boolean
 }) {
@@ -339,7 +378,7 @@ function Preview({
           </button>
         )}
       </div>
-      {!real && <QuickSlide fields={fields} entry={entry} />}
+      {!real && <QuickSlide fields={fields} entry={entry} path={path} />}
       {real?.state === 'building' && (
         <div className="slide-editor__slide slide-editor__slide--real" role="status">
           <p>Building the real slide…</p>
@@ -387,7 +426,7 @@ export default function DeckEditor({ path, readOnly = false }: GroupFieldClientP
   const admin = isSubjectAdminFor(user as User | null, subjectGrade)
   const editor = isEditorFor(user as User | null, subjectGrade)
   const [entry, setEntry] = useState<DeckEntry>('deck')
-  // The preview follows typing after a short pause rather than on every key.
+  // The quick preview and thumbnails follow typing after the same short pause.
   const [previewFields, setPreviewFields] = useState(fields)
   useEffect(() => {
     const timer = window.setTimeout(() => setPreviewFields(fields), PREVIEW_DELAY_MS)
@@ -431,7 +470,7 @@ export default function DeckEditor({ path, readOnly = false }: GroupFieldClientP
                 aria-current={key === selected ? 'true' : undefined}
                 onClick={() => setEntry(key)}
               >
-                <span className="slide-editor__thumb" aria-hidden="true" />
+                <SlideThumbnail fields={previewFields} entry={key} path={path} />
                 <span>{name}</span>
               </button>
             </li>
@@ -439,7 +478,13 @@ export default function DeckEditor({ path, readOnly = false }: GroupFieldClientP
         </ol>
       </nav>
       <div className="slide-editor__main">
-        <Preview key={String(selected)} fields={previewFields} entry={selected} canBuild={editor} />
+        <Preview
+          key={String(selected)}
+          fields={previewFields}
+          entry={selected}
+          path={path}
+          canBuild={editor}
+        />
         <div className="slide-editor__fields">
           <h2 className="slide-editor__heading">
             {selected === 'deck' ? ABOUT_ENTRY : `Slide ${heading}`}
