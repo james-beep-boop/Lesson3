@@ -51,3 +51,71 @@ it('restores deck prose by row ID and preserves the live structure', () => {
     },
   })
 })
+
+it("keeps a CFU part-1 slide's answer-key notes rows out of drafts, and restores the rest (issue 718)", () => {
+  const collection = deckSeries.versions
+  const row = (id: string, label: string, value: string) => ({
+    id,
+    label,
+    items: [{ id: `${id}-1`, value }],
+  })
+  const slides = (said: string) => [
+    {
+      id: 'part1',
+      title: 'Check',
+      cfu: { part: 1 },
+      notes: {
+        ordered: [
+          row('big', 'BIG IDEA BEING CHECKED', `Big ${said}`),
+          row('do', 'DO', `Do ${said}`),
+          row('look', 'LOOK FOR', `Correct answer: B ${said}`),
+          row('wrong', 'WHAT EACH WRONG ANSWER MEANS', `A (M2) ${said}`),
+          row('next', 'NEXT', `Next ${said}`),
+        ],
+      },
+    },
+    {
+      id: 'part2',
+      title: 'Why',
+      cfu: { part: 2 },
+      notes: { ordered: [row('look2', 'LOOK FOR', `Reason ${said}`)] },
+    },
+  ]
+  const answerKeys = [
+    'deck.slides.notes.ordered.items:look-1',
+    'deck.slides.notes.ordered.items:wrong-1',
+  ]
+  const current = { spec: { slides: slides('as saved') } }
+  const edited = { spec: { slides: slides('edited') } }
+
+  // Not captured: every other row of part 1, and part 2's LOOK FOR, are.
+  const capture = projectCapture(edited, collection)
+  expect(Object.keys(capture).sort()).toEqual([
+    'deck.slides.notes.ordered.items:big-1',
+    'deck.slides.notes.ordered.items:do-1',
+    'deck.slides.notes.ordered.items:look2-1',
+    'deck.slides.notes.ordered.items:next-1',
+    'deck.slides:part1',
+    'deck.slides:part2',
+  ])
+  const anchors = captureAnchors(current, collection).map(({ key }) => key)
+  for (const key of answerKeys) expect(anchors).not.toContain(key)
+
+  // A draft saved before the rule still holds them: restoring it puts back only the rest.
+  const old = {
+    ...capture,
+    [answerKeys[0]!]: { value: 'Correct answer: C' },
+    [answerKeys[1]!]: { value: 'A means nothing' },
+  }
+  const { doc, report } = applyCapture(current, old, collection)
+  expect(report.droppedKeys.sort()).toEqual(answerKeys)
+  const [first, second] = (doc.spec as { slides: ReturnType<typeof slides> }).slides
+  expect(first!.notes.ordered.map(({ items }) => items[0]!.value)).toEqual([
+    'Big edited',
+    'Do edited',
+    'Correct answer: B as saved',
+    'A (M2) as saved',
+    'Next edited',
+  ])
+  expect(second!.notes.ordered[0]!.items[0]!.value).toBe('Reason edited')
+})

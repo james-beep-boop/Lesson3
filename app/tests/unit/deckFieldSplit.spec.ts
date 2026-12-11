@@ -333,7 +333,7 @@ const storedV2 = () => ({
 })
 
 describe('a presentation with checks for understanding (issue 712)', () => {
-  it('hides the IDs and the checks for understanding, and keeps CFU notes editable', () => {
+  it('hides the IDs and the rest of the check, shows its question fixed, and keeps CFU notes editable', () => {
     for (const path of [
       'unitId',
       'lessonId',
@@ -342,12 +342,17 @@ describe('a presentation with checks for understanding (issue 712)', () => {
       'exit_ticket',
       'slides.cfu_id',
       'slides.cfu',
-      'slides.cfu.question',
-      'slides.cfu.options.value',
-      'slides.cfu.answer',
+      'slides.cfu.id',
+      'slides.cfu.module',
+      'slides.cfu.lesson_id',
+      'slides.cfu.part',
       'slides.cfu.returned.title',
     ]) {
       expect(deckFieldAccess(path), path).toBe('hidden')
+    }
+    // Shown as locked values, for every role (issue 718).
+    for (const path of ['slides.cfu.question', 'slides.cfu.options.value', 'slides.cfu.answer']) {
+      expect(deckFieldAccess(path), path).toBe('nobody')
     }
     expect(deckFieldAccess('slides.notes.ordered.items.value')).toBe('everyone')
     expect(deckFieldAccess('slides.notes.ordered.label')).toBe('nobody')
@@ -408,7 +413,7 @@ describe('a presentation with checks for understanding (issue 712)', () => {
         (spec) => {
           const notes = spec.slides[6]!.notes
           notes.ordered[0]!.items[0]!.value = 'A new big idea'
-          notes.ordered[3]!.items[1]!.value = 'A new reading of answer A'
+          notes.ordered[1]!.items[0]!.value = 'Ask for a show of letter cards.'
           // A form that leaves the hidden fields out, or sends them back unchanged, is not a change.
           delete spec.slides[6]!.cfu
           delete (spec as Doc).unitId
@@ -417,7 +422,7 @@ describe('a presentation with checks for understanding (issue 712)', () => {
       )
       const ordered = saved.spec.slides[6]!.notes.ordered
       expect(ordered[0]!.items[0]!.value).toBe('A new big idea')
-      expect(ordered[3]!.items[1]!.value).toBe('A new reading of answer A')
+      expect(ordered[1]!.items[0]!.value).toBe('Ask for a show of letter cards.')
       expect(ordered.map(({ label }) => label)).toEqual(
         source.spec.slides[6]!.notes.ordered.map(({ label }) => label),
       )
@@ -426,4 +431,96 @@ describe('a presentation with checks for understanding (issue 712)', () => {
       expect(save(source, () => {}, admin).spec).toEqual(source.spec)
     })
   }
+})
+
+describe("a CFU slide's question in the editor and its answer key in the notes (issue 718)", () => {
+  /** What the editor's form sends of a slide's check: the parts it shows, and the part. */
+  const asTheFormSends = (spec: V2Spec) => {
+    for (const slide of spec.slides) {
+      if (!slide.cfu) continue
+      const { question, options, answer, part } = slide.cfu
+      slide.cfu = { question, options, answer, part } as Cfu
+    }
+  }
+  const answerKeyRefusal = (slide: number, label: string) =>
+    `Only an administrator can change the answer key in Slide ${slide}'s speaker notes (${label}).`
+
+  for (const { role, admin } of roles) {
+    it(`saves ${role}'s form, which holds only part of each check, and refuses a change to it`, () => {
+      const source = storedV2()
+      expect(save(source, asTheFormSends, admin).spec).toEqual(source.spec)
+      const edits: ((spec: V2Spec) => void)[] = [
+        (spec) => void (spec.slides[6]!.cfu!.question = 'Changed?'),
+        (spec) => void (spec.slides[6]!.cfu!.options[3]!.value = 'Changed.'),
+        (spec) => void (spec.slides[6]!.cfu!.answer = 'C'),
+        (spec) => void (spec.slides[6]!.cfu!.part = 2),
+      ]
+      for (const edit of edits) {
+        expect(() =>
+          save(
+            source,
+            (spec) => {
+              asTheFormSends(spec)
+              edit(spec)
+            },
+            admin,
+          ),
+        ).toThrow(deckLinkChangeMessage(["slide 7's check for understanding"]))
+      }
+    })
+  }
+
+  const ordered = (spec: V2Spec, slide: number) => spec.slides[slide]!.notes.ordered
+  const rowOf = (spec: V2Spec, slide: number, label: string) =>
+    ordered(spec, slide).find((row) => row.label === label)!
+
+  it("refuses a teacher's change to part 1's LOOK FOR or WHAT EACH WRONG ANSWER MEANS row", () => {
+    for (const label of ['LOOK FOR', 'WHAT EACH WRONG ANSWER MEANS']) {
+      const edit = (spec: V2Spec) => void (rowOf(spec, 6, label).items[0]!.value = 'Changed.')
+      expect(() => save(storedV2(), edit, false), label).toThrow(answerKeyRefusal(7, label))
+      // An administrator (Subject or Site: both administer the subject-grade) may change it.
+      const saved = save(storedV2(), edit, true)
+      expect(rowOf(saved.spec, 6, label).items[0]!.value).toBe('Changed.')
+    }
+  })
+
+  it("saves a teacher's change to part 1's other rows and to every row of part 2", () => {
+    const source = storedV2()
+    const labels = (slide: number) => ordered(source.spec, slide).map(({ label }) => label)
+    expect(labels(6)).toEqual([
+      'BIG IDEA BEING CHECKED',
+      'DO',
+      'LOOK FOR',
+      'WHAT EACH WRONG ANSWER MEANS',
+      'NEXT',
+    ])
+    const edits: [number, string][] = [
+      [6, 'BIG IDEA BEING CHECKED'],
+      [6, 'DO'],
+      [6, 'NEXT'],
+      ...labels(7).map((label): [number, string] => [7, label]),
+    ]
+    expect(edits.map(([, label]) => label)).toContain('LOOK FOR')
+    for (const [slide, label] of edits) {
+      const saved = save(
+        source,
+        (spec) => void (rowOf(spec, slide, label).items[0]!.value = 'Changed.'),
+        false,
+      )
+      expect(rowOf(saved.spec, slide, label).items[0]!.value, label).toBe('Changed.')
+    }
+    // Sending the answer key back unchanged is not a change.
+    expect(save(source, () => {}, false).spec).toEqual(source.spec)
+  })
+
+  it('tells the answer key by its label, wherever the row stands', () => {
+    const source = storedV2()
+    const rows = ordered(source.spec, 6)
+    ;[rows[1], rows[2]] = [rows[2]!, rows[1]!]
+    expect(rows[1]!.label).toBe('LOOK FOR')
+    const edit = (index: number) => (spec: V2Spec) =>
+      void (ordered(spec, 6)[index]!.items[0]!.value = 'Changed.')
+    expect(() => save(source, edit(1), false)).toThrow(answerKeyRefusal(7, 'LOOK FOR'))
+    expect(ordered(save(source, edit(2), false).spec, 6)[2]!.items[0]!.value).toBe('Changed.')
+  })
 })

@@ -367,7 +367,9 @@ generic validation heading (operator correction 2026-10-23).
   (read-only for teachers; `summary.minutes` stays fixed, owner answer 2026-12-07). The Summary's
   answer key is `summary.answer_observe`, `answer_learn` and `answer_explain` (administrators
   only): the builder writes those into the Summary's notes in place of `summary.notes.answer_key`,
-  which is therefore hidden and kept as stored. Everything else marked `structure` (phase, layout and type,
+  which is therefore hidden and kept as stored. On a check-for-understanding part-1 slide, the
+  `notes.ordered` rows labelled `LOOK FOR` and `WHAT EACH WRONG ANSWER MEANS` are its answer key,
+  administrators only too (issue 718). Everything else marked `structure` (phase, layout and type,
   `check_for_understanding`, block types, templates, figures, timers, resources, quiz links …) is
   read-only for **every** role, and no role may add, remove, duplicate or reorder any array entry
   (slides, blocks, list items, table rows, key words, glance rows …). `system` fields stay hidden.
@@ -777,9 +779,19 @@ links) or add, remove or reorder anything (§5, owner decision 2026-12-07). The 
 coverage and prompts used to make pictures are system fields. Quiz links store HTTP or HTTPS
 addresses for Kolibri. The unit and lesson IDs, a check for understanding's question, options and
 answer (`slides[].cfu`, `cfu_id`), the lesson's expected and held-back checks and the exit ticket
-come only from ARES (issue 712). They are hidden system fields, and a save that changes one is
-refused for every role. The speaker notes of a check-for-understanding slide stay editable in
-their fixed order (`notes.ordered`), the only notes the builders read on that slide.
+come only from ARES (issue 712). They are system fields, and a save that changes one is refused
+for every role. The editor shows a check's question, its options labelled A–D and the correct
+letter as locked values (**Check for understanding**, "Fixed by ARES"), and the quick preview draws
+the question with its options on part 1 and the question on part 2 (issue 718); the rest of the
+check and the IDs stay hidden. The speaker notes of a check-for-understanding slide stay editable in
+their fixed order (`notes.ordered`), the only notes the builders read on that slide, except that on
+part 1 the rows labelled **LOOK FOR** and **WHAT EACH WRONG ANSWER MEANS** hold the answer key
+(the correct answer and what each wrong one shows), so only administrators change them, as with
+every answer key. A Teacher with editing access sees them locked, and a save of theirs that changes
+one is refused with a message naming the slide. The rule follows the row's label, which nobody can
+change, and the slide's part, not the row's position (operator decision 2026-12-11, issue 718).
+Like every answer key, those two rows are not kept in drafts: a draft never captures them, and
+restoring an older draft that holds them puts back only its other text.
 
 The builder stamps every presentation with one fixed date and the lesson's ARES IDs as Keywords,
 and Lesson3 keeps its file as written. It checks the plan's IDs against a ledger that Lesson3 makes

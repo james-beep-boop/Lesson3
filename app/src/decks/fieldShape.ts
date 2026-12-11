@@ -63,6 +63,36 @@ const systemFields = new Set([
   'slides.blocks.art_prompt',
 ])
 
+/**
+ * The parts of a CFU slide's check the editor reads (issue 718): the question, options and answer it
+ * shows as locked values, and the part, which decides how the quick preview draws the slide and
+ * which notes rows hold the answer key. They are still system fields, fixed for every role: a save
+ * that changes one is refused (`aresOwnedField`). The rest of `slides.cfu` stays out of the form.
+ */
+const cfuShown = ['slides.cfu.question', 'slides.cfu.options', 'slides.cfu.answer']
+const cfuRead = [...cfuShown, 'slides.cfu.part']
+const within = (path: string, fields: string[]) =>
+  fields.some((field) => path === field || path.startsWith(`${field}.`))
+
+/** Whether the editor's form holds this system field, or a group holding one (`slides.cfu`). */
+export const editorReads = (path: string): boolean =>
+  within(path, cfuRead) || cfuRead.some((field) => field.startsWith(`${path}.`))
+
+/**
+ * The rows of a CFU part-1 slide's ordered notes that hold its answer key (issue 718): LOOK FOR has
+ * the correct answer and WHAT EACH WRONG ANSWER MEANS the reading of each wrong one. Only an
+ * administrator changes them, as with every other answer key. Told by the row's fixed label, which
+ * no role can change, and the slide's part; part 2's rows stay everyone's.
+ */
+const answerKeyLabels = new Set(['LOOK FOR', 'WHAT EACH WRONG ANSWER MEANS'])
+export const isAnswerKeyRow = (part: unknown, label: unknown): boolean =>
+  Number(part) === 1 &&
+  answerKeyLabels.has(
+    String(label ?? '')
+      .trim()
+      .toUpperCase(),
+  )
+
 const notesLeaf = (path: string) => /(?:^|\.)(?:notes|\w+_notes)\.(.+)$/.exec(path)?.[1]
 
 export function visibility(path: string): Visibility {
@@ -93,12 +123,16 @@ const unusedFields = new Set(['summary.notes.answer_key.value'])
 /**
  * Who may change a presentation field (SPEC §5, owner decision 2026-12-07). Words are for everyone
  * with editing access; answer keys and the listed minutes are for administrators; everything else
- * is fixed for every role, because structure only arrives from ARES. No role may add, remove or
- * reorder an array entry. Lesson plans do not use this.
+ * is fixed for every role, because structure only arrives from ARES. System fields are hidden, apart
+ * from a CFU slide's question, options and answer, shown fixed (issue 718). No role may add, remove
+ * or reorder an array entry. A CFU part-1 slide's answer-key notes rows are for administrators too
+ * ({@link isAnswerKeyRow}): that depends on the row, so it is not in this path rule. Lesson plans do
+ * not use this.
  */
 export function deckFieldAccess(path: string): 'everyone' | 'admin' | 'nobody' | 'hidden' {
   const role = visibility(path)
-  if (role === 'system' || unusedFields.has(path)) return 'hidden'
+  if (role === 'system') return within(path, cfuShown) ? 'nobody' : 'hidden'
+  if (unusedFields.has(path)) return 'hidden'
   if (role === 'prose') return 'everyone'
   return adminFields.has(path) || notesLeaf(path) === 'answer_key.value' ? 'admin' : 'nobody'
 }

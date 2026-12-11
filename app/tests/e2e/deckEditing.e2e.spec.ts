@@ -12,7 +12,7 @@ import { indicator, restorePrompt } from '../helpers/editRecoveryUi'
 import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { panelRegion } from '../helpers/manageUi'
 import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
-import { withAresIds } from '../helpers/pilotV2Fixture'
+import { pilotV2, withAresIds } from '../helpers/pilotV2Fixture'
 
 const spec = pilotDeckSpec()
 
@@ -277,6 +277,60 @@ test('no role is offered a way to add, remove or move slides or their parts', as
     const answerKey = page.locator('#field-spec__slides__1__notes__answer_key__0__value')
     await expect(minutes).toHaveCount(role === 'editor' ? 0 : 1)
     await expect(answerKey).toHaveCount(role === 'editor' ? 0 : 1)
+  }
+})
+
+test('a CFU slide shows its question and options locked, and its answer key only to administrators (issue 718)', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  const ninth = structuredClone(pilotV2[9].spec)
+  const check = ninth.slides[6]!.cfu!
+  const deck = await fx.payload.create({
+    collection: 'decks',
+    data: {
+      title: `${MARK} Lesson deck with a check`,
+      lessonPlan: fx.plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      substrandId: fx.version.meta!.substrand_id!,
+      lessonNumber: 3,
+      importFingerprint: 'deck-cfu-test',
+    },
+  })
+  const withCheck = await fx.payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: deck.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.0',
+      spec: storeDeckSpec(ninth) as DeckVersion['spec'],
+    },
+  })
+  await fx.payload.update({
+    collection: 'decks',
+    id: deck.id,
+    data: { officialVersion: withCheck.id },
+  })
+  for (const role of ['editor', 'subjectAdmin'] as const) {
+    await page.context().clearCookies()
+    await loginAs(page, fx, role)
+    await page.goto(`${BASE}/admin/collections/deck-versions/${withCheck.id}?edit=1`)
+    await page
+      .getByRole('navigation', { name: 'Slide list' })
+      .getByRole('button', { name: `7 · ${ninth.slides[6]!.title}` })
+      .click()
+    const cfu = page.getByRole('group', { name: 'Check for understanding', exact: true })
+    await expect(cfu).toContainText(check.question)
+    for (const option of check.options) await expect(cfu).toContainText(option)
+    await expect(cfu.locator('textarea, input, select')).toHaveCount(0)
+    const preview = page.getByTestId('quick-preview')
+    await expect(preview).toContainText(check.question)
+    for (const option of check.options) await expect(preview).toContainText(option)
+    // LOOK FOR (row 3) holds part 1's answer key; DO (row 2) is everyone's.
+    const notesRow = (n: number) =>
+      page.locator(`#field-spec__slides__6__notes__ordered__${n}__items__0__value`)
+    await expect(notesRow(2)).toHaveCount(role === 'editor' ? 0 : 1)
+    await expect(notesRow(1)).toHaveCount(1)
   }
 })
 
