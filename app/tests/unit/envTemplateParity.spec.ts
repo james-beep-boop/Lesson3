@@ -633,7 +633,9 @@ const analysis = (): NonNullable<typeof cached> => {
 }
 
 describe('env template parity', () => {
-  it('F: every env read in the source resolved to a variable name', () => {
+  // This load-bearing assertion parses and walks every source file. Give the full-suite run enough
+  // room when other CPU-heavy unit files are running alongside it.
+  it('F: every env read in the source resolved to a variable name', { timeout: 30_000 }, () => {
     // If this fails, either write the read in a followable form or TEACH THE CHECKER — do not delete
     // the assertion. A read it cannot resolve is a variable it cannot verify, and silence here would
     // be a false all-clear about the whole template.

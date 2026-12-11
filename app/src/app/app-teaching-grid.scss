@@ -95,3 +95,19 @@
     }
   }
 }
+
+/* Keep the review grid's select-all target from squeezing normal subject names into fragments. */
+.lp-pending-approvals__review .teaching-grid__subject > .teaching-grid__check {
+  flex: 0 0 auto;
+}
+
+.lp-pending-approvals__review .teaching-grid__subject > span {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 640px) {
+  .lp-pending-approvals__review .teaching-grid tr > :first-child {
+    width: 52%;
+  }
+}
