@@ -1098,9 +1098,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
               >
                 <p>
                   Being a Site administrator in ARES Lesson Plans does not give you a server login
-                  or a recovery key. You can check backups in the browser. Setting them up and
-                  recovering data are jobs for the technician; their steps are at the end of this
-                  section.
+                  or a recovery key. You can check backups in the browser.
                 </p>
                 <h4>How backups work</h4>
                 <p>
@@ -1198,74 +1196,11 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     without them.
                   </li>
                 </ul>
-                <h4>For the technician</h4>
                 <p>
-                  These steps need a login to the server’s command line. The full instructions are
-                  in <code>OPS.md</code>, which comes with the program (<code>docs/OPS.md</code> in
-                  the source code). Run the commands from the installation folder (
-                  <code>/srv/lesson3</code> unless you chose another).
+                  Setting up backups, making a backup by hand and recovering data need a login to
+                  the server. The technician’s steps are in the Operations manual,{' '}
+                  <code>docs/OPS.md</code> Part 1, which comes with the program.
                 </p>
-                <ul>
-                  <li>
-                    <strong>Set up backups once:</strong> run{' '}
-                    <code>scripts/setup-school-backups.sh</code>. First put ARES’s public recovery
-                    key in <code>.env</code> as <code>BACKUP_AGE_RECIPIENT</code>, install the tools
-                    listed in <code>OPS.md</code>, and mount the USB drive (setup does not format or
-                    mount it). Setup suggests a four-word backup password, or accepts your own of at
-                    least 12 characters, and asks you to type it back from paper. It locks the
-                    school’s recovery key with that password, installs the nightly schedule, and
-                    proves the first backup by restoring it into a test database. Copy the recovery
-                    sheet it shows onto paper and keep it away from the server. The password is
-                    never saved in a file or log, and it is not anyone’s sign-in password. After a
-                    power cut, run the same command and type the same password; it carries on where
-                    it stopped. A new school key cannot open older backups; those still need the
-                    earlier school key or ARES.
-                  </li>
-                  <li>
-                    <strong>Make a backup now:</strong>{' '}
-                    <code>cd /srv/lesson3 &amp;&amp; scripts/backup-db.sh</code>. The schedule runs
-                    daily at 02:00, weekly on Sunday at 02:10 and monthly on the 1st at 02:20, by
-                    the server’s clock.
-                  </li>
-                  <li>
-                    <strong>List the backups on the USB drive or online copy:</strong>{' '}
-                    <code>cd /srv/lesson3 &amp;&amp; scripts/restore-db.sh --list</code>.
-                  </li>
-                  <li>
-                    <strong>Copy a backup to another drive:</strong> keep the backup file in its
-                    folder and copy the <code>files/</code> folder from the same backup place. Older
-                    backups keep their supporting files inside the backup file.
-                  </li>
-                  <li>
-                    <strong>Recover with a password-locked key:</strong> you need the backup file
-                    and its <code>files/</code> folder, plus <code>school-recovery-key.age</code>{' '}
-                    and the password from the recovery sheet.
-                  </li>
-                  <li>
-                    <strong>Recover with a school-held key:</strong> you need the backup file and
-                    its <code>files/</code> folder, plus the matching private key on the machine
-                    where the restore will run (not on the ARES Lesson Plans server), and a
-                    temporary copy of the database software running on that machine.{' '}
-                    <code>OPS.md</code> shows how to start it.
-                  </li>
-                  <li>
-                    <strong>A live restore</strong> replaces all data. It checks the backup in a
-                    separate database first, stops the application itself, and keeps the previous
-                    database until you discard it, so the restore can be undone until then. Work
-                    saved after the restore is lost if you undo it.
-                  </li>
-                  <li>
-                    <strong>Settings:</strong> the agreed limits are{' '}
-                    <code>BACKUP_MAX_DATA_LOSS</code> and <code>RECOVERY_TARGET_TIME</code> (for
-                    example <code>1d</code>); the USB limit is <code>BACKUP_USB_MAX_AGE</code> (30
-                    days unless set). A backup folder that belongs to another installation is
-                    refused.
-                  </li>
-                  <li>
-                    If <code>scripts/setup-school-backups.sh</code> is missing, the program is
-                    older. Update the whole program; do not copy single scripts into it.
-                  </li>
-                </ul>
               </GuideAccordionPanel>
             )}
             {can('site-admins.discussions') && (

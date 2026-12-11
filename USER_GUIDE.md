@@ -429,8 +429,7 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
   While the forum is off, follow **Moderate discussions** beside the switch to read, redact or
   delete. This view has no search, posting, pinning or unread tracking.
 - **Backups and recovery for server operators:** Being a Site administrator in ARES Lesson Plans does
-  not give you a server login or a recovery key. You can check backups in the browser. Setting them up
-  and recovering data are jobs for the technician; their steps are at the end of this section.
+  not give you a server login or a recovery key. You can check backups in the browser.
 
   **How backups work**
 
@@ -483,39 +482,8 @@ Site administrators can manage all accounts, subjects, grades, and lesson plans.
     technician needs that key.
   - **Recovery needs ARES** — contact ARES. Do not try to recover data without them.
 
-  **For the technician**
-
-  These steps need a login to the server’s command line. The full instructions are in `OPS.md`, which
-  comes with the program (`docs/OPS.md` in the source code). Run the commands from the installation folder (`/srv/lesson3` unless you
-  chose another).
-  - **Set up backups once:** run `scripts/setup-school-backups.sh`. First put ARES’s public recovery
-    key in `.env` as `BACKUP_AGE_RECIPIENT`, install the tools listed in `OPS.md`, and mount the USB
-    drive (setup does not format or mount it). Setup suggests a four-word backup password, or accepts
-    your own of at least 12 characters, and asks you to type it back from paper. It locks the school’s
-    recovery key with that password, installs the nightly schedule, and proves the first backup by
-    restoring it into a test database. Copy the recovery sheet it shows onto paper and keep it away
-    from the server. The password is never saved in a file or log, and it is not anyone’s sign-in
-    password. After a power cut, run the same command and type the same password; it carries on where
-    it stopped. A new school key cannot open older backups; those still need the earlier school key or
-    ARES.
-  - **Make a backup now:** `cd /srv/lesson3 && scripts/backup-db.sh`. The schedule runs daily at
-    02:00, weekly on Sunday at 02:10 and monthly on the 1st at 02:20, by the server’s clock.
-  - **List the backups on the USB drive or online copy:** `cd /srv/lesson3 && scripts/restore-db.sh --list`.
-  - **Copy a backup to another drive:** keep the backup file in its folder and copy the `files/`
-    folder from the same backup place. Older backups keep their supporting files inside the backup file.
-  - **Recover with a password-locked key:** you need the backup file and its `files/` folder, plus
-    `school-recovery-key.age` and the password from the recovery sheet.
-  - **Recover with a school-held key:** you need the backup file and its `files/` folder, plus the matching private key on the
-    machine where the restore will run (not on the ARES Lesson Plans server), and a temporary copy of
-    the database software running on that machine. `OPS.md` shows how to start it.
-  - **A live restore** replaces all data. It checks the backup in a separate database first, stops the
-    application itself, and keeps the previous database until you discard it, so the restore can be
-    undone until then. Work saved after the restore is lost if you undo it.
-  - **Settings:** the agreed limits are `BACKUP_MAX_DATA_LOSS` and `RECOVERY_TARGET_TIME` (for example
-    `1d`); the USB limit is `BACKUP_USB_MAX_AGE` (30 days unless set). A backup folder that belongs to
-    another installation is refused.
-  - If `scripts/setup-school-backups.sh` is missing, the program is older. Update the whole program;
-    do not copy single scripts into it.
+  Setting up backups, making a backup by hand and recovering data need a login to the server. The
+  technician’s steps are in the Operations manual, `docs/OPS.md` Part 1, which comes with the program.
 - **Set up subjects and grades:** add subjects and grades, or create them when an upload asks.
 - **Manage all lesson plans:** open, edit, download, mark Official, or delete plans across all
   subjects and grades.

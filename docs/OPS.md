@@ -67,6 +67,12 @@ may need an earlier key, or ARES.) The locked school key is saved beside the bac
 Each backup place is marked with this installation's identity. The program **refuses to write to a
 place marked for another school**, so one school's drive cannot overwrite another's backups.
 
+The school's agreed limits are `BACKUP_MAX_DATA_LOSS` and `RECOVERY_TARGET_TIME`, set in `.env`. Write
+each one as a number and a unit, such as `12h`, `1d` or `1w`. `BACKUP_MAX_DATA_LOSS` is how much recent
+work the school accepts losing. `RECOVERY_TARGET_TIME` is how soon the school should be working again.
+Unset, Manage → System → Backups says "Not agreed". The USB limit is `BACKUP_USB_MAX_AGE` (30 days
+unless set), judged separately from `BACKUP_MAX_DATA_LOSS`.
+
 ## Set up backups
 <a id="school-setup-password-locked-recovery-key"></a>
 
@@ -105,7 +111,8 @@ scripts/setup-school-backups.sh
    then deletes.
 7. Only then does it show the **recovery sheet**: the school name, the installation ID, where the
    backups are, the backup password, and the three steps to recover. **Copy it onto paper and keep it
-   away from the server.** The password is never saved in any file or log.
+   away from the server.** The password is never saved in a file or log. It is not anyone's sign-in
+   password.
 
 **If setup stops** (a power cut, or an error you then fix): run the same command again and type the
 **same** password. It skips the steps already done and reuses the key it already made. A wrong
@@ -203,6 +210,9 @@ backup, an old record can show as unknown. The backups themselves and their keys
 If the school later runs the new setup command, ask ARES to check the old schedule, so the same backup
 does not run twice each night.
 
+If `scripts/setup-school-backups.sh` is missing, the program is older. Update the whole program; do not
+copy single scripts into it.
+
 ## Check a backup
 <a id="check-a-backup"></a>
 
@@ -239,24 +249,31 @@ recovery: Not yet tested**, which needs a whole machine rebuilt from its backups
 <a id="recover-lost-data"></a>
 
 Recovery **replaces everything** in ARES Lesson Plans with the contents of one backup. Work saved
-after that backup is lost. Do this only when data is really lost or damaged, and agree it with the
-school's administrator first.
+after that backup is lost. The restore is staged. It checks the backup in a separate database first,
+stops the application itself, and keeps the previous database until you discard it, so the restore can
+be undone until then. Work saved after the restore is lost if you undo it. Do this only when data is
+really lost or damaged, and agree it with the school's administrator first.
 
 **Before you start**, look at **School recovery key** in **Manage → System → Backups**:
 
 - **Password-locked (set up …)** — you need the backup drive with the backup file, its `files/`
-  folder and `school-recovery-key.age`. Use the password from the recovery sheet. Follow the steps
+  folder and `school-recovery-key.age`, and the password from the recovery sheet. Follow the steps
   below.
-- **School recovery key configured** — the school keeps an unlocked key somewhere safe, away from the
-  server (the Backups page shows where, if it was recorded). That key is not on the drive. The steps are under "Restore
-  into the live database" in Part 2; ask ARES for help if you need it.
+- **School recovery key configured** — you need the backup file and its `files/` folder, plus the
+  matching private key on the machine where the restore will run (not on the ARES Lesson Plans
+  server), and a temporary copy of the database software running on that machine. That means a local
+  Compose stack with `postgres` up, as in the restore drill in Part 2. The school keeps the unlocked
+  key somewhere safe, away from the server, and it is not on the drive. The Backups page shows where
+  it is kept, if that was recorded. The steps are under "Restore into the live database" in Part 2;
+  ask ARES for help if you need it.
 - **Recovery needs ARES** — only ARES can open the backups. Contact ARES.
 
 **Steps** (from the installation folder, with the program left running; the script stops it at the
 right moment):
 
 1. Plug in the backup drive and find the backup you want in its `daily`, `weekly` or `monthly` folder.
-   The date and time in the file name are when the backup was taken. Leave the backup in that folder.
+   To list the backups on the USB drive or online copy, run
+   `cd /srv/lesson3 && scripts/restore-db.sh --list`. The date and time in the file name are when the backup was taken. Leave the backup in that folder.
    The script looks for `files/` next to the stream folder.
 2. Run the command from the recovery sheet, with the real paths:
 

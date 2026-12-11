@@ -25,6 +25,9 @@
  * checkout persists in it, inside a container running third-party dev dependencies). If that mount is
  * absent this suite FAILS with a named error rather than skipping. A guard that quietly does nothing in
  * CI is worse than no guard, because its green tick is read as coverage.
+ *
+ * ⚑ `docs/OPS.md` arrives the same way (2026-12-11). The technician's steps moved out of the Guide into
+ * its Part 1, so their pins are checked against that file, and a moved pin is not dropped on the way.
  */
 import { readFileSync } from 'fs'
 import { join } from 'path'
@@ -37,6 +40,7 @@ const REPO_DIR = process.env.LESSON3_REPO_ROOT ?? join(APP_DIR, '..')
 
 const GUIDE_MD = join(REPO_DIR, 'USER_GUIDE.md')
 const GUIDE_PAGE = join(APP_DIR, 'src', 'app', '(frontend)', 'guide', 'page.tsx')
+const OPS_MD = join(REPO_DIR, 'docs', 'OPS.md')
 
 function read(path: string, hint: string): string {
   try {
@@ -46,6 +50,21 @@ function read(path: string, hint: string): string {
       `guideParity: cannot read ${path}. ${hint} (see this spec's docblock — do not "fix" this by skipping.)`,
     )
   }
+}
+
+/**
+ * Part 1 of `docs/OPS.md` only — the technician's steps. Part 2 is written for the ARES operator and
+ * repeats some of the same words, so a match there would prove nothing about the technician's steps.
+ */
+function opsPart1(source: string): string {
+  const start = source.indexOf('# Part 1 — For the school technician')
+  const end = source.indexOf('# Part 2 —')
+  if (start < 0 || end <= start) {
+    throw new Error(
+      'guideParity: docs/OPS.md has no "# Part 1 — For the school technician" section ending before "# Part 2 —".',
+    )
+  }
+  return source.slice(start, end)
 }
 
 /**
@@ -64,6 +83,7 @@ function flatten(source: string): string {
     .replace(/&mdash;/g, '—')
     .replace(/&nbsp;/g, ' ')
     .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1') // Markdown links → their visible labels
+    .replace(/`/g, '') // Markdown code spans: the words stay, the backticks go
     .replace(/\*\*|__|\*|_/g, '') // Markdown emphasis
     .replace(/\s+/g, ' ')
 }
@@ -244,14 +264,6 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim: 'reports status only; it cannot start a backup or restore data',
   },
   {
-    what: 'school setup has one resumable operator command',
-    claim: 'scripts/setup-school-backups.sh',
-  },
-  {
-    what: 'the written backup password is never persisted',
-    claim: 'The password is never saved in a file or log',
-  },
-  {
     what: 'password recovery requires the encrypted identity as well as the backup',
     claim: 'and the password from the recovery sheet',
   },
@@ -265,21 +277,8 @@ const CLAIMS: { what: string; claim: string }[] = [
       'Being a Site administrator in ARES Lesson Plans does not give you a server login or a recovery key',
   },
   {
-    what: 'recovery prerequisites are named before attempting a restore',
-    claim:
-      'the matching private key on the machine where the restore will run (not on the ARES Lesson Plans server)',
-  },
-  {
     what: 'recovery instructions branch by the reported key state',
     claim: 'Recovery needs ARES',
-  },
-  {
-    what: 'the manual backup command is available to the server operator',
-    claim: 'cd /srv/lesson3 && scripts/backup-db.sh',
-  },
-  {
-    what: 'the backup-list command is available to the server operator',
-    claim: 'cd /srv/lesson3 && scripts/restore-db.sh --list',
   },
   {
     // Design A5 (2026-10-21): the backup statements live on their own box, and freshness is judged by
@@ -305,13 +304,6 @@ const CLAIMS: { what: string; claim: string }[] = [
     // 2026-10-27: a missing default disk folder is skipped, not a failure (the Rock's deploy).
     what: 'a server without a disk backup folder keeps its other backups',
     claim: 'The other backups still run. Ask the technician to add the disk copy.',
-  },
-  {
-    // Design A1 (2026-10-21): a live restore is staged and reversible until the previous database is
-    // discarded — and undoing it loses work saved since, which an operator must know before choosing.
-    what: 'a live restore is checked first, keeps the previous database, and undoing loses later work',
-    claim:
-      'It checks the backup in a separate database first, stops the application itself, and keeps the previous database until you discard it, so the restore can be undone until then. Work saved after the restore is lost if you undo it.',
   },
   // ⚑ Edit recovery had NO guide coverage at all until 2026-08-25 — a teacher met that dialog with no
   // prior explanation, and it is the one place outside version-compare showing red/green diff
@@ -360,6 +352,144 @@ const CLAIMS: { what: string; claim: string }[] = [
   {
     what: 'any signed-in user can open a saved version when they have its link',
     claim: 'who is signed in can open a saved version if they have its link',
+  },
+]
+
+/**
+ * The technician's steps that moved out of the Guide on 2026-12-11 (issue 741), checked against
+ * `docs/OPS.md` Part 1. A server operator acts on each of these and could get it wrong, so each stays
+ * pinned — only the place changed. Pins that also describe what a site administrator sees stay in
+ * CLAIMS on both guides. Claims are flattened the same way as the file, so `BACKUP_…` names match.
+ */
+const OPS_CLAIMS: { what: string; claim: string }[] = [
+  { what: 'school setup is one resumable command', claim: 'scripts/setup-school-backups.sh' },
+  {
+    what: 'the ARES public key goes in .env before setup',
+    claim: "ARES's public recovery key is in .env as BACKUP_AGE_RECIPIENT",
+  },
+  { what: 'the backup tools are installed first', claim: 'The backup tools are installed.' },
+  {
+    what: 'the USB drive is plugged in and mounted before setup',
+    claim: "The school's USB drive is plugged in and mounted",
+  },
+  {
+    what: 'setup does not format or mount the USB drive',
+    claim: 'Setup does not format or mount drives.',
+  },
+  {
+    what: 'the backup password is four words or at least 12 characters',
+    claim: 'four random words, or lets you type your own of at least 12 characters',
+  },
+  {
+    what: 'the backup password is typed back from paper',
+    claim: 'Then type it back from the paper',
+  },
+  {
+    what: 'setup locks the school recovery key with the backup password',
+    claim: "It makes the school's recovery key and locks it with the password.",
+  },
+  { what: 'setup installs the nightly schedule', claim: 'install the nightly schedule' },
+  {
+    what: 'setup proves the first backup by restoring it into a test database',
+    claim: 'checks it by restoring it into a test copy of the database',
+  },
+  {
+    what: 'the recovery sheet goes on paper, away from the server',
+    claim: 'Copy it onto paper and keep it away from the server.',
+  },
+  {
+    what: 'the written backup password is never persisted',
+    claim: 'The password is never saved in a file or log.',
+  },
+  {
+    what: 'the backup password is not anyone’s sign-in password',
+    claim: "It is not anyone's sign-in password.",
+  },
+  {
+    what: 'setup resumes after a power cut: same command, same password, completed steps skipped',
+    claim:
+      'run the same command again and type the same password. It skips the steps already done and reuses the key it already made.',
+  },
+  {
+    what: 'a new school key cannot open older backups',
+    claim: 'Backups made before that still need the earlier school key or ARES.',
+  },
+  {
+    what: 'the manual backup command',
+    claim: 'cd /srv/lesson3 && scripts/backup-db.sh',
+  },
+  {
+    what: 'the nightly, weekly and monthly backup times, by the server’s clock',
+    claim:
+      "backups run every night at 02:00, by the server's clock (weekly copies on Sunday at 02:10, monthly copies on the 1st at 02:20).",
+  },
+  {
+    what: 'the backup-list command',
+    claim: 'cd /srv/lesson3 && scripts/restore-db.sh --list',
+  },
+  {
+    what: 'a copy to another drive takes the files/ folder from the same backup place',
+    claim: 'If you copy a backup to another drive, copy that folder too.',
+  },
+  {
+    what: 'older backups keep their supporting files inside the backup file',
+    claim: 'Older backups keep their supporting files inside the backup file.',
+  },
+  {
+    // The browser's recovery paragraph also names the sheet password, so CLAIMS pins it on both guides.
+    what: 'password-locked recovery needs the backup file, its files/ folder, the key file and the sheet password',
+    claim:
+      'you need the backup drive with the backup file, its files/ folder and school-recovery-key.age, and the password from the recovery sheet.',
+  },
+  {
+    what: 'school-held key recovery needs the backup file, its files/ folder and the private key',
+    claim:
+      'you need the backup file and its files/ folder, plus the matching private key on the machine where the restore will run (not on the ARES Lesson Plans server)',
+  },
+  {
+    what: 'school-held key recovery needs a temporary copy of the database software on that machine',
+    claim: 'a temporary copy of the database software running on that machine.',
+  },
+  {
+    what: 'recovery replaces all data, and work saved after the backup is lost',
+    claim:
+      'Recovery replaces everything in ARES Lesson Plans with the contents of one backup. Work saved after that backup is lost.',
+  },
+  {
+    // Design A1 (2026-10-21): a live restore is staged and reversible until the previous database is
+    // discarded — and undoing it loses work saved since, which an operator must know before choosing.
+    what: 'a live restore is checked first, keeps the previous database, and undoing loses later work',
+    claim:
+      'It checks the backup in a separate database first, stops the application itself, and keeps the previous database until you discard it, so the restore can be undone until then. Work saved after the restore is lost if you undo it.',
+  },
+  {
+    what: 'the agreed limits are named, and their settings live in .env',
+    claim: 'agreed limits are BACKUP_MAX_DATA_LOSS and RECOVERY_TARGET_TIME',
+  },
+  {
+    what: 'the limit settings take a number and a unit, such as 1d',
+    claim: 'Write each one as a number and a unit, such as 12h, 1d or 1w.',
+  },
+  {
+    what: 'the USB limit and its 30-day default',
+    claim: 'The USB limit is BACKUP_USB_MAX_AGE (30 days unless set)',
+  },
+  {
+    what: 'a backup place marked for another school is refused',
+    claim: 'The program refuses to write to a place marked for another school',
+  },
+  {
+    what: 'commands run from the installation folder',
+    claim: 'from the installation folder (normally /srv/lesson3)',
+  },
+  {
+    what: 'commands run under the login that installed the program',
+    claim: 'with the same server login you used to install',
+  },
+  {
+    what: 'an older program is updated whole, never script by script',
+    claim:
+      'If scripts/setup-school-backups.sh is missing, the program is older. Update the whole program; do not copy single scripts into it.',
   },
 ]
 
@@ -439,6 +569,22 @@ describe('the in-app guide and USER_GUIDE.md preserve shared rules', () => {
     it(`no longer says "${retired}" anywhere`, () => {
       expect(md, `USER_GUIDE.md still says "${retired}"`).not.toContain(retired)
       expect(page, `/guide still says "${retired}"`).not.toContain(retired)
+    })
+  }
+})
+
+describe('docs/OPS.md Part 1 keeps the technician steps the Guide points to', () => {
+  const ops = flatten(
+    opsPart1(read(OPS_MD, 'The docs/OPS.md bind mount from scripts/in-deps.sh is missing.')),
+  )
+
+  it('reads Part 1 of docs/OPS.md', () => {
+    expect(ops).toContain('For the school technician')
+  })
+
+  for (const { what, claim } of OPS_CLAIMS) {
+    it(`states: ${what}`, () => {
+      expect(ops, `docs/OPS.md Part 1 is missing: "${claim}"`).toContain(flatten(claim))
     })
   }
 })
