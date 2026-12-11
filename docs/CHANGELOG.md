@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Slide thumbnails in the presentation editor (#720).** The slide list shows each slide’s
+  title and phase colour, with a red STOP badge for checks for understanding. On narrow phones,
+  the list hides thumbnails and wraps the titles so they fit without sideways scrolling.
+
 - **The presentation editor shows a check for understanding's question (#718).** On a
   check-for-understanding slide the editor lists the question, its options A–D and the correct
   letter as locked values, and the quick preview shows them. Nobody can change them. On part 1, the

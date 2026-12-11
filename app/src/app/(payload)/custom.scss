@@ -1837,11 +1837,40 @@ body:has(.lesson-controls-wrap--editing) .collection-edit--deck-versions {
   }
   &__thumb {
     flex: none;
-    width: 2.4rem;
+    width: 3.2rem;
     aspect-ratio: 16 / 9;
     border: 1px solid var(--theme-elevation-200);
     border-radius: 2px;
     background: var(--theme-elevation-50);
+  }
+  &__thumb--slide {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 0.12rem 0.2rem;
+    border-top-width: 3px;
+    background: #fff;
+    color: #1a1a1a;
+    font-size: 0.42rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: normal;
+  }
+  &__thumb-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  &__thumb-stop {
+    align-self: flex-start;
+    padding: 1px 2px;
+    border-radius: 1px;
+    background: #d84040; // The builder's STOP badge.
+    color: #fff;
+    font-size: 0.35rem;
+    font-weight: 700;
   }
   &__main {
     display: flex;
@@ -2038,6 +2067,24 @@ body:has(.lesson-controls-wrap--editing) .collection-edit--deck-versions {
   }
   .slide-editor__entry {
     white-space: nowrap;
+  }
+}
+@media (max-width: 400px) {
+  .slide-editor__list {
+    max-height: 9rem;
+    ol {
+      flex-wrap: wrap;
+    }
+    li {
+      max-width: 100%;
+    }
+  }
+  .slide-editor__entry {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .slide-editor__thumb {
+    display: none;
   }
 }
 
