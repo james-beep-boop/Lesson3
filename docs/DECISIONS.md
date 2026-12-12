@@ -124,6 +124,22 @@ replaced versions* has the rules. The choices the issue left open:
   under the lock and refused when that version was replaced. agentd's rounds kept trading R3
   against R4 because the two cases are identical once Payload has filled `data`.
 
+## 2026-12-12 — Phones can upload lesson plans, presentations and documents (#791)
+
+David decided (2026-12-12) that the upload form, its check report and the import receipt show at
+every width, so a technician can set up a school from a phone on the school's local WiFi with no
+USB stick. This supersedes the phone rule from #590 ("uploads are a wider-screen task, like
+editing") and the "No" answers recorded for #611 and #775. Nothing technical stopped a phone: the
+file input takes any file, large ZIPs go up in 8 MB parts, and the password field is ordinary.
+Editing stays a wide-screen task.
+
+At 640px and below the Folder picker and the drop box are hidden, because phone browsers can't pick
+a folder or take a dropped file. **Files** stays; on Android it opens the Files app. While a ZIP is
+sending, the page asks the reader to keep it open with the screen on. Where `navigator.wakeLock`
+exists it also holds a screen wake lock while sending and importing (`lib/screenWakeLock.ts`).
+`ares.local` is plain http and the API needs a secure context, so it is often missing. A missing API
+or a refused request is never an error.
+
 ## 2026-12-12 — First start from the ARES school image (#797)
 
 David chose a disk image that carries the checked release bundle and Docker images, with its

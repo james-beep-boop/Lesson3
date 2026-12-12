@@ -2018,23 +2018,30 @@ test.describe('Manage page', () => {
       }
     })
 
-    test('the upload page gives read-only guidance and fits narrow phone screens', async ({
-      page,
-    }) => {
+    // Phones upload too, for technicians setting up a school (#791): on the page and in the row.
+    test('the upload form shows on narrow phone screens and fits them', async ({ page }) => {
       await loginAs(page, 'siteAdmin')
       for (const width of [360, 390]) {
         await page.setViewportSize({ width, height: 800 })
-        await page.goto(`${BASE}/ares-upload`)
-        await expect(
-          page.getByRole('heading', { name: 'Upload lesson plans, presentations and documents' }),
-        ).toBeVisible()
-        await expect(
-          page.getByText('Use a wider screen to check and import the files.'),
-        ).toBeVisible()
-        await expect(page.getByRole('button', { name: 'Upload and review' })).toBeHidden()
-        await expect
-          .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
-          .toBe(width)
+        for (const url of [`${BASE}/ares-upload`, `${BASE}/admin?open=upload`]) {
+          await page.goto(url)
+          // The page's own heading, or the Manage row's disclosure button.
+          const title = 'Upload lesson plans, presentations and documents'
+          await expect(
+            page
+              .getByRole('heading', { name: title })
+              .or(page.getByRole('button', { name: title, exact: true }))
+              .first(),
+          ).toBeVisible()
+          await expect(page.getByText(/wider screen/)).toHaveCount(0)
+          await expect(page.getByLabel('Files', { exact: true })).toBeVisible()
+          await expect(page.getByLabel('Folder', { exact: true })).toBeHidden()
+          await expect(page.locator('.ares-upload__drop')).toBeHidden()
+          await expect(page.getByRole('button', { name: 'Upload and review' })).toBeVisible()
+          await expect
+            .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+            .toBe(width)
+        }
       }
     })
 
