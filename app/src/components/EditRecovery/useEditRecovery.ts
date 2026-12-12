@@ -110,6 +110,7 @@ export type RecoveryEntry =
   | {
       phase: 'offer'
       capture: OfferedCapture
+      token: RecoveryToken | null
       readOnly: boolean
       /**
        * How each captured key is named and ordered, sampled from the LIVE document at the moment the
@@ -130,12 +131,12 @@ export type RecoveryEntry =
 /**
  * What "Save as draft" found (SPEC §5, 2026-10-17).
  *
- * `kept` carries the moment of the server-CONFIRMED capture, which is what the editor states back to
- * the teacher and what the 30-day retention runs from. `notKept` means the work on screen is not
- * known to be stored, so the editor must stay open with it — leaving would clear the screen.
+ * `kept` carries the token of the server-confirmed capture. Its timestamp gives the retention date,
+ * and its generation and revision identify the exact draft the teacher saved.
  */
 export type KeepResult =
-  { kind: 'kept'; at: number } | { kind: 'notKept'; reason: 'unavailable' | 'conflict' | 'failed' }
+  | { kind: 'kept'; token: RecoveryToken }
+  | { kind: 'notKept'; reason: 'unavailable' | 'conflict' | 'failed' }
 
 export type UseEditRecovery = {
   status: RecoveryStatus
@@ -567,7 +568,7 @@ export function useEditRecovery(args: {
           return {
             offer: r,
             offered: r.ok
-              ? ((await r.json()) as { capture: OfferedCapture | null })
+              ? ((await r.json()) as { capture: OfferedCapture | null; token?: RecoveryToken })
               : { capture: null },
           }
         })
@@ -589,6 +590,7 @@ export function useEditRecovery(args: {
             : {
                 phase: 'offer',
                 capture,
+                token: offered.token ?? null,
                 readOnly: kind === 'readOnly',
                 anchors: captureAnchors(live.current.getDocument(), collection),
               },
@@ -680,7 +682,7 @@ export function useEditRecovery(args: {
     }
     const held = session.current.token
     if (!held || !isSafe()) return { kind: 'notKept', reason: 'failed' }
-    return { kind: 'kept', at: Date.parse(held.updatedAt) }
+    return { kind: 'kept', token: held }
   }, [capture, clearTimer, isSafe, entryUnresolved])
 
   /**

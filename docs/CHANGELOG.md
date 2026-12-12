@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Save a draft as a new version from the bar (#760).** Lesson plans and presentations now show
+  *Save as new version* beside *Continue editing* when you have a draft. The new version opens
+  after saving, and the draft comes off *Your drafts*.
+
 - **Manage's personal lists, pinned (#756).** *Your saved versions* and *Your drafts* stay as they
   were: shown, even when empty, to everyone who can open Manage, and only people who can edit can
   open it. A new browser test checks that a Teacher without editing access, with or without a saved

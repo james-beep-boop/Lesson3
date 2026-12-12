@@ -28,6 +28,7 @@ import {
   awaitCaptured,
   expandLessons,
   openEditor,
+  OVERVIEW,
   restorePrompt,
   typeProse,
 } from '../helpers/editRecoveryUi'
@@ -95,11 +96,14 @@ test('J1 a saved draft is listed under Your drafts and Continue editing reopens 
   // Out of edit mode, and the way back in says a draft exists.
   await expect(page.locator('.lesson-controls__notice strong')).toHaveText('Manage')
   await expect(page.getByRole('button', { name: 'Continue editing' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Save as new version' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Save as new version' })).toBeVisible()
 
-  // A fresh load agrees: the label comes from the server, not only from this page's memory.
+  // A fresh load still offers the shortcut, but asks about the draft before it can save.
   await page.reload()
   await expect(page.getByRole('button', { name: 'Continue editing' })).toBeVisible()
+  await page.getByRole('button', { name: 'Save as new version' }).click()
+  await expect(restorePrompt(page)).toContainText('kept for tomorrow')
+  await restorePrompt(page).getByRole('button', { name: 'Exit edit mode' }).click()
 
   await page.goto(`${BASE}/admin`)
   // Drafts never open on their own (operator decision 2026-10-22): the closed heading carries the
@@ -187,6 +191,7 @@ test('J4 Discard changes asks, then deletes the draft — nothing is offered bac
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save as new version' })).toHaveCount(0)
   expect(
     await hasUnsavedWork(
       { payload: fx.payload, transactionID: undefined },
@@ -198,6 +203,61 @@ test('J4 Discard changes asks, then deletes the draft — nothing is offered bac
     ),
     'the draft row is retired',
   ).toBe(false)
+})
+
+test('a Teacher with editing access saves a lesson plan draft as the next version from the bar', async ({
+  page,
+}) => {
+  await loginAsRole(page, fx, 'editor')
+  const versionId = await makeVersion('7.6.0')
+  const wording = 'Use a second example of diffusion.'
+
+  await keepSomething(page, versionId, wording)
+  await page.getByRole('button', { name: 'Save as new version' }).click()
+  await expect(page).not.toHaveURL(new RegExp(`/lesson-bundle-versions/${versionId}$`), {
+    timeout: 30_000,
+  })
+  await expect(page.locator('.lesson-controls__semver')).toHaveText('v7.6.1')
+  await expandLessons(page)
+  await expect(page.locator(OVERVIEW)).toHaveValue(`${MARK}${wording}`)
+
+  await page.goto(`${BASE}/admin`)
+  const drafts = await openDrafts(page)
+  await expect(drafts).toContainText('You have no drafts.')
+})
+
+test('saving from the bar stops when the draft changed in another tab', async ({ page }) => {
+  test.setTimeout(90_000)
+  await loginAsRole(page, fx, 'editor')
+  const versionId = await makeVersion('7.7.0')
+  await keepSomething(page, versionId, 'photosynthesis')
+  const sourceUrl = page.url()
+
+  const otherTab = await page.context().newPage()
+  await openEditor(otherTab, versionId)
+  await restorePrompt(otherTab).getByRole('button', { name: 'Restore my draft' }).click()
+  await expect(restorePrompt(otherTab)).toBeHidden()
+  await expandLessons(otherTab)
+  await typeProse(otherTab, `${MARK}osmosis`)
+  await otherTab.getByRole('button', { name: 'Save as draft' }).click()
+  await expect(otherTab.locator('.lesson-controls__notice')).toContainText(
+    'Your draft is saved until',
+  )
+  await otherTab.close()
+
+  await page.getByRole('button', { name: 'Save as new version' }).click()
+  const prompt = restorePrompt(page)
+  await expect(prompt.getByRole('alert')).toHaveText(
+    'Your draft is out of date. Reload before saving, so newer changes are not lost.',
+  )
+  await expect(prompt).toContainText('osmosis')
+  await expect(page.locator('.lesson-controls__title')).toContainText('Editing:')
+  await expect(page).toHaveURL(sourceUrl)
+  const versions = await fx.payload.count({
+    collection: 'lesson-bundle-versions',
+    where: { sourceVersion: { equals: versionId } },
+  })
+  expect(versions.totalDocs).toBe(0)
 })
 
 test('J5 every editing button stays on screen at laptop widths', async ({ page }) => {

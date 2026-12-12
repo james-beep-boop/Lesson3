@@ -710,6 +710,13 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     Administrators: a draft holds only wording, not changes to lessons, phases,
                     durations, rubrics or answer keys.
                   </p>
+                  <p>
+                    To save a draft as a version, choose <em>Save as new version</em> beside{' '}
+                    <em>Continue editing</em> on the lesson plan or presentation version page. If
+                    asked to review your draft, restore it first and choose{' '}
+                    <em>Save as new version</em> again. The new version opens and the draft is
+                    removed from <em>Your drafts</em>.
+                  </p>
                   <ol className="guide-steps">
                     <li>
                       When you have a draft, the <em>Edit</em> button says <em>Continue editing</em>
