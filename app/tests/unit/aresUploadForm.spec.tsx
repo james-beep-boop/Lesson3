@@ -186,7 +186,7 @@ it('keeps rows that need a decision open at the top, folds the rest by kind, and
   render(<UploadForm />)
   const files = screen.getByLabelText<HTMLInputElement>('Files')
   choose(files, 'lessons.zip')
-  fireEvent.click(screen.getByRole('button', { name: 'Check files' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))
 
   const checked = within(await screen.findByRole('group', { name: 'Check the files' }))
   const checkChoices = checked.getByRole('button', { name: 'Check these choices' })
@@ -295,7 +295,7 @@ it('counts every ID file, used or not, and keeps a technical note behind Show de
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(report)))
   render(<UploadForm />)
   choose(screen.getByLabelText<HTMLInputElement>('Files'), 'pkg.zip')
-  fireEvent.click(screen.getByRole('button', { name: 'Check files' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))
 
   const checked = within(await screen.findByRole('group', { name: 'Check the files' }))
   const summary = checked.getByRole('list', { name: 'Files found' })
@@ -339,7 +339,7 @@ it('explains why import is disabled and counts eligible files when enabled', asy
   )
   render(<UploadForm />)
   choose(screen.getByLabelText<HTMLInputElement>('Files'), 'slides.json')
-  fireEvent.click(screen.getByRole('button', { name: 'Check files' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))
   const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name })
   await screen.findByRole('button', { name: 'Nothing to import' })
   expect(button('Nothing to import').disabled).toBe(true)
@@ -367,9 +367,49 @@ function serve(handlers: Record<string, () => Response | Promise<Response>>) {
 
 async function checkFiles(...names: string[]) {
   choose(screen.getByLabelText<HTMLInputElement>('Files'), ...names)
-  fireEvent.click(screen.getByRole('button', { name: 'Check files' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))
   await screen.findByRole('group', { name: 'Check the files' })
 }
+
+it('shows upload progress, then reviewing files after the ZIP is sent', async () => {
+  let finishFirstPart!: (response: Response) => void
+  let finishSecondPart!: (response: Response) => void
+  let finishReview!: (response: Response) => void
+  let parts = 0
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init: RequestInit) => {
+      const action = (init.body as FormData).get('action')
+      if (action === 'start-zip') return Response.json({ id: 'staged' })
+      if (action === 'zip-part') {
+        parts += 1
+        if (parts === 1) return new Promise<Response>((resolve) => (finishFirstPart = resolve))
+        if (parts === 2) return new Promise<Response>((resolve) => (finishSecondPart = resolve))
+        return Response.json({})
+      }
+      if (action === 'check') return new Promise<Response>((resolve) => (finishReview = resolve))
+      throw new Error(`Unexpected action: ${String(action)}`)
+    }),
+  )
+  render(<UploadForm />)
+  const largeZip = new File([new Uint8Array(72 * 1024 * 1024)], 'lessons.zip')
+  const transfer = new DataTransfer()
+  transfer.items.add(largeZip)
+  const input = screen.getByLabelText<HTMLInputElement>('Files')
+  input.files = transfer.files
+  fireEvent.change(input)
+  fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))
+
+  expect(screen.getByText('Uploading… 0%')).toBeTruthy()
+  await waitFor(() => expect(finishFirstPart).toBeDefined())
+  finishFirstPart!(Response.json({}))
+  await waitFor(() => expect(finishSecondPart).toBeDefined())
+  expect(await screen.findByText('Uploading… 11%')).toBeTruthy()
+  finishSecondPart!(Response.json({}))
+  await waitFor(() => expect(finishReview).toBeDefined())
+  expect(screen.getByText('Reviewing files…')).toBeTruthy()
+  finishReview!(Response.json(checkedPlan))
+})
 
 const plan = {
   id: '1',
@@ -410,7 +450,9 @@ it('resets the picker after an import and keeps the receipt with its file detail
   expect(files.value).toBe('')
   expect(folder.value).toBe('')
   expect(screen.queryByText(/file selected\./)).toBeNull()
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Check files' }).disabled).toBe(true)
+  expect(
+    screen.getByRole<HTMLButtonElement>('button', { name: 'Upload and review' }).disabled,
+  ).toBe(true)
 
   const line = screen.getByText('Lesson plans: 1 added')
   const details = line.parentElement!.querySelector('details')!
@@ -550,11 +592,11 @@ it('starts a fresh check when the same file is chosen again after an import', as
   expect(screen.getByText('1 file selected.')).toBeTruthy()
   // The receipt stays until the next check starts.
   expect(screen.getByRole('heading', { name: 'Import report:' })).toBeTruthy()
-  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Check files' }).disabled).toBe(
-    false,
-  )
+  expect(
+    screen.getByRole<HTMLButtonElement>('button', { name: 'Upload and review' }).disabled,
+  ).toBe(false)
 
-  fireEvent.click(screen.getByRole('button', { name: 'Check files' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))
   await screen.findByRole('group', { name: 'Check the files' })
   expect(screen.queryByRole('heading', { name: 'Import report:' })).toBeNull()
   const checkForm = (request.mock.calls[3][1] as RequestInit).body as FormData
@@ -616,7 +658,7 @@ it('shows Importing… on the button and a screen-reader status while the import
   expect(importing.disabled).toBe(true)
   expect(screen.queryByRole('button', { name: 'Import 1 file' })).toBeNull()
   expect(screen.getByText('Importing…', { selector: 'p' }).getAttribute('role')).toBe('status')
-  expect(screen.queryByText('Please wait…')).toBeNull()
+  expect(screen.queryByText('Reviewing files…')).toBeNull()
 
   pending.finish!(Response.json({ ...checkedPlan, imported: ['1'] }))
   await screen.findByRole('heading', { name: 'Import report:' })

@@ -182,7 +182,7 @@ const RULES: Rule[] = [
       text: onSlide(
         spec,
         place,
-        `The picture “${id}” is missing. Ask an administrator to upload the ARES files again.`,
+        `The picture “${id}” is missing. Ask an administrator to upload the files again.`,
       ),
       problem: `picture ${id}`,
     }),

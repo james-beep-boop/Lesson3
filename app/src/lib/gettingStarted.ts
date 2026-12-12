@@ -4,7 +4,7 @@ export const SITE_STEPS = [
   { id: 'secondAdmin', label: 'Create a second Site admin', panel: 'users.accounts' },
   { id: 'backups', label: 'Check that backups are running', panel: 'system.backups' },
   { id: 'schoolName', label: 'Set the school name', panel: 'system.features' },
-  { id: 'upload', label: 'Upload the ARES files', panel: 'upload' },
+  { id: 'upload', label: 'Upload lesson plans, presentations and documents', panel: 'upload' },
   { id: 'download', label: 'Test Word and PDF downloads', panel: 'plans' },
   { id: 'teachers', label: 'Add your teachers', panel: 'users.accounts' },
   { id: 'subjectAdmins', label: 'Assign subject-grade admins', panel: 'users.access' },

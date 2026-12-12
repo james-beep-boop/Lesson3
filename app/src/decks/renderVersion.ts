@@ -88,7 +88,7 @@ export async function loadDeckArt(
       if (!leaveOutMissing) {
         // A download refuses in the words the builder's own missing picture gets (issue 712).
         throw new DeckBuildError([
-          `The picture “${artId}” is missing. Ask an administrator to upload the ARES files again.`,
+          `The picture “${artId}” is missing. Ask an administrator to upload the files again.`,
         ])
       }
       continue

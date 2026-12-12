@@ -357,14 +357,17 @@ test.describe('Catalogue (/)', () => {
         expect(headerStyle.flexDirection).toBe('row')
       }
 
-      const upload = page.getByRole('button', { name: 'Upload ARES files', exact: true })
+      const upload = page.getByRole('button', {
+        name: 'Upload lesson plans, presentations and documents',
+        exact: true,
+      })
       const supportingDocuments = page.getByRole('button', {
         name: 'Supporting documents',
         exact: true,
       })
       await expect(upload).toBeVisible()
       await expect(supportingDocuments).toBeVisible()
-      // Supporting documents sits above Upload ARES files, which is directly above System.
+      // Supporting documents sits above Upload lesson plans, presentations and documents, which is directly above System.
       const [first, second] = await Promise.all([
         supportingDocuments.boundingBox(),
         upload.boundingBox(),

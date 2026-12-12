@@ -1019,7 +1019,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
               id="manage"
               title="Manage"
               legacyAnchors={['subject-admins', 'site-admins']}
-              subtitle="Approve accounts and editing requests, add teachers from a file, upload ARES files, check backups."
+              subtitle="Approve accounts and editing requests, add teachers from a file, upload lesson plans, presentations and documents, check backups."
               who={ADMINS}
             >
               <p>
@@ -1175,13 +1175,13 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       set the <em>School name</em>;
                     </li>
                     <li>set up backups;</li>
-                    <li>upload the ARES files;</li>
+                    <li>upload lesson plans, presentations and documents;</li>
                     <li>open a lesson and check that it downloads as Word and PDF.</li>
                   </ol>
                   <p>
                     Updating the program later is also a job for the technician. Updating the
                     program does not add new lesson plans: you upload those yourself (see{' '}
-                    <em>Upload ARES files</em>).
+                    <em>Upload lesson plans, presentations and documents</em>).
                   </p>
                 </GuideAccordionPanel>
               )}
@@ -1328,15 +1328,20 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
               )}
 
               {can('manage.upload') && (
-                <GuideAccordionPanel id="manage.upload" title="Upload ARES files" who={ADMINS}>
+                <GuideAccordionPanel
+                  id="manage.upload"
+                  title="Upload lesson plans, presentations and documents"
+                  who={ADMINS}
+                >
+                  <p>One ZIP file. The site works out what each file is.</p>
                   <p>
                     Upload lesson plans, presentations, teacher aids, pictures and other files
                     together.
                   </p>
                   <ol className="guide-steps">
                     <li>
-                      On a wider screen, open <em>Manage</em> and choose <em>Upload ARES files</em>{' '}
-                      to expand it.
+                      On a wider screen, open <em>Manage</em> and choose{' '}
+                      <em>Upload lesson plans, presentations and documents</em> to expand it.
                     </li>
                     <li>
                       Choose a ZIP, a folder or individual files. For a whole release, use one ZIP
@@ -1348,9 +1353,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       lesson.
                     </li>
                     <li>
-                      Choose <strong>Check files</strong>. Keep the page open while the ZIP is sent.
-                      Files that need something from you come first. The rest fold into one line per
-                      kind; choose <strong>Show details</strong> to see them.
+                      Choose <strong>Upload and review</strong>. Keep the page open while the ZIP is
+                      sent. Files that need something from you come first. The rest fold into one
+                      line per kind; choose <strong>Show details</strong> to see them.
                     </li>
                     <li>
                       Where a presentation says <strong>Needs your decision</strong>, choose its

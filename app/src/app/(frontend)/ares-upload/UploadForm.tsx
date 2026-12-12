@@ -567,7 +567,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
             disabled={!files.length}
             onClick={check}
           >
-            Check files
+            Upload and review
           </button>
         )}
       </fieldset>
@@ -579,8 +579,8 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
       {busy && !importing && (
         <p role="status">
           {sentPercent === undefined || sentPercent === 100
-            ? 'Please wait…'
-            : `Sending ZIP file… ${sentPercent}%`}
+            ? 'Reviewing files…'
+            : `Uploading… ${sentPercent}%`}
         </p>
       )}
       {error && <p role="alert">{error}</p>}
