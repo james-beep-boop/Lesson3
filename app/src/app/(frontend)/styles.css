@@ -1213,6 +1213,18 @@ summary.strand-head::before,
 .page-heading__text {
   min-width: 0; /* let the title column shrink so long titles wrap instead of pushing the actions off */
 }
+.page-heading__title-row {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.page-heading__title-row h1 {
+  margin-bottom: 0;
+}
+.page-heading__title-row > :last-child {
+  max-width: 100%;
+}
 .page-heading__actions {
   display: flex;
   align-items: center;
@@ -2803,6 +2815,10 @@ summary.strand-head::before,
   .page-heading__actions {
     align-self: flex-end;
   }
+  .page-heading__title-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 
   /* Action bar: let it breathe when it wraps. The output group's divider drops away when the bar
      wraps — a border at the start of a wrapped line reads as noise. (This said it matched "the
@@ -3460,16 +3476,6 @@ summary.strand-head::before,
   min-height: 44px;
   margin-left: auto;
 }
-.tour-again {
-  border: 0;
-  background: none;
-  padding: 0;
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-  color: var(--accent);
-}
-
 /* Release provenance and the optional Advanced Combine suggestion. The look is the app-standard
    attention treatment (`.disc-notice`, above); only their own spacing and action row live here. */
 .lesson-release-notice p {

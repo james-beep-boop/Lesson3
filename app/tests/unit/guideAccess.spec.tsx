@@ -216,7 +216,7 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     ).not.toBeNull()
   })
 
-  it('offers Take the tour again, adding the editing-access steps where the user may edit', async () => {
+  it('offers the guided tour again, adding the editing-access steps where the user may edit', async () => {
     const find = vi.fn(async () => ({
       docs: [{ id: 10, subject: { name: 'Biology' }, grade: 10 }],
     }))
@@ -226,7 +226,7 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     })
     render(await UserGuidePage({ searchParams: Promise.resolve({}) }))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Take the tour again' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
     // Someone who can edit has no "Want to adapt a lesson?" step: seven teacher steps, then four editing ones.
     expect(screen.getByRole('dialog', { name: 'Welcome, Amina! · Step 1 of 11' })).not.toBeNull()
     expect(find).toHaveBeenCalledWith(
