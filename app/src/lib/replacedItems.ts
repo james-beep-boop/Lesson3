@@ -15,6 +15,7 @@ import type { PayloadRequest, Where } from 'payload'
 
 import { positiveIntEnv } from './env'
 import { distinctIds, relId } from './relId'
+import { REPLACED_DELETE_CONTEXT } from './replaceSeries'
 import { lessonDisplayName } from './substrand'
 import { deckSeries, planSeries } from './versionSeries'
 
@@ -118,14 +119,20 @@ export async function deleteReplaced(
   kind: ReplacedKind,
   where: Where = {},
 ): Promise<number> {
-  const { docs } = await req.payload.delete({
-    collection: kind,
-    where: Object.keys(where).length ? { and: [where, isReplaced] } : isReplaced,
-    depth: 0,
-    // Only what the result needs; a version carries the whole lesson bundle.
-    select: { semver: true },
-    overrideAccess: true,
-    req,
-  })
-  return docs.length
+  const before = req.context[REPLACED_DELETE_CONTEXT]
+  req.context[REPLACED_DELETE_CONTEXT] = true
+  try {
+    const { docs } = await req.payload.delete({
+      collection: kind,
+      where: Object.keys(where).length ? { and: [where, isReplaced] } : isReplaced,
+      depth: 0,
+      // Only what the result needs; a version carries the whole lesson bundle.
+      select: { semver: true },
+      overrideAccess: true,
+      req,
+    })
+    return docs.length
+  } finally {
+    req.context[REPLACED_DELETE_CONTEXT] = before
+  }
 }

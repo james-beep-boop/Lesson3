@@ -30,11 +30,19 @@ replaced versions* has the rules. The choices the issue left open:
   the same split as `uid`. Recently deleted restores held rows with the adapter's own insert, and a
   row held before this migration has no `round`. The field hooks still decide the value on create:
   the given round, else the parent's.
-- **The draft exception is by id only, for real work, within editing access.** Payload passes `id`
-  to read access only for a read by id. A non-administrator may read a replaced version by id only
-  while their own draft on it holds unsaved work (an Edit click with no typing does not count) and
-  they can still edit in its subject-grade (the grant is a `where` on the version's subject-grade).
-  Lists never show it, so the draft opens and saves and nothing else changes. `listUnsavedWork`
+- **The draft exception is by id only, for real work, within editing access, in the editor only.**
+  Payload passes `id` to read access only for a read by id. A non-administrator may read a replaced
+  version by id only while their own draft on it holds unsaved work (an Edit click with no typing
+  does not count) and they can still edit in its subject-grade (the grant is a `where` on the
+  version's subject-grade). And only the editor's reads get it (review of #795, R1): the admin
+  editor view, which runs on Payload's Local API, and the editor's own REST operations, which name
+  the one version with `allowDraftBaseRead` (recovery, Save's source, the unsaved previews, the
+  slide preview, Combine's starting version). The native `GET /api/<versions>/:id`, exports,
+  downloads and the stored-version preview are REST reads that name nothing, so they get the 404.
+  Admin requests carry no path we could check, so "Local API" is the editor's mark; the
+  server-rendered pages also use it, but read a version by id only for a link's label or
+  attachments, and show content only from the lists. Lists never show it, so the draft opens and
+  saves and nothing else changes. `listUnsavedWork`
   reads drafts' sources as a system read for the same reason. The read rule lives in
   `lib/versionReadAccess.ts`, not `access/versioning.ts`, because it reads the recovery table with
   SQL and client components import the access module.
@@ -46,7 +54,32 @@ replaced versions* has the rules. The choices the issue left open:
 - **Only the archive removes a replaced version.** The ordinary delete grant (`deletableVersionsWhere`
   and `canDeleteVersionDoc`) excludes replaced versions for everyone, Site administrators included,
   so the native route, the editor's Delete and Save's delete-the-source refuse them. Manage →
-  Replaced plans and presentations (with the password) and the purge delete as the system. A held
+  Replaced plans and presentations (with the password) and the purge delete as the system, through
+  `deleteReplaced`, which marks its request (`REPLACED_DELETE_CONTEXT`). Payload checks delete
+  access before the delete waits for the parent lock, so `guardOfficialDeletion` asks again under
+  the lock and refuses (409) a replaced version any other delete reaches. Save's delete-the-source
+  and Make Official's delete-previous also re-read `replacedAt` under the lock (`isReplacedVersion`),
+  and Make Official now takes the lock before it reads the previous Official, so a replace that
+  commits meanwhile turns its stale consent into the usual 409 (review of #795, R2).
+- **Pointer writes lock the parent before reading the candidate** (review of #795, R3). The guard
+  was lock-free on purpose, because the parent `UPDATE` locks the row and everything it compared was
+  on that row or immutable. `replacedAt` is neither, and the bulk update route takes no early lock,
+  so `guardOfficialPointer` now locks the parent whenever an update names `officialVersion`.
+- **An update never writes `round` or `replacedAt`** (review of #795, R4). The field hooks used to
+  return the previous value, and Payload writes what a hook returns, so a bulk update that read
+  round 1 and waited for a replace wrote round 1 back. On update the hooks now drop the key, so the
+  column keeps what `replaceSeries` committed. Test teardown removes replaced versions with the same
+  mark as the archive.
+- **The archive's Open is read-only** (review of #795, R5). On the lesson page and in the editor a
+  replaced version offers preview and downloads only: no Edit and no Make Official. Edit appears
+  only for the viewer's own draft on it, which is the draft recovery path.
+- **Combine's review says which plan each side is from** (review of #795, R6). The preview returns
+  each side's round label, and every place the review names a side uses it.
+- **A replaced version's download relies on the export retry** (review of #795, R7). A download that
+  joins a prewarm the runner already holds cannot move it to the interactive queue, and the prewarm
+  then skips the replaced version. That is the same case as the cache-full skip: the status answers
+  409 "expired", the browser prepares once more, and the download gets its own interactive job,
+  which renders. The int test pins the server half; `exportClient.spec.ts` pins the browser half. A held
   replaced version in Recently deleted is a Site administrator's alone to see and restore.
 - **Prewarm skips replaced versions.** Both prewarm workers check `replacedAt` when the job runs,
   so a job queued before the replace does nothing. An export a Site administrator asks for (the

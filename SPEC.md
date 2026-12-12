@@ -739,7 +739,8 @@ screens are #771 and #772). The groundwork is one shared function, `replaceSerie
   start again at 1.0.0. `round` is local and system-only. It is never editable. It is dropped with
   `uid` and `releaseFingerprint` from content comparison and from exported and copied data. Rows
   that existed before the change are round 1. The database column keeps `DEFAULT 1`, so Recently
-  deleted can restore a row held before rounds existed.
+  deleted can restore a row held before rounds existed. An update never writes `round` or
+  `replacedAt`, not even the value it read: only `replaceSeries` changes them, in SQL.
 - **Replace.** `replaceSeries(req, series, parentId, incoming)` runs under the caller's locks and
   transaction. It adds 1 to the parent's round. It stamps `replacedAt` on the imported versions of
   older rounds: lesson plan versions with a release fingerprint, and presentation versions with a
@@ -747,19 +748,28 @@ screens are #771 and #772). The groundwork is one shared function, `replaceSerie
   no source. "No author" alone is not enough: deleting an account clears the author on that person's
   versions. It creates the incoming version as 1.0.0 in the new round, with `sourceVersion` set to
   the old Official, and makes it Official. A version someone made is never stamped, deleted or
-  changed.
+  changed. Every write that a replace could make stale waits for it on the parent's row lock and
+  then reads again: a write of the Official pointer, Save's delete-the-source, Make Official with
+  delete-previous, and the ordinary delete. None of them makes a replaced version Official or
+  deletes one.
 - **Numbering in a round.** Save as new version, a draft save and Combine number within the source
   version's round. A Combine result goes into the newer of its two rounds. Saving from an older
-  round's version continues that round's numbers (2.0.2 → 2.0.3).
+  round's version continues that round's numbers (2.0.2 → 2.0.3). Combine's review names each side
+  with its label, for example "Use 1.0.1 (based on an older plan)’s text", because after a replace
+  the same number can name two versions.
 - **Labels.** A version that is not replaced, in a round lower than its parent's, reads **Based on
   an older plan** or **Based on an older presentation** wherever its number appears: the lesson
   page, the versions list, the Compare pickers, the catalogue's pinned favorites, the editor, Manage
   → Your saved versions and the administrators' lists. Site administrators see a replaced version
   labelled **Replaced**.
 - **Hidden.** Read access (`lib/versionReadAccess.ts`) hides replaced versions from everyone except
-  Site administrators, in lists and by id. A person can still open a replaced version by id while
-  their own draft on it holds unsaved work and they can still edit in its subject-grade, so the
-  draft still opens and saves. Three system reads still see them, and none shows them: Combine's
+  Site administrators, in lists and by id. A person can still open a replaced version by id in the
+  editor while their own draft on it holds unsaved work and they can still edit in its
+  subject-grade, so the draft still opens, previews, combines and saves. Only the editor gets this:
+  the admin editor view and the editor's own requests (recovery, Save, the unsaved previews, the
+  slide preview and Combine's starting version), which each name that one version. The native read
+  by id, exports, downloads and the stored-version preview return 404, as for anyone else. Three
+  system reads still see them, and none shows them: Combine's
   common-ancestor lookup (the preview leaves the ancestor's number and text out for a caller who
   cannot read it), the draft newer-release suggestion, and the lesson page's newer-release prompt,
   which finds the release a teacher's saved version was based on. A replaced version can never be
@@ -768,11 +778,13 @@ screens are #771 and #772). The groundwork is one shared function, `replaceSerie
   the Manage cleanup lists or Your saved versions.
 - **Manage → Replaced plans and presentations.** Site administrators only, and shown only when the
   list is not empty. Each row shows the title, version, kind, date replaced and days left, with
-  **Open** and **Delete now**. One **Empty** button deletes them all. Both deletes ask for the Site
+  **Open** and **Delete now**. Open is read-only: preview and downloads, no Edit and no Make
+  Official (Edit appears only for the viewer's own draft on it). One **Empty** button deletes them all. Both deletes ask for the Site
   administrator's current password (the check uploads use). They use the normal delete, so each
   version also goes to Recently deleted. A restored version comes back still replaced, in its old
   round. The ordinary delete refuses a replaced version for everyone, Site administrators included:
-  the collection route, the editor's Delete and Save's delete-the-source. In Recently deleted a held
+  the collection route, the editor's Delete, Save's delete-the-source and Make Official's
+  delete-previous. In Recently deleted a held
   replaced version is listed and restored by Site administrators only. The endpoints are
   `GET /api/replaced-items`, `POST /api/replaced-items/:kind/:id/delete` and
   `POST /api/replaced-items/empty`: 401 signed out, 403 for anyone else, 404 for an unknown or

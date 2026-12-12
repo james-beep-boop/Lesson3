@@ -10,7 +10,7 @@ import { latestRelease, type ReleaseRow } from '../../src/ingest/releaseAncestry
 import { newerReleaseSuggestion } from '../../src/lib/aresReleasePresentation'
 import { hasUnsavedWork } from '../../src/lib/editRecovery/kernel'
 import { compareVersionOrder } from '../../src/lib/semver'
-import { versionReadAccess } from '../../src/lib/versionReadAccess'
+import { allowDraftBaseRead, versionReadAccess } from '../../src/lib/versionReadAccess'
 import {
   deckSeries,
   planSeries,
@@ -132,8 +132,21 @@ describe('versionReadAccess', () => {
     drafts.mockReset()
     drafts.mockResolvedValue(true)
   })
-  const call = (series: VersionSeries, u: User | null, id?: number | string) =>
-    versionReadAccess(series)({ req: { user: u }, id } as never)
+  /** A read as the admin editor view makes it (the Local API), unless another request is given. */
+  const call = (
+    series: VersionSeries,
+    u: User | null,
+    id?: number | string,
+    req: { payloadAPI: string; context: Record<string, unknown> } = {
+      payloadAPI: 'local',
+      context: {},
+    },
+  ) => versionReadAccess(series)({ req: { ...req, user: u }, id } as never)
+  const rest = (named?: unknown) => {
+    const req = { payloadAPI: 'REST', context: {} }
+    if (named !== undefined) allowDraftBaseRead(req as never, named)
+    return req
+  }
 
   it('denies anyone signed out', async () => {
     expect(await call(planSeries, null)).toBe(false)
@@ -177,6 +190,30 @@ describe('versionReadAccess', () => {
     expect(await call(planSeries, user(), 42)).toEqual(notReplaced)
     expect(await call(planSeries, editor(), 'not-an-id')).toEqual(notReplaced)
     expect(drafts).toHaveBeenCalledTimes(1)
+  })
+
+  // Review of #795, R1: the exception is the editor's, not every by-id read's.
+  it('gives no exception to a REST or GraphQL read the editor did not name', async () => {
+    // The native GET /api/<versions>/:id, an export, a download, the stored-version preview.
+    expect(await call(planSeries, editor(), 42, rest())).toEqual(notReplaced)
+    expect(await call(deckSeries, editor(), 9, rest())).toEqual(notReplaced)
+    expect(await call(planSeries, editor(), 42, { payloadAPI: 'GraphQL', context: {} })).toEqual(
+      notReplaced,
+    )
+    // Named for another version: the combined-with side, say, never the draft base.
+    expect(await call(planSeries, editor(), 42, rest(43))).toEqual(notReplaced)
+    expect(drafts).not.toHaveBeenCalled()
+  })
+
+  it('gives the exception to the one version an editor operation names, still only for a draft', async () => {
+    const grant = { or: [notReplaced, { subjectGrade: { in: [11] } }] }
+    expect(await call(planSeries, editor(), 42, rest(42))).toEqual(grant)
+    expect(await call(planSeries, editor(), '42', rest('42'))).toEqual(grant)
+    drafts.mockResolvedValue(false)
+    expect(await call(planSeries, editor(), 42, rest(42))).toEqual(notReplaced)
+    // Naming a version never helps someone without editing access.
+    drafts.mockResolvedValue(true)
+    expect(await call(planSeries, user(), 42, rest(42))).toEqual(notReplaced)
   })
 })
 

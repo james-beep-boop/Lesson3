@@ -52,6 +52,8 @@ const request = (findByID: ReturnType<typeof vi.fn>, combine = true) => {
     payload: { findByID },
     routeParams: { id: '1' },
     query: {},
+    // Every Payload request has one; Save names its source in it (issue 770, `allowDraftBaseRead`).
+    context: {},
     formData: async () => form,
   } as unknown as PayloadRequest
 }

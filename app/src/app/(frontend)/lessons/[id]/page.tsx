@@ -132,6 +132,7 @@ export default async function LessonView({
   const selectedId = selected.id
   // "Based on an older plan" for a version kept from before a replace (issue 770).
   const roundNote = versionRoundNote(planSeries, selected, plan.round)
+  const archived = Boolean(selected.replacedAt)
   const details = await readLessonDetails(payload, { versionId: selectedId, user, versions })
   // Match the library: the heading shows the clean sub-strand name, not the shouty stored
   // "SUBJECT GRADE N:" title (which still appears, faithfully, inside the generated document
@@ -401,10 +402,13 @@ export default async function LessonView({
           stay reachable through an 8-lesson scroll instead of vanishing after the first screen. */}
       <div className="lesson-toolbar">
         <div className="export-bar">
-          {canEdit && (
+          {/* A replaced version (issue 770; only a Site administrator sees one) is the archive's
+              read-only view: downloads stay, Edit only continues the viewer's own draft on it, and
+              it is never made Official (review of #795, R5). */}
+          {canEdit && (!archived || hasDraft) && (
             <EditActions
               versionId={selectedId}
-              canMakeOfficial={canMakeOfficial}
+              canMakeOfficial={canMakeOfficial && !archived}
               officialVersionId={officialId ?? null}
               hasDraft={hasDraft}
             />

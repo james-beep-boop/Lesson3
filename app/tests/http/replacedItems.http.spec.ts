@@ -15,6 +15,7 @@ import { DECK_IMPORT_CONTENT } from '../../src/decks/versionIdentity'
 import { RELEASE_FINGERPRINT_CONTEXT } from '../../src/fields/identity'
 import { PREWARM_AFTER_COMMIT } from '../../src/jobs/prewarmDeckArtifacts'
 import type { DeletedItem } from '../../src/lib/deletedItems'
+import { start } from '../../src/lib/editRecovery/kernel'
 import type { ReplacedItem } from '../../src/lib/replacedItems'
 import { replaceSeries } from '../../src/lib/replaceSeries'
 import { deckSeries, planSeries } from '../../src/lib/versionSeries'
@@ -26,6 +27,7 @@ import {
   type RoleFixture,
   type RoleKey,
 } from '../helpers/fixtures'
+import { setRecoveryContent } from '../helpers/editRecovery'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
 const api = `${process.env.E2E_BASE_URL ?? 'http://app:3000'}/api`
@@ -103,6 +105,28 @@ async function replaceAs(run: (req: PayloadRequest) => Promise<unknown>) {
 
 const fingerprint = (n: number) => `ares-content-v1:sha256:${MARK}wire${n}`.padEnd(80, '0')
 
+/** The Teacher with editing access's draft on a version, holding typed work, as the editor makes it. */
+async function draftOn(
+  collection: 'lesson-bundle-versions' | 'deck-versions',
+  version: { id: number; updatedAt: string },
+  text: unknown,
+) {
+  const started = await start({ payload: fx.payload, transactionID: undefined } as never, {
+    userId: fx.users.editor.id,
+    sourceVersionId: version.id,
+    collection,
+    ...(collection === planSeries.versions ? { lessonPlanId: planId } : {}),
+    sourceUpdatedAt: version.updatedAt,
+    schemaVersion: 'sv-1',
+  })
+  expect(started.ok).toBe(true)
+  await setRecoveryContent(fx.payload, version.id, fx.users.editor.id, text)
+}
+const PLAN_DRAFT = { lessons: { L1: { overview: 'Typed before the replace.' } } }
+const DECK_DRAFT = { slides: { s1: { notes: 'Typed on the presentation before the replace.' } } }
+/** The replaced plan Official the editor's draft is on. */
+let draftedPlan: number
+
 beforeAll(async () => {
   fx = await setupRoleFixture()
   for (const role of ['siteAdmin', ...NON_SITE_ADMINS] as const) {
@@ -151,6 +175,9 @@ beforeAll(async () => {
   teacherSave = (
     await planVersion('2.0.1', { sourceVersion: v200.id, author: fx.users.teacher.id })
   ).id
+  // The Teacher with editing access was editing the Official when the upload replaced it.
+  await draftOn(planSeries.versions, v200, PLAN_DRAFT)
+  draftedPlan = v200.id
 
   const planResult = await replaceAs((req) =>
     replaceSeries(req, planSeries, planId, {
@@ -193,6 +220,7 @@ beforeAll(async () => {
     context: { [PREWARM_AFTER_COMMIT]: true },
     overrideAccess: true,
   })
+  await draftOn(deckSeries.versions, imported, DECK_DRAFT)
   const raw = pilotDeckSpec()
   const deckResult = await replaceAs((req) =>
     replaceSeries(req, deckSeries, deckId, {
@@ -243,6 +271,37 @@ it('hides replaced versions from every role but Site administrators, by id and i
   )
   // Signed out reads nothing at all.
   expect((await wire(`/lesson-bundle-versions/${hiddenPlan[0]}`)).status).toBe(403)
+}, 60_000)
+
+// Review of #795, R1: the draft's owner reaches its replaced base through the editor's own
+// operations only. Every other read by id, export and download is the same 404 as for anyone else.
+it('opens a draft whose base was replaced only through the editor, never as a read or download', async () => {
+  // Even the draft's owner: the native read, the stored-version preview, an export and a download.
+  for (const path of [
+    `/lesson-bundle-versions/${draftedPlan}`,
+    `/lesson-bundle-versions/${draftedPlan}/preview`,
+    `/lesson-bundle-versions/${draftedPlan}/export/status?as=docx&jobId=1`,
+    `/deck-versions/${hiddenDeck}`,
+    `/decks/${deckId}/download?deckVersion=${hiddenDeck}`,
+  ]) {
+    expect((await wire(path, 'editor')).status, path).toBe(404)
+  }
+  expect(
+    (await wire(`/lesson-bundle-versions/${draftedPlan}/export?as=docx`, 'editor', 'POST')).status,
+  ).toBe(404)
+
+  // The editor's recovery read still brings the typed work back, for plans and presentations.
+  const planDraft = await wire(`/lesson-bundle-versions/${draftedPlan}/recovery`, 'editor')
+  expect(planDraft.status).toBe(200)
+  expect((await planDraft.json()).capture).toMatchObject({ content: PLAN_DRAFT })
+  const deckDraft = await wire(`/deck-versions/${hiddenDeck}/recovery`, 'editor')
+  expect(deckDraft.status).toBe(200)
+  expect((await deckDraft.json()).capture).toMatchObject({ content: DECK_DRAFT })
+
+  // Someone with no draft on it gets the 404 from the recovery read too.
+  expect(
+    (await wire(`/lesson-bundle-versions/${draftedPlan}/recovery`, 'subjectAdmin')).status,
+  ).toBe(404)
 }, 60_000)
 
 it('refuses the ordinary delete of a replaced version, for every role', async () => {

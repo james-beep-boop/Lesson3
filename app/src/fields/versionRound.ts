@@ -18,7 +18,7 @@
  * database default is load-bearing: Recently deleted restores rows with the adapter's own create,
  * and an item held before this migration has no `round` in its snapshot, so it comes back in round 1.
  */
-import type { DateField, NumberField } from 'payload'
+import type { DateField, FieldHook, NumberField } from 'payload'
 
 import { systemOnly } from '../access/bundle'
 import { relId } from '../lib/relId'
@@ -26,18 +26,29 @@ import type { VersionSeries } from '../lib/versionSeries'
 
 const fixed = { create: systemOnly, update: systemOnly }
 
+/**
+ * ⚑ AN UPDATE NEVER WRITES THESE COLUMNS, not even their previous value (review of #795, R4). Payload
+ * writes whatever a field hook returns, and `previousValue` is what this request read BEFORE it
+ * waited for the row lock. A bulk update that read round 1 and then waited while a replace committed
+ * round 2 would write round 1 back, and the next replace would collide with the existing round-2
+ * 1.0.0 (or, for `replacedAt`, a replaced version would come back into sight). So the key is taken out
+ * of the update altogether, whoever sent it, and the database keeps what `replaceSeries` wrote.
+ */
+const neverOnUpdate =
+  (onCreate: FieldHook): FieldHook =>
+  (args) => {
+    if (args.operation === 'create') return onCreate(args)
+    delete (args.siblingData as Record<string, unknown>)[args.field.name as string]
+    return undefined
+  }
+
 /** A plan's or presentation's current round. Starts at 1; only `replaceSeries` moves it, in SQL. */
 export const parentRoundField: NumberField = {
   name: 'round',
   type: 'number',
   access: fixed,
   admin: { hidden: true, readOnly: true },
-  hooks: {
-    beforeChange: [
-      ({ operation, previousValue }) =>
-        operation === 'create' ? 1 : typeof previousValue === 'number' ? previousValue : 1,
-    ],
-  },
+  hooks: { beforeChange: [neverOnUpdate(() => 1)] },
 }
 
 /**
@@ -52,8 +63,7 @@ export const versionRoundField = (series: VersionSeries): NumberField => ({
   admin: { hidden: true, readOnly: true },
   hooks: {
     beforeChange: [
-      async ({ operation, previousValue, value, siblingData, req }) => {
-        if (operation !== 'create') return typeof previousValue === 'number' ? previousValue : 1
+      neverOnUpdate(async ({ value, siblingData, req }) => {
         if (typeof value === 'number' && Number.isInteger(value) && value >= 1) return value
         const parentId = relId((siblingData as Record<string, unknown>)[series.parentKey])
         // Required-field validation reports a missing parent.
@@ -68,7 +78,7 @@ export const versionRoundField = (series: VersionSeries): NumberField => ({
           req,
         })) as { round?: number | null } | null
         return parent?.round ?? 1
-      },
+      }),
     ],
   },
 })
@@ -80,9 +90,5 @@ export const replacedAtField: DateField = {
   index: true,
   access: fixed,
   admin: { hidden: true, readOnly: true },
-  hooks: {
-    beforeChange: [
-      ({ operation, previousValue }) => (operation === 'create' ? null : (previousValue ?? null)),
-    ],
-  },
+  hooks: { beforeChange: [neverOnUpdate(() => null)] },
 }

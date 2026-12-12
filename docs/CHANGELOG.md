@@ -16,7 +16,7 @@ Concise record of delivered product changes, newest first. Detailed implementati
   year. Teachers' own versions are kept. Where their numbers appear they read *Based on an older
   plan* or *Based on an older presentation*, and they still save, combine and open as drafts. Site
   administrators get **Manage → Replaced plans and presentations**, which lists the hidden versions
-  with **Open**, **Delete now** and **Empty**. Both deletes ask for your password and keep a copy
+  with **Open** (read-only, with downloads), **Delete now** and **Empty**. Both deletes ask for your password and keep a copy
   in Recently deleted. These are the only ways to remove a hidden version: the ordinary Delete
   refuses it, even for Site administrators. `REPLACED_ITEMS_RETENTION_DAYS` (default 365) sets the
   year.

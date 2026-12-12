@@ -39,6 +39,7 @@ import {
 import { assertPreviewable, parsePreviewCandidate, renderPreviewResponse } from './previewShared'
 import { parseDeliverableTag } from './parseFormat'
 import { findReadableVersion } from '../lib/readBundle'
+import { allowDraftBaseRead } from '../lib/versionReadAccess'
 import { enforceUserRateLimit } from '../lib/rateLimit'
 import { runWithConversionSlot } from '../lib/conversionLimit'
 import { isEditorFor, toId } from '../access'
@@ -73,6 +74,9 @@ async function resolveUnsavedEffective(
   req: PayloadRequest,
   id: string,
 ): Promise<LessonBundleVersion> {
+  // The editor's own preview of the caller's working copy: its base may be one an upload replaced
+  // while a draft was open on it (issue 770). The stored-version GET preview never may.
+  allowDraftBaseRead(req, id)
   const stored = await loadReadable(req, id)
 
   if (!isEditorFor(req.user as User, toId(stored.subjectGrade))) {

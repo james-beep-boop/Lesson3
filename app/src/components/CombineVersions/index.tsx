@@ -21,6 +21,15 @@ export type Comparison = {
   alreadyIncluded?: 'a' | 'b' | null
 }
 
+/**
+ * A side's name in the review: its number, and its round note when it has one (issue 770). After a
+ * replace the same number can name two versions, so "Use 1.0.1’s text" alone would not say which.
+ */
+export function versionName(v: VersionChoice): string {
+  const semver = v.semver ?? ''
+  return v.note ? `${semver} (${v.note.charAt(0).toLowerCase()}${v.note.slice(1)})` : semver
+}
+
 export async function loadComparison(id: number, other: number): Promise<Comparison> {
   return withDeadline(15_000, async (signal) => {
     const response = await fetch(
@@ -38,7 +47,7 @@ export function nothingToCombine(comparison: Comparison): string | null {
   if (alreadyIncluded) {
     const newer = alreadyIncluded === 'a' ? a : b
     const older = alreadyIncluded === 'a' ? b : a
-    return `Version ${newer.semver} already includes everything in ${older.semver}. Nothing to combine.`
+    return `Version ${versionName(newer)} already includes everything in ${versionName(older)}. Nothing to combine.`
   }
   return Object.keys(plan.overlay).length === 0 ? 'Nothing to combine.' : null
 }
@@ -177,7 +186,7 @@ export default function CombineVersions({
           ) : (
             <>
               <h3>
-                Combine version {review.a.semver} with version {review.b.semver}
+                Combine version {versionName(review.a)} with version {versionName(review.b)}
               </h3>
               {!review.plan.ok ? (
                 <p>{review.plan.message}</p>
@@ -189,7 +198,7 @@ export default function CombineVersions({
                     {review.plan.ancestry !== 'three-way'
                       ? 'No usable common version was found. Choose which text to keep wherever these versions differ.'
                       : review.base
-                        ? `Based on shared version ${review.base.semver}.`
+                        ? `Based on shared version ${versionName(review.base)}.`
                         : // Issue 770: the shared version is one an upload replaced, kept out of sight.
                           'Based on a shared version of an older plan.'}
                   </p>
@@ -224,16 +233,16 @@ export default function CombineVersions({
                       <strong>
                         {c.heading} — {c.label}
                       </strong>
-                      <strong>{review.a.semver}</strong>
+                      <strong>{versionName(review.a)}</strong>
                       <pre>{c.a}</pre>
-                      <strong>{review.b.semver}</strong>
+                      <strong>{versionName(review.b)}</strong>
                       <pre>{c.b}</pre>
                     </div>
                   ))}
                   {review.plan.start === 'b' && (
                     <p>
-                      Continue in version {review.b.semver} to preserve its plan details and answer
-                      keys.
+                      Continue in version {versionName(review.b)} to preserve its plan details and
+                      answer keys.
                     </p>
                   )}
                   <p>Review the result, then save it as a new version.</p>
@@ -272,7 +281,7 @@ export default function CombineVersions({
           ) : (
             <>
               <h3>
-                Combine version {comparison.a.semver} with version {comparison.b.semver}
+                Combine version {versionName(comparison.a)} with version {versionName(comparison.b)}
               </h3>
               <p aria-live="polite">Fields needing your choice: {remaining}</p>
               {remaining > 0 && <p>Choose text for every remaining field before saving.</p>}
@@ -284,9 +293,9 @@ export default function CombineVersions({
                     <legend>
                       {conflict.heading} — {conflict.label}
                     </legend>
-                    <strong>{comparison.a.semver}</strong>
+                    <strong>{versionName(comparison.a)}</strong>
                     <pre>{conflict.a}</pre>
-                    <strong>{comparison.b.semver}</strong>
+                    <strong>{versionName(comparison.b)}</strong>
                     <pre>{conflict.b}</pre>
                     <Button
                       buttonStyle="secondary"
@@ -300,7 +309,7 @@ export default function CombineVersions({
                         onResolve(conflict, conflict.a)
                       }}
                     >
-                      Use {comparison.a.semver}’s text
+                      Use {versionName(comparison.a)}’s text
                     </Button>
                     <Button
                       buttonStyle="secondary"
@@ -314,7 +323,7 @@ export default function CombineVersions({
                         onResolve(conflict, conflict.b)
                       }}
                     >
-                      Use {comparison.b.semver}’s text
+                      Use {versionName(comparison.b)}’s text
                     </Button>
                     <Button
                       buttonStyle="secondary"
@@ -328,8 +337,8 @@ export default function CombineVersions({
                     {isCustom && (
                       <label>
                         Start with version{' '}
-                        {plan.start === 'a' ? comparison.a.semver : comparison.b.semver}’s text,
-                        then make your changes.
+                        {plan.start === 'a' ? versionName(comparison.a) : versionName(comparison.b)}
+                        ’s text, then make your changes.
                         <textarea
                           aria-label={`${conflict.heading} — ${conflict.label}`}
                           value={valueFor(conflict)}

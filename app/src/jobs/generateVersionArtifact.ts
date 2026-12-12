@@ -92,6 +92,13 @@ export const generateVersionArtifactTask: TaskConfig<{
       // Issue 770: a replaced version is never prewarmed. A prewarm queued before the replace finds it
       // here and does nothing. An export someone asked for (the `interactive` queue, which only a
       // Site administrator can reach for a replaced version) still renders.
+      //
+      // A download that joined this job while the runner already held it (so the export endpoint
+      // could not move it to the interactive queue) gets nothing from it. It is the same case as the
+      // cache-full skip below: the job completes without files, the status poll answers 409
+      // "expired", and the browser prepares once more (`components/exportClient.ts`), which now
+      // finds no pending job and queues the download on the interactive queue, where it renders.
+      // Pinned end to end by `tests/int/replaceSeries.int.spec.ts` (review of #795, R7).
       if (job.queue === 'default' && version.replacedAt) {
         req.payload.logger.info({ versionId, kind }, 'generateVersionArtifact skipped: replaced')
         return { output: {} }

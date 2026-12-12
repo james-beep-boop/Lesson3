@@ -22,7 +22,16 @@ import { DECK_IMPORT_CONTENT } from '../../src/decks/versionIdentity'
 import { DeckVersions } from '../../src/collections/DeckVersions'
 import { combinePreviewEndpoint } from '../../src/endpoints/combinePreview'
 import { recentlyDeletedEndpoints } from '../../src/endpoints/recentlyDeleted'
-import { saveAsNewEndpoint } from '../../src/endpoints/versionEdit'
+import {
+  exportVersionPrepareEndpoint,
+  exportVersionStatusEndpoint,
+} from '../../src/endpoints/exportVersion'
+import { makeOfficialEndpoint, saveAsNewEndpoint } from '../../src/endpoints/versionEdit'
+import { deleteExportArtifacts, versionScope } from '../../src/generator/exportArtifacts'
+import {
+  GENERATE_VERSION_ARTIFACT_SLUG,
+  INTERACTIVE_EXPORT_QUEUE,
+} from '../../src/jobs/generateVersionArtifact'
 import { RELEASE_FINGERPRINT_CONTEXT } from '../../src/fields/identity'
 import { PREWARM_AFTER_COMMIT } from '../../src/jobs/prewarmDeckArtifacts'
 import { purgeReplacedItems } from '../../src/jobs/purgeDeletedItems'
@@ -50,6 +59,7 @@ import {
 } from '../helpers/fixtures'
 import { fieldErrors } from '../helpers/payloadErrors'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { stillPendingAfterWindow } from '../helpers/rowLocks'
 
 let fx: RoleFixture
 
@@ -402,6 +412,9 @@ describe('replace a lesson plan', () => {
     // The replaced Official is the merge's ancestor, but the teacher cannot read it: not named.
     expect(body.base).toBeNull()
     expect(body.plan).toMatchObject({ ok: true, ancestry: 'three-way', conflicts: [] })
+    // Each side says which plan it is from, wherever the review names it (review of #795, R6).
+    expect(body.a).toEqual({ id: t202.id, semver: '2.0.2', note: 'Based on an older plan' })
+    expect(body.b).toEqual({ id: incoming, semver: '1.0.0', note: null })
   })
 
   it('offers the teacher’s saved changes on the new Official through the replaced release', async () => {
@@ -510,7 +523,7 @@ describe('replace a lesson plan', () => {
 
     // A Site administrator can read the replaced version, so they see it as before.
     const admin = await preview('siteAdmin')
-    expect(admin.base).toEqual({ id: v200.id, semver: '2.0.0' })
+    expect(admin.base).toEqual({ id: v200.id, semver: '2.0.0', note: 'Replaced' })
     expect(admin.plan.conflicts.map((c: { base: string | null }) => c.base)).toContain(
       RELEASE_REFLECTION,
     )
@@ -610,6 +623,312 @@ describe('replace a lesson plan', () => {
     )
     expect(held).toMatchObject({ version: '1.0.0', deletedBy: 'Automatic cleanup' })
   }, 60_000)
+})
+
+/**
+ * Review of #795 (R2, R3, R4, R7): a replace that commits while another write is waiting for the
+ * plan. Each test holds a real `replaceSeries` transaction open (it owns the plan's row lock, and its
+ * stamps are not yet visible), starts the competing write, checks that the write is waiting, then
+ * commits the replace and looks at what the waiting write did.
+ */
+describe('a replace that commits while another write waits', () => {
+  let fingerprints = 100
+  const nextFingerprint = () => fingerprint(++fingerprints)
+
+  /** A plan with an imported Official 1.0.0, an imported candidate 2.0.0 and a teacher's 1.0.1. */
+  async function racePlan(name: string) {
+    const plan = await fx.payload.create({
+      collection: 'lesson-plans',
+      data: { title: `${MARK}Race ${name}`, subjectGrade: fx.subjectGrade.id },
+      overrideAccess: true,
+    })
+    const official = await planVersion(plan.id, '1.0.0', { fingerprint: nextFingerprint() })
+    await fx.payload.update({
+      collection: 'lesson-plans',
+      id: plan.id,
+      data: { officialVersion: official.id },
+      overrideAccess: true,
+    })
+    const candidate = await planVersion(plan.id, '2.0.0', {
+      source: official.id,
+      fingerprint: nextFingerprint(),
+    })
+    const teacher = await planVersion(plan.id, '1.0.1', {
+      source: official.id,
+      author: fx.users.editor.id,
+    })
+    return { planId: plan.id, official, candidate, teacher }
+  }
+
+  /** Run a replace in its own transaction and leave it open; `settle` commits it (once). */
+  async function openReplace(planId: number) {
+    const req = await caller()
+    expect(await initTransaction(req)).toBe(true)
+    let open = true
+    try {
+      const result = await replaceSeries(req, planSeries, planId, {
+        data: {
+          ...minimalBundleContent(),
+          meta: { ...minimalBundleContent().meta, substrand_id: `99.7.${planId}` },
+          title: `${MARK}Race replaced`,
+        },
+        context: { [RELEASE_FINGERPRINT_CONTEXT]: nextFingerprint() },
+      })
+      return {
+        result,
+        settle: async () => {
+          if (!open) return
+          open = false
+          await commitTransaction(req)
+        },
+      }
+    } catch (error) {
+      await killTransaction(req)
+      throw error
+    }
+  }
+
+  const planRow = (id: number) =>
+    fx.payload.findByID({ collection: 'lesson-plans', id, depth: 0, overrideAccess: true })
+
+  it('keeps the round a replace committed while a bulk update of the plan waited (R4)', async () => {
+    const race = await racePlan('round')
+    const replace = await openReplace(race.planId)
+    try {
+      // The bulk route: it reads the plan (round 1) before it waits for the row.
+      const renaming = fx.payload.update({
+        collection: 'lesson-plans',
+        where: { id: { equals: race.planId } },
+        data: { title: `${MARK}Race round renamed` },
+        overrideAccess: true,
+      })
+      expect(await stillPendingAfterWindow(renaming)).toBe(true)
+      await replace.settle()
+      expect((await renaming).errors).toEqual([])
+    } finally {
+      await replace.settle()
+    }
+    const plan = await planRow(race.planId)
+    expect(plan).toMatchObject({ round: 2, title: `${MARK}Race round renamed` })
+    expect(relId(plan.officialVersion)).toBe(replace.result.versionId)
+
+    // A stale copy written back on purpose changes nothing either, on the plan or on a version.
+    await fx.payload.update({
+      collection: 'lesson-plans',
+      id: race.planId,
+      data: { round: 1 } as never,
+      overrideAccess: true,
+    })
+    expect((await planRow(race.planId)).round).toBe(2)
+    await fx.payload.update({
+      collection: 'lesson-bundle-versions',
+      id: race.official.id,
+      data: { round: 7, replacedAt: null } as never,
+      overrideAccess: true,
+    })
+    expect(await planVersionById(race.official.id)).toMatchObject({
+      round: 1,
+      replacedAt: expect.any(String),
+    })
+
+    // So the next replace starts round 3 instead of colliding with round 2's 1.0.0.
+    const again = await openReplace(race.planId)
+    await again.settle()
+    expect(again.result.round).toBe(3)
+  }, 60_000)
+
+  it('refuses an overlapping pointer write to a version the replace archived (R3)', async () => {
+    // Both members of the class: the stored pointer written again (the old Official), and a move
+    // to another imported version the replace stamped.
+    for (const target of ['official', 'candidate'] as const) {
+      const race = await racePlan(`pointer ${target}`)
+      const archived = race[target].id
+      const replace = await openReplace(race.planId)
+      let result!: { docs: unknown[]; errors: { message: string }[] }
+      try {
+        // The bulk route, which takes no early lock of its own.
+        const pointing = fx.payload.update({
+          collection: 'lesson-plans',
+          where: { id: { equals: race.planId } },
+          data: { officialVersion: archived },
+          overrideAccess: true,
+        })
+        expect(await stillPendingAfterWindow(pointing), target).toBe(true)
+        await replace.settle()
+        result = (await pointing) as unknown as typeof result
+      } finally {
+        await replace.settle()
+      }
+      expect(result.docs, target).toEqual([])
+      expect(result.errors, target).toEqual([
+        expect.objectContaining({ message: expect.stringMatching(/officialVersion/) }),
+      ])
+      const plan = await planRow(race.planId)
+      expect(relId(plan.officialVersion), target).toBe(replace.result.versionId)
+      expect(await planVersionById(archived), target).toMatchObject({
+        replacedAt: expect.any(String),
+      })
+    }
+  }, 60_000)
+
+  it('keeps a source the replace archived while Save waited to delete it (R2)', async () => {
+    const race = await racePlan('save')
+    // A Subject-grade administrator edits the imported candidate and saves, deleting the source.
+    const token = await startDraft(
+      fx.users.subjectAdmin.id,
+      'lesson-bundle-versions',
+      race.candidate,
+      race.planId,
+    )
+    await setRecoveryContent(fx.payload, race.candidate.id, fx.users.subjectAdmin.id, {
+      lessons: { L1: { overview: 'Typed during the replace.' } },
+    })
+    const replace = await openReplace(race.planId)
+    let saved!: Awaited<ReturnType<typeof saveFrom>>
+    try {
+      const saving = saveFrom(
+        'subjectAdmin',
+        race.candidate.id,
+        'Saved during a replace.',
+        undefined,
+        {
+          token,
+          deleteSource: true,
+        },
+      )
+      expect(await stillPendingAfterWindow(saving)).toBe(true)
+      await replace.settle()
+      saved = await saving
+    } finally {
+      await replace.settle()
+    }
+    expect(saved).toMatchObject({ sourceDeleted: false, round: 1 })
+    // Still in the archive for its year, not in Recently deleted for 30 days.
+    expect(await planVersionById(race.candidate.id)).toMatchObject({
+      replacedAt: expect.any(String),
+    })
+  }, 60_000)
+
+  it('refuses Make Official’s delete-previous when a replace moved the Official meanwhile (R2)', async () => {
+    const race = await racePlan('promote')
+    const replace = await openReplace(race.planId)
+    let status: number | undefined
+    try {
+      const req = await caller('subjectAdmin')
+      req.routeParams = { id: String(race.teacher.id) }
+      // The consent names the Official the administrator saw, which the replace is retiring.
+      req.query = { deletePrevious: 'true', expectedPreviousOfficialId: String(race.official.id) }
+      const promoting = statusOf(makeOfficialEndpoint.handler(req))
+      expect(await stillPendingAfterWindow(promoting)).toBe(true)
+      await replace.settle()
+      status = await promoting
+    } finally {
+      await replace.settle()
+    }
+    expect(status).toBe(409)
+    expect(relId((await planRow(race.planId)).officialVersion)).toBe(replace.result.versionId)
+    expect(await planVersionById(race.official.id)).toMatchObject({
+      replacedAt: expect.any(String),
+    })
+  }, 60_000)
+
+  it('refuses the ordinary delete of a version the replace archived while it waited', async () => {
+    const race = await racePlan('native delete')
+    const replace = await openReplace(race.planId)
+    let status: number | undefined
+    try {
+      // Delete access is checked before the delete waits for the plan, and saw no stamp then.
+      const deleting = nativeDelete('subjectAdmin', 'lesson-bundle-versions', race.candidate.id)
+      expect(await stillPendingAfterWindow(deleting)).toBe(true)
+      await replace.settle()
+      status = await deleting
+    } finally {
+      await replace.settle()
+    }
+    expect(status).toBe(409)
+    expect(await planVersionById(race.candidate.id)).toMatchObject({
+      replacedAt: expect.any(String),
+    })
+  }, 60_000)
+
+  it('renders a Site administrator’s download when the prewarm it joined skips the replaced version (R7)', async () => {
+    const race = await racePlan('export')
+    const replace = await openReplace(race.planId)
+    await replace.settle()
+    const archived = race.official.id
+    const db = drizzleOf(fx.payload)
+    const jobIds: number[] = []
+    const prepare = async () => {
+      const req = await caller()
+      req.routeParams = { id: String(archived) }
+      req.query = { as: 'docx' }
+      const response = await exportVersionPrepareEndpoint.handler(req)
+      expect(response.status).toBe(202)
+      const { jobId } = (await response.json()) as { jobId: number }
+      jobIds.push(jobId)
+      return jobId
+    }
+    const status = async (jobId: number) => {
+      const req = await caller()
+      req.routeParams = { id: String(archived) }
+      req.query = { as: 'docx', jobId: String(jobId) }
+      const response = await exportVersionStatusEndpoint.handler(req)
+      return { status: response.status, body: await response.json() }
+    }
+    const run = async (id: number) => {
+      const { autoRun } = fx.payload.config.jobs
+      const runners = typeof autoRun === 'function' ? await autoRun(fx.payload) : autoRun
+      await fx.payload.jobs.run({
+        allQueues: runners?.[0].allQueues,
+        queue: runners?.[0].queue,
+        limit: 1,
+        where: { id: { equals: id } },
+      })
+    }
+    try {
+      // A prewarm queued before the replace, already claimed by the runner, so a download joins it
+      // and cannot move it to the interactive queue.
+      const prewarm = await fx.payload.jobs.queue({
+        task: GENERATE_VERSION_ARTIFACT_SLUG,
+        input: { versionId: archived, kind: 'docx' },
+        queue: 'default',
+      })
+      jobIds.push(Number(prewarm.id))
+      await db.execute(sql`UPDATE payload_jobs SET processing = true WHERE id = ${prewarm.id}`)
+      expect(await prepare()).toBe(prewarm.id)
+
+      // The runner reaches it: the version is replaced, so the prewarm renders nothing.
+      await db.execute(sql`UPDATE payload_jobs SET processing = false WHERE id = ${prewarm.id}`)
+      await run(Number(prewarm.id))
+      expect(await status(Number(prewarm.id))).toEqual({
+        status: 409,
+        body: { state: 'error', message: 'Export expired — please retry.' },
+      })
+
+      // The browser asks again on that answer (`components/exportClient.ts`, one retry): this time
+      // the download has its own interactive job, which renders a replaced version.
+      const fresh = await prepare()
+      expect(fresh).not.toBe(prewarm.id)
+      const job = await fx.payload.findByID({
+        collection: 'payload-jobs',
+        id: fresh,
+        depth: 0,
+        overrideAccess: true,
+      })
+      expect(job.queue).toBe(INTERACTIVE_EXPORT_QUEUE)
+      await run(fresh)
+      expect(await status(fresh)).toEqual({ status: 200, body: { state: 'ready' } })
+    } finally {
+      if (jobIds.length) {
+        await fx.payload.delete({
+          collection: 'payload-jobs',
+          where: { id: { in: jobIds } },
+          overrideAccess: true,
+        })
+      }
+      await deleteExportArtifacts({ scope: versionScope(archived), kind: 'docx' })
+    }
+  }, 180_000)
 })
 
 describe('replace a presentation', () => {

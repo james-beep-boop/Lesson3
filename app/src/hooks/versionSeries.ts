@@ -7,6 +7,7 @@ import {
 } from 'payload'
 
 import { relId } from '../lib/relId'
+import { isReplacedVersion, REPLACED_DELETE_CONTEXT } from '../lib/replaceSeries'
 import { lockRows } from '../lib/txDb'
 import { planSeries, type VersionSeries } from '../lib/versionSeries'
 
@@ -88,6 +89,21 @@ export function guardOfficialDeletion(series: VersionSeries): CollectionBeforeDe
     if (await isOfficialVersion(req, parentId, id, series)) {
       throw new APIError(
         'This version is Official and cannot be deleted. Make another version Official first.',
+        409,
+      )
+    }
+    // Issue 770, under the same lock (review of #795, R2). The delete's access check
+    // (`deletableVersionsWhere`) leaves replaced versions out, but Payload makes it before this hook
+    // waits for the lock, so a replace that committed meanwhile is only seen here. A replaced version
+    // leaves only through the archive (`deleteReplaced`), which keeps it for its year and asks for
+    // the password; no other delete — native, Save's delete-the-source, Make Official's
+    // delete-previous — may shorten that to Recently deleted's 30 days.
+    if (
+      !req.context[REPLACED_DELETE_CONTEXT] &&
+      (await isReplacedVersion(req, series, Number(id)))
+    ) {
+      throw new APIError(
+        'This version was replaced by an upload. It is kept under Manage → Replaced plans and presentations.',
         409,
       )
     }
@@ -199,23 +215,25 @@ export function guardOfficialPointer(series: VersionSeries): CollectionBeforeVal
     const id = relId(ref)
     if (!id) throw pointerError(series, 'Official version must reference a saved version.', req)
 
-    // ⚑ NO EXPLICIT PARENT LOCK HERE, DELIBERATELY — and the reason is worth keeping, because "lock
-    // both sides of a race" is the obvious instinct and it is wrong on this side.
+    // ⚑ LOCK THE PARENT BEFORE READING THE CANDIDATE, whenever this update writes the pointer (issue
+    // 770, review of #795, R3). This was once deliberately lock-free: the parent `UPDATE` takes the
+    // row's write lock on its own, and for the checks below that was enough, because everything they
+    // compare is either on the parent row or immutable. `replacedAt` is neither. A replace stamps the
+    // OLD versions inside its own transaction, under this same parent lock, and the stamp is invisible
+    // to a plain read here until it commits. Without the lock, an overlapping pointer write (the bulk
+    // update route takes no early lock) reads the candidate unstamped, waits on the row for the
+    // replace to commit, and then points Official at the archived version. Locking first makes this
+    // guard wait for the replace and read what it committed. It also covers a write that merely
+    // repeats the stored pointer, which a replace has just moved away from a now-replaced version.
     //
-    // A pointer move ends in an `UPDATE` of the parent row (`lesson_plans` or `decks`), and that
-    // statement takes the row's write lock on its own. Adding an explicit lock here would only move the
-    // same acquisition earlier, widening the window the row is held while this hook does its validation
-    // reads — pure contention for no additional guarantee. It was written, and then removed when the
-    // test meant to justify it passed just as happily with it gone: the test was observing Postgres's
-    // own row lock, not the hook's.
-    //
-    // The asymmetry is the whole point. The DELETE side has no such statement — its guard decides from
-    // a plain `SELECT`, which under READ COMMITTED reads straight past an uncommitted `UPDATE` — so the
-    // lock is load-bearing there and only there. See `guardOfficialDeletion` above, which carries the
-    // full race. No test can pin this omission: `tests/int/officialPointerLock.int.spec.ts` asserts only
-    // that the DELETE waits, and its closing ⚑ records why the promotion-side case was discarded (it
-    // passed with the lock reverted). A re-added lock here would not turn anything red, which is why
-    // this comment has to say so.
+    // Only an update that names the pointer pays for it; a create has no parent row yet, and a
+    // request that touches only `subjectGrade` does not write the pointer. Pinned by
+    // `tests/int/replaceSeries.int.spec.ts` ("an overlapping pointer write …"), which fails with the
+    // lock removed.
+    const parentId = relId(originalDoc?.id)
+    if (operation === 'update' && parentId && 'officialVersion' in data) {
+      await lockRows(req, series.table, [parentId])
+    }
     const version = (await req.payload.findByID({
       collection: series.versions,
       id,
@@ -229,7 +247,6 @@ export function guardOfficialPointer(series: VersionSeries): CollectionBeforeVal
     if (version.replacedAt) {
       throw pointerError(series, `A replaced version cannot be made Official.`, req)
     }
-    const parentId = relId(originalDoc?.id)
     if (parentId && relId(version[series.parentKey]) !== parentId) {
       throw pointerError(series, `Official version must belong to this ${series.label}.`, req)
     }

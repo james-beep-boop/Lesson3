@@ -371,10 +371,18 @@ export default function LessonControls({
   // swapped in Save/Cancel while every field stayed locked — measured on the Rock 2026-07-28, 23 of
   // 23 sampled fields still disabled after pressing Edit, with Save reading "No changes to save".
   // Not a security hole (field-level access held) but a dead end, which is worse UI than no button.
-  const canEdit = isEditorFor(
-    user as User | null,
-    toId((savedDocumentData?.subjectGrade ?? null) as never),
-  )
+  //
+  // ⚑ A REPLACED VERSION IS READ-ONLY HERE (issue 770, review of #795, R5). Only a Site administrator
+  // sees one, from Manage → Replaced plans and presentations, and that archive is a read-only view:
+  // preview and downloads stay, Edit and Make Official do not. The one way in to edit it is the
+  // caller's OWN draft on it (an upload replaced the version while they were editing), so their work
+  // can still be continued and saved as a new version.
+  const localDraft = draftOverride?.id === id ? draftOverride : null
+  const draftExists = localDraft?.exists ?? hasDraftOnLoad
+  const archived = Boolean(savedDocumentData?.replacedAt)
+  const canEdit =
+    isEditorFor(user as User | null, toId((savedDocumentData?.subjectGrade ?? null) as never)) &&
+    (!archived || draftExists)
   const canEditStructure = isSubjectAdminFor(
     user as User | null,
     toId((savedDocumentData?.subjectGrade ?? null) as never),
@@ -872,9 +880,6 @@ export default function LessonControls({
       setKeeping(false)
     }
   }
-
-  const localDraft = draftOverride?.id === id ? draftOverride : null
-  const draftExists = localDraft?.exists ?? hasDraftOnLoad
 
   const onSave = async () => {
     if (busy || saveInFlight.current || recoveryGate || combineBlocked || !editing) return
@@ -1572,7 +1577,7 @@ export default function LessonControls({
               here. Plans are promoted from the lesson page, so they get no second button. Offered in
               edit mode too, because Manage opens saved versions there; with unsaved changes it would
               promote the saved version, not what is on screen, so it waits until they are dealt with. */}
-          {isDeck && canEditStructure && sourceIsOfficial === false && (
+          {isDeck && canEditStructure && !archived && sourceIsOfficial === false && (
             <Button
               buttonStyle="secondary"
               size="small"

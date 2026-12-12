@@ -128,3 +128,33 @@ export async function replaceSeries(
     replaced: replaced.sort((a, b) => a - b),
   }
 }
+
+/**
+ * Set in `req.context` by the one path that may remove a replaced version: the archive's own delete
+ * (`deleteReplaced`: Manage's Delete now and Empty, and the year-old purge). Every other delete of a
+ * replaced version is refused under the parent lock by `guardOfficialDeletion`.
+ */
+export const REPLACED_DELETE_CONTEXT = 'deletingReplacedVersions'
+
+/**
+ * Whether this version is replaced, read as the system. ⚑ Ask it UNDER THE PARENT'S ROW LOCK, right
+ * before a trusted delete: `replaceSeries` stamps under that lock, so only a read made after taking it
+ * sees a replace that committed while the caller waited (review of #795, R2). A read made before the
+ * lock (an endpoint's opening authorization) may be stale.
+ */
+export async function isReplacedVersion(
+  req: PayloadRequest,
+  series: VersionSeries,
+  versionId: number,
+): Promise<boolean> {
+  const version = (await req.payload.findByID({
+    collection: series.versions,
+    id: versionId,
+    depth: 0,
+    select: { replacedAt: true },
+    overrideAccess: true,
+    disableErrors: true,
+    req,
+  })) as { replacedAt?: string | null } | null
+  return Boolean(version?.replacedAt)
+}
