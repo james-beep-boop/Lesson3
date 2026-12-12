@@ -292,6 +292,24 @@ export function teacherSteps({
     },
     {
       tour,
+      heading: 'Show it in class',
+      body: (
+        <>
+          Lessons with a presentation have a <strong>Presentation</strong> button on their row.
+          Download PowerPoint to present, or PDF to print.
+        </>
+      ),
+      diagram: (
+        <div className="tour-mini doc-disclosure__title">
+          <span className="presentation-list__title">Lesson 1 · Cell Structure</span>
+          <Real className="btn btn--quiet btn--compact" hi caption="Present">
+            Presentation ▾
+          </Real>
+        </div>
+      ),
+    },
+    {
+      tour,
       heading: 'Keep your favorites close',
       body: (
         <>
@@ -425,7 +443,8 @@ export function editingSteps(grants: EditingTourGrant[]): TourStep[] {
       body: (
         <>
           Open {which} and choose <strong>Edit</strong>. Editing works on a computer, not on a
-          phone.
+          phone. For a presentation, choose <strong>Presentation → Edit presentation</strong> on the
+          lesson&apos;s row.
         </>
       ),
       diagram: <Toolbar lead="Edit" hi="lead" caption="On the lesson page" />,
