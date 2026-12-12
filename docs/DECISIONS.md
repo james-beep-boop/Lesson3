@@ -14,11 +14,16 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 ## 2026-12-11 — Warm Official lesson pages after a render-version bump (#757)
 
 A bump to `GENERATOR_RENDER_VERSION` is now followed by background warming at boot. The
-`warmLessonPlans` job builds missing pages for Official versions one at a time and queues missing
-Word and PDF downloads through the usual cache capacity checks. It shares the existing job limit,
-with teachers’ exports claimed first. The export jobs queued by first import and Make Official also
-prepare the page from the same Word buffers, so a new Official version gets its page and downloads
-prepared together.
+`warmLessonPlans` task handles one Official version per job and queues the next step on the default
+queue. Payload waits for the current batch to finish before claiming more jobs. Ending each step
+after one page lets the runner claim interactive exports first at the next tick and gives other
+queued jobs a chance to run. Each step also queues missing Word and PDF downloads through the usual
+cache capacity checks.
+
+Boot checks for a waiting step for the current render version and uses a Postgres advisory lock to
+detect a live warmer. Postgres releases the lock if the worker dies, so the next boot can restart
+the scan. A waiting step from an earlier render version expires when claimed. The export jobs
+queued by first import and Make Official prepare the page from the same Word buffers.
 
 ---
 

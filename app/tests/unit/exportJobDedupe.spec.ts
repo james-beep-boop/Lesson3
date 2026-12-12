@@ -1,10 +1,37 @@
 import { describe, expect, it, vi } from 'vitest'
+import { PgDialect } from 'drizzle-orm/pg-core'
+import type { SQL } from 'drizzle-orm'
 
 import {
   findPendingExportJob,
   isPendingExportJobConflict,
+  isWaitingForPrewarm,
   PENDING_EXPORT_JOB_UNIQUE_INDEX,
 } from '../../src/jobs/generateVersionArtifact'
+import { ADVISORY_LOCKS } from '../../src/lib/txDb'
+
+it.each([true, false])(
+  'counts a claimed page warmer as backlog only when its lock is held (%s)',
+  async (active) => {
+    const execute = vi.fn(async (query: SQL) => {
+      const { sql, params } = new PgDialect().sqlToQuery(query)
+      expect(sql).toContain(`"task_slug" = 'warmLessonPlans' AND EXISTS`)
+      expect(sql).toContain('FROM pg_locks')
+      expect(sql).toContain(
+        'database = (SELECT oid FROM pg_database WHERE datname = current_database())',
+      )
+      const { classifier, key } = ADVISORY_LOCKS.warmLessonPlans
+      expect(params).toContain(classifier)
+      expect(params).toContain(key)
+      return { rows: active ? [{ '?column?': 1 }] : [] }
+    })
+    const payload = { db: { drizzle: { execute } } } as never
+    await expect(
+      isWaitingForPrewarm(payload, { processing: false, queue: 'interactive' } as never),
+    ).resolves.toBe(active)
+    expect(execute).toHaveBeenCalledTimes(1)
+  },
+)
 
 describe('pending export job dedupe', () => {
   it('looks up the exact JSON input in SQL instead of scanning a bounded page', async () => {

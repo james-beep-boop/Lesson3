@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { NotFound, type Payload } from 'payload'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { GENERATOR_RENDER_VERSION } from '../../src/generator/renderVersion'
+import type { TaskWarmLessonPlans } from '../../src/payload-types'
 
 const { generateForVersion, generateFromVersionSnapshot, docxToSections, prewarmVersionArtifacts } =
   vi.hoisted(() => ({
@@ -19,6 +21,10 @@ vi.mock('../../src/generator/generateForVersion', () => ({
 }))
 vi.mock('../../src/generator/previewBundle', () => ({ docxToSections }))
 vi.mock('../../src/jobs/prewarmVersionArtifacts', () => ({ prewarmVersionArtifacts }))
+vi.mock('payload', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('payload')>()),
+  createLocalReq: async (_options: unknown, payload: Payload) => ({ payload }),
+}))
 
 const generated = { lessonSequence: Buffer.from('Word file') }
 const sections = [{ label: 'Lesson Sequence', html: '<p>Cells</p>' }]
@@ -40,18 +46,34 @@ afterEach(async () => {
   await fs.rm(dir, { recursive: true, force: true })
 })
 
-function fakePayload(plans: { officialVersion?: number | null }[] = []) {
+function fakePayload(plans: { id: number; officialVersion?: number | null }[] = []) {
   return {
-    find: vi.fn().mockResolvedValue({ docs: plans }),
+    find: vi.fn(
+      async ({ limit, where }: { limit: number; where: { id: { greater_than: number } } }) => ({
+        docs: plans
+          .filter((plan) => plan.id > where.id.greater_than && plan.officialVersion != null)
+          .slice(0, limit),
+      }),
+    ),
     findByID: vi.fn().mockResolvedValue({ id: 7, meta: { filePrefix: 'Biology' } }),
+    db: {
+      beginTransaction: vi.fn().mockResolvedValue('warm'),
+      commitTransaction: vi.fn(),
+      rollbackTransaction: vi.fn(),
+      sessions: { warm: { db: { execute: vi.fn() } } },
+    },
+    jobs: { queue: vi.fn<(args: { input: TaskWarmLessonPlans['input'] }) => Promise<void>>() },
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
   }
 }
 
-async function runWarmer(payload: ReturnType<typeof fakePayload>) {
+async function runWarmer(
+  payload: ReturnType<typeof fakePayload>,
+  input: TaskWarmLessonPlans['input'] = { renderVersion: GENERATOR_RENDER_VERSION },
+) {
   const { warmLessonPlansTask } = await import('../../src/jobs/warmLessonPlans')
   const handler = warmLessonPlansTask.handler as (args: never) => Promise<unknown>
-  return handler({ req: { payload } } as never)
+  return handler({ req: { payload }, input } as never)
 }
 
 async function runWordExport(payload: ReturnType<typeof fakePayload>) {
@@ -64,14 +86,14 @@ async function runWordExport(payload: ReturnType<typeof fakePayload>) {
   } as never)
 }
 
-it('builds missing Official pages in sequence and leaves a cache hit for the first open', async () => {
+it('finishes each job after one Official page and leaves a cache hit for the first open', async () => {
   const { renderVersionSectionsCached } = await import('../../src/generator/htmlSectionsCache')
   const payload = fakePayload([
-    { officialVersion: 7 },
-    { officialVersion: 8 },
-    { officialVersion: 9 },
-    { officialVersion: 10 },
-    { officialVersion: null },
+    { id: 2, officialVersion: 7 },
+    { id: 4, officialVersion: 8 },
+    { id: 5, officialVersion: 9 },
+    { id: 8, officialVersion: 10 },
+    { id: 9, officialVersion: null },
   ])
   const systemPayload = payload as unknown as Payload
   await renderVersionSectionsCached(systemPayload, 7)
@@ -82,19 +104,46 @@ it('builds missing Official pages in sequence and leaves a cache hit for the fir
   })
 
   await runWarmer(payload)
+  expect(generateForVersion).not.toHaveBeenCalled()
+  expect(prewarmVersionArtifacts.mock.calls.map(([, id]) => id)).toEqual([7])
+  expect(payload.jobs.queue).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      task: 'warmLessonPlans',
+      queue: 'default',
+      input: expect.objectContaining({
+        afterPlanId: 2,
+        built: 0,
+        cached: 1,
+        renderVersion: GENERATOR_RENDER_VERSION,
+      }),
+    }),
+  )
+
+  await runWarmer(payload, payload.jobs.queue.mock.calls[0]![0].input)
+  expect(generateForVersion.mock.calls.map(([, id]) => id)).toEqual([8])
+  expect(prewarmVersionArtifacts.mock.calls.map(([, id]) => id)).toEqual([7, 8])
+  expect(payload.jobs.queue).toHaveBeenCalledTimes(2)
+
+  await runWarmer(payload, payload.jobs.queue.mock.calls[1]![0].input)
+  expect(generateForVersion.mock.calls.map(([, id]) => id)).toEqual([8, 9])
+  expect(payload.jobs.queue).toHaveBeenCalledTimes(3)
+
+  await runWarmer(payload, payload.jobs.queue.mock.calls[2]![0].input)
+  expect(payload.jobs.queue).toHaveBeenCalledTimes(3)
+  expect(payload.db.commitTransaction).toHaveBeenCalledTimes(4)
 
   expect(payload.find).toHaveBeenCalledWith(
     expect.objectContaining({
       collection: 'lesson-plans',
       select: { officialVersion: true },
+      where: { id: { greater_than: 5 }, officialVersion: { exists: true } },
+      sort: 'id',
+      limit: 2,
       pagination: false,
     }),
   )
   expect(generateForVersion.mock.calls.map(([, id]) => id)).toEqual([8, 9, 10])
   expect(prewarmVersionArtifacts.mock.calls.map(([, id]) => id)).toEqual([7, 8, 10])
-  expect(prewarmVersionArtifacts.mock.invocationCallOrder[1]).toBeLessThan(
-    generateForVersion.mock.invocationCallOrder[1]!,
-  )
   expect(payload.logger.info).toHaveBeenCalledWith(
     { versionId: 9 },
     'warmLessonPlans skipped — version no longer exists',
@@ -103,6 +152,7 @@ it('builds missing Official pages in sequence and leaves a cache hit for the fir
     { built: 2, cached: 1, durationMs: expect.any(Number) },
     'warmLessonPlans finished',
   )
+  expect(payload.logger.info).toHaveBeenCalledTimes(2)
 
   generateForVersion.mockClear()
   for (const id of [7, 8, 10]) {
@@ -116,10 +166,19 @@ it('finishes without generating or queuing exports when there are no plans', asy
   await expect(runWarmer(payload)).resolves.toEqual({ output: {} })
   expect(generateForVersion).not.toHaveBeenCalled()
   expect(prewarmVersionArtifacts).not.toHaveBeenCalled()
+  expect(payload.jobs.queue).not.toHaveBeenCalled()
   expect(payload.logger.info).toHaveBeenCalledExactlyOnceWith(
     { built: 0, cached: 0, durationMs: expect.any(Number) },
     'warmLessonPlans finished',
   )
+})
+
+it('discards a continuation for the previous render version before it can skip new pages', async () => {
+  const payload = fakePayload([{ id: 7, officialVersion: 10 }])
+  await runWarmer(payload, { renderVersion: GENERATOR_RENDER_VERSION - 1, afterPlanId: 6 })
+  expect(payload.find).not.toHaveBeenCalled()
+  expect(generateForVersion).not.toHaveBeenCalled()
+  expect(payload.jobs.queue).not.toHaveBeenCalled()
 })
 
 it('warms the page from the same Word buffers the export job built', async () => {

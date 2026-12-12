@@ -2666,7 +2666,13 @@ export interface TaskPrewarmDeckArtifacts {
  * via the `definition` "TaskWarmLessonPlans".
  */
 export interface TaskWarmLessonPlans {
-  input?: unknown;
+  input: {
+    renderVersion: number;
+    afterPlanId?: number | null;
+    startedAt?: number | null;
+    built?: number | null;
+    cached?: number | null;
+  };
   output?: unknown;
 }
 /**

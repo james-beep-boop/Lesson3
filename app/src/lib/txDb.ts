@@ -224,7 +224,7 @@ export const ADVISORY_LOCKS = {
   aresPlanIdentity: { classifier: 1095910739, key: 1 },
   /** Scheduler statistics are one JSON field shared by all scheduled tasks. */
   jobScheduleStats: { classifier: 1246975059, key: 1 }, // ASCII "JSTS"
-  /** Boot enqueues at most one pending lesson plan warmer, even across app processes. */
+  /** Shared by boot and a live lesson page warm. Postgres releases it when the worker dies. */
   warmLessonPlans: { classifier: 1246975059, key: 2 },
 } as const
 export type AdvisoryLockName = keyof typeof ADVISORY_LOCKS
@@ -240,6 +240,16 @@ export async function takeAdvisoryLock(source: TxSource, name: AdvisoryLockName)
   const { classifier, key } = ADVISORY_LOCKS[name]
   const db = await txDb(source, { requireTransaction: true })
   await db.execute(sql`SELECT pg_advisory_xact_lock(${classifier}, ${key})`)
+}
+
+/** Try to take a registered transaction-scoped advisory lock without waiting. */
+export async function tryAdvisoryLock(source: TxSource, name: AdvisoryLockName): Promise<boolean> {
+  const { classifier, key } = ADVISORY_LOCKS[name]
+  const db = await txDb(source, { requireTransaction: true })
+  const result = await db.execute(
+    sql`SELECT pg_try_advisory_xact_lock(${classifier}, ${key}) AS acquired`,
+  )
+  return rowsOf(result)[0]?.acquired === true
 }
 
 /**
