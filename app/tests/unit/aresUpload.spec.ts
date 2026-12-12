@@ -31,7 +31,14 @@ import {
   startStagedZip,
   withStagedZip,
 } from '../../src/ingest/aresUpload/stagedZip'
-import type { PlanDestination, UploadInput, UploadRow } from '../../src/ingest/aresUpload/types'
+import {
+  shortFileName,
+  type PlanDestination,
+  type UploadInput,
+  type UploadRow,
+} from '../../src/ingest/aresUpload/types'
+import { pictureSentence } from '../../src/ingest/aresUpload/decks'
+import { SUPPORTED_SCHEMA_VERSIONS } from '../../src/ingest/contract'
 import { sha256 } from '../../src/ingest/lessonManifest'
 
 function file(path: string, data: string, declared?: string): UploadInput {
@@ -303,14 +310,68 @@ it.each([
   } else {
     expect(first).toMatchObject({ status: 'new', file: 'shared.zip/SS1.1/art/shared_pic.png' })
     expect(first.requires).toEqual(expect.arrayContaining(presentations.map(({ id }) => id)))
-    for (const title of titles) expect(first.sentence).toContain(`${title} · Lesson 9`)
+    expect(first.sentence).toBe(
+      `Picture used in ${titles.map((title, index) => `Biology Grade 10 · 1.${index + 1} ${title}, Lesson 9`).join('; ')}.`,
+    )
     for (const row of duplicates)
       expect(row).toMatchObject({
         status: 'info',
-        sentence: `Same picture as ${first.file}; uploaded once.`,
+        sentence: 'Same picture as …/SS1.1/art/shared_pic.png; uploaded once.',
       })
   }
   expect(pictures.filter(({ id }) => selected.has(id))).toEqual(conflict ? [] : [first])
+})
+
+describe('plain-language report rows', () => {
+  it('names a lesson plan format only when it is older than the newest one', async () => {
+    const newest = SUPPORTED_SCHEMA_VERSIONS.at(-1)!
+    const older = { ...bundle, schemaVersion: '1.0.0' }
+    const input = (raw: object) => {
+      const bytes = Buffer.from(JSON.stringify(raw))
+      return { id: '1', file: 'plan.json', path: 'plan.json', set: '', bytes, warnings: [] }
+    }
+    expect((await recogniseFile(input(older))).match).toMatchObject({ format: '1.0.0' })
+    const latest = withAresIds({ ...bundle, FINAL_EXPLANATION: null })
+    expect(latest.schemaVersion).toBe(newest)
+    const current = (await recogniseFile(input(latest))).match
+    expect(current?.kind).toBe('lesson-plan')
+    expect(current?.format).toBeUndefined()
+  })
+
+  it('says which lessons use a picture, grouped by sub-strand', () => {
+    const chemistry = { ...plan, id: 2, subject: 'Chemistry', substrandId: '2.1', title: 'Acids' }
+    expect(pictureSentence([{ plan, lesson: 3 }])).toBe(
+      'Picture used in Biology Grade 10 · 1.1 Cell Structure, Lesson 3.',
+    )
+    expect(
+      pictureSentence([
+        { plan: chemistry, lesson: 4 },
+        { plan: chemistry, lesson: 3 },
+      ]),
+    ).toBe('Picture used in Chemistry Grade 10 · 2.1 Acids, Lessons 3 and 4.')
+    expect(
+      pictureSentence([
+        { plan, lesson: 9 },
+        { plan: chemistry, lesson: 5 },
+        { plan: chemistry, lesson: 2 },
+        { plan: chemistry, lesson: 3 },
+      ]),
+    ).toBe(
+      'Picture used in Biology Grade 10 · 1.1 Cell Structure, Lesson 9; Chemistry Grade 10 · 2.1 Acids, Lessons 2, 3 and 5.',
+    )
+  })
+
+  it.each([
+    ['plan.json', 'plan.json'],
+    ['pkg.zip/plan.json', 'pkg.zip/plan.json'],
+    ['pkg.zip/Biology/L1.spec.json', 'pkg.zip/Biology/L1.spec.json'],
+    [
+      'pilot.zip/pilot/presentations/Chemistry/SS2.1_Acids_and_Bases/L08.spec.json',
+      '…/Chemistry/SS2.1_Acids_and_Bases/L08.spec.json',
+    ],
+  ])('shortens %s to the last two folders and the name', (path, short) => {
+    expect(shortFileName(path)).toBe(short)
+  })
 })
 
 describe('deck title matching', () => {
@@ -408,10 +469,11 @@ it('places a Chemistry presentation with older titles and a different KICD folde
   expect(deckDestinations({ ...deck, lessonId: ids.lessonId }, [plan, chemistry])).toEqual([
     { plan: chemistry, lesson: 1 },
   ])
-  expect(deckPlacementWarnings(path, spec, chemistry, 1)).toEqual([
-    expect.stringMatching(
-      /folder says .*SS2\.1.*Placed by lesson ID on Chemistry Grade 10 · 3\.1 Acids and Bases/,
-    ),
+  // The lesson ID decides, so a folder that names another sub-strand is not worth a warning.
+  expect(deckPlacementWarnings(path, spec, chemistry, 1)).toEqual([])
+  // The file name still is, and so are titles that fit another lesson.
+  expect(deckPlacementWarnings(path.replace('L1.', 'L3.'), spec, chemistry, 1)).toEqual([
+    'The file name says Lesson 3. Placed by lesson ID on Chemistry Grade 10 · 3.1 Acids and Bases · Lesson 1, Reviewing acids and bases.',
   ])
   expect(deckDestinations({ ...spec, unitId: 'ARES-U-DIFFER01' }, [plan, chemistry])).toEqual([])
   expect(deckDestinations({ ...spec, lessonId: 'ARES-L-DIFFER01' }, [plan, chemistry])).toEqual([])

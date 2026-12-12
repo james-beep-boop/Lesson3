@@ -2,7 +2,8 @@ import type { PayloadRequest } from 'payload'
 
 import { isSiteAdmin, isSubjectAdminFor } from '../../access'
 import { canonicalJson } from '../../lib/canonicalJson'
-import { sha256, waitingMessage } from '../lessonManifest'
+import { TECHNICAL_DETAILS } from '../../lib/technicalDetails'
+import { sha256 } from '../lessonManifest'
 import { loadOfficialPlans } from './plans'
 import { recogniseFile, uploadKinds } from './registry'
 import {
@@ -41,8 +42,8 @@ export async function checkAresUpload(
     if (file.error || file.manifest) {
       addRow(ctx, file, {
         sentence: file.manifest
-          ? 'This is the list of files in the ARES release.'
-          : 'This file could not be checked.',
+          ? 'List of the files in this ARES release. It is used to check them and is not kept.'
+          : "This file couldn't be read.",
         status: file.error ? 'refused' : 'info',
         detail: file.error,
       })
@@ -58,15 +59,16 @@ export async function checkAresUpload(
     } else if (result.waiting) {
       addRow(ctx, file, {
         status: 'waiting',
-        sentence: 'This file is waiting for a program update.',
-        detail: waitingMessage(result.waiting),
+        sentence:
+          "This app can't read this kind of file yet. Ask your technician to update ARES Lesson Plans, then upload again.",
+        detail: `${TECHNICAL_DETAILS} file kind ${result.waiting}.`,
       })
     } else {
       addRow(ctx, file, {
         status: result.ambiguous ? 'check' : 'unrecognised',
         sentence: result.ambiguous
-          ? 'This file appears to match more than one kind of ARES file.'
-          : 'This file does not match a known kind of ARES file.',
+          ? 'This file looks like more than one kind of ARES file, so it is not uploaded.'
+          : "This isn't a known kind of ARES file, so it is not uploaded.",
         detail: result.reason?.slice(0, 1000),
       })
     }
@@ -78,12 +80,10 @@ export async function checkAresUpload(
     const files = matched.get(entry)
     if (!files) continue
     const allowed = files.filter(({ file }) => {
-      const detail = ctx.refusedSets.get(file.set)
-      if (!detail) return true
+      if (!ctx.refusedSets.has(file.set)) return true
       addRow(ctx, file, {
         status: 'refused',
-        sentence: 'This file is part of an ARES release that could not be imported.',
-        detail,
+        sentence: "This file comes with a lesson set that couldn't be uploaded (see that row).",
       })
       return false
     })

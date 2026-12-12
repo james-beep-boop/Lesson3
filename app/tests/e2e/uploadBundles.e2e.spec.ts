@@ -4,14 +4,23 @@ import { join } from 'node:path'
 import JSZip from 'jszip'
 import { test, expect, type Page } from '@playwright/test'
 
+import cellStructure from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { MARK, minimalResourceLinks, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import { pilotV2Release, stubArt } from '../helpers/pilotV2Fixture'
 
 let fx: RoleFixture
 
-// The imported filenames sit behind **View file details**, collapsed until someone opens them.
-async function openFileDetails(page: Page) {
-  await page.getByText('View file details', { exact: true }).click()
+// A report row, found by the full path its grey short file name carries as a tooltip.
+const reportRow = (page: Page, file: string) =>
+  page.locator('.ares-upload__rows > li').filter({ has: page.getByTitle(file, { exact: true }) })
+const rowStatus = (page: Page, file: string) =>
+  reportRow(page, file).locator('.ares-upload__status')
+
+// Rows that need nothing fold into one line per kind, behind **Show details**. This opens them all.
+async function openAllDetails(page: Page) {
+  const closed = page.locator('.ares-upload__groups > li > details:not([open]) > summary')
+  for (let left = await closed.count(); left > 0; left--) await closed.first().click()
 }
 
 const raw = (id: string, subject = fx.subject.name, grade = fx.subjectGrade.grade) => ({
@@ -43,8 +52,12 @@ const raw = (id: string, subject = fx.subject.name, grade = fx.subjectGrade.grad
       summaryTablePrompt: { observed: 'o', learned: 'l', explained: 'e' },
     },
   ],
-  FINAL_EXPLANATION: null,
-  SUMMARY_TABLE: null,
+  // With all three documents the plan carries no notes, so a new one folds into its group's line.
+  FINAL_EXPLANATION: cellStructure.FINAL_EXPLANATION,
+  SUMMARY_TABLE: {
+    ...cellStructure.SUMMARY_TABLE,
+    lessons: cellStructure.SUMMARY_TABLE.lessons.slice(0, 1),
+  },
 })
 
 test.describe('ZIP upload report', () => {
@@ -78,28 +91,34 @@ test.describe('ZIP upload report', () => {
     await expect(page.getByText('1 file selected.', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Check files', exact: true }).click()
     const checkReport = page.getByRole('group', { name: 'Check the files' })
-    const summaryText = 'Lesson plans: 2 (format 1.0.0): 2 new'
-    const summary = checkReport.getByText(summaryText, { exact: true })
+    const attention = checkReport.getByRole('list', { name: 'Needs your attention' })
+    const summary = checkReport.getByText('Lesson plans: 2 new', { exact: true })
     const importButton = checkReport.getByRole('button', { name: 'Import 2 files', exact: true })
-    const firstRow = checkReport.getByText('lessons.zip/first.json · New', { exact: true })
-    await expect(checkReport.getByText('Found 5 files:', { exact: true })).toBeVisible()
-    await expect(checkReport.getByText('Not recognised: 3', { exact: true })).toBeVisible()
+    await expect(checkReport.getByText('Found 5 files.', { exact: true })).toBeVisible()
     await expect(importButton).toHaveCount(1)
-    await expect(summary.or(importButton).or(firstRow)).toHaveText([
-      summaryText,
-      'Import 2 files',
-      'lessons.zip/first.json · New',
-    ])
-    await expect(page.getByText('lessons.zip/broken.json · Not recognised')).toBeVisible()
-    const invalid = page.getByRole('listitem').filter({
-      has: page.getByText('lessons.zip/invalid.json · Not recognised', { exact: true }),
-    })
-    await expect(invalid.getByText(/schemaVersion: value "99\.0\.0"/)).toBeVisible()
-    await expect(page.getByText('lessons.zip/folder/last.json · New')).toBeVisible()
-    await expect(page.getByText('lessons.zip/readme.txt · Not recognised')).toBeVisible()
+    // The files that need attention come first, then the folded lines, then the import button.
+    await expect(attention.locator(':scope > li')).toHaveCount(3)
+    await expect(attention.or(summary).or(importButton)).toHaveCount(3)
+    const tops = await Promise.all(
+      [attention, summary, importButton].map(async (item) => (await item.boundingBox())!.y),
+    )
+    expect(tops).toEqual([...tops].sort((a, b) => a - b))
+    for (const file of ['broken.json', 'invalid.json', 'readme.txt'])
+      await expect(rowStatus(page, `lessons.zip/${file}`)).toHaveText('Not a known file type')
+    await expect(
+      reportRow(page, 'lessons.zip/invalid.json').getByText(/schemaVersion: value "99\.0\.0"/),
+    ).toBeVisible()
+    // The new plans are behind Show details, and name their older format there.
+    await expect(reportRow(page, 'lessons.zip/folder/last.json')).toBeHidden()
+    await openAllDetails(page)
+    await expect(rowStatus(page, 'lessons.zip/folder/last.json')).toHaveText('New')
+    await expect(rowStatus(page, 'lessons.zip/first.json')).toHaveText('New')
+    await expect(
+      checkReport.getByText('This lesson plan uses an older format (1.0.0). It still works.'),
+    ).toHaveCount(2)
     await importButton.click()
     await expect(page.getByText('Imported 2 lesson plans.', { exact: true })).toBeVisible()
-    await expect(page.getByText('lessons.zip/broken.json · Not recognised')).toBeVisible()
+    await expect(rowStatus(page, 'lessons.zip/broken.json')).toHaveText('Not a known file type')
     await page.screenshot({ path: testInfo.outputPath('mixed-upload.png'), fullPage: true })
 
     zip.file('broken.json', JSON.stringify(raw('99.browserZip3')))
@@ -111,24 +130,26 @@ test.describe('ZIP upload report', () => {
     await page.getByRole('button', { name: 'Check files', exact: true }).click()
     await importButton.click()
     await expect(page.getByText('Imported 2 lesson plans.', { exact: true })).toBeVisible()
-    const report = page.getByRole('group').filter({
-      has: page.getByRole('heading', { name: 'Import report:', exact: true }),
-    })
     await expect(
-      report.getByText('lessons.zip/first.json · Already here, identical', { exact: true }),
+      page.getByText('Lesson plans: 2 added, 2 already here (no change)', { exact: true }),
     ).toBeVisible()
-    await expect(
-      report.getByText('lessons.zip/folder/last.json · Already here, identical', { exact: true }),
-    ).toBeVisible()
+    await openAllDetails(page)
+    await expect(rowStatus(page, 'lessons.zip/first.json')).toHaveText('Already here (no change)')
+    await expect(rowStatus(page, 'lessons.zip/folder/last.json')).toHaveText(
+      'Already here (no change)',
+    )
+    await expect(rowStatus(page, 'lessons.zip/broken.json')).toHaveText('Added')
     await page
       .getByLabel('Files', { exact: true })
       .setInputFiles({ name: 'lessons.zip', mimeType: 'application/zip', buffer: corrected })
     await page.getByRole('button', { name: 'Check files', exact: true }).click()
-    await expect(page.getByText('lessons.zip/invalid.json · Already here, identical')).toBeVisible()
     await expect(
-      checkReport.getByText('Lesson plans: 4 (format 1.0.0): 4 already here and identical'),
+      checkReport.getByText('Lesson plans: 4 already here (no change)', { exact: true }),
     ).toBeVisible()
-    await expect(checkReport.getByText('Not recognised: 1', { exact: true })).toBeVisible()
+    await openAllDetails(page)
+    await expect(rowStatus(page, 'lessons.zip/invalid.json')).toHaveText('Already here (no change)')
+    await expect(attention.locator(':scope > li')).toHaveCount(1)
+    await expect(rowStatus(page, 'lessons.zip/readme.txt')).toHaveText('Not a known file type')
     await expect(
       page.getByRole('button', { name: 'Nothing to import', exact: true }),
     ).toBeDisabled()
@@ -159,11 +180,11 @@ test.describe('ZIP upload report', () => {
       buffer: await new JSZip().file('bad.json', '{').generateAsync({ type: 'nodebuffer' }),
     })
     await page.getByRole('button', { name: 'Check files', exact: true }).click()
-    await expect(page.getByText('bad.zip/bad.json · Not recognised')).toBeVisible()
+    await expect(rowStatus(page, 'bad.zip/bad.json')).toHaveText('Not a known file type')
     await expect(
       page.getByRole('button', { name: 'Nothing to import', exact: true }),
     ).toBeDisabled()
-    await expect(page.getByText(/lessons.zip\/folder\/last.json · New/)).toHaveCount(0)
+    await expect(reportRow(page, 'lessons.zip/folder/last.json')).toHaveCount(0)
   })
 
   test('shows the Official list and imports only after confirmation', async ({
@@ -184,32 +205,36 @@ test.describe('ZIP upload report', () => {
     content.LESSONS[0].slo.purpose = 'New ARES release purpose'
     await page.getByLabel('Files', { exact: true }).setInputFiles(file())
     await page.getByRole('button', { name: 'Check files', exact: true }).click()
-    await expect(page.getByText('release.json · Replaces existing')).toBeVisible()
+    const releaseRow = reportRow(page, 'release.json')
+    await expect(rowStatus(page, 'release.json')).toHaveText('Updates the current copy')
     const replace = page.getByRole('checkbox', { name: 'Replace all 1 listed' })
     await expect(replace).not.toBeChecked()
     await expect(
       page.getByRole('button', { name: 'Nothing to import', exact: true }),
     ).toBeDisabled()
-    await expect(page.getByText(/Changes Official from version 1.0.0 to 2.0.0/)).toBeVisible()
+    await expect(
+      releaseRow.getByText(
+        'This becomes the new Official version (2.0.0). Earlier versions are kept.',
+        { exact: true },
+      ),
+    ).toBeVisible()
     await page.screenshot({ path: testInfo.outputPath('release-confirmation.png'), fullPage: true })
     await replace.check()
     const password = page.getByLabel('Enter your current password to replace files')
     const passwordNeeded = page.getByRole('button', { name: 'Enter your password to import' })
     const importButton = page.getByRole('button', { name: 'Import 1 file', exact: true })
-    const replacementCount = page.getByText('1 replaces existing', { exact: true })
-    await expect(replacementCount).toHaveClass('ares-upload__replace')
+    // The replacement stays open, in red, above the choices it needs.
+    await expect(releaseRow).toHaveClass('ares-upload__replace')
     await expect(
-      replacementCount
+      rowStatus(page, 'release.json')
         .or(page.getByText('Replace all 1 listed', { exact: true }))
         .or(page.getByText('Enter your current password to replace files', { exact: true }))
-        .or(passwordNeeded)
-        .or(page.getByText('release.json · Replaces existing', { exact: true })),
+        .or(passwordNeeded),
     ).toHaveText([
-      '1 replaces existing',
+      'Updates the current copy',
       'Replace all 1 listed',
       'Enter your current password to replace files',
       'Enter your password to import',
-      'release.json · Replaces existing',
     ])
     await expect(passwordNeeded).toBeDisabled()
     await password.fill('wrong password')
@@ -224,10 +249,9 @@ test.describe('ZIP upload report', () => {
     await password.fill(fx.password)
     await importButton.click()
     await expect(page.getByText('Imported 1 lesson plan.', { exact: true })).toBeVisible()
-    await openFileDetails(page)
-    await expect(
-      page.getByRole('list', { name: 'Imported files' }).getByText('release.json', { exact: true }),
-    ).toBeVisible()
+    await expect(page.getByText('Lesson plans: 1 added', { exact: true })).toBeVisible()
+    await openAllDetails(page)
+    await expect(rowStatus(page, 'release.json')).toHaveText('Added')
     await page.screenshot({ path: testInfo.outputPath('release-imported.png'), fullPage: true })
   })
 
@@ -264,7 +288,12 @@ test.describe('ZIP upload report', () => {
 
     const confirm = page.getByRole('group', { name: 'Check the files' })
     await expect(confirm).toBeVisible()
-    await expect(confirm.getByText(/Changes Official from version 1.0.0 to 2.0.0/)).toBeVisible()
+    await expect(
+      reportRow(page, 'new.zip/updated.json').getByText(
+        'This becomes the new Official version (2.0.0). Earlier versions are kept.',
+        { exact: true },
+      ),
+    ).toBeVisible()
     expect(await fx.payload.count({ collection: 'lesson-bundle-versions' })).toEqual(before)
     const newSubject = confirm.getByRole('checkbox', {
       name: `Create ${geography} Grade 9`,
@@ -286,10 +315,9 @@ test.describe('ZIP upload report', () => {
     await page.getByLabel('Enter your current password to replace files').fill(fx.password)
     await page.getByRole('button', { name: 'Import 4 files', exact: true }).click()
     await expect(page.getByText('Imported 4 lesson plans.', { exact: true })).toBeVisible()
-    await openFileDetails(page)
-    const imported = page.getByRole('list', { name: 'Imported files' })
-    await expect(imported.getByText('new.zip/geo-a.json', { exact: true })).toBeVisible()
-    await expect(imported.getByText('new.zip/bio.json', { exact: true })).toBeVisible()
+    await openAllDetails(page)
+    await expect(rowStatus(page, 'new.zip/geo-a.json')).toHaveText('Added')
+    await expect(rowStatus(page, 'new.zip/bio.json')).toHaveText('Added')
   })
 
   test('checks a folder before importing supporting files', async ({ page }, testInfo) => {
@@ -328,8 +356,10 @@ test.describe('ZIP upload report', () => {
     await expect(page.getByText('3 files selected.', { exact: true })).toBeVisible()
     await expect(check).toBeEnabled()
     await check.click()
-    await expect(page.getByText(/_L1_(QuickCheck|AnswerKey)\.pdf · New/)).toHaveCount(2)
-    await expect(page.getByText(unmatched, { exact: false })).toBeVisible()
+    // The file that matches no lesson stays open; the two matched ones fold into one line.
+    const unmatchedRow = page.locator('.ares-upload__rows > li').filter({ hasText: unmatched })
+    await expect(page.getByText('Supporting documents: 2 new', { exact: true })).toBeVisible()
+    await expect(unmatchedRow).toBeVisible()
 
     await page.getByRole('button', { name: 'Import 2 files', exact: true }).click()
     await expect(page.getByText('Imported 2 supporting documents.', { exact: true })).toBeVisible()
@@ -337,9 +367,9 @@ test.describe('ZIP upload report', () => {
     await folderInput.setInputFiles(folder)
     await check.click()
     await expect(
-      page.getByText(/_L1_(QuickCheck|AnswerKey)\.pdf · Already here, identical/),
-    ).toHaveCount(2)
-    await expect(page.getByText(unmatched, { exact: false })).toBeVisible()
+      page.getByText('Supporting documents: 2 already here (no change)', { exact: true }),
+    ).toBeVisible()
+    await expect(unmatchedRow).toBeVisible()
 
     const dataTransfer = await page.evaluateHandle(() => {
       const transfer = new DataTransfer()
@@ -378,14 +408,14 @@ test.describe('ZIP upload report', () => {
     await expect(receiptHeading).toBeVisible()
     await expect(page.getByText('Imported 1 lesson plan.', { exact: true })).toBeVisible()
     // Files that were not imported stay visible without opening the details.
-    await expect(page.getByText('notes.txt · Not recognised', { exact: true })).toBeVisible()
-    const imported = page.getByRole('list', { name: 'Imported files' })
-    const details = page.locator('details', { hasText: 'View file details' })
+    await expect(rowStatus(page, 'notes.txt')).toHaveText('Not a known file type')
+    await expect(page.getByText('Lesson plans: 1 added', { exact: true })).toBeVisible()
+    const details = page.locator('.ares-upload__groups details')
     await expect(details).toHaveJSProperty('open', false)
-    await expect(imported).toBeHidden()
-    await openFileDetails(page)
+    await expect(reportRow(page, 'receipt.json')).toBeHidden()
+    await details.getByText('Show details', { exact: true }).click()
     await expect(details).toHaveJSProperty('open', true)
-    await expect(imported.getByText('receipt.json', { exact: true })).toBeVisible()
+    await expect(rowStatus(page, 'receipt.json')).toHaveText('Added')
     await page.screenshot({ path: testInfo.outputPath('receipt-desktop.png'), fullPage: true })
     // Phones hide the upload form, receipt included, and point to a wider screen.
     await page.setViewportSize({ width: 390, height: 844 })
@@ -410,7 +440,97 @@ test.describe('ZIP upload report', () => {
     await check.click()
     await expect(receiptHeading).toHaveCount(0)
     await expect(
-      page.getByText('receipt.json · Already here, identical', { exact: true }),
+      page.getByText('Lesson plans: 1 already here (no change)', { exact: true }),
     ).toBeVisible()
+  })
+
+  test('reports a small presentation package in plain words and fits a 360 px phone', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await loginAs(page, fx, 'siteAdmin')
+    await page.goto(`${BASE}/ares-upload`)
+    const release = pilotV2Release()
+    const substrand = '99.plainReport'
+    const folder = `package/SS${substrand}_Plant_Nutrition`
+    // The vendored final explanation lacks a field the newest format needs, so this plan has none.
+    const plan = {
+      ...release.plan,
+      META: {
+        ...release.plan.META,
+        subject: fx.subject.name,
+        grade: fx.subjectGrade.grade,
+        substrand_id: substrand,
+      },
+      FINAL_EXPLANATION: null,
+    }
+    const { spec, aids, ids } = release[1]
+    const zip = new JSZip()
+      .file(`${folder}/plan.json`, JSON.stringify(plan))
+      .file(`${folder}/L01.spec.json`, JSON.stringify(spec))
+      .file(`${folder}/L01.aids.json`, JSON.stringify(aids))
+      .file(`${folder}/L01.ids.json`, JSON.stringify(ids))
+    const pictures = await stubArt(spec)
+    for (const [id, png] of pictures) zip.file(`${folder}/art/${id}.png`, png)
+    await page.getByLabel('Files', { exact: true }).setInputFiles({
+      name: 'package.zip',
+      mimeType: 'application/zip',
+      buffer: await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }),
+    })
+    await page.getByRole('button', { name: 'Check files', exact: true }).click()
+    const files = 3 + pictures.size
+    await page.getByRole('button', { name: `Import ${files} files`, exact: true }).click()
+
+    await expect(
+      page.getByText(
+        `Imported 1 lesson plan, 1 presentation, 1 teacher aid and ${pictures.size} presentation pictures.`,
+        { exact: true },
+      ),
+    ).toBeVisible()
+    const full = (name: string) => `package.zip/${folder}/${name}`
+    const lesson = `${fx.subject.name} Grade ${fx.subjectGrade.grade} · ${substrand} ${plan.META.substrand_name} · Lesson 1, ${plan.LESSONS[0]!.title}`
+    // The ID file and the added files fold into one line each; the details start closed.
+    const idLine = page.getByText(
+      '1 ID file was used to match the presentations to their lesson plans. The ID file is not kept.',
+      { exact: true },
+    )
+    await expect(idLine).toBeVisible()
+    for (const line of [
+      'Presentations: 1 added',
+      'Teacher aids: 1 added',
+      `Presentation pictures: ${pictures.size} added`,
+    ])
+      await expect(page.getByText(line, { exact: true })).toBeVisible()
+    const deckRow = reportRow(page, full('L01.spec.json'))
+    await expect(deckRow).toBeHidden()
+
+    await openAllDetails(page)
+    await expect(deckRow.locator('strong')).toContainText(`Presentation for ${lesson}`)
+    await expect(deckRow.locator('.ares-upload__status')).toHaveText('Added')
+    await expect(deckRow.locator('.ares-upload__file')).toHaveText(
+      `…/package/SS${substrand}_Plant_Nutrition/L01.spec.json`,
+    )
+    await expect(deckRow.getByText('Added as the Official presentation.')).toBeVisible()
+    const aidsRow = reportRow(page, full('L01.aids.json'))
+    await expect(aidsRow.locator('strong')).toContainText(
+      `Teacher handouts and notes for ${lesson}`,
+    )
+    await expect(aidsRow.getByText('Kept with its presentation.')).toBeVisible()
+    const [artId] = pictures.keys()
+    await expect(reportRow(page, full(`art/${artId}.png`)).locator('strong')).toHaveText(
+      `Picture used in ${fx.subject.name} Grade ${fx.subjectGrade.grade} · ${substrand} ${plan.META.substrand_name}, Lesson 1.`,
+    )
+    await expect(rowStatus(page, full('L01.ids.json'))).toHaveText('Read only (not kept)')
+    // Matched by lesson ID: no folder note, no format line for the newest format.
+    await expect(page.getByText(/The folder says|format \d|presentation IDs/)).toHaveCount(0)
+    await page.screenshot({ path: testInfo.outputPath('plain-receipt.png'), fullPage: true })
+
+    // A phone shows the wider-screen note in place of the form, and nothing spills sideways.
+    await page.setViewportSize({ width: 360, height: 800 })
+    await expect(
+      page.getByText('Use a wider screen to check and import the files.', { exact: true }),
+    ).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+    await page.screenshot({ path: testInfo.outputPath('plain-receipt-phone.png'), fullPage: true })
   })
 })

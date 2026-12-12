@@ -433,7 +433,7 @@ it('gates uploads before writing and refuses out-of-scope files by kind and dest
   const refused = await body<UploadReport>(await send('check', [file], 'subjectAdmin'), 403)
   expect(refused.rows[0]).toMatchObject({
     status: 'refused',
-    detail: expect.stringContaining('Only a site administrator'),
+    detail: expect.stringContaining('Only a Site administrator'),
   })
 
   await seedGradeElevenPlan()
@@ -524,7 +524,7 @@ it('refuses an ID-matched presentation for callers who do not administer its sub
   expect(
     (await body<{ errors: { message: string }[] }>(await direct('siteAdmin', 3), 400)).errors[0]
       .message,
-  ).toMatch(/This presentation was made for .*Lesson 9/)
+  ).toMatch(/^This presentation is for .*Lesson 9.*, not the lesson you chose\.$/)
   const imported = await body<{ decks: { lessonNumber: number; status: string }[] }>(
     await direct('siteAdmin'),
   )
@@ -675,7 +675,7 @@ it('requires a choice for mismatched hints, ambiguous titles and no match, witho
     expect.objectContaining({
       status: 'refused',
       denied: true,
-      detail: 'Ask a Site administrator to replace this presentation.',
+      detail: 'Only a Site administrator can replace an existing presentation.',
     }),
     expect.objectContaining({ status: 'refused', denied: true }),
   ])
@@ -693,7 +693,7 @@ it('requires a choice for mismatched hints, ambiguous titles and no match, witho
   expect(wrongPath.rows[0]).toMatchObject({
     status: 'check',
     picker: true,
-    detail: expect.stringContaining('folder'),
+    detail: 'The titles and the folder disagree about the lesson. Choose the right lesson.',
   })
 
   const duplicate = makeFile('another-plan.json', plan('2.2'))
@@ -701,7 +701,7 @@ it('requires a choice for mismatched hints, ambiguous titles and no match, witho
   const ambiguous = await body<UploadReport>(
     await send('check', [makeFile('notes.json', specFixture)], 'siteAdmin'),
   )
-  expect(ambiguous.rows[0].detail).toContain('more than one destination')
+  expect(ambiguous.rows[0].detail).toBe('The titles fit more than one lesson. Choose the lesson.')
 
   const unmatched = makeFile('notes.json', {
     ...specFixture,
@@ -753,7 +753,7 @@ it('keeps saved versions with bulk approval and needs fresh separate approval if
   )
   expect(refused.rows[0]).toMatchObject({
     status: 'refused',
-    detail: 'Ask a Site administrator to replace this presentation.',
+    detail: 'Only a Site administrator can replace an existing presentation.',
   })
   const approved = { ...choices, replace: ['1'] }
   expect(

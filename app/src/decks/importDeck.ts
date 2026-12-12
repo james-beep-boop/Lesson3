@@ -22,7 +22,8 @@ export type DeckTarget = {
   lessonNumber: number
 }
 
-export const replacePresentationRefusal = 'Ask a Site administrator to replace this presentation.'
+export const replacePresentationRefusal =
+  'Only a Site administrator can replace an existing presentation.'
 
 export async function findImportDeck(
   req: PayloadRequest,

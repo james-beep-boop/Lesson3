@@ -39,7 +39,7 @@ describe('lesson-set manifest', () => {
     { minProgram: '2.0' },
   ])('refuses unsupported versions %j', (change) => {
     expect(() => parseLessonManifest(JSON.stringify({ ...manifest(), ...change }))).toThrow(
-      /needs a newer version of ARES Lesson Plans/,
+      /^These files are newer than this app\. Ask your technician to update ARES Lesson Plans, then upload again\. Technical details: set format /,
     )
   })
   it('checks bytes with a warning, never a refusal', () => {

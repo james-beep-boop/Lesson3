@@ -28,10 +28,18 @@ export type UploadRow = {
   denied?: boolean
   requires?: string[]
   olderRelease?: true
+  /** Matched by its titles alone, so the report keeps it open for the reader to confirm. */
+  review?: true
 }
 
-type CheckedRow = Omit<UploadRow, 'kind' | 'format' | 'olderRelease'> & {
-  display?: Pick<UploadRow, 'detail' | 'olderRelease'>
+type CheckedRow = Omit<UploadRow, 'kind' | 'format' | 'olderRelease' | 'review'> & {
+  display?: Pick<UploadRow, 'detail' | 'olderRelease' | 'review'>
+}
+
+/** The last two folders and the file name, for a report row: `…/Chemistry/SS2.1/L08.spec.json`. */
+export function shortFileName(path: string) {
+  const parts = path.split('/')
+  return parts.length > 3 ? `…/${parts.slice(-3).join('/')}` : path
 }
 
 export type UploadInput = {

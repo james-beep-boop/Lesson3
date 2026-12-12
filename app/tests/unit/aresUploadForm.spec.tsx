@@ -100,7 +100,19 @@ it('a dropped folder with too many files keeps the file-count guidance', async (
   expect(alert.textContent).toBe(`Choose up to ${MAX_ARES_FILES} files at a time.`)
 })
 
-it('puts the summary and actions above the checked files and clears the report on a new choice', async () => {
+// The status chip, the bold description and the grey short file name of each row in a list.
+function rowTexts(list: HTMLElement) {
+  return Array.from(list.children).map((item) => [
+    item.querySelector('strong')?.textContent,
+    item.querySelector('.ares-upload__status')?.textContent,
+    item.querySelector('.ares-upload__file')?.textContent,
+  ])
+}
+
+// A fold line's own text, without the rows behind its Show details.
+const lineText = (item: Element) => item.firstChild?.textContent
+
+it('keeps rows that need a decision open at the top, folds the rest by kind, and clears the report on a new choice', async () => {
   const report: UploadReport = {
     rows: [
       {
@@ -126,7 +138,6 @@ it('puts the summary and actions above the checked files and clears the report o
         id: '2',
         file: 'same.json',
         kind: 'lesson-plan',
-        format: '1.0.0',
         status: 'unchanged',
         sentence: 'Keep the saved plan.',
       },
@@ -134,7 +145,6 @@ it('puts the summary and actions above the checked files and clears the report o
         id: '3',
         file: 'update.json',
         kind: 'lesson-plan',
-        format: '1.1.0',
         status: 'replace',
         sentence: 'Update the saved plan.',
       },
@@ -144,12 +154,26 @@ it('puts the summary and actions above the checked files and clears the report o
         id: '10',
         file: 'older.json',
         kind: 'lesson-plan',
-        format: '1.0.0',
         status: 'unchanged',
         olderRelease: true,
         sentence: '',
       },
       { id: '11', file: 'more-slides.json', kind: 'lesson-deck', status: 'new', sentence: '' },
+      {
+        id: '12',
+        file: 'pkg.zip/pkg/presentations/Chemistry/SS2.1/L08.ids.json',
+        kind: 'presentation-ids',
+        status: 'info',
+        sentence: 'ID file.',
+      },
+      {
+        id: '13',
+        file: 'pkg.zip/pkg/presentations/Chemistry/SS2.1/L08.spec.json',
+        kind: 'lesson-deck',
+        status: 'new',
+        sentence: 'Presentation for Chemistry Grade 10 · 2.1 Acids, Lesson 8 (matched by title).',
+        review: true,
+      },
     ],
     plans: [],
     missing: [
@@ -172,64 +196,109 @@ it('puts the summary and actions above the checked files and clears the report o
   const importButton = checked.getByRole<HTMLButtonElement>('button', {
     name: 'Check these choices first',
   })
-  const firstRow = checked.getByText('plan.json · New')
-
   expect(importButton.disabled).toBe(true)
-  expect(importButton.compareDocumentPosition(firstRow)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-  expect(checked.getByText('Found 11 files:')).toBeTruthy()
-  const summary = checked.getByRole('list', { name: 'Files found' })
-  for (const replacement of within(summary).getAllByText('1 replaces existing')) {
-    expect(replacement.classList.contains('ares-upload__replace')).toBe(true)
-  }
-  expect(
-    within(summary)
-      .getAllByRole('listitem')
-      .map((item) => item.textContent),
-  ).toEqual([
-    'Lesson plans: 4 (formats 1.0.0, 1.1.0): 1 new, 1 already here and identical, 1 replaces existing, 1 older and skipped',
-    'Presentations: 2: 1 new, 1 replaces existing',
-    'Teacher aids: 1: 1 new',
-    'Presentation pictures: 1: 1 new',
-    'Supporting documents: 1: 1 new',
-    'Not recognised or refused: 2',
-  ])
-  const headings = checked.getAllByRole('heading')
-  expect(headings.map((heading) => heading.textContent)).toEqual([
-    'Lesson plans',
-    'Presentations',
-    'Teacher aids',
-    'Presentation pictures',
-    'Supporting documents',
-    'Not recognised or refused',
-  ])
-  const rows = headings.map((heading) =>
-    within(heading.parentElement!)
-      .getAllByRole('listitem')
-      .map((item) => item.querySelector('strong')?.textContent),
-  )
-  expect(rows).toEqual([
+  expect(checked.getByText('Found 13 files.')).toBeTruthy()
+
+  const open = checked.getByRole('list', { name: 'Needs your attention' })
+  expect(rowTexts(open)).toEqual([
+    ['Replace the presentation.', 'Updates the current copy', 'slides.json'],
+    ['Update the saved plan.', 'Updates the current copy', 'update.json'],
+    ['', 'Not a known file type', 'notes.txt'],
+    ['', "Can't be uploaded", 'refused.pdf'],
     [
-      'plan.json · New',
-      'same.json · Already here, identical',
-      'update.json · Replaces existing',
-      'older.json · Older release, skipped',
+      'Presentation for Chemistry Grade 10 · 2.1 Acids, Lesson 8 (matched by title).',
+      'New',
+      '…/Chemistry/SS2.1/L08.spec.json',
     ],
-    ['slides.json · Replaces existing', 'more-slides.json · New'],
-    ['aid.json · New'],
-    ['picture.png · New'],
-    ['worksheet.pdf · New'],
-    ['notes.txt · Not recognised', 'refused.pdf · Refused'],
   ])
-  expect(checked.queryByText(/unchanged/i)).toBeNull()
-  const ordered = [summary, checkChoices, replaceAll, password, importButton]
+  // The short name keeps the last two folders; the full path is in its tooltip.
+  expect(within(open).getByText('…/Chemistry/SS2.1/L08.spec.json').getAttribute('title')).toBe(
+    'pkg.zip/pkg/presentations/Chemistry/SS2.1/L08.spec.json',
+  )
+
+  const summary = checked.getByRole('list', { name: 'Files found' })
+  expect(Array.from(summary.children).map(lineText)).toEqual([
+    'Lesson plans: 1 new, 1 already here (no change), 1 older release, skipped',
+    'Presentations: 1 new',
+    'Teacher aids: 1 new',
+    'Presentation pictures: 1 new',
+    'Supporting documents: 1 new',
+    '1 ID file was used to match the presentations to their lesson plans. The ID file is not kept.',
+  ])
+  // The folded rows wait behind Show details.
+  const plans = summary.children[0].querySelector('details')!
+  expect(plans.open).toBe(false)
+  expect(within(plans).getByText('Show details').tagName).toBe('SUMMARY')
+  expect(rowTexts(plans.querySelector('ul')!)).toEqual([
+    ['Add a lesson plan.', 'New', 'plan.json'],
+    ['Keep the saved plan.', 'Already here (no change)', 'same.json'],
+    ['', 'Older release, skipped', 'older.json'],
+  ])
+  // A lesson plan names its format only because it is older than the newest.
+  within(plans).getByText('This lesson plan uses an older format (1.1.0). It still works.')
+  expect(checked.queryByText(/· format/)).toBeNull()
+  const ids = summary.children[5].querySelector('details')!
+  expect(rowTexts(ids.querySelector('ul')!)).toEqual([
+    ['ID file.', 'Read only (not kept)', '…/Chemistry/SS2.1/L08.ids.json'],
+  ])
+
+  const ordered = [open, summary, checkChoices, replaceAll, password, importButton]
   for (const [index, next] of ordered.slice(1).entries()) {
     expect(ordered[index].compareDocumentPosition(next)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   }
-  const slideRow = checked.getByText('slides.json · Replaces existing').closest('li')!
+  const slideRow = within(open).getByText('slides.json').closest('li')!
+  expect(slideRow.className).toBe('ares-upload__replace')
   within(slideRow).getByRole('checkbox', { name: 'Replace the presentation for slides.json' })
 
   choose(files, 'more.zip')
   expect(screen.queryByRole('group', { name: 'Check the files' })).toBeNull()
+})
+
+it('counts every ID file in one line and keeps a technical note behind Show details', async () => {
+  const idFiles: UploadRow[] = Array.from({ length: 35 }, (_, index) => ({
+    id: `id-${index}`,
+    file: `pkg.zip/presentations/Biology/SS${index}/L01.ids.json`,
+    kind: 'presentation-ids',
+    status: 'info',
+    sentence: 'ID file. It matches a presentation to its lesson plan. It is not kept.',
+  }))
+  const report: UploadReport = {
+    rows: [
+      ...idFiles,
+      {
+        id: 'plan',
+        file: 'pkg.zip/plan.json',
+        kind: 'lesson-plan',
+        status: 'refused',
+        sentence: 'Lesson plan.',
+        detail:
+          'These files are newer than this app. Ask your technician to update ARES Lesson Plans, then upload again. Technical details: set format 2, schema 9.0.0.',
+      },
+    ],
+    plans: [],
+    missing: [],
+    taxonomyDecided: true,
+    checkToken: 'checked',
+  }
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(report)))
+  render(<UploadForm />)
+  choose(screen.getByLabelText<HTMLInputElement>('Files'), 'pkg.zip')
+  fireEvent.click(screen.getByRole('button', { name: 'Check files' }))
+
+  const checked = within(await screen.findByRole('group', { name: 'Check the files' }))
+  const summary = checked.getByRole('list', { name: 'Files found' })
+  expect(Array.from(summary.children).map(lineText)).toEqual([
+    '35 ID files were used to match the presentations to their lesson plans. The ID files are not kept.',
+  ])
+  expect(summary.querySelectorAll('details li')).toHaveLength(35)
+  expect(checked.queryByText(/presentation IDs/)).toBeNull()
+
+  const refused = checked.getByRole('list', { name: 'Needs your attention' })
+  within(refused).getByText(
+    'These files are newer than this app. Ask your technician to update ARES Lesson Plans, then upload again.',
+  )
+  const technical = within(refused).getByText('set format 2, schema 9.0.0.')
+  expect(technical.closest('details')!.open).toBe(false)
 })
 
 it('explains why import is disabled and counts eligible files when enabled', async () => {
@@ -328,12 +397,16 @@ it('resets the picker after an import and keeps the receipt with its file detail
   expect(screen.queryByText(/file selected\./)).toBeNull()
   expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Check files' }).disabled).toBe(true)
 
-  const details = screen.getByText('View file details').closest('details')!
+  const line = screen.getByText('Lesson plans: 1 added')
+  const details = line.parentElement!.querySelector('details')!
   expect(details.hasAttribute('open')).toBe(false)
-  expect(within(details).getByText('plan.json')).toBeTruthy()
+  expect(within(details).getByText('Show details')).toBeTruthy()
+  expect(rowTexts(details.querySelector('ul')!)).toEqual([
+    ['Add a lesson plan.', 'Added', 'plan.json'],
+  ])
 })
 
-it('shows problems outside the details in a mixed result and counts the imported files by kind', async () => {
+it('keeps problems open in a mixed result, folds the added files and counts them by kind', async () => {
   const mixed: UploadReport = {
     rows: [
       {
@@ -387,21 +460,29 @@ it('shows problems outside the details in a mixed result and counts the imported
   expect(
     screen.getByText('Imported 1 lesson plan, 1 teacher aid and 1 presentation picture.'),
   ).toBeTruthy()
-  const details = screen.getByText('View file details').closest('details')!
-  expect(
-    within(details)
-      .getAllByRole('listitem')
-      .map((item) => item.textContent),
-  ).toEqual(['plan.json', 'aid.json', 'picture.png'])
-  for (const visible of [
-    screen.getByText('plan.json has no teacher aids.'),
-    screen.getByText('slides.json · Check this'),
-    screen.getByText('notes.txt · Not recognised'),
-    screen.getByText('Same picture as picture.png; uploaded once.'),
-  ]) {
-    expect(details.contains(visible)).toBe(false)
-  }
-  expect(screen.queryByText('Found 6 files:')).toBeNull()
+  const open = screen.getByRole('list', { name: 'Needs your attention' })
+  expect(rowTexts(open)).toEqual([
+    ['Add a lesson plan.', 'Added', 'plan.json'],
+    ['Check which lesson this presentation is for.', 'Needs your decision', 'slides.json'],
+    ['Not a known ARES file.', 'Not a known file type', 'notes.txt'],
+  ])
+  within(open).getByText('plan.json has no teacher aids.')
+  const summary = screen.getByRole('list', { name: 'Files found' })
+  expect(Array.from(summary.children).map(lineText)).toEqual([
+    'Teacher aids: 1 added',
+    'Presentation pictures: 1 added, 1 read only (not kept)',
+  ])
+  const pictures = summary.children[1].querySelector('details')!
+  expect(pictures.open).toBe(false)
+  expect(rowTexts(pictures.querySelector('ul')!)).toEqual([
+    ['Add a picture.', 'Added', 'picture.png'],
+    [
+      'Same picture as picture.png; uploaded once.',
+      'Read only (not kept)',
+      'other-sub-strand/art/picture.png',
+    ],
+  ])
+  expect(screen.queryByText(/^Found/)).toBeNull()
 })
 
 // The receipt names the kind the way the Manage row does: "Supporting documents", singular for one.

@@ -8,6 +8,7 @@ import {
   parseSupportingFileName,
   type SupportingFileTarget,
 } from '../supportingFileNames'
+import { TECHNICAL_DETAILS } from '../../lib/technicalDetails'
 import { hasDocumentContent } from './inputs'
 import { indexQuizStems, officialQuizFilePrefix, parseQuizList } from './quizLists'
 import { addRow, lessonLabel, resolvedPlan, trackPlan, type UploadKind } from './types'
@@ -40,11 +41,8 @@ export const supportingFiles: UploadKind = {
         addRow(ctx, file, {
           status: 'refused',
           denied: true,
-          sentence:
-            kind === 'quick-check-list'
-              ? 'This appears to be an ARES Quick Check list.'
-              : 'This appears to be an ARES supporting file.',
-          detail: 'Only a site administrator can upload a set of supporting files.',
+          sentence: kind === 'quick-check-list' ? 'Quick Check list.' : 'Supporting document.',
+          detail: 'Only a Site administrator can upload supporting files in bulk.',
         })
       return
     }
@@ -83,8 +81,7 @@ export const supportingFiles: UploadKind = {
       if (name) return [{ file: file.id, name, bytes: file.bytes, hash: sha256(file.bytes) }]
       addRow(ctx, file, {
         status: 'info',
-        sentence: 'This is an ARES Quick Check or Answer Key file.',
-        detail: 'This file is not stored. Use a Word or PDF copy.',
+        sentence: 'Quick Check / Answer Key source file. Upload the Word or PDF copy instead.',
       })
       return []
     })
@@ -102,7 +99,9 @@ export const supportingFiles: UploadKind = {
       const { list, lesson } = match
       const candidates = units.get(list.unitId) ?? []
       if (candidates.length > 1)
-        return { reason: `More than one Official plan has unit ID ${list.unitId}.` }
+        return {
+          reason: `Two lesson plans here claim this sub-strand. Ask a Site administrator. ${TECHNICAL_DETAILS} unit ID ${list.unitId}.`,
+        }
       const [plan] = candidates
       const index = plan?.lessonIds?.indexOf(lesson.lessonId) ?? -1
       const destination = plan?.lessons[index]
@@ -117,11 +116,15 @@ export const supportingFiles: UploadKind = {
       const other = ctx.plans.find((other) => other.lessonIds?.includes(lesson.lessonId))
       if (other || (prefixMatches.length === 1 && prefixMatches[0].id !== plan?.id))
         return {
-          reason: `The quiz list unit ID ${list.unitId} does not match the Official plan for lesson ID ${lesson.lessonId}.`,
+          reason: `This file belongs to a different sub-strand from its lesson plan here. Ask whoever made the files. ${TECHNICAL_DETAILS} quiz list unit ID ${list.unitId}, lesson ID ${lesson.lessonId}.`,
         }
       if (!plan)
-        return { reason: `No current Official plan has the quiz list unit ID ${list.unitId}.` }
-      return { reason: `Lesson ID ${lesson.lessonId} is missing from the current Official plan.` }
+        return {
+          reason: `Its sub-strand isn't in this app yet. Upload its lesson plan first, or in the same ZIP. ${TECHNICAL_DETAILS} quiz list unit ID ${list.unitId}.`,
+        }
+      return {
+        reason: `Its lesson isn't in this app's lesson plan. Upload the newer lesson plan first. ${TECHNICAL_DETAILS} lesson ID ${lesson.lessonId}.`,
+      }
     })
 
     const namesById = new Map(inputs.map(({ file, name }) => [file, name]))
@@ -131,7 +134,7 @@ export const supportingFiles: UploadKind = {
       if (row.status === 'unmatched') {
         addRow(ctx, file, {
           status: 'check',
-          sentence: 'This appears to be an ARES supporting file.',
+          sentence: 'Supporting document.',
           detail: row.reason,
         })
         continue
@@ -147,9 +150,12 @@ export const supportingFiles: UploadKind = {
         SUPPORTING_FILE_KINDS.find(({ value }) => value === kind)?.label ?? 'supporting file'
       addRow(ctx, file, {
         status: row.status === 'alreadyHere' ? 'unchanged' : 'new',
-        sentence: `This appears to be the ${label} for ${lessonLabel(plan, lessonNumber)}.`,
+        sentence: `${label[0].toUpperCase()}${label.slice(1)} for ${lessonLabel(plan, lessonNumber)}.`,
         detail:
-          row.reason ?? (row.status === 'alreadyHere' ? 'This file is already here.' : undefined),
+          row.reason ??
+          (row.status === 'alreadyHere'
+            ? 'You already have this file. Nothing changes.'
+            : undefined),
         warnings:
           quiz && quiz.lesson.title !== title
             ? ['The titles differ. The plan may be newer or older than this Quick Check.']
@@ -160,21 +166,21 @@ export const supportingFiles: UploadKind = {
     for (const list of lists) {
       const candidates = units.get(list.unitId) ?? []
       const count = placed.get(list.file) ?? 0
-      const sentence = `This is the Quick Check list for ${list.substrandName}.`
+      const sentence = `Quick Check list for ${list.substrandName}.`
       addRow(
         ctx,
         filesById.get(list.file)!,
         candidates.length === 1
           ? {
               status: 'info',
-              sentence: `${sentence} It places ${count} ${count === 1 ? 'file' : 'files'} in this upload.`,
+              sentence: `${sentence} It finds the lesson for ${count} ${count === 1 ? 'file' : 'files'} in this upload. It is not kept.`,
             }
           : {
               status: 'check',
               sentence,
               detail: candidates.length
-                ? `More than one Official plan has unit ID ${list.unitId}.`
-                : `No current Official plan has the quiz list unit ID ${list.unitId}.`,
+                ? `Two lesson plans here claim this sub-strand. Ask a Site administrator. ${TECHNICAL_DETAILS} unit ID ${list.unitId}.`
+                : `Its sub-strand isn't in this app yet. Upload its lesson plan first, or in the same ZIP. ${TECHNICAL_DETAILS} quiz list unit ID ${list.unitId}.`,
             },
       )
     }

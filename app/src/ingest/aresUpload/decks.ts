@@ -16,6 +16,7 @@ import { officialAttachmentLayout } from '../../hooks/derivedDocumentAttachment'
 import { lessonKeysAt } from '../../lib/derivedLessonEffects'
 import { deckDraftsForReplacement } from '../../lib/editRecovery/kernel'
 import { relId } from '../../lib/relId'
+import { TECHNICAL_DETAILS } from '../../lib/technicalDetails'
 import { writeImportAttachment } from '../importSupportingFiles'
 import { sha256 } from '../lessonManifest'
 import {
@@ -33,7 +34,9 @@ import { fileStem, pictureBytes } from './inputs'
 import {
   addRow,
   lessonLabel,
+  planLabel,
   resolvedPlan,
+  shortFileName,
   trackPlan,
   type PlanDestination,
   type UploadContext,
@@ -42,9 +45,41 @@ import {
 } from './types'
 
 const refusal = 'You can upload presentations only for subjects and grades you administer.'
-const deckDescription = 'This appears to be a presentation.'
-const aidsDescription = 'This appears to be a teacher aids file.'
-const pictureDescription = 'This appears to be a presentation picture.'
+const aidsDescription = 'Teacher handouts and notes.'
+const pictureDescription = 'Presentation picture.'
+const missingLesson = (lessonId: string) =>
+  `Its lesson isn't in this app yet. Upload the lesson plan for this sub-strand first, or in the same ZIP. ${TECHNICAL_DETAILS} lesson ID ${lessonId}.`
+const otherSubstrand = (unitId: unknown, lessonId: unknown) =>
+  `This presentation belongs to a different sub-strand from its lesson plan here. Ask whoever made the files. ${TECHNICAL_DETAILS} unit ID ${unitId}${lessonId ? `, lesson ID ${lessonId}` : ''}.`
+
+// Ends a sentence with a full stop unless a lesson title already ended it ("…Wilt?").
+const sentence = (text: string) => (/[.?!]$/.test(text) ? text : `${text}.`)
+
+// The presentation's own short title says which file this is before it has a lesson.
+function deckDescription(file: UploadInput) {
+  const title = file.json?.lesson_title_short
+  return typeof title === 'string' && title.trim()
+    ? sentence(`Presentation: ${title.trim()}`)
+    : 'Presentation.'
+}
+
+// "Lesson 3", "Lessons 3 and 4", "Lessons 2, 3 and 4".
+function lessonsPhrase(numbers: number[]) {
+  const sorted = [...new Set(numbers)].sort((a, b) => a - b)
+  if (sorted.length === 1) return `Lesson ${sorted[0]}`
+  return `Lessons ${sorted.slice(0, -1).join(', ')} and ${sorted[sorted.length - 1]}`
+}
+
+// "Picture used in Chemistry Grade 10 · 2.1 Acids and Bases, Lessons 3 and 4."
+export function pictureSentence(uses: { plan: PlanDestination; lesson: number }[]) {
+  const byPlan = new Map<string, number[]>()
+  for (const { plan, lesson } of uses) {
+    const label = planLabel(plan)
+    byPlan.set(label, [...(byPlan.get(label) ?? []), lesson])
+  }
+  const places = [...byPlan].map(([label, lessons]) => `${label}, ${lessonsPhrase(lessons)}`)
+  return `Picture used in ${places.join('; ')}.`
+}
 
 type Match = { plan: PlanDestination; lesson: number; manual?: boolean; byId?: boolean }
 type LoadLayout = (planId: number) => ReturnType<typeof officialAttachmentLayout>
@@ -69,7 +104,7 @@ function denyDeck(ctx: UploadContext, file: UploadInput, plan: PlanDestination, 
   addRow(ctx, file, {
     status: 'refused',
     denied: true,
-    sentence: `This appears to be the presentation for ${lessonLabel(plan, lesson)}.`,
+    sentence: sentence(`Presentation for ${lessonLabel(plan, lesson)}`),
     detail: refusal,
   })
   return true
@@ -89,21 +124,21 @@ function matchDeck(ctx: UploadContext, file: UploadInput): Match | undefined {
         return { ...match, byId: true }
       addRow(ctx, file, {
         status: 'refused',
-        sentence: deckDescription,
-        detail: `This presentation was made for ${lessonLabel(match.plan, match.lesson)}.`,
+        sentence: deckDescription(file),
+        detail: `This presentation is for ${lessonLabel(match.plan, match.lesson)}, not the lesson you chose.`,
       })
       return
     }
     const otherUnit = ctx.plans.some((plan) => plan.lessonIds?.includes(lessonId))
     addRow(ctx, file, {
       status: 'check',
-      sentence: deckDescription,
+      sentence: deckDescription(file),
       detail:
         matches.length > 1
-          ? `More than one Official plan has lesson ID ${lessonId}.`
+          ? `Two lesson plans here claim this lesson. Ask a Site administrator. ${TECHNICAL_DETAILS} lesson ID ${lessonId}.`
           : unitId && otherUnit
-            ? `Unit ID ${unitId} does not match the Official plan for lesson ID ${lessonId}.`
-            : `Lesson ID ${lessonId} is missing from the current Official plans.`,
+            ? otherSubstrand(unitId, lessonId)
+            : missingLesson(lessonId),
     })
     return
   }
@@ -113,8 +148,8 @@ function matchDeck(ctx: UploadContext, file: UploadInput): Match | undefined {
   ) {
     addRow(ctx, file, {
       status: 'check',
-      sentence: deckDescription,
-      detail: `Lesson ID ${lessonId} is missing from the current Official plans.`,
+      sentence: deckDescription(file),
+      detail: missingLesson(lessonId),
     })
     return
   }
@@ -128,20 +163,20 @@ function matchDeck(ctx: UploadContext, file: UploadInput): Match | undefined {
     ctx.missingDestination = true
     addRow(ctx, file, {
       status: 'check',
-      sentence: deckDescription,
+      sentence: deckDescription(file),
       picker: true,
-      detail: 'That sub-strand or lesson could not be found. Choose another.',
+      detail: "The sub-strand or lesson you chose isn't here any more. Choose another.",
     })
     return
   }
 
   const detail =
     matches.length === 0
-      ? 'The lesson titles do not match a lesson plan.'
+      ? "Couldn't tell which lesson this is for. Choose the lesson."
       : matches.length > 1
-        ? 'The lesson titles match more than one destination.'
+        ? 'The titles fit more than one lesson. Choose the lesson.'
         : !hintsAgree(file.path, match.plan, match.lesson)
-          ? 'The lesson titles match, but the folder or file name points somewhere else.'
+          ? 'The titles and the folder disagree about the lesson. Choose the right lesson.'
           : undefined
 
   if (matches.length === 1 && denyDeck(ctx, file, match.plan, match.lesson)) return
@@ -150,8 +185,8 @@ function matchDeck(ctx: UploadContext, file: UploadInput): Match | undefined {
     status: 'check',
     sentence:
       matches.length === 1
-        ? `This appears to be the presentation for ${lessonLabel(match.plan, match.lesson)}, based on its lesson titles.`
-        : deckDescription,
+        ? `Presentation for ${lessonLabel(match.plan, match.lesson)} (matched by lesson title; check it's the right lesson).`
+        : deckDescription(file),
     detail,
     picker: true,
   })
@@ -185,7 +220,7 @@ function pairAids(ctx: UploadContext, aids: UploadInput[], specs: Attempt[]) {
       addRow(ctx, file, {
         status: 'check',
         sentence: aidsDescription,
-        detail: 'Put this file beside its matching presentation in the same folder.',
+        detail: "Its presentation isn't in this ZIP. Put the two files in the same folder.",
       })
     }
   }
@@ -196,7 +231,7 @@ function pairAids(ctx: UploadContext, aids: UploadInput[], specs: Attempt[]) {
         addRow(ctx, file, {
           status: 'check',
           sentence: aidsDescription,
-          detail: 'More than one teacher aids file matches this presentation.',
+          detail: 'Two handout files match this presentation. Keep one.',
         })
   }
 }
@@ -209,15 +244,17 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
       addRow(ctx, aid, {
         status: row?.status === 'refused' ? 'refused' : 'check',
         sentence: aidsDescription,
-        detail:
-          'This file goes with the matching presentation. Check that presentation’s destination first.',
+        detail: 'Decide on its presentation first.',
       })
     }
     return
   }
   const { plan, lesson, manual, byId } = match
   const label = lessonLabel(plan, lesson)
-  const sentence = `This appears to be the presentation for ${label}${byId ? ', matched by its lesson ID' : manual ? ', using your choice' : ', matched by its lesson titles'}.`
+  const byTitle = !byId && !manual
+  const description = sentence(
+    `Presentation for ${label}${manual ? ' (your choice)' : byTitle ? " (matched by lesson title; check it's the right lesson)" : ''}`,
+  )
   const spec: DeckImportSpec = {
     raw: file.json!,
     title: file.json!.lesson_title_short as string,
@@ -257,16 +294,16 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
   if (existing && relId(existing.lessonPlan) !== plan.id) {
     addRow(ctx, file, {
       status: 'check',
-      sentence,
+      sentence: description,
       picker: true,
       detail:
-        'Another plan uses this sub-strand ID and already has a presentation for this lesson.',
+        'Another lesson plan uses this sub-strand number and already has a presentation for this lesson. Choose the lesson.',
     })
     if (aid)
       addRow(ctx, aid, {
         status: 'check',
         sentence: aidsDescription,
-        detail: 'Check the matching presentation first.',
+        detail: 'Decide on its presentation first.',
       })
     return
   }
@@ -276,7 +313,7 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
     addRow(ctx, file, {
       status: 'refused',
       denied: true,
-      sentence,
+      sentence: description,
       detail: replacePresentationRefusal,
     })
     if (aid)
@@ -284,14 +321,14 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
         status: 'refused',
         denied: true,
         sentence: aidsDescription,
-        detail: 'This file goes with the presentation that needs replacing.',
+        detail: 'Goes with the presentation above, which only a Site administrator can replace.',
       })
     return
   }
   const requires = plan.from ? [plan.from] : []
   let detail = unchanged
-    ? 'The matching presentation and its saved versions stay as they are.'
-    : 'Adds version 1.0.0 as Official.'
+    ? 'You already have this presentation. Nothing changes.'
+    : 'Added as the Official presentation.'
   let individual = false
   if (existing && !unchanged) {
     ctx.locks.decks.push(existing.id)
@@ -317,24 +354,27 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
     detail = `Replaces the presentation for Lesson ${lesson} and deletes ${versions.length} saved ${versions.length === 1 ? 'version' : 'versions'}${person ? `, including ${person} saved by a person` : ''}.`
     if (draftCount)
       detail += ` It also deletes ${draftCount} ${draftCount === 1 ? 'draft' : 'drafts'}.`
-    detail += ` ${official ? `Official changes from ${official} to 1.0.0.` : 'Adds version 1.0.0 as Official.'}`
+    detail += official
+      ? ` The new copy becomes the Official presentation in place of version ${official}.`
+      : ' The new copy becomes the Official presentation.'
   }
   addRow(ctx, file, {
     status: unchanged ? 'unchanged' : existing ? 'replace' : 'new',
-    sentence,
+    sentence: description,
     detail,
     warnings: byId ? deckPlacementWarnings(file.path, spec.raw, plan, lesson) : [],
     individual,
     picker: manual,
     requires,
+    ...(byTitle ? { display: { review: true } } : {}),
   })
   if (aid)
     addRow(ctx, aid, {
       status: unchanged ? 'unchanged' : 'new',
-      sentence: `This appears to be the teacher aids file for ${label}.`,
+      sentence: sentence(`Teacher handouts and notes for ${label}`),
       detail: unchanged
-        ? 'The teacher aids are already here.'
-        : 'This file is saved with the matching presentation.',
+        ? 'You already have these. Nothing changes.'
+        : 'Kept with its presentation.',
       warnings: deckAidsWarnings(aid.json, spec.raw),
       requires: [file.id],
     })
@@ -398,14 +438,19 @@ async function checkPictures(
         addRow(ctx, copy, {
           status: refused ? 'refused' : 'check',
           sentence: pictureDescription,
-          detail: 'Include the matching presentation and check where it goes.',
+          // A picture is placed only with its presentation in the same upload.
+          detail: refused
+            ? "Its presentation can't be uploaded (see that row)."
+            : attached.length
+              ? 'Decide on its presentation first.'
+              : 'No presentation in this ZIP uses this picture. Upload it together with its presentation.',
         })
       continue
     }
     for (const copy of copies.slice(1))
       addRow(ctx, copy, {
         status: 'info',
-        sentence: `Same picture as ${file.file}; uploaded once.`,
+        sentence: `Same picture as ${shortFileName(file.file)}; uploaded once.`,
       })
 
     const changes: {
@@ -415,7 +460,7 @@ async function checkPictures(
       replaceIds: number[]
       spec: UploadInput
     }[] = []
-    const labels = []
+    const uses = []
     for (const { file: spec, match } of usable) {
       const { plan, lesson } = match!
       const official = await loadLayout(plan.id)
@@ -429,7 +474,7 @@ async function checkPictures(
         artId,
         lessonKeys: plan.from && lessonId ? [`ares:${lessonId}`] : lessonKeys,
       }
-      labels.push(lessonLabel(plan, lesson))
+      uses.push({ plan, lesson })
       const { docs: previous } =
         plan.id > 0 && previousNumber != null
           ? await ctx.req.payload.find({
@@ -460,7 +505,7 @@ async function checkPictures(
     const deletes = changes.reduce((total, entry) => total + entry.replaceIds.length, 0)
     addRow(ctx, file, {
       status: !changes.length ? 'unchanged' : deletes ? 'replace' : 'new',
-      sentence: `This appears to be the presentation picture ${artId} for ${labels.join(' / ')}.`,
+      sentence: pictureSentence(uses),
       detail: deletes
         ? `Deletes ${deletes} older ${deletes === 1 ? 'copy' : 'copies'} of this picture.`
         : undefined,
@@ -545,9 +590,8 @@ export const lessonDecks: UploadKind = {
         status: 'info',
         sentence:
           kind === 'presentation-ids'
-            ? 'This file lists the presentation IDs.'
-            : 'This file records the presentation layout.',
-        detail: 'This file is not stored.',
+            ? 'ID file. It matches a presentation to its lesson plan. It is not kept.'
+            : 'Layout file. It describes how the presentation is laid out. It is not kept.',
       })
       if (kind === 'presentation-ids') {
         const key = deckFileKey(file)
@@ -561,14 +605,14 @@ export const lessonDecks: UploadKind = {
       const ids = key ? sidecars.get(key) : undefined
       const detail =
         file.duplicateDeckLessonId || (counts.get(lessonId) ?? 0) > 1
-          ? `More than one presentation has lesson ID ${lessonId} in this upload.`
+          ? `Two presentations in this ZIP have the same lesson ID. Keep one. ${TECHNICAL_DETAILS} lesson ID ${lessonId}.`
           : ids?.some(({ json }) => !deckIdsAgree(file.json!, json))
-            ? 'The presentation IDs disagree with its matching IDs file.'
+            ? "This presentation and its ID file don't agree. Ask whoever made the files."
             : unitId && match?.plan.unitId && unitId !== match.plan.unitId
-              ? `Unit ID ${unitId} does not match the Official plan for this presentation.`
+              ? otherSubstrand(unitId, lessonId)
               : undefined
       if (detail && ctx.rows.get(file.id)?.status !== 'refused') {
-        addRow(ctx, file, { status: 'check', sentence: deckDescription, detail })
+        addRow(ctx, file, { status: 'check', sentence: deckDescription(file), detail })
         match = undefined
       }
       return {
@@ -590,8 +634,8 @@ export const lessonDecks: UploadKind = {
         const { plan, lesson } = spec.match!
         addRow(ctx, spec.file, {
           status: 'check',
-          sentence: `This appears to be the presentation for ${lessonLabel(plan, lesson)}.`,
-          detail: 'More than one file would go to this lesson.',
+          sentence: sentence(`Presentation for ${lessonLabel(plan, lesson)}`),
+          detail: 'Two presentations in this ZIP are for the same lesson. Keep one.',
           picker: true,
         })
         spec.match = undefined

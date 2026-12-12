@@ -88,7 +88,7 @@ it('keeps the chosen file and a check still running when the row closes and reop
   // The check finishes after the reopen, and its report is what the reopened row shows.
   answer(Response.json(report))
   expect(await screen.findByRole('group', { name: 'Check the files' })).toBeTruthy()
-  expect(screen.getByText('plan.json · New')).toBeTruthy()
+  expect(screen.getByText('Lesson plans: 1 new')).toBeTruthy()
 })
 
 it('keeps the import receipt when the row closes and reopens', async () => {

@@ -111,14 +111,21 @@ it('holds retired lessons, unit conflicts, contradictory choices, duplicate IDs 
   const examples = [
     {
       files: [jsonFile('L5.spec.json', { ...spec, lessonId: lessonId(5) })],
-      rows: [{ status: 'check', detail: expect.stringContaining(lessonId(5)) }],
+      rows: [
+        {
+          status: 'check',
+          detail: `Its lesson isn't in this app yet. Upload the lesson plan for this sub-strand first, or in the same ZIP. Technical details: lesson ID ${lessonId(5)}.`,
+        },
+      ],
     },
     {
       files: [jsonFile('L3.spec.json', { ...spec, unitId: 'ARES-U-DK702999' })],
       rows: [
         {
           status: 'check',
-          detail: expect.stringContaining('Unit ID ARES-U-DK702999 does not match'),
+          detail: expect.stringMatching(
+            /^This presentation belongs to a different sub-strand from its lesson plan here\. .*unit ID ARES-U-DK702999/,
+          ),
         },
       ],
     },
@@ -128,7 +135,9 @@ it('holds retired lessons, unit conflicts, contradictory choices, duplicate IDs 
       rows: [
         {
           status: 'refused',
-          detail: expect.stringMatching(/This presentation was made for .*Lesson 4/),
+          detail: expect.stringMatching(
+            /^This presentation is for .*Lesson 4.*, not the lesson you chose\.$/,
+          ),
         },
       ],
     },
@@ -136,13 +145,16 @@ it('holds retired lessons, unit conflicts, contradictory choices, duplicate IDs 
       files: [presentation, jsonFile('L4.spec.json', spec)],
       rows: Array.from({ length: 2 }, () => ({
         status: 'check',
-        detail: expect.stringContaining(`More than one presentation has lesson ID ${ids.lessonId}`),
+        detail: `Two presentations in this ZIP have the same lesson ID. Keep one. Technical details: lesson ID ${ids.lessonId}.`,
       })),
     },
     {
       files: [presentation, jsonFile('L03.ids.json', { ...ids, lessonId: lessonId(4) })],
       rows: [
-        { status: 'check', detail: expect.stringContaining('IDs disagree') },
+        {
+          status: 'check',
+          detail: "This presentation and its ID file don't agree. Ask whoever made the files.",
+        },
         { status: 'info', kind: 'presentation-ids' },
       ],
     },
@@ -179,7 +191,8 @@ it('imports on the new lesson number, pairs aids by ID, and keeps the IDs throug
   const checked = await upload(files)
   expect(checked.rows.map(({ status }) => status)).toEqual(['new', 'new', 'info', 'info'])
   expect(checked.rows[0]).toMatchObject({
-    sentence: expect.stringMatching(/Lesson 4.*matched by its lesson ID/),
+    // Matched by its lesson ID, so the sentence asks for no check and the folder is not mentioned.
+    sentence: expect.stringMatching(/^Presentation for .*Lesson 4, [^(]*\.$/),
     warnings: expect.arrayContaining([expect.stringContaining('file name says Lesson 3')]),
   })
   await checked.commit()

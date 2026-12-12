@@ -120,7 +120,7 @@ export const uploadDecksEndpoint: Endpoint = {
           }
           if (enteredNumber !== null && lesson.number !== enteredNumber)
             throw new APIError(
-              `This presentation was made for ${lessonLabel(destinationPlan, lesson.number)}.`,
+              `This presentation is for ${lessonLabel(destinationPlan, lesson.number)}, not the lesson you chose.`,
               400,
             )
           input.warnings.push(
