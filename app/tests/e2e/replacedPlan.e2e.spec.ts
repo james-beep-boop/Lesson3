@@ -143,7 +143,7 @@ test('a teacher’s version from before a replace reads “Based on an older pla
   expect(replaced.docs.map((doc) => doc.semver)).toEqual(['2.0.0'])
   await page.goto(`${BASE}/lessons/${fx.plan.id}?version=${replaced.docs[0]!.id}`)
   await expect(page.getByText('This version is no longer available.')).toBeVisible()
-  await expect(page.locator('.lesson-context')).not.toContainText('2.0.0')
+  await expect(page.locator('.lesson-context')).toHaveCount(0)
   await expect(page.getByRole('link', { name: /Download/ })).toHaveCount(0)
   expect(newOfficialId).toBeGreaterThan(0)
 })
