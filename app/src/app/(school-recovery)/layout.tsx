@@ -1,9 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { SITE_ICONS } from '@/app/siteIcons'
-import '../app-tokens.scss'
-import '../app-chrome.scss'
-import '../(frontend)/styles.css'
+import '../app-frontend.scss'
 
 export const dynamic = 'force-dynamic'
 export const metadata = {
