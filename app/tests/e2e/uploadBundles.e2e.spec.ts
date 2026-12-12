@@ -89,7 +89,7 @@ test.describe('ZIP upload report', () => {
     await expect(filesInput).toHaveValue(/lessons\.zip$/)
     await expect(page.getByLabel('Folder', { exact: true })).toHaveValue('')
     await expect(page.getByText('1 file selected.', { exact: true })).toBeVisible()
-    await page.getByRole('button', { name: 'Check files', exact: true }).click()
+    await page.getByRole('button', { name: 'Upload and review', exact: true }).click()
     const checkReport = page.getByRole('group', { name: 'Check the files' })
     const attention = checkReport.getByRole('list', { name: 'Needs your attention' })
     const summary = checkReport.getByText('Lesson plans: 2 new', { exact: true })
@@ -127,7 +127,7 @@ test.describe('ZIP upload report', () => {
     await page
       .getByLabel('Files', { exact: true })
       .setInputFiles({ name: 'lessons.zip', mimeType: 'application/zip', buffer: corrected })
-    await page.getByRole('button', { name: 'Check files', exact: true }).click()
+    await page.getByRole('button', { name: 'Upload and review', exact: true }).click()
     await importButton.click()
     await expect(page.getByText('Imported 2 lesson plans.', { exact: true })).toBeVisible()
     await expect(
@@ -142,7 +142,7 @@ test.describe('ZIP upload report', () => {
     await page
       .getByLabel('Files', { exact: true })
       .setInputFiles({ name: 'lessons.zip', mimeType: 'application/zip', buffer: corrected })
-    await page.getByRole('button', { name: 'Check files', exact: true }).click()
+    await page.getByRole('button', { name: 'Upload and review', exact: true }).click()
     await expect(
       checkReport.getByText('Lesson plans: 4 already here (no change)', { exact: true }),
     ).toBeVisible()
@@ -179,7 +179,7 @@ test.describe('ZIP upload report', () => {
       mimeType: 'application/zip',
       buffer: await new JSZip().file('bad.json', '{').generateAsync({ type: 'nodebuffer' }),
     })
-    await page.getByRole('button', { name: 'Check files', exact: true }).click()
+    await page.getByRole('button', { name: 'Upload and review', exact: true }).click()
     await expect(rowStatus(page, 'bad.zip/bad.json')).toHaveText('Not a known file type')
     await expect(
       page.getByRole('button', { name: 'Nothing to import', exact: true }),
@@ -199,12 +199,12 @@ test.describe('ZIP upload report', () => {
       buffer: Buffer.from(JSON.stringify(content)),
     })
     await page.getByLabel('Files', { exact: true }).setInputFiles(file())
-    await page.getByRole('button', { name: 'Check files', exact: true }).click()
+    await page.getByRole('button', { name: 'Upload and review', exact: true }).click()
     await page.getByRole('button', { name: 'Import 1 file', exact: true }).click()
     await expect(page.getByText('Imported 1 lesson plan.', { exact: true })).toBeVisible()
     content.LESSONS[0].slo.purpose = 'New ARES release purpose'
     await page.getByLabel('Files', { exact: true }).setInputFiles(file())
-    await page.getByRole('button', { name: 'Check files', exact: true }).click()
+    await page.getByRole('button', { name: 'Upload and review', exact: true }).click()
     const releaseRow = reportRow(page, 'release.json')
     await expect(rowStatus(page, 'release.json')).toHaveText('Updates the current copy')
     const replace = page.getByRole('checkbox', { name: 'Replace all 1 listed' })
@@ -266,7 +266,7 @@ test.describe('ZIP upload report', () => {
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(updating)),
     })
-    await page.getByRole('button', { name: 'Check files', exact: true }).click()
+    await page.getByRole('button', { name: 'Upload and review', exact: true }).click()
     await page.getByRole('button', { name: 'Import 1 file', exact: true }).click()
     await expect(page.getByText('Imported 1 lesson plan.', { exact: true })).toBeVisible()
     updating.LESSONS[0].slo.purpose = 'Updated in the combined confirmation round'
@@ -284,7 +284,7 @@ test.describe('ZIP upload report', () => {
       mimeType: 'application/zip',
       buffer: await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }),
     })
-    await page.getByRole('button', { name: 'Check files', exact: true }).click()
+    await page.getByRole('button', { name: 'Upload and review', exact: true }).click()
 
     const confirm = page.getByRole('group', { name: 'Check the files' })
     await expect(confirm).toBeVisible()
@@ -330,7 +330,7 @@ test.describe('ZIP upload report', () => {
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify({ ...bundle, META: { ...bundle.META, filePrefix } })),
     })
-    await page.getByRole('button', { name: 'Check files', exact: true }).click()
+    await page.getByRole('button', { name: 'Upload and review', exact: true }).click()
     await page.getByRole('button', { name: 'Import 1 file', exact: true }).click()
     await expect(page.getByText('Imported 1 lesson plan.', { exact: true })).toBeVisible()
 
@@ -344,10 +344,10 @@ test.describe('ZIP upload report', () => {
     }
     const filesInput = page.getByLabel('Files', { exact: true })
     const folderInput = page.getByLabel('Folder', { exact: true })
-    // A successful import clears both pickers and leaves Check files disabled until new files arrive.
+    // A successful import clears both pickers and leaves Upload and review disabled until new files arrive.
     await expect(filesInput).toHaveValue('')
     await expect(folderInput).toHaveValue('')
-    const check = page.getByRole('button', { name: 'Check files', exact: true })
+    const check = page.getByRole('button', { name: 'Upload and review', exact: true })
     await expect(check).toBeDisabled()
     await expect(folderInput).toHaveAttribute('webkitdirectory', '')
     await folderInput.setInputFiles(folder)
@@ -396,7 +396,7 @@ test.describe('ZIP upload report', () => {
     })
     const filesInput = page.getByLabel('Files', { exact: true })
     const folderInput = page.getByLabel('Folder', { exact: true })
-    const check = page.getByRole('button', { name: 'Check files', exact: true })
+    const check = page.getByRole('button', { name: 'Upload and review', exact: true })
     const receiptHeading = page.getByRole('heading', { name: 'Import report:', exact: true })
     await filesInput.setInputFiles([
       plan(),
@@ -481,7 +481,7 @@ test.describe('ZIP upload report', () => {
       mimeType: 'application/zip',
       buffer: await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }),
     })
-    await page.getByRole('button', { name: 'Check files', exact: true }).click()
+    await page.getByRole('button', { name: 'Upload and review', exact: true }).click()
     const files = 3 + pictures.size
     await page.getByRole('button', { name: `Import ${files} files`, exact: true }).click()
 

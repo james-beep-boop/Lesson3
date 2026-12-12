@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { usersCollectionCreate } from '../../src/access'
-import { hasRegisteredUsers } from '../../src/lib/firstUserBootstrap'
+import { hasRegisteredUsers, isFirstRegisterRequest } from '../../src/lib/firstUserBootstrap'
 
 const access = (req: Record<string, unknown>) =>
   Promise.resolve(usersCollectionCreate({ req } as never))
@@ -17,6 +17,19 @@ describe('hasRegisteredUsers', () => {
       overrideAccess: true,
       req,
     })
+  })
+})
+
+describe('isFirstRegisterRequest', () => {
+  it.each(['/api/users/first-register', '/api/users/first-register/', '/api/users/FIRST-REGISTER'])(
+    'recognizes the bootstrap route at %s',
+    (pathname) => {
+      expect(isFirstRegisterRequest({ pathname })).toBe(true)
+    },
+  )
+
+  it.each(['/api/users', '/api/users/first-register/extra'])('excludes %s', (pathname) => {
+    expect(isFirstRegisterRequest({ pathname })).toBe(false)
   })
 })
 

@@ -416,7 +416,7 @@ link to another version.
 
 *Who: Subject-grade admin, Site admin*
 
-Approve accounts and editing requests, add teachers from a file, upload ARES files, check backups.
+Approve accounts and editing requests, add teachers from a file, upload lesson plans, presentations and documents, check backups.
 
 Subject-grade administrators can edit lesson text, give or remove editing access, change lesson
 structure, and choose which version is Official for their subjects and grades. Site administrators
@@ -493,7 +493,7 @@ access. Only a Site administrator can make you an administrator again.
      private window. If one password is lost, the other account gets you back in.
   2. Check **Manage → System → Backups** to see if backups are running.
   3. Set the **School name** in **Manage → System → Features**.
-  4. Upload the ARES files.
+  4. Upload lesson plans, presentations and documents.
   5. Test Word and PDF downloads: download one lesson as Word and PDF. The first download after a big
      upload can take a few minutes.
   6. Add your teachers in **Accounts**, or let them sign up and approve them there.
@@ -511,11 +511,11 @@ access. Only a Site administrator can make you an administrator again.
   1. create two Site administrator accounts and check that both can sign in;
   2. set the **School name**;
   3. set up backups;
-  4. upload the ARES files;
+  4. upload the files;
   5. open a lesson and check that it downloads as Word and PDF.
 
   Updating the program later is also a job for the technician. Updating the program does not add new
-  lesson plans: you upload those yourself (see **Upload ARES files** below).
+  lesson plans: you upload those yourself (see **Upload lesson plans, presentations and documents** below).
 
 ### Approve or create an account
 
@@ -581,16 +581,18 @@ another administrator.
 
 Add subjects and grades, or create them when an upload asks.
 
-### Upload ARES files
+### Upload lesson plans, presentations and documents
 
 *Who: Subject-grade admin, Site admin*
 
 Add lesson plans, presentations, teacher aids, pictures and other files such as Quick Checks and
 Answer Keys.
 
-1. On a wider screen, open **Manage** and choose **Upload ARES files** to expand it.
+One ZIP file. The site works out what each file is.
+
+1. On a wider screen, open **Manage** and choose **Upload lesson plans, presentations and documents** to expand it.
 2. Choose a ZIP, a folder or individual files. For a whole release, use one ZIP up to 256 MB.
-3. Choose **Check files**. Keep the page open while the ZIP is sent. Files that need something from
+3. Choose **Upload and review**. Keep the page open while the ZIP is sent. Files that need something from
    you are listed first, each with what it is in bold and its file name in grey. The other files
    fold into one line per kind, such as "Presentations: 25 new". Choose **Show details** under a
    line to see its files.
@@ -610,9 +612,9 @@ Answer Keys.
    pictures and supporting documents were saved. Files that were not saved, and any warnings, stay listed
    under the report. The saved files fold into one line per kind; choose **Show details** to see them.
 
-After an import the file choice is cleared, so the **Check files** button waits for new files.
+After an import the file choice is cleared, so the **Upload and review** button waits for new files.
 Choose files again for the next batch. The report stays on the screen until you choose
-**Check files**.
+**Upload and review**.
 
 A subject-grade administrator can use the same screen for presentations, teacher aids and
 presentation pictures in the subjects and grades they administer. They can also accept releases

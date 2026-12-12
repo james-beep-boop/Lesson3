@@ -170,9 +170,9 @@ read_database() {
   local value
   value="$(psql <<'SQL'
 SELECT coalesce(hardware_id, ''), coalesce(copied_hardware_id, ''),
-  CASE WHEN (to_jsonb(s)->>'setup_by') IS NOT NULL OR (to_jsonb(s)->>'setup_at') IS NOT NULL
+  CASE WHEN setup_by IS NOT NULL OR setup_at IS NOT NULL
     OR EXISTS (SELECT FROM public.users) THEN 'set-up' ELSE 'empty' END
-FROM public.system_settings s
+FROM public.system_settings
 WHERE installation_id IS NOT NULL;
 SQL
 )" || fail "Cannot read the database's installation and setup records."

@@ -72,9 +72,9 @@ case "$*" in
         echo recorded ;;
       'SELECT coalesce(hardware_id, '*)
         [[ "$fault" != read-database ]] || exit 1
-        [[ "$sql" == *"to_jsonb(s)->>'setup_by'"* && "$sql" == *'FROM public.users'* ]]
+        [[ "$sql" == *'setup_by IS NOT NULL OR setup_at IS NOT NULL'* && "$sql" == *'FROM public.users'* ]]
         setup=empty
-        [[ ! -f "$db/setup-by" && ! -f "$db/users" ]] || setup=set-up
+        [[ ! -f "$db/setup-by" && ! -f "$db/setup-at" && ! -f "$db/users" ]] || setup=set-up
         copied=''
         if [[ -f "$db/copied" ]]; then copied="$(<"$db/copied")"; fi
         printf '%s|%s|%s\n' "$(<"$db/hardware")" "$copied" "$setup" ;;
@@ -228,7 +228,7 @@ fi
 [[ "$(cat "mock/volumes/$replacement/hardware")" == "dmi:$new_id" ]]
 no_secret .env ".first-start-kept/$replacement/previous.env"
 
-for evidence in setup-by users setup-race; do
+for evidence in setup-by setup-at users setup-race; do
   fresh "set-up-$evidence"
   boot
   cp .env "$tmp/set-up.env"

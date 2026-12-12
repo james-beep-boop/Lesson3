@@ -165,7 +165,7 @@ export const uploadAresFilesEndpoint: Endpoint = {
       )
     }
     if (!canImportDecks(req.user))
-      throw new APIError('Only administrators can upload ARES files.', 403)
+      throw new APIError('Only administrators can upload these files.', 403)
     assertDeclaredBodyWithin(req, MAX_ARES_REQUEST_BYTES, aresDirectTooLarge)
     const form = await req.formData?.().catch(() => null)
     if (!form) throw new APIError('Choose files or a folder to upload.', 400)
@@ -189,7 +189,7 @@ export const uploadAresFilesEndpoint: Endpoint = {
       return new Response(null, { status: 204 })
     }
     if (action !== 'check' && action !== 'select' && action !== 'import')
-      throw new APIError('Choose Check files or Import.', 400)
+      throw new APIError('Choose Upload and review or Import.', 400)
     let choices: UploadChoices
     try {
       choices = readChoices(form.get('choices'))
@@ -284,7 +284,7 @@ export const uploadAresFilesEndpoint: Endpoint = {
         before: async () => {
           await refreshCaller(req)
           if (!canImportDecks(req.user))
-            throw new APIError('Only administrators can upload ARES files.', 403)
+            throw new APIError('Only administrators can upload these files.', 403)
           siteAdmin = isSiteAdmin(req.user)
         },
         after: async (current) => {

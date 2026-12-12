@@ -231,7 +231,7 @@ describe('initialOpen', () => {
 
   it('opens and targets the upload row from Getting started and older Manage links', () => {
     const upload = SITE_STEPS.find(({ id }) => id === 'upload')
-    expect(upload?.label).toBe('Upload the ARES files')
+    expect(upload?.label).toBe('Upload lesson plans, presentations and documents')
     expect(manageStepHref(upload?.panel)).toBe('/admin?at=panel-upload')
     expect(resolveServerPanelState({ at: 'panel-upload' }, SITE_ADMIN)).toEqual({
       at: 'panel-upload',

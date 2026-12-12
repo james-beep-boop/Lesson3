@@ -12053,6 +12053,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "ares_school_code": {
+          "name": "ares_school_code",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "setup_by": {
+          "name": "setup_by",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "setup_at": {
+          "name": "setup_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "features_public_library_live": {
           "name": "features_public_library_live",
           "type": "boolean",
@@ -12324,5 +12342,5 @@
     "columns": {}
   },
   "id": "97b649ca-dd58-49be-aed6-93dfba380bd1",
-  "prevId": "b6fc4f75-0ed0-415f-8d03-cc6026ae429d"
+  "prevId": "d6e0b354-d997-4343-9eb5-23a99f6bcb8a"
 }

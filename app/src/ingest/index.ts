@@ -921,7 +921,7 @@ export async function ingestItems(payload: Payload, items: IngestItem[]): Promis
         ? [
             {
               file,
-              error: `${retirement.retirements.map(retirementMessage).join(' ')} Confirm this release in Manage → Upload ARES files.`,
+              error: `${retirement.retirements.map(retirementMessage).join(' ')} Confirm this release in Manage → Upload lesson plans, presentations and documents.`,
             },
           ]
         : [],
@@ -1086,7 +1086,9 @@ export async function writePrepared(
     if (upload && confirmationRequired(official, upload.confirmOfficial))
       throw new ConfirmOfficial(official)
     if (!upload && official.some((entry) => entry.retirement))
-      throw new IngestError('Confirm the lesson retirement in Manage → Upload ARES files.')
+      throw new IngestError(
+        'Confirm the lesson retirement in Manage → Upload lesson plans, presentations and documents.',
+      )
     // Only existing plans receiving a release need ancestry. Read their metadata together, after
     // the locks and confirmation checks, rather than once per file in the write loop. A preceding
     // write cannot change a later file's predecessor because the batch targets each plan once.

@@ -9,6 +9,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { getPayload, type Payload } from 'payload'
 
 import config from '../../src/payload.config.js'
+import { readInstallationId } from '../../src/lib/identity/installationId.js'
+import type { SystemSetting } from '../../src/payload-types.js'
 import { clearRateLimitBuckets } from '../helpers/db.js'
 import { deleteUserFixture } from '../helpers/fixtures.js'
 import { login, url } from '../helpers/httpWire.js'
@@ -37,19 +39,36 @@ const candidates = [
   { email: `${RUN}-a@lesson3.local`, password: `pw-a-${RUN}-Strong!` },
   { email: `${RUN}-b@lesson3.local`, password: `pw-b-${RUN}-Strong!` },
 ] as const
+const details = (index: number) => ({
+  ...candidates[index]!,
+  schoolName: `Kisumu School ${index + 1}`,
+  aresSchoolCode: index === 0 ? ' ares-s0035 ' : 'ares-s000036',
+  name: `Offline Site Administrator ${index + 1}`,
+  passwordAgain: candidates[index]!.password,
+})
 
 let payload: Payload
+let original: SystemSetting
 const userIds: Array<number | string> = []
 
 beforeAll(async () => {
   payload = await getPayload({ config })
   const { totalDocs } = await payload.count({ collection: 'users', overrideAccess: true })
   expect(totalDocs, 'first-user bootstrap requires a created-empty HTTP test database').toBe(0)
+  original = await payload.findGlobal({ slug: 'system-settings', overrideAccess: true })
 }, 60_000)
 
 afterAll(async () => {
   try {
     for (const id of userIds.reverse()) await deleteUserFixture(payload, id)
+    if (userIds.length > 0) {
+      const { schoolName, aresSchoolCode, setupBy, setupAt } = original
+      await payload.updateGlobal({
+        slug: 'system-settings',
+        data: { schoolName, aresSchoolCode, setupBy, setupAt },
+        overrideAccess: true,
+      })
+    }
   } finally {
     await clearRateLimitBuckets(payload, `%${RUN}%`)
   }
@@ -74,7 +93,7 @@ describe('public startup with an empty database', () => {
     const response = await fetch(`${publicApp}/api/users/first-register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: publicOrigin },
-      body: JSON.stringify({ ...candidates[0], name: 'Public bootstrap probe' }),
+      body: JSON.stringify(details(0)),
     })
     const registration = (await response.json()) as { user?: { id: number } }
     if (registration.user) await deleteUserFixture(payload, registration.user.id)
@@ -91,7 +110,8 @@ describe('offline first-user bootstrap', () => {
     const loginPage = await fetch(url('/login'))
     expect(loginPage.status).toBe(200)
     const html = await loginPage.text()
-    expect(html).toContain('Create Site administrator')
+    expect(html).toContain('Set up this school')
+    expect(html).toContain('ARES school code')
     expect(html).not.toContain('Forgot password?')
 
     await expectRedirectToLogin('/admin/create-first-user')
@@ -103,10 +123,38 @@ describe('offline first-user bootstrap', () => {
       password: candidates[0].password,
     })
     expect(ordinaryCreate.status).toBe(403)
+    const nonJson = await fetch(url('/api/users/first-register'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify(details(0)),
+    })
+    expect(nonJson.status).toBe(400)
+    expect(nonJson.headers.get('set-cookie')).toBeNull()
     await expect(
       payload.count({ collection: 'users', overrideAccess: true }),
     ).resolves.toMatchObject({
       totalDocs: 0,
+    })
+  })
+
+  it.each([
+    { aresSchoolCode: 'ARES-0035' },
+    { aresSchoolCode: 'S0035' },
+    { aresSchoolCode: '' },
+    { schoolName: undefined },
+    { schoolName: '   ' },
+    { name: undefined },
+    { passwordAgain: 'A different password' },
+  ])('rejects invalid setup details (%j)', async (invalid) => {
+    const response = await postJson('/api/users/first-register', { ...details(0), ...invalid })
+    expect(response.status).toBe(400)
+    expect(response.headers.get('set-cookie')).toBeNull()
+    await expect(payload.count({ collection: 'users' })).resolves.toMatchObject({ totalDocs: 0 })
+    await expect(payload.findGlobal({ slug: 'system-settings' })).resolves.toMatchObject({
+      schoolName: original.schoolName,
+      aresSchoolCode: original.aresSchoolCode,
+      setupBy: original.setupBy,
+      setupAt: original.setupAt,
     })
   })
 
@@ -128,11 +176,15 @@ describe('offline first-user bootstrap', () => {
       attempts.push(
         // No password: rejected on its merits, so the users table stays empty and the NEXT
         // attempt is still a genuine bootstrap request.
-        await postJson('/api/users/first-register', { name: 'Fumbled setup', email: fumbled }),
+        await postJson('/api/users/first-register', {
+          ...details(0),
+          email: fumbled,
+          password: undefined,
+        }),
       )
     }
 
-    expect(attempts.map(({ status }) => status)).not.toContain(429)
+    expect(attempts.map(({ status }) => status)).toEqual([400, 400, 400, 400])
     await expect(
       payload.count({ collection: 'users', overrideAccess: true }),
     ).resolves.toMatchObject({
@@ -141,14 +193,9 @@ describe('offline first-user bootstrap', () => {
   })
 
   it('creates exactly one verified administrator under a concurrent first-register race', async () => {
+    const installationId = await readInstallationId(payload)
     const responses = await Promise.all(
-      candidates.map(({ email, password }, index) =>
-        postJson('/api/users/first-register', {
-          name: `Offline Site Administrator ${index + 1}`,
-          email,
-          password,
-        }),
-      ),
+      candidates.map((_, index) => postJson('/api/users/first-register', details(index))),
     )
     expect(responses.map(({ status }) => status).sort()).toEqual([200, 403])
 
@@ -157,7 +204,8 @@ describe('offline first-user bootstrap', () => {
     const winnerIndex = responses.findIndex(({ status }) => status === 200)
     const winner = candidates[winnerIndex]!
     const response = responses[winnerIndex]!
-    expect(response.headers.get('set-cookie')).toBeTruthy()
+    const cookie = response.headers.get('set-cookie')!.split(';')[0]!
+    expect(cookie).toBeTruthy()
 
     const body = (await response.json()) as { token?: string; user?: { id?: number | string } }
     expect(body.token).toBeTruthy()
@@ -172,6 +220,18 @@ describe('offline first-user bootstrap', () => {
     })
     expect(stored.roles).toContain('siteAdmin')
     expect(stored._verified).toBe(true)
+    await expect(payload.count({ collection: 'users' })).resolves.toMatchObject({ totalDocs: 1 })
+    const settings = await payload.findGlobal({ slug: 'system-settings' })
+    expect(settings).toMatchObject({
+      schoolName: details(winnerIndex).schoolName,
+      aresSchoolCode: winnerIndex === 0 ? 'ARES-S0035' : 'ARES-S000036',
+      setupBy: stored.id,
+      installationId,
+    })
+    expect(settings.setupAt).toBeTruthy()
+    const session = await fetch(url('/api/users/me'), { headers: { Cookie: cookie } })
+    expect(session.status).toBe(200)
+    await expect(session.json()).resolves.toMatchObject({ user: { id: stored.id } })
 
     // The helper asserts a token came back, not merely a 200 — the failure mode `httpWire.ts` exists
     // to stop this suite re-introducing.
@@ -192,7 +252,7 @@ describe('offline first-user bootstrap', () => {
       const html = await loginPage.text()
       expect(html).toContain('Sign in')
       expect(html).toContain('Forgot password?')
-      expect(html).not.toContain('Create Site administrator')
+      expect(html).not.toContain('Set up this school')
     }
   })
 })

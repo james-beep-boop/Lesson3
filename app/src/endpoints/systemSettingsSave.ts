@@ -1,7 +1,6 @@
 /**
- * The System panel's Save — the SOLE writer of the `system-settings` global
- * (`docs/DESIGN-system-panel-2026-08-21.md`, "THE SAVE ENDPOINT MUST BE THE SOLE WRITER" and "Save"),
- * apart from the operator's `scripts/set-school-name.ts`, which takes the same lock.
+ * The System panel's password-confirmed Save for feature flags and school details.
+ * First-run setup and the operator's `scripts/set-school-name.ts` take the same settings lock.
  *
  *   POST /api/globals/system-settings/save
  *   body: { changes: { forumEnabled: boolean }, password: string, expectedUpdatedAt: string }
@@ -36,6 +35,7 @@ import {
 import { reauthenticate } from './reauthenticate'
 import { canEmailAccountConfirmation } from '../lib/accountConfirmation'
 import { parseSchoolName } from '../lib/schoolName'
+import { ARES_SCHOOL_CODE_HINT, normalizeAresSchoolCode } from '../lib/aresSchoolCode'
 import { assertFresh, takeAdvisoryLock } from '../lib/txDb'
 import { SAVEABLE_FLAGS, type SaveableFlag } from '../lib/systemFlagNames'
 import {
@@ -51,7 +51,7 @@ const MAX_PASSWORD_LENGTH = 1024
 const STALE_MESSAGE = 'Settings changed since you loaded them — reload before saving.'
 
 export interface SaveBody {
-  changes: Partial<Record<SaveableFlag, boolean>> & { schoolName?: string }
+  changes: Partial<Record<SaveableFlag, boolean>> & { schoolName?: string; aresSchoolCode?: string }
   password: string
   expectedUpdatedAt: string
 }
@@ -91,6 +91,12 @@ export function parseSaveBody(raw: unknown): SaveBody {
       } catch (e) {
         throw new APIError((e as Error).message, 400)
       }
+      continue
+    }
+    if (flag === 'aresSchoolCode') {
+      const code = normalizeAresSchoolCode(value)
+      if (!code) throw new APIError(ARES_SCHOOL_CODE_HINT, 400)
+      changes.aresSchoolCode = code
       continue
     }
     if (!(SAVEABLE_FLAGS as readonly string[]).includes(flag)) {
@@ -139,12 +145,13 @@ export const saveSystemSettingsEndpoint: Endpoint = {
       })
       assertFresh(current.updatedAt, body.expectedUpdatedAt, STALE_MESSAGE)
 
-      const { schoolName, ...features } = body.changes
+      const { schoolName, aresSchoolCode, ...features } = body.changes
       const updated = await req.payload.updateGlobal({
         slug: 'system-settings',
         data: {
           features: { ...current.features, ...features },
           ...(schoolName !== undefined ? { schoolName } : {}),
+          ...(aresSchoolCode !== undefined ? { aresSchoolCode } : {}),
         },
         depth: 0,
         overrideAccess: true,
@@ -157,6 +164,7 @@ export const saveSystemSettingsEndpoint: Endpoint = {
         updatedAt: updated.updatedAt,
         features: updated.features,
         schoolName: updated.schoolName ?? '',
+        aresSchoolCode: updated.aresSchoolCode ?? '',
       })
     } catch (e) {
       await killTransaction(req)
