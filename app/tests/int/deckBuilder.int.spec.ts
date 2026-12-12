@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import JSZip from 'jszip'
 import { expect, it } from 'vitest'
 
@@ -18,6 +19,35 @@ it('draws the caption in bold red on the goals slide', async () => {
     ?.find((run) => run.includes(`<a:t>${caption}</a:t>`))
   expect(captionRun).toContain('b="1"')
   expect(captionRun).toContain('<a:srgbClr val="B71C1C"')
+}, 30_000)
+
+it('leaves out an empty So far line on the unit map and keeps non-empty text', async () => {
+  const base = pilotV2[1]!.spec
+  const emptySpec = { ...base, so_far: '' }
+  const empty = await buildDeckWithReport(emptySpec, pilotV2Plan(), 1, await stubArt(emptySpec))
+  const emptyAgain = await buildDeckWithReport(
+    emptySpec,
+    pilotV2Plan(),
+    1,
+    await stubArt(emptySpec),
+  )
+  expect(empty.report.errors).toEqual([])
+  expect(empty.pptx).toBeDefined()
+  expect(createHash('sha256').update(empty.pptx!).digest('hex')).toBe(
+    createHash('sha256').update(emptyAgain.pptx!).digest('hex'),
+  )
+  const emptyZip = await JSZip.loadAsync(empty.pptx!)
+  const emptyPage = empty.report.slides.indexOf('unitmap') + 1
+  const emptyXml = await emptyZip.file(`ppt/slides/slide${emptyPage}.xml`)!.async('string')
+  expect(emptyXml).not.toContain('So far:')
+
+  const textSpec = { ...base, so_far: 'This text still appears.' }
+  const withText = await buildDeckWithReport(textSpec, pilotV2Plan(), 1, await stubArt(textSpec))
+  expect(withText.report.errors).toEqual([])
+  const textZip = await JSZip.loadAsync(withText.pptx!)
+  const textPage = withText.report.slides.indexOf('unitmap') + 1
+  const textXml = await textZip.file(`ppt/slides/slide${textPage}.xml`)!.async('string')
+  expect(textXml).toContain('So far: This text still appears.')
 }, 30_000)
 
 it.each([16, 24, 34])(
