@@ -2782,7 +2782,9 @@ describe('Upload endpoint (SPEC §7) — Site-Admin-only ingest boundary', () =>
     expect(fixedReport.count).toBe(2)
     expect(fixedReport.rejected).toEqual([])
     expect(
-      fixedReport.skipped.filter((r: { error: string }) => r.error.startsWith('Unchanged')),
+      fixedReport.skipped.filter((r: { error: string }) =>
+        r.error.startsWith('You already have this exact plan'),
+      ),
     ).toHaveLength(2)
     for (const bundle of report.bundles) {
       const versions = await fx.payload.find({
@@ -2799,7 +2801,9 @@ describe('Upload endpoint (SPEC §7) — Site-Admin-only ingest boundary', () =>
     const sameReport = await unchanged.json()
     expect(sameReport).toMatchObject({ ok: true, count: 0, bundles: [], rejected: [] })
     expect(
-      sameReport.skipped.filter((r: { error: string }) => r.error.startsWith('Unchanged')),
+      sameReport.skipped.filter((r: { error: string }) =>
+        r.error.startsWith('You already have this exact plan'),
+      ),
     ).toHaveLength(4)
     expect(await fx.payload.count({ collection: 'lesson-bundle-versions' })).toEqual(before)
   })

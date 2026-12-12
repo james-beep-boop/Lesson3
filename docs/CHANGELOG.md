@@ -10,6 +10,16 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Upload ARES files speaks plainly (#775).** Each row now says what the file is in bold, with its
+  short file name in grey (the full path is in the tooltip), and statuses read *New*, *Added*,
+  *Updates the current copy*, *Already here (no change)*, *Needs your decision* and so on. Rows that
+  need something from you come first and stay open. The rest fold into one line per kind, such as
+  "Presentations: 25 new", with **Show details**. The ID files become one line: "35 ID files were
+  used to match the presentations to their lesson plans. The ID files are not kept." A lesson plan
+  names its format only when it is older. A presentation placed by its lesson ID no longer warns
+  about its folder name. Technical details (IDs, versions) sit behind **Show details**. On the
+  receipt, a file that was not saved says *Not added* and which choice or file kept it out.
+
 - **Upload one copy of a shared presentation picture (#774).** When several folders contain the
   same picture, the upload uses it for every presentation that names it and counts it once. If
   pictures share a name but differ, the report asks you to keep one and upload again.

@@ -176,8 +176,12 @@ export async function readAresUpload(files: AresUploadFile[], paths?: string[]) 
         add(set, path, file, { manifest: true, error: envelopeError, warnings })
         continue
       }
-      if (envelopeError || !safePath(path)) {
-        add(set, path, file, { error: envelopeError ?? 'This file has an invalid path.' })
+      if (envelopeError) {
+        add(set, path, file, { error: envelopeError, refusedSet: display(root + MANIFEST_NAME) })
+        continue
+      }
+      if (!safePath(path)) {
+        add(set, path, file, { error: 'This file has an invalid path.' })
         continue
       }
       const fields = await readAresFile(path, relative, read, manifest, () => {

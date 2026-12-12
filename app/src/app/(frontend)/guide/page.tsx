@@ -1350,11 +1350,12 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                     <li>
                       Choose <strong>Check files</strong>. Keep the page open while the ZIP is sent.
-                      Read what each file appears to be and where it goes.
+                      Files that need something from you come first. The rest fold into one line per
+                      kind; choose <strong>Show details</strong> to see them.
                     </li>
                     <li>
-                      Where a presentation says <strong>Check this</strong>, choose its sub-strand
-                      and lesson.
+                      Where a presentation says <strong>Needs your decision</strong>, choose its
+                      sub-strand and lesson.
                     </li>
                     <li>
                       Tick any new subjects and grades to create. If a subject name looks familiar,
@@ -1398,7 +1399,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       During testing, a presentation whose content or teacher aids changed starts
                       again at Official 1.0.0 after an approved replacement, and everyone’s saved
                       versions and drafts of that presentation are deleted. A presentation marked{' '}
-                      <strong>Unchanged</strong> keeps all its versions.
+                      <strong>Already here (no change)</strong> keeps all its versions.
                     </li>
                     <li>
                       A release dated earlier than the newest one already here is not imported.

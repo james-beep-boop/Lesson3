@@ -17882,3 +17882,6 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-11, #742: Show 'Versions and Official presentations' to teachers with editing access too? — Yes <!-- agentd #742 q:395f437c377365a4 -->
 - 2026-12-11, #756: On test, a Teacher with no editing access can't open Manage at all. Which account showed you the empty lists? — You are right, it was a teacher with editing access.  Ignore my concern about that. <!-- agentd #756 q:4c9263ad5b409d98 -->
 - 2026-12-11, #756: Should a Teacher whose editing access was fully removed still be able to open Manage to see their old saved versions? — No <!-- agentd #756 q:2b9abb88c6591d97 -->
+- 2026-12-11, #775: Should the import report also show on phones? Today phones only see 'Use a wider screen'. — No <!-- agentd #775 q:506c1fdbeb11de49 -->
+- 2026-12-11, #775: Replacing a presentation deletes its old versions, so I wrote 'The new copy becomes the Official presentation in place of version X' instead of 'Earlier versions are kept'. Keep that? — Yes <!-- agentd #775 q:a2a680c1db1876f0 -->
+- 2026-12-11, #775: Update SPEC.md, which still names the old 'Check this' status, in a follow-up issue? — Yes <!-- agentd #775 q:f957c6b2c278b290 -->

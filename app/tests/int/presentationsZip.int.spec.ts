@@ -23,7 +23,11 @@ import {
 } from '../../src/endpoints/downloadPlanDecks'
 import { uploadAresFilesEndpoint } from '../../src/endpoints/uploadAresFiles'
 import { uploadDecksEndpoint } from '../../src/endpoints/uploadDecks'
-import type { UploadChoices, UploadReport } from '../../src/ingest/aresUpload/types'
+import {
+  shortFileName,
+  type UploadChoices,
+  type UploadReport,
+} from '../../src/ingest/aresUpload/types'
 import { rawToBundle } from '../../src/ingest/toBundle'
 import { relId } from '../../src/lib/relId'
 import type { DeckVersion } from '../../src/payload-types'
@@ -479,10 +483,11 @@ it.each([
     const [first, second] = pictureRows
     if (same) {
       expect(first).toMatchObject({ status: 'new', file: 'shared.zip/SS98.43/art/shared_pic.png' })
-      for (const id of substrands) expect(first!.sentence).toContain(`${title(id)} · Lesson 1`)
+      expect(first!.sentence).toMatch(/^Picture used in /)
+      for (const id of substrands) expect(first!.sentence).toContain(`${title(id)}, Lesson 1`)
       expect(second).toMatchObject({
         status: 'info',
-        sentence: `Same picture as ${first!.file}; uploaded once.`,
+        sentence: `Same picture as ${shortFileName(first!.file)}; uploaded once.`,
       })
     } else {
       for (const row of pictureRows)

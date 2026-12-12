@@ -39,7 +39,7 @@ it('separates Official moves, waiting releases and unchanged files while retaini
           decision: 'alreadyHere',
           willMove: false,
           olderContent: null,
-          reason: 'Unchanged — ARES release already here, version 2.0.0',
+          reason: 'You already have this exact plan (version 2.0.0). Nothing changes.',
         },
       ]}
     />,
@@ -53,6 +53,6 @@ it('separates Official moves, waiting releases and unchanged files while retaini
   expect(waiting.textContent).toContain('New version 3.0.0; Official stays 2.0.0')
   expect(waiting.textContent).not.toContain('Importing it will make this content Official again')
   expect(screen.getByRole('region', { name: 'No change' }).textContent).toContain(
-    'ARES release already here',
+    'You already have this exact plan (version 2.0.0)',
   )
 })

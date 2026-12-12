@@ -397,7 +397,7 @@ export default function UploadBundles() {
                 {kind === 'setRefused'
                   ? 'Lesson sets refused'
                   : kind === 'waitingForProgram'
-                    ? 'Waiting for a program update'
+                    ? 'Needs a newer version of this app'
                     : 'Warnings'}
               </p>
               <ul>
