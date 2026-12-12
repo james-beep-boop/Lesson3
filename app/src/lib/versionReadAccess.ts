@@ -70,7 +70,7 @@ function isEditorView(req: PayloadRequest, series: VersionSeries, versionId: num
   if (req.payloadAPI !== 'local' || typeof req.pathname !== 'string') return false
   const admin = req.payload?.config?.routes?.admin ?? '/admin'
   const path = req.pathname.replace(/\/+$/, '')
-  return path.endsWith(`${admin}/collections/${series.versions}/${versionId}`)
+  return path === `${admin}/collections/${series.versions}/${versionId}`
 }
 
 /** Whether this read may use the draft exception at all: the editor view, or a named editor read. */

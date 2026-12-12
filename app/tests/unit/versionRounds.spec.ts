@@ -223,6 +223,8 @@ describe('versionReadAccess', () => {
       page('/lessons/3'),
       page('/manage'),
       page('/messages'),
+      // A different Local API page whose pathname merely ends in the editor URL is not that view.
+      page(`/lessons/3/admin/collections/${planSeries.versions}/42`),
       // The editor view of another version, of the other series at the same id, a sub-view.
       page(`/admin/collections/${planSeries.versions}/43`),
       page(`/admin/collections/${deckSeries.versions}/42`),
@@ -233,6 +235,14 @@ describe('versionReadAccess', () => {
     ]) {
       expect(await call(planSeries, editor(), 42, req), JSON.stringify(req)).toEqual(notReplaced)
     }
+    expect(
+      await call(
+        deckSeries,
+        editor(),
+        42,
+        page(`/lessons/3/admin/collections/${deckSeries.versions}/42`),
+      ),
+    ).toEqual(notReplaced)
     expect(drafts).not.toHaveBeenCalled()
   })
 

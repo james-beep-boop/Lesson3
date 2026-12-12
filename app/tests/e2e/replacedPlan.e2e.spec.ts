@@ -8,6 +8,7 @@ import { commitTransaction, createLocalReq, initTransaction, killTransaction } f
 import { RELEASE_FINGERPRINT_CONTEXT } from '../../src/fields/identity'
 import { replaceSeries } from '../../src/lib/replaceSeries'
 import { planSeries } from '../../src/lib/versionSeries'
+import { formDoc, recoveryHarness } from '../helpers/editRecovery'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { MARK, minimalBundleContent, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 
@@ -15,6 +16,7 @@ const OLDER = 'Based on an older plan'
 let fx: RoleFixture
 let ownId: number
 let newOfficialId: number
+const { startFor, captureFor } = recoveryHarness(() => fx)
 
 test.beforeAll(async () => {
   fx = await setupRoleFixture()
@@ -38,6 +40,19 @@ test.beforeAll(async () => {
     data: { officialVersion: release.id },
     overrideAccess: true,
   })
+
+  // The teacher has typed work on the Official before it is replaced. The lesson page must still
+  // hide that version even though the editor can read it to continue this draft.
+  const draft = await startFor(release.id, { userId: fx.users.editor.id })
+  const captured = await captureFor(
+    release.id,
+    draft.generation,
+    draft.revision,
+    formDoc(`${MARK}work on the replaced Official`),
+    fx.users.editor.id,
+  )
+  expect(captured.ok, 'fixture: the draft on the replaced Official must be saved').toBe(true)
+
   // A Teacher with editing access saved their own 2.0.1 from the release.
   ownId = (
     await fx.payload.create({
@@ -128,5 +143,7 @@ test('a teacher’s version from before a replace reads “Based on an older pla
   expect(replaced.docs.map((doc) => doc.semver)).toEqual(['2.0.0'])
   await page.goto(`${BASE}/lessons/${fx.plan.id}?version=${replaced.docs[0]!.id}`)
   await expect(page.getByText('This version is no longer available.')).toBeVisible()
+  await expect(page.locator('.lesson-context')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /Download/ })).toHaveCount(0)
   expect(newOfficialId).toBeGreaterThan(0)
 })
