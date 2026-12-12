@@ -128,7 +128,8 @@ it('checks a presentation and its companions together even in a differently numb
     {
       kind: 'teacher-aids',
       status: 'check',
-      detail: 'Decide on its presentation first.',
+      // It names its presentation, which may sit anywhere in the report.
+      detail: expect.stringMatching(/^Decide on its presentation \(.*L3\.spec\.json\) first\.$/),
     },
   ])
 })

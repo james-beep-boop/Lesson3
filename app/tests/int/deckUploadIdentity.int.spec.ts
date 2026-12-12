@@ -114,7 +114,7 @@ it('holds retired lessons, unit conflicts, contradictory choices, duplicate IDs 
       rows: [
         {
           status: 'check',
-          detail: `Its lesson isn't in this app yet. Upload the lesson plan for this sub-strand first, or in the same ZIP. Technical details: lesson ID ${lessonId(5)}.`,
+          detail: `Its lesson isn't in this app yet. Upload the lesson plan for this sub-strand first, or in the same upload. Technical details: lesson ID ${lessonId(5)}.`,
         },
       ],
     },
@@ -145,7 +145,7 @@ it('holds retired lessons, unit conflicts, contradictory choices, duplicate IDs 
       files: [presentation, jsonFile('L4.spec.json', spec)],
       rows: Array.from({ length: 2 }, () => ({
         status: 'check',
-        detail: `Two presentations in this ZIP have the same lesson ID. Keep one. Technical details: lesson ID ${ids.lessonId}.`,
+        detail: `Two presentations in this upload have the same lesson ID. Keep one. Technical details: lesson ID ${ids.lessonId}.`,
       })),
     },
     {

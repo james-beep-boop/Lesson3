@@ -48,7 +48,10 @@ const refusal = 'You can upload presentations only for subjects and grades you a
 const aidsDescription = 'Teacher handouts and notes.'
 const pictureDescription = 'Presentation picture.'
 const missingLesson = (lessonId: string) =>
-  `Its lesson isn't in this app yet. Upload the lesson plan for this sub-strand first, or in the same ZIP. ${TECHNICAL_DETAILS} lesson ID ${lessonId}.`
+  `Its lesson isn't in this app yet. Upload the lesson plan for this sub-strand first, or in the same upload. ${TECHNICAL_DETAILS} lesson ID ${lessonId}.`
+// Names the presentation, since the report keeps the order of the files in the upload.
+const presentationFirst = (presentation: UploadInput) =>
+  `Decide on its presentation (${shortFileName(presentation.file)}) first.`
 const otherSubstrand = (unitId: unknown, lessonId: unknown) =>
   `This presentation belongs to a different sub-strand from its lesson plan here. Ask whoever made the files. ${TECHNICAL_DETAILS} unit ID ${unitId}${lessonId ? `, lesson ID ${lessonId}` : ''}.`
 
@@ -216,13 +219,22 @@ function pairAids(ctx: UploadContext, aids: UploadInput[], specs: Attempt[]) {
     if (match) {
       const { spec } = match
       pairs.set(spec, [...(pairs.get(spec) ?? []), file])
-    } else {
-      addRow(ctx, file, {
-        status: 'check',
-        sentence: aidsDescription,
-        detail: "Its presentation isn't in this ZIP. Put the two files in the same folder.",
-      })
+      continue
     }
+    // Handouts pair only within a folder, so say where the presentation is when it is elsewhere.
+    const elsewhere = matchingAidSpec(
+      aidReferences(file.json!),
+      fileLesson(file.path),
+      candidates.filter(({ spec }) => !folder.some((other) => other.spec === spec)),
+      file.json!,
+    )
+    addRow(ctx, file, {
+      status: 'check',
+      sentence: aidsDescription,
+      detail: elsewhere
+        ? `Its presentation is in another folder (${shortFileName(elsewhere.spec.file.file)}). Put the two files in the same folder and upload again.`
+        : "Its presentation isn't in this upload. Upload the two files together, in the same folder.",
+    })
   }
   for (const [spec, files] of pairs) {
     if (files.length === 1) spec.aid = files[0]
@@ -244,7 +256,7 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
       addRow(ctx, aid, {
         status: row?.status === 'refused' ? 'refused' : 'check',
         sentence: aidsDescription,
-        detail: 'Decide on its presentation first.',
+        detail: presentationFirst(file),
       })
     }
     return
@@ -303,7 +315,7 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
       addRow(ctx, aid, {
         status: 'check',
         sentence: aidsDescription,
-        detail: 'Decide on its presentation first.',
+        detail: presentationFirst(file),
       })
     return
   }
@@ -321,7 +333,7 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
         status: 'refused',
         denied: true,
         sentence: aidsDescription,
-        detail: 'Goes with the presentation above, which only a Site administrator can replace.',
+        detail: `Goes with the presentation ${shortFileName(file.file)}, which only a Site administrator can replace.`,
       })
     return
   }
@@ -433,17 +445,33 @@ async function checkPictures(
       return row?.status === 'new' || row?.status === 'replace' || row?.status === 'unchanged'
     })
     if (!usable.length) {
-      const refused = attached.some(({ file }) => ctx.rows.get(file.id)?.status === 'refused')
+      const refused = attached.find(({ file }) => ctx.rows.get(file.id)?.status === 'refused')
+      // A picture is placed only with its presentation in the same upload. One already stored under
+      // this name means a presentation in the app uses it.
+      const stored =
+        !attached.length &&
+        (
+          await ctx.req.payload.find({
+            collection: 'supporting-files',
+            where: { kind: { equals: 'deck-art' }, title: { equals: artId } },
+            select: { title: true },
+            limit: 1,
+            depth: 0,
+            req: ctx.req,
+          })
+        ).docs.length > 0
+      ctx.signatures.push([artId, stored])
       for (const copy of copies)
         addRow(ctx, copy, {
           status: refused ? 'refused' : 'check',
           sentence: pictureDescription,
-          // A picture is placed only with its presentation in the same upload.
           detail: refused
-            ? "Its presentation can't be uploaded (see that row)."
+            ? `Its presentation (${shortFileName(refused.file.file)}) can't be uploaded.`
             : attached.length
-              ? 'Decide on its presentation first.'
-              : 'No presentation in this ZIP uses this picture. Upload it together with its presentation.',
+              ? presentationFirst(attached[0]!.file)
+              : stored
+                ? 'A presentation already in the app uses this picture. A picture is added only with its presentation, so upload the two together.'
+                : 'No presentation in this upload or in the app uses this picture.',
         })
       continue
     }
@@ -584,19 +612,25 @@ export const lessonDecks: UploadKind = {
       if (id) counts.set(id, (counts.get(id) ?? 0) + 1)
     }
     const sidecars = new Map<string, UploadInput[]>()
+    // An ID file is used when a presentation in this upload sits beside it with the same lesson.
+    const specKeys = new Set(specFiles.map(({ file }) => deckFileKey(file)))
     for (const { file, kind } of files) {
-      if (kind !== 'presentation-ids' && kind !== 'presentation-layout') continue
+      if (kind === 'presentation-layout')
+        addRow(ctx, file, {
+          status: 'info',
+          sentence: 'Layout file. It describes how the presentation is laid out. It is not kept.',
+        })
+      if (kind !== 'presentation-ids') continue
+      const key = deckFileKey(file)
+      if (key) sidecars.set(key, [...(sidecars.get(key) ?? []), file])
+      const used = !!key && specKeys.has(key)
       addRow(ctx, file, {
         status: 'info',
-        sentence:
-          kind === 'presentation-ids'
-            ? 'ID file. It matches a presentation to its lesson plan. It is not kept.'
-            : 'Layout file. It describes how the presentation is laid out. It is not kept.',
+        sentence: used
+          ? 'ID file. It checks that its presentation goes with the right lesson plan. It is not kept.'
+          : 'ID file. No presentation in this upload goes with it, so it was not used. It is not kept.',
+        display: { idFile: used ? 'used' : 'unused' },
       })
-      if (kind === 'presentation-ids') {
-        const key = deckFileKey(file)
-        if (key) sidecars.set(key, [...(sidecars.get(key) ?? []), file])
-      }
     }
     const specs: Attempt[] = specFiles.map(({ file }) => {
       let match = matchDeck(ctx, file)
@@ -605,7 +639,7 @@ export const lessonDecks: UploadKind = {
       const ids = key ? sidecars.get(key) : undefined
       const detail =
         file.duplicateDeckLessonId || (counts.get(lessonId) ?? 0) > 1
-          ? `Two presentations in this ZIP have the same lesson ID. Keep one. ${TECHNICAL_DETAILS} lesson ID ${lessonId}.`
+          ? `Two presentations in this upload have the same lesson ID. Keep one. ${TECHNICAL_DETAILS} lesson ID ${lessonId}.`
           : ids?.some(({ json }) => !deckIdsAgree(file.json!, json))
             ? "This presentation and its ID file don't agree. Ask whoever made the files."
             : unitId && match?.plan.unitId && unitId !== match.plan.unitId
@@ -635,7 +669,7 @@ export const lessonDecks: UploadKind = {
         addRow(ctx, spec.file, {
           status: 'check',
           sentence: sentence(`Presentation for ${lessonLabel(plan, lesson)}`),
-          detail: 'Two presentations in this ZIP are for the same lesson. Keep one.',
+          detail: 'Two presentations in this upload are for the same lesson. Keep one.',
           picker: true,
         })
         spec.match = undefined

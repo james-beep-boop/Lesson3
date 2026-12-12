@@ -30,10 +30,12 @@ export type UploadRow = {
   olderRelease?: true
   /** Matched by its titles alone, so the report keeps it open for the reader to confirm. */
   review?: true
+  /** An ID file, and whether a presentation in the upload went with it. */
+  idFile?: 'used' | 'unused'
 }
 
-type CheckedRow = Omit<UploadRow, 'kind' | 'format' | 'olderRelease' | 'review'> & {
-  display?: Pick<UploadRow, 'detail' | 'olderRelease' | 'review'>
+type CheckedRow = Omit<UploadRow, 'kind' | 'format' | 'olderRelease' | 'review' | 'idFile'> & {
+  display?: Pick<UploadRow, 'detail' | 'olderRelease' | 'review' | 'idFile'>
 }
 
 /** The last two folders and the file name, for a report row: `…/Chemistry/SS2.1/L08.spec.json`. */
@@ -57,6 +59,8 @@ export type UploadInput = {
   warnings: string[]
   error?: string
   manifest?: boolean
+  /** The list of files (LESSONS.json) that was refused, which this file came with. */
+  refusedSet?: string
 }
 
 export type PlanDestination = {

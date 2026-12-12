@@ -9,6 +9,7 @@ import { recogniseFile, uploadKinds } from './registry'
 import {
   addRow,
   planLabel,
+  shortFileName,
   type UploadChoices,
   type UploadContext,
   type UploadInput,
@@ -39,10 +40,20 @@ export async function checkAresUpload(
   const matched = new Map<(typeof uploadKinds)[number], { file: UploadInput; kind: string }[]>()
   const recognised = new Map<string, Pick<UploadRow, 'kind' | 'format'>>()
   for (const file of inputs) {
+    // The list of files carries the reason a lesson set was refused; its other files point to it.
+    if (file.refusedSet) {
+      addRow(ctx, file, {
+        status: 'refused',
+        sentence: `This file comes with a lesson set that couldn't be uploaded (see ${shortFileName(file.refusedSet)}).`,
+      })
+      continue
+    }
     if (file.error || file.manifest) {
       addRow(ctx, file, {
         sentence: file.manifest
-          ? 'List of the files in this ARES release. It is used to check them and is not kept.'
+          ? file.error
+            ? 'List of the files in this ARES release. The lesson set was not uploaded.'
+            : 'List of the files in this ARES release. It is used to check them and is not kept.'
           : "This file couldn't be read.",
         status: file.error ? 'refused' : 'info',
         detail: file.error,
@@ -81,9 +92,13 @@ export async function checkAresUpload(
     if (!files) continue
     const allowed = files.filter(({ file }) => {
       if (!ctx.refusedSets.has(file.set)) return true
+      // The lesson plan rows of the set carry the reason.
+      const source = inputs.find(
+        (other) => other.set === file.set && ctx.rows.get(other.id)?.status === 'refused',
+      )
       addRow(ctx, file, {
         status: 'refused',
-        sentence: "This file comes with a lesson set that couldn't be uploaded (see that row).",
+        sentence: `This file comes with a lesson set that couldn't be uploaded (see ${source ? shortFileName(source.file) : 'its lesson plan'}).`,
       })
       return false
     })

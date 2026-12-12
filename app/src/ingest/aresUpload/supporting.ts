@@ -120,7 +120,7 @@ export const supportingFiles: UploadKind = {
         }
       if (!plan)
         return {
-          reason: `Its sub-strand isn't in this app yet. Upload its lesson plan first, or in the same ZIP. ${TECHNICAL_DETAILS} quiz list unit ID ${list.unitId}.`,
+          reason: `Its sub-strand isn't in this app yet. Upload its lesson plan first, or in the same upload. ${TECHNICAL_DETAILS} quiz list unit ID ${list.unitId}.`,
         }
       return {
         reason: `Its lesson isn't in this app's lesson plan. Upload the newer lesson plan first. ${TECHNICAL_DETAILS} lesson ID ${lesson.lessonId}.`,
@@ -180,7 +180,7 @@ export const supportingFiles: UploadKind = {
               sentence,
               detail: candidates.length
                 ? `Two lesson plans here claim this sub-strand. Ask a Site administrator. ${TECHNICAL_DETAILS} unit ID ${list.unitId}.`
-                : `Its sub-strand isn't in this app yet. Upload its lesson plan first, or in the same ZIP. ${TECHNICAL_DETAILS} quiz list unit ID ${list.unitId}.`,
+                : `Its sub-strand isn't in this app yet. Upload its lesson plan first, or in the same upload. ${TECHNICAL_DETAILS} quiz list unit ID ${list.unitId}.`,
             },
       )
     }

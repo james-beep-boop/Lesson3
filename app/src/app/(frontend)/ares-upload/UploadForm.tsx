@@ -121,7 +121,8 @@ function needsNothing(row: UploadRow, imported?: Set<string>) {
   )
 }
 
-const isIdFile = (row: UploadRow) => row.kind === 'presentation-ids'
+// Every ID file counts in the ID-file lines, wherever a warning would otherwise put it.
+const isIdFile = (row: UploadRow) => row.kind === 'presentation-ids' && row.status === 'info'
 
 function foldedGroups(rows: UploadRow[], imported?: Set<string>) {
   const groups = new Map<string, UploadRow[]>(groupLabels.map(([kind]) => [kind, []]))
@@ -146,10 +147,26 @@ function foldedGroups(rows: UploadRow[], imported?: Set<string>) {
     })
 }
 
-function idFilesLine(count: number) {
+function idFilesLine(count: number, used: boolean) {
+  if (used)
+    return count === 1
+      ? '1 ID file was used to match the presentations to their lesson plans. The ID file is not kept.'
+      : `${count} ID files were used to match the presentations to their lesson plans. The ID files are not kept.`
   return count === 1
-    ? '1 ID file was used to match the presentations to their lesson plans. The ID file is not kept.'
-    : `${count} ID files were used to match the presentations to their lesson plans. The ID files are not kept.`
+    ? '1 ID file had no presentation in this upload, so it was not used. It is not kept.'
+    : `${count} ID files had no presentation in this upload, so they were not used. They are not kept.`
+}
+
+// On the receipt, a file that could have been added but was not says which choice or file kept it out.
+function skippedReason(row: UploadRow, imported: Set<string>, fileName: (id: string) => string) {
+  const missing = row.requires?.filter((id) => !imported.has(id)) ?? []
+  if (missing.length)
+    return `Not added, because it goes with ${missing.map(fileName).join(' and ')}, which ${missing.length === 1 ? 'was' : 'were'} not added.`
+  if (row.status === 'replace')
+    return row.retirement
+      ? 'Not added, because the lesson retirement was not accepted.'
+      : 'Not added, because it was not ticked to replace the current copy.'
+  return 'Not added.'
 }
 
 // `headingLevel` ranks the receipt's headings under the page's own heading: h2 on the direct upload
@@ -373,12 +390,18 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
   )
   const imported = report?.imported ? new Set(report.imported) : undefined
   const importedRows = report && imported ? report.rows.filter(({ id }) => imported.has(id)) : []
-  const open = report?.rows.filter((row) => !needsNothing(row, imported)) ?? []
-  const quiet = report?.rows.filter((row) => needsNothing(row, imported)) ?? []
-  const idFiles = quiet.filter(isIdFile)
+  const rows = report?.rows.filter((row) => !isIdFile(row)) ?? []
+  const open = rows.filter((row) => !needsNothing(row, imported))
   const folded = foldedGroups(
-    quiet.filter((row) => !isIdFile(row)),
+    rows.filter((row) => needsNothing(row, imported)),
     imported,
+  )
+  const idFiles = (report?.rows.filter(isIdFile) ?? []).reduce(
+    (lines, row) => {
+      lines[row.idFile === 'unused' ? 1 : 0].push(row)
+      return lines
+    },
+    [[], []] as UploadRow[][],
   )
   const fileName = (id: string) => {
     const file = report?.rows.find((other) => other.id === id)?.file
@@ -388,16 +411,27 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
   function renderRow(row: UploadRow) {
     const choice = pendingDestinations[row.id]
     const plan = report?.plans.find(({ id }) => id === choice?.plan)
-    const detail = row.detail ? splitTechnicalDetails(row.detail) : undefined
+    const skipped =
+      imported && !imported.has(row.id) && (row.status === 'new' || row.status === 'replace')
+    const detail = skipped
+      ? { plain: skippedReason(row, imported, fileName) }
+      : row.detail
+        ? splitTechnicalDetails(row.detail)
+        : undefined
     return (
-      <li key={row.id} className={row.status === 'replace' ? 'ares-upload__replace' : undefined}>
+      <li
+        key={row.id}
+        className={row.status === 'replace' && !imported ? 'ares-upload__replace' : undefined}
+      >
         <strong>{row.sentence}</strong>{' '}
         <span className="ares-upload__status">
           {imported?.has(row.id)
             ? 'Added'
-            : row.olderRelease
-              ? 'Older release, skipped'
-              : labels[row.status]}
+            : skipped
+              ? 'Not added'
+              : row.olderRelease
+                ? 'Older release, skipped'
+                : labels[row.status]}
         </span>
         <span className="ares-upload__file" title={row.file}>
           {shortFileName(row.file)}
@@ -552,7 +586,12 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
       {error && <p role="alert">{error}</p>}
 
       {report && (
-        <fieldset disabled={busy} className="ares-upload__fields">
+        // Keyed so the receipt starts with its own, closed disclosures.
+        <fieldset
+          key={imported ? 'receipt' : 'check'}
+          disabled={busy}
+          className="ares-upload__fields"
+        >
           {/* After an import there is no legend: the box's border runs above the heading inside it. */}
           {imported ? <Heading>Import report:</Heading> : <legend>Check the files</legend>}
           {imported && (
@@ -585,7 +624,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
               </ul>
             </section>
           )}
-          {(folded.length > 0 || idFiles.length > 0) && (
+          {(folded.length > 0 || idFiles.some((line) => line.length)) && (
             <ul className="ares-upload__groups" aria-label="Files found">
               {folded.map(({ heading, rows, line }) => (
                 <li key={heading}>
@@ -596,14 +635,17 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
                   </details>
                 </li>
               ))}
-              {idFiles.length > 0 && (
-                <li>
-                  <span>{idFilesLine(idFiles.length)}</span>
-                  <details>
-                    <summary>Show details</summary>
-                    <ul className="ares-upload__rows">{idFiles.map(renderRow)}</ul>
-                  </details>
-                </li>
+              {idFiles.map(
+                (line, index) =>
+                  line.length > 0 && (
+                    <li key={index ? 'unused' : 'used'}>
+                      <span>{idFilesLine(line.length, !index)}</span>
+                      <details>
+                        <summary>Show details</summary>
+                        <ul className="ares-upload__rows">{line.map(renderRow)}</ul>
+                      </details>
+                    </li>
+                  ),
               )}
             </ul>
           )}

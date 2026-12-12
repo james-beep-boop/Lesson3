@@ -6,6 +6,7 @@ import { checkPlanUpload, validatePlanContent, writePrepared } from '../index'
 import { previewToken } from '../releaseDecision'
 import { retirementMessage } from '../lessonRetirements'
 import type { LessonBundleVersion } from '../../payload-types'
+import { TECHNICAL_DETAILS } from '../../lib/technicalDetails'
 import { addRow, planLabel, trackPlan, type PlanDestination, type UploadKind } from './types'
 
 const filePlanId = (id: string) => -Number(id)
@@ -152,13 +153,24 @@ export const lessonPlans: UploadKind = {
       trackPlan(ctx, destination)
       ctx.signatures.push([destination.id, destination.subjectGrade])
       const description = `Lesson plan: ${planLabel(destination)}.`
+      // The release and the documents a plan leaves out are information, not problems: they go in
+      // the row's details, so a plan that needs nothing still folds into its group's line.
+      const notes = (detail: string, release?: boolean) =>
+        [
+          detail,
+          release && plan.release
+            ? `From ARES release ${plan.release.id}, dated ${plan.release.date}.`
+            : '',
+          plan.warnings.length ? `${TECHNICAL_DETAILS} ${plan.warnings.join(' ')}` : '',
+        ]
+          .filter(Boolean)
+          .join(' ')
       if (decision?.adoption) {
         if (decision.adoption.id === destination.official) ctx.plans.push(destination)
         addRow(ctx, file, {
           status: 'new',
           sentence: description,
-          detail: decision.reason,
-          warnings: plan.warnings,
+          detail: notes(decision.reason),
         })
         continue
       }
@@ -166,8 +178,7 @@ export const lessonPlans: UploadKind = {
         addRow(ctx, file, {
           status: 'unchanged',
           sentence: description,
-          detail: decision.reason,
-          warnings: plan.warnings,
+          detail: notes(decision.reason),
           display: decision.decision === 'olderNotImported' ? { olderRelease: true } : undefined,
         })
         continue
@@ -184,12 +195,10 @@ export const lessonPlans: UploadKind = {
       addRow(ctx, file, {
         status: decision?.willMove || decision?.retirement ? 'replace' : 'new',
         sentence: description,
-        detail,
+        detail: notes(detail, true),
         ...(decision?.retirement ? { individual: true, retirement: true } : {}),
         warnings: [
-          ...plan.warnings,
           ...(decision?.retirement?.retirements.map(retirementMessage) ?? []),
-          ...(plan.release ? [`ARES release ${plan.release.id} dated ${plan.release.date}.`] : []),
           ...(decision?.olderContent
             ? [`This file is the same as an older version here (${decision.olderContent}).`]
             : []),

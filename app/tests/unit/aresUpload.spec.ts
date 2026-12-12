@@ -5,10 +5,10 @@ import { describe, expect, it } from 'vitest'
 
 import bundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import deck from '../../src/decks/vendor/fixtures/L9.spec.json'
-import { pilotV2, pilotV2Plan, withAresIds } from '../helpers/pilotV2Fixture'
+import { pilotV2, pilotV2Plan, pilotV2Release, withAresIds } from '../helpers/pilotV2Fixture'
 import { deckAidsErrors } from '../../src/decks/aids'
 import { deckImportFingerprint, readDeckUpload } from '../../src/decks/importFiles'
-import { deckSpecErrors } from '../../src/decks/spec'
+import { deckArtIds, deckSpecErrors } from '../../src/decks/spec'
 import { comparableDeckContent, storeDeckAids, storeDeckSpec } from '../../src/decks/storage'
 import { checkAresUpload } from '../../src/ingest/aresUpload/check'
 import {
@@ -323,6 +323,159 @@ it.each([
 })
 
 describe('plain-language report rows', () => {
+  // Checks a ZIP of these files as a Site administrator. `stored` lists the picture names a
+  // presentation already in the app uses.
+  async function checkZip(files: Record<string, string | Buffer>, stored: string[] = []) {
+    const zip = new JSZip()
+    for (const [name, content] of Object.entries(files)) zip.file(name, content)
+    const { inputs, digest } = await readAresUpload([
+      new File([await zip.generateAsync({ type: 'arraybuffer' })], 'pkg.zip'),
+    ])
+    const req = {
+      user: { roles: ['siteAdmin'] },
+      payload: {
+        find: async ({ collection, where }: { collection: string; where?: unknown }) => ({
+          docs: ['subjects', 'subject-grades'].includes(collection)
+            ? [{ id: 1 }]
+            : collection === 'supporting-files' &&
+                stored.some((name) => JSON.stringify(where).includes(`"equals":"${name}"`))
+              ? [{ id: 9 }]
+              : [],
+        }),
+      },
+    } as unknown as PayloadRequest
+    const choices = { destinations: {}, replaceAll: false, replace: [] }
+    const { report } = await checkAresUpload(req, inputs, digest, choices)
+    const row = (path: string) => report.rows.find(({ file }) => file === `pkg.zip/${path}`)!
+    return { report, row }
+  }
+  const release = () => pilotV2Release()
+  const json = (value: unknown) => JSON.stringify(value)
+
+  it('keeps the release and document notes of a plan in its details, so it can fold', async () => {
+    const { plan } = release()
+    const text = json({ ...plan, FINAL_EXPLANATION: null })
+    const { row } = await checkZip({
+      'LESSONS.json': json({
+        format: 1,
+        release: { id: 'r1', date: '2026-12-01' },
+        minProgram: '1.08',
+        schemaVersion: '1.2.0',
+        files: { 'plan.json': { sha256: sha256(text), kind: 'lesson-plan' } },
+      }),
+      'plan.json': text,
+    })
+    expect(row('plan.json')).toMatchObject({ status: 'new', warnings: [] })
+    expect(row('plan.json').detail).toMatch(
+      /^Added as the Official lesson plan \(version 1\.0\.0\)\. From ARES release r1, dated 2026-12-01\. Technical details: FINAL_EXPLANATION has no sections/,
+    )
+  })
+
+  it('explains a refused lesson set once, on its list of files', async () => {
+    const { plan } = release()
+    const { report, row } = await checkZip({
+      'LESSONS.json': json({
+        format: 2,
+        release: { id: 'r2', date: '2026-12-01' },
+        minProgram: '1.08',
+        schemaVersion: '1.2.0',
+        files: {},
+      }),
+      'plan.json': json(plan),
+      'L01.spec.json': json(pilotV2[1].spec),
+      'notes.txt': 'notes',
+    })
+    expect(row('LESSONS.json')).toMatchObject({
+      status: 'refused',
+      sentence: 'List of the files in this ARES release. The lesson set was not uploaded.',
+      detail: expect.stringMatching(
+        /^These files are newer than this app\. Ask your technician .* Technical details: set format 2/,
+      ),
+    })
+    const companions = report.rows.filter(({ file }) => file !== 'pkg.zip/LESSONS.json')
+    expect(companions).toHaveLength(3)
+    for (const companion of companions) {
+      expect(companion).toMatchObject({
+        status: 'refused',
+        sentence:
+          "This file comes with a lesson set that couldn't be uploaded (see pkg.zip/LESSONS.json).",
+      })
+      expect(companion.detail).toBeUndefined()
+    }
+  })
+
+  it('says where a handout’s presentation is, or that it is missing', async () => {
+    const { plan, 1: first } = release()
+    const moved = await checkZip({
+      'SS2.1/plan.json': json({ ...plan, FINAL_EXPLANATION: null }),
+      'SS2.1/slides/L01.spec.json': json(first.spec),
+      'SS2.1/handouts/L01.aids.json': json(first.aids),
+    })
+    expect(moved.row('SS2.1/handouts/L01.aids.json')).toMatchObject({
+      status: 'check',
+      detail:
+        'Its presentation is in another folder (…/SS2.1/slides/L01.spec.json). Put the two files in the same folder and upload again.',
+    })
+    const alone = await checkZip({ 'L01.aids.json': json(first.aids) })
+    expect(alone.row('L01.aids.json')).toMatchObject({
+      status: 'check',
+      detail:
+        "Its presentation isn't in this upload. Upload the two files together, in the same folder.",
+    })
+  })
+
+  it.each([
+    [[], 'No presentation in this upload or in the app uses this picture.'],
+    [
+      ['lonely_pic'],
+      'A presentation already in the app uses this picture. A picture is added only with its presentation, so upload the two together.',
+    ],
+  ])(
+    'explains a picture without a presentation in the upload (stored: %j)',
+    async (stored, detail) => {
+      const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#000' } })
+        .png()
+        .toBuffer()
+      const { row } = await checkZip({ 'art/lonely_pic.png': png }, stored)
+      expect(row('art/lonely_pic.png')).toMatchObject({ status: 'check', detail })
+    },
+  )
+
+  it('names the presentation a picture waits for', async () => {
+    const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#000' } })
+      .png()
+      .toBuffer()
+    const { 1: first } = release()
+    const [artId] = deckArtIds(first.spec)
+    const { row } = await checkZip({
+      'SS2.1/L01.spec.json': json(first.spec),
+      [`SS2.1/art/${artId}.png`]: png,
+    })
+    expect(row('SS2.1/L01.spec.json').status).toBe('check')
+    expect(row(`SS2.1/art/${artId}.png`)).toMatchObject({
+      status: 'check',
+      detail: 'Decide on its presentation (pkg.zip/SS2.1/L01.spec.json) first.',
+    })
+  })
+
+  it('tells used ID files from ones with no presentation', async () => {
+    const { plan, 1: first, 9: ninth } = release()
+    const { row } = await checkZip({
+      'SS2.1/plan.json': json({ ...plan, FINAL_EXPLANATION: null }),
+      'SS2.1/L01.spec.json': json(first.spec),
+      'SS2.1/L01.ids.json': json(first.ids),
+      'SS2.1/L09.ids.json': json(ninth.ids),
+    })
+    expect(row('SS2.1/L01.spec.json').status).toBe('new')
+    expect(row('SS2.1/L01.ids.json')).toMatchObject({ status: 'info', idFile: 'used' })
+    expect(row('SS2.1/L09.ids.json')).toMatchObject({
+      status: 'info',
+      idFile: 'unused',
+      sentence:
+        'ID file. No presentation in this upload goes with it, so it was not used. It is not kept.',
+    })
+  })
+
   it('names a lesson plan format only when it is older than the newest one', async () => {
     const newest = SUPPORTED_SCHEMA_VERSIONS.at(-1)!
     const older = { ...bundle, schemaVersion: '1.0.0' }

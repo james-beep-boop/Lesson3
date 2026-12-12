@@ -254,17 +254,29 @@ it('keeps rows that need a decision open at the top, folds the rest by kind, and
   expect(screen.queryByRole('group', { name: 'Check the files' })).toBeNull()
 })
 
-it('counts every ID file in one line and keeps a technical note behind Show details', async () => {
+it('counts every ID file, used or not, and keeps a technical note behind Show details', async () => {
   const idFiles: UploadRow[] = Array.from({ length: 35 }, (_, index) => ({
     id: `id-${index}`,
     file: `pkg.zip/presentations/Biology/SS${index}/L01.ids.json`,
     kind: 'presentation-ids',
     status: 'info',
-    sentence: 'ID file. It matches a presentation to its lesson plan. It is not kept.',
+    sentence: 'ID file.',
+    idFile: 'used',
+    // A warning does not take an ID file out of the count.
+    ...(index === 3 ? { warnings: ['The file is missing from the list in LESSONS.json.'] } : {}),
+  }))
+  const unused: UploadRow[] = ['a', 'b'].map((id) => ({
+    id,
+    file: `pkg.zip/extra/L0${id === 'a' ? 2 : 3}.ids.json`,
+    kind: 'presentation-ids',
+    status: 'info',
+    sentence: 'ID file.',
+    idFile: 'unused',
   }))
   const report: UploadReport = {
     rows: [
       ...idFiles,
+      ...unused,
       {
         id: 'plan',
         file: 'pkg.zip/plan.json',
@@ -289,8 +301,11 @@ it('counts every ID file in one line and keeps a technical note behind Show deta
   const summary = checked.getByRole('list', { name: 'Files found' })
   expect(Array.from(summary.children).map(lineText)).toEqual([
     '35 ID files were used to match the presentations to their lesson plans. The ID files are not kept.',
+    '2 ID files had no presentation in this upload, so they were not used. They are not kept.',
   ])
-  expect(summary.querySelectorAll('details li')).toHaveLength(35)
+  expect(summary.children[0].querySelectorAll('details li')).toHaveLength(35)
+  expect(summary.children[1].querySelectorAll('details li')).toHaveLength(2)
+  within(summary).getByText('The file is missing from the list in LESSONS.json.')
   expect(checked.queryByText(/presentation IDs/)).toBeNull()
 
   const refused = checked.getByRole('list', { name: 'Needs your attention' })
@@ -607,4 +622,75 @@ it('shows Importing… on the button and a screen-reader status while the import
   await screen.findByRole('heading', { name: 'Import report:' })
   expect(screen.queryByText('Importing…')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Importing…' })).toBeNull()
+})
+
+it('says why a file was not added, and starts the receipt with closed details', async () => {
+  const rows: UploadRow[] = [
+    { id: '1', file: 'new.json', kind: 'lesson-plan', status: 'new', sentence: 'New plan.' },
+    {
+      id: '2',
+      file: 'update.json',
+      kind: 'lesson-plan',
+      status: 'replace',
+      sentence: 'Updated plan.',
+      detail: 'This becomes the new Official version (2.0.0). Earlier versions are kept.',
+    },
+    {
+      id: '3',
+      file: 'pkg/a/b/L1.spec.json',
+      kind: 'lesson-deck',
+      status: 'new',
+      sentence: 'Presentation.',
+      detail: 'Added as the Official presentation.',
+      requires: ['2'],
+    },
+    {
+      id: '4',
+      file: 'retire.json',
+      kind: 'lesson-plan',
+      status: 'replace',
+      sentence: 'Retiring plan.',
+      individual: true,
+      retirement: true,
+    },
+  ]
+  const report: UploadReport = {
+    rows,
+    plans: [],
+    missing: [],
+    taxonomyDecided: true,
+    checkToken: 'checked',
+  }
+  serve({
+    check: () => Response.json(report),
+    select: () => Response.json({ confirmToken: 'confirmed' }),
+    import: () => Response.json({ ...report, imported: ['1'] }),
+  })
+  render(<UploadForm />)
+  await checkFiles('pkg.zip')
+  // Opened during the check, the lesson plans line must start closed again on the receipt.
+  const checking = screen.getByText('Lesson plans: 1 new').parentElement!.querySelector('details')!
+  fireEvent.click(within(checking).getByText('Show details'))
+  checking.open = true
+  fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }))
+
+  await screen.findByRole('heading', { name: 'Import report:' })
+  const receipt = screen.getByText('Lesson plans: 1 added').parentElement!.querySelector('details')!
+  expect(receipt.open).toBe(false)
+  const open = screen.getByRole('list', { name: 'Needs your attention' })
+  expect(rowTexts(open)).toEqual([
+    ['Updated plan.', 'Not added', 'update.json'],
+    ['Presentation.', 'Not added', '…/a/b/L1.spec.json'],
+    ['Retiring plan.', 'Not added', 'retire.json'],
+  ])
+  const texts = Array.from(open.children).map((item) =>
+    Array.from(item.querySelectorAll('p')).map((p) => p.textContent),
+  )
+  expect(texts).toEqual([
+    ['Not added, because it was not ticked to replace the current copy.'],
+    ['Not added, because it goes with update.json, which was not added.'],
+    ['Not added, because the lesson retirement was not accepted.'],
+  ])
+  expect(screen.queryByText(/becomes the new Official|Added as the Official/)).toBeNull()
+  for (const item of Array.from(open.children)) expect(item.className).toBe('')
 })

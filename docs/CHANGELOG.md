@@ -17,7 +17,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
   "Presentations: 25 new", with **Show details**. The ID files become one line: "35 ID files were
   used to match the presentations to their lesson plans. The ID files are not kept." A lesson plan
   names its format only when it is older. A presentation placed by its lesson ID no longer warns
-  about its folder name. Technical details (IDs, versions) sit behind **Show details**.
+  about its folder name. Technical details (IDs, versions) sit behind **Show details**. On the
+  receipt, a file that was not saved says *Not added* and which choice or file kept it out.
 
 - **Upload one copy of a shared presentation picture (#774).** When several folders contain the
   same picture, the upload uses it for every presentation that names it and counts it once. If
