@@ -138,6 +138,7 @@ export interface Config {
       passwordResetEmail: TaskPasswordResetEmail;
       accountConfirmationEmail: TaskAccountConfirmationEmail;
       prewarmDeckArtifacts: TaskPrewarmDeckArtifacts;
+      warmLessonPlans: TaskWarmLessonPlans;
       inline: {
         input: unknown;
         output: unknown;
@@ -1288,7 +1289,8 @@ export interface PayloadJob {
           | 'messagePing'
           | 'passwordResetEmail'
           | 'accountConfirmationEmail'
-          | 'prewarmDeckArtifacts';
+          | 'prewarmDeckArtifacts'
+          | 'warmLessonPlans';
         taskID: string;
         input?:
           | {
@@ -1332,6 +1334,7 @@ export interface PayloadJob {
         | 'passwordResetEmail'
         | 'accountConfirmationEmail'
         | 'prewarmDeckArtifacts'
+        | 'warmLessonPlans'
       )
     | null;
   queue?: string | null;
@@ -2656,6 +2659,14 @@ export interface TaskPrewarmDeckArtifacts {
   input: {
     deckVersionId: number;
   };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskWarmLessonPlans".
+ */
+export interface TaskWarmLessonPlans {
+  input?: unknown;
   output?: unknown;
 }
 /**

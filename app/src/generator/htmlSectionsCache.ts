@@ -18,13 +18,14 @@
  * change the output for a fixed version is OUR render code (a mammoth bump, a sanitizer-allowlist
  * change, a generator tweak). {@link HTML_RENDER_CACHE_VERSION} is baked into the key for exactly
  * that: bump it in the SAME commit as any render-logic change and every stale HTML entry is
- * bypassed (old entries then age out via LRU). A benign one-time cold-start, like the artifact
- * cache's on a key-shape change.
+ * bypassed (old entries then age out via LRU). The warmLessonPlans job rebuilds Official pages
+ * after boot.
  */
 import type { Payload } from 'payload'
 
-import { bestEffortArtifact, getArtifact, putArtifact } from './artifactCache'
+import { bestEffortArtifact, getArtifact, prewarmArtifacts, putArtifact } from './artifactCache'
 import { generateForVersion } from './generateForVersion'
+import type { GeneratedDocx } from './index'
 import { docxToSections, type PreviewSection } from './previewBundle'
 import { GENERATOR_RENDER_VERSION } from './renderVersion'
 import { decodeCachedJson, isStringRecord } from './cacheCodecs'
@@ -50,6 +51,35 @@ const inFlight = new Map<string, Promise<PreviewSection[]>>()
 const isPreviewSections = (value: unknown): value is PreviewSection[] =>
   Array.isArray(value) && value.every((section) => isStringRecord(section, ['label', 'html']))
 
+/** Read a saved page without rendering. A corrupt entry is a miss. */
+export async function readCachedVersionSections(
+  payload: Payload,
+  versionId: number | string,
+): Promise<PreviewSection[] | null> {
+  const cached = await bestEffortArtifact(
+    payload.logger,
+    'read',
+    () => getArtifact(keyFor(versionId)),
+    null,
+  )
+  return cached ? decodeCachedJson(cached, isPreviewSections) : null
+}
+
+/** Warm a saved page using the export's Word buffers. Cache and conversion errors are best effort. */
+export async function cacheVersionSectionsFromDocx(
+  payload: Payload,
+  versionId: number | string,
+  generated: GeneratedDocx,
+): Promise<void> {
+  if (await readCachedVersionSections(payload, versionId)) return
+  await bestEffortArtifact(
+    payload.logger,
+    'write',
+    () => renderAndStoreSections(payload, keyFor(versionId), async () => generated, true),
+    undefined,
+  )
+}
+
 /**
  * Return the sanitized content-HTML sections for a saved version, from cache when present, else
  * generate + render + cache. `generateForVersion` fetches the version with overrideAccess — a
@@ -64,25 +94,34 @@ export async function renderVersionSectionsCached(
   payload: Payload,
   versionId: number | string,
 ): Promise<PreviewSection[]> {
-  const key = keyFor(versionId)
+  const cached = await readCachedVersionSections(payload, versionId)
+  return (
+    cached ??
+    renderAndStoreSections(payload, keyFor(versionId), () => generateForVersion(payload, versionId))
+  )
+}
 
-  const cached = await bestEffortArtifact(payload.logger, 'read', () => getArtifact(key), null)
-  if (cached) {
-    const sections = decodeCachedJson(cached, isPreviewSections)
-    if (sections) return sections
-    // Syntactically or structurally corrupt entry → treat as a miss and rewrite below.
-  }
-
+async function renderAndStoreSections(
+  payload: Payload,
+  key: string,
+  generate: () => Promise<GeneratedDocx>,
+  prewarm = false,
+): Promise<PreviewSection[]> {
   // Miss (or corrupt): coalesce concurrent renders of this key onto one in-flight promise.
   const existing = inFlight.get(key)
   if (existing) return existing
 
   const render = (async (): Promise<PreviewSection[]> => {
-    const sections = await docxToSections(await generateForVersion(payload, versionId))
+    const sections = await docxToSections(await generate())
+    const write = () => putArtifact(key, Buffer.from(JSON.stringify(sections)))
     await bestEffortArtifact(
       payload.logger,
       'write',
-      () => putArtifact(key, Buffer.from(JSON.stringify(sections))),
+      async () => {
+        // Admit the optional HTML separately so it cannot evict any of the export's files.
+        if (prewarm) await prewarmArtifacts(0, write)
+        else await write()
+      },
       undefined,
     )
     return sections

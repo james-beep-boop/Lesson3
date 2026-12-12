@@ -63,6 +63,7 @@ import * as migration_20261210_193711_editing_access_requests from './20261210_1
 import * as migration_20261211_063653_deck_pilot_cfu from './20261211_063653_deck_pilot_cfu'
 import * as migration_20261211_200951_tour_seen from './20261211_200951_tour_seen'
 import * as migration_20261211_210000_email_outcome from './20261211_210000_email_outcome'
+import * as migration_20261211_220000_warm_lesson_plans_task from './20261211_220000_warm_lesson_plans_task'
 
 export const migrations = [
   {
@@ -389,5 +390,10 @@ export const migrations = [
     up: migration_20261211_210000_email_outcome.up,
     down: migration_20261211_210000_email_outcome.down,
     name: '20261211_210000_email_outcome',
+  },
+  {
+    up: migration_20261211_220000_warm_lesson_plans_task.up,
+    down: migration_20261211_220000_warm_lesson_plans_task.down,
+    name: '20261211_220000_warm_lesson_plans_task',
   },
 ]

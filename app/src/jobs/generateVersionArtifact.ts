@@ -27,6 +27,8 @@ import {
 } from '../generator/exportArtifacts'
 import { prewarmArtifacts } from '../generator/artifactCache'
 import { generateFromVersionSnapshot } from '../generator/generateForVersion'
+import { cacheVersionSectionsFromDocx } from '../generator/htmlSectionsCache'
+import type { GeneratedDocx } from '../generator'
 import { docxToPdf } from '../generator/docxToPdf'
 import { captureException } from '../lib/errorTracking'
 import { poolDb, rowsOf } from '../lib/txDb'
@@ -88,8 +90,9 @@ export const generateVersionArtifactTask: TaskConfig<{
       }
 
       const spec: ArtifactSpec = { scope: versionScope(versionId), kind }
+      let generated: GeneratedDocx | undefined
       const render = async () => {
-        const generated = await generateFromVersionSnapshot(version)
+        generated = await generateFromVersionSnapshot(version)
         await produceArtifacts(spec, generated, safePrefix(version.meta?.filePrefix), docxToPdf)
       }
       if (job.queue === 'default') {
@@ -103,6 +106,9 @@ export const generateVersionArtifactTask: TaskConfig<{
       } else {
         await render()
       }
+      // A background export stages writes before publishing them. Warm the page outside that
+      // batch so an HTML write failure can be caught independently of the export.
+      if (generated) await cacheVersionSectionsFromDocx(req.payload, versionId, generated)
       return { output: {} }
     } catch (err) {
       // Surface the failure in the structured log WITH context. The payload-jobs row records the

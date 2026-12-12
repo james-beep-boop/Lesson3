@@ -35,6 +35,7 @@ import { messagePingTask } from './jobs/messagePing'
 import { passwordResetEmailTask } from './jobs/passwordResetEmail'
 import { accountConfirmationEmailTask } from './jobs/accountConfirmationEmail'
 import { prewarmDeckArtifactsTask } from './jobs/prewarmDeckArtifacts'
+import { enqueueWarmLessonPlans, warmLessonPlansTask } from './jobs/warmLessonPlans'
 import { isSiteAdmin } from './access'
 import { applyGeneratedSurfacePolicy } from './access/generatedSurfaces'
 import { isPublicLibraryEnabled, publicLibraryBootRefusal } from './lib/publicLibrary'
@@ -235,6 +236,7 @@ export default buildConfig({
       passwordResetEmailTask,
       accountConfirmationEmailTask,
       prewarmDeckArtifactsTask,
+      warmLessonPlansTask,
     ],
     // LOCK DOWN the job surface (Payload's defaults are permissive). Without this, the
     // `run` endpoint defaults to `() => true` (callable UNAUTHENTICATED), and `queue`/`cancel`
@@ -325,6 +327,7 @@ export default buildConfig({
     // Every new record is stamped with this installation's id (`fields/identity.ts`). A push-built
     // dev/test database has no settings row until something writes one; production never needs this.
     await ensureInstallationIdForPush(payload)
+    void enqueueWarmLessonPlans(payload)
   },
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),

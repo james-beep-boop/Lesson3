@@ -11,6 +11,17 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-11 — Warm Official lesson pages after a render-version bump (#757)
+
+A bump to `GENERATOR_RENDER_VERSION` is now followed by background warming at boot. The
+`warmLessonPlans` job builds missing pages for Official versions one at a time and queues missing
+Word and PDF downloads through the usual cache capacity checks. It shares the existing job limit,
+with teachers’ exports claimed first. The export jobs queued by first import and Make Official also
+prepare the page from the same Word buffers, so a new Official version gets its page and downloads
+prepared together.
+
+---
+
 ## 2026-12-11 — The Guide is arranged by task; old panel ids are aliases (#742)
 
 Owner decision 2026-12-11 supersedes the 2026-09-24 role-based layout: `/guide` and `USER_GUIDE.md`

@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Faster first open for lesson plans (#757).** After a server update, the school’s Official lesson
+  plans are prepared in the background. The same preparation runs after the first import or when a
+  version becomes Official. Pages open faster and Word and PDF files are ready to download sooner.
+
 - **After posting in the forum, Back to discussions instead of a reply box (#755).** A new topic or a
   reply now lands on your post with "Your post is up.", a **Back to discussions** button and an
   **Add a reply** button that opens the reply box. Opening a thread any other way, or reloading it,

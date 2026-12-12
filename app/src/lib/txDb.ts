@@ -224,6 +224,8 @@ export const ADVISORY_LOCKS = {
   aresPlanIdentity: { classifier: 1095910739, key: 1 },
   /** Scheduler statistics are one JSON field shared by all scheduled tasks. */
   jobScheduleStats: { classifier: 1246975059, key: 1 }, // ASCII "JSTS"
+  /** Boot enqueues at most one pending lesson plan warmer, even across app processes. */
+  warmLessonPlans: { classifier: 1246975059, key: 2 },
 } as const
 export type AdvisoryLockName = keyof typeof ADVISORY_LOCKS
 
