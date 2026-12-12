@@ -3305,6 +3305,10 @@ summary.strand-head::before,
   white-space: nowrap;
   font-size: calc(0.72rem / var(--tour-scale));
 }
+/* The presentation button's caption sits beneath the button on its lesson row, like Edit's caption. */
+.tour-diagram .doc-disclosure__title .welcome-nav-arrow {
+  width: auto;
+}
 /* Line the controls up by their text, so a caption hangs below its control without lifting it. */
 .tour-diagram :is(.tour-app-nav, .tour-doc-nav, .tour-export-bar, .doc-buttons) {
   align-items: baseline;
