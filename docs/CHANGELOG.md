@@ -14,6 +14,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
   *Preparing…* until the file is ready. If a download fails, the menu says why. Presentation
   emails attach files under 10 MB and send sign-in links for larger files, including files of 10 MB.
 
+- **Upload one copy of a shared presentation picture (#774).** When several folders contain the
+  same picture, the upload uses it for every presentation that names it and counts it once. If
+  pictures share a name but differ, the report asks you to keep one and upload again.
+
 - **The Guide's last section is *How teachers and administrators work together* (#767).** It was
   called Role notes. Its task card reads *Working together*. Administrators see *Manage* as the first
   card, and every reader's cards close with *Working together*. Old `?at=role-notes` links still open it.
