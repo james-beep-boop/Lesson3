@@ -191,24 +191,28 @@ test('a teacher without editing access gets the downloads from the lesson row, n
 
   const { id, versionId } = decks.get(3)!
   const download = `/api/decks/${id}/download?planVersion=${planVersionId}&deckVersion=${versionId}`
-  await expect(menu.locator('.share-menu__docs').getByRole('link')).toHaveText([
-    'Download — PDF',
-    'Download — PowerPoint',
+  // The DOWNLOAD group shows the short names; each link's accessible name keeps the full meaning.
+  await expect(menu.locator('[role="group"][aria-label="Download"]').getByRole('link')).toHaveText([
+    'PDF',
+    'PowerPoint',
   ])
   // Below the downloads, the Share menu's items for this presentation (issue 654).
   await expect(menu.getByRole('link', { name: 'Message a colleague' })).toHaveAttribute(
     'href',
     `/messages?deckVersion=${versionId}`,
   )
-  await expect(menu.getByRole('link', { name: 'Download — PDF' })).toHaveAttribute(
+  await expect(menu.getByRole('link', { name: 'Download PDF' })).toHaveAttribute(
     'href',
     `${download}&as=pdf`,
   )
-  await expect(menu.getByRole('link', { name: 'Download — PowerPoint' })).toHaveAttribute(
+  await expect(menu.getByRole('link', { name: 'Download PowerPoint' })).toHaveAttribute(
     'href',
     `${download}&as=pptx`,
   )
-  await expect(menu).toContainText('Everything here acts on the Lesson 3 presentation (1.0.2).')
+  // The heading: the sub-strand name, then the lesson and the version. No footer says what acts on what.
+  await expect(menu.locator('.share-menu__heading-title')).toHaveText(SUBSTRAND_NAME)
+  await expect(menu.locator('.share-menu__heading-meta span')).toHaveText(['Lesson 3', 'v1.0.2'])
+  await expect(menu).not.toContainText('Everything here acts')
 
   // Closing it leaves the section shut too.
   await menuButton(page, 3).click()
@@ -220,7 +224,7 @@ test('a teacher without editing access gets the downloads from the lesson row, n
   await page.keyboard.press('Enter')
   await expect(menu).toBeVisible()
   await page.keyboard.press('Tab')
-  await expect(menu.getByRole('link', { name: 'Download — PDF' })).toBeFocused()
+  await expect(menu.getByRole('link', { name: 'Download PDF' })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(menu).toHaveCount(0)
   await expect(menuButton(page, 3)).toBeFocused()
@@ -262,6 +266,13 @@ test('a teacher without editing access gets the downloads from the lesson row, n
   await page.getByRole('button', { name: /^Share/ }).click()
   const share = page.locator('.export-bar .share-menu')
   await expect(share).toBeVisible()
+  // The same heading as the Presentation menu, for the lesson plan, and no footer.
+  await expect(share.locator('.share-menu__heading-title')).toHaveText(SUBSTRAND_NAME)
+  await expect(share.locator('.share-menu__heading-meta span').first()).toHaveText('Lesson plan')
+  await expect(share.locator('.share-menu__heading-meta span').last()).toHaveText(
+    /^v\d+\.\d+\.\d+$/,
+  )
+  await expect(share).not.toContainText('Everything here acts')
   await expect(share).not.toContainText(/lesson \d+ presentation|presentation · lesson/i)
   await expect(share.locator('a[href*="/api/decks/"]')).toHaveCount(0)
   await expect(share.locator('a, button').filter({ hasText: /presentation/i })).toHaveText([
@@ -276,9 +287,9 @@ test('a teacher with editing access opens the editor from Edit presentation', as
   await menuButton(page, 1).click()
   const menu = presentationRow(page, 1).locator('.share-menu')
   await expect(menu.getByRole('link').first()).toHaveText('Edit presentation')
-  await expect(menu.locator('.share-menu__docs').getByRole('link')).toHaveText([
-    'Download — PDF',
-    'Download — PowerPoint',
+  await expect(menu.locator('[role="group"][aria-label="Download"]').getByRole('link')).toHaveText([
+    'PDF',
+    'PowerPoint',
   ])
   expect(await lessonRow(page, 1).evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false)
   await menu.getByRole('link', { name: 'Edit presentation' }).click()

@@ -421,7 +421,7 @@ test.describe('Catalogue (/)', () => {
       ['PowerPoint', 'pptx'],
       ['PDF', 'pdf'],
     ]) {
-      const link = page.getByRole('link', { name: `Download — ${label}` })
+      const link = page.getByRole('link', { name: `Download ${label}` })
       await expect(link).toHaveAttribute(
         'href',
         `/api/decks/${deck.id}/download?planVersion=${fx.version.id}&deckVersion=${version.id}&as=${kind}`,

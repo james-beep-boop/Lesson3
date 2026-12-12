@@ -366,7 +366,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         </td>
                         <td className="guide-table__for">Teacher only</td>
                         <td className="guide-hide-phone">
-                          <em>Presentation → Download teacher aids (.zip)</em>
+                          <em>Presentation → Teacher aids (.zip)</em>
                         </td>
                       </tr>
                       <tr>
@@ -375,7 +375,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         </td>
                         <td className="guide-table__for">Students (photocopy)</td>
                         <td className="guide-hide-phone">
-                          <em>Presentation → Download teacher aids (.zip)</em>
+                          <em>Presentation → Teacher aids (.zip)</em>
                         </td>
                       </tr>
                       <tr>
@@ -437,7 +437,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       on a phone). Choosing the button does not open the lesson.
                     </li>
                     <li>
-                      Choose <em>Download — PowerPoint</em> to present, or <em>Download — PDF</em>{' '}
+                      Choose <em>PowerPoint</em> under <em>Download</em> to present, or <em>PDF</em>{' '}
                       to read or print.
                     </li>
                   </ol>
@@ -449,9 +449,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     <div className="guide-diagram__menu">
                       <span>Edit presentation</span>
                       <hr />
-                      <span>Download — PDF</span>
-                      <span className="guide-diagram__item--hi">Download — PowerPoint</span>
-                      <span>Download teacher aids (.zip)</span>
+                      <span>PDF</span>
+                      <span className="guide-diagram__item--hi">PowerPoint</span>
+                      <span>Teacher aids (.zip)</span>
                       <hr />
                       <span>Message a colleague</span>
                     </div>
@@ -461,9 +461,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </figcaption>
                   </figure>
                   <p>
-                    <em>Download teacher aids (.zip)</em> appears in the same menu when available.
-                    It contains teacher notes with answer keys, handouts to photocopy and reference
-                    figures. Teacher notes are not for the projector.
+                    <em>Teacher aids (.zip)</em> appears under <em>Download</em> in the same menu
+                    when available. It contains teacher notes with answer keys, handouts to
+                    photocopy and reference figures. Teacher notes are not for the projector.
                   </p>
                   <div className="guide-box">
                     <h4>Tips for presenting</h4>
@@ -510,12 +510,11 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     <li>
                       A lesson’s <em>Presentation</em> menu also has <em>Message a colleague</em>{' '}
                       and <em>Start a forum discussion…</em> for that presentation, and{' '}
-                      <em>Email — PDF</em> or <em>Email — PowerPoint</em> under the same conditions
-                      as <em>Email all</em>. <em>Share → Email all presentations — PDF</em> sends
-                      every presentation as one .zip. A file of 5 MB or more is emailed as a sign-in
-                      link instead. A link to a presentation, in a message, a discussion or an
-                      email, opens the lesson page with that lesson’s <em>Presentation</em> menu
-                      open.
+                      <em>Email PDF…</em> or <em>Email PowerPoint…</em> under the same conditions as{' '}
+                      <em>Email all</em>. <em>Share → Email all presentations — PDF</em> sends every
+                      presentation as one .zip. A file of 5 MB or more is emailed as a sign-in link
+                      instead. A link to a presentation, in a message, a discussion or an email,
+                      opens the lesson page with that lesson’s <em>Presentation</em> menu open.
                     </li>
                     <li>
                       Choose <em>Share → Message a colleague</em> to send another ARES Lesson Plans

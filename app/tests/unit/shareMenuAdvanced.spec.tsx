@@ -20,7 +20,14 @@ afterEach(cleanup)
 
 function open(mode: InterfaceMode, smtpEnabled: boolean) {
   render(
-    <ShareMenu planId={1} versionId={2} semver="1.0.0" mode={mode} smtpEnabled={smtpEnabled} />,
+    <ShareMenu
+      subStrandName="Cells and Tissues"
+      planId={1}
+      versionId={2}
+      semver="1.0.0"
+      mode={mode}
+      smtpEnabled={smtpEnabled}
+    />,
   )
   fireEvent.click(screen.getByRole('button', { name: 'Share ▾' }))
 }
@@ -47,7 +54,7 @@ describe('ShareMenu — Standard / Advanced tools', () => {
   })
 
   it('defaults to Standard when no mode is passed', () => {
-    render(<ShareMenu planId={1} versionId={2} smtpEnabled />)
+    render(<ShareMenu subStrandName="Cells and Tissues" planId={1} versionId={2} smtpEnabled />)
     fireEvent.click(screen.getByRole('button', { name: 'Share ▾' }))
     expect(json()).toBeNull()
     expect(email()).toHaveLength(0)

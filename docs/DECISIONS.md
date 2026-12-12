@@ -11,6 +11,25 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-11 — Presentation and Share menus: a heading and labelled groups, no footer (#780)
+
+**Trigger.** On test (2026-12-12) David found the Presentation menu's footer, "Everything here acts on
+the Lesson 3 presentation", untrue: messages and the forum do not act on the file. He chose mockup D3.
+
+**Decision.** Both menus open with the same heading (`MenuHeading`): the lesson plan's sub-strand name
+in bold, then a grey line with *Lesson 3* (or *Lesson plan*) on the left and *v* + semver on the right,
+where there is a version. The footer sentence is removed. The Presentation menu's items sit in groups:
+Edit presentation alone, DOWNLOAD and SHARE. A group label shows only when its group has an item.
+
+The download items read *PDF*, *PowerPoint* and *Teacher aids (.zip)*, but their accessible names keep
+the full meaning (*Download PDF*). Tests and assistive technology find them by that name.
+
+**Why.** A footer that says what every item acts on is a claim the items cannot all meet. A heading and
+labelled groups say what the menu is about without making one.
+
+**How to apply.** A new heading on these menus uses `MenuHeading`. When a short label is shown, give the
+link an `aria-label` that keeps its full meaning.
+
 ## 2026-12-11 — Catalogue strands start closed and the browser remembers which ones you open (#759)
 
 This supersedes the open-on-arrival and filter-reset rules from 2026-11-10. A closed strand

@@ -131,8 +131,8 @@ Each lesson can come with these files. Not every lesson has all of them yet.
 |---|---|---|
 | **Lesson plan** (PDF, Word) | Teacher | _PDF_ and _Word_ on the lesson page |
 | **Presentation** (PowerPoint, PDF) | Projector | The lesson's _Presentation_ button |
-| **Teacher notes**, with answers | Teacher only | _Presentation → Download teacher aids (.zip)_ |
-| **Handouts** and student sheets | Students (photocopy) | _Presentation → Download teacher aids (.zip)_ |
+| **Teacher notes**, with answers | Teacher only | _Presentation → Teacher aids (.zip)_ |
+| **Handouts** and student sheets | Students (photocopy) | _Presentation → Teacher aids (.zip)_ |
 | **Quick Check** | Students | _Supporting documents_ on the lesson's row in _Lessons_ |
 | **Answer Key** | Teacher only | _Supporting documents_ on the lesson's row in _Lessons_ |
 | **Student Summary Table** | Students | _Share → Download one document_ |
@@ -148,12 +148,12 @@ students the blank Student Summary Table to fill in what they observed, learned 
 1. Open the lesson plan and find the lesson in the list.
 2. Choose _Presentation_ on that lesson's row (a small picture of a screen on a phone). Choosing the
    button does not open the lesson.
-3. Choose _Download — PowerPoint_ to present, or _Download — PDF_ to read or print.
+3. Choose _PowerPoint_ under _Download_ to present, or _PDF_ to read or print.
 
-The in-app guide draws the menu: _Edit presentation_ (only with editing access), _Download — PDF_,
-_Download — PowerPoint_, _Download teacher aids (.zip)_ and _Message a colleague_.
+The in-app guide draws the menu: _Edit presentation_ (only with editing access), then the _Download_
+group: _PDF_, _PowerPoint_ and _Teacher aids (.zip)_, then _Message a colleague_.
 
-_Download teacher aids (.zip)_ appears in the same menu when available. It contains teacher notes
+_Teacher aids (.zip)_ appears under _Download_ in the same menu when available. It contains teacher notes
 with answer keys, handouts to photocopy and reference figures. Teacher notes are not for the projector.
 
 **Tips for presenting**
@@ -186,7 +186,7 @@ with answer keys, handouts to photocopy and reference figures. Teacher notes are
   day. _Email all_ and _Download as JSON_ appear when Advanced tools is switched on, and Email all only
   when the site can send email.
 - **Presentations:** a lesson's _Presentation_ menu also has _Message a colleague_ and _Start a
-  forum discussion…_ for that presentation, and _Email — PDF_ or _Email — PowerPoint_ under the same
+  forum discussion…_ for that presentation, and _Email PDF…_ or _Email PowerPoint…_ under the same
   conditions as _Email all_. _Share → Email all presentations — PDF_ sends every presentation as one
   .zip. A file of 5 MB or more is emailed as a sign-in link instead. A link to a presentation, in a
   message, a discussion or an email, opens the lesson page with that lesson's _Presentation_ menu

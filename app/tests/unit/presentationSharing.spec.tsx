@@ -46,13 +46,25 @@ afterEach(() => {
 })
 
 function openMenu(sharing: PresentationSharing) {
-  render(<PresentationMenu planVersionId={7} deck={deck} sharing={sharing} />)
+  render(
+    <PresentationMenu
+      subStrandName="Cells and Tissues"
+      planVersionId={7}
+      deck={deck}
+      sharing={sharing}
+    />,
+  )
   fireEvent.click(screen.getByRole('button', { name: 'Lesson 2 presentation' }))
   return document.querySelector('.share-menu') as HTMLElement
 }
 
+/** The items in the SHARE group (the Email, Message and forum rows), by their text. */
 const rows = (panel: HTMLElement) =>
-  [...panel.querySelectorAll(':scope > button, :scope > a')].map((row) => row.textContent)
+  [
+    ...panel.querySelectorAll(
+      '[role="group"][aria-label="Share"] > button, [role="group"][aria-label="Share"] > a',
+    ),
+  ].map((row) => row.textContent)
 
 async function sendTo(address: string) {
   fireEvent.change(screen.getByLabelText(/Recipient email/i), { target: { value: address } })
@@ -65,8 +77,8 @@ describe('Presentation menu: email, message and discuss', () => {
   it('offers the Share menu items below the downloads, under the Share menu conditions', () => {
     const panel = openMenu({ smtpEnabled: true, mode: 'advanced', canDiscuss: true })
     expect(rows(panel)).toEqual([
-      'Email — PDF…',
-      'Email — PowerPoint…',
+      'Email PDF…',
+      'Email PowerPoint…',
       'Message a colleague',
       'Start a forum discussion…',
     ])
@@ -76,8 +88,9 @@ describe('Presentation menu: email, message and discuss', () => {
     expect(
       within(panel).getByRole('link', { name: 'Message a colleague' }).getAttribute('href'),
     ).toBe('/messages?deckVersion=202')
-    // The footer still comes last.
-    expect(panel.lastElementChild?.textContent).toContain('Lesson 2 presentation (1.0.2)')
+    // The heading names the version; the menu has no footer.
+    expect(panel.querySelector('.share-menu__heading-meta')?.textContent).toContain('v1.0.2')
+    expect(panel.textContent).not.toContain('Everything here acts')
   })
 
   it.each([
@@ -89,8 +102,8 @@ describe('Presentation menu: email, message and discuss', () => {
   })
 
   it.each([
-    ['Email — PDF…', 'pdf', 'PDF'],
-    ['Email — PowerPoint…', 'pptx', 'PowerPoint'],
+    ['Email PDF…', 'pdf', 'PDF'],
+    ['Email PowerPoint…', 'pptx', 'PowerPoint'],
   ])('%s sends that presentation version in that format', async (item, as, label) => {
     openMenu({ smtpEnabled: true, mode: 'advanced' })
     fireEvent.click(screen.getByRole('button', { name: item }))
@@ -112,6 +125,7 @@ describe('Presentation menu: email, message and discuss', () => {
     // The Official version (7) is on screen; the email was made with retained version 11.
     render(
       <PresentationMenu
+        subStrandName="Cells and Tissues"
         planVersionId={7}
         deck={{ ...deck, planVersionId: 11 }}
         sharing={{ smtpEnabled: true, mode: 'advanced' }}
@@ -119,13 +133,13 @@ describe('Presentation menu: email, message and discuss', () => {
       />,
     )
     const panel = document.querySelector('.share-menu') as HTMLElement
-    expect(within(panel).getByRole('link', { name: 'Download — PDF' }).getAttribute('href')).toBe(
+    expect(within(panel).getByRole('link', { name: 'Download PDF' }).getAttribute('href')).toBe(
       '/api/decks/101/download?planVersion=11&deckVersion=202&as=pdf',
     )
     expect(
-      within(panel).getByRole('link', { name: 'Download — PowerPoint' }).getAttribute('href'),
+      within(panel).getByRole('link', { name: 'Download PowerPoint' }).getAttribute('href'),
     ).toBe('/api/decks/101/download?planVersion=11&deckVersion=202&as=pptx')
-    fireEvent.click(screen.getByRole('button', { name: 'Email — PDF…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Email PDF…' }))
     await sendTo('colleague@example.com')
     expect(sent[0]!.url).toBe('/api/decks/101/email?planVersion=11&deckVersion=202&as=pdf')
   })
@@ -140,6 +154,7 @@ describe('Presentation menu: email, message and discuss', () => {
   it('opens on arrival when a presentation reference asked for it, and only that lesson’s', () => {
     render(
       <PresentationList
+        subStrandName="Cells and Tissues"
         planVersionId={7}
         decks={[deck, { id: 103, lessonNumber: 4, officialVersion: 204, semver: '2.0.0' }]}
         openDeckId={103}
@@ -159,7 +174,12 @@ describe('Presentation menu: email, message and discuss', () => {
       const [tour, setTour] = React.useState(true)
       return (
         <>
-          <PresentationMenu planVersionId={7} deck={deck} initiallyOpen />
+          <PresentationMenu
+            subStrandName="Cells and Tissues"
+            planVersionId={7}
+            deck={deck}
+            initiallyOpen
+          />
           {tour && (
             <Modal title="Welcome" onClose={() => setTour(false)}>
               <button onClick={() => setTour(false)} aria-label="Dismiss">
@@ -195,7 +215,12 @@ describe('Presentation menu: email, message and discuss', () => {
         const [tour, setTour] = React.useState(true)
         return (
           <>
-            <PresentationMenu planVersionId={7} deck={deck} initiallyOpen />
+            <PresentationMenu
+              subStrandName="Cells and Tissues"
+              planVersionId={7}
+              deck={deck}
+              initiallyOpen
+            />
             {tour && (
               <Modal title="Welcome" onClose={() => setTour(false)}>
                 <button onClick={() => setTour(false)} aria-label="Dismiss">
@@ -227,6 +252,7 @@ describe('Share menu: Email all presentations', () => {
   const open = (hasPresentations: boolean) => {
     render(
       <ShareMenu
+        subStrandName="Cells and Tissues"
         planId={1}
         versionId={2}
         mode="advanced"
@@ -316,11 +342,23 @@ describe('presentation references', () => {
       [7, { ...deck, planVersionId: 11 }], // an emailed link: the version its file was made with
     ] as const) {
       const { rerender, unmount } = render(
-        <PresentationList planVersionId={7} decks={[deck]} openDeckId={101} />,
+        <PresentationList
+          subStrandName="Cells and Tissues"
+          planVersionId={7}
+          decks={[deck]}
+          openDeckId={101}
+        />,
       )
       fireEvent.click(button())
       expect(button().getAttribute('aria-expanded')).toBe('false')
-      rerender(<PresentationList planVersionId={planVersionId} decks={[next]} openDeckId={101} />)
+      rerender(
+        <PresentationList
+          subStrandName="Cells and Tissues"
+          planVersionId={planVersionId}
+          decks={[next]}
+          openDeckId={101}
+        />,
+      )
       expect(button().getAttribute('aria-expanded')).toBe('true')
       unmount()
     }

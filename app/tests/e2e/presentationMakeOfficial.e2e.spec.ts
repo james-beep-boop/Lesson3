@@ -125,7 +125,7 @@ test('a subject-grade administrator makes a teacher’s presentation version Off
 
   await page.goto(`${BASE}/lessons/${fx.plan.id}`)
   await page.getByRole('button', { name: 'Lesson 1 presentation' }).click()
-  await expect(page.getByRole('link', { name: 'Download — PDF' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'Download PDF' })).toHaveAttribute(
     'href',
     new RegExp(`/api/decks/${deckId}/download\\?.*deckVersion=${teacherVersionId}&as=pdf$`),
   )

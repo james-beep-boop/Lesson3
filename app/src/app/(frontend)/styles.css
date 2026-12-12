@@ -1472,6 +1472,38 @@ summary.strand-head::before,
   color: var(--muted);
   font-size: 0.78rem;
 }
+/* The heading at the top of Presentation ▾ and Share ▾ (mockup D3, 2026-12-11): the sub-strand name,
+   then a grey line with the menu's subject on the left and the version on the right. Its bottom line
+   divides it from the first group. A long name wraps (overflow-wrap), and the menu keeps its width. */
+.share-menu__heading {
+  margin: 0 0 0.2rem;
+  padding: 0.4rem 0.6rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.share-menu__heading-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.share-menu__heading-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+/* A group of items in Presentation ▾ (Edit, Download, Share), each divided from the one above by a
+   hairline. The first group sits under the heading's own line, so it has no line of its own. */
+.share-menu__group {
+  padding: 0.3rem 0 0.35rem;
+  border-top: 1px solid var(--line);
+}
+.share-menu__heading + .share-menu__group {
+  border-top: 0;
+}
 .share-menu .doc-strip {
   padding: 0 0.6rem;
   display: flex;
@@ -1759,11 +1791,6 @@ summary.strand-head::before,
   padding: 0.6rem 0.9rem;
   background: var(--bg-soft);
   border-radius: var(--radius);
-}
-.presentation-menu .share-menu__docs:first-child {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
 }
 .presentation-menu__icon {
   display: none;

@@ -34,6 +34,7 @@ import { useAnchoredMenu } from '@/components/useAnchoredMenu'
 import { secondaryDeliverables } from '@/generator/deliverables'
 import type { DeliverableTag } from '@/generator/exportArtifacts'
 import EmailModal, { type EmailFormat } from './EmailModal'
+import MenuHeading from './MenuHeading'
 import { showsAction, type InterfaceMode } from '@/lib/advancedTools'
 import { downloadFile } from '@/components/exportClient'
 import { EMAIL_ATTACHMENT_LIMIT_TEXT } from '@/lib/emailAddress'
@@ -41,6 +42,7 @@ import { EMAIL_ATTACHMENT_LIMIT_TEXT } from '@/lib/emailAddress'
 export default function ShareMenu({
   planId,
   versionId,
+  subStrandName,
   semver,
   deliverables = [],
   canDiscuss = false,
@@ -50,7 +52,9 @@ export default function ShareMenu({
 }: {
   planId: number
   versionId: number
-  /** Shown in the menu's footnote so "Download all" is unambiguous while browsing old versions. */
+  /** The lesson plan's sub-strand name: the menu's heading (`MenuHeading`). */
+  subStrandName: string
+  /** Shown in the heading, so "Download all" is unambiguous while browsing old versions. */
   semver?: string | null
   /** This version's documents — drives the per-document download list (empty → section omitted). */
   deliverables?: DeliverableTag[]
@@ -162,6 +166,7 @@ export default function ShareMenu({
       </button>
       {open && (
         <div className="share-menu" ref={panelRef}>
+          <MenuHeading subStrandName={subStrandName} left="Lesson plan" semver={semver} />
           {/* Hidden at phone width with the per-document Word buttons — see `styles.css`. A .zip of
               .docx files is the least useful thing a phone can be handed. */}
           <button
@@ -235,9 +240,6 @@ export default function ShareMenu({
           {canDiscuss && (
             <Link href={`/discuss/new?version=${versionId}`}>Start a forum discussion…</Link>
           )}
-          <p className="share-menu__note">
-            Everything here acts on this version{semver ? ` (${semver})` : ''}.
-          </p>
         </div>
       )}
       {busyText && (
