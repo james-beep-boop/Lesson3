@@ -3,7 +3,12 @@ import { dirname } from 'node:path'
 import { isSiteAdmin, isSubjectAdminFor } from '../../access'
 import { deckAidsErrors, deckAidsWarnings } from '../../decks/aids'
 import { artWhere, readDeckArt } from '../../decks/art'
-import { findImportDeck, replacePresentationRefusal, writeImportDeck } from '../../decks/importDeck'
+import {
+  findImportDeck,
+  importDeckIsCurrent,
+  replacePresentationRefusal,
+  writeImportDeck,
+} from '../../decks/importDeck'
 import {
   deckIdsAgree,
   deckImportFingerprint,
@@ -320,7 +325,25 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
     return
   }
 
-  const unchanged = existing?.importFingerprint === deckImportFingerprint(spec)
+  let versions: { id: number; semver: string; author?: unknown }[] = []
+  if (existing) {
+    // Lock even an apparent retry: importFingerprint can outlive the waiting version it named.
+    ctx.locks.decks.push(existing.id)
+    const found = await ctx.req.payload.find({
+      collection: 'deck-versions',
+      where: { deck: { equals: existing.id } },
+      select: { semver: true, author: true },
+      sort: 'id',
+      pagination: false,
+      depth: 0,
+      req: ctx.req,
+    })
+    versions = found.docs
+    ctx.locks.versions.push(...versions.map(({ id }) => id))
+  }
+  const unchanged =
+    existing?.importFingerprint === deckImportFingerprint(spec) &&
+    (await importDeckIsCurrent(ctx.req, existing, spec))
   if (existing && !unchanged && !ctx.folder && !isSiteAdmin(ctx.req.user)) {
     addRow(ctx, file, {
       status: 'refused',
@@ -343,18 +366,7 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
     : 'Added as the Official presentation.'
   let individual = false
   if (existing && !unchanged) {
-    ctx.locks.decks.push(existing.id)
-    const { docs: versions } = await ctx.req.payload.find({
-      collection: 'deck-versions',
-      where: { deck: { equals: existing.id } },
-      select: { semver: true, author: true },
-      sort: 'id',
-      pagination: false,
-      depth: 0,
-      req: ctx.req,
-    })
     const versionIds = versions.map(({ id }) => id)
-    ctx.locks.versions.push(...versionIds)
     const drafts = await deckDraftsForReplacement(ctx.req, versionIds)
     const draftCount = drafts.filter((draft) => draft.has_work === true).length
     ctx.signatures.push([relId(existing.officialVersion), versions, drafts])

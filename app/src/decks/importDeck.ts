@@ -10,6 +10,7 @@ import {
   type DocumentSnapshot,
 } from '../lib/derivedLessonEffects'
 import { relId } from '../lib/relId'
+import { deckReleaseFingerprint } from '../lib/identity/deckReleaseFingerprint'
 import type { Deck } from '../payload-types'
 import { deckImportFingerprint, type DeckImportSpec } from './importFiles'
 import { storeDeckAids, storeDeckSpec } from './storage'
@@ -24,6 +25,40 @@ export type DeckTarget = {
 
 export const replacePresentationRefusal =
   'Only a Site administrator can replace an existing presentation.'
+
+/** A saved deck fingerprint is current only while that imported version survives in Official's history. */
+export async function importDeckIsCurrent(
+  req: PayloadRequest,
+  deck: Pick<Deck, 'id' | 'officialVersion'>,
+  spec: DeckImportSpec,
+) {
+  const fingerprint = deckReleaseFingerprint(spec.raw, spec.aids)
+  const { docs: imported } = await req.payload.find({
+    collection: 'deck-versions',
+    where: {
+      and: [{ deck: { equals: deck.id } }, { releaseFingerprint: { equals: fingerprint } }],
+    },
+    limit: 1,
+    depth: 0,
+    overrideAccess: true,
+    req,
+  })
+  const officialId = relId(deck.officialVersion)
+  if (!imported.length || officialId == null) return false
+  const official = await req.payload.findByID({
+    collection: 'deck-versions',
+    id: officialId,
+    select: { releaseFingerprint: true, lineageKeys: true },
+    depth: 0,
+    overrideAccess: true,
+    disableErrors: true,
+    req,
+  })
+  return (
+    !!official &&
+    (official.releaseFingerprint === fingerprint || official.lineageKeys?.includes(fingerprint))
+  )
+}
 
 export async function findImportDeck(
   req: PayloadRequest,

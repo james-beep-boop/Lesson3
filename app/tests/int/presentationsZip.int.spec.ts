@@ -14,7 +14,9 @@ import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest'
 
 import planFixture from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import lessonNineSpec from '../../src/decks/vendor/fixtures/L9.spec.json'
+import { deckImportFingerprint } from '../../src/decks/importFiles'
 import { deckArtIds } from '../../src/decks/spec'
+import { DECK_IMPORT_CONTENT } from '../../src/decks/versionIdentity'
 import { storeDeckSpec } from '../../src/decks/storage'
 import { downloadDeckEndpoint } from '../../src/endpoints/downloadDeck'
 import {
@@ -339,6 +341,76 @@ it('queues the new Official when an administrator moves the pointer outside the 
   await move(saved.id, 'subjectAdmin')
   expect(await deckPrewarmsSince(payload, before)).toEqual([saved.id])
   await move(official.get(1)!)
+}, 60_000)
+
+it('does not treat a deleted waiting import as current or publish its pictures on retry', async () => {
+  const deck = (
+    await payload.find({
+      collection: 'decks',
+      where: { and: [{ lessonPlan: { equals: plan } }, { lessonNumber: { equals: 1 } }] },
+      limit: 1,
+      depth: 0,
+    })
+  ).docs[0]!
+  const officialId = relId(deck.officialVersion)!
+  const revised = structuredClone(spec)
+  revised.lesson_title_short = `${spec.lesson_title_short} revised`
+  const importSpec = {
+    raw: revised,
+    title: revised.lesson_title_short as string,
+    lessonNumber: 1,
+    artIds: deckArtIds(revised),
+  }
+  const fingerprint = deckImportFingerprint(importSpec)
+  const waiting = await payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: deck.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '2.0.0',
+      sourceVersion: officialId,
+      spec: storeDeckSpec(revised) as DeckVersion['spec'],
+    },
+    context: { [DECK_IMPORT_CONTENT]: { raw: revised } },
+  })
+  await payload.update({
+    collection: 'decks',
+    id: deck.id,
+    data: { importFingerprint: fingerprint },
+  })
+  await payload.delete({ collection: 'deck-versions', id: waiting.id })
+
+  const artId = [...importSpec.artIds][0]!
+  const archive = await deckUploadZip({ 1: revised }, { [artId]: await png('#c62828') })
+  const report = (await ares([archive], 'check')) as UploadReport
+  expect(report.rows.find(({ kind }) => kind === 'lesson-deck')?.status).toBe('replace')
+
+  const pictureRows = async () =>
+    (
+      await payload.find({
+        collection: 'supporting-files',
+        where: {
+          and: [
+            { lessonPlan: { equals: plan } },
+            { lessonNumber: { equals: 1 } },
+            { kind: { equals: 'deck-art' } },
+            { title: { equals: artId } },
+          ],
+        },
+        select: {},
+        pagination: false,
+        depth: 0,
+      })
+    ).docs.map(({ id }) => id)
+  const picturesBefore = await pictureRows()
+
+  const form = new FormData()
+  form.set('lessonPlan', String(plan))
+  form.set('file', archive)
+  const response = await call(uploadDecksEndpoint, 'subjectAdmin', { form })
+  expect(response.status).toBe(403)
+  expect(await response.text()).toContain('Only a Site administrator can replace')
+  expect(await pictureRows()).toEqual(picturesBefore)
 }, 60_000)
 
 it('Upload lesson plans, presentations and documents: one prewarm per new Official presentation, none for the same files, one for a new picture', async () => {
