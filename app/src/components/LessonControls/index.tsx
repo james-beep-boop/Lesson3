@@ -1569,6 +1569,7 @@ export default function LessonControls({
       {recovery.entry.phase === 'offer' && (
         <EditRecoveryRestorePrompt
           capture={recovery.entry.capture}
+          exitHref={`/admin/collections/${collection}/${id}${versionQuery}`}
           // Sampled by the hook when the offer opened — resolved against the LIVE form, so a heading
           // says "Lesson 2" only when it really is the teacher's Lesson 2 (the capture's own keys are
           // row UUIDs in JSONB order and cannot). Read rather than recomputed: deriving it here meant
