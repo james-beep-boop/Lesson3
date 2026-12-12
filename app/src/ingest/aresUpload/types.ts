@@ -3,6 +3,7 @@ import type { DeckArtKey } from '../../decks/art'
 import type { DeckArtFile } from '../../decks/importFiles'
 import type { CreatedTaxonomy, IngestReport } from '../index'
 import type { AresRelease } from '../lessonManifest'
+import type { PlanUpdate } from '../releaseDecision'
 import type { TaxonomyKey } from '../taxonomy'
 
 export type UploadChoices = {
@@ -10,6 +11,7 @@ export type UploadChoices = {
   destinations: Record<string, { plan: number; lesson: number }>
   replaceAll: boolean
   replace: string[]
+  planUpdate?: PlanUpdate
 }
 
 export type UploadRow = {
@@ -21,6 +23,7 @@ export type UploadRow = {
   status:
     'new' | 'unchanged' | 'replace' | 'check' | 'unrecognised' | 'refused' | 'waiting' | 'info'
   detail?: string
+  planUpdate?: { nextVersion: string; details: Record<PlanUpdate, string> }
   warnings?: string[]
   individual?: boolean
   retirement?: true
@@ -97,6 +100,7 @@ export type UploadReport = {
   missing: IngestReport['missing']
   taxonomyDecided: boolean
   checkToken: string
+  planUpdateCheckTokens?: Record<PlanUpdate, string>
   confirmToken?: string
   imported?: string[]
   messageWarnings?: string[]

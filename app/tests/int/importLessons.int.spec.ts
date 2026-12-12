@@ -58,11 +58,15 @@ const raw = () => ({
   FINAL_EXPLANATION: null,
   SUMMARY_TABLE: null,
 })
-async function run(args: string[] = [], input = ''): Promise<{ code: number; stdout: string }> {
+async function run(
+  args: string[] = [],
+  input = '',
+  directory = root,
+): Promise<{ code: number; stdout: string }> {
   return new Promise((resolve) => {
     const child = execFile(
       process.execPath,
-      ['node_modules/payload/bin.js', 'run', 'scripts/import-lessons.ts', '--', root, ...args],
+      ['node_modules/payload/bin.js', 'run', 'scripts/import-lessons.ts', '--', directory, ...args],
       { env: { ...process.env, NODE_ENV: 'production' }, timeout: 30_000 },
       (error, stdout, stderr) => {
         resolve({
@@ -136,6 +140,38 @@ describe('supported CLI', () => {
     expect(code, lines.join('\n')).toBe(4)
     expect(await fx.payload.count({ collection: 'lesson-bundle-versions' })).toEqual(before)
   }, 60_000)
+  it('keeps adding versions by default and starts a new round with --replace-plans', async () => {
+    const directory = await mkdtemp(path.join(tmpdir(), 'lesson-import-replace-'))
+    try {
+      const content = raw()
+      content.META.substrand_id = '99.replaceCLI'
+      content.META.titleDoc = `${MARK}Folder replacement`
+      const file = path.join(directory, 'plan.json')
+      const plan = async () =>
+        (
+          await fx.payload.find({
+            collection: 'lesson-plans',
+            where: { title: { equals: content.META.titleDoc } },
+            depth: 1,
+          })
+        ).docs[0]
+      await writeFile(file, JSON.stringify(content))
+      const first = await run(['--yes'], '', directory)
+      expect(first, first.stdout).toMatchObject({ code: 0 })
+      content.LESSONS[0].slo.purpose = 'Second release'
+      await writeFile(file, JSON.stringify(content))
+      const add = await run(['--yes'], '', directory)
+      expect(add, add.stdout).toMatchObject({ code: 0 })
+      expect(await plan()).toMatchObject({ round: 1, officialVersion: { semver: '2.0.0' } })
+      content.LESSONS[0].slo.purpose = 'Rewritten release'
+      await writeFile(file, JSON.stringify(content))
+      const replace = await run(['--yes', '--replace-plans'], '', directory)
+      expect(replace, replace.stdout).toMatchObject({ code: 0 })
+      expect(await plan()).toMatchObject({ round: 2, officialVersion: { semver: '1.0.0' } })
+    } finally {
+      await rm(directory, { recursive: true, force: true })
+    }
+  }, 90_000)
   it('--yes adds a missing grade and refuses a similar subject name', async () => {
     const directory = path.join(root, 'taxonomy')
     await mkdir(directory)

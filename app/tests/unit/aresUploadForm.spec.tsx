@@ -804,6 +804,60 @@ it('shows Importing… on the button and a screen-reader status while the import
   expect(screen.queryByRole('button', { name: 'Importing…' })).toBeNull()
 })
 
+it('updates the review immediately and sends the selected plan update token', async () => {
+  const details = {
+    replace: 'Replaces the Official with a new version 1.0.0.',
+    'add-version': 'This becomes the new Official version (3.0.0). Earlier versions are kept.',
+  }
+  const report: UploadReport = {
+    ...checkedPlan,
+    rows: [
+      {
+        id: '1',
+        file: 'plan.json',
+        kind: 'lesson-plan',
+        status: 'replace',
+        sentence: 'Changed plan.',
+        detail: details['add-version'],
+        planUpdate: { nextVersion: '3.0.0', details },
+      },
+    ],
+    checkToken: 'add-checked',
+    planUpdateCheckTokens: { replace: 'replace-checked', 'add-version': 'add-checked' },
+  }
+  const posted: FormData[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, { body }: { body: FormData }) => {
+      posted.push(body)
+      if (body.get('action') === 'check') return Response.json(report)
+      if (body.get('action') === 'select') return Response.json({ confirmToken: 'confirmed' })
+      return Response.json({ ...report, imported: ['1'] })
+    }),
+  )
+  render(<UploadForm />)
+  await checkFiles('plan.json')
+  expect(
+    screen.getByRole<HTMLInputElement>('radio', { name: 'Replace (start again at 1.0.0)' }).checked,
+  ).toBe(true)
+  expect(screen.getByText(details.replace)).toBeTruthy()
+  fireEvent.click(screen.getByRole('radio', { name: 'Add as a new version' }))
+  expect(screen.getByText(details['add-version'])).toBeTruthy()
+  expect(posted).toHaveLength(1)
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Approve all 1 listed' }))
+  fireEvent.change(screen.getByLabelText('Enter your current password to replace files'), {
+    target: { value: 'current password' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }))
+  await screen.findByRole('heading', { name: 'Import report:' })
+  expect(posted.map((form) => form.get('action'))).toEqual(['check', 'select', 'import'])
+  for (const form of posted.slice(1)) {
+    expect(form.get('checkToken')).toBe('add-checked')
+    expect(JSON.parse(String(form.get('choices'))).planUpdate).toBe('add-version')
+  }
+  expect(posted[2].get('confirmToken')).toBe('confirmed')
+})
+
 it('says why a file was not added, and starts the receipt with closed details', async () => {
   const rows: UploadRow[] = [
     { id: '1', file: 'new.json', kind: 'lesson-plan', status: 'new', sentence: 'New plan.' },

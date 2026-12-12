@@ -103,6 +103,7 @@ export const lessonPlans: UploadKind = {
   async preflight(ctx, files) {
     const sentence = 'Lesson plan.'
     const siteUpload = ctx.folder || isSiteAdmin(ctx.req.user)
+    const planUpdate = siteUpload ? ctx.choices.planUpdate : undefined
 
     const items = files.map(({ file }) => ({
       name: file.id,
@@ -176,7 +177,7 @@ export const lessonPlans: UploadKind = {
       }
       if (decision && decision.decision !== 'new') {
         addRow(ctx, file, {
-          status: 'unchanged',
+          status: decision.decision === 'replacedNotImported' ? 'refused' : 'unchanged',
           sentence: description,
           detail: notes(decision.reason),
           display: decision.decision === 'olderNotImported' ? { olderRelease: true } : undefined,
@@ -187,15 +188,32 @@ export const lessonPlans: UploadKind = {
         ? 'Added as the Official lesson plan (version 1.0.0).'
         : decision.willMove
           ? `This becomes the new Official version (${decision.incomingSemver}). Earlier versions are kept.`
-          : `Saved as version ${decision.incomingSemver}. ${
-              decision.previousSemver
-                ? `A teacher's version (${decision.previousSemver}) stays Official until the subject-grade administrator chooses.`
-                : 'It becomes Official when the subject-grade administrator chooses.'
-            }`
+          : decision.previousSemver
+            ? `A teacher's version is Official, so this comes in as version ${decision.incomingSemver} for the subject-grade administrator.`
+            : `Saved as version ${decision.incomingSemver}. It becomes Official when the subject-grade administrator chooses.`
+      const saved = decision?.savedVersions ?? 0
       addRow(ctx, file, {
         status: decision?.willMove || decision?.retirement ? 'replace' : 'new',
         sentence: description,
         detail: notes(detail, true),
+        ...(siteUpload && decision?.willMove
+          ? {
+              planUpdate: {
+                nextVersion: decision.incomingSemver,
+                details: {
+                  'add-version': notes(detail, true),
+                  replace: notes(
+                    `Replaces the Official (version ${decision.previousSemver}) with a new version 1.0.0.${
+                      saved === 0
+                        ? ''
+                        : ` ${saved} saved ${saved === 1 ? 'version stays' : 'versions stay'}, marked 'Based on an older plan'.`
+                    }`,
+                    true,
+                  ),
+                },
+              },
+            }
+          : {}),
         ...(decision?.retirement ? { individual: true, retirement: true } : {}),
         warnings: [
           ...(decision?.retirement?.retirements.map(retirementMessage) ?? []),
@@ -232,7 +250,11 @@ export const lessonPlans: UploadKind = {
         tx.req.payload,
         writing,
         {
-          confirmOfficial: previewToken(official.filter(({ file }) => selected.has(file))),
+          confirmOfficial: previewToken(
+            official.filter(({ file }) => selected.has(file)),
+            planUpdate,
+          ),
+          planUpdate,
           deferPrewarm: ctx.folder
             ? (id) => {
                 tx.planVersions.push(id)

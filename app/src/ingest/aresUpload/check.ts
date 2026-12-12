@@ -4,6 +4,7 @@ import { isSiteAdmin, isSubjectAdminFor } from '../../access'
 import { canonicalJson } from '../../lib/canonicalJson'
 import { TECHNICAL_DETAILS } from '../../lib/technicalDetails'
 import { sha256 } from '../lessonManifest'
+import type { PlanUpdate } from '../releaseDecision'
 import { loadOfficialPlans } from './plans'
 import { recogniseFile, uploadKinds } from './registry'
 import {
@@ -122,7 +123,7 @@ export async function checkAresUpload(
     ...item,
     files: item.files.map((id) => ctx.rows.get(id)?.file ?? id),
   }))
-  const checkToken = sha256(
+  const checked = sha256(
     canonicalJson([
       digest,
       // Keep report wording and file kind out of the existing confirmation data.
@@ -134,12 +135,27 @@ export async function checkAresUpload(
       choices.destinations,
     ]),
   )
+  const choice = choices.planUpdate ?? 'add-version'
+  const tokenFor = (mode: PlanUpdate) => sha256(canonicalJson([checked, mode]))
   const report: UploadReport = {
-    rows: rows.map(({ display, ...row }) => ({ ...row, ...recognised.get(row.id), ...display })),
+    rows: rows.map(({ display, ...row }) => ({
+      ...row,
+      ...recognised.get(row.id),
+      ...display,
+      ...(row.planUpdate ? { detail: row.planUpdate.details[choice] } : {}),
+    })),
     plans,
     missing,
     taxonomyDecided,
-    checkToken,
+    checkToken: tokenFor(choice),
+    ...(rows.some((row) => row.planUpdate)
+      ? {
+          planUpdateCheckTokens: {
+            replace: tokenFor('replace'),
+            'add-version': tokenFor('add-version'),
+          },
+        }
+      : {}),
   }
   return { ctx, report }
 }

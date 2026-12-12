@@ -10,9 +10,11 @@ import { selectedRows } from './aresUpload/selection'
 import type { UploadChoices, UploadRow } from './aresUpload/types'
 import { IngestError } from './errors'
 import { LessonSetRefused } from './lessonManifest'
+import type { PlanUpdate } from './releaseDecision'
 
 export type ImportIO = {
   yes: boolean
+  planUpdate?: PlanUpdate
   ask: (question: string, defaultYes: boolean) => Promise<boolean>
   print: (line: string) => void
 }
@@ -40,7 +42,12 @@ export async function importLessons(
     const print = (status: string) => io.print(`${unit.label}: ${status}`.replace(/[\r\n]+/g, ' '))
     try {
       const req = await createLocalReq({}, payload)
-      const choices: UploadChoices = { destinations: {}, replace: [], replaceAll: false }
+      const choices: UploadChoices = {
+        destinations: {},
+        replace: [],
+        replaceAll: false,
+        planUpdate: io.planUpdate,
+      }
       const makeCheck = async () => {
         const { inputs, digest } = await folder.readUnit(unit)
         return checkAresUpload(req, inputs, digest, choices, true)

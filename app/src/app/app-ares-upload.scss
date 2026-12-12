@@ -88,7 +88,7 @@
 
   .ares-upload__form .btn,
   .ares-upload__form select,
-  .ares-upload__form input:not([type='checkbox']) {
+  .ares-upload__form input:not([type='checkbox'], [type='radio']) {
     box-sizing: border-box;
     width: 100%;
     max-width: 100%;

@@ -11,6 +11,21 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-12 — Choose how to import changed lesson plans (#771)
+
+David chose Replace as the first option so a school already using the app can bring its plans to the
+same Official 1.0.0 as a new school starting from the same files. One choice applies to all listed
+plans with an ARES Official. Add as a new version keeps the current round and its full history.
+When a person's version is Official, the incoming release always uses the next whole major and
+waits for the subject-grade administrator. The original upload endpoint and the folder importer
+default to Add for existing callers.
+
+Both choices get a check token from the same review. The browser can switch choices without
+sending the files again. The import rechecks the selected token under the plan locks and calls the
+shared replacement writer in the same transaction. The replacement archive still supplies release
+IDs, dates and content fingerprints. Repeating the archived content under a new release name is
+refused, and the upload names the date it was replaced.
+
 ## 2026-12-12 — Replaced plans and presentations: rounds, hidden versions, one shared replace (#770)
 
 A replace starts a new **round** on the parent. Version numbers are unique per (parent, round,

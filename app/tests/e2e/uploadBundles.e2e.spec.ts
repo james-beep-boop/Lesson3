@@ -5,6 +5,8 @@ import JSZip from 'jszip'
 import { test, expect, type Locator, type Page } from '@playwright/test'
 
 import cellStructure from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
+import { rawToBundle } from '../../src/ingest/toBundle'
+import { relId } from '../../src/lib/relId'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { MARK, minimalResourceLinks, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { pilotV2Release, stubArt } from '../helpers/pilotV2Fixture'
@@ -191,7 +193,7 @@ test.describe('ZIP upload report', () => {
     await expect(reportRow(page, 'lessons.zip/folder/last.json')).toHaveCount(0)
   })
 
-  test('shows the Official list and imports only after confirmation', async ({
+  test('shows both plan update choices and starts a new Official after confirmation', async ({
     page,
   }, testInfo) => {
     await loginAs(page, fx, 'siteAdmin')
@@ -204,24 +206,57 @@ test.describe('ZIP upload report', () => {
     })
     await page.getByLabel('Files', { exact: true }).setInputFiles(file())
     await page.getByRole('button', { name: 'Upload and review', exact: true }).click()
+    await expect(page.getByRole('group', { name: 'Check the files' })).toBeVisible()
+    await expect(page.getByRole('radio', { name: 'Replace (start again at 1.0.0)' })).toHaveCount(0)
     await page.getByRole('button', { name: 'Import 1 file', exact: true }).click()
     await expect(page.getByText('Imported 1 lesson plan.', { exact: true })).toBeVisible()
+    const {
+      docs: [plan],
+    } = await fx.payload.find({
+      collection: 'lesson-plans',
+      where: {
+        title: { equals: content.META.titleDoc },
+        subjectGrade: { equals: fx.subjectGrade.id },
+      },
+      depth: 0,
+    })
+    const saved = await fx.payload.create({
+      collection: 'lesson-bundle-versions',
+      data: {
+        ...rawToBundle(content),
+        lessonPlan: plan.id,
+        subjectGrade: fx.subjectGrade.id,
+        sourceVersion: relId(plan.officialVersion),
+        author: fx.users.editor.id,
+        semver: '1.0.1',
+      } as never,
+    })
     content.LESSONS[0].slo.purpose = 'New ARES release purpose'
     await page.getByLabel('Files', { exact: true }).setInputFiles(file())
     await page.getByRole('button', { name: 'Upload and review', exact: true }).click()
     const releaseRow = reportRow(page, 'release.json')
     await expect(rowStatus(page, 'release.json')).toHaveText('Updates the current copy')
-    const replace = page.getByRole('checkbox', { name: 'Replace all 1 listed' })
-    await expect(replace).not.toBeChecked()
-    await expect(
-      page.getByRole('button', { name: 'Nothing to import', exact: true }),
-    ).toBeDisabled()
+    const replaceMode = page.getByRole('radio', { name: 'Replace (start again at 1.0.0)' })
+    const addMode = page.getByRole('radio', { name: 'Add as a new version' })
+    const replacedDetail =
+      "Replaces the Official (version 1.0.0) with a new version 1.0.0. 1 saved version stays, marked 'Based on an older plan'."
+    await expect(replaceMode).toBeChecked()
+    await expect(addMode).not.toBeChecked()
+    await expect(releaseRow.getByText(replacedDetail, { exact: true })).toBeVisible()
+    await addMode.check()
     await expect(
       releaseRow.getByText(
         'This becomes the new Official version (2.0.0). Earlier versions are kept.',
         { exact: true },
       ),
     ).toBeVisible()
+    await replaceMode.check()
+    await expect(releaseRow.getByText(replacedDetail, { exact: true })).toBeVisible()
+    const replace = page.getByRole('checkbox', { name: 'Replace all 1 listed' })
+    await expect(replace).not.toBeChecked()
+    await expect(
+      page.getByRole('button', { name: 'Nothing to import', exact: true }),
+    ).toBeDisabled()
     await page.screenshot({ path: testInfo.outputPath('release-confirmation.png'), fullPage: true })
     await replace.check()
     const password = page.getByLabel('Enter your current password to replace files')
@@ -257,6 +292,15 @@ test.describe('ZIP upload report', () => {
     await openAllDetails(page)
     await expect(rowStatus(page, 'release.json')).toHaveText('Added')
     await page.screenshot({ path: testInfo.outputPath('release-imported.png'), fullPage: true })
+    const updated = await fx.payload.findByID({ collection: 'lesson-plans', id: plan.id, depth: 0 })
+    expect(updated.round).toBe(2)
+    expect(relId(updated.officialVersion)).not.toBe(relId(plan.officialVersion))
+    await page.context().clearCookies()
+    await loginAs(page, fx, 'editor')
+    await page.goto(`${BASE}/lessons/${plan.id}`)
+    await expect(page.locator('.lesson-context')).toContainText('1.0.0')
+    await page.goto(`${BASE}/lessons/${plan.id}?version=${saved.id}`)
+    await expect(page.locator('.lesson-context')).toContainText('1.0.1 · Based on an older plan')
   })
 
   test('confirms Official updates and missing subjects and grades in one round', async ({
@@ -294,7 +338,7 @@ test.describe('ZIP upload report', () => {
     await expect(confirm).toBeVisible()
     await expect(
       reportRow(page, 'new.zip/updated.json').getByText(
-        'This becomes the new Official version (2.0.0). Earlier versions are kept.',
+        'Replaces the Official (version 1.0.0) with a new version 1.0.0.',
         { exact: true },
       ),
     ).toBeVisible()
