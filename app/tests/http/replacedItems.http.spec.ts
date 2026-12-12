@@ -120,7 +120,7 @@ async function draftOn(
     schemaVersion: 'sv-1',
   })
   expect(started.ok).toBe(true)
-  await setRecoveryContent(fx.payload, version.id, fx.users.editor.id, text)
+  await setRecoveryContent(fx.payload, version.id, fx.users.editor.id, text, collection)
 }
 const PLAN_DRAFT = { lessons: { L1: { overview: 'Typed before the replace.' } } }
 const DECK_DRAFT = { slides: { s1: { notes: 'Typed on the presentation before the replace.' } } }

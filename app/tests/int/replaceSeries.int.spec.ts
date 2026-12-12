@@ -77,19 +77,38 @@ const planVersionById = (id: number) =>
     overrideAccess: true,
   }) as Promise<LessonBundleVersion>
 
-/** Whether `role` can read this version by id with their own access (Payload's 404 otherwise). */
+type VersionSlug = 'lesson-bundle-versions' | 'deck-versions'
+
+/**
+ * Whether `role` can read this version by id with their own access (Payload's 404 otherwise).
+ *
+ * Plain, it is a Local API read like every server-rendered page makes (the lesson page, Manage).
+ * With `page`, it is made as the admin page at that path makes it: Payload's `initReq` builds the
+ * page's Local API request with the page path, and the document view reads the version with it
+ * (`getDocumentData`). `editorPage` gives the editor view's own path for a version.
+ */
 async function readsById(
   role: RoleKey | User,
-  collection: 'lesson-bundle-versions' | 'deck-versions',
+  collection: VersionSlug,
   id: number,
+  { page }: { page?: string } = {},
 ) {
+  const user = typeof role === 'string' ? fx.users[role] : role
   try {
     await fx.payload.findByID({
       collection,
       id,
       depth: 0,
       overrideAccess: false,
-      user: typeof role === 'string' ? fx.users[role] : role,
+      user,
+      ...(page
+        ? {
+            req: await createLocalReq(
+              { user: { ...user, collection: 'users' }, urlSuffix: page },
+              fx.payload,
+            ),
+          }
+        : {}),
     })
     return true
   } catch (error) {
@@ -97,6 +116,8 @@ async function readsById(
     return false
   }
 }
+
+const editorPage = (collection: VersionSlug, id: number) => `/admin/collections/${collection}/${id}`
 
 async function listedIds(
   role: RoleKey | User,
@@ -386,7 +407,24 @@ describe('replace a lesson plan', () => {
   })
 
   it('opens the draft whose base was replaced, for its owner only, and offers the new release', async () => {
-    expect(await readsById('editor', 'lesson-bundle-versions', v200.id)).toBe(true)
+    const plans = 'lesson-bundle-versions'
+    // The editor view of that version opens it …
+    expect(await readsById('editor', plans, v200.id, { page: editorPage(plans, v200.id) })).toBe(
+      true,
+    )
+    // … and no other page does, though each is a Local API read like the editor view (review of
+    // #795, R1): the lesson page, Manage, the editor view of another version, and the presentation
+    // editor at the same number.
+    for (const page of [
+      undefined,
+      `/lessons/${planId}`,
+      '/manage',
+      editorPage(plans, t202.id),
+      `${editorPage(plans, v200.id)}/api`,
+      editorPage('deck-versions', v200.id),
+    ]) {
+      expect(await readsById('editor', plans, v200.id, { page }), String(page)).toBe(false)
+    }
     const drafts = await listUnsavedWork(await caller('editor'), fx.users.editor)
     expect(drafts.map((row) => row.versionId)).toContain(v200.id)
     expect(await findDraftCombineSuggestion(fx.payload, v200, fx.users.editor)).toEqual({
@@ -442,13 +480,15 @@ describe('replace a lesson plan', () => {
     const drafter = await makeEditor('drafter')
     // An Edit click with no typing is not work: no exception.
     await startDraft(drafter.id, 'lesson-bundle-versions', v100, planId)
-    expect(await readsById(drafter, 'lesson-bundle-versions', v100.id)).toBe(false)
+    const v100Page = { page: editorPage('lesson-bundle-versions', v100.id) }
+    const v200Page = { page: editorPage('lesson-bundle-versions', v200.id) }
+    expect(await readsById(drafter, 'lesson-bundle-versions', v100.id, v100Page)).toBe(false)
     // Typed work opens it, by id only.
     await startDraft(drafter.id, 'lesson-bundle-versions', v200, planId)
     await setRecoveryContent(fx.payload, v200.id, drafter.id, {
       lessons: { L1: { overview: 'The drafter’s text.' } },
     })
-    expect(await readsById(drafter, 'lesson-bundle-versions', v200.id)).toBe(true)
+    expect(await readsById(drafter, 'lesson-bundle-versions', v200.id, v200Page)).toBe(true)
     expect(await listedIds(drafter, 'lesson-bundle-versions', { id: { equals: v200.id } })).toEqual(
       [],
     )
@@ -459,7 +499,7 @@ describe('replace a lesson plan', () => {
       data: { assignments: [] },
       overrideAccess: true,
     })) as User
-    expect(await readsById(demoted, 'lesson-bundle-versions', v200.id)).toBe(false)
+    expect(await readsById(demoted, 'lesson-bundle-versions', v200.id, v200Page)).toBe(false)
   })
 
   it('refuses to make a replaced version Official again', async () => {
@@ -702,15 +742,20 @@ describe('a replace that commits while another write waits', () => {
         data: { title: `${MARK}Race round renamed` },
         overrideAccess: true,
       })
-      expect(await stillPendingAfterWindow(renaming)).toBe(true)
+      expect(await stillPendingAfterWindow(renaming), 'the bulk update waits').toBe(true)
       await replace.settle()
-      expect((await renaming).errors).toEqual([])
+      expect((await renaming).errors, 'the bulk update').toEqual([])
     } finally {
       await replace.settle()
     }
     const plan = await planRow(race.planId)
-    expect(plan).toMatchObject({ round: 2, title: `${MARK}Race round renamed` })
-    expect(relId(plan.officialVersion)).toBe(replace.result.versionId)
+    expect(plan, 'after the bulk update').toMatchObject({
+      round: 2,
+      title: `${MARK}Race round renamed`,
+    })
+    expect(relId(plan.officialVersion), 'Official after the bulk update').toBe(
+      replace.result.versionId,
+    )
 
     // A stale copy written back on purpose changes nothing either, on the plan or on a version.
     await fx.payload.update({
@@ -719,14 +764,14 @@ describe('a replace that commits while another write waits', () => {
       data: { round: 1 } as never,
       overrideAccess: true,
     })
-    expect((await planRow(race.planId)).round).toBe(2)
+    expect((await planRow(race.planId)).round, 'round written back on the plan').toBe(2)
     await fx.payload.update({
       collection: 'lesson-bundle-versions',
       id: race.official.id,
       data: { round: 7, replacedAt: null } as never,
       overrideAccess: true,
     })
-    expect(await planVersionById(race.official.id)).toMatchObject({
+    expect(await planVersionById(race.official.id), 'written back on a version').toMatchObject({
       round: 1,
       replacedAt: expect.any(String),
     })
@@ -734,7 +779,7 @@ describe('a replace that commits while another write waits', () => {
     // So the next replace starts round 3 instead of colliding with round 2's 1.0.0.
     const again = await openReplace(race.planId)
     await again.settle()
-    expect(again.result.round).toBe(3)
+    expect(again.result.round, 'the next replace').toBe(3)
   }, 60_000)
 
   it('refuses an overlapping pointer write to a version the replace archived (R3)', async () => {
@@ -833,23 +878,46 @@ describe('a replace that commits while another write waits', () => {
   }, 60_000)
 
   it('refuses the ordinary delete of a version the replace archived while it waited', async () => {
-    const race = await racePlan('native delete')
-    const replace = await openReplace(race.planId)
-    let status: number | undefined
-    try {
-      // Delete access is checked before the delete waits for the plan, and saw no stamp then.
-      const deleting = nativeDelete('subjectAdmin', 'lesson-bundle-versions', race.candidate.id)
-      expect(await stillPendingAfterWindow(deleting)).toBe(true)
-      await replace.settle()
-      status = await deleting
-    } finally {
-      await replace.settle()
+    // Where the delete waits decides only which refusal it gets, never whether it is refused:
+    //   - a person's delete waits first in `refreshMutationAuthority` (it locks the plan before
+    //     Payload's access check), so the access `where` then sees the stamp and the version is not
+    //     there for them: 404, as for any replaced version, a Site administrator's included;
+    //   - a system delete has no such early lock, so its access is never asked; it waits in
+    //     `guardOfficialDeletion` and is refused there under the lock (409).
+    const cases = [
+      ['subjectAdmin', 404],
+      ['siteAdmin', 404],
+      ['system', 409],
+    ] as const
+    for (const [who, expected] of cases) {
+      const race = await racePlan(`native delete ${who}`)
+      const replace = await openReplace(race.planId)
+      let status: number | undefined
+      try {
+        const deleting =
+          who === 'system'
+            ? statusOf(
+                fx.payload
+                  .delete({
+                    collection: 'lesson-bundle-versions',
+                    id: race.candidate.id,
+                    overrideAccess: true,
+                  })
+                  .then(() => ({ status: 200 })),
+              )
+            : nativeDelete(who, 'lesson-bundle-versions', race.candidate.id)
+        expect(await stillPendingAfterWindow(deleting), who).toBe(true)
+        await replace.settle()
+        status = await deleting
+      } finally {
+        await replace.settle()
+      }
+      expect(status, who).toBe(expected)
+      expect(await planVersionById(race.candidate.id), who).toMatchObject({
+        replacedAt: expect.any(String),
+      })
     }
-    expect(status).toBe(409)
-    expect(await planVersionById(race.candidate.id)).toMatchObject({
-      replacedAt: expect.any(String),
-    })
-  }, 60_000)
+  }, 90_000)
 
   it('renders a Site administrator’s download when the prewarm it joined skips the replaced version (R7)', async () => {
     const race = await racePlan('export')
@@ -900,9 +968,22 @@ describe('a replace that commits while another write waits', () => {
       // The runner reaches it: the version is replaced, so the prewarm renders nothing.
       await db.execute(sql`UPDATE payload_jobs SET processing = false WHERE id = ${prewarm.id}`)
       await run(Number(prewarm.id))
+      // It completed without error (a failed job keeps its row), and Payload deletes a completed
+      // job's row (`deleteJobOnComplete`) …
+      expect(
+        await fx.payload.findByID({
+          collection: 'payload-jobs',
+          id: prewarm.id,
+          depth: 0,
+          overrideAccess: true,
+          disableErrors: true,
+        }),
+      ).toBeNull()
+      // … with no files, so the poll answers "not found", one of the two answers
+      // (`exportClient.ts`: 404 or 409) on which the browser prepares once more.
       expect(await status(Number(prewarm.id))).toEqual({
-        status: 409,
-        body: { state: 'error', message: 'Export expired — please retry.' },
+        status: 404,
+        body: { state: 'error', message: 'Export job not found.' },
       })
 
       // The browser asks again on that answer (`components/exportClient.ts`, one retry): this time
@@ -1104,7 +1185,13 @@ describe('replace a presentation', () => {
     expect(drafts).toContainEqual(
       expect.objectContaining({ versionId: imported.id, collection: 'deck-versions' }),
     )
-    expect(await readsById('editor', 'deck-versions', imported.id)).toBe(true)
+    const page = editorPage('deck-versions', imported.id)
+    expect(await readsById('editor', 'deck-versions', imported.id, { page })).toBe(true)
+    // Only there (review of #795, R1): the lesson page reading it by id gets the 404 like everyone.
+    expect(await readsById('editor', 'deck-versions', imported.id)).toBe(false)
+    expect(
+      await readsById('editor', 'deck-versions', imported.id, { page: `/lessons/${fx.plan.id}` }),
+    ).toBe(false)
   })
 
   it('numbers each save within the round it starts from, through the real Save', async () => {

@@ -34,15 +34,19 @@ replaced versions* has the rules. The choices the issue left open:
   Payload passes `id` to read access only for a read by id. A non-administrator may read a replaced
   version by id only while their own draft on it holds unsaved work (an Edit click with no typing
   does not count) and they can still edit in its subject-grade (the grant is a `where` on the
-  version's subject-grade). And only the editor's reads get it (review of #795, R1): the admin
-  editor view, which runs on Payload's Local API, and the editor's own REST operations, which name
-  the one version with `allowDraftBaseRead` (recovery, Save's source, the unsaved previews, the
-  slide preview, Combine's starting version). The native `GET /api/<versions>/:id`, exports,
-  downloads and the stored-version preview are REST reads that name nothing, so they get the 404.
-  Admin requests carry no path we could check, so "Local API" is the editor's mark; the
-  server-rendered pages also use it, but read a version by id only for a link's label or
-  attachments, and show content only from the lists. Lists never show it, so the draft opens and
-  saves and nothing else changes. `listUnsavedWork`
+  version's subject-grade). And only the editor's reads get it, for that one version (review of
+  #795, R1): the admin editor view's page request, its controls, and the editor's own REST
+  operations. Payload builds the page's Local API request with the page path (`initReq`'s
+  `urlSuffix`), so `isEditorView` accepts a Local API read only when the path is exactly
+  `/admin/collections/<versions>/<that id>`. The controls (`LessonControls/server.tsx`) read with
+  `payload` and no request, so they pass `draftBaseReadContext(id)`. The REST operations name the
+  version with `allowDraftBaseRead` (recovery, Save's source, the unsaved previews, the slide
+  preview, Combine's starting version). Everything else gets the 404: the native
+  `GET /api/<versions>/:id`, exports, downloads, the stored-version preview, and every other
+  server-rendered page (the lesson page, Manage, messages), although they also use the Local API.
+  An earlier version of this rule accepted every Local API read, which let a lesson page link show
+  a replaced version's number and download buttons to a draft's owner. Lists never show it, so the
+  draft opens and saves and nothing else changes. `listUnsavedWork`
   reads drafts' sources as a system read for the same reason. The read rule lives in
   `lib/versionReadAccess.ts`, not `access/versioning.ts`, because it reads the recovery table with
   SQL and client components import the access module.
@@ -55,9 +59,11 @@ replaced versions* has the rules. The choices the issue left open:
   and `canDeleteVersionDoc`) excludes replaced versions for everyone, Site administrators included,
   so the native route, the editor's Delete and Save's delete-the-source refuse them. Manage →
   Replaced plans and presentations (with the password) and the purge delete as the system, through
-  `deleteReplaced`, which marks its request (`REPLACED_DELETE_CONTEXT`). Payload checks delete
-  access before the delete waits for the parent lock, so `guardOfficialDeletion` asks again under
-  the lock and refuses (409) a replaced version any other delete reaches. Save's delete-the-source
+  `deleteReplaced`, which marks its request (`REPLACED_DELETE_CONTEXT`). A person's delete waits for
+  the parent lock in `refreshMutationAuthority`, before Payload's access check, so a replace that
+  commits meanwhile makes it a 404, as for any replaced version. A system delete has no such early
+  lock, so `guardOfficialDeletion` asks again under the lock and refuses (409) a replaced version
+  any other delete reaches. Save's delete-the-source
   and Make Official's delete-previous also re-read `replacedAt` under the lock (`isReplacedVersion`),
   and Make Official now takes the lock before it reads the previous Official, so a replace that
   commits meanwhile turns its stale consent into the usual 409 (review of #795, R2).
@@ -74,12 +80,17 @@ replaced versions* has the rules. The choices the issue left open:
   replaced version offers preview and downloads only: no Edit and no Make Official. Edit appears
   only for the viewer's own draft on it, which is the draft recovery path.
 - **Combine's review says which plan each side is from** (review of #795, R6). The preview returns
-  each side's round label, and every place the review names a side uses it.
+  each side's round label, and every place the review names a side uses it. When both sides still
+  read the same (a teacher's 1.0.1 from each of two older plans), each also says *this version*
+  (the one open in the editor, always side `a`) or *the other version*. The Combine picker and the
+  presentation version switcher add the save date where two choices would read the same, then
+  "(1 of 2)" where even the day is shared.
 - **A replaced version's download relies on the export retry** (review of #795, R7). A download that
   joins a prewarm the runner already holds cannot move it to the interactive queue, and the prewarm
-  then skips the replaced version. That is the same case as the cache-full skip: the status answers
-  409 "expired", the browser prepares once more, and the download gets its own interactive job,
-  which renders. The int test pins the server half; `exportClient.spec.ts` pins the browser half. A held
+  then skips the replaced version. That is the same case as the cache-full skip: the job completes
+  with no files and Payload deletes its row, so the status answers 404 "Export job not found." (409
+  "expired" if the row were kept); on either the browser prepares once more, and the download gets
+  its own interactive job, which renders. The int test pins the server half; `exportClient.spec.ts` pins the browser half. A held
   replaced version in Recently deleted is a Site administrator's alone to see and restore.
 - **Prewarm skips replaced versions.** Both prewarm workers check `replacedAt` when the job runs,
   so a job queued before the replace does nothing. An export a Site administrator asks for (the

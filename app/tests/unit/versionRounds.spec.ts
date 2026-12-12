@@ -10,7 +10,11 @@ import { latestRelease, type ReleaseRow } from '../../src/ingest/releaseAncestry
 import { newerReleaseSuggestion } from '../../src/lib/aresReleasePresentation'
 import { hasUnsavedWork } from '../../src/lib/editRecovery/kernel'
 import { compareVersionOrder } from '../../src/lib/semver'
-import { allowDraftBaseRead, versionReadAccess } from '../../src/lib/versionReadAccess'
+import {
+  allowDraftBaseRead,
+  draftBaseReadContext,
+  versionReadAccess,
+} from '../../src/lib/versionReadAccess'
 import {
   deckSeries,
   planSeries,
@@ -132,18 +136,23 @@ describe('versionReadAccess', () => {
     drafts.mockReset()
     drafts.mockResolvedValue(true)
   })
-  /** A read as the admin editor view makes it (the Local API), unless another request is given. */
+  type Req = { payloadAPI: string; context: Record<string, unknown>; pathname?: string }
+  const payload = { config: { routes: { admin: '/admin' } } }
+  /** A Local API read made by the page at `pathname` (Payload's `initReq` gives it the page path). */
+  const page = (pathname?: string, context: Record<string, unknown> = {}): Req => ({
+    payloadAPI: 'local',
+    context,
+    ...(pathname === undefined ? {} : { pathname }),
+  })
+  /** A read as the admin editor view of this very version makes it, unless another is given. */
   const call = (
     series: VersionSeries,
     u: User | null,
     id?: number | string,
-    req: { payloadAPI: string; context: Record<string, unknown> } = {
-      payloadAPI: 'local',
-      context: {},
-    },
-  ) => versionReadAccess(series)({ req: { ...req, user: u }, id } as never)
+    req: Req = page(`/admin/collections/${series.versions}/${id}`),
+  ) => versionReadAccess(series)({ req: { ...req, payload, user: u }, id } as never)
   const rest = (named?: unknown) => {
-    const req = { payloadAPI: 'REST', context: {} }
+    const req: Req = { payloadAPI: 'REST', context: {} }
     if (named !== undefined) allowDraftBaseRead(req as never, named)
     return req
   }
@@ -203,6 +212,42 @@ describe('versionReadAccess', () => {
     // Named for another version: the combined-with side, say, never the draft base.
     expect(await call(planSeries, editor(), 42, rest(43))).toEqual(notReplaced)
     expect(drafts).not.toHaveBeenCalled()
+  })
+
+  // Review of #795, R1, the Local API half: every server-rendered page reads with it, so the API
+  // alone is not the editor view.
+  it('gives no exception to a Local API read from any page but the editor view of that version', async () => {
+    for (const req of [
+      page(),
+      page('/'),
+      page('/lessons/3'),
+      page('/manage'),
+      page('/messages'),
+      // The editor view of another version, of the other series at the same id, a sub-view.
+      page(`/admin/collections/${planSeries.versions}/43`),
+      page(`/admin/collections/${deckSeries.versions}/42`),
+      page(`/admin/collections/${planSeries.versions}/42/api`),
+      page(`/admin/collections/${planSeries.versions}/142`),
+      // The editor's URL asked for over REST is the native read, not the page.
+      { payloadAPI: 'REST', context: {}, pathname: `/admin/collections/${planSeries.versions}/42` },
+    ]) {
+      expect(await call(planSeries, editor(), 42, req), JSON.stringify(req)).toEqual(notReplaced)
+    }
+    expect(drafts).not.toHaveBeenCalled()
+  })
+
+  it('gives the exception to the editor view, with or without a trailing slash, and its controls', async () => {
+    const grant = { or: [notReplaced, { subjectGrade: { in: [11] } }] }
+    const view = `/admin/collections/${planSeries.versions}/42`
+    expect(await call(planSeries, editor(), 42, page(view))).toEqual(grant)
+    expect(await call(planSeries, editor(), 42, page(`${view}/`))).toEqual(grant)
+    // The editor view's controls read with `payload` and no request: they name the version instead.
+    expect(await call(planSeries, editor(), 42, page(undefined, draftBaseReadContext(42)))).toEqual(
+      grant,
+    )
+    expect(await call(planSeries, editor(), 42, page('/', draftBaseReadContext(43)))).toEqual(
+      notReplaced,
+    )
   })
 
   it('gives the exception to the one version an editor operation names, still only for a draft', async () => {

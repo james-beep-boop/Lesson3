@@ -79,6 +79,7 @@ import { formatDay } from '../../lib/formatDate'
 import type { RecoveryToken } from '../EditRecovery/protocol'
 import Modal from '../Modal'
 import CombineVersions, {
+  choiceLabels,
   loadComparison,
   type Comparison,
   type VersionChoice,
@@ -192,6 +193,8 @@ export default function LessonControls({
   const series = isDeck ? deckSeries : planSeries
   const deckContext = isDeck ? relId(searchParams.get('planVersion')) : null
   const versionQuery = deckContext == null ? '' : `?planVersion=${deckContext}`
+  // The presentation switcher's labels, distinct even for two older versions with one number (R6).
+  const versionLabels = useMemo(() => choiceLabels(versions, 'Version '), [versions])
 
   // Local mirror of edit/view mode — drives our buttons; the effect below drives the form fields.
   // Initial value honours an explicit edit-intent deep link (`?edit=1`, set by the lesson page's
@@ -1450,7 +1453,7 @@ export default function LessonControls({
                 >
                   {versions.map((version) => (
                     <option key={version.id} value={version.id}>
-                      {[`Version ${version.semver}`, version.note].filter(Boolean).join(' · ')}
+                      {versionLabels.get(version.id)}
                     </option>
                   ))}
                 </select>

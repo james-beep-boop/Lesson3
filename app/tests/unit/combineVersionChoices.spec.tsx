@@ -14,6 +14,7 @@ vi.mock('@/lib/editRecovery/kernel', () => ({ hasUnsavedWork: mock.hasDraft }))
 vi.mock('@/lib/systemFlags', () => ({ systemFlagsForRender: async () => ({}) }))
 vi.mock('@/components/LessonControls', () => ({ default: () => null }))
 import Controls from '@/components/LessonControls/server'
+import { draftBaseReadContext } from '@/lib/versionReadAccess'
 beforeEach(() => {
   vi.clearAllMocks()
   mock.hasDraft.mockResolvedValue(false)
@@ -27,7 +28,7 @@ it('only reads version numbers for someone who can combine', async () => {
   await Controls({ payload: { find: mock.find, findByID: mock.findByID }, id: 1, user } as never)
   expect(mock.find).toHaveBeenCalledWith(
     expect.objectContaining({
-      select: { semver: true, round: true, replacedAt: true },
+      select: { semver: true, round: true, replacedAt: true, createdAt: true },
       overrideAccess: false,
       user,
       depth: 0,
@@ -93,4 +94,29 @@ it('queries a common-history suggestion with a system read and same-plan filter'
     semver: '1.0.2',
     kind: 'descendant',
   })
+})
+
+// Issue 770, review of #795, R1: the editor view reads its own version as the draft's base (a
+// replaced Official a teacher holds typed work on), and only that version; the lists stay plain.
+it('reads the version it shows as the editor view, and nothing else', async () => {
+  const payload = { find: mock.find, findByID: mock.findByID }
+  const user = { id: 1, roles: [], assignments: [{ subjectGrade: 5, role: 'editor' }] }
+  await Controls({ payload, id: 9, user } as never)
+  expect(mock.read).toHaveBeenCalledWith(
+    payload,
+    expect.objectContaining({ id: 9, context: draftBaseReadContext(9) }),
+  )
+  for (const [args] of mock.find.mock.calls) expect(args).not.toHaveProperty('context')
+
+  vi.clearAllMocks()
+  mock.findByID.mockResolvedValue(null)
+  await Controls({ payload, id: 9, user, versionCollection: 'deck-versions' } as never)
+  expect(mock.findByID).toHaveBeenCalledWith(
+    expect.objectContaining({
+      collection: 'deck-versions',
+      id: 9,
+      overrideAccess: false,
+      context: draftBaseReadContext(9),
+    }),
+  )
 })

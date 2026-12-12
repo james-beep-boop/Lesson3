@@ -95,8 +95,10 @@ export const generateVersionArtifactTask: TaskConfig<{
       //
       // A download that joined this job while the runner already held it (so the export endpoint
       // could not move it to the interactive queue) gets nothing from it. It is the same case as the
-      // cache-full skip below: the job completes without files, the status poll answers 409
-      // "expired", and the browser prepares once more (`components/exportClient.ts`), which now
+      // cache-full skip below: the job completes without files and Payload deletes its row
+      // (`deleteJobOnComplete`), so the status poll answers 404 "Export job not found." (409
+      // "expired" if the row were kept). On either answer the browser prepares once more
+      // (`components/exportClient.ts`), which now
       // finds no pending job and queues the download on the interactive queue, where it renders.
       // Pinned end to end by `tests/int/replaceSeries.int.spec.ts` (review of #795, R7).
       if (job.queue === 'default' && version.replacedAt) {

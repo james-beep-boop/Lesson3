@@ -64,7 +64,10 @@ vi.mock('@payloadcms/ui', () => ({
   }),
   useFormModified: () => mock.modified,
 }))
-vi.mock('@/components/CombineVersions', () => ({
+vi.mock('@/components/CombineVersions', async (importOriginal) => ({
+  // The real labels: the presentation switcher uses them (review of #795, R6).
+  choiceLabels: (await importOriginal<typeof import('@/components/CombineVersions')>())
+    .choiceLabels,
   loadComparison: mock.load,
   default: ({
     onBegin,

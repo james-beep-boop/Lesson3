@@ -10,9 +10,18 @@ import { conflictKey, type CombineContext } from '../../lib/combine/draft'
 import type { CombineConflict, CombinePlan } from '../../lib/combine/engine'
 import { projectCapture } from '../../lib/editRecovery/projection'
 import { editingAvailableAtWidth } from '../../lib/editingViewport'
+import { formatDay } from '../../lib/formatDate'
 
-/** `note`: "Based on an older plan" for a version from before a replace (issue 770), else absent. */
-export type VersionChoice = { id: number; semver?: string | null; note?: string | null }
+/**
+ * `note`: "Based on an older plan" for a version from before a replace (issue 770), else absent.
+ * `createdAt`: when it was saved, which tells two versions with the same number and note apart.
+ */
+export type VersionChoice = {
+  id: number
+  semver?: string | null
+  note?: string | null
+  createdAt?: string | null
+}
 export type Comparison = {
   a: VersionChoice
   b: VersionChoice
@@ -21,13 +30,57 @@ export type Comparison = {
   alreadyIncluded?: 'a' | 'b' | null
 }
 
+const lowerFirst = (text: string) => `${text.charAt(0).toLowerCase()}${text.slice(1)}`
+
 /**
- * A side's name in the review: its number, and its round note when it has one (issue 770). After a
+ * A version's name in the review: its number, and its round note when it has one (issue 770). After a
  * replace the same number can name two versions, so "Use 1.0.1’s text" alone would not say which.
  */
-export function versionName(v: VersionChoice): string {
+export function versionName(v: VersionChoice, extra?: string): string {
   const semver = v.semver ?? ''
-  return v.note ? `${semver} (${v.note.charAt(0).toLowerCase()}${v.note.slice(1)})` : semver
+  const parts = [v.note ? lowerFirst(v.note) : null, extra].filter(Boolean)
+  return parts.length ? `${semver} (${parts.join(', ')})` : semver
+}
+
+/**
+ * One side's name, never the same as the other side's (review of #795, R6). Two versions from older
+ * plans can share both number and note (a teacher's 1.0.1 from each of two replaced plans), so then
+ * each side also says which it is. Side `a` is always the version open in the editor: Combine starts
+ * from it (`loadComparison(id, …)`), and "Continue in version …" reopens the editor on the other.
+ */
+export function sideName(comparison: Pick<Comparison, 'a' | 'b'>, side: 'a' | 'b'): string {
+  const { a, b } = comparison
+  if (versionName(a) !== versionName(b)) return versionName(comparison[side])
+  return versionName(comparison[side], side === 'a' ? 'this version' : 'the other version')
+}
+
+/**
+ * The picker's label for each version, distinct within the list (review of #795, R6): number and
+ * note, then the save date where two would read the same, then their order where even that is
+ * shared. `prefix` is put before the number ("Version " in the presentation switcher).
+ */
+export function choiceLabels(versions: VersionChoice[], prefix = ''): Map<number, string> {
+  const base = (v: VersionChoice) =>
+    [`${prefix}${v.semver ?? ''}`, v.note].filter(Boolean).join(' · ')
+  const withDay = (v: VersionChoice) => {
+    const label = base(v)
+    const shared = versions.some((other) => other.id !== v.id && base(other) === label)
+    return shared && v.createdAt ? `${label} · saved ${formatDay(v.createdAt)}` : label
+  }
+  const labels = new Map<number, string>()
+  for (const v of versions) {
+    const label = withDay(v)
+    const same = versions
+      .filter((other) => withDay(other) === label)
+      .sort((x, y) => Date.parse(x.createdAt ?? '') - Date.parse(y.createdAt ?? '') || x.id - y.id)
+    labels.set(
+      v.id,
+      same.length > 1
+        ? `${label} (${same.findIndex((o) => o.id === v.id) + 1} of ${same.length})`
+        : label,
+    )
+  }
+  return labels
 }
 
 export async function loadComparison(id: number, other: number): Promise<Comparison> {
@@ -45,9 +98,8 @@ export function nothingToCombine(comparison: Comparison): string | null {
   const { plan, a, b, alreadyIncluded } = comparison
   if (!plan.ok || plan.conflicts.length) return null
   if (alreadyIncluded) {
-    const newer = alreadyIncluded === 'a' ? a : b
-    const older = alreadyIncluded === 'a' ? b : a
-    return `Version ${versionName(newer)} already includes everything in ${versionName(older)}. Nothing to combine.`
+    const older = alreadyIncluded === 'a' ? 'b' : 'a'
+    return `Version ${sideName({ a, b }, alreadyIncluded)} already includes everything in ${sideName({ a, b }, older)}. Nothing to combine.`
   }
   return Object.keys(plan.overlay).length === 0 ? 'Nothing to combine.' : null
 }
@@ -153,6 +205,8 @@ export default function CombineVersions({
     // Only a new request opens it; the other values are read at that moment.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startSignal])
+  // Distinct among the versions offered, which leave out the one open here.
+  const labels = useMemo(() => choiceLabels(versions.filter((v) => v.id !== id)), [versions, id])
   const plan = comparison?.plan
   return (
     <>
@@ -174,7 +228,7 @@ export default function CombineVersions({
                     .filter((v) => v.id !== id)
                     .map((v) => (
                       <option key={v.id} value={v.id}>
-                        {[v.semver, v.note].filter(Boolean).join(' · ')}
+                        {labels.get(v.id)}
                       </option>
                     ))}
                 </select>
@@ -186,7 +240,7 @@ export default function CombineVersions({
           ) : (
             <>
               <h3>
-                Combine version {versionName(review.a)} with version {versionName(review.b)}
+                Combine version {sideName(review, 'a')} with version {sideName(review, 'b')}
               </h3>
               {!review.plan.ok ? (
                 <p>{review.plan.message}</p>
@@ -233,15 +287,15 @@ export default function CombineVersions({
                       <strong>
                         {c.heading} — {c.label}
                       </strong>
-                      <strong>{versionName(review.a)}</strong>
+                      <strong>{sideName(review, 'a')}</strong>
                       <pre>{c.a}</pre>
-                      <strong>{versionName(review.b)}</strong>
+                      <strong>{sideName(review, 'b')}</strong>
                       <pre>{c.b}</pre>
                     </div>
                   ))}
                   {review.plan.start === 'b' && (
                     <p>
-                      Continue in version {versionName(review.b)} to preserve its plan details and
+                      Continue in version {sideName(review, 'b')} to preserve its plan details and
                       answer keys.
                     </p>
                   )}
@@ -281,7 +335,7 @@ export default function CombineVersions({
           ) : (
             <>
               <h3>
-                Combine version {versionName(comparison.a)} with version {versionName(comparison.b)}
+                Combine version {sideName(comparison, 'a')} with version {sideName(comparison, 'b')}
               </h3>
               <p aria-live="polite">Fields needing your choice: {remaining}</p>
               {remaining > 0 && <p>Choose text for every remaining field before saving.</p>}
@@ -293,9 +347,9 @@ export default function CombineVersions({
                     <legend>
                       {conflict.heading} — {conflict.label}
                     </legend>
-                    <strong>{versionName(comparison.a)}</strong>
+                    <strong>{sideName(comparison, 'a')}</strong>
                     <pre>{conflict.a}</pre>
-                    <strong>{versionName(comparison.b)}</strong>
+                    <strong>{sideName(comparison, 'b')}</strong>
                     <pre>{conflict.b}</pre>
                     <Button
                       buttonStyle="secondary"
@@ -309,7 +363,7 @@ export default function CombineVersions({
                         onResolve(conflict, conflict.a)
                       }}
                     >
-                      Use {versionName(comparison.a)}’s text
+                      Use {sideName(comparison, 'a')}’s text
                     </Button>
                     <Button
                       buttonStyle="secondary"
@@ -323,7 +377,7 @@ export default function CombineVersions({
                         onResolve(conflict, conflict.b)
                       }}
                     >
-                      Use {versionName(comparison.b)}’s text
+                      Use {sideName(comparison, 'b')}’s text
                     </Button>
                     <Button
                       buttonStyle="secondary"
@@ -337,7 +391,7 @@ export default function CombineVersions({
                     {isCustom && (
                       <label>
                         Start with version{' '}
-                        {plan.start === 'a' ? versionName(comparison.a) : versionName(comparison.b)}
+                        {plan.start === 'a' ? sideName(comparison, 'a') : sideName(comparison, 'b')}
                         ’s text, then make your changes.
                         <textarea
                           aria-label={`${conflict.heading} — ${conflict.label}`}

@@ -1,4 +1,10 @@
-import type { Payload, PayloadRequest, SelectType, TransformCollectionWithSelect } from 'payload'
+import type {
+  Payload,
+  PayloadRequest,
+  RequestContext,
+  SelectType,
+  TransformCollectionWithSelect,
+} from 'payload'
 
 import type {
   LessonBundleVersion,
@@ -103,21 +109,35 @@ export async function findReadableVersions(
   })) as ReadableVersionListItem[]
 }
 
-/** The same caller-scoped list, id, version number and round only — the Combine version picker's
- *  need (the round and replaced mark feed "Based on an older plan", issue 770). */
+/** The same caller-scoped list, id, version number, round and save time only — the Combine version
+ *  picker's need (the round and replaced mark feed "Based on an older plan", issue 770; the save
+ *  time tells two older versions with one number apart, review of #795, R6). */
 export async function findReadableVersionChoices(
   payload: Payload,
   args: { planId: number | string; user: User | null },
 ): Promise<
-  { id: number; semver?: string | null; round?: number | null; replacedAt?: string | null }[]
+  {
+    id: number
+    semver?: string | null
+    round?: number | null
+    replacedAt?: string | null
+    createdAt: string
+  }[]
 > {
   return (
     (await findPlanVersions(payload, args, {
       semver: true,
       round: true,
       replacedAt: true,
-    })) as Pick<LessonBundleVersion, 'id' | 'semver' | 'round' | 'replacedAt'>[]
-  ).map(({ id, semver, round, replacedAt }) => ({ id, semver, round, replacedAt }))
+      createdAt: true,
+    })) as Pick<LessonBundleVersion, 'id' | 'semver' | 'round' | 'replacedAt' | 'createdAt'>[]
+  ).map(({ id, semver, round, replacedAt, createdAt }) => ({
+    id,
+    semver,
+    round,
+    replacedAt,
+    createdAt,
+  }))
 }
 
 /**
@@ -174,6 +194,8 @@ type ReadableVersionArgs = {
   user: User | null
   depth?: number
   req?: PayloadRequest
+  /** Local API request context, for a caller with no `req` (the editor's controls, issue 770). */
+  context?: RequestContext
 }
 
 /**
@@ -208,6 +230,7 @@ export async function findReadableVersion(
       overrideAccess: false,
       user: args.user,
       req: args.req,
+      ...(args.context ? { context: args.context } : {}),
       ...(args.select ? { select: args.select } : {}),
     })
   } catch (e) {

@@ -756,7 +756,9 @@ screens are #771 and #772). The groundwork is one shared function, `replaceSerie
   version's round. A Combine result goes into the newer of its two rounds. Saving from an older
   round's version continues that round's numbers (2.0.2 → 2.0.3). Combine's review names each side
   with its label, for example "Use 1.0.1 (based on an older plan)’s text", because after a replace
-  the same number can name two versions.
+  the same number can name two versions. If both sides still read the same, each also says
+  "this version" (the one open in the editor) or "the other version". The Combine picker and the
+  presentation version switcher add the save date where two choices would read the same.
 - **Labels.** A version that is not replaced, in a round lower than its parent's, reads **Based on
   an older plan** or **Based on an older presentation** wherever its number appears: the lesson
   page, the versions list, the Compare pickers, the catalogue's pinned favorites, the editor, Manage
@@ -765,10 +767,11 @@ screens are #771 and #772). The groundwork is one shared function, `replaceSerie
 - **Hidden.** Read access (`lib/versionReadAccess.ts`) hides replaced versions from everyone except
   Site administrators, in lists and by id. A person can still open a replaced version by id in the
   editor while their own draft on it holds unsaved work and they can still edit in its
-  subject-grade, so the draft still opens, previews, combines and saves. Only the editor gets this:
-  the admin editor view and the editor's own requests (recovery, Save, the unsaved previews, the
-  slide preview and Combine's starting version), which each name that one version. The native read
-  by id, exports, downloads and the stored-version preview return 404, as for anyone else. Three
+  subject-grade, so the draft still opens, previews, combines and saves. Only the editor gets this,
+  for that one version: the admin editor view of it and the editor's own requests (recovery, Save,
+  the unsaved previews, the slide preview and Combine's starting version). The native read by id,
+  exports, downloads, the stored-version preview and every other page (the lesson page among them)
+  return 404 or leave it out, as for anyone else. Three
   system reads still see them, and none shows them: Combine's
   common-ancestor lookup (the preview leaves the ancestor's number and text out for a caller who
   cannot read it), the draft newer-release suggestion, and the lesson page's newer-release prompt,
