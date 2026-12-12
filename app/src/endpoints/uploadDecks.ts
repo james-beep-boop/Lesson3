@@ -10,7 +10,14 @@ import {
 import { canImportDecks, isSiteAdmin, isSubjectAdminFor, toId } from '../access'
 import { findDeckArt, readDeckArt, removeReplacedDeckArt, type DeckArtKey } from '../decks/art'
 import { deckImportFingerprint, readDeckUpload } from '../decks/importFiles'
-import { findImportDeck, replacePresentationRefusal, writeImportDeck } from '../decks/importDeck'
+import {
+  deckImportHistory,
+  findImportDeck,
+  heldPictureMessage,
+  isNewestDeckImport,
+  replacePresentationRefusal,
+  writeImportDeck,
+} from '../decks/importDeck'
 import { IngestError } from '../ingest/errors'
 import { deckLesson, deckPlacementWarnings, fileLesson } from '../ingest/aresUpload/deckMatching'
 import { planDestination } from '../ingest/aresUpload/plans'
@@ -73,6 +80,8 @@ export const uploadDecksEndpoint: Endpoint = {
     }
 
     const results: { id: number; lessonNumber: number; status: string; semver?: string }[] = []
+    // Lessons whose presentation waits behind a person's Official after this upload (issue 772).
+    const waiting = new Set<number>()
     const pictures: DeckArtKey[] = []
     const written: number[] = []
     // New pictures: an Official deck that uses one renders differently, so it is prewarmed too.
@@ -159,23 +168,55 @@ export const uploadDecksEndpoint: Endpoint = {
           )
         }
         if (existing?.importFingerprint === fingerprint) {
-          results.push({ id: existing.id, lessonNumber, status: 'already here' })
-          continue
+          // Decided under the presentation's lock: the files must still be its newest import.
+          await lockRows(req, 'decks', [existing.id])
+          const deck = await req.payload.findByID({
+            collection: 'decks',
+            id: existing.id,
+            select: { officialVersion: true, round: true, importFingerprint: true },
+            depth: 0,
+            overrideAccess: true,
+            req,
+          })
+          const history = await deckImportHistory(req, deck)
+          if (await isNewestDeckImport(req, deck, history, spec)) {
+            if (history.waiting) waiting.add(lessonNumber)
+            results.push({ id: existing.id, lessonNumber, status: 'already here' })
+            continue
+          }
         }
         if (existing && !isSiteAdmin(req.user)) throw new APIError(replacePresentationRefusal, 403)
         if (existing && form?.get('replace') !== 'yes') {
           throw new APIError(
-            'Select “Replace changed presentations” and try again to remove the previous presentation versions.',
+            'Select “Replace changed presentations” and try again to replace them.',
             409,
           )
         }
-        const { deckId, versionId } = await writeImportDeck(req, target, spec, existing)
-        written.push(versionId)
+        // This form always starts a changed presentation again at 1.0.0 (issue 772). Nothing is
+        // deleted: saved versions stay, and over a person's Official the new one waits.
+        const { deckId, versionId, semver, official } = await writeImportDeck(
+          req,
+          target,
+          spec,
+          existing && { deck: existing, update: 'replace' },
+        )
+        if (official) written.push(versionId)
+        if (existing) {
+          const deck = await req.payload.findByID({
+            collection: 'decks',
+            id: deckId,
+            select: { officialVersion: true, round: true },
+            depth: 0,
+            overrideAccess: true,
+            req,
+          })
+          if ((await deckImportHistory(req, deck)).waiting) waiting.add(lessonNumber)
+        }
         results.push({
           id: deckId,
           lessonNumber,
-          status: existing ? 'replaced' : 'imported',
-          semver: '1.0.0',
+          status: !existing ? 'imported' : official ? 'replaced' : 'added',
+          semver,
         })
       }
 
@@ -194,6 +235,13 @@ export const uploadDecksEndpoint: Endpoint = {
             ? await readDeckArt(req, previous.filename)
             : null
           if (previousBytes?.equals(art.data)) continue
+          // New bytes under a picture already here would change what a person's Official shows.
+          if (previous && waiting.has(lessonNumber)) {
+            input.warnings.push(
+              heldPictureMessage(artId, lessonLabel(destinationPlan, lessonNumber)),
+            )
+            continue
+          }
           newPictures.push(key)
           await req.payload.create({
             collection: 'supporting-files',
@@ -205,7 +253,10 @@ export const uploadDecksEndpoint: Endpoint = {
         }
       }
       const caller = await refreshCaller(req)
-      if (results.some(({ status }) => status === 'replaced') && !isSiteAdmin(caller)) {
+      if (
+        results.some(({ status }) => status === 'replaced' || status === 'added') &&
+        !isSiteAdmin(caller)
+      ) {
         throw new APIError(replacePresentationRefusal, 403)
       }
       if (!isSubjectAdminFor(caller, subjectGrade)) {

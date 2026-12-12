@@ -174,8 +174,10 @@ input as before.
     and teacher-aids JSON. The canonical input uses explicit null for a missing aids file. The same
     spec with and without aids therefore yields different fingerprints. V1 is frozen and any new
     rules need a new format. The upload's change detector is separate. A confirmed replacement
-    deletes the local deck and its versions and creates a new 1.0.0 with its own fingerprint and
-    no parent. Copies already shared with other schools are unaffected by the local delete.
+    keeps the local deck, its uid and every version a person saved (issue 772). Replace creates a
+    new 1.0.0 in a new round with its own fingerprint and the old Official as its source; Add as a
+    new version creates the next whole version. Nothing is deleted locally, so copies already
+    shared with other schools are unaffected.
   - A supporting file records `contentHash` as `sha256:<hex>` of the stored bytes whenever its
     file is uploaded or replaced. Schools can use it to recognise identical bytes they already
     have. Files uploaded before this change may retain a null hash.
@@ -939,9 +941,10 @@ changes to answer keys or minutes, save a new version.
 
 Administrators add ARES presentations through **Manage → Upload ARES files**. The upload
 uses the permanent IDs when the file has them. See §7 for how to check a match or choose a
-destination for an older file. During beta, replacing a changed presentation on the website
-requires explicit approval by a Site administrator. The report counts the saved versions and
-drafts that would be deleted. The previous presentation and its versions go to **Recently deleted**.
+destination for an older file. Replacing a changed presentation on the website requires explicit
+approval by a Site administrator. Nothing is deleted: the presentation is kept with every version
+and draft a person made, and the review offers the same **Replace** / **Add as a new version**
+choice as for lesson plans (issue 772, §7).
 
 ### Manage by document type
 
@@ -1202,7 +1205,9 @@ version remains a later phase, alongside stable row identity and support for str
   stay in the replacement archive for a year, and people's saved versions show **Based on an older
   plan**. **Add as a new version** makes the next whole major in the current round Official and
   keeps the full history. Either choice moves attached presentations and supporting files with their
-  lessons and pre-warms the new Official's artifacts. The upload asks for the current password when
+  lessons and pre-warms the new Official's artifacts. The same one choice covers changed
+  presentations in the upload (issue 772, see the presentation upload rules in §7); it is shown when
+  at least one plan or presentation would take over from an imported Official. The upload asks for the current password when
   approving these changes. The new release uses the next whole major and waits for the subject-grade
   administrator when a teacher's version is Official or there is no Official. Subject-grade
   administrators keep their existing permission to approve releases that retire lessons.
@@ -1231,7 +1236,8 @@ version remains a later phase, alongside stable row identity and support for str
   and confirmation rules; prompts for missing taxonomy and Official updates. `--yes` accepts exact
   new taxonomy, declines similar names and confirms bulk replacements. Lesson retirements require
   individual confirmation without `--yes`. Use `--replace-plans` to start a new round for changed
-  ARES Official lesson plans. Changed decisions stop it. Exit
+  ARES Official lesson plans and presentations; without it both come in as the next whole version.
+  Changed decisions stop it. Exit
   codes: 0 done (including unchanged, older and waiting files); 2 some files rejected; 3 set refused;
   4 not confirmed; 1 operational error. The dev-only `scripts/ingest.ts` retains its atomic revision
   behavior and requires pre-existing taxonomy.
@@ -1336,13 +1342,42 @@ moves to Recently deleted after the new copy commits.
 
 The check labels each file **New**, **Unchanged**, **Replaces existing** or gives a reason it
 cannot be imported. Replacement warnings are red and start unticked. New plan versions follow
-the release rules above. A plan's previous Official stays in its history. During beta, a changed
-presentation or aids file replaces the presentation and all its saved versions with an Official 1.0.0.
-On the website, only a Site administrator can approve this replacement. The server folder import
-uses the operator's approval. The report lists the number of versions deleted, how many were saved
-by a person, and any drafts also deleted.
-A line that deletes a person's saved version or draft has its own tick box. All other
-replacements use **Replace all N listed**.
+the release rules above. A plan's previous Official stays in its history.
+
+A changed presentation or aids file never deletes the presentation, its versions or anyone's
+drafts (issue 772, operator decision 2026-12-12). The presentation row is kept, so its id, uid and
+lesson attachment stay; the `importFingerprint` on it is updated to the new files. The review's one
+choice for lesson plans applies (**Official on import** above):
+
+- **Replace (start again at 1.0.0)**, the first choice, writes through `replaceSeries`: the new
+  presentation is Official 1.0.0 in a new round. The imported versions go to **Replaced plans and
+  presentations** for a year. People's versions and drafts stay, marked **Based on an older
+  presentation**. Row text: "Replaces the Official (version 1.0.0) with a new version 1.0.0.
+  2 saved versions stay, marked 'Based on an older presentation'."
+- **Add as a new version** makes the presentation the next whole version in its current round
+  ({N}.0.0, based on the newest import still in sight) and Official. Everything stays.
+- When a person's version is Official (or there is none), neither applies: the new presentation is
+  saved as the next whole version and waits for the subject-grade administrator, as for lesson plans.
+  The row is **New** and says so.
+- Uploading again the files of a replaced presentation version is refused: "This is the
+  presentation that was replaced on {date}. Nothing was imported." The same files as the current
+  import are **Unchanged**. A replaced version is recognised by its release fingerprint, or, when it
+  was imported before release fingerprints, by its stored content (spec and teacher aids without
+  their IDs). The refusal is in `writeImportDeck` under the presentation's lock, so every upload
+  route (the combined upload, the per-plan form and the folder import) applies it.
+
+Only a Site administrator can approve a changed presentation on the website (decision 2026-12-10);
+the server folder import uses the operator's approval. Nothing a person saved is at stake, so all
+these rows use **Replace all N listed** (or **Approve all N listed** for Add). The teacher aids and
+pictures go with the new version as before, with one exception: pictures belong to the lesson, not
+to a version, so while the newest import waits behind a person's Official (that Official was not
+saved from it), new bytes under a picture name already stored are **not** written. They would change
+what the person's Official shows before the subject-grade administrator chooses. The picture row
+stays **Unchanged** with a warning naming the picture; the per-plan form returns the same warning.
+Once the new version is Official, uploading the files again brings the picture in. A picture name
+not stored yet is added as usual. The review token covers each row's Add text whichever option is
+selected, so the tokens for both options from one review stay valid. The older per-plan form (`POST /api/decks/upload`, with
+`replace=yes`) always uses Replace, and reports a waiting version as `added`.
 
 If any selected item is marked **Replaces existing**, enter your current password on the
 confirmation screen. The server uses the sign-in password check and the same rate limits.

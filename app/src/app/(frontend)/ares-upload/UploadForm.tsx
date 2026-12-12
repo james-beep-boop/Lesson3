@@ -412,14 +412,33 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
     report?.rows.filter(({ status, individual }) => status === 'replace' && !individual).length ?? 0
   const selected = report ? selectedRows(report.rows, choices) : new Set<string>()
   const needsPassword = report && includesReplacement(report.rows, selected)
+  // Replacing a plan or presentation deletes nothing (issue 772); an older picture still goes.
   const deletesItems = report?.rows.some(
-    (row) => selected.has(row.id) && row.status === 'replace' && row.kind !== 'lesson-plan',
+    (row) =>
+      selected.has(row.id) &&
+      row.status === 'replace' &&
+      row.kind !== 'lesson-plan' &&
+      !row.planUpdate,
   )
   const imported = report?.imported ? new Set(report.imported) : undefined
   const importedRows = report && imported ? report.rows.filter(({ id }) => imported.has(id)) : []
   const rows = report?.rows.filter((row) => !isIdFile(row)) ?? []
   const nextVersions = new Set(rows.flatMap((row) => row.planUpdate?.nextVersion ?? []))
   const nextVersion = nextVersions.size === 1 ? [...nextVersions][0] : undefined
+  // The one choice covers changed lesson plans and presentations alike; say which are listed.
+  const updated = new Set(
+    rows.flatMap((row) => (row.planUpdate ? [row.kind === 'lesson-plan' ? 'plan' : 'deck'] : [])),
+  )
+  const both = updated.size > 1
+  const noun = both ? 'plan or presentation' : updated.has('deck') ? 'presentation' : 'plan'
+  const changedKinds = both
+    ? 'lesson plans and presentations'
+    : updated.has('deck')
+      ? 'presentations'
+      : 'lesson plans'
+  const olderLabel = both
+    ? "'Based on an older plan' or 'Based on an older presentation'"
+    : `'Based on an older ${noun}'`
   const open = rows.filter((row) => !needsNothing(row, imported))
   const folded = foldedGroups(
     rows.filter((row) => needsNothing(row, imported)),
@@ -648,7 +667,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
           )}
           {!imported && report.planUpdateCheckTokens && (
             <fieldset className="ares-upload__fields">
-              <legend>How should changed lesson plans be added?</legend>
+              <legend>How should changed {changedKinds} be added?</legend>
               <div>
                 <label className="ares-upload__choice">
                   <input
@@ -661,8 +680,8 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
                   Replace (start again at 1.0.0)
                 </label>
                 <p id="plan-update-replace">
-                  The new plan becomes version 1.0.0. The old Official is kept out of sight for a
-                  year. Saved versions stay, marked &apos;Based on an older plan&apos;.
+                  The new {noun} becomes version 1.0.0. The old Official is kept out of sight for a
+                  year. Saved versions stay, marked {olderLabel}.
                 </p>
               </div>
               <div>
@@ -678,8 +697,8 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
                 </label>
                 <p id="plan-update-add">
                   {nextVersion
-                    ? `The new plan becomes version ${nextVersion}.`
-                    : 'Each new plan gets the next whole version shown below.'}{' '}
+                    ? `The new ${noun} becomes version ${nextVersion}.`
+                    : `Each new ${noun} gets the next whole version shown below.`}{' '}
                   Everything stays in the history.
                 </p>
               </div>

@@ -687,16 +687,16 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       Lesson plan 1.0.4 can use presentation 1.0.1.
                     </figcaption>
                   </figure>
-                  <div className="guide-box guide-box--warn">
-                    <h4>During testing: a new ARES upload replaces a presentation</h4>
+                  <div className="guide-box">
+                    <h4>A new ARES upload of a presentation</h4>
                     <p>
-                      When ARES sends a changed presentation or changed teacher aids and a Site
-                      administrator approves replacing it, everyone’s saved versions and drafts of
-                      that presentation are deleted. It starts again at Official 1.0.0. The Site
-                      administrator is warned first. To keep your work, save any draft with{' '}
-                      <em>Save as new version</em>, open that version from{' '}
-                      <em>Manage → Presentations → Your saved versions</em> and choose{' '}
-                      <em>Download PowerPoint</em>.
+                      When ARES sends a changed presentation or changed teacher aids, a Site
+                      administrator chooses how it comes in. Nothing you saved is deleted: your
+                      saved versions and drafts of that presentation stay. After <em>Replace</em>,
+                      the new presentation is Official 1.0.0 and your saved versions are marked{' '}
+                      <em>Based on an older presentation</em>. After <em>Add as a new version</em>,
+                      it is the next whole version, such as 2.0.0. When your version is Official,
+                      the new presentation waits for the subject-grade administrator.
                     </p>
                   </div>
                 </GuideAccordionPanel>
@@ -1370,15 +1370,16 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       subjects and grades.
                     </li>
                     <li>
-                      For changed lesson plans, choose{' '}
+                      For changed lesson plans and presentations, choose{' '}
                       <strong>Replace (start again at 1.0.0)</strong> or{' '}
                       <strong>Add as a new version</strong>. The choice applies to all listed
-                      changes to an ARES Official lesson plan. Replace is selected first.
+                      changes to an ARES Official lesson plan or presentation. Replace is selected
+                      first.
                     </li>
                     <li>
                       Read the red warnings. Tick <strong>Replace all N listed</strong> or{' '}
-                      <strong>Approve all N listed</strong>. A presentation that would lose a
-                      version or draft saved by a person has its own box.
+                      <strong>Approve all N listed</strong>. Replacing a lesson plan or presentation
+                      deletes nothing a person saved.
                     </li>
                     <li>
                       If the upload asks for your current password, enter it to confirm the changes.
@@ -1398,7 +1399,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     <li>
                       Replace starts a new Official at 1.0.0. The old ARES versions are kept out of
                       sight for a year. Versions saved by people stay in the history, marked{' '}
-                      <strong>Based on an older plan</strong>.
+                      <strong>Based on an older plan</strong> or{' '}
+                      <strong>Based on an older presentation</strong>.
                     </li>
                     <li>
                       Add as a new version uses the next whole version and keeps the full history. A
@@ -1409,16 +1411,15 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       for the subject-grade administrator to review.
                     </li>
                     <li>
-                      During testing, a presentation whose content or teacher aids changed starts
-                      again at Official 1.0.0 after an approved replacement, and everyone’s saved
-                      versions and drafts of that presentation are deleted. A presentation marked{' '}
+                      A presentation whose content or teacher aids changed follows the same choice
+                      as the lesson plans. A presentation marked{' '}
                       <strong>Already here (no change)</strong> keeps all its versions.
                     </li>
                     <li>
                       The app skips a release dated earlier than the newest one already here.
                       Uploading the same release again changes nothing, even if a teacher has saved
-                      a version since. The report shows the replacement date if you upload a plan
-                      from the replacement archive.
+                      a version since. The report shows the replacement date if you upload a plan or
+                      presentation from the replacement archive.
                     </li>
                     <li>
                       After the upload, each subject-grade administrator whose lessons changed gets

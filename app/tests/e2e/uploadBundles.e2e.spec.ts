@@ -7,6 +7,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test'
 import cellStructure from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import { rawToBundle } from '../../src/ingest/toBundle'
 import { relId } from '../../src/lib/relId'
+import { stripIds } from '../../src/lib/stripIds'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { MARK, minimalResourceLinks, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { pilotV2Release, stubArt } from '../helpers/pilotV2Fixture'
@@ -665,5 +666,127 @@ test.describe('ZIP upload report', () => {
     await expect(deckRow.locator('strong')).toBeVisible()
     expect(await sideScroll(page)).toBe(false)
     await page.screenshot({ path: testInfo.outputPath('plain-receipt-phone.png'), fullPage: true })
+  })
+
+  test('offers the same choice for a changed presentation and keeps a teacher’s version', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await loginAs(page, fx, 'siteAdmin')
+    await page.goto(`${BASE}/ares-upload`)
+    const release = pilotV2Release()
+    const substrand = '99.deckReplace'
+    const folder = `package/SS${substrand}_Plant_Nutrition`
+    const plan = {
+      ...release.plan,
+      META: {
+        ...release.plan.META,
+        subject: fx.subject.name,
+        grade: fx.subjectGrade.grade,
+        substrand_id: substrand,
+        substrand_name: `${MARK}Deck replace`,
+        titleDoc: `${MARK}Deck replace`,
+      },
+      FINAL_EXPLANATION: null,
+    }
+    const { spec, aids, ids } = release[1]
+    const pictures = await stubArt(spec)
+    const pack = async (deck: typeof spec) => {
+      const zip = new JSZip()
+        .file(`${folder}/plan.json`, JSON.stringify(plan))
+        .file(`${folder}/L01.spec.json`, JSON.stringify(deck))
+        .file(`${folder}/L01.aids.json`, JSON.stringify(aids))
+        .file(`${folder}/L01.ids.json`, JSON.stringify(ids))
+      for (const [id, png] of pictures) zip.file(`${folder}/art/${id}.png`, png)
+      return {
+        name: 'package.zip',
+        mimeType: 'application/zip',
+        buffer: await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }),
+      }
+    }
+    await page.getByLabel('Files', { exact: true }).setInputFiles(await pack(spec))
+    await page.getByRole('button', { name: 'Upload and review', exact: true }).click()
+    await page
+      .getByRole('button', { name: `Import ${3 + pictures.size} files`, exact: true })
+      .click()
+    await expect(page.getByText(/^Imported 1 lesson plan, 1 presentation/)).toBeVisible({
+      timeout: 30_000,
+    })
+    const {
+      docs: [deck],
+    } = await fx.payload.find({
+      collection: 'decks',
+      where: { substrandId: { equals: substrand }, lessonNumber: { equals: 1 } },
+      depth: 0,
+    })
+    const official = await fx.payload.findByID({
+      collection: 'deck-versions',
+      id: relId(deck.officialVersion)!,
+      depth: 0,
+      showHiddenFields: true,
+    })
+    // A Teacher with editing access saved their own 1.0.1 of the presentation.
+    await fx.payload.create({
+      collection: 'deck-versions',
+      data: {
+        deck: deck.id,
+        subjectGrade: fx.subjectGrade.id,
+        author: fx.users.editor.id,
+        semver: '1.0.1',
+        sourceVersion: official.id,
+        spec: {
+          ...(stripIds(official.spec) as object),
+          lesson_oneliner: 'The teacher’s own note.',
+        },
+      } as never,
+    })
+
+    await page.goto(`${BASE}/ares-upload`)
+    await page
+      .getByLabel('Files', { exact: true })
+      .setInputFiles(await pack({ ...spec, lesson_oneliner: 'A revised presentation.' }))
+    await page.getByRole('button', { name: 'Upload and review', exact: true }).click()
+    const deckRow = reportRow(page, `package.zip/${folder}/L01.spec.json`)
+    const choice = page.getByRole('group', { name: 'How should changed presentations be added?' })
+    const replaceMode = choice.getByRole('radio', { name: 'Replace (start again at 1.0.0)' })
+    const addMode = choice.getByRole('radio', { name: 'Add as a new version' })
+    const replacedDetail =
+      "Replaces the Official (version 1.0.0) with a new version 1.0.0. 1 saved version stays, marked 'Based on an older presentation'."
+    await expect(replaceMode).toBeChecked()
+    await expect(
+      choice.getByText(
+        "The new presentation becomes version 1.0.0. The old Official is kept out of sight for a year. Saved versions stay, marked 'Based on an older presentation'.",
+      ),
+    ).toBeVisible()
+    await expect(deckRow.getByText(replacedDetail, { exact: true })).toBeVisible()
+    await expect(deckRow.getByText(/delete/i)).toHaveCount(0)
+    await expect(page.getByRole('checkbox', { name: /^Replace the presentation for/ })).toHaveCount(
+      0,
+    )
+    await addMode.check()
+    await expect(
+      deckRow.getByText(
+        'This becomes the new Official version (2.0.0). Earlier versions are kept.',
+        { exact: true },
+      ),
+    ).toBeVisible()
+    await replaceMode.check()
+    await expect(deckRow.getByText(replacedDetail, { exact: true })).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('presentation-choice.png'), fullPage: true })
+    await page.getByRole('checkbox', { name: 'Replace all 1 listed' }).check()
+    await page.getByLabel('Enter your current password to replace files').fill(fx.password)
+    await page.getByRole('button', { name: /^Import \d+ files?$/ }).click()
+    await expect(page.getByRole('heading', { name: 'Import report:' })).toBeVisible({
+      timeout: 30_000,
+    })
+    const kept = await fx.payload.findByID({ collection: 'decks', id: deck.id, depth: 0 })
+    expect(kept).toMatchObject({ uid: deck.uid, round: 2 })
+
+    await page.context().clearCookies()
+    await loginAs(page, fx, 'editor')
+    await page.goto(`${BASE}/admin?open=presentations,presentations.mine`)
+    await expect(
+      page.locator('.lp-manage__row').filter({ hasText: 'Version 1.0.1' }).first(),
+    ).toContainText('Version 1.0.1 · Based on an older presentation')
   })
 })

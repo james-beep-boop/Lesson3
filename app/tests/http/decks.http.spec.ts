@@ -701,34 +701,98 @@ it('imports the pilot with art and replaces changed decks', async () => {
     (await wire(`deck-versions/${adminCopy.id}`, 'siteAdmin', { method: 'DELETE' })).status,
   ).toBe(409)
 
-  const changed = new File(
-    [JSON.stringify({ ...spec, lesson_title_short: 'Replacement title' })],
-    'L1.spec.json',
+  // Issue 772: a changed presentation is kept, and nothing a person made is deleted. While a
+  // person's version is Official, the upload adds the next whole version beside it.
+  const changed = (title: string) =>
+    new File([JSON.stringify({ ...spec, lesson_title_short: title })], 'L1.spec.json')
+  // It comes with new bytes for a picture already here. Pictures belong to the lesson, so they
+  // would change what the person's Official shows: they are held while the new version waits.
+  const pictureRows = (await art()).map(({ id }) => id)
+  const recoloured = await sharp({
+    create: { width: 8, height: 8, channels: 3, background: '#c62828' },
+  })
+    .png()
+    .toBuffer()
+  const waitingZip = new JSZip()
+    .file('L1.spec.json', JSON.stringify({ ...spec, lesson_title_short: 'Waiting title' }))
+    .file(`art/final/${spec.hero.art_id}.png`, recoloured)
+  const waiting = new File([await waitingZip.generateAsync({ type: 'arraybuffer' })], 'waiting.zip')
+  const held = `Picture ${spec.hero.art_id} is not changed yet. A teacher's version is the Official presentation for`
+  expect((await upload('subjectAdmin', waiting, fx.plan.id, true)).status).toBe(403)
+  expect((await upload('siteAdmin', waiting)).status).toBe(409)
+  const added = await body<ImportResult>(await upload('siteAdmin', waiting, fx.plan.id, true))
+  expect(added.decks[0]).toMatchObject({
+    id: first.id,
+    lessonNumber: 1,
+    status: 'added',
+    semver: '2.0.0',
+  })
+  expect(added.warnings).toContainEqual(expect.stringContaining(held))
+  expect(
+    (await body<Deck>(await wire(`decks/${first.id}?depth=0`, 'teacher'))).officialVersion,
+  ).toBe(adminCopy.id)
+  expect((await art()).map(({ id }) => id)).toEqual(pictureRows)
+  // The same files again are already here, and the picture is still held.
+  const again = await body<ImportResult>(await upload('siteAdmin', waiting))
+  expect(again.decks[0]?.status).toBe('already here')
+  expect(again.warnings).toContainEqual(expect.stringContaining(held))
+  expect((await art()).map(({ id }) => id)).toEqual(pictureRows)
+
+  // Over an imported Official it replaces: the same presentation starts again at Official 1.0.0,
+  // its imported versions go out of sight, and people's versions stay.
+  await fx.payload.update({
+    collection: 'decks',
+    id: first.id,
+    data: { officialVersion: official },
+  })
+  const uid = (await fx.payload.findByID({ collection: 'decks', id: first.id, depth: 0 })).uid
+  const replacement = await body<ImportResult>(
+    await upload('siteAdmin', changed('Replacement title'), fx.plan.id, true),
   )
-  expect((await upload('subjectAdmin', changed, fx.plan.id, true)).status).toBe(403)
-  expect((await upload('siteAdmin', changed)).status).toBe(409)
-  expect((await wire(`decks/${first.id}`, 'teacher')).status).toBe(200)
-  const replacement = await body<ImportResult>(await upload('siteAdmin', changed, fx.plan.id, true))
   expect(replacement.decks[0]).toMatchObject({
+    id: first.id,
     lessonNumber: 1,
     status: 'replaced',
     semver: '1.0.0',
   })
-  const newId = replacement.decks[0]!.id
-  expect(newId).not.toBe(first.id)
-  expect((await wire(`decks/${first.id}`, 'teacher')).status).toBe(404)
-  for (const id of [official, copy.id, adminCopy.id]) {
-    expect((await wire(`deck-versions/${id}`, 'teacher')).status).toBe(404)
-  }
-  const newDeck = await body<Deck>(await wire(`decks/${newId}?depth=0`, 'teacher'))
+  const newDeck = await body<Deck>(await wire(`decks/${first.id}?depth=0`, 'teacher'))
+  expect(newDeck).toMatchObject({ uid, round: 2, title: 'Replacement title' })
   const newVersion = await version(Number(newDeck.officialVersion))
   expect(newVersion.semver).toBe('1.0.0')
   expect(newVersion.spec?.lesson_title_short).toBe('Replacement title')
   expect(readDeckAids((await storedVersion(newVersion.id)).aids)).toEqual({ aids: [] })
-  const history = await body<{ totalDocs: number }>(
-    await wire(`deck-versions?where[deck][equals]=${newId}&depth=0`, 'teacher'),
+  expect((await wire(`deck-versions/${official}`, 'teacher')).status).toBe(404)
+  expect((await wire(`deck-versions/${official}`, 'siteAdmin')).status).toBe(200)
+  for (const id of [copy.id, adminCopy.id]) {
+    expect((await wire(`deck-versions/${id}`, 'teacher')).status).toBe(200)
+  }
+  const history = await body<{ docs: { id: number; semver: string }[] }>(
+    await wire(`deck-versions?where[deck][equals]=${first.id}&depth=0`, 'teacher'),
   )
-  expect(history.totalDocs).toBe(1)
+  // The waiting 2.0.0 was an import too, so it is replaced with the 1.0.0 it came from.
+  expect(history.docs.map(({ id }) => id).sort((a, b) => a - b)).toEqual(
+    [copy.id, adminCopy.id, newVersion.id].sort((a, b) => a - b),
+  )
+
+  // Neither replaced presentation can come back through this form, even with Replace selected.
+  for (const old of [pilot, changed('Waiting title'), waiting]) {
+    const refused = await body<{ errors: { message: string }[] }>(
+      await upload('siteAdmin', old, fx.plan.id, true),
+      409,
+    )
+    expect(refused.errors[0]?.message).toMatch(
+      /^This is the presentation that was replaced on .+\. Nothing was imported\.$/,
+    )
+  }
+  const kept = await body<Deck>(await wire(`decks/${first.id}?depth=0`, 'teacher'))
+  expect(kept).toMatchObject({ officialVersion: newVersion.id, title: 'Replacement title' })
+  expect(
+    (
+      await body<{ totalDocs: number }>(
+        await wire(`deck-versions?where[deck][equals]=${first.id}&depth=0`, 'siteAdmin'),
+      )
+    ).totalDocs,
+  ).toBe(history.docs.length + 2)
 }, 60_000)
 
 it('allows only a Site administrator to delete a presentation with its versions and drafts', async () => {
