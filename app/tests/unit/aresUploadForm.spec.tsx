@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { UploadForm } from '@/app/(frontend)/ares-upload/UploadForm'
 import type { UploadReport, UploadRow } from '@/ingest/aresUpload/types'
@@ -404,6 +404,9 @@ it('shows upload progress, then reviewing files after the ZIP is sent', async ()
   // Before the first progress event, the ZIP is still being sent and its percentage is unknown.
   expect(screen.getByText('Uploading… 0%')).toBeTruthy()
   expect(screen.queryByText('Reviewing files…')).toBeNull()
+  // A phone that sleeps mid-upload stops it, so the line under the percentage asks to keep it awake.
+  const keepOpen = 'Keep this page open and the screen on until it finishes.'
+  expect(screen.getByText('Uploading… 0%').nextElementSibling?.textContent).toBe(keepOpen)
   await waitFor(() => expect(finishStart).toBeDefined())
   expect(screen.getByText('Uploading… 0%')).toBeTruthy()
   expect(screen.queryByText('Reviewing files…')).toBeNull()
@@ -415,6 +418,7 @@ it('shows upload progress, then reviewing files after the ZIP is sent', async ()
   finishSecondPart!(Response.json({}))
   await waitFor(() => expect(finishReview).toBeDefined())
   expect(screen.getByText('Reviewing files…')).toBeTruthy()
+  expect(screen.queryByText(keepOpen)).toBeNull()
   finishReview!(Response.json(checkedPlan))
 })
 
@@ -468,6 +472,61 @@ it('resets the picker after an import and keeps the receipt with its file detail
   expect(rowTexts(details.querySelector('ul')!)).toEqual([
     ['Add a lesson plan.', 'Added', 'plan.json'],
   ])
+})
+
+// `ares.local` is plain http, so the wake lock is usually missing; a browser may also refuse it (#791).
+describe.each([
+  ['missing', () => undefined],
+  [
+    'refused',
+    () => ({ request: vi.fn().mockRejectedValue(new DOMException('No', 'NotAllowedError')) }),
+  ],
+])('with the screen wake lock %s', (_, wakeLock) => {
+  afterEach(() => {
+    delete (navigator as { wakeLock?: unknown }).wakeLock
+  })
+
+  it('checks and imports the files as usual', async () => {
+    Object.defineProperty(navigator, 'wakeLock', { value: wakeLock(), configurable: true })
+    serve({
+      check: () => Response.json(checkedPlan),
+      select: () => Response.json({ confirmToken: 'confirmed' }),
+      import: () => Response.json({ ...checkedPlan, imported: ['1'] }),
+    })
+    render(<UploadForm />)
+    await checkFiles('plan.json')
+    fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }))
+    expect(await screen.findByText('Imported 1 lesson plan.')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+it('keeps the screen on while checking and importing, and lets it sleep after each', async () => {
+  const release = vi.fn().mockResolvedValue(undefined)
+  const request = vi.fn().mockResolvedValue({ release })
+  Object.defineProperty(navigator, 'wakeLock', { value: { request }, configurable: true })
+  try {
+    let finishImport!: (response: Response) => void
+    serve({
+      check: () => Response.json(checkedPlan),
+      select: () => Response.json({ confirmToken: 'confirmed' }),
+      import: () => new Promise<Response>((resolve) => (finishImport = resolve)),
+    })
+    render(<UploadForm />)
+    await checkFiles('plan.json')
+    expect(request).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(release).toHaveBeenCalledTimes(1))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }))
+    await waitFor(() => expect(finishImport).toBeDefined())
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(release).toHaveBeenCalledTimes(1)
+    finishImport(Response.json({ ...checkedPlan, imported: ['1'] }))
+    await screen.findByText('Imported 1 lesson plan.')
+    expect(release).toHaveBeenCalledTimes(2)
+  } finally {
+    delete (navigator as { wakeLock?: unknown }).wakeLock
+  }
 })
 
 it('keeps problems open in a mixed result, folds the added files and counts them by kind', async () => {

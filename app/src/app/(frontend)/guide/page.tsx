@@ -1340,7 +1340,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </p>
                   <ol className="guide-steps">
                     <li>
-                      On a wider screen, open <em>Manage</em> and choose{' '}
+                      Open <em>Manage</em> and choose{' '}
                       <em>Upload lesson plans, presentations and documents</em> to expand it.
                     </li>
                     <li>
