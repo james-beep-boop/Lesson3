@@ -6,7 +6,7 @@ PDF file for you.
 Use **Lessons** to find plans, a **lesson page** to read and share one plan, **Manage** to edit
 lessons and manage accounts, and **Messages** to contact other people with ARES Lesson Plans accounts. People
 with editing access also see saved-version and comparison controls. To see how the roles fit
-together, read [Role notes](#role-notes).
+together, read [How teachers and administrators work together](#role-notes).
 
 This is the complete offline reference. The in-app guide at `/guide` shows an overview of each area
 and gives detailed steps only for tasks available to the signed-in user. Keep the facts in both guides
@@ -31,8 +31,8 @@ and grade.
 - *Site admin* — **Site administrator.** Everything, across the whole site: accounts, uploads and
   settings.
 
-These labels appear beside every task below. See [Role notes](#role-notes) for the example chart of
-how roles fit together.
+These labels appear beside every task below. See [How teachers and administrators work
+together](#role-notes) for the example chart of how roles fit together.
 
 ## Find and read
 
@@ -779,7 +779,9 @@ technician’s steps are in the Operations manual, `docs/OPS.md` Part 1, which c
   While the forum is off, follow **Moderate discussions** beside the switch to read, redact or
   delete. This view has no search, posting, pinning or unread tracking.
 
-## Role notes
+<a id="role-notes"></a>
+
+## How teachers and administrators work together
 
 ![Example of how the roles fit together. Wafula is the Site administrator. Under Wafula are three
 Subject-grade administrators: Otieno for Biology Grade 10, Achieng for Chemistry Grade 10 and Kamau
