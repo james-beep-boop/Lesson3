@@ -23,7 +23,13 @@ export async function readFeaturesSettings(
       overrideAccess: false,
       user,
       req,
-      select: { features: true, schoolName: true, updatedAt: true, gettingStarted: true },
+      select: {
+        features: true,
+        schoolName: true,
+        aresSchoolCode: true,
+        updatedAt: true,
+        gettingStarted: true,
+      },
     })
   } catch (err) {
     payload.logger.error(

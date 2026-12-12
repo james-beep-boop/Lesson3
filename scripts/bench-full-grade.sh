@@ -285,14 +285,18 @@ fi
 say "loading Manage three times"
 docker exec -i "$app" node --input-type=module - >"$work/manage-wall.json" <<'JS'
 import { randomUUID } from 'node:crypto'
+const password = randomUUID()
 const result = await fetch('http://127.0.0.1:3000/api/users/first-register', {
   method: 'POST',
   signal: AbortSignal.timeout(30_000),
   headers: { 'content-type': 'application/json' },
   body: JSON.stringify({
+    schoolName: 'Benchmark School',
+    aresSchoolCode: 'ARES-S0000',
     name: 'Benchmark Site Administrator',
     email: 'benchmark@local.test',
-    password: randomUUID(),
+    password,
+    passwordAgain: password,
   }),
 })
 if (!result.ok) throw new Error('Site administrator setup returned HTTP ' + result.status)

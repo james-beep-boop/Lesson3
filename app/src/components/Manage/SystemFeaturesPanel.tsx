@@ -7,6 +7,7 @@ import { Button, useConfig } from '@payloadcms/ui'
 
 import { ADVANCED_ACTIONS, type AdvancedAction } from '../../lib/advancedTools'
 import { MAX_SCHOOL_NAME_LENGTH } from '../../lib/schoolName'
+import { ARES_SCHOOL_CODE_HINT, normalizeAresSchoolCode } from '../../lib/aresSchoolCode'
 import { apiBaseFrom } from '../../lib/apiBase'
 import { passwordFailureMessage } from '../../lib/wireError'
 import Modal from '../Modal'
@@ -20,6 +21,7 @@ import {
 
 export interface FeaturesSnapshot {
   schoolName: string
+  aresSchoolCode: string
   features: FeatureValues
   updatedAt: string
 }
@@ -47,15 +49,13 @@ const change = (flag: SaveableFlag, enabled: boolean) =>
     ? `set new account confirmation to ${confirmationMethod(enabled)}`
     : `switch ${SWITCHES[flag].name} ${enabled ? 'on' : 'off'}`
 const sentence = (text: string) => `${text[0].toUpperCase()}${text.slice(1)}.`
-/** One pending change, as a clause: "switch Discussions off", "set school name to “Kisumu”". */
 const describe = (changes: SettingsChanges) =>
-  Object.entries(changes).map(([key, value]) =>
-    key === 'schoolName'
-      ? value
-        ? `set school name to “${value}”`
-        : 'clear the school name'
-      : change(key as SaveableFlag, value as boolean),
-  )
+  Object.entries(changes).map(([key, value]) => {
+    if (key === 'schoolName')
+      return value ? `set school name to “${value}”` : 'clear the school name'
+    if (key === 'aresSchoolCode') return `set ARES school code to “${value}”`
+    return change(key as SaveableFlag, value as boolean)
+  })
 
 /** School name and the saveable switches share the password-confirmed Save. */
 /**
@@ -78,6 +78,7 @@ export function SystemFeaturesPanel({
   const router = useRouter()
   const passwordId = useId()
   const schoolNameId = useId()
+  const schoolCodeId = useId()
   const confirmationId = useId()
   const inFlight = useRef(false)
   const [state, dispatch] = useReducer(featuresReducer, {
@@ -85,6 +86,8 @@ export function SystemFeaturesPanel({
     pending: initial.features,
     savedName: initial.schoolName,
     pendingName: initial.schoolName,
+    savedCode: initial.aresSchoolCode,
+    pendingCode: initial.aresSchoolCode,
     updatedAt: initial.updatedAt,
   })
   const [open, setOpen] = useState(false)
@@ -94,6 +97,8 @@ export function SystemFeaturesPanel({
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const changes = pendingChanges(state)
+  const invalidCode =
+    changes?.aresSchoolCode !== undefined && !normalizeAresSchoolCode(changes.aresSchoolCode)
 
   const close = () => {
     if (inFlight.current) return
@@ -147,6 +152,7 @@ export function SystemFeaturesPanel({
       if (
         typeof result.updatedAt !== 'string' ||
         typeof result.schoolName !== 'string' ||
+        typeof result.aresSchoolCode !== 'string' ||
         SAVEABLE_FLAGS.some((flag) => typeof result.features?.[flag] !== 'boolean')
       )
         throw new Error('Unconfirmed Save response')
@@ -157,17 +163,18 @@ export function SystemFeaturesPanel({
         type: 'saved',
         features: saved,
         schoolName: result.schoolName,
+        aresSchoolCode: result.aresSchoolCode,
         updatedAt: result.updatedAt,
       })
       setMessage(
         Object.keys(changes)
-          .map((flag) =>
-            flag === 'schoolName'
-              ? 'School name saved.'
-              : flag === 'emailConfirmation'
-                ? `New accounts are confirmed by ${confirmationMethod(saved.emailConfirmation)}.`
-                : `${SWITCHES[flag as SaveableFlag].name} switched ${saved[flag as SaveableFlag] ? 'on' : 'off'}.`,
-          )
+          .map((flag) => {
+            if (flag === 'schoolName') return 'School name saved.'
+            if (flag === 'aresSchoolCode') return 'ARES school code saved.'
+            if (flag === 'emailConfirmation')
+              return `New accounts are confirmed by ${confirmationMethod(saved.emailConfirmation)}.`
+            return `${SWITCHES[flag as SaveableFlag].name} switched ${saved[flag as SaveableFlag] ? 'on' : 'off'}.`
+          })
           .join(' '),
       )
       setOpen(false)
@@ -208,6 +215,28 @@ export function SystemFeaturesPanel({
         <span className="lp-manage__fact-description">
           Shown on sign-in, browser tabs, the account menu and main page headings. Leave empty to
           hide it.
+        </span>
+      </div>
+      <div className="lp-manage__row lp-manage__row--tight">
+        <label htmlFor={schoolCodeId}>ARES school code</label>
+        <input
+          id={schoolCodeId}
+          className="lp-users__input"
+          type="text"
+          value={state.pendingCode}
+          placeholder="ARES-S0035"
+          autoCapitalize="characters"
+          spellCheck={false}
+          aria-invalid={invalidCode || undefined}
+          aria-describedby={`${schoolCodeId}-help`}
+          disabled={busy || needsReload}
+          onChange={(event) => {
+            dispatch({ type: 'editCode', aresSchoolCode: event.target.value })
+            setMessage(null)
+          }}
+        />
+        <span id={`${schoolCodeId}-help`} className="lp-manage__fact-description">
+          {ARES_SCHOOL_CODE_HINT}
         </span>
       </div>
       {SAVEABLE_FLAGS.filter((flag) => flag !== 'emailConfirmation').map((flag) => (
@@ -273,7 +302,7 @@ export function SystemFeaturesPanel({
         className="lp-btn lp-btn--compact"
         buttonStyle="primary"
         size="small"
-        disabled={!changes || busy || needsReload}
+        disabled={!changes || invalidCode || busy || needsReload}
         onClick={() => {
           setError(null)
           setPassword('')
