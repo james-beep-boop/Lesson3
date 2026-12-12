@@ -372,6 +372,7 @@ async function checkFiles(...names: string[]) {
 }
 
 it('shows upload progress, then reviewing files after the ZIP is sent', async () => {
+  let finishStart!: (response: Response) => void
   let finishFirstPart!: (response: Response) => void
   let finishSecondPart!: (response: Response) => void
   let finishReview!: (response: Response) => void
@@ -380,7 +381,7 @@ it('shows upload progress, then reviewing files after the ZIP is sent', async ()
     'fetch',
     vi.fn(async (_url: string, init: RequestInit) => {
       const action = (init.body as FormData).get('action')
-      if (action === 'start-zip') return Response.json({ id: 'staged' })
+      if (action === 'start-zip') return new Promise<Response>((resolve) => (finishStart = resolve))
       if (action === 'zip-part') {
         parts += 1
         if (parts === 1) return new Promise<Response>((resolve) => (finishFirstPart = resolve))
@@ -401,6 +402,9 @@ it('shows upload progress, then reviewing files after the ZIP is sent', async ()
   fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))
 
   expect(screen.getByText('Uploading… 0%')).toBeTruthy()
+  await waitFor(() => expect(finishStart).toBeDefined())
+  expect(screen.getByText('Uploading… 0%')).toBeTruthy()
+  finishStart!(Response.json({ id: 'staged' }))
   await waitFor(() => expect(finishFirstPart).toBeDefined())
   finishFirstPart!(Response.json({}))
   await waitFor(() => expect(finishSecondPart).toBeDefined())
