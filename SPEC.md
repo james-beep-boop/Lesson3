@@ -1575,7 +1575,7 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
 - **Presentations** are emailed, messaged and discussed the same way (issue 654): one presentation
   from its lesson's Presentation menu, or every presentation of a version as one PDF `.zip` from
   Share. A message or post references either a lesson version or a presentation version, never both,
-  with the same server-written label and read checks. A presentation file of 5 MB or more is emailed
+  with the same server-written label and read checks. A presentation file of 10 MB or more is emailed
   as a sign-in link instead of an attachment. A presentation link opens the lesson plan page at that
   lesson with its Presentation menu open (DECISIONS 2026-12-07).
 - **Discussions** — a forum for existing signed-in users, with chronological replies, title-only search,
