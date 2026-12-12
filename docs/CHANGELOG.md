@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **First start from the ARES school image (#797).** A fresh server uses pre-loaded images and
+  creates its own secrets and database. A copy of an unused server keeps the previous database
+  aside and starts empty. A copy of a set-up server keeps its records and flags the hardware change.
+
 - **Set up a new school in the browser (#796).** On a phone or computer, enter the school name,
   ARES school code and first Site Administrator's details together. Setup signs the administrator
   in and opens Manage. Site Administrators can check and correct the school code under System.

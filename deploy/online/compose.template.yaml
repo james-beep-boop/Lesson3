@@ -23,7 +23,8 @@ services:
 
   app:
     image: ghcr.io/james-beep-boop/lesson3-app:__LESSON3_IMAGE_TAG__@__LESSON3_APP_DIGEST__
-    restart: unless-stopped
+    # On school images systemd starts the app after checking for a copied database.
+    restart: ${LESSON3_APP_RESTART:-unless-stopped}
     logging: *default-logging
     ports:
       - "3001:3000"
@@ -70,7 +71,7 @@ services:
     volumes:
       - lesson3_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U lesson3 -d lesson3"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U lesson3 -d lesson3"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -79,4 +80,6 @@ services:
 
 volumes:
   lesson3_pgdata:
+    name: ${LESSON3_PGDATA_VOLUME:-${COMPOSE_PROJECT_NAME:-lesson3}_lesson3_pgdata}
   lesson3_artifact_cache:
+    name: ${LESSON3_ARTIFACT_VOLUME:-${COMPOSE_PROJECT_NAME:-lesson3}_lesson3_artifact_cache}

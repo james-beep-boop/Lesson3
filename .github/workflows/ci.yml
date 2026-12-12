@@ -157,6 +157,11 @@ jobs:
       - name: installer and CI readiness branches (stubbed)
         run: ./scripts/test-readiness.sh
 
+      - name: offline school first start and copied database checks (stubbed)
+        run: |
+          shellcheck deploy/online/install.sh deploy/school/first-start.sh scripts/build-local-deploy-bundle.sh scripts/test-first-start.sh
+          ./scripts/test-first-start.sh
+
       # Branch cover for deploy.sh's sidecar decision, with git/docker stubbed. That decision shipped
       # three defects in three days and CI never invoked deploy.sh at all — it runs `up -d --build`
       # above. Pure bash, no daemon, no network: safe to run on the runner in seconds.

@@ -188,6 +188,14 @@ export const SystemSettings: GlobalConfig = {
     // This installation's worldwide id (2026-10-19, `fields/identity.ts`). Read with the rest of the
     // global (Site Administrators); never written by Save — only by the migration and the reset script.
     installationIdField,
+    // Written by the school boot check before starting the app. A pending decision stores the
+    // candidate hardware separately so a reboot cannot accept a copied database on its own.
+    ...(['hardwareId', 'copiedHardwareId'] as const).map((name) => ({
+      name,
+      type: 'text' as const,
+      admin: { readOnly: true },
+      access: { read: () => false, update: () => false },
+    })),
     {
       name: 'gettingStarted',
       type: 'group',

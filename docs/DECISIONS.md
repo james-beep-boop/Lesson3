@@ -11,6 +11,17 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-12 — First start from the ARES school image (#797)
+
+David chose a disk image that carries the checked release bundle and Docker images, with its
+application and database unstarted. The school boot services write the secrets before creating the
+database. The database records the hardware beside the Installation ID. After a hardware change,
+an unused database and its files stay in their original volumes. Compose uses fresh volumes so
+the new database cannot return old rendered documents when it reuses local version IDs.
+An existing setup record or any account keeps the database active and records the detected hardware
+in `SystemSettings.copiedHardwareId` for #798. The confirmed hardware stays in `hardwareId`.
+The encrypted disk backup schedule still needs the backup setup.
+
 ## 2026-12-12 — Set up a new school in the browser (#796)
 
 David chose browser-only setup at `ares.local` so an ARES technician can use a phone or a computer.
