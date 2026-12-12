@@ -25,7 +25,8 @@ import type { DeckVersion, LessonBundleVersion } from '../payload-types'
 // 7: the presentation PDF leaves out hidden teacher slides (issue 719).
 // 8: ARES presentations @ e97ea246 (issue 749): new figure drawing (Venn, tree, histogram, grid lines,
 // labels clear of strokes), text block layouts and the 16-lesson unit map.
-export const DECK_RENDER_VERSION = 8
+// 9: use the original JPEG bytes and a .jpg media extension for supplied JPEG pictures (issue 750).
+export const DECK_RENDER_VERSION = 9
 
 /**
  * The builder's lesson data for a plan version: the generator's data object with the plan's unit
@@ -66,7 +67,7 @@ export function findDeckPictures(
 }
 
 /**
- * The builder's picture bytes for each stored picture: PNG, as the builder reads them. A record
+ * The builder's picture bytes for each stored picture: original PNG or JPEG, or WebP converted to PNG. A record
  * whose file is missing throws a {@link DeckBuildError} naming the picture, unless
  * `leaveOutMissing`: then that picture is left out (and logged), so the builder reports it as missing
  * like a picture that was never uploaded (issue 656).
@@ -91,7 +92,8 @@ export async function loadDeckArt(
       }
       continue
     }
-    art.set(artId, file.mimeType === 'image/png' ? picture : await sharp(picture).png().toBuffer())
+    const pptxReady = file.mimeType === 'image/png' || file.mimeType === 'image/jpeg'
+    art.set(artId, pptxReady ? picture : await sharp(picture).png().toBuffer())
   }
   return art
 }

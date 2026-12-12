@@ -28,6 +28,7 @@ type VendorBuild = (
 type RenderInputs = { art: ReadonlyMap<string, string> }
 const renderInputs = new AsyncLocalStorage<RenderInputs>()
 let vendorBuild: VendorBuild | undefined
+const jpegSignature = Buffer.from([0xff, 0xd8, 0xff])
 
 /** A deck that could not be built, with the reasons in plain words. */
 export class DeckBuildError extends Error {
@@ -89,10 +90,20 @@ function loadVendorBuild(): VendorBuild {
   for (const directory of dependencies) statSync(directory)
 
   const requireVendor = createRequire(join(vendor, 'generators/presentations/build_deck.js'))
-  const art = requireVendor('./lib/art.js') as { artPath: (id: string) => string | null }
-  const vendorArtPath = art.artPath
-  // The builder captures this function at load time. The paths themselves are per render.
+  type Micrograph = { path: string; w: number; h: number; alt: string; credit: string }
+  const art = requireVendor('./lib/art.js') as {
+    artPath: (id: string) => string | null
+    microInfo: (id: string) => Micrograph | null
+  }
+  const { artPath: vendorArtPath, microInfo: vendorMicroInfo } = art
+  // The builder captures these functions at load time. The paths themselves are per render.
   art.artPath = (id) => renderInputs.getStore()?.art.get(id) ?? vendorArtPath(id)
+  art.microInfo = (id) => {
+    const micrograph = vendorMicroInfo(id)
+    const supplied = renderInputs.getStore()?.art.get(id)
+    // Use the supplied file with the builder's layout and credit for this known micrograph.
+    return micrograph && supplied ? { ...micrograph, path: supplied } : micrograph
+  }
 
   // `blocks.js` captures these two at load time too, so they are wrapped before it is required.
   const figures = requireVendor('./lib/figures.js') as FigureModule
@@ -180,8 +191,12 @@ export async function buildDeckWithReport(
     await writeFile(specPath, JSON.stringify(spec))
     const artPaths = new Map<string, string>()
     for (const [id, bytes] of art) {
+      // PptxGenJS uses the extension in media parts and relationships. Upstream uses .jpg for JPEGs.
       // A generated basename keeps the path independent of the uploaded art id.
-      const file = join(dir, `art-${artPaths.size}.png`)
+      const extension = bytes.subarray(0, jpegSignature.length).equals(jpegSignature)
+        ? 'jpg'
+        : 'png'
+      const file = join(dir, `art-${artPaths.size}.${extension}`)
       await writeFile(file, bytes)
       artPaths.set(id, file)
     }
