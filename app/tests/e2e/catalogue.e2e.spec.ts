@@ -424,7 +424,7 @@ test.describe('Catalogue (/)', () => {
     ]) {
       await expectPresentationDownloadRequest(
         page,
-        page.getByRole('button', { name: `Download — ${label}` }),
+        page.getByRole('button', { name: `Download ${label}` }),
         `/api/decks/${deck.id}/download?planVersion=${fx.version.id}&deckVersion=${version.id}&as=${kind}`,
       )
     }

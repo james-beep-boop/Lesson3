@@ -65,7 +65,7 @@ describe('ShareMenu — panel placement', () => {
       { viewport: 390, left: 290, right: 374 },
     ]) {
       layout({ viewport, left, right })
-      render(<ShareMenu planId={1} versionId={2} />)
+      render(<ShareMenu subStrandName="Cells and Tissues" planId={1} versionId={2} />)
       toggle()
       expect(edges(left).right, `at ${viewport}px`).toBe(right)
       expect(panel().style.right).toBe('auto')
@@ -78,7 +78,7 @@ describe('ShareMenu — panel placement', () => {
     // 320px window, 17px scrollbar: usable 303px, Share ends at 303 - 16 = 287. With `100vw` the panel
     // was 288px and started at x=-1, which flipped it off the right edge.
     layout({ viewport: 303, left: 203, right: 287 })
-    render(<ShareMenu planId={1} versionId={2} />)
+    render(<ShareMenu subStrandName="Cells and Tissues" planId={1} versionId={2} />)
     toggle()
     expect(panel().style.maxWidth).toBe(`${303 - 2 * GUTTER}px`)
     expect(edges(203)).toEqual({ left: GUTTER, right: 287 })
@@ -87,7 +87,7 @@ describe('ShareMenu — panel placement', () => {
   it('hangs from the left edge of Share when Share wraps to the start of a line', () => {
     for (const viewport of [320, 390, 844]) {
       layout({ viewport, left: GUTTER, right: GUTTER + 84 })
-      render(<ShareMenu planId={1} versionId={2} />)
+      render(<ShareMenu subStrandName="Cells and Tissues" planId={1} versionId={2} />)
       toggle()
       const e = edges(GUTTER)
       expect(e.left, `at ${viewport}px`).toBe(GUTTER)
@@ -104,7 +104,7 @@ describe('ShareMenu — panel placement', () => {
       [60, 140],
     ]) {
       layout({ viewport: 390, left, right })
-      render(<ShareMenu planId={1} versionId={2} />)
+      render(<ShareMenu subStrandName="Cells and Tissues" planId={1} versionId={2} />)
       toggle()
       const e = edges(left)
       expect(e.left, `Share at ${left}`).toBeGreaterThanOrEqual(GUTTER)
@@ -135,7 +135,7 @@ describe('ShareMenu — panel placement', () => {
       ],
     ]) {
       layout(from)
-      render(<ShareMenu planId={1} versionId={2} />)
+      render(<ShareMenu subStrandName="Cells and Tissues" planId={1} versionId={2} />)
       toggle()
       vi.restoreAllMocks()
       layout(to)
@@ -158,7 +158,7 @@ describe('ShareMenu — panel placement', () => {
   it('stops listening for resizes once closed', () => {
     const remove = vi.spyOn(window, 'removeEventListener')
     layout({ viewport: 390, left: 290, right: 374 })
-    render(<ShareMenu planId={1} versionId={2} />)
+    render(<ShareMenu subStrandName="Cells and Tissues" planId={1} versionId={2} />)
     toggle()
     toggle()
     expect(remove).toHaveBeenCalledWith('resize', expect.any(Function))
@@ -166,7 +166,7 @@ describe('ShareMenu — panel placement', () => {
 
   it('measures afresh on every opening', () => {
     layout({ viewport: 390, left: GUTTER, right: GUTTER + 84 })
-    render(<ShareMenu planId={1} versionId={2} />)
+    render(<ShareMenu subStrandName="Cells and Tissues" planId={1} versionId={2} />)
     toggle()
     expect(edges(GUTTER).left).toBe(GUTTER)
     toggle()

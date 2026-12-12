@@ -41,7 +41,12 @@ const deck: SlideDeck = { id: 101, lessonNumber: 2, officialVersion: 202, semver
 function renderRow(props: { deck?: SlideDeck; canEdit?: boolean } = {}) {
   render(
     <div className="doc-disclosure-row">
-      <PresentationMenu planVersionId={7} deck={props.deck ?? deck} canEdit={props.canEdit} />
+      <PresentationMenu
+        subStrandName="Cells and Tissues"
+        planVersionId={7}
+        deck={props.deck ?? deck}
+        canEdit={props.canEdit}
+      />
       <details className="doc-disclosure">
         <summary className="doc-disclosure__title">
           <span className="presentation-list__title">Lesson 2: Tissues</span>
@@ -60,8 +65,14 @@ const openMenu = () => {
   fireEvent.click(screen.getByRole('button', { name: 'Lesson 2 presentation' }))
   return document.querySelector('.share-menu') as HTMLElement
 }
+/** Each link's accessible name (its aria-label where it has one) and href. */
 const items = (panel: HTMLElement) =>
-  [...panel.querySelectorAll('a, button')].map((item) => item.textContent)
+  [...panel.querySelectorAll('a, button')].map(
+    (item) => item.getAttribute('aria-label') ?? item.textContent,
+  )
+/** The group labels (DOWNLOAD, SHARE) in the order they appear. */
+const groupLabels = (panel: HTMLElement) =>
+  [...panel.querySelectorAll('.share-menu__group-label')].map((label) => label.textContent)
 
 function stubBrowserSave() {
   const createObjectURL = vi.fn<(blob: Blob) => string>(() => 'blob:deck')
@@ -82,14 +93,69 @@ describe('Presentation menu on a lesson row', () => {
   it('gives a teacher without editing access the downloads and no Edit presentation', () => {
     renderRow()
     const panel = openMenu()
-    expect(items(panel)).toEqual(['Download — PDF', 'Download — PowerPoint', 'Message a colleague'])
+    expect(items(panel)).toEqual(['Download PDF', 'Download PowerPoint', 'Message a colleague'])
     expect(
       within(panel).getByRole('link', { name: 'Message a colleague' }).getAttribute('href'),
     ).toBe('/messages?deckVersion=202')
-    expect(panel.textContent).toContain(
-      'Everything here acts on the Lesson 2 presentation (1.0.2).',
-    )
     expect(panel.textContent).not.toContain('This presentation was made for')
+    expect(panel.textContent).not.toContain('Everything here acts')
+    expect(groupLabels(panel)).toEqual(['DOWNLOAD', 'SHARE'])
+  })
+
+  it('heads the menu with the sub-strand name, the lesson and the version', () => {
+    renderRow()
+    const panel = openMenu()
+    expect(panel.firstElementChild?.className).toBe('share-menu__heading')
+    expect(panel.querySelector('.share-menu__heading-title')?.textContent).toBe('Cells and Tissues')
+    const meta = panel.querySelector('.share-menu__heading-meta')!
+    expect([...meta.querySelectorAll('span')].map((span) => span.textContent)).toEqual([
+      'Lesson 2',
+      'v1.0.2',
+    ])
+    expect(panel.querySelector('.share-menu__heading')?.textContent).not.toMatch(/presentation/i)
+  })
+
+  it('leaves the version off the heading when there is none', () => {
+    renderRow({ deck: { ...deck, semver: null } })
+    const meta = openMenu().querySelector('.share-menu__heading-meta')!
+    expect([...meta.querySelectorAll('span')].map((span) => span.textContent)).toEqual(['Lesson 2'])
+  })
+
+  it('names each download by its full meaning, and shows the item as its short name', () => {
+    renderRow({ deck: { ...deck, hasAids: true } })
+    const panel = openMenu()
+    const pdf = within(panel).getByRole('button', { name: 'Download PDF' })
+    expect(pdf.textContent).toBe('PDF')
+    expect(within(panel).getByRole('button', { name: 'Download PowerPoint' }).textContent).toBe(
+      'PowerPoint',
+    )
+    expect(
+      within(panel).getByRole('button', { name: 'Download teacher aids (.zip)' }).textContent,
+    ).toBe('Teacher aids (.zip)')
+  })
+
+  it('keeps the made-for note inside the DOWNLOAD group', () => {
+    renderRow({ deck: { ...deck, madeForTitle: 'Tissue' } })
+    const download = openMenu().querySelector('[role="group"][aria-label="Download"]')!
+    expect(download.querySelector('.share-menu__note')?.textContent).toBe(
+      'This presentation was made for “Tissue”. The lesson plan has changed since.',
+    )
+  })
+
+  it('puts Edit presentation in its own group, with no label, and SHARE only when it has an item', () => {
+    renderRow({ canEdit: true })
+    const panel = openMenu()
+    const groups = [...panel.querySelectorAll('.share-menu__group')]
+    expect(groups[0]!.querySelector('.share-menu__group-label')).toBeNull()
+    expect(groups[0]!.textContent).toBe('Edit presentation')
+    expect(groupLabels(panel)).toEqual(['DOWNLOAD', 'SHARE'])
+  })
+
+  it('has no SHARE label when the group is empty', () => {
+    renderRow({ deck: { ...deck, officialVersion: null } })
+    const panel = openMenu()
+    expect(groupLabels(panel)).toEqual(['DOWNLOAD'])
+    expect(items(panel)).toEqual(['Download PDF', 'Download PowerPoint'])
   })
 
   it('puts Edit presentation first for someone who can edit, and adds aids only when they exist', () => {
@@ -97,8 +163,8 @@ describe('Presentation menu on a lesson row', () => {
     const panel = openMenu()
     expect(items(panel)).toEqual([
       'Edit presentation',
-      'Download — PDF',
-      'Download — PowerPoint',
+      'Download PDF',
+      'Download PowerPoint',
       'Download teacher aids (.zip)',
       'Message a colleague',
     ])
@@ -109,8 +175,8 @@ describe('Presentation menu on a lesson row', () => {
   })
 
   it.each([
-    ['Download — PDF', 'pdf', 'Cells_L2_Slides.pdf', '%PDF'],
-    ['Download — PowerPoint', 'pptx', 'Cells_L2_Slides.pptx', 'PK'],
+    ['Download PDF', 'pdf', 'Cells_L2_Slides.pdf', '%PDF'],
+    ['Download PowerPoint', 'pptx', 'Cells_L2_Slides.pptx', 'PK'],
     ['Download teacher aids (.zip)', 'aids', 'Cells_L2_TeacherAids.zip', 'PK'],
   ])(
     '%s fetches once, shows progress, and saves the server-named file',
@@ -152,8 +218,8 @@ describe('Presentation menu on a lesson row', () => {
   )
 
   it.each([
-    [401, 'Download — PDF', 'PDF', 'Sign in to download presentations.'],
-    [422, 'Download — PowerPoint', 'PowerPoint', 'The presentation could not be built.'],
+    [401, 'Download PDF', 'PDF', 'Sign in to download presentations.'],
+    [422, 'Download PowerPoint', 'PowerPoint', 'The presentation could not be built.'],
     [503, 'Download teacher aids (.zip)', 'teacher aids', 'Downloads are busy. Try again.'],
   ])(
     'shows the server message for HTTP %i and saves no file',
@@ -205,13 +271,13 @@ describe('Presentation menu on a lesson row', () => {
     const { filenames } = stubBrowserSave()
     renderRow()
     const menu = within(openMenu())
-    const pdf = menu.getByRole('button', { name: 'Download — PDF' })
+    const pdf = menu.getByRole('button', { name: 'Download PDF' })
     const alerts = () => menu.getAllByRole('alert').map((alert) => alert.textContent)
     const pdfMessage = 'Could not download PDF. The presentation could not be built.'
     const powerpointMessage = 'Could not download PowerPoint. Downloads are busy.'
 
     await act(async () => fireEvent.click(pdf))
-    fireEvent.click(menu.getByRole('button', { name: 'Download — PowerPoint' }))
+    fireEvent.click(menu.getByRole('button', { name: 'Download PowerPoint' }))
     expect(alerts()).toEqual([pdfMessage])
 
     await act(async () => finishPowerpoint(powerpointError))
@@ -234,7 +300,7 @@ describe('Presentation menu on a lesson row', () => {
     const { createObjectURL } = stubBrowserSave()
     renderRow({ deck: { ...deck, hasAids: true } })
     const menu = within(openMenu())
-    await act(async () => fireEvent.click(menu.getByRole('button', { name: 'Download — PDF' })))
+    await act(async () => fireEvent.click(menu.getByRole('button', { name: 'Download PDF' })))
     fireEvent.click(menu.getByRole('button', { name: 'Download teacher aids (.zip)' }))
     expect(menu.getByRole('alert')).toBeTruthy()
     fireEvent.keyDown(document, { key: 'Escape' })
@@ -248,7 +314,7 @@ describe('Presentation menu on a lesson row', () => {
 
     await act(async () => finishAids(error()))
     expect(reopened.queryByRole('alert')).toBeNull()
-    expect(preparing.textContent).toBe('Download teacher aids (.zip)')
+    expect(preparing.textContent).toBe('Teacher aids (.zip)')
     expect(preparing.hasAttribute('aria-disabled')).toBe(false)
     expect(createObjectURL).not.toHaveBeenCalled()
   })
@@ -263,7 +329,7 @@ describe('Presentation menu on a lesson row', () => {
     const { createObjectURL, filenames } = stubBrowserSave()
     renderRow()
     const menu = within(openMenu())
-    const button = menu.getByRole('button', { name: 'Download — PDF' })
+    const button = menu.getByRole('button', { name: 'Download PDF' })
 
     await act(async () => {
       fireEvent.click(button)
@@ -299,8 +365,8 @@ describe('Presentation menu on a lesson row', () => {
     fireEvent.click(button)
     expect(button.getAttribute('aria-expanded')).toBe('true')
     expect(details.open).toBe(false)
-    // A click on the menu's own text (the footer) does not toggle it either.
-    fireEvent.click(document.querySelector('.share-menu__note')!)
+    // A click on the menu's own text (its heading) does not toggle it either.
+    fireEvent.click(document.querySelector('.share-menu__heading-title')!)
     expect(details.open).toBe(false)
     fireEvent.click(button)
     expect(button.getAttribute('aria-expanded')).toBe('false')
@@ -326,8 +392,8 @@ describe('Presentation menu on a lesson row', () => {
     const resource = screen.getByRole('link', { name: 'A resource link' })
     const names = [
       'Edit presentation',
-      'Download — PDF',
-      'Download — PowerPoint',
+      'Download PDF',
+      'Download PowerPoint',
       'Download teacher aids (.zip)',
     ]
     for (const [from, to] of [
@@ -351,7 +417,7 @@ describe('Presentation menu on a lesson row', () => {
     renderRow({ canEdit: true })
     const button = screen.getByRole('button', { name: 'Lesson 2 presentation' })
     const panel = openMenu()
-    for (const name of ['Edit presentation', 'Download — PDF', 'Download — PowerPoint']) {
+    for (const name of ['Edit presentation', 'Download PDF', 'Download PowerPoint']) {
       within(panel)
         .getByRole(name === 'Edit presentation' ? 'link' : 'button', { name })
         .focus()
@@ -373,8 +439,8 @@ describe('Presentation menu on a lesson row', () => {
     const button = screen.getByRole('button', { name: 'Lesson 2 presentation' })
     for (const name of [
       'Edit presentation',
-      'Download — PDF',
-      'Download — PowerPoint',
+      'Download PDF',
+      'Download PowerPoint',
       'Download teacher aids (.zip)',
     ]) {
       const panel = openMenu()
@@ -391,7 +457,7 @@ describe('Presentation menu on a lesson row', () => {
     render(
       <>
         <input aria-label="Search" />
-        <PresentationMenu planVersionId={7} deck={deck} />
+        <PresentationMenu subStrandName="Cells and Tissues" planVersionId={7} deck={deck} />
       </>,
     )
     openMenu()
@@ -407,6 +473,7 @@ describe('Presentation list when the lesson preview could not be made', () => {
   it('gives each presentation its own row with the same menu', () => {
     render(
       <PresentationList
+        subStrandName="Cells and Tissues"
         planVersionId={7}
         decks={[deck, { id: 103, lessonNumber: 4, officialVersion: 204, semver: '2.0.0' }]}
       />,
@@ -418,7 +485,7 @@ describe('Presentation list when the lesson preview could not be made', () => {
     ])
     fireEvent.click(screen.getByRole('button', { name: 'Lesson 4 presentation' }))
     const panel = document.querySelector('.share-menu') as HTMLElement
-    expect(items(panel)).toEqual(['Download — PDF', 'Download — PowerPoint', 'Message a colleague'])
+    expect(items(panel)).toEqual(['Download PDF', 'Download PowerPoint', 'Message a colleague'])
     expect(
       within(panel).getByRole('link', { name: 'Message a colleague' }).getAttribute('href'),
     ).toBe('/messages?deckVersion=204')
@@ -427,6 +494,7 @@ describe('Presentation list when the lesson preview could not be made', () => {
   it("gives each row its lesson's anchor, so a presentation link still lands on its open menu", () => {
     render(
       <PresentationList
+        subStrandName="Cells and Tissues"
         planVersionId={7}
         decks={[deck, { id: 103, lessonNumber: 8, officialVersion: 208 }]}
         openDeckId={103}
@@ -444,7 +512,7 @@ describe('Presentation list when the lesson preview could not be made', () => {
   })
 
   it('renders nothing when there are no presentations', () => {
-    render(<PresentationList planVersionId={7} decks={[]} />)
+    render(<PresentationList subStrandName="Cells and Tissues" planVersionId={7} decks={[]} />)
     expect(document.querySelector('.presentation-list')).toBeNull()
   })
 })
@@ -453,6 +521,7 @@ describe('Share menu', () => {
   it('lists the supporting documents and no presentation rows', () => {
     render(
       <ShareMenu
+        subStrandName="Cells and Tissues"
         planId={1}
         versionId={7}
         deliverables={['lessonSequence', 'finalExplanation', 'summaryTable']}
@@ -464,10 +533,25 @@ describe('Share menu', () => {
     expect(panel.textContent).not.toMatch(/presentation/i)
   })
 
+  it('heads the menu like the Presentation menu, with the plan version and no footer', () => {
+    render(<ShareMenu planId={1} versionId={7} subStrandName="Cells and Tissues" semver="1.0.0" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Share ▾' }))
+    const panel = document.querySelector('.share-menu') as HTMLElement
+    expect(panel.firstElementChild?.className).toBe('share-menu__heading')
+    expect(panel.querySelector('.share-menu__heading-title')?.textContent).toBe('Cells and Tissues')
+    const meta = panel.querySelector('.share-menu__heading-meta')!
+    expect([...meta.querySelectorAll('span')].map((span) => span.textContent)).toEqual([
+      'Lesson plan',
+      'v1.0.0',
+    ])
+    expect(panel.textContent).not.toContain('Everything here acts')
+  })
+
   it('closes when focus moves outside it, from Share ▾ or from any item inside', () => {
     render(
       <>
         <ShareMenu
+          subStrandName="Cells and Tissues"
           planId={1}
           versionId={7}
           deliverables={['lessonSequence', 'finalExplanation', 'summaryTable']}
@@ -495,6 +579,7 @@ describe('Share menu', () => {
   it('puts focus back on Share ▾ when Escape closes it from an item inside', () => {
     render(
       <ShareMenu
+        subStrandName="Cells and Tissues"
         planId={1}
         versionId={7}
         deliverables={['lessonSequence', 'finalExplanation', 'summaryTable']}

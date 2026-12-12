@@ -70,7 +70,7 @@ test('an administrator confirms a move and finds the presentation under the same
   await sameLesson.getByRole('button', { name: 'Lesson 2 presentation' }).click()
   await expectPresentationDownloadRequest(
     page,
-    sameLesson.getByRole('button', { name: 'Download — PowerPoint' }),
+    sameLesson.getByRole('button', { name: 'Download PowerPoint' }),
     `/api/decks/${fixture.deckId}/download?planVersion=${id}&deckVersion=${deck.officialVersion}&as=pptx`,
   )
 })

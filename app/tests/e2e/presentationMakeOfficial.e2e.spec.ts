@@ -128,7 +128,7 @@ test('a subject-grade administrator makes a teacher’s presentation version Off
   await page.getByRole('button', { name: 'Lesson 1 presentation' }).click()
   await expectPresentationDownloadRequest(
     page,
-    page.getByRole('button', { name: 'Download — PDF' }),
+    page.getByRole('button', { name: 'Download PDF' }),
     `/api/decks/${deckId}/download?planVersion=${fx.version.id}&deckVersion=${teacherVersionId}&as=pdf`,
   )
 })

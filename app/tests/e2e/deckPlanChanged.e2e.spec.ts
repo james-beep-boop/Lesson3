@@ -215,12 +215,12 @@ test('the lesson page keeps presentations and their downloads after a sub-strand
     const download = `/api/decks/${deck.id}/download?planVersion=${planVersion}&deckVersion=${deck.officialVersion}`
     await expectPresentationDownloadRequest(
       page,
-      menu.getByRole('button', { name: 'Download — PowerPoint' }),
+      menu.getByRole('button', { name: 'Download PowerPoint' }),
       `${download}&as=pptx`,
     )
     await expectPresentationDownloadRequest(
       page,
-      menu.getByRole('button', { name: 'Download — PDF' }),
+      menu.getByRole('button', { name: 'Download PDF' }),
       `${download}&as=pdf`,
     )
     await button.click()

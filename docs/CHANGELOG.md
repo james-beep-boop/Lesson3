@@ -14,6 +14,13 @@ Concise record of delivered product changes, newest first. Detailed implementati
   four columns. Presentations can also show a short red caption below the lesson goals. Teachers
   with editing access can change it under *About this lesson* in the *Goals* section.
 
+- **The Presentation and Share menus open with a heading and grouped items (#780).** The heading
+  gives the lesson plan's sub-strand name in bold, then *Lesson 3* (or *Lesson plan*) and the version
+  (*v1.0.0*). The footer *Everything here acts on…* is gone, because messages and the forum do not act
+  on the file. The Presentation menu groups its items under small labels: Edit presentation alone,
+  **DOWNLOAD** (*PDF*, *PowerPoint*, *Teacher aids (.zip)*) and **SHARE** (*Email PDF…*, *Email
+  PowerPoint…*, *Message a colleague*, *Start a forum discussion…*). The menu's width is unchanged.
+
 - **Presentation downloads show their progress (#777).** PDF, PowerPoint and teacher aids show
   *Preparing…* until the file is ready. If a download fails, the menu says why. Presentation
   emails attach files under 10 MB and send sign-in links for larger files, including files of 10 MB.
