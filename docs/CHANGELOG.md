@@ -14,6 +14,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
   *Save as new version* beside *Continue editing* when you have a draft. The new version opens
   after saving, and the draft comes off *Your drafts*.
 
+- **Faster first open for lesson plans (#757).** After a server update, the school’s Official lesson
+  plans are prepared in the background. The same preparation runs after the first import or when a
+  version becomes Official. Pages open faster and Word and PDF files are ready to download sooner.
+
 - **Manage's personal lists, pinned (#756).** *Your saved versions* and *Your drafts* stay as they
   were: shown, even when empty, to everyone who can open Manage, and only people who can edit can
   open it. A new browser test checks that a Teacher without editing access, with or without a saved
