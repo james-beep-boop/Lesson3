@@ -35,11 +35,14 @@ import React from 'react'
  */
 export default function PageHeader({
   title,
+  titleActions,
   kicker,
   actions,
   children,
 }: {
   title: React.ReactNode
+  /** A page-specific control beside the title, separate from the right-side action cluster. */
+  titleActions?: React.ReactNode
   /** Label rendered ABOVE the title (the Guide's "User guide"). */
   kicker?: React.ReactNode
   /** Right-hand control cluster — Back, and whatever else the page offers. */
@@ -51,7 +54,14 @@ export default function PageHeader({
     <div className="page-heading">
       <div className="page-heading__text">
         {kicker}
-        <h1>{title}</h1>
+        {titleActions ? (
+          <div className="page-heading__title-row">
+            <h1>{title}</h1>
+            {titleActions}
+          </div>
+        ) : (
+          <h1>{title}</h1>
+        )}
         {children}
       </div>
       {actions ? <div className="page-heading__actions">{actions}</div> : null}
