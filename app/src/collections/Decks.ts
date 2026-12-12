@@ -13,6 +13,7 @@ import { emailDeckEndpoint } from '../endpoints/emailVersion'
 import { uploadDecksEndpoint } from '../endpoints/uploadDecks'
 import { manageRemovedDocumentEndpoint } from '../endpoints/manageRemovedDocument'
 import { worldwideIdField } from '../fields/identity'
+import { parentRoundField } from '../fields/versionRound'
 import { checkOfficialDeckLinks } from '../hooks/deckOfficialLinks'
 import { holdDeletedItem } from '../lib/deletedItems'
 import { requireCompleteDelete } from '../hooks/deletedItems'
@@ -100,6 +101,8 @@ export const Decks: CollectionConfig = {
   ],
   fields: [
     worldwideIdField(),
+    // Which round of versions is current (issue 770, `fields/versionRound.ts`).
+    parentRoundField,
     { name: 'title', type: 'text', required: true, access: fixed },
     {
       name: 'lessonPlan',

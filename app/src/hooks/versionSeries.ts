@@ -220,10 +220,15 @@ export function guardOfficialPointer(series: VersionSeries): CollectionBeforeVal
       collection: series.versions,
       id,
       depth: 0,
-      select: { [series.parentKey]: true, subjectGrade: true },
+      select: { [series.parentKey]: true, subjectGrade: true, replacedAt: true },
       overrideAccess: true,
       req,
     })) as unknown as Record<string, unknown>
+    // Issue 770: a replaced version is never Official again — no route makes it one, the repair form
+    // and make-official included. Scope limit of the issue: there is no way back by design.
+    if (version.replacedAt) {
+      throw pointerError(series, `A replaced version cannot be made Official.`, req)
+    }
     const parentId = relId(originalDoc?.id)
     if (parentId && relId(version[series.parentKey]) !== parentId) {
       throw pointerError(series, `Official version must belong to this ${series.label}.`, req)

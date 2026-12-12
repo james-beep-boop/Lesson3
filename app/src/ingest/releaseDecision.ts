@@ -1,5 +1,5 @@
 import { canonicalJson } from '../lib/canonicalJson'
-import { compareSemver } from '../lib/semver'
+import { compareVersionOrder } from '../lib/semver'
 import { sha256, type AresRelease } from './lessonManifest'
 import type { AresPlanIdentity } from './planIdentity'
 import type { previewLessonRetirements } from './lessonRetirements'
@@ -7,6 +7,8 @@ import type { previewLessonRetirements } from './lessonRetirements'
 export type ReleaseVersion = {
   id: number
   semver: string
+  /** Issue 770: a replaced plan's versions are ordered by round first. Missing is round 1. */
+  round?: number | null
   releaseFingerprint?: string | null
   aresReleaseId?: string | null
   aresReleaseDate?: string | null
@@ -27,7 +29,7 @@ export function decideRelease(
 ): ReleaseDecision {
   const releases = history
     .filter((v) => v.releaseFingerprint)
-    .sort((a, b) => compareSemver(b.semver, a.semver))
+    .sort((a, b) => compareVersionOrder(b, a))
   if (release) {
     const sameId = releases.filter(
       (v) => v.aresReleaseId === release.id || v.aresIdentityReleaseId === release.id,

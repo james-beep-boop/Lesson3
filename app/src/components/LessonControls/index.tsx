@@ -145,6 +145,7 @@ export default function LessonControls({
   hasDraft: hasDraftOnLoad = false,
   versions = [],
   draftCombineSuggestion = null,
+  roundNote = null,
 }: {
   /** From the server wrapper (`./server.tsx`). Absent means every capability off. */
   flags?: SystemFlags
@@ -155,6 +156,8 @@ export default function LessonControls({
   hasDraft?: boolean
   versions?: VersionChoice[]
   draftCombineSuggestion?: DraftCombineSuggestion | null
+  /** From the server wrapper: "Based on an older plan" / "… presentation" or "Replaced" (issue 770). */
+  roundNote?: string | null
 }) {
   const restoreAfterDelete = useRestoreAfterDelete()
   const { id, savedDocumentData } = useDocumentInfo()
@@ -1302,6 +1305,7 @@ export default function LessonControls({
               "which version am I looking at / editing / about to save over?" is live the whole time
               the bar is on screen, and Delete is just where getting it wrong is unrecoverable. */}
           {semver && <span className="lesson-controls__semver">v{semver}</span>}
+          {roundNote && <span>{roundNote}</span>}
           {sourceIsOfficial != null && (
             <span
               className={`lesson-controls__official lesson-controls__official--${
@@ -1440,7 +1444,7 @@ export default function LessonControls({
                 >
                   {versions.map((version) => (
                     <option key={version.id} value={version.id}>
-                      Version {version.semver}
+                      {[`Version ${version.semver}`, version.note].filter(Boolean).join(' · ')}
                     </option>
                   ))}
                 </select>

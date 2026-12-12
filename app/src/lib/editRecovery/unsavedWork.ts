@@ -9,7 +9,10 @@
  * ⚑ THREE FILTERS, each matching a refusal the restore path would make anyway, so the list never
  * offers a row the editor would then turn away:
  *   1. holds unsaved work at all (`listOwnCaptures` — an Edit click with no typing is not work);
- *   2. the version is still readable by the caller (`overrideAccess: false`);
+ *   2. the version still exists. Every signed-in user may read every version except a replaced one,
+ *      and a replaced one stays readable by id to the owner of a draft on it (issue 770,
+ *      `versionReadAccess`), so the read is a system read of the caller's own drafts' versions:
+ *      a caller-access list would drop the draft whose base a replace just hid;
  *   3. the caller still has editing access for its subject-grade (`isEditorFor`) — the recovery
  *      endpoints 404 without it, so a teacher whose access was revoked cannot restore, and listing
  *      the row would promise something SPEC §5 says must not happen.
@@ -64,8 +67,7 @@ export async function listUnsavedWork(req: PayloadRequest, user: User): Promise<
     planIds.length
       ? req.payload.find({
           collection: 'lesson-bundle-versions',
-          overrideAccess: false,
-          user,
+          overrideAccess: true,
           req,
           depth: 0,
           pagination: false,
@@ -82,8 +84,7 @@ export async function listUnsavedWork(req: PayloadRequest, user: User): Promise<
     deckIds.length
       ? req.payload.find({
           collection: deckSeries.versions,
-          overrideAccess: false,
-          user,
+          overrideAccess: true,
           req,
           depth: 0,
           pagination: false,

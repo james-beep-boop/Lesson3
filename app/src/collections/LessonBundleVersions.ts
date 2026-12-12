@@ -12,6 +12,8 @@ import {
 import { canEditStructure, systemOnly } from '../access/bundle'
 import { aresIdentityField } from '../fields/aresIdentity'
 import { versionAuthorField, versionNumberField } from '../fields/versionMetadata'
+import { replacedAtField, versionRoundField } from '../fields/versionRound'
+import { planSeries } from '../lib/versionSeries'
 import {
   enforceBundleVersionGeneratable,
   enforceOfficialNotDeletable,
@@ -62,10 +64,11 @@ export const LessonBundleVersions: CollectionConfig = {
   // denied — Payload gates both actions on create permission); Delete is promoted out of the native
   // kebab into an explicit LessonControls button, and the now-empty popup is hidden in custom.scss.
   disableDuplicate: true,
-  // Invariant #4 backstop: semver is unique per plan. `nextSemverForPlan` computes the next free
-  // patch on fork, but this compound unique index is the hard guarantee against a race (two forks of
-  // the same source persisting concurrently). Realised by the generated migration.
-  indexes: [{ fields: ['lessonPlan', 'semver'], unique: true }],
+  // Invariant #4 backstop: semver is unique per plan and round. `nextSemverForPlan` computes the next
+  // free patch on fork, but this compound unique index is the hard guarantee against a race (two
+  // forks of the same source persisting concurrently). The round (issue 770) lets a replaced plan
+  // start again at 1.0.0. `planSeries.semverIndex` names it for the conflict retry.
+  indexes: [{ fields: ['lessonPlan', 'round', 'semver'], unique: true }],
   // User-facing name (IA redesign PR ③): the data-model word "bundle" never appears in the UI —
   // breadcrumbs/titles read "Lesson plan version".
   labels: { singular: 'Lesson plan version', plural: 'Lesson plan versions' },
@@ -229,6 +232,9 @@ export const LessonBundleVersions: CollectionConfig = {
     ...ancestryKeyFields,
     versionAuthorField,
     versionNumberField,
+    // Issue 770: the round this version is numbered in, and when an upload replaced it.
+    versionRoundField(planSeries),
+    replacedAtField,
     {
       // Read-only display of the native timestamps, relocated into the sidebar below Version (the
       // native "Last Modified / Created" row in the doc controls is hidden via custom.scss, scoped to

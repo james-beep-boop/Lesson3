@@ -23,6 +23,7 @@ import { requestEditingEndpoint } from '../endpoints/requestEditing'
 import { officialChangeFields } from '../fields/officialChange'
 import { worldwideIdField } from '../fields/identity'
 import { aresIdentityField } from '../fields/aresIdentity'
+import { parentRoundField } from '../fields/versionRound'
 import { requireCompleteDelete } from '../hooks/deletedItems'
 import { refreshMutationAuthority } from '../hooks/mutationAuthority'
 
@@ -93,6 +94,8 @@ export const LessonPlans: CollectionConfig = {
       ],
     },
     ...officialChangeFields,
+    // Which round of versions is current (issue 770, `fields/versionRound.ts`).
+    parentRoundField,
     {
       name: 'title',
       type: 'text',

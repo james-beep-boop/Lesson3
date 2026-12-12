@@ -107,7 +107,7 @@ async function readVersion(
       user,
       req,
       ...(identityOnly
-        ? { select: { lessonPlan: true, subjectGrade: true, meta: { unitId: true } } }
+        ? { select: { lessonPlan: true, subjectGrade: true, round: true, meta: { unitId: true } } }
         : {}),
     })) as Snapshot | null
   }
@@ -119,7 +119,7 @@ async function readVersion(
       user,
       overrideAccess: false,
       depth: 0,
-      select: { [series.parentKey]: true, subjectGrade: true },
+      select: { [series.parentKey]: true, subjectGrade: true, round: true },
     })) as Snapshot
   } catch (error) {
     return nullOnNotVisible(error)
@@ -376,9 +376,13 @@ export const saveVersionEndpoint = (
         }
         const parents: ['source' | 'secondParent', number][] = [['source', source.id]]
         if (mergeParent !== null) parents.push(['secondParent', mergeParent])
+        // Issue 770: a save is numbered within the round of the version it starts from, and a
+        // Combine result goes into the newer of its two versions' rounds.
+        let round = 1
         for (const [label, parentId] of parents) {
           const parent = await readVersion(req, series, parentId, callerAfterLock, true)
           if (!parent) throw new VersionUnavailableError(label)
+          round = Math.max(round, (parent as { round?: number | null }).round ?? 1)
           if (relId(parent[series.parentKey]) !== planId) {
             throw new APIError(`Both versions must belong to the same ${series.label}.`, 400)
           }
@@ -420,7 +424,8 @@ export const saveVersionEndpoint = (
             ...content,
             [series.parentKey]: planId,
             subjectGrade: toId(source.subjectGrade as never),
-            semver: await nextSemverForPlan(req.payload, planId, req, series),
+            round,
+            semver: await nextSemverForPlan(req.payload, planId, req, series, round),
             sourceVersion: source.id,
             ...(isPlan
               ? { mergedFrom: mergeParent, lessonKeys: nextLessonKeys(planSource, planCandidate) }

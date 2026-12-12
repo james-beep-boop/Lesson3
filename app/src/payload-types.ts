@@ -183,6 +183,7 @@ export interface LessonPlan {
   officialChangedAt?: string | null;
   officialChangedFrom?: (number | null) | LessonBundleVersion;
   officialChangedBy?: (number | null) | User;
+  round?: number | null;
   title: string;
   subjectGrade: number | SubjectGrade;
   /**
@@ -223,6 +224,8 @@ export interface LessonBundleVersion {
   lineageKeys?: string[] | null;
   author?: (number | null) | User;
   semver: string;
+  round?: number | null;
+  replacedAt?: string | null;
   subjectGrade: number | SubjectGrade;
   title: string;
   meta?: {
@@ -528,6 +531,7 @@ export interface SupportingFile {
 export interface Deck {
   id: number;
   uid?: string | null;
+  round?: number | null;
   title: string;
   lessonPlan: number | LessonPlan;
   subjectGrade: number | SubjectGrade;
@@ -555,6 +559,8 @@ export interface DeckVersion {
   sourceVersion?: (number | null) | DeckVersion;
   author?: (number | null) | User;
   semver: string;
+  round?: number | null;
+  replacedAt?: string | null;
   spec?: {
     unitId?: string | null;
     lessonId?: string | null;
@@ -1435,6 +1441,7 @@ export interface LessonPlansSelect<T extends boolean = true> {
   officialChangedAt?: T;
   officialChangedFrom?: T;
   officialChangedBy?: T;
+  round?: T;
   title?: T;
   subjectGrade?: T;
   officialVersion?: T;
@@ -1465,6 +1472,8 @@ export interface LessonBundleVersionsSelect<T extends boolean = true> {
   lineageKeys?: T;
   author?: T;
   semver?: T;
+  round?: T;
+  replacedAt?: T;
   subjectGrade?: T;
   title?: T;
   meta?:
@@ -1649,6 +1658,7 @@ export interface SupportingFilesSelect<T extends boolean = true> {
  */
 export interface DecksSelect<T extends boolean = true> {
   uid?: T;
+  round?: T;
   title?: T;
   lessonPlan?: T;
   subjectGrade?: T;
@@ -1675,6 +1685,8 @@ export interface DeckVersionsSelect<T extends boolean = true> {
   sourceVersion?: T;
   author?: T;
   semver?: T;
+  round?: T;
+  replacedAt?: T;
   spec?:
     | T
     | {

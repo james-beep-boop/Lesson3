@@ -11,7 +11,8 @@ import type { CombineConflict, CombinePlan } from '../../lib/combine/engine'
 import { projectCapture } from '../../lib/editRecovery/projection'
 import { editingAvailableAtWidth } from '../../lib/editingViewport'
 
-export type VersionChoice = { id: number; semver?: string | null }
+/** `note`: "Based on an older plan" for a version from before a replace (issue 770), else absent. */
+export type VersionChoice = { id: number; semver?: string | null; note?: string | null }
 export type Comparison = {
   a: VersionChoice
   b: VersionChoice
@@ -164,7 +165,7 @@ export default function CombineVersions({
                     .filter((v) => v.id !== id)
                     .map((v) => (
                       <option key={v.id} value={v.id}>
-                        {v.semver}
+                        {[v.semver, v.note].filter(Boolean).join(' · ')}
                       </option>
                     ))}
                 </select>

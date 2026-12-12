@@ -11,6 +11,44 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-12 — Replaced plans and presentations: rounds, hidden versions, one shared replace (#770)
+
+A replace starts a new **round** on the parent. Version numbers are unique per (parent, round,
+semver), and the new Official is 1.0.0 in that round. The old imported versions get `replacedAt`
+and are hidden. People's versions are never stamped, deleted or changed. SPEC §6 *Rounds and
+replaced versions* has the rules. The choices the issue left open:
+
+- **One function for both series.** `lib/replaceSeries.ts` takes the series description
+  (`lib/versionSeries.ts`), which now also names the tables, the parent column, the unique index
+  and the SQL test for "imported" (plans: a release fingerprint; presentations: no author). Versions
+  are immutable to updates, so the system columns are written with SQL inside the caller's
+  transaction, as `adoptVersionIdentity` does.
+- **The column keeps `DEFAULT 1` and is NOT NULL, but the Payload field is not `required`.** This is
+  the same split as `uid`. Recently deleted restores held rows with the adapter's own insert, and a
+  row held before this migration has no `round`. The field hooks still decide the value on create:
+  the given round, else the parent's.
+- **The draft exception is by id only.** Payload passes `id` to read access only for a read by id.
+  A non-administrator may read a replaced version by id only while they have an unretired
+  edit-recovery row on it. Lists never show it, so the draft opens and nothing else changes.
+  `listUnsavedWork` reads drafts' sources as a system read for the same reason. The access module
+  uses the Local API count, not SQL, because a client component imports it.
+- **Combine and the newer-release suggestion read as the system** (`overrideAccess`), but a
+  suggested candidate must still be readable by the caller. A replaced base is used as the common
+  ancestor and is never offered.
+- **Replaced versions leave the cleanup lists.** Manage's administrator cleanup lists, Your saved
+  versions and the catalogue counts leave them out. The new *Replaced plans and presentations* panel
+  is the one place to find them. A Site administrator still sees them in a plan's versions list,
+  labelled *Replaced*.
+- **The year-old purge runs first in the nightly deleted-items job,** in its own transaction, and
+  is recorded as deleted by *Automatic cleanup*. It uses the normal delete, so the versions also
+  sit in Recently deleted for its usual retention.
+- **The migration refuses to undo after a replace.** The old (parent, semver) index cannot hold two
+  rounds that share a number, and dropping either version would lose someone's work. `down` raises
+  an error while any plan or presentation is past round 1. Restore a backup taken before the
+  replace instead.
+- **`.env.example` gains `REPLACED_ITEMS_RETENTION_DAYS`** (commented, default 365), because the
+  env-template parity test requires every variable the app reads to appear there.
+
 ## 2026-12-12 — Fetch downloads before saving them (#777)
 
 Use `app/src/components/exportClient.ts` for downloads from API endpoints. It fetches with the

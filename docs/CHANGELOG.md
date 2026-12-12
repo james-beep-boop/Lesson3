@@ -10,6 +10,15 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Groundwork for replacing a lesson plan or presentation (#770).** A new upload can now replace
+  a plan or presentation and start again at 1.0.0 (the upload screens follow in #771 and #772).
+  The old ARES versions are hidden from everyone except Site administrators and deleted after a
+  year. Teachers' own versions are kept. Where their numbers appear they read *Based on an older
+  plan* or *Based on an older presentation*, and they still save, combine and open as drafts. Site
+  administrators get **Manage → Replaced plans and presentations**, which lists the hidden versions
+  with **Open**, **Delete now** and **Empty**. Both deletes ask for your password and keep a copy
+  in Recently deleted. `REPLACED_ITEMS_RETENTION_DAYS` (default 365) sets the year.
+
 - **Room for longer presentation unit maps (#783).** Units with many lessons can use three or
   four columns. Presentations can also show a short red caption below the lesson goals. Teachers
   with editing access can change it under *About this lesson* in the *Goals* section.

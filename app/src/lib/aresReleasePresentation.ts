@@ -2,11 +2,13 @@ import type { LessonBundleVersion, LessonPlan } from '../payload-types'
 import { newestAncestor } from './combine/ancestry'
 import { formatCalendarDay } from './formatDate'
 import { relId } from './relId'
-import { compareSemver } from './semver'
+import { compareVersionOrder } from './semver'
 
 type Release = Partial<Pick<LessonBundleVersion, 'releaseFingerprint' | 'aresReleaseDate'>>
 type LabelledVersion = Release & { id: number; semver?: string | null }
-type ListedVersion = Pick<LessonBundleVersion, 'id' | 'semver' | 'createdAt'> & Release
+type ListedVersion = Pick<LessonBundleVersion, 'id' | 'semver' | 'createdAt'> &
+  Partial<Pick<LessonBundleVersion, 'round'>> &
+  Release
 
 /** "ARES release 14 Nov 2026" for a version created from an ARES upload; null for a teacher's save. */
 export function aresReleaseLabel(version: Release): string | null {
@@ -55,7 +57,7 @@ export function newerReleaseSuggestion(
   const base = newestAncestor(
     versions.filter((v) => v.releaseFingerprint && own.lineage?.includes(v.id)),
   )
-  return base && compareSemver(official.semver, base.semver) > 0
+  return base && compareVersionOrder(official, base) > 0
     ? { ownId: own.id, ownSemver: own.semver, officialId: official.id }
     : null
 }

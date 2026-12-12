@@ -7,7 +7,7 @@ import { requireUser } from '@/lib/session'
 import { startRenderTimings } from '@/lib/renderTimings'
 import { relId, distinctIds } from '@/lib/relId'
 import { versionDeliverables } from '@/generator/adapter'
-import { isEditorFor } from '@/access'
+import { isEditorFor, isSiteAdmin } from '@/access'
 import type { User } from '@/payload-types'
 import LibraryBrowser from './LibraryBrowser'
 import { lessonDisplayName, presentationCounter, type LessonRow } from '@/lib/substrand'
@@ -80,11 +80,13 @@ export default async function BrowsePage({
         user,
         depth: 0,
         pagination: false,
-        select: { officialVersion: true },
+        select: { officialVersion: true, round: true },
       }),
     ),
     t.time('favorites', () => findPersonalFavorites(payload, { user })),
-    t.time('versionCounts', () => versionCountsByPlan(payload)),
+    t.time('versionCounts', () =>
+      versionCountsByPlan(payload, { includeReplaced: isSiteAdmin(user) }),
+    ),
     t.time('unsavedWork', async () =>
       listUnsavedWork(await createLocalReq({ user }, payload), user),
     ),
@@ -129,6 +131,8 @@ export default async function BrowsePage({
       }
     : null
   const officialIds = distinctIds(plans.map((p) => relId(p.officialVersion)))
+  // For "Based on an older plan" in the versions panel (issue 770).
+  const roundByPlan = new Map(plans.map((p) => [p.id, p.round ?? null]))
 
   // version id → the caller's favorite row id (drives the star's filled state + DELETE target).
   const favByVersion = new Map<number, number>()
@@ -339,6 +343,7 @@ export default async function BrowsePage({
         return lessonNumber == null ? [] : [{ ...file, lessonNumber }]
       }),
       versionCount: versionCountByPlan.get(planId) ?? 1,
+      planRound: roundByPlan.get(planId) ?? null,
       // At depth 0 `subjectGrade` IS the id `isEditorFor` wants, so no `toId(… as never)` cast here.
       canEdit: isEditorFor(user as User, sgId ?? undefined),
     }

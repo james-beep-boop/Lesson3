@@ -2,6 +2,8 @@ import { backfillLineages, type LineageRow } from '../lib/combine/backfill'
 
 export interface ReleaseRow extends LineageRow {
   semver: string
+  /** Issue 770: a newer round's release is newer whatever its number. Missing is round 1. */
+  round?: number | null
   author: number | null
   substrandId: string | null
 }
@@ -19,7 +21,9 @@ export function latestRelease(rows: ReleaseRow[], substrandId: string | null): R
     const major = releaseMajor(row)
     return major != null &&
       (substrandId === null || row.substrandId?.trim() === substrandId) &&
-      (!latest || major > releaseMajor(latest)!)
+      (!latest ||
+        (row.round ?? 1) > (latest.round ?? 1) ||
+        ((row.round ?? 1) === (latest.round ?? 1) && major > releaseMajor(latest)!))
       ? row
       : latest
   }, null)

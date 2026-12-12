@@ -11,6 +11,8 @@ import { Gutter } from '@payloadcms/ui'
 import type { AdminViewServerProps } from 'payload'
 
 import { RecentlyDeleted } from '../Manage/RecentlyDeleted'
+import { ReplacedItems } from '../Manage/ReplacedItems'
+import { listReplacedItems } from '../../lib/replacedItems'
 import { canUseRecentlyDeleted, listDeletedItems } from '../../lib/deletedItems'
 import RemovedDocuments from '../Manage/RemovedDocuments'
 import { readRemovedDocuments } from '../../lib/readRemovedDocuments'
@@ -148,6 +150,7 @@ export default async function AdminDashboard({
     // returns it, unchanged, for the menu; only the `lines` half is rendered here. The truthfulness
     // contract documented in `AppNav` is about that menu and is untouched.
     recentlyDeleted,
+    replacedItems,
     { lines: roleLines },
     rolesAccess,
     plansRes,
@@ -166,6 +169,8 @@ export default async function AdminDashboard({
     installationId,
   ] = await Promise.all([
     showRecentlyDeleted ? t.time('recentlyDeleted', () => listDeletedItems(req)) : [],
+    // Issue 770: Site-Admin-only, and the panel appears only when something is in it.
+    siteAdmin ? t.time('replacedItems', () => listReplacedItems(req)) : [],
     t.time('accessSummary', () => resolveAccessSummary(req.payload, user)),
     // ---- Editors widget: the whole role gate + trusted query + projection, as ONE unit ----
     // `buildRolesAccess` (lib/editorGroups.ts) owns the gate, the `overrideAccess: true` read and
@@ -692,6 +697,7 @@ export default async function AdminDashboard({
         isAdmin && 'other-files',
         canUpload && 'upload',
         showRecentlyDeleted && 'recently-deleted',
+        siteAdmin && replacedItems.length > 0 && 'replaced',
         // `systemFacts &&`, the same clause the JSX uses — the ⚑ above asks for one spelling so the
         // list can be diffed against the render by eye. It is non-null exactly when `siteAdmin` is.
         !!systemFacts && 'system.deployment',
@@ -903,6 +909,12 @@ export default async function AdminDashboard({
         {showRecentlyDeleted && (
           <AccordionPanel id="recently-deleted" title="Recently deleted">
             <RecentlyDeleted items={recentlyDeleted} />
+          </AccordionPanel>
+        )}
+
+        {siteAdmin && replacedItems.length > 0 && (
+          <AccordionPanel id="replaced" title="Replaced plans and presentations">
+            <ReplacedItems items={replacedItems} />
           </AccordionPanel>
         )}
 

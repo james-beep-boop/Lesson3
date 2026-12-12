@@ -61,6 +61,8 @@ export type ReadableVersionListItem = Pick<
   | 'aresReleaseDate'
   | 'author'
   | 'lineage'
+  | 'round'
+  | 'replacedAt'
 > & {
   meta?: Pick<
     NonNullable<LessonBundleVersion['meta']>,
@@ -85,6 +87,8 @@ export async function findReadableVersions(
 ): Promise<ReadableVersionListItem[]> {
   return (await findPlanVersions(payload, args, {
     semver: true,
+    round: true,
+    replacedAt: true,
     releaseFingerprint: true,
     aresReleaseDate: true,
     author: true,
@@ -99,15 +103,21 @@ export async function findReadableVersions(
   })) as ReadableVersionListItem[]
 }
 
-/** The same caller-scoped list, id and version number only — the Combine version picker's need. */
+/** The same caller-scoped list, id, version number and round only — the Combine version picker's
+ *  need (the round and replaced mark feed "Based on an older plan", issue 770). */
 export async function findReadableVersionChoices(
   payload: Payload,
   args: { planId: number | string; user: User | null },
-): Promise<{ id: number; semver?: string | null }[]> {
-  return (await findPlanVersions(payload, args, { semver: true })).map(({ id, semver }) => ({
-    id,
-    semver,
-  }))
+): Promise<
+  { id: number; semver?: string | null; round?: number | null; replacedAt?: string | null }[]
+> {
+  return (
+    (await findPlanVersions(payload, args, {
+      semver: true,
+      round: true,
+      replacedAt: true,
+    })) as Pick<LessonBundleVersion, 'id' | 'semver' | 'round' | 'replacedAt'>[]
+  ).map(({ id, semver, round, replacedAt }) => ({ id, semver, round, replacedAt }))
 }
 
 /** The ONE visibility rule for a plan's version list; callers choose only the projection. */

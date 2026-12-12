@@ -255,13 +255,21 @@ describe('initialOpen', () => {
     })
   })
 
-  it('places Recently deleted between the upload row and System', () => {
+  it('places Recently deleted, then Replaced plans and presentations, between the upload row and System', () => {
     const ids = [...PANEL_IDS]
     const upload = ids.indexOf('upload')
     expect(ids[upload - 1]).toBe('other-files')
-    expect(ids.slice(upload + 1, upload + 3)).toEqual(['recently-deleted', 'system'])
-    const SUBJECT_ADMIN = ids.filter((id) => id !== 'system' && !id.startsWith('system.'))
+    expect(ids.slice(upload + 1, upload + 4)).toEqual(['recently-deleted', 'replaced', 'system'])
+    // `replaced` is Site-Admin-only (issue 770), like System.
+    const SUBJECT_ADMIN = ids.filter(
+      (id) => id !== 'replaced' && id !== 'system' && !id.startsWith('system.'),
+    )
     expect(SUBJECT_ADMIN.at(-1)).toBe('recently-deleted')
+  })
+
+  it('opens Replaced plans and presentations only on demand', () => {
+    expect(initialOpen('', ['plans', 'plans.mine', 'replaced'])).toEqual(['plans', 'plans.mine'])
+    expect(initialOpen('?open=replaced', ['plans', 'plans.mine', 'replaced'])).toEqual(['replaced'])
   })
 
   it('a role with exactly ONE top-level section gets it expanded', () => {

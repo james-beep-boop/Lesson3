@@ -584,7 +584,8 @@ OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # Behind = the NEWEST migrations undone, as one missing tail. ⚑ Update this when a newer migration lands,
 # or the backup has a gap instead of a missing tail and the restore refuses it.
 # This backup predates ARES identity and the migrations that followed it.
-LATEST_MIGRATION='20261212_055423_deck_goals_caption'
+LATEST_MIGRATION='20261212_142744_version_rounds'
+DECK_GOALS_CAPTION_MIGRATION='20261212_055423_deck_goals_caption'
 WARM_LESSON_PLANS_MIGRATION='20261211_220000_warm_lesson_plans_task'
 EMAIL_OUTCOME_MIGRATION='20261211_210000_email_outcome'
 TOUR_SEEN_MIGRATION='20261211_200951_tour_seen'
@@ -604,7 +605,7 @@ PENDING_MIGRATIONS=(
   "$RETIREMENT_MIGRATION" "$ACCOUNT_CONFIRMATION_MIGRATION" "$FIRST_SIGN_IN_MIGRATION"
   "$RECENTLY_DELETED_MIGRATION" "$DECK_IDS_MIGRATION" "$EDITING_ACCESS_MIGRATION"
   "$DECK_PILOT_CFU_MIGRATION" "$TOUR_SEEN_MIGRATION" "$EMAIL_OUTCOME_MIGRATION"
-  "$WARM_LESSON_PLANS_MIGRATION" "$LATEST_MIGRATION"
+  "$WARM_LESSON_PLANS_MIGRATION" "$DECK_GOALS_CAPTION_MIGRATION" "$LATEST_MIGRATION"
 )
 # Check that the manually reversed schema still describes the registered migration tail.
 REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT/app/src/migrations/index.ts" |
@@ -614,7 +615,15 @@ REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT
 PENDING_COUNT="$(printf '%s\n' "$REGISTERED_PENDING" | wc -l | tr -d ' ')"
 PENDING_NAMES="$(printf "'%s'," "${PENDING_MIGRATIONS[@]}")"
 JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail'"
-ONE_MIGRATION_BEHIND="ALTER TABLE deck_versions DROP COLUMN spec_goals_caption;
+ONE_MIGRATION_BEHIND="DROP INDEX \"lesson_bundle_versions_replaced_at_idx\", \"lessonPlan_round_semver_idx\",
+  \"deck_versions_replaced_at_idx\", \"deck_round_semver_idx\";
+CREATE UNIQUE INDEX \"lessonPlan_semver_idx\" ON lesson_bundle_versions (lesson_plan_id, semver);
+CREATE UNIQUE INDEX \"deck_semver_idx\" ON deck_versions (deck_id, semver);
+ALTER TABLE lesson_plans DROP COLUMN round;
+ALTER TABLE lesson_bundle_versions DROP COLUMN round, DROP COLUMN replaced_at;
+ALTER TABLE decks DROP COLUMN round;
+ALTER TABLE deck_versions DROP COLUMN round, DROP COLUMN replaced_at;
+ALTER TABLE deck_versions DROP COLUMN spec_goals_caption;
 DELETE FROM payload_jobs_log WHERE task_slug = 'warmLessonPlans';
 DELETE FROM payload_jobs WHERE task_slug = 'warmLessonPlans';
 DROP TABLE email_outcome;
@@ -670,6 +679,10 @@ DECK_PILOT_CFU_PROBE="SELECT count(*) FROM information_schema.columns WHERE tabl
   AND (table_name, column_name) IN (('deck_versions', 'spec_exit_ticket'),
     ('deck_versions', 'aids_no_aid_reason'), ('deck_versions_spec_slides', 'cfu_question'),
     ('deck_versions_spec_slides_cfu_options', 'value'));"
+VERSION_ROUNDS_PROBE="SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public'
+  AND (table_name, column_name) IN (('lesson_plans', 'round'), ('lesson_bundle_versions', 'round'),
+    ('lesson_bundle_versions', 'replaced_at'), ('decks', 'round'), ('deck_versions', 'round'),
+    ('deck_versions', 'replaced_at'));"
 TOUR_SEEN_PROBE="SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public'
   AND (table_name, column_name) IN (('users', 'tour_seen_at'),
     ('users_editing_tours_seen', 'subject_grade_id'));"
@@ -811,6 +824,15 @@ check "[checked] the run reached the confirmation" eq "$(state)" checked
 check "[checked] the schema check counted the pending migrations" has "; $PENDING_COUNT to apply"
 check "[checked] the in-server check rendered DOCX and PDF" has "rendered PDF through Gotenberg"
 check "[checked] incoming got the migration" eq "$(sql "$INCOMING" "SELECT count(*) FROM payload_migrations WHERE name = '$LATEST_MIGRATION';")" 1
+check "[checked] incoming got the version round columns" eq "$(sql "$INCOMING" "$VERSION_ROUNDS_PROBE")" 6
+check "[checked] incoming plans, presentations and versions are all round 1, none replaced" eq "$(sql "$INCOMING" "
+  SELECT (SELECT count(*) FROM lesson_plans WHERE round <> 1)
+       + (SELECT count(*) FROM lesson_bundle_versions WHERE round <> 1 OR replaced_at IS NOT NULL)
+       + (SELECT count(*) FROM decks WHERE round <> 1)
+       + (SELECT count(*) FROM deck_versions WHERE round <> 1 OR replaced_at IS NOT NULL);")" 0
+check "[checked] incoming version numbers are unique per round" eq "$(sql "$INCOMING" "
+  SELECT count(*) FROM pg_indexes WHERE indexname IN ('lessonPlan_round_semver_idx', 'deck_round_semver_idx')
+    AND indexdef LIKE 'CREATE UNIQUE INDEX%';")" 2
 check "[checked] incoming got the welcome tour schema" eq "$(sql "$INCOMING" "$TOUR_SEEN_PROBE")" 2
 check "[checked] incoming got the presentation CFU schema" eq "$(sql "$INCOMING" "$DECK_PILOT_CFU_PROBE")" 4
 check "[checked] incoming got the editing access schema" eq "$(sql "$INCOMING" "$EDITING_ACCESS_PROBE")" 2
@@ -843,6 +865,7 @@ check "[checked] incoming version records its surviving parent's key" eq "$(sql 
     AND ARRAY(SELECT text FROM deck_versions_texts WHERE parent_id = v.id AND path = 'lineageKeys'
               ORDER BY \"order\") = ARRAY[p.uid];")" 1
 check "[checked] live did NOT get the migration" eq "$(sql lesson3 "SELECT count(*) FROM payload_migrations WHERE name = '$LATEST_MIGRATION';")" 0
+check "[checked] live did NOT get the version round columns" eq "$(sql lesson3 "$VERSION_ROUNDS_PROBE")" 0
 check "[checked] live did NOT get the welcome tour schema" eq "$(sql lesson3 "$TOUR_SEEN_PROBE")" 0
 check "[checked] live did NOT get the presentation CFU schema" eq "$(sql lesson3 "$DECK_PILOT_CFU_PROBE")" 0
 check "[checked] live did NOT get the editing access schema" eq "$(sql lesson3 "$EDITING_ACCESS_PROBE")" 0

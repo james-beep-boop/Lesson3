@@ -18,7 +18,7 @@ import { previewLessonRetirements } from '../ingest/lessonRetirements'
 import { updateDerivedAttachments } from '../lib/derivedDocumentSave'
 import { lessonAttachmentSelect } from '../lib/derivedLessonEffects'
 import { relId } from '../lib/relId'
-import { compareSemver } from '../lib/semver'
+import { compareVersionOrder } from '../lib/semver'
 import type { LessonPlan, User } from '../payload-types'
 import { planSeries } from '../lib/versionSeries'
 import { holdDeletedItem } from '../lib/deletedItems'
@@ -331,12 +331,12 @@ export const applyOfficialLessonRetirements: CollectionAfterChangeHook<LessonPla
         { 'meta.unitId': { equals: aresUnitId }, releaseFingerprint: { exists: true } },
       ],
     },
-    select: { ...read.select, semver: true, releaseFingerprint: true },
+    select: { ...read.select, semver: true, round: true, releaseFingerprint: true },
     pagination: false,
   })
   const releases = history
     .filter((version) => version.releaseFingerprint)
-    .sort((a, b) => compareSemver(b.semver, a.semver))
+    .sort((a, b) => compareVersionOrder(b, a))
   const source = history.find(({ id }) => id === previousId)
   const { updates } = await previewLessonRetirements(
     req,

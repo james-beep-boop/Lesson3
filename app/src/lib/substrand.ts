@@ -90,6 +90,8 @@ export interface LessonRow extends CurriculumRow {
   supportingFiles?: SupportingFileLink[]
   /** Total versions of this plan (PR ②) — drives the `[N versions ▾]` chip (only when 2+). */
   versionCount?: number
+  /** The plan's current round (issue 770), for the versions panel's "Based on an older plan". */
+  planRound?: number | null
   /** Whether the CALLER may edit this row's subject-grade (PR ②) — the chip is editing-access-and-above only. */
   canEdit?: boolean
   /** "My favorites" as a list of VERSIONS (PR ②): set on a row representing a PINNED non-Official

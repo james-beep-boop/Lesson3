@@ -1,6 +1,8 @@
-import type { Access, FieldAccess, Where } from 'payload'
+import type { Access, FieldAccess, PayloadRequest, Where } from 'payload'
 
 import type { User } from '@/payload-types'
+import { relId } from '../lib/relId'
+import { deckSeries, planSeries, type VersionSeries } from '../lib/versionSeries'
 import { isSiteAdmin, isSubjectAdminFor, subjectGradeIdsByRole, toId } from './index'
 import type { Assignment } from './index'
 
@@ -45,7 +47,59 @@ export const canSetOfficialVersion: FieldAccess = ({ req: { user }, data, doc })
   return isSubjectAdminFor(u, subjectGradeIdFor({ data, doc }))
 }
 
-export const lessonBundleVersionRead: Access = ({ req: { user } }) => Boolean(user)
+/**
+ * Version read (issue 770): every signed-in user may read every version EXCEPT a replaced one, which
+ * only a Site administrator sees. When an upload replaces a plan or presentation, its old imported
+ * versions are kept for a year out of sight (`lib/replaceSeries.ts`); a `where` hides them from every
+ * list and makes a by-id read a 404, the same answer as for a version that does not exist.
+ *
+ * ⚑ ONE EXCEPTION, BY ID ONLY: a person's own draft (edit recovery) on a replaced version still opens.
+ * A teacher's draft is usually on the Official, which is exactly what a replace hides, and their typed
+ * work must not vanish with it. Payload passes `id` only for a single-document read, so a list never
+ * shows the version even to that person; the draft's owner is the only one the check can match.
+ *
+ * Two system reads deliberately go round this rule, each only after both sides are checked readable:
+ * Combine's common-ancestor lookup (`lib/combine/ancestry.ts`) and the draft's newer-release
+ * suggestion (`lib/editRecovery/draftCombineSuggestion.ts`).
+ */
+/**
+ * Whether this person has an active draft (edit recovery) on this version. Through the Local API on
+ * purpose: this module is imported by client components, so it must not import the database driver.
+ */
+async function ownsDraftOn(
+  req: PayloadRequest,
+  series: VersionSeries,
+  versionId: number | string,
+  userId: number,
+): Promise<boolean> {
+  const id = relId(versionId)
+  if (id === null) return false
+  const { totalDocs } = await req.payload.count({
+    collection: 'edit-recovery',
+    where: {
+      user: { equals: userId },
+      [series === planSeries ? 'sourceVersion' : 'deckVersion']: { equals: id },
+      retiredAt: { exists: false },
+    },
+    overrideAccess: true,
+    req,
+  })
+  return totalDocs > 0
+}
+
+export const versionReadAccess =
+  (series: VersionSeries): Access =>
+  async ({ req, id }) => {
+    const user = req.user as User | null | undefined
+    if (!user) return false
+    if (isSiteAdmin(user)) return true
+    const notReplaced: Where = { replacedAt: { exists: false } }
+    if (id == null) return notReplaced
+    return (await ownsDraftOn(req, series, id, user.id)) ? true : notReplaced
+  }
+
+export const lessonBundleVersionRead = versionReadAccess(planSeries)
+export const deckVersionRead = versionReadAccess(deckSeries)
 
 // NO caller-access create path exists — a version only ever comes into being through a SYSTEM path
 // (SPEC §7): ingest → 1.0.0, re-ingest → next major, edit+Save → next patch (the save-as-new

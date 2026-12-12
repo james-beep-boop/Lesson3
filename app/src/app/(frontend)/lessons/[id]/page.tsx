@@ -20,7 +20,7 @@ import { readingDisclosures } from '@/lib/lessonAnchors'
 import DisclosureLinks from './DisclosureLinks'
 import EditActions from './EditActions'
 import { hasUnsavedWork } from '@/lib/editRecovery/kernel'
-import { planSeries } from '@/lib/versionSeries'
+import { planSeries, versionRoundNote } from '@/lib/versionSeries'
 import ShareMenu from './ShareMenu'
 import PresentationMenu, {
   PresentationButtonSpace,
@@ -129,6 +129,8 @@ export default async function LessonView({
   // The version list is already access-gated and scoped to this plan, so `selected` proves the user
   // may read its content for rendering. The separate details projection also retains caller access.
   const selectedId = selected.id
+  // "Based on an older plan" for a version kept from before a replace (issue 770).
+  const roundNote = versionRoundNote(planSeries, selected, plan.round)
   const details = await readLessonDetails(payload, { versionId: selectedId, user, versions })
   // Match the library: the heading shows the clean sub-strand name, not the shouty stored
   // "SUBJECT GRADE N:" title (which still appears, faithfully, inside the generated document
@@ -342,6 +344,7 @@ export default async function LessonView({
         <p className="lesson-context">
           Lesson version {releaseVersionLabel(selected)}
           {selectedId === officialId && <strong className="official-tag"> · Official</strong>}
+          {roundNote && <span> · {roundNote}</span>}
         </p>
         {/* ⚑ "Versions & details" GROUPS the controls; it does not widen their audience. The version
             chip and Compare stay behind the same gate as before (teacher-first lock, DECISIONS
@@ -360,6 +363,7 @@ export default async function LessonView({
                     versionCount={versions.length}
                     currentVersionId={selectedId}
                     panelLabel={title}
+                    planRound={plan.round ?? null}
                   />
                   <Link className="btn" href={`/lessons/${plan.id}/compare`}>
                     Compare

@@ -1,5 +1,10 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-const mock = vi.hoisted(() => ({ read: vi.fn(), find: vi.fn(), hasDraft: vi.fn() }))
+const mock = vi.hoisted(() => ({
+  read: vi.fn(),
+  find: vi.fn(),
+  findByID: vi.fn(),
+  hasDraft: vi.fn(),
+}))
 // The real `findReadableVersionChoices`, so the assertion below checks the query it actually sends.
 vi.mock('@/lib/readBundle', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/readBundle')>()),
@@ -14,17 +19,24 @@ beforeEach(() => {
   mock.hasDraft.mockResolvedValue(false)
   mock.read.mockResolvedValue({ lessonPlan: 7, subjectGrade: 5 })
   mock.find.mockResolvedValue({ docs: [{ id: 1, semver: '1.0.0' }] })
+  // The plan's round, for "Based on an older plan" (issue 770).
+  mock.findByID.mockResolvedValue({ id: 7, round: 1 })
 })
 it('only reads version numbers for someone who can combine', async () => {
   const user = { id: 1, roles: ['siteAdmin'] }
-  await Controls({ payload: { find: mock.find }, id: 1, user } as never)
+  await Controls({ payload: { find: mock.find, findByID: mock.findByID }, id: 1, user } as never)
   expect(mock.find).toHaveBeenCalledWith(
-    expect.objectContaining({ select: { semver: true }, overrideAccess: false, user, depth: 0 }),
+    expect.objectContaining({
+      select: { semver: true, round: true, replacedAt: true },
+      overrideAccess: false,
+      user,
+      depth: 0,
+    }),
   )
 })
 it('does not list other versions for a Teacher without editing access', async () => {
   await Controls({
-    payload: { find: mock.find },
+    payload: { find: mock.find, findByID: mock.findByID },
     id: 1,
     user: { id: 1, roles: [], assignments: [] },
   } as never)
@@ -38,14 +50,16 @@ it('optional suggestion failure preserves the normal controls', async () => {
     .mockResolvedValueOnce({ docs: [{ id: 1, semver: '1.0.0' }] })
     .mockRejectedValueOnce(new Error('suggestion unavailable'))
   const controls = await Controls({
-    payload: { find: mock.find },
+    payload: { find: mock.find, findByID: mock.findByID },
     id: 1,
     user: { id: 1, roles: ['siteAdmin'] },
   } as never)
   expect(controls.props.draftCombineSuggestion).toBeNull()
   expect(controls.props.hasDraft).toBe(true)
 })
-it('queries a common-history suggestion with the caller access and same-plan filter', async () => {
+// Issue 770: the history is a system read, so a replaced shared ancestor still links the draft to
+// the new Official; only versions the caller may read are suggested (draftCombineSuggestion.spec).
+it('queries a common-history suggestion with a system read and same-plan filter', async () => {
   mock.hasDraft.mockResolvedValue(true)
   mock.read.mockResolvedValue({ id: 1, lessonPlan: 7, subjectGrade: 5, semver: '1.0.0' })
   mock.find.mockResolvedValueOnce({ docs: [] }).mockResolvedValueOnce({
@@ -55,13 +69,23 @@ it('queries a common-history suggestion with the caller access and same-plan fil
     ],
   })
   const user = { id: 1, roles: ['siteAdmin'] }
-  const controls = await Controls({ payload: { find: mock.find }, id: 1, user } as never)
+  const controls = await Controls({
+    payload: { find: mock.find, findByID: mock.findByID },
+    id: 1,
+    user,
+  } as never)
   expect(mock.find).toHaveBeenLastCalledWith(
     expect.objectContaining({
       where: { lessonPlan: { equals: 7 } },
-      select: { semver: true, lineage: true, author: true, mergedFrom: true },
-      overrideAccess: false,
-      user,
+      select: {
+        round: true,
+        semver: true,
+        lineage: true,
+        author: true,
+        mergedFrom: true,
+        replacedAt: true,
+      },
+      overrideAccess: true,
     }),
   )
   expect(controls.props.draftCombineSuggestion).toEqual({
