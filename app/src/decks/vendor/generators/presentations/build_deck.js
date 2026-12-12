@@ -434,9 +434,12 @@ function build(dataPath, lessonNo, specPath, outPath) {
     const n = data.LESSONS.length;
     const mapTitle = i => ((spec.unit_map_titles || []).length === n && spec.unit_map_titles[i]) || data.LESSONS[i].title;
     // 'So far' and the driving question sit under the rows; measure them first so the rows get the real space left
+    // 2026-12-12: a lesson with no 'So far' text (L1 decks) leaves the line out instead of printing a bare 'So far:'
+    const hasSo = String(spec.so_far ?? '').trim() !== '';
     const so = `So far: ${spec.so_far}`, dq = `Driving question: ${drivingQuestion(data.UNIT)}`;
-    const sh = heightIn(so, 18, T.contentW - 0.4), dh = heightIn(dq, 18, T.contentW - 0.5, true);
-    const rowsRoom = fb - y - (0.15 + sh + 0.15 + dh + 0.3);
+    const sh = hasSo ? heightIn(so, 18, T.contentW - 0.4) : 0, dh = heightIn(dq, 18, T.contentW - 0.5, true);
+    const soGap = hasSo ? 0.15 : 0;
+    const rowsRoom = fb - y - (0.15 + sh + soGap + dh + 0.3);
     // a layout: ncol columns, title pt, here-label pt, minimum row height, number-circle size, column gap
     const mk = (ncol, pt, herePt, minRow, dot, gap) => {
       const perCol = Math.ceil(n / ncol), colw = (T.contentW - gap * (ncol - 1)) / ncol;
@@ -476,8 +479,8 @@ function build(dataPath, lessonNo, specPath, outPath) {
     });
     if (ncol > 2) report.warnings.push(`unit map: ${n} lessons drawn in ${ncol} columns at ${pt} pt`);
     const by = Math.max(...colY) + 0.15;
-    s.addText(so, { x: T.MX, y: by, w: T.contentW, h: sh, fontFace: CFG.font, fontSize: 18, color: T.ink, margin: 0, valign: 'top', fit: 'none' });
-    const dy = by + sh + 0.15;
+    if (hasSo) s.addText(so, { x: T.MX, y: by, w: T.contentW, h: sh, fontFace: CFG.font, fontSize: 18, color: T.ink, margin: 0, valign: 'top', fit: 'none' });
+    const dy = by + sh + soGap;
     s.addShape(pptx.ShapeType.roundRect, { x: T.MX, y: dy, w: T.contentW, h: dh + 0.3, rectRadius: 0.1, fill: { color: T.dark }, line: { color: T.dark, width: 0 } });
     s.addText(dq, { x: T.MX + 0.25, y: dy + 0.05, w: T.contentW - 0.5, h: dh + 0.2, fontFace: CFG.font, fontSize: 18, bold: true, color: 'FFFFFF', margin: 0, valign: 'middle', fit: 'none' });
     if (dy + dh + 0.3 > fb) report.errors.push(`unit map: ${tight ? 'lesson titles do not fit: ' : ''}content ends at ${(dy + dh + 0.3).toFixed(2)} in, footer starts at ${fb.toFixed(2)} in`);
