@@ -535,8 +535,9 @@ describe('the in-app guide and USER_GUIDE.md preserve shared rules', () => {
 
   /**
    * Issue 742 (owner decision 2026-12-11): both guides are arranged by task, in the same order, with
-   * the account types up front and Role notes last. The page's headings are its top-level panel
-   * titles; the manual's are its `## ` headings.
+   * the account types up front and the teachers-and-administrators section last (issue 767 renamed
+   * Role notes to "How teachers and administrators work together"). The page's headings are its
+   * top-level panel titles; the manual's are its `## ` headings.
    */
   it('has the same seven sections, in the same order, on both surfaces', () => {
     const sections = [
@@ -546,7 +547,7 @@ describe('the in-app guide and USER_GUIDE.md preserve shared rules', () => {
       'Adapt a lesson',
       'Talk to colleagues',
       'Manage',
-      'Role notes',
+      'How teachers and administrators work together',
     ]
     const rawMd = read(GUIDE_MD, 'USER_GUIDE.md missing')
     const rawPage = read(GUIDE_PAGE, 'The /guide page moved?')

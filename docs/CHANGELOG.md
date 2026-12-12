@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **The Guide's last section is *How teachers and administrators work together* (#767).** It was
+  called Role notes. Its task card reads *Working together*. Administrators see *Manage* as the first
+  card, and every reader's cards close with *Working together*. Old `?at=role-notes` links still open it.
+
 - **Save a draft as a new version from the bar (#760).** Lesson plans and presentations now show
   *Save as new version* beside *Continue editing* when you have a draft. The new version opens
   after saving, and the draft comes off *Your drafts*.
