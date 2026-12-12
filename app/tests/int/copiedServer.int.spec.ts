@@ -3,15 +3,26 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { sql, type PostgresAdapter } from '@payloadcms/db-postgres'
-import { createLocalReq, getPayload, type Payload } from 'payload'
+import {
+  commitTransaction,
+  createLocalReq,
+  getPayload,
+  initTransaction,
+  killTransaction,
+  type Payload,
+} from 'payload'
 import { afterAll, beforeAll, expect, it } from 'vitest'
 
 import { writeImportDeck } from '../../src/decks/importDeck'
 import { deckArtIds } from '../../src/decks/spec'
 import { storeDeckSpec } from '../../src/decks/storage'
+import { DECK_IMPORT_CONTENT } from '../../src/decks/versionIdentity'
 import { resolveCopiedServer } from '../../src/endpoints/copiedServer'
 import { RELEASE_FINGERPRINT_CONTEXT } from '../../src/fields/identity'
+import { PREWARM_AFTER_COMMIT } from '../../src/jobs/prewarmDeckArtifacts'
 import { supportingFilePath } from '../../src/lib/deletedItems'
+import { replaceSeries, type IncomingVersion } from '../../src/lib/replaceSeries'
+import { deckSeries, planSeries, type VersionSeries } from '../../src/lib/versionSeries'
 import config from '../../src/payload.config'
 import type { DeckVersion } from '../../src/payload-types'
 import { COPIED_HARDWARE, SCHOOL_CODE, flagCopiedSchool } from '../helpers/copiedSchool'
@@ -86,6 +97,19 @@ const snapshot = async (
       FROM system_settings`),
   )[0]
 
+async function replaceMaterial(series: VersionSeries, parentId: number, incoming: IncomingVersion) {
+  const req = await createLocalReq({}, payload)
+  expect(await initTransaction(req)).toBe(true)
+  try {
+    const result = await replaceSeries(req, series, parentId, incoming)
+    await commitTransaction(req)
+    return result.versionId
+  } catch (error) {
+    await killTransaction(req)
+    throw error
+  }
+}
+
 it('backs up the copied school before replacing its identity and deleting school records', async () => {
   const admin = await createUserVerified(payload, {
     name: 'Local Administrator',
@@ -113,17 +137,27 @@ it('backs up the copied school before replacing its identity and deleting school
     lessons: [1, 2].map((number) => ({ ...baseContent.lessons[0]!, number })),
   }
   const releaseFingerprint = 'ares-content-v1:sha256:' + 'a'.repeat(64)
-  const release = await payload.create({
+  const previousRelease = await payload.create({
     collection: 'lesson-bundle-versions',
     data: {
       ...content,
-      title: 'ARES release',
+      title: 'Earlier ARES release',
       lessonPlan: plan.id,
       subjectGrade: grade.id,
-      semver: '1.0.0',
+      semver: '2.0.0',
     } as never,
+    context: { [RELEASE_FINGERPRINT_CONTEXT]: 'ares-content-v1:sha256:' + 'b'.repeat(64) },
+  })
+  await payload.update({
+    collection: 'lesson-plans',
+    id: plan.id,
+    data: { officialVersion: previousRelease.id },
+  })
+  const releaseId = await replaceMaterial(planSeries, plan.id, {
+    data: { ...content, title: 'ARES release' },
     context: { [RELEASE_FINGERPRINT_CONTEXT]: releaseFingerprint },
   })
+  const release = await payload.findByID({ collection: 'lesson-bundle-versions', id: releaseId })
   const version = await payload.create({
     collection: 'lesson-bundle-versions',
     data: {
@@ -143,7 +177,7 @@ it('backs up the copied school before replacing its identity and deleting school
   })
 
   const spec = pilotDeckSpec()
-  const { deckId, versionId: presentationId } = await writeImportDeck(
+  const { deckId, versionId: previousPresentationId } = await writeImportDeck(
     await createLocalReq({}, payload),
     {
       lessonPlan: plan.id,
@@ -153,6 +187,21 @@ it('backs up the copied school before replacing its identity and deleting school
     },
     { title: spec.lesson_title_short, raw: spec, artIds: deckArtIds(spec), lessonNumber: 1 },
   )
+  const db = drizzleOf(payload)
+  // Give the archived presentation a higher number so ordering by semver alone will choose it.
+  await db.execute(
+    sql`UPDATE deck_versions SET semver = '2.0.0' WHERE id = ${previousPresentationId}`,
+  )
+  const previousPresentation = await payload.findByID({
+    collection: 'deck-versions',
+    id: previousPresentationId,
+  })
+  const newSpec = { ...spec, lesson_oneliner: 'The new ARES presentation.' }
+  const presentationId = await replaceMaterial(deckSeries, deckId, {
+    data: { spec: storeDeckSpec(newSpec) },
+    context: { [DECK_IMPORT_CONTENT]: { raw: newSpec } },
+    parentContext: { [PREWARM_AFTER_COMMIT]: true },
+  })
   const presentation = await payload.findByID({ collection: 'deck-versions', id: presentationId })
   const editedPresentation = await payload.create({
     collection: 'deck-versions',
@@ -181,7 +230,6 @@ it('backs up the copied school before replacing its identity and deleting school
     },
     { title: spec.lesson_title_short, raw: spec, artIds: deckArtIds(spec), lessonNumber: 2 },
   )
-  const db = drizzleOf(payload)
   await db.execute(sql`UPDATE deck_versions SET release_fingerprint = NULL WHERE id = ${legacyId}`)
   const legacy = await payload.findByID({ collection: 'deck-versions', id: legacyId })
   const bytes = await readFile(new URL('../fixtures/pdf-library/public-wire.pdf', import.meta.url))
@@ -214,8 +262,8 @@ it('backs up the copied school before replacing its identity and deleting school
   const before = await snapshot()
   expect(before).toMatchObject({
     users: 2,
-    versions: 2,
-    presentation_versions: 3,
+    versions: 3,
+    presentation_versions: 4,
     drafts: 1,
     discussions: 1,
     replies: 1,
@@ -285,8 +333,8 @@ it('backs up the copied school before replacing its identity and deleting school
   const after = await snapshot()
   expect(after).toMatchObject({
     users: 0,
-    versions: 1,
-    presentation_versions: 2,
+    versions: 2,
+    presentation_versions: 3,
     drafts: 0,
     discussions: 0,
     replies: 0,
@@ -315,17 +363,30 @@ it('backs up the copied school before replacing its identity and deleting school
     collection: 'deck-versions',
     id: presentation.id,
   })
+  const archivedRelease = await payload.findByID({
+    collection: 'lesson-bundle-versions',
+    id: previousRelease.id,
+  })
+  const archivedPresentation = await payload.findByID({
+    collection: 'deck-versions',
+    id: previousPresentationId,
+  })
   const keptLegacy = await payload.findByID({ collection: 'deck-versions', id: legacy.id })
   const keptFile = await payload.findByID({ collection: 'supporting-files', id: file.id })
-  expect(keptPlan.officialVersion).toBe(release.id)
-  expect(keptDeck.officialVersion).toBe(presentation.id)
+  expect(keptPlan).toMatchObject({ officialVersion: release.id, round: 2 })
+  expect(keptDeck).toMatchObject({ officialVersion: presentation.id, round: 2 })
+  for (const archived of [archivedRelease, archivedPresentation]) {
+    expect(archived).toMatchObject({ replacedAt: expect.any(String), round: 1, semver: '2.0.0' })
+  }
   expect(keptRelease.releaseFingerprint).toBe(releaseFingerprint)
   expect(keptPresentation.releaseFingerprint).toBe(presentation.releaseFingerprint)
   for (const [after, before] of [
     [keptPlan, plan],
     [keptRelease, release],
+    [archivedRelease, previousRelease],
     [keptDeck, deck],
     [keptPresentation, presentation],
+    [archivedPresentation, previousPresentation],
     [keptLegacy, legacy],
     [keptFile, file],
   ]) {

@@ -33,7 +33,7 @@ import { canDeleteVersionDoc } from '../access/versioning'
 import type { User } from '../payload-types'
 import { distinctIds, relId } from './relId'
 import { lessonDisplayName } from './substrand'
-import { planSeries, type VersionSeries } from './versionSeries'
+import { deckSeries, planSeries, versionRoundNote, type VersionSeries } from './versionSeries'
 
 /**
  * What a person may do with one saved version, decided on the server document. Shared by both of
@@ -71,6 +71,8 @@ export interface PersonalVersionRow extends VersionActions {
   lessonPlanId: number | null
   label: string
   semver: string
+  /** "Based on an older plan" / "… presentation" for a version from before a replace (issue 770). */
+  roundNote: string | null
   subjectGradeId: number | null
   /** ISO timestamp of the save, or null if the row has none. */
   createdAt: string | null
@@ -91,9 +93,12 @@ export async function findSeriesVersions(
     depth: 0,
     pagination: false,
     sort: '-createdAt',
-    where,
+    // A replaced version (issue 770) is listed in Manage → Replaced plans and presentations instead,
+    // even for the Site administrator who can read it. A person's own version is never replaced.
+    where: { and: [where, { replacedAt: { exists: false } }] },
     select: {
       semver: true,
+      round: true,
       subjectGrade: true,
       author: true,
       createdAt: true,
@@ -128,6 +133,7 @@ export async function findSeriesParents(
     where: { id: { in: ids } },
     select: {
       officialVersion: true,
+      round: true,
       ...(series.parent !== planSeries.parent && ({ lessonNumber: true, title: true } as const)),
     },
   })
@@ -137,7 +143,12 @@ export async function findSeriesParents(
 export function seriesVersionRow(
   user: User,
   v: SeriesVersion,
-  parent?: { officialVersion?: unknown; lessonNumber?: number; title?: string },
+  parent?: {
+    officialVersion?: unknown
+    lessonNumber?: number | null
+    title?: string
+    round?: number | null
+  },
 ): PersonalVersionRow {
   const isPlan = 'lessonPlan' in v
   const title = isPlan
@@ -148,6 +159,7 @@ export function seriesVersionRow(
     lessonPlanId: isPlan ? v.parentId : null,
     label: parent?.lessonNumber != null ? `Lesson ${parent.lessonNumber} · ${title}` : title,
     semver: v.semver ?? '',
+    roundNote: versionRoundNote(isPlan ? planSeries : deckSeries, v, parent?.round),
     subjectGradeId: relId(v.subjectGrade),
     createdAt: v.createdAt ?? null,
     ...versionActions(user, v, parent ? relId(parent.officialVersion) : undefined),

@@ -27,6 +27,8 @@ const request = () =>
     user: { id: 3, roles: ['siteAdmin'] },
     payload: { logger: { warn: mock.warn } },
     routeParams: { id: '1' },
+    // Every Payload request has one; recovery names its version in it (issue 770).
+    context: {},
     json: async () => ({
       generation: 1,
       expectedRevision: 1,

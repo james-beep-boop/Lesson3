@@ -3,10 +3,12 @@ import {
   ValidationError,
   type CollectionBeforeDeleteHook,
   type CollectionBeforeValidateHook,
+  type FieldHook,
   type PayloadRequest,
 } from 'payload'
 
 import { relId } from '../lib/relId'
+import { isReplacedVersion, REPLACED_DELETE_CONTEXT } from '../lib/replaceSeries'
 import { lockRows } from '../lib/txDb'
 import { planSeries, type VersionSeries } from '../lib/versionSeries'
 
@@ -91,6 +93,21 @@ export function guardOfficialDeletion(series: VersionSeries): CollectionBeforeDe
         409,
       )
     }
+    // Issue 770, under the same lock (review of #795, R2). The delete's access check
+    // (`deletableVersionsWhere`) leaves replaced versions out, but Payload makes it before this hook
+    // waits for the lock, so a replace that committed meanwhile is only seen here. A replaced version
+    // leaves only through the archive (`deleteReplaced`), which keeps it for its year and asks for
+    // the password; no other delete — native, Save's delete-the-source, Make Official's
+    // delete-previous — may shorten that to Recently deleted's 30 days.
+    if (
+      !req.context[REPLACED_DELETE_CONTEXT] &&
+      (await isReplacedVersion(req, series, Number(id)))
+    ) {
+      throw new APIError(
+        'This version was replaced by an upload. It is kept under Manage → Replaced plans and presentations.',
+        409,
+      )
+    }
   }
 }
 
@@ -128,6 +145,30 @@ export function guardVersionSubjectGrade(series: VersionSeries): CollectionBefor
     }
     return data
   }
+}
+
+/**
+ * Update payloads whose `officialVersion` the caller did NOT send (issue 770, review of #795, R3/R4).
+ *
+ * ⚑ PAYLOAD FILLS EVERY UNSENT FIELD FROM THE DOCUMENT IT READ before the collection `beforeValidate`
+ * hooks run (field `beforeValidate` merges the original document into `data`). So by the time
+ * `guardOfficialPointer` sees `data`, a title-only update looks exactly like one that names the
+ * pointer, and the filled value is what this request read BEFORE it waited for the row lock. A bulk
+ * update that read the old Official, then waited while a replace committed, would carry that now
+ * replaced version and be refused as if it had asked to make it Official (or, unrefused, write it
+ * back). The field hook below runs before that fill, while an unsent key is still `undefined`, and
+ * records the payload here; `guardOfficialPointer` then drops the key, so the database keeps the
+ * pointer that is committed when the row lock is granted. A write that names the pointer, even with
+ * its old value, is still checked under the lock and refused when that version was replaced (R3).
+ */
+const unsentPointer = new WeakSet<object>()
+
+/** Field `beforeValidate` hook for a parent's `officialVersion`; wire it on plans and decks. */
+export const notePointerUnsent: FieldHook = ({ operation, siblingData }) => {
+  if (operation === 'update' && siblingData && siblingData.officialVersion === undefined) {
+    unsentPointer.add(siblingData)
+  }
+  return undefined
 }
 
 /** Keep one Official version and ensure it belongs to this parent, even on partial updates. */
@@ -172,6 +213,7 @@ export function guardOfficialPointer(series: VersionSeries): CollectionBeforeVal
     //     That saves a read on every ordinary edit (a title, a visibility or a slug change on a plan),
     //     which are interactive admin paths.
     //   Pinned by `tests/unit/officialPointerPartialUpdate.spec.ts` (DB-free; both cases, plans).
+    if (data && operation === 'update' && unsentPointer.has(data)) delete data.officialVersion
     if (!data || !('officialVersion' in data || 'subjectGrade' in data)) return data
     // System teardown can explicitly clear a pointer. Ingest sets it after creating the snapshot.
     if (
@@ -199,32 +241,40 @@ export function guardOfficialPointer(series: VersionSeries): CollectionBeforeVal
     const id = relId(ref)
     if (!id) throw pointerError(series, 'Official version must reference a saved version.', req)
 
-    // ⚑ NO EXPLICIT PARENT LOCK HERE, DELIBERATELY — and the reason is worth keeping, because "lock
-    // both sides of a race" is the obvious instinct and it is wrong on this side.
+    // ⚑ LOCK THE PARENT BEFORE READING THE CANDIDATE, whenever this update writes the pointer (issue
+    // 770, review of #795, R3). This was once deliberately lock-free: the parent `UPDATE` takes the
+    // row's write lock on its own, and for the checks below that was enough, because everything they
+    // compare is either on the parent row or immutable. `replacedAt` is neither. A replace stamps the
+    // OLD versions inside its own transaction, under this same parent lock, and the stamp is invisible
+    // to a plain read here until it commits. Without the lock, an overlapping pointer write (the bulk
+    // update route takes no early lock) reads the candidate unstamped, waits on the row for the
+    // replace to commit, and then points Official at the archived version. Locking first makes this
+    // guard wait for the replace and read what it committed. It also covers a write that merely
+    // repeats the stored pointer, which a replace has just moved away from a now-replaced version.
     //
-    // A pointer move ends in an `UPDATE` of the parent row (`lesson_plans` or `decks`), and that
-    // statement takes the row's write lock on its own. Adding an explicit lock here would only move the
-    // same acquisition earlier, widening the window the row is held while this hook does its validation
-    // reads — pure contention for no additional guarantee. It was written, and then removed when the
-    // test meant to justify it passed just as happily with it gone: the test was observing Postgres's
-    // own row lock, not the hook's.
-    //
-    // The asymmetry is the whole point. The DELETE side has no such statement — its guard decides from
-    // a plain `SELECT`, which under READ COMMITTED reads straight past an uncommitted `UPDATE` — so the
-    // lock is load-bearing there and only there. See `guardOfficialDeletion` above, which carries the
-    // full race. No test can pin this omission: `tests/int/officialPointerLock.int.spec.ts` asserts only
-    // that the DELETE waits, and its closing ⚑ records why the promotion-side case was discarded (it
-    // passed with the lock reverted). A re-added lock here would not turn anything red, which is why
-    // this comment has to say so.
+    // Only an update that names the pointer pays for it; a create has no parent row yet, and a
+    // request that touches only `subjectGrade` does not write the pointer. Pinned by
+    // `tests/int/replaceSeries.int.spec.ts` ("an overlapping pointer write …"), which fails with the
+    // lock removed.
+    const parentId = relId(originalDoc?.id)
+    if (operation === 'update' && parentId && 'officialVersion' in data) {
+      await lockRows(req, series.table, [parentId])
+    }
     const version = (await req.payload.findByID({
       collection: series.versions,
       id,
       depth: 0,
-      select: { [series.parentKey]: true, subjectGrade: true },
+      select: { [series.parentKey]: true, subjectGrade: true, replacedAt: true },
       overrideAccess: true,
       req,
     })) as unknown as Record<string, unknown>
-    const parentId = relId(originalDoc?.id)
+    // Issue 770: a replaced version is never Official again — no route makes it one, the repair form
+    // and make-official included. Scope limit of the issue: there is no way back by design.
+    // Only a write of the pointer is refused here: a request that did not send it keeps whatever
+    // is committed (see `notePointerUnsent`), so the stale copy it read says nothing about it.
+    if (version.replacedAt && 'officialVersion' in data) {
+      throw pointerError(series, `A replaced version cannot be made Official.`, req)
+    }
     if (parentId && relId(version[series.parentKey]) !== parentId) {
       throw pointerError(series, `Official version must belong to this ${series.label}.`, req)
     }

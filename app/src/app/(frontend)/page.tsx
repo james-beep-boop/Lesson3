@@ -7,10 +7,11 @@ import { requireUser } from '@/lib/session'
 import { startRenderTimings } from '@/lib/renderTimings'
 import { relId, distinctIds } from '@/lib/relId'
 import { versionDeliverables } from '@/generator/adapter'
-import { isEditorFor } from '@/access'
+import { isEditorFor, isSiteAdmin } from '@/access'
 import type { User } from '@/payload-types'
 import LibraryBrowser from './LibraryBrowser'
 import { lessonDisplayName, presentationCounter, type LessonRow } from '@/lib/substrand'
+import { planSeries, versionRoundNote } from '@/lib/versionSeries'
 import { versionCountsByPlan } from '@/lib/versionCounts'
 import { findPersonalFavorites } from '@/lib/personalFavorites'
 import { listUnsavedWork } from '@/lib/editRecovery/unsavedWork'
@@ -80,11 +81,13 @@ export default async function BrowsePage({
         user,
         depth: 0,
         pagination: false,
-        select: { officialVersion: true },
+        select: { officialVersion: true, round: true },
       }),
     ),
     t.time('favorites', () => findPersonalFavorites(payload, { user })),
-    t.time('versionCounts', () => versionCountsByPlan(payload)),
+    t.time('versionCounts', () =>
+      versionCountsByPlan(payload, { includeReplaced: isSiteAdmin(user) }),
+    ),
     t.time('unsavedWork', async () =>
       listUnsavedWork(await createLocalReq({ user }, payload), user),
     ),
@@ -129,6 +132,8 @@ export default async function BrowsePage({
       }
     : null
   const officialIds = distinctIds(plans.map((p) => relId(p.officialVersion)))
+  // For "Based on an older plan" in the versions panel (issue 770).
+  const roundByPlan = new Map(plans.map((p) => [p.id, p.round ?? null]))
 
   // version id → the caller's favorite row id (drives the star's filled state + DELETE target).
   const favByVersion = new Map<number, number>()
@@ -161,6 +166,8 @@ export default async function BrowsePage({
   const versionSelect = {
     title: true,
     semver: true,
+    round: true,
+    replacedAt: true,
     subjectGrade: true,
     lessonPlan: true,
     meta: { substrand_id: true, substrand_name: true },
@@ -339,6 +346,7 @@ export default async function BrowsePage({
         return lessonNumber == null ? [] : [{ ...file, lessonNumber }]
       }),
       versionCount: versionCountByPlan.get(planId) ?? 1,
+      planRound: roundByPlan.get(planId) ?? null,
       // At depth 0 `subjectGrade` IS the id `isEditorFor` wants, so no `toId(… as never)` cast here.
       canEdit: isEditorFor(user as User, sgId ?? undefined),
     }
@@ -355,6 +363,10 @@ export default async function BrowsePage({
           {
             ...row,
             pinnedSemver: v.semver ?? undefined,
+            // Issue 770: "Based on an older plan" when the pin is from before a replace.
+            pinnedNote:
+              versionRoundNote(planSeries, v, roundByPlan.get(relId(v.lessonPlan) ?? -1)) ??
+              undefined,
             href: `/lessons/${row.id}?version=${v.id}`,
           },
         ]

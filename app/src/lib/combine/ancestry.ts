@@ -2,28 +2,39 @@
 import type { PayloadRequest } from 'payload'
 
 import type { LessonBundleVersion, User } from '../../payload-types'
-import { findReadableVersion } from '../readBundle'
 import { relId } from '../relId'
-import { compareSemver } from '../semver'
+import { compareVersionOrder } from '../semver'
 import { MAX_LINEAGE } from './lineage'
 
-/** Numeric version first; timestamp and id make the ordering deterministic even for damaged data. */
-export function newestAncestor<T extends { id: number; semver?: string | null; createdAt: string }>(
-  versions: T[],
-): T | null {
+/** Round, then numeric version first (issue 770: a replaced plan's new 1.0.0 is newer than every
+ *  number of the round before); timestamp and id make the ordering deterministic even for damaged
+ *  data. */
+export function newestAncestor<
+  T extends { id: number; round?: number | null; semver?: string | null; createdAt: string },
+>(versions: T[]): T | null {
   return versions.reduce<T | null>((best, candidate) => {
     if (!best) return candidate
     const order =
-      compareSemver(candidate.semver ?? '0.0.0', best.semver ?? '0.0.0') ||
+      compareVersionOrder(candidate, best) ||
       Date.parse(candidate.createdAt) - Date.parse(best.createdAt) ||
       candidate.id - best.id
     return order > 0 ? candidate : best
   }, null)
 }
 
+/**
+ * The newest version both `a` and `b` descend from, or null for a two-way comparison.
+ *
+ * ⚑ A SYSTEM READ (issue 770). The caller has already read `a` and `b` with the person's own access;
+ * the ancestor is found without it, so a REPLACED ancestor still counts. When an upload replaces a
+ * plan, the old Official is hidden from everyone but Site administrators, yet it is exactly the
+ * version a teacher's saved work and the new 1.0.0 share. Dropping it would turn every teacher's
+ * Combine with the new Official into a two-way comparison where every difference is a choice.
+ * A deleted ancestor is still absent, as before.
+ */
 export async function findCommonAncestor(
   req: PayloadRequest,
-  user: User,
+  _user: User,
   a: LessonBundleVersion,
   b: LessonBundleVersion,
 ): Promise<LessonBundleVersion | null> {
@@ -40,14 +51,19 @@ export async function findCommonAncestor(
     where: { and: [{ id: { in: common } }, { lessonPlan: { equals: relId(a.lessonPlan) } }] },
     depth: 0,
     pagination: false,
-    select: { semver: true, createdAt: true },
-    overrideAccess: false,
-    user,
+    select: { round: true, semver: true, createdAt: true },
+    overrideAccess: true,
     req,
   })
   const newest = newestAncestor(docs)
   if (!newest) return null
-  // A deleted candidate is absent from the query; a concurrent deletion here is handled by the
-  // existing readable-version seam. Other database failures must still propagate.
-  return findReadableVersion(req.payload, { id: newest.id, user, req })
+  // A version deleted since the query above is a two-way comparison, not an error.
+  return (await req.payload.findByID({
+    collection: 'lesson-bundle-versions',
+    id: newest.id,
+    depth: 0,
+    overrideAccess: true,
+    disableErrors: true,
+    req,
+  })) as LessonBundleVersion | null
 }

@@ -9,6 +9,7 @@ import {
   checkHeldBytes,
   deletedItemsCutoff,
   deletedKinds,
+  heldReplaced,
   storedDocs,
   type DeletedDoc,
   type DeletedEntry,
@@ -258,7 +259,17 @@ export async function restoreDeletedItem(req: PayloadRequest, id: string): Promi
   if (!canUseRecentlyDeleted(user))
     throw new APIError('You do not have access to Recently deleted.', 403)
   // Scoped callers receive the same response for out-of-scope and unknown IDs.
-  if (!row || !canRestoreDeleted(user, row.kind, row.subject_grade, row.author)) throw missing()
+  if (
+    !row ||
+    !canRestoreDeleted(
+      user,
+      row.kind,
+      row.subject_grade,
+      row.author,
+      heldReplaced(row.kind, row.snapshot),
+    )
+  )
+    throw missing()
 
   try {
     await lockRows(req, 'subject_grades', [row.subject_grade])

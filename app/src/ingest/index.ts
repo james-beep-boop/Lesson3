@@ -36,7 +36,7 @@ import { IngestError } from './errors'
 import { extractAresData, extractAresJson } from './extract'
 import { rawToBundle, type IngestBundleData } from './toBundle'
 import { deliverableWarnings, validateGeneratable } from './validateGeneratable'
-import { compareSemver, nextMajorForPlan, nextSemverFrom } from '../lib/semver'
+import { compareVersionOrder, nextMajorForPlan, nextSemverFrom } from '../lib/semver'
 import { releaseFingerprint } from '../lib/identity/releaseFingerprint'
 import { LessonSetRefused, type AresRelease } from './lessonManifest'
 import {
@@ -477,7 +477,7 @@ async function releasePreview(
     depth: 0,
     overrideAccess: true,
     req,
-    select: { officialVersion: true },
+    select: { officialVersion: true, round: true },
   })
   const { docs: versions } = await payload.find({
     collection: 'lesson-bundle-versions',
@@ -489,6 +489,7 @@ async function releasePreview(
     select: {
       lessonPlan: true,
       semver: true,
+      round: true,
       releaseFingerprint: true,
       aresReleaseId: true,
       aresReleaseDate: true,
@@ -500,6 +501,7 @@ async function releasePreview(
     },
   })
   const officialOf = new Map(plans.map((plan) => [plan.id, relId(plan.officialVersion)]))
+  const roundOf = new Map(plans.map((plan) => [plan.id, plan.round ?? 1]))
   const historyOf = new Map<
     number,
     ((typeof versions)[number] & Pick<LessonBundleVersion, 'meta' | 'lessons' | 'lessonKeys'>)[]
@@ -555,7 +557,7 @@ async function releasePreview(
           retiring,
           history
             .filter((v) => v.meta?.unitId && v.releaseFingerprint)
-            .sort((a, b) => compareSemver(b.semver, a.semver)),
+            .sort((a, b) => compareVersionOrder(b, a)),
           official,
           p.data.lessons as LessonForDocuments[],
           move.willMove,
@@ -567,8 +569,9 @@ async function releasePreview(
         file: p.name,
         plan: planId,
         title: p.data.title,
+        // The next whole version within the plan's current round (issue 770).
         incomingSemver: nextSemverFrom(
-          history.map((v) => v.semver),
+          history.filter((v) => (v.round ?? 1) === (roundOf.get(planId) ?? 1)).map((v) => v.semver),
           'major',
         ),
         currentOfficial: officialOf.get(planId) ?? null,
@@ -1112,6 +1115,7 @@ export async function writePrepared(
         select: {
           lessonPlan: true,
           semver: true,
+          round: true,
           author: true,
           sourceVersion: true,
           mergedFrom: true,
@@ -1125,6 +1129,7 @@ export async function writePrepared(
         rows.push({
           id: v.id,
           semver: v.semver,
+          round: v.round,
           author: relId(v.author),
           source: relId(v.sourceVersion),
           second: relId(v.mergedFrom),

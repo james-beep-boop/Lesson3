@@ -79,6 +79,7 @@ import { formatDay } from '../../lib/formatDate'
 import type { RecoveryToken } from '../EditRecovery/protocol'
 import Modal from '../Modal'
 import CombineVersions, {
+  choiceLabels,
   loadComparison,
   type Comparison,
   type VersionChoice,
@@ -145,6 +146,7 @@ export default function LessonControls({
   hasDraft: hasDraftOnLoad = false,
   versions = [],
   draftCombineSuggestion = null,
+  roundNote = null,
 }: {
   /** From the server wrapper (`./server.tsx`). Absent means every capability off. */
   flags?: SystemFlags
@@ -155,6 +157,8 @@ export default function LessonControls({
   hasDraft?: boolean
   versions?: VersionChoice[]
   draftCombineSuggestion?: DraftCombineSuggestion | null
+  /** From the server wrapper: "Based on an older plan" / "… presentation" or "Replaced" (issue 770). */
+  roundNote?: string | null
 }) {
   const restoreAfterDelete = useRestoreAfterDelete()
   const { id, savedDocumentData } = useDocumentInfo()
@@ -189,6 +193,8 @@ export default function LessonControls({
   const series = isDeck ? deckSeries : planSeries
   const deckContext = isDeck ? relId(searchParams.get('planVersion')) : null
   const versionQuery = deckContext == null ? '' : `?planVersion=${deckContext}`
+  // The presentation switcher's labels, distinct even for two older versions with one number (R6).
+  const versionLabels = useMemo(() => choiceLabels(versions, 'Version '), [versions])
 
   // Local mirror of edit/view mode — drives our buttons; the effect below drives the form fields.
   // Initial value honours an explicit edit-intent deep link (`?edit=1`, set by the lesson page's
@@ -368,10 +374,18 @@ export default function LessonControls({
   // swapped in Save/Cancel while every field stayed locked — measured on the Rock 2026-07-28, 23 of
   // 23 sampled fields still disabled after pressing Edit, with Save reading "No changes to save".
   // Not a security hole (field-level access held) but a dead end, which is worse UI than no button.
-  const canEdit = isEditorFor(
-    user as User | null,
-    toId((savedDocumentData?.subjectGrade ?? null) as never),
-  )
+  //
+  // ⚑ A REPLACED VERSION IS READ-ONLY HERE (issue 770, review of #795, R5). Only a Site administrator
+  // sees one, from Manage → Replaced plans and presentations, and that archive is a read-only view:
+  // preview and downloads stay, Edit and Make Official do not. The one way in to edit it is the
+  // caller's OWN draft on it (an upload replaced the version while they were editing), so their work
+  // can still be continued and saved as a new version.
+  const localDraft = draftOverride?.id === id ? draftOverride : null
+  const draftExists = localDraft?.exists ?? hasDraftOnLoad
+  const archived = Boolean(savedDocumentData?.replacedAt)
+  const canEdit =
+    isEditorFor(user as User | null, toId((savedDocumentData?.subjectGrade ?? null) as never)) &&
+    (!archived || draftExists)
   const canEditStructure = isSubjectAdminFor(
     user as User | null,
     toId((savedDocumentData?.subjectGrade ?? null) as never),
@@ -736,6 +750,7 @@ export default function LessonControls({
     canDeleteVersionDoc(user as User | null, {
       subjectGrade: savedDocumentData?.subjectGrade,
       author: savedDocumentData?.author,
+      replacedAt: savedDocumentData?.replacedAt,
     })
 
   // Press-time width check (not render-time: reading `window` during render breaks SSR and a resize
@@ -868,9 +883,6 @@ export default function LessonControls({
       setKeeping(false)
     }
   }
-
-  const localDraft = draftOverride?.id === id ? draftOverride : null
-  const draftExists = localDraft?.exists ?? hasDraftOnLoad
 
   const onSave = async () => {
     if (busy || saveInFlight.current || recoveryGate || combineBlocked || !editing) return
@@ -1302,6 +1314,7 @@ export default function LessonControls({
               "which version am I looking at / editing / about to save over?" is live the whole time
               the bar is on screen, and Delete is just where getting it wrong is unrecoverable. */}
           {semver && <span className="lesson-controls__semver">v{semver}</span>}
+          {roundNote && <span>{roundNote}</span>}
           {sourceIsOfficial != null && (
             <span
               className={`lesson-controls__official lesson-controls__official--${
@@ -1440,7 +1453,7 @@ export default function LessonControls({
                 >
                   {versions.map((version) => (
                     <option key={version.id} value={version.id}>
-                      Version {version.semver}
+                      {versionLabels.get(version.id)}
                     </option>
                   ))}
                 </select>
@@ -1567,7 +1580,7 @@ export default function LessonControls({
               here. Plans are promoted from the lesson page, so they get no second button. Offered in
               edit mode too, because Manage opens saved versions there; with unsaved changes it would
               promote the saved version, not what is on screen, so it waits until they are dealt with. */}
-          {isDeck && canEditStructure && sourceIsOfficial === false && (
+          {isDeck && canEditStructure && !archived && sourceIsOfficial === false && (
             <Button
               buttonStyle="secondary"
               size="small"

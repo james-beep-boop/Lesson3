@@ -7,7 +7,13 @@ import { systemFlagsForRender } from '../../lib/systemFlags'
 import { findReadableVersion, findReadableVersionChoices } from '../../lib/readBundle'
 import { isEditorFor, toId } from '../../access'
 import { relId } from '../../lib/relId'
-import { deckSeries, planSeries, type VersionSeries } from '../../lib/versionSeries'
+import { draftBaseReadContext } from '../../lib/versionReadAccess'
+import {
+  deckSeries,
+  planSeries,
+  versionRoundNote,
+  type VersionSeries,
+} from '../../lib/versionSeries'
 import type { User } from '../../payload-types'
 import LessonControls from './index'
 
@@ -27,6 +33,9 @@ export default async function LessonControlsServer({
   const versionId = Number(id)
   const signedIn = !!user && Number.isInteger(versionId)
   const isDeck = collection === deckSeries.versions
+  // This is the editor view of this version, so it may open the caller's draft base after an upload
+  // replaced it (issue 770, `lib/versionReadAccess.ts`). This version only, never the lists below.
+  const editorView = signedIn ? draftBaseReadContext(versionId) : undefined
   const [flags, hasDraft, source] = await Promise.all([
     systemFlagsForRender(payload),
     // Existence only, keyed on the session user. The bar gates both draft actions on editing access.
@@ -40,7 +49,14 @@ export default async function LessonControlsServer({
       ? findReadableVersion(payload, {
           id: versionId,
           user: user as User,
-          select: { lessonPlan: true, subjectGrade: true, semver: true },
+          context: editorView,
+          select: {
+            lessonPlan: true,
+            subjectGrade: true,
+            semver: true,
+            round: true,
+            replacedAt: true,
+          },
         })
       : null,
   ])
@@ -53,7 +69,8 @@ export default async function LessonControlsServer({
           overrideAccess: false,
           depth: 0,
           disableErrors: true,
-          select: { deck: true },
+          context: editorView,
+          select: { deck: true, round: true, replacedAt: true },
         })
       : null
     const deckId = relId(version?.deck)
@@ -68,7 +85,7 @@ export default async function LessonControlsServer({
               overrideAccess: false,
               depth: 0,
               disableErrors: true,
-              select: { lessonPlan: true },
+              select: { lessonPlan: true, round: true },
             }),
             payload.find({
               collection: deckSeries.versions,
@@ -78,7 +95,7 @@ export default async function LessonControlsServer({
               pagination: false,
               sort: '-createdAt',
               where: { deck: { equals: deckId } },
-              select: { semver: true },
+              select: { semver: true, round: true, replacedAt: true, createdAt: true },
             }),
             // The caller can read this version. Only pass the presence of the system-only aids.
             payload.findByID({
@@ -99,15 +116,36 @@ export default async function LessonControlsServer({
         deckHasAids={!!aidSource?.aids?.length}
         flags={flags}
         hasDraft={hasDraft}
-        versions={choices.docs}
+        versions={choices.docs.map((choice) => ({
+          id: choice.id,
+          semver: choice.semver,
+          createdAt: choice.createdAt,
+          note: versionRoundNote(deckSeries, choice, deck?.round),
+        }))}
+        roundNote={version ? versionRoundNote(deckSeries, version, deck?.round) : null}
       />
     )
   }
   const planId = relId(source?.lessonPlan)
+  // The plan's current round, for "Based on an older plan" (issue 770). Every signed-in user may
+  // read every plan, and only the round is read.
+  const plan =
+    planId === null
+      ? null
+      : await payload.findByID({
+          collection: planSeries.parent,
+          id: planId,
+          depth: 0,
+          overrideAccess: true,
+          disableErrors: true,
+          select: { round: true },
+        })
   // The Combine picker's list, only for someone who may combine here (editing access).
   const versions =
     user && source && planId !== null && isEditorFor(user as User, toId(source.subjectGrade))
-      ? await findReadableVersionChoices(payload, { planId, user: user as User })
+      ? (await findReadableVersionChoices(payload, { planId, user: user as User })).map(
+          (choice) => ({ ...choice, note: versionRoundNote(planSeries, choice, plan?.round) }),
+        )
       : []
   // Advice must never stop the editor or draft restoration if this optional query fails.
   const draftCombineSuggestion =
@@ -120,6 +158,7 @@ export default async function LessonControlsServer({
       hasDraft={hasDraft}
       versions={versions}
       draftCombineSuggestion={draftCombineSuggestion}
+      roundNote={source ? versionRoundNote(planSeries, source, plan?.round) : null}
     />
   )
 }

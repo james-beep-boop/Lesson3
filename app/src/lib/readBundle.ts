@@ -1,4 +1,10 @@
-import type { Payload, PayloadRequest, SelectType, TransformCollectionWithSelect } from 'payload'
+import type {
+  Payload,
+  PayloadRequest,
+  RequestContext,
+  SelectType,
+  TransformCollectionWithSelect,
+} from 'payload'
 
 import type {
   LessonBundleVersion,
@@ -61,6 +67,8 @@ export type ReadableVersionListItem = Pick<
   | 'aresReleaseDate'
   | 'author'
   | 'lineage'
+  | 'round'
+  | 'replacedAt'
 > & {
   meta?: Pick<
     NonNullable<LessonBundleVersion['meta']>,
@@ -85,6 +93,8 @@ export async function findReadableVersions(
 ): Promise<ReadableVersionListItem[]> {
   return (await findPlanVersions(payload, args, {
     semver: true,
+    round: true,
+    replacedAt: true,
     releaseFingerprint: true,
     aresReleaseDate: true,
     author: true,
@@ -99,15 +109,65 @@ export async function findReadableVersions(
   })) as ReadableVersionListItem[]
 }
 
-/** The same caller-scoped list, id and version number only — the Combine version picker's need. */
+/** The same caller-scoped list, id, version number, round and save time only — the Combine version
+ *  picker's need (the round and replaced mark feed "Based on an older plan", issue 770; the save
+ *  time tells two older versions with one number apart, review of #795, R6). */
 export async function findReadableVersionChoices(
   payload: Payload,
   args: { planId: number | string; user: User | null },
-): Promise<{ id: number; semver?: string | null }[]> {
-  return (await findPlanVersions(payload, args, { semver: true })).map(({ id, semver }) => ({
+): Promise<
+  {
+    id: number
+    semver?: string | null
+    round?: number | null
+    replacedAt?: string | null
+    createdAt: string
+  }[]
+> {
+  return (
+    (await findPlanVersions(payload, args, {
+      semver: true,
+      round: true,
+      replacedAt: true,
+      createdAt: true,
+    })) as Pick<LessonBundleVersion, 'id' | 'semver' | 'round' | 'replacedAt' | 'createdAt'>[]
+  ).map(({ id, semver, round, replacedAt, createdAt }) => ({
     id,
     semver,
+    round,
+    replacedAt,
+    createdAt,
   }))
+}
+
+/**
+ * The plan's ARES releases, replaced ones included (issue 770): id, round, number and date only.
+ *
+ * ⚑ A SYSTEM READ, FOR ONE PURPOSE: the lesson page's newer-release suggestion
+ * (`newerReleaseSuggestion`) asks which release a person's saved version was based on. After an upload
+ * replaces the plan, that release is hidden from everyone but Site administrators, yet it is exactly
+ * what tells the teacher their saved changes can be brought onto the new Official (review of #795,
+ * R5). The suggestion only ever offers the caller's own version and the Official, so none of these
+ * rows is shown.
+ */
+export async function findReleaseHistory(
+  payload: Payload,
+  planId: number,
+): Promise<
+  Pick<LessonBundleVersion, 'id' | 'round' | 'semver' | 'createdAt' | 'releaseFingerprint'>[]
+> {
+  const { docs } = await payload.find({
+    collection: 'lesson-bundle-versions',
+    where: { lessonPlan: { equals: planId }, releaseFingerprint: { exists: true } },
+    overrideAccess: true,
+    depth: 0,
+    pagination: false,
+    select: { round: true, semver: true, createdAt: true, releaseFingerprint: true },
+  })
+  return docs as Pick<
+    LessonBundleVersion,
+    'id' | 'round' | 'semver' | 'createdAt' | 'releaseFingerprint'
+  >[]
 }
 
 /** The ONE visibility rule for a plan's version list; callers choose only the projection. */
@@ -134,6 +194,8 @@ type ReadableVersionArgs = {
   user: User | null
   depth?: number
   req?: PayloadRequest
+  /** Local API request context, for a caller with no `req` (the editor's controls, issue 770). */
+  context?: RequestContext
 }
 
 /**
@@ -168,6 +230,7 @@ export async function findReadableVersion(
       overrideAccess: false,
       user: args.user,
       req: args.req,
+      ...(args.context ? { context: args.context } : {}),
       ...(args.select ? { select: args.select } : {}),
     })
   } catch (e) {

@@ -1,6 +1,7 @@
 import { sql } from '@payloadcms/db-postgres'
 
 import { rowsOf, type DrizzleHandle } from './txDb'
+import { deckSeries, planSeries } from './versionSeries'
 
 /**
  * Freeze writes before the host takes its independent pg_dump snapshot. SHARE ROW EXCLUSIVE
@@ -21,28 +22,25 @@ export async function lockSchoolForBackup(db: DrizzleHandle): Promise<void> {
 }
 
 export async function clearCopiedSchool(db: DrizzleHandle): Promise<void> {
-  // Historical presentation uploads predate fingerprints. Imports always make version 1.0.0,
-  // and ordinary saves fork from that version with a higher number.
-  const uploadedPresentation = sql`(
-    release_fingerprint IS NOT NULL OR
-    (semver = '1.0.0' AND source_version_id IS NULL AND author_id IS NULL)
-  )`
+  const uploadedPlan = sql.raw(planSeries.importedSql)
+  const uploadedPresentation = sql.raw(deckSeries.importedSql)
 
-  // If a school version was Official, put the latest retained release in its place. Otherwise
-  // preserve the existing Official choice. Leave a plan without releases with no Official version.
+  // If a school version was Official, fall back to the latest release in the current round.
+  // Replaced releases stay in the archive, even when they have higher version numbers.
   await db.execute(sql`
     UPDATE lesson_plans p SET official_version_id = (
       SELECT id FROM lesson_bundle_versions
-      WHERE lesson_plan_id = p.id AND release_fingerprint IS NOT NULL
+      WHERE lesson_plan_id = p.id AND round = p.round AND replaced_at IS NULL AND ${uploadedPlan}
       ORDER BY string_to_array(semver, '.')::numeric[] DESC LIMIT 1
     ), official_changed_by_id = NULL, official_changed_from_id = NULL, official_changed_at = NULL
     WHERE official_version_id IN (
-      SELECT id FROM lesson_bundle_versions WHERE release_fingerprint IS NULL
+      SELECT id FROM lesson_bundle_versions WHERE NOT (${uploadedPlan})
     )
   `)
   await db.execute(sql`
     UPDATE decks d SET official_version_id = (
-      SELECT id FROM deck_versions WHERE deck_id = d.id AND ${uploadedPresentation}
+      SELECT id FROM deck_versions
+      WHERE deck_id = d.id AND round = d.round AND replaced_at IS NULL AND ${uploadedPresentation}
       ORDER BY string_to_array(semver, '.')::numeric[] DESC LIMIT 1
     )
     WHERE official_version_id IN (SELECT id FROM deck_versions WHERE NOT ${uploadedPresentation})
@@ -67,7 +65,7 @@ export async function clearCopiedSchool(db: DrizzleHandle): Promise<void> {
     DELETE FROM rate_limit_counters;
     DELETE FROM email_outcome;
     DELETE FROM system_settings_flag_changes;
-    DELETE FROM lesson_bundle_versions WHERE release_fingerprint IS NULL;
+    DELETE FROM lesson_bundle_versions WHERE NOT (${uploadedPlan});
     DELETE FROM deck_versions WHERE NOT ${uploadedPresentation};
     DELETE FROM users;
   `)
