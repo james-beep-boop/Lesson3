@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Save a draft as a new version from the bar (#760).** Lesson plans and presentations now show
+  *Save as new version* beside *Continue editing* when you have a draft. The new version opens
+  after saving, and the draft comes off *Your drafts*.
+
 - **Lesson plan strands start closed (#759).** Each closed strand shows how many sub-strands it
   holds. This browser remembers the strands you leave open when you filter or come back later.
 

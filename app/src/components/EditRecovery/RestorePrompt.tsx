@@ -3,9 +3,8 @@
 /**
  * The restore offer — what a teacher sees when unsaved work from a previous session is waiting.
  *
- * ⚑ **Offered, never auto-applied** (SPEC §5). Silently overwriting the form with a recovered
- * capture would be the same class of harm this feature exists to prevent, just pointing the other
- * way: the user must be able to see what was recovered and decide.
+ * Continue editing offers the draft for review (SPEC §5). Save as new version from the bar can
+ * restore the exact draft the teacher just confirmed in that tab.
  *
  * ⚑ **A stale or schema-mismatched capture is READ-ONLY here — there is no Restore button at all,
  * not a disabled one.** `baseUpdatedAt` mismatch means the source version moved under the capture,
@@ -42,6 +41,7 @@ export function EditRecoveryRestorePrompt({
   readOnly,
   busy,
   newerVersion,
+  warning,
   onRestore,
   onExit,
   onDiscard,
@@ -67,6 +67,7 @@ export function EditRecoveryRestorePrompt({
   readOnly: boolean
   busy: boolean
   newerVersion?: { source: string; newer: string; kind: DraftCombineSuggestion['kind'] }
+  warning?: string | null
   onRestore: () => void
   /**
    * "Exit edit mode": leave the editor with the draft untouched (2026-10-18; was "Decide later").
@@ -148,6 +149,11 @@ export function EditRecoveryRestorePrompt({
           </>
         )}
       </p>
+      {warning && (
+        <p className="lp-restore__warn" role="alert">
+          {warning}
+        </p>
+      )}
 
       {!readOnly && !capture.combineContext && newerVersion && (
         <p className="modal__body">

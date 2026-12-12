@@ -93,6 +93,7 @@ test('a saved presentation opens with the slide list, preview and locked slide t
   await expect(page.locator('.slide-editor textarea:enabled')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Show real slide' })).toBeVisible()
   await expect(page.getByText(/^Saved as version /)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Save as new version' })).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   const titleInput = page.locator('#field-spec__slides__0__title')
@@ -100,7 +101,7 @@ test('a saved presentation opens with the slide list, preview and locked slide t
   await expect(titleInput).toHaveValue(slideTitle)
 })
 
-test('a teacher with editing access restores a slide draft and saves version 1.0.1', async ({
+test('a Teacher with editing access saves presentation drafts from edit mode and from the bar', async ({
   page,
 }) => {
   test.setTimeout(90_000)
@@ -166,10 +167,26 @@ test('a teacher with editing access restores a slide draft and saves version 1.0
   await page.goto(`${BASE}/admin?open=plans.mine,presentations.mine`)
   await expect(page.locator('#panel-presentations-mine')).toHaveText('Your saved versions (1)')
   await expect(page.locator('#panel-plans-mine')).toHaveText('Your saved versions')
-  await expect(page.getByRole('link', { name: 'Continue editing' })).toHaveAttribute(
+  const continueEditing = page.getByRole('link', { name: 'Continue editing' })
+  await expect(continueEditing).toHaveAttribute(
     'href',
     `/admin/collections/deck-versions/${savedId}?edit=1`,
   )
+  await continueEditing.click()
+  await expect(indicator(page)).toBeVisible()
+  await firstSlide.click()
+
+  const nextTitle = 'Looking at cells together'
+  await title.fill(nextTitle)
+  await page.getByRole('button', { name: 'Save as draft' }).click()
+  await expect(page.getByRole('button', { name: 'Continue editing', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Save as new version' }).click()
+  await expect(page.locator('.lesson-controls__semver')).toHaveText('v1.0.2')
+  await expect(page.getByText('Saved as version 1.0.2', { exact: true })).toBeVisible()
+  await expect(firstSlide).toHaveAccessibleName(`1 · ${nextTitle}`)
+
+  await page.goto(`${BASE}/admin?open=presentations.drafts`)
+  await expect(page.locator('#panel-presentations-drafts')).toHaveText('Your drafts')
 })
 
 test('a teacher with editing access edits slide 3’s notes in the slide list and saves them', async ({

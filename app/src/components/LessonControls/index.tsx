@@ -7,6 +7,7 @@
  *
  *   view mode:  Viewing: <title> [Official] │ [Edit] · [Quick preview ↗] · [Formatted PDF ↗] · [Back to lesson]
  *   edit mode:  Editing: <title> [Official] │ [Save as new version · Save as draft · Discard changes] · [Insert link] · [Quick preview ↗] · [Formatted PDF ↗] · [Back to lesson]
+ * With a draft, the view-mode bar offers Continue editing and Save as new version.
  *
  * Read-only by default through the collection's edit-mode styling; "Edit" unlocks it.
  * "Save" writes the current form content as a NEW candidate version (POST …/save-as-new — never moves
@@ -27,6 +28,7 @@ import { derivedDocumentLabel, type DerivedEffect } from '@/lib/derivedLessonEff
 import { LINKABLE_FIELD_LIST } from '../../lib/frameworkProse'
 import React, {
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -119,6 +121,8 @@ async function errorMessage(res: Response, fallback: string): Promise<string> {
 
 const SAVE_FAILED = "Couldn't save your changes. Please try again."
 const DELETE_FAILED = "Couldn't delete this version. Please try again."
+const DRAFT_OUT_OF_DATE =
+  'Your draft is out of date. Reload before saving, so newer changes are not lost.'
 
 // The save navigates client-side. The destination supplies the confirmed version number.
 let pendingPresentationSave: number | undefined
@@ -215,9 +219,13 @@ export default function LessonControls({
   // that closes the gap before `saving` re-renders.
   const busy = saving || keeping || discarding
   const saveInFlight = useRef(false)
+  const draftSave = useRef<
+    { id: unknown; token: RecoveryToken } | { id: unknown; restored: true } | null
+  >(null)
   useEffect(() => {
     return () => {
       saveInFlight.current = false
+      draftSave.current = null
       setProcessing(false)
       setSaving(false)
     }
@@ -239,7 +247,11 @@ export default function LessonControls({
   // Whether a draft exists here, which labels Edit "Continue editing". Starts from the server's
   // answer at load; the actions below that create or delete the draft record their outcome, scoped
   // to the version so a client-side move to another version falls back to that version's own answer.
-  const [draftOverride, setDraftOverride] = useState<{ id: unknown; exists: boolean } | null>(null)
+  const [draftOverride, setDraftOverride] = useState<{
+    id: unknown
+    exists: boolean
+    token?: RecoveryToken
+  } | null>(null)
 
   // Every visit starts compact, even when Payload has an older per-user "Show All" preference.
   // `initCollapsed` remains the no-flash first-render default; this once-per-document form-state
@@ -552,7 +564,7 @@ export default function LessonControls({
    * `setModified(false)` internally, hence the explicit re-dirty afterwards: restored work is
    * unsaved work, and a clean form would let the user navigate away and lose it.
    */
-  const onRestore = async () => {
+  const onRestore = async (saveAfterRestore = false) => {
     if (recovery.entry.phase !== 'offer' || restoring) return
     // ⚑ Re-checked here, not left to the button's absence. "A stale capture is never applied" is a
     // data-integrity invariant — its row ids may no longer mean what they meant, so applying it can
@@ -563,6 +575,7 @@ export default function LessonControls({
       return
     }
     setRestoring(true)
+    setMsg(null)
     setCombineFailure(null)
     const offer = recovery.entry.capture
     const cancelledCombination = !!pendingCombine && !offer.combineContext
@@ -592,6 +605,7 @@ export default function LessonControls({
       } else if (cancelledCombination) {
         setMsg('Your earlier draft has been restored. The new combination was cancelled.')
       }
+      if (saveAfterRestore) draftSave.current = { id, restored: true }
       recovery.keepOffer()
     } catch (e) {
       if (proseRestored && offer.combineContext && e instanceof ComparisonError && e.gone) {
@@ -683,16 +697,12 @@ export default function LessonControls({
     },
   })
 
-  // No id → unsaved/new document; nothing to act on yet.
-  // ⚑ ABOVE the early return: hooks must run in the same order every render, and `if (!id) return
-  // null` sits just below. Projected once per saved document rather than per render — the restore
+  // Projected once per saved document rather than per render — the restore
   // prompt stays open while the user reads it, and this walks every lesson.
   const savedProse = useMemo(
     () => projectCapture(savedDocumentData, collection),
     [collection, savedDocumentData],
   )
-
-  if (!id) return null
 
   // "← Back to lesson" (IA redesign PR ④): the editor is entered from a lesson page (or Manage) and
   // exits back to it, viewing THIS version — the loop that replaces the hidden breadcrumb trail.
@@ -732,7 +742,7 @@ export default function LessonControls({
   // between paint and click would make the answer stale). Below the threshold Edit explains itself
   // instead of unlocking the form. The once-on-mount guard elsewhere in this file still neutralises
   // a hand-typed `?edit=1`, so this is the second half of one rule, not a duplicate of it.
-  const onEdit = () => {
+  const onEdit = (draftToken?: RecoveryToken) => {
     if (!editingAvailableAtWidth(window.innerWidth, isDeck)) {
       setTooNarrow(true)
       return
@@ -740,6 +750,7 @@ export default function LessonControls({
     // Each edit session starts without a target: the toolbar action remains disabled until the
     // teacher deliberately places the cursor in a linkable prose field.
     clearActiveLinkTarget()
+    draftSave.current = draftToken ? { id, token: draftToken } : null
     setRestoredDraftSuggestion(null)
     setEditIntent(true)
     setMsg(null)
@@ -762,14 +773,16 @@ export default function LessonControls({
   /** Revert the form to the saved document and re-lock to view mode. */
   const leaveEditMode = () => {
     setProcessing(false)
-    void reset(savedDocumentData ?? {})
+    const resetting = reset(savedDocumentData ?? {})
     clearActiveLinkTarget()
+    draftSave.current = null
     setEditIntent(false)
     setRestoredDraftSuggestion(null)
     setCombineContext(null)
     setComparison(null)
     setPendingCombine(null)
     setCombineFailure(null)
+    return resetting
   }
 
   /**
@@ -837,19 +850,27 @@ export default function LessonControls({
     setMsg(null)
     setDraftKeptUntil(null)
     const result = await recovery.keepForLater()
-    setProcessing(false)
-    setKeeping(false)
     if (result.kind !== 'kept') {
+      setProcessing(false)
+      setKeeping(false)
       setMsg(DRAFT_FAILED[result.reason])
       return
     }
-    leaveEditMode()
-    setDraftOverride({ id, exists: true })
-    setDraftKeptUntil(formatDay(captureKeptUntil(result.at)))
+    try {
+      // The shortcut restores over the saved form, so wait for the reset before enabling it.
+      await leaveEditMode()
+      setDraftOverride({ id, exists: true, token: result.token })
+    } catch (e) {
+      setDraftOverride({ id, exists: true })
+      setMsg(caughtErrorMessage(e, "Couldn't show the saved version. Please reload the page."))
+    } finally {
+      setDraftKeptUntil(formatDay(captureKeptUntil(result.token.updatedAt)))
+      setKeeping(false)
+    }
   }
 
-  const draftExists =
-    draftOverride && draftOverride.id === id ? draftOverride.exists : hasDraftOnLoad
+  const localDraft = draftOverride?.id === id ? draftOverride : null
+  const draftExists = localDraft?.exists ?? hasDraftOnLoad
 
   const onSave = async () => {
     if (busy || saveInFlight.current || recoveryGate || combineBlocked || !editing) return
@@ -895,9 +916,7 @@ export default function LessonControls({
         // ⚑ Deliberately NEUTRAL about the cause: the server returns one undifferentiated 409 for a
         // newer capture, a superseded session or a retired row, because naming which would leak
         // whether another session exists. "Another tab" would invent a certainty it does not carry.
-        throw new Error(
-          'Your draft is out of date. Reload before saving, so newer changes are not lost.',
-        )
+        throw new Error(DRAFT_OUT_OF_DATE)
       }
       // Decide up front whether to also delete the version being edited — offered only for a
       // deletable (non-Official) candidate the CALLER may delete (`canDelete`, computed above; the
@@ -1011,6 +1030,54 @@ export default function LessonControls({
       saveInFlight.current = false
     }
   }
+
+  const newerDraftVersion =
+    offerCombine && draftCombineSuggestion?.semver && semver
+      ? { source: semver, newer: draftCombineSuggestion.semver, kind: draftCombineSuggestion.kind }
+      : undefined
+
+  const advanceDraftSave = useEffectEvent(() => {
+    const requested = draftSave.current
+    const { entry } = recovery
+    if (!requested || requested.id !== id || !editing || formInitializing || restoring) return
+    if (entry.phase === 'idle' || entry.phase === 'resolving') return
+    draftSave.current = null
+
+    if ('restored' in requested) {
+      if (entry.phase === 'clear' && modified) void onSave()
+      return
+    }
+    if (entry.phase === 'clear' && recovery.status.kind !== 'unavailable') {
+      setMsg(DRAFT_OUT_OF_DATE)
+      return
+    }
+    if (entry.phase !== 'offer' || entry.readOnly) return
+    if (
+      entry.token?.generation !== requested.token.generation ||
+      entry.token.revision !== requested.token.revision
+    ) {
+      setMsg(DRAFT_OUT_OF_DATE)
+      return
+    }
+    if (!modified && !combineBlocked && !entry.capture.combineContext && !newerDraftVersion) {
+      void onRestore(true)
+    }
+  })
+  useEffect(() => {
+    if (!draftSave.current) return
+    // Wait for the restored form to commit, then let Save take its synchronous processing lock.
+    let cancelled = false
+    void Promise.resolve().then(() => {
+      if (!cancelled) advanceDraftSave()
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [editing, id, formInitializing, modified, recovery.entry, restoring])
+
+  if (!id) return null
+
+  const restoreWarning = recovery.entry.phase === 'offer' && msg === DRAFT_OUT_OF_DATE ? msg : null
 
   // Explicit Delete (edit-view cleanup 2026-07-18) — promoted out of the native document-controls
   // kebab into a prominent button (view mode only; the kebab is hidden in custom.scss). Only rendered
@@ -1275,9 +1342,26 @@ export default function LessonControls({
               rather than one that unlocks nothing. Preview and PDF stay — they are what a Teacher,
               or a teacher with editing access looking at another subject-grade, actually came for. */}
           {!canEdit ? null : !editing ? (
-            <Button buttonStyle="primary" size="small" onClick={onEdit}>
-              {draftExists ? 'Continue editing' : 'Edit'}
-            </Button>
+            <>
+              <Button
+                buttonStyle="primary"
+                size="small"
+                onClick={() => onEdit()}
+                disabled={keeping}
+              >
+                {draftExists ? 'Continue editing' : 'Edit'}
+              </Button>
+              {draftExists && (
+                <Button
+                  buttonStyle="secondary"
+                  size="small"
+                  onClick={() => onEdit(localDraft?.token)}
+                  disabled={keeping}
+                >
+                  Save as new version
+                </Button>
+              )}
+            </>
           ) : (
             <>
               <Button
@@ -1520,7 +1604,7 @@ export default function LessonControls({
             under Your drafts.
           </span>
         ) : null}
-        {msg ? (
+        {msg && !restoreWarning ? (
           <span role="alert" className="lesson-controls__msg">
             {msg}
           </span>
@@ -1581,18 +1665,12 @@ export default function LessonControls({
           saved={savedProse}
           readOnly={recovery.entry.readOnly}
           busy={restoring}
-          newerVersion={
-            offerCombine && draftCombineSuggestion?.semver && semver
-              ? {
-                  source: semver,
-                  newer: draftCombineSuggestion.semver,
-                  kind: draftCombineSuggestion.kind,
-                }
-              : undefined
-          }
-          onRestore={onRestore}
+          newerVersion={newerDraftVersion}
+          warning={restoreWarning}
+          onRestore={() => void onRestore()}
           onExit={leaveEditMode}
           onDiscard={async () => {
+            setMsg(null)
             await recovery.discardOffer()
             setDraftOverride({ id, exists: false })
           }}
