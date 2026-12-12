@@ -5,11 +5,11 @@ import MarkThreadRead from '@/components/Discussions/MarkThreadRead'
 import ModerationControls from '@/components/Discussions/ModerationControls'
 import { isSiteAdmin } from '@/access'
 import { PostReference, PostText, postTime } from '@/components/Discussions/PostText'
-import ReplyComposer from '@/components/Discussions/ReplyComposer'
+import ReplyArea from '@/components/Discussions/ReplyArea'
 import Pager from '@/components/Discussions/Pager'
 import PageBackLink from '@/components/PageBackLink'
 import PageHeader from '@/components/PageHeader'
-import { markRangeFor, postAnchor } from '@/lib/discussionPaging'
+import { markRangeFor, postAnchor, postedIdParam } from '@/lib/discussionPaging'
 import { loadThread, requireForum, type PostView } from '@/lib/discussionPages'
 import { relId } from '@/lib/relId'
 import { requireUserOrNotFound } from '@/lib/session'
@@ -20,20 +20,23 @@ import { requireUserOrNotFound } from '@/lib/session'
  * With no `?page=` it opens at the page holding the viewer's first unread post (`entryPage`). After
  * render, `MarkThreadRead` marks exactly the range this page displayed — the opening post only on page 1 —
  * so a page opened out of order marks nothing the reader skipped.
+ *
+ * `?posted=<id>` (set by the composers) shows "Your post is up." where the reply box would be (`ReplyArea`).
  */
 export default async function ThreadPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ page?: string }>
+  searchParams: Promise<{ page?: string; posted?: string | string[] }>
 }) {
   const { payload, user } = await requireUserOrNotFound()
   const forumEnabled = await requireForum(payload, user)
   const moderator = isSiteAdmin(user)
   const topicId = relId((await params).id)
   if (topicId == null) notFound()
-  const thread = await loadThread(payload, user, topicId, (await searchParams).page, forumEnabled)
+  const query = await searchParams
+  const thread = await loadThread(payload, user, topicId, query.page, forumEnabled)
   // Only a participant has a marker to move, and only when this page shows something past it — so
   // revisiting a thread you have read sends nothing.
   const range = thread.lastReadSeq == null ? null : markRangeFor(thread.page, thread.lastSeq)
@@ -95,7 +98,12 @@ export default async function ThreadPage({
         label="Reply pages"
       />
       {forumEnabled && (
-        <ReplyComposer authorId={user.id} topicId={thread.id} joinedAtSeq={thread.lastSeq} />
+        <ReplyArea
+          postedId={postedIdParam(query.posted)}
+          authorId={user.id}
+          topicId={thread.id}
+          joinedAtSeq={thread.lastSeq}
+        />
       )}
     </article>
   )

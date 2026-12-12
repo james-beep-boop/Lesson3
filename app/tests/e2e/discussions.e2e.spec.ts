@@ -33,11 +33,23 @@ let saved: LessonBundleVersion
 
 const primaryNav = (page: Page) => page.getByRole('navigation', { name: 'Primary' })
 
+/** Posts from `/discuss/new`; resolves once the thread shows and the just-posted flag has left the URL. */
 async function startDiscussion(page: Page, title: string, body: string) {
   await page.getByLabel('Title').fill(title)
   await page.getByLabel('Post', { exact: true }).fill(body)
   await page.getByRole('button', { name: 'Post', exact: true }).click()
   await page.waitForURL(/\/discuss\/\d+$/)
+}
+
+/** What the foot of a thread shows straight after you post (issue 755). */
+const postedPanel = (page: Page) => page.getByRole('region', { name: 'Posted' })
+const replyBox = (page: Page) => page.getByLabel('Reply', { exact: true })
+
+async function expectJustPosted(page: Page) {
+  await expect(postedPanel(page).getByRole('status')).toHaveText('Your post is up.')
+  await expect(postedPanel(page).getByRole('link', { name: 'Back to discussions' })).toBeVisible()
+  await expect(postedPanel(page).getByRole('button', { name: 'Add a reply' })).toBeVisible()
+  await expect(replyBox(page)).toHaveCount(0)
 }
 
 test.describe('Discussions', () => {
@@ -161,6 +173,7 @@ test.describe('Discussions', () => {
     await startDiscussion(page, `${MARK}Reply reference`, 'Please compare this version.')
     const topicId = Number(page.url().split('/').pop())
     const threadUrl = page.url()
+    await page.getByRole('button', { name: 'Add a reply' }).click()
     await page.getByLabel('Reply', { exact: true }).fill('Here is the version to compare.')
     const post = page.getByRole('button', { name: 'Post reply' })
     let releaseVersions!: () => void
@@ -203,6 +216,61 @@ test.describe('Discussions', () => {
     ).toHaveAttribute('href', `/lessons/${fx.plan.id}/compare?from=${fx.version.id}&to=${saved.id}`)
   })
 
+  // ⚑ Issue 755: landing on your own post with an open reply box read as "now reply to yourself".
+  test('after starting a discussion: confirmation and Back to discussions, no open reply box', async ({
+    page,
+  }) => {
+    await loginAs(page, fx, 'teacher')
+    await page.goto(`${BASE}/discuss/new`)
+    await startDiscussion(page, `${MARK}Just posted`, 'First post.')
+    await expectJustPosted(page)
+
+    // Add a reply opens the box, focused, and a reply from it lands with the confirmation again.
+    await postedPanel(page).getByRole('button', { name: 'Add a reply' }).click()
+    await expect(replyBox(page)).toBeFocused()
+    await expect(postedPanel(page)).toHaveCount(0)
+    await replyBox(page).fill('One more thing.')
+    await page.getByRole('button', { name: 'Post reply' }).click()
+    await page.waitForURL(/\?page=1#reply-1$/)
+    await expect(page.locator('#reply-1')).toContainText('One more thing.')
+    await expectJustPosted(page)
+
+    await postedPanel(page).getByRole('link', { name: 'Back to discussions' }).click()
+    await page.waitForURL(`${BASE}/discuss`)
+  })
+
+  test('after posting a reply: confirmation, Add a reply opens the box, and a reload shows it', async ({
+    page,
+  }) => {
+    await loginAs(page, fx, 'teacher')
+    await page.goto(`${BASE}/discuss/new`)
+    await startDiscussion(page, `${MARK}Reply then back`, 'Opening post.')
+    const threadUrl = page.url()
+
+    // Opened from a link: the reply box, as before.
+    await page.goto(threadUrl)
+    await expect(postedPanel(page)).toHaveCount(0)
+    await replyBox(page).fill('A reply.')
+    await page.getByRole('button', { name: 'Post reply' }).click()
+    await page.waitForURL(/\?page=1#reply-1$/)
+    await expect(page.locator('#reply-1')).toContainText('A reply.')
+    await expectJustPosted(page)
+
+    await postedPanel(page).getByRole('button', { name: 'Add a reply' }).click()
+    await expect(replyBox(page)).toBeVisible()
+
+    // The flag left the address bar, so a reload is an ordinary visit.
+    await page.reload()
+    await expect(replyBox(page)).toBeVisible()
+    await expect(postedPanel(page)).toHaveCount(0)
+    await replyBox(page).fill('Another reply.')
+    await page.getByRole('button', { name: 'Post reply' }).click()
+    await page.waitForURL(/\?page=1#reply-2$/)
+    await expectJustPosted(page)
+    await postedPanel(page).getByRole('link', { name: 'Back to discussions' }).click()
+    await page.waitForURL(`${BASE}/discuss`)
+  })
+
   test('a reply lights the author’s dot, and reading the thread clears it', async ({ browser }) => {
     const teacher = await browser.newPage()
     await loginAs(teacher, fx, 'teacher')
@@ -210,9 +278,13 @@ test.describe('Discussions', () => {
     await startDiscussion(teacher, `${MARK}Dot`, 'Anyone tried this?')
     const threadUrl = teacher.url()
 
+    await expectJustPosted(teacher)
+
+    // Another user opening the topic (by the address the author's browser now shows) gets the reply box.
     const editor = await browser.newPage()
     await loginAs(editor, fx, 'editor')
     await editor.goto(threadUrl)
+    await expect(postedPanel(editor)).toHaveCount(0)
     await editor.getByLabel('Reply', { exact: true }).fill('Yes — it works well.')
     await editor.getByRole('button', { name: 'Post reply' }).click()
     // ⚑ Wait for the SERVER-RENDERED reply on its own page, not the text: the typed text is on screen
@@ -270,6 +342,17 @@ test.describe('Discussions', () => {
 
     await page.waitForURL(new RegExp(`/discuss/${topicId}\\?page=2#reply-51$`))
     await expect(page.locator('#reply-51')).toContainText('Reply fifty-one.')
+    await expectJustPosted(page)
+    // ⚑ Review of #755: the pager is an ordinary visit, so page 1 shows the reply box, not the
+    // confirmation the reply-51 page showed.
+    await page
+      .getByRole('navigation', { name: 'Reply pages' })
+      .first()
+      .getByRole('link', { name: 'Previous' })
+      .click()
+    await page.waitForURL(new RegExp(`/discuss/${topicId}\\?page=1$`))
+    await expect(replyBox(page)).toBeVisible()
+    await expect(postedPanel(page)).toHaveCount(0)
     const [{ count }] = rowsOf<{ count: number }>(
       await db.execute(
         sql`SELECT count(*)::int AS count FROM discussion_replies WHERE topic_id = ${topicId} AND body = 'Reply fifty-one.'`,

@@ -9,9 +9,11 @@ import { describe, expect, it } from 'vitest'
 
 import {
   entryPage,
+  justPostedHref,
   markRangeFor,
   pageOfSeq,
   parsePage,
+  postedIdParam,
   postHref,
   replyPageCount,
   replySeqsOn,
@@ -75,5 +77,19 @@ describe('postHref', () => {
   it('points at the page and anchor holding the post', () => {
     expect(postHref(5, 0)).toBe('/discuss/5?page=1#post-0')
     expect(postHref(5, 73)).toBe('/discuss/5?page=2#reply-73')
+  })
+})
+
+describe('justPostedHref and postedIdParam', () => {
+  it('adds the just-posted flag to a new topic and to a reply on any page, keeping the anchor', () => {
+    expect(justPostedHref('/discuss/5', 'a1')).toBe('/discuss/5?posted=a1')
+    expect(justPostedHref(postHref(5, 1), 'a2')).toBe('/discuss/5?page=1&posted=a2#reply-1')
+    expect(justPostedHref(postHref(5, 73), 'a3')).toBe('/discuss/5?page=2&posted=a3#reply-73')
+  })
+  it('reads the flag only when it is one non-empty value', () => {
+    expect(postedIdParam('a1')).toBe('a1')
+    expect(postedIdParam(undefined)).toBeNull()
+    expect(postedIdParam('')).toBeNull()
+    expect(postedIdParam(['a1', 'a2'])).toBeNull()
   })
 })
