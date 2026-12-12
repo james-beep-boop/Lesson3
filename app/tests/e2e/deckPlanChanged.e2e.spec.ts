@@ -15,6 +15,7 @@ import { clearLoginTargetBudget } from '../helpers/db'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { MARK, minimalResourceLinks, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { expectPresentationDownloadRequest } from '../helpers/presentationDownload'
 
 const spec = pilotDeckSpec()
 
@@ -212,12 +213,14 @@ test('the lesson page keeps presentations and their downloads after a sub-strand
       `.doc-disclosure-row:has(> details[data-lesson="${lessonNumber}"]) .share-menu`,
     )
     const download = `/api/decks/${deck.id}/download?planVersion=${planVersion}&deckVersion=${deck.officialVersion}`
-    await expect(menu.getByRole('link', { name: 'Download — PowerPoint' })).toHaveAttribute(
-      'href',
+    await expectPresentationDownloadRequest(
+      page,
+      menu.getByRole('button', { name: 'Download — PowerPoint' }),
       `${download}&as=pptx`,
     )
-    await expect(menu.getByRole('link', { name: 'Download — PDF' })).toHaveAttribute(
-      'href',
+    await expectPresentationDownloadRequest(
+      page,
+      menu.getByRole('button', { name: 'Download — PDF' }),
       `${download}&as=pdf`,
     )
     await button.click()

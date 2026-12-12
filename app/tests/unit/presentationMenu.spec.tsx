@@ -30,6 +30,8 @@ import { presentationCounter, type LessonRow } from '@/lib/substrand'
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
   window.history.replaceState(null, '', '/')
 })
 
@@ -59,20 +61,31 @@ const openMenu = () => {
   return document.querySelector('.share-menu') as HTMLElement
 }
 const items = (panel: HTMLElement) =>
-  within(panel)
-    .getAllByRole('link')
-    .map((link) => [link.textContent, link.getAttribute('href')])
+  [...panel.querySelectorAll('a, button')].map((item) => item.textContent)
+
+function stubBrowserSave() {
+  const createObjectURL = vi.fn<(blob: Blob) => string>(() => 'blob:deck')
+  vi.stubGlobal(
+    'URL',
+    Object.assign(class extends URL {}, { createObjectURL, revokeObjectURL: vi.fn() }),
+  )
+  const filenames: string[] = []
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    filenames.push(this.download)
+  })
+  return { createObjectURL, filenames }
+}
 
 describe('Presentation menu on a lesson row', () => {
   it('gives a teacher without editing access the downloads and no Edit presentation', () => {
     renderRow()
     const panel = openMenu()
-    const download = '/api/decks/101/download?planVersion=7&deckVersion=202'
-    expect(items(panel)).toEqual([
-      ['Download — PDF', `${download}&as=pdf`],
-      ['Download — PowerPoint', `${download}&as=pptx`],
-      ['Message a colleague', '/messages?deckVersion=202'],
-    ])
+    expect(items(panel)).toEqual(['Download — PDF', 'Download — PowerPoint', 'Message a colleague'])
+    expect(
+      within(panel).getByRole('link', { name: 'Message a colleague' }).getAttribute('href'),
+    ).toBe('/messages?deckVersion=202')
     expect(panel.textContent).toContain(
       'Everything here acts on the Lesson 2 presentation (1.0.2).',
     )
@@ -82,7 +95,7 @@ describe('Presentation menu on a lesson row', () => {
   it('puts Edit presentation first for someone who can edit, and adds aids only when they exist', () => {
     renderRow({ deck: { ...deck, hasAids: true }, canEdit: true })
     const panel = openMenu()
-    expect(items(panel).map(([text]) => text)).toEqual([
+    expect(items(panel)).toEqual([
       'Edit presentation',
       'Download — PDF',
       'Download — PowerPoint',
@@ -92,11 +105,179 @@ describe('Presentation menu on a lesson row', () => {
     expect(
       within(panel).getByRole('link', { name: 'Edit presentation' }).getAttribute('href'),
     ).toBe('/admin/collections/deck-versions/202?edit=1&planVersion=7')
-    expect(
-      within(panel)
-        .getByRole('link', { name: 'Download teacher aids (.zip)' })
-        .getAttribute('href'),
-    ).toBe('/api/decks/101/download?planVersion=7&deckVersion=202&as=aids')
+    expect(within(panel).getByRole('button', { name: 'Download teacher aids (.zip)' })).toBeTruthy()
+  })
+
+  it.each([
+    ['Download — PDF', 'pdf', 'Cells_L2_Slides.pdf', '%PDF'],
+    ['Download — PowerPoint', 'pptx', 'Cells_L2_Slides.pptx', 'PK'],
+    ['Download teacher aids (.zip)', 'aids', 'Cells_L2_TeacherAids.zip', 'PK'],
+  ])(
+    '%s fetches once, shows progress, and saves the server-named file',
+    async (label, as, filename, bytes) => {
+      const response = new Response(bytes, {
+        headers: { 'Content-Disposition': `attachment; filename="${filename}"` },
+      })
+      let finish!: (response: Response) => void
+      const fetching = new Promise<Response>((resolve) => {
+        finish = resolve
+      })
+      const fetch = vi.fn(() => fetching)
+      vi.stubGlobal('fetch', fetch)
+      const { createObjectURL, filenames } = stubBrowserSave()
+
+      renderRow({ deck: { ...deck, hasAids: true } })
+      const menu = within(openMenu())
+      const button = menu.getByRole('button', { name: label })
+      button.focus()
+      fireEvent.click(button)
+
+      expect(menu.getByRole('button', { name: 'Preparing…' })).toBe(button)
+      expect(button.getAttribute('aria-disabled')).toBe('true')
+      expect(document.activeElement).toBe(button)
+      fireEvent.click(button)
+      expect(fetch.mock.calls).toEqual([
+        [
+          `/api/decks/101/download?planVersion=7&deckVersion=202&as=${as}`,
+          { credentials: 'same-origin' },
+        ],
+      ])
+      expect(createObjectURL).not.toHaveBeenCalled()
+
+      await act(async () => finish(response))
+      expect(menu.getByRole('button', { name: label }).hasAttribute('aria-disabled')).toBe(false)
+      expect(filenames).toEqual([filename])
+      expect(await createObjectURL.mock.calls[0]![0].text()).toBe(bytes)
+    },
+  )
+
+  it.each([
+    [401, 'Download — PDF', 'PDF', 'Sign in to download presentations.'],
+    [422, 'Download — PowerPoint', 'PowerPoint', 'The presentation could not be built.'],
+    [503, 'Download teacher aids (.zip)', 'teacher aids', 'Downloads are busy. Try again.'],
+  ])(
+    'shows the server message for HTTP %i and saves no file',
+    async (status, label, format, message) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(Response.json({ errors: [{ message }] }, { status })),
+      )
+      const { createObjectURL, filenames } = stubBrowserSave()
+
+      renderRow({ deck: { ...deck, hasAids: true } })
+      const menu = within(openMenu())
+      const button = menu.getByRole('button', { name: label })
+      await act(async () => {
+        fireEvent.click(button)
+      })
+
+      const alert = menu.getByRole('alert')
+      expect(alert.textContent).toBe(`Could not download ${format}. ${message}`)
+      expect(alert.className).toBe('inline-error')
+      expect(button.nextElementSibling).toBe(alert)
+      expect(button.hasAttribute('aria-disabled')).toBe(false)
+      expect(createObjectURL).not.toHaveBeenCalled()
+      expect(filenames).toEqual([])
+    },
+  )
+
+  it('keeps other formats’ errors visible when a download starts, fails, or is retried', async () => {
+    const pdfError = Response.json(
+      { errors: [{ message: 'The presentation could not be built.' }] },
+      { status: 422 },
+    )
+    const powerpointError = Response.json(
+      { errors: [{ message: 'Downloads are busy.' }] },
+      { status: 503 },
+    )
+    let finishPowerpoint!: (response: Response) => void
+    const powerpoint = new Promise<Response>((resolve) => {
+      finishPowerpoint = resolve
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(pdfError)
+        .mockReturnValueOnce(powerpoint)
+        .mockResolvedValueOnce(new Response('%PDF')),
+    )
+    const { filenames } = stubBrowserSave()
+    renderRow()
+    const menu = within(openMenu())
+    const pdf = menu.getByRole('button', { name: 'Download — PDF' })
+    const alerts = () => menu.getAllByRole('alert').map((alert) => alert.textContent)
+    const pdfMessage = 'Could not download PDF. The presentation could not be built.'
+    const powerpointMessage = 'Could not download PowerPoint. Downloads are busy.'
+
+    await act(async () => fireEvent.click(pdf))
+    fireEvent.click(menu.getByRole('button', { name: 'Download — PowerPoint' }))
+    expect(alerts()).toEqual([pdfMessage])
+
+    await act(async () => finishPowerpoint(powerpointError))
+    expect(alerts()).toEqual([pdfMessage, powerpointMessage])
+
+    await act(async () => fireEvent.click(pdf))
+    expect(alerts()).toEqual([powerpointMessage])
+    expect(filenames).toEqual(['lesson-2-presentation.pdf'])
+  })
+
+  it('clears old errors on close and keeps a pending download busy across reopening', async () => {
+    const error = () =>
+      Response.json({ errors: [{ message: 'Downloads are busy.' }] }, { status: 503 })
+    let finishAids!: (response: Response) => void
+    const aids = new Promise<Response>((resolve) => {
+      finishAids = resolve
+    })
+    const fetch = vi.fn().mockResolvedValueOnce(error()).mockReturnValueOnce(aids)
+    vi.stubGlobal('fetch', fetch)
+    const { createObjectURL } = stubBrowserSave()
+    renderRow({ deck: { ...deck, hasAids: true } })
+    const menu = within(openMenu())
+    await act(async () => fireEvent.click(menu.getByRole('button', { name: 'Download — PDF' })))
+    fireEvent.click(menu.getByRole('button', { name: 'Download teacher aids (.zip)' }))
+    expect(menu.getByRole('alert')).toBeTruthy()
+    fireEvent.keyDown(document, { key: 'Escape' })
+
+    const reopened = within(openMenu())
+    expect(reopened.queryByRole('alert')).toBeNull()
+    const preparing = reopened.getByRole('button', { name: 'Preparing…' })
+    expect(preparing.getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(preparing)
+    expect(fetch).toHaveBeenCalledTimes(2)
+
+    await act(async () => finishAids(error()))
+    expect(reopened.queryByRole('alert')).toBeNull()
+    expect(preparing.textContent).toBe('Download teacher aids (.zip)')
+    expect(preparing.hasAttribute('aria-disabled')).toBe(false)
+    expect(createObjectURL).not.toHaveBeenCalled()
+  })
+
+  it('reports an interrupted file and lets the teacher retry', async () => {
+    const interrupted = new Response('partial')
+    vi.spyOn(interrupted, 'blob').mockRejectedValue(new TypeError('network error'))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(interrupted).mockResolvedValueOnce(new Response('%PDF')),
+    )
+    const { createObjectURL, filenames } = stubBrowserSave()
+    renderRow()
+    const menu = within(openMenu())
+    const button = menu.getByRole('button', { name: 'Download — PDF' })
+
+    await act(async () => {
+      fireEvent.click(button)
+    })
+    expect(menu.getByRole('alert').textContent).toBe(
+      'Could not download PDF. The download was interrupted. Try again.',
+    )
+    expect(createObjectURL).not.toHaveBeenCalled()
+
+    await act(async () => {
+      fireEvent.click(button)
+    })
+    expect(menu.queryByRole('alert')).toBeNull()
+    expect(filenames).toEqual(['lesson-2-presentation.pdf'])
   })
 
   it('shows the older-lesson-title note inside the menu', () => {
@@ -155,7 +336,9 @@ describe('Presentation menu on a lesson row', () => {
       [null, summary] as const,
     ]) {
       const panel = openMenu()
-      const start = from ? within(panel).getByRole('link', { name: from }) : button
+      const start = from
+        ? within(panel).getByRole(from === 'Edit presentation' ? 'link' : 'button', { name: from })
+        : button
       start.focus()
       expect(document.querySelector('.share-menu')).not.toBeNull()
       act(() => to.focus())
@@ -169,7 +352,9 @@ describe('Presentation menu on a lesson row', () => {
     const button = screen.getByRole('button', { name: 'Lesson 2 presentation' })
     const panel = openMenu()
     for (const name of ['Edit presentation', 'Download — PDF', 'Download — PowerPoint']) {
-      within(panel).getByRole('link', { name }).focus()
+      within(panel)
+        .getByRole(name === 'Edit presentation' ? 'link' : 'button', { name })
+        .focus()
       expect(document.querySelector('.share-menu')).toBe(panel)
     }
     button.focus()
@@ -193,7 +378,9 @@ describe('Presentation menu on a lesson row', () => {
       'Download teacher aids (.zip)',
     ]) {
       const panel = openMenu()
-      within(panel).getByRole('link', { name }).focus()
+      within(panel)
+        .getByRole(name === 'Edit presentation' ? 'link' : 'button', { name })
+        .focus()
       fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
       expect(document.querySelector('.share-menu')).toBeNull()
       expect(document.activeElement).toBe(button)
@@ -231,11 +418,10 @@ describe('Presentation list when the lesson preview could not be made', () => {
     ])
     fireEvent.click(screen.getByRole('button', { name: 'Lesson 4 presentation' }))
     const panel = document.querySelector('.share-menu') as HTMLElement
-    expect(items(panel)).toEqual([
-      ['Download — PDF', '/api/decks/103/download?planVersion=7&deckVersion=204&as=pdf'],
-      ['Download — PowerPoint', '/api/decks/103/download?planVersion=7&deckVersion=204&as=pptx'],
-      ['Message a colleague', '/messages?deckVersion=204'],
-    ])
+    expect(items(panel)).toEqual(['Download — PDF', 'Download — PowerPoint', 'Message a colleague'])
+    expect(
+      within(panel).getByRole('link', { name: 'Message a colleague' }).getAttribute('href'),
+    ).toBe('/messages?deckVersion=204')
   })
 
   it("gives each row its lesson's anchor, so a presentation link still lands on its open menu", () => {

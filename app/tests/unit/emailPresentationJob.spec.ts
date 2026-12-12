@@ -1,6 +1,6 @@
 /**
  * Issue 654: the email job sends presentations like a lesson plan, but a file of
- * EMAIL_ATTACHMENT_LIMIT_BYTES (5 MB) or more goes as a sign-in link to the presentation, with no
+ * EMAIL_ATTACHMENT_LIMIT_BYTES (10 MB) or more goes as a sign-in link to the presentation, with no
  * attachment. One presentation and the all-presentations ZIP both follow the rule. The render path is
  * faked; the ZIP is the real one (`zipStream`), so its size is the real size. The links go through
  * sign-in (`/login?next=`) and name each presentation version sent, never "whatever is Official now".
@@ -37,9 +37,7 @@ vi.mock('../../src/generator/artifactCache', () => ({
 }))
 
 import { emailVersionArtifactTask } from '../../src/jobs/emailVersionArtifact'
-import { EMAIL_ATTACHMENT_LIMIT_BYTES } from '../../src/lib/emailAddress'
-
-const LIMIT = EMAIL_ATTACHMENT_LIMIT_BYTES
+const LIMIT = 10 * 1024 * 1024
 const plan = {
   'lesson-bundle-versions': {
     id: 11,
@@ -146,7 +144,7 @@ describe('emailing one presentation', () => {
       slides.set(2, size)
       const mail = await run({ deckVersionId: 7, kind: 'pptx' })
       expect(mail.attachments).toBeUndefined()
-      expect(mail.text).toContain('Cells_L2_Slides.pptx is too large to attach (5 MB or more).')
+      expect(mail.text).toContain('Cells_L2_Slides.pptx is too large to attach (10 MB or more).')
       expect(mail.text).toContain(`Sign in to open it: ${linkTo(2, 7)}`)
     },
   )
@@ -184,7 +182,7 @@ describe('emailing all presentations as one ZIP', () => {
       sizes.forEach((size, index) => slides.set(index + 2, size))
       const mail = await run({ deckVersionIds: [7, 8, 9] })
       expect(mail.attachments).toBeUndefined()
-      expect(mail.text).toContain('Cells_Slides_pdf.zip is too large to attach (5 MB or more).')
+      expect(mail.text).toContain('Cells_Slides_pdf.zip is too large to attach (10 MB or more).')
       expect(mail.text).toContain(
         'Sign in to open each presentation:\n\n' +
           [
@@ -302,7 +300,7 @@ describe('too large to attach, on a site whose address a recipient cannot open',
         expect(mails).toHaveLength(1)
         expect(mails[0]!.to).toBe('ann@example.com')
         expect(mails[0]!.text).toContain('Your email to colleague@example.com was not sent.')
-        expect(mails[0]!.text).toContain('too large to attach (5 MB or more)')
+        expect(mails[0]!.text).toContain('too large to attach (10 MB or more)')
         expect(mails[0]!.text).toContain('"Address in emailed links"')
         expect(mails[0]!.text).not.toContain('/login')
       }

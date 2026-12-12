@@ -112,7 +112,7 @@ test('a Teacher with editing access saves presentation drafts from edit mode and
   await loginAs(page, fx, 'teacher')
   await page.goto(lessonUrl)
   await presentationMenu.click()
-  await expect(page.getByRole('link', { name: 'Download — PDF' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Download — PDF' })).toBeVisible()
   await expect(editLink).toHaveCount(0)
 
   await page.context().clearCookies()
@@ -397,9 +397,9 @@ test('teacher aids fit at 320 px and follow the selected deck version', async ({
     'Download teacher aids (.zip)',
     'Edit presentation',
   ]) {
-    const link = menu.getByRole('link', { name })
-    await expect(link).toBeVisible()
-    const { left, right } = await link.evaluate((el) => {
+    const item = menu.getByRole(name === 'Edit presentation' ? 'link' : 'button', { name })
+    await expect(item).toBeVisible()
+    const { left, right } = await item.evaluate((el) => {
       const { left, right } = el.getBoundingClientRect()
       return { left, right }
     })

@@ -188,7 +188,7 @@ with answer keys, handouts to photocopy and reference figures. Teacher notes are
 - **Presentations:** a lesson's _Presentation_ menu also has _Message a colleague_ and _Start a
   forum discussion…_ for that presentation, and _Email — PDF_ or _Email — PowerPoint_ under the same
   conditions as _Email all_. _Share → Email all presentations — PDF_ sends every presentation as one
-  .zip. A file of 5 MB or more is emailed as a sign-in link instead. A link to a presentation, in a
+  .zip. A file of 10 MB or more is emailed as a sign-in link instead. A link to a presentation, in a
   message, a discussion or an email, opens the lesson page with that lesson's _Presentation_ menu
   open.
 - **Message a colleague:** choose _Share → Message a colleague_ to send another ARES Lesson Plans
