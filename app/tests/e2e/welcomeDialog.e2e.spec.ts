@@ -530,18 +530,20 @@ test('a Site administrator reads a short welcome and works through setup on a ph
     const dialog = welcome(page)
     const go = dialog.getByRole('button', { name: 'Go to Manage' })
 
-    // A short introduction: the seven labels, one line each, no checkboxes and no read count.
+    // A short introduction: the seven labels, no checkboxes and no read count.
     const items = dialog.getByRole('listitem')
     await expect(items).toHaveText(STEP_LABELS)
     await expect(dialog.getByRole('checkbox')).toHaveCount(0)
     await expect(dialog.getByText(/read or done/)).toHaveCount(0)
     await expect(go).toBeEnabled()
     await expect(dialog.getByRole('button', { name: 'Dismiss' })).toHaveCount(0)
-    for (const height of await items.evaluateAll((els) =>
+    const heights = await items.evaluateAll((els) =>
       els.map((el) => el.getBoundingClientRect().height),
-    )) {
-      // A 44px row holds one line; a wrapped label would be about 52px or more.
-      expect(height).toBeLessThan(50)
+    )
+    const uploadStepIndex = STEP_LABELS.indexOf('Upload lesson plans, presentations and documents')
+    for (const [index, height] of heights.entries()) {
+      // The full upload destination can wrap on a phone; the other checklist rows stay on one line.
+      expect(height).toBeLessThan(index === uploadStepIndex ? 76 : 50)
     }
     await page.keyboard.press('Escape')
     await expect(dialog).toBeVisible()

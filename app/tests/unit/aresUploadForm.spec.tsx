@@ -401,9 +401,12 @@ it('shows upload progress, then reviewing files after the ZIP is sent', async ()
   fireEvent.change(input)
   fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))
 
+  // Before the first progress event, the ZIP is still being sent and its percentage is unknown.
   expect(screen.getByText('Uploading… 0%')).toBeTruthy()
+  expect(screen.queryByText('Reviewing files…')).toBeNull()
   await waitFor(() => expect(finishStart).toBeDefined())
   expect(screen.getByText('Uploading… 0%')).toBeTruthy()
+  expect(screen.queryByText('Reviewing files…')).toBeNull()
   finishStart!(Response.json({ id: 'staged' }))
   await waitFor(() => expect(finishFirstPart).toBeDefined())
   finishFirstPart!(Response.json({}))
