@@ -279,4 +279,26 @@ describe('supporting files', () => {
       rows: [{ file: quickCheck, status: 'matched' }],
     })
   })
+
+  it('stores a direct upload over 10 MB with its bytes intact', async () => {
+    // Payload's PDF check reads only the last 1 KB for `%%EOF` and `xref`, so padding appended after the
+    // trailer makes the file invalid. The padding goes in a comment after the header instead: the file
+    // stays a valid PDF and the size is still over Next's 10 MB proxy buffer.
+    const newline = pdf.indexOf(10) + 1
+    const large = Buffer.concat([
+      pdf.subarray(0, newline),
+      Buffer.from('%'),
+      Buffer.alloc(11 * 1024 * 1024, 32),
+      Buffer.from('\n'),
+      pdf.subarray(newline),
+    ])
+    const saved = await expectUpload(await upload('siteAdmin', {}, large))
+    try {
+      expect(saved.filesize).toBe(large.length)
+      const response = await wire(`${collection}/file/${saved.filename}`, 'siteAdmin')
+      expect(Buffer.from(await response.arrayBuffer()).equals(large)).toBe(true)
+    } finally {
+      expect((await remove(saved.id, 'siteAdmin')).status).toBe(200)
+    }
+  })
 })
