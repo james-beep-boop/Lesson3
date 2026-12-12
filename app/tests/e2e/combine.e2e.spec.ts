@@ -8,6 +8,7 @@ import {
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import {
   awaitCaptured,
+  discardDraftConfirmation,
   restorePrompt,
   openEditor,
   expandLessons,
@@ -213,7 +214,7 @@ test('restores Combine metadata and only asks for unresolved choices', async ({ 
   await expect(page.getByRole('button', { name: 'Continue editing', exact: true })).toBeVisible()
   await page.reload()
   await page.getByRole('button', { name: 'Continue editing', exact: true }).click()
-  await restorePrompt(page).getByRole('button', { name: 'Restore my draft', exact: true }).click()
+  await restorePrompt(page).getByRole('button', { name: 'Edit my draft', exact: true }).click()
   await expect(page.locator('.lp-combine')).toContainText('Fields needing your choice: 1')
   await expect(saveButton(page)).toBeDisabled()
   await page
@@ -225,7 +226,7 @@ test('restores Combine metadata and only asks for unresolved choices', async ({ 
   await fx.payload.delete({ collection: 'lesson-bundle-versions', id: b.id, overrideAccess: true })
   await page.reload()
   await page.getByRole('button', { name: 'Continue editing', exact: true }).click()
-  await restorePrompt(page).getByRole('button', { name: 'Restore my draft', exact: true }).click()
+  await restorePrompt(page).getByRole('button', { name: 'Edit my draft', exact: true }).click()
   await expect(
     page.getByText(
       'The other version is no longer available. Your saved text has been restored as an ordinary draft.',
@@ -322,7 +323,10 @@ test('offers an earlier draft before applying a new Combine overlay', async ({ p
   await review(page, a.id, b.id)
   await page.getByRole('button', { name: 'Continue in editor', exact: true }).click()
   await expect(restorePrompt(page)).toContainText('Earlier private draft')
-  await restorePrompt(page).getByRole('button', { name: 'Discard the draft', exact: true }).click()
+  await restorePrompt(page).getByRole('button', { name: 'Discard draft and edit original' }).click()
+  await discardDraftConfirmation(page)
+    .getByRole('button', { name: 'Discard draft', exact: true })
+    .click()
   await expect(page.locator('.lp-combine')).toContainText('Fields needing your choice: 1')
   await page.getByRole('button', { name: `Use ${b.semver}’s text`, exact: true }).click()
   await expect(saveButton(page)).toBeEnabled()
@@ -365,7 +369,7 @@ test('retries a failed restored comparison and keeps its second parent after unr
     } else await route.continue()
   })
   await page.getByRole('button', { name: 'Continue editing', exact: true }).click()
-  await restorePrompt(page).getByRole('button', { name: 'Restore my draft', exact: true }).click()
+  await restorePrompt(page).getByRole('button', { name: 'Edit my draft', exact: true }).click()
   await expect(saveButton(page)).toBeDisabled()
   await page.getByRole('button', { name: 'Retry combination', exact: true }).click()
   await expect(saveButton(page)).toBeEnabled()
@@ -443,7 +447,7 @@ test('explains when restoring an earlier ordinary draft cancels the newly select
   await expect(page.getByRole('button', { name: 'Continue editing', exact: true })).toBeVisible()
   await review(page, a.id, b.id)
   await page.getByRole('button', { name: 'Continue in editor', exact: true }).click()
-  await restorePrompt(page).getByRole('button', { name: 'Restore my draft', exact: true }).click()
+  await restorePrompt(page).getByRole('button', { name: 'Edit my draft', exact: true }).click()
   await expect(
     page.getByText('Your earlier draft has been restored. The new combination was cancelled.'),
   ).toBeVisible()

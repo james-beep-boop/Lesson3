@@ -7,7 +7,13 @@ import {
   type RoleFixture,
 } from '../helpers/fixtures'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
-import { openEditor, expandLessons, typeProse, restorePrompt } from '../helpers/editRecoveryUi'
+import {
+  discardDraftConfirmation,
+  openEditor,
+  expandLessons,
+  typeProse,
+  restorePrompt,
+} from '../helpers/editRecoveryUi'
 let fx: RoleFixture
 let sequence = 0
 test.beforeEach(async () => {
@@ -58,7 +64,7 @@ const save = (page: Page) => page.getByRole('button', { name: 'Save as new versi
 async function restoreAndSave(page: Page, sourceId: number, expectedHint: string) {
   await openEditor(page, sourceId)
   await expect(restorePrompt(page)).toContainText(expectedHint)
-  await restorePrompt(page).getByRole('button', { name: 'Restore my draft', exact: true }).click()
+  await restorePrompt(page).getByRole('button', { name: 'Edit my draft', exact: true }).click()
   await save(page).click()
   await expect(page).toHaveURL(/draftCombineWith=/)
   return Number(new URL(page.url()).pathname.split('/').pop())
@@ -78,7 +84,7 @@ test('offers ARES 2.0.0 for a draft on teacher 1.0.1, then saves before explicit
   await expect(restorePrompt(page)).toContainText(
     `There's a newer ARES release, version ${target.semver}. To bring your changes onto it, save your draft as a version, then combine it with ${target.semver}.`,
   )
-  await restorePrompt(page).getByRole('button', { name: 'Restore my draft', exact: true }).click()
+  await restorePrompt(page).getByRole('button', { name: 'Edit my draft', exact: true }).click()
   await expandLessons(page)
   await expect(page.locator('#field-lessons__0__overview')).toHaveValue(
     `${MARK}Private restored wording`,
@@ -151,7 +157,7 @@ test('a newer sibling teacher version is not offered for an ordinary restored dr
   await version(fx.version.id, '90.0.1')
   await openEditor(page, source.id)
   await expect(restorePrompt(page)).not.toContainText('To bring your changes')
-  await restorePrompt(page).getByRole('button', { name: 'Restore my draft', exact: true }).click()
+  await restorePrompt(page).getByRole('button', { name: 'Edit my draft', exact: true }).click()
   await save(page).click()
   await expect(page).not.toHaveURL(new RegExp(`/${source.id}(?:\\?|$)`))
   expect(new URL(page.url()).searchParams.has('draftCombineWith')).toBe(false)
@@ -190,7 +196,10 @@ test('discarding the restore offer does not attach a suggestion to fresh edits',
   const source = await prepare(page)
   await version(source.id)
   await openEditor(page, source.id)
-  await restorePrompt(page).getByRole('button', { name: 'Discard the draft', exact: true }).click()
+  await restorePrompt(page).getByRole('button', { name: 'Discard draft and edit original' }).click()
+  await discardDraftConfirmation(page)
+    .getByRole('button', { name: 'Discard draft', exact: true })
+    .click()
   await expandLessons(page)
   await typeProse(page, 'New work after discarding the draft')
   await save(page).click()
