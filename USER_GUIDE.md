@@ -281,8 +281,10 @@ PowerPoint*.
   will be replaced is struck through in red. ARES Lesson Plans normally shows only what your draft changes.
   Some changes cannot be shown word by word: *Emptied* means a field will be cleared, *Paragraph
   breaks changed* means only line breaks changed, and *Spacing only* means the words stayed the same.
-  Choose *Restore my draft*, *Discard the draft*, or *Exit edit mode*, which keeps your draft and
-  asks again next time. Discarding cannot be undone.
+  Choose *Edit my draft* to work on your draft.
+  Choose *Discard draft and edit original* and confirm to throw the draft away and edit the saved
+  version. Discarding cannot be undone. Choose *Cancel* to return to the draft box.
+  Choose *Exit edit mode* to leave editing and keep your draft.
 - To bring a draft together with a newer version, save the draft as a version, then use Combine
   versions.
 - **Find your saved versions:** *Manage → Lesson plans → Your saved versions* lists versions you

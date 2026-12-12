@@ -121,7 +121,7 @@ test('an unfinished Combine survives a switch to Standard, and the switch leaves
   await page.reload()
   await expect(more(page)).toHaveCount(0)
   await button(page, 'Continue editing').click()
-  await restorePrompt(page).getByRole('button', { name: 'Restore my draft', exact: true }).click()
+  await restorePrompt(page).getByRole('button', { name: 'Edit my draft', exact: true }).click()
   await expect(page.locator('.lp-combine')).toContainText('Fields needing your choice: 1')
   const save = button(page, 'Save as new version')
   await expect(save).toBeDisabled()

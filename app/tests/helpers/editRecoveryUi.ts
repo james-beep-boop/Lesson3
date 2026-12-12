@@ -24,6 +24,9 @@ export const indicator = (page: Page) => page.locator('.lp-recovery')
 /** The restore offer. */
 export const restorePrompt = (page: Page) => page.locator('.lp-restore')
 
+export const discardDraftConfirmation = (page: Page) =>
+  page.getByRole('dialog', { name: "Discard your draft? This can't be undone." })
+
 /**
  * Open a version's editor and press Edit, waiting until a recovery session exists.
  *

@@ -353,7 +353,7 @@ const CLAIMS: { what: string; claim: string }[] = [
       'To bring a draft together with a newer version, save the draft as a version, then use Combine versions',
   },
   {
-    what: 'discarding is irreversible, and the dialog offers it as a plain button',
+    what: 'discarding a draft is irreversible',
     claim: 'Discarding cannot be undone',
   },
   {

@@ -720,9 +720,15 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       being replaced is struck through in red.
                     </li>
                     <li>
-                      Choose <em>Restore my draft</em>, <em>Discard the draft</em>, or{' '}
-                      <em>Exit edit mode</em>, which keeps your draft and asks again next time.
-                      Discarding cannot be undone.
+                      Choose <em>Edit my draft</em> to work on your draft.
+                    </li>
+                    <li>
+                      Choose <em>Discard draft and edit original</em> and confirm to throw the draft
+                      away and edit the saved version. Discarding cannot be undone. Choose{' '}
+                      <em>Cancel</em> to return to the draft box.
+                    </li>
+                    <li>
+                      Choose <em>Exit edit mode</em> to leave editing and keep your draft.
                     </li>
                   </ol>
                   <p>

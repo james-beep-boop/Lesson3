@@ -2993,11 +2993,30 @@ a.btn.lp-btn {
     color: var(--app-text-muted);
   }
 
-  // The colour key above the list. Quiet — it explains the list, it is not part of it.
-  &__key {
+  &__key,
+  &__exit {
     margin: 0 0 var(--app-space-1);
     font-size: var(--app-secondary-size);
     color: var(--app-text-muted);
+  }
+
+  &__key-create {
+    color: var(--app-diff-create-ink);
+  }
+
+  &__key-delete {
+    color: var(--app-diff-delete-ink);
+    text-decoration: line-through;
+  }
+
+  &__exit {
+    margin: var(--app-space-2) 0 0;
+    text-align: right;
+
+    a[href] {
+      color: var(--app-accent);
+      text-decoration: underline;
+    }
   }
 
   &__list {
@@ -3047,6 +3066,7 @@ a.btn.lp-btn {
   }
 
   .modal__actions {
+    flex-wrap: wrap;
     justify-content: flex-end;
   }
 }
