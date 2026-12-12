@@ -379,6 +379,47 @@ test.describe('Manage page', () => {
   }
 
   /**
+   * Issue 756: Your saved versions and Your drafts show to everyone who reaches Manage, because only
+   * people who can edit reach it. A Teacher without editing access never sees them, nor an empty
+   * Lesson plans or Presentations section: a deep link to the panel lands on Lessons instead. That
+   * holds with a saved version left over from editing access since removed (owner decision
+   * 2026-12-12: such a Teacher does not get Manage back).
+   */
+  for (const withSavedVersion of [false, true]) {
+    test(`a Teacher without editing access ${withSavedVersion ? 'but with a saved version ' : ''}is sent from Manage to Lessons`, async ({
+      page,
+    }) => {
+      const saved = withSavedVersion
+        ? await createVersionFixture(fx.payload, {
+            planId: fx.plan.id,
+            subjectGradeId: fx.subjectGrade.id,
+            semver: '7.5.6',
+            authorId: fx.users.teacher.id,
+            title: 'Version from removed editing access',
+          })
+        : null
+      try {
+        await loginAs(page, 'teacher')
+        for (const open of ['plans,plans.mine', 'presentations,presentations.drafts']) {
+          await page.goto(`${BASE}/admin?open=${open}`)
+          await expect(page).toHaveURL(`${BASE}/`)
+          await expect(page.getByRole('button', { name: /^Your saved versions/ })).toHaveCount(0)
+          await expect(page.getByRole('button', { name: /^Your drafts/ })).toHaveCount(0)
+          await expect(page.getByRole('heading', { name: 'Manage', exact: true })).toHaveCount(0)
+        }
+      } finally {
+        if (saved) {
+          await fx.payload.delete({
+            collection: 'lesson-bundle-versions',
+            id: saved.id,
+            overrideAccess: true,
+          })
+        }
+      }
+    })
+  }
+
+  /**
    * Proposal B (operator decisions 2026-10-22): every role's own versions and drafts inside Lesson
    * plans. The browser cases Codex asked for on the plan: real links and actions per scope, the
    * refresh after Delete, deep links / reload / Back-Forward, the teacher's retired bookmark, and
