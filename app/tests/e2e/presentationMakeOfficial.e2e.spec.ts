@@ -13,6 +13,7 @@ import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { panelRegion } from '../helpers/manageUi'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { expectPresentationDownloadRequest } from '../helpers/presentationDownload'
 
 const spec = pilotDeckSpec()
 
@@ -125,8 +126,9 @@ test('a subject-grade administrator makes a teacher’s presentation version Off
 
   await page.goto(`${BASE}/lessons/${fx.plan.id}`)
   await page.getByRole('button', { name: 'Lesson 1 presentation' }).click()
-  await expect(page.getByRole('link', { name: 'Download — PDF' })).toHaveAttribute(
-    'href',
-    new RegExp(`/api/decks/${deckId}/download\\?.*deckVersion=${teacherVersionId}&as=pdf$`),
+  await expectPresentationDownloadRequest(
+    page,
+    page.getByRole('button', { name: 'Download — PDF' }),
+    `/api/decks/${deckId}/download?planVersion=${fx.version.id}&deckVersion=${teacherVersionId}&as=pdf`,
   )
 })

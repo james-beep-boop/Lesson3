@@ -50,7 +50,7 @@ export function sanitizeEmailHeaderText(raw: unknown): string {
  * many mail servers refuse large messages, and slides with pictures grow quickly. The one constant
  * for the email job (`jobs/emailVersionArtifact.ts`) and the compose form's wording.
  */
-export const EMAIL_ATTACHMENT_LIMIT_BYTES = 5 * 1024 * 1024
+export const EMAIL_ATTACHMENT_LIMIT_BYTES = 10 * 1024 * 1024
 
-/** The limit in words, for the compose form: "5 MB". */
+/** The limit in words for the compose form. */
 export const EMAIL_ATTACHMENT_LIMIT_TEXT = `${EMAIL_ATTACHMENT_LIMIT_BYTES / (1024 * 1024)} MB`

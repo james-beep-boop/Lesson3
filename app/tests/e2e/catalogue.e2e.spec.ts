@@ -19,6 +19,7 @@ import { MARK, minimalBundleContent, setupRoleFixture, type RoleFixture } from '
 import { storeDeckSpec } from '../../src/decks/storage'
 import { subjectGradeLabel } from '../../src/lib/substrand'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { expectPresentationDownloadRequest } from '../helpers/presentationDownload'
 
 const pilotSpec = pilotDeckSpec()
 
@@ -421,12 +422,12 @@ test.describe('Catalogue (/)', () => {
       ['PowerPoint', 'pptx'],
       ['PDF', 'pdf'],
     ]) {
-      const link = page.getByRole('link', { name: `Download — ${label}` })
-      await expect(link).toHaveAttribute(
-        'href',
+      await expectPresentationDownloadRequest(
+        page,
+        page.getByRole('button', { name: `Download — ${label}` }),
         `/api/decks/${deck.id}/download?planVersion=${fx.version.id}&deckVersion=${version.id}&as=${kind}`,
       )
     }
-    await expect(page.getByRole('link', { name: 'Download teacher aids (.zip)' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Download teacher aids (.zip)' })).toHaveCount(0)
   })
 })

@@ -512,9 +512,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       and <em>Start a forum discussion…</em> for that presentation, and{' '}
                       <em>Email — PDF</em> or <em>Email — PowerPoint</em> under the same conditions
                       as <em>Email all</em>. <em>Share → Email all presentations — PDF</em> sends
-                      every presentation as one .zip. A file of 5 MB or more is emailed as a sign-in
-                      link instead. A link to a presentation, in a message, a discussion or an
-                      email, opens the lesson page with that lesson’s <em>Presentation</em> menu
+                      every presentation as one .zip. A file of 10 MB or more is emailed as a
+                      sign-in link instead. A link to a presentation, in a message, a discussion or
+                      an email, opens the lesson page with that lesson’s <em>Presentation</em> menu
                       open.
                     </li>
                     <li>

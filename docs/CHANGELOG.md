@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Presentation downloads show their progress (#777).** PDF, PowerPoint and teacher aids show
+  *Preparing…* until the file is ready. If a download fails, the menu says why. Presentation
+  emails attach files under 10 MB and send sign-in links for larger files, including files of 10 MB.
+
 - **Upload ARES files speaks plainly (#775).** Each row now says what the file is in bold, with its
   short file name in grey (the full path is in the tooltip), and statuses read *New*, *Added*,
   *Updates the current copy*, *Already here (no change)*, *Needs your decision* and so on. Rows that
