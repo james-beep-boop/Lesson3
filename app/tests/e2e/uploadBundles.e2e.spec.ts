@@ -2,7 +2,7 @@
 import { copyFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import JSZip from 'jszip'
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 
 import cellStructure from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
@@ -16,6 +16,10 @@ const reportRow = (page: Page, file: string) =>
   page.locator('.ares-upload__rows > li').filter({ has: page.getByTitle(file, { exact: true }) })
 const rowStatus = (page: Page, file: string) =>
   reportRow(page, file).locator('.ares-upload__status')
+
+// True when the page scrolls sideways at the current width.
+const sideScroll = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
 
 // Rows that need nothing fold into one line per kind, behind **Show details**. This opens them all.
 async function openAllDetails(page: Page) {
@@ -417,12 +421,10 @@ test.describe('ZIP upload report', () => {
     await expect(details).toHaveJSProperty('open', true)
     await expect(rowStatus(page, 'receipt.json')).toHaveText('Added')
     await page.screenshot({ path: testInfo.outputPath('receipt-desktop.png'), fullPage: true })
-    // Phones hide the upload form, receipt included, and point to a wider screen.
+    // Phones show the receipt too (#791), without spilling sideways.
     await page.setViewportSize({ width: 390, height: 844 })
-    await expect(
-      page.getByText('Use a wider screen to check and import the files.', { exact: true }),
-    ).toBeVisible()
-    await expect(receiptHeading).toBeHidden()
+    await expect(receiptHeading).toBeVisible()
+    expect(await sideScroll(page)).toBe(false)
     await page.setViewportSize({ width: 1280, height: 900 })
 
     // The picker is empty, so choosing the same file again opens it and starts a new check.
@@ -442,6 +444,90 @@ test.describe('ZIP upload report', () => {
     await expect(
       page.getByText('Lesson plans: 1 already here (no change)', { exact: true }),
     ).toBeVisible()
+  })
+
+  test('a technician uploads, replaces and imports from a 360 px phone (#791)', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    await loginAs(page, fx, 'siteAdmin')
+    await page.goto(`${BASE}/ares-upload`)
+    const content = raw('99.phoneUpload')
+    const zip = async () => ({
+      name: 'phone.zip',
+      mimeType: 'application/zip',
+      buffer: await new JSZip()
+        .file('phone/plan.json', JSON.stringify(content))
+        .generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }),
+    })
+    const filesInput = page.getByLabel('Files', { exact: true })
+    const check = page.getByRole('button', { name: 'Upload and review', exact: true })
+    // Phones can't pick a folder or take a drop, so only Files shows.
+    await expect(filesInput).toBeVisible()
+    await expect(page.getByLabel('Folder', { exact: true })).toBeHidden()
+    await expect(page.locator('.ares-upload__drop')).toBeHidden()
+    await expect(page.getByText(/wider screen/)).toHaveCount(0)
+    expect(await sideScroll(page)).toBe(false)
+
+    await filesInput.setInputFiles(await zip())
+    // Buttons and inputs take the full width of the form on a phone.
+    const fullWidth = async (control: Locator) => {
+      const form = (await page.locator('.ares-upload__form').boundingBox())!
+      expect((await control.boundingBox())!.width).toBeGreaterThan(form.width - 40)
+    }
+    await fullWidth(check)
+    await check.click()
+    await page.getByRole('button', { name: 'Import 1 file', exact: true }).click()
+    await expect(page.getByText('Imported 1 lesson plan.', { exact: true })).toBeVisible()
+
+    content.LESSONS[0].slo.purpose = 'Changed on a phone'
+    await filesInput.setInputFiles(await zip())
+    await check.click()
+    await expect(rowStatus(page, 'phone.zip/phone/plan.json')).toHaveText(
+      'Updates the current copy',
+    )
+    expect(await sideScroll(page)).toBe(false)
+    await page.getByRole('checkbox', { name: 'Replace all 1 listed' }).check()
+    const password = page.getByLabel('Enter your current password to replace files')
+    await password.fill(fx.password)
+    const importButton = page.getByRole('button', { name: 'Import 1 file', exact: true })
+    // The check report replaces Upload and review with Import until the receipt.
+    for (const control of [password, importButton]) await fullWidth(control)
+    await page.screenshot({ path: testInfo.outputPath('phone-check.png'), fullPage: true })
+    await importButton.click()
+    await expect(page.getByRole('heading', { name: 'Import report:', exact: true })).toBeVisible()
+    await expect(page.getByText('Imported 1 lesson plan.', { exact: true })).toBeVisible()
+    await openAllDetails(page)
+    await expect(rowStatus(page, 'phone.zip/phone/plan.json')).toHaveText('Added')
+    expect(await sideScroll(page)).toBe(false)
+    await page.screenshot({ path: testInfo.outputPath('phone-receipt.png'), fullPage: true })
+
+    // A new subject whose name has no spaces wraps on the check and the receipt, not sideways.
+    const longSubject = `${MARK}${'W'.repeat(60)}`
+    await filesInput.setInputFiles({
+      name: 'long.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(raw('99.phoneLong', longSubject, 9))),
+    })
+    await check.click()
+    const create = page.getByRole('checkbox', {
+      name: `Create ${longSubject} Grade 9`,
+      exact: false,
+    })
+    await expect(create).toBeVisible()
+    expect(await sideScroll(page)).toBe(false)
+    await create.check()
+    await page.getByRole('button', { name: 'Check these choices', exact: true }).click()
+    await page.getByRole('button', { name: 'Import 1 file', exact: true }).click()
+    await expect(page.getByText(`Created ${longSubject} Grade 9.`, { exact: true })).toBeVisible()
+    expect(await sideScroll(page)).toBe(false)
+
+    // A wider screen brings Folder and the drop box back, and buttons go back to their own width.
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await expect(page.getByLabel('Folder', { exact: true })).toBeVisible()
+    await expect(page.locator('.ares-upload__drop')).toBeVisible()
+    const wide = (await page.locator('.ares-upload__form').boundingBox())!
+    expect((await check.boundingBox())!.width).toBeLessThan(wide.width / 2)
   })
 
   test('reports a small presentation package in plain words and fits a 360 px phone', async ({
@@ -530,12 +616,10 @@ test.describe('ZIP upload report', () => {
     await expect(page.getByText(/The folder says|format \d|presentation IDs/)).toHaveCount(0)
     await page.screenshot({ path: testInfo.outputPath('plain-receipt.png'), fullPage: true })
 
-    // A phone shows the wider-screen note in place of the form, and nothing spills sideways.
+    // A phone shows the same receipt, open details included, and nothing spills sideways.
     await page.setViewportSize({ width: 360, height: 800 })
-    await expect(
-      page.getByText('Use a wider screen to check and import the files.', { exact: true }),
-    ).toBeVisible()
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+    await expect(deckRow.locator('strong')).toBeVisible()
+    expect(await sideScroll(page)).toBe(false)
     await page.screenshot({ path: testInfo.outputPath('plain-receipt-phone.png'), fullPage: true })
   })
 })

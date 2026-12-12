@@ -25,6 +25,7 @@ import {
 } from '@/ingest/aresUpload/types'
 import type { TaxonomyKey } from '@/ingest/taxonomy'
 import { includesReplacement, selectedRows } from '@/ingest/aresUpload/selection'
+import { holdScreenOn } from '@/lib/screenWakeLock'
 import { splitTechnicalDetails } from '@/lib/technicalDetails'
 import { caughtErrorMessage, passwordFailureMessage, responseErrorMessage } from '@/lib/wireError'
 import { droppedFolder, FOLDER_READ_FAILED, TooManyFilesError } from './droppedFolder'
@@ -186,6 +187,8 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
   const [importing, setImporting] = useState(false)
   const [sendingZip, setSendingZip] = useState(false)
   const [sentPercent, setSentPercent] = useState<number>()
+  // True while files go to the server and it checks or imports them, with the screen held on.
+  const [keepingOpen, setKeepingOpen] = useState(false)
   const [pendingDestinations, setPendingDestinations] = useState<UploadChoices['destinations']>({})
   const [taxonomy, setTaxonomy] = useState<TaxonomyKey[]>([])
   const [reviewNeeded, setReviewNeeded] = useState(false)
@@ -332,8 +335,20 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
     }
   }
 
+  // Holds the screen on, and asks to keep the page open, while files are sent and checked or
+  // imported: a phone that sleeps or leaves the page stops the upload (#791).
+  function keepOpen() {
+    setKeepingOpen(true)
+    const letScreenSleep = holdScreenOn()
+    return () => {
+      letScreenSleep()
+      setKeepingOpen(false)
+    }
+  }
+
   async function check() {
     setBusy(true)
+    const letScreenSleep = keepOpen()
     setError('')
     setReport(undefined)
     setPassword('')
@@ -359,6 +374,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
     } catch (error) {
       setError(caughtErrorMessage(error, "Couldn't check the files. Please try again."))
     } finally {
+      letScreenSleep()
       setBusy(false)
     }
   }
@@ -366,6 +382,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
   async function importFiles() {
     setBusy(true)
     setImporting(true)
+    const letScreenSleep = keepOpen()
     setError('')
     try {
       const { confirmToken } = await send('select', choices)
@@ -378,6 +395,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
     } catch (error) {
       setError(caughtErrorMessage(error, "Couldn't import the files. Please try again."))
     } finally {
+      letScreenSleep()
       setPassword('')
       setBusy(false)
       setImporting(false)
@@ -536,7 +554,8 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
           Files
           <input type="file" multiple ref={filesInput} {...pickerHandlers} />
         </label>
-        <label>
+        {/* Phone browsers can't pick a folder or take a dropped file, so phones hide both. */}
+        <label className="ares-upload__folder">
           Folder
           <input
             type="file"
@@ -579,9 +598,11 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
           Importing…
         </p>
       )}
-      {busy && !importing && (
+      {/* A staged ZIP is sent again on import, so its percentage shows then too. */}
+      {(sendingZip || (busy && !importing)) && (
         <p role="status">{sendingZip ? `Uploading… ${sentPercent ?? 0}%` : 'Reviewing files…'}</p>
       )}
+      {keepingOpen && <p>Keep this page open and the screen on until it finishes.</p>}
       {error && <p role="alert">{error}</p>}
 
       {report && (

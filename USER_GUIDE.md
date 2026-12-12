@@ -590,7 +590,7 @@ Answer Keys.
 
 One ZIP file. The site works out what each file is.
 
-1. On a wider screen, open **Manage** and choose **Upload lesson plans, presentations and documents** to expand it.
+1. Open **Manage** and choose **Upload lesson plans, presentations and documents** to expand it.
 2. Choose a ZIP, a folder or individual files. For a whole release, use one ZIP up to 256 MB.
 3. Choose **Upload and review**. Keep the page open while the ZIP is sent. Files that need something from
    you are listed first, each with what it is in bold and its file name in grey. The other files
