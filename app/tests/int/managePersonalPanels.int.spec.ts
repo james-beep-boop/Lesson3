@@ -3,9 +3,24 @@
  * saved-work fallback for a Teacher without editing access; the browser test separately proves that
  * the same Teacher is still redirected away from /admin.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createElement } from 'react'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+
+// Payload's package root imports ReactCrop.css, which the integration Vitest runner cannot load.
+// Manage only needs Gutter here, so stub that layout wrapper as other component specs do.
+vi.mock('@payloadcms/ui', () => ({
+  Gutter: ({ children }: { children: ReactNode }) => children,
+  Button: ({ children }: { children: ReactNode }) => createElement('button', null, children),
+  toast: { success: vi.fn(), error: vi.fn() },
+  useConfig: () => ({ config: { serverURL: '', routes: { api: '/api' } } }),
+}))
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/admin',
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}))
+vi.mock('next/link', () => ({ default: 'a' }))
 
 import AdminDashboard from '../../src/components/AdminDashboard/index.js'
 import { createVersionFixture, setupRoleFixture, type RoleFixture } from '../helpers/fixtures.js'
