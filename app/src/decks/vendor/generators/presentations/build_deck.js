@@ -57,18 +57,30 @@ function composeNotes(n, o = {}) {
   return L.join('\n').replace(/^\n+/, '');
 }
 
+// P1's ID ledger. ARES_ID_LEDGER overrides the path (Lesson3 builds against its own copy, issue 23); ARES_ID_LEDGER=none skips
+// ONLY the ledger lookup (active status, lesson-belongs-to-unit). The ID format checks and the spec-vs-lesson check always run.
+const DEFAULT_LEDGER = path.join(__dirname, '..', '..', 'data', 'id_ledger.json');
+function ledgerPath() {
+  const v = process.env.ARES_ID_LEDGER;
+  if (v === 'none') return null;
+  return v ? path.resolve(v) : DEFAULT_LEDGER;
+}
+
 function checkIds(data, lesson, spec) {
   const unitId = data.META.unitId, lessonId = lesson.lessonId;
   const bad = [];
   if (!/^ARES-U-[0-9A-HJKMNP-TV-Z]{8}$/.test(unitId || '')) bad.push(`META.unitId missing or malformed (${unitId})`);
   if (!/^ARES-L-[0-9A-HJKMNP-TV-Z]{8}$/.test(lessonId || '')) bad.push(`lessonId missing or malformed (${lessonId})`);
-  const lp = path.join(__dirname, '..', '..', 'data', 'id_ledger.json');
-  if (fs.existsSync(lp)) {
-    const led = JSON.parse(fs.readFileSync(lp, 'utf8')), L = (led.lessons || {})[lessonId], U = (led.units || {})[unitId];
-    if (!U || U.status !== 'active') bad.push(`unit ${unitId} is not active in data/id_ledger.json`);
-    if (!L || L.status !== 'active') bad.push(`lesson ${lessonId} is not active in data/id_ledger.json`);
-    else if (L.unitId !== unitId) bad.push(`lesson ${lessonId} belongs to unit ${L.unitId} in the ledger, not ${unitId}`);
-  } else bad.push('data/id_ledger.json not found');
+  const lp = ledgerPath();
+  if (lp) {
+    const name = lp === DEFAULT_LEDGER ? 'data/id_ledger.json' : lp;
+    if (fs.existsSync(lp)) {
+      const led = JSON.parse(fs.readFileSync(lp, 'utf8')), L = (led.lessons || {})[lessonId], U = (led.units || {})[unitId];
+      if (!U || U.status !== 'active') bad.push(`unit ${unitId} is not active in ${name}`);
+      if (!L || L.status !== 'active') bad.push(`lesson ${lessonId} is not active in ${name}`);
+      else if (L.unitId !== unitId) bad.push(`lesson ${lessonId} belongs to unit ${L.unitId} in the ledger, not ${unitId}`);
+    } else bad.push(`${name} not found`);
+  }
   if (spec.lessonId && spec.lessonId !== lessonId) bad.push(`spec was authored for ${spec.lessonId}, the lesson data says ${lessonId}`);
   if (spec.unitId && spec.unitId !== unitId) bad.push(`spec unitId ${spec.unitId} differs from the lesson data ${unitId}`);
   if (bad.length) throw new Error('ID check failed: ' + bad.join('; '));
@@ -82,7 +94,7 @@ function build(dataPath, lessonNo, specPath, outPath) {
   const lesson = data.LESSONS.find(l => l.number === lessonNo);
   if (!lesson) throw new Error(`lesson ${lessonNo} not in ${dataPath}`);
   // IDs (coordination issue 23): the deck is tied to the lesson by lessonId, never by lesson number. Fail the build if the IDs are
-  // missing, not active in P1's ledger, or the spec was authored for a different lesson.
+  // missing, not active in P1's ledger (unless ARES_ID_LEDGER=none), or the spec was authored for a different lesson.
   const ids = checkIds(data, lesson, spec);
   const meta = data.META, nLessons = data.LESSONS.length, lessonLen = lessonLength(lesson);
   const attr = deckAttribution();
@@ -424,16 +436,20 @@ function build(dataPath, lessonNo, specPath, outPath) {
     const availH = fb - y - 1.9;
     let pt = 18; let rowH;
     // measure each row at the width it is really drawn at: the current lesson is bold and shares its row with 'YOU ARE HERE'
-    const rowsNeeded = (p) => data.LESSONS.map((l, i) => { const cur = l.number === lessonNo; return Math.max(0.46, heightIn(mapTitle(i), p, colw - 0.7 - (cur ? 1.55 : 0) - 0.05, cur) + 0.14); });
+    // 2026-12-11 (Statistics I, 16 lessons): eight rows of 0.46 in ran 0.05 in into the footer at any font size; with 8+ rows a column may use 0.42 in rows
+    const minRow = perCol >= 8 ? 0.42 : 0.46;
+    const rowsNeeded = (p) => data.LESSONS.map((l, i) => { const cur = l.number === lessonNo; return Math.max(minRow, heightIn(mapTitle(i), p, colw - 0.7 - (cur ? 1.55 : 0) - 0.05, cur) + 0.14); });
     for (; pt >= 14; pt--) { const rh = rowsNeeded(pt); const col = c => rh.slice(c * perCol, (c + 1) * perCol).reduce((a, v) => a + v, 0); if (Math.max(col(0), col(1)) <= availH) { rowH = rh; break; } }
-    if (!rowH) { rowH = rowsNeeded(14); report.errors.push('unit map: lesson titles do not fit'); pt = 14; }
+    let tight = false; // rows measured at 14 pt always hold their titles; the 1.9 in reserve is an estimate, so only a real footer overlap (checked below) is an error
+    if (!rowH) { rowH = rowsNeeded(14); tight = true; pt = 14; }
     const colY = [y, y];
     data.LESSONS.forEach((l, i) => {
       const c = i < perCol ? 0 : 1, x = T.MX + c * (colw + 0.4), cur = l.number === lessonNo, done = l.number < lessonNo;
       const yy = colY[c], h = rowH[i];
       s.addShape(pptx.ShapeType.roundRect, { x, y: yy, w: colw, h: h - 0.06, rectRadius: 0.08, fill: { color: cur ? CFG.phases.observe.hex : (done ? 'E8EAED' : T.panel) }, line: { color: cur ? shade(CFG.phases.observe.hex, 0.4) : T.rule, width: cur ? 2 : 0.75 } });
-      s.addShape(pptx.ShapeType.ellipse, { x: x + 0.1, y: yy + (h - 0.06) / 2 - 0.19, w: 0.38, h: 0.38, fill: { color: cur ? T.dark : (done ? '888888' : 'FFFFFF') }, line: { color: cur ? T.dark : '888888', width: 1 } });
-      s.addText(String(l.number), { x: x + 0.1, y: yy + (h - 0.06) / 2 - 0.19, w: 0.38, h: 0.38, align: 'center', valign: 'middle', fontFace: CFG.font, fontSize: 12, bold: true, color: cur ? 'FFFFFF' : (done ? 'FFFFFF' : T.ink), margin: 0 });
+      const dd = Math.min(0.38, h - 0.1);
+      s.addShape(pptx.ShapeType.ellipse, { x: x + 0.1, y: yy + (h - 0.06) / 2 - dd / 2, w: dd, h: dd, fill: { color: cur ? T.dark : (done ? '888888' : 'FFFFFF') }, line: { color: cur ? T.dark : '888888', width: 1 } });
+      s.addText(String(l.number), { x: x + 0.1, y: yy + (h - 0.06) / 2 - dd / 2, w: dd, h: dd, align: 'center', valign: 'middle', fontFace: CFG.font, fontSize: 12, bold: true, color: cur ? 'FFFFFF' : (done ? 'FFFFFF' : T.ink), margin: 0 });
       s.addText(mapTitle(i), { x: x + 0.62, y: yy, w: colw - 0.7 - (cur ? 1.55 : 0), h: h - 0.06, valign: 'middle', fontFace: CFG.font, fontSize: pt, bold: cur, color: T.ink, margin: 0, fit: 'none' });
       if (cur) s.addText('YOU ARE HERE', { x: x + colw - 1.6, y: yy, w: 1.5, h: h - 0.06, align: 'right', valign: 'middle', fontFace: CFG.font, fontSize: 12, bold: true, color: T.dark, margin: 0 });
       colY[c] += h;
@@ -445,7 +461,7 @@ function build(dataPath, lessonNo, specPath, outPath) {
     const dy = by + sh + 0.15;
     s.addShape(pptx.ShapeType.roundRect, { x: T.MX, y: dy, w: T.contentW, h: dh + 0.3, rectRadius: 0.1, fill: { color: T.dark }, line: { color: T.dark, width: 0 } });
     s.addText(dq, { x: T.MX + 0.25, y: dy + 0.05, w: T.contentW - 0.5, h: dh + 0.2, fontFace: CFG.font, fontSize: 18, bold: true, color: 'FFFFFF', margin: 0, valign: 'middle', fit: 'none' });
-    if (dy + dh + 0.3 > fb) report.errors.push(`unit map: content ends at ${(dy + dh + 0.3).toFixed(2)} in, footer starts at ${fb.toFixed(2)} in`);
+    if (dy + dh + 0.3 > fb) report.errors.push(`unit map: ${tight ? 'lesson titles do not fit: ' : ''}content ends at ${(dy + dh + 0.3).toFixed(2)} in, footer starts at ${fb.toFixed(2)} in`);
     notesOf.push(composeNotes(spec.unit_map_notes, { time: spec.unit_map_minutes, lead: null }));
   }
 
@@ -620,4 +636,4 @@ if (require.main === module) {
     process.exit(r.errors.length ? 1 : 0);
   }).catch(e => { console.error(e.stack || e.message); process.exit(2); });
 }
-module.exports = { build, lessonLength, composeNotes };
+module.exports = { build, lessonLength, composeNotes, checkIds, ledgerPath };

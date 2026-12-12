@@ -3,7 +3,7 @@ import { statSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { join } from 'node:path'
 
 import '../generator/attributionEnvironment'
 import type { AresDataObject } from '../generator'
@@ -21,12 +21,10 @@ type VendorBuild = (
 ) => Promise<VendorReport>
 
 /**
- * What one build in progress reads beside the builder: the paths of its pictures, and the ID ledger
- * the builder checks the plan's unit and lesson IDs against (`data/id_ledger.json`). Lesson3 does not
- * ship P1's ledger (issue 712): each build gets one listing only its own unit and lesson as active,
- * so builds running at the same time never see each other's.
+ * What one build in progress reads beside the builder: the paths of its pictures, so builds running
+ * at the same time never see each other's.
  */
-type RenderInputs = { art: ReadonlyMap<string, string>; ledger: string }
+type RenderInputs = { art: ReadonlyMap<string, string> }
 const renderInputs = new AsyncLocalStorage<RenderInputs>()
 let vendorBuild: VendorBuild | undefined
 
@@ -94,29 +92,6 @@ function loadVendorBuild(): VendorBuild {
   const vendorArtPath = art.artPath
   // The builder captures this function at load time. The paths themselves are per render.
   art.artPath = (id) => renderInputs.getStore()?.art.get(id) ?? vendorArtPath(id)
-
-  // `checkIds` in build_deck.js reads the ledger through `fs` at this one path, the way the builder
-  // itself names it. Answer that path from the build in progress; every other path, and that path
-  // outside a build, goes to the file system as before.
-  const ledgerPath = resolve(
-    dirname(requireVendor.resolve('./build_deck.js')),
-    '..',
-    '..',
-    'data',
-    'id_ledger.json',
-  )
-  const fs = requireVendor('fs') as typeof import('node:fs')
-  const ledgerFor = (path: unknown) =>
-    typeof path === 'string' && resolve(path) === ledgerPath
-      ? renderInputs.getStore()?.ledger
-      : undefined
-  const { existsSync, readFileSync } = fs
-  fs.existsSync = (path) => ledgerFor(path) !== undefined || existsSync(path)
-  fs.readFileSync = ((path: Parameters<typeof readFileSync>[0], options?: unknown) => {
-    const ledger = ledgerFor(path)
-    if (ledger === undefined) return readFileSync(path, options as never)
-    return options ? ledger : Buffer.from(ledger)
-  }) as typeof readFileSync
 
   const quiz = requireVendor('./lib/quizlinks.js') as {
     plan: (meta: unknown, lesson: number, slides: { quiz_links?: string[] }[]) => unknown
@@ -187,10 +162,6 @@ export async function buildDeckWithReport(
   ) {
     return { pptx: null, report: refused(NO_PLAN_IDS) }
   }
-  const ledger = JSON.stringify({
-    units: { [String(unitId)]: { status: 'active' } },
-    lessons: { [String(lessonId)]: { status: 'active', unitId } },
-  })
   const build = (vendorBuild ??= loadVendorBuild())
 
   // Upstream's exported build takes paths and writes a layout report alongside the deck.
@@ -208,9 +179,13 @@ export async function buildDeckWithReport(
       await writeFile(file, bytes)
       artPaths.set(id, file)
     }
+    // Lesson3 does not ship P1's ID ledger (issue 749). `none` skips only the builder's ledger
+    // lookup: its ID format check and its spec-against-lesson check still run. The builder reads
+    // this when it is called, and the value never changes, so builds at the same time agree.
+    process.env.ARES_ID_LEDGER = 'none'
     let report: VendorReport
     try {
-      report = await renderInputs.run({ art: artPaths, ledger }, () =>
+      report = await renderInputs.run({ art: artPaths }, () =>
         build(dataPath, lessonNumber, specPath, outputPath),
       )
     } catch (error) {

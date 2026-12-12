@@ -10,6 +10,14 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Presentations use Mark's newest deck builder (#749).** Lesson3's copy of the builder is now
+  `p2/grade10-run` @ `e97ea246`, the one Mark's Grade 10 decks and the re-issued pilot package were
+  built with: Venn and tree figures, graph histograms, faint grid lines, labels kept clear of lines,
+  new text block layouts, and 16-lesson unit maps that fit above the footer. Lesson3 no longer fakes
+  Mark's ID ledger; it sets the builder's own `ARES_ID_LEDGER=none`, which still checks the form of
+  the plan's IDs and that a presentation was made for its lesson. The deck render version is 8, so
+  saved presentation files are rebuilt with the new figures.
+
 - **The Guide is arranged by task (#742).** `/guide` and `USER_GUIDE.md` now share seven sections in
   one order: Who can do what (open on arrival), Find and read, Teach a lesson, Adapt a lesson, Talk to
   colleagues, Manage, Role notes. Grey task cards under the intro open a section in place, and every

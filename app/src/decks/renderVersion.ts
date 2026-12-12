@@ -23,7 +23,9 @@ import type { DeckVersion, LessonBundleVersion } from '../payload-types'
 // 6: ARES presentations @ 01f16241 (issue 712): two-part CFU slides, and the builder's own fixed
 // date 2026-01-01 and `unitId lessonId` Keywords in place of the version's creation date.
 // 7: the presentation PDF leaves out hidden teacher slides (issue 719).
-export const DECK_RENDER_VERSION = 7
+// 8: ARES presentations @ e97ea246 (issue 749): new figure drawing (Venn, tree, histogram, grid lines,
+// labels clear of strokes), text block layouts and the 16-lesson unit map.
+export const DECK_RENDER_VERSION = 8
 
 /**
  * The builder's lesson data for a plan version: the generator's data object with the plan's unit
