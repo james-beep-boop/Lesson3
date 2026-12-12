@@ -14,6 +14,7 @@ const prose = new Set([
   'so_far',
   'unit_map_titles.value',
   'goals.value',
+  'goals_caption',
   'key_words.word',
   'key_words.definition',
   'hero.alt',

@@ -26,7 +26,8 @@ import type { DeckVersion, LessonBundleVersion } from '../payload-types'
 // 8: ARES presentations @ e97ea246 (issue 749): new figure drawing (Venn, tree, histogram, grid lines,
 // labels clear of strokes), text block layouts and the 16-lesson unit map.
 // 9: use the original JPEG bytes and a .jpg media extension for supplied JPEG pictures (issue 750).
-export const DECK_RENDER_VERSION = 9
+// 10: ARES presentations @ f0556b30 add a goals caption and columns for long unit maps (issue 783).
+export const DECK_RENDER_VERSION = 10
 
 /**
  * The builder's lesson data for a plan version: the generator's data object with the plan's unit
