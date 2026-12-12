@@ -140,12 +140,18 @@ test('the catalogue counts Official presentations, and says nothing for a plan w
 }) => {
   await loginAs(page, fx, 'teacher')
   await page.goto(`${BASE}/`)
-  await expect(
-    page.locator('.substrand-row', { hasText: SUBSTRAND_NAME }).locator('.substrand-count'),
-  ).toHaveText('3 lessons · 3 presentations')
-  await expect(
-    page.locator('.substrand-row', { hasText: `${MARK}Sub-strand` }).locator('.substrand-count'),
-  ).toHaveText('1 lesson')
+  for (const [name, count] of [
+    [SUBSTRAND_NAME, '3 lessons · 3 presentations'],
+    [`${MARK}Sub-strand`, '1 lesson'],
+  ]) {
+    const row = page.locator('.substrand-row', { hasText: name })
+    await page
+      .locator('.strand-section')
+      .filter({ has: row })
+      .locator('summary.strand-head')
+      .click()
+    await expect(row.locator('.substrand-count')).toHaveText(count)
+  }
 })
 
 test('a teacher without editing access gets the downloads from the lesson row, not Edit', async ({

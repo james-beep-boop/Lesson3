@@ -10,6 +10,9 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Lesson plan strands start closed (#759).** Each closed strand shows how many sub-strands it
+  holds. This browser remembers the strands you leave open when you filter or come back later.
+
 - **Manage's personal lists, pinned (#756).** *Your saved versions* and *Your drafts* stay as they
   were: shown, even when empty, to everyone who can open Manage, and only people who can edit can
   open it. A new browser test checks that a Teacher without editing access, with or without a saved

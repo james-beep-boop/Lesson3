@@ -11,6 +11,18 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-11 — Catalogue strands start closed and the browser remembers which ones you open (#759)
+
+This supersedes the open-on-arrival and filter-reset rules from 2026-11-10. A closed strand
+shows its sub-strand count, so teachers can scan subject-grade headings and strands before
+opening the ones they need. Each strand starts closed in the server-rendered page. The browser
+restores open strands during hydration and forgets each one when it is closed.
+
+The browser stores one preference per subject-grade and strand using the catalogue's existing
+group keys. It looks up only strands in the current catalogue, so keys for missing strands have
+no effect. The native disclosures work when browser storage is unavailable. Search and My
+favorites are flat lists.
+
 ## 2026-12-11 — The Guide is arranged by task; old panel ids are aliases (#742)
 
 Owner decision 2026-12-11 supersedes the 2026-09-24 role-based layout: `/guide` and `USER_GUIDE.md`
