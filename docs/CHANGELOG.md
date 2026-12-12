@@ -10,6 +10,9 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Lesson plan strands start closed (#759).** Each closed strand shows how many sub-strands it
+  holds. This browser remembers the strands you leave open when you filter or come back later.
+
 - **Faster first open for lesson plans (#757).** After a server update, the school’s Official lesson
   plans are prepared in the background. The same preparation runs after the first import or when a
   version becomes Official. Pages open faster and Word and PDF files are ready to download sooner.

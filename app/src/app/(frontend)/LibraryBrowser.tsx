@@ -10,7 +10,7 @@
  * `history.replaceState` (no RSC re-fetch), read back on popstate (back/forward) and as the
  * initial SSR state (a shared filtered URL renders filtered on first paint).
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 
 import FavoriteToggle from '@/components/FavoriteToggle'
@@ -27,6 +27,7 @@ import {
   parseGradeParam,
   unavailableMessage,
   type LessonRow,
+  type StrandGroup,
   type SubjectGradeGroup,
 } from '@/lib/substrand'
 
@@ -259,13 +260,7 @@ export default function LibraryBrowser({
             ))}
           </ul>
         ) : (
-          // Keyed by the filters so a change remounts the groups OPEN: a strand someone folded earlier
-          // must not hide what the new filter matched. Folding lasts for the visit only, never stored.
-          <Catalogue
-            key={`${subject}|${selectedGrades.join(',')}`}
-            groups={groupLessons(filtered)}
-            favByVersion={favByVersion}
-          />
+          <Catalogue groups={groupLessons(filtered)} favByVersion={favByVersion} />
         ))}
     </>
   )
@@ -335,8 +330,7 @@ function FilterBar({
   )
 }
 
-/** Full catalogue: subject-grade → strand → numbered sub-strands, in curriculum order. Strand groups
- *  start OPEN (operator decision 2026-11-10) and can be folded for the visit. */
+/** Full catalogue: subject-grade → strand → numbered sub-strands, in curriculum order. */
 function Catalogue({
   groups,
   favByVersion,
@@ -360,18 +354,78 @@ function Catalogue({
             )}
           </h2>
           {sg.strands.map((st) => (
-            <details key={st.key} className="strand-section" open>
-              <summary className="strand-head">{st.label}</summary>
-              <ul className="substrand-list">
-                {st.rows.map((r) => (
-                  <SubstrandRow key={r.id} row={r} favByVersion={favByVersion} />
-                ))}
-              </ul>
-            </details>
+            <CatalogueStrand
+              key={st.key}
+              subjectGradeKey={sg.key}
+              strand={st}
+              favByVersion={favByVersion}
+            />
           ))}
         </div>
       ))}
     </>
+  )
+}
+
+function CatalogueStrand({
+  subjectGradeKey,
+  strand,
+  favByVersion,
+}: {
+  subjectGradeKey: string
+  strand: StrandGroup<LessonRow>
+  favByVersion: FavByVersion
+}) {
+  const storageKey = `lesson3:catalogue-strand:${JSON.stringify([subjectGradeKey, strand.key])}`
+  const detailsRef = useRef<HTMLDetailsElement>(null)
+  const lastOpen = useRef(false)
+
+  // Render closed on the server, then restore before the next paint once the browser is available.
+  useLayoutEffect(() => {
+    const details = detailsRef.current
+    try {
+      if (details && localStorage.getItem(storageKey) === '1') {
+        lastOpen.current = true
+        details.open = true
+      }
+    } catch {
+      // The native disclosure still works when storage is blocked.
+    }
+  }, [storageKey])
+
+  const count = strand.rows.length
+  return (
+    <details
+      className="strand-section"
+      ref={detailsRef}
+      onToggle={(event) => {
+        const open = event.currentTarget.open
+        // Nested supporting documents can also toggle. Restoring an open strand needs no write.
+        if (event.target !== event.currentTarget || open === lastOpen.current) return
+        lastOpen.current = open
+        try {
+          if (open) localStorage.setItem(storageKey, '1')
+          else localStorage.removeItem(storageKey)
+        } catch {
+          // The browser may block writes even when reads work.
+        }
+      }}
+    >
+      <summary className="strand-head">
+        <span>
+          {strand.label}
+          <span className="strand-head__count muted">
+            {' · '}
+            {count} {count === 1 ? 'sub-strand' : 'sub-strands'}
+          </span>
+        </span>
+      </summary>
+      <ul className="substrand-list">
+        {strand.rows.map((r) => (
+          <SubstrandRow key={r.id} row={r} favByVersion={favByVersion} />
+        ))}
+      </ul>
+    </details>
   )
 }
 
