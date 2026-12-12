@@ -10,6 +10,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Byte check for Mark's pilot presentations (#750).** The new developer command
+  `app/scripts/byte-check-decks.ts` rebuilds the decks from the unpacked package and matching lesson
+  data. It reports whether each PowerPoint file matches byte for byte and lists the changed parts
+  when the contents differ. Presentation builds now keep JPEG pictures as JPEGs, including supplied
+  micrographs, and use the `.jpg` media extension Mark's builder uses. The deck render version is 9.
+
 - **Presentations use Mark's newest deck builder (#749).** Lesson3's copy of the builder is now
   `p2/grade10-run` @ `e97ea246`, the one Mark's Grade 10 decks and the re-issued pilot package were
   built with: Venn and tree figures, graph histograms, faint grid lines, labels kept clear of lines,
