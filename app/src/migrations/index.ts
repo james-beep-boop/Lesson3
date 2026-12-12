@@ -65,6 +65,7 @@ import * as migration_20261211_200951_tour_seen from './20261211_200951_tour_see
 import * as migration_20261211_210000_email_outcome from './20261211_210000_email_outcome'
 import * as migration_20261211_220000_warm_lesson_plans_task from './20261211_220000_warm_lesson_plans_task'
 import * as migration_20261212_055423_deck_goals_caption from './20261212_055423_deck_goals_caption'
+import * as migration_20261212_153958_school_setup from './20261212_153958_school_setup'
 
 export const migrations = [
   {
@@ -401,5 +402,10 @@ export const migrations = [
     up: migration_20261212_055423_deck_goals_caption.up,
     down: migration_20261212_055423_deck_goals_caption.down,
     name: '20261212_055423_deck_goals_caption',
+  },
+  {
+    up: migration_20261212_153958_school_setup.up,
+    down: migration_20261212_153958_school_setup.down,
+    name: '20261212_153958_school_setup',
   },
 ]

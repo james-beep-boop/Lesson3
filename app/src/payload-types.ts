@@ -2453,6 +2453,9 @@ export interface SystemSetting {
     discussions?: boolean | null;
   };
   schoolName?: string | null;
+  aresSchoolCode?: string | null;
+  setupBy?: number | null;
+  setupAt?: string | null;
   /**
    * Runtime capabilities. Each one sits INSIDE a deploy-time env ceiling — a flag can never grant what the environment forbids.
    */
@@ -2520,6 +2523,9 @@ export interface SystemSettingsSelect<T extends boolean = true> {
         discussions?: T;
       };
   schoolName?: T;
+  aresSchoolCode?: T;
+  setupBy?: T;
+  setupAt?: T;
   features?:
     | T
     | {

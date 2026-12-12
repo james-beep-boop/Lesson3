@@ -11,6 +11,17 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-12 — Set up a new school in the browser (#796)
+
+David chose browser-only setup at `ares.local` so an ARES technician can use a phone or a computer.
+The first form requires the school name and ARES school code along with the first Site Administrator's
+details. Codes should look like `ARES-S0035`. The check accepts up to six digits so more codes can
+be issued later. The Installation ID already belongs to the new database.
+
+David accepted the very low risk that the first visitor to a new local server can claim it. The
+transaction allows one successful setup and records the account that set up the school and when.
+Internet-facing installations still need deliberate bootstrap before exposure.
+
 ## 2026-12-12 — Fetch downloads before saving them (#777)
 
 Use `app/src/components/exportClient.ts` for downloads from API endpoints. It fetches with the

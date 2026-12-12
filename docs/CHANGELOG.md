@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Set up a new school in the browser (#796).** On a phone or computer, enter the school name,
+  ARES school code and first Site Administrator's details together. Setup signs the administrator
+  in and opens Manage. Site Administrators can check and correct the school code under System.
+
 - **Room for longer presentation unit maps (#783).** Units with many lessons can use three or
   four columns. Presentations can also show a short red caption below the lesson goals. Teachers
   with editing access can change it under *About this lesson* in the *Goals* section.

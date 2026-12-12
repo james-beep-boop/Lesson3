@@ -1348,15 +1348,20 @@ or saved versions require the administrator to check the files again.
   for that teacher without a grant. Approval uses the regular assignment checks and records a
   Message that names the subjects and grades granted. The grant, decision and Message save
   together. A grant made from Roles & Access also closes the matching request.
-- **First-user bootstrap (amended 2026-09-18):** an empty private/local installation presents a
-  one-time setup form at `/login`. It uses Payload's native transactional `first-register` operation
-  plus Lesson3's advisory-lock recheck: exactly one concurrent caller can become user #1, be
-  automatically verified, receive `siteAdmin`, and be signed in without depending on outbound email.
+- **First-user bootstrap (amended 2026-12-12).** An installation with no accounts shows
+  **Set up this school** at `/login`. A technician can complete the form in a phone or computer
+  browser. It requires the school name, the ARES school code, the first Site Administrator's name
+  and email address, and a password entered twice. The code starts with `ARES-S` and has four to
+  six digits, for example `ARES-S0035`. It is trimmed and saved in upper case.
+  School details, the administrator's account and session, and the setup user ID and time
+  (`setupBy` and `setupAt` on System Settings) save in one transaction. The first successful
+  submission uses Payload's native first-register operation, verifies the account, and signs in the
+  Site Administrator without sending email. The browser opens Manage until the setup steps in
+  #799 are available. The existing Installation ID stays with the server.
   Ordinary anonymous `POST /api/users` is refused while the users table is empty, so a direct request
-  or stale `/signup` page cannot strand an unverified first administrator. Once any user exists,
-  first-register refuses further use and normal sign-up and confirmation begin.
-  Public-posture startup refusal remains unchanged: an internet-facing empty installation must be
-  deliberately bootstrapped before exposure.
+  or stale `/signup` page cannot strand an unverified first administrator. An advisory lock allows
+  only one setup to succeed. Once any user exists, first-register returns 403 and `/login` shows
+  sign-in. An internet-facing empty installation must be deliberately bootstrapped before exposure.
 
 | User type | Scope |
 |---|---|
@@ -1608,6 +1613,11 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   at the top of the avatar menu, and under Lesson Plans, Discussions and Manage headings. The hub may
   use **Kenya Lessons · all schools**. Never in the top bar, a logo, generated documents, emails or the
   public Explore page. Without a name, existing headings and titles are unchanged.
+
+- **ARES school code.** Site Administrators can see the saved code next to the Installation ID in
+  **Manage → System → Installation status**. They can enter or correct it under **Features** using
+  the same password-confirmed Save as the school name. Installations set up earlier may have no
+  code or setup record. A code correction preserves the setup user ID and time.
 
 - **Wrong-clock warning (added 2026-10-19).** An offline server cannot set its own time and can come
   back years off after a power cut, which breaks draft expiry, dates and sign-in timeouts. Manage

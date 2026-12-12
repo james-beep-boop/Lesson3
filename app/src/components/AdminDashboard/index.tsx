@@ -932,6 +932,7 @@ export default async function AdminDashboard({
                         ]),
                       ) as FeatureValues,
                       schoolName: systemSettings.schoolName ?? '',
+                      aresSchoolCode: systemSettings.aresSchoolCode ?? '',
                       updatedAt: systemSettings.updatedAt,
                     }}
                   />
@@ -961,6 +962,16 @@ export default async function AdminDashboard({
                   Installation ID: <code>{installationId}</code> — this installation’s permanent
                   identity, for joining a network of schools in the future. A restored backup keeps
                   it; a database copied to set up another school needs a new one.
+                </p>
+              )}
+              {siteAdmin && systemSettings && (
+                <p className="lp-manage__desc">
+                  ARES school code:{' '}
+                  {systemSettings.aresSchoolCode ? (
+                    <code>{systemSettings.aresSchoolCode}</code>
+                  ) : (
+                    'Not set'
+                  )}
                 </p>
               )}
             </AccordionPanel>

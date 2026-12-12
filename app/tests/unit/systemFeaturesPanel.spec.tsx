@@ -33,6 +33,7 @@ afterEach(() => {
 
 const INITIAL = {
   schoolName: '',
+  aresSchoolCode: '',
   features: { forumEnabled: true, advancedTools: false, emailConfirmation: false },
   updatedAt: '2026-10-11T01:00:00.000Z',
 }
@@ -85,6 +86,7 @@ describe('System Features Save', () => {
       Response.json({
         updatedAt: '2026-10-11T02:00:00.000Z',
         schoolName: '',
+        aresSchoolCode: '',
         features: { forumEnabled: false, advancedTools: false, emailConfirmation: false },
       }),
     )
@@ -110,6 +112,7 @@ describe('System Features Save', () => {
       Response.json({
         updatedAt: '2026-10-11T02:00:00.000Z',
         schoolName: '',
+        aresSchoolCode: '',
         features: { forumEnabled: true, advancedTools: true, emailConfirmation: false },
       }),
     )
