@@ -10,14 +10,8 @@
  * onto every framework/inline script it emits, on both surfaces (frontend AND the Payload admin,
  * whose root layout injects no raw <script> of its own — verified @payloadcms/next dist).
  *
- * Scope — documents only. The matcher excludes:
- *   - `/api/*`: JSON/binary responses don't render, so a CSP there is dead weight — and the
- *     preview endpoint's OWN strict `default-src 'none'` Response CSP (see next.config notes,
- *     2026-06-28) must keep reaching the client uncontested. This supersedes the old
- *     negative-lookahead `headers()` rule that put a baseline CSP on non-preview API routes.
- *   - `/_next/static`, `/_next/image`, `favicon.ico`: immutable assets, no documents.
- *   - prefetch requests (`missing` header conditions, per the Next CSP guide): their RSC
- *     payloads are client-cached and carry no document either.
+ * This also gates RSC, prefetches and server actions while a copied-school decision is pending.
+ * Payload's REST route checks that flag itself so uploads bypass Next's proxy body buffering.
  *
  * Directive notes:
  *   - `script-src 'nonce-…' 'strict-dynamic'`: nonce admits Next's bootstrap scripts;
@@ -46,12 +40,38 @@
  */
 import { NextResponse, type NextRequest } from 'next/server'
 import { payloadStartupResponse } from './app/siteUnavailable'
+import { COPIED_SERVER_PATH, isCopiedServer } from './lib/copiedServer'
 
 export async function proxy(request: NextRequest): Promise<Response> {
-  // Resolve startup before Next starts streaming the document and commits its HTTP status.
-  if (request.method === 'GET' || request.method === 'HEAD') {
-    const unavailable = await payloadStartupResponse()
-    if (unavailable) return unavailable
+  const path = request.nextUrl.pathname.replace(/\/$/, '') || '/'
+  const document = request.method === 'GET' || request.method === 'HEAD'
+  const noStore = { 'Cache-Control': 'no-store' }
+  let copied = false
+  // Check before streaming documents or dispatching a server action.
+  const unavailable = await payloadStartupResponse(async (payload) => {
+    copied = await isCopiedServer(payload)
+  })
+  if (unavailable) return unavailable
+  if (copied) {
+    if (document && path !== COPIED_SERVER_PATH) {
+      const destination = request.nextUrl.clone()
+      destination.pathname = COPIED_SERVER_PATH
+      destination.search = ''
+      return NextResponse.redirect(destination, { headers: noStore })
+    }
+    if (!document) {
+      return NextResponse.json(
+        { message: 'Open the copied-server page to continue.' },
+        { status: 409, headers: noStore },
+      )
+    }
+  }
+  if (
+    path === '/_next/image' ||
+    request.headers.has('next-router-prefetch') ||
+    request.headers.get('purpose') === 'prefetch'
+  ) {
+    return NextResponse.next()
   }
 
   const nonceBytes = new Uint8Array(16)
@@ -83,13 +103,5 @@ export async function proxy(request: NextRequest): Promise<Response> {
 }
 
 export const config = {
-  matcher: [
-    {
-      source: '/((?!api/|_next/static|_next/image|favicon.ico).*)',
-      missing: [
-        { type: 'header', key: 'next-router-prefetch' },
-        { type: 'header', key: 'purpose', value: 'prefetch' },
-      ],
-    },
-  ],
+  matcher: ['/((?!api/|_next/static/|favicon\\.ico$|icon\\.svg$|icon-32\\.png$).*)'],
 }

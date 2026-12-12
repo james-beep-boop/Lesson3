@@ -5,6 +5,7 @@
 # USB/cloud: BACKUP_RCLONE_REMOTE (optional). At least one destination is required.
 # Records: out/ops/backup/<disk|usb|remote>/<stream>.json (v2); pre-3a files are moved there once.
 # Usage: no label = daily; --label weekly|monthly|premigrate[-suffix]. See docs/OPS.md.
+# The host's copied-school socket uses --copied-school and expects a success receipt on stdout.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -18,6 +19,20 @@ HEALTHCHECK_BACKUP_URL="$(env_get HEALTHCHECK_BACKUP_URL)"
 DB_NAME="$(env_get BACKUP_DB_NAME)"; DB_NAME="${DB_NAME:-lesson3}"
 DB_USER="$(env_get BACKUP_DB_USER)"; DB_USER="${DB_USER:-lesson3}"
 BACKUP_RECORD_DIR="$REPO_DIR/out/ops/backup"
+COPIED_SCHOOL=0
+DUMP_SNAPSHOT=()
+if [[ "${1:-}" == --copied-school ]]; then
+  COPIED_SCHOOL=1
+  # Keep ordinary progress and failure logs in the host journal. Only a receipt uses the socket.
+  exec 3>&1 1>&2
+  read -r -t 5 -n 128 EXPECTED_INSTALLATION EXPECTED_HARDWARE SNAPSHOT_ID extra || exit 1
+  [[ "$EXPECTED_INSTALLATION" =~ $STORAGE_KEY_RE && "$SNAPSHOT_ID" =~ ^[0-9A-F]{8}-[0-9A-F]{8}-[0-9]+$ && -z "$extra" &&
+    "$EXPECTED_HARDWARE" =~ ^(dmi:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|mac:[0-9a-f]{2}(:[0-9a-f]{2}){5})$ ]] || exit 1
+  DUMP_SNAPSHOT=("--snapshot=$SNAPSHOT_ID")
+  # The school app talks to Compose's fixed database. Scheduled backups may target a different one.
+  DB_NAME=lesson3
+  DB_USER=lesson3
+fi
 # The default disk folder needs root to create, so a server set up before disk copies existed has none
 # (2026-10-27: the Rock's deploy stopped on it). Until someone creates it (school setup does), skip the
 # disk copy and let Manage say "None set up", rather than failing every backup. A folder someone chose,
@@ -29,6 +44,10 @@ if [[ "$DISK_DIR" == "$DEFAULT_DISK_DIR" && ! -e "$DISK_DIR" ]] \
 fi
 LOCK_WAIT="$(env_get BACKUP_LOCK_WAIT_SECONDS)"; LOCK_WAIT="${LOCK_WAIT:-3600}"
 LABEL=""; [[ "${1:-}" != --label || -z "${2:-}" ]] || LABEL="$2"
+if [[ "$COPIED_SCHOOL" == 1 ]]; then
+  read -r request_id </proc/sys/kernel/random/uuid
+  LABEL="premigrate-school-reset-$request_id"
+fi
 STREAM=""; STAGE=setup; FAIL_REASON=""; LOCKED=0; RECORD_TMP=""; TMP=""
 declare -A ROOTS DONE FDS MOUNTS
 TARGETS=()
@@ -141,6 +160,12 @@ case "$LABEL" in
 esac
 need flock
 positive_int BACKUP_LOCK_WAIT_SECONDS "$LOCK_WAIT"
+if [[ "$COPIED_SCHOOL" == 1 ]]; then
+  # Run as the backup operator so the socket cannot leave root-owned records behind for their cron.
+  for directory in "$REPO_DIR/out/ops" "$BACKUP_RECORD_DIR"; do
+    [[ ! -e "$directory" || -O "$directory" ]] || die 'run the backup service as the operator who owns the backup records'
+  done
+fi
 mkdir -p "$BACKUP_RECORD_DIR"
 # Only operational records are public to the read-only app mount, never backup archives.
 chmod 0755 "$REPO_DIR/out/ops" "$BACKUP_RECORD_DIR"
@@ -253,6 +278,13 @@ INSTALLATION_ID="$(docker compose exec -T -e "PGDATABASE=$DB_NAME" postgres psql
   || die 'cannot read this installation ID from the database'
 [[ "$INSTALLATION_ID" =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]] \
   || die 'the database has no valid installation ID; not writing backups'
+if [[ "$COPIED_SCHOOL" == 1 ]]; then
+  pending="$(docker compose exec -T -e "PGDATABASE=$DB_NAME" postgres psql -X -U "$DB_USER" -tAc \
+    "SELECT installation_id || ' ' || copied_hardware_id FROM system_settings WHERE copied_hardware_id IS NOT NULL;")" \
+    || die 'cannot check the pending copied school'
+  [[ "$INSTALLATION_ID" == "$EXPECTED_INSTALLATION" && "$pending" == "$EXPECTED_INSTALLATION $EXPECTED_HARDWARE" ]] \
+    || die 'the pending copied school does not match the backup request'
+fi
 mkdir "$TMP/marker"
 printf '%s\n' "$INSTALLATION_ID" >"$TMP/marker/.lesson3-installation"
 
@@ -341,6 +373,7 @@ for target in "${TARGETS[@]}"; do
   fi
 done
 if [[ "${#READY[@]}" -eq 0 ]]; then
+  [[ "$COPIED_SCHOOL" == 0 ]] || die 'no connected destination for the copied school backup'
   [[ "$ANY_ERROR" -ne 0 ]] || echo 'backup-db: no connected destination; no backup written'
   exit "$ANY_ERROR"
 fi
@@ -385,7 +418,7 @@ STAGE_KEY="$(age-keygen 2>/dev/null)" && STAGE_RECIPIENT="$(printf '%s\n' "$STAG
   && [[ "$STAGE_RECIPIENT" == age1* ]] || die "could not make the key for the staged dump — nothing uploaded"
 [[ -z "$XTRACE" ]] || set -x
 STAGED="$TMP/dump.age"
-(ulimit -f "$TEMP_LIMIT_KIB" && docker compose exec -T -e "PGDATABASE=$DB_NAME" postgres pg_dump -U "$DB_USER" -Fc \
+(ulimit -f "$TEMP_LIMIT_KIB" && docker compose exec -T -e "PGDATABASE=$DB_NAME" postgres pg_dump -U "$DB_USER" -Fc "${DUMP_SNAPSHOT[@]}" \
   | age -r "$STAGE_RECIPIENT" -o "$STAGED") \
   || die "pg_dump failed — nothing uploaded"
 # Decrypts the staged dump to a pipe. The identity comes through a file descriptor, never a file. A subshell, so
@@ -838,4 +871,8 @@ if [[ "$ANY_ERROR" -eq 0 && "$SUCCESS_COUNT" -gt 0 && "$STREAM" == daily && -n "
   curl -fsS -m 15 --retry 3 "$HEALTHCHECK_BACKUP_URL" >/dev/null 2>&1 || echo 'backup-db: WARN heartbeat ping failed' >&2
 fi
 [[ "$ANY_ERROR" -ne 0 ]] || echo 'backup-db: OK'
+if [[ "$COPIED_SCHOOL" == 1 && "$ANY_ERROR" == 0 && "$SUCCESS_COUNT" -gt 0 ]]; then
+  sync -f "$BACKUP_RECORD_DIR" || die 'could not sync the copied school backup record'
+  printf 'backup-complete\n' >&3
+fi
 exit "$ANY_ERROR"

@@ -72,7 +72,7 @@ export function LoginForm({
   initialEmail?: string
   onEmailChange: (email: string) => void
   /** Switches to the Create an account tab; offered in the failed-sign-in message. */
-  onCreateAccount: () => void
+  onCreateAccount?: () => void
   status: SignInStatus
   onStatus: (status: SignInStatus) => void
 }) {
@@ -117,7 +117,7 @@ export function LoginForm({
   }
 
   return (
-    <form className="login-form" onSubmit={onSubmit}>
+    <form className="login-form" method="post" onSubmit={onSubmit}>
       <label>
         Email
         <input
@@ -147,15 +147,17 @@ export function LoginForm({
           <p>
             <strong>{SIGN_IN_FAILED}</strong> Check them and try again.
           </p>
-          <p>
-            New here?{' '}
-            <span className="auth-switch-line">
-              <button type="button" className="auth-switch" onClick={onCreateAccount}>
-                Create an account
-              </button>
-              .
-            </span>
-          </p>
+          {onCreateAccount && (
+            <p>
+              New here?{' '}
+              <span className="auth-switch-line">
+                <button type="button" className="auth-switch" onClick={onCreateAccount}>
+                  Create an account
+                </button>
+                .
+              </span>
+            </p>
+          )}
         </div>
       ) : (
         error && (
