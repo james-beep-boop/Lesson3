@@ -82,6 +82,7 @@ export const deckSpecSchema: Schema = {
     ...cfuFields,
     ...partA,
     ...partB,
+    goals_caption: text,
     slides: {
       ...a.properties.slides,
       items: {

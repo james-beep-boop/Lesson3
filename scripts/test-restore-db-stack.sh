@@ -584,7 +584,8 @@ OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # Behind = the NEWEST migrations undone, as one missing tail. ⚑ Update this when a newer migration lands,
 # or the backup has a gap instead of a missing tail and the restore refuses it.
 # This backup predates ARES identity and the migrations that followed it.
-LATEST_MIGRATION='20261211_220000_warm_lesson_plans_task'
+LATEST_MIGRATION='20261212_055423_deck_goals_caption'
+WARM_LESSON_PLANS_MIGRATION='20261211_220000_warm_lesson_plans_task'
 EMAIL_OUTCOME_MIGRATION='20261211_210000_email_outcome'
 TOUR_SEEN_MIGRATION='20261211_200951_tour_seen'
 DECK_PILOT_CFU_MIGRATION='20261211_063653_deck_pilot_cfu'
@@ -602,7 +603,8 @@ PENDING_MIGRATIONS=(
   "$ARES_ID_MIGRATION" "$PREWARM_MIGRATION" "$REFERENCES_MIGRATION" "$ATTACHMENTS_MIGRATION"
   "$RETIREMENT_MIGRATION" "$ACCOUNT_CONFIRMATION_MIGRATION" "$FIRST_SIGN_IN_MIGRATION"
   "$RECENTLY_DELETED_MIGRATION" "$DECK_IDS_MIGRATION" "$EDITING_ACCESS_MIGRATION"
-  "$DECK_PILOT_CFU_MIGRATION" "$TOUR_SEEN_MIGRATION" "$EMAIL_OUTCOME_MIGRATION" "$LATEST_MIGRATION"
+  "$DECK_PILOT_CFU_MIGRATION" "$TOUR_SEEN_MIGRATION" "$EMAIL_OUTCOME_MIGRATION"
+  "$WARM_LESSON_PLANS_MIGRATION" "$LATEST_MIGRATION"
 )
 # Check that the manually reversed schema still describes the registered migration tail.
 REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT/app/src/migrations/index.ts" |
@@ -612,7 +614,8 @@ REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT
 PENDING_COUNT="$(printf '%s\n' "$REGISTERED_PENDING" | wc -l | tr -d ' ')"
 PENDING_NAMES="$(printf "'%s'," "${PENDING_MIGRATIONS[@]}")"
 JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail'"
-ONE_MIGRATION_BEHIND="DELETE FROM payload_jobs_log WHERE task_slug = 'warmLessonPlans';
+ONE_MIGRATION_BEHIND="ALTER TABLE deck_versions DROP COLUMN spec_goals_caption;
+DELETE FROM payload_jobs_log WHERE task_slug = 'warmLessonPlans';
 DELETE FROM payload_jobs WHERE task_slug = 'warmLessonPlans';
 DROP TABLE email_outcome;
 DROP TABLE users_editing_tours_seen;

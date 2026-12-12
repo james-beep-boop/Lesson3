@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Room for longer presentation unit maps (#783).** Units with many lessons can use three or
+  four columns. Presentations can also show a short red caption below the lesson goals. Teachers
+  with editing access can change it under *About this lesson* in the *Goals* section.
+
 - **Upload one copy of a shared presentation picture (#774).** When several folders contain the
   same picture, the upload uses it for every presentation that names it and counts it once. If
   pictures share a name but differ, the report asks you to keep one and upload again.
