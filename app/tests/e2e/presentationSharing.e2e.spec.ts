@@ -26,6 +26,7 @@ import {
   type RoleFixture,
 } from '../helpers/fixtures'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { expectPresentationDownloadRequest } from '../helpers/presentationDownload'
 
 const SUBSTRAND_ID = '98.654'
 const SUBSTRAND_NAME = 'Shared presentations'
@@ -275,17 +276,19 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     })
     const plan = await fx.payload.findByID({ collection: 'lesson-plans', id: planId, depth: 0 })
     const officialId = plan.officialVersion as number
-    const pdfHref = () =>
-      page.locator('.share-menu').getByRole('link', { name: 'Download — PDF' }).getAttribute('href')
+    const expectPdfRequest = (planVersion: number) =>
+      expectPresentationDownloadRequest(
+        page,
+        page.locator('.share-menu').getByRole('button', { name: 'Download — PDF' }),
+        `/api/decks/${deckId}/download?planVersion=${planVersion}&deckVersion=${deckVersionId}&as=pdf`,
+      )
     const goneNotice = page.getByRole('status').filter({ hasText: 'was sent with' })
 
     await loginAs(page, fx, 'teacher')
     await page.goto(`${BASE}${presentationHref(planId, 1, deckVersionId, sentWith.id)}`)
     await expectPresentationMenuOpen(page)
     await expect(page.locator('.lesson-context')).toContainText('Official')
-    expect(await pdfHref()).toBe(
-      `/api/decks/${deckId}/download?planVersion=${sentWith.id}&deckVersion=${deckVersionId}&as=pdf`,
-    )
+    await expectPdfRequest(sentWith.id)
     await expect(goneNotice).toHaveCount(0)
 
     // A version sent with that can no longer be used (another lesson plan's, or one since deleted):
@@ -293,7 +296,7 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     for (const gone of [fx.version.id, 2147483647]) {
       await page.goto(`${BASE}${presentationHref(planId, 1, deckVersionId, gone)}`)
       await expectPresentationMenuOpen(page)
-      expect(await pdfHref()).toContain(`?planVersion=${officialId}&`)
+      await expectPdfRequest(officialId)
       await expect(goneNotice).toHaveText(
         'The lesson plan version this presentation was sent with is no longer available. Its ' +
           'downloads here are made with the version shown, so they may differ from the file that was sent.',

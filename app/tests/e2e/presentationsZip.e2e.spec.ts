@@ -1,6 +1,7 @@
 /**
  * Issue 653 end to end: the lesson plan page's Share menu offers "Download all presentations" as
  * PDF and PowerPoint ZIPs only when the plan has a presentation, and the PowerPoint ZIP downloads.
+ * Issue 777 uses the same presentation to download PDF, PowerPoint and teacher aids individually.
  */
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
@@ -60,7 +61,24 @@ test.beforeAll(async () => {
   const body = new FormData()
   body.set('lessonPlan', String(plan.id))
   // With a picture for every illustration: the app's renderer refuses missing art.
-  body.set('file', await deckUploadZip({ 1: pilotDeckSpec() }))
+  const spec = pilotDeckSpec()
+  const archive = await deckUploadZip({ 1: spec })
+  const zip = await JSZip.loadAsync(await archive.arrayBuffer())
+  zip.file(
+    'L1.aids.json',
+    JSON.stringify({
+      aids: [
+        {
+          kind: 'reference_sheet',
+          title: 'Cell structures',
+          slide: spec.slides[0]!.title,
+          intro: 'Compare these cell structures.',
+          sections: [{ text: 'Name a part of the cell.' }],
+        },
+      ],
+    }),
+  )
+  body.set('file', new File([await zip.generateAsync({ type: 'arraybuffer' })], archive.name))
   const upload = await fetch(`${BASE}/api/decks/upload`, {
     method: 'POST',
     headers: { Authorization: `JWT ${token}` },
@@ -97,4 +115,29 @@ test('the all-presentations rows appear only with presentations, and the ZIP dow
   expect(download.suggestedFilename()).toBe('Biology_Cell_Structure_Slides_pptx.zip')
   const zip = await JSZip.loadAsync(await readFile(await download.path()))
   expect(Object.keys(zip.files)).toEqual(['Biology_Cell_Structure_L1_Slides.pptx'])
+})
+
+// Run against an app with SERVER_URL set to E2E_BASE_URL to exercise strict CSRF.
+test('a signed-in teacher downloads slides and teacher aids from the Presentation menu', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  await loginAs(page, fx, 'teacher')
+  await page.goto(`${BASE}/lessons/${planId}`)
+  await page.getByRole('button', { name: 'Lesson 1 presentation' }).click()
+  const menu = page.locator('.presentation-menu .share-menu')
+
+  for (const [label, suffix, signature] of [
+    ['Download — PDF', '_Slides.pdf', '%PDF'],
+    ['Download — PowerPoint', '_Slides.pptx', 'PK'],
+    ['Download teacher aids (.zip)', '_TeacherAids.zip', 'PK'],
+  ]) {
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 150_000 }),
+      menu.getByRole('button', { name: label }).click(),
+    ])
+    expect(download.suggestedFilename()).toBe(`Biology_Cell_Structure_L1${suffix}`)
+    const bytes = await readFile(await download.path())
+    expect(bytes.subarray(0, signature.length).toString('ascii')).toBe(signature)
+  }
 })

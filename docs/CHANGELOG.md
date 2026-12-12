@@ -14,6 +14,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
   four columns. Presentations can also show a short red caption below the lesson goals. Teachers
   with editing access can change it under *About this lesson* in the *Goals* section.
 
+- **Presentation downloads show their progress (#777).** PDF, PowerPoint and teacher aids show
+  *Preparing…* until the file is ready. If a download fails, the menu says why. Presentation
+  emails attach files under 10 MB and send sign-in links for larger files, including files of 10 MB.
+
 - **Upload one copy of a shared presentation picture (#774).** When several folders contain the
   same picture, the upload uses it for every presentation that names it and counts it once. If
   pictures share a name but differ, the report asks you to keep one and upload again.
