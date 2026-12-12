@@ -615,7 +615,8 @@ section forbids. The user-facing word is **draft** (vocabulary note above). No s
   editing access. Server-rendered from the session user; no listing endpoint.
   **Placement (Proposal B, operator decisions 2026-10-22, superseding "above the accordion"):** a
   panel inside Manage → Lesson plans (`plans.drafts`), after "Your saved versions" (`plans.mine`), for
-  every role, present even when empty (with an empty state). Drafts never open on their own; the
+  every role that can open Manage (only people who can edit; see §"Manage by document type"), present
+  even when empty (with an empty state). Drafts never open on their own; the
   closed heading shows the count ("Your drafts (2)"). A teacher's Manage page still opens straight
   onto "Your saved versions". **"Your saved versions"** lists every numbered version the caller saved
   (authored), in every subject-grade where it is still readable, including their own Official
@@ -876,10 +877,11 @@ subject-grade administrators can open the upload. The Getting started checklist 
 row on a new site.
 
 The **Your saved versions** and **Your drafts** lists belong to their document type.
-Each list shows, even when empty, to anyone who can edit somewhere: a Teacher with editing access,
-a Subject-grade administrator or a Site administrator. For anyone else it shows only when it holds
-their own work, for example from editing access since removed. A section left with no rows is not
-shown at all (issue 756). Site administrators can
+Both show, even when empty, to everyone who can open Manage. Only people who can edit open it
+(a Teacher with editing access, a Subject-grade administrator or a Site administrator); anyone else
+who follows a Manage link, including a deep link to one of these panels, lands on Lessons and sees no
+Lesson plans or Presentations section. A Teacher whose editing access was removed everywhere does
+not get Manage back to reach old saved versions (owner decision 2026-12-12, issue 756). Site administrators can
 browse or search for presentations and confirm deletion. Deleting a presentation
 removes its versions and drafts. Deleting a lesson plan still removes its presentations.
 **Supporting documents** holds the existing view and delete tools (**View and delete supporting

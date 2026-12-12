@@ -26,7 +26,6 @@ import { lessonDisplayName } from '../../lib/substrand'
 import type { User } from '../../payload-types'
 import { CandidateList, type CandidateRow } from './CandidateList'
 import { DeletePlansPanel, type PlanRow } from './DeletePlansPanel'
-import { personalPanelsShown } from './personalPanels'
 import { buildRolesAccess } from '../../lib/editorGroups'
 import { startRenderTimings } from '../../lib/renderTimings'
 import { RolesAccessPanel } from '../Manage/RolesAccessPanel'
@@ -240,7 +239,7 @@ export default async function AdminDashboard({
     // Never throws: a failed read renders Features as "unavailable" (`readFeaturesSettings`).
     siteAdmin ? t.time('systemSettings', () => readFeaturesSettings(payload, { user, req })) : null,
     readRemovedDocuments(payload, user),
-    // ---- Your drafts (shown per `personalPanelsShown`) ----
+    // ---- Your drafts (every role that can edit; empty for everyone else) ----
     // The CALLER's own captures only — `listUnsavedWork` keys on `user.id` and re-applies the read
     // and editing-access gates the restore path would. See `lib/editRecovery/unsavedWork.ts`.
     user ? t.time('unsavedWork', () => listUnsavedWork(req, user)) : [],
@@ -519,15 +518,11 @@ export default async function AdminDashboard({
       )
       const savedEmpty = `You have no saved versions yet. Open a ${series.label}, choose Edit, then save your changes. Your saved work will appear here.`
       const showCleanup = isAdmin && candidates.length > 0
-      const showPersonal = personalPanelsShown(user, {
-        saved: saved.length,
-        drafts: drafts.length,
-      })
 
       const panels: (
         { id: PanelId; title: string; count?: number; children: React.ReactNode } | false | null
       )[] = [
-        showPersonal.saved && {
+        user && {
           id: `${id}.mine`,
           title: 'Your saved versions',
           count: saved.length,
@@ -547,7 +542,7 @@ export default async function AdminDashboard({
             </>
           ),
         },
-        showPersonal.drafts && {
+        user && {
           id: `${id}.drafts`,
           title: 'Your drafts',
           count: drafts.length,

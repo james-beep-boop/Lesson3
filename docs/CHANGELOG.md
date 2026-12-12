@@ -10,10 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
-- **Manage hides empty personal lists from Teachers who cannot edit (#756).** *Your saved
-  versions* and *Your drafts*, under Lesson plans and Presentations, show to a Teacher with editing
-  access, a Subject-grade administrator or a Site administrator as before. Anyone else sees each
-  list only when it holds their own work, and a section left empty is hidden.
+- **Manage's personal lists, pinned (#756).** *Your saved versions* and *Your drafts* stay as they
+  were: shown, even when empty, to everyone who can open Manage, and only people who can edit can
+  open it. A new browser test checks that a Teacher without editing access, with or without a saved
+  version left over, is sent from a link to those panels to Lessons. SPEC now states this rule.
 
 - **Byte check for Mark's pilot presentations (#750).** The new developer command
   `app/scripts/byte-check-decks.ts` rebuilds the decks from the unpacked package and matching lesson
