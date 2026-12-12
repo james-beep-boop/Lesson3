@@ -54,6 +54,8 @@ afterAll(async () => {
     if (payload) {
       const adapter = payload.db as unknown as PostgresAdapter
       await payload.destroy()
+      // Payload stops its jobs and resets its adapter state. The test owns the pool's sockets.
+      await adapter.pool.end()
       const uri = new URL(adapter.poolOptions.connectionString!)
       uri.pathname = '/postgres'
       const client = new adapter.pg.Client({ connectionString: uri.href })

@@ -12,6 +12,9 @@ const dirname = path.dirname(__filename)
 const nextConfig: NextConfig = {
   // Required by the generated Dockerfile (copies .next/standalone).
   output: 'standalone',
+  // Next strips the router prefetch header during proxy normalization. The proxy needs it to
+  // skip nonce generation for prefetches after checking for a copied school.
+  skipProxyUrlNormalize: true,
   // Next's tracer follows sharp's native addon but can omit the separately packaged libvips
   // shared library. Without this include, an ARM64 Alpine image builds successfully and then
   // crashes at runtime with ERR_DLOPEN_FAILED. The wildcard keeps the rule architecture-neutral.
@@ -64,8 +67,8 @@ const nextConfig: NextConfig = {
   },
   // Baseline non-CSP security headers (hardening backlog #3) on every route. The CSP moved to
   // src/proxy.ts (Phase 5 A3): a strict `default-src`/`script-src` policy needs a per-request
-  // nonce, which static headers() rules can't mint. The proxy covers document routes only and
-  // skips `/api/*`, so the preview endpoint's own strict `default-src 'none'` Response CSP still
+  // nonce, which static headers() rules can't mint. The proxy adds its CSP only to documents,
+  // so the preview endpoint's own strict `default-src 'none'` Response CSP still
   // reaches the client uncontested (the old negative-lookahead CSP rule here is superseded —
   // history: a next.config CSP OVERRIDES a route handler's Response CSP, verified 2026-06-28).
   async headers() {

@@ -343,10 +343,11 @@ describe('Document CSP (Phase 5 A3 — per-request nonce via src/proxy.ts)', () 
     expect(res.headers.get('content-security-policy')).toBeNull()
   })
 
-  it('the matcher skips prefetches and static assets (no document, no nonce)', async () => {
-    // The two `missing` header conditions in the proxy's matcher, one at a time.
+  it('prefetches and static assets carry no nonce CSP', async () => {
+    // Both Next's router and the browser can mark a request as a prefetch.
     const prefetches: Record<string, string>[] = [
       { 'next-router-prefetch': '1' },
+      { 'next-router-prefetch': '2' },
       { purpose: 'prefetch' },
     ]
     for (const headers of prefetches) {
