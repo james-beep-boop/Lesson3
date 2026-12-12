@@ -14,12 +14,12 @@ import UserGuidePage from '@/app/(frontend)/guide/page'
 const user = (overrides: Partial<User> = {}): User =>
   ({ id: 1, roles: [], assignments: [], ...overrides }) as User
 
-async function renderGuide(currentUser: User) {
+async function renderGuide(currentUser: User, query: Record<string, string> = {}) {
   session.requireUser.mockResolvedValue({
     payload: { find: async () => ({ docs: [] }) },
     user: currentUser,
   })
-  const page = await UserGuidePage({ searchParams: Promise.resolve({}) })
+  const page = await UserGuidePage({ searchParams: Promise.resolve(query) })
   return render(page)
 }
 
@@ -40,6 +40,64 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     ],
     ['Site administrator', user({ roles: ['siteAdmin'] })],
   ] as const
+
+  /** The task cards' titles, in the order the rendered page shows them. */
+  function renderedCardTitles() {
+    const cards = within(screen.getByRole('navigation', { name: 'Tasks' }))
+    return cards.getAllByRole('link').map((link) => link.querySelector('strong')?.textContent)
+  }
+
+  /** Renders the guide for one reader and returns the task cards' titles. */
+  async function cardTitles(currentUser: User) {
+    await renderGuide(currentUser)
+    return renderedCardTitles()
+  }
+
+  // Manage leads the cards for administrators only; Working together always closes them (issue 767).
+  it.each([
+    [
+      'Subject-grade administrator',
+      user({ assignments: [{ subjectGrade: 10, role: 'subjectAdmin' }] as User['assignments'] }),
+    ],
+    ['Site administrator', user({ roles: ['siteAdmin'] })],
+  ])('puts Manage first and Working together last for a %s', async (_label, currentUser) => {
+    const titles = await cardTitles(currentUser)
+    expect(titles[0]).toBe('Manage')
+    expect(titles.at(-1)).toBe('Working together')
+    expect(titles).toEqual([
+      'Manage',
+      'Find and read',
+      'Teach a lesson',
+      'Adapt a lesson',
+      'Talk to colleagues',
+      'Who can do what',
+      'Working together',
+    ])
+  })
+
+  it('shows a Teacher with editing access six cards, Adapt among them and no Manage', async () => {
+    const titles = await cardTitles(
+      user({ assignments: [{ subjectGrade: 10, role: 'editor' }] as User['assignments'] }),
+    )
+    expect(titles).toEqual([
+      'Find and read',
+      'Teach a lesson',
+      'Adapt a lesson',
+      'Talk to colleagues',
+      'Who can do what',
+      'Working together',
+    ])
+  })
+
+  it('opens the renamed section for ?at=role-notes', async () => {
+    // jsdom has no layout, so no scrollIntoView; the page calls it to bring the heading into view.
+    Element.prototype.scrollIntoView = vi.fn()
+    await renderGuide(user(), { at: 'role-notes' })
+    const trigger = screen.getByRole('button', {
+      name: 'How teachers and administrators work together',
+    })
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+  })
 
   /** Opens each named section the page shows; a section the reader cannot use is not there. */
   function openSections(...titles: string[]) {
@@ -85,17 +143,20 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
       'Find and read',
       'Teach a lesson',
       'Talk to colleagues',
-      'Role notes',
+      'How teachers and administrators work together',
     ]) {
       expect(screen.getByRole('button', { name: title })).not.toBeNull()
     }
     expect(screen.queryByRole('button', { name: 'Adapt a lesson' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Manage' })).toBeNull()
     // Nor their task cards.
-    const cards = within(screen.getByRole('navigation', { name: 'Tasks' }))
-    expect(
-      cards.getAllByRole('link').map((link) => link.querySelector('strong')?.textContent),
-    ).toEqual(['Find and read', 'Teach a lesson', 'Talk to colleagues', 'Who can do what'])
+    expect(renderedCardTitles()).toEqual([
+      'Find and read',
+      'Teach a lesson',
+      'Talk to colleagues',
+      'Who can do what',
+      'Working together',
+    ])
 
     fireEvent.click(screen.getByRole('button', { name: 'Find and read' }))
     fireEvent.click(screen.getByRole('button', { name: 'Find and read a lesson' }))

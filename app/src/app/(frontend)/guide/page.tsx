@@ -27,14 +27,22 @@ type UserGuidePageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 
-/** The cards under the intro, one per top-level section, in the mockup's order (issue 742). */
+/**
+ * The cards under the intro, one per top-level section. Manage comes first: only administrators see
+ * it, and it is the card they reach for. Everyone else sees the rest in this order (issue 742; issue 767).
+ */
 const TASK_CARDS: { id: GuidePanelId; title: string; text: string }[] = [
+  { id: 'manage', title: 'Manage', text: 'Accounts, uploads and Official versions.' },
   { id: 'find', title: 'Find and read', text: 'Search the library and open a lesson.' },
   { id: 'teach', title: 'Teach a lesson', text: 'Download the plan, presentation and handouts.' },
   { id: 'adapt', title: 'Adapt a lesson', text: 'Edit plans and presentations, save versions.' },
   { id: 'talk', title: 'Talk to colleagues', text: 'Messages and discussions.' },
-  { id: 'manage', title: 'Manage', text: 'Accounts, uploads and Official versions.' },
   { id: 'who', title: 'Who can do what', text: 'The three kinds of account.' },
+  {
+    id: 'role-notes',
+    title: 'Working together',
+    text: 'The example chart and good-to-know facts.',
+  },
 ]
 
 const EDITORS = ['edit', 'sga', 'site'] as const
@@ -137,7 +145,10 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
               <GuideRevealLink target="role-notes">
                 See the example chart of how roles fit together
               </GuideRevealLink>{' '}
-              · <GuideRevealLink target="role-notes">Role notes</GuideRevealLink>
+              ·{' '}
+              <GuideRevealLink target="role-notes">
+                How teachers and administrators work together
+              </GuideRevealLink>
             </p>
           </GuideAccordionPanel>
 
@@ -1677,8 +1688,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
 
           <GuideAccordionPanel
             id="role-notes"
-            title="Role notes"
-            subtitle="The example chart, and facts about access, Official versions and email addresses."
+            title="How teachers and administrators work together"
+            subtitle="The example chart and good-to-know facts."
           >
             <RolesChart />
             <p>How the roles fit together, using the people above:</p>

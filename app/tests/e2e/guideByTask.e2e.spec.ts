@@ -57,9 +57,12 @@ for (const width of [1280, 390, 320]) {
       expect(buttonBox!.height).toBeGreaterThanOrEqual(44)
     }
 
-    // Task cards: one per section a Site administrator can use, plus Who can do what.
+    // Task cards: one per section a Site administrator can use, plus Who can do what and Working
+    // together. Manage leads; Working together closes.
     const cards = page.getByRole('navigation', { name: 'Tasks' }).getByRole('link')
-    await expect(cards).toHaveCount(6)
+    await expect(cards).toHaveCount(7)
+    await expect(cards.first().locator('strong')).toHaveText('Manage')
+    await expect(cards.last().locator('strong')).toHaveText('Working together')
     const columns = await page
       .locator('.guide-tasks')
       .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length)
