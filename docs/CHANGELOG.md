@@ -16,7 +16,9 @@ Concise record of delivered product changes, newest first. Detailed implementati
   new text block layouts, and 16-lesson unit maps that fit above the footer. Lesson3 no longer fakes
   Mark's ID ledger; it sets the builder's own `ARES_ID_LEDGER=none`, which still checks the form of
   the plan's IDs and that a presentation was made for its lesson. The deck render version is 8, so
-  saved presentation files are rebuilt with the new figures.
+  saved presentation files are rebuilt with the new figures. Two faults in the new figure code are
+  refused until Mark fixes them: a Venn diagram value moved into the wrong set, and a histogram's
+  frequency polygon drawn outside its axes.
 
 - **The Guide is arranged by task (#742).** `/guide` and `USER_GUIDE.md` now share seven sections in
   one order: Who can do what (open on arrival), Find and read, Teach a lesson, Adapt a lesson, Talk to

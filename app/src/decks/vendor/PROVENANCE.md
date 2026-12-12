@@ -8,6 +8,11 @@ Changes since 5ea4959b (issue 749), in `build_deck.js`, `lib/blocks.js` and `lib
 - `lib/figures.js`: Venn (sets) and tree (probability) figure families, graph histogram, faint black-and-white grid lines, legend below the x-axis label, blank axes, labels moved clear of strokes, colliding tick labels dropped (`ac1b72cb`, `73054866`, `30d1475a`, `42365050`).
 - `lib/blocks.js`: no icon image when icons are off; columns/rows/head/tiles (`73290ef1`).
 
+Two faults in this `lib/figures.js`, found in review and to be fixed upstream. Lesson3 does not edit the file; `src/decks/figureGuards.ts` wraps `buildFigure` and `drawFigure` and refuses such a figure with an error (a figure that passes is drawn exactly as upstream draws it):
+
+- A histogram's frequency polygon (`series`) skips the series checks the other graph kinds run, so a point outside the axes is drawn beyond the figure. Lesson3 runs upstream's own line-graph series checks on it.
+- Label placement can move a Venn diagram value into a different set, with no error. With upstream's own documented real-number example in a 4 × 3 in box, −7 ends inside ℕ and 1, 7 outside it; the innermost set's items are also written on that set's bottom line, so they are always moved. Lesson3 refuses a Venn diagram whose value labels end outside their own region, or whose set names enter or leave a set.
+
 Changes since cd13c577 (issue 712), in `build_deck.js`, `build_aids.js`, `lib/figures.js`, `lib/quizlinks.js` and the new `lib/normalise.js`:
 
 - A check-for-understanding slide whose spec carries `slides[].cfu` is drawn as a two-part slide ("PART 1 OF 2: ANSWER", "PART 2 OF 2: REASON") from that item's question and four options; the banner reads "STOP – CHECK FOR UNDERSTANDING" (en dash). Speaker notes may carry `notes.ordered` (label and lines, in the approved template's order), which both builders print as given.

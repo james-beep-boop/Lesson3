@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import '../generator/attributionEnvironment'
 import type { AresDataObject } from '../generator'
 import { builderNotes, fitRefusalLines, NO_PLAN_IDS, type DeckBuildReport } from './buildMessages'
+import { checkHistogramSeries, checkVennLabels, type FigureModule } from './figureGuards'
 
 export { NO_PLAN_IDS }
 
@@ -92,6 +93,11 @@ function loadVendorBuild(): VendorBuild {
   const vendorArtPath = art.artPath
   // The builder captures this function at load time. The paths themselves are per render.
   art.artPath = (id) => renderInputs.getStore()?.art.get(id) ?? vendorArtPath(id)
+
+  // `blocks.js` captures these two at load time too, so they are wrapped before it is required.
+  const figures = requireVendor('./lib/figures.js') as FigureModule
+  figures.buildFigure = checkHistogramSeries(figures.buildFigure)
+  figures.drawFigure = checkVennLabels(figures.drawFigure)
 
   const quiz = requireVendor('./lib/quizlinks.js') as {
     plan: (meta: unknown, lesson: number, slides: { quiz_links?: string[] }[]) => unknown
