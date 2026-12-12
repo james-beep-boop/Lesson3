@@ -18,7 +18,7 @@
  *   C1  Edit reads "Continue editing" when the server says a draft exists
  */
 import React from 'react'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RecoveryEntry } from '@/components/EditRecovery/useEditRecovery'
 
@@ -28,6 +28,20 @@ const kept = {
   kind: 'kept',
   token: { generation: 1, revision: 2, updatedAt: '2026-10-17T09:00:00Z' },
 } as const
+const offeredDraft: Extract<RecoveryEntry, { phase: 'offer' }> = {
+  phase: 'offer',
+  token: kept.token,
+  anchors: [],
+  readOnly: false,
+  capture: {
+    content: { 'lesson:lesson-1': { overview: 'drafted wording' } },
+    capturedAt: kept.token.updatedAt,
+    baseUpdatedAt: kept.token.updatedAt,
+    schemaVersion: '1',
+    stale: false,
+    schemaMismatch: false,
+  },
+}
 
 const mocks = vi.hoisted(() => ({
   entry: { phase: 'clear' } as RecoveryEntry,
@@ -290,20 +304,7 @@ it('saves the restored wording through the usual save handler', async () => {
   fireEvent.click(keepButton())
   await screen.findByRole('button', { name: 'Continue editing' })
   const shortcut = await screen.findByRole('button', { name: 'Save as new version' })
-  mocks.entry = {
-    phase: 'offer',
-    token: kept.token,
-    anchors: [],
-    readOnly: false,
-    capture: {
-      content: { 'lesson:lesson-1': { overview: 'drafted wording' } },
-      capturedAt: kept.token.updatedAt,
-      baseUpdatedAt: kept.token.updatedAt,
-      schemaVersion: '1',
-      stale: false,
-      schemaMismatch: false,
-    },
-  }
+  mocks.entry = offeredDraft
   fireEvent.click(shortcut)
 
   await waitFor(() => expect(mocks.push).toHaveBeenCalledWith(adminUrl))
@@ -314,3 +315,30 @@ it('saves the restored wording through the usual save handler', async () => {
   expect(JSON.parse(String(body.get('data'))).lessons[0].overview).toBe('drafted wording')
   expect(body.get('recoveryExpectedRevision')).toBe(String(kept.token.revision))
 })
+
+it.each(['generation', 'revision'] as const)(
+  'shows the updated draft box and stops the shortcut when the draft %s changes',
+  async (changed) => {
+    mocks.keepForLater.mockResolvedValue(kept)
+    render(<LessonControls />)
+
+    fireEvent.click(keepButton())
+    await screen.findByRole('button', { name: 'Continue editing' })
+    const shortcut = screen.getByRole('button', { name: 'Save as new version' })
+    mocks.entry = {
+      ...offeredDraft,
+      token: { ...kept.token, [changed]: kept.token[changed] + 1 },
+    }
+    fireEvent.click(shortcut)
+
+    const prompt = within(await screen.findByRole('dialog', { name: /^You have a draft from / }))
+    expect((await prompt.findByRole('alert')).textContent).toBe(
+      'Your draft is out of date. Reload before saving, so newer changes are not lost.',
+    )
+    expect(prompt.getByRole('button', { name: 'Edit my draft' })).toBeTruthy()
+    expect(prompt.getByRole('button', { name: 'Discard draft and edit original' })).toBeTruthy()
+    expect(prompt.getByRole('link', { name: 'Exit edit mode' })).toBeTruthy()
+    expect(mocks.validateForm).not.toHaveBeenCalled()
+    expect(mocks.prepareForSave).not.toHaveBeenCalled()
+  },
+)

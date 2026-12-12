@@ -718,7 +718,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <p>
                     To save a draft as a version, choose <em>Save as new version</em> beside{' '}
                     <em>Continue editing</em> on the lesson plan or presentation version page. If
-                    asked to review your draft, restore it first and choose{' '}
+                    asked to review your draft, choose <em>Edit my draft</em>. Then choose{' '}
                     <em>Save as new version</em> again. The new version opens and the draft is
                     removed from <em>Your drafts</em>.
                   </p>

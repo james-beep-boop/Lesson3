@@ -278,9 +278,9 @@ PowerPoint*.
   throw your changes away instead, choose *Discard changes*. Administrators: a draft holds only
   wording, not changes to lessons, phases, durations, rubrics or answer keys.
 - **Save a draft as a version:** on a lesson plan or presentation version page, choose *Save as
-  new version* beside *Continue editing*. If asked to review your draft, restore it first and
-  choose *Save as new version* again. The new version opens and the draft is removed from *Your
-  drafts*.
+  new version* beside *Continue editing*. If asked to review your draft, choose *Edit my draft*.
+  Then choose *Save as new version* again. The new version opens and the draft is removed from
+  *Your drafts*.
 - **Continue a draft:** when you have a draft, the *Edit* button says *Continue editing*. ARES Lesson Plans
   asks whether to restore your draft. Your draft's wording appears in green; saved wording that
   will be replaced is struck through in red. ARES Lesson Plans normally shows only what your draft changes.

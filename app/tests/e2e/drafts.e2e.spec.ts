@@ -102,8 +102,14 @@ test('J1 a saved draft is listed under Your drafts and Continue editing reopens 
   await page.reload()
   await expect(page.getByRole('button', { name: 'Continue editing' })).toBeVisible()
   await page.getByRole('button', { name: 'Save as new version' }).click()
-  await expect(restorePrompt(page)).toContainText('kept for tomorrow')
-  await restorePrompt(page).getByRole('button', { name: 'Exit edit mode' }).click()
+  const prompt = restorePrompt(page)
+  await expect(prompt).toContainText('kept for tomorrow')
+  await expect(prompt.getByRole('button', { name: 'Edit my draft' })).toBeVisible()
+  await expect(
+    prompt.getByRole('button', { name: 'Discard draft and edit original' }),
+  ).toBeVisible()
+  await prompt.getByRole('link', { name: 'Exit edit mode' }).click()
+  await expect(prompt).toBeHidden()
 
   await page.goto(`${BASE}/admin`)
   // Drafts never open on their own (operator decision 2026-10-22): the closed heading carries the
@@ -235,7 +241,7 @@ test('saving from the bar stops when the draft changed in another tab', async ({
 
   const otherTab = await page.context().newPage()
   await openEditor(otherTab, versionId)
-  await restorePrompt(otherTab).getByRole('button', { name: 'Restore my draft' }).click()
+  await restorePrompt(otherTab).getByRole('button', { name: 'Edit my draft' }).click()
   await expect(restorePrompt(otherTab)).toBeHidden()
   await expandLessons(otherTab)
   await typeProse(otherTab, `${MARK}osmosis`)
