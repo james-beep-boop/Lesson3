@@ -3,6 +3,7 @@ import {
   ValidationError,
   type CollectionBeforeDeleteHook,
   type CollectionBeforeValidateHook,
+  type FieldHook,
   type PayloadRequest,
 } from 'payload'
 
@@ -146,6 +147,30 @@ export function guardVersionSubjectGrade(series: VersionSeries): CollectionBefor
   }
 }
 
+/**
+ * Update payloads whose `officialVersion` the caller did NOT send (issue 770, review of #795, R3/R4).
+ *
+ * ⚑ PAYLOAD FILLS EVERY UNSENT FIELD FROM THE DOCUMENT IT READ before the collection `beforeValidate`
+ * hooks run (field `beforeValidate` merges the original document into `data`). So by the time
+ * `guardOfficialPointer` sees `data`, a title-only update looks exactly like one that names the
+ * pointer, and the filled value is what this request read BEFORE it waited for the row lock. A bulk
+ * update that read the old Official, then waited while a replace committed, would carry that now
+ * replaced version and be refused as if it had asked to make it Official (or, unrefused, write it
+ * back). The field hook below runs before that fill, while an unsent key is still `undefined`, and
+ * records the payload here; `guardOfficialPointer` then drops the key, so the database keeps the
+ * pointer that is committed when the row lock is granted. A write that names the pointer, even with
+ * its old value, is still checked under the lock and refused when that version was replaced (R3).
+ */
+const unsentPointer = new WeakSet<object>()
+
+/** Field `beforeValidate` hook for a parent's `officialVersion`; wire it on plans and decks. */
+export const notePointerUnsent: FieldHook = ({ operation, siblingData }) => {
+  if (operation === 'update' && siblingData && siblingData.officialVersion === undefined) {
+    unsentPointer.add(siblingData)
+  }
+  return undefined
+}
+
 /** Keep one Official version and ensure it belongs to this parent, even on partial updates. */
 export function guardOfficialPointer(series: VersionSeries): CollectionBeforeValidateHook {
   return async ({ data, operation, originalDoc, req }) => {
@@ -188,6 +213,7 @@ export function guardOfficialPointer(series: VersionSeries): CollectionBeforeVal
     //     That saves a read on every ordinary edit (a title, a visibility or a slug change on a plan),
     //     which are interactive admin paths.
     //   Pinned by `tests/unit/officialPointerPartialUpdate.spec.ts` (DB-free; both cases, plans).
+    if (data && operation === 'update' && unsentPointer.has(data)) delete data.officialVersion
     if (!data || !('officialVersion' in data || 'subjectGrade' in data)) return data
     // System teardown can explicitly clear a pointer. Ingest sets it after creating the snapshot.
     if (
@@ -244,7 +270,9 @@ export function guardOfficialPointer(series: VersionSeries): CollectionBeforeVal
     })) as unknown as Record<string, unknown>
     // Issue 770: a replaced version is never Official again — no route makes it one, the repair form
     // and make-official included. Scope limit of the issue: there is no way back by design.
-    if (version.replacedAt) {
+    // Only a write of the pointer is refused here: a request that did not send it keeps whatever
+    // is committed (see `notePointerUnsent`), so the stale copy it read says nothing about it.
+    if (version.replacedAt && 'officialVersion' in data) {
       throw pointerError(series, `A replaced version cannot be made Official.`, req)
     }
     if (parentId && relId(version[series.parentKey]) !== parentId) {

@@ -113,6 +113,16 @@ replaced versions* has the rules. The choices the issue left open:
   the restore drill's migration tail stay in order.
 - **`.env.example` gains `REPLACED_ITEMS_RETENTION_DAYS`** (commented, default 365), because the
   env-template parity test requires every variable the app reads to appear there.
+- **An update that does not send `officialVersion` never writes it (finished by hand, R3/R4).**
+  Payload's field `beforeValidate` copies every unsent field from the document it read into `data`
+  before the collection hooks run, so a title-only bulk update looked like it named the pointer,
+  carrying the Official it read before it waited for the row lock. After a replace committed
+  meanwhile, that copy was a replaced version and the rename was refused (and, unrefused, it would
+  have written the old pointer back). `notePointerUnsent`, a field hook on both parents'
+  `officialVersion`, sees the key before the fill; `guardOfficialPointer` then drops it, so the
+  committed pointer stays. A write that names the pointer, even with its old value, is still checked
+  under the lock and refused when that version was replaced. agentd's rounds kept trading R3
+  against R4 because the two cases are identical once Payload has filled `data`.
 
 ## 2026-12-12 — First start from the ARES school image (#797)
 

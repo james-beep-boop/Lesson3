@@ -881,12 +881,14 @@ describe('a replace that commits while another write waits', () => {
     // Where the delete waits decides only which refusal it gets, never whether it is refused:
     //   - a person's delete waits first in `refreshMutationAuthority` (it locks the plan before
     //     Payload's access check), so the access `where` then sees the stamp and the version is not
-    //     there for them: 404, as for any replaced version, a Site administrator's included;
+    //     there for them. Payload's `deleteByID` answers a row that a `where` grant excludes with
+    //     403 (Forbidden), not 404, and every person's delete grant is a `where`
+    //     (`deletableVersionsWhere`), a Site administrator's included;
     //   - a system delete has no such early lock, so its access is never asked; it waits in
     //     `guardOfficialDeletion` and is refused there under the lock (409).
     const cases = [
-      ['subjectAdmin', 404],
-      ['siteAdmin', 404],
+      ['subjectAdmin', 403],
+      ['siteAdmin', 403],
       ['system', 409],
     ] as const
     for (const [who, expected] of cases) {

@@ -18,7 +18,11 @@ import { checkOfficialDeckLinks } from '../hooks/deckOfficialLinks'
 import { holdDeletedItem } from '../lib/deletedItems'
 import { requireCompleteDelete } from '../hooks/deletedItems'
 import { refreshMutationAuthority } from '../hooks/mutationAuthority'
-import { deleteSeriesVersions, guardOfficialPointer } from '../hooks/versionSeries'
+import {
+  deleteSeriesVersions,
+  guardOfficialPointer,
+  notePointerUnsent,
+} from '../hooks/versionSeries'
 import { prewarmOfficialDeck } from '../jobs/prewarmDeckArtifacts'
 import { relId } from '../lib/relId'
 import { bindDeckOnCreate } from '../hooks/derivedDocumentAttachment'
@@ -126,6 +130,7 @@ export const Decks: CollectionConfig = {
       type: 'relationship',
       relationTo: deckSeries.versions,
       access: { update: canSetOfficialVersion },
+      hooks: { beforeValidate: [notePointerUnsent] },
     },
     {
       name: 'importFingerprint',
