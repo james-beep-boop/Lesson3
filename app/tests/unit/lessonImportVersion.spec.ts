@@ -34,6 +34,6 @@ describe('lesson import program version', () => {
         files: {},
       })
     expect(parseLessonManifest(manifest('1.41'))?.minProgram).toBe('1.41')
-    expect(() => parseLessonManifest(manifest('1.43'))).toThrow(/this program: 1.42/)
+    expect(() => parseLessonManifest(manifest('1.43'))).toThrow(/this app: program 1.42/)
   })
 })

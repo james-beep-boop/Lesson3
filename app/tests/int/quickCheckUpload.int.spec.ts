@@ -160,10 +160,12 @@ it('uses the quiz list to place Word and PDF files after the Official lessons mo
   expect(checked.rows[0].warnings).toContain(
     'The titles differ. The plan may be newer or older than this Quick Check.',
   )
-  expect(checked.rows[2].detail).toContain('not stored')
-  expect(checked.rows[3].detail).toContain('not stored')
+  for (const row of checked.rows.slice(2, 4))
+    expect(row.sentence).toBe(
+      'Quick Check / Answer Key source file. Upload the Word or PDF copy instead.',
+    )
   expect(checked.rows[4].sentence).toBe(
-    'This is the Quick Check list for Chemicals of Life. It places 2 files in this upload.',
+    'Quick Check list for Chemicals of Life. It finds the lesson for 2 files in this upload. It is not kept.',
   )
   expect((await attachments()).totalDocs).toBe(0)
   await checked.commit()
@@ -187,7 +189,7 @@ it.each([
   [
     'the wrong unit ID',
     () => [quizList({ id: 'ARES-U-B1010685' })],
-    'unit ID ARES-U-B1010685 does not match',
+    'quiz list unit ID ARES-U-B1010685',
   ],
   [
     'two lists for the same stem',

@@ -590,10 +590,12 @@ Answer Keys.
 
 1. On a wider screen, open **Manage** and choose **Upload ARES files** to expand it.
 2. Choose a ZIP, a folder or individual files. For a whole release, use one ZIP up to 256 MB.
-3. Choose **Check files**. Keep the page open while the ZIP is sent. Read what each file appears
-   to be and which lesson or sub-strand it is for.
-4. Where a presentation says **Check this**, choose its sub-strand and lesson. Choose **Check these
-   choices** to see what would be saved.
+3. Choose **Check files**. Keep the page open while the ZIP is sent. Files that need something from
+   you are listed first, each with what it is in bold and its file name in grey. The other files
+   fold into one line per kind, such as "Presentations: 25 new". Choose **Show details** under a
+   line to see its files.
+4. Where a presentation says **Needs your decision**, choose its sub-strand and lesson. Choose
+   **Check these choices** to see what would be saved.
 5. If new subjects or grades are listed, tick the ones to create. If a subject name looks like
    one you already use, tick it only if it is a separate subject. Then choose **Check these choices**.
 6. Read any red warnings. Tick **Replace all N listed** to approve those replacements. A presentation
@@ -606,7 +608,7 @@ Answer Keys.
 7. If you selected any files to replace, enter your current password.
 8. Choose **Import**. The import report says how many lesson plans, presentations, teacher aids,
    pictures and supporting documents were saved. Files that were not saved, and any warnings, stay listed
-   under the report. Choose **View file details** to see the names of the saved files.
+   under the report. The saved files fold into one line per kind; choose **Show details** to see them.
 
 After an import the file choice is cleared, so the **Check files** button waits for new files.
 Choose files again for the next batch. The report stays on the screen until you choose
@@ -634,7 +636,7 @@ Good to know:
   appears in the report.
 - During testing, a presentation whose content or teacher aids changed starts again at Official
   1.0.0 after an approved replacement, and everyone’s saved versions and drafts of that presentation are deleted. A
-  presentation marked **Unchanged** keeps all its versions.
+  presentation marked **Already here (no change)** keeps all its versions.
 - A release dated earlier than the newest one already here is not imported. A file that is
   already here or a replacement you leave unticked is skipped.
   If the files or choices change, check them again before importing.

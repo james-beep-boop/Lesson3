@@ -580,9 +580,9 @@ async function releasePreview(
         reason: adoption
           ? `Saves the ARES IDs on version ${adoption.semver}.`
           : decision.action === 'alreadyHere'
-            ? `Unchanged — ARES release already here, version ${decision.version!.semver}`
+            ? `You already have this exact plan (version ${decision.version!.semver}). Nothing changes.`
             : decision.action === 'olderNotImported'
-              ? `Older than the release already here (${p.release!.date} is older than ${decision.newestDate}).`
+              ? `You already have a newer ARES release (dated ${decision.newestDate}). This older one (dated ${p.release!.date}) is skipped.`
               : move.reason,
         olderContent: decision.olderContent?.semver ?? null,
         ...(p.identity ? { identity: p.identity, adoption } : {}),

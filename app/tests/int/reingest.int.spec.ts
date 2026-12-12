@@ -906,8 +906,14 @@ describe('partial web ingest', () => {
     expect(corrected.bundles.map((r) => r.file)).toEqual(['fixed.json'])
     expect(corrected.rejected).toEqual([])
     expect(corrected.skipped).toEqual([
-      { file: 'first.json', error: 'Unchanged — ARES release already here, version 1.0.0' },
-      { file: 'last.json', error: 'Unchanged — ARES release already here, version 1.0.0' },
+      {
+        file: 'first.json',
+        error: 'You already have this exact plan (version 1.0.0). Nothing changes.',
+      },
+      {
+        file: 'last.json',
+        error: 'You already have this exact plan (version 1.0.0). Nothing changes.',
+      },
     ])
     const before = await payload.count({ collection: 'lesson-bundle-versions' })
     const repeated = await ingestUploadItems(payload, files)

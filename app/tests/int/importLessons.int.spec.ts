@@ -132,7 +132,7 @@ describe('supported CLI', () => {
       print: (line) => lines.push(line),
     })
     expect(prompts).toHaveLength(1)
-    expect(prompts[0]).toContain('Changes Official from version')
+    expect(prompts[0]).toContain('This becomes the new Official version')
     expect(code, lines.join('\n')).toBe(4)
     expect(await fx.payload.count({ collection: 'lesson-bundle-versions' })).toEqual(before)
   }, 60_000)
@@ -224,7 +224,7 @@ async function webImport(out: string) {
     expect.objectContaining({
       kind: 'quick-check-list',
       status: 'info',
-      sentence: expect.stringContaining('It places 1 file'),
+      sentence: expect.stringContaining('It finds the lesson for 1 file'),
     }),
   ])
   const { confirmToken } = await call('select', { checkToken: report.checkToken })

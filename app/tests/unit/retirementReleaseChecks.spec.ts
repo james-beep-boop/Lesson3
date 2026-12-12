@@ -147,7 +147,7 @@ it.each([
   expect(report.rows[0]).toMatchObject({
     status: 'refused',
     denied: true,
-    detail: expect.stringContaining('Only a site administrator'),
+    detail: expect.stringContaining('Only a Site administrator can upload lesson plans'),
   })
 })
 

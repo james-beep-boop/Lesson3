@@ -5,6 +5,7 @@ import { compareSemver } from '../lib/semver'
 import { IngestError } from './errors'
 import { SUPPORTED_SCHEMA_VERSIONS } from './contract'
 import { isObject as object } from './resourceLinks'
+import { TECHNICAL_DETAILS } from '../lib/technicalDetails'
 
 export const LESSON_PROGRAM_VERSION = '1.08'
 export type AresRelease = { id: string; date: string }
@@ -64,7 +65,7 @@ export function parseLessonManifest(
     compareSemver(v.minProgram, program) > 0
   ) {
     throw new LessonSetRefused(
-      `This lesson set needs a newer version of ARES Lesson Plans. Update the program first. Set: format ${v.format}, schema ${v.schemaVersion}, minimum program ${v.minProgram}; this program: ${program}, format 1, schema ${SUPPORTED_SCHEMA_VERSIONS.join(' or ')}.`,
+      `These files are newer than this app. Ask your technician to update ARES Lesson Plans, then upload again. ${TECHNICAL_DETAILS} set format ${v.format}, schema ${v.schemaVersion}, minimum program ${v.minProgram}; this app: program ${program}, format 1, schema ${SUPPORTED_SCHEMA_VERSIONS.join(' or ')}.`,
     )
   }
   if (!object(v.files)) return bad('files must map paths to checksums and kinds')
@@ -121,5 +122,6 @@ export const missingFromManifest = (
   names: ReadonlySet<string>,
 ): string[] => Object.keys(manifest?.files ?? {}).filter((name) => !names.has(name))
 
-export const waitingMessage = (kind: string) => `Waiting for a program update (kind: ${kind}).`
+export const waitingMessage = (kind: string) =>
+  `Needs a newer version of this app (file kind: ${kind}).`
 export const MISSING_FROM_SET = 'Listed in LESSONS.json but missing from the lesson set.'

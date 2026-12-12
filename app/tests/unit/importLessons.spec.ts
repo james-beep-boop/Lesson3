@@ -119,12 +119,17 @@ it('checks a presentation and its companions together even in a differently numb
     true,
   )
   expect(report.rows).toMatchObject([
-    { kind: 'lesson-deck', status: 'check', detail: expect.stringContaining('IDs disagree') },
+    {
+      kind: 'lesson-deck',
+      status: 'check',
+      detail: "This presentation and its ID file don't agree. Ask whoever made the files.",
+    },
     { kind: 'presentation-ids', status: 'info' },
     {
       kind: 'teacher-aids',
       status: 'check',
-      detail: expect.stringContaining('matching presentation'),
+      // It names its presentation, which may sit anywhere in the report.
+      detail: expect.stringMatching(/^Decide on its presentation \(.*L3\.spec\.json\) first\.$/),
     },
   ])
 })

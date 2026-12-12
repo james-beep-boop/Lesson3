@@ -68,8 +68,8 @@ it('imports new presentations and supporting files with an older plan release', 
 })
 
 it.each([
-  'Deletes a saved version from a person. Official changes from 1.1.0 to 1.0.0.',
-  'Deletes one draft. Official changes from 1.0.0 to 1.0.0.',
+  'Deletes a saved version from a person. The new copy becomes the Official presentation in place of version 1.1.0.',
+  'Deletes one draft. The new copy becomes the Official presentation in place of version 1.0.0.',
 ])('--yes refuses replacements that need individual confirmation (%s)', async (detail) => {
   const { exitCode, lines, ask, commits } = await run(
     [

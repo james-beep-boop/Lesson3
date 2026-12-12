@@ -39,6 +39,27 @@
   margin-block: 0.25rem;
 }
 
+/* The status beside a row's bold description, and the short file name in grey under it. */
+.ares-upload__status {
+  display: inline-block;
+  border: 1px solid currentColor;
+  border-radius: 1rem;
+  padding-inline: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.ares-upload__file {
+  display: block;
+  color: #5c6470;
+  font-size: 0.9rem;
+}
+
+/* One line per kind of file that needs nothing, with its rows behind Show details. */
+.ares-upload__groups > li {
+  margin-block: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
 /* The import receipt's summary is the filename size (body text), set under the heading above it. */
 .ares-upload__summary {
   font-size: 1rem;

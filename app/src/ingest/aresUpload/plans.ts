@@ -6,6 +6,7 @@ import { checkPlanUpload, validatePlanContent, writePrepared } from '../index'
 import { previewToken } from '../releaseDecision'
 import { retirementMessage } from '../lessonRetirements'
 import type { LessonBundleVersion } from '../../payload-types'
+import { TECHNICAL_DETAILS } from '../../lib/technicalDetails'
 import { addRow, planLabel, trackPlan, type PlanDestination, type UploadKind } from './types'
 
 const filePlanId = (id: string) => -Number(id)
@@ -100,7 +101,7 @@ export const lessonPlans: UploadKind = {
     },
   },
   async preflight(ctx, files) {
-    const sentence = 'This appears to be an ARES lesson plan.'
+    const sentence = 'Lesson plan.'
     const siteUpload = ctx.folder || isSiteAdmin(ctx.req.user)
 
     const items = files.map(({ file }) => ({
@@ -151,14 +152,25 @@ export const lessonPlans: UploadKind = {
         destination.previousNumbers = decision.retirement.previousNumbers
       trackPlan(ctx, destination)
       ctx.signatures.push([destination.id, destination.subjectGrade])
-      const description = `This appears to be the lesson plan for ${planLabel(destination)}.`
+      const description = `Lesson plan: ${planLabel(destination)}.`
+      // The release and the documents a plan leaves out are information, not problems: they go in
+      // the row's details, so a plan that needs nothing still folds into its group's line.
+      const notes = (detail: string, release?: boolean) =>
+        [
+          detail,
+          release && plan.release
+            ? `From ARES release ${plan.release.id}, dated ${plan.release.date}.`
+            : '',
+          plan.warnings.length ? `${TECHNICAL_DETAILS} ${plan.warnings.join(' ')}` : '',
+        ]
+          .filter(Boolean)
+          .join(' ')
       if (decision?.adoption) {
         if (decision.adoption.id === destination.official) ctx.plans.push(destination)
         addRow(ctx, file, {
           status: 'new',
           sentence: description,
-          detail: decision.reason,
-          warnings: plan.warnings,
+          detail: notes(decision.reason),
         })
         continue
       }
@@ -166,33 +178,29 @@ export const lessonPlans: UploadKind = {
         addRow(ctx, file, {
           status: 'unchanged',
           sentence: description,
-          detail: decision.reason,
-          warnings: plan.warnings,
-          display:
-            decision.decision === 'olderNotImported'
-              ? { olderRelease: true }
-              : { detail: decision.reason.replace(/^Unchanged — /, '') },
+          detail: notes(decision.reason),
+          display: decision.decision === 'olderNotImported' ? { olderRelease: true } : undefined,
         })
         continue
       }
       const detail = !decision
-        ? 'Adds version 1.0.0 as Official.'
+        ? 'Added as the Official lesson plan (version 1.0.0).'
         : decision.willMove
-          ? `Changes Official from version ${decision.previousSemver} to ${decision.incomingSemver}. All saved versions stay in the history.`
-          : `Adds version ${decision.incomingSemver}. ${
-              decision.previousSemver ? `Version ${decision.previousSemver} stays Official. ` : ''
-            }${decision.reason}`
+          ? `This becomes the new Official version (${decision.incomingSemver}). Earlier versions are kept.`
+          : `Saved as version ${decision.incomingSemver}. ${
+              decision.previousSemver
+                ? `A teacher's version (${decision.previousSemver}) stays Official until the subject-grade administrator chooses.`
+                : 'It becomes Official when the subject-grade administrator chooses.'
+            }`
       addRow(ctx, file, {
         status: decision?.willMove || decision?.retirement ? 'replace' : 'new',
         sentence: description,
-        detail,
+        detail: notes(detail, true),
         ...(decision?.retirement ? { individual: true, retirement: true } : {}),
         warnings: [
-          ...plan.warnings,
           ...(decision?.retirement?.retirements.map(retirementMessage) ?? []),
-          ...(plan.release ? [`ARES release ${plan.release.id} dated ${plan.release.date}.`] : []),
           ...(decision?.olderContent
-            ? [`This file matches the older version ${decision.olderContent}.`]
+            ? [`This file is the same as an older version here (${decision.olderContent}).`]
             : []),
         ],
       })
@@ -212,7 +220,7 @@ export const lessonPlans: UploadKind = {
           denied: true,
           sentence,
           detail:
-            'Only a site administrator can upload a lesson plan unless it retires a lesson in a subject and grade you administer.',
+            'Only a Site administrator can upload lesson plans, except one that retires a lesson in a subject and grade you administer.',
         })
       }
     }

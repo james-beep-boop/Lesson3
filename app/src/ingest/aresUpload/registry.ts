@@ -1,4 +1,6 @@
 import { deckSidecarKind } from '../../decks/importFiles'
+import { compareSemver } from '../../lib/semver'
+import { SUPPORTED_SCHEMA_VERSIONS } from '../contract'
 import { lessonDecks } from './decks'
 import { inspectJson } from './inputs'
 import { lessonPlans } from './plans'
@@ -37,6 +39,12 @@ export async function recogniseFile(file: UploadInput) {
   const match = matches[0]
   if (!match) return { reason }
   const version = file.json?.schemaVersion
-  const format = match.kind === 'lesson-plan' && typeof version === 'string' ? version : undefined
+  // The report names a lesson plan's format only when it is older than the newest one supported.
+  const format =
+    match.kind === 'lesson-plan' &&
+    typeof version === 'string' &&
+    compareSemver(version, SUPPORTED_SCHEMA_VERSIONS.at(-1)!) < 0
+      ? version
+      : undefined
   return { match: { ...match, format } }
 }

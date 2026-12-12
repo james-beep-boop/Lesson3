@@ -2,12 +2,14 @@ import type { PayloadRequest } from 'payload'
 
 import { isSiteAdmin, isSubjectAdminFor } from '../../access'
 import { canonicalJson } from '../../lib/canonicalJson'
-import { sha256, waitingMessage } from '../lessonManifest'
+import { TECHNICAL_DETAILS } from '../../lib/technicalDetails'
+import { sha256 } from '../lessonManifest'
 import { loadOfficialPlans } from './plans'
 import { recogniseFile, uploadKinds } from './registry'
 import {
   addRow,
   planLabel,
+  shortFileName,
   type UploadChoices,
   type UploadContext,
   type UploadInput,
@@ -38,11 +40,21 @@ export async function checkAresUpload(
   const matched = new Map<(typeof uploadKinds)[number], { file: UploadInput; kind: string }[]>()
   const recognised = new Map<string, Pick<UploadRow, 'kind' | 'format'>>()
   for (const file of inputs) {
+    // The list of files carries the reason a lesson set was refused; its other files point to it.
+    if (file.refusedSet) {
+      addRow(ctx, file, {
+        status: 'refused',
+        sentence: `This file comes with a lesson set that couldn't be uploaded (see ${shortFileName(file.refusedSet)}).`,
+      })
+      continue
+    }
     if (file.error || file.manifest) {
       addRow(ctx, file, {
         sentence: file.manifest
-          ? 'This is the list of files in the ARES release.'
-          : 'This file could not be checked.',
+          ? file.error
+            ? 'List of the files in this ARES release. The lesson set was not uploaded.'
+            : 'List of the files in this ARES release. It is used to check them and is not kept.'
+          : "This file couldn't be read.",
         status: file.error ? 'refused' : 'info',
         detail: file.error,
       })
@@ -58,15 +70,16 @@ export async function checkAresUpload(
     } else if (result.waiting) {
       addRow(ctx, file, {
         status: 'waiting',
-        sentence: 'This file is waiting for a program update.',
-        detail: waitingMessage(result.waiting),
+        sentence:
+          "This app can't read this kind of file yet. Ask your technician to update ARES Lesson Plans, then upload again.",
+        detail: `${TECHNICAL_DETAILS} file kind ${result.waiting}.`,
       })
     } else {
       addRow(ctx, file, {
         status: result.ambiguous ? 'check' : 'unrecognised',
         sentence: result.ambiguous
-          ? 'This file appears to match more than one kind of ARES file.'
-          : 'This file does not match a known kind of ARES file.',
+          ? 'This file looks like more than one kind of ARES file, so it is not uploaded.'
+          : "This isn't a known kind of ARES file, so it is not uploaded.",
         detail: result.reason?.slice(0, 1000),
       })
     }
@@ -78,12 +91,14 @@ export async function checkAresUpload(
     const files = matched.get(entry)
     if (!files) continue
     const allowed = files.filter(({ file }) => {
-      const detail = ctx.refusedSets.get(file.set)
-      if (!detail) return true
+      if (!ctx.refusedSets.has(file.set)) return true
+      // The lesson plan rows of the set carry the reason.
+      const source = inputs.find(
+        (other) => other.set === file.set && ctx.rows.get(other.id)?.status === 'refused',
+      )
       addRow(ctx, file, {
         status: 'refused',
-        sentence: 'This file is part of an ARES release that could not be imported.',
-        detail,
+        sentence: `This file comes with a lesson set that couldn't be uploaded (see ${source ? shortFileName(source.file) : 'its lesson plan'}).`,
       })
       return false
     })
