@@ -94,20 +94,26 @@ export const warmLessonPlansTask: TaskConfig<{ input: WarmLessonPlansInput; outp
 
 async function warmOfficialPage(req: PayloadRequest, versionId: number) {
   const { payload } = req
-  const cached = await readCachedVersionSections(payload, versionId)
-  if (!cached) {
+  let outcome: 'cached' | 'built' | undefined = 'cached'
+  if (!(await readCachedVersionSections(payload, versionId))) {
     try {
       await renderVersionSectionsCached(payload, versionId)
-    } catch (error) {
+      outcome = 'built'
+    } catch (err) {
       // generateForVersion's trusted findByID reports a deleted row as Payload's NotFound.
-      const err = error as { name?: string; status?: number } | null
-      if (err?.name !== 'NotFound' || err.status !== 404) throw error
-      payload.logger.info({ versionId }, 'warmLessonPlans skipped — version no longer exists')
-      return
+      const failure = err as { name?: string; status?: number } | null
+      if (failure?.name === 'NotFound' && failure.status === 404) {
+        payload.logger.info({ versionId }, 'warmLessonPlans skipped — version no longer exists')
+        return
+      }
+      payload.logger.error({ err, versionId }, 'warmLessonPlans could not render page')
+      captureException(err, { job: WARM_LESSON_PLANS_SLUG, versionId })
+      outcome = undefined
     }
   }
+  // Word and PDF can still be prepared if the failure was in HTML conversion.
   await prewarmVersionArtifacts(req, versionId)
-  return cached ? 'cached' : 'built'
+  return outcome
 }
 
 async function withWarmTransaction(payload: Payload, work: (req: PayloadRequest) => Promise<void>) {

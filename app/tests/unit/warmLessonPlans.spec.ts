@@ -7,13 +7,19 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { GENERATOR_RENDER_VERSION } from '../../src/generator/renderVersion'
 import type { TaskWarmLessonPlans } from '../../src/payload-types'
 
-const { generateForVersion, generateFromVersionSnapshot, docxToSections, prewarmVersionArtifacts } =
-  vi.hoisted(() => ({
-    generateForVersion: vi.fn(),
-    generateFromVersionSnapshot: vi.fn(),
-    docxToSections: vi.fn(),
-    prewarmVersionArtifacts: vi.fn(),
-  }))
+const {
+  generateForVersion,
+  generateFromVersionSnapshot,
+  docxToSections,
+  prewarmVersionArtifacts,
+  captureException,
+} = vi.hoisted(() => ({
+  generateForVersion: vi.fn(),
+  generateFromVersionSnapshot: vi.fn(),
+  docxToSections: vi.fn(),
+  prewarmVersionArtifacts: vi.fn(),
+  captureException: vi.fn(),
+}))
 
 vi.mock('../../src/generator/generateForVersion', () => ({
   generateForVersion,
@@ -21,6 +27,7 @@ vi.mock('../../src/generator/generateForVersion', () => ({
 }))
 vi.mock('../../src/generator/previewBundle', () => ({ docxToSections }))
 vi.mock('../../src/jobs/prewarmVersionArtifacts', () => ({ prewarmVersionArtifacts }))
+vi.mock('../../src/lib/errorTracking', () => ({ captureException }))
 vi.mock('payload', async (importOriginal) => ({
   ...(await importOriginal<typeof import('payload')>()),
   createLocalReq: async (_options: unknown, payload: Payload) => ({ payload }),
@@ -160,6 +167,42 @@ it('finishes each job after one Official page and leaves a cache hit for the fir
   }
   expect(generateForVersion).not.toHaveBeenCalled()
 })
+
+it.each(['generation', 'HTML conversion'] as const)(
+  'reports a %s failure, still prewarms downloads, and continues to the next plan',
+  async (stage) => {
+    const { renderVersionSectionsCached } = await import('../../src/generator/htmlSectionsCache')
+    const payload = fakePayload([
+      { id: 2, officialVersion: 7 },
+      { id: 4, officialVersion: 8 },
+    ])
+    const err = new Error(`${stage} failed`)
+    const failingStep = stage === 'generation' ? generateForVersion : docxToSections
+    failingStep.mockRejectedValueOnce(err)
+
+    await expect(runWarmer(payload)).resolves.toEqual({ output: {} })
+    expect(payload.logger.error).toHaveBeenCalledExactlyOnceWith(
+      { err, versionId: 7 },
+      'warmLessonPlans could not render page',
+    )
+    expect(captureException).toHaveBeenCalledExactlyOnceWith(err, {
+      job: 'warmLessonPlans',
+      versionId: 7,
+    })
+    expect(payload.jobs.queue).toHaveBeenCalledTimes(1)
+
+    await runWarmer(payload, payload.jobs.queue.mock.calls[0]![0].input)
+
+    expect(prewarmVersionArtifacts.mock.calls.map(([, id]) => id)).toEqual([7, 8])
+    expect(payload.logger.info).toHaveBeenCalledExactlyOnceWith(
+      { built: 1, cached: 0, durationMs: expect.any(Number) },
+      'warmLessonPlans finished',
+    )
+    generateForVersion.mockClear()
+    expect(await renderVersionSectionsCached(payload as unknown as Payload, 8)).toEqual(sections)
+    expect(generateForVersion).not.toHaveBeenCalled()
+  },
+)
 
 it('finishes without generating or queuing exports when there are no plans', async () => {
   const payload = fakePayload()
