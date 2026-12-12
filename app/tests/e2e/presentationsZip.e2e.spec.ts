@@ -128,8 +128,8 @@ test('a signed-in teacher downloads slides and teacher aids from the Presentatio
   const menu = page.locator('.presentation-menu .share-menu')
 
   for (const [label, suffix, signature] of [
-    ['Download — PDF', '_Slides.pdf', '%PDF'],
-    ['Download — PowerPoint', '_Slides.pptx', 'PK'],
+    ['Download PDF', '_Slides.pdf', '%PDF'],
+    ['Download PowerPoint', '_Slides.pptx', 'PK'],
     ['Download teacher aids (.zip)', '_TeacherAids.zip', 'PK'],
   ]) {
     const [download] = await Promise.all([

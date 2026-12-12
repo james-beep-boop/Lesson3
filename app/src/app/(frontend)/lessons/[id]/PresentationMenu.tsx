@@ -8,9 +8,12 @@
  * It is the Share menu again, not a second menu: the same `.share-wrap` / `.share-menu` markup and
  * classes, and the same open/close/placement behaviour (`useAnchoredMenu`). Items: Edit presentation
  * (only for people who can edit this subject-grade), the PDF and PowerPoint downloads, and the
- * teacher aids when this version has them. The footer names the presentation and its version.
+ * teacher aids when this version has them. Its heading names the sub-strand, the lesson and the
+ * version (`MenuHeading`, mockup D3), and its items sit in three groups: Edit presentation alone,
+ * DOWNLOAD, and SHARE. The menu says nothing about what its items act on: they do not all act on the
+ * file (messages and the forum do not).
  *
- * Then, in the Share menu's wording (issue 654): Email — PDF… and Email — PowerPoint… (under the
+ * Then, in the Share menu's wording (issue 654): Email PDF… and Email PowerPoint… (under the
  * Share menu's conditions: email set up and Advanced tools), Message a colleague, and Start a forum
  * discussion… while the forum is on. They use the Share menu's own flows: the same compose form
  * (`EmailModal`), and the same messages and discussion pages, given the presentation version
@@ -43,6 +46,7 @@ import { editVersionHref } from '@/lib/editVersionHref'
 import { showsAction, type InterfaceMode } from '@/lib/advancedTools'
 import { EMAIL_ATTACHMENT_LIMIT_TEXT } from '@/lib/emailAddress'
 import EmailModal, { FORMAT_LABEL } from './EmailModal'
+import MenuHeading from './MenuHeading'
 import { presentationMenuKey } from './presentationMenuKey'
 
 /**
@@ -116,10 +120,23 @@ export type PresentationSharing = {
   canDiscuss?: boolean
 }
 
+// `label` is what the item shows (mockup D3); `ariaLabel` keeps its full meaning for assistive technology.
 const DOWNLOADS = [
-  { format: 'pdf', label: 'Download — PDF', extension: 'pdf', name: 'PDF' },
-  { format: 'pptx', label: 'Download — PowerPoint', extension: 'pptx', name: 'PowerPoint' },
-  { format: 'aids', label: 'Download teacher aids (.zip)', extension: 'zip', name: 'teacher aids' },
+  { format: 'pdf', label: 'PDF', ariaLabel: 'Download PDF', extension: 'pdf', name: 'PDF' },
+  {
+    format: 'pptx',
+    label: 'PowerPoint',
+    ariaLabel: 'Download PowerPoint',
+    extension: 'pptx',
+    name: 'PowerPoint',
+  },
+  {
+    format: 'aids',
+    label: 'Teacher aids (.zip)',
+    ariaLabel: 'Download teacher aids (.zip)',
+    extension: 'zip',
+    name: 'teacher aids',
+  },
 ] as const
 
 type DownloadItem = (typeof DOWNLOADS)[number]
@@ -143,7 +160,13 @@ function PresentationDownload({
 
   return (
     <>
-      <button type="button" aria-disabled={preparing || undefined} onClick={() => void onClick()}>
+      <button
+        type="button"
+        // While it reads "Preparing…", that is the button's name too, so the state is announced.
+        aria-label={preparing ? undefined : item.ariaLabel}
+        aria-disabled={preparing || undefined}
+        onClick={() => void onClick()}
+      >
         {preparing ? 'Preparing…' : item.label}
       </button>
       {error && (
@@ -158,6 +181,7 @@ function PresentationDownload({
 export default function PresentationMenu({
   planVersionId,
   deck,
+  subStrandName,
   canEdit = false,
   sharing = {},
   initiallyOpen = false,
@@ -165,6 +189,8 @@ export default function PresentationMenu({
   /** The lesson plan version on screen; the downloads and the editor are told which one it is. */
   planVersionId: number
   deck: SlideDeck
+  /** The lesson plan's sub-strand name, the menu's heading. */
+  subStrandName: string
   /** The caller may edit this subject-grade (the page's `canEdit`). */
   canEdit?: boolean
   sharing?: PresentationSharing
@@ -183,6 +209,10 @@ export default function PresentationMenu({
   const deckQuery = officialId == null ? '' : `&deckVersion=${officialId}`
   const url = `/api/decks/${id}/download?planVersion=${filesPlanVersionId}${deckQuery}`
   const name = `Lesson ${lessonNumber} presentation`
+  const showEdit = canEdit && officialId != null
+  const showEmail = smtpEnabled && showsAction(mode, 'emailDocuments')
+  const showMessage = officialId != null
+  const showForum = showMessage && canDiscuss
   const download = async ({ format, extension }: DownloadItem) => {
     setPreparing((current) => ({ ...current, [format]: true }))
     let errorMessage = 'Try again.'
@@ -218,18 +248,26 @@ export default function PresentationMenu({
       </button>
       {open && (
         <div className="share-menu" ref={panelRef}>
-          {canEdit && officialId != null && (
-            <a
-              href={editVersionHref({
-                collection: deckSeries.versions,
-                versionId: officialId,
-                planVersion: filesPlanVersionId,
-              })}
-            >
-              Edit presentation
-            </a>
+          <MenuHeading
+            subStrandName={subStrandName}
+            left={`Lesson ${lessonNumber}`}
+            semver={semver}
+          />
+          {showEdit && (
+            <div className="share-menu__group">
+              <a
+                href={editVersionHref({
+                  collection: deckSeries.versions,
+                  versionId: officialId,
+                  planVersion: filesPlanVersionId,
+                })}
+              >
+                Edit presentation
+              </a>
+            </div>
           )}
-          <div className="share-menu__docs">
+          <div className="share-menu__group" role="group" aria-label="Download">
+            <p className="share-menu__group-label">DOWNLOAD</p>
             {DOWNLOADS.filter(({ format }) => format !== 'aids' || hasAids).map((item) => (
               <PresentationDownload
                 key={item.format}
@@ -244,27 +282,31 @@ export default function PresentationMenu({
               </p>
             )}
           </div>
-          {/* The Share menu's email, messaging and forum items, for this presentation (issue 654). */}
-          {smtpEnabled && showsAction(mode, 'emailDocuments') && (
-            <>
-              <button type="button" onClick={() => openEmail('pdf')}>
-                Email — PDF…
-              </button>
-              <button type="button" onClick={() => openEmail('pptx')}>
-                Email — PowerPoint…
-              </button>
-            </>
+          {/* The Share menu's email, messaging and forum items, for this presentation (issue 654).
+              A SHARE label only when the group has an item. */}
+          {(showEmail || showMessage) && (
+            <div className="share-menu__group" role="group" aria-label="Share">
+              <p className="share-menu__group-label">SHARE</p>
+              {showEmail && (
+                <>
+                  <button type="button" onClick={() => openEmail('pdf')}>
+                    Email PDF…
+                  </button>
+                  <button type="button" onClick={() => openEmail('pptx')}>
+                    Email PowerPoint…
+                  </button>
+                </>
+              )}
+              {showMessage && (
+                <Link href={`/messages?deckVersion=${officialId}`}>Message a colleague</Link>
+              )}
+              {showForum && (
+                <Link href={`/discuss/new?deckVersion=${officialId}`}>
+                  Start a forum discussion…
+                </Link>
+              )}
+            </div>
           )}
-          {officialId != null && (
-            <Link href={`/messages?deckVersion=${officialId}`}>Message a colleague</Link>
-          )}
-          {officialId != null && canDiscuss && (
-            <Link href={`/discuss/new?deckVersion=${officialId}`}>Start a forum discussion…</Link>
-          )}
-          <p className="share-menu__note">
-            Everything here acts on the {name}
-            {semver ? ` (${semver})` : ''}.
-          </p>
         </div>
       )}
       {emailFormat && (
@@ -295,12 +337,14 @@ export default function PresentationMenu({
 export function PresentationList({
   planVersionId,
   decks,
+  subStrandName,
   canEdit = false,
   sharing,
   openDeckId,
 }: {
   planVersionId: number
   decks: SlideDeck[]
+  subStrandName: string
   canEdit?: boolean
   sharing?: PresentationSharing
   /** The presentation whose menu opens on arrival (a presentation reference, issue 654). */
@@ -318,6 +362,7 @@ export function PresentationList({
             key={presentationMenuKey(planVersionId, deck, deck.id === openDeckId)}
             planVersionId={planVersionId}
             deck={deck}
+            subStrandName={subStrandName}
             canEdit={canEdit}
             sharing={sharing}
             initiallyOpen={deck.id === openDeckId}
