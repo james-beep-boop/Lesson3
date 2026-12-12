@@ -1,0 +1,485 @@
+/**
+ * Issue 772: a changed presentation in an ARES upload is no longer deleted and created again. The
+ * review's one choice covers it: Replace starts again at 1.0.0 through the shared `replaceSeries`,
+ * Add as a new version makes it the next whole version. Either way the presentation keeps its id,
+ * uid and lesson, and every version and draft a person made stays exactly as it was. Over a
+ * person's Official the new presentation waits, as a lesson plan does (#771).
+ */
+import { sql } from '@payloadcms/db-postgres'
+import { commitTransaction, createLocalReq, initTransaction, killTransaction } from 'payload'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+
+import { DeckVersions } from '../../src/collections/DeckVersions'
+import { writeImportDeck } from '../../src/decks/importDeck'
+import planFixture from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
+import specFixture from '../../src/decks/vendor/fixtures/L9.spec.json'
+import { ingestItems } from '../../src/ingest'
+import { checkAresUpload } from '../../src/ingest/aresUpload/check'
+import { commitAresUpload } from '../../src/ingest/aresUpload/commit'
+import { readAresUpload } from '../../src/ingest/aresUpload/inputs'
+import { selectedRows } from '../../src/ingest/aresUpload/selection'
+import type { UploadChoices } from '../../src/ingest/aresUpload/types'
+import type { PlanUpdate } from '../../src/ingest/releaseDecision'
+import { listDeletedItems } from '../../src/lib/deletedItems'
+import { start } from '../../src/lib/editRecovery/kernel'
+import { relId } from '../../src/lib/relId'
+import { deckSeries, versionRoundNote } from '../../src/lib/versionSeries'
+import type { Deck, DeckVersion } from '../../src/payload-types'
+import { drizzleOf } from '../helpers/db'
+import { setRecoveryContent } from '../helpers/editRecovery'
+import { MARK, setupRoleFixture, type RoleFixture, type RoleKey } from '../helpers/fixtures'
+
+const OLDER = 'Based on an older presentation'
+const DRAFT = { spec: { lesson_oneliner: 'A note the teacher has not saved yet.' } }
+const jsonFile = (name: string, data: unknown) => new File([JSON.stringify(data)], name)
+const revised = (note: string) => ({ ...specFixture, lesson_oneliner: note })
+let fx: RoleFixture
+
+const caller = (role: RoleKey = 'siteAdmin') =>
+  createLocalReq({ user: { ...fx.users[role], collection: 'users' } }, fx.payload)
+
+const storedDeck = (id: number) =>
+  fx.payload.findByID({
+    collection: 'decks',
+    id,
+    depth: 0,
+    showHiddenFields: true,
+  }) as Promise<Deck>
+const storedVersion = (id: number) =>
+  fx.payload.findByID({
+    collection: 'deck-versions',
+    id,
+    depth: 0,
+    showHiddenFields: true,
+  }) as Promise<DeckVersion>
+
+/** Whether `role` reads this presentation version by id with their own access. */
+async function reads(role: RoleKey, id: number) {
+  try {
+    await fx.payload.findByID({
+      collection: 'deck-versions',
+      id,
+      depth: 0,
+      overrideAccess: false,
+      user: fx.users[role],
+    })
+    return true
+  } catch (error) {
+    expect((error as { status?: number }).status).toBe(404)
+    return false
+  }
+}
+
+async function draftRows(versionId: number) {
+  const result = (await drizzleOf(fx.payload).execute(sql`
+    SELECT id, user_id, revision, retired_at, content FROM edit_recovery
+    WHERE deck_version_id = ${versionId} ORDER BY id
+  `)) as { rows?: unknown[] } | unknown[]
+  return Array.isArray(result) ? result : (result.rows ?? [])
+}
+
+/** Check and commit an upload as a Site administrator, the way the endpoint does. */
+async function upload(files: File[], choices: UploadChoices) {
+  const req = await caller()
+  const { inputs, digest } = await readAresUpload(files)
+  const check = () => checkAresUpload(req, inputs, digest, choices)
+  const checked = await check()
+  const { rows } = checked.report
+  return {
+    report: checked.report,
+    rows,
+    commit: () => commitAresUpload(checked, selectedRows(rows, choices), check),
+  }
+}
+
+/** Save as new version through the real endpoint, as a Teacher with editing access. */
+async function saveFrom(sourceId: number, oneliner: string) {
+  const source = (await fx.payload.findByID({
+    collection: 'deck-versions',
+    id: sourceId,
+    depth: 0,
+    overrideAccess: true,
+  })) as DeckVersion
+  const save = (DeckVersions.endpoints || []).find(({ path }) => path === '/:id/save-as-new')!
+  const req = await caller('editor')
+  const form = new FormData()
+  form.set(
+    'data',
+    JSON.stringify({ ...source, spec: { ...source.spec, lesson_oneliner: oneliner } }),
+  )
+  Object.assign(req, {
+    headers: new Headers(),
+    routeParams: { id: String(source.id) },
+    query: {},
+    formData: async () => form,
+  })
+  const response = await save.handler(req)
+  const body = await response.json()
+  expect(response.status, JSON.stringify(body)).toBe(200)
+  return storedVersion(body.id)
+}
+
+/**
+ * A lesson plan with an imported presentation for Lesson 9 (Official 1.0.0), a teacher's saved
+ * 1.0.1 and the teacher's draft on the Official holding unsaved work.
+ */
+async function seed(substrand: string) {
+  const [plan] = await ingestItems(fx.payload, [
+    {
+      name: `${substrand}.json`,
+      extract: () => ({
+        ...planFixture,
+        META: {
+          ...planFixture.META,
+          subject: fx.subject.name,
+          grade: fx.subjectGrade.grade,
+          substrand_id: substrand,
+          filePrefix: `${MARK}G${fx.subjectGrade.grade}_${substrand}`,
+          titleDoc: `${MARK}Cell Structure ${substrand}`,
+        },
+      }),
+    },
+  ])
+  const destinations = { '1': { plan: plan.id, lesson: 9 } }
+  const first = await upload([jsonFile('L9.spec.json', specFixture)], {
+    destinations,
+    replace: [],
+    replaceAll: false,
+  })
+  expect(first.rows[0]?.status, JSON.stringify(first.rows)).toBe('new')
+  await first.commit()
+  const {
+    docs: [deck],
+  } = await fx.payload.find({
+    collection: 'decks',
+    where: { lessonPlan: { equals: plan.id }, lessonNumber: { equals: 9 } },
+    depth: 0,
+  })
+  const imported = await storedVersion(relId(deck.officialVersion)!)
+  const saved = await saveFrom(imported.id, 'The teacher’s own note.')
+  const started = await start({ payload: fx.payload, transactionID: undefined } as never, {
+    userId: fx.users.editor.id,
+    sourceVersionId: imported.id,
+    collection: 'deck-versions',
+    sourceUpdatedAt: imported.updatedAt,
+    schemaVersion: 'sv-1',
+  })
+  expect(started.ok).toBe(true)
+  await setRecoveryContent(fx.payload, imported.id, fx.users.editor.id, DRAFT, 'deck-versions')
+  return {
+    planId: plan.id,
+    destinations,
+    deck: await storedDeck(deck.id),
+    imported: await storedVersion(imported.id),
+    saved,
+    draft: await draftRows(imported.id),
+  }
+}
+
+beforeAll(async () => {
+  fx = await setupRoleFixture()
+}, 60_000)
+afterAll(async () => {
+  await fx?.teardown()
+})
+
+describe.each([
+  {
+    update: 'replace' as PlanUpdate,
+    detail:
+      "Replaces the Official (version 1.0.0) with a new version 1.0.0. 1 saved version stays, marked 'Based on an older presentation'.",
+    semver: '1.0.0',
+    round: 2,
+    nextSave: '1.0.1',
+  },
+  {
+    update: 'add-version' as PlanUpdate,
+    detail: 'This becomes the new Official version (2.0.0). Earlier versions are kept.',
+    semver: '2.0.0',
+    round: 1,
+    nextSave: '2.0.1',
+  },
+])('a changed presentation, $update', ({ update, detail, semver, round, nextSave }) => {
+  let seeded: Awaited<ReturnType<typeof seed>>
+  let incoming: DeckVersion
+  let held: Set<string>
+
+  beforeAll(async () => {
+    seeded = await seed(`99.772.${update}`)
+    held = new Set((await listDeletedItems(await caller())).map(({ id }) => id))
+    const choices = {
+      destinations: seeded.destinations,
+      replace: [],
+      replaceAll: true,
+      planUpdate: update,
+    }
+    const changed = await upload([jsonFile('L9.spec.json', revised('A revised deck.'))], choices)
+    expect(changed.rows[0]).toMatchObject({
+      status: 'replace',
+      detail,
+      planUpdate: {
+        nextVersion: '2.0.0',
+        details: {
+          replace: expect.stringContaining('with a new version 1.0.0'),
+          'add-version': expect.stringContaining('(2.0.0)'),
+        },
+      },
+    })
+    // Nothing a person made is at stake, so the bulk approval is enough.
+    expect(changed.rows[0].individual).toBeFalsy()
+    expect(changed.rows[0].detail).not.toMatch(/delete/i)
+    expect(changed.report.planUpdateCheckTokens).toBeDefined()
+    const tx = await changed.commit()
+    const deck = await storedDeck(seeded.deck.id)
+    incoming = await storedVersion(relId(deck.officialVersion)!)
+    // Only the new Official is prewarmed after the commit.
+    expect(tx.deckVersions).toEqual([incoming.id])
+  }, 120_000)
+
+  it('keeps the presentation, its id, uid and lesson, and makes the new one Official', async () => {
+    const deck = await storedDeck(seeded.deck.id)
+    expect(deck).toMatchObject({
+      uid: seeded.deck.uid,
+      lessonPlan: seeded.planId,
+      lessonNumber: seeded.deck.lessonNumber,
+      lessonKey: seeded.deck.lessonKey ?? null,
+      substrandId: seeded.deck.substrandId,
+      round,
+    })
+    expect(deck.importFingerprint).not.toBe(seeded.deck.importFingerprint)
+    expect(incoming).toMatchObject({
+      semver,
+      round,
+      replacedAt: null,
+      author: null,
+      spec: expect.objectContaining({ lesson_oneliner: 'A revised deck.' }),
+    })
+    expect(relId(incoming.sourceVersion)).toBe(seeded.imported.id)
+    const { totalDocs } = await fx.payload.count({
+      collection: 'decks',
+      where: { lessonPlan: { equals: seeded.planId } },
+    })
+    expect(totalDocs).toBe(1)
+  })
+
+  it('deletes nothing a person made: the saved version and the draft stay as they were', async () => {
+    expect(await storedVersion(seeded.saved.id)).toEqual(seeded.saved)
+    expect(await draftRows(seeded.imported.id)).toEqual(seeded.draft)
+    const fresh = (await listDeletedItems(await caller())).filter(({ id }) => !held.has(id))
+    expect(fresh).toEqual([])
+  })
+
+  it('numbers the next save from the new Official within its round', async () => {
+    expect(await saveFrom(incoming.id, `Edited after ${update}.`)).toMatchObject({
+      semver: nextSave,
+      round,
+    })
+  }, 60_000)
+
+  it('treats the same file again as already here', async () => {
+    const again = await upload([jsonFile('L9.spec.json', revised('A revised deck.'))], {
+      destinations: seeded.destinations,
+      replace: [],
+      replaceAll: true,
+      planUpdate: update,
+    })
+    expect(again.rows[0]).toMatchObject({ status: 'unchanged' })
+  })
+
+  if (update === 'replace') {
+    it('hides the replaced import from everyone but Site administrators and marks the saved version', async () => {
+      expect(await storedVersion(seeded.imported.id)).toMatchObject({
+        replacedAt: expect.any(String),
+        round: 1,
+      })
+      for (const role of ['teacher', 'editor', 'subjectAdmin'] as const)
+        expect(await reads(role, seeded.imported.id)).toBe(false)
+      expect(await reads('siteAdmin', seeded.imported.id)).toBe(true)
+      expect(await reads('teacher', seeded.saved.id)).toBe(true)
+      const deck = await storedDeck(seeded.deck.id)
+      expect(versionRoundNote(deckSeries, seeded.saved, deck.round)).toBe(OLDER)
+    })
+
+    it('refuses the replaced presentation if it is uploaded again', async () => {
+      const files = [jsonFile('L9.spec.json', specFixture)]
+      const old = await upload(files, {
+        destinations: seeded.destinations,
+        replace: [],
+        replaceAll: true,
+        planUpdate: 'replace',
+      })
+      expect(old.rows[0]).toMatchObject({
+        status: 'refused',
+        detail: expect.stringMatching(
+          /^This is the presentation that was replaced on .+\. Nothing was imported\.$/,
+        ),
+      })
+      expect(old.report.planUpdateCheckTokens).toBeUndefined()
+      expect((await old.commit()).deckVersions).toEqual([])
+      const deck = await storedDeck(seeded.deck.id)
+      expect(relId(deck.officialVersion)).toBe(incoming.id)
+    })
+  } else {
+    it('keeps every earlier version in sight', async () => {
+      expect(await storedVersion(seeded.imported.id)).toMatchObject({ replacedAt: null })
+      expect(await reads('teacher', seeded.imported.id)).toBe(true)
+      const deck = await storedDeck(seeded.deck.id)
+      expect(versionRoundNote(deckSeries, seeded.saved, deck.round)).toBeNull()
+    })
+  }
+})
+
+describe('a changed presentation whose Official is a person’s version', () => {
+  it.each(['replace', 'add-version'] as PlanUpdate[])(
+    'adds the next whole version for the subject-grade administrator (%s)',
+    async (update) => {
+      const seeded = await seed(`99.772.teacher.${update}`)
+      await fx.payload.update({
+        collection: 'decks',
+        id: seeded.deck.id,
+        data: { officialVersion: seeded.saved.id },
+        overrideAccess: true,
+      })
+      const choices = {
+        destinations: seeded.destinations,
+        replace: [],
+        replaceAll: true,
+        planUpdate: update,
+      }
+      const changed = await upload([jsonFile('L9.spec.json', revised('Teacher-led.'))], choices)
+      expect(changed.rows[0]).toMatchObject({
+        status: 'new',
+        detail:
+          "A teacher's version is Official, so this comes in as version 2.0.0 for the subject-grade administrator.",
+      })
+      expect(changed.rows[0].planUpdate).toBeUndefined()
+      expect((await changed.commit()).deckVersions).toEqual([])
+
+      const deck = await storedDeck(seeded.deck.id)
+      expect(deck).toMatchObject({ uid: seeded.deck.uid, round: 1 })
+      expect(relId(deck.officialVersion)).toBe(seeded.saved.id)
+      const { docs } = await fx.payload.find({
+        collection: 'deck-versions',
+        where: { deck: { equals: deck.id }, semver: { equals: '2.0.0' } },
+        depth: 0,
+        showHiddenFields: true,
+      })
+      expect(docs).toHaveLength(1)
+      expect(docs[0]).toMatchObject({ round: 1, replacedAt: null })
+      expect(relId(docs[0]!.sourceVersion)).toBe(seeded.imported.id)
+      expect(await storedVersion(seeded.imported.id)).toEqual(seeded.imported)
+      expect(await storedVersion(seeded.saved.id)).toEqual(seeded.saved)
+      expect(await draftRows(seeded.imported.id)).toEqual(seeded.draft)
+      // The same file again changes nothing.
+      expect(
+        (await upload([jsonFile('L9.spec.json', revised('Teacher-led.'))], choices)).rows[0],
+      ).toMatchObject({ status: 'unchanged' })
+    },
+    120_000,
+  )
+})
+
+describe('the kept presentation’s lesson', () => {
+  /** An imported presentation on the fixture plan, written the way an upload wrote one. */
+  async function importedDeck(lessonNumber: number, lessonKey?: string) {
+    const req = await caller()
+    expect(await initTransaction(req)).toBe(true)
+    try {
+      const { deckId } = await writeImportDeck(
+        req,
+        {
+          lessonPlan: fx.plan.id,
+          subjectGrade: fx.subjectGrade.id,
+          substrandId: fx.version.meta!.substrand_id!,
+          lessonNumber,
+        },
+        { title: `${MARK}Kept ${lessonNumber}`, raw: specFixture, lessonNumber, artIds: new Set() },
+      )
+      if (lessonKey)
+        await drizzleOf(fx.payload).execute(sql`
+          UPDATE decks SET lesson_key = ${lessonKey} WHERE id = ${deckId}
+        `)
+      await commitTransaction(req)
+      return storedDeck(deckId)
+    } catch (error) {
+      await killTransaction(req)
+      throw error
+    }
+  }
+
+  async function replaceOn(deck: Deck, lessonNumber: number) {
+    const req = await caller()
+    expect(await initTransaction(req)).toBe(true)
+    try {
+      const written = await writeImportDeck(
+        req,
+        {
+          lessonPlan: fx.plan.id,
+          subjectGrade: fx.subjectGrade.id,
+          substrandId: fx.version.meta!.substrand_id!,
+          lessonNumber,
+        },
+        {
+          title: `${MARK}Replaced ${lessonNumber}`,
+          raw: revised(`Moved to ${lessonNumber}.`),
+          lessonNumber,
+          artIds: new Set(),
+        },
+        { deck, update: 'replace' },
+      )
+      await commitTransaction(req)
+      return written
+    } catch (error) {
+      await killTransaction(req)
+      throw error
+    }
+  }
+
+  it('moves an untracked presentation to the lesson’s number in this upload, as a new one would', async () => {
+    const deck = await importedDeck(5)
+    expect(deck.lessonKey ?? null).toBeNull()
+    const written = await replaceOn(deck, 1)
+    expect(written).toMatchObject({ deckId: deck.id, semver: '1.0.0', official: true })
+    expect(await storedDeck(deck.id)).toMatchObject({
+      uid: deck.uid,
+      lessonNumber: 1,
+      round: 2,
+      title: `${MARK}Replaced 1`,
+    })
+  }, 60_000)
+
+  it('keeps a tracked presentation on its own lesson and key', async () => {
+    const deck = await importedDeck(2, 'legacy-key-772')
+    await replaceOn(deck, 1)
+    expect(await storedDeck(deck.id)).toMatchObject({
+      uid: deck.uid,
+      lessonNumber: 2,
+      lessonKey: 'legacy-key-772',
+      round: 2,
+    })
+  }, 60_000)
+
+  it('refuses a caller who is not a Site administrator and writes nothing', async () => {
+    const deck = await importedDeck(3)
+    const req = await caller('subjectAdmin')
+    expect(await initTransaction(req)).toBe(true)
+    try {
+      await expect(
+        writeImportDeck(
+          req,
+          {
+            lessonPlan: fx.plan.id,
+            subjectGrade: fx.subjectGrade.id,
+            substrandId: fx.version.meta!.substrand_id!,
+            lessonNumber: 3,
+          },
+          { title: 'Refused', raw: revised('Refused.'), lessonNumber: 3, artIds: new Set() },
+          { deck, update: 'replace' },
+        ),
+      ).rejects.toMatchObject({ status: 403 })
+    } finally {
+      await killTransaction(req)
+    }
+    expect(await storedDeck(deck.id)).toEqual(deck)
+  }, 60_000)
+})

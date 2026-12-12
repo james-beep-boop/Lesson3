@@ -11,6 +11,32 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-12 — Changed presentations use the same choice and are never deleted (#772)
+
+David wants lesson plans and presentations to behave the same, from shared code. A changed
+presentation used to delete the presentation, every saved version and every draft, then create a
+new 1.0.0. It is now kept: `writeImportDeck` (`decks/importDeck.ts`) locks the presentation row and
+either calls `replaceSeries` (Replace) or adds the next whole version and makes it Official (Add).
+The id, uid and lesson attachment stay; the attachment is set exactly as the deleted-and-recreated
+presentation would have had it (an untracked one moves to the lesson's number in the upload, a
+tracked one gains the lesson's ARES key). Over a person's Official, the new presentation waits as
+the next whole version, as for lesson plans. One choice covers both kinds in an upload.
+
+- "Imported" for a presentation version is `deckSeries.importedSql`, with a TypeScript twin
+  (`isImportedDeckVersion`) for the review and the writer. People's versions are the rest, so a
+  version whose author's account was deleted is still a person's.
+- With nothing deleted, a presentation row no longer needs its own tick box, the review no longer
+  counts drafts, and the version rows are no longer locked to fence new drafts.
+  `deckDraftsForReplacement` was removed.
+- The folder importer's `--replace-plans` (named in #771) now also replaces presentations. Without
+  it, changed presentations come in as the next whole version, so nothing goes out of sight unless
+  the operator asks.
+- The older per-plan presentation form (`POST /api/decks/upload`) always uses Replace, since it
+  always started again at 1.0.0; it is kept non-destructive by the same writer.
+- A replaced presentation's files are refused on a later upload by matching the release fingerprint
+  of its replaced versions. Presentations imported before fingerprints existed have none, so their
+  files cannot be recognised this way.
+
 ## 2026-12-12 — Choose how to import changed lesson plans (#771)
 
 David chose Replace as the first option so a school already using the app can bring its plans to the

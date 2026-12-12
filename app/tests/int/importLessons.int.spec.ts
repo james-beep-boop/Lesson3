@@ -498,7 +498,7 @@ describe('full grade folder import', () => {
     expect(await lastJobId(fx.payload)).toBe(before)
   }, 120_000)
 
-  it('holds the previous presentation when the server folder operator approves replacement', async () => {
+  it('keeps the presentation when the server folder operator approves a change (issue 772)', async () => {
     const { out, plans } = await grade('replace-deck', { units: 1, lessons: 1, pictureMb: 0.55 })
     const first = await importGrade(out)
     expect(first.code, first.lines.join('\n')).toBe(0)
@@ -508,43 +508,79 @@ describe('full grade folder import', () => {
       fx.payload,
     )
     const existing = new Set((await listDeletedItems(req)).map(({ id }) => id))
+    const nothingHeld = async () =>
+      expect((await listDeletedItems(req)).filter(({ id }) => !existing.has(id))).toEqual([])
 
     const specPath = path.join(path.dirname(plans[0]), 'L1.spec.json')
     const spec = JSON.parse(await readFile(specPath, 'utf8'))
     const overview = 'A revised presentation for this lesson.'
     await writeFile(specPath, JSON.stringify({ ...spec, lesson_oneliner: overview }))
 
-    const confirm = async (approved: boolean) => {
+    const confirm = async (approved: boolean, expected: string, replace = false) => {
       const prompts: string[] = []
       const lines: string[] = []
       const code = await importLessons(fx.payload, out, {
         yes: false,
+        planUpdate: replace ? 'replace' : undefined,
         ask: async (prompt) => {
           prompts.push(prompt)
           return approved
         },
         print: (line) => lines.push(line),
       })
-      expect(prompts).toEqual([
-        expect.stringContaining('You can restore it from Manage → Recently deleted for 30 days.'),
-      ])
+      // One bulk prompt, and no Recently deleted note: nothing is deleted.
+      expect(prompts).toEqual([expect.stringContaining(expected)])
+      expect(prompts[0]).not.toContain('Recently deleted')
       return { code, lines }
     }
-    expect((await confirm(false)).code).toBe(4)
+    const added = 'This becomes the new Official version (2.0.0). Earlier versions are kept.'
+    expect((await confirm(false, added)).code).toBe(4)
     expect(await snapshot()).toEqual(before)
-    expect((await listDeletedItems(req)).every(({ id }) => existing.has(id))).toBe(true)
+    await nothingHeld()
 
-    const replaced = await confirm(true)
-    expect(replaced.code, replaced.lines.join('\n')).toBe(0)
+    // Without --replace-plans the changed presentation is the next whole version.
+    const approved = await confirm(true, added)
+    expect(approved.code, approved.lines.join('\n')).toBe(0)
     const after = await snapshot()
-    expect(after.deckVersionIds).not.toEqual(before.deckVersionIds)
-    expect(after.data[0].presentations[0].versions[0].spec).toMatchObject({
-      lesson_oneliner: overview,
-    })
-    expect((await listDeletedItems(req)).filter(({ id }) => !existing.has(id))).toEqual([
-      expect.objectContaining({ kind: 'decks', title: spec.lesson_title_short, version: '1.0.0' }),
+    expect(after.deckVersionIds).toEqual(expect.arrayContaining(before.deckVersionIds))
+    expect(after.data[0].presentations).toHaveLength(1)
+    expect(after.data[0].presentations[0].versions).toEqual([
+      expect.objectContaining({ semver: '1.0.0', official: false }),
+      expect.objectContaining({
+        semver: '2.0.0',
+        official: true,
+        spec: expect.objectContaining({ lesson_oneliner: overview }),
+      }),
     ])
-  }, 120_000)
+    await nothingHeld()
+
+    // With --replace-plans it starts again at 1.0.0 and keeps the older imports out of sight.
+    const second = 'A second revision of this presentation.'
+    await writeFile(specPath, JSON.stringify({ ...spec, lesson_oneliner: second }))
+    const replaced = await confirm(
+      true,
+      'Replaces the Official (version 2.0.0) with a new version 1.0.0.',
+      true,
+    )
+    expect(replaced.code, replaced.lines.join('\n')).toBe(0)
+    const last = await snapshot()
+    expect(last.deckVersionIds).toEqual(expect.arrayContaining(after.deckVersionIds))
+    expect(last.data[0].presentations).toHaveLength(1)
+    const versions = last.data[0].presentations[0].versions
+    expect(versions.map(({ semver }) => semver).sort()).toEqual(['1.0.0', '1.0.0', '2.0.0'])
+    expect(versions.filter(({ official }) => official)).toEqual([
+      expect.objectContaining({
+        semver: '1.0.0',
+        spec: expect.objectContaining({ lesson_oneliner: second }),
+      }),
+    ])
+    const { totalDocs } = await fx.payload.count({
+      collection: 'deck-versions',
+      where: { id: { in: after.deckVersionIds }, replacedAt: { exists: true } },
+    })
+    expect(totalDocs).toBe(after.deckVersionIds.length)
+    await nothingHeld()
+  }, 180_000)
 
   async function measure(lessons: number) {
     const { out } = await grade(`heap-${lessons}`, { units: 26, lessons, pictureMb: 2.3 })

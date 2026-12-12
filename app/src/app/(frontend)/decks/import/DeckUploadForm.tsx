@@ -5,7 +5,7 @@ import { useState, type FormEvent } from 'react'
 type Result = {
   id: number
   lessonNumber: number
-  status: 'imported' | 'already here' | 'replaced'
+  status: 'imported' | 'already here' | 'replaced' | 'added'
   semver?: string
 }
 
@@ -82,8 +82,8 @@ export function DeckUploadForm({ plans }: { plans: { id: number; label: string }
         </p>
         <p>
           <strong>
-            A change to the spec or aids replaces the presentation and deletes all its saved
-            versions. The new presentation starts at version 1.0.0.
+            A change to the spec or aids replaces the presentation. The new presentation starts at
+            version 1.0.0. Saved versions stay, marked &apos;Based on an older presentation&apos;.
           </strong>
         </p>
         <label>
@@ -108,7 +108,11 @@ export function DeckUploadForm({ plans }: { plans: { id: number; label: string }
           {results.map(({ id, lessonNumber, status, semver }) => (
             <li key={id}>
               Lesson {lessonNumber}{' '}
-              {status === 'already here' ? 'is already here' : `was ${status} at version ${semver}`}
+              {status === 'already here'
+                ? 'is already here'
+                : status === 'added'
+                  ? `was added at version ${semver} for the subject-grade administrator to review`
+                  : `was ${status} at version ${semver}`}
               .
             </li>
           ))}

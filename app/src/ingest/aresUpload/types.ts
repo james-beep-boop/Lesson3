@@ -132,7 +132,7 @@ export type UploadContext = {
   missing: IngestReport['missing']
   refusedSets: Map<string, string>
   signatures: unknown[]
-  locks: { grades: number[]; plans: number[]; decks: number[]; versions: number[] }
+  locks: { grades: number[]; plans: number[]; decks: number[] }
   missingDestination: boolean
   write: ((tx: UploadTransaction, selected: ReadonlySet<string>) => Promise<void>)[]
 }

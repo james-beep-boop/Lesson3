@@ -701,34 +701,62 @@ it('imports the pilot with art and replaces changed decks', async () => {
     (await wire(`deck-versions/${adminCopy.id}`, 'siteAdmin', { method: 'DELETE' })).status,
   ).toBe(409)
 
-  const changed = new File(
-    [JSON.stringify({ ...spec, lesson_title_short: 'Replacement title' })],
-    'L1.spec.json',
+  // Issue 772: a changed presentation is kept, and nothing a person made is deleted. While a
+  // person's version is Official, the upload adds the next whole version beside it.
+  const changed = (title: string) =>
+    new File([JSON.stringify({ ...spec, lesson_title_short: title })], 'L1.spec.json')
+  const waiting = changed('Waiting title')
+  expect((await upload('subjectAdmin', waiting, fx.plan.id, true)).status).toBe(403)
+  expect((await upload('siteAdmin', waiting)).status).toBe(409)
+  const added = await body<ImportResult>(await upload('siteAdmin', waiting, fx.plan.id, true))
+  expect(added.decks[0]).toMatchObject({
+    id: first.id,
+    lessonNumber: 1,
+    status: 'added',
+    semver: '2.0.0',
+  })
+  expect(
+    (await body<Deck>(await wire(`decks/${first.id}?depth=0`, 'teacher'))).officialVersion,
+  ).toBe(adminCopy.id)
+  expect((await body<ImportResult>(await upload('siteAdmin', waiting))).decks[0]?.status).toBe(
+    'already here',
   )
-  expect((await upload('subjectAdmin', changed, fx.plan.id, true)).status).toBe(403)
-  expect((await upload('siteAdmin', changed)).status).toBe(409)
-  expect((await wire(`decks/${first.id}`, 'teacher')).status).toBe(200)
-  const replacement = await body<ImportResult>(await upload('siteAdmin', changed, fx.plan.id, true))
+
+  // Over an imported Official it replaces: the same presentation starts again at Official 1.0.0,
+  // its imported versions go out of sight, and people's versions stay.
+  await fx.payload.update({
+    collection: 'decks',
+    id: first.id,
+    data: { officialVersion: official },
+  })
+  const uid = (await fx.payload.findByID({ collection: 'decks', id: first.id, depth: 0 })).uid
+  const replacement = await body<ImportResult>(
+    await upload('siteAdmin', changed('Replacement title'), fx.plan.id, true),
+  )
   expect(replacement.decks[0]).toMatchObject({
+    id: first.id,
     lessonNumber: 1,
     status: 'replaced',
     semver: '1.0.0',
   })
-  const newId = replacement.decks[0]!.id
-  expect(newId).not.toBe(first.id)
-  expect((await wire(`decks/${first.id}`, 'teacher')).status).toBe(404)
-  for (const id of [official, copy.id, adminCopy.id]) {
-    expect((await wire(`deck-versions/${id}`, 'teacher')).status).toBe(404)
-  }
-  const newDeck = await body<Deck>(await wire(`decks/${newId}?depth=0`, 'teacher'))
+  const newDeck = await body<Deck>(await wire(`decks/${first.id}?depth=0`, 'teacher'))
+  expect(newDeck).toMatchObject({ uid, round: 2, title: 'Replacement title' })
   const newVersion = await version(Number(newDeck.officialVersion))
   expect(newVersion.semver).toBe('1.0.0')
   expect(newVersion.spec?.lesson_title_short).toBe('Replacement title')
   expect(readDeckAids((await storedVersion(newVersion.id)).aids)).toEqual({ aids: [] })
-  const history = await body<{ totalDocs: number }>(
-    await wire(`deck-versions?where[deck][equals]=${newId}&depth=0`, 'teacher'),
+  expect((await wire(`deck-versions/${official}`, 'teacher')).status).toBe(404)
+  expect((await wire(`deck-versions/${official}`, 'siteAdmin')).status).toBe(200)
+  for (const id of [copy.id, adminCopy.id]) {
+    expect((await wire(`deck-versions/${id}`, 'teacher')).status).toBe(200)
+  }
+  const history = await body<{ docs: { id: number; semver: string }[] }>(
+    await wire(`deck-versions?where[deck][equals]=${first.id}&depth=0`, 'teacher'),
   )
-  expect(history.totalDocs).toBe(1)
+  // The waiting 2.0.0 was an import too, so it is replaced with the 1.0.0 it came from.
+  expect(history.docs.map(({ id }) => id).sort((a, b) => a - b)).toEqual(
+    [copy.id, adminCopy.id, newVersion.id].sort((a, b) => a - b),
+  )
 }, 60_000)
 
 it('allows only a Site administrator to delete a presentation with its versions and drafts', async () => {

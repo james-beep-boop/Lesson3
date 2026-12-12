@@ -3,7 +3,12 @@ import { dirname } from 'node:path'
 import { isSiteAdmin, isSubjectAdminFor } from '../../access'
 import { deckAidsErrors, deckAidsWarnings } from '../../decks/aids'
 import { artWhere, readDeckArt } from '../../decks/art'
-import { findImportDeck, replacePresentationRefusal, writeImportDeck } from '../../decks/importDeck'
+import {
+  deckImportHistory,
+  findImportDeck,
+  replacePresentationRefusal,
+  writeImportDeck,
+} from '../../decks/importDeck'
 import {
   deckIdsAgree,
   deckImportFingerprint,
@@ -14,9 +19,11 @@ import {
 import { artIdPattern, deckArtIds, deckSpecErrors } from '../../decks/spec'
 import { officialAttachmentLayout } from '../../hooks/derivedDocumentAttachment'
 import { lessonKeysAt } from '../../lib/derivedLessonEffects'
-import { deckDraftsForReplacement } from '../../lib/editRecovery/kernel'
+import { formatDay } from '../../lib/formatDate'
+import { deckReleaseFingerprint } from '../../lib/identity/deckReleaseFingerprint'
 import { relId } from '../../lib/relId'
 import { TECHNICAL_DETAILS } from '../../lib/technicalDetails'
+import { deckSeries } from '../../lib/versionSeries'
 import { writeImportAttachment } from '../importSupportingFiles'
 import { sha256 } from '../lessonManifest'
 import {
@@ -42,6 +49,7 @@ import {
   type UploadContext,
   type UploadInput,
   type UploadKind,
+  type UploadRow,
 } from './types'
 
 const refusal = 'You can upload presentations only for subjects and grades you administer.'
@@ -52,6 +60,8 @@ const missingLesson = (lessonId: string) =>
 // Names the presentation, since the report keeps the order of the files in the upload.
 const presentationFirst = (presentation: UploadInput) =>
   `Decide on its presentation (${shortFileName(presentation.file)}) first.`
+const replacedPresentationMessage = (date: string) =>
+  `This is the presentation that was replaced on ${formatDay(date)}. Nothing was imported.`
 const otherSubstrand = (unitId: unknown, lessonId: unknown) =>
   `This presentation belongs to a different sub-strand from its lesson plan here. Ask whoever made the files. ${TECHNICAL_DETAILS} unit ID ${unitId}${lessonId ? `, lesson ID ${lessonId}` : ''}.`
 
@@ -341,41 +351,56 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
   let detail = unchanged
     ? 'You already have this presentation. Nothing changes.'
     : 'Added as the Official presentation.'
-  let individual = false
+  let takesOver = false
+  let planUpdate: UploadRow['planUpdate']
   if (existing && !unchanged) {
     ctx.locks.decks.push(existing.id)
-    const { docs: versions } = await ctx.req.payload.find({
-      collection: 'deck-versions',
-      where: { deck: { equals: existing.id } },
-      select: { semver: true, author: true },
-      sort: 'id',
-      pagination: false,
-      depth: 0,
-      req: ctx.req,
-    })
-    const versionIds = versions.map(({ id }) => id)
-    ctx.locks.versions.push(...versionIds)
-    const drafts = await deckDraftsForReplacement(ctx.req, versionIds)
-    const draftCount = drafts.filter((draft) => draft.has_work === true).length
-    ctx.signatures.push([relId(existing.officialVersion), versions, drafts])
-    // Every imported deck starts at 1.0.0. The version number also identifies a person's save
-    // when its author's account has since been removed.
-    const person = versions.filter((version) => version.author || version.semver !== '1.0.0').length
-    individual = person > 0 || draftCount > 0
-    const official = versions.find(({ id }) => id === relId(existing.officialVersion))?.semver
-    detail = `Replaces the presentation for Lesson ${lesson} and deletes ${versions.length} saved ${versions.length === 1 ? 'version' : 'versions'}${person ? `, including ${person} saved by a person` : ''}.`
-    if (draftCount)
-      detail += ` It also deletes ${draftCount} ${draftCount === 1 ? 'draft' : 'drafts'}.`
-    detail += official
-      ? ` The new copy becomes the Official presentation in place of version ${official}.`
-      : ' The new copy becomes the Official presentation.'
+    const history = await deckImportHistory(ctx.req, existing)
+    ctx.signatures.push([relId(existing.officialVersion), existing.round, history.versions])
+    // Old files can't creep back (issue 772): the presentation a replace archived is refused.
+    const fingerprint = deckReleaseFingerprint(spec.raw, spec.aids)
+    const replaced = history.versions.find(
+      (version) => version.replacedAt && version.releaseFingerprint === fingerprint,
+    )
+    if (replaced) {
+      addRow(ctx, file, {
+        status: 'refused',
+        sentence: description,
+        detail: replacedPresentationMessage(replaced.replacedAt!),
+      })
+      if (aid)
+        addRow(ctx, aid, {
+          status: 'refused',
+          sentence: aidsDescription,
+          detail: `Goes with the presentation ${shortFileName(file.file)}, which was not imported.`,
+        })
+      return
+    }
+    const { nextMajor, people } = history
+    takesOver = history.officialImported
+    if (takesOver) {
+      const stay =
+        people === 0
+          ? ''
+          : ` ${people} saved ${people === 1 ? 'version stays' : 'versions stay'}, marked '${deckSeries.olderLabel}'.`
+      const details = {
+        replace: `Replaces the Official (version ${history.official!.semver}) with a new version 1.0.0.${stay}`,
+        'add-version': `This becomes the new Official version (${nextMajor}). Earlier versions are kept.`,
+      }
+      planUpdate = { nextVersion: nextMajor, details }
+      detail = details[ctx.choices.planUpdate ?? 'add-version']
+    } else {
+      detail = history.official
+        ? `A teacher's version is Official, so this comes in as version ${nextMajor} for the subject-grade administrator.`
+        : `Saved as version ${nextMajor}. It becomes Official when the subject-grade administrator chooses.`
+    }
   }
   addRow(ctx, file, {
-    status: unchanged ? 'unchanged' : existing ? 'replace' : 'new',
+    status: unchanged ? 'unchanged' : takesOver ? 'replace' : 'new',
     sentence: description,
     detail,
+    ...(planUpdate ? { planUpdate } : {}),
     warnings: byId ? deckPlacementWarnings(file.path, spec.raw, plan, lesson) : [],
-    individual,
     picker: manual,
     requires,
     ...(byTitle ? { display: { review: true } } : {}),
@@ -394,14 +419,14 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
     ctx.write.push(async (tx, selected) => {
       if (!selected.has(file.id)) return
       const target = resolvedPlan(tx, plan)
-      const { versionId } = await writeImportDeck(
+      const { versionId, official } = await writeImportDeck(
         tx.req,
         { ...key, lessonPlan: target.plan, subjectGrade: target.subjectGrade },
         spec,
-        existing,
+        existing && { deck: existing, update: ctx.choices.planUpdate ?? 'add-version' },
         ctx.folder,
       )
-      tx.deckVersions.push(versionId)
+      if (official) tx.deckVersions.push(versionId)
     })
 }
 

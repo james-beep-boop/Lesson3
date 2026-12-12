@@ -37,7 +37,6 @@ export async function commitAresUpload(
     await lockRows(req, 'subject_grades', ctx.locks.grades)
     await lockRows(req, 'lesson_plans', ctx.locks.plans)
     await lockRows(req, 'decks', ctx.locks.decks)
-    await lockRows(req, 'deck_versions', ctx.locks.versions)
     await authorization?.before()
     const current = await recheck()
     if (current.report.checkToken !== report.checkToken) throw new IngestError(staleUpload)

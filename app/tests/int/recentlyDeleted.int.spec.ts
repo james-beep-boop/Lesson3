@@ -302,7 +302,7 @@ it('holds the previous Official with the pointer change and can restore it as No
   expect(await snapshot('lesson-plans', plan.id)).toEqual(newerAudit)
 })
 
-it('holds the whole presentation on replacement and restores its history once the slot is free', async () => {
+it('keeps the whole presentation on replacement and holds nothing (issue 772)', async () => {
   const { plan } = await createPlanWithOfficial('Plan for presentation replacement')
   const importPresentation = async (title: string, req: PayloadRequest) => {
     const form = new FormData()
@@ -339,34 +339,36 @@ it('holds the whole presentation on replacement and restores its history once th
   })
   const savedBefore = await snapshot('deck-versions', saved.id)
 
+  const before = new Set((await listDeletedItems(await caller())).map((item) => item.id))
   const req = await caller()
   expect(await initTransaction(req)).toBe(true)
   try {
-    expect((await importPresentation(replacementTitle, req)).status).toBe('replaced')
-    expect(await snapshot('decks', id, req)).toBeUndefined()
-    expect(await listDeletedItems(req)).toContainEqual(
-      expect.objectContaining({ title, kind: 'decks' }),
-    )
+    expect(await importPresentation(replacementTitle, req)).toMatchObject({
+      id,
+      status: 'replaced',
+    })
+    expect(await snapshot('decks', id, req)).toMatchObject({ id, round: 2 })
   } finally {
     await killTransaction(req)
   }
   expect(await snapshot('decks', id)).toEqual(original)
   expect(await snapshot('deck-versions', officialId)).toEqual(official)
   expect(await snapshot('deck-versions', saved.id)).toEqual(savedBefore)
-  expect((await listDeletedItems(await caller())).some((item) => item.title === title)).toBe(false)
 
-  const replacement = await importPresentation(replacementTitle, await caller())
-  const item = await held(title, '1.0.0')
-  const replacementBefore = await snapshot('decks', replacement.id)
-  await expect(restore(item.id)).rejects.toMatchObject({ status: 409 })
-  expect(await snapshot('decks', replacement.id)).toEqual(replacementBefore)
-  expect(await snapshot('decks', id)).toBeUndefined()
-  expect(await snapshot('deck-versions', saved.id)).toBeUndefined()
-  await fx.payload.delete({ collection: 'decks', id: replacement.id, req: await caller() })
-  expect((await restore(item.id)).status).toBe(200)
-  expect(await snapshot('decks', id)).toEqual(original)
-  expect(await snapshot('deck-versions', officialId)).toEqual(official)
+  // A replacement deletes nothing: the presentation stays, its import is replaced (kept out of
+  // sight), the person's version is untouched, and Recently deleted has nothing new.
+  expect(await importPresentation(replacementTitle, await caller())).toMatchObject({
+    id,
+    status: 'replaced',
+  })
+  expect(await snapshot('decks', id)).toMatchObject({ uid: original.uid, round: 2 })
+  expect(await snapshot('deck-versions', officialId)).toMatchObject({
+    replacedAt: expect.any(String),
+  })
   expect(await snapshot('deck-versions', saved.id)).toEqual(savedBefore)
+  expect((await listDeletedItems(await caller())).filter((item) => !before.has(item.id))).toEqual(
+    [],
+  )
 })
 
 it('holds a presentation and a supporting file deleted from Manage after their lessons are removed', async () => {

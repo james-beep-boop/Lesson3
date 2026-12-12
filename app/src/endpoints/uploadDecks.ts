@@ -165,17 +165,24 @@ export const uploadDecksEndpoint: Endpoint = {
         if (existing && !isSiteAdmin(req.user)) throw new APIError(replacePresentationRefusal, 403)
         if (existing && form?.get('replace') !== 'yes') {
           throw new APIError(
-            'Select “Replace changed presentations” and try again to remove the previous presentation versions.',
+            'Select “Replace changed presentations” and try again to replace them.',
             409,
           )
         }
-        const { deckId, versionId } = await writeImportDeck(req, target, spec, existing)
-        written.push(versionId)
+        // This form always starts a changed presentation again at 1.0.0 (issue 772). Nothing is
+        // deleted: saved versions stay, and over a person's Official the new one waits.
+        const { deckId, versionId, semver, official } = await writeImportDeck(
+          req,
+          target,
+          spec,
+          existing && { deck: existing, update: 'replace' },
+        )
+        if (official) written.push(versionId)
         results.push({
           id: deckId,
           lessonNumber,
-          status: existing ? 'replaced' : 'imported',
-          semver: '1.0.0',
+          status: !existing ? 'imported' : official ? 'replaced' : 'added',
+          semver,
         })
       }
 
@@ -205,7 +212,10 @@ export const uploadDecksEndpoint: Endpoint = {
         }
       }
       const caller = await refreshCaller(req)
-      if (results.some(({ status }) => status === 'replaced') && !isSiteAdmin(caller)) {
+      if (
+        results.some(({ status }) => status === 'replaced' || status === 'added') &&
+        !isSiteAdmin(caller)
+      ) {
         throw new APIError(replacePresentationRefusal, 403)
       }
       if (!isSubjectAdminFor(caller, subjectGrade)) {

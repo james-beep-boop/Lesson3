@@ -829,7 +829,7 @@ it('requires a choice for mismatched hints, ambiguous titles and no match, witho
   expect((await importChecked([unmatched, other], 'siteAdmin', choices)).imported).toHaveLength(2)
 }, 90_000)
 
-it('keeps saved versions with bulk approval and needs fresh separate approval if a person saves again', async () => {
+it('replaces or adds a changed presentation under either choice and deletes nothing a person made', async () => {
   const deck = await seedDeck()
   const original = await storedDeckVersion(relId(deck.officialVersion)!)
   const spec = stripIds(original.spec) as typeof original.spec
@@ -845,30 +845,49 @@ it('keeps saved versions with bulk approval and needs fresh separate approval if
         sourceVersion: original.id,
       },
     })
-  await save('1.0.1')
-  const changed = makeFile('notes.json', {
-    ...specFixture,
-    unit_map_titles: ['Manually placed'],
-    lesson_oneliner: 'A revised deck.',
-  })
+  const saved = await save('1.0.1')
+  const changed = (note: string) => [
+    makeFile('notes.json', {
+      ...specFixture,
+      unit_map_titles: ['Manually placed'],
+      lesson_oneliner: note,
+    }),
+  ]
   const choices = {
     ...noChoices,
     destinations: { '1': { plan: relId(deck.lessonPlan)!, lesson: 9 } },
   }
-  const refused = await body<UploadReport>(
-    await send('check', [changed], 'subjectAdmin', choices),
-    403,
-  )
+  const replaceMode: UploadChoices = { ...choices, replaceAll: true, planUpdate: 'replace' }
+  const add: UploadChoices = { ...choices, replaceAll: true, planUpdate: 'add-version' }
+  const files = changed('A revised deck.')
+  const recentlyDeleted = async () =>
+    (
+      await body<{ items: { id: string; title: string; kind: string }[] }>(
+        await fetch(`${base}/api/recently-deleted`, {
+          headers: { Authorization: `JWT ${tokens.siteAdmin}` },
+        }),
+      )
+    ).items
+  const readVersion = (role: RoleKey, id: number) =>
+    fetch(`${base}/api/deck-versions/${id}?depth=0`, {
+      headers: { Authorization: `JWT ${tokens[role]}` },
+    }).then(({ status }) => status)
+
+  // Signed out, a Teacher, and a Subject-grade administrator choosing Replace are refused.
+  expect((await send('check', files, undefined, replaceMode)).status).toBe(401)
+  expect((await send('check', files, 'teacher', replaceMode)).status).toBe(403)
+  expect((await send('check', files, 'subjectAdmin', replaceMode)).status).toBe(403)
+  const refused = await body<UploadReport>(await send('check', files, 'subjectAdmin', choices), 403)
   expect(refused.rows[0]).toMatchObject({
     status: 'refused',
     detail: 'Only a Site administrator can replace an existing presentation.',
   })
-  const approved = { ...choices, replace: ['1'] }
+  const approved = { ...choices, replaceAll: true }
   expect(
     (
       await send(
         'import',
-        [changed],
+        files,
         'subjectAdmin',
         approved,
         refused.checkToken,
@@ -877,41 +896,65 @@ it('keeps saved versions with bulk approval and needs fresh separate approval if
       )
     ).status,
   ).toBe(403)
-  expect((await storedDeckVersion(original.id)).id).toBe(original.id)
 
-  const report = await body<UploadReport>(await send('check', [changed], 'siteAdmin', choices))
+  const report = await body<UploadReport>(await send('check', files, 'siteAdmin', replaceMode))
   expect(report.rows[0]).toMatchObject({
     status: 'replace',
-    individual: true,
-    detail: expect.stringContaining('deletes 2 saved versions, including 1 saved by a person'),
+    detail:
+      "Replaces the Official (version 1.0.0) with a new version 1.0.0. 1 saved version stays, marked 'Based on an older presentation'.",
+    planUpdate: {
+      nextVersion: '2.0.0',
+      details: {
+        'add-version': 'This becomes the new Official version (2.0.0). Earlier versions are kept.',
+      },
+    },
   })
-  const bulk = { ...choices, replaceAll: true }
-  const held = await body<UploadReport>(
-    await send(
-      'import',
-      [changed],
-      'siteAdmin',
-      bulk,
-      report.checkToken,
-      await confirm(report, 'siteAdmin', bulk),
-    ),
-  )
-  expect(held.imported).toEqual([])
+  // Nothing a person made is deleted, so no separate tick is needed.
+  expect(report.rows[0].individual).toBeFalsy()
+  const replaceToken = await confirm(report, 'siteAdmin', replaceMode)
+  // The other option's check token cannot approve this choice, and a changed choice is stale.
+  expect(
+    (
+      await send(
+        'import',
+        files,
+        'siteAdmin',
+        add,
+        report.planUpdateCheckTokens!['add-version'],
+        replaceToken,
+        fx.password,
+      )
+    ).status,
+  ).toBe(409)
+  expect((await send('select', [], 'siteAdmin', add, report.checkToken)).status).toBe(409)
 
-  const confirmation = await confirm(report, 'siteAdmin', approved)
+  // A person saving again makes the review stale; the fresh one counts both saved versions.
   await save('1.0.2')
   expect(
-    (await send('import', [changed], 'siteAdmin', approved, report.checkToken, confirmation))
-      .status,
+    (
+      await send(
+        'import',
+        files,
+        'siteAdmin',
+        replaceMode,
+        report.checkToken,
+        replaceToken,
+        fx.password,
+      )
+    ).status,
   ).toBe(409)
-  const fresh = await body<UploadReport>(await send('check', [changed], 'siteAdmin', approved))
-  const confirmed = await confirm(fresh, 'siteAdmin', approved)
+  expect((await storedDeckVersion(original.id)).replacedAt ?? null).toBeNull()
+  const fresh = await body<UploadReport>(await send('check', files, 'siteAdmin', replaceMode))
+  expect(fresh.rows[0].detail).toContain(
+    "2 saved versions stay, marked 'Based on an older presentation'.",
+  )
+  const confirmed = await confirm(fresh, 'siteAdmin', replaceMode)
   const replace = (password?: string, client?: string) =>
-    send('import', [changed], 'siteAdmin', approved, fresh.checkToken, confirmed, password, client)
+    send('import', files, 'siteAdmin', replaceMode, fresh.checkToken, confirmed, password, client)
 
   expect((await replace()).status).toBe(400)
   expect((await replace('wrong password')).status).toBe(401)
-  expect((await storedDeckVersion(original.id)).id).toBe(original.id)
+  expect((await storedDeckVersion(original.id)).replacedAt ?? null).toBeNull()
 
   const client = '198.18.0.125'
   const clientKey = createHash('sha256').update(client).digest('hex')
@@ -941,65 +984,67 @@ it('keeps saved versions with bulk approval and needs fresh separate approval if
     await clearRateLimitBuckets(fx.payload, `loginClient:${clientKey}`)
   }
 
+  const heldBefore = new Set((await recentlyDeleted()).map(({ id }) => id))
   expect((await body<UploadReport>(await replace(fx.password))).imported).toEqual(['1'])
-  const list = async (role: RoleKey) =>
-    body<{ items: { id: string; title: string; kind: string }[] }>(
-      await fetch(`${base}/api/recently-deleted`, {
-        headers: { Authorization: `JWT ${tokens[role]}` },
-      }),
-    )
-  const previous = (await list('siteAdmin')).items.find(
-    ({ title, kind }) => title === deck.title && kind === 'decks',
-  )
-  expect(previous).toBeDefined()
-  expect((await list('subjectAdmin')).items).not.toContainEqual(previous)
-  const restore = (role: RoleKey) =>
-    fetch(`${base}/api/recently-deleted/${previous!.id}/restore`, {
-      method: 'POST',
-      headers: { Authorization: `JWT ${tokens[role]}` },
-    })
-  expect((await restore('subjectAdmin')).status).toBe(404)
-  expect((await restore('siteAdmin')).status).toBe(409)
-  const { docs: replacements } = await fx.payload.find({
-    collection: 'decks',
-    where: { lessonPlan: { equals: relId(deck.lessonPlan) }, lessonNumber: { equals: 9 } },
-    depth: 0,
-  })
-  expect(replacements).toHaveLength(1)
-  const root = await storedDeckVersion(relId(replacements[0].officialVersion)!)
-  expect(root.semver).toBe('1.0.0')
+  const kept = await fx.payload.findByID({ collection: 'decks', id: deck.id, depth: 0 })
+  expect(kept).toMatchObject({ uid: deck.uid, round: 2, lessonNumber: deck.lessonNumber })
+  const root = await storedDeckVersion(relId(kept.officialVersion)!)
+  expect(root).toMatchObject({ semver: '1.0.0', round: 2, replacedAt: null })
   expect(root.releaseFingerprint).toMatch(/^ares-deck-v1:sha256:[0-9a-f]{64}$/)
   expect(root.releaseFingerprint).not.toBe(original.releaseFingerprint)
-  expect(relId(root.sourceVersion)).toBeNull()
-  expect(root.sourceVersionKey).toBeFalsy()
-  expect(root.lineageKeys ?? []).toEqual([])
+  expect(relId(root.sourceVersion)).toBe(original.id)
+  expect((await storedDeckVersion(original.id)).replacedAt).toEqual(expect.any(String))
+  expect(await readVersion('teacher', original.id)).toBe(404)
+  expect(await readVersion('subjectAdmin', original.id)).toBe(404)
+  expect(await readVersion('siteAdmin', original.id)).toBe(200)
+  expect(await readVersion('teacher', saved.id)).toBe(200)
+  // Nothing went to Recently deleted.
+  expect((await recentlyDeleted()).filter(({ id }) => !heldBefore.has(id))).toEqual([])
 
-  const next = makeFile('notes.json', {
-    ...specFixture,
-    unit_map_titles: ['Manually placed'],
-    lesson_oneliner: 'A second revision.',
+  // The replaced presentation can't creep back.
+  const old = await body<UploadReport>(
+    await send(
+      'check',
+      [makeFile('L9.spec.json', specFixture), makeFile('L9.aids.json', aids)],
+      'siteAdmin',
+    ),
+  )
+  expect(old.rows[0]).toMatchObject({
+    status: 'refused',
+    detail: expect.stringMatching(
+      /^This is the presentation that was replaced on .+\. Nothing was imported\.$/,
+    ),
   })
-  const nextReport = await body<UploadReport>(await send('check', [next], 'siteAdmin', bulk))
-  expect(nextReport.rows[0]?.status).toBe('replace')
+  expect(old.planUpdateCheckTokens).toBeUndefined()
+
+  // Add as a new version: the next whole version in the current round becomes Official.
+  const next = changed('A second revision.')
+  const nextReport = await body<UploadReport>(await send('check', next, 'siteAdmin', add))
+  expect(nextReport.rows[0]).toMatchObject({
+    status: 'replace',
+    detail: 'This becomes the new Official version (2.0.0). Earlier versions are kept.',
+  })
+  const nextToken = await confirm(nextReport, 'siteAdmin', add)
   expect(
-    (await send('import', [next], 'siteAdmin', bulk, nextReport.checkToken, confirmed)).status,
-  ).toBe(409)
+    (await send('import', next, 'siteAdmin', add, nextReport.checkToken, nextToken)).status,
+  ).toBe(400)
   expect(
     (
-      await send(
-        'import',
-        [next],
-        'siteAdmin',
-        bulk,
-        nextReport.checkToken,
-        await confirm(nextReport, 'siteAdmin', bulk),
+      await body<UploadReport>(
+        await send('import', next, 'siteAdmin', add, nextReport.checkToken, nextToken, fx.password),
       )
-    ).status,
-  ).toBe(400)
+    ).imported,
+  ).toEqual(['1'])
+  const after = await fx.payload.findByID({ collection: 'decks', id: deck.id, depth: 0 })
+  expect(after).toMatchObject({ uid: deck.uid, round: 2 })
+  const added = await storedDeckVersion(relId(after.officialVersion)!)
+  expect(added).toMatchObject({ semver: '2.0.0', round: 2, replacedAt: null })
+  expect(relId(added.sourceVersion)).toBe(root.id)
+  expect(await readVersion('teacher', root.id)).toBe(200)
   expect(
     (await fx.payload.count({ collection: 'deck-versions', where: { deck: { equals: deck.id } } }))
       .totalDocs,
-  ).toBe(0)
+  ).toBe(5)
 }, 90_000)
 
 it('checks a release larger than 100 MB in bounded parts and rejects incomplete or oversized transfers', async () => {

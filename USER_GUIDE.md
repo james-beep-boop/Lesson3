@@ -256,12 +256,12 @@ followed by 1.0.1, a teacher's edit; after *Make Official*, 1.0.1 is Official.
 A presentation has its own version numbers, separate from the lesson plan’s. Lesson plan 1.0.4 can
 use presentation 1.0.1.
 
-**During testing: a new ARES upload replaces a presentation.** When ARES sends a changed
-presentation or changed teacher aids and a Site administrator approves replacing it, everyone’s
-saved versions and drafts of that presentation are deleted. It starts again at Official 1.0.0. The
-Site administrator is warned first. To keep your work, save any draft with *Save as new version*,
-open that version from *Manage → Presentations → Your saved versions* and choose *Download
-PowerPoint*.
+**A new ARES upload of a presentation.** When ARES sends a changed presentation or changed teacher
+aids, a Site administrator chooses how it comes in. Nothing you saved is deleted: your saved
+versions and drafts of that presentation stay. After *Replace*, the new presentation is Official
+1.0.0 and your saved versions are marked *Based on an older presentation*. After *Add as a new
+version*, it is the next whole version, such as 2.0.0. When your version is Official, the new
+presentation waits for the subject-grade administrator.
 
 ### Drafts, saved versions and Recently deleted
 
@@ -600,14 +600,14 @@ One ZIP file. The site works out what each file is.
    **Check these choices** to see what would be saved.
 5. If new subjects or grades are listed, tick the ones to create. If a subject name looks like
    one you already use, tick it only if it is a separate subject. Then choose **Check these choices**.
-6. For changed lesson plans, choose **Replace (start again at 1.0.0)** or **Add as a new version**.
-   The choice applies to all listed changes to an ARES Official lesson plan. Replace is selected
-   first. The new plan becomes Official 1.0.0. The old ARES versions are kept out of sight for a
-   year. Versions saved by people stay in the history, marked **Based on an older plan**. Add as a
-   new version uses the next whole version and keeps the full history.
-7. Read any red warnings. Tick **Replace all N listed** or **Approve all N listed**. A presentation
-   with a version or draft saved by a person has its own box. Read what will be deleted before
-   ticking it.
+6. For changed lesson plans and presentations, choose **Replace (start again at 1.0.0)** or **Add
+   as a new version**. The choice applies to all listed changes to an ARES Official lesson plan or
+   presentation. Replace is selected first. The new plan or presentation becomes Official 1.0.0.
+   The old ARES versions are kept out of sight for a year. Versions saved by people stay in the
+   history, marked **Based on an older plan** or **Based on an older presentation**. Add as a new
+   version uses the next whole version and keeps the full history.
+7. Read any red warnings. Tick **Replace all N listed** or **Approve all N listed**. Replacing a
+   lesson plan or presentation deletes nothing a person saved.
    If a release retires a lesson, read which lesson and files are affected. Tick **Accept the
    lesson retirement** for that file to import it. The files stay available while the Official
    version still includes the lesson. When the Official version leaves it out, find the files
@@ -639,11 +639,10 @@ Good to know:
 - After the upload, the subject-grade administrator gets a message about the uploaded releases.
   A long list ends with “…and N more”. See the full list in the upload report. A message failure
   appears in the report.
-- During testing, a presentation whose content or teacher aids changed starts again at Official
-  1.0.0 after an approved replacement, and everyone’s saved versions and drafts of that presentation are deleted. A
-  presentation marked **Already here (no change)** keeps all its versions.
+- A presentation whose content or teacher aids changed follows the same choice as the lesson
+  plans. A presentation marked **Already here (no change)** keeps all its versions.
 - The app skips a release dated earlier than the newest one already here. If you upload a plan
-  from the replacement archive, the report shows the date it was replaced.
+  or presentation from the replacement archive, the report shows the date it was replaced.
   If the files or choices change, check them again before importing.
 - If the program asks for an update, ask the technician to update it and try the same ZIP again.
   If a file looks damaged, get a fresh copy. If a set is refused because its release name was

@@ -34,7 +34,7 @@ export async function checkAresUpload(
     missing: [],
     refusedSets: new Map(),
     signatures: [],
-    locks: { grades: [], plans: [], decks: [], versions: [] },
+    locks: { grades: [], plans: [], decks: [] },
     missingDestination: false,
     write: [],
   }
