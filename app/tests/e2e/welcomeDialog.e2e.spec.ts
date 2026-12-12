@@ -186,6 +186,9 @@ test('W9 the editing-access tour follows the teacher tour on the next page load,
   const editing = page.getByRole('dialog', { name: /^You can now edit .* · Step 1 of 4$/ })
   await expect(editing).toBeVisible()
   await expect(editing.getByRole('heading', { name: 'Start editing' })).toBeVisible()
+  await expect(editing.locator('.welcome-body')).toContainText(
+    "For a presentation, choose Presentation → Edit presentation on the lesson's row.",
+  )
   // On a computer: Edit at the left, PDF, Word and Share at the right, as on the lesson page.
   await expectActionRow(editing, ['Edit', 'PDF', 'Word', 'Share ▾'], 1)
   await editing.getByRole('button', { name: 'Skip tour' }).click()
@@ -285,8 +288,8 @@ test('W3 walking the tour to its end, then following its Guide link, closes it',
   await expect(dialog.getByRole('button', { name: 'Back' })).toHaveCount(0)
 
   const steps = await walkToEnd(page)
-  // Seven steps, or six while discussions are switched off.
-  expect([6, 7]).toContain(steps)
+  // Eight steps, or seven while discussions are switched off.
+  expect([7, 8]).toContain(steps)
   await expect(dialog).toHaveAccessibleName(new RegExp(`· Step ${steps} of ${steps}$`))
   await expect(dialog.getByRole('heading', { name: 'Want to adapt a lesson?' })).toBeFocused()
   await expect(dialog.getByRole('button', { name: 'Skip tour' })).toHaveCount(0)
@@ -393,6 +396,18 @@ test('W6 on a computer the drawn menu, lesson bar and downloads sit as on the pa
   await expectActionRow(dialog, ['PDF', 'Word', 'Share ▾'], 0)
   // The note about Word is for phones only.
   await expect(dialog.locator('.tour-step:not([inert]) .tour-word-note')).toBeHidden()
+
+  // Step 4: the presentation button is shown on a lesson row, highlighted with its caption.
+  await next()
+  await expect(dialog.getByRole('heading', { name: 'Show it in class' })).toBeVisible()
+  const presentationButton = dialog.locator(
+    '.tour-step:not([inert]) .doc-disclosure__title .btn.btn--quiet.btn--compact',
+  )
+  await expect(presentationButton).toContainText('Presentation')
+  await expect(presentationButton).toHaveClass(/tour-ctl--hi/)
+  await expect(
+    dialog.locator('.tour-step:not([inert]) .welcome-nav-arrow', { hasText: 'Present' }),
+  ).toBeVisible()
 
   // The last step: the open account menu hangs under the initials at the right, What I teach in it.
   await walkToEnd(page)

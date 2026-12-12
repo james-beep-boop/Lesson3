@@ -41,6 +41,10 @@ const STEPS = [
     'PDF gives you a ready-to-print copy of the Official version. Share sends a link or a QR code to a colleague.',
   ],
   [
+    'Show it in class',
+    'Lessons with a presentation have a Presentation button on their row. Download PowerPoint to present, or PDF to print.',
+  ],
+  [
     'Keep your favorites close',
     'Tap the star to favorite a lesson plan. They wait for you under My favorites on the Lessons page.',
   ],
@@ -105,6 +109,21 @@ function renderTour(
   return render(tourElement(forumEnabled, canEdit, showManage, toursSeen))
 }
 
+function renderEditingTour() {
+  return render(
+    <WelcomeDialog
+      user={user}
+      forumEnabled
+      showManage={false}
+      typeLabel="Teacher"
+      editingGrants={[{ id: 12, subject: 'Biology', grade: 10 }]}
+      canEdit
+      checklist={null}
+      toursSeen={{ teacher: true, subjectGradeIds: [] }}
+    />,
+  )
+}
+
 /**
  * Walks the tour to its end, collecting per step: the step line, the introduction (or null), the
  * heading, the body and its bold words, the lesson-number boxes, the buttons its diagram draws (in
@@ -160,17 +179,18 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('teacher welcome tour', () => {
-  it('walks the seven steps in order with the agreed wording and step line', () => {
+  it('walks the eight steps in order with the agreed wording and step line', () => {
     renderTour()
     const seen = walk()
     expect(seen.map(({ heading, body }) => [heading, body])).toEqual(STEPS)
     expect(seen.map(({ line }) => line)).toEqual(
-      STEPS.map((_, i) => `Welcome, Amina Odhiambo! · Step ${i + 1} of 7`),
+      STEPS.map((_, i) => `Welcome, Amina Odhiambo! · Step ${i + 1} of 8`),
     )
     expect(seen.map(({ bold }) => bold)).toEqual([
       ['Lessons'],
       [],
       ['PDF', 'Share'],
+      ['Presentation'],
       ['My favorites'],
       ['Discuss'],
       ['Messages'],
@@ -181,7 +201,16 @@ describe('teacher welcome tour', () => {
   it('opens with a short introduction on step 1 only, in body text above the heading', () => {
     renderTour()
     const seen = walk()
-    expect(seen.map(({ intro }) => intro)).toEqual([INTRO, null, null, null, null, null, null])
+    expect(seen.map(({ intro }) => intro)).toEqual([
+      INTRO,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    ])
   })
 
   it('heads the introduction "Guided Tour:" in the step heading style, then the paragraph, then the step', () => {
@@ -232,6 +261,7 @@ describe('teacher welcome tour', () => {
       [],
       [],
       ['PDF', 'Word', 'Share ▾'],
+      ['Presentation ▾'],
       ['PDF', 'Word'],
       [],
       [],
@@ -240,6 +270,7 @@ describe('teacher welcome tour', () => {
     expect(seen.map(({ numbers }) => numbers)).toEqual([
       [],
       ['1', '2', '3', '4'],
+      [],
       [],
       [],
       [],
@@ -266,9 +297,24 @@ describe('teacher welcome tour', () => {
     )
   })
 
-  it('draws a catalogue row with the star highlighted, and no favorites tabs', () => {
+  it('shows a highlighted Presentation button after the print and share step', () => {
     renderTour()
     for (let i = 0; i < 3; i++) next()
+    expect(heading().textContent).toBe('Show it in class')
+    const diagram = shown().querySelector('.tour-diagram')!
+    expect(
+      diagram.querySelector('.doc-disclosure__title .presentation-list__title')!.textContent,
+    ).toBe('Lesson 1 · Cell Structure')
+    const button = diagram.querySelector('.btn.btn--quiet.btn--compact')!
+    expect(button.textContent).toContain('Presentation ▾')
+    expect(button.classList.contains('tour-ctl--hi')).toBe(true)
+    expect(button.parentElement!.querySelector('.welcome-nav-arrow')!.textContent).toBe('↑Present')
+    expect(line()).toBe('Welcome, Amina Odhiambo! · Step 4 of 8')
+  })
+
+  it('draws a catalogue row with the star highlighted, and no favorites tabs', () => {
+    renderTour()
+    for (let i = 0; i < 4; i++) next()
     expect(heading().textContent).toBe('Keep your favorites close')
     const diagram = shown().querySelector('.tour-diagram')!
     expect(diagram.querySelector('.strand-head')!.textContent).toBe(
@@ -326,7 +372,7 @@ describe('teacher welcome tour', () => {
 
   it('highlights Discuss on the discussions step, the rest faded', () => {
     renderTour(true, true, true)
-    for (let i = 0; i < 4; i++) next()
+    for (let i = 0; i < 5; i++) next()
     expect(heading().textContent).toBe('Join group discussions')
     const nav = shown().querySelector('.tour-diagram .tour-app-nav')!
     const discuss = Array.from(nav.querySelectorAll('.tour-app-nav__link')).find(
@@ -347,7 +393,7 @@ describe('teacher welcome tour', () => {
     [true, 'Site administrator'],
   ])('draws the open account menu on the Messages step (sees Manage: %s)', (showManage, type) => {
     renderTour(true, true, showManage)
-    for (let i = 0; i < 5; i++) next()
+    for (let i = 0; i < 6; i++) next()
     expect(heading().textContent).toBe('Message someone directly')
     const diagram = shown().querySelector('.tour-diagram')!
     const avatar = diagram.querySelector('.tour-app-nav .tour-user-menu__avatar')!
@@ -391,17 +437,18 @@ describe('teacher welcome tour', () => {
     expect(diagram.querySelector('.tour-export-bar')).toBeNull()
   })
 
-  it('leaves out the Discuss step when discussions are off, and counts six', () => {
+  it('leaves out the Discuss step when discussions are off, and counts seven', () => {
     renderTour(false)
     const seen = walk()
     expect(seen.map(({ heading }) => heading)).toEqual(
       STEPS.filter(([title]) => title !== 'Join group discussions').map(([title]) => title),
     )
-    expect(seen[0].line).toBe('Welcome, Amina Odhiambo! · Step 1 of 6')
-    expect(seen[5].line).toBe('Welcome, Amina Odhiambo! · Step 6 of 6')
+    expect(seen[0].line).toBe('Welcome, Amina Odhiambo! · Step 1 of 7')
+    expect(seen[6].line).toBe('Welcome, Amina Odhiambo! · Step 7 of 7')
     // The drawn menu follows the real one: no Discuss either.
     expect(seen.map(({ menu }) => menu)).toEqual([
       ['Lessons', 'Guide'],
+      null,
       null,
       null,
       null,
@@ -472,7 +519,7 @@ describe('teacher welcome tour', () => {
     fireEvent.touchStart(backdrop)
     fireEvent.touchEnd(backdrop)
     expect(dialog()).toBeTruthy()
-    expect(line()).toBe('Welcome, Amina Odhiambo! · Step 2 of 7')
+    expect(line()).toBe('Welcome, Amina Odhiambo! · Step 2 of 8')
     expect(heading().textContent).toBe('Open a lesson plan')
     expect(localStorage.getItem(welcomeDismissedKey(user.id))).toBeNull()
   })
@@ -515,7 +562,7 @@ describe('teacher welcome tour', () => {
     renderTour()
     next()
     const live = document.querySelector('[aria-live="polite"]')!
-    expect(live.textContent).toBe('Welcome, Amina Odhiambo! · Step 2 of 7')
+    expect(live.textContent).toBe('Welcome, Amina Odhiambo! · Step 2 of 8')
   })
 
   it('is not counted as seen when it appears, so a reload part-way through brings it back from step 1', () => {
@@ -524,11 +571,11 @@ describe('teacher welcome tour', () => {
     expect(localStorage.getItem(welcomeDismissedKey(user.id))).toBeNull()
     next()
     next()
-    expect(line()).toBe('Welcome, Amina Odhiambo! · Step 3 of 7')
+    expect(line()).toBe('Welcome, Amina Odhiambo! · Step 3 of 8')
     first.unmount()
     renderTour()
     expect(dialog()).toBeTruthy()
-    expect(line()).toBe('Welcome, Amina Odhiambo! · Step 1 of 7')
+    expect(line()).toBe('Welcome, Amina Odhiambo! · Step 1 of 8')
   })
 
   it.each([
@@ -540,14 +587,14 @@ describe('teacher welcome tour', () => {
       const { rerender } = renderTour()
       next()
       next()
-      expect(line()).toBe('Welcome, Amina Odhiambo! · Step 3 of 7')
+      expect(line()).toBe('Welcome, Amina Odhiambo! · Step 3 of 8')
       // The layout re-renders on the same page: the tour keeps its step.
       rerender(tourElement())
-      expect(line()).toBe('Welcome, Amina Odhiambo! · Step 3 of 7')
+      expect(line()).toBe('Welcome, Amina Odhiambo! · Step 3 of 8')
       // Browser Back or Forward: the layout stays mounted, but the page under it has changed.
       window.history.pushState({}, '', to)
       rerender(tourElement())
-      expect(line()).toBe('Welcome, Amina Odhiambo! · Step 1 of 7')
+      expect(line()).toBe('Welcome, Amina Odhiambo! · Step 1 of 8')
       expect(heading().textContent).toBe('Find a lesson plan')
       expect(localStorage.getItem(welcomeDismissedKey(user.id))).toBeNull()
     },
@@ -670,7 +717,7 @@ function renderAdmin(checklist: AdminWelcome | null = site) {
   )
 }
 
-describe('step 7 of the teacher tour', () => {
+describe('the adapt step of the teacher tour', () => {
   it('is kept for a Teacher without editing access', () => {
     renderTour(true, false)
     expect(walk().at(-1)!.heading).toBe(ADAPT)
@@ -682,20 +729,30 @@ describe('step 7 of the teacher tour', () => {
     expect(seen.map(({ heading }) => heading)).toEqual(
       STEPS.map(([title]) => title).filter((title) => title !== ADAPT),
     )
-    expect(seen.at(-1)!.line).toBe('Welcome, Amina Odhiambo! · Step 6 of 6')
+    expect(seen.at(-1)!.line).toBe('Welcome, Amina Odhiambo! · Step 7 of 7')
     expect(screen.getByRole('button', { name: 'Start browsing' })).toBeTruthy()
   })
 
-  it('counts five steps when it is left out and discussions are off', () => {
+  it('counts six steps without the final step when discussions are off', () => {
     renderTour(false, true)
-    expect(walk().at(-1)!.line).toBe('Welcome, Amina Odhiambo! · Step 5 of 5')
+    expect(walk().at(-1)!.line).toBe('Welcome, Amina Odhiambo! · Step 6 of 6')
+  })
+})
+
+describe('editing-access tour', () => {
+  it('explains how to edit a presentation from the lesson row', () => {
+    renderEditingTour()
+    expect(heading().textContent).toBe('Start editing')
+    expect(shown().querySelector('.welcome-body')!.textContent).toContain(
+      "For a presentation, choose Presentation → Edit presentation on the lesson's row.",
+    )
   })
 })
 
 describe('administrators', () => {
   it('shows the teacher tour first, then the checklist once the tour closes, in the same visit', () => {
     renderAdmin()
-    expect(line()).toBe('Welcome, Amina Odhiambo! · Step 1 of 6')
+    expect(line()).toBe('Welcome, Amina Odhiambo! · Step 1 of 7')
     expect(checklistDialog()).toBeNull()
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
 

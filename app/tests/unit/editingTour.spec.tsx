@@ -88,7 +88,7 @@ describe('editing-access tour', () => {
       [
         `${title} · Step 1 of 4`,
         'Start editing',
-        'Open any Biology Grade 10 lesson plan and choose Edit. Editing works on a computer, not on a phone.',
+        "Open any Biology Grade 10 lesson plan and choose Edit. Editing works on a computer, not on a phone. For a presentation, choose Presentation → Edit presentation on the lesson's row.",
       ],
       [
         `${title} · Step 2 of 4`,
@@ -135,7 +135,7 @@ describe('editing-access tour', () => {
       'You can now edit Biology · Grade 10 and Chemistry · Grade 11 and Physics · Grade 12 · Step 1 of 4',
     )
     expect(body()).toBe(
-      'Open any of these lesson plans and choose Edit. Editing works on a computer, not on a phone.',
+      "Open any of these lesson plans and choose Edit. Editing works on a computer, not on a phone. For a presentation, choose Presentation → Edit presentation on the lesson's row.",
     )
     for (const grant of [biology, chemistry, physics]) {
       expect(localStorage.getItem(editingTourSeenKey(user.id, grant.id))).toBeNull()
@@ -152,8 +152,8 @@ describe('editing-access tour', () => {
   it('waits for a later page load when the teacher tour is due too', () => {
     localStorage.clear()
     const first = show([biology])
-    // Someone with editing access has no "Want to adapt a lesson?" step: six teacher steps.
-    expect(line()).toBe('Welcome, Brian Otieno! · Step 1 of 6')
+    // Someone with editing access has no "Want to adapt a lesson?" step: seven teacher steps.
+    expect(line()).toBe('Welcome, Brian Otieno! · Step 1 of 7')
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }))
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -250,14 +250,14 @@ describe('Take the tour again', () => {
     )
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Take the tour again' }))
-    // Discussions off and no "Want to adapt a lesson?" step: five teacher steps, then four editing ones.
-    expect(line()).toBe('Welcome, Brian Otieno! · Step 1 of 9')
-    for (let i = 0; i < 4; i++) next()
-    expect(line()).toBe('Welcome, Brian Otieno! · Step 5 of 9')
+    // Discussions off and no "Want to adapt a lesson?" step: six teacher steps, then four editing ones.
+    expect(line()).toBe('Welcome, Brian Otieno! · Step 1 of 10')
+    for (let i = 0; i < 5; i++) next()
+    expect(line()).toBe('Welcome, Brian Otieno! · Step 6 of 10')
     expect(heading()).toBe('Message someone directly')
     expect(screen.getByRole('button', { name: 'Next' })).toBeTruthy()
     next()
-    expect(line()).toBe('You can now edit Biology · Grade 10 · Step 6 of 9')
+    expect(line()).toBe('You can now edit Biology · Grade 10 · Step 7 of 10')
     expect(heading()).toBe('Start editing')
     next()
     next()
@@ -273,18 +273,18 @@ describe('Take the tour again', () => {
       <TakeTourAgain name={user.name} {...nav} forumEnabled editingGrants={[]} canEdit={false} />,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Take the tour again' }))
-    expect(line()).toBe('Welcome, Brian Otieno! · Step 1 of 7')
-    for (let i = 0; i < 6; i++) next()
+    expect(line()).toBe('Welcome, Brian Otieno! · Step 1 of 8')
+    for (let i = 0; i < 7; i++) next()
     expect(screen.getByRole('button', { name: 'Start browsing' })).toBeTruthy()
   })
 
-  it('replays the teacher tour for an administrator without step 7, and no editing tour', () => {
+  it('replays the teacher tour for an administrator without the adapt step, and no editing tour', () => {
     render(<TakeTourAgain name={user.name} {...nav} forumEnabled editingGrants={[]} canEdit />)
     fireEvent.click(screen.getByRole('button', { name: 'Take the tour again' }))
-    expect(line()).toBe('Welcome, Brian Otieno! · Step 1 of 6')
-    for (let i = 0; i < 5; i++) next()
+    expect(line()).toBe('Welcome, Brian Otieno! · Step 1 of 7')
+    for (let i = 0; i < 6; i++) next()
     expect(heading()).toBe('Message someone directly')
-    expect(line()).toBe('Welcome, Brian Otieno! · Step 6 of 6')
+    expect(line()).toBe('Welcome, Brian Otieno! · Step 7 of 7')
     fireEvent.click(screen.getByRole('button', { name: 'Start browsing' }))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
@@ -381,8 +381,8 @@ describe('when the steps change under an open tour', () => {
       <TakeTourAgain name={user.name} {...nav} forumEnabled editingGrants={[]} canEdit={false} />,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Take the tour again' }))
-    for (let i = 0; i < 6; i++) next()
-    expect(line()).toBe('Welcome, Brian Otieno! · Step 7 of 7')
+    for (let i = 0; i < 7; i++) next()
+    expect(line()).toBe('Welcome, Brian Otieno! · Step 8 of 8')
     rerender(
       <TakeTourAgain
         name={user.name}
@@ -392,10 +392,10 @@ describe('when the steps change under an open tour', () => {
         canEdit={false}
       />,
     )
-    expect(line()).toBe('Welcome, Brian Otieno! · Step 6 of 6')
+    expect(line()).toBe('Welcome, Brian Otieno! · Step 7 of 7')
     expect(heading()).toBe('Want to adapt a lesson?')
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    expect(line()).toBe('Welcome, Brian Otieno! · Step 5 of 6')
+    expect(line()).toBe('Welcome, Brian Otieno! · Step 6 of 7')
   })
 })
 
