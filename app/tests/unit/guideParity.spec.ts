@@ -128,6 +128,33 @@ const CLAIMS: { what: string; claim: string }[] = [
     what: 'presentation version numbers are their own',
     claim: 'A presentation has its own version numbers, separate from the lesson plan’s.',
   },
+  // Issue 742: the presentation facts a teacher acts on before class and before an ARES upload.
+  {
+    what: 'presentation versions are numbered on their own, apart from the lesson plan’s',
+    claim: 'Lesson plan 1.0.4 can use presentation 1.0.1',
+  },
+  {
+    // The upload fingerprints the presentation and its teacher aids together (`deckImportFingerprint`),
+    // and only a Site administrator may approve replacing a presentation.
+    what: 'during testing an approved ARES replacement of a changed presentation or its aids deletes saved versions and drafts',
+    claim:
+      'When ARES sends a changed presentation or changed teacher aids and a Site administrator approves replacing it, everyone’s saved versions and drafts of that presentation are deleted. It starts again at Official 1.0.0.',
+  },
+  {
+    // A draft is not a version: only a saved version can be downloaded, so a draft must be saved first.
+    what: 'only Save as new version makes a numbered version; a draft has no number',
+    claim:
+      'Save as new version makes a new numbered version; Save as draft keeps a private draft with no number',
+  },
+  {
+    what: 'to keep work through a replacement, save the draft as a version and download that version',
+    claim:
+      'open that version from Manage → Presentations → Your saved versions and choose Download PowerPoint',
+  },
+  {
+    what: 'teacher notes are for the teacher, not the projector',
+    claim: 'Teacher notes are not for the projector',
+  },
   { what: 'search does not search reply bodies', claim: 'Search covers titles only' },
   {
     what: 'immutable posts and administrator thread deletion',
@@ -506,6 +533,31 @@ describe('the in-app guide and USER_GUIDE.md preserve shared rules', () => {
     expect(page).toContain('Subject-grade administrators')
   })
 
+  /**
+   * Issue 742 (owner decision 2026-12-11): both guides are arranged by task, in the same order, with
+   * the account types up front and Role notes last. The page's headings are its top-level panel
+   * titles; the manual's are its `## ` headings.
+   */
+  it('has the same seven sections, in the same order, on both surfaces', () => {
+    const sections = [
+      'Who can do what',
+      'Find and read',
+      'Teach a lesson',
+      'Adapt a lesson',
+      'Talk to colleagues',
+      'Manage',
+      'Role notes',
+    ]
+    const rawMd = read(GUIDE_MD, 'USER_GUIDE.md missing')
+    const rawPage = read(GUIDE_PAGE, 'The /guide page moved?')
+    expect([...rawMd.matchAll(/^## (.+)$/gm)].map((m) => m[1])).toEqual(sections)
+    // A top-level panel is one whose id has no dot; its title follows on the next line.
+    const pageSections = [
+      ...rawPage.matchAll(/<GuideAccordionPanel\s+id="([a-z-]+)"\s+title="([^"]+)"/g),
+    ].map((m) => m[2])
+    expect(pageSections).toEqual(sections)
+  })
+
   for (const { what, claim } of CLAIMS) {
     it(`states on both surfaces: ${what}`, () => {
       expect(md, `USER_GUIDE.md is missing: "${claim}"`).toContain(claim)
@@ -562,6 +614,19 @@ describe('the in-app guide and USER_GUIDE.md preserve shared rules', () => {
     ]) {
       expect(rawPage, `/guide is missing ${href}`).toContain(href)
       expect(rawMd, `USER_GUIDE.md is missing ${href}`).toContain(href)
+    }
+  })
+
+  // CLAUDE.md: three user types, and the word for a fourth never reaches a reader. The chips are
+  // the guide's newest place to name a role, so their component is checked with the two guides.
+  it('never uses the word "Editor" in either guide or the role labels', () => {
+    const chips = read(join(APP_DIR, 'src', 'components', 'Guide', 'RoleChips.tsx'), 'moved?')
+    for (const [name, text] of [
+      ['USER_GUIDE.md', read(GUIDE_MD, 'USER_GUIDE.md missing')],
+      ['/guide', read(GUIDE_PAGE, 'The /guide page moved?')],
+      ['RoleChips.tsx', chips],
+    ] as const) {
+      expect(text.match(/\bEditors?\b/g), `${name} names a fourth account type`).toBeNull()
     }
   })
 

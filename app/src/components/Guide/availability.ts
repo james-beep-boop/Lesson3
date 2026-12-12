@@ -1,12 +1,13 @@
 import type { User } from '@/payload-types'
 
-import { canUseAdminPanel, isSiteAdmin, isSubjectAdminForAny } from '@/access'
+import { canImportDecks, canUseAdminPanel, isSiteAdmin, isSubjectAdminForAny } from '@/access'
 
 import { withAncestors, type GuidePanelId } from './panelState'
 
 /**
- * The guide's detailed tasks follow the same capabilities as the app. The five top-level headings
- * are always present as orientation; this list additionally controls which task panels are rendered.
+ * The guide's detailed tasks follow the same capabilities as the app. *Who can do what* and *Role
+ * notes* are always present; a task section appears when at least one of its tasks is available
+ * (its id is added as an ancestor), so a section with nothing for this user is not shown at all.
  */
 export function computeGuideAvailablePanels(
   user: User,
@@ -16,54 +17,57 @@ export function computeGuideAvailablePanels(
   const subjectAdmin = isSubjectAdminForAny(user)
   const subjectOrSiteAdmin = siteAdmin || subjectAdmin
   // Same predicate the admin panel link uses: Site Admin, or any subject-grade assignment row
-  // (Subject Admin or editor) — see `canUseAdminPanel`'s own docblock in `access/index.ts`.
+  // (Subject Admin or editing access) — see `canUseAdminPanel`'s own docblock in `access/index.ts`.
   const canEdit = canUseAdminPanel(user)
+  const canUpload = canImportDecks(user)
 
   const availableLeaves: (GuidePanelId | false)[] = [
-    'teachers.sign-in',
-    'teachers.find-read',
-    'teachers.favorites',
-    'teachers.documents',
-    'teachers.messages',
-    forumEnabled && 'teachers.discussions',
-    forumEnabled && 'teachers.discussion-references',
-    'teachers.request-editing',
+    'find.sign-in',
+    'find.read',
+    'find.favorites',
+    'find.request-editing',
 
-    canEdit && 'editing.open-edit',
-    canEdit && 'editing.save',
-    canEdit && 'editing.saved-versions',
-    canEdit && 'editing.recovery',
-    canEdit && 'editing.compare',
-    canEdit && forumEnabled && 'editing.discuss-changes',
-    canEdit && 'editing.writing',
+    'teach.kit',
+    'teach.present',
+    'teach.share',
 
-    subjectOrSiteAdmin && 'subject-admins.promote',
-    subjectOrSiteAdmin && 'subject-admins.structure',
-    subjectOrSiteAdmin && 'subject-admins.access',
+    canEdit && 'adapt.edit-plan',
+    canEdit && 'adapt.edit-presentation',
+    canEdit && 'adapt.versions',
+    canEdit && 'adapt.drafts',
+    canEdit && 'adapt.compare',
+    canEdit && 'adapt.writing',
+    canEdit && forumEnabled && 'adapt.discuss-changes',
+
+    'talk.messages',
+    forumEnabled && 'talk.discussions',
+    forumEnabled && 'talk.references',
+
+    subjectOrSiteAdmin && 'manage.make-official',
+    subjectOrSiteAdmin && 'manage.structure',
+    subjectOrSiteAdmin && 'manage.access',
     // Site Admins use the full appoint/replace/remove controls, not the self-demotion handover flow.
-    subjectAdmin && !siteAdmin && 'subject-admins.handover',
-    subjectOrSiteAdmin && 'subject-admins.candidates',
-
-    siteAdmin && 'site-admins.first-admin',
-    siteAdmin && 'site-admins.accounts',
-    siteAdmin && 'site-admins.import-teachers',
-    siteAdmin && 'site-admins.passwords',
-    siteAdmin && 'site-admins.roles',
-    siteAdmin && 'site-admins.curriculum',
-    siteAdmin && 'site-admins.upload',
-    siteAdmin && 'site-admins.repair',
-    siteAdmin && 'site-admins.delete',
-    siteAdmin && 'site-admins.system',
-    siteAdmin && 'site-admins.backups',
-    siteAdmin && 'site-admins.discussions',
+    subjectAdmin && !siteAdmin && 'manage.handover',
+    subjectOrSiteAdmin && 'manage.candidates',
+    siteAdmin && 'manage.first-admin',
+    siteAdmin && 'manage.accounts',
+    siteAdmin && 'manage.import-teachers',
+    siteAdmin && 'manage.passwords',
+    siteAdmin && 'manage.roles',
+    siteAdmin && 'manage.curriculum',
+    // Same predicate as Manage's upload screen: Subject-grade administrators upload within their scope.
+    canUpload && 'manage.upload',
+    siteAdmin && 'manage.repair',
+    siteAdmin && 'manage.delete',
+    subjectOrSiteAdmin && 'manage.recently-deleted',
+    siteAdmin && 'manage.system',
+    siteAdmin && 'manage.backups',
+    siteAdmin && 'manage.discussions',
   ]
 
   return withAncestors([
-    'teachers',
-    'editing',
-    'subject-admins',
-    'site-admins',
-    'role-notes',
+    'who',
     ...availableLeaves.filter((id): id is GuidePanelId => id !== false),
+    'role-notes',
   ])
 }

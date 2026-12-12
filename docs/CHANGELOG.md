@@ -10,6 +10,18 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **The Guide is arranged by task (#742).** `/guide` and `USER_GUIDE.md` now share seven sections in
+  one order: Who can do what (open on arrival), Find and read, Teach a lesson, Adapt a lesson, Talk to
+  colleagues, Manage, Role notes. Grey task cards under the intro open a section in place, and every
+  task shows who can do it with one of four labels (Everyone, Editing access, Subject-grade admin,
+  Site admin). New content: the files that come with a lesson, how to download and present a
+  presentation (with a drawing of the Presentation menu and presenting tips), editing a presentation
+  with a table of who may change what, and how presentation versions become Official, with the
+  testing-period warning that a new ARES upload deletes saved versions and drafts of a changed
+  presentation. A section with nothing the reader can do is hidden. Old guide links
+  (`?at=editing.writing`, `?open=site-admins&at=site-admins.backups`, …) still land on the right panel.
+  No app behaviour change.
+
 - **Backup steps for the technician are in the Operations manual (#741).** The Backups section of
   the Guide (in the browser and in `USER_GUIDE.md`) no longer lists server commands. It says that
   setting up backups, making a backup by hand and recovering data need a login to the server, and

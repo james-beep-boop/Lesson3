@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { User } from '@/payload-types'
@@ -41,11 +41,17 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     ['Site administrator', user({ roles: ['siteAdmin'] })],
   ] as const
 
+  /** Opens each named section the page shows; a section the reader cannot use is not there. */
+  function openSections(...titles: string[]) {
+    for (const title of titles) {
+      const trigger = screen.queryByRole('button', { name: title })
+      if (trigger) fireEvent.click(trigger)
+    }
+  }
+
   it.each(roles)('shows the forum tasks to a %s while on', async (_label, currentUser) => {
     await renderGuide(currentUser)
-    fireEvent.click(screen.getByRole('button', { name: 'Teachers' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Editing' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Site administrators' }))
+    openSections('Talk to colleagues', 'Adapt a lesson', 'Manage')
     expect(screen.getByRole('button', { name: 'Start a discussion and reply' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Add a lesson reference' })).toBeTruthy()
     expect(!!screen.queryByRole('button', { name: 'Discuss your saved changes' })).toBe(
@@ -61,9 +67,7 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     async (_label, currentUser) => {
       flags.forumEnabled = false
       await renderGuide(currentUser)
-      fireEvent.click(screen.getByRole('button', { name: 'Teachers' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Editing' }))
-      fireEvent.click(screen.getByRole('button', { name: 'Site administrators' }))
+      openSections('Talk to colleagues', 'Adapt a lesson', 'Manage')
       expect(screen.queryByRole('button', { name: 'Start a discussion and reply' })).toBeNull()
       expect(screen.queryByRole('button', { name: 'Add a lesson reference' })).toBeNull()
       expect(screen.queryByRole('button', { name: 'Discuss your saved changes' })).toBeNull()
@@ -73,30 +77,77 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     },
   )
 
-  it('renders all five overviews and teacher tasks for a Teacher without admin walkthroughs', async () => {
+  it('shows a Teacher the reading, teaching and talking tasks, with no Adapt or Manage section', async () => {
     await renderGuide(user())
 
     for (const title of [
-      'Teachers',
-      'Editing',
-      'Subject-grade administrators',
-      'Site administrators',
+      'Who can do what',
+      'Find and read',
+      'Teach a lesson',
+      'Talk to colleagues',
       'Role notes',
     ]) {
       expect(screen.getByRole('button', { name: title })).not.toBeNull()
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Teachers' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Subject-grade administrators' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Site administrators' }))
-    expect(screen.getByRole('button', { name: 'Find and read a lesson' })).not.toBeNull()
+    expect(screen.queryByRole('button', { name: 'Adapt a lesson' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Manage' })).toBeNull()
+    // Nor their task cards.
+    const cards = within(screen.getByRole('navigation', { name: 'Tasks' }))
+    expect(
+      cards.getAllByRole('link').map((link) => link.querySelector('strong')?.textContent),
+    ).toEqual(['Find and read', 'Teach a lesson', 'Talk to colleagues', 'Who can do what'])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Find and read' }))
     fireEvent.click(screen.getByRole('button', { name: 'Find and read a lesson' }))
     expect(screen.queryByRole('img')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Open a lesson for editing' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Create and verify an account' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Edit a lesson plan' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Approve or create an account' })).toBeNull()
     expect(
       screen.queryByRole('button', { name: 'Backups and recovery for server operators' }),
     ).toBeNull()
-    expect(screen.getByText(/Review lesson changes, manage editing access/)).not.toBeNull()
+  })
+
+  it('opens Who can do what on arrival, with the four role labels', async () => {
+    await renderGuide(user())
+
+    expect(
+      screen.getByRole('button', { name: 'Who can do what' }).getAttribute('aria-expanded'),
+    ).toBe('true')
+    const panel = screen.getByRole('region', { name: 'Who can do what' })
+    expect(
+      [...panel.querySelectorAll('.guide-role .guide-chip')].map((chip) => chip.textContent),
+    ).toEqual(['Everyone', 'Editing access', 'Subject-grade admin', 'Site admin'])
+  })
+
+  it('shows each task’s role labels at the top of its panel', async () => {
+    await renderGuide(
+      user({ assignments: [{ subjectGrade: 10, role: 'editor' }] as User['assignments'] }),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Adapt a lesson' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit a presentation' }))
+    const panel = screen.getByRole('region', { name: 'Edit a presentation' })
+    expect(
+      [...panel.querySelectorAll(':scope > .guide-who .guide-chip')].map((c) => c.textContent),
+    ).toEqual(['Editing access', 'Subject-grade admin', 'Site admin'])
+  })
+
+  it('a task card opens its section in place', async () => {
+    // jsdom has no layout, so no scrollIntoView; the page calls it to bring the heading into view.
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    await renderGuide(user())
+    const trigger = screen.getByRole('button', { name: 'Teach a lesson' })
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    const card = within(screen.getByRole('navigation', { name: 'Tasks' })).getByRole('link', {
+      name: /Teach a lesson/,
+    })
+    expect(card.getAttribute('href')).toBe('/guide?at=teach')
+    fireEvent.click(card)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByRole('button', { name: 'What comes with a lesson' })).not.toBeNull()
+    expect(scroll).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(trigger)
   })
 
   it('shows editing and subject-grade administration walkthroughs to a Subject-grade admin', async () => {
@@ -104,39 +155,54 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
       user({ assignments: [{ subjectGrade: 10, role: 'subjectAdmin' }] as User['assignments'] }),
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Editing' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Subject-grade administrators' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Site administrators' }))
-    expect(screen.getByRole('button', { name: 'Open a lesson for editing' })).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Adapt a lesson' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Manage' }))
+    expect(screen.getByRole('button', { name: 'Edit a lesson plan' })).not.toBeNull()
     expect(screen.getByRole('button', { name: 'Grant or remove editing access' })).not.toBeNull()
     expect(
       screen.getByRole('button', { name: 'Hand administration to another person' }),
     ).not.toBeNull()
-    expect(screen.queryByRole('button', { name: 'Create and verify an account' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Upload ARES files' })).not.toBeNull()
+    expect(screen.queryByRole('button', { name: 'Approve or create an account' })).toBeNull()
     expect(
       screen.queryByRole('button', { name: 'Backups and recovery for server operators' }),
     ).toBeNull()
   })
 
-  it('shows Editing to a Teacher with a scoped editing grant, without admin walkthroughs', async () => {
+  // Links published before issue 742 point at the role sections' fragments (review R2).
+  it.each([
+    ['teachers', 'find'],
+    ['editors', 'adapt'],
+    ['subject-admins', 'manage'],
+    ['site-admins', 'manage'],
+    ['writing', 'writing'],
+  ])('keeps the old #%s fragment, inside the %s section', async (fragment, section) => {
+    const { container } = await renderGuide(user({ roles: ['siteAdmin'] }))
+    const target = container.querySelector(`[id="${fragment}"]`)
+    expect(target, `#${fragment}`).not.toBeNull()
+    expect(target!.closest('section.guide-accordion__item')?.id).toBe(section)
+  })
+
+  it('shows Adapt to a Teacher with a scoped editing grant, without Manage', async () => {
     await renderGuide(
       user({ assignments: [{ subjectGrade: 10, role: 'editor' }] as User['assignments'] }),
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Editing' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Subject-grade administrators' }))
-    expect(screen.getByRole('button', { name: 'Open a lesson for editing' })).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Adapt a lesson' }))
+    expect(screen.getByRole('button', { name: 'Edit a lesson plan' })).not.toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Versions and Official presentations' }),
+    ).not.toBeNull()
+    expect(screen.queryByRole('button', { name: 'Manage' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Grant or remove editing access' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Create and verify an account' })).toBeNull()
   })
 
   it('shows Site Admin workflows without the Subject Admin self-demotion handover', async () => {
     await renderGuide(user({ roles: ['siteAdmin'] }))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Editing' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Subject-grade administrators' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Site administrators' }))
-    expect(screen.getByRole('button', { name: 'Open a lesson for editing' })).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Adapt a lesson' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Manage' }))
+    expect(screen.getByRole('button', { name: 'Edit a lesson plan' })).not.toBeNull()
     expect(
       screen.queryByRole('button', { name: 'Hand administration to another person' }),
     ).toBeNull()
