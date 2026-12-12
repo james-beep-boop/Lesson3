@@ -56,6 +56,17 @@ the next whole version, as for lesson plans. One choice covers both kinds in an 
   all". An import in which every row was refused for the caller's permissions now answers 403, as
   its check does, whichever rows it names.
 
+## 2026-12-12 — A large PDF was refused for its trailer, not its size (#809)
+
+A direct supporting-file upload of 11 MB returned 400 "The following field is invalid: file". The size
+was not the cause. Payload accepts a PDF only if `%%EOF` and `xref` appear in its last 1 KB
+(`utilities/validatePDF.js`). The failing test had appended 11 MB of spaces after the trailer, so
+Payload refused it as "Invalid PDF file". Payload's multipart parser takes the same 11 MB body whole
+(its limit is 20 MB), and Next's proxy does not run on `/api/` routes. The test now puts its padding in
+a comment after the header, so the trailer stays where Payload looks. No app limit changed. A real PDF
+with more than 1 KB of bytes after `%%EOF` is still refused with that same unclear message; that is
+Payload's rule, not a size limit.
+
 ## 2026-12-12 — Ask before using a copied school database (#798)
 
 The hardware change opens one recovery screen on every page. The Site Administrator's session
