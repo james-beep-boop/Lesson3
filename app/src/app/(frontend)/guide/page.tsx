@@ -56,6 +56,16 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
       <header className="guide-intro">
         <PageHeader
           title="ARES Lesson Plans"
+          titleActions={
+            <TakeTourAgain
+              name={user.name}
+              forumEnabled={flags.forumEnabled}
+              showManage={canUseAdminPanel(user)}
+              typeLabel={userTypeLabel(user)}
+              editingGrants={tourGrants}
+              canEdit={canEditSomewhere(user)}
+            />
+          }
           kicker={<p className="guide-kicker">User guide</p>}
           actions={<PageBackLink href="/" label="Back to lesson plans" />}
         />
@@ -63,16 +73,6 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
           Choose what you want to do. Each task shows who can do it. You only see steps for tasks
           you can do. Some editing and administrator tasks are limited to particular subjects and
           grades.
-        </p>
-        <p>
-          <TakeTourAgain
-            name={user.name}
-            forumEnabled={flags.forumEnabled}
-            showManage={canUseAdminPanel(user)}
-            typeLabel={userTypeLabel(user)}
-            editingGrants={tourGrants}
-            canEdit={canEditSomewhere(user)}
-          />
         </p>
         <p>
           Use <strong>Lessons</strong> to find plans, a <strong>lesson page</strong> to read and
@@ -714,6 +714,13 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     you have. To throw your changes away instead, choose <em>Discard changes</em>.
                     Administrators: a draft holds only wording, not changes to lessons, phases,
                     durations, rubrics or answer keys.
+                  </p>
+                  <p>
+                    To save a draft as a version, choose <em>Save as new version</em> beside{' '}
+                    <em>Continue editing</em> on the lesson plan or presentation version page. If
+                    asked to review your draft, choose <em>Edit my draft</em>. Then choose{' '}
+                    <em>Save as new version</em> again. The new version opens and the draft is
+                    removed from <em>Your drafts</em>.
                   </p>
                   <ol className="guide-steps">
                     <li>

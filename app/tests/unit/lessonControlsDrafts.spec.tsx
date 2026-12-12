@@ -18,24 +18,48 @@
  *   C1  Edit reads "Continue editing" when the server says a draft exists
  */
 import React from 'react'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { RecoveryEntry } from '@/components/EditRecovery/useEditRecovery'
 
 const TEACHER = { id: 1, roles: [], assignments: [{ subjectGrade: 5, role: 'editor' }] }
 const ADMIN = { id: 1, roles: ['siteAdmin'], assignments: [] }
+const kept = {
+  kind: 'kept',
+  token: { generation: 1, revision: 2, updatedAt: '2026-10-17T09:00:00Z' },
+} as const
+const offeredDraft: Extract<RecoveryEntry, { phase: 'offer' }> = {
+  phase: 'offer',
+  token: kept.token,
+  anchors: [],
+  readOnly: false,
+  capture: {
+    content: { 'lesson:lesson-1': { overview: 'drafted wording' } },
+    capturedAt: kept.token.updatedAt,
+    baseUpdatedAt: kept.token.updatedAt,
+    schemaVersion: '1',
+    stale: false,
+    schemaMismatch: false,
+  },
+}
 
 const mocks = vi.hoisted(() => ({
+  entry: { phase: 'clear' } as RecoveryEntry,
   keepForLater: vi.fn(),
   discardDraft: vi.fn(),
+  prepareForSave: vi.fn(),
+  validateForm: vi.fn(),
+  push: vi.fn(),
   search: 'edit=1',
   reset: vi.fn(),
+  data: {} as Record<string, unknown>,
   setProcessing: vi.fn(),
   user: {} as unknown,
   modified: true,
   confirm: vi.fn((_message?: string) => true),
 }))
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: mocks.push }),
   useSearchParams: () => new URLSearchParams(mocks.search),
 }))
 vi.mock('@payloadcms/ui', () => ({
@@ -49,29 +73,45 @@ vi.mock('@payloadcms/ui', () => ({
   useAuth: () => ({ user: mocks.user }),
   useDocumentInfo: () => ({
     id: 1,
-    savedDocumentData: { lessonPlan: 2, subjectGrade: 5, author: 1, overview: 'saved' },
+    savedDocumentData: {
+      lessonPlan: 2,
+      subjectGrade: 5,
+      author: 1,
+      overview: 'saved',
+      lessons: [{ id: 'lesson-1', overview: 'saved' }],
+    },
   }),
   useForm: () => ({
     initializing: false,
     dispatchFields: vi.fn(),
-    getData: () => ({ overview: 'typed' }),
+    getData: () => mocks.data,
+    validateForm: mocks.validateForm,
     setProcessing: mocks.setProcessing,
-    setModified: vi.fn(),
+    setModified: (value: boolean) => {
+      mocks.modified = value
+    },
     setDisabled: vi.fn(),
     reset: mocks.reset,
   }),
   useFormModified: () => mocks.modified,
 }))
 vi.mock('@/components/EditRecovery/useEditRecovery', () => ({
-  useEditRecovery: () => ({
-    entry: { phase: 'clear' },
-    status: { kind: 'idle' },
-    start: vi.fn(),
-    prepareForSave: vi.fn(),
-    keepForLater: mocks.keepForLater,
-    discardDraft: mocks.discardDraft,
-    adoptToken: vi.fn(),
-  }),
+  useEditRecovery: () => {
+    const [, refreshEntry] = React.useReducer((count: number) => count + 1, 0)
+    return {
+      entry: mocks.entry,
+      status: { kind: 'idle' },
+      start: vi.fn(),
+      prepareForSave: mocks.prepareForSave,
+      keepForLater: mocks.keepForLater,
+      discardDraft: mocks.discardDraft,
+      adoptToken: vi.fn(),
+      keepOffer: () => {
+        mocks.entry = { phase: 'clear' }
+        refreshEntry()
+      },
+    }
+  },
 }))
 vi.mock('@/components/EditRecovery/Indicator', () => ({ EditRecoveryIndicator: () => null }))
 vi.mock('@/components/LessonControls/EditJumpNav', () => ({ default: () => null }))
@@ -83,6 +123,12 @@ beforeEach(() => {
   mocks.user = TEACHER
   mocks.search = 'edit=1'
   mocks.modified = true
+  mocks.entry = { phase: 'clear' }
+  mocks.data = { overview: 'typed' }
+  mocks.reset.mockImplementation(async (data) => {
+    mocks.data = data
+    mocks.modified = false
+  })
   mocks.confirm = vi.fn((_message?: string) => true)
   vi.stubGlobal('confirm', mocks.confirm)
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ officialVersion: 99 })))
@@ -97,7 +143,7 @@ const keepButton = () => screen.getByRole('button', { name: 'Save as draft' })
 
 describe('Save as draft', () => {
   it('B1 kept: clears the screen, leaves edit mode and says until when', async () => {
-    mocks.keepForLater.mockResolvedValue({ kind: 'kept', at: Date.parse('2026-10-17T09:00:00Z') })
+    mocks.keepForLater.mockResolvedValue(kept)
     render(<LessonControls />)
 
     fireEvent.click(keepButton())
@@ -113,7 +159,7 @@ describe('Save as draft', () => {
     expect(mocks.reset).toHaveBeenCalledWith(expect.objectContaining({ overview: 'saved' }))
     // A draft now exists, so the way back in says so.
     expect(screen.getByRole('button', { name: 'Continue editing' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Save as new version' })).toBeNull()
+    expect(await screen.findByRole('button', { name: 'Save as new version' })).toBeTruthy()
     // A teacher with editing access is not asked anything: everything they can edit is kept.
     expect(mocks.confirm).not.toHaveBeenCalled()
   })
@@ -150,7 +196,7 @@ describe('Save as draft', () => {
 
   it('B3b an administrator who agrees has their wording kept', async () => {
     mocks.user = ADMIN
-    mocks.keepForLater.mockResolvedValue({ kind: 'kept', at: Date.now() })
+    mocks.keepForLater.mockResolvedValue(kept)
     render(<LessonControls />)
 
     fireEvent.click(keepButton())
@@ -160,7 +206,7 @@ describe('Save as draft', () => {
   })
 
   it.each([
-    ['kept', { kind: 'kept', at: Date.now() }],
+    ['kept', kept],
     ['notKept', { kind: 'notKept', reason: 'failed' }],
   ] as const)('B5 locked during the flush, released after (%s)', async (_label, outcome) => {
     let finish: (r: unknown) => void = () => {}
@@ -241,3 +287,58 @@ describe('Continue editing', () => {
     expect(await screen.findByRole('button', { name: 'Continue editing' })).toBeTruthy()
   })
 })
+
+it('saves the restored wording through the usual save handler', async () => {
+  mocks.keepForLater.mockResolvedValue(kept)
+  mocks.validateForm.mockResolvedValue(true)
+  mocks.prepareForSave.mockResolvedValue({ proceed: true, token: kept.token })
+  const adminUrl = '/admin/collections/lesson-bundle-versions/3'
+  const request = vi.fn(async (url: string, _init?: RequestInit) =>
+    url.endsWith('/save-as-new')
+      ? Response.json({ id: 3, adminUrl })
+      : Response.json({ officialVersion: 1 }),
+  )
+  vi.stubGlobal('fetch', request)
+  render(<LessonControls />)
+
+  fireEvent.click(keepButton())
+  await screen.findByRole('button', { name: 'Continue editing' })
+  const shortcut = await screen.findByRole('button', { name: 'Save as new version' })
+  mocks.entry = offeredDraft
+  fireEvent.click(shortcut)
+
+  await waitFor(() => expect(mocks.push).toHaveBeenCalledWith(adminUrl))
+  expect(mocks.validateForm).toHaveBeenCalledOnce()
+  expect(mocks.prepareForSave).toHaveBeenCalledOnce()
+  const save = request.mock.calls.find(([url]) => url.endsWith('/save-as-new'))?.[1]
+  const body = save?.body as FormData
+  expect(JSON.parse(String(body.get('data'))).lessons[0].overview).toBe('drafted wording')
+  expect(body.get('recoveryExpectedRevision')).toBe(String(kept.token.revision))
+})
+
+it.each(['generation', 'revision'] as const)(
+  'shows the updated draft box and stops the shortcut when the draft %s changes',
+  async (changed) => {
+    mocks.keepForLater.mockResolvedValue(kept)
+    render(<LessonControls />)
+
+    fireEvent.click(keepButton())
+    await screen.findByRole('button', { name: 'Continue editing' })
+    const shortcut = screen.getByRole('button', { name: 'Save as new version' })
+    mocks.entry = {
+      ...offeredDraft,
+      token: { ...kept.token, [changed]: kept.token[changed] + 1 },
+    }
+    fireEvent.click(shortcut)
+
+    const prompt = within(await screen.findByRole('dialog', { name: /^You have a draft from / }))
+    expect((await prompt.findByRole('alert')).textContent).toBe(
+      'Your draft is out of date. Reload before saving, so newer changes are not lost.',
+    )
+    expect(prompt.getByRole('button', { name: 'Edit my draft' })).toBeTruthy()
+    expect(prompt.getByRole('button', { name: 'Discard draft and edit original' })).toBeTruthy()
+    expect(prompt.getByRole('link', { name: 'Exit edit mode' })).toBeTruthy()
+    expect(mocks.validateForm).not.toHaveBeenCalled()
+    expect(mocks.prepareForSave).not.toHaveBeenCalled()
+  },
+)

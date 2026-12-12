@@ -41,6 +41,22 @@ for (const width of [1280, 390, 320]) {
     await loginAs(page, fx, 'siteAdmin')
     await page.goto(`${BASE}/guide`)
 
+    const tourButton = page.getByRole('button', { name: 'Take the Guided Tour Again' })
+    const title = page.locator('.page-heading__text h1')
+    await expect(tourButton).toBeVisible()
+    await expect(tourButton).toHaveClass(/\bbtn--primary\b/)
+    await expect(page.getByText('Take the tour again', { exact: true })).toHaveCount(0)
+    const [titleBox, buttonBox] = await Promise.all([title.boundingBox(), tourButton.boundingBox()])
+    expect(titleBox).not.toBeNull()
+    expect(buttonBox).not.toBeNull()
+    if (width === 1280) {
+      expect(buttonBox!.x).toBeGreaterThan(titleBox!.x)
+      expect(Math.abs(buttonBox!.y - titleBox!.y)).toBeLessThanOrEqual(1)
+    } else {
+      expect(buttonBox!.y).toBeGreaterThanOrEqual(titleBox!.y + titleBox!.height)
+      expect(buttonBox!.height).toBeGreaterThanOrEqual(44)
+    }
+
     // Task cards: one per section a Site administrator can use, plus Who can do what.
     const cards = page.getByRole('navigation', { name: 'Tasks' }).getByRole('link')
     await expect(cards).toHaveCount(6)

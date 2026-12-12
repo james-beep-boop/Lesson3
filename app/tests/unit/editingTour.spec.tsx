@@ -2,7 +2,7 @@
 /**
  * The editing-access tour (issue 634): shown once per subject-grade to a Teacher newly given editing
  * access, several new grants named in one tour, never to an administrator, never in the same page load
- * as the teacher tour, and "Take the tour again" on the Guide, which runs both and stores nothing.
+ * as the teacher tour, and the Guide's replay button, which runs both and stores nothing.
  * Issue 642: an administrator gets the teacher tour too (checked in welcomeDialog.spec.tsx); the teacher
  * tour's "Want to adapt a lesson?" step is left out for anyone who can already edit.
  */
@@ -236,7 +236,7 @@ describe('editing-access tour', () => {
   })
 })
 
-describe('Take the tour again', () => {
+describe('Guide tour replay', () => {
   it('runs the teacher tour then the editing-access tour as one sequence, storing nothing', () => {
     localStorage.clear()
     render(
@@ -249,7 +249,7 @@ describe('Take the tour again', () => {
       />,
     )
     expect(screen.queryByRole('dialog')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Take the tour again' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
     // Discussions off and no "Want to adapt a lesson?" step: six teacher steps, then four editing ones.
     expect(line()).toBe('Welcome, Brian Otieno! · Step 1 of 10')
     for (let i = 0; i < 5; i++) next()
@@ -272,7 +272,7 @@ describe('Take the tour again', () => {
     render(
       <TakeTourAgain name={user.name} {...nav} forumEnabled editingGrants={[]} canEdit={false} />,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Take the tour again' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
     expect(line()).toBe('Welcome, Brian Otieno! · Step 1 of 8')
     for (let i = 0; i < 7; i++) next()
     expect(screen.getByRole('button', { name: 'Start browsing' })).toBeTruthy()
@@ -280,7 +280,7 @@ describe('Take the tour again', () => {
 
   it('replays the teacher tour for an administrator without the adapt step, and no editing tour', () => {
     render(<TakeTourAgain name={user.name} {...nav} forumEnabled editingGrants={[]} canEdit />)
-    fireEvent.click(screen.getByRole('button', { name: 'Take the tour again' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
     expect(line()).toBe('Welcome, Brian Otieno! · Step 1 of 7')
     for (let i = 0; i < 6; i++) next()
     expect(heading()).toBe('Message someone directly')
@@ -380,7 +380,7 @@ describe('when the steps change under an open tour', () => {
     const { rerender } = render(
       <TakeTourAgain name={user.name} {...nav} forumEnabled editingGrants={[]} canEdit={false} />,
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Take the tour again' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
     for (let i = 0; i < 7; i++) next()
     expect(line()).toBe('Welcome, Brian Otieno! · Step 8 of 8')
     rerender(

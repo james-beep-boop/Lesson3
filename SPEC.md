@@ -562,8 +562,10 @@ observable contract, and a failed or backed-off capture must say so rather than 
   (versions are immutable, so a stale tab's `baseUpdatedAt` still matches). Rows are removed only by
   the explicit parent cascades on `lesson-bundle-versions` and `users` — the required-relationship /
   `ON DELETE SET NULL` pattern already used for favorites.
-- **Restore is always offered, never automatic**, and is refused (view/discard only) when the
-  capture's schema version or base source version no longer matches. On a 409 the stale tab must
+- **Restore requires a choice.** Continue editing offers to restore the draft. Save as new version
+  in view mode can restore the exact draft just confirmed in that tab, as described below.
+  Restore is refused (view/discard only) when the capture's schema version or base source version
+  no longer matches. On a 409 the stale tab must
   surface its content read-only so the user can copy it out — silently discarding real keystrokes
   would defeat the purpose of the feature.
 - **The restore prompt offers Edit my draft · Discard draft and edit original · Exit edit mode.**
@@ -606,6 +608,11 @@ section forbids. The user-facing word is **draft** (vocabulary note above). No s
 - **"Continue editing"** replaces the Edit label (editor and lesson page) whenever the signed-in
   user has a draft on that version — a server-side existence check (`hasUnsavedWork`) at page load,
   updated in the editor by Save as draft and Discard.
+- **"Save as new version"** appears beside Continue editing on the version bar for lesson plans and
+  presentations. It restores a draft confirmed by Save as draft in that tab when the revision still
+  matches, then runs the usual version save. A draft the user has yet to see or a draft that needs
+  Combine review opens the usual restore prompt. A changed draft stops the save and shows the
+  out-of-date warning.
 - **"Your drafts" on Manage**: the caller's own drafts (active, non-empty captures), each row with
   its subject-grade, **"Based on version 1.0.4"** (never "Version 1.0.4" — the number belongs to the
   version, not the draft), saved date and **kept-until date** (last write + 30 days, the date the

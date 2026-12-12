@@ -7,7 +7,7 @@ import Tour from './Tour'
 import { EDITING_FINISH, editingSteps, TEACHER_FINISH, teacherSteps } from './tours'
 
 /**
- * "Take the tour again" on the Guide (issue 634): the teacher tour for anyone signed in, followed, for
+ * The replay button on the Guide (issue 634): the teacher tour for anyone signed in, followed, for
  * someone who may edit somewhere, by the editing-access tour as one sequence. It reads and writes no
  * storage, so replaying changes nothing about what shows automatically.
  */
@@ -33,8 +33,8 @@ export default function TakeTourAgain({
   const editing = editingGrants.length > 0
   return (
     <>
-      <button type="button" className="tour-again" onClick={() => setOpen(true)}>
-        Take the tour again
+      <button type="button" className="btn btn--primary" onClick={() => setOpen(true)}>
+        Take the Guided Tour Again
       </button>
       {open && (
         <Tour

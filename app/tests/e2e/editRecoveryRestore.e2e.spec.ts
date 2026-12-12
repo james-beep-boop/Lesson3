@@ -475,7 +475,8 @@ test.describe('cases 9 and 10 — a capture that cannot be trusted is READ-ONLY'
       // editor, so there is no form to type a replacement for the unread draft into.
       await exit.click()
       await expect(prompt(page)).toHaveCount(0)
-      await expect(page.getByRole('button', { name: 'Save as new version' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Save as draft' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Continue editing' })).toBeVisible()
       await expandLessons(page)
       await expect(page.locator(OVERVIEW)).toHaveValue(saved)
     })

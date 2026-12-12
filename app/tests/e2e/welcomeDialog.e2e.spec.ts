@@ -9,7 +9,7 @@
  *   W2  a reload part-way through brings it back from step 1
  *   W3  walking the tour to its end, then following its Guide link, closes it for good
  *   W4  every step fits a 320px and a 360px phone with no sideways scrolling, buttons reachable
- *   W5  "Take the tour again" on the Guide replays it and changes nothing stored
+ *   W5  "Take the Guided Tour Again" on the Guide replays it and changes nothing stored
  *   W6  on a computer the drawn top menu, lesson bar and download buttons sit as on the real page
  *   W7  on a computer the tour is wide, its drawings are the page's size, and every step is the same
  *       size, with Next in the same place
@@ -470,7 +470,7 @@ test('W7 on a computer the tour is wide, its drawings are the page size, and eve
   await expect(primary).toHaveText('Start browsing')
 })
 
-test('W5 Take the tour again on the Guide replays it and changes nothing stored', async ({
+test('W5 Take the Guided Tour Again on the Guide replays it and changes nothing stored', async ({
   page,
 }) => {
   await loginAs(page, fx, 'teacher')
@@ -481,7 +481,7 @@ test('W5 Take the tour again on the Guide replays it and changes nothing stored'
   const accountBefore = await accountTourSeenAt()
   expect(accountBefore).not.toBeNull()
 
-  await page.getByRole('button', { name: 'Take the tour again' }).click()
+  await page.getByRole('button', { name: 'Take the Guided Tour Again' }).click()
   await expect(welcome(page)).toHaveAccessibleName(/· Step 1 of \d+$/)
   await walkToEnd(page)
   await welcome(page).getByRole('button', { name: 'Start browsing' }).click()
@@ -490,7 +490,7 @@ test('W5 Take the tour again on the Guide replays it and changes nothing stored'
   expect(await accountTourSeenAt()).toBe(accountBefore)
 
   // Escape closes it, like Skip tour.
-  await page.getByRole('button', { name: 'Take the tour again' }).click()
+  await page.getByRole('button', { name: 'Take the Guided Tour Again' }).click()
   await expect(welcome(page)).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(welcome(page)).toHaveCount(0)

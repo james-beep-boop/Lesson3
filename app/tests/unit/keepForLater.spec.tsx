@@ -119,7 +119,7 @@ describe('keepForLater', () => {
 
     expect(captureCalls()).toHaveLength(1)
     // The server's timestamp from the capture response — not the session start, not the client clock.
-    expect(result).toEqual({ kind: 'kept', at: Date.parse(CAPTURED) })
+    expect(result).toEqual({ kind: 'kept', token: token(2) })
   })
 
   it('K2 does not re-send a screen the server already holds', async () => {

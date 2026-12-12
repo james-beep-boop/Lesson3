@@ -15,8 +15,8 @@ import LessonControls from './index'
  * The version edit view's controls, registered as `beforeDocumentControls`: a server wrapper so
  * `LessonControls` (a client component) receives what it cannot read itself — the system flags (ALL
  * of them, so the next flag a control needs is a prop read, not another wrapper) and whether the
- * signed-in user already has a draft on this version, which turns Edit into "Continue editing"
- * (SPEC §5, 2026-10-17). Everything else `LessonControls` still takes from Payload's hooks.
+ * signed-in user already has a draft on this version, which enables "Continue editing" and
+ * "Save as new version" in view mode (SPEC §5). Everything else comes from Payload's hooks.
  */
 export default async function LessonControlsServer({
   payload,
@@ -29,8 +29,7 @@ export default async function LessonControlsServer({
   const isDeck = collection === deckSeries.versions
   const [flags, hasDraft, source] = await Promise.all([
     systemFlagsForRender(payload),
-    // Existence only, keyed on the session user. A version that cannot be edited never shows the
-    // button, so no access check is needed for a boolean that only changes its label.
+    // Existence only, keyed on the session user. The bar gates both draft actions on editing access.
     signedIn
       ? hasUnsavedWork(
           { payload, transactionID: undefined },
