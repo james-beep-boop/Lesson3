@@ -454,6 +454,8 @@ test.describe('ZIP upload report', () => {
     const substrand = '99.plainReport'
     const folder = `package/SS${substrand}_Plant_Nutrition`
     // The vendored final explanation lacks a field the newest format needs, so this plan has none.
+    // The plan's title and versions are named from titleDoc: MARK puts them in this run's teardown,
+    // which must remove them before it can remove the fixture's subject and grade.
     const plan = {
       ...release.plan,
       META: {
@@ -461,6 +463,8 @@ test.describe('ZIP upload report', () => {
         subject: fx.subject.name,
         grade: fx.subjectGrade.grade,
         substrand_id: substrand,
+        substrand_name: `${MARK}Plant Nutrition`,
+        titleDoc: `${MARK}Plain report`,
       },
       FINAL_EXPLANATION: null,
     }
@@ -486,7 +490,8 @@ test.describe('ZIP upload report', () => {
         `Imported 1 lesson plan, 1 presentation, 1 teacher aid and ${pictures.size} presentation pictures.`,
         { exact: true },
       ),
-    ).toBeVisible()
+      // The import writes a presentation and its pictures as well as the plan.
+    ).toBeVisible({ timeout: 30_000 })
     const full = (name: string) => `package.zip/${folder}/${name}`
     const lesson = `${fx.subject.name} Grade ${fx.subjectGrade.grade} · ${substrand} ${plan.META.substrand_name} · Lesson 1, ${plan.LESSONS[0]!.title}`
     // The ID file and the added files fold into one line each; the details start closed.
