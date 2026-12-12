@@ -28,7 +28,7 @@ for (const width of [360, 1280]) {
       await page.getByRole('button', { name: 'Start fresh', exact: true }).click()
       await page.getByLabel('Type the school code shown above').fill('ARES-S9999')
       await page.getByRole('button', { name: 'Back up and start fresh' }).click()
-      await expect(page.getByRole('alert')).toHaveText(
+      await expect(page.locator('p.form-error[role="alert"]')).toHaveText(
         'Type the ARES school code shown on this page.',
       )
 

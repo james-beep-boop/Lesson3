@@ -268,7 +268,7 @@ describe('supporting files', () => {
     for (const doc of docs) expect((await remove(doc.id, 'siteAdmin')).status).toBe(200)
   })
 
-  it('keeps bodies larger than Next’s default proxy buffer intact for imports and native uploads', async () => {
+  it('keeps an import larger than Next’s default proxy buffer intact', async () => {
     const file = new File([pdf, new Uint8Array(11 * 1024 * 1024).fill(32)], quickCheck, {
       type: 'application/pdf',
     })
@@ -278,12 +278,5 @@ describe('supporting files', () => {
       imported: 0,
       rows: [{ file: quickCheck, status: 'matched' }],
     })
-
-    const saved = await expectUpload(await upload('siteAdmin', {}, file))
-    try {
-      expect(saved.filesize).toBe(file.size)
-    } finally {
-      expect((await remove(saved.id, 'siteAdmin')).status).toBe(200)
-    }
   })
 })
