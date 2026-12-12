@@ -117,12 +117,43 @@ export type PresentationSharing = {
 }
 
 const DOWNLOADS = [
-  { format: 'pdf', label: 'Download — PDF', extension: 'pdf' },
-  { format: 'pptx', label: 'Download — PowerPoint', extension: 'pptx' },
-  { format: 'aids', label: 'Download teacher aids (.zip)', extension: 'zip' },
+  { format: 'pdf', label: 'Download — PDF', extension: 'pdf', name: 'PDF' },
+  { format: 'pptx', label: 'Download — PowerPoint', extension: 'pptx', name: 'PowerPoint' },
+  { format: 'aids', label: 'Download teacher aids (.zip)', extension: 'zip', name: 'teacher aids' },
 ] as const
 
-type DownloadFormat = (typeof DOWNLOADS)[number]['format']
+type DownloadItem = (typeof DOWNLOADS)[number]
+
+function PresentationDownload({
+  item,
+  preparing,
+  download,
+}: {
+  item: DownloadItem
+  preparing?: boolean
+  download: (item: DownloadItem) => Promise<string | undefined>
+}) {
+  // Each row clears its error when the panel closes or the teacher retries this format.
+  const [error, setError] = useState<string>()
+  const onClick = async () => {
+    if (preparing) return
+    setError(undefined)
+    setError(await download(item))
+  }
+
+  return (
+    <>
+      <button type="button" aria-disabled={preparing || undefined} onClick={() => void onClick()}>
+        {preparing ? 'Preparing…' : item.label}
+      </button>
+      {error && (
+        <div role="alert" className="inline-error">
+          Could not download {item.name}. {error}
+        </div>
+      )}
+    </>
+  )
+}
 
 export default function PresentationMenu({
   planVersionId,
@@ -144,19 +175,17 @@ export default function PresentationMenu({
   const filesPlanVersionId = deck.planVersionId ?? planVersionId
   // Which format the open compose form will send; `null` means the form is closed.
   const [emailFormat, setEmailFormat] = useState<'pdf' | 'pptx' | null>(null)
-  const [preparing, setPreparing] = useState<Partial<Record<DownloadFormat, boolean>>>({})
-  const [error, setError] = useState<string | null>(null)
+  // Keep pending downloads busy even if the teacher closes and reopens the panel.
+  const [preparing, setPreparing] = useState<Partial<Record<DownloadItem['format'], boolean>>>({})
   const { id, lessonNumber, madeForTitle, hasAids, semver } = deck
   const { smtpEnabled = false, mode = 'standard', canDiscuss = false } = sharing
   const officialId = relId(deck.officialVersion)
   const deckQuery = officialId == null ? '' : `&deckVersion=${officialId}`
   const url = `/api/decks/${id}/download?planVersion=${filesPlanVersionId}${deckQuery}`
   const name = `Lesson ${lessonNumber} presentation`
-  const onDownload = async ({ format, extension }: (typeof DOWNLOADS)[number]) => {
-    if (preparing[format]) return
+  const download = async ({ format, extension }: DownloadItem) => {
     setPreparing((current) => ({ ...current, [format]: true }))
-    setError(null)
-    let errorMessage = 'The download failed. Try again.'
+    let errorMessage = 'Try again.'
     try {
       const filename = `lesson-${lessonNumber}-${format === 'aids' ? 'teacher-aids' : 'presentation'}.${extension}`
       await downloadDirect(`${url}&as=${format}`, filename, {
@@ -165,7 +194,7 @@ export default function PresentationMenu({
         },
       })
     } catch {
-      setError(errorMessage)
+      return errorMessage
     } finally {
       setPreparing((current) => ({ ...current, [format]: false }))
     }
@@ -202,20 +231,13 @@ export default function PresentationMenu({
           )}
           <div className="share-menu__docs">
             {DOWNLOADS.filter(({ format }) => format !== 'aids' || hasAids).map((item) => (
-              <button
+              <PresentationDownload
                 key={item.format}
-                type="button"
-                aria-disabled={preparing[item.format] || undefined}
-                onClick={() => void onDownload(item)}
-              >
-                {preparing[item.format] ? 'Preparing…' : item.label}
-              </button>
+                item={item}
+                preparing={preparing[item.format]}
+                download={download}
+              />
             ))}
-            {error && (
-              <div role="alert" className="inline-error">
-                {error}
-              </div>
-            )}
             {madeForTitle && (
               <p className="share-menu__note">
                 This presentation was made for “{madeForTitle}”. The lesson plan has changed since.

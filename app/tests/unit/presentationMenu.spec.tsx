@@ -152,30 +152,105 @@ describe('Presentation menu on a lesson row', () => {
   )
 
   it.each([
-    [401, 'Sign in to download presentations.'],
-    [422, 'The presentation could not be built.'],
-    [503, 'Downloads are busy. Try again in a moment.'],
-  ])('shows the server message for HTTP %i and saves no file', async (status, message) => {
+    [401, 'Download — PDF', 'PDF', 'Sign in to download presentations.'],
+    [422, 'Download — PowerPoint', 'PowerPoint', 'The presentation could not be built.'],
+    [503, 'Download teacher aids (.zip)', 'teacher aids', 'Downloads are busy. Try again.'],
+  ])(
+    'shows the server message for HTTP %i and saves no file',
+    async (status, label, format, message) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(Response.json({ errors: [{ message }] }, { status })),
+      )
+      const { createObjectURL, filenames } = stubBrowserSave()
+
+      renderRow({ deck: { ...deck, hasAids: true } })
+      const menu = within(openMenu())
+      const button = menu.getByRole('button', { name: label })
+      await act(async () => {
+        fireEvent.click(button)
+      })
+
+      const alert = menu.getByRole('alert')
+      expect(alert.textContent).toBe(`Could not download ${format}. ${message}`)
+      expect(alert.className).toBe('inline-error')
+      expect(button.nextElementSibling).toBe(alert)
+      expect(button.hasAttribute('aria-disabled')).toBe(false)
+      expect(createObjectURL).not.toHaveBeenCalled()
+      expect(filenames).toEqual([])
+    },
+  )
+
+  it('keeps other formats’ errors visible when a download starts, fails, or is retried', async () => {
+    const pdfError = Response.json(
+      { errors: [{ message: 'The presentation could not be built.' }] },
+      { status: 422 },
+    )
+    const powerpointError = Response.json(
+      { errors: [{ message: 'Downloads are busy.' }] },
+      { status: 503 },
+    )
+    let finishPowerpoint!: (response: Response) => void
+    const powerpoint = new Promise<Response>((resolve) => {
+      finishPowerpoint = resolve
+    })
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(Response.json({ errors: [{ message }] }, { status })),
+      vi
+        .fn()
+        .mockResolvedValueOnce(pdfError)
+        .mockReturnValueOnce(powerpoint)
+        .mockResolvedValueOnce(new Response('%PDF')),
     )
-    const { createObjectURL, filenames } = stubBrowserSave()
-
+    const { filenames } = stubBrowserSave()
     renderRow()
     const menu = within(openMenu())
-    const button = menu.getByRole('button', { name: 'Download — PDF' })
-    await act(async () => {
-      fireEvent.click(button)
-    })
+    const pdf = menu.getByRole('button', { name: 'Download — PDF' })
+    const alerts = () => menu.getAllByRole('alert').map((alert) => alert.textContent)
+    const pdfMessage = 'Could not download PDF. The presentation could not be built.'
+    const powerpointMessage = 'Could not download PowerPoint. Downloads are busy.'
 
-    expect(menu.getByRole('alert').textContent).toBe(message)
-    expect(menu.getByRole('alert').className).toBe('inline-error')
-    expect(menu.getByRole('button', { name: 'Download — PDF' }).hasAttribute('aria-disabled')).toBe(
-      false,
-    )
+    await act(async () => fireEvent.click(pdf))
+    fireEvent.click(menu.getByRole('button', { name: 'Download — PowerPoint' }))
+    expect(alerts()).toEqual([pdfMessage])
+
+    await act(async () => finishPowerpoint(powerpointError))
+    expect(alerts()).toEqual([pdfMessage, powerpointMessage])
+
+    await act(async () => fireEvent.click(pdf))
+    expect(alerts()).toEqual([powerpointMessage])
+    expect(filenames).toEqual(['lesson-2-presentation.pdf'])
+  })
+
+  it('clears old errors on close and keeps a pending download busy across reopening', async () => {
+    const error = () =>
+      Response.json({ errors: [{ message: 'Downloads are busy.' }] }, { status: 503 })
+    let finishAids!: (response: Response) => void
+    const aids = new Promise<Response>((resolve) => {
+      finishAids = resolve
+    })
+    const fetch = vi.fn().mockResolvedValueOnce(error()).mockReturnValueOnce(aids)
+    vi.stubGlobal('fetch', fetch)
+    const { createObjectURL } = stubBrowserSave()
+    renderRow({ deck: { ...deck, hasAids: true } })
+    const menu = within(openMenu())
+    await act(async () => fireEvent.click(menu.getByRole('button', { name: 'Download — PDF' })))
+    fireEvent.click(menu.getByRole('button', { name: 'Download teacher aids (.zip)' }))
+    expect(menu.getByRole('alert')).toBeTruthy()
+    fireEvent.keyDown(document, { key: 'Escape' })
+
+    const reopened = within(openMenu())
+    expect(reopened.queryByRole('alert')).toBeNull()
+    const preparing = reopened.getByRole('button', { name: 'Preparing…' })
+    expect(preparing.getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(preparing)
+    expect(fetch).toHaveBeenCalledTimes(2)
+
+    await act(async () => finishAids(error()))
+    expect(reopened.queryByRole('alert')).toBeNull()
+    expect(preparing.textContent).toBe('Download teacher aids (.zip)')
+    expect(preparing.hasAttribute('aria-disabled')).toBe(false)
     expect(createObjectURL).not.toHaveBeenCalled()
-    expect(filenames).toEqual([])
   })
 
   it('reports an interrupted file and lets the teacher retry', async () => {
@@ -193,7 +268,9 @@ describe('Presentation menu on a lesson row', () => {
     await act(async () => {
       fireEvent.click(button)
     })
-    expect(menu.getByRole('alert').textContent).toBe('The download was interrupted. Try again.')
+    expect(menu.getByRole('alert').textContent).toBe(
+      'Could not download PDF. The download was interrupted. Try again.',
+    )
     expect(createObjectURL).not.toHaveBeenCalled()
 
     await act(async () => {

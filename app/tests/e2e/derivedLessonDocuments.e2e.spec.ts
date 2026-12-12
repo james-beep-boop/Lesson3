@@ -9,6 +9,7 @@ import {
 } from '../helpers/derivedLessonFixture'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import { expectPresentationDownloadRequest } from '../helpers/presentationDownload'
 
 let fx: RoleFixture
 let fixture: Awaited<ReturnType<typeof derivedLessonFixture>>
@@ -67,9 +68,9 @@ test('an administrator confirms a move and finds the presentation under the same
   })
   await expect(sameLesson.getByRole('button', { name: 'Lesson 2 presentation' })).toBeVisible()
   await sameLesson.getByRole('button', { name: 'Lesson 2 presentation' }).click()
-  const download = page.getByRole('link', { name: 'Download — PowerPoint' })
-  await expect(download).toHaveAttribute(
-    'href',
-    new RegExp(`/api/decks/${fixture.deckId}/download`),
+  await expectPresentationDownloadRequest(
+    page,
+    sameLesson.getByRole('button', { name: 'Download — PowerPoint' }),
+    `/api/decks/${fixture.deckId}/download?planVersion=${id}&deckVersion=${deck.officialVersion}&as=pptx`,
   )
 })
