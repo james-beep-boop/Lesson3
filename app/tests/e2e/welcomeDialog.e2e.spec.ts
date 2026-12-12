@@ -188,7 +188,9 @@ test('W9 the editing-access tour follows the teacher tour on the next page load,
   await expect(editing.getByRole('heading', { name: 'Start editing' })).toBeVisible()
   const editingBody = editing.locator('.tour-step:not([inert]) .welcome-body')
   await expect(editingBody).toContainText('For a presentation, choose')
-  await expect(editingBody.locator('strong')).toContainText('Presentation → Edit presentation')
+  await expect(
+    editingBody.getByText('Presentation → Edit presentation', { exact: true }),
+  ).toBeVisible()
   await expect(editingBody).toContainText("on the lesson's row.")
   // On a computer: Edit at the left, PDF, Word and Share at the right, as on the lesson page.
   await expectActionRow(editing, ['Edit', 'PDF', 'Word', 'Share ▾'], 1)
