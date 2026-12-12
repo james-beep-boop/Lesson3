@@ -600,15 +600,20 @@ One ZIP file. The site works out what each file is.
    **Check these choices** to see what would be saved.
 5. If new subjects or grades are listed, tick the ones to create. If a subject name looks like
    one you already use, tick it only if it is a separate subject. Then choose **Check these choices**.
-6. Read any red warnings. Tick **Replace all N listed** to approve those replacements. A presentation
+6. For changed lesson plans, choose **Replace (start again at 1.0.0)** or **Add as a new version**.
+   The choice applies to all listed changes to an ARES Official lesson plan. Replace is selected
+   first. The new plan becomes Official 1.0.0. The old ARES versions are kept out of sight for a
+   year. Versions saved by people stay in the history, marked **Based on an older plan**. Add as a
+   new version uses the next whole version and keeps the full history.
+7. Read any red warnings. Tick **Replace all N listed** or **Approve all N listed**. A presentation
    with a version or draft saved by a person has its own box. Read what will be deleted before
    ticking it.
    If a release retires a lesson, read which lesson and files are affected. Tick **Accept the
    lesson retirement** for that file to import it. The files stay available while the Official
    version still includes the lesson. When the Official version leaves it out, find the files
    under **Lesson removed** in **Manage**.
-7. If you selected any files to replace, enter your current password.
-8. Choose **Import**. The import report says how many lesson plans, presentations, teacher aids,
+8. If the upload asks for your current password, enter it to confirm the changes.
+9. Choose **Import**. The import report says how many lesson plans, presentations, teacher aids,
    pictures and supporting documents were saved. Files that were not saved, and any warnings, stay listed
    under the report. The saved files fold into one line per kind; choose **Show details** to see them.
 
@@ -629,18 +634,16 @@ Good to know:
   if ARES supplied one. The upload uses lesson IDs to find the right lesson even if titles or
   lesson numbers have changed. The check tells you where each presentation will go.
 - Keep the ARES file names on supporting Word and PDF files so the upload can find the right lessons.
-- A new plan becomes Official as version 1.0.0. A new ARES release can take over as Official
-  once you approve it. Previous plan versions stay in the history.
-- A teacher’s Official stays unchanged, waiting for the subject-grade administrator. They
-  decide whether to use the new release.
+- A brand-new plan becomes Official as version 1.0.0. When a teacher’s version is Official, the
+  upload adds the next whole version for the subject-grade administrator to review.
 - After the upload, the subject-grade administrator gets a message about the uploaded releases.
   A long list ends with “…and N more”. See the full list in the upload report. A message failure
   appears in the report.
 - During testing, a presentation whose content or teacher aids changed starts again at Official
   1.0.0 after an approved replacement, and everyone’s saved versions and drafts of that presentation are deleted. A
   presentation marked **Already here (no change)** keeps all its versions.
-- A release dated earlier than the newest one already here is not imported. A file that is
-  already here or a replacement you leave unticked is skipped.
+- The app skips a release dated earlier than the newest one already here. If you upload a plan
+  from the replacement archive, the report shows the date it was replaced.
   If the files or choices change, check them again before importing.
 - If the program asks for an update, ask the technician to update it and try the same ZIP again.
   If a file looks damaged, get a fresh copy. If a set is refused because its release name was

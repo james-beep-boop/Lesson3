@@ -20,12 +20,13 @@ import {
 } from '../ingest/aresUpload/stagedZip'
 import type { UploadChoices } from '../ingest/aresUpload/types'
 import { IngestError } from '../ingest/errors'
+import { isPlanUpdate, type PlanUpdate } from '../ingest/releaseDecision'
 import { sendReleaseMessages } from '../ingest/releaseMessages'
 import { isObject } from '../ingest/resourceLinks'
 import { MAX_SUBJECT_NAME_LENGTH, taxonomyKey } from '../ingest/taxonomy'
 import { canonicalJson } from '../lib/canonicalJson'
 import { enforceUserRateLimit } from '../lib/rateLimit'
-import { reauthenticate } from './reauthenticate'
+import { reauthenticateUpload } from './reauthenticate'
 import { assertDeclaredBodyWithin, refreshCaller } from './respond'
 
 const tokenPattern = /^[a-f0-9]{64}$/
@@ -81,8 +82,8 @@ function sign(req: PayloadRequest, ...data: unknown[]) {
     .digest('hex')
 }
 
-function checkedToken(req: PayloadRequest, digest: string) {
-  return `${digest}.${sign(req, 'check', digest)}`
+function checkedToken(req: PayloadRequest, digest: string, mode: PlanUpdate = 'add-version') {
+  return `${digest}.${sign(req, 'check', digest, mode)}`
 }
 
 function matchesToken(expected: string, given: unknown) {
@@ -100,16 +101,17 @@ function readChoices(field: FormDataEntryValue | null): UploadChoices {
   if (typeof field !== 'string' || field.length > 1_000_000) throw invalid()
   const raw: unknown = JSON.parse(field)
   if (!isObject(raw)) throw invalid()
-  const { taxonomy, destinations, replace, replaceAll } = raw
+  const { taxonomy, destinations, replace, replaceAll, planUpdate } = raw
   if (
     !isObject(destinations) ||
     !Array.isArray(replace) ||
     typeof replaceAll !== 'boolean' ||
+    (planUpdate !== undefined && !isPlanUpdate(planUpdate)) ||
     Object.keys(destinations).length > MAX_ARES_FILES ||
     replace.length > MAX_ARES_FILES
   )
     throw invalid()
-  const choices: UploadChoices = { destinations: {}, replace: [], replaceAll }
+  const choices: UploadChoices = { destinations: {}, replace: [], replaceAll, planUpdate }
   for (const [id, value] of Object.entries(destinations)) {
     if (
       !/^\d{1,4}$/.test(id) ||
@@ -198,12 +200,20 @@ export const uploadAresFilesEndpoint: Endpoint = {
         throw new APIError('Check the choices for these files.', 400)
       throw error
     }
+    if (choices.planUpdate === 'replace' && !isSiteAdmin(req.user))
+      throw new APIError(
+        'Only a Site administrator can replace a lesson plan with version 1.0.0.',
+        403,
+      )
     const token = form.get('checkToken')
     if (action === 'select') {
       // Sign the ticked choices against the check the browser is displaying. The import request
       // recomputes that check from the original files and current records before using this token.
       const digest = typeof token === 'string' ? token.split('.')[0] : ''
-      if (!tokenPattern.test(digest) || !matchesToken(checkedToken(req, digest), token))
+      if (
+        !tokenPattern.test(digest) ||
+        !matchesToken(checkedToken(req, digest, choices.planUpdate), token)
+      )
         throw new APIError(stale, 409)
       return Response.json({ confirmToken: sign(req, 'confirm', token, choices) })
     }
@@ -244,7 +254,12 @@ export const uploadAresFilesEndpoint: Endpoint = {
     }
     const makeCheck = async () => {
       const result = await checkAresUpload(req, upload.inputs, upload.digest, choices)
-      result.report.checkToken = checkedToken(req, result.report.checkToken)
+      result.report.checkToken = checkedToken(req, result.report.checkToken, choices.planUpdate)
+      const tokens = result.report.planUpdateCheckTokens
+      if (tokens) {
+        tokens.replace = checkedToken(req, tokens.replace, 'replace')
+        tokens['add-version'] = checkedToken(req, tokens['add-version'], 'add-version')
+      }
       return result
     }
     const checked = await makeCheck()
@@ -265,16 +280,9 @@ export const uploadAresFilesEndpoint: Endpoint = {
     if (!selected.size) return Response.json({ ...report, imported: [] })
 
     if (includesReplacement(report.rows, selected)) {
-      const password = form.get('password')
-      if (
-        typeof password !== 'string' ||
-        !password.trim() ||
-        Buffer.byteLength(password) > 16 * 1024
-      )
-        throw new APIError('Enter your current password to replace files.', 400)
       // The password is checked on the import request for these signed choices only. The select
       // token never carries password approval, and the same check must still pass under lock.
-      await reauthenticate(req, password)
+      await reauthenticateUpload(req, form.get('password'))
     }
 
     let siteAdmin: boolean
@@ -286,6 +294,8 @@ export const uploadAresFilesEndpoint: Endpoint = {
           if (!canImportDecks(req.user))
             throw new APIError('Only administrators can upload these files.', 403)
           siteAdmin = isSiteAdmin(req.user)
+          if (choices.planUpdate === 'replace' && !siteAdmin)
+            throw new APIError('Your upload permissions changed. Check the files again.', 403)
         },
         after: async (current) => {
           const caller = await refreshCaller(req)

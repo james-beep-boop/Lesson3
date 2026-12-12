@@ -4,6 +4,11 @@ import { sha256, type AresRelease } from './lessonManifest'
 import type { AresPlanIdentity } from './planIdentity'
 import type { previewLessonRetirements } from './lessonRetirements'
 
+export type PlanUpdate = 'replace' | 'add-version'
+
+export const isPlanUpdate = (value: unknown): value is PlanUpdate =>
+  value === 'replace' || value === 'add-version'
+
 export type ReleaseVersion = {
   id: number
   semver: string
@@ -14,9 +19,10 @@ export type ReleaseVersion = {
   aresReleaseDate?: string | null
   aresIdentityReleaseId?: string | null
   aresIdentityReleaseDate?: string | null
+  replacedAt?: string | null
 }
 export type ReleaseDecision = {
-  action: 'new' | 'alreadyHere' | 'olderNotImported' | 'conflict'
+  action: 'new' | 'alreadyHere' | 'olderNotImported' | 'replacedNotImported' | 'conflict'
   version?: ReleaseVersion
   olderContent?: ReleaseVersion
   newestDate?: string
@@ -30,12 +36,16 @@ export function decideRelease(
   const releases = history
     .filter((v) => v.releaseFingerprint)
     .sort((a, b) => compareVersionOrder(b, a))
+  const sameId = release
+    ? releases.filter(
+        (v) => v.aresReleaseId === release.id || v.aresIdentityReleaseId === release.id,
+      )
+    : []
+  const conflict = sameId.find((v) => v.releaseFingerprint !== fingerprint)
+  if (conflict) return { action: 'conflict', version: conflict }
+  const replaced = releases.find((v) => v.replacedAt && v.releaseFingerprint === fingerprint)
+  if (replaced) return { action: 'replacedNotImported', version: replaced }
   if (release) {
-    const sameId = releases.filter(
-      (v) => v.aresReleaseId === release.id || v.aresIdentityReleaseId === release.id,
-    )
-    const conflict = sameId.find((v) => v.releaseFingerprint !== fingerprint)
-    if (conflict) return { action: 'conflict', version: conflict }
     if (sameId[0]) return { action: 'alreadyHere', version: sameId[0] }
     const newestDated = releases
       .map((version) => ({
@@ -64,6 +74,7 @@ export type OfficialPreview = {
   currentOfficial: number | null
   incomingSemver: string
   previousSemver: string | null
+  savedVersions?: number
   release: AresRelease | null
   fingerprint: string
   decision: ReleaseDecision['action']
@@ -86,9 +97,15 @@ export const officialDecision = (
           : 'No Official version; waiting for the subject-grade administrator.',
       }
 /** Canonical ordering makes file picker, archive and object-key order irrelevant; content is bound too. */
-export function previewToken(preview: OfficialPreview[]): string {
+export function previewToken(
+  preview: OfficialPreview[],
+  planUpdate: PlanUpdate = 'add-version',
+): string {
   return sha256(
-    canonicalJson([...preview].sort((a, b) => a.file.localeCompare(b.file) || a.plan - b.plan)),
+    canonicalJson([
+      planUpdate,
+      [...preview].sort((a, b) => a.file.localeCompare(b.file) || a.plan - b.plan),
+    ]),
   )
 }
 
@@ -96,6 +113,10 @@ export function previewToken(preview: OfficialPreview[]): string {
  * The one gate on moving Official, used by pre-flight and again under the write locks: a move needs
  * the token of exactly these decisions, and a supplied token must still match even if nothing moves.
  */
-export const confirmationRequired = (preview: OfficialPreview[], confirmOfficial?: string) =>
-  confirmOfficial !== previewToken(preview) &&
+export const confirmationRequired = (
+  preview: OfficialPreview[],
+  confirmOfficial?: string,
+  planUpdate?: PlanUpdate,
+) =>
+  confirmOfficial !== previewToken(preview, planUpdate) &&
   (confirmOfficial !== undefined || preview.some((p) => p.willMove || p.retirement))

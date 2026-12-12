@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { parseLessonManifest, sha256, checksumWarning } from '../../src/ingest/lessonManifest'
 import {
   decideRelease,
+  confirmationRequired,
   officialDecision,
   previewToken,
   type OfficialPreview,
@@ -81,6 +82,27 @@ describe('release identity', () => {
       decideRelease([a, b], 'A', { id: 'January', date: '2027-01-01' }).olderContent,
     ).toBeUndefined()
   })
+  it('uses archived fingerprints, release IDs and dates in every round', () => {
+    const archived = { ...b, replacedAt: '2026-12-12T12:00:00Z', aresIdentityReleaseId: 'R2' }
+    const current = { id: 4, semver: '1.0.0', round: 2, releaseFingerprint: 'C' }
+    const history = [archived, current, teacher]
+    for (const release of [undefined, { id: 'renamed', date: '2027-01-01' }]) {
+      expect(decideRelease(history, 'B', release)).toEqual({
+        action: 'replacedNotImported',
+        version: archived,
+      })
+    }
+    for (const id of ['December', 'R2']) {
+      expect(decideRelease(history, 'edited', { id, date: '2027-01-01' })).toEqual({
+        action: 'conflict',
+        version: archived,
+      })
+    }
+    expect(decideRelease(history, 'edited', { id: 'old', date: '2026-11-25' })).toMatchObject({
+      action: 'olderNotImported',
+      newestDate: archived.aresReleaseDate,
+    })
+  })
   it('keeps the original release name and honours the manifest that supplied IDs', () => {
     const identityManifest = { id: 'R2', date: '2026-12-04' }
     const adopted = {
@@ -120,6 +142,10 @@ describe('release identity', () => {
     }
     const q = { ...p, file: 'b' }
     expect(previewToken([p, q])).toBe(previewToken([q, p]))
+    const replace = previewToken([p, q], 'replace')
+    expect(confirmationRequired([q, p], replace, 'replace')).toBe(false)
+    expect(confirmationRequired([p, q], replace, 'add-version')).toBe(true)
+    expect(confirmationRequired([p, q], previewToken([p, q]), 'replace')).toBe(true)
     for (const change of [
       { plan: 2 },
       { currentOfficial: 2 },

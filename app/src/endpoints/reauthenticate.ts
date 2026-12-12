@@ -67,3 +67,9 @@ export async function reauthenticate(req: PayloadRequest, password: string): Pro
   )
   await logoutOperation({ collection: req.payload.collections.users, req: revokeReq })
 }
+
+export async function reauthenticateUpload(req: PayloadRequest, password: unknown) {
+  if (typeof password !== 'string' || !password.trim() || Buffer.byteLength(password) > 16 * 1024)
+    throw new APIError('Enter your current password to replace files.', 400)
+  await reauthenticate(req, password)
+}

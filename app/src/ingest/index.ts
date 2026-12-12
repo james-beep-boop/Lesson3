@@ -27,9 +27,12 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 
-import { commitTransaction, initTransaction, killTransaction } from 'payload'
+import { commitTransaction, createLocalReq, initTransaction, killTransaction } from 'payload'
 import { lockRows, takeAdvisoryLock } from '../lib/txDb'
 import type { Payload, PayloadRequest } from 'payload'
+import { formatDay } from '../lib/formatDate'
+import { replaceSeries } from '../lib/replaceSeries'
+import { planSeries } from '../lib/versionSeries'
 
 import { contractDrift } from './contract'
 import { IngestError } from './errors'
@@ -45,6 +48,7 @@ import {
   officialDecision,
   previewToken,
   type OfficialPreview,
+  type PlanUpdate,
   type ReleaseVersion,
 } from './releaseDecision'
 import { prewarmVersionArtifacts } from '../jobs/prewarmVersionArtifacts'
@@ -451,6 +455,9 @@ export type IngestReport = {
   setRefused: IngestRejection[]
 }
 
+const replacedPlanMessage = (date: string) =>
+  `This is the plan that was replaced on ${formatDay(date)}. Nothing was imported.`
+
 /**
  * Each existing plan's release decision and Official preview, from metadata only: one query for the
  * plans and one for their histories, however many files. Fingerprints identify ARES releases,
@@ -490,6 +497,7 @@ async function releasePreview(
       lessonPlan: true,
       semver: true,
       round: true,
+      replacedAt: true,
       releaseFingerprint: true,
       aresReleaseId: true,
       aresReleaseDate: true,
@@ -525,7 +533,9 @@ async function releasePreview(
         refused.set(
           p.setId,
           new LessonSetRefused(
-            `This lesson set says it is ARES release ${p.release!.id}, but its contents differ from the ${p.release!.id} release already here (e.g. '${p.data.title}', version ${decision.version!.semver}). Nothing from this set was imported.`,
+            decision.version!.replacedAt
+              ? replacedPlanMessage(decision.version!.replacedAt)
+              : `This lesson set says it is ARES release ${p.release!.id}, but its contents differ from the ${p.release!.id} release already here (e.g. '${p.data.title}', version ${decision.version!.semver}). Nothing from this set was imported.`,
             p.setId,
           ),
         )
@@ -533,7 +543,7 @@ async function releasePreview(
     }
     let adoption: OfficialPreview['adoption']
     let retiring: string[] | undefined
-    if (p.identity) {
+    if (p.identity && decision.action !== 'replacedNotImported') {
       try {
         ;({ decision, adoption, retiring } = await previewIdentity(
           req,
@@ -550,6 +560,7 @@ async function releasePreview(
     }
     const official = history.find((v) => v.id === officialOf.get(planId))
     const move = officialDecision(official)
+    const willMove = decision.action === 'new' && move.willMove
     const retirement = retiring?.length
       ? await previewLessonRetirements(
           req,
@@ -576,17 +587,21 @@ async function releasePreview(
         ),
         currentOfficial: officialOf.get(planId) ?? null,
         previousSemver: official?.semver ?? null,
+        // A deleted account can leave a saved version with no author. Only imports have fingerprints.
+        ...(willMove ? { savedVersions: history.filter((v) => !v.releaseFingerprint).length } : {}),
         release: p.release ?? null,
         fingerprint: p.fingerprint,
         decision: decision.action,
-        willMove: decision.action === 'new' && move.willMove,
+        willMove,
         reason: adoption
           ? `Saves the ARES IDs on version ${adoption.semver}.`
           : decision.action === 'alreadyHere'
             ? `You already have this exact plan (version ${decision.version!.semver}). Nothing changes.`
             : decision.action === 'olderNotImported'
               ? `You already have a newer ARES release (dated ${decision.newestDate}). This older one (dated ${p.release!.date}) is skipped.`
-              : move.reason,
+              : decision.action === 'replacedNotImported'
+                ? replacedPlanMessage(decision.version!.replacedAt!)
+                : move.reason,
         olderContent: decision.olderContent?.semver ?? null,
         ...(p.identity ? { identity: p.identity, adoption } : {}),
         ...(retirement ? { retirement } : {}),
@@ -951,23 +966,38 @@ export async function ingestUploadItems(
   items: IngestItem[],
   approvals?: TaxonomyKey[],
   confirmOfficial?: string,
+  options?: {
+    planUpdate?: PlanUpdate
+    authorizeReplace?: () => Promise<void>
+    reassertReplaceAccess?: () => Promise<void>
+  },
 ): Promise<IngestReport> {
+  const planUpdate = options?.planUpdate
   const { base, prepared, official } = await checkPlanUpload({ payload }, items, approvals)
   const awaitConfirmation = (preview: OfficialPreview[], changed: boolean): IngestReport => ({
     ...base,
     needsConfirmation: true,
-    official: preview,
-    previewToken: previewToken(preview),
+    official: preview.map((entry) =>
+      planUpdate === 'replace' && entry.willMove ? { ...entry, incomingSemver: '1.0.0' } : entry,
+    ),
+    previewToken: previewToken(preview, planUpdate),
     confirmationChanged: changed,
   })
-  if (base.needsConfirmation || confirmationRequired(official, confirmOfficial)) {
-    const changed = confirmOfficial !== undefined && confirmOfficial !== previewToken(official)
+  if (base.needsConfirmation || confirmationRequired(official, confirmOfficial, planUpdate)) {
+    const changed =
+      confirmOfficial !== undefined && confirmOfficial !== previewToken(official, planUpdate)
     return awaitConfirmation(official, changed)
   }
+  if (planUpdate === 'replace' && official.some((entry) => entry.willMove))
+    await options?.authorizeReplace?.()
   try {
     const written =
       prepared.length > 0
-        ? await writePrepared(payload, prepared, { confirmOfficial })
+        ? await writePrepared(payload, prepared, {
+            confirmOfficial,
+            planUpdate,
+            reassertReplaceAccess: options?.reassertReplaceAccess,
+          })
         : { bundles: [], skipped: [], created: [], alreadyHere: [], olderNotImported: [] }
     return { ...base, ...written, missing: [], needsConfirmation: false }
   } catch (e) {
@@ -1020,7 +1050,12 @@ export async function checkPlanUpload(
 export async function writePrepared(
   payload: Payload,
   preparedIn: Prepared[],
-  upload?: { confirmOfficial?: string; deferPrewarm?: (versionId: number) => void },
+  upload?: {
+    confirmOfficial?: string
+    planUpdate?: PlanUpdate
+    reassertReplaceAccess?: () => Promise<void>
+    deferPrewarm?: (versionId: number) => void
+  },
   transaction?: IngestReq,
 ): Promise<
   Pick<IngestReport, 'bundles' | 'skipped' | 'created' | 'alreadyHere' | 'olderNotImported'>
@@ -1086,8 +1121,13 @@ export async function writePrepared(
     } = await releasePreview(payload, upload ? prepared : prepared.filter((p) => p.identity), req)
     if (rejected[0]) throw new IngestError(rejected[0].error)
     if (refused[0]) throw refused[0]
-    if (upload && confirmationRequired(official, upload.confirmOfficial))
+    if (upload && confirmationRequired(official, upload.confirmOfficial, upload.planUpdate))
       throw new ConfirmOfficial(official)
+    const reassertReplaceAccess =
+      upload?.planUpdate === 'replace' && official.some((entry) => entry.willMove)
+        ? upload.reassertReplaceAccess
+        : undefined
+    await reassertReplaceAccess?.()
     if (!upload && official.some((entry) => entry.retirement))
       throw new IngestError(
         'Confirm the lesson retirement in Manage → Upload lesson plans, presentations and documents.',
@@ -1101,6 +1141,7 @@ export async function writePrepared(
           if (p.existingPlanId == null) return []
           // Match the write loop's first decision, including legacy plans with repeated file names.
           const decision = official.find((o) => o.file === p.name && o.plan === p.existingPlanId)
+          if (upload?.planUpdate === 'replace' && decision?.willMove) return []
           return decision && decision.decision !== 'new' ? [] : [p.existingPlanId]
         }),
       ),
@@ -1201,49 +1242,67 @@ export async function writePrepared(
       if (decision && decision.decision !== 'new') {
         const issue = { file: name, error: decision.reason }
         skipped.push(issue)
-        ;(decision.decision === 'alreadyHere' ? alreadyHere : olderNotImported).push(issue)
+        if (decision.decision === 'alreadyHere') alreadyHere.push(issue)
+        if (decision.decision === 'olderNotImported') olderNotImported.push(issue)
         continue
       }
       if (existingPlanId != null) {
-        // Existing plans allocate the next whole major; teacher saves never suppress a release.
-        // The dev-only atomic CLI retains its explicit revision behaviour (no Official moves).
-        // The preview computed it from this plan's history under the same locks.
-        const semver =
-          decision?.incomingSemver ?? (await nextMajorForPlan(payload, existingPlanId, req))
-        const predecessor = latestRelease(
-          ancestryByPlan.get(existingPlanId) ?? [],
-          binding?.aresUnitId ? null : substrandId,
-        )
-        const version = await withReleaseFingerprint(
-          req,
-          fingerprint,
-          () =>
-            payload.create({
-              collection: LESSON_BUNDLE_VERSIONS,
-              data: {
-                ...data,
-                lessonPlan: existingPlanId,
-                subjectGrade,
-                semver,
-                sourceVersion: predecessor?.id ?? null,
-              } as never,
-              req,
-            }),
-          release,
-        )
         const movesOfficial = Boolean(upload && decision?.willMove)
+        let semver: string
+        let versionId: number
+        if (movesOfficial && upload?.planUpdate === 'replace') {
+          semver = '1.0.0'
+          const localReq = await createLocalReq({ req }, payload)
+          const replacement = await withReleaseFingerprint(
+            localReq,
+            fingerprint,
+            () =>
+              replaceSeries(localReq, planSeries, existingPlanId, {
+                data,
+                parentData: { title: data.title },
+              }),
+            release,
+          )
+          versionId = replacement.versionId
+        } else {
+          // The dev CLI allocates the next major without moving Official.
+          semver =
+            decision?.incomingSemver ?? (await nextMajorForPlan(payload, existingPlanId, req))
+          const predecessor = latestRelease(
+            ancestryByPlan.get(existingPlanId) ?? [],
+            binding?.aresUnitId ? null : substrandId,
+          )
+          const version = await withReleaseFingerprint(
+            req,
+            fingerprint,
+            () =>
+              payload.create({
+                collection: LESSON_BUNDLE_VERSIONS,
+                data: {
+                  ...data,
+                  lessonPlan: existingPlanId,
+                  subjectGrade,
+                  semver,
+                  sourceVersion: predecessor?.id ?? null,
+                } as never,
+                req,
+              }),
+            release,
+          )
+          versionId = Number(version.id)
+          if (movesOfficial) {
+            await payload.update({
+              collection: LESSON_PLANS,
+              id: existingPlanId,
+              data: { officialVersion: versionId, title: data.title } as never,
+              overrideAccess: true,
+              req,
+            })
+          }
+        }
         if (!movesOfficial && decision?.retirement)
           await updateDerivedAttachments(req, decision.retirement.updates)
-        if (movesOfficial) {
-          await payload.update({
-            collection: LESSON_PLANS,
-            id: existingPlanId,
-            data: { officialVersion: version.id, title: data.title } as never,
-            overrideAccess: true,
-            req,
-          })
-          await prewarm(Number(version.id))
-        }
+        if (movesOfficial) await prewarm(versionId)
         results.push({
           file: name,
           id: existingPlanId,
@@ -1326,6 +1385,7 @@ export async function writePrepared(
         warnings,
       })
     }
+    await reassertReplaceAccess?.()
     if (!transaction) await commitTransaction(req)
     return { bundles: results, skipped, created, alreadyHere, olderNotImported }
   } catch (e) {

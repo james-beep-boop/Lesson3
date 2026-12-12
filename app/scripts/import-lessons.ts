@@ -8,12 +8,17 @@ import config from '@payload-config'
 import { importLessons } from '../src/ingest/importLessons'
 
 // Payload 3.92 removes "run" and the script path before import (bin/index.js).
-// Arguments after its literal -- remain positional, including our --yes.
+// Arguments after its literal -- remain positional.
 const args = process.argv.slice(2).filter((a) => a !== '--')
 let exitCode = 1
 const directory = args.find((a) => !a.startsWith('--'))
-if (!directory || args.some((a) => a.startsWith('--') && a !== '--yes')) {
-  console.error('Usage: payload run scripts/import-lessons.ts -- DIRECTORY [--yes]')
+if (
+  !directory ||
+  args.some((a) => a.startsWith('--') && a !== '--yes' && a !== '--replace-plans')
+) {
+  console.error(
+    'Usage: payload run scripts/import-lessons.ts -- DIRECTORY [--yes] [--replace-plans]',
+  )
   exitCode = 1
 } else {
   const yes = args.includes('--yes')
@@ -22,6 +27,7 @@ if (!directory || args.some((a) => a.startsWith('--') && a !== '--yes')) {
     const payload = await getPayload({ config, cron: false })
     exitCode = await importLessons(payload, directory, {
       yes,
+      planUpdate: args.includes('--replace-plans') ? 'replace' : undefined,
       print: console.log,
       ask: async (question, defaultYes) => {
         try {

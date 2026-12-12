@@ -1370,11 +1370,19 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       subjects and grades.
                     </li>
                     <li>
-                      Read the red warnings. <strong>Replace all N listed</strong> approves the
-                      listed replacements. A presentation that would lose a version or draft saved
-                      by a person has its own box.
+                      For changed lesson plans, choose{' '}
+                      <strong>Replace (start again at 1.0.0)</strong> or{' '}
+                      <strong>Add as a new version</strong>. The choice applies to all listed
+                      changes to an ARES Official lesson plan. Replace is selected first.
                     </li>
-                    <li>If you selected any files to replace, enter your current password.</li>
+                    <li>
+                      Read the red warnings. Tick <strong>Replace all N listed</strong> or{' '}
+                      <strong>Approve all N listed</strong>. A presentation that would lose a
+                      version or draft saved by a person has its own box.
+                    </li>
+                    <li>
+                      If the upload asks for your current password, enter it to confirm the changes.
+                    </li>
                     <li>
                       Choose <strong>Import N files</strong> and read the report.
                     </li>
@@ -1388,16 +1396,17 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <p>Good to know:</p>
                   <ul>
                     <li>
-                      Uploading newer lessons does not delete existing versions. They stay in each
-                      lesson’s history.
+                      Replace starts a new Official at 1.0.0. The old ARES versions are kept out of
+                      sight for a year. Versions saved by people stay in the history, marked{' '}
+                      <strong>Based on an older plan</strong>.
                     </li>
                     <li>
-                      A new lesson plan becomes Official straight away. A newer ARES release
-                      replaces an ARES Official once you confirm.
+                      Add as a new version uses the next whole version and keeps the full history. A
+                      brand-new lesson plan becomes Official at 1.0.0.
                     </li>
                     <li>
-                      A teacher’s Official stays unchanged, waiting for the subject-grade
-                      administrator. They decide whether to use the new release.
+                      When a teacher’s version is Official, the upload adds the next whole version
+                      for the subject-grade administrator to review.
                     </li>
                     <li>
                       During testing, a presentation whose content or teacher aids changed starts
@@ -1406,9 +1415,10 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       <strong>Already here (no change)</strong> keeps all its versions.
                     </li>
                     <li>
-                      A release dated earlier than the newest one already here is not imported.
+                      The app skips a release dated earlier than the newest one already here.
                       Uploading the same release again changes nothing, even if a teacher has saved
-                      a version since.
+                      a version since. The report shows the replacement date if you upload a plan
+                      from the replacement archive.
                     </li>
                     <li>
                       After the upload, each subject-grade administrator whose lessons changed gets

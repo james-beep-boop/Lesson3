@@ -113,11 +113,15 @@ const CLAIMS: { what: string; claim: string }[] = [
   },
   {
     what: 'upload preserves a teacher Official',
-    claim: 'A teacher’s Official stays unchanged, waiting for the subject-grade administrator',
+    claim: 'the upload adds the next whole version for the subject-grade administrator to review',
   },
   {
     what: 'upload skips older releases',
-    claim: 'A release dated earlier than the newest one already here is not imported',
+    claim: 'The app skips a release dated earlier than the newest one already here',
+  },
+  {
+    what: 'the first choice for changed lesson plans is Replace',
+    claim: 'Replace is selected first',
   },
   // Issue 740. Split at the emphasis: the flattened JSX keeps a space before the full stop.
   {
