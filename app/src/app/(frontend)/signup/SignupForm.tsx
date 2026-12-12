@@ -101,11 +101,21 @@ export function SignupForm({
 
   return (
     <form className="login-form" onSubmit={onSubmit}>
-      <p className="login-note">
-        {emailEnabled
-          ? 'After you sign up, we will email you a link to confirm your account. Open it before signing in.'
-          : 'After you sign up, your school’s Site Administrator approves your account. Use an email address you will remember. You will need it to sign in.'}
-      </p>
+      {emailEnabled ? (
+        <p className="login-note">
+          After you sign up, we will email you a link to confirm your account. Open it before
+          signing in.
+        </p>
+      ) : (
+        <>
+          <p className="login-note">
+            After you sign up, your school&apos;s Site Administrator approves your account.
+          </p>
+          <p className="login-note">
+            Use an email address you will remember. You will need it to sign in.
+          </p>
+        </>
+      )}
       <label>
         Display name
         <input

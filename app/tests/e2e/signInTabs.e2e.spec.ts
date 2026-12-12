@@ -96,10 +96,50 @@ test('Left and Right arrow keys move between the tabs', async ({ page }) => {
 
 test('the default approval note shows on the Create an account tab', async ({ page }) => {
   await page.goto(`${BASE}/login`)
-  const note = page.getByText(/Site Administrator approves your account/)
-  await expect(note).toHaveCount(0)
+  await expect(page.getByText(/Site Administrator approves your account/)).toHaveCount(0)
   await tab(page, 'Create an account').click()
-  await expect(note).toBeVisible()
+  const paragraphs = page.locator('.login-panel .login-note')
+  await expect(paragraphs).toHaveCount(2)
+  await expect(paragraphs.nth(0)).toHaveText(
+    "After you sign up, your school's Site Administrator approves your account.",
+  )
+  await expect(paragraphs.nth(1)).toHaveText(
+    'Use an email address you will remember. You will need it to sign in.',
+  )
+})
+
+test('at 1280px the intro and panel stay top-aligned when switching tabs; at 390px they stack', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto(`${BASE}/login`)
+
+  const intro = page.locator('.login-intro')
+  const panel = page.locator('.login-panel')
+  const initialIntroY = (await intro.boundingBox())!.y
+  const initialPanelY = (await panel.boundingBox())!.y
+  expect(Math.abs(initialIntroY - initialPanelY)).toBeLessThanOrEqual(1)
+
+  await tab(page, 'Create an account').click()
+  const createIntroY = (await intro.boundingBox())!.y
+  const createPanelY = (await panel.boundingBox())!.y
+  expect(Math.abs(createIntroY - createPanelY)).toBeLessThanOrEqual(1)
+  expect(Math.abs(createIntroY - initialIntroY)).toBeLessThanOrEqual(1)
+  expect(Math.abs(createPanelY - initialPanelY)).toBeLessThanOrEqual(1)
+
+  await tab(page, 'Sign in').click()
+  const signInIntroY = (await intro.boundingBox())!.y
+  const signInPanelY = (await panel.boundingBox())!.y
+  expect(Math.abs(signInIntroY - signInPanelY)).toBeLessThanOrEqual(1)
+  expect(Math.abs(signInIntroY - initialIntroY)).toBeLessThanOrEqual(1)
+  expect(Math.abs(signInPanelY - initialPanelY)).toBeLessThanOrEqual(1)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  const phoneIntro = (await intro.boundingBox())!
+  const phonePanel = (await panel.boundingBox())!
+  expect(phonePanel.y).toBeGreaterThan(phoneIntro.y + phoneIntro.height)
+  expect(phoneIntro.width).toBeGreaterThan(0)
+  expect(phonePanel.width).toBeGreaterThan(0)
 })
 
 test('at 320px both tab labels fit on one line, and the tabs are 44px tap targets', async ({
