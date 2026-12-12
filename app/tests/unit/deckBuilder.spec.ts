@@ -24,6 +24,7 @@ it('validates the merged pilot spec against the upstream authoring schema', () =
   const validate = new Ajv({ allErrors: true }).compile(deckSpecSchema)
   expect(validate(spec), JSON.stringify(validate.errors)).toBe(true)
   expect(deckSpecErrors(spec)).toEqual([])
+  expect(deckSpecErrors({ ...spec, so_far: '' })).toEqual([])
   expect(readDeckSpec(storeDeckSpec(spec))).toEqual(spec)
 })
 
