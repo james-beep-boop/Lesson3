@@ -37,6 +37,7 @@
 import React, { useState } from 'react'
 import Link from 'next/link'
 
+import { downloadDirect } from '@/components/exportClient'
 import { useAnchoredMenu } from '@/components/useAnchoredMenu'
 import type { Deck } from '@/payload-types'
 import { relId } from '@/lib/relId'
@@ -119,6 +120,64 @@ export type PresentationSharing = {
   canDiscuss?: boolean
 }
 
+// `label` is what the item shows (mockup D3); `ariaLabel` keeps its full meaning for assistive technology.
+const DOWNLOADS = [
+  { format: 'pdf', label: 'PDF', ariaLabel: 'Download PDF', extension: 'pdf', name: 'PDF' },
+  {
+    format: 'pptx',
+    label: 'PowerPoint',
+    ariaLabel: 'Download PowerPoint',
+    extension: 'pptx',
+    name: 'PowerPoint',
+  },
+  {
+    format: 'aids',
+    label: 'Teacher aids (.zip)',
+    ariaLabel: 'Download teacher aids (.zip)',
+    extension: 'zip',
+    name: 'teacher aids',
+  },
+] as const
+
+type DownloadItem = (typeof DOWNLOADS)[number]
+
+function PresentationDownload({
+  item,
+  preparing,
+  download,
+}: {
+  item: DownloadItem
+  preparing?: boolean
+  download: (item: DownloadItem) => Promise<string | undefined>
+}) {
+  // Each row clears its error when the panel closes or the teacher retries this format.
+  const [error, setError] = useState<string>()
+  const onClick = async () => {
+    if (preparing) return
+    setError(undefined)
+    setError(await download(item))
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        // While it reads "Preparing…", that is the button's name too, so the state is announced.
+        aria-label={preparing ? undefined : item.ariaLabel}
+        aria-disabled={preparing || undefined}
+        onClick={() => void onClick()}
+      >
+        {preparing ? 'Preparing…' : item.label}
+      </button>
+      {error && (
+        <div role="alert" className="inline-error">
+          Could not download {item.name}. {error}
+        </div>
+      )}
+    </>
+  )
+}
+
 export default function PresentationMenu({
   planVersionId,
   deck,
@@ -142,6 +201,8 @@ export default function PresentationMenu({
   const filesPlanVersionId = deck.planVersionId ?? planVersionId
   // Which format the open compose form will send; `null` means the form is closed.
   const [emailFormat, setEmailFormat] = useState<'pdf' | 'pptx' | null>(null)
+  // Keep pending downloads busy even if the teacher closes and reopens the panel.
+  const [preparing, setPreparing] = useState<Partial<Record<DownloadItem['format'], boolean>>>({})
   const { id, lessonNumber, madeForTitle, hasAids, semver } = deck
   const { smtpEnabled = false, mode = 'standard', canDiscuss = false } = sharing
   const officialId = relId(deck.officialVersion)
@@ -152,6 +213,22 @@ export default function PresentationMenu({
   const showEmail = smtpEnabled && showsAction(mode, 'emailDocuments')
   const showMessage = officialId != null
   const showForum = showMessage && canDiscuss
+  const download = async ({ format, extension }: DownloadItem) => {
+    setPreparing((current) => ({ ...current, [format]: true }))
+    let errorMessage = 'Try again.'
+    try {
+      const filename = `lesson-${lessonNumber}-${format === 'aids' ? 'teacher-aids' : 'presentation'}.${extension}`
+      await downloadDirect(`${url}&as=${format}`, filename, {
+        onState: (state, message) => {
+          if (state === 'error' && message) errorMessage = message
+        },
+      })
+    } catch {
+      return errorMessage
+    } finally {
+      setPreparing((current) => ({ ...current, [format]: false }))
+    }
+  }
   const openEmail = (format: 'pdf' | 'pptx') => {
     setOpen(false)
     setEmailFormat(format)
@@ -191,17 +268,14 @@ export default function PresentationMenu({
           )}
           <div className="share-menu__group" role="group" aria-label="Download">
             <p className="share-menu__group-label">DOWNLOAD</p>
-            <a href={`${url}&as=pdf`} download aria-label="Download PDF">
-              PDF
-            </a>
-            <a href={`${url}&as=pptx`} download aria-label="Download PowerPoint">
-              PowerPoint
-            </a>
-            {hasAids && (
-              <a href={`${url}&as=aids`} download aria-label="Download teacher aids (.zip)">
-                Teacher aids (.zip)
-              </a>
-            )}
+            {DOWNLOADS.filter(({ format }) => format !== 'aids' || hasAids).map((item) => (
+              <PresentationDownload
+                key={item.format}
+                item={item}
+                preparing={preparing[item.format]}
+                download={download}
+              />
+            ))}
             {madeForTitle && (
               <p className="share-menu__note">
                 This presentation was made for “{madeForTitle}”. The lesson plan has changed since.

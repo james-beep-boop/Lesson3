@@ -18,6 +18,7 @@ import type { DeckVersion } from '../../src/payload-types'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { MARK, minimalResourceLinks, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
+import { expectPresentationDownloadRequest } from '../helpers/presentationDownload'
 
 const spec = pilotDeckSpec()
 const SUBSTRAND_ID = '98.6'
@@ -191,40 +192,42 @@ test('a teacher without editing access gets the downloads from the lesson row, n
 
   const { id, versionId } = decks.get(3)!
   const download = `/api/decks/${id}/download?planVersion=${planVersionId}&deckVersion=${versionId}`
-  // The DOWNLOAD group shows the short names; each link's accessible name keeps the full meaning.
-  await expect(menu.locator('[role="group"][aria-label="Download"]').getByRole('link')).toHaveText([
-    'PDF',
-    'PowerPoint',
-  ])
+  // The DOWNLOAD group shows the short names; each button's accessible name keeps the full meaning.
+  await expect(
+    menu.locator('[role="group"][aria-label="Download"]').getByRole('button'),
+  ).toHaveText(['PDF', 'PowerPoint'])
   // Below the downloads, the Share menu's items for this presentation (issue 654).
   await expect(menu.getByRole('link', { name: 'Message a colleague' })).toHaveAttribute(
     'href',
     `/messages?deckVersion=${versionId}`,
   )
-  await expect(menu.getByRole('link', { name: 'Download PDF' })).toHaveAttribute(
-    'href',
+  await expectPresentationDownloadRequest(
+    page,
+    menu.getByRole('button', { name: 'Download PDF' }),
     `${download}&as=pdf`,
   )
-  await expect(menu.getByRole('link', { name: 'Download PowerPoint' })).toHaveAttribute(
-    'href',
+  await expectPresentationDownloadRequest(
+    page,
+    menu.getByRole('button', { name: 'Download PowerPoint' }),
     `${download}&as=pptx`,
   )
   // The heading: the sub-strand name, then the lesson and the version. No footer says what acts on what.
   await expect(menu.locator('.share-menu__heading-title')).toHaveText(SUBSTRAND_NAME)
   await expect(menu.locator('.share-menu__heading-meta span')).toHaveText(['Lesson 3', 'v1.0.2'])
   await expect(menu).not.toContainText('Everything here acts')
+  await expect(menu.locator('.share-menu__group-label')).toHaveText(['DOWNLOAD', 'SHARE'])
 
   // Closing it leaves the section shut too.
   await menuButton(page, 3).click()
   await expect(menu).toHaveCount(0)
   expect(await isOpen()).toBe(false)
 
-  // From the keyboard: Escape from a link inside puts focus back on the button.
+  // From the keyboard: Escape from an item inside puts focus back on the button.
   await menuButton(page, 3).focus()
   await page.keyboard.press('Enter')
   await expect(menu).toBeVisible()
   await page.keyboard.press('Tab')
-  await expect(menu.getByRole('link', { name: 'Download PDF' })).toBeFocused()
+  await expect(menu.getByRole('button', { name: 'Download PDF' })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(menu).toHaveCount(0)
   await expect(menuButton(page, 3)).toBeFocused()
@@ -287,10 +290,9 @@ test('a teacher with editing access opens the editor from Edit presentation', as
   await menuButton(page, 1).click()
   const menu = presentationRow(page, 1).locator('.share-menu')
   await expect(menu.getByRole('link').first()).toHaveText('Edit presentation')
-  await expect(menu.locator('[role="group"][aria-label="Download"]').getByRole('link')).toHaveText([
-    'PDF',
-    'PowerPoint',
-  ])
+  await expect(
+    menu.locator('[role="group"][aria-label="Download"]').getByRole('button'),
+  ).toHaveText(['PDF', 'PowerPoint'])
   expect(await lessonRow(page, 1).evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false)
   await menu.getByRole('link', { name: 'Edit presentation' }).click()
   await expect(page).toHaveURL(
@@ -324,7 +326,7 @@ test('at phone width the button is a slides icon and nothing overflows sideways'
   const menu = presentationRow(page, 1).locator('.share-menu')
   const note = menu.getByText('This presentation was made for')
   await expect(note).toContainText(OLD_TITLE)
-  for (const element of [button, note, ...(await menu.getByRole('link').all())]) {
+  for (const element of [button, note, ...(await menu.locator('a, button').all())]) {
     await expect(element).toBeVisible()
     const { left, right } = await element.evaluate((el) => {
       const { left, right } = el.getBoundingClientRect()

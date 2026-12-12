@@ -11,6 +11,19 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-12 — Fetch downloads before saving them (#777)
+
+Use `app/src/components/exportClient.ts` for downloads from API endpoints. It fetches with the
+signed-in session, checks the response and saves the file under the server's suggested name. Keep
+the bare `download` link for the resulting blob URL. A `download` link aimed directly at an
+`/api/` URL can save the JSON error as a file. With strict CSRF enabled, Payload can ignore the
+session cookie if the browser sends neither an allowed Origin nor the expected fetch metadata.
+
+The Presentation menu uses one GET per file, shows *Preparing…* on that row and displays the
+server's message when the request fails. The presentation email attachment threshold is now 10 MB,
+replacing the 5 MB threshold in the 2026-12-07 decision. Files at or above the threshold go as
+sign-in links.
+
 ## 2026-12-11 — Presentation and Share menus: a heading and labelled groups, no footer (#780)
 
 **Trigger.** On test (2026-12-12) David found the Presentation menu's footer, "Everything here acts on
@@ -28,7 +41,7 @@ the full meaning (*Download PDF*). Tests and assistive technology find them by t
 labelled groups say what the menu is about without making one.
 
 **How to apply.** A new heading on these menus uses `MenuHeading`. When a short label is shown, give the
-link an `aria-label` that keeps its full meaning.
+item an `aria-label` that keeps its full meaning.
 
 ## 2026-12-11 — Catalogue strands start closed and the browser remembers which ones you open (#759)
 
