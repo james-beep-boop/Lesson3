@@ -666,6 +666,24 @@ it('refuses Quick Checks and their quiz list for callers without Site administra
   expect(await fx.payload.count({ collection: 'supporting-files' })).toEqual(before)
 }, 60_000)
 
+it('checks a direct ARES upload larger than Next’s default proxy buffer', async () => {
+  const lessonPlan = plan('1.1')
+  const paper = new Uint8Array(
+    await readFile(new URL('../fixtures/pdf-library/public-wire.pdf', import.meta.url)),
+  )
+  const filename = `${lessonPlan.META.filePrefix}_L9_QuickCheck.pdf`
+  const files = [
+    makeFile('plan.json', lessonPlan),
+    new File([paper, new Uint8Array(11 * 1024 * 1024).fill(32)], filename),
+  ]
+  const report = await body<UploadReport>(await send('check', files, 'siteAdmin'))
+  expect(report.rows).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ file: filename, kind: 'supporting-file', status: 'new' }),
+    ]),
+  )
+})
+
 it('checks and writes a mixed batch, then skips unchanged copies', async () => {
   await seedGradeElevenPlan()
   const lessonPlan = plan('1.1')

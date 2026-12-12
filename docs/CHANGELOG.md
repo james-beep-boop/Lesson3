@@ -20,6 +20,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
   new presentation waits, a changed picture it brings is held so the teacher's Official keeps
   showing the picture it had.
 
+- **Decide which school a copied server belongs to (#798).** A Site Administrator can sign in and
+  keep the school. A technician can type the old school's code to back it up and start fresh with
+  the ARES teaching materials and a new Installation ID.
+
 - **Choose how changed lesson plans are imported (#771).** Site administrators can start again at
   Official 1.0.0 or add the next whole version. Replace starts at 1.0.0 and keeps teachers' saved
   versions marked *Based on an older plan*. The check report gives the replacement date if you

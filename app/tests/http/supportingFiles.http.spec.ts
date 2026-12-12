@@ -33,7 +33,7 @@ function wire(path: string, role?: RoleKey, init: RequestInit = {}) {
   return fetch(base + path, { ...init, headers })
 }
 
-function upload(role?: RoleKey, data: Partial<SupportingFile> = {}) {
+function upload(role?: RoleKey, data: Partial<SupportingFile> = {}, content: BlobPart = pdf) {
   const body = new FormData()
   body.append(
     '_payload',
@@ -44,7 +44,7 @@ function upload(role?: RoleKey, data: Partial<SupportingFile> = {}) {
       ...data,
     }),
   )
-  body.append('file', new File([pdf], 'worksheet.pdf', { type: 'application/pdf' }))
+  body.append('file', new File([content], 'worksheet.pdf', { type: 'application/pdf' }))
   return wire(collection, role, { method: 'POST', body })
 }
 
@@ -266,5 +266,17 @@ describe('supporting files', () => {
     })
     expect(await saved()).toHaveLength(2)
     for (const doc of docs) expect((await remove(doc.id, 'siteAdmin')).status).toBe(200)
+  })
+
+  it('keeps an import larger than Next’s default proxy buffer intact', async () => {
+    const file = new File([pdf, new Uint8Array(11 * 1024 * 1024).fill(32)], quickCheck, {
+      type: 'application/pdf',
+    })
+    const preview = await bulkImport([file], 'siteAdmin')
+    expect(preview.status).toBe(200)
+    expect(await preview.json()).toMatchObject({
+      imported: 0,
+      rows: [{ file: quickCheck, status: 'matched' }],
+    })
   })
 })

@@ -1486,6 +1486,21 @@ or saved versions require the administrator to check the files again.
   or stale `/signup` page cannot strand an unverified first administrator. An advisory lock allows
   only one setup to succeed. Once any user exists, first-register returns 403 and `/login` shows
   sign-in. An internet-facing empty installation must be deliberately bootstrapped before exposure.
+- **Copied-school decision.** While a different hardware ID is pending, every page opens
+  **This server was set up before**. It shows the school name and code, the recorded setup date
+  and name when available, and counts of accounts, saved lesson plan and presentation versions,
+  and discussions. The server limits requests to sign-in, sign-out and the two decisions.
+  **Keep everything** requires a signed-in Site Administrator of this installation. It confirms
+  the pending hardware ID and keeps the school's records and identity.
+  **Start fresh** requires typing the displayed school code and works without an account. It
+  requires a successful encrypted pre-change backup. The reset clears the school details,
+  accounts, school-made versions, drafts, discussions, messages and related private records in
+  one transaction. It keeps the ARES releases, uploaded presentations and supporting files.
+  If a removed version was Official, the latest release in the current round takes its place when
+  available. Replaced releases stay in the archive.
+  The reset gives the installation and kept records new worldwide identities, confirms the new
+  hardware and opens **Set up this school**. A backup or database failure keeps the old school
+  and the pending decision.
 
 | User type | Scope |
 |---|---|

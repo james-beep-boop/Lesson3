@@ -37,6 +37,7 @@ function bootPayload(config: SanitizedConfig) {
     logger: { error: vi.fn() },
     db: {
       push: false,
+      drizzle: { execute: vi.fn().mockResolvedValue({ rows: [{ pending: false }] }) },
       beginTransaction: vi.fn().mockResolvedValue('boot'),
       commitTransaction: vi.fn(),
       rollbackTransaction: vi.fn(),
@@ -123,6 +124,20 @@ it('skips the warmer when the users table does not exist', { timeout: 30_000 }, 
   await config.onInit!(payload as unknown as Payload)
   expect(payload.db.beginTransaction).not.toHaveBeenCalled()
   expect(payload.jobs.queue).not.toHaveBeenCalled()
+})
+
+it('holds the warmer and the job runner while a copied school awaits a decision', async () => {
+  const config = await (await import('../../src/payload.config')).default
+  const payload = bootPayload(config)
+  const instance = payload as unknown as Payload
+  payload.db.drizzle.execute.mockResolvedValue({ rows: [{ pending: true }] })
+  await config.onInit!(instance)
+  expect(payload.db.beginTransaction).not.toHaveBeenCalled()
+  expect(payload.jobs.queue).not.toHaveBeenCalled()
+  expect(await config.jobs.shouldAutoRun!(instance)).toBe(false)
+
+  payload.db.drizzle.execute.mockResolvedValue({ rows: [{ pending: false }] })
+  expect(await config.jobs.shouldAutoRun!(instance)).toBe(true)
 })
 
 it('logs and captures an enqueue failure without rejecting boot', { timeout: 30_000 }, async () => {

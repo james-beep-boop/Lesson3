@@ -10,6 +10,7 @@ import sharp from 'sharp'
 
 import { Users } from './collections/Users'
 import { schoolSetupEndpoint } from './endpoints/schoolSetup'
+import { copiedServerEndpoints } from './endpoints/copiedServer'
 import { Subject } from './collections/Subject'
 import { SubjectGrade } from './collections/SubjectGrade'
 import { Decks } from './collections/Decks'
@@ -42,6 +43,7 @@ import { applyGeneratedSurfacePolicy } from './access/generatedSurfaces'
 import { isPublicLibraryEnabled, publicLibraryBootRefusal } from './lib/publicLibrary'
 import { firstUserBootRefusal, isUndefinedTableError } from './lib/publicPosture'
 import { ensureInstallationIdForPush } from './lib/identity/installationId'
+import { isCopiedServer } from './lib/copiedServer'
 import { positiveIntEnv } from './lib/env'
 import { emailOutcomeTable, recordingEmailOutcomes } from './lib/emailOutcome'
 import { buildSmtpTransportOptions } from './lib/smtpTransport'
@@ -118,6 +120,7 @@ export default buildConfig({
   // lesson plan page's all-presentations ZIP (`endpoints/downloadPlanDecks.ts`: POST prepares, GET
   // downloads) and its email (`endpoints/emailVersion.ts`, issue 654).
   endpoints: [
+    ...copiedServerEndpoints,
     ...recentlyDeletedEndpoints,
     // Manage → Replaced plans and presentations (issue 770; Site-Admin-only).
     ...replacedItemsEndpoints,
@@ -278,6 +281,7 @@ export default buildConfig({
     // pinned in payloadJobQueuePriority.spec.ts: adding a queue name can change priority silently.
     // One runner keeps both queues under the same batch limit and lets the current batch finish.
     processingOrder: ({ allQueues }) => (allQueues ? JOB_QUEUE_PROCESSING_ORDER : 'createdAt'),
+    shouldAutoRun: async (payload) => !(await isCopiedServer(payload)),
     autoRun: [
       {
         cron: process.env.JOBS_AUTORUN_CRON || '*/3 * * * * *', // every 3s (6-field: leading seconds)
@@ -332,7 +336,7 @@ export default buildConfig({
     // Every new record is stamped with this installation's id (`fields/identity.ts`). A push-built
     // dev/test database has no settings row until something writes one; production never needs this.
     await ensureInstallationIdForPush(payload)
-    void enqueueWarmLessonPlans(payload)
+    if (!(await isCopiedServer(payload))) void enqueueWarmLessonPlans(payload)
   },
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
