@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Upload one copy of a shared presentation picture (#774).** When several folders contain the
+  same picture, the upload uses it for every presentation that names it and counts it once. If
+  pictures share a name but differ, the report asks you to keep one and upload again.
+
 - **Lesson plan strands start closed (#759).** Each closed strand shows how many sub-strands it
   holds. This browser remembers the strands you leave open when you filter or come back later.
 
