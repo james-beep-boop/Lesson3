@@ -508,6 +508,22 @@ describe('PageHeader', () => {
     expect(kids[2].className).toBe('lesson-context')
   })
 
+  it('keeps title-side actions beside the title and separate from page actions', () => {
+    const { container } = render(
+      <PageHeader
+        title="ARES Lesson Plans"
+        titleActions={<button>Take the Guided Tour Again</button>}
+        actions={<a href="#back">Back to lesson plans</a>}
+      />,
+    )
+    const titleRow = container.querySelector('.page-heading__title-row')!
+    expect(titleRow.querySelector('h1')?.textContent).toBe('ARES Lesson Plans')
+    expect(titleRow.querySelector('button')?.textContent).toBe('Take the Guided Tour Again')
+    expect(container.querySelector('.page-heading__actions a')?.textContent).toBe(
+      'Back to lesson plans',
+    )
+  })
+
   it('puts every action in the shared action cluster', () => {
     render(
       <PageHeader
