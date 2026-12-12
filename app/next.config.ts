@@ -67,7 +67,7 @@ const nextConfig: NextConfig = {
   },
   // Baseline non-CSP security headers (hardening backlog #3) on every route. The CSP moved to
   // src/proxy.ts (Phase 5 A3): a strict `default-src`/`script-src` policy needs a per-request
-  // nonce, which static headers() rules can't mint. The proxy adds its CSP only to documents,
+  // nonce, which static headers() rules can't mint. The proxy skips the Payload REST routes,
   // so the preview endpoint's own strict `default-src 'none'` Response CSP still
   // reaches the client uncontested (the old negative-lookahead CSP rule here is superseded —
   // history: a next.config CSP OVERRIDES a route handler's Response CSP, verified 2026-06-28).

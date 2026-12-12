@@ -4,16 +4,33 @@ import { adapter } from 'next/dist/server/web/adapter'
 import { NextRequest } from 'next/server'
 import { beforeEach, expect, it, vi } from 'vitest'
 
+import * as rest from '@/app/(payload)/api/[...slug]/route'
 import { config, proxy } from '@/proxy'
 import nextConfig from '../../next.config'
 
-const { isCopiedServer } = vi.hoisted(() => ({ isCopiedServer: vi.fn() }))
+const { isCopiedServer, handleRest, startupCheck } = vi.hoisted(() => ({
+  isCopiedServer: vi.fn(),
+  handleRest: vi.fn(),
+  startupCheck: vi.fn((check: (payload: unknown) => Promise<void>): Promise<Response | void> =>
+    check({}),
+  ),
+}))
 vi.mock('@/lib/copiedServer', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/copiedServer')>()),
   isCopiedServer,
 }))
 vi.mock('@/app/siteUnavailable', () => ({
-  payloadStartupResponse: (check: (payload: unknown) => Promise<void>) => check({}),
+  payloadStartupResponse: startupCheck,
+}))
+vi.mock('@payload-config', () => ({ default: {} }))
+vi.mock('@payloadcms/next/css', () => ({}))
+vi.mock('@payloadcms/next/routes', () => ({
+  REST_DELETE: () => handleRest,
+  REST_GET: () => handleRest,
+  REST_OPTIONS: () => handleRest,
+  REST_PATCH: () => handleRest,
+  REST_POST: () => handleRest,
+  REST_PUT: () => handleRest,
 }))
 
 const origin = 'http://school.example.test'
@@ -22,33 +39,68 @@ const request = (path: string, options?: ConstructorParameters<typeof NextReques
 
 beforeEach(() => {
   isCopiedServer.mockResolvedValue(true)
+  handleRest.mockReset().mockImplementation(() => new Response(null, { status: 204 }))
 })
 
-it('matches REST, documents and prefetches while allowing the browser to load static assets', () => {
-  for (const url of ['/api/users', '/guide', '/admin', '/unknown', '/_next/image']) {
+it('matches documents and prefetches while keeping REST bodies out of Next’s proxy buffer', () => {
+  for (const url of ['/api', '/api-guide', '/guide', '/admin', '/unknown', '/_next/image']) {
     expect(unstable_doesMiddlewareMatch({ config, url, headers: { purpose: 'prefetch' } })).toBe(
       true,
     )
   }
-  for (const url of ['/_next/static/test.js', '/favicon.ico', '/icon.svg', '/icon-32.png']) {
+  for (const url of [
+    '/api/users',
+    '/api/ares-upload',
+    '/api/lesson-plans/upload',
+    '/api/decks/upload',
+    '/api/supporting-files/import',
+    '/api/supporting-files',
+    '/_next/static/test.js',
+    '/favicon.ico',
+    '/icon.svg',
+    '/icon-32.png',
+  ]) {
     expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false)
   }
 })
 
-it('covers document navigations and rejects data routes and server actions while copied', async () => {
+it('redirects document navigations and rejects server actions while copied', async () => {
   const guide = await proxy(request('/guide?private=1', { headers: { purpose: 'prefetch' } }))
   expect(guide.status).toBe(307)
   expect(guide.headers.get('location')).toBe(origin + '/copied-server')
   expect(guide.headers.get('cache-control')).toBe('no-store')
-  for (const [path, method] of [
-    ['/admin', 'POST'],
-    ['/api/users/first-register', 'POST'],
-    ['/api/copied-server/start-fresh', 'OPTIONS'],
-    ['/api/users/login', 'GET'],
-    ['/api/supporting-files/file/worksheet.pdf', 'GET'],
-  ]) {
-    expect((await proxy(request(path!, { method }))).status).toBe(409)
+  expect((await proxy(request('/admin', { method: 'POST' }))).status).toBe(409)
+})
+
+const restArgs = (url: string) => ({ params: Promise.resolve({ slug: url.slice(5).split('/') }) })
+
+it('blocks Payload REST reads and writes before dispatch while copied', async () => {
+  for (const [method, path] of [
+    ['POST', '/api/users/first-register'],
+    ['OPTIONS', '/api/copied-server/start-fresh'],
+    ['GET', '/api/users/login'],
+    ['GET', '/api/supporting-files/file/worksheet.pdf'],
+    ['POST', '/api/ares-upload'],
+    ['POST', '/api/supporting-files/import'],
+    ['PUT', '/api/supporting-files/42'],
+    ['PATCH', '/api/supporting-files/42'],
+    ['DELETE', '/api/supporting-files/42'],
+  ] as const) {
+    const response = await rest[method](request(path, { method }), restArgs(path))
+    expect(response.status).toBe(409)
+    expect(response.headers.get('cache-control')).toBe('no-store')
   }
+  expect(handleRest).not.toHaveBeenCalled()
+})
+
+it('returns a generic API error without dispatch when the copied flag cannot be checked', async () => {
+  startupCheck.mockResolvedValueOnce(new Response(null, { status: 503 }))
+  const path = '/api/ares-upload'
+  const response = await rest.POST(request(path, { method: 'POST' }), restArgs(path))
+  expect(response.status).toBe(500)
+  expect(response.headers.get('cache-control')).toBe('no-store')
+  expect(await response.json()).toEqual({ message: 'There was an error initializing Payload' })
+  expect(handleRest).not.toHaveBeenCalled()
 })
 
 it.each([
@@ -81,17 +133,38 @@ it.each([
   expect(response.headers.get('content-security-policy')).toBeNull()
 })
 
-it('passes sign-in and resolution through, while keeping the normal CSP policy for documents', async () => {
+it('dispatches sign-in, sign-out and both decisions while copied', async () => {
   for (const path of [
     '/api/users/login',
     '/api/users/logout',
     '/api/copied-server/keep',
     '/api/copied-server/start-fresh',
   ]) {
-    const response = await proxy(request(path, { method: 'POST' }))
-    expect(response.headers.get('x-middleware-next')).toBe('1')
-    expect(response.headers.get('content-security-policy')).toBeNull()
+    const req = request(path, { method: 'POST' })
+    const args = restArgs(path)
+    expect((await rest.POST(req, args)).status).toBe(204)
+    expect(handleRest).toHaveBeenLastCalledWith(req, args)
   }
+})
+
+it('dispatches a normal upload with its original unread request body', async () => {
+  isCopiedServer.mockResolvedValue(false)
+  const path = '/api/ares-upload'
+  const body = new FormData()
+  body.set('files', new File(['lesson contents'], 'plan.json'))
+  const req = request(path, { method: 'POST', body })
+  const args = restArgs(path)
+  handleRest.mockImplementationOnce(async (forwarded: Request) => {
+    expect(forwarded.bodyUsed).toBe(false)
+    const file = (await forwarded.formData()).get('files') as File
+    expect(await file.text()).toBe('lesson contents')
+    return new Response(null, { status: 204 })
+  })
+  expect((await rest.POST(req, args)).status).toBe(204)
+  expect(handleRest).toHaveBeenCalledWith(req, args)
+})
+
+it('keeps the normal CSP policy for documents', async () => {
   const page = await proxy(request('/copied-server'))
   expect(page.headers.get('content-security-policy')).toContain("'strict-dynamic'")
   isCopiedServer.mockResolvedValue(false)

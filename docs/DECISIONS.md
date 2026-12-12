@@ -26,6 +26,10 @@ archive to the same database. It replies after the archive and its backup record
 synced. The app's operations folder remains a read-only mount. The unit runs as the host user
 who owns the regular backup records.
 
+Payload's REST route checks the copied-school flag before dispatching an API request. Next.js
+buffers and can truncate bodies on routes that match its proxy, so REST uploads go directly
+to the route and keep their existing size limits. The proxy checks pages and server actions.
+
 ## 2026-12-12 — Replaced plans and presentations: rounds, hidden versions, one shared replace (#770)
 
 A replace starts a new **round** on the parent. Version numbers are unique per (parent, round,

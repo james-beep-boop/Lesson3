@@ -49,6 +49,13 @@ it('gates pages, prefetches, APIs and actions on the server', async () => {
   expect(prefetch.status).toBe(307)
   expect((await fetch(url('/api/users/me'))).status).toBe(409)
   expect((await fetch(url('/api/lesson-bundle-versions'))).status).toBe(409)
+  for (const path of [
+    '/api/ares-upload',
+    '/api/supporting-files/import',
+    '/api/supporting-files',
+  ]) {
+    expect((await fetch(url(path), { method: 'POST', body: new FormData() })).status).toBe(409)
+  }
   expect((await fetch(url('/admin'), { method: 'POST' })).status).toBe(409)
 
   const page = await fetch(url('/login'))
