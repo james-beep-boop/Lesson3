@@ -88,6 +88,23 @@ it('lists About this lesson and then every slide by number and title', () => {
   expect((title as HTMLTextAreaElement).value).toBe(spec.lesson_title_short)
 })
 
+it('lets a teacher with editing access change the caption beneath the goals', () => {
+  const caption = 'Keep the equipment dry.'
+  form.state = deckFormState(storeDeckSpec({ ...spec, goals_caption: caption }))
+  editor()
+
+  const goals = within(screen.getByRole('group', { name: 'Goals' }))
+  const fields = goals.getAllByRole('textbox')
+  expect(fields.map((field) => (field as HTMLTextAreaElement).value)).toEqual([
+    ...spec.goals,
+    caption,
+  ])
+  fireEvent.change(goals.getByLabelText('Goals caption'), {
+    target: { value: 'Keep all equipment dry.' },
+  })
+  expect(form.state['spec.goals_caption']?.value).toBe('Keep all equipment dry.')
+})
+
 it('draws the builder’s phase colours on thumbnails and in the quick preview', () => {
   const { phases } = load(
     readFileSync(resolve('src/decks/vendor/config/deck_generation.yaml'), 'utf8'),

@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Room for longer presentation unit maps (#783).** Units with many lessons can use three or
+  four columns. Presentations can also show a short red caption below the lesson goals. Teachers
+  with editing access can change it under *About this lesson* in the *Goals* section.
+
 - **The Presentation and Share menus open with a heading and grouped items (#780).** The heading
   gives the lesson plan's sub-strand name in bold, then *Lesson 3* (or *Lesson plan*) and the version
   (*v1.0.0*). The footer *Everything here acts on…* is gone, because messages and the forum do not act

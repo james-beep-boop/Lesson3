@@ -192,7 +192,9 @@ export function entrySections(
       continue
     let heading: string
     let rest = relative
-    if (entry === 'deck') {
+    if (entry === 'deck' && relative[0] === 'goals_caption') {
+      heading = 'Goals'
+    } else if (entry === 'deck') {
       heading = label(relative[0]!)
       rest = relative.slice(1)
     } else if (relative[0] === 'notes') {

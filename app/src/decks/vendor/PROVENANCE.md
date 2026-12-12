@@ -1,6 +1,11 @@
 # Vendored ARES deck builder (do not edit)
 
-Source: https://github.com/markknit/cbe-generation-system branch `p2/grade10-run` at `e97ea246` (pushed 2026-12-11), copied 2026-12-12: the builder Mark's Grade 10 decks and the re-issued pilot package (coordination release `pilot-json-art-2026-12-11`) were built with. MIT licence (`LICENSE`). Before that: branch `p2/pilot-v2-cfu-2026-12-09` at `5ea4959b` (2026-12-10), and branch `presentations` at `cd13c577` (2026-11-30).
+Source: https://github.com/markknit/cbe-generation-system branch `p2/grade10-run` at `f0556b30`, copied 2026-12-12. Mark used it for the Grade 10 package built on 2026-12-12. MIT licence (`LICENSE`). Before that, the re-issued pilot package (coordination release `pilot-json-art-2026-12-11`) used `e97ea246` from the same branch. Earlier copies came from branch `p2/pilot-v2-cfu-2026-12-09` at `5ea4959b` (2026-12-10) and branch `presentations` at `cd13c577` (2026-11-30).
+
+Changes since `e97ea246` (issue 783), applied from the supplied upstream diff for `build_deck.js`:
+
+- An optional `goals_caption` appears in bold red below the goals on the goals slide (`e06fab57`, Mark's decision 21 of 22).
+- Long unit maps fit above the footer by using three or four columns, including the 34-lesson Periodicity unit (`9771d0d3`).
 
 Changes since 5ea4959b (issue 749), in `build_deck.js`, `lib/blocks.js` and `lib/figures.js` only (`git diff 5ea4959b e97ea246` of those files; upstream's new `test_*.js` files are not vendored):
 
@@ -205,7 +210,7 @@ dfc7f3ae6ce81f13370c7c27388ba71ab06003a1ab11288807919aeb8f16feb7  ./generators/p
 ed41973f6368295c3004f7aa4d558291bf8ba9487ecfcaa37b36b2f74fd12b38  ./generators/presentations/assets/icon_web.png
 04992f5ccd7beccbdd6f5471f629fe7b03cb80aa76447d838338be53659739fd  ./generators/presentations/assets/logo_ares_trimmed.png
 6c517f794215e17e60b9286bbc86f678f51980b1761e625136d22bced6833585  ./generators/presentations/build_aids.js
-882e3538c069d68a2fc71b0709e78120a475c9083c264e3dae34722ec2da87c0  ./generators/presentations/build_deck.js
+6a9616d9a8f7887c1dfe709c9959b5a22ac8b9c4d9a368a9222e1ded7a629130  ./generators/presentations/build_deck.js
 d1d1433ac5f0b0fb210c262025d793caa03e3f36abde0d80be87f3268f249fbb  ./generators/presentations/lib/art.js
 dc7cce1885d3639e7f889ea561b7c894438eb474e43427973971b670b46befda  ./generators/presentations/lib/attr.js
 862859954a5515afe308684ecfbca7c9922761acc18035f9b298e1a1c86defc2  ./generators/presentations/lib/blocks.js

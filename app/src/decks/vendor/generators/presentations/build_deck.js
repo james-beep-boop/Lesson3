@@ -431,32 +431,51 @@ function build(dataPath, lessonNo, specPath, outPath) {
     decor(s, CFG.phases.observe.hex);
     const fb = footer(s, false, false);
     let y = header(s, { pillText: 'Unit map', pillFill: '111111', title: 'Where we are in the unit' });
-    const n = data.LESSONS.length, perCol = Math.ceil(n / 2), colw = (T.contentW - 0.4) / 2;
+    const n = data.LESSONS.length;
     const mapTitle = i => ((spec.unit_map_titles || []).length === n && spec.unit_map_titles[i]) || data.LESSONS[i].title;
-    const availH = fb - y - 1.9;
-    let pt = 18; let rowH;
-    // measure each row at the width it is really drawn at: the current lesson is bold and shares its row with 'YOU ARE HERE'
-    // 2026-12-11 (Statistics I, 16 lessons): eight rows of 0.46 in ran 0.05 in into the footer at any font size; with 8+ rows a column may use 0.42 in rows
-    const minRow = perCol >= 8 ? 0.42 : 0.46;
-    const rowsNeeded = (p) => data.LESSONS.map((l, i) => { const cur = l.number === lessonNo; return Math.max(minRow, heightIn(mapTitle(i), p, colw - 0.7 - (cur ? 1.55 : 0) - 0.05, cur) + 0.14); });
-    for (; pt >= 14; pt--) { const rh = rowsNeeded(pt); const col = c => rh.slice(c * perCol, (c + 1) * perCol).reduce((a, v) => a + v, 0); if (Math.max(col(0), col(1)) <= availH) { rowH = rh; break; } }
-    let tight = false; // rows measured at 14 pt always hold their titles; the 1.9 in reserve is an estimate, so only a real footer overlap (checked below) is an error
-    if (!rowH) { rowH = rowsNeeded(14); tight = true; pt = 14; }
-    const colY = [y, y];
-    data.LESSONS.forEach((l, i) => {
-      const c = i < perCol ? 0 : 1, x = T.MX + c * (colw + 0.4), cur = l.number === lessonNo, done = l.number < lessonNo;
-      const yy = colY[c], h = rowH[i];
-      s.addShape(pptx.ShapeType.roundRect, { x, y: yy, w: colw, h: h - 0.06, rectRadius: 0.08, fill: { color: cur ? CFG.phases.observe.hex : (done ? 'E8EAED' : T.panel) }, line: { color: cur ? shade(CFG.phases.observe.hex, 0.4) : T.rule, width: cur ? 2 : 0.75 } });
-      const dd = Math.min(0.38, h - 0.1);
-      s.addShape(pptx.ShapeType.ellipse, { x: x + 0.1, y: yy + (h - 0.06) / 2 - dd / 2, w: dd, h: dd, fill: { color: cur ? T.dark : (done ? '888888' : 'FFFFFF') }, line: { color: cur ? T.dark : '888888', width: 1 } });
-      s.addText(String(l.number), { x: x + 0.1, y: yy + (h - 0.06) / 2 - dd / 2, w: dd, h: dd, align: 'center', valign: 'middle', fontFace: CFG.font, fontSize: 12, bold: true, color: cur ? 'FFFFFF' : (done ? 'FFFFFF' : T.ink), margin: 0 });
-      s.addText(mapTitle(i), { x: x + 0.62, y: yy, w: colw - 0.7 - (cur ? 1.55 : 0), h: h - 0.06, valign: 'middle', fontFace: CFG.font, fontSize: pt, bold: cur, color: T.ink, margin: 0, fit: 'none' });
-      if (cur) s.addText('YOU ARE HERE', { x: x + colw - 1.6, y: yy, w: 1.5, h: h - 0.06, align: 'right', valign: 'middle', fontFace: CFG.font, fontSize: 12, bold: true, color: T.dark, margin: 0 });
-      colY[c] += h;
-    });
-    const by = Math.max(colY[0], colY[1]) + 0.15;
+    // 'So far' and the driving question sit under the rows; measure them first so the rows get the real space left
     const so = `So far: ${spec.so_far}`, dq = `Driving question: ${drivingQuestion(data.UNIT)}`;
     const sh = heightIn(so, 18, T.contentW - 0.4), dh = heightIn(dq, 18, T.contentW - 0.5, true);
+    const rowsRoom = fb - y - (0.15 + sh + 0.15 + dh + 0.3);
+    // a layout: ncol columns, title pt, here-label pt, minimum row height, number-circle size, column gap
+    const mk = (ncol, pt, herePt, minRow, dot, gap) => {
+      const perCol = Math.ceil(n / ncol), colw = (T.contentW - gap * (ncol - 1)) / ncol;
+      const hereW = ncol === 2 ? 1.5 : widthIn('YOU ARE HERE', herePt, true) + 0.1, textX = dot + 0.24;
+      const textW = cur => colw - textX - 0.08 - (cur ? hereW + 0.05 : 0);
+      // measure each row at the width it is really drawn at: the current lesson is bold and shares its row with 'YOU ARE HERE'
+      const rowH = data.LESSONS.map((l, i) => { const cur = l.number === lessonNo; return Math.max(minRow, heightIn(mapTitle(i), pt, textW(cur) - 0.05, cur) + 0.14); });
+      const colH = c => rowH.slice(c * perCol, (c + 1) * perCol).reduce((a, v) => a + v, 0);
+      let tallest = 0; for (let c = 0; c < ncol; c++) tallest = Math.max(tallest, colH(c));
+      return { ncol, pt, herePt, dot, gap, perCol, colw, hereW, textX, textW, rowH, tallest };
+    };
+    let L = null, tight = false;
+    // two columns, 18 down to 14 pt (all units up to 16 lessons: unchanged from before 2026-12-12)
+    // 2026-12-11 (Statistics I, 16 lessons): eight rows of 0.46 in ran 0.05 in into the footer at any font size; with 8+ rows a column may use 0.42 in rows
+    const minRow2 = Math.ceil(n / 2) >= 8 ? 0.42 : 0.46;
+    for (let pt = 18; pt >= 14 && !L; pt--) { const c = mk(2, pt, 12, minRow2, 0.38, 0.4); if (c.tallest <= fb - y - 1.9) L = c; }
+    if (!L) { const c = mk(2, 14, 12, minRow2, 0.38, 0.4); if (c.tallest <= rowsRoom) L = c; }
+    // 2026-12-12 (Periodicity, 34 lessons): two columns of 17 ran 3.8 in under the footer and the logos. Long units use
+    // three, then four columns with smaller rows; the current row keeps its bold title, fill and 'YOU ARE HERE'.
+    for (const ncol of [3, 4]) for (let pt = 14; pt >= 11 && !L; pt--) {
+      const c = mk(ncol, pt, Math.min(12, pt), Math.max(0.3, pt * 0.025), Math.min(0.32, pt * 0.024), 0.3);
+      if (c.tallest <= rowsRoom) L = c;
+    }
+    if (!L) { L = mk(4, 11, 11, 0.3, 0.27, 0.3); tight = true; }
+    const { ncol, pt, herePt, perCol, colw, hereW, textX, textW, rowH } = L;
+    const colY = Array(ncol).fill(y);
+    data.LESSONS.forEach((l, i) => {
+      const c = Math.floor(i / perCol), x = T.MX + c * (colw + L.gap), cur = l.number === lessonNo, done = l.number < lessonNo;
+      const yy = colY[c], h = rowH[i];
+      s.addShape(pptx.ShapeType.roundRect, { x, y: yy, w: colw, h: h - 0.06, rectRadius: 0.08, fill: { color: cur ? CFG.phases.observe.hex : (done ? 'E8EAED' : T.panel) }, line: { color: cur ? shade(CFG.phases.observe.hex, 0.4) : T.rule, width: cur ? 2 : 0.75 } });
+      const dd = Math.min(L.dot, h - 0.1);
+      s.addShape(pptx.ShapeType.ellipse, { x: x + 0.1, y: yy + (h - 0.06) / 2 - dd / 2, w: dd, h: dd, fill: { color: cur ? T.dark : (done ? '888888' : 'FFFFFF') }, line: { color: cur ? T.dark : '888888', width: 1 } });
+      s.addText(String(l.number), { x: x + 0.1, y: yy + (h - 0.06) / 2 - dd / 2, w: dd, h: dd, align: 'center', valign: 'middle', fontFace: CFG.font, fontSize: ncol > 2 ? Math.min(12, pt - 1) : 12, bold: true, color: cur ? 'FFFFFF' : (done ? 'FFFFFF' : T.ink), margin: 0 });
+      s.addText(mapTitle(i), { x: x + textX, y: yy, w: textW(cur), h: h - 0.06, valign: 'middle', fontFace: CFG.font, fontSize: pt, bold: cur, color: T.ink, margin: 0, fit: 'none' });
+      if (cur) s.addText('YOU ARE HERE', { x: x + colw - hereW - 0.1, y: yy, w: hereW, h: h - 0.06, align: 'right', valign: 'middle', fontFace: CFG.font, fontSize: herePt, bold: true, color: T.dark, margin: 0 });
+      colY[c] += h;
+    });
+    if (ncol > 2) report.warnings.push(`unit map: ${n} lessons drawn in ${ncol} columns at ${pt} pt`);
+    const by = Math.max(...colY) + 0.15;
     s.addText(so, { x: T.MX, y: by, w: T.contentW, h: sh, fontFace: CFG.font, fontSize: 18, color: T.ink, margin: 0, valign: 'top', fit: 'none' });
     const dy = by + sh + 0.15;
     s.addShape(pptx.ShapeType.roundRect, { x: T.MX, y: dy, w: T.contentW, h: dh + 0.3, rectRadius: 0.1, fill: { color: T.dark }, line: { color: T.dark, width: 0 } });
@@ -484,6 +503,11 @@ function build(dataPath, lessonNo, specPath, outPath) {
       gy += h + 0.2;
     });
     if (gy - 0.2 > fb) report.errors.push('goals do not fit');
+    if (spec.goals_caption) {   // optional one-line student caption under the goals (hand-added in a spec, e.g. a home-safety line; Mark 2026-12-11)
+      const cw = gw, ch = heightIn(spec.goals_caption, 16, cw) + 0.1;
+      if (gy + ch > fb) report.errors.push('goals caption does not fit');
+      s.addText(spec.goals_caption, { x: T.MX, y: gy, w: cw, h: ch, valign: 'top', fontFace: CFG.font, fontSize: 16, bold: true, color: 'B71C1C', margin: 0, fit: 'none' });
+    }
     const kx = T.MX + gw + 0.4, kw = T.W - T.MX - kx;
     let kpt = 18; const kh = (p) => heightIn('Key words', p + 2, kw - 0.4, true) + 0.15 + spec.key_words.reduce((a, k) => a + heightIn(k.word, p, kw - 0.4, true) + heightIn(k.definition, p - 2, kw - 0.4) + 0.12, 0);
     while (kpt > 14 && kh(kpt) + 0.4 > fb - y) kpt--;

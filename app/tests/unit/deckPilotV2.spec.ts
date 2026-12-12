@@ -1,5 +1,5 @@
 /**
- * P2's pilot presentations (issue 712): Mark's builder (now e97ea246, issue 749) with two-part
+ * P2's pilot presentations (issue 712): Mark's builder with two-part
  * check-for-understanding slides, ARES IDs and one fixed build date, run on his Biology SS2.1 pilot
  * specs.
  */
@@ -70,7 +70,13 @@ describe('the pilot specs, aids and IDs files', () => {
     expect(stops.map((slide) => (slide as { cfu: { part: number } }).cfu.part)).toEqual([1, 2])
   })
 
-  it('still refuses a field P2 does not write, anywhere in the spec', () => {
+  it('accepts an optional goals caption and preserves it through storage', () => {
+    const spec = { ...specOf(1), goals_caption: 'Keep the equipment dry.' }
+    expect(deckSpecErrors(spec)).toEqual([])
+    expect(readDeckSpec(storeDeckSpec(spec))).toHaveProperty('goals_caption', spec.goals_caption)
+  })
+
+  it('still refuses unknown fields and invalid values anywhere in the spec', () => {
     const stop = () => specOf(9).slides.findIndex((slide) => 'cfu' in slide)
     const cases: [string, (spec: Spec) => void][] = [
       ['quiz_registry: unexpected key', (spec) => void (spec.quiz_registry = [])],
@@ -97,6 +103,7 @@ describe('the pilot specs, aids and IDs files', () => {
           void ((spec.slides[stop()]!.notes as { ordered: unknown[] }).ordered[0] = ['DO', 'x']),
       ],
       ['exit_ticket: expected string, got number', (spec) => void (spec.exit_ticket = 4)],
+      ['goals_caption: expected string, got number', (spec) => void (spec.goals_caption = 4)],
     ]
     for (const [message, change] of cases) {
       const spec = specOf(9)

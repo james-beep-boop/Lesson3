@@ -950,6 +950,7 @@ export interface DeckVersion {
         science_note?: string | null;
       };
     };
+    goals_caption?: string | null;
     unit_map_notes?: {
       do?:
         | {
@@ -2038,6 +2039,7 @@ export interface DeckVersionsSelect<T extends boolean = true> {
                     science_note?: T;
                   };
             };
+        goals_caption?: T;
         unit_map_notes?:
           | T
           | {

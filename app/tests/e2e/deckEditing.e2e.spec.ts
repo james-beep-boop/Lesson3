@@ -14,7 +14,7 @@ import { panelRegion } from '../helpers/manageUi'
 import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
 import { pilotV2, withAresIds } from '../helpers/pilotV2Fixture'
 
-const spec = pilotDeckSpec()
+const spec = { ...pilotDeckSpec(), goals_caption: 'Keep the equipment dry.' }
 
 let fx: RoleFixture
 let deckId: number
@@ -189,7 +189,7 @@ test('a Teacher with editing access saves presentation drafts from edit mode and
   await expect(page.locator('#panel-presentations-drafts')).toHaveText('Your drafts')
 })
 
-test('a teacher with editing access edits slide 3’s notes in the slide list and saves them', async ({
+test('a teacher with editing access saves the goals caption and slide 3’s notes', async ({
   page,
 }) => {
   test.setTimeout(90_000)
@@ -206,6 +206,12 @@ test('a teacher with editing access edits slide 3’s notes in the slide list an
   const thumbnailTitles = list.locator('.slide-editor__thumb-title')
   await expect(thumbnailTitles).toHaveText(spec.slides.map((slide) => slide.title))
   await expect(thumbnailTitles.nth(2)).toBeVisible()
+  const caption = page
+    .getByRole('group', { name: 'Goals', exact: true })
+    .getByLabel('Goals caption')
+  await expect(caption).toHaveValue(spec.goals_caption)
+  const newCaption = 'Wipe the table when you finish.'
+  await caption.fill(newCaption)
   await list.getByRole('button', { name: `3 · ${spec.slides[2]!.title}` }).click()
   await expect(
     page.getByRole('heading', { name: `Slide 3 · ${spec.slides[2]!.title}` }),
@@ -245,6 +251,7 @@ test('a teacher with editing access edits slide 3’s notes in the slide list an
   await expect(page).not.toHaveURL(new RegExp(`/deck-versions/${sourceId}\\?`))
   const savedId = Number(new URL(page.url()).pathname.split('/').pop())
   const saved = await fx.payload.findByID({ collection: 'deck-versions', id: savedId, depth: 0 })
+  expect(saved.spec?.goals_caption).toBe(newCaption)
   expect(saved.spec?.slides?.[2]?.notes?.say?.[0]?.value).toBe(newNote)
   expect(saved.spec?.slides?.[2]?.title).toBe(typedTitle)
   expect(saved.spec?.slides?.[2]?.phase).toBe(spec.slides[2]!.phase)
