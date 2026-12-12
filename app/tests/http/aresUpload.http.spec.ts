@@ -313,7 +313,11 @@ it('submits a checked R2 identity-only update and keeps the same Official and sa
   const report = await importChecked([file])
   expect(report.rows.find((row) => row.file.includes('r2.json'))).toMatchObject({
     status: 'new',
-    detail: 'Saves the ARES IDs on version 1.0.0.',
+    // The documents the plan leaves out are a note in its details, not a warning.
+    detail: expect.stringMatching(
+      /^Saves the ARES IDs on version 1\.0\.0\. Technical details: FINAL_EXPLANATION has no sections/,
+    ),
+    warnings: [],
   })
   expect(report.imported).toHaveLength(1)
   const after = await load()
