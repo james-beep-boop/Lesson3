@@ -126,6 +126,8 @@ export default async function AdminDashboard({
   const siteAdmin = isSiteAdmin(user)
   const adminSgIds = subjectGradeIdsByRole(user, ['subjectAdmin'])
   const isAdmin = siteAdmin || adminSgIds.length > 0
+  const canEditSomewhere =
+    siteAdmin || subjectGradeIdsByRole(user, ['editor', 'subjectAdmin']).length > 0
   const canUpload = canImportDecks(user)
   const showRecentlyDeleted = canUseRecentlyDeleted(user)
 
@@ -516,13 +518,14 @@ export default async function AdminDashboard({
       const drafts = unsavedRows.filter(
         (row) => (row.collection ?? planSeries.versions) === series.versions,
       )
+      const showPersonalWork = canEditSomewhere || saved.length > 0 || drafts.length > 0
       const savedEmpty = `You have no saved versions yet. Open a ${series.label}, choose Edit, then save your changes. Your saved work will appear here.`
       const showCleanup = isAdmin && candidates.length > 0
 
       const panels: (
         { id: PanelId; title: string; count?: number; children: React.ReactNode } | false | null
       )[] = [
-        user && {
+        showPersonalWork && {
           id: `${id}.mine`,
           title: 'Your saved versions',
           count: saved.length,
@@ -542,7 +545,7 @@ export default async function AdminDashboard({
             </>
           ),
         },
-        user && {
+        showPersonalWork && {
           id: `${id}.drafts`,
           title: 'Your drafts',
           count: drafts.length,
