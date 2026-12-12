@@ -44,7 +44,10 @@ describe('listPersonalVersions', () => {
       select: Record<string, unknown>
       overrideAccess: boolean
     }
-    expect(versionsQuery.where).toEqual({ author: { equals: 7 } })
+    // A replaced version (issue 770) is listed in Manage → Replaced plans and presentations instead.
+    expect(versionsQuery.where).toEqual({
+      and: [{ author: { equals: 7 } }, { replacedAt: { exists: false } }],
+    })
     expect(versionsQuery.select.author).toBe(true)
     expect(versionsQuery.overrideAccess).toBe(false)
     expect(row).toMatchObject({ official: 'no', officialVersionId: 1, canDelete: true })

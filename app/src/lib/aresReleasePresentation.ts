@@ -2,11 +2,13 @@ import type { LessonBundleVersion, LessonPlan } from '../payload-types'
 import { newestAncestor } from './combine/ancestry'
 import { formatCalendarDay } from './formatDate'
 import { relId } from './relId'
-import { compareSemver } from './semver'
+import { compareVersionOrder } from './semver'
 
 type Release = Partial<Pick<LessonBundleVersion, 'releaseFingerprint' | 'aresReleaseDate'>>
 type LabelledVersion = Release & { id: number; semver?: string | null }
-type ListedVersion = Pick<LessonBundleVersion, 'id' | 'semver' | 'createdAt'> & Release
+type ListedVersion = Pick<LessonBundleVersion, 'id' | 'semver' | 'createdAt'> &
+  Partial<Pick<LessonBundleVersion, 'round'>> &
+  Release
 
 /** "ARES release 14 Nov 2026" for a version created from an ARES upload; null for a teacher's save. */
 export function aresReleaseLabel(version: Release): string | null {
@@ -39,13 +41,20 @@ export function officialUpdateNotice(
 }
 
 /**
- * A suggestion only: the caller's latest save, when the newest ARES release in its readable ancestry
- * is older than the current Official release. Returns what the prompt needs, or null.
+ * A suggestion only: the caller's latest save, when the newest ARES release in its ancestry is older
+ * than the current Official release. Returns what the prompt needs, or null.
+ *
+ * `releases` is where the ancestry's releases are looked up: by default the caller's readable list,
+ * but the lesson page passes `findReleaseHistory`, which keeps the releases an upload replaced
+ * (issue 770). Those are hidden from the caller, yet a teacher's saved version is based on one, and
+ * this prompt is how Standard mode offers to bring their changes onto the new Official. Only the
+ * caller's own version and the Official are returned, never the release itself.
  */
 export function newerReleaseSuggestion(
   versions: readonly (ListedVersion & Pick<LessonBundleVersion, 'author' | 'lineage'>)[],
   official: ListedVersion | undefined,
   userId: number,
+  releases: readonly ListedVersion[] = versions,
 ): { ownId: number; ownSemver: string; officialId: number } | null {
   if (!official?.releaseFingerprint) return null
   const own = newestAncestor(
@@ -53,9 +62,9 @@ export function newerReleaseSuggestion(
   )
   if (!own) return null
   const base = newestAncestor(
-    versions.filter((v) => v.releaseFingerprint && own.lineage?.includes(v.id)),
+    releases.filter((v) => v.releaseFingerprint && own.lineage?.includes(v.id)),
   )
-  return base && compareSemver(official.semver, base.semver) > 0
+  return base && compareVersionOrder(official, base) > 0
     ? { ownId: own.id, ownSemver: own.semver, officialId: official.id }
     : null
 }

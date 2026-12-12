@@ -8,6 +8,7 @@ import {
   findReadablePlan,
   findReadableVersion,
   findReadableVersions,
+  findReleaseHistory,
   nullOnNotVisible,
 } from '@/lib/readBundle'
 import { distinctIds, relId } from '@/lib/relId'
@@ -20,7 +21,7 @@ import { readingDisclosures } from '@/lib/lessonAnchors'
 import DisclosureLinks from './DisclosureLinks'
 import EditActions from './EditActions'
 import { hasUnsavedWork } from '@/lib/editRecovery/kernel'
-import { planSeries } from '@/lib/versionSeries'
+import { planSeries, versionRoundNote } from '@/lib/versionSeries'
 import ShareMenu from './ShareMenu'
 import PresentationMenu, {
   PresentationButtonSpace,
@@ -129,6 +130,9 @@ export default async function LessonView({
   // The version list is already access-gated and scoped to this plan, so `selected` proves the user
   // may read its content for rendering. The separate details projection also retains caller access.
   const selectedId = selected.id
+  // "Based on an older plan" for a version kept from before a replace (issue 770).
+  const roundNote = versionRoundNote(planSeries, selected, plan.round)
+  const archived = Boolean(selected.replacedAt)
   const details = await readLessonDetails(payload, { versionId: selectedId, user, versions })
   // Match the library: the heading shows the clean sub-strand name, not the shouty stored
   // "SUBJECT GRADE N:" title (which still appears, faithfully, inside the generated document
@@ -146,7 +150,14 @@ export default async function LessonView({
   const notice = officialUpdateNotice(plan, official, versions)
   // Shown in Standard and Advanced alike (operator decision 2026-10-26): a new ARES release is when
   // teachers most need Combine, so this is the one Combine starting point Standard keeps.
-  const combineSuggestion = canEdit ? newerReleaseSuggestion(versions, official, user.id) : null
+  const combineSuggestion = canEdit
+    ? newerReleaseSuggestion(
+        versions,
+        official,
+        user.id,
+        await findReleaseHistory(payload, plan.id),
+      )
+    : null
   // "Continue editing" when the signed-in user has a draft on THIS version (SPEC §5). Only asked of
   // someone who will see the Edit button at all.
   const hasDraft =
@@ -342,6 +353,7 @@ export default async function LessonView({
         <p className="lesson-context">
           Lesson version {releaseVersionLabel(selected)}
           {selectedId === officialId && <strong className="official-tag"> · Official</strong>}
+          {roundNote && <span> · {roundNote}</span>}
         </p>
         {/* ⚑ "Versions & details" GROUPS the controls; it does not widen their audience. The version
             chip and Compare stay behind the same gate as before (teacher-first lock, DECISIONS
@@ -360,6 +372,7 @@ export default async function LessonView({
                     versionCount={versions.length}
                     currentVersionId={selectedId}
                     panelLabel={title}
+                    planRound={plan.round ?? null}
                   />
                   <Link className="btn" href={`/lessons/${plan.id}/compare`}>
                     Compare
@@ -389,10 +402,13 @@ export default async function LessonView({
           stay reachable through an 8-lesson scroll instead of vanishing after the first screen. */}
       <div className="lesson-toolbar">
         <div className="export-bar">
-          {canEdit && (
+          {/* A replaced version (issue 770; only a Site administrator sees one) is the archive's
+              read-only view: downloads stay, Edit only continues the viewer's own draft on it, and
+              it is never made Official (review of #795, R5). */}
+          {canEdit && (!archived || hasDraft) && (
             <EditActions
               versionId={selectedId}
-              canMakeOfficial={canMakeOfficial}
+              canMakeOfficial={canMakeOfficial && !archived}
               officialVersionId={officialId ?? null}
               hasDraft={hasDraft}
             />

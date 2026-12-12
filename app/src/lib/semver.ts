@@ -35,13 +35,25 @@ export const compareSemver = (a: string, b: string): number => {
 }
 
 /**
- * True ONLY for the unique `(lessonPlan, semver)` index violation (`lessonPlan_semver_idx`) — the one
- * race the endpoint retries: two concurrent `save-as-new` calls on the same plan can both compute the
- * same next patch before either commits, and the loser hits this. Retrying recomputes the semver against
- * freshly-committed state instead of surfacing a 500. Deliberately NARROW: any OTHER uniqueness failure
- * (a real bug) must surface immediately, not be masked by retries. Postgres reports SQLSTATE `23505` and
- * names the constraint both on the error's `constraint` field and inside the message; drizzle wraps the
- * pg error, so we check the error and its `cause`, and match the index name (not a bare `23505`).
+ * Order two versions of one plan or presentation: by round first (issue 770: a replaced plan starts
+ * again at 1.0.0 in a newer round, and that 1.0.0 is newer than every number of the round before),
+ * then by number. A missing round is round 1, as for every row made before rounds existed.
+ */
+export const compareVersionOrder = (
+  a: { round?: number | null; semver?: string | null },
+  b: { round?: number | null; semver?: string | null },
+): number =>
+  (a.round ?? 1) - (b.round ?? 1) || compareSemver(a.semver ?? '0.0.0', b.semver ?? '0.0.0')
+
+/**
+ * True ONLY for the unique `(lessonPlan, round, semver)` index violation (`series.semverIndex`) — the
+ * one race the endpoint retries: two concurrent `save-as-new` calls on the same plan can both compute
+ * the same next patch before either commits, and the loser hits this. Retrying recomputes the semver
+ * against freshly-committed state instead of surfacing a 500. Deliberately NARROW: any OTHER
+ * uniqueness failure (a real bug) must surface immediately, not be masked by retries. Postgres reports
+ * SQLSTATE `23505` and names the constraint both on the error's `constraint` field and inside the
+ * message; drizzle wraps the pg error, so we check the error and its `cause`, and match the index
+ * name (not a bare `23505`).
  */
 export function isSemverConflict(e: unknown, series: VersionSeries = planSeries): boolean {
   const err = e as {
@@ -55,25 +67,29 @@ export function isSemverConflict(e: unknown, series: VersionSeries = planSeries)
 }
 
 /**
- * Next free PATCH for a plan: (max existing semver across the plan's versions) + 1 patch. So two forks
+ * Next free PATCH in one round of a plan: (max existing semver in that round) + 1 patch. So two forks
  * of `1.0.0` yield `1.0.1` then `1.0.2` — never a duplicate (the old code blindly patch-bumped the
- * SOURCE, so both forks of 1.0.0 produced 1.0.1). The unique `(lessonPlan, semver)` index is the
+ * SOURCE, so both forks of 1.0.0 produced 1.0.1). The unique `(lessonPlan, round, semver)` index is the
  * concurrency backstop for two forks that race before either is persisted.
+ *
+ * `round` is the round of the version the save starts from (issue 770): after a replace, the new
+ * 1.0.0's first edit is 1.0.1 even if the older round already used 1.0.1, and a save from a version
+ * of the older round continues that round's numbers. Omitted, it is the parent's current round.
  */
 export async function nextSemverForPlan(
   payload: Payload,
   planId: number | string,
   req?: Partial<PayloadRequest>,
   series: VersionSeries = planSeries,
+  round?: number,
 ): Promise<string> {
-  return nextSemverForPlanBumped(payload, planId, 'patch', req, series)
+  return nextSemverForPlanBumped(payload, planId, 'patch', req, series, round)
 }
 
 /**
- * Next free MAJOR for a plan: (max existing semver) bumped major — `2.3.1` → `3.0.0`. Used by
- * re-ingest (SPEC §7): a re-uploaded sub-strand attaches to its existing plan as the next major
- * version (Not Official; an admin promotes it). Shares the max-semver scan + unique-index backstop
- * with the patch path.
+ * Next free MAJOR in the plan's current round: (max existing semver there) bumped major — `2.3.1` →
+ * `3.0.0`. Used by re-ingest (SPEC §7): a re-uploaded sub-strand attaches to its existing plan as the
+ * next major version. Shares the max-semver scan + unique-index backstop with the patch path.
  */
 export async function nextMajorForPlan(
   payload: Payload,
@@ -83,16 +99,36 @@ export async function nextMajorForPlan(
   return nextSemverForPlanBumped(payload, planId, 'major', req)
 }
 
+/** The parent's current round (issue 770); 1 for a row made before rounds existed. */
+export async function currentRound(
+  payload: Payload,
+  parentId: number | string,
+  req?: Partial<PayloadRequest>,
+  series: VersionSeries = planSeries,
+): Promise<number> {
+  const parent = (await payload.findByID({
+    collection: series.parent,
+    id: parentId,
+    depth: 0,
+    select: { round: true },
+    overrideAccess: true,
+    req,
+  })) as { round?: number | null }
+  return parent.round ?? 1
+}
+
 async function nextSemverForPlanBumped(
   payload: Payload,
   planId: number | string,
   bump: 'major' | 'minor' | 'patch',
   req?: Partial<PayloadRequest>,
   series: VersionSeries = planSeries,
+  round?: number,
 ): Promise<string> {
+  const inRound = round ?? (await currentRound(payload, planId, req, series))
   const { docs } = await payload.find({
     collection: series.versions,
-    where: { [series.parentKey]: { equals: planId } },
+    where: { [series.parentKey]: { equals: planId }, round: { equals: inRound } },
     depth: 0,
     pagination: false,
     // Only the semver column — without this, every save-as-new (and each conflict retry) loads the

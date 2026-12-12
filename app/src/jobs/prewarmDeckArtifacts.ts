@@ -26,6 +26,8 @@
  * one wasted render. A deck version that is gone, or whose lesson the Official plan no longer has, is
  * a logged no-op, like a vanished version in `generateVersionArtifact`.
  *
+ * A version an upload REPLACED (issue 770) is skipped: replaced versions are never prewarmed.
+ *
  * TRUST: a system path. It only fills the cache; every download still checks the caller.
  */
 import type { CollectionAfterChangeHook, Payload, TaskConfig, Where } from 'payload'
@@ -80,6 +82,9 @@ export const prewarmDeckArtifactsTask: TaskConfig<{
         version &&
         (await payload.findByID({ collection: 'decks', id: relId(version.deck)!, ...read }))
       if (!version || !deck) return skip('the presentation version is gone')
+      // Issue 770: a version replaced while its job waited is never prewarmed; its files may be
+      // dropped. A Site administrator's own download still renders it on request.
+      if (version.replacedAt) return skip('the presentation version was replaced')
       const planId = relId(deck.lessonPlan)!
       const plan = await payload.findByID({ collection: 'lesson-plans', id: planId, ...read })
       const planVersionId = relId(plan?.officialVersion)

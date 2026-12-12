@@ -5,11 +5,7 @@ import {
   enforceVersionImmutable,
   versionUpdateGrantForFormRenderOnly,
 } from '../access/versionImmutability'
-import {
-  lessonBundleVersionCreate,
-  lessonBundleVersionDelete,
-  lessonBundleVersionRead,
-} from '../access/versioning'
+import { lessonBundleVersionCreate, lessonBundleVersionDelete } from '../access/versioning'
 import { deckLinkChangeMessage, deckLinkChanges } from '../decks/linkCheck'
 import { recordPlanLessonTitle } from '../decks/planLessonTitle'
 import {
@@ -25,9 +21,11 @@ import { deckRecoveryEndpoints } from '../endpoints/recovery'
 import { promoteVersionEndpoint, saveVersionEndpoint } from '../endpoints/versionEdit'
 import { ancestryKeyFields, originInstallationField, worldwideIdField } from '../fields/identity'
 import { versionAuthorField, versionNumberField } from '../fields/versionMetadata'
+import { replacedAtField, versionRoundField } from '../fields/versionRound'
 import { holdBeforeDelete, requireCompleteDelete } from '../hooks/deletedItems'
 import { refreshMutationAuthority } from '../hooks/mutationAuthority'
 import { guardOfficialDeletion, guardVersionSubjectGrade } from '../hooks/versionSeries'
+import { deckVersionRead } from '../lib/versionReadAccess'
 import { deckSeries } from '../lib/versionSeries'
 import { cascadeDeleteDeckVersionRecovery } from './EditRecovery'
 
@@ -38,7 +36,8 @@ export const DeckVersions: CollectionConfig = {
   labels: { singular: 'Presentation version', plural: 'Presentation versions' },
   lockDocuments: false,
   disableDuplicate: true,
-  indexes: [{ fields: [deckSeries.parentKey, 'semver'], unique: true }],
+  // Unique per presentation and round (issue 770); `deckSeries.semverIndex` names it.
+  indexes: [{ fields: [deckSeries.parentKey, 'round', 'semver'], unique: true }],
   admin: {
     group: false,
     useAsTitle: 'semver',
@@ -55,7 +54,7 @@ export const DeckVersions: CollectionConfig = {
     },
   },
   access: {
-    read: lessonBundleVersionRead,
+    read: deckVersionRead,
     create: lessonBundleVersionCreate,
     update: versionUpdateGrantForFormRenderOnly,
     delete: lessonBundleVersionDelete,
@@ -129,6 +128,9 @@ export const DeckVersions: CollectionConfig = {
     },
     versionAuthorField,
     versionNumberField,
+    // Issue 770: the round this version is numbered in, and when an upload replaced it.
+    versionRoundField(deckSeries),
+    replacedAtField,
     {
       name: 'spec',
       type: 'group',

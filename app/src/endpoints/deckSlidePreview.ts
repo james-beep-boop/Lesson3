@@ -32,6 +32,7 @@ import { isObject } from '../ingest/resourceLinks'
 import { runWithConversionSlot } from '../lib/conversionLimit'
 import { enforceUserRateLimit } from '../lib/rateLimit'
 import { relId } from '../lib/relId'
+import { allowDraftBaseRead } from '../lib/versionReadAccess'
 import type { User } from '../payload-types'
 import { readDeckBuildInputs } from './downloadDeck'
 import { parsePreviewForm } from './previewParse'
@@ -62,7 +63,9 @@ export const deckSlidePreviewEndpoint: Endpoint = {
     }
 
     // The gate of editing this version (versionEdit.ts `authorize`): read it as the caller, then
-    // require editing access for its subject-grade.
+    // require editing access for its subject-grade. Like Save, it may read the caller's draft base
+    // after an upload replaced it (issue 770).
+    allowDraftBaseRead(req, id)
     const readable = id
       ? await payload.findByID({
           collection: 'deck-versions',

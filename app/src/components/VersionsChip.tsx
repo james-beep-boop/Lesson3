@@ -28,10 +28,13 @@ import { releaseVersionLabel } from '@/lib/aresReleasePresentation'
 import FavoriteToggle from './FavoriteToggle'
 import Modal from './Modal'
 import { sortVersionsOfficialFirst } from '@/lib/versionsOrder'
+import { planSeries, versionRoundNote } from '@/lib/versionSeries'
 
 interface PanelVersion {
   id: number
   semver?: string | null
+  round?: number | null
+  replacedAt?: string | null
   releaseFingerprint?: string | null
   aresReleaseDate?: string | null
   createdAt?: string | null
@@ -45,6 +48,7 @@ export default function VersionsChip({
   currentVersionId = null,
   panelLabel,
   compact = false,
+  planRound = null,
 }: {
   planId: number | string
   officialVersionId: number | null
@@ -57,6 +61,8 @@ export default function VersionsChip({
    *  swamp it. The lesson page uses the full size, where the chip sits beside Compare and must match
    *  it. Same button system either way (DESIGN-button-system-2026-07-30 §2). */
   compact?: boolean
+  /** The plan's current round: versions from before a replace read "Based on an older plan". */
+  planRound?: number | null
 }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -71,7 +77,8 @@ export default function VersionsChip({
     try {
       const vRes = await fetch(
         `/api/lesson-bundle-versions?where[lessonPlan][equals]=${planId}&depth=1&pagination=false` +
-          `&select[semver]=true&select[createdAt]=true&select[author]=true&select[releaseFingerprint]=true&select[aresReleaseDate]=true`,
+          `&select[semver]=true&select[createdAt]=true&select[author]=true&select[releaseFingerprint]=true&select[aresReleaseDate]=true` +
+          `&select[round]=true&select[replacedAt]=true`,
         { credentials: 'same-origin' },
       )
       if (!vRes.ok) throw new Error(`versions fetch failed (${vRes.status})`)
@@ -163,6 +170,7 @@ export default function VersionsChip({
               {versions.map((v) => {
                 const isOfficial = officialVersionId != null && v.id === officialVersionId
                 const isCurrent = currentVersionId != null && v.id === currentVersionId
+                const roundNote = versionRoundNote(planSeries, v, planRound)
                 return (
                   <li key={v.id} className={`vp-line${isCurrent ? ' is-current' : ''}`}>
                     <button
@@ -173,6 +181,7 @@ export default function VersionsChip({
                       <span className="vp-semver">
                         {releaseVersionLabel(v)}
                         {isOfficial && <span className="official-tag"> · Official</span>}
+                        {roundNote && <span> · {roundNote}</span>}
                         {isCurrent && <span className="vp-current-tag"> · viewing</span>}
                       </span>
                       <span className="vp-author">{authorName(v)}</span>

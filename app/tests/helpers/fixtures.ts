@@ -35,6 +35,7 @@ import type {
 } from '../../src/payload-types.js'
 import { jobMatchesVersion } from '../../src/jobs/generateVersionArtifact.js'
 import { RESOURCE_PHASE_KEYS } from '../../src/ingest/resourceLinks.js'
+import { REPLACED_DELETE_CONTEXT } from '../../src/lib/replaceSeries.js'
 import { drizzleOf, rowsOf } from './db.js'
 
 /**
@@ -417,6 +418,8 @@ export async function purgeMarked(payload: Payload, mark: string): Promise<void>
     await payload.delete({
       collection: 'lesson-bundle-versions',
       where: { title: { like: mark } },
+      // Replaced versions too (issue 770): teardown removes them as the archive's own delete does.
+      context: { [REPLACED_DELETE_CONTEXT]: true },
       overrideAccess: true,
     }),
   )

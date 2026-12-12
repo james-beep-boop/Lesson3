@@ -13,11 +13,16 @@ import { emailDeckEndpoint } from '../endpoints/emailVersion'
 import { uploadDecksEndpoint } from '../endpoints/uploadDecks'
 import { manageRemovedDocumentEndpoint } from '../endpoints/manageRemovedDocument'
 import { worldwideIdField } from '../fields/identity'
+import { parentRoundField } from '../fields/versionRound'
 import { checkOfficialDeckLinks } from '../hooks/deckOfficialLinks'
 import { holdDeletedItem } from '../lib/deletedItems'
 import { requireCompleteDelete } from '../hooks/deletedItems'
 import { refreshMutationAuthority } from '../hooks/mutationAuthority'
-import { deleteSeriesVersions, guardOfficialPointer } from '../hooks/versionSeries'
+import {
+  deleteSeriesVersions,
+  guardOfficialPointer,
+  notePointerUnsent,
+} from '../hooks/versionSeries'
 import { prewarmOfficialDeck } from '../jobs/prewarmDeckArtifacts'
 import { relId } from '../lib/relId'
 import { bindDeckOnCreate } from '../hooks/derivedDocumentAttachment'
@@ -100,6 +105,8 @@ export const Decks: CollectionConfig = {
   ],
   fields: [
     worldwideIdField(),
+    // Which round of versions is current (issue 770, `fields/versionRound.ts`).
+    parentRoundField,
     { name: 'title', type: 'text', required: true, access: fixed },
     {
       name: 'lessonPlan',
@@ -123,6 +130,7 @@ export const Decks: CollectionConfig = {
       type: 'relationship',
       relationTo: deckSeries.versions,
       access: { update: canSetOfficialVersion },
+      hooks: { beforeValidate: [notePointerUnsent] },
     },
     {
       name: 'importFingerprint',

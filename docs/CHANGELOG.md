@@ -10,6 +10,17 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Groundwork for replacing a lesson plan or presentation (#770).** A new upload can now replace
+  a plan or presentation and start again at 1.0.0 (the upload screens follow in #771 and #772).
+  The old ARES versions are hidden from everyone except Site administrators and deleted after a
+  year. Teachers' own versions are kept. Where their numbers appear they read *Based on an older
+  plan* or *Based on an older presentation*, and they still save, combine and open as drafts. Site
+  administrators get **Manage → Replaced plans and presentations**, which lists the hidden versions
+  with **Open** (read-only, with downloads), **Delete now** and **Empty**. Both deletes ask for your password and keep a copy
+  in Recently deleted. These are the only ways to remove a hidden version: the ordinary Delete
+  refuses it, even for Site administrators. `REPLACED_ITEMS_RETENTION_DAYS` (default 365) sets the
+  year.
+
 - **Upload from a phone (#791).** *Upload lesson plans, presentations and documents* now works at
   every width, so a technician can set up a school from a phone. Phones choose files with **Files**;
   the Folder picker and the drop box show on wider screens only. While files are sent, checked or

@@ -26,6 +26,10 @@ export const DROP_KEYS = new Set([
   'aresReleaseDate',
   'aresIdentityReleaseId',
   'aresIdentityReleaseDate',
+  // Rounds and replaced versions (issue 770, `fields/versionRound.ts`): local, system-only, never
+  // content — a save numbers its own round, and a copy is never born replaced.
+  'round',
+  'replacedAt',
   'semver',
   'sourceVersion',
   'mergedFrom',

@@ -11,6 +11,119 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-12 — Replaced plans and presentations: rounds, hidden versions, one shared replace (#770)
+
+A replace starts a new **round** on the parent. Version numbers are unique per (parent, round,
+semver), and the new Official is 1.0.0 in that round. The old imported versions get `replacedAt`
+and are hidden. People's versions are never stamped, deleted or changed. SPEC §6 *Rounds and
+replaced versions* has the rules. The choices the issue left open:
+
+- **One function for both series.** `lib/replaceSeries.ts` takes the series description
+  (`lib/versionSeries.ts`), which now also names the tables, the parent column, the unique index
+  and the SQL test for "imported" (plans: a release fingerprint; presentations: a release
+  fingerprint, or the authorless, sourceless 1.0.0 that every import made before fingerprints
+  existed). Not "no author" alone: deleting an account clears `author_id`, and that person's saved
+  version must never be replaced or purged (review of #795). Versions
+  are immutable to updates, so the system columns are written with SQL inside the caller's
+  transaction, as `adoptVersionIdentity` does.
+- **The column keeps `DEFAULT 1` and is NOT NULL, but the Payload field is not `required`.** This is
+  the same split as `uid`. Recently deleted restores held rows with the adapter's own insert, and a
+  row held before this migration has no `round`. The field hooks still decide the value on create:
+  the given round, else the parent's.
+- **The draft exception is by id only, for real work, within editing access, in the editor only.**
+  Payload passes `id` to read access only for a read by id. A non-administrator may read a replaced
+  version by id only while their own draft on it holds unsaved work (an Edit click with no typing
+  does not count) and they can still edit in its subject-grade (the grant is a `where` on the
+  version's subject-grade). And only the editor's reads get it, for that one version (review of
+  #795, R1): the admin editor view's page request, its controls, and the editor's own REST
+  operations. Payload builds the page's Local API request with the page path (`initReq`'s
+  `urlSuffix`), so `isEditorView` accepts a Local API read only when the path is exactly
+  `/admin/collections/<versions>/<that id>`. The controls (`LessonControls/server.tsx`) read with
+  `payload` and no request, so they pass `draftBaseReadContext(id)`. The REST operations name the
+  version with `allowDraftBaseRead` (recovery, Save's source, the unsaved previews, the slide
+  preview, Combine's starting version). Everything else gets the 404: the native
+  `GET /api/<versions>/:id`, exports, downloads, the stored-version preview, and every other
+  server-rendered page (the lesson page, Manage, messages), although they also use the Local API.
+  An earlier version of this rule accepted every Local API read, which let a lesson page link show
+  a replaced version's number and download buttons to a draft's owner. Lists never show it, so the
+  draft opens and saves and nothing else changes. `listUnsavedWork`
+  reads drafts' sources as a system read for the same reason. The read rule lives in
+  `lib/versionReadAccess.ts`, not `access/versioning.ts`, because it reads the recovery table with
+  SQL and client components import the access module.
+- **Combine and the newer-release suggestions read as the system** (`overrideAccess`), but a
+  suggested candidate must still be readable by the caller. A replaced base is used as the common
+  ancestor and is never offered. The Combine preview leaves a base the caller cannot read out of
+  the response: no number, and `null` for its text in every conflict. The lesson page's prompt
+  looks the teacher's release up in `findReleaseHistory`, a system read of the plan's releases.
+- **Only the archive removes a replaced version.** The ordinary delete grant (`deletableVersionsWhere`
+  and `canDeleteVersionDoc`) excludes replaced versions for everyone, Site administrators included,
+  so the native route, the editor's Delete and Save's delete-the-source refuse them. Manage →
+  Replaced plans and presentations (with the password) and the purge delete as the system, through
+  `deleteReplaced`, which marks its request (`REPLACED_DELETE_CONTEXT`). A person's delete waits for
+  the parent lock in `refreshMutationAuthority`, before Payload's access check, so a replace that
+  commits meanwhile makes it a 404, as for any replaced version. A system delete has no such early
+  lock, so `guardOfficialDeletion` asks again under the lock and refuses (409) a replaced version
+  any other delete reaches. Save's delete-the-source
+  and Make Official's delete-previous also re-read `replacedAt` under the lock (`isReplacedVersion`),
+  and Make Official now takes the lock before it reads the previous Official, so a replace that
+  commits meanwhile turns its stale consent into the usual 409 (review of #795, R2).
+- **Pointer writes lock the parent before reading the candidate** (review of #795, R3). The guard
+  was lock-free on purpose, because the parent `UPDATE` locks the row and everything it compared was
+  on that row or immutable. `replacedAt` is neither, and the bulk update route takes no early lock,
+  so `guardOfficialPointer` now locks the parent whenever an update names `officialVersion`.
+- **An update never writes `round` or `replacedAt`** (review of #795, R4). The field hooks used to
+  return the previous value, and Payload writes what a hook returns, so a bulk update that read
+  round 1 and waited for a replace wrote round 1 back. On update the hooks now drop the key, so the
+  column keeps what `replaceSeries` committed. Test teardown removes replaced versions with the same
+  mark as the archive.
+- **The archive's Open is read-only** (review of #795, R5). On the lesson page and in the editor a
+  replaced version offers preview and downloads only: no Edit and no Make Official. Edit appears
+  only for the viewer's own draft on it, which is the draft recovery path.
+- **Combine's review says which plan each side is from** (review of #795, R6). The preview returns
+  each side's round label, and every place the review names a side uses it. When both sides still
+  read the same (a teacher's 1.0.1 from each of two older plans), each also says *this version*
+  (the one open in the editor, always side `a`) or *the other version*. The Combine picker and the
+  presentation version switcher add the save date where two choices would read the same, then
+  "(1 of 2)" where even the day is shared.
+- **A replaced version's download relies on the export retry** (review of #795, R7). A download that
+  joins a prewarm the runner already holds cannot move it to the interactive queue, and the prewarm
+  then skips the replaced version. That is the same case as the cache-full skip: the job completes
+  with no files and Payload deletes its row, so the status answers 404 "Export job not found." (409
+  "expired" if the row were kept); on either the browser prepares once more, and the download gets
+  its own interactive job, which renders. The int test pins the server half; `exportClient.spec.ts` pins the browser half. A held
+  replaced version in Recently deleted is a Site administrator's alone to see and restore.
+- **Prewarm skips replaced versions.** Both prewarm workers check `replacedAt` when the job runs,
+  so a job queued before the replace does nothing. An export a Site administrator asks for (the
+  interactive queue) still renders.
+- **Replaced versions leave the cleanup lists.** Manage's administrator cleanup lists, Your saved
+  versions and the catalogue counts leave them out. The new *Replaced plans and presentations* panel
+  is the one place to find them. A Site administrator still sees them in a plan's versions list,
+  labelled *Replaced*.
+- **The year-old purge runs first in the nightly deleted-items job,** in its own transaction, and
+  is recorded as deleted by *Automatic cleanup*. It uses the normal delete, so the versions also
+  sit in Recently deleted for its usual retention.
+- **The migration refuses to undo after a replace.** The old (parent, semver) index cannot hold two
+  rounds that share a number, and dropping either version would lose someone's work. `down` raises
+  an error while any plan or presentation is past round 1, or while Recently deleted holds a plan,
+  presentation or version past round 1 or a replaced version (it could not be restored under the
+  old index). Restore a backup taken before the replace instead.
+- **Migration renamed on the merge with #796.** It was `20261212_142744_version_rounds`; it is now
+  `20261212_170000_version_rounds`, after main's `20261212_153958_school_setup` and
+  `20261212_153959_school_hardware` (#797), with its snapshot rebuilt on main's, so the registry and
+  the restore drill's migration tail stay in order.
+- **`.env.example` gains `REPLACED_ITEMS_RETENTION_DAYS`** (commented, default 365), because the
+  env-template parity test requires every variable the app reads to appear there.
+- **An update that does not send `officialVersion` never writes it (finished by hand, R3/R4).**
+  Payload's field `beforeValidate` copies every unsent field from the document it read into `data`
+  before the collection hooks run, so a title-only bulk update looked like it named the pointer,
+  carrying the Official it read before it waited for the row lock. After a replace committed
+  meanwhile, that copy was a replaced version and the rename was refused (and, unrefused, it would
+  have written the old pointer back). `notePointerUnsent`, a field hook on both parents'
+  `officialVersion`, sees the key before the fill; `guardOfficialPointer` then drops it, so the
+  committed pointer stays. A write that names the pointer, even with its old value, is still checked
+  under the lock and refused when that version was replaced. agentd's rounds kept trading R3
+  against R4 because the two cases are identical once Payload has filled `data`.
+
 ## 2026-12-12 — Phones can upload lesson plans, presentations and documents (#791)
 
 David decided (2026-12-12) that the upload form, its check report and the import receipt show at

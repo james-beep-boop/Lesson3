@@ -32,6 +32,8 @@ import { retire } from '../lib/editRecovery/kernel'
 import { isSemverConflict, nextSemverForPlan } from '../lib/semver'
 import { lockRows } from '../lib/txDb'
 import { relId } from '../lib/relId'
+import { isReplacedVersion } from '../lib/replaceSeries'
+import { allowDraftBaseRead } from '../lib/versionReadAccess'
 import { stripIds } from '../lib/stripIds'
 import { findReadableVersion, nullOnNotVisible } from '../lib/readBundle'
 import { deckSeries, planSeries, type VersionSeries } from '../lib/versionSeries'
@@ -107,7 +109,7 @@ async function readVersion(
       user,
       req,
       ...(identityOnly
-        ? { select: { lessonPlan: true, subjectGrade: true, meta: { unitId: true } } }
+        ? { select: { lessonPlan: true, subjectGrade: true, round: true, meta: { unitId: true } } }
         : {}),
     })) as Snapshot | null
   }
@@ -119,7 +121,7 @@ async function readVersion(
       user,
       overrideAccess: false,
       depth: 0,
-      select: { [series.parentKey]: true, subjectGrade: true },
+      select: { [series.parentKey]: true, subjectGrade: true, round: true },
     })) as Snapshot
   } catch (error) {
     return nullOnNotVisible(error)
@@ -206,6 +208,9 @@ export const saveVersionEndpoint = (
   method: 'post',
   handler: async (req: PayloadRequest): Promise<Response> => {
     let source: Snapshot
+    // A draft whose base an upload replaced still saves (issue 770): only this source, never the
+    // version it is combined with, may be read as the caller's draft base.
+    allowDraftBaseRead(req, req.routeParams?.id)
     try {
       source = await authorize(req, 'editor', series)
     } catch (e) {
@@ -359,10 +364,13 @@ export const saveVersionEndpoint = (
     // scope may delete any source; a teacher with editing access only a source THEY authored. The delete below runs via
     // overrideAccess inside the transaction, so the rule is enforced here; when not permitted the save
     // still succeeds and the source is simply kept (`sourceDeleted: false` reports it).
+    // Never a replaced source (issue 770): a draft whose base an upload replaced is saved from that
+    // base, and the base leaves only through Manage → Replaced plans and presentations.
     const caller = req.user as User
     const mayDeleteSource =
-      isSubjectAdminFor(caller, toId(source.subjectGrade as never)) ||
-      (toId(source.author as never) != null && toId(source.author as never) === caller.id)
+      !source.replacedAt &&
+      (isSubjectAdminFor(caller, toId(source.subjectGrade as never)) ||
+        (toId(source.author as never) != null && toId(source.author as never) === caller.id))
 
     for (let attempt = 0; ; attempt++) {
       const shouldCommit = await initTransaction(req)
@@ -376,9 +384,13 @@ export const saveVersionEndpoint = (
         }
         const parents: ['source' | 'secondParent', number][] = [['source', source.id]]
         if (mergeParent !== null) parents.push(['secondParent', mergeParent])
+        // Issue 770: a save is numbered within the round of the version it starts from, and a
+        // Combine result goes into the newer of its two versions' rounds.
+        let round = 1
         for (const [label, parentId] of parents) {
           const parent = await readVersion(req, series, parentId, callerAfterLock, true)
           if (!parent) throw new VersionUnavailableError(label)
+          round = Math.max(round, (parent as { round?: number | null }).round ?? 1)
           if (relId(parent[series.parentKey]) !== planId) {
             throw new APIError(`Both versions must belong to the same ${series.label}.`, 400)
           }
@@ -420,7 +432,8 @@ export const saveVersionEndpoint = (
             ...content,
             [series.parentKey]: planId,
             subjectGrade: toId(source.subjectGrade as never),
-            semver: await nextSemverForPlan(req.payload, planId, req, series),
+            round,
+            semver: await nextSemverForPlan(req.payload, planId, req, series, round),
             sourceVersion: source.id,
             ...(isPlan
               ? { mergedFrom: mergeParent, lessonKeys: nextLessonKeys(planSource, planCandidate) }
@@ -471,7 +484,17 @@ export const saveVersionEndpoint = (
         let sourceDeleted = false
         // Without a checked retirement token an earlier draft may still be unseen. Deleting its
         // source would cascade that draft away even though the tokenless save itself preserves it.
-        if (deleteSource && recoveryToken && !sourceIsOfficial && mayDeleteSource) {
+        // ⚑ `mayDeleteSource` saw the source before this save took the plan lock. A replace may have
+        // committed while it waited and stamped the source (issue 770, review of #795, R2), so ask
+        // again here, under the lock: a replaced source leaves only through Manage → Replaced plans
+        // and presentations, with the password, and is kept for its year, never by this delete.
+        if (
+          deleteSource &&
+          recoveryToken &&
+          !sourceIsOfficial &&
+          mayDeleteSource &&
+          !(await isReplacedVersion(req, series, Number(source.id)))
+        ) {
           await req.payload.delete({
             collection: series.versions,
             id: source.id,
@@ -576,6 +599,13 @@ export const promoteVersionEndpoint = (series: VersionSeries): Endpoint => ({
     }
     const shouldCommit = await initTransaction(req)
     try {
+      // ⚑ LOCK THE PARENT FIRST (issue 770, review of #795, R2). The previous Official read just below
+      // decides what the optional delete removes. Read before the lock, it could be the Official a
+      // replace was retiring in a transaction still in flight: the consent check would pass on the
+      // stale pointer, and the delete would remove a version the replace had just archived. Locked
+      // first, a concurrent replace commits before this reads, the pointer has moved, and the
+      // stale-consent check below refuses with a 409.
+      await lockRows(req, series.table, [planId])
       // Capture the current (about-to-be-previous) Official before moving the pointer.
       const planBefore = (await req.payload.findByID({
         collection: series.parent,
@@ -619,6 +649,14 @@ export const promoteVersionEndpoint = (series: VersionSeries): Endpoint => ({
         previousOfficialId != null &&
         String(previousOfficialId) !== String(version.id)
       ) {
+        // Under the lock taken above. A replace never leaves its stamped version Official, so this
+        // is a backstop: a replaced version is never removed by this delete.
+        if (await isReplacedVersion(req, series, previousOfficialId)) {
+          throw new APIError(
+            'The previous Official was replaced by an upload, so it is kept under Manage → Replaced plans and presentations. Reload the page.',
+            409,
+          )
+        }
         await req.payload.delete({
           collection: series.versions,
           id: previousOfficialId,

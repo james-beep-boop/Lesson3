@@ -40,6 +40,8 @@ export interface CandidateRow {
   officialVersionId: number | null
   label: string
   semver: string
+  /** "Based on an older plan" / "… presentation" (issue 770), shown after the version number. */
+  roundNote?: string | null
   sgLabel: string
   authorName: string | null
   savedAt: string
@@ -162,6 +164,7 @@ export function CandidateList({
             const meta = [
               row.sgLabel,
               `Version ${row.semver}`,
+              row.roundNote ?? null,
               row.isOfficial ? 'Official' : null,
               showAuthor ? (row.authorName ?? 'Unknown author') : null,
               row.savedAt ? `Saved ${row.savedAt}` : null,

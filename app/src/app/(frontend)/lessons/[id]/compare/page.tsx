@@ -7,6 +7,7 @@ import { findReadablePlan, findReadableVersions } from '@/lib/readBundle'
 import { relId } from '@/lib/relId'
 import { resolveRequestedVersion } from '@/lib/requestedVersion'
 import { lessonDisplayName } from '@/lib/substrand'
+import { planSeries, versionRoundNote } from '@/lib/versionSeries'
 import { docSectionId } from '@/lib/lessonAnchors'
 import { changeSummary, groupAnchorId } from '@/lib/compareGroups'
 // Payload's compare VIEW only works on its native versions system (ours are first-class documents),
@@ -117,8 +118,16 @@ export default async function CompareView({
     requestedTo.kind === 'found'
       ? requestedTo.version
       : (fallbackTo ?? versions[versions.length - 1])
+  // Issue 770: after a replace the same number can name two versions, so the round note
+  // ("Based on an older plan", or "Replaced" for a Site administrator) tells them apart.
   const label = (v: (typeof versions)[number]) =>
-    `${releaseVersionLabel(v)}${v.id === officialId ? ' · Official' : ''}`
+    [
+      releaseVersionLabel(v),
+      versionRoundNote(planSeries, v, plan.round),
+      v.id === officialId ? 'Official' : null,
+    ]
+      .filter(Boolean)
+      .join(' · ')
 
   // Cached per-pair diff (immutable inputs → immutable output; see htmlDiffCache.ts). The
   // access-gated `versions` list above proves READ on both ids, so the cache's overrideAccess

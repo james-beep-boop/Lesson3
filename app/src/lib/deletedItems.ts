@@ -55,13 +55,24 @@ export type DeletedItem = {
 export const canUseRecentlyDeleted = (user: PayloadRequest['user']) =>
   deletableVersionsWhere(user) !== false
 
+/**
+ * Whether a held version was a replaced one (issue 770). It came from Manage → Replaced plans and
+ * presentations or the one-year purge, both Site-administrator or system actions, and it is restored
+ * still replaced: so, like the live one, only a Site administrator sees or restores it.
+ */
+export function heldReplaced(kind: Kind, snapshot: Snapshot | null | undefined): boolean {
+  if (kind !== 'lesson-bundle-versions' && kind !== 'deck-versions') return false
+  return Boolean(snapshot?.[kind]?.[0]?.replacedAt)
+}
+
 export function canRestoreDeleted(
   user: PayloadRequest['user'],
   kind: Kind,
   subjectGrade: number,
   author: number | null,
+  replaced = false,
 ) {
-  if (kind === 'lesson-plans' || kind === 'decks') return isSiteAdmin(user)
+  if (kind === 'lesson-plans' || kind === 'decks' || replaced) return isSiteAdmin(user)
   if (kind === 'supporting-files') return isSubjectAdminFor(user, subjectGrade)
   return (
     (kind === 'lesson-bundle-versions' || kind === 'deck-versions') &&
@@ -74,14 +85,17 @@ export async function listDeletedItems(req: PayloadRequest): Promise<DeletedItem
   const db = await txDb(req)
   const entries = rowsOf(
     await db.execute(sql`
-      SELECT id, kind, subject_grade, author, title, semver, deleted_by, deleted_at
+      SELECT id, kind, subject_grade, author, title, semver, deleted_by, deleted_at,
+        (snapshot -> kind -> 0 ->> 'replacedAt') IS NOT NULL AS replaced
       FROM recently_deleted WHERE deleted_at > ${deletedItemsCutoff().toISOString()}
       ORDER BY deleted_at DESC, id
     `),
-  ) as Entry[]
+  ) as (Entry & { replaced: boolean })[]
   const now = Date.now()
   return entries
-    .filter((row) => canRestoreDeleted(req.user, row.kind, row.subject_grade, row.author))
+    .filter((row) =>
+      canRestoreDeleted(req.user, row.kind, row.subject_grade, row.author, row.replaced === true),
+    )
     .map((row) => {
       const date = new Date(row.deleted_at)
       return {

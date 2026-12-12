@@ -57,6 +57,7 @@ import {
   resourceLibraryListEndpoint,
 } from './endpoints/resourceLibrary'
 import { recentlyDeletedEndpoints } from './endpoints/recentlyDeleted'
+import { replacedItemsEndpoints } from './endpoints/replacedItems'
 import { serverTimeEndpoint } from './endpoints/serverTime'
 import { gettingStartedEndpoint } from './endpoints/gettingStarted'
 import { uploadAresFilesEndpoint } from './endpoints/uploadAresFiles'
@@ -118,6 +119,8 @@ export default buildConfig({
   // downloads) and its email (`endpoints/emailVersion.ts`, issue 654).
   endpoints: [
     ...recentlyDeletedEndpoints,
+    // Manage → Replaced plans and presentations (issue 770; Site-Admin-only).
+    ...replacedItemsEndpoints,
     resourceLibraryListEndpoint,
     resourceLibraryFileEndpoint,
     serverTimeEndpoint,

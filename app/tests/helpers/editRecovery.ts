@@ -139,17 +139,30 @@ export async function retireAllActiveFor(payload: Payload, userId: number) {
   `)
 }
 
-/** Overwrite a row's stored capture. Fixture setup for states the kernel would never produce. */
+/**
+ * Overwrite a row's stored capture. Fixture setup for states the kernel would never produce.
+ *
+ * A presentation draft keeps its version in `deck_version_id`, not `source_version_id`; pass
+ * `'deck-versions'` for one. Ids are per table, so the plan column can hold the same number.
+ * Throws when no row matched, so a fixture that names the wrong draft fails here, not later.
+ */
 export async function setRecoveryContent(
   payload: Payload,
   versionId: number,
   userId: number,
   content: unknown,
+  collection: 'lesson-bundle-versions' | 'deck-versions' = 'lesson-bundle-versions',
 ) {
-  await drizzleOf(payload).execute(sql`
+  const column = collection === 'deck-versions' ? sql`deck_version_id` : sql`source_version_id`
+  const result = (await drizzleOf(payload).execute(sql`
     UPDATE edit_recovery SET content = ${JSON.stringify(content)}::jsonb
-    WHERE user_id = ${userId} AND source_version_id = ${versionId}
-  `)
+    WHERE user_id = ${userId} AND ${column} = ${versionId}
+    RETURNING id
+  `)) as { rows?: unknown[] } | unknown[]
+  const updated = Array.isArray(result) ? result : (result.rows ?? [])
+  if (!updated.length) {
+    throw new Error(`setRecoveryContent: no draft for user ${userId} on ${collection} ${versionId}`)
+  }
 }
 
 /**

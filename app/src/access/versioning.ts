@@ -45,7 +45,9 @@ export const canSetOfficialVersion: FieldAccess = ({ req: { user }, data, doc })
   return isSubjectAdminFor(u, subjectGradeIdFor({ data, doc }))
 }
 
-export const lessonBundleVersionRead: Access = ({ req: { user } }) => Boolean(user)
+// Version READ access lives in `lib/versionReadAccess.ts` (issue 770): it hides replaced versions
+// and reads the recovery table for the draft exception, which needs the database driver that client
+// components importing this module must not pull in.
 
 // NO caller-access create path exists — a version only ever comes into being through a SYSTEM path
 // (SPEC §7): ingest → 1.0.0, re-ingest → next major, edit+Save → next patch (the save-as-new
@@ -73,8 +75,16 @@ export const lessonBundleVersionCreate: Access = () => false
 // Exported in Where form as the SINGLE SOURCE of the policy: the access function below and the Manage
 // page's "deletable candidates" query (components/AdminDashboard) both use it, so the list a user sees
 // on Manage can never drift from what the server lets them delete.
-export const deletableVersionsWhere = (u: User | null | undefined): Where | boolean => {
-  if (isSiteAdmin(u)) return true
+//
+// ⚑ A REPLACED VERSION IS NEVER DELETABLE THIS WAY, by anyone, Site administrators included (issue 770,
+// review of #795, R1). It leaves only through Manage → Replaced plans and presentations, whose Delete
+// now and Empty ask for the password again, or the one-year purge; both delete as the system. So the
+// native route, the editor's Delete button and Save's delete-the-source all refuse it, the same rule
+// in both forms below.
+const notReplaced: Where = { replacedAt: { exists: false } }
+
+export const deletableVersionsWhere = (u: User | null | undefined): Where | false => {
+  if (isSiteAdmin(u)) return notReplaced
   const adminIds = subjectGradeIdsByRole(u, ['subjectAdmin'])
   const editorIds = subjectGradeIdsByRole(u, ['editor'])
   const grants: Where[] = []
@@ -82,7 +92,7 @@ export const deletableVersionsWhere = (u: User | null | undefined): Where | bool
   if (editorIds.length && u?.id != null) {
     grants.push({ and: [{ subjectGrade: { in: editorIds } }, { author: { equals: u.id } }] })
   }
-  return grants.length ? ({ or: grants } satisfies Where) : false
+  return grants.length ? ({ and: [notReplaced, { or: grants }] } satisfies Where) : false
 }
 
 export const lessonBundleVersionDelete: Access = ({ req: { user } }) =>
@@ -99,8 +109,10 @@ export const lessonBundleVersionDelete: Access = ({ req: { user } }) =>
  */
 export const canDeleteVersionDoc = (
   u: User | null | undefined,
-  version: { subjectGrade?: unknown; author?: unknown },
+  version: { subjectGrade?: unknown; author?: unknown; replacedAt?: unknown },
 ): boolean => {
+  // Issue 770: never a replaced version (see `deletableVersionsWhere`).
+  if (version.replacedAt) return false
   const sgId = toId(version.subjectGrade as Assignment['subjectGrade'])
   // Site Admin (any sg) or Subject Admin of this sg → any candidate.
   if (isSubjectAdminFor(u, sgId)) return true

@@ -58,6 +58,7 @@ import { findReadableVersion, nullOnNotVisible } from '../lib/readBundle'
 import { deckSeries, planSeries, type VersionSeries } from '../lib/versionSeries'
 import { parseCombineContext, type CombineContext } from '../lib/combine/draft'
 import { relId } from '../lib/relId'
+import { allowDraftBaseRead } from '../lib/versionReadAccess'
 import { enforceUserRateLimit } from '../lib/rateLimit'
 import {
   capture,
@@ -87,6 +88,8 @@ async function loadVersion(
 ): Promise<RecoveryVersion> {
   const id = versionId(req)
   const user = req.user as User
+  // The draft's own base, even after an upload replaced it (issue 770, `lib/versionReadAccess.ts`).
+  allowDraftBaseRead(req, id)
   const version =
     collection === deckSeries.versions
       ? await req.payload

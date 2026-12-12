@@ -67,6 +67,7 @@ import * as migration_20261211_220000_warm_lesson_plans_task from './20261211_22
 import * as migration_20261212_055423_deck_goals_caption from './20261212_055423_deck_goals_caption'
 import * as migration_20261212_153958_school_setup from './20261212_153958_school_setup'
 import * as migration_20261212_153959_school_hardware from './20261212_153959_school_hardware'
+import * as migration_20261212_170000_version_rounds from './20261212_170000_version_rounds'
 
 export const migrations = [
   {
@@ -413,5 +414,10 @@ export const migrations = [
     up: migration_20261212_153959_school_hardware.up,
     down: migration_20261212_153959_school_hardware.down,
     name: '20261212_153959_school_hardware',
+  },
+  {
+    up: migration_20261212_170000_version_rounds.up,
+    down: migration_20261212_170000_version_rounds.down,
+    name: '20261212_170000_version_rounds',
   },
 ]

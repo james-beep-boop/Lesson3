@@ -1,8 +1,16 @@
 import { rm } from 'node:fs/promises'
 import { sql } from '@payloadcms/db-postgres'
-import type { Payload, TaskConfig } from 'payload'
+import {
+  commitTransaction,
+  initTransaction,
+  killTransaction,
+  type Payload,
+  type PayloadRequest,
+  type TaskConfig,
+} from 'payload'
 
 import { deletedItemsCutoff, supportingFilePath } from '../lib/deletedItems'
+import { deleteReplaced, replacedItemsCutoff, replacedKinds } from '../lib/replacedItems'
 import { poolDb, rowsOf } from '../lib/txDb'
 import { scheduleStatsHooks } from './scheduleStats'
 
@@ -45,11 +53,42 @@ export async function purgeDeletedItems(payload: Payload, cutoff = deletedItemsC
   return { removed: Number(removed[0]?.count), files: files.length }
 }
 
+/**
+ * Issue 770: delete the versions an upload replaced at or before `cutoff` (default: more than
+ * `REPLACED_ITEMS_RETENTION_DAYS` ago) through the normal delete, so they are held in Recently deleted
+ * for its own retention before they are gone. One transaction. People's versions are never replaced,
+ * so they are never matched. Returns how many went.
+ */
+export async function purgeReplacedItems(req: PayloadRequest, cutoff = replacedItemsCutoff()) {
+  const shouldCommit = await initTransaction(req)
+  const actor = req.context.deletedItemActorName
+  req.context.deletedItemActorName = 'Automatic cleanup'
+  try {
+    let removed = 0
+    for (const kind of replacedKinds) {
+      removed += await deleteReplaced(req, kind, {
+        replacedAt: { less_than_equal: cutoff.toISOString() },
+      })
+    }
+    if (shouldCommit) await commitTransaction(req)
+    return removed
+  } catch (error) {
+    await killTransaction(req)
+    throw error
+  } finally {
+    req.context.deletedItemActorName = actor
+  }
+}
+
 export const purgeDeletedItemsTask: TaskConfig<{
   input: Record<string, never>
-  output: { removed: number; files: number }
+  output: { removed: number; files: number; replaced: number }
 }> = {
   slug: PURGE_DELETED_ITEMS_SLUG,
   schedule: [{ cron: '0 45 3 * * *', queue: 'default', hooks: scheduleStatsHooks }],
-  handler: async ({ req }) => ({ output: await purgeDeletedItems(req.payload) }),
+  // Replaced versions first: what they add to Recently deleted is new, so this run keeps it.
+  handler: async ({ req }) => {
+    const replaced = await purgeReplacedItems(req)
+    return { output: { ...(await purgeDeletedItems(req.payload)), replaced } }
+  },
 }

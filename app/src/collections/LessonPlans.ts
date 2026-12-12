@@ -23,8 +23,10 @@ import { requestEditingEndpoint } from '../endpoints/requestEditing'
 import { officialChangeFields } from '../fields/officialChange'
 import { worldwideIdField } from '../fields/identity'
 import { aresIdentityField } from '../fields/aresIdentity'
+import { parentRoundField } from '../fields/versionRound'
 import { requireCompleteDelete } from '../hooks/deletedItems'
 import { refreshMutationAuthority } from '../hooks/mutationAuthority'
+import { notePointerUnsent } from '../hooks/versionSeries'
 
 export const LessonPlans: CollectionConfig = {
   slug: 'lesson-plans',
@@ -93,6 +95,8 @@ export const LessonPlans: CollectionConfig = {
       ],
     },
     ...officialChangeFields,
+    // Which round of versions is current (issue 770, `fields/versionRound.ts`).
+    parentRoundField,
     {
       name: 'title',
       type: 'text',
@@ -128,6 +132,7 @@ export const LessonPlans: CollectionConfig = {
       access: {
         update: canSetOfficialVersion,
       },
+      hooks: { beforeValidate: [notePointerUnsent] },
     },
     /**
      * PUBLICATION (SPEC §2; `docs/DESIGN-public-library.md`). Independent of Official, deliberately:

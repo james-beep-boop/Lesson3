@@ -728,6 +728,77 @@ resolver (`resolveMode`, today the site switch alone) decides the mode.
   including first ingest, import and Make Official. A system import has no actor; related deletions
   clear the nullable references. Existing rows are not backfilled. Submitted audit values are ignored.
 
+### Rounds and replaced versions (issue 770)
+
+An upload can **replace** a lesson plan or presentation instead of adding a release to it (the upload
+screens are #771 and #772). The groundwork is one shared function, `replaceSeries` in
+`lib/replaceSeries.ts`, for both series.
+
+- **Rounds.** Lesson plans, presentations and their versions have a whole-number `round`, default 1.
+  Version numbers are unique per (parent, round, semver), so a replaced plan or presentation can
+  start again at 1.0.0. `round` is local and system-only. It is never editable. It is dropped with
+  `uid` and `releaseFingerprint` from content comparison and from exported and copied data. Rows
+  that existed before the change are round 1. The database column keeps `DEFAULT 1`, so Recently
+  deleted can restore a row held before rounds existed. An update never writes `round` or
+  `replacedAt`, not even the value it read: only `replaceSeries` changes them, in SQL.
+- **Replace.** `replaceSeries(req, series, parentId, incoming)` runs under the caller's locks and
+  transaction. It adds 1 to the parent's round. It stamps `replacedAt` on the imported versions of
+  older rounds: lesson plan versions with a release fingerprint, and presentation versions with a
+  release fingerprint or, for imports made before fingerprints existed, the 1.0.0 with no author and
+  no source. "No author" alone is not enough: deleting an account clears the author on that person's
+  versions. It creates the incoming version as 1.0.0 in the new round, with `sourceVersion` set to
+  the old Official, and makes it Official. A version someone made is never stamped, deleted or
+  changed. Every write that a replace could make stale waits for it on the parent's row lock and
+  then reads again: a write of the Official pointer, Save's delete-the-source, Make Official with
+  delete-previous, and the ordinary delete. None of them makes a replaced version Official or
+  deletes one.
+- **Numbering in a round.** Save as new version, a draft save and Combine number within the source
+  version's round. A Combine result goes into the newer of its two rounds. Saving from an older
+  round's version continues that round's numbers (2.0.2 → 2.0.3). Combine's review names each side
+  with its label, for example "Use 1.0.1 (based on an older plan)’s text", because after a replace
+  the same number can name two versions. If both sides still read the same, each also says
+  "this version" (the one open in the editor) or "the other version". The Combine picker and the
+  presentation version switcher add the save date where two choices would read the same.
+- **Labels.** A version that is not replaced, in a round lower than its parent's, reads **Based on
+  an older plan** or **Based on an older presentation** wherever its number appears: the lesson
+  page, the versions list, the Compare pickers, the catalogue's pinned favorites, the editor, Manage
+  → Your saved versions and the administrators' lists. Site administrators see a replaced version
+  labelled **Replaced**.
+- **Hidden.** Read access (`lib/versionReadAccess.ts`) hides replaced versions from everyone except
+  Site administrators, in lists and by id. A person can still open a replaced version by id in the
+  editor while their own draft on it holds unsaved work and they can still edit in its
+  subject-grade, so the draft still opens, previews, combines and saves. Only the editor gets this,
+  for that one version: the admin editor view of it and the editor's own requests (recovery, Save,
+  the unsaved previews, the slide preview and Combine's starting version). The native read by id,
+  exports, downloads, the stored-version preview and every other page (the lesson page among them)
+  return 404 or leave it out, as for anyone else. Three
+  system reads still see them, and none shows them: Combine's
+  common-ancestor lookup (the preview leaves the ancestor's number and text out for a caller who
+  cannot read it), the draft newer-release suggestion, and the lesson page's newer-release prompt,
+  which finds the release a teacher's saved version was based on. A replaced version can never be
+  made Official, so it is never published, and the prewarm jobs skip one. The catalogue's version
+  counts leave replaced versions out except for Site administrators. Replaced versions are not in
+  the Manage cleanup lists or Your saved versions.
+- **Manage → Replaced plans and presentations.** Site administrators only, and shown only when the
+  list is not empty. Each row shows the title, version, kind, date replaced and days left, with
+  **Open** and **Delete now**. Open is read-only: preview and downloads, no Edit and no Make
+  Official (Edit appears only for the viewer's own draft on it). One **Empty** button deletes them all. Both deletes ask for the Site
+  administrator's current password (the check uploads use). They use the normal delete, so each
+  version also goes to Recently deleted. A restored version comes back still replaced, in its old
+  round. The ordinary delete refuses a replaced version for everyone, Site administrators included:
+  the collection route, the editor's Delete, Save's delete-the-source and Make Official's
+  delete-previous. In Recently deleted a held
+  replaced version is listed and restored by Site administrators only. The endpoints are
+  `GET /api/replaced-items`, `POST /api/replaced-items/:kind/:id/delete` and
+  `POST /api/replaced-items/empty`: 401 signed out, 403 for anyone else, 404 for an unknown or
+  not-replaced version, 400 without a password, 401 for a wrong password.
+- **One year.** The nightly deleted-items job also deletes replaced versions older than
+  `REPLACED_ITEMS_RETENTION_DAYS` (default 365), through the normal delete, recorded as deleted by
+  *Automatic cleanup*.
+- There is no way to make a replaced version Official again. The migration cannot be undone after a
+  replace: `down` refuses while any plan or presentation is past round 1, or while Recently deleted
+  holds one past round 1 or a replaced version.
+
 ### Recently deleted
 
 - Deliberate deletes hold a copy for 30 days by default. This includes whole lesson plans and
@@ -1096,6 +1167,11 @@ version remains a later phase, alongside stable row identity and support for str
   - **The dev CLI is unchanged:** missing taxonomy remains a hard, actionable failure there. Seed taxonomy before importing with the CLI.
 - Create the Lesson Plan and version snapshot via Payload's Local API. The **CLI stays all-or-nothing**; bulk import supports a file or directory. **Web uploads accept JSON files and ZIP archives containing JSON, including nested folders, and import every valid file even when others are malformed** (amended 2026-10-11). Read-only pre-flight validates and resolves each file; invalid files are rejected individually, and the valid subset is written in one transaction. A database/write failure still rolls back that transaction. The response and UI report imported files with version/action, rejected files with reasons, and skipped non-JSON archive entries. If there are neither imports nor unchanged matches, the response is 422; otherwise it is 200, including an entirely unchanged upload. Limits (sized 2026-10-11 from a real export: 95 JSON files, 7.4 MB zipped, 33 MB expanded; archives of ~20 MB are expected): 500 JSON files and 200 MiB of expanded JSON across the request, 5 MiB per expanded JSON, 50 MiB per ZIP, and 1000 entries per ZIP, counted from the archive's actual directory records (never its declared count) before it is parsed. Inflation stops at the actual JSON byte limits. Archives are read one at a time and released. Archives that cannot be read are rejected individually; exceeding the combined JSON count or expanded budget rejects the request before writes.
 - **Upload/import creates version 1.0.0 as Official.** Later edits create additional Not Official versions by default. Site Admins and matching Subject Admins can make any retained version Official; doing so only moves the official pointer and does not duplicate content.
+- **Replace (issue 770).** A replacing upload calls `replaceSeries` (§6, Rounds and replaced
+  versions) instead of allocating the next major. The new version is 1.0.0 Official in the plan's or
+  presentation's next round. Release numbering, the release-age check and the newest-release lookup
+  compare rounds first: a newer round's release is newer whatever its number, and the next ARES
+  major is counted within the current round only.
 - **ARES releases (Part 1a, approved 2026-10-26).** The optional root `LESSONS.json` describes
   one ZIP or supported-import directory: `format: 1`, `release: {id, date}` (calendar `YYYY-MM-DD`),
   a supported `schemaVersion`, `minProgram` (numeric program version) and `files` mapping relative paths
