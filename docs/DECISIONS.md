@@ -17868,3 +17868,5 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-08, #656: The page's security settings block a PDF shown inside it, so the real slide opens in a new tab. Show it on the page instead? — Keep the new tab <!-- agentd #656 q:bd6e66d894e6e3b8 -->
 - 2026-12-10, #704: Keep drizzle-orm at 0.45.2 (Payload's own pin) instead of forcing 0.45.4 on Payload too? — Yes <!-- agentd #704 q:e8154bee9ec2e879 -->
 - 2026-12-11, #742: Show 'Versions and Official presentations' to teachers with editing access too? — Yes <!-- agentd #742 q:395f437c377365a4 -->
+- 2026-12-11, #756: On test, a Teacher with no editing access can't open Manage at all. Which account showed you the empty lists? — You are right, it was a teacher with editing access.  Ignore my concern about that. <!-- agentd #756 q:4c9263ad5b409d98 -->
+- 2026-12-11, #756: Should a Teacher whose editing access was fully removed still be able to open Manage to see their old saved versions? — No <!-- agentd #756 q:2b9abb88c6591d97 -->
