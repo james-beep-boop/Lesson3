@@ -261,11 +261,22 @@ describe('re-ingest (SPEC §7)', () => {
           ]
         : []),
     ])
-    const choices: UploadChoices = { destinations: {}, replaceAll: true, replace: [] }
+    const choices: UploadChoices = {
+      destinations: {},
+      replaceAll: true,
+      replace: [],
+      planUpdate: 'replace',
+    }
     const req = await createLocalReq({ user: admin }, payload)
     const check = () => checkAresUpload(req, upload.inputs, upload.digest, choices)
     const checked = await check()
     const [row, nextFile] = checked.report.rows
+    if (!movesOfficial) {
+      expect(row.detail).toContain(
+        "A teacher's version is Official, so this comes in as version 2.0.0 for the subject-grade administrator.",
+      )
+      expect(checked.report.planUpdateCheckTokens).toBeUndefined()
+    }
     const when = movesOfficial ? '' : ' when a version without this lesson becomes Official'
     expect(row).toMatchObject({ status: 'replace', individual: true, retirement: true })
     expect(row.warnings).toContain(
@@ -294,7 +305,8 @@ describe('re-ingest (SPEC §7)', () => {
     expect(await versionsOf(id)).toEqual(beforeVersions)
 
     await commitAresUpload(checked, selectedRows(checked.report.rows, choices), check)
-    expect(await versionsOf(id)).toEqual([...beforeVersions, '2.0.0'])
+    const incomingNumber = movesOfficial ? '1.0.0' : '2.0.0'
+    expect(await versionsOf(id)).toEqual([...beforeVersions, incomingNumber])
     const readVersion = (id: number) =>
       payload.findByID({
         collection: 'lesson-bundle-versions',
@@ -363,24 +375,35 @@ describe('re-ingest (SPEC §7)', () => {
       ]),
     )
     const plan = await payload.findByID({ collection: 'lesson-plans', id, depth: 0 })
+    expect(plan.aresUnitId).toBe(original.META.unitId)
     expect(plan.aresLessons?.map(({ lessonId, retired }) => [lessonId, retired])).toEqual([
       [lessonIds[0], false],
       [lessonIds[1], true],
       [lessonIds[2], false],
     ])
-    expect((await ingestUploadItems(payload, [initialFile])).alreadyHere).toHaveLength(1)
+    const repeated = await ingestUploadItems(payload, [initialFile])
+    if (movesOfficial) {
+      expect(repeated.skipped[0]?.error).toMatch(
+        /^This is the plan that was replaced on .+\. Nothing was imported\.$/,
+      )
+    } else {
+      expect(repeated.alreadyHere).toHaveLength(1)
+    }
     const renamed = {
       ...original,
       LESSONS: original.LESSONS.map((lesson) => ({ ...lesson, title: `New ${lesson.title}` })),
     }
-    for (const revived of [
-      item('renamed.json', renamed),
+    const rejected = await ingestUploadItems(payload, [item('renamed.json', renamed)])
+    expect(rejected.rejected[0].error).toContain(`${lessonIds[1]} was retired in this unit`)
+    const revived = await ingestUploadItems(payload, [
       { ...initialFile, release: { id: 'revival', date: '2026-12-08' } },
-    ]) {
-      const rejected = await ingestUploadItems(payload, [revived])
-      expect(rejected.rejected[0].error).toContain(`${lessonIds[1]} was retired in this unit`)
+    ])
+    if (movesOfficial) {
+      expect(revived.skipped[0]?.error).toBe(repeated.skipped[0]?.error)
+    } else {
+      expect(revived.rejected[0].error).toContain(`${lessonIds[1]} was retired in this unit`)
     }
-    expect(await versionsOf(id)).toEqual([...beforeVersions, '2.0.0'])
+    expect(await versionsOf(id)).toEqual([...beforeVersions, incomingNumber])
   })
 
   it('the atomic CLI binds R2 IDs to identical saved content and refuses conflicting changes', async () => {
@@ -1098,6 +1121,92 @@ describe('ARES releases with locked confirmation', () => {
       : first
   }
   const plan = (id: number) => payload.findByID({ collection: 'lesson-plans', id, depth: 0 })
+  it.each(['replace', 'add-version'] as const)(
+    'imports a third release with %s while keeping the teacher’s saved version intact',
+    async (planUpdate) => {
+      const replacing = planUpdate === 'replace'
+      const key = replacing ? '97.replace-upload' : '97.add-upload'
+      const firstFile = releaseItem(key, 'First plan', 'First', '2026-11-14')
+      const { id, subjectGrade } = (await upload([firstFile])).bundles[0]
+      const first = await officialOf(id)
+      const oldFile = releaseItem(key, 'Second plan', 'Second', '2026-12-02')
+      await upload([oldFile])
+      const old = await plan(id)
+      const teacher = await createUserVerified(payload, {
+        email: `${MARK.toLowerCase()}${planUpdate}-teacher@example.com`,
+        password: 'test1234',
+        name: `${MARK}Teacher`,
+        assignments: [{ subjectGrade, role: 'editor' }],
+      })
+      const saved = await payload.create({
+        collection: 'lesson-bundle-versions',
+        data: {
+          ...rawToBundle(rawBundle(key, 'Teacher plan')),
+          lessonPlan: id,
+          subjectGrade,
+          semver: '2.0.1',
+          sourceVersion: relId(old.officialVersion),
+          author: teacher.id,
+        } as never,
+      })
+      const version = (id: number) =>
+        payload.findByID({ collection: 'lesson-bundle-versions', id, depth: 0 })
+      const beforeSave = await version(saved.id)
+      const files = [releaseItem(key, 'Third plan', 'Third', '2026-12-12')]
+      const options = { planUpdate }
+      const preview = await ingestUploadItems(payload, files, undefined, undefined, options)
+      const semver = replacing ? '1.0.0' : '3.0.0'
+      expect(preview.official?.[0]).toMatchObject({
+        previousSemver: '2.0.0',
+        incomingSemver: semver,
+        savedVersions: 1,
+      })
+      const changed = await ingestUploadItems(payload, files, undefined, preview.previewToken, {
+        planUpdate: replacing ? 'add-version' : 'replace',
+      })
+      expect(changed).toMatchObject({
+        needsConfirmation: true,
+        confirmationChanged: true,
+        bundles: [],
+      })
+      expect(await plan(id)).toEqual(old)
+      expect(await versionsOf(id)).toEqual(['1.0.0', '2.0.0', '2.0.1'])
+
+      const done = await ingestUploadItems(payload, files, undefined, preview.previewToken, options)
+      expect(done.bundles).toMatchObject([{ id, semver, official: true }])
+      const after = await plan(id)
+      const official = await version(relId(after.officialVersion)!)
+      expect(after).toMatchObject({ id, uid: old.uid, round: replacing ? 2 : 1 })
+      expect(official).toMatchObject({ semver, aresReleaseId: 'Third', replacedAt: null })
+      expect(relId(official.sourceVersion)).toBe(relId(old.officialVersion))
+      expect(await enqueuedKindsFor(payload, official.id)).toEqual(new Set(['docx', 'pdf']))
+      expect(await version(saved.id)).toEqual(beforeSave)
+      const archived = await version(relId(old.officialVersion)!)
+      if (replacing) {
+        expect(archived.replacedAt).toBeTruthy()
+        expect((await version(first!)).replacedAt).toBe(archived.replacedAt)
+        const noReturn = [
+          oldFile,
+          { ...oldFile, release: undefined },
+          { ...oldFile, release: { id: 'Renamed', date: '2026-12-13' } },
+          releaseItem(key, 'Changed old content', 'Second', '2026-12-13'),
+        ]
+        for (const file of noReturn) {
+          const result = await ingestUploadItems(payload, [file])
+          expect(result.bundles).toEqual([])
+          expect([...result.skipped, ...result.setRefused][0]?.error).toMatch(
+            /^This is the plan that was replaced on .+\. Nothing was imported\.$/,
+          )
+        }
+        expect(await plan(id)).toEqual(after)
+        expect(await versionsOf(id)).toHaveLength(4)
+      } else {
+        expect(archived.replacedAt).toBeNull()
+        expect((await version(first!)).replacedAt).toBeNull()
+      }
+      await deleteUserFixture(payload, teacher.id)
+    },
+  )
   it('January may restore November content, then an old stick cannot replace it', async () => {
     const nov = releaseItem('97.401', 'A', 'Nov', '2026-11-14')
     const first = await upload([nov])
@@ -1208,7 +1317,8 @@ describe('ARES releases with locked confirmation', () => {
     const first = await upload([releaseItem('97.406', 'A', 'Nov', '2026-11-14')])
     const id = first.bundles[0].id
     const files = [releaseItem('97.406', 'B', 'Dec', '2026-12-02')]
-    const preview = await ingestUploadItems(payload, files)
+    const options = { planUpdate: 'replace' as const }
+    const preview = await ingestUploadItems(payload, files, undefined, undefined, options)
     const teacher = await payload.create({
       collection: 'lesson-bundle-versions',
       data: {
@@ -1219,7 +1329,7 @@ describe('ARES releases with locked confirmation', () => {
       } as never,
     })
     await payload.update({ collection: 'lesson-plans', id, data: { officialVersion: teacher.id } })
-    const stale = await ingestUploadItems(payload, files, undefined, preview.previewToken)
+    const stale = await ingestUploadItems(payload, files, undefined, preview.previewToken, options)
     expect(stale).toMatchObject({ needsConfirmation: true, confirmationChanged: true, bundles: [] })
     expect(stale.previewToken).not.toBe(preview.previewToken)
     expect(await versionsOf(id)).toEqual(['1.0.0', '1.0.1'])
@@ -1260,9 +1370,13 @@ describe('ARES releases with locked confirmation', () => {
       return result
     }) as never)
     try {
-      const result = await ingestUploadItems(payload, [
-        releaseItem('97.407', 'B', 'Dec', '2026-12-02'),
-      ])
+      const result = await ingestUploadItems(
+        payload,
+        [releaseItem('97.407', 'B', 'Dec', '2026-12-02')],
+        undefined,
+        undefined,
+        { planUpdate: 'replace' },
+      )
       expect(changed).toBe(true)
       expect(result).toMatchObject({
         needsConfirmation: true,
@@ -1283,7 +1397,8 @@ describe('ARES releases with locked confirmation', () => {
       releaseItem('97.408', 'B', 'Dec', '2026-12-02'),
       { ...releaseItem('97.409', 'new', 'Dec', '2026-12-02'), name: 'last.json' },
     ]
-    const preview = await ingestUploadItems(payload, files)
+    const options = { planUpdate: 'replace' as const }
+    const preview = await ingestUploadItems(payload, files, undefined, undefined, options)
     const original = payload.create.bind(payload)
     const spy = vi
       .spyOn(payload, 'create')
@@ -1293,13 +1408,20 @@ describe('ARES releases with locked confirmation', () => {
           : original(args as never)) as never)
     try {
       await expect(
-        ingestUploadItems(payload, files, undefined, preview.previewToken),
+        ingestUploadItems(payload, files, undefined, preview.previewToken, options),
       ).rejects.toThrow('last plan failed')
     } finally {
       spy.mockRestore()
     }
     expect(await plan(id)).toEqual(before)
     expect(await versionsOf(id)).toEqual(['1.0.0'])
+    expect(
+      await payload.findByID({
+        collection: 'lesson-bundle-versions',
+        id: relId(before.officialVersion)!,
+        depth: 0,
+      }),
+    ).toMatchObject({ replacedAt: null })
   })
   it('serializes simultaneous same-release and conflicting-release imports without partial writes', async () => {
     const files = [releaseItem('97.410', 'A', 'Nov', '2026-11-14')]

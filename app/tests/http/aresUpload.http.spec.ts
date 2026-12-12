@@ -168,6 +168,106 @@ afterEach(async () => {
   await fx?.teardown()
 })
 
+it('binds each plan update option to its review and confirmation', async () => {
+  const initial = plan('99.planUpdateChoice')
+  const files = (titleDoc: string) => [
+    makeFile('plan.json', {
+      ...initial,
+      META: { ...initial.META, titleDoc: `${MARK}${titleDoc}` },
+    }),
+  ]
+  const site = 'siteAdmin'
+  const replace: UploadChoices = { ...noChoices, replaceAll: true, planUpdate: 'replace' }
+  const add: UploadChoices = { ...noChoices, replaceAll: true, planUpdate: 'add-version' }
+  await importChecked(files('Initial'))
+  const {
+    docs: [initialPlan],
+  } = await fx.payload.find({
+    collection: 'lesson-plans',
+    where: { subjectGrade: { equals: fx.subjectGrade.id }, title: { equals: `${MARK}Initial` } },
+    depth: 0,
+  })
+  const count = () =>
+    fx.payload.count({
+      collection: 'lesson-bundle-versions',
+      where: { lessonPlan: { equals: initialPlan.id } },
+    })
+  const revised = files('Second')
+  const login = await fetch(`${base}/api/users/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: fx.users.editor.email, password: fx.password }),
+  })
+  tokens.editor = (await body<{ token: string }>(login)).token
+  expect((await send('check', revised, undefined, replace)).status).toBe(401)
+  for (const role of ['teacher', 'editor', 'subjectAdmin'] as const)
+    expect((await send('check', revised, role, replace)).status).toBe(403)
+  const checked = await body<UploadReport>(await send('check', revised, site))
+  expect(checked.planUpdateCheckTokens?.replace).toBeDefined()
+  const addToken = await confirm(checked, site, add)
+  const replacedCheck = { ...checked, checkToken: checked.planUpdateCheckTokens!.replace }
+  expect(
+    (await send('import', revised, site, replace, replacedCheck.checkToken, addToken, fx.password))
+      .status,
+  ).toBe(409)
+  // Selecting a different mode with the first mode's check token cannot approve the import.
+  expect((await send('select', [], site, replace, checked.checkToken)).status).toBe(409)
+  expect((await count()).totalDocs).toBe(1)
+  const added = await body<UploadReport>(
+    await send('import', revised, site, add, checked.checkToken, addToken, fx.password),
+  )
+  expect(added.imported).toHaveLength(1)
+  expect(added.rows[0].detail).toContain('Official version (2.0.0)')
+
+  const fresh = files('Third')
+  const freshCheck = await body<UploadReport>(await send('check', fresh, site, replace))
+  const token = await confirm(freshCheck, site, replace)
+  expect(
+    (
+      await send(
+        'import',
+        fresh,
+        'subjectAdmin',
+        replace,
+        freshCheck.checkToken,
+        token,
+        fx.password,
+      )
+    ).status,
+  ).toBe(403)
+  expect((await send('import', fresh, site, replace, freshCheck.checkToken, token)).status).toBe(
+    400,
+  )
+  expect((await count()).totalDocs).toBe(2)
+  const done = await body<UploadReport>(
+    await send('import', fresh, site, replace, freshCheck.checkToken, token, fx.password),
+  )
+  expect(done.imported).toHaveLength(1)
+  expect(done.rows[0].detail).toContain(
+    'Replaces the Official (version 2.0.0) with a new version 1.0.0.',
+  )
+  const current = await fx.payload.findByID({
+    collection: 'lesson-plans',
+    id: initialPlan.id,
+    depth: 0,
+  })
+  expect(current.round).toBe(2)
+  const version = await fx.payload.findByID({
+    collection: 'lesson-bundle-versions',
+    id: relId(current.officialVersion)!,
+    depth: 0,
+  })
+  expect(version.semver).toBe('1.0.0')
+  const old = await body<UploadReport>(await send('check', revised, site))
+  expect(old.rows[0]).toMatchObject({
+    status: 'refused',
+    detail: expect.stringMatching(
+      /^This is the plan that was replaced on .+\. Nothing was imported\.$/,
+    ),
+  })
+  expect(old.planUpdateCheckTokens).toBeUndefined()
+})
+
 it('commits a lesson retirement only with an individual tick from an administrator of the plan', async () => {
   const makeRelease = (grade: number) => {
     const example = plan('99.683', grade)
@@ -203,6 +303,10 @@ it('commits a lesson retirement only with an individual tick from an administrat
   }
   const checked = await body<UploadReport>(await send('check', files, admin))
   const [row] = checked.rows
+  expect(checked.planUpdateCheckTokens).toBeUndefined()
+  expect((await send('check', files, admin, { ...noChoices, planUpdate: 'replace' })).status).toBe(
+    403,
+  )
   expect(row).toMatchObject({ status: 'replace', retirement: true, individual: true })
   expect(row.warnings?.join(' ')).toContain(earlier.LESSONS.at(-1)!.lessonId)
   const countVersions = () => fx.payload.count({ collection: 'lesson-bundle-versions' })

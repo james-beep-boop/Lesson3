@@ -278,7 +278,10 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
     form.set('action', action)
     form.set('choices', JSON.stringify(options))
     // A new check starts without the last check's token.
-    if (action !== 'check' && report?.checkToken) form.set('checkToken', report.checkToken)
+    if (action !== 'check' && report) {
+      const checked = options.planUpdate && report.planUpdateCheckTokens?.[options.planUpdate]
+      form.set('checkToken', checked ?? report.checkToken)
+    }
     if (token) form.set('confirmToken', token)
     if (action === 'import' && needsPassword) form.set('password', password)
     let staged: string | undefined
@@ -363,7 +366,10 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
     try {
       const result = await send('check', next)
       setReport(result)
-      setChoices(next)
+      setChoices({
+        ...next,
+        planUpdate: result.planUpdateCheckTokens ? (choices.planUpdate ?? 'replace') : undefined,
+      })
       if (!result.taxonomyDecided)
         setTaxonomy(
           result.missing
@@ -412,6 +418,8 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
   const imported = report?.imported ? new Set(report.imported) : undefined
   const importedRows = report && imported ? report.rows.filter(({ id }) => imported.has(id)) : []
   const rows = report?.rows.filter((row) => !isIdFile(row)) ?? []
+  const nextVersions = new Set(rows.flatMap((row) => row.planUpdate?.nextVersion ?? []))
+  const nextVersion = nextVersions.size === 1 ? [...nextVersions][0] : undefined
   const open = rows.filter((row) => !needsNothing(row, imported))
   const folded = foldedGroups(
     rows.filter((row) => needsNothing(row, imported)),
@@ -434,10 +442,12 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
     const plan = report?.plans.find(({ id }) => id === choice?.plan)
     const skipped =
       imported && !imported.has(row.id) && (row.status === 'new' || row.status === 'replace')
-    const detail = skipped
+    const rowDetail =
+      (!imported && choices.planUpdate && row.planUpdate?.details[choices.planUpdate]) || row.detail
+    const detail: { plain: string; technical?: string } | undefined = skipped
       ? { plain: skippedReason(row, imported, fileName) }
-      : row.detail
-        ? splitTechnicalDetails(row.detail)
+      : rowDetail
+        ? splitTechnicalDetails(rowDetail)
         : undefined
     return (
       <li
@@ -636,6 +646,45 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
               Found {report.rows.length} {report.rows.length === 1 ? 'file' : 'files'}.
             </p>
           )}
+          {!imported && report.planUpdateCheckTokens && (
+            <fieldset className="ares-upload__fields">
+              <legend>How should changed lesson plans be added?</legend>
+              <div>
+                <label className="ares-upload__choice">
+                  <input
+                    type="radio"
+                    name="planUpdate"
+                    checked={choices.planUpdate === 'replace'}
+                    onChange={() => setChoices({ ...choices, planUpdate: 'replace' })}
+                    aria-describedby="plan-update-replace"
+                  />
+                  Replace (start again at 1.0.0)
+                </label>
+                <p id="plan-update-replace">
+                  The new plan becomes version 1.0.0. The old Official is kept out of sight for a
+                  year. Saved versions stay, marked &apos;Based on an older plan&apos;.
+                </p>
+              </div>
+              <div>
+                <label className="ares-upload__choice">
+                  <input
+                    type="radio"
+                    name="planUpdate"
+                    checked={choices.planUpdate === 'add-version'}
+                    onChange={() => setChoices({ ...choices, planUpdate: 'add-version' })}
+                    aria-describedby="plan-update-add"
+                  />
+                  Add as a new version
+                </label>
+                <p id="plan-update-add">
+                  {nextVersion
+                    ? `The new plan becomes version ${nextVersion}.`
+                    : 'Each new plan gets the next whole version shown below.'}{' '}
+                  Everything stays in the history.
+                </p>
+              </div>
+            </fieldset>
+          )}
           {open.length > 0 && (
             <section>
               <Heading>Needs your attention</Heading>
@@ -712,7 +761,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
                       setChoices({ ...choices, replaceAll: event.target.checked })
                     }
                   />
-                  Replace all {bulk} listed
+                  {choices.planUpdate === 'add-version' ? 'Approve' : 'Replace'} all {bulk} listed
                 </label>
               )}
               {deletesItems && <p>{restoreAfterDelete}</p>}

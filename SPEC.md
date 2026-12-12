@@ -1181,31 +1181,43 @@ version remains a later phase, alongside stable row identity and support for str
   and imports the file. Without a manifest the release is not stated.
 - **Release identity and age.** With a manifest, the release id identifies a release per plan:
   same id and fingerprint is already here; same id with different content refuses the whole set.
-  A new id is a new release even if its content restores an earlier release. A date earlier than
+  A new id is a new release even if its content restores an earlier retained release. The release
+  checks include versions held in **Replaced plans and presentations**. Content or a release id
+  that matches one of those versions is refused with the date it was replaced. A date earlier than
   the plan's newest dated ARES release is not imported; equal dates are allowed. Without a manifest,
-  compare only with the latest ARES release's fingerprint. Teacher saves never suppress a release.
-  Without a manifest, content equal to an older ARES release is flagged in the confirmation preview
-  (with one, a new release id may deliberately restore older content). Unit and lesson IDs are outside
-  the `ares-content-v1` fingerprint. When R2 supplies IDs for identical latest release content or
-  matches the same named release, the upload can bind those IDs to that saved version after proving
+  matching the latest release's fingerprint means the plan is already here, and matching an older
+  retained release is flagged in the confirmation preview. Teacher saves never suppress a release.
+  Unit and lesson IDs are outside the `ares-content-v1` fingerprint. When R2 supplies IDs for
+  identical latest release content or matches the same named release, the upload can bind those IDs
+  to that saved version after proving
   the lesson mapping. This keeps its version number, content, timestamps and Official selection.
   The saved version keeps its original release details and records the R2 manifest's release ID
   and date when the IDs arrive under a new release name. Repeating the upload reports that the
   release is already here. Duplicate identities in a batch
   are refused. A legacy file with an empty sub-strand ID has no legacy match.
-- **Official on import.** A new plan starts at 1.0.0 Official. A new release of an existing plan uses
-  the next whole major across all its versions. If its current Official has a release fingerprint,
-  import moves Official to the new release and pre-warms artifacts; a teacher Official or absent
-  Official stays unchanged, waiting for the subject-grade administrator. All release and Official
-  decisions run in read-only pre-flight and again inside the write transaction after the sorted
-  subject-grade and plan locks, before any release is written. A conflict found under the locks
-  rolls back the whole request.
+- **Official on import.** A new plan starts at 1.0.0 Official. On the combined upload review, a
+  Site administrator chooses once for all incoming plans that would take over from an ARES Official.
+  **Replace (start again at 1.0.0)** is selected first. It keeps the plan and its permanent IDs and
+  creates Official 1.0.0 in a new round through the shared replacement writer. Old ARES versions
+  stay in the replacement archive for a year, and people's saved versions show **Based on an older
+  plan**. **Add as a new version** makes the next whole major in the current round Official and
+  keeps the full history. Either choice moves attached presentations and supporting files with their
+  lessons and pre-warms the new Official's artifacts. The upload asks for the current password when
+  approving these changes. The new release uses the next whole major and waits for the subject-grade
+  administrator when a teacher's version is Official or there is no Official. Subject-grade
+  administrators keep their existing permission to approve releases that retire lessons.
+  All release and Official decisions run in read-only pre-flight and again inside the write
+  transaction after the sorted subject-grade and plan locks, before any release is written. A
+  conflict found under the locks rolls back the whole request.
 - **Bound confirmation on the original lesson-plan endpoint.** An upload to
   `POST /api/lesson-plans/upload` that would replace any existing Official or retire a lesson returns 409 with
   `needsConfirmation`, the `official` preview and `previewToken`, writing nothing. Missing taxonomy
   and Official decisions share one round. Resubmit the same files with `confirmOfficial` equal to
-  that token and the taxonomy answers. The hash binds every file's content, release, plan, current
-  Official, decision and older-content warning. A changed decision or stale/forged token returns a
+  that token and the taxonomy answers. This endpoint and the supported folder importer default to
+  Add as a new version. The endpoint accepts an explicit multipart `planUpdate` of `replace` or
+  `add-version`. An approved `replace` that starts a new round also requires `password`. The preview
+  token on either upload path binds the mode, file content, release, plan, current Official, decision
+  and older-content warning. A changed decision or stale/forged token returns a
   fresh 409 preview and writes nothing. Initial plan creation replaces no Official and is omitted
   from that preview, so declining new taxonomy does not invalidate replacement decisions.
   No existing Official moves without matching confirmation.
@@ -1215,10 +1227,11 @@ version remains a later phase, alongside stable row identity and support for str
   waiting for review. Message failures are logged and reported without undoing the import. The
   supported CLI sends no messages.
 - **Supported production import:** `docker compose run --rm -v /media/stick/lessons:/import:ro migrate
-  npx payload run scripts/import-lessons.ts -- /import [--yes]`. It shares the web's partial-import
+  npx payload run scripts/import-lessons.ts -- /import [--yes] [--replace-plans]`. It shares the web's partial-import
   and confirmation rules; prompts for missing taxonomy and Official updates. `--yes` accepts exact
   new taxonomy, declines similar names and confirms bulk replacements. Lesson retirements require
-  individual confirmation without `--yes`. Changed decisions stop it. Exit
+  individual confirmation without `--yes`. Use `--replace-plans` to start a new round for changed
+  ARES Official lesson plans. Changed decisions stop it. Exit
   codes: 0 done (including unchanged, older and waiting files); 2 some files rejected; 3 set refused;
   4 not confirmed; 1 operational error. The dev-only `scripts/ingest.ts` retains its atomic revision
   behavior and requires pre-existing taxonomy.

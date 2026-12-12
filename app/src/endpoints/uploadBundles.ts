@@ -26,10 +26,12 @@ import { enforceUserRateLimit } from '../lib/rateLimit'
 import { sendReleaseMessages } from '../ingest/releaseMessages'
 import { ingestUploadItems } from '../ingest'
 import { IngestError } from '../ingest/errors'
+import { isPlanUpdate } from '../ingest/releaseDecision'
 import { MAX_SUBJECT_NAME_LENGTH, type TaxonomyKey } from '../ingest/taxonomy'
 import { MAX_BODY_BYTES, MAX_FILES, prepareUploadFiles } from '../ingest/uploadFiles'
 import type { User } from '../payload-types'
-import { assertDeclaredBodyWithin } from './respond'
+import { reauthenticateUpload } from './reauthenticate'
+import { assertDeclaredBodyWithin, reassertSiteAdmin } from './respond'
 
 export const uploadBundlesEndpoint: Endpoint = {
   path: '/upload',
@@ -83,6 +85,9 @@ export const uploadBundlesEndpoint: Endpoint = {
     }
 
     const approvals = parseApprovals(form.get('createTaxonomy'))
+    const planUpdate = form.get('planUpdate') ?? undefined
+    if (planUpdate !== undefined && !isPlanUpdate(planUpdate))
+      throw new APIError('Check the choice for changed lesson plans.', 400)
 
     const confirmation = form.get('confirmOfficial')
     if (confirmation !== null && (typeof confirmation !== 'string' || confirmation.length > 200)) {
@@ -97,6 +102,11 @@ export const uploadBundlesEndpoint: Endpoint = {
         inputs.items,
         approvals,
         typeof confirmation === 'string' ? confirmation : undefined,
+        {
+          planUpdate,
+          authorizeReplace: () => reauthenticateUpload(req, form.get('password')),
+          reassertReplaceAccess: () => reassertSiteAdmin(req),
+        },
       )
     } catch (e) {
       if (e instanceof IngestError) throw new APIError(e.message, 400)

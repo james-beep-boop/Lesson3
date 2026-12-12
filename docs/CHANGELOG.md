@@ -14,6 +14,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
   keep the school. A technician can type the old school's code to back it up and start fresh with
   the ARES teaching materials and a new Installation ID.
 
+- **Choose how changed lesson plans are imported (#771).** Site administrators can start again at
+  Official 1.0.0 or add the next whole version. Replace starts at 1.0.0 and keeps teachers' saved
+  versions marked *Based on an older plan*. The check report gives the replacement date if you
+  try to upload an archived plan. When a teacher's version is Official, the new release waits for
+  the subject-grade administrator.
+
 - **Groundwork for replacing a lesson plan or presentation (#770).** A new upload can now replace
   a plan or presentation and start again at 1.0.0 (the upload screens follow in #771 and #772).
   The old ARES versions are hidden from everyone except Site administrators and deleted after a

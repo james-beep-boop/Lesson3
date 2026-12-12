@@ -11,6 +11,7 @@ import {
 import { relId } from '../../src/lib/relId'
 import { sha256 } from '../../src/ingest/lessonManifest'
 import { contractDrift } from '../../src/ingest/contract'
+import type { PlanUpdate } from '../../src/ingest/releaseDecision'
 
 let fx: RoleFixture
 const tokens: Partial<Record<RoleKey, string>> = {}
@@ -66,11 +67,19 @@ async function archive(id: string, text: string, release: string) {
   )
   return new File([await zip.generateAsync({ type: 'arraybuffer' })], 'lessons.zip')
 }
-const post = (files: File[], role?: RoleKey, token?: string, approvals?: unknown[]) => {
+const post = (
+  files: File[],
+  role?: RoleKey,
+  token?: string,
+  approvals?: unknown[],
+  options?: { planUpdate: PlanUpdate; password?: string },
+) => {
   const form = new FormData()
   for (const file of files) form.append('files', file)
   if (token !== undefined) form.append('confirmOfficial', token)
   if (approvals) form.append('createTaxonomy', JSON.stringify(approvals))
+  if (options) form.append('planUpdate', options.planUpdate)
+  if (options?.password !== undefined) form.append('password', options.password)
   return fetch(`${base}/api/lesson-plans/upload`, {
     method: 'POST',
     headers: role ? { Authorization: `JWT ${tokens[role]}` } : {},
@@ -96,10 +105,50 @@ describe('ARES release upload', () => {
   it('authorizes before any import write, even with a forged confirmation', async () => {
     const files = [await archive('99.releaseAuth', 'Forbidden', 'Nov')]
     const before = await fx.payload.count({ collection: 'lesson-bundle-versions' })
-    expect((await post(files, undefined, 'forged')).status).toBe(401)
+    const replace = { planUpdate: 'replace' as const }
+    expect((await post(files, undefined, 'forged', undefined, replace)).status).toBe(401)
     for (const role of ['teacher', 'editor', 'subjectAdmin'] as RoleKey[])
-      expect((await post(files, role, 'forged')).status).toBe(403)
+      expect((await post(files, role, 'forged', undefined, replace)).status).toBe(403)
     expect(await fx.payload.count({ collection: 'lesson-bundle-versions' })).toEqual(before)
+  })
+  it('requires the chosen mode’s preview token and the password for an explicit replacement', async () => {
+    const key = '99.explicit-update'
+    const initial = await post([await archive(key, 'Initial', 'Initial')], 'siteAdmin')
+    expect(initial.status).toBe(200)
+    const { id } = (await initial.json()).bundles[0]
+    const versions = () =>
+      fx.payload.count({
+        collection: 'lesson-bundle-versions',
+        where: { lessonPlan: { equals: id } },
+      })
+    const add = { planUpdate: 'add-version' as const }
+    const replace = { planUpdate: 'replace' as const }
+    const added = [await archive(key, 'Second', 'Second')]
+    const addCheck = await post(added, 'siteAdmin', undefined, undefined, add)
+    expect(addCheck.status).toBe(409)
+    const addToken = (await addCheck.json()).previewToken
+    expect((await post(added, 'siteAdmin', addToken, undefined, replace)).status).toBe(409)
+    expect((await versions()).totalDocs).toBe(1)
+    const addDone = await post(added, 'siteAdmin', addToken, undefined, add)
+    expect(addDone.status).toBe(200)
+    expect((await addDone.json()).officialMoved).toMatchObject([{ id, semver: '2.0.0' }])
+
+    const replacement = [await archive(key, 'Third', 'Third')]
+    const replaceCheck = await post(replacement, 'siteAdmin', undefined, undefined, replace)
+    expect(replaceCheck.status).toBe(409)
+    const { previewToken, official } = await replaceCheck.json()
+    expect(official).toMatchObject([{ previousSemver: '2.0.0', incomingSemver: '1.0.0' }])
+    expect((await post(replacement, 'siteAdmin', previewToken, undefined, replace)).status).toBe(
+      400,
+    )
+    expect((await versions()).totalDocs).toBe(2)
+    const replaced = await post(replacement, 'siteAdmin', previewToken, undefined, {
+      ...replace,
+      password: fx.password,
+    })
+    expect(replaced.status).toBe(200)
+    expect((await replaced.json()).officialMoved).toMatchObject([{ id, semver: '1.0.0' }])
+    expect((await versions()).totalDocs).toBe(3)
   })
   it('round trips R2 and keeps permanent lesson IDs when lessons and sub-strands are renumbered', async () => {
     const source = raw('99.r2', 'R2 lessons')
