@@ -1269,8 +1269,8 @@ version remains a later phase, alongside stable row identity and support for str
 ### Upload ARES files together
 
 Choose individual files, a folder or a ZIP. Files in nested folders are included. The combined
-check reports every file once before it writes any lessons, presentations or supporting files. At phone
-width the screen gives reading guidance. Use a wider screen to upload.
+check reports every file once before it writes any lessons, presentations or supporting files. The
+upload works at every width, phones included. Phones hide the Folder picker and the drop box.
 
 A root `LESSONS.json` can declare `lesson-plan`, `lesson-deck` (also `deck-spec`),
 `teacher-aids`, `deck-art`, `supporting-file`, or `quick-check-list`. A declared kind still has to pass its content

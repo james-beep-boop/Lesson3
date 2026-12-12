@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { UploadForm } from '@/app/(frontend)/ares-upload/UploadForm'
 import type { UploadReport, UploadRow } from '@/ingest/aresUpload/types'
@@ -404,6 +404,9 @@ it('shows upload progress, then reviewing files after the ZIP is sent', async ()
   // Before the first progress event, the ZIP is still being sent and its percentage is unknown.
   expect(screen.getByText('Uploading… 0%')).toBeTruthy()
   expect(screen.queryByText('Reviewing files…')).toBeNull()
+  // A phone that sleeps mid-upload stops it, so the line under the percentage asks to keep it awake.
+  const keepOpen = 'Keep this page open and the screen on until it finishes.'
+  expect(screen.getByText('Uploading… 0%').nextElementSibling?.textContent).toBe(keepOpen)
   await waitFor(() => expect(finishStart).toBeDefined())
   expect(screen.getByText('Uploading… 0%')).toBeTruthy()
   expect(screen.queryByText('Reviewing files…')).toBeNull()
@@ -415,7 +418,80 @@ it('shows upload progress, then reviewing files after the ZIP is sent', async ()
   finishSecondPart!(Response.json({}))
   await waitFor(() => expect(finishReview).toBeDefined())
   expect(screen.getByText('Reviewing files…')).toBeTruthy()
+  // The server is still working on the files, so the page still has to stay open.
+  expect(screen.getByText(keepOpen)).toBeTruthy()
   finishReview!(Response.json(checkedPlan))
+  await screen.findByRole('group', { name: 'Check the files' })
+  expect(screen.queryByText(keepOpen)).toBeNull()
+})
+
+// Every send needs the page kept open: a small direct upload, its import, and a staged ZIP, which
+// is sent again on import with its percentage showing (#791).
+it('asks to keep the page open while any upload is sent, checked or imported', async () => {
+  const keepOpen = 'Keep this page open and the screen on until it finishes.'
+  const pending: Record<string, (response: Response) => void> = {}
+  const wait = (action: string) => new Promise<Response>((resolve) => (pending[action] = resolve))
+  serve({
+    check: () => wait('check'),
+    select: () => Response.json({ confirmToken: 'confirmed' }),
+    import: () => wait('import'),
+    'start-zip': () => Response.json({ id: 'staged' }),
+    'zip-part': () => wait('zip-part'),
+    'cancel-zip': () => Response.json({}),
+  })
+  render(<UploadForm />)
+
+  // A small file goes up in the check request itself.
+  choose(screen.getByLabelText<HTMLInputElement>('Files'), 'plan.json')
+  expect(screen.queryByText(keepOpen)).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))
+  await waitFor(() => expect(pending.check).toBeDefined())
+  expect(screen.getByText(keepOpen)).toBeTruthy()
+  pending.check(Response.json(checkedPlan))
+  await screen.findByRole('group', { name: 'Check the files' })
+  expect(screen.queryByText(keepOpen)).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }))
+  await waitFor(() => expect(pending.import).toBeDefined())
+  expect(screen.getByText(keepOpen)).toBeTruthy()
+  pending.import(Response.json({ ...checkedPlan, imported: ['1'] }))
+  await screen.findByText('Imported 1 lesson plan.')
+  expect(screen.queryByText(keepOpen)).toBeNull()
+
+  // A large ZIP is staged in parts for the check, and staged again for the import.
+  const transfer = new DataTransfer()
+  transfer.items.add(new File([new Uint8Array(65 * 1024 * 1024)], 'lessons.zip'))
+  const input = screen.getByLabelText<HTMLInputElement>('Files')
+  input.files = transfer.files
+  fireEvent.change(input)
+  delete pending.check
+  fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))
+  for (;;) {
+    await waitFor(() => expect(pending['zip-part']).toBeDefined())
+    const finishPart = pending['zip-part']
+    delete pending['zip-part']
+    finishPart(Response.json({}))
+    await waitFor(() => expect(pending['zip-part'] ?? pending.check).toBeDefined())
+    if (pending.check) break
+  }
+  pending.check(Response.json(checkedPlan))
+  await screen.findByRole('group', { name: 'Check the files' })
+
+  delete pending.import
+  fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }))
+  await waitFor(() => expect(pending['zip-part']).toBeDefined())
+  expect(screen.getByText('Uploading… 0%').nextElementSibling?.textContent).toBe(keepOpen)
+  for (;;) {
+    const finishPart = pending['zip-part']
+    delete pending['zip-part']
+    finishPart(Response.json({}))
+    await waitFor(() => expect(pending['zip-part'] ?? pending.import).toBeDefined())
+    if (pending.import) break
+  }
+  expect(screen.getByText(keepOpen)).toBeTruthy()
+  pending.import(Response.json({ ...checkedPlan, imported: ['1'] }))
+  await screen.findByRole('heading', { name: 'Import report:' })
+  expect(screen.queryByText(keepOpen)).toBeNull()
 })
 
 const plan = {
@@ -468,6 +544,61 @@ it('resets the picker after an import and keeps the receipt with its file detail
   expect(rowTexts(details.querySelector('ul')!)).toEqual([
     ['Add a lesson plan.', 'Added', 'plan.json'],
   ])
+})
+
+// `ares.local` is plain http, so the wake lock is usually missing; a browser may also refuse it (#791).
+describe.each([
+  ['missing', () => undefined],
+  [
+    'refused',
+    () => ({ request: vi.fn().mockRejectedValue(new DOMException('No', 'NotAllowedError')) }),
+  ],
+])('with the screen wake lock %s', (_, wakeLock) => {
+  afterEach(() => {
+    delete (navigator as { wakeLock?: unknown }).wakeLock
+  })
+
+  it('checks and imports the files as usual', async () => {
+    Object.defineProperty(navigator, 'wakeLock', { value: wakeLock(), configurable: true })
+    serve({
+      check: () => Response.json(checkedPlan),
+      select: () => Response.json({ confirmToken: 'confirmed' }),
+      import: () => Response.json({ ...checkedPlan, imported: ['1'] }),
+    })
+    render(<UploadForm />)
+    await checkFiles('plan.json')
+    fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }))
+    expect(await screen.findByText('Imported 1 lesson plan.')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+it('keeps the screen on while checking and importing, and lets it sleep after each', async () => {
+  const release = vi.fn().mockResolvedValue(undefined)
+  const request = vi.fn().mockResolvedValue({ release })
+  Object.defineProperty(navigator, 'wakeLock', { value: { request }, configurable: true })
+  try {
+    let finishImport!: (response: Response) => void
+    serve({
+      check: () => Response.json(checkedPlan),
+      select: () => Response.json({ confirmToken: 'confirmed' }),
+      import: () => new Promise<Response>((resolve) => (finishImport = resolve)),
+    })
+    render(<UploadForm />)
+    await checkFiles('plan.json')
+    expect(request).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(release).toHaveBeenCalledTimes(1))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }))
+    await waitFor(() => expect(finishImport).toBeDefined())
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(release).toHaveBeenCalledTimes(1)
+    finishImport(Response.json({ ...checkedPlan, imported: ['1'] }))
+    await screen.findByText('Imported 1 lesson plan.')
+    expect(release).toHaveBeenCalledTimes(2)
+  } finally {
+    delete (navigator as { wakeLock?: unknown }).wakeLock
+  }
 })
 
 it('keeps problems open in a mixed result, folds the added files and counts them by kind', async () => {
