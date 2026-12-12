@@ -49,7 +49,9 @@ the next whole version, as for lesson plans. One choice covers both kinds in an 
 - "Already here" needs the files to be the newest import that still exists (`isNewestDeckImport`),
   not only the presentation's import fingerprint: deleting a waiting version leaves that fingerprint
   behind, and a retry then wrote nothing and let a changed picture through to a teacher's Official.
-  Both upload routes decide it under the presentation's lock (R4).
+  Both upload routes decide it under the presentation's lock (R4). The comparison covers everything
+  the fingerprint hashes, including the teacher-aids file's `no_aid_reason`, which the save
+  comparison does not read; the content match against an old replaced import uses the same rule.
 - With no tick box on a presentation row, a Subject-grade administrator approves it with "replace
   all". An import in which every row was refused for the caller's permissions now answers 403, as
   its check does, whichever rows it names.

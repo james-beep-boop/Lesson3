@@ -449,12 +449,15 @@ describe('the kept presentation’s lesson', () => {
         },
         { title: `${MARK}Kept ${lessonNumber}`, raw: specFixture, lessonNumber, artIds: new Set() },
       )
+      await commitTransaction(req)
+      // After the commit: this handle is outside the upload's transaction, so it can't see the row before.
       if (lessonKey)
         await drizzleOf(fx.payload).execute(sql`
           UPDATE decks SET lesson_key = ${lessonKey} WHERE id = ${deckId}
         `)
-      await commitTransaction(req)
-      return storedDeck(deckId)
+      const deck = await storedDeck(deckId)
+      expect(deck.lessonKey ?? null).toBe(lessonKey ?? null)
+      return deck
     } catch (error) {
       await killTransaction(req)
       throw error
@@ -585,6 +588,17 @@ describe.each([
     // A different presentation is still welcome: only the replaced files are refused.
     const other = await upload([jsonFile('L9.spec.json', revised('Another rewrite.'))], choices)
     expect(other.rows[0]).toMatchObject({ status: 'replace' })
+    // The original files with only a new no-aid note are different files too (review R4).
+    if (aids) {
+      const noted = await upload(
+        [
+          jsonFile('L9.spec.json', specFixture),
+          jsonFile('L9.aids.json', { ...aids, no_aid_reason: 'A new note.' }),
+        ],
+        choices,
+      )
+      expect(noted.rows[0]).toMatchObject({ status: 'replace' })
+    }
   }, 120_000)
 })
 
@@ -670,7 +684,7 @@ describe('pictures of a presentation that waits behind a person’s Official', (
       })
       const later = await upload(await files(), choices)
       expect(later.rows[1]).toMatchObject({ status: 'replace' })
-      expect(later.rows[1].warnings).toBeUndefined()
+      expect(later.rows[1].warnings).toEqual([])
       expect((await later.commit()).deckPictureChanges).toHaveLength(1)
       const after = await pictures(seeded.planId)
       expect(after).toHaveLength(1)
@@ -683,10 +697,16 @@ describe('pictures of a presentation that waits behind a person’s Official', (
     }
   }, 120_000)
 
-  /** The per-plan presentation form, as a Site administrator, with the spec and its picture. */
-  async function perPlanUpload(lessonPlan: number, spec: unknown, background: string) {
+  /** The per-plan presentation form, as a Site administrator, with the spec, its aids and picture. */
+  async function perPlanUpload(
+    lessonPlan: number,
+    spec: unknown,
+    aids: unknown,
+    background: string,
+  ) {
     const zip = new JSZip()
     zip.file('L9.spec.json', JSON.stringify(spec))
+    if (aids) zip.file('L9.aids.json', JSON.stringify(aids))
     zip.file(`art/final/${artId}.png`, await (await picture(background)).arrayBuffer())
     const form = new FormData()
     form.set('lessonPlan', String(lessonPlan))
@@ -705,92 +725,129 @@ describe('pictures of a presentation that waits behind a person’s Official', (
 
   // Review R4: deleting the waiting version leaves its fingerprint on the presentation. A retry is
   // not "already here": it waits again and still holds the picture the teacher's Official shows.
-  it('holds the picture again when the waiting version was deleted, in both upload routes', async () => {
-    const seeded = await seed('99.772.teacher.deleted')
-    try {
-      const choices = {
-        destinations: seeded.destinations,
-        replace: [],
-        replaceAll: true,
-        planUpdate: 'replace' as PlanUpdate,
-      }
-      const first = await upload(
-        [jsonFile('L9.spec.json', specFixture), await picture('#777777')],
-        choices,
-      )
-      await first.commit()
-      const before = await pictures(seeded.planId)
-      expect(before).toHaveLength(1)
-      await fx.payload.update({
-        collection: 'decks',
-        id: seeded.deck.id,
-        data: { officialVersion: seeded.saved.id },
-        overrideAccess: true,
-      })
-
-      const turnedDown = revised('Turned down by the subject-grade administrator.')
-      const held = expect.stringContaining(`Picture ${artId} is not changed yet.`)
-      const files = async () => [jsonFile('L9.spec.json', turnedDown), await picture('#c62828')]
-      const waiting = async () =>
-        (
-          await fx.payload.find({
-            collection: 'deck-versions',
-            where: { deck: { equals: seeded.deck.id }, semver: { equals: '2.0.0' } },
-            depth: 0,
-          })
-        ).docs
-      // The subject-grade administrator deletes the waiting version without approving it.
-      const turnDown = async () => {
-        const [version] = await waiting()
-        expect(version).toBeDefined()
-        await fx.payload.delete({
-          collection: 'deck-versions',
-          id: version!.id,
-          req: await caller('subjectAdmin'),
+  // Every part of the import fingerprint counts, including the aids file's no-aid note.
+  it.each([
+    {
+      change: 'the presentation',
+      key: 'spec',
+      aids: undefined,
+      spec: revised('Turned down by the subject-grade administrator.'),
+      turnedDownAids: undefined,
+    },
+    {
+      change: 'only the teacher aids’ no-aid note',
+      key: 'note',
+      aids: lessonNineAids,
+      spec: specFixture,
+      turnedDownAids: { ...lessonNineAids, no_aid_reason: 'Turned down: a note only.' },
+    },
+    {
+      change: 'only the teacher aids',
+      key: 'aids',
+      aids: lessonNineAids,
+      spec: specFixture,
+      turnedDownAids: {
+        aids: [{ ...lessonNineAids.aids[0]!, intro: 'Turned down: compare the animal cells.' }],
+      },
+    },
+  ])(
+    'holds the picture again when the waiting version was deleted, in both upload routes ($change)',
+    async ({ key, aids, spec, turnedDownAids }) => {
+      const deckFiles = (raw: unknown, aidsFile: unknown) => [
+        jsonFile('L9.spec.json', raw),
+        ...(aidsFile ? [jsonFile('L9.aids.json', aidsFile)] : []),
+      ]
+      const seeded = await seed(`99.772.teacher.deleted.${key}`, deckFiles(specFixture, aids))
+      try {
+        const choices = {
+          destinations: seeded.destinations,
+          replace: [],
+          replaceAll: true,
+          planUpdate: 'replace' as PlanUpdate,
+        }
+        const first = await upload(
+          [...deckFiles(specFixture, aids), await picture('#777777')],
+          choices,
+        )
+        await first.commit()
+        const before = await pictures(seeded.planId)
+        expect(before).toHaveLength(1)
+        await fx.payload.update({
+          collection: 'decks',
+          id: seeded.deck.id,
+          data: { officialVersion: seeded.saved.id },
+          overrideAccess: true,
         })
-        expect(await waiting()).toEqual([])
+
+        const held = expect.stringContaining(`Picture ${artId} is not changed yet.`)
+        const files = async () => [...deckFiles(spec, turnedDownAids), await picture('#c62828')]
+        const row = <R extends { file: string }>(rows: R[], name: string) =>
+          rows.find(({ file }) => file === name)
+        const waiting = async () =>
+          (
+            await fx.payload.find({
+              collection: 'deck-versions',
+              where: { deck: { equals: seeded.deck.id }, semver: { equals: '2.0.0' } },
+              depth: 0,
+            })
+          ).docs
+        // The subject-grade administrator deletes the waiting version without approving it.
+        const turnDown = async () => {
+          const [version] = await waiting()
+          expect(version).toBeDefined()
+          await fx.payload.delete({
+            collection: 'deck-versions',
+            id: version!.id,
+            req: await caller('subjectAdmin'),
+          })
+          expect(await waiting()).toEqual([])
+        }
+        const unchangedOfficial = async () => {
+          expect(relId((await storedDeck(seeded.deck.id)).officialVersion)).toBe(seeded.saved.id)
+          expect(await pictures(seeded.planId)).toEqual(before)
+        }
+
+        await (await upload(await files(), choices)).commit()
+        await turnDown()
+
+        // The ARES upload: the files come in again as the waiting 2.0.0; the picture stays held.
+        const retry = await upload(await files(), choices)
+        expect(row(retry.rows, 'L9.spec.json')).toMatchObject({
+          status: 'new',
+          detail:
+            "A teacher's version is Official, so this comes in as version 2.0.0 for the subject-grade administrator.",
+        })
+        expect(row(retry.rows, `${artId}.png`)).toMatchObject({
+          status: 'unchanged',
+          warnings: [held],
+        })
+        expect((await retry.commit()).deckPictureChanges).toEqual([])
+        expect(await waiting()).toHaveLength(1)
+        await unchangedOfficial()
+
+        // The per-plan form does the same after another deletion.
+        await turnDown()
+        const perPlan = await perPlanUpload(seeded.planId, spec, turnedDownAids, '#c62828')
+        expect(perPlan.decks).toMatchObject([{ lessonNumber: 9, status: 'added', semver: '2.0.0' }])
+        expect(perPlan.warnings).toContainEqual(held)
+        expect(await waiting()).toHaveLength(1)
+        await unchangedOfficial()
+
+        // With the waiting version still here, the same files are already here in both routes.
+        const again = await upload(await files(), choices)
+        expect(again.rows.map(({ status }) => status)).toEqual(again.rows.map(() => 'unchanged'))
+        expect(row(again.rows, `${artId}.png`)?.warnings).toEqual([held])
+        expect(
+          (await perPlanUpload(seeded.planId, spec, turnedDownAids, '#c62828')).decks,
+        ).toMatchObject([{ lessonNumber: 9, status: 'already here' }])
+        await unchangedOfficial()
+      } finally {
+        await fx.payload.delete({
+          collection: 'supporting-files',
+          where: { lessonPlan: { equals: seeded.planId }, kind: { equals: 'deck-art' } },
+        })
       }
-      const unchangedOfficial = async () => {
-        expect(relId((await storedDeck(seeded.deck.id)).officialVersion)).toBe(seeded.saved.id)
-        expect(await pictures(seeded.planId)).toEqual(before)
-      }
-
-      await (await upload(await files(), choices)).commit()
-      await turnDown()
-
-      // The ARES upload: the files come in again as the waiting 2.0.0; the picture stays held.
-      const retry = await upload(await files(), choices)
-      expect(retry.rows[0]).toMatchObject({
-        status: 'new',
-        detail:
-          "A teacher's version is Official, so this comes in as version 2.0.0 for the subject-grade administrator.",
-      })
-      expect(retry.rows[1]).toMatchObject({ status: 'unchanged', warnings: [held] })
-      expect((await retry.commit()).deckPictureChanges).toEqual([])
-      expect(await waiting()).toHaveLength(1)
-      await unchangedOfficial()
-
-      // The per-plan form does the same after another deletion.
-      await turnDown()
-      const perPlan = await perPlanUpload(seeded.planId, turnedDown, '#c62828')
-      expect(perPlan.decks).toMatchObject([{ lessonNumber: 9, status: 'added', semver: '2.0.0' }])
-      expect(perPlan.warnings).toContainEqual(held)
-      expect(await waiting()).toHaveLength(1)
-      await unchangedOfficial()
-
-      // With the waiting version still here, the same files are already here in both routes.
-      const again = await upload(await files(), choices)
-      expect(again.rows.map(({ status }) => status)).toEqual(['unchanged', 'unchanged'])
-      expect(again.rows[1].warnings).toEqual([held])
-      expect((await perPlanUpload(seeded.planId, turnedDown, '#c62828')).decks).toMatchObject([
-        { lessonNumber: 9, status: 'already here' },
-      ])
-      await unchangedOfficial()
-    } finally {
-      await fx.payload.delete({
-        collection: 'supporting-files',
-        where: { lessonPlan: { equals: seeded.planId }, kind: { equals: 'deck-art' } },
-      })
-    }
-  }, 120_000)
+    },
+    120_000,
+  )
 })

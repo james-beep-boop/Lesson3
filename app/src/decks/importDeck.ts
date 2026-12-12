@@ -346,12 +346,28 @@ export async function deckImportHistory(
 }
 
 /**
+ * Everything a presentation's import fingerprint hashes, read from a stored version: the spec and the
+ * teacher aids without IDs, and the aids file's note on why the lesson has no aids, which
+ * `comparableDeckContent` does not read (review R4): an upload that changes only the note is a new
+ * import. An empty note is the same as none.
+ */
+const IMPORT_IDENTITY_FIELDS = { spec: true, aids: true, aidsNoAidReason: true } as const
+const importIdentity = (content: Record<string, unknown>) =>
+  JSON.stringify([comparableDeckContent(content), content.aidsNoAidReason || null])
+
+const incomingIdentity = (spec: Pick<DeckImportSpec, 'raw' | 'aids'>) =>
+  importIdentity({
+    spec: storeDeckSpec(spec.raw),
+    ...(spec.aids ? storeDeckAids(spec.aids) : {}),
+  })
+
+/**
  * Whether these files are the presentation's newest import still here, so an upload changes nothing
  * (issue 772). The deck's import fingerprint follows the newest import, but deleting that version
  * (a waiting one a subject-grade administrator turned down) leaves the fingerprint behind. The files
- * are therefore also compared with the newest surviving import's stored content, without IDs as the
- * fingerprint is; otherwise a retry would be "already here", write nothing, and decide whether to
- * hold its pictures from an older import.
+ * are therefore also compared with the newest surviving import's stored content, by everything the
+ * fingerprint hashes (`importIdentity`); otherwise a retry would be "already here", write nothing,
+ * and decide whether to hold its pictures from an older import.
  */
 export async function isNewestDeckImport(
   req: PayloadRequest,
@@ -363,21 +379,15 @@ export async function isNewestDeckImport(
   const stored = await req.payload.findByID({
     collection: 'deck-versions',
     id: history.latestImport.id,
-    select: { spec: true, aids: true },
+    select: IMPORT_IDENTITY_FIELDS,
     depth: 0,
     overrideAccess: true,
     // IDs and a check for understanding's answers are hidden fields; the comparison needs them all.
     showHiddenFields: true,
     req,
   })
-  return comparableDeckContent(stored as never) === comparableIncoming(spec)
+  return importIdentity(stored as never) === incomingIdentity(spec)
 }
-
-const comparableIncoming = (spec: Pick<DeckImportSpec, 'raw' | 'aids'>) =>
-  comparableDeckContent({
-    spec: storeDeckSpec(spec.raw),
-    ...(spec.aids ? storeDeckAids(spec.aids) : {}),
-  })
 
 /**
  * The replaced (archived) import that these files are, if any (issue 772). A replace overwrites the
@@ -398,7 +408,7 @@ export async function replacedDeckVersion(
   const { docs } = await req.payload.find({
     collection: 'deck-versions',
     where: { id: { in: older.map(({ id }) => id) } },
-    select: { spec: true, aids: true },
+    select: IMPORT_IDENTITY_FIELDS,
     pagination: false,
     depth: 0,
     overrideAccess: true,
@@ -406,7 +416,7 @@ export async function replacedDeckVersion(
     showHiddenFields: true,
     req,
   })
-  const content = comparableIncoming(spec)
-  const match = docs.find((doc) => comparableDeckContent(doc as never) === content)
+  const content = incomingIdentity(spec)
+  const match = docs.find((doc) => importIdentity(doc as never) === content)
   return match && older.find(({ id }) => id === match.id)
 }
