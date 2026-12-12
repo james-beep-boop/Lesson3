@@ -141,7 +141,10 @@ test('a Teacher with editing access restores a presentation draft and saves it f
   await page.getByRole('link', { name: 'Continue editing' }).click()
   const prompt = restorePrompt(page)
   await expect(prompt).toContainText(newTitle)
-  await prompt.getByRole('button', { name: 'Restore my draft' }).click()
+  await expect(prompt.getByRole('heading', { name: /^You have a draft from .+\.$/ })).toBeVisible()
+  await expect(prompt.getByText("It's also in Manage, under Your drafts.")).toBeVisible()
+  await expect(prompt.getByRole('link', { name: 'Exit edit mode' })).toBeVisible()
+  await prompt.getByRole('button', { name: 'Edit my draft' }).click()
   await expect(prompt).toBeHidden()
   // The restored draft renames slide 1 in the list. Pick it again, whichever entry is shown now.
   await expect(firstSlide).toHaveAccessibleName(`1 · ${newTitle}`)

@@ -62,10 +62,15 @@ const capture: OfferedCapture = {
   schemaMismatch: false,
 }
 
-const show = (readOnly: boolean, now: string = TYPED) =>
+const show = (
+  readOnly: boolean,
+  now: string = TYPED,
+  overrides: Partial<React.ComponentProps<typeof EditRecoveryRestorePrompt>> = {},
+) =>
   render(
     <EditRecoveryRestorePrompt
       capture={{ ...capture, content: { 'lesson:L1': { overview: now } }, stale: readOnly }}
+      exitHref="/version"
       anchors={[{ key: 'lesson:L1', heading: 'Lesson 1' }]}
       saved={{ 'lesson:L1': { overview: SAVED } }}
       readOnly={readOnly}
@@ -73,6 +78,7 @@ const show = (readOnly: boolean, now: string = TYPED) =>
       onRestore={() => {}}
       onExit={() => {}}
       onDiscard={() => {}}
+      {...overrides}
     />,
   )
 
@@ -99,10 +105,11 @@ describe('a restorable capture shows the change, word level', () => {
     show(false)
     const key = document.querySelector('.lp-restore__key')
     expect(key, 'the colour key must be rendered').not.toBeNull()
-    // Stated in the annotation styles themselves, so the sentence cannot describe one scheme while
-    // the list renders another.
-    expect(key!.querySelector('[data-match-type="create"]')).not.toBeNull()
-    expect(key!.querySelector('[data-match-type="delete"]')).not.toBeNull()
+    expect(key!.textContent).toBe(
+      'Green shows your draft; struck through red shows the saved version.',
+    )
+    expect(key!.querySelector('.lp-restore__key-create')?.tagName).toBe('STRONG')
+    expect(key!.querySelector('.lp-restore__key-delete')?.tagName).toBe('STRONG')
   })
 })
 
@@ -128,6 +135,7 @@ describe('a field the restore would CLEAR', () => {
     render(
       <EditRecoveryRestorePrompt
         capture={{ ...capture, content: { 'lesson:L1': { overview: 'One idea. Two ideas.' } } }}
+        exitHref="/version"
         anchors={[{ key: 'lesson:L1', heading: 'Lesson 1' }]}
         saved={{ 'lesson:L1': { overview: 'One idea.\nTwo ideas.' } }}
         readOnly={false}
@@ -172,6 +180,7 @@ describe('a READ-ONLY capture shows plain text, so it can be copied', () => {
     render(
       <EditRecoveryRestorePrompt
         capture={{ ...capture, content: { 'lesson:L1': { overview: ' ' } }, stale: true }}
+        exitHref="/version"
         anchors={[{ key: 'lesson:L1', heading: 'Lesson 1' }]}
         saved={{ 'lesson:L1': { overview: 'A saved paragraph the teacher would lose' } }}
         readOnly
@@ -191,36 +200,75 @@ describe('a READ-ONLY capture shows plain text, so it can be copied', () => {
   })
 })
 
-/**
- * ⚑ "Exit edit mode" REPLACED "Decide later" / "Continue editing" (operator decision 2026-10-18). Both
- * old buttons left the teacher in the editor, where the first keystroke replaced the draft this panel
- * offers. The middle choice must now say what it does, in both forms of the panel, and the panel must
- * say the draft survives it — that is the reassurance the label alone cannot give.
- */
-describe('the middle choice leaves the editor and keeps the draft', () => {
-  it.each([false, true])(
-    'read-only %s: one "Exit edit mode" button, and the promise beside it',
-    (ro) => {
-      const onExit = vi.fn()
-      render(
-        <EditRecoveryRestorePrompt
-          capture={{ ...capture, stale: ro }}
-          anchors={[{ key: 'lesson:L1', heading: 'Lesson 1' }]}
-          saved={{ 'lesson:L1': { overview: SAVED } }}
-          readOnly={ro}
-          busy={false}
-          onRestore={() => {}}
-          onExit={onExit}
-          onDiscard={() => {}}
-        />,
-      )
-      expect(screen.queryByRole('button', { name: 'Decide later' })).toBeNull()
-      expect(screen.queryByRole('button', { name: 'Continue editing' })).toBeNull()
-      fireEvent.click(screen.getByRole('button', { name: 'Exit edit mode' }))
-      expect(onExit).toHaveBeenCalledTimes(1)
-      expect(document.body.textContent).toContain('Exit edit mode keeps your draft for next time.')
-    },
-  )
+describe('the draft date in the heading', () => {
+  it.each([0, 1])('uses the local short date for a draft %s years old', (yearsAgo) => {
+    const date = new Date(new Date().getFullYear() - yearsAgo, 11, 11, 12)
+    show(false, TYPED, { capture: { ...capture, capturedAt: date.toISOString() } })
+    const day = date.toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      ...(yearsAgo ? { year: 'numeric' } : {}),
+    })
+    expect(screen.getByRole('heading', { name: `You have a draft from ${day}.` })).toBeTruthy()
+    expect(document.querySelector('time')?.dateTime).toBe(date.toISOString())
+  })
+
+  it('leaves out the date and time when the timestamp cannot be read', () => {
+    show(false, TYPED, { capture: { ...capture, capturedAt: 'invalid' } })
+    expect(screen.getByRole('heading', { name: 'You have a draft.' })).toBeTruthy()
+    expect(document.querySelector('time')).toBeNull()
+  })
+})
+
+describe.each([false, true])('draft controls with read-only %s', (readOnly) => {
+  it('leaves edit mode when the exit link is clicked', () => {
+    const onExit = vi.fn()
+    const onDiscard = vi.fn()
+    show(readOnly, TYPED, { onExit, onDiscard })
+    expect(screen.queryByRole('button', { name: 'Decide later' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Continue editing' })).toBeNull()
+    expect(screen.getByText('Your draft stays saved.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('link', { name: 'Exit edit mode' }))
+    expect(onExit).toHaveBeenCalledTimes(1)
+    expect(onDiscard).not.toHaveBeenCalled()
+  })
+
+  it('keeps the draft on Cancel and discards only after confirmation', () => {
+    const onExit = vi.fn()
+    const onDiscard = vi.fn()
+    show(readOnly, TYPED, { onExit, onDiscard })
+    const openConfirmation = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Discard draft and edit original' }))
+      expect(
+        screen.getByRole('dialog', { name: "Discard your draft? This can't be undone." }),
+      ).toBeTruthy()
+    }
+    openConfirmation()
+    expect(onDiscard).not.toHaveBeenCalled()
+    const cancel = screen.getByRole('button', { name: 'Cancel' })
+    expect(document.activeElement).toBe(cancel)
+    fireEvent.click(cancel)
+    expect(onDiscard).not.toHaveBeenCalled()
+    openConfirmation()
+    fireEvent.click(screen.getByRole('button', { name: /^Discard draft$/ }))
+    expect(onDiscard).toHaveBeenCalledTimes(1)
+    expect(onExit).not.toHaveBeenCalled()
+  })
+})
+
+describe.each(['Escape', 'backdrop'] as const)('%s leaves edit mode', (gesture) => {
+  it.each([false, true])('keeps the draft with confirmation open: %s', (confirming) => {
+    const onExit = vi.fn()
+    const onDiscard = vi.fn()
+    show(false, TYPED, { onExit, onDiscard })
+    if (confirming) {
+      fireEvent.click(screen.getByRole('button', { name: 'Discard draft and edit original' }))
+    }
+    if (gesture === 'Escape') fireEvent.keyDown(document, { key: 'Escape' })
+    else fireEvent.mouseDown(screen.getByRole('dialog').parentElement!)
+    expect(onExit).toHaveBeenCalledTimes(1)
+    expect(onDiscard).not.toHaveBeenCalled()
+  })
 })
 
 describe.each(['release', 'descendant'] as const)('draft Combine guidance: %s', (kind) => {
@@ -239,6 +287,7 @@ describe.each(['release', 'descendant'] as const)('draft Combine guidance: %s', 
           ...capture,
           ...(combine ? { combineContext: { mergeParent: 2, resolvedKeys: [] } } : {}),
         }}
+        exitHref="/version"
         anchors={[]}
         saved={{}}
         readOnly={readOnly}

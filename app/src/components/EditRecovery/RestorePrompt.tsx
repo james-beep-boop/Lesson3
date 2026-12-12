@@ -24,7 +24,7 @@
  * second place where that question is answered.
  */
 import { Button } from '@payloadcms/ui'
-import React, { useMemo } from 'react'
+import React, { useId, useMemo, useState } from 'react'
 
 import Modal from '../Modal'
 import type { CaptureMap } from '../../lib/editRecovery/projection'
@@ -33,16 +33,9 @@ import type { OfferedCapture } from './protocol'
 import { RENDER_NOTE, renderOf } from './restoreDiff'
 import { groupsOf } from './restoreGroups'
 
-/** Matches how every other user-facing timestamp in the app reads (`VersionTimestamps`, Manage). */
-const when = (iso: string): string => {
-  const t = Date.parse(iso)
-  return Number.isNaN(t)
-    ? 'an earlier session'
-    : new Date(t).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })
-}
-
 export function EditRecoveryRestorePrompt({
   capture,
+  exitHref,
   anchors,
   saved,
   readOnly,
@@ -54,6 +47,7 @@ export function EditRecoveryRestorePrompt({
   onDiscard,
 }: {
   capture: OfferedCapture
+  exitHref: string
   /**
    * `captureAnchors(liveDocument)` — how each capture key is named and ordered.
    *
@@ -82,6 +76,8 @@ export function EditRecoveryRestorePrompt({
   onExit: () => void
   onDiscard: () => void
 }) {
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const exitNoteId = useId()
   // Both inputs are stable for the life of the offer — the capture came off one response and the
   // anchors were sampled once when the phase opened — so this recomputes only when the offer changes,
   // and the prose list stops being re-reconciled on every unrelated re-render.
@@ -101,25 +97,57 @@ export function EditRecoveryRestorePrompt({
     [capture, anchors, saved, readOnly],
   )
 
+  // Escape and the backdrop leave edit mode from either step. Cancel returns to the draft.
+  const exit = () => {
+    if (!busy) onExit()
+  }
+
+  if (confirmDiscard) {
+    return (
+      <Modal key="discard" title="Discard your draft? This can't be undone." onClose={exit}>
+        <div className="modal__actions modal__actions--pair">
+          <Button buttonStyle="secondary" size="small" onClick={() => setConfirmDiscard(false)}>
+            Cancel
+          </Button>
+          <Button buttonStyle="error" size="small" onClick={onDiscard}>
+            Discard draft
+          </Button>
+        </div>
+      </Modal>
+    )
+  }
+
+  const capturedAt = new Date(capture.capturedAt)
+  const hasDate = Number.isFinite(capturedAt.getTime())
+  const shortDate = hasDate
+    ? capturedAt.toLocaleDateString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        year: capturedAt.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
+      })
+    : null
+
   return (
-    // ⚑ `onClose` routes to EXIT EDIT MODE, never discard. Escape and backdrop-click are ambiguous
-    // gestures, and the safe reading of an ambiguous gesture is "leave my work alone" — a stray
-    // keypress must not be the thing that destroys the capture, nor drop the teacher into an editor
-    // where typing would replace it. It is also vetoed while a restore is in flight, so
-    // the panel cannot vanish mid-`reset`.
     <Modal
-      title="You have a draft from an earlier session"
-      onClose={() => {
-        if (!busy) onExit()
-      }}
+      key="offer"
+      title={shortDate ? `You have a draft from ${shortDate}.` : 'You have a draft.'}
+      onClose={exit}
       className="lp-restore"
     >
       {/* ⚑ `capturedAt`, NOT `baseUpdatedAt`. The latter is the source version's mtime and would tell
           a teacher their afternoon's work was captured whenever the plan was last saved.
           A real `<time>`: the rendered text is a LOCALE string, so `dateTime` is the only form of this
           value a test — or anything else — can read back without guessing at the browser's locale. */}
-      <p className="modal__body">
-        Saved <time dateTime={capture.capturedAt}>{when(capture.capturedAt)}</time>.
+      <p className="modal__body" hidden={!hasDate}>
+        {hasDate && (
+          <>
+            Saved at{' '}
+            <time dateTime={capture.capturedAt}>
+              {capturedAt.toLocaleTimeString(undefined, { timeStyle: 'short' })}
+            </time>
+            .
+          </>
+        )}
       </p>
       {warning && (
         <p className="lp-restore__warn" role="alert">
@@ -145,20 +173,13 @@ export function EditRecoveryRestorePrompt({
         </p>
       )}
 
-      {/* ⚑ Unified output has no PANE TITLES. On the compare page the version labels above each pane
-          are what tell a reader which side is which; collapsed into one flow that orientation has
-          nowhere to live, so it is stated — and stated in the annotation styles themselves, so the
-          sentence cannot describe one colour scheme while the list below renders another. */}
       {!readOnly && groups.length > 0 && (
         <p className="lp-restore__key">
-          {/* ⚑ Both chips sit MID-sentence on purpose. The annotations carry side padding (they have
-              to — unified output butts a removal straight against its replacement), so a chip at the
-              END of the sentence pushes the full stop away from it and reads as "struck through ."
-              Subject-first keeps plain text on both sides of every chip. */}
-          <span data-match-type="create">Green</span> is your draft’s wording;{' '}
-          <span data-match-type="delete">struck through</span> is what the saved version says.
+          <strong className="lp-restore__key-create">Green</strong> shows your draft; struck through{' '}
+          <strong className="lp-restore__key-delete">red</strong> shows the saved version.
         </p>
       )}
+      <p className="modal__body">It&apos;s also in Manage, under Your drafts.</p>
 
       <div className="lp-restore__body">
         {groups.length === 0 ? (
@@ -198,33 +219,35 @@ export function EditRecoveryRestorePrompt({
         )}
       </div>
 
-      {/* ⚑ These carry no `lp-btn`, and that is the point. The class used to be what put a dialog
-          button in the app's button system, and forgetting it is why `Discard the changes` once
-          rendered as bare text — transparent background, transparent border, black ink. The shared
-          `Modal` now emits `lp-modal` and the admin stylesheet scopes the button system on it, so
-          every button in every dialog is styled by construction and there is nothing to remember.
-          `Modal/index.tsx` and the selector list in `custom.scss` carry the contract. */}
-      <p className="modal__body">Exit edit mode keeps your draft for next time.</p>
       <div className="modal__actions">
-        {/* No Restore control at all when read-only — a disabled button invites the user to hunt for
-            the condition that would enable it, and there is none they can reach. */}
         {!readOnly && (
           <Button buttonStyle="primary" size="small" onClick={onRestore} disabled={busy}>
-            {busy ? 'Restoring…' : 'Restore my draft'}
+            {busy ? 'Opening…' : 'Edit my draft'}
           </Button>
         )}
-        {/* ⚑ "Exit edit mode" REPLACED "Decide later" (and, when read-only, "Continue editing")
-            on 2026-10-18 (operator decision). Both left the teacher IN the editor on the saved
-            version, where the first keystroke started a new draft that replaced the one this panel
-            was asking about — "later" never came for anyone who typed. Leaving the editor makes the
-            choice explicit: restore it, discard it, or go, and be asked again next time. */}
-        <Button buttonStyle="secondary" size="small" onClick={onExit} disabled={busy}>
-          Exit edit mode
-        </Button>
-        <Button buttonStyle="error" size="small" onClick={onDiscard} disabled={busy}>
-          Discard the draft
+        <Button
+          buttonStyle="error"
+          size="small"
+          onClick={() => setConfirmDiscard(true)}
+          disabled={busy}
+        >
+          Discard draft and edit original
         </Button>
       </div>
+      <p className="lp-restore__exit">
+        <a
+          href={busy ? undefined : exitHref}
+          aria-disabled={busy || undefined}
+          aria-describedby={exitNoteId}
+          onClick={(event) => {
+            event.preventDefault()
+            exit()
+          }}
+        >
+          Exit edit mode
+        </a>{' '}
+        <span id={exitNoteId}>Your draft stays saved.</span>
+      </p>
     </Modal>
   )
 }

@@ -29,6 +29,7 @@ import { makeRecoveryVersion, recoveryRow, setRecoveryProvenance } from '../help
 import {
   OVERVIEW,
   awaitCaptured,
+  discardDraftConfirmation,
   expandLessons,
   indicator,
   openEditor,
@@ -37,6 +38,7 @@ import {
 } from '../helpers/editRecoveryUi'
 import { MARK, createUserVerified, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { login } from '../helpers/login'
+import { openPanel, panelRegion } from '../helpers/manageUi'
 
 let fx: RoleFixture
 
@@ -184,20 +186,54 @@ test.describe('case 4 — the same user is OFFERED their work, never given it ba
       firstGroup.locator('dd [data-match-type="delete"]'),
       'and what the saved version says must be marked as a removal',
     ).toContainText(saved)
-    // The colour key replaces the pane titles compare relies on for the same orientation.
-    await expect(prompt(page).locator('.lp-restore__key')).toBeVisible()
+    const offer = prompt(page)
+    const legend = offer.locator('.lp-restore__key')
+    await expect(legend).toHaveText(
+      'Green shows your draft; struck through red shows the saved version.',
+    )
+    for (const [word, match] of [
+      ['Green', 'create'],
+      ['red', 'delete'],
+    ]) {
+      const label = legend.locator('strong').filter({ hasText: word })
+      const highlight = firstGroup.locator(`dd [data-match-type="${match}"]`)
+      await expect(label).toBeVisible()
+      await expect(label).toHaveCSS(
+        'color',
+        await highlight.evaluate((el) => getComputedStyle(el).color),
+      )
+      await expect(label).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    }
+    await expect(offer.getByText("It's also in Manage, under Your drafts.")).toBeVisible()
+    await expect(offer.getByRole('button').or(offer.getByRole('link'))).toHaveText([
+      'Edit my draft',
+      'Discard draft and edit original',
+      'Exit edit mode',
+    ])
 
     // ⚑ The CAPTURE time, not the source version's mtime. Read off `dateTime` because the visible
     // text is a locale string; the assertion is that it lands in this test's own run, which the
     // source's mtime (minted by `makeVersion` before any of this) would also satisfy — hence the
     // tighter unit test in `useEditRecovery.spec.tsx` pinning where the value comes from.
-    const stamp = await prompt(page).locator('time').getAttribute('datetime')
+    const time = offer.locator('time')
+    const stamp = await time.getAttribute('datetime')
     expect(Date.now() - Date.parse(String(stamp))).toBeLessThan(5 * 60_000)
+    const date = await time.evaluate((el: HTMLTimeElement) => {
+      const captured = new Date(el.dateTime)
+      return captured.toLocaleDateString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        year: captured.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
+      })
+    })
+    await expect(
+      offer.getByRole('heading', { name: `You have a draft from ${date}.` }),
+    ).toBeVisible()
     // ⚑ NOT auto-applied. The form still holds what was SAVED — silently overwriting it would be the
     // same class of harm as losing the work, pointing the other way.
     await expect(page.locator(OVERVIEW)).toHaveValue(saved)
 
-    await page.getByRole('button', { name: 'Restore my draft' }).click()
+    await offer.getByRole('button', { name: 'Edit my draft' }).click()
     await expect(prompt(page)).toHaveCount(0)
 
     // Applied exactly, and the form is DIRTY: restored work is unsaved work, and a clean form would
@@ -260,8 +296,8 @@ test.describe('the offer is a real barrier, not just a panel on top', () => {
 
     // And the panel itself is still interactive — a barrier that covered its own dialog would pass
     // the assertion above for entirely the wrong reason.
-    await expect(page.getByRole('button', { name: 'Exit edit mode' })).toBeVisible()
-    await page.getByRole('button', { name: 'Exit edit mode' }).click()
+    await expect(prompt(page).getByText('Your draft stays saved.')).toBeVisible()
+    await prompt(page).getByRole('link', { name: 'Exit edit mode' }).click()
     await expect(prompt(page)).toHaveCount(0)
 
     // ⚑ "Exit edit mode" (2026-10-18) LEAVES the editor and KEEPS the draft: no editor to type a
@@ -301,21 +337,39 @@ test.describe('case 8 — an explicit discard retires the capture', () => {
    * marker, `revision` advanced. Asserted against the row rather than the UI because "the prompt went
    * away" is equally true of a discard that silently did nothing.
    */
-  test('discarding clears the content and advances the revision', async ({ page }) => {
+  test('Cancel keeps the draft in Manage, and confirming opens the saved version for editing', async ({
+    page,
+  }) => {
     const versionId = await makeVersion('7.4.0')
     const editorId = fx.users.editor.id as number
 
     await loginAsRole(page, fx, 'editor')
     await openEditor(page, versionId)
-    await captureProse(page, 'work about to be thrown away')
+    const { typed, saved } = await captureProse(page, 'work about to be thrown away')
     await logOut(page)
 
     await loginAsRole(page, fx, 'editor')
     await openEditor(page, versionId)
     await expect(prompt(page)).toBeVisible()
 
+    const discard = prompt(page).getByRole('button', { name: 'Discard draft and edit original' })
+    const confirmation = discardDraftConfirmation(page)
+    await discard.click()
+    await expect(confirmation).toBeVisible()
+    await confirmation.getByRole('button', { name: 'Cancel' }).click()
+    await expect(prompt(page)).toContainText(typed)
+
+    await page.goto(`${BASE}/admin`)
+    await openPanel(page, 'Your drafts')
+    const drafts = await panelRegion(page, 'Your drafts')
+    const row = drafts.locator('li').filter({ hasText: 'Based on version 7.4.0' })
+    await row.getByRole('link', { name: 'Continue editing' }).click()
+    await expect(prompt(page)).toContainText(typed)
+
     const before = await recoveryRow(fx.payload, versionId, editorId)
-    await page.getByRole('button', { name: 'Discard the draft' }).click()
+    await discard.click()
+    await confirmation.getByRole('button', { name: 'Discard draft', exact: true }).click()
+    await expect(confirmation).toHaveCount(0)
     await expect(prompt(page)).toHaveCount(0)
 
     // DELETE first clears and retires the row; the following POST /start then reactivates it. Polling
@@ -355,6 +409,7 @@ test.describe('case 8 — an explicit discard retires the capture', () => {
     // ⚑ And the proof that matters: work typed AFTER the discard is still backed up. The row state
     // above is the mechanism; this is the promise.
     await expandLessons(page)
+    await expect(page.locator(OVERVIEW)).toHaveValue(saved)
     await expect(page.locator(OVERVIEW)).toBeEditable()
     await page.locator(OVERVIEW).fill(`${MARK}typed after discarding`)
     await expect(indicator(page)).toHaveClass(/lp-recovery--ok/, { timeout: 30_000 })
@@ -410,12 +465,15 @@ test.describe('cases 9 and 10 — a capture that cannot be trusted is READ-ONLY'
 
       // ⚑ ABSENT, not disabled. A disabled Restore button sends the user hunting for the condition
       // that would enable it, and there is none they can reach.
-      await expect(page.getByRole('button', { name: 'Restore my draft' })).toHaveCount(0)
-      await expect(page.getByRole('button', { name: 'Discard the draft' })).toBeVisible()
+      await expect(prompt(page).getByRole('button', { name: 'Edit my draft' })).toHaveCount(0)
+      await expect(
+        prompt(page).getByRole('button', { name: 'Discard draft and edit original' }),
+      ).toBeVisible()
+      const exit = prompt(page).getByRole('link', { name: 'Exit edit mode' })
 
       // Exiting leaves the SAVED content on screen — nothing untrusted reaches it — and leaves the
       // editor, so there is no form to type a replacement for the unread draft into.
-      await page.getByRole('button', { name: 'Exit edit mode' }).click()
+      await exit.click()
       await expect(prompt(page)).toHaveCount(0)
       await expect(page.getByRole('button', { name: 'Save as draft' })).toHaveCount(0)
       await expect(page.getByRole('button', { name: 'Continue editing' })).toBeVisible()
