@@ -1,0 +1,15 @@
+[Unit]
+Description=Backup requests from the Lesson3 school app
+RequiresMountsFor=/srv/lesson3
+
+[Socket]
+ListenStream=/srv/lesson3/out/ops/copied-school-backup.sock
+SocketUser=1001
+SocketMode=0600
+DirectoryMode=0755
+Accept=yes
+MaxConnections=1
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

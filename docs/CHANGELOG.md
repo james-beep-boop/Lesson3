@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Decide which school a copied server belongs to (#798).** A Site Administrator can sign in and
+  keep the school. A technician can type the old school's code to back it up and start fresh with
+  the ARES teaching materials and a new Installation ID.
+
 - **First start from the ARES school image (#797).** A fresh server uses pre-loaded images and
   creates its own secrets and database. A copy of an unused server keeps the previous database
   aside and starts empty. A copy of a set-up server keeps its records and flags the hardware change.

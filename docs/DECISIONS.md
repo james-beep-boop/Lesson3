@@ -11,6 +11,21 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-12 — Ask before using a copied school database (#798)
+
+The hardware change opens one recovery screen on every page. The Site Administrator's session
+authorizes keeping the school. Typing the displayed school code authorizes starting a different
+school after an encrypted pre-change backup. Lesson3 carries the pending decision through the
+backup and data changes in one database transaction, with writes blocked while the backup takes
+its snapshot. Imported presentation versions from before fingerprints are kept by their original
+`1.0.0` version. The old school's backup destination keeps its original installation marker.
+
+The app asks the host for the existing `premigrate` backup through a private Unix socket. The
+host checks the pending school and imports a snapshot from the reset transaction, tying the
+archive to the same database. It replies after the archive and its backup record are written and
+synced. The app's operations folder remains a read-only mount. The unit runs as the host user
+who owns the regular backup records.
+
 ## 2026-12-12 — First start from the ARES school image (#797)
 
 David chose a disk image that carries the checked release bundle and Docker images, with its

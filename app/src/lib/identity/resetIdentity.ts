@@ -11,10 +11,9 @@
  *     `local:<old>:<n>` becomes `local:<new>:<n>`; a release fingerprint is unchanged (it names the
  *     content, which both machines really do hold).
  *
- * ⚑ SOLE CLIENT. A transaction cannot stop a create that read the old Installation ID a moment before,
- * so the reset refuses while any other client is connected to the database: the app (and its
- * in-process jobs) must be stopped first. The script names its own connections (`application_name`)
- * so they are not counted.
+ * ⚑ SOLE WRITER. The CLI refuses while other clients are connected: the app and its jobs must be
+ * stopped first. The script names its own connections (`application_name`) so they are not counted.
+ * The copied-server screen uses the same rewrite inside its write locks while the app is gated.
  *
  * Never after restoring a school's own backup: that must keep its identity (docs/OPS.md).
  */
@@ -27,6 +26,7 @@ import {
   initTransaction,
   killTransaction,
   type Payload,
+  type PayloadRequest,
 } from 'payload'
 
 import { readInstallationId } from './installationId'
@@ -137,6 +137,13 @@ async function rewrite(db: Handle, current: string): Promise<void> {
   await db.execute(sql`UPDATE system_settings SET installation_id = ${current}`)
 }
 
+/** The caller must hold an exclusive write window through the identity change and commit. */
+export async function remintInstallationIdentity(req: PayloadRequest): Promise<string> {
+  const current = randomUUID()
+  await rewrite(await txDb(req, { requireTransaction: true }), current)
+  return current
+}
+
 /**
  * Report what a reset would change and, with `apply`, do it. `requireSoleClient: false` exists for
  * the integration tests, whose own connection pool is the "other client"; the script never passes it.
@@ -155,11 +162,10 @@ export async function resetInstallationIdentity(
         '(docker compose stop app), wait for any backup to finish, and run this again.',
     )
   }
-  const current = randomUUID()
   const req = await createLocalReq({}, payload)
   const shouldCommit = await initTransaction(req)
   try {
-    await rewrite(await txDb(req, { requireTransaction: true }), current)
+    const current = await remintInstallationIdentity(req)
     if (shouldCommit) await commitTransaction(req)
     return { previous, current, otherClients, counts }
   } catch (error) {

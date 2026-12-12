@@ -380,12 +380,15 @@ source checkout. A Site administrator's browser login does not grant a server lo
 
    ```bash
    sudo systemctl enable /srv/lesson3/scripts/school/lesson3-first-start.service /srv/lesson3/scripts/school/lesson3-school-boot.service
+   sudo systemctl link /srv/lesson3/scripts/school/lesson3-copied-school-backup@.service
+   sudo systemctl enable /srv/lesson3/scripts/school/lesson3-copied-school-backup.socket
    ```
 
    The first service runs when `.env` is absent. The second checks existing installations on
-   every boot, including starts interrupted after `.env` was saved. For a different installation
-   folder, set `LESSON3_INSTALL_DIR` in both units and adjust their paths in
-   `ExecStart`, `ConditionPathExists` and `RequiresMountsFor` before enabling them.
+   every boot, including starts interrupted after `.env` was saved. The backup socket lets the
+   browser request a pre-change backup when a technician chooses **Start fresh**. For a different
+   installation folder, set `LESSON3_INSTALL_DIR` in the two boot units and adjust the installation
+   paths in all four units before enabling them.
 5. Boot two disposable copies on separate machines or virtual machines with different hardware IDs.
    Keep both offline. On a phone on each server's local network, open
    `http://ares.local:3001/login` and look for **Set up this school**.
@@ -397,6 +400,9 @@ source checkout. A Site administrator's browser login does not grant a server lo
    `previous.env` in the private `.first-start-kept` folder. Keep them through school setup and
    avoid pruning unused Docker volumes while the old copy is needed.
    The set-up copy should show **This server was set up before** and keep the school's records.
+   Sign in as the school's Site Administrator and choose **Keep everything** to test a move.
+   On a separate disposable copy, configure backups and test **Start fresh**. The backup record
+   should have a `premigrate-school-reset` label. The browser should open **Set up this school**.
 
 The boot log is `out/ops/first-start.log`. The host's hardware ID is in `out/ops/hardware-id`.
 Lesson3 uses the system UUID or, if it cannot read a usable UUID, the address of the first wired
@@ -405,6 +411,25 @@ network adapter. If the boot log reports a missing image, load the pinned image 
 
 Automatic disk backups still need backup setup. The scheduler and encrypted backup need the ARES
 recovery key and school backup settings. Follow [Set up backups](#set-up-backups) for those steps.
+
+On an existing school server, a technician can enable the new backup socket after upgrading.
+On that server, run the following as the installation operator with sudo access.
+
+```bash
+sudo systemctl link /srv/lesson3/scripts/school/lesson3-copied-school-backup@.service
+sudo systemctl enable --now /srv/lesson3/scripts/school/lesson3-copied-school-backup.socket
+```
+
+The backup service must run as the host account that owns the backup records. The default is root.
+For backups owned by another account, run
+`sudo systemctl edit lesson3-copied-school-backup@.service` and add a `User=` setting under
+`[Service]`. That account needs Docker access, its usual backup tools and write access to the
+chosen backup folders and `out/ops/backup`. If **Start fresh** reports a backup failure, check
+`journalctl -u 'lesson3-copied-school-backup@*.service'` on the host before retrying.
+After starting fresh, set up backups for the new school using a new destination folder. Keep
+the old folder and its recovery key with the old school's backups. Before running
+`scripts/setup-school-backups.sh` for the new school, move the old setup checkpoints from
+`out/ops/.school-backup-setup` to a private folder with the old school's records.
 
 ## Import ARES files from a server folder
 

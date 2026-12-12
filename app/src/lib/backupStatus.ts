@@ -59,7 +59,7 @@ export interface BackupStatus {
 
 // ─── Records ─────────────────────────────────────────────────────────────────────────────────────────
 
-const OPS_DIR = '/var/run/lesson3-ops'
+export const OPS_DIR = '/var/run/lesson3-ops'
 const BACKUP_RECORD_DIR = join(OPS_DIR, 'backup')
 const RESTORE_JOURNAL_FILE = join(OPS_DIR, 'restore-journal.json')
 const MAX_RECORD_BYTES = 8_192
