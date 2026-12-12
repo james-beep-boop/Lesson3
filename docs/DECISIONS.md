@@ -46,6 +46,13 @@ the next whole version, as for lesson plans. One choice covers both kinds in an 
 - The review row's checked text is the Add text under either option, as for lesson plans; only the
   report shows the chosen option's text. Hashing the chosen text made a review checked without an
   option (the browser's first check) refuse the default Replace import as stale (R1).
+- "Already here" needs the files to be the newest import that still exists (`isNewestDeckImport`),
+  not only the presentation's import fingerprint: deleting a waiting version leaves that fingerprint
+  behind, and a retry then wrote nothing and let a changed picture through to a teacher's Official.
+  Both upload routes decide it under the presentation's lock (R4).
+- With no tick box on a presentation row, a Subject-grade administrator approves it with "replace
+  all". An import in which every row was refused for the caller's permissions now answers 403, as
+  its check does, whichever rows it names.
 
 ## 2026-12-12 — Ask before using a copied school database (#798)
 

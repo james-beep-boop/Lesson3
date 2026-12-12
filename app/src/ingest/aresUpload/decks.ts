@@ -7,6 +7,7 @@ import {
   deckImportHistory,
   findImportDeck,
   heldPictureMessage,
+  isNewestDeckImport,
   replacedDeckVersion,
   replacedPresentationMessage,
   replacePresentationRefusal,
@@ -14,7 +15,6 @@ import {
 } from '../../decks/importDeck'
 import {
   deckIdsAgree,
-  deckImportFingerprint,
   deckSidecarKind,
   readImportPicture,
   type DeckImportSpec,
@@ -336,7 +336,12 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
     return
   }
 
-  const unchanged = existing?.importFingerprint === deckImportFingerprint(spec)
+  const history = existing ? await deckImportHistory(ctx.req, existing) : undefined
+  // "Already here" only while the files are still the newest import: a deleted waiting version
+  // leaves its fingerprint on the presentation (review R4).
+  const unchanged = Boolean(
+    existing && history && (await isNewestDeckImport(ctx.req, existing, history, spec)),
+  )
   if (existing && !unchanged && !ctx.folder && !isSiteAdmin(ctx.req.user)) {
     addRow(ctx, file, {
       status: 'refused',
@@ -359,12 +364,11 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
     : 'Added as the Official presentation.'
   let takesOver = false
   let planUpdate: UploadRow['planUpdate']
-  const history = existing ? await deckImportHistory(ctx.req, existing) : undefined
   if (existing) ctx.locks.decks.push(existing.id)
   // An unchanged presentation may still be waiting, which holds its changed pictures.
   if (existing && history && unchanged) {
     attempt.waiting = history.waiting
-    ctx.signatures.push([existing.id, history.waiting])
+    ctx.signatures.push([existing.id, history.waiting, history.latestImport?.id])
   }
   if (existing && history && !unchanged) {
     ctx.signatures.push([relId(existing.officialVersion), existing.round, history.versions])

@@ -900,20 +900,25 @@ it('replaces or adds a changed presentation under either choice and deletes noth
     status: 'refused',
     detail: 'Only a Site administrator can replace an existing presentation.',
   })
-  const approved = { ...choices, replaceAll: true }
-  expect(
-    (
-      await send(
-        'import',
-        files,
-        'subjectAdmin',
-        approved,
-        refused.checkToken,
-        await confirm(refused, 'subjectAdmin', approved),
-        fx.password,
-      )
-    ).status,
-  ).toBe(403)
+  // Whether the import names the refused row by id or asks to replace all, it is refused.
+  for (const approved of [
+    { ...choices, replaceAll: true },
+    { ...choices, replace: [refused.rows[0].id] },
+  ]) {
+    expect(
+      (
+        await send(
+          'import',
+          files,
+          'subjectAdmin',
+          approved,
+          refused.checkToken,
+          await confirm(refused, 'subjectAdmin', approved),
+          fx.password,
+        )
+      ).status,
+    ).toBe(403)
+  }
 
   const report = await body<UploadReport>(await send('check', files, 'siteAdmin', replaceMode))
   expect(report.rows[0]).toMatchObject({

@@ -14,6 +14,7 @@ import {
   deckImportHistory,
   findImportDeck,
   heldPictureMessage,
+  isNewestDeckImport,
   replacePresentationRefusal,
   writeImportDeck,
 } from '../decks/importDeck'
@@ -167,10 +168,22 @@ export const uploadDecksEndpoint: Endpoint = {
           )
         }
         if (existing?.importFingerprint === fingerprint) {
+          // Decided under the presentation's lock: the files must still be its newest import.
           await lockRows(req, 'decks', [existing.id])
-          if ((await deckImportHistory(req, existing)).waiting) waiting.add(lessonNumber)
-          results.push({ id: existing.id, lessonNumber, status: 'already here' })
-          continue
+          const deck = await req.payload.findByID({
+            collection: 'decks',
+            id: existing.id,
+            select: { officialVersion: true, round: true, importFingerprint: true },
+            depth: 0,
+            overrideAccess: true,
+            req,
+          })
+          const history = await deckImportHistory(req, deck)
+          if (await isNewestDeckImport(req, deck, history, spec)) {
+            if (history.waiting) waiting.add(lessonNumber)
+            results.push({ id: existing.id, lessonNumber, status: 'already here' })
+            continue
+          }
         }
         if (existing && !isSiteAdmin(req.user)) throw new APIError(replacePresentationRefusal, 403)
         if (existing && form?.get('replace') !== 'yes') {

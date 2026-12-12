@@ -6,6 +6,7 @@
  * person's Official the new presentation waits, as a lesson plan does (#771).
  */
 import { sql } from '@payloadcms/db-postgres'
+import JSZip from 'jszip'
 import { commitTransaction, createLocalReq, initTransaction, killTransaction } from 'payload'
 import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -14,6 +15,7 @@ import { DeckVersions } from '../../src/collections/DeckVersions'
 import { writeImportDeck } from '../../src/decks/importDeck'
 import planFixture from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import specFixture from '../../src/decks/vendor/fixtures/L9.spec.json'
+import { uploadDecksEndpoint } from '../../src/endpoints/uploadDecks'
 import { ingestItems } from '../../src/ingest'
 import { checkAresUpload } from '../../src/ingest/aresUpload/check'
 import { commitAresUpload } from '../../src/ingest/aresUpload/commit'
@@ -673,6 +675,117 @@ describe('pictures of a presentation that waits behind a person’s Official', (
       const after = await pictures(seeded.planId)
       expect(after).toHaveLength(1)
       expect(after[0]!.id).not.toBe(before[0]!.id)
+    } finally {
+      await fx.payload.delete({
+        collection: 'supporting-files',
+        where: { lessonPlan: { equals: seeded.planId }, kind: { equals: 'deck-art' } },
+      })
+    }
+  }, 120_000)
+
+  /** The per-plan presentation form, as a Site administrator, with the spec and its picture. */
+  async function perPlanUpload(lessonPlan: number, spec: unknown, background: string) {
+    const zip = new JSZip()
+    zip.file('L9.spec.json', JSON.stringify(spec))
+    zip.file(`art/final/${artId}.png`, await (await picture(background)).arrayBuffer())
+    const form = new FormData()
+    form.set('lessonPlan', String(lessonPlan))
+    form.set('file', new File([await zip.generateAsync({ type: 'arraybuffer' })], 'L9.zip'))
+    form.set('replace', 'yes')
+    const req = await caller()
+    Object.assign(req, { headers: new Headers(), formData: async () => form })
+    const response = await uploadDecksEndpoint.handler(req)
+    const body = await response.json()
+    expect(response.status, JSON.stringify(body)).toBe(200)
+    return body as {
+      decks: { lessonNumber: number; status: string; semver?: string }[]
+      warnings: string[]
+    }
+  }
+
+  // Review R4: deleting the waiting version leaves its fingerprint on the presentation. A retry is
+  // not "already here": it waits again and still holds the picture the teacher's Official shows.
+  it('holds the picture again when the waiting version was deleted, in both upload routes', async () => {
+    const seeded = await seed('99.772.teacher.deleted')
+    try {
+      const choices = {
+        destinations: seeded.destinations,
+        replace: [],
+        replaceAll: true,
+        planUpdate: 'replace' as PlanUpdate,
+      }
+      const first = await upload(
+        [jsonFile('L9.spec.json', specFixture), await picture('#777777')],
+        choices,
+      )
+      await first.commit()
+      const before = await pictures(seeded.planId)
+      expect(before).toHaveLength(1)
+      await fx.payload.update({
+        collection: 'decks',
+        id: seeded.deck.id,
+        data: { officialVersion: seeded.saved.id },
+        overrideAccess: true,
+      })
+
+      const turnedDown = revised('Turned down by the subject-grade administrator.')
+      const held = expect.stringContaining(`Picture ${artId} is not changed yet.`)
+      const files = async () => [jsonFile('L9.spec.json', turnedDown), await picture('#c62828')]
+      const waiting = async () =>
+        (
+          await fx.payload.find({
+            collection: 'deck-versions',
+            where: { deck: { equals: seeded.deck.id }, semver: { equals: '2.0.0' } },
+            depth: 0,
+          })
+        ).docs
+      // The subject-grade administrator deletes the waiting version without approving it.
+      const turnDown = async () => {
+        const [version] = await waiting()
+        expect(version).toBeDefined()
+        await fx.payload.delete({
+          collection: 'deck-versions',
+          id: version!.id,
+          req: await caller('subjectAdmin'),
+        })
+        expect(await waiting()).toEqual([])
+      }
+      const unchangedOfficial = async () => {
+        expect(relId((await storedDeck(seeded.deck.id)).officialVersion)).toBe(seeded.saved.id)
+        expect(await pictures(seeded.planId)).toEqual(before)
+      }
+
+      await (await upload(await files(), choices)).commit()
+      await turnDown()
+
+      // The ARES upload: the files come in again as the waiting 2.0.0; the picture stays held.
+      const retry = await upload(await files(), choices)
+      expect(retry.rows[0]).toMatchObject({
+        status: 'new',
+        detail:
+          "A teacher's version is Official, so this comes in as version 2.0.0 for the subject-grade administrator.",
+      })
+      expect(retry.rows[1]).toMatchObject({ status: 'unchanged', warnings: [held] })
+      expect((await retry.commit()).deckPictureChanges).toEqual([])
+      expect(await waiting()).toHaveLength(1)
+      await unchangedOfficial()
+
+      // The per-plan form does the same after another deletion.
+      await turnDown()
+      const perPlan = await perPlanUpload(seeded.planId, turnedDown, '#c62828')
+      expect(perPlan.decks).toMatchObject([{ lessonNumber: 9, status: 'added', semver: '2.0.0' }])
+      expect(perPlan.warnings).toContainEqual(held)
+      expect(await waiting()).toHaveLength(1)
+      await unchangedOfficial()
+
+      // With the waiting version still here, the same files are already here in both routes.
+      const again = await upload(await files(), choices)
+      expect(again.rows.map(({ status }) => status)).toEqual(['unchanged', 'unchanged'])
+      expect(again.rows[1].warnings).toEqual([held])
+      expect((await perPlanUpload(seeded.planId, turnedDown, '#c62828')).decks).toMatchObject([
+        { lessonNumber: 9, status: 'already here' },
+      ])
+      await unchangedOfficial()
     } finally {
       await fx.payload.delete({
         collection: 'supporting-files',

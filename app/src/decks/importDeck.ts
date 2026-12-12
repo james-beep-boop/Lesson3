@@ -346,6 +346,40 @@ export async function deckImportHistory(
 }
 
 /**
+ * Whether these files are the presentation's newest import still here, so an upload changes nothing
+ * (issue 772). The deck's import fingerprint follows the newest import, but deleting that version
+ * (a waiting one a subject-grade administrator turned down) leaves the fingerprint behind. The files
+ * are therefore also compared with the newest surviving import's stored content, without IDs as the
+ * fingerprint is; otherwise a retry would be "already here", write nothing, and decide whether to
+ * hold its pictures from an older import.
+ */
+export async function isNewestDeckImport(
+  req: PayloadRequest,
+  deck: Pick<Deck, 'importFingerprint'>,
+  history: Pick<Awaited<ReturnType<typeof deckImportHistory>>, 'latestImport'>,
+  spec: DeckImportSpec,
+): Promise<boolean> {
+  if (!history.latestImport || deck.importFingerprint !== deckImportFingerprint(spec)) return false
+  const stored = await req.payload.findByID({
+    collection: 'deck-versions',
+    id: history.latestImport.id,
+    select: { spec: true, aids: true },
+    depth: 0,
+    overrideAccess: true,
+    // IDs and a check for understanding's answers are hidden fields; the comparison needs them all.
+    showHiddenFields: true,
+    req,
+  })
+  return comparableDeckContent(stored as never) === comparableIncoming(spec)
+}
+
+const comparableIncoming = (spec: Pick<DeckImportSpec, 'raw' | 'aids'>) =>
+  comparableDeckContent({
+    spec: storeDeckSpec(spec.raw),
+    ...(spec.aids ? storeDeckAids(spec.aids) : {}),
+  })
+
+/**
  * The replaced (archived) import that these files are, if any (issue 772). A replace overwrites the
  * presentation's import fingerprint, so an archived version is matched by its own release
  * fingerprint, or, for one imported before release fingerprints, by its stored content.
@@ -372,10 +406,7 @@ export async function replacedDeckVersion(
     showHiddenFields: true,
     req,
   })
-  const content = comparableDeckContent({
-    spec: storeDeckSpec(spec.raw),
-    ...(spec.aids ? storeDeckAids(spec.aids) : {}),
-  })
+  const content = comparableIncoming(spec)
   const match = docs.find((doc) => comparableDeckContent(doc as never) === content)
   return match && older.find(({ id }) => id === match.id)
 }
