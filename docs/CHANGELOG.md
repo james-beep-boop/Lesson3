@@ -15,6 +15,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
   open it. A new browser test checks that a Teacher without editing access, with or without a saved
   version left over, is sent from a link to those panels to Lessons. SPEC now states this rule.
 
+- **After posting in the forum, Back to discussions instead of a reply box (#755).** A new topic or a
+  reply now lands on your post with "Your post is up.", a **Back to discussions** button and an
+  **Add a reply** button that opens the reply box. Opening a thread any other way, or reloading it,
+  shows the reply box as before.
+
 - **Byte check for Mark's pilot presentations (#750).** The new developer command
   `app/scripts/byte-check-decks.ts` rebuilds the decks from the unpacked package and matching lesson
   data. It reports whether each PowerPoint file matches byte for byte and lists the changed parts

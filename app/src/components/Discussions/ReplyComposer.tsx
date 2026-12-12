@@ -21,10 +21,13 @@ export default function ReplyComposer({
   authorId,
   topicId,
   joinedAtSeq,
+  autoFocus = false,
 }: {
   authorId: number
   topicId: number
   joinedAtSeq: number
+  /** Opened by Add a reply (`ReplyArea`): the button that had focus is gone, so the box takes it. */
+  autoFocus?: boolean
 }) {
   const [body, setBody] = useState('')
   const [reference, setReference] = useState<ChosenReference | null>(null)
@@ -60,6 +63,7 @@ export default function ReplyComposer({
             maxLength={MAX_BODY_LENGTH}
             required
             readOnly={locked}
+            autoFocus={autoFocus}
           />
         )}
       </FormField>

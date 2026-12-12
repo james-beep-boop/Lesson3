@@ -15,6 +15,7 @@ import {
   type ComposerEvent,
   type ComposerState,
 } from '@/lib/discussionComposer'
+import { justPostedHref } from '@/lib/discussionPaging'
 import { submitPost, type PostRequest } from './submitPost'
 
 export function useComposer(authorId: number, onPosted?: () => void) {
@@ -39,13 +40,10 @@ export function useComposer(authorId: number, onPosted?: () => void) {
       dispatch({ type: 'posted' })
       lastSent.current = null
       onPosted?.()
-      // `push` renders the destination afresh — except when only the #anchor differs (a reply landing on
-      // the page it was written on), where the router just scrolls; only then is a refresh needed.
-      const target = new URL(outcome.href, window.location.href)
-      const hashOnly =
-        target.pathname === window.location.pathname && target.search === window.location.search
-      router.push(outcome.href)
-      if (hashOnly) router.refresh()
+      // The flag tells the thread page you have just posted (`ReplyArea`). Its value is new for every post,
+      // so the query always differs from the page you are on and `push` renders the destination afresh —
+      // a reply landing on the page it was written on included, which needed a refresh before.
+      router.push(justPostedHref(outcome.href, Date.now().toString(36)))
       return
     }
     dispatch(
