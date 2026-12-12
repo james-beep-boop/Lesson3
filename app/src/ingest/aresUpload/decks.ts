@@ -359,36 +359,54 @@ async function checkPictures(
   specs: Attempt[],
   loadLayout: LoadLayout,
 ) {
+  const byName = new Map<string, UploadInput[]>()
   for (const file of pictures) {
     const artId = fileStem(file.path)
-    const attached = specs.filter((spec) => spec.file.set === file.set && spec.artIds.has(artId))
+    const copies = byName.get(artId)
+    if (copies) copies.push(file)
+    else byName.set(artId, [file])
+  }
+  for (const [artId, copies] of byName) {
+    const file = copies[0]!
+    const picture = file.picture!
+    if (copies.length > 1) {
+      const hashes = new Set(
+        copies.map((copy) => {
+          const picture = copy.picture!
+          return 'hash' in picture ? picture.hash : sha256(picture.data)
+        }),
+      )
+      if (hashes.size > 1) {
+        for (const copy of copies)
+          addRow(ctx, copy, {
+            status: 'check',
+            sentence: pictureDescription,
+            detail: `Two different pictures are both called ${artId}. Keep one and upload again.`,
+          })
+        continue
+      }
+    }
+
+    const attached = specs.filter((spec) => spec.artIds.has(artId))
     const usable = attached.filter(({ file }) => {
       const row = ctx.rows.get(file.id)
       return row?.status === 'new' || row?.status === 'replace' || row?.status === 'unchanged'
     })
-    const picture = file.picture!
     if (!usable.length) {
-      addRow(ctx, file, {
-        status: attached.some(({ file }) => ctx.rows.get(file.id)?.status === 'refused')
-          ? 'refused'
-          : 'check',
-        sentence: pictureDescription,
-        detail: 'Include the matching presentation and check where it goes.',
-      })
+      const refused = attached.some(({ file }) => ctx.rows.get(file.id)?.status === 'refused')
+      for (const copy of copies)
+        addRow(ctx, copy, {
+          status: refused ? 'refused' : 'check',
+          sentence: pictureDescription,
+          detail: 'Include the matching presentation and check where it goes.',
+        })
       continue
     }
-    if (
-      pictures.some(
-        (other) => other !== file && other.set === file.set && fileStem(other.path) === artId,
-      )
-    ) {
-      addRow(ctx, file, {
-        status: 'check',
-        sentence: pictureDescription,
-        detail: 'More than one picture has this art name.',
+    for (const copy of copies.slice(1))
+      addRow(ctx, copy, {
+        status: 'info',
+        sentence: `Same picture as ${file.file}; uploaded once.`,
       })
-      continue
-    }
 
     const changes: {
       plan: PlanDestination

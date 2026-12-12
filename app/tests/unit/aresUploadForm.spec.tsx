@@ -361,6 +361,13 @@ it('shows problems outside the details in a mixed result and counts the imported
         sentence: 'Check which lesson this presentation is for.',
       },
       { id: '5', file: 'notes.txt', status: 'unrecognised', sentence: 'Not a known ARES file.' },
+      {
+        id: '6',
+        file: 'other-sub-strand/art/picture.png',
+        kind: 'deck-art',
+        status: 'info',
+        sentence: 'Same picture as picture.png; uploaded once.',
+      },
     ],
     plans: [],
     missing: [],
@@ -373,7 +380,7 @@ it('shows problems outside the details in a mixed result and counts the imported
     import: () => Response.json({ ...mixed, imported: ['1', '2', '3'] }),
   })
   render(<UploadForm />)
-  await checkFiles('plan.json', 'aid.json', 'picture.png', 'slides.json', 'notes.txt')
+  await checkFiles('plan.json', 'aid.json', 'picture.png', 'slides.json', 'notes.txt', 'copy.png')
   fireEvent.click(screen.getByRole('button', { name: 'Import 3 files' }))
 
   await screen.findByRole('heading', { name: 'Import report:' })
@@ -390,10 +397,11 @@ it('shows problems outside the details in a mixed result and counts the imported
     screen.getByText('plan.json has no teacher aids.'),
     screen.getByText('slides.json · Check this'),
     screen.getByText('notes.txt · Not recognised'),
+    screen.getByText('Same picture as picture.png; uploaded once.'),
   ]) {
     expect(details.contains(visible)).toBe(false)
   }
-  expect(screen.queryByText('Found 5 files:')).toBeNull()
+  expect(screen.queryByText('Found 6 files:')).toBeNull()
 })
 
 // The receipt names the kind the way the Manage row does: "Supporting documents", singular for one.

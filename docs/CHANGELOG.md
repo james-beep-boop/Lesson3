@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Upload one copy of a shared presentation picture (#774).** When several folders contain the
+  same picture, the upload uses it for every presentation that names it and counts it once. If
+  pictures share a name but differ, the report asks you to keep one and upload again.
+
 - **The Guide's last section is *How teachers and administrators work together* (#767).** It was
   called Role notes. Its task card reads *Working together*. Administrators see *Manage* as the first
   card, and every reader's cards close with *Working together*. Old `?at=role-notes` links still open it.
