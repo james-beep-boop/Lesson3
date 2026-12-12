@@ -6,29 +6,69 @@ die() { echo "install: ERROR: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "'$1' is required"; }
 
 prepare_only=0
-case "${1:-}" in
-  "") ;;
-  --prepare-only) prepare_only=1 ;;
-  -h|--help)
-    echo "Usage: [LESSON3_URL=http://server:3001] ./install.sh [--prepare-only]"
-    exit 0
-    ;;
-  *) die "unknown argument '$1'" ;;
-esac
+offline=0
+check_images=0
+for arg in "$@"; do
+  case "$arg" in
+    --prepare-only) prepare_only=1 ;;
+    --offline) offline=1 ;;
+    --check-images) check_images=1 ;;
+    -h|--help)
+      echo "Usage: [LESSON3_URL=http://server:3001] ./install.sh [--offline] [--prepare-only]"
+      echo "       ./install.sh --check-images"
+      exit 0
+      ;;
+    *) die "unknown argument '$arg'" ;;
+  esac
+done
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 
 [[ -f compose.yaml && -f .env.example && -f VERSION ]] \
   || die "incomplete release bundle (compose.yaml, .env.example and VERSION are required)"
-[[ ! -e .env ]] \
-  || die ".env already exists; resume with 'docker compose pull && docker compose up -d --no-build', or use update.sh for a newer release"
+
+verify_local_images() {
+  local images image digests
+  images="$(docker compose -f compose.yaml config --no-env-resolution --images 2>/dev/null)" \
+    || die "could not read the release images from compose.yaml"
+  [[ -n "$images" ]] || die "no release images were found in compose.yaml"
+  while IFS= read -r image; do
+    [[ "$image" =~ ^[a-zA-Z0-9./_:-]+@sha256:[0-9a-f]{64}$ ]] \
+      || die "an image in compose.yaml is missing a valid digest pin"
+    if ! digests="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image" 2>/dev/null)" \
+      || ! grep -q "@${image##*@}$" <<<"$digests"; then
+      die "the pre-loaded image is missing or has the wrong digest: $image. Load the pinned image before trying again"
+    fi
+  done <<<"$images"
+}
+
+if (( !prepare_only || offline || check_images )); then
+  need docker
+  docker compose version >/dev/null 2>&1 || die "Docker Compose v2 is required ('docker compose')"
+fi
+if (( offline || check_images )); then
+  verify_local_images
+fi
+if (( check_images )); then
+  exit 0
+fi
+
+[[ ! -e .env && ! -L .env ]] || die ".env already exists; keep its secrets when resuming or updating"
+if (( offline )); then
+  project="${COMPOSE_PROJECT_NAME:-lesson3}"
+  volumes="$(docker volume ls --format '{{.Name}}' 2>/dev/null)" || die "could not check for an existing database"
+  if grep -Eq "^${project}_lesson3_(pgdata|artifact_cache)(_[0-9a-f]{32})?$" <<<"$volumes"; then
+    die "a Lesson3 database or cache volume already exists; recover its .env before starting it"
+  fi
+fi
 need openssl
 need curl
 
-if [[ "$prepare_only" -eq 0 ]]; then
-  need docker
-  docker compose version >/dev/null 2>&1 || die "Docker Compose v2 is required ('docker compose')"
+school_volume="${LESSON3_SCHOOL_VOLUME:-}"
+if [[ -n "$school_volume" ]]; then
+  [[ "$prepare_only" -eq 1 && "$school_volume" =~ ^lesson3_lesson3_pgdata(_[0-9a-f]{32})?$ ]] \
+    || die "invalid database volume for school first start"
 fi
 
 payload_secret="$(openssl rand -hex 32)"
@@ -67,18 +107,28 @@ esac
 umask 077
 tmp_env="$(mktemp "$ROOT/.env.XXXXXX")"
 trap 'rm -f "$tmp_env"' EXIT
-while IFS= read -r line || [[ -n "$line" ]]; do
-  case "$line" in
-    PAYLOAD_SECRET=*) printf 'PAYLOAD_SECRET=%s\n' "$payload_secret" ;;
-    POSTGRES_PASSWORD=*) printf 'POSTGRES_PASSWORD=%s\n' "$postgres_password" ;;
-    DATABASE_URI=*)
-      printf '%s\n' "${line//REPLACE_WITH_POSTGRES_PASSWORD/$postgres_password}"
-      ;;
-    ADMIN_URL=*) printf 'ADMIN_URL=%s\n' "$admin_url" ;;
-    *) printf '%s\n' "$line" ;;
-  esac
-done <.env.example >"$tmp_env"
-mv "$tmp_env" .env
+{
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    case "$line" in
+      PAYLOAD_SECRET=*) printf 'PAYLOAD_SECRET=%s\n' "$payload_secret" ;;
+      POSTGRES_PASSWORD=*) printf 'POSTGRES_PASSWORD=%s\n' "$postgres_password" ;;
+      DATABASE_URI=*)
+        printf '%s\n' "${line//REPLACE_WITH_POSTGRES_PASSWORD/$postgres_password}"
+        ;;
+      ADMIN_URL=*) printf 'ADMIN_URL=%s\n' "$admin_url" ;;
+      *) printf '%s\n' "$line" ;;
+    esac
+  done <.env.example
+  if [[ -n "$school_volume" ]]; then
+    printf '\nLESSON3_PGDATA_VOLUME=%s\nLESSON3_ARTIFACT_VOLUME=%s\nLESSON3_APP_RESTART=on-failure\n' \
+      "$school_volume" "${school_volume/lesson3_pgdata/lesson3_artifact_cache}"
+  fi
+} >"$tmp_env"
+# Flush the complete file before publishing it. The school boot script also flushes the
+# directory entry before starting any container with these credentials.
+if [[ -n "$school_volume" ]]; then sync -f "$tmp_env"; fi
+mv -n "$tmp_env" .env
+[[ ! -e "$tmp_env" ]] || die ".env was created by another process; keep its secrets"
 trap - EXIT
 chmod 600 .env
 mkdir -p out/ops out/resource-library
@@ -89,10 +139,17 @@ if [[ "$prepare_only" -eq 1 ]]; then
   exit 0
 fi
 
-echo "install: downloading container images"
-docker compose pull
+if (( !offline )); then
+  echo "install: downloading container images"
+  docker compose pull
+fi
 echo "install: starting Postgres, applying migrations, then starting the app"
-docker compose up -d --no-build
+if (( offline )); then
+  docker compose -f compose.yaml up -d --no-build --pull never >/dev/null 2>&1 \
+    || die "offline startup failed; check Docker on this server"
+else
+  docker compose up -d --no-build
+fi
 
 deadline=$((SECONDS + 300))
 for _ in $(seq 1 60); do
@@ -129,5 +186,5 @@ for _ in $(seq 1 60); do
   sleep "$((remaining < 5 ? remaining : 5))"
 done
 
-docker compose logs --tail 100 >&2 || true
+if (( !offline )); then docker compose logs --tail 100 >&2 || true; fi
 die "the app did not become ready within five minutes"

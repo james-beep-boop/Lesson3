@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **First start from the ARES school image (#797).** A fresh server uses pre-loaded images and
+  creates its own secrets and database. A copy of an unused server keeps the previous database
+  aside and starts empty. A copy of a set-up server keeps its records and flags the hardware change.
+
 - **Room for longer presentation unit maps (#783).** Units with many lessons can use three or
   four columns. Presentations can also show a short red caption below the lesson goals. Teachers
   with editing access can change it under *About this lesson* in the *Goals* section.

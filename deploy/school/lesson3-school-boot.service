@@ -1,0 +1,14 @@
+[Unit]
+Description=Check the ARES Lesson Plans database and start the school server
+Requires=docker.service
+After=docker.service lesson3-first-start.service
+RequiresMountsFor=/srv/lesson3
+ConditionPathExists=/srv/lesson3/.env
+
+[Service]
+Type=oneshot
+ExecStart=/srv/lesson3/scripts/school/first-start.sh
+TimeoutStartSec=15min
+
+[Install]
+WantedBy=multi-user.target
