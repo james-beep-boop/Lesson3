@@ -313,12 +313,12 @@ export function teacherSteps({
       heading: 'Keep your favorites close',
       body: (
         <>
-          Tap the star to favorite a lesson plan. They wait for you under{' '}
-          <strong>My favorites</strong> on the Lessons page.
+          On the Lessons page, open a strand. Tap the star beside a lesson plan to keep it under{' '}
+          <strong>My favorites</strong>.
         </>
       ),
       diagram: (
-        // One catalogue row under its strand, as `LibraryBrowser` draws it.
+        // One catalogue row after the teacher opens its strand.
         <div className="tour-mini">
           <div className="strand-head tour-faded">Strand 1: Cell Biology and Biodiversity</div>
           <div className="substrand-list">

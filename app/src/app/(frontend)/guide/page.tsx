@@ -203,9 +203,14 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       and sub-strand in curriculum order.
                     </li>
                     <li>
+                      Select a strand heading to see its sub-strands. A closed strand shows how many
+                      sub-strands it holds. This browser remembers the strands you leave open.
+                    </li>
+                    <li>
                       Enter a subject, grade, strand, or sub-strand in the search box. Use the
                       subject dropdown and grade checkboxes to narrow the results. Select any number
-                      of grades, or All for every grade; search and filters work together.
+                      of grades, or All for every grade. Search shows matching sub-strands in one
+                      list.
                     </li>
                     <li>
                       Open a sub-strand to read its Lesson Sequence, Final Explanation, and Summary

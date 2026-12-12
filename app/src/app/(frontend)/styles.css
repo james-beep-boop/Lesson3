@@ -413,8 +413,8 @@ a {
   font-weight: 600;
   margin: 0 0 0.35rem;
 }
-/* Strand groups are disclosures, open on arrival: a soft bar with the native marker, 44px tall. The
-   welcome tour draws the same bar, open, on a <div> (issue 644). */
+/* Strand groups use a soft disclosure bar, 44px tall. The welcome tour draws the same bar,
+   open, on a <div> (issue 644). */
 summary.strand-head,
 .tour-diagram .strand-head {
   display: flex;
@@ -426,6 +426,12 @@ summary.strand-head,
   border-top: 1px solid var(--line);
   background: var(--bg-soft);
   cursor: pointer;
+}
+.strand-head__count {
+  font-weight: 400;
+}
+.strand-section[open] > .strand-head .strand-head__count {
+  display: none;
 }
 /* ONE ▸/▾ marker for the three text disclosures added on 2026-11-10: strand groups, the lesson
    page's Details and its document sections. `/ ''` gives the marker empty alt text, so a screen

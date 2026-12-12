@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 // Favorite stars (rows with a version) refresh through the router.
 vi.mock('next/navigation', () => ({
@@ -30,6 +30,7 @@ function browse(grade = '', subject = '') {
 
 afterEach(() => {
   cleanup()
+  localStorage.clear()
   vi.useRealTimers()
   window.history.replaceState(null, '', '/')
 })
@@ -210,11 +211,29 @@ describe('All lesson plans and My favorites', () => {
 })
 
 describe('catalogue groups and the resume row', () => {
-  it('opens every strand group on arrival', () => {
+  it('starts every strand group closed when the browser has no preferences', () => {
     const { container } = browse()
-    const groups = container.querySelectorAll('details.strand-section')
-    expect(groups.length).toBeGreaterThan(0)
-    for (const g of groups) expect((g as HTMLDetailsElement).open).toBe(true)
+    const groups = container.querySelectorAll<HTMLDetailsElement>('details.strand-section')
+    expect(groups).toHaveLength(3)
+    expect(Array.from(groups, (group) => group.open)).toEqual([false, false, false])
+  })
+
+  it('remembers strands separately for each subject and grade', async () => {
+    const grade10Key = 'lesson3:catalogue-strand:["Biology::10","n1"]'
+    const grade11Key = 'lesson3:catalogue-strand:["Biology::11","n1"]'
+    localStorage.setItem(grade10Key, '1')
+    localStorage.setItem('lesson3:catalogue-strand:["Biology::11","n2"]', '1')
+    localStorage.setItem('lesson3:catalogue-strand:["Chemistry::12","n1"]', 'invalid')
+    const { container } = browse()
+    const groups = container.querySelectorAll<HTMLDetailsElement>('details.strand-section')
+    expect(Array.from(groups, (group) => group.open)).toEqual([true, false, false])
+
+    fireEvent.click(groups[0].querySelector('summary')!)
+    fireEvent.click(groups[1].querySelector('summary')!)
+    await waitFor(() => {
+      expect(localStorage.getItem(grade10Key)).toBeNull()
+      expect(localStorage.getItem(grade11Key)).toBe('1')
+    })
   })
 
   it('shows one resume link only when there is work, worded by whether it can be restored', () => {

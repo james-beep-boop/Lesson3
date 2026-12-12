@@ -69,11 +69,12 @@ Official version. If you have editing or administrator access, you also see an _
 library rows, and on a lesson page _Versions & details_ holds the versions list and _Compare_.
 
 - **Browse lesson plans:** the home page groups lessons by subject and grade, then by strand and sub-strand in
-  curriculum order.
+  curriculum order. Each strand starts closed and shows how many sub-strands it holds. Select its
+  heading to open or close it. This browser remembers the strands you leave open.
 - **Search and filter:** use the search box to find a subject, grade, strand, or sub-strand, and use
   the grade checkboxes and subject dropdown to narrow the list. Select any number of grades, or
   All for every grade. Grades 10, 11 and 12 are always offered, even before a grade has plans.
-  Search and filters work together. Each strand can be folded with its heading.
+  Search and filters work together. Search shows matching sub-strands in one list.
 - **Pick up where you left off:** if you have unsaved work, the home page shows one link back to
   it. Find it under _Your drafts_ in _Lesson plans_ or _Presentations_ in Manage.
 - **Read on screen:** open a sub-strand to view the Lesson Sequence, Final Explanation, and Summary

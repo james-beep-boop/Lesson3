@@ -133,19 +133,29 @@ async function checkShareMenu(page: Page, at: string, width: number) {
   await expect(menu).toBeHidden()
 }
 
-test('compact controls stay 26px and the Share menu fits beside its trigger at every width', async ({
-  page,
-}) => {
-  for (const role of ['teacher', 'editor'] as const) {
-    await page.context().clearCookies()
+for (const [role, name] of [
+  ['teacher', 'a Teacher'],
+  ['editor', 'a Teacher with editing access'],
+] as const) {
+  test(`compact controls stay 26px and the Share menu fits at every width for ${name}`, async ({
+    page,
+  }) => {
     await loginAs(page, fx, role)
-    for (const size of SIZES) {
+    const row = page.locator('.substrand-row', { hasText: `${MARK}Sub-strand` })
+    for (const [index, size] of SIZES.entries()) {
       const at = `${role} at ${size.width}×${size.height}`
       await page.setViewportSize(size)
 
       // Catalogue: the row's PDF/Word pills, and for the editor the compact versions chip.
       await page.goto(`${BASE}/`)
-      const row = page.locator('.substrand-row', { hasText: `${MARK}Sub-strand` })
+      // Open the strand on the first visit. This browser restores it on later visits.
+      if (index === 0) {
+        await page
+          .locator('.strand-section')
+          .filter({ has: row })
+          .locator('summary.strand-head')
+          .click()
+      }
       await expect(row.locator('.btn.btn--compact').first()).toBeVisible()
       if (role === 'editor') await expect(row.locator('.substrand-versions .btn')).toBeVisible()
       const pills = await row
@@ -161,8 +171,8 @@ test('compact controls stay 26px and the Share menu fits beside its trigger at e
       await page.goto(`${BASE}/lessons/${fx.plan.id}`)
       await checkShareMenu(page, at, size.width)
     }
-  }
-})
+  })
+}
 
 test('the Share menu stays on screen when the Share trigger wraps to the start of a line', async ({
   page,

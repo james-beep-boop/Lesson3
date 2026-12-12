@@ -30,6 +30,31 @@ let fx: RoleFixture
 
 /** This run's row, located by its MARK-tagged sub-strand name. */
 const rowFor = (page: Page) => page.locator('.substrand-row', { hasText: ROW_NAME })
+const strandFor = (page: Page) => page.locator('.strand-section').filter({ has: rowFor(page) })
+
+async function addSubstrand(id: string, name: string) {
+  const plan = await fx.payload.create({
+    collection: 'lesson-plans',
+    data: { title: `${MARK}${name}`, subjectGrade: fx.subjectGrade.id },
+  })
+  const content = minimalBundleContent()
+  const version = await fx.payload.create({
+    collection: 'lesson-bundle-versions',
+    data: {
+      ...content,
+      lessonPlan: plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.0',
+      title: `${MARK}${name}`,
+      meta: { ...content.meta, substrand_id: id, substrand_name: name },
+    } as never,
+  })
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: plan.id,
+    data: { officialVersion: version.id },
+  })
+}
 
 test.describe('Catalogue (/)', () => {
   test.beforeAll(async () => {
@@ -38,6 +63,93 @@ test.describe('Catalogue (/)', () => {
 
   test.afterAll(async () => {
     await fx?.teardown()
+  })
+
+  test('strand headings show counts when closed and remember open strands through filters and reloads', async ({
+    page,
+  }) => {
+    await addSubstrand('99.2', 'Variation and selection')
+    await addSubstrand('98.1', 'Structure of cells')
+    await loginAs(page, fx, 'teacher')
+
+    const heading = subjectGradeLabel(fx.subject.name, fx.subjectGrade.grade)
+    const group = page.locator('.sg-section', {
+      has: page.getByRole('heading', { name: heading, exact: true }),
+    })
+    const strand = strandFor(page)
+    const summary = strand.locator('summary.strand-head')
+    const other = group.locator('.strand-section').filter({ hasText: 'Structure of cells' })
+    const storageKey = `lesson3:catalogue-strand:${JSON.stringify([`${fx.subject.name}::${fx.subjectGrade.grade}`, 'n99'])}`
+    const savedOpen = () => page.evaluate((key) => localStorage.getItem(key), storageKey)
+    await expect(group.locator('summary.strand-head')).toHaveText(
+      ['Strand 98 · 1 sub-strand', 'Strand 99 · 2 sub-strands'],
+      { useInnerText: true },
+    )
+    await expect(page.locator('.substrand-row:visible')).toHaveCount(0)
+
+    await summary.click()
+    await expect(rowFor(page)).toBeVisible()
+    await expect(strand.getByText('Variation and selection')).toBeVisible()
+    await expect(summary.locator('.strand-head__count')).toBeHidden()
+    await expect(other.locator('.substrand-row')).toBeHidden()
+    await expect.poll(savedOpen).toBe('1')
+
+    const subjectFilter = page.locator('.filter-group--subject select')
+    await subjectFilter.selectOption(fx.subject.name)
+    await expect(rowFor(page)).toBeVisible()
+    await page.getByRole('checkbox', { name: '11', exact: true }).check()
+    await expect(group).toHaveCount(0)
+    await page.getByRole('checkbox', { name: 'All', exact: true }).check()
+    await expect(rowFor(page)).toBeVisible()
+    await expect(other.locator('.substrand-row')).toBeHidden()
+    await expect(page).toHaveURL(
+      (url) =>
+        url.searchParams.get('subject') === fx.subject.name && !url.searchParams.has('grade'),
+    )
+
+    await page.reload()
+    await expect(rowFor(page)).toBeVisible()
+    await expect(other.locator('.substrand-row')).toBeHidden()
+    await summary.click()
+    await expect(summary.getByText('· 2 sub-strands')).toBeVisible()
+    await expect.poll(savedOpen).toBeNull()
+    await page.reload()
+    await expect(group.locator('summary.strand-head')).toHaveCount(2)
+    await expect(group.locator('.substrand-row:visible')).toHaveCount(0)
+  })
+
+  test('search lists a match from a closed strand in the flat results', async ({ page }) => {
+    await loginAs(page, fx, 'teacher')
+    await expect(strandFor(page).locator('summary.strand-head')).toBeVisible()
+    await expect(rowFor(page)).toBeHidden()
+
+    await page.getByRole('searchbox', { name: 'Search lesson plans' }).fill(ROW_NAME)
+    await expect(page.locator('.strand-section')).toHaveCount(0)
+    await expect(rowFor(page).locator('a.substrand-link')).toBeVisible()
+    await page.getByRole('button', { name: 'Clear search' }).click()
+    await expect(strandFor(page).locator('summary.strand-head')).toBeVisible()
+    await expect(rowFor(page)).toBeHidden()
+  })
+
+  test('strands can still be opened and closed when browser storage is blocked', async ({
+    page,
+  }) => {
+    await page.addInitScript(() =>
+      Object.defineProperty(window, 'localStorage', {
+        get() {
+          throw new DOMException('Storage is blocked', 'SecurityError')
+        },
+      }),
+    )
+    await loginAs(page, fx, 'teacher')
+
+    const summary = strandFor(page).locator('summary.strand-head')
+    await expect(summary).toBeVisible()
+    await expect(rowFor(page)).toBeHidden()
+    await summary.click()
+    await expect(rowFor(page)).toBeVisible()
+    await summary.click()
+    await expect(rowFor(page)).toBeHidden()
   })
 
   test('row renders with its two-hop subject/grade heading, label and lesson count; Teacher gets no edit affordance', async ({
@@ -52,6 +164,7 @@ test.describe('Catalogue (/)', () => {
     const heading = subjectGradeLabel(fx.subject.name, fx.subjectGrade.grade)
     await expect(page.locator('.sg-head', { hasText: heading })).toBeVisible()
 
+    await strandFor(page).locator('summary.strand-head').click()
     const row = rowFor(page)
     await expect(row).toHaveCount(1)
     await expect(row.locator('.substrand-name')).toContainText(ROW_NAME)
@@ -66,6 +179,7 @@ test.describe('Catalogue (/)', () => {
     page,
   }) => {
     await loginAs(page, fx, 'editor')
+    await strandFor(page).locator('summary.strand-head').click()
     await expect(rowFor(page)).toHaveCount(1)
     await expect(rowFor(page).locator('.substrand-versions')).toHaveCount(1)
   })
@@ -96,6 +210,8 @@ test.describe('Catalogue (/)', () => {
     const pinnedRow = page.locator('.substrand-row', {
       hasText: `v${PINNED_SEMVER} (pinned)`,
     })
+    await expect(page.locator('.strand-section')).toHaveCount(0)
+    await expect(pinnedRow).toBeVisible()
     await expect(pinnedRow).toHaveCount(1)
     await expect(pinnedRow.locator('.substrand-name')).toContainText(ROW_NAME)
     await expect(pinnedRow.locator('a.substrand-link')).toHaveAttribute(

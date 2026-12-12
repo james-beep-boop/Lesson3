@@ -46,7 +46,7 @@ const STEPS = [
   ],
   [
     'Keep your favorites close',
-    'Tap the star to favorite a lesson plan. They wait for you under My favorites on the Lessons page.',
+    'On the Lessons page, open a strand. Tap the star beside a lesson plan to keep it under My favorites.',
   ],
   [
     'Join group discussions',
