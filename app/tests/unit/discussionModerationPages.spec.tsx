@@ -35,6 +35,7 @@ vi.mock('../../src/components/Discussions/ModerationControls', () => ({
 }))
 
 import DiscussionsPage from '../../src/app/(frontend)/discuss/page'
+import ReplyArea from '../../src/components/Discussions/ReplyArea'
 import ThreadPage from '../../src/app/(frontend)/discuss/[id]/page'
 
 beforeEach(() => {
@@ -112,7 +113,7 @@ describe('moderation page boundaries', () => {
     const html = renderToStaticMarkup(
       await ThreadPage({
         params: Promise.resolve({ id: '12' }),
-        searchParams: Promise.resolve({ posted: '1' }),
+        searchParams: Promise.resolve({ posted: 'k3x9' }),
       }),
     )
     expect(html).toContain('Your post is up.')
@@ -121,7 +122,7 @@ describe('moderation page boundaries', () => {
   })
 
   it('without the just-posted flag shows the reply box and no confirmation', async () => {
-    for (const searchParams of [{}, { page: '1' }, { posted: '0' }]) {
+    for (const searchParams of [{}, { page: '1' }, { posted: '' }, { posted: ['a', 'b'] }]) {
       const html = renderToStaticMarkup(
         await ThreadPage({
           params: Promise.resolve({ id: '12' }),
@@ -130,6 +131,34 @@ describe('moderation page boundaries', () => {
       )
       expect(html).toContain('Reply composer')
       expect(html).not.toContain('Your post is up.')
+    }
+  })
+
+  // ⚑ Review of #755 (R2): a key on the thread's lastSeq remounted the reply box whenever a refresh
+  // brought in anyone's reply, losing an unfinished draft. The reply area must stay one element.
+  it('renders the reply area unkeyed, so a refresh with new replies keeps the draft', async () => {
+    state.admin = false
+    const findReplyArea = (node: unknown): React.ReactElement | null => {
+      if (Array.isArray(node)) {
+        for (const child of node) {
+          const found = findReplyArea(child)
+          if (found) return found
+        }
+        return null
+      }
+      if (!React.isValidElement(node)) return null
+      if (node.type === ReplyArea) return node
+      return findReplyArea((node.props as { children?: unknown }).children)
+    }
+    for (const posted of [undefined, 'k3x9']) {
+      const page = await ThreadPage({
+        params: Promise.resolve({ id: '12' }),
+        searchParams: Promise.resolve(posted ? { posted } : {}),
+      })
+      const area = findReplyArea(page)
+      expect(area).not.toBeNull()
+      expect(area!.key).toBeNull()
+      expect((area!.props as { postedId: string | null }).postedId).toBe(posted ?? null)
     }
   })
 })

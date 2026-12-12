@@ -73,13 +73,18 @@ export const postHref = (topicId: number, seq: number): string =>
 
 /**
  * The query flag the composers add to where they send you after a post, so the thread page shows "Your
- * post is up." instead of an open reply box (issue 755). `ReplyArea` removes it from the address bar.
+ * post is up." instead of an open reply box (issue 755). Its value is new for every post, so posting again
+ * from the same page shows the confirmation again. `ReplyArea` removes it from the address bar.
  */
 export const POSTED_PARAM = 'posted'
 
-/** `href` (a `postHref` or `/discuss/<id>`) with the just-posted flag added, keeping its #anchor. */
-export function justPostedHref(href: string): string {
+/** `href` (a `postHref` or `/discuss/<id>`) with the just-posted flag `id` added, keeping its #anchor. */
+export function justPostedHref(href: string, id: string): string {
   const url = new URL(href, 'http://x')
-  url.searchParams.set(POSTED_PARAM, '1')
+  url.searchParams.set(POSTED_PARAM, id)
   return url.pathname + url.search + url.hash
 }
+
+/** The just-posted flag's value from a page's query, or null when it is absent, empty or repeated. */
+export const postedIdParam = (raw: string | string[] | undefined): string | null =>
+  typeof raw === 'string' && raw !== '' ? raw : null

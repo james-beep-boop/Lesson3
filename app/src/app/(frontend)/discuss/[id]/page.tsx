@@ -9,7 +9,7 @@ import ReplyArea from '@/components/Discussions/ReplyArea'
 import Pager from '@/components/Discussions/Pager'
 import PageBackLink from '@/components/PageBackLink'
 import PageHeader from '@/components/PageHeader'
-import { markRangeFor, POSTED_PARAM, postAnchor } from '@/lib/discussionPaging'
+import { markRangeFor, postAnchor, postedIdParam } from '@/lib/discussionPaging'
 import { loadThread, requireForum, type PostView } from '@/lib/discussionPages'
 import { relId } from '@/lib/relId'
 import { requireUserOrNotFound } from '@/lib/session'
@@ -21,14 +21,14 @@ import { requireUserOrNotFound } from '@/lib/session'
  * render, `MarkThreadRead` marks exactly the range this page displayed — the opening post only on page 1 —
  * so a page opened out of order marks nothing the reader skipped.
  *
- * `?posted=1` (set by the composers) shows "Your post is up." where the reply box would be (`ReplyArea`).
+ * `?posted=<id>` (set by the composers) shows "Your post is up." where the reply box would be (`ReplyArea`).
  */
 export default async function ThreadPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ page?: string; [POSTED_PARAM]?: string }>
+  searchParams: Promise<{ page?: string; posted?: string | string[] }>
 }) {
   const { payload, user } = await requireUserOrNotFound()
   const forumEnabled = await requireForum(payload, user)
@@ -99,8 +99,7 @@ export default async function ThreadPage({
       />
       {forumEnabled && (
         <ReplyArea
-          key={thread.lastSeq}
-          justPosted={query[POSTED_PARAM] === '1'}
+          postedId={postedIdParam(query.posted)}
           authorId={user.id}
           topicId={thread.id}
           joinedAtSeq={thread.lastSeq}

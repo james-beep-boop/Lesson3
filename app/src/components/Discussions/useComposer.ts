@@ -40,15 +40,10 @@ export function useComposer(authorId: number, onPosted?: () => void) {
       dispatch({ type: 'posted' })
       lastSent.current = null
       onPosted?.()
-      // The flag tells the thread page you have just posted (`ReplyArea`). `push` renders the destination
-      // afresh — except when only the #anchor differs, where the router just scrolls; only then is a
-      // refresh needed. `ReplyArea` drops the flag from the address bar, so that is rare.
-      const href = justPostedHref(outcome.href)
-      const target = new URL(href, window.location.href)
-      const hashOnly =
-        target.pathname === window.location.pathname && target.search === window.location.search
-      router.push(href)
-      if (hashOnly) router.refresh()
+      // The flag tells the thread page you have just posted (`ReplyArea`). Its value is new for every post,
+      // so the query always differs from the page you are on and `push` renders the destination afresh —
+      // a reply landing on the page it was written on included, which needed a refresh before.
+      router.push(justPostedHref(outcome.href, Date.now().toString(36)))
       return
     }
     dispatch(

@@ -342,6 +342,17 @@ test.describe('Discussions', () => {
 
     await page.waitForURL(new RegExp(`/discuss/${topicId}\\?page=2#reply-51$`))
     await expect(page.locator('#reply-51')).toContainText('Reply fifty-one.')
+    await expectJustPosted(page)
+    // ⚑ Review of #755: the pager is an ordinary visit, so page 1 shows the reply box, not the
+    // confirmation the reply-51 page showed.
+    await page
+      .getByRole('navigation', { name: 'Reply pages' })
+      .first()
+      .getByRole('link', { name: 'Previous' })
+      .click()
+    await page.waitForURL(new RegExp(`/discuss/${topicId}\\?page=1$`))
+    await expect(replyBox(page)).toBeVisible()
+    await expect(postedPanel(page)).toHaveCount(0)
     const [{ count }] = rowsOf<{ count: number }>(
       await db.execute(
         sql`SELECT count(*)::int AS count FROM discussion_replies WHERE topic_id = ${topicId} AND body = 'Reply fifty-one.'`,
