@@ -159,7 +159,7 @@ SQL
 
   # Retire the plan before the app can accept setup. A reboot after this point follows the
   # normal hardware check, even if the app had enough time to accept a setup request.
-  mkdir -p -m 700 "$kept"
+  install -d -m 700 "$kept"
   [[ ! -e "$kept/$volume" ]] || fail "The saved database record already exists."
   mv -T "$pending" "$kept/$volume"
   sync -f .

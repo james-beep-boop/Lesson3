@@ -157,6 +157,7 @@ boot
 cp .env "$tmp/first.env"
 cp "mock/volumes/$default_volume/installation-id" "$tmp/first.id"
 [[ "$(stat -c '%a' .env)" == 600 && "$(secret ADMIN_URL)" == http://ares.local:3001 ]]
+[[ "$(stat -c '%a' .first-start-kept)" == 700 ]] || fail "new first-start records directory must have mode 700"
 [[ "$(cat out/ops/hardware-id)" == "dmi:$old_id" ]]
 no_secret .env
 cp out/ops/first-start.log "$tmp/first.log"
@@ -199,6 +200,8 @@ cmp .env "$tmp/app-interrupted.env"
 fresh clean-copy
 boot
 cp .env "$tmp/old.env"
+# Simulate loose permissions on the existing directory before resuming.
+chmod 755 .first-start-kept
 touch "mock/volumes/$default_volume/old-data"
 old_cache="$(secret LESSON3_ARTIFACT_VOLUME)"
 touch "mock/volumes/$old_cache/old-document"
@@ -214,6 +217,8 @@ no_secret .env "$tmp/old.env"
 boot
 cmp .env "$tmp/copy.env"
 cmp "$tmp/old.env" ".first-start-kept/$replacement/previous.env"
+[[ "$(stat -c '%a' .first-start-kept)" == 700 ]] || fail "existing first-start records directory must have mode 700"
+[[ "$(stat -c '%a' ".first-start-kept/$replacement/previous.env")" == 600 ]]
 [[ -f "mock/volumes/$default_volume/old-data" ]]
 [[ ! -e "mock/volumes/$replacement/old-data" ]]
 [[ -f "mock/volumes/$old_cache/old-document" ]]
