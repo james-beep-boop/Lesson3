@@ -27,9 +27,11 @@ import {
 } from '../generator/exportArtifacts'
 import { prewarmArtifacts } from '../generator/artifactCache'
 import { generateFromVersionSnapshot } from '../generator/generateForVersion'
+import { cacheVersionSectionsFromDocx } from '../generator/htmlSectionsCache'
+import type { GeneratedDocx } from '../generator'
 import { docxToPdf } from '../generator/docxToPdf'
 import { captureException } from '../lib/errorTracking'
-import { poolDb, rowsOf } from '../lib/txDb'
+import { ADVISORY_LOCKS, poolDb, rowsOf } from '../lib/txDb'
 import type { LessonBundleVersion, PayloadJob } from '../payload-types'
 
 export interface GenerateVersionArtifactInput {
@@ -88,8 +90,9 @@ export const generateVersionArtifactTask: TaskConfig<{
       }
 
       const spec: ArtifactSpec = { scope: versionScope(versionId), kind }
+      let generated: GeneratedDocx | undefined
       const render = async () => {
-        const generated = await generateFromVersionSnapshot(version)
+        generated = await generateFromVersionSnapshot(version)
         await produceArtifacts(spec, generated, safePrefix(version.meta?.filePrefix), docxToPdf)
       }
       if (job.queue === 'default') {
@@ -103,6 +106,9 @@ export const generateVersionArtifactTask: TaskConfig<{
       } else {
         await render()
       }
+      // A background export stages writes before publishing them. Warm the page outside that
+      // batch so an HTML write failure can be caught independently of the export.
+      if (generated) await cacheVersionSectionsFromDocx(req.payload, versionId, generated)
       return { output: {} }
     } catch (err) {
       // Surface the failure in the structured log WITH context. The payload-jobs row records the
@@ -184,19 +190,28 @@ export async function promotePendingExportJob(payload: Payload, job: PayloadJob)
 }
 
 /**
- * A requested job can still be waiting for the current batch of background work: lesson plan
- * prewarms, or presentation prewarms (`prewarmDeckArtifacts`, the same `default` queue and limit).
+ * A requested job can still be waiting for the current batch of default-queue prewarms.
+ * For page warming, the advisory lock distinguishes a live renderer from a stale processing row.
  */
 export async function isWaitingForPrewarm(payload: Payload, job: PayloadJob): Promise<boolean> {
   if (job.processing) return job.queue === 'default'
 
+  const { classifier, key } = ADVISORY_LOCKS.warmLessonPlans
   const result = await poolDb(payload).execute(sql`
     SELECT 1 FROM "payload_jobs"
-    WHERE "task_slug" IN (${GENERATE_VERSION_ARTIFACT_SLUG}, 'prewarmDeckArtifacts')
-      AND "queue" = 'default'
+    WHERE "queue" = 'default'
       AND "processing" IS TRUE
       AND "completed_at" IS NULL
       AND "has_error" IS NOT TRUE
+      AND (
+        "task_slug" IN (${GENERATE_VERSION_ARTIFACT_SLUG}, 'prewarmDeckArtifacts')
+        OR ("task_slug" = 'warmLessonPlans' AND EXISTS (
+          SELECT 1 FROM pg_locks
+          WHERE locktype = 'advisory' AND granted
+            AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+            AND classid = ${classifier} AND objid = ${key} AND objsubid = 2
+        ))
+      )
     LIMIT 1
   `)
   return rowsOf(result).length > 0

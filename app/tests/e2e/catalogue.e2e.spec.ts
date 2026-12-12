@@ -94,13 +94,18 @@ test.describe('Catalogue (/)', () => {
     await expect(other.locator('.substrand-row')).toBeHidden()
     await expect.poll(savedOpen).toBe('1')
 
-    await page.getByLabel('Subject', { exact: true }).selectOption(fx.subject.name)
+    const subjectFilter = page.locator('.filter-group--subject select')
+    await subjectFilter.selectOption(fx.subject.name)
     await expect(rowFor(page)).toBeVisible()
     await page.getByRole('checkbox', { name: '11', exact: true }).check()
     await expect(group).toHaveCount(0)
     await page.getByRole('checkbox', { name: 'All', exact: true }).check()
     await expect(rowFor(page)).toBeVisible()
     await expect(other.locator('.substrand-row')).toBeHidden()
+    await expect(page).toHaveURL(
+      (url) =>
+        url.searchParams.get('subject') === fx.subject.name && !url.searchParams.has('grade'),
+    )
 
     await page.reload()
     await expect(rowFor(page)).toBeVisible()
