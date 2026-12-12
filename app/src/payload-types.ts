@@ -2457,6 +2457,8 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
 export interface SystemSetting {
   id: number;
   installationId?: string | null;
+  hardwareId?: string | null;
+  copiedHardwareId?: string | null;
   gettingStarted?: {
     finished?: boolean | null;
     panelHidden?: boolean | null;
@@ -2525,6 +2527,8 @@ export interface PayloadJobsStat {
  */
 export interface SystemSettingsSelect<T extends boolean = true> {
   installationId?: T;
+  hardwareId?: T;
+  copiedHardwareId?: T;
   gettingStarted?:
     | T
     | {

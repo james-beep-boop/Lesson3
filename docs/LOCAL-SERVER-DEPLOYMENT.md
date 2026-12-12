@@ -45,6 +45,9 @@ older installation.**
 
 ## Before you start
 
+For the ARES disk image that starts Lesson3 on first boot, see
+[Preparing an ARES image](OPS.md#preparing-an-ares-image).
+
 The server needs:
 
 - **Linux, 64-bit**, on an Intel/AMD (x86-64) or ARM64 processor.
@@ -116,6 +119,9 @@ The installer will not overwrite an existing `.env`. **Keep the installation fol
 settings, the scripts and the version record. Never install again on top of it; to get a newer
 version, use [Update to a later release](#update-to-a-later-release). The database is stored by Docker
 separately from this folder, and it is kept when the program's containers are replaced.
+
+On a server that already has all the pinned images in its Docker store, add `--offline` to the
+install command. The installer checks the images before writing `.env` and uses only local images.
 
 ## Check the installation
 <a id="verify-the-installation"></a>

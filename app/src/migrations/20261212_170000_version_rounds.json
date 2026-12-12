@@ -12078,6 +12078,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "hardware_id": {
+          "name": "hardware_id",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "copied_hardware_id": {
+          "name": "copied_hardware_id",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "getting_started_finished": {
           "name": "getting_started_finished",
           "type": "boolean",
@@ -12408,5 +12420,5 @@
     "columns": {}
   },
   "id": "997b7010-5f52-44a0-86c3-246a35109454",
-  "prevId": "d6e0b354-d997-4343-9eb5-23a99f6bcb8a"
+  "prevId": "97b649ca-dd58-49be-aed6-93dfba380bd1"
 }

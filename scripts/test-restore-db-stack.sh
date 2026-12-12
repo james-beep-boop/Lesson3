@@ -621,6 +621,7 @@ OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # or the backup has a gap instead of a missing tail and the restore refuses it.
 # This backup predates ARES identity and the migrations that followed it.
 LATEST_MIGRATION='20261212_170000_version_rounds'
+SCHOOL_HARDWARE_MIGRATION='20261212_153959_school_hardware'
 SCHOOL_SETUP_MIGRATION='20261212_153958_school_setup'
 DECK_GOALS_CAPTION_MIGRATION='20261212_055423_deck_goals_caption'
 WARM_LESSON_PLANS_MIGRATION='20261211_220000_warm_lesson_plans_task'
@@ -643,7 +644,7 @@ PENDING_MIGRATIONS=(
   "$RECENTLY_DELETED_MIGRATION" "$DECK_IDS_MIGRATION" "$EDITING_ACCESS_MIGRATION"
   "$DECK_PILOT_CFU_MIGRATION" "$TOUR_SEEN_MIGRATION" "$EMAIL_OUTCOME_MIGRATION"
   "$WARM_LESSON_PLANS_MIGRATION" "$DECK_GOALS_CAPTION_MIGRATION" "$SCHOOL_SETUP_MIGRATION"
-  "$LATEST_MIGRATION"
+  "$SCHOOL_HARDWARE_MIGRATION" "$LATEST_MIGRATION"
 )
 # Check that the manually reversed schema still describes the registered migration tail.
 REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT/app/src/migrations/index.ts" |
@@ -661,7 +662,8 @@ ALTER TABLE lesson_plans DROP COLUMN round;
 ALTER TABLE lesson_bundle_versions DROP COLUMN round, DROP COLUMN replaced_at;
 ALTER TABLE decks DROP COLUMN round;
 ALTER TABLE deck_versions DROP COLUMN round, DROP COLUMN replaced_at;
-ALTER TABLE system_settings DROP COLUMN ares_school_code,
+ALTER TABLE system_settings DROP COLUMN hardware_id, DROP COLUMN copied_hardware_id,
+  DROP COLUMN ares_school_code,
   DROP COLUMN setup_by, DROP COLUMN setup_at;
 ALTER TABLE deck_versions DROP COLUMN spec_goals_caption;
 DELETE FROM payload_jobs_log WHERE task_slug = 'warmLessonPlans';
@@ -715,6 +717,9 @@ ALTER TABLE lesson_bundle_versions DROP COLUMN meta_unit_id,
   DROP COLUMN ares_identity_release_id, DROP COLUMN ares_identity_release_date;
 ALTER TABLE lesson_bundle_versions_lessons DROP COLUMN lesson_id;
 DELETE FROM payload_migrations WHERE name IN (${PENDING_NAMES%,});"
+SCHOOL_SETTINGS_PROBE="SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public'
+  AND table_name = 'system_settings'
+  AND column_name IN ('ares_school_code', 'setup_by', 'setup_at', 'hardware_id', 'copied_hardware_id');"
 DECK_PILOT_CFU_PROBE="SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public'
   AND (table_name, column_name) IN (('deck_versions', 'spec_exit_ticket'),
     ('deck_versions', 'aids_no_aid_reason'), ('deck_versions_spec_slides', 'cfu_question'),
@@ -888,6 +893,7 @@ check "[checked] incoming plans, presentations and versions are all round 1, non
 check "[checked] incoming version numbers are unique per round" eq "$(sql "$INCOMING" "
   SELECT count(*) FROM pg_indexes WHERE indexname IN ('lessonPlan_round_semver_idx', 'deck_round_semver_idx')
     AND indexdef LIKE 'CREATE UNIQUE INDEX%';")" 2
+check "[checked] incoming got the school setup and hardware columns" eq "$(sql "$INCOMING" "$SCHOOL_SETTINGS_PROBE")" 5
 check "[checked] incoming got the welcome tour schema" eq "$(sql "$INCOMING" "$TOUR_SEEN_PROBE")" 2
 check "[checked] incoming got the presentation CFU schema" eq "$(sql "$INCOMING" "$DECK_PILOT_CFU_PROBE")" 4
 check "[checked] incoming got the editing access schema" eq "$(sql "$INCOMING" "$EDITING_ACCESS_PROBE")" 2
@@ -921,6 +927,7 @@ check "[checked] incoming version records its surviving parent's key" eq "$(sql 
               ORDER BY \"order\") = ARRAY[p.uid];")" 1
 check "[checked] live did NOT get the migration" eq "$(sql lesson3 "SELECT count(*) FROM payload_migrations WHERE name = '$LATEST_MIGRATION';")" 0
 check "[checked] live did NOT get the version round columns" eq "$(sql lesson3 "$VERSION_ROUNDS_PROBE")" 0
+check "[checked] live did NOT get the school setup and hardware columns" eq "$(sql lesson3 "$SCHOOL_SETTINGS_PROBE")" 0
 check "[checked] live did NOT get the welcome tour schema" eq "$(sql lesson3 "$TOUR_SEEN_PROBE")" 0
 check "[checked] live did NOT get the presentation CFU schema" eq "$(sql lesson3 "$DECK_PILOT_CFU_PROBE")" 0
 check "[checked] live did NOT get the editing access schema" eq "$(sql lesson3 "$EDITING_ACCESS_PROBE")" 0

@@ -354,6 +354,58 @@ The rest of this manual is the operator's reference. New school installations us
 described in DEPLOYMENT.md; the **Deploy** section below is specifically for the developer-managed Rock
 source checkout. A Site administrator's browser login does not grant a server login.
 
+## Preparing an ARES image
+
+1. On the ARES image builder, install Docker Engine with Compose v2, OpenSSL and curl.
+   Use a Lesson3 release that includes school setup and the copied-server screen.
+2. Verify the release bundle's checksum and unpack it into `/srv/lesson3`.
+   Keep the folder and its scripts under root ownership because systemd runs them as root.
+   Set up the network so phones on the school network can reach `ares.local` on port 3001.
+3. Load the exact images in the bundle on the image builder while it has internet access.
+   The Docker image store in the finished disk image must keep the image digests.
+   Run these commands in `/srv/lesson3`.
+
+   ```bash
+   cd /srv/lesson3
+   docker compose -f compose.yaml config --no-env-resolution --images > /tmp/lesson3-images
+   while IFS= read -r image; do sudo docker pull "$image" || break; done < /tmp/lesson3-images
+   sudo ./install.sh --check-images
+   ```
+
+   The check exits successfully when every pin is available locally.
+   If you transferred images with `docker save` and `docker load`, run the same check on the
+   result. A local tag alone is insufficient when the transfer loses the digest.
+4. Leave `.env` absent and leave Lesson3's containers and database volume uncreated.
+   Enable these services without starting them on the image builder.
+
+   ```bash
+   sudo systemctl enable /srv/lesson3/scripts/school/lesson3-first-start.service /srv/lesson3/scripts/school/lesson3-school-boot.service
+   ```
+
+   The first service runs when `.env` is absent. The second checks existing installations on
+   every boot, including starts interrupted after `.env` was saved. For a different installation
+   folder, set `LESSON3_INSTALL_DIR` in both units and adjust their paths in
+   `ExecStart`, `ConditionPathExists` and `RequiresMountsFor` before enabling them.
+5. Boot two disposable copies on separate machines or virtual machines with different hardware IDs.
+   Keep both offline. On a phone on each server's local network, open
+   `http://ares.local:3001/login` and look for **Set up this school**.
+   Complete setup on each and check that **Manage → System** shows different Installation IDs.
+   Reboot one and check that its Installation ID and accounts are still there.
+6. Test copies of both an unused and a set-up server on a different machine.
+   The unused copy should open school setup with a fresh database.
+   The previous database and file volumes and private settings are retained. Find the old volume name and
+   `previous.env` in the private `.first-start-kept` folder. Keep them through school setup and
+   avoid pruning unused Docker volumes while the old copy is needed.
+   The set-up copy should show **This server was set up before** and keep the school's records.
+
+The boot log is `out/ops/first-start.log`. The host's hardware ID is in `out/ops/hardware-id`.
+Lesson3 uses the system UUID or, if it cannot read a usable UUID, the address of the first wired
+network adapter. If the boot log reports a missing image, load the pinned image and start
+`lesson3-first-start.service` if `.env` is absent or `lesson3-school-boot.service` if it exists.
+
+Automatic disk backups still need backup setup. The scheduler and encrypted backup need the ARES
+recovery key and school backup settings. Follow [Set up backups](#set-up-backups) for those steps.
+
 ## Import ARES files from a server folder
 
 Use `import-lessons.ts` for a folder of lesson plans, presentations, teacher aids, pictures and

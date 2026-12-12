@@ -64,10 +64,22 @@ replaced versions* has the rules. The choices the issue left open:
   presentation or version past round 1 or a replaced version (it could not be restored under the
   old index). Restore a backup taken before the replace instead.
 - **Migration renamed on the merge with #796.** It was `20261212_142744_version_rounds`; it is now
-  `20261212_170000_version_rounds`, after main's `20261212_153958_school_setup`, with its snapshot
-  rebuilt on main's, so the registry and the restore drill's migration tail stay in order.
+  `20261212_170000_version_rounds`, after main's `20261212_153958_school_setup` and
+  `20261212_153959_school_hardware` (#797), with its snapshot rebuilt on main's, so the registry and
+  the restore drill's migration tail stay in order.
 - **`.env.example` gains `REPLACED_ITEMS_RETENTION_DAYS`** (commented, default 365), because the
   env-template parity test requires every variable the app reads to appear there.
+
+## 2026-12-12 — First start from the ARES school image (#797)
+
+David chose a disk image that carries the checked release bundle and Docker images, with its
+application and database unstarted. The school boot services write the secrets before creating the
+database. The database records the hardware beside the Installation ID. After a hardware change,
+an unused database and its files stay in their original volumes. Compose uses fresh volumes so
+the new database cannot return old rendered documents when it reuses local version IDs.
+An existing setup record or any account keeps the database active and records the detected hardware
+in `SystemSettings.copiedHardwareId` for #798. The confirmed hardware stays in `hardwareId`.
+The encrypted disk backup schedule still needs the backup setup.
 
 ## 2026-12-12 — Set up a new school in the browser (#796)
 
