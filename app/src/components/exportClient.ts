@@ -381,15 +381,30 @@ export async function downloadExport(exportUrl: string, opts: DownloadOpts = {})
 export async function downloadFile(url: string, opts: DownloadOpts = {}): Promise<void> {
   const { onState = () => {} } = opts
   onState('preparing')
-  const failed = async (res: Response) => {
+  const prepared = await fetchExport(url, { method: 'POST', credentials: 'same-origin' }, onState)
+  await requireDownloadSuccess(prepared, onState)
+  await downloadDirect(url, 'presentations.zip', opts)
+}
+
+async function requireDownloadSuccess(
+  res: Response,
+  onState: NonNullable<DownloadOpts['onState']>,
+): Promise<void> {
+  if (res.status !== 200) {
     const msg = await messageFrom(res, `The download failed (${res.status}).`)
     onState('error', msg)
-    return new Error(msg)
+    throw new Error(msg)
   }
-  const prepared = await fetchExport(url, { method: 'POST', credentials: 'same-origin' }, onState)
-  if (prepared.status !== 200) throw await failed(prepared)
+}
+
+/** Fetch and save one file from a GET endpoint, reporting errors before saving anything. */
+export async function downloadDirect(
+  url: string,
+  fallbackFilename: string,
+  { onState = () => {} }: Pick<DownloadOpts, 'onState'> = {},
+): Promise<void> {
   const res = await fetchExport(url, { credentials: 'same-origin' }, onState)
-  if (res.status !== 200) throw await failed(res)
+  await requireDownloadSuccess(res, onState)
   let blob: Blob
   try {
     blob = await res.blob()
@@ -398,6 +413,6 @@ export async function downloadFile(url: string, opts: DownloadOpts = {}): Promis
     onState('error', 'The download was interrupted. Try again.')
     throw err
   }
-  saveBlob(blob, filenameFrom(res, 'presentations.zip'))
+  saveBlob(blob, filenameFrom(res, fallbackFilename))
   onState('idle')
 }

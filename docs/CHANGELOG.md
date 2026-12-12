@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Presentation downloads show their progress (#777).** PDF, PowerPoint and teacher aids show
+  *Preparing…* until the file is ready. If a download fails, the menu says why. Presentation
+  emails attach files under 10 MB and send sign-in links for larger files, including files of 10 MB.
+
 - **Save a draft as a new version from the bar (#760).** Lesson plans and presentations now show
   *Save as new version* beside *Continue editing* when you have a draft. The new version opens
   after saving, and the draft comes off *Your drafts*.

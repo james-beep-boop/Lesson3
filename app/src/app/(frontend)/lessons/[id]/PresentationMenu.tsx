@@ -34,6 +34,7 @@
 import React, { useState } from 'react'
 import Link from 'next/link'
 
+import { downloadDirect } from '@/components/exportClient'
 import { useAnchoredMenu } from '@/components/useAnchoredMenu'
 import type { Deck } from '@/payload-types'
 import { relId } from '@/lib/relId'
@@ -115,6 +116,14 @@ export type PresentationSharing = {
   canDiscuss?: boolean
 }
 
+const DOWNLOADS = [
+  { format: 'pdf', label: 'Download — PDF', extension: 'pdf' },
+  { format: 'pptx', label: 'Download — PowerPoint', extension: 'pptx' },
+  { format: 'aids', label: 'Download teacher aids (.zip)', extension: 'zip' },
+] as const
+
+type DownloadFormat = (typeof DOWNLOADS)[number]['format']
+
 export default function PresentationMenu({
   planVersionId,
   deck,
@@ -135,12 +144,32 @@ export default function PresentationMenu({
   const filesPlanVersionId = deck.planVersionId ?? planVersionId
   // Which format the open compose form will send; `null` means the form is closed.
   const [emailFormat, setEmailFormat] = useState<'pdf' | 'pptx' | null>(null)
+  const [preparing, setPreparing] = useState<Partial<Record<DownloadFormat, boolean>>>({})
+  const [error, setError] = useState<string | null>(null)
   const { id, lessonNumber, madeForTitle, hasAids, semver } = deck
   const { smtpEnabled = false, mode = 'standard', canDiscuss = false } = sharing
   const officialId = relId(deck.officialVersion)
   const deckQuery = officialId == null ? '' : `&deckVersion=${officialId}`
   const url = `/api/decks/${id}/download?planVersion=${filesPlanVersionId}${deckQuery}`
   const name = `Lesson ${lessonNumber} presentation`
+  const onDownload = async ({ format, extension }: (typeof DOWNLOADS)[number]) => {
+    if (preparing[format]) return
+    setPreparing((current) => ({ ...current, [format]: true }))
+    setError(null)
+    let errorMessage = 'The download failed. Try again.'
+    try {
+      const filename = `lesson-${lessonNumber}-${format === 'aids' ? 'teacher-aids' : 'presentation'}.${extension}`
+      await downloadDirect(`${url}&as=${format}`, filename, {
+        onState: (state, message) => {
+          if (state === 'error' && message) errorMessage = message
+        },
+      })
+    } catch {
+      setError(errorMessage)
+    } finally {
+      setPreparing((current) => ({ ...current, [format]: false }))
+    }
+  }
   const openEmail = (format: 'pdf' | 'pptx') => {
     setOpen(false)
     setEmailFormat(format)
@@ -172,16 +201,20 @@ export default function PresentationMenu({
             </a>
           )}
           <div className="share-menu__docs">
-            <a href={`${url}&as=pdf`} download>
-              Download — PDF
-            </a>
-            <a href={`${url}&as=pptx`} download>
-              Download — PowerPoint
-            </a>
-            {hasAids && (
-              <a href={`${url}&as=aids`} download>
-                Download teacher aids (.zip)
-              </a>
+            {DOWNLOADS.filter(({ format }) => format !== 'aids' || hasAids).map((item) => (
+              <button
+                key={item.format}
+                type="button"
+                aria-disabled={preparing[item.format] || undefined}
+                onClick={() => void onDownload(item)}
+              >
+                {preparing[item.format] ? 'Preparing…' : item.label}
+              </button>
+            ))}
+            {error && (
+              <div role="alert" className="inline-error">
+                {error}
+              </div>
             )}
             {madeForTitle && (
               <p className="share-menu__note">

@@ -94,7 +94,7 @@ describe('Presentation menu: email, message and discuss', () => {
   ])('%s sends that presentation version in that format', async (item, as, label) => {
     openMenu({ smtpEnabled: true, mode: 'advanced' })
     fireEvent.click(screen.getByRole('button', { name: item }))
-    expect(screen.getByRole('dialog').textContent).toContain('5 MB or more')
+    expect(screen.getByRole('dialog').textContent).toContain('10 MB or more')
     await sendTo('colleague@example.com')
     expect(sent).toEqual([
       {
@@ -118,16 +118,22 @@ describe('Presentation menu: email, message and discuss', () => {
         initiallyOpen
       />,
     )
-    const panel = document.querySelector('.share-menu') as HTMLElement
-    expect(within(panel).getByRole('link', { name: 'Download — PDF' }).getAttribute('href')).toBe(
-      '/api/decks/101/download?planVersion=11&deckVersion=202&as=pdf',
-    )
-    expect(
-      within(panel).getByRole('link', { name: 'Download — PowerPoint' }).getAttribute('href'),
-    ).toBe('/api/decks/101/download?planVersion=11&deckVersion=202&as=pptx')
+    const fetch = vi.mocked(globalThis.fetch)
+    for (const [label, format] of [
+      ['Download — PDF', 'pdf'],
+      ['Download — PowerPoint', 'pptx'],
+    ]) {
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: label }))
+      })
+      expect(fetch).toHaveBeenLastCalledWith(
+        `/api/decks/101/download?planVersion=11&deckVersion=202&as=${format}`,
+        { credentials: 'same-origin' },
+      )
+    }
     fireEvent.click(screen.getByRole('button', { name: 'Email — PDF…' }))
     await sendTo('colleague@example.com')
-    expect(sent[0]!.url).toBe('/api/decks/101/email?planVersion=11&deckVersion=202&as=pdf')
+    expect(sent.at(-1)!.url).toBe('/api/decks/101/email?planVersion=11&deckVersion=202&as=pdf')
   })
 
   it('emailed links name the plan version the file was made with; references do not', () => {
