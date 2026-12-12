@@ -1,8 +1,6 @@
-import type { Access, FieldAccess, PayloadRequest, Where } from 'payload'
+import type { Access, FieldAccess, Where } from 'payload'
 
 import type { User } from '@/payload-types'
-import { relId } from '../lib/relId'
-import { deckSeries, planSeries, type VersionSeries } from '../lib/versionSeries'
 import { isSiteAdmin, isSubjectAdminFor, subjectGradeIdsByRole, toId } from './index'
 import type { Assignment } from './index'
 
@@ -47,59 +45,9 @@ export const canSetOfficialVersion: FieldAccess = ({ req: { user }, data, doc })
   return isSubjectAdminFor(u, subjectGradeIdFor({ data, doc }))
 }
 
-/**
- * Version read (issue 770): every signed-in user may read every version EXCEPT a replaced one, which
- * only a Site administrator sees. When an upload replaces a plan or presentation, its old imported
- * versions are kept for a year out of sight (`lib/replaceSeries.ts`); a `where` hides them from every
- * list and makes a by-id read a 404, the same answer as for a version that does not exist.
- *
- * ⚑ ONE EXCEPTION, BY ID ONLY: a person's own draft (edit recovery) on a replaced version still opens.
- * A teacher's draft is usually on the Official, which is exactly what a replace hides, and their typed
- * work must not vanish with it. Payload passes `id` only for a single-document read, so a list never
- * shows the version even to that person; the draft's owner is the only one the check can match.
- *
- * Two system reads deliberately go round this rule, each only after both sides are checked readable:
- * Combine's common-ancestor lookup (`lib/combine/ancestry.ts`) and the draft's newer-release
- * suggestion (`lib/editRecovery/draftCombineSuggestion.ts`).
- */
-/**
- * Whether this person has an active draft (edit recovery) on this version. Through the Local API on
- * purpose: this module is imported by client components, so it must not import the database driver.
- */
-async function ownsDraftOn(
-  req: PayloadRequest,
-  series: VersionSeries,
-  versionId: number | string,
-  userId: number,
-): Promise<boolean> {
-  const id = relId(versionId)
-  if (id === null) return false
-  const { totalDocs } = await req.payload.count({
-    collection: 'edit-recovery',
-    where: {
-      user: { equals: userId },
-      [series === planSeries ? 'sourceVersion' : 'deckVersion']: { equals: id },
-      retiredAt: { exists: false },
-    },
-    overrideAccess: true,
-    req,
-  })
-  return totalDocs > 0
-}
-
-export const versionReadAccess =
-  (series: VersionSeries): Access =>
-  async ({ req, id }) => {
-    const user = req.user as User | null | undefined
-    if (!user) return false
-    if (isSiteAdmin(user)) return true
-    const notReplaced: Where = { replacedAt: { exists: false } }
-    if (id == null) return notReplaced
-    return (await ownsDraftOn(req, series, id, user.id)) ? true : notReplaced
-  }
-
-export const lessonBundleVersionRead = versionReadAccess(planSeries)
-export const deckVersionRead = versionReadAccess(deckSeries)
+// Version READ access lives in `lib/versionReadAccess.ts` (issue 770): it hides replaced versions
+// and reads the recovery table for the draft exception, which needs the database driver that client
+// components importing this module must not pull in.
 
 // NO caller-access create path exists — a version only ever comes into being through a SYSTEM path
 // (SPEC §7): ingest → 1.0.0, re-ingest → next major, edit+Save → next patch (the save-as-new
@@ -127,8 +75,16 @@ export const lessonBundleVersionCreate: Access = () => false
 // Exported in Where form as the SINGLE SOURCE of the policy: the access function below and the Manage
 // page's "deletable candidates" query (components/AdminDashboard) both use it, so the list a user sees
 // on Manage can never drift from what the server lets them delete.
-export const deletableVersionsWhere = (u: User | null | undefined): Where | boolean => {
-  if (isSiteAdmin(u)) return true
+//
+// ⚑ A REPLACED VERSION IS NEVER DELETABLE THIS WAY, by anyone, Site administrators included (issue 770,
+// review of #795, R1). It leaves only through Manage → Replaced plans and presentations, whose Delete
+// now and Empty ask for the password again, or the one-year purge; both delete as the system. So the
+// native route, the editor's Delete button and Save's delete-the-source all refuse it, the same rule
+// in both forms below.
+const notReplaced: Where = { replacedAt: { exists: false } }
+
+export const deletableVersionsWhere = (u: User | null | undefined): Where | false => {
+  if (isSiteAdmin(u)) return notReplaced
   const adminIds = subjectGradeIdsByRole(u, ['subjectAdmin'])
   const editorIds = subjectGradeIdsByRole(u, ['editor'])
   const grants: Where[] = []
@@ -136,7 +92,7 @@ export const deletableVersionsWhere = (u: User | null | undefined): Where | bool
   if (editorIds.length && u?.id != null) {
     grants.push({ and: [{ subjectGrade: { in: editorIds } }, { author: { equals: u.id } }] })
   }
-  return grants.length ? ({ or: grants } satisfies Where) : false
+  return grants.length ? ({ and: [notReplaced, { or: grants }] } satisfies Where) : false
 }
 
 export const lessonBundleVersionDelete: Access = ({ req: { user } }) =>
@@ -153,8 +109,10 @@ export const lessonBundleVersionDelete: Access = ({ req: { user } }) =>
  */
 export const canDeleteVersionDoc = (
   u: User | null | undefined,
-  version: { subjectGrade?: unknown; author?: unknown },
+  version: { subjectGrade?: unknown; author?: unknown; replacedAt?: unknown },
 ): boolean => {
+  // Issue 770: never a replaced version (see `deletableVersionsWhere`).
+  if (version.replacedAt) return false
   const sgId = toId(version.subjectGrade as Assignment['subjectGrade'])
   // Site Admin (any sg) or Subject Admin of this sg → any candidate.
   if (isSubjectAdminFor(u, sgId)) return true

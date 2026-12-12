@@ -359,10 +359,13 @@ export const saveVersionEndpoint = (
     // scope may delete any source; a teacher with editing access only a source THEY authored. The delete below runs via
     // overrideAccess inside the transaction, so the rule is enforced here; when not permitted the save
     // still succeeds and the source is simply kept (`sourceDeleted: false` reports it).
+    // Never a replaced source (issue 770): a draft whose base an upload replaced is saved from that
+    // base, and the base leaves only through Manage → Replaced plans and presentations.
     const caller = req.user as User
     const mayDeleteSource =
-      isSubjectAdminFor(caller, toId(source.subjectGrade as never)) ||
-      (toId(source.author as never) != null && toId(source.author as never) === caller.id)
+      !source.replacedAt &&
+      (isSubjectAdminFor(caller, toId(source.subjectGrade as never)) ||
+        (toId(source.author as never) != null && toId(source.author as never) === caller.id))
 
     for (let attempt = 0; ; attempt++) {
       const shouldCommit = await initTransaction(req)

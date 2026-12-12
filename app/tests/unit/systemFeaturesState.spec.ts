@@ -7,6 +7,8 @@ describe('pending System settings', () => {
     pending: { forumEnabled: true, advancedTools: false, emailConfirmation: false },
     savedName: 'Kisumu',
     pendingName: 'Kisumu',
+    savedCode: 'ARES-S0035',
+    pendingCode: 'ARES-S0035',
     updatedAt: 'before-save',
   }
 
@@ -33,6 +35,7 @@ describe('pending System settings', () => {
       type: 'saved',
       features: { forumEnabled: false, advancedTools: true, emailConfirmation: false },
       schoolName: 'Kisumu Boys',
+      aresSchoolCode: 'ARES-S0036',
       updatedAt: 'after-save',
     })
     expect(state).toEqual({
@@ -40,6 +43,8 @@ describe('pending System settings', () => {
       pending: { forumEnabled: false, advancedTools: true, emailConfirmation: false },
       savedName: 'Kisumu Boys',
       pendingName: 'Kisumu Boys',
+      savedCode: 'ARES-S0036',
+      pendingCode: 'ARES-S0036',
       updatedAt: 'after-save',
     })
     expect(pendingChanges(state)).toBeNull()
@@ -56,5 +61,12 @@ describe('pending System settings', () => {
     expect(rename('  Kisumu ')).toBeNull()
     expect(rename(' Kisumu Boys ')).toEqual({ schoolName: 'Kisumu Boys' })
     expect(rename('   ')).toEqual({ schoolName: '' })
+  })
+
+  it('only sends a code change when the normalized value differs', () => {
+    const edit = (aresSchoolCode: string) =>
+      pendingChanges(featuresReducer(initial, { type: 'editCode', aresSchoolCode }))
+    expect(edit('  ares-s0035 ')).toBeNull()
+    expect(edit('  ares-s0036 ')).toEqual({ aresSchoolCode: 'ARES-S0036' })
   })
 })

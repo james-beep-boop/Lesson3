@@ -739,6 +739,7 @@ export default function LessonControls({
     canDeleteVersionDoc(user as User | null, {
       subjectGrade: savedDocumentData?.subjectGrade,
       author: savedDocumentData?.author,
+      replacedAt: savedDocumentData?.replacedAt,
     })
 
   // Press-time width check (not render-time: reading `window` during render breaks SSR and a resize

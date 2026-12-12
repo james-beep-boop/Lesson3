@@ -13,11 +13,11 @@ export async function hasRegisteredUsers(payload: Payload, req?: PayloadRequest)
 }
 
 /**
- * Is this request Payload's native one-shot bootstrap route (`POST /api/users/first-register`)?
+ * Is this request the one-shot bootstrap route (`POST /api/users/first-register`)?
  *
  * Used by `hooks/userRoles` to distinguish the one-shot bootstrap request while holding the
  * advisory lock. Signup throttling no longer depends on this URL: Payload's native first-register
  * operation carries `overrideAccess: true`, and `authRateLimit` classifies on that operation flag.
  */
 export const isFirstRegisterRequest = (req: Pick<PayloadRequest, 'pathname'>): boolean =>
-  req.pathname?.endsWith('/first-register') === true
+  /\/first-register\/?$/i.test(req.pathname ?? '')

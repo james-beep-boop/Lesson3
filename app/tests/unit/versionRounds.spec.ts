@@ -3,12 +3,14 @@
  * numbering, hiding, purge) are in tests/int/replaceSeries.int.spec.ts and over HTTP in
  * tests/http/replacedItems.http.spec.ts.
  */
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { versionReadAccess } from '../../src/access/versioning'
+import { canDeleteVersionDoc, deletableVersionsWhere } from '../../src/access/versioning'
 import { latestRelease, type ReleaseRow } from '../../src/ingest/releaseAncestry'
 import { newerReleaseSuggestion } from '../../src/lib/aresReleasePresentation'
+import { hasUnsavedWork } from '../../src/lib/editRecovery/kernel'
 import { compareVersionOrder } from '../../src/lib/semver'
+import { versionReadAccess } from '../../src/lib/versionReadAccess'
 import {
   deckSeries,
   planSeries,
@@ -16,6 +18,9 @@ import {
   type VersionSeries,
 } from '../../src/lib/versionSeries'
 import type { User } from '../../src/payload-types'
+
+// The draft exception asks the recovery table; the rule around it is what is tested here.
+vi.mock('../../src/lib/editRecovery/kernel', () => ({ hasUnsavedWork: vi.fn() }))
 
 describe('versionRoundNote', () => {
   it('labels a version from an older round of its plan or presentation', () => {
@@ -100,62 +105,114 @@ describe('newerReleaseSuggestion across rounds', () => {
       officialId: 2,
     })
   })
+
+  it('finds the replaced release in the history when the teacher cannot read it', () => {
+    const base = version(1, '2.0.0', 1, { releaseFingerprint: 'fp-old' })
+    const official = version(2, '1.0.0', 2, { releaseFingerprint: 'fp-new' })
+    const own = version(3, '2.0.1', 1, { author: 7, lineage: [1] })
+    // The teacher's readable list has no 2.0.0: an upload replaced it.
+    expect(newerReleaseSuggestion([official, own], official, 7)).toBeNull()
+    expect(newerReleaseSuggestion([official, own], official, 7, [base, official])).toEqual({
+      ownId: 3,
+      ownSemver: '2.0.1',
+      officialId: 2,
+    })
+  })
 })
 
 describe('versionReadAccess', () => {
   const notReplaced = { replacedAt: { exists: false } }
-  const user = (roles: User['roles'] = []) => ({ id: 5, roles, assignments: [] }) as unknown as User
-  const call = (series: VersionSeries, u: User | null, id?: number | string, drafts = 0) => {
-    const count = vi.fn(async () => ({ totalDocs: drafts }))
-    const req = { user: u, payload: { count } }
-    return {
-      count,
-      result: versionReadAccess(series)({ req, id } as never),
-    }
-  }
+  const user = (
+    roles: User['roles'] = [],
+    assignments: { subjectGrade: number; role: 'editor' | 'subjectAdmin' }[] = [],
+  ) => ({ id: 5, roles, assignments }) as unknown as User
+  const editor = () => user([], [{ subjectGrade: 11, role: 'editor' }])
+  const drafts = vi.mocked(hasUnsavedWork)
+  beforeEach(() => {
+    drafts.mockReset()
+    drafts.mockResolvedValue(true)
+  })
+  const call = (series: VersionSeries, u: User | null, id?: number | string) =>
+    versionReadAccess(series)({ req: { user: u }, id } as never)
 
   it('denies anyone signed out', async () => {
-    expect(await call(planSeries, null).result).toBe(false)
-    expect(await call(deckSeries, null, 3).result).toBe(false)
+    expect(await call(planSeries, null)).toBe(false)
+    expect(await call(deckSeries, null, 3)).toBe(false)
   })
 
   it('shows Site administrators everything, replaced or not', async () => {
-    const { result, count } = call(planSeries, user(['siteAdmin']), 3)
-    expect(await result).toBe(true)
-    expect(count).not.toHaveBeenCalled()
+    expect(await call(planSeries, user(['siteAdmin']), 3)).toBe(true)
+    expect(drafts).not.toHaveBeenCalled()
   })
 
-  it('hides replaced versions from every list for everyone else', async () => {
-    const { result, count } = call(planSeries, user())
-    expect(await result).toEqual(notReplaced)
-    expect(count).not.toHaveBeenCalled()
+  it('hides replaced versions from every list for everyone else, draft or not', async () => {
+    expect(await call(planSeries, editor())).toEqual(notReplaced)
+    expect(drafts).not.toHaveBeenCalled()
   })
 
-  it('opens a replaced version by id only to the owner of a draft on it', async () => {
-    const own = call(planSeries, user(), '42', 1)
-    expect(await own.result).toBe(true)
-    expect(own.count).toHaveBeenCalledWith(
-      expect.objectContaining({
-        collection: 'edit-recovery',
-        overrideAccess: true,
-        where: {
-          user: { equals: 5 },
-          sourceVersion: { equals: 42 },
-          retiredAt: { exists: false },
-        },
-      }),
-    )
-    const deck = call(deckSeries, user(), 9, 1)
-    expect(await deck.result).toBe(true)
-    expect(deck.count).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { user: { equals: 5 }, deckVersion: { equals: 9 }, retiredAt: { exists: false } },
-      }),
-    )
+  it('opens a replaced version by id only for a draft holding work, within current editing access', async () => {
+    const grant = { or: [notReplaced, { subjectGrade: { in: [11] } }] }
+    expect(await call(planSeries, editor(), '42')).toEqual(grant)
+    expect(drafts).toHaveBeenLastCalledWith(expect.anything(), {
+      userId: 5,
+      sourceVersionId: 42,
+      collection: planSeries.versions,
+    })
+    const admin = user([], [{ subjectGrade: 12, role: 'subjectAdmin' }])
+    expect(await call(deckSeries, admin, 9)).toEqual({
+      or: [notReplaced, { subjectGrade: { in: [12] } }],
+    })
+    expect(drafts).toHaveBeenLastCalledWith(expect.anything(), {
+      userId: 5,
+      sourceVersionId: 9,
+      collection: deckSeries.versions,
+    })
+  })
 
-    expect(await call(planSeries, user(), 42, 0).result).toEqual(notReplaced)
-    const junk = call(planSeries, user(), 'not-an-id', 1)
-    expect(await junk.result).toEqual(notReplaced)
-    expect(junk.count).not.toHaveBeenCalled()
+  it('gives no exception for an empty or retired draft, or without editing access', async () => {
+    drafts.mockResolvedValue(false)
+    expect(await call(planSeries, editor(), 42)).toEqual(notReplaced)
+    drafts.mockResolvedValue(true)
+    // A Teacher with no editing access anywhere: the recovery table is not even asked.
+    expect(await call(planSeries, user(), 42)).toEqual(notReplaced)
+    expect(await call(planSeries, editor(), 'not-an-id')).toEqual(notReplaced)
+    expect(drafts).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('replaced versions are not deletable by any person', () => {
+  const siteAdmin = { id: 1, roles: ['siteAdmin'], assignments: [] } as unknown as User
+  const subjectAdmin = {
+    id: 2,
+    roles: [],
+    assignments: [{ subjectGrade: 11, role: 'subjectAdmin' }],
+  } as unknown as User
+  const editor = {
+    id: 3,
+    roles: [],
+    assignments: [{ subjectGrade: 11, role: 'editor' }],
+  } as unknown as User
+  const notReplaced = { replacedAt: { exists: false } }
+
+  it('keeps every delete grant to versions that are not replaced', () => {
+    expect(deletableVersionsWhere(siteAdmin)).toEqual(notReplaced)
+    expect(deletableVersionsWhere(subjectAdmin)).toEqual({
+      and: [notReplaced, { or: [{ subjectGrade: { in: [11] } }] }],
+    })
+    expect(deletableVersionsWhere(editor)).toEqual({
+      and: [
+        notReplaced,
+        { or: [{ and: [{ subjectGrade: { in: [11] } }, { author: { equals: 3 } }] }] },
+      ],
+    })
+    expect(deletableVersionsWhere({ id: 4, roles: [], assignments: [] } as never)).toBe(false)
+  })
+
+  it('refuses the per-document check for a replaced version, for every role', () => {
+    const replaced = { subjectGrade: 11, author: 3, replacedAt: '2026-12-12T00:00:00.000Z' }
+    for (const who of [siteAdmin, subjectAdmin, editor]) {
+      expect(canDeleteVersionDoc(who, replaced)).toBe(false)
+      expect(canDeleteVersionDoc(who, { ...replaced, replacedAt: null })).toBe(true)
+    }
   })
 })

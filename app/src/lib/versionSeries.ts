@@ -23,8 +23,13 @@ export const deckSeries = {
   parentColumn: 'deck_id',
   label: 'presentation',
   semverIndex: 'deck_round_semver_idx',
-  // An imported presentation version has no author; every save by a person stamps one.
-  importedSql: 'author_id IS NULL',
+  // An imported presentation version: one an upload made. Since 2026-12-03 every import has a release
+  // fingerprint, which only the import sets. Earlier imports have none, but each was the 1.0.0 that
+  // started its presentation: no author and no source, and a person's save is never 1.0.0.
+  // ⚑ NOT "no author" alone: deleting an account clears `author_id` on that person's versions, and
+  // such a version must never be replaced or purged (review of #795, R2).
+  importedSql:
+    "(release_fingerprint IS NOT NULL OR (author_id IS NULL AND source_version_id IS NULL AND semver = '1.0.0'))",
   olderLabel: 'Based on an older presentation',
 } as const
 

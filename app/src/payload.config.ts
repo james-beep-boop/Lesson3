@@ -9,6 +9,7 @@ import { fileURLToPath } from 'url'
 import sharp from 'sharp'
 
 import { Users } from './collections/Users'
+import { schoolSetupEndpoint } from './endpoints/schoolSetup'
 import { Subject } from './collections/Subject'
 import { SubjectGrade } from './collections/SubjectGrade'
 import { Decks } from './collections/Decks'
@@ -205,7 +206,8 @@ export default buildConfig({
     DeckVersions,
     Subject,
     SubjectGrade,
-    Users,
+    // Payload matches custom collection endpoints before its native auth endpoints.
+    { ...Users, endpoints: [schoolSetupEndpoint, ...(Users.endpoints || [])] },
     Favorites,
     Messages,
     EditingAccessRequests,

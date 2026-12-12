@@ -2,6 +2,7 @@ import type { GlobalConfig, GlobalBeforeChangeHook } from 'payload'
 
 import { siteAdminOnly } from '../access'
 import { parseSchoolName, MAX_SCHOOL_NAME_LENGTH } from '../lib/schoolName'
+import { ARES_SCHOOL_CODE_HINT, normalizeAresSchoolCode } from '../lib/aresSchoolCode'
 import { installationIdField } from '../fields/identity'
 import { saveSystemSettingsEndpoint } from '../endpoints/systemSettingsSave'
 import { SYSTEM_FLAGS, type SystemFlag } from '../lib/systemFlagNames'
@@ -25,10 +26,10 @@ import type { User } from '../payload-types'
  *     already means an unofficial saved version, and the Guide tells users their drafts live in
  *     Manage → Your saved versions.
  *
- * ⚑ WHO READS AND WRITES THESE (2026-10-09, discussions PR 2). The ONE writer is the Save endpoint,
- * `endpoints/systemSettingsSave.ts`, mounted below; its explicit allowlist is `SAVEABLE_FLAGS`
- * (`lib/systemFlagNames.ts`) plus `schoolName`. The one exception is the operator's commissioning
- * command, `scripts/set-school-name.ts`, which sets `schoolName` alone under the same lock. The ONE reader for enforcement is `lib/systemFlags.ts` (fail-closed,
+ * The Save endpoint accepts `SAVEABLE_FLAGS` plus the school name and ARES school code. First-run
+ * setup also writes the school details and setup record. The commissioning command
+ * `scripts/set-school-name.ts` sets the name under the same lock. The reader for enforcement is
+ * `lib/systemFlags.ts` (fail-closed,
  * never cached across requests).
  * `publicLibraryLive` still has no enforcement reader — `PUBLIC_LIBRARY_ENABLED` alone governs public
  * discovery — so it is stored but not saveable. Nothing on the panel renders a switch yet: the
@@ -181,7 +182,7 @@ export const SystemSettings: GlobalConfig = {
   admin: { group: 'System', hidden: true },
   versions: false,
   hooks: { beforeChange: [stampFlagChanges] },
-  // The password-confirmed writer for features and school name. Getting-started writes have their own route.
+  // The password-confirmed writer for features and school details.
   endpoints: [saveSystemSettingsEndpoint],
   fields: [
     // This installation's worldwide id (2026-10-19, `fields/identity.ts`). Read with the rest of the
@@ -203,6 +204,31 @@ export const SystemSettings: GlobalConfig = {
       type: 'text',
       maxLength: MAX_SCHOOL_NAME_LENGTH,
       hooks: { beforeValidate: [({ value }) => (value == null ? null : parseSchoolName(value))] },
+    },
+    {
+      name: 'aresSchoolCode',
+      type: 'text',
+      label: 'ARES school code',
+      hooks: {
+        beforeValidate: [
+          ({ value }) => (value == null ? null : (normalizeAresSchoolCode(value) ?? value)),
+        ],
+      },
+      validate: (value: unknown) =>
+        value == null || normalizeAresSchoolCode(value) !== null || ARES_SCHOOL_CODE_HINT,
+    },
+    {
+      // Store the ID as recorded at setup so deleting that account cannot erase the attribution.
+      name: 'setupBy',
+      type: 'number',
+      admin: { readOnly: true },
+      access: { update: () => false },
+    },
+    {
+      name: 'setupAt',
+      type: 'date',
+      admin: { readOnly: true },
+      access: { update: () => false },
     },
     {
       name: 'features',

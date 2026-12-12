@@ -245,6 +245,21 @@ it('hides replaced versions from every role but Site administrators, by id and i
   expect((await wire(`/lesson-bundle-versions/${hiddenPlan[0]}`)).status).toBe(403)
 }, 60_000)
 
+it('refuses the ordinary delete of a replaced version, for every role', async () => {
+  // Only Manage → Replaced plans and presentations (with the password) or the purge removes one.
+  const targets = [
+    ...hiddenPlan.map((id) => `/lesson-bundle-versions/${id}`),
+    `/deck-versions/${hiddenDeck}`,
+  ]
+  for (const path of targets) {
+    for (const role of ['siteAdmin', ...NON_SITE_ADMINS] as const) {
+      expect([403, 404], `${role} ${path}`).toContain((await wire(path, role, 'DELETE')).status)
+    }
+    expect([401, 403], path).toContain((await wire(path, undefined, 'DELETE')).status)
+    expect((await wire(path, 'siteAdmin')).status, path).toBe(200)
+  }
+}, 60_000)
+
 it('lets only Site administrators list and delete replaced versions', async () => {
   const [first, second] = hiddenPlan as [number, number]
   const password = { password: fx.password }
@@ -305,6 +320,13 @@ it('lets only Site administrators list and delete replaced versions', async () =
       (item) => item.kind === planSeries.versions && item.title.includes(MARK),
     ),
   ).toEqual([expect.objectContaining({ version: '1.0.0', deletedBy: fx.users.siteAdmin.name })])
+  // Held, it stays a Site administrator's: the Subject-grade administrator, who sees the ordinary
+  // versions of their grade there, does not see it.
+  const scoped = await wire('/recently-deleted', 'subjectAdmin')
+  expect(scoped.status).toBe(200)
+  expect(
+    ((await scoped.json()).items as DeletedItem[]).filter((item) => item.title.includes(MARK)),
+  ).toEqual([])
 
   // Empty removes every replaced version. This suite runs on a disposable database; refuse rather
   // than remove anything this run did not make.

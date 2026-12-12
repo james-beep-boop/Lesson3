@@ -30,11 +30,22 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
 export async function down({ db }: MigrateDownArgs): Promise<void> {
   // After a replace, two versions of one parent can share a number in different rounds, and the
   // old (parent, semver) index cannot hold them. Refuse rather than delete anyone's version.
+  // ⚑ Recently deleted counts too (review of #795, R10): a held plan, presentation or version from
+  // after a replace would come back under the old index and could not be restored, so any held row
+  // past round 1, or any held replaced version, refuses the undo as a live one does.
   await db.execute(sql`
   DO $$ BEGIN
     IF EXISTS (SELECT 1 FROM "lesson_plans" WHERE "round" > 1)
-      OR EXISTS (SELECT 1 FROM "decks" WHERE "round" > 1) THEN
-      RAISE EXCEPTION 'Cannot undo version rounds: a lesson plan or presentation has been replaced. Restore a backup taken before the replace instead.';
+      OR EXISTS (SELECT 1 FROM "decks" WHERE "round" > 1)
+      OR EXISTS (
+        SELECT 1 FROM "recently_deleted" held,
+          LATERAL jsonb_array_elements(
+            COALESCE(held."snapshot" -> 'lesson-plans', '[]'::jsonb)
+              || COALESCE(held."snapshot" -> 'lesson-bundle-versions', '[]'::jsonb)
+              || COALESCE(held."snapshot" -> 'decks', '[]'::jsonb)
+              || COALESCE(held."snapshot" -> 'deck-versions', '[]'::jsonb)) AS doc
+        WHERE COALESCE((doc ->> 'round')::numeric, 1) > 1 OR doc ->> 'replacedAt' IS NOT NULL) THEN
+      RAISE EXCEPTION 'Cannot undo version rounds: a lesson plan or presentation has been replaced (Recently deleted included). Restore a backup taken before the replace instead.';
     END IF;
   END $$;
   DROP INDEX "lesson_bundle_versions_replaced_at_idx";

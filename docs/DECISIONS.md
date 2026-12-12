@@ -20,21 +20,37 @@ replaced versions* has the rules. The choices the issue left open:
 
 - **One function for both series.** `lib/replaceSeries.ts` takes the series description
   (`lib/versionSeries.ts`), which now also names the tables, the parent column, the unique index
-  and the SQL test for "imported" (plans: a release fingerprint; presentations: no author). Versions
+  and the SQL test for "imported" (plans: a release fingerprint; presentations: a release
+  fingerprint, or the authorless, sourceless 1.0.0 that every import made before fingerprints
+  existed). Not "no author" alone: deleting an account clears `author_id`, and that person's saved
+  version must never be replaced or purged (review of #795). Versions
   are immutable to updates, so the system columns are written with SQL inside the caller's
   transaction, as `adoptVersionIdentity` does.
 - **The column keeps `DEFAULT 1` and is NOT NULL, but the Payload field is not `required`.** This is
   the same split as `uid`. Recently deleted restores held rows with the adapter's own insert, and a
   row held before this migration has no `round`. The field hooks still decide the value on create:
   the given round, else the parent's.
-- **The draft exception is by id only.** Payload passes `id` to read access only for a read by id.
-  A non-administrator may read a replaced version by id only while they have an unretired
-  edit-recovery row on it. Lists never show it, so the draft opens and nothing else changes.
-  `listUnsavedWork` reads drafts' sources as a system read for the same reason. The access module
-  uses the Local API count, not SQL, because a client component imports it.
-- **Combine and the newer-release suggestion read as the system** (`overrideAccess`), but a
+- **The draft exception is by id only, for real work, within editing access.** Payload passes `id`
+  to read access only for a read by id. A non-administrator may read a replaced version by id only
+  while their own draft on it holds unsaved work (an Edit click with no typing does not count) and
+  they can still edit in its subject-grade (the grant is a `where` on the version's subject-grade).
+  Lists never show it, so the draft opens and saves and nothing else changes. `listUnsavedWork`
+  reads drafts' sources as a system read for the same reason. The read rule lives in
+  `lib/versionReadAccess.ts`, not `access/versioning.ts`, because it reads the recovery table with
+  SQL and client components import the access module.
+- **Combine and the newer-release suggestions read as the system** (`overrideAccess`), but a
   suggested candidate must still be readable by the caller. A replaced base is used as the common
-  ancestor and is never offered.
+  ancestor and is never offered. The Combine preview leaves a base the caller cannot read out of
+  the response: no number, and `null` for its text in every conflict. The lesson page's prompt
+  looks the teacher's release up in `findReleaseHistory`, a system read of the plan's releases.
+- **Only the archive removes a replaced version.** The ordinary delete grant (`deletableVersionsWhere`
+  and `canDeleteVersionDoc`) excludes replaced versions for everyone, Site administrators included,
+  so the native route, the editor's Delete and Save's delete-the-source refuse them. Manage →
+  Replaced plans and presentations (with the password) and the purge delete as the system. A held
+  replaced version in Recently deleted is a Site administrator's alone to see and restore.
+- **Prewarm skips replaced versions.** Both prewarm workers check `replacedAt` when the job runs,
+  so a job queued before the replace does nothing. An export a Site administrator asks for (the
+  interactive queue) still renders.
 - **Replaced versions leave the cleanup lists.** Manage's administrator cleanup lists, Your saved
   versions and the catalogue counts leave them out. The new *Replaced plans and presentations* panel
   is the one place to find them. A Site administrator still sees them in a plan's versions list,
@@ -44,10 +60,25 @@ replaced versions* has the rules. The choices the issue left open:
   sit in Recently deleted for its usual retention.
 - **The migration refuses to undo after a replace.** The old (parent, semver) index cannot hold two
   rounds that share a number, and dropping either version would lose someone's work. `down` raises
-  an error while any plan or presentation is past round 1. Restore a backup taken before the
-  replace instead.
+  an error while any plan or presentation is past round 1, or while Recently deleted holds a plan,
+  presentation or version past round 1 or a replaced version (it could not be restored under the
+  old index). Restore a backup taken before the replace instead.
+- **Migration renamed on the merge with #796.** It was `20261212_142744_version_rounds`; it is now
+  `20261212_170000_version_rounds`, after main's `20261212_153958_school_setup`, with its snapshot
+  rebuilt on main's, so the registry and the restore drill's migration tail stay in order.
 - **`.env.example` gains `REPLACED_ITEMS_RETENTION_DAYS`** (commented, default 365), because the
   env-template parity test requires every variable the app reads to appear there.
+
+## 2026-12-12 — Set up a new school in the browser (#796)
+
+David chose browser-only setup at `ares.local` so an ARES technician can use a phone or a computer.
+The first form requires the school name and ARES school code along with the first Site Administrator's
+details. Codes should look like `ARES-S0035`. The check accepts up to six digits so more codes can
+be issued later. The Installation ID already belongs to the new database.
+
+David accepted the very low risk that the first visitor to a new local server can claim it. The
+transaction allows one successful setup and records the account that set up the school and when.
+Internet-facing installations still need deliberate bootstrap before exposure.
 
 ## 2026-12-12 — Fetch downloads before saving them (#777)
 

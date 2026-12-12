@@ -1,10 +1,6 @@
 import type { CollectionConfig, CollectionSlug } from 'payload'
 
-import {
-  lessonBundleVersionCreate,
-  lessonBundleVersionDelete,
-  lessonBundleVersionRead,
-} from '../access/versioning'
+import { lessonBundleVersionCreate, lessonBundleVersionDelete } from '../access/versioning'
 import {
   enforceVersionImmutable,
   versionUpdateGrantForFormRenderOnly,
@@ -13,6 +9,7 @@ import { canEditStructure, systemOnly } from '../access/bundle'
 import { aresIdentityField } from '../fields/aresIdentity'
 import { versionAuthorField, versionNumberField } from '../fields/versionMetadata'
 import { replacedAtField, versionRoundField } from '../fields/versionRound'
+import { lessonBundleVersionRead } from '../lib/versionReadAccess'
 import { planSeries } from '../lib/versionSeries'
 import {
   enforceBundleVersionGeneratable,

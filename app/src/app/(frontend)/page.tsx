@@ -11,6 +11,7 @@ import { isEditorFor, isSiteAdmin } from '@/access'
 import type { User } from '@/payload-types'
 import LibraryBrowser from './LibraryBrowser'
 import { lessonDisplayName, presentationCounter, type LessonRow } from '@/lib/substrand'
+import { planSeries, versionRoundNote } from '@/lib/versionSeries'
 import { versionCountsByPlan } from '@/lib/versionCounts'
 import { findPersonalFavorites } from '@/lib/personalFavorites'
 import { listUnsavedWork } from '@/lib/editRecovery/unsavedWork'
@@ -165,6 +166,8 @@ export default async function BrowsePage({
   const versionSelect = {
     title: true,
     semver: true,
+    round: true,
+    replacedAt: true,
     subjectGrade: true,
     lessonPlan: true,
     meta: { substrand_id: true, substrand_name: true },
@@ -360,6 +363,10 @@ export default async function BrowsePage({
           {
             ...row,
             pinnedSemver: v.semver ?? undefined,
+            // Issue 770: "Based on an older plan" when the pin is from before a replace.
+            pinnedNote:
+              versionRoundNote(planSeries, v, roundByPlan.get(relId(v.lessonPlan) ?? -1)) ??
+              undefined,
             href: `/lessons/${row.id}?version=${v.id}`,
           },
         ]

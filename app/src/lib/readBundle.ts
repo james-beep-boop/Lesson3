@@ -120,6 +120,36 @@ export async function findReadableVersionChoices(
   ).map(({ id, semver, round, replacedAt }) => ({ id, semver, round, replacedAt }))
 }
 
+/**
+ * The plan's ARES releases, replaced ones included (issue 770): id, round, number and date only.
+ *
+ * ⚑ A SYSTEM READ, FOR ONE PURPOSE: the lesson page's newer-release suggestion
+ * (`newerReleaseSuggestion`) asks which release a person's saved version was based on. After an upload
+ * replaces the plan, that release is hidden from everyone but Site administrators, yet it is exactly
+ * what tells the teacher their saved changes can be brought onto the new Official (review of #795,
+ * R5). The suggestion only ever offers the caller's own version and the Official, so none of these
+ * rows is shown.
+ */
+export async function findReleaseHistory(
+  payload: Payload,
+  planId: number,
+): Promise<
+  Pick<LessonBundleVersion, 'id' | 'round' | 'semver' | 'createdAt' | 'releaseFingerprint'>[]
+> {
+  const { docs } = await payload.find({
+    collection: 'lesson-bundle-versions',
+    where: { lessonPlan: { equals: planId }, releaseFingerprint: { exists: true } },
+    overrideAccess: true,
+    depth: 0,
+    pagination: false,
+    select: { round: true, semver: true, createdAt: true, releaseFingerprint: true },
+  })
+  return docs as Pick<
+    LessonBundleVersion,
+    'id' | 'round' | 'semver' | 'createdAt' | 'releaseFingerprint'
+  >[]
+}
+
 /** The ONE visibility rule for a plan's version list; callers choose only the projection. */
 async function findPlanVersions(
   payload: Payload,

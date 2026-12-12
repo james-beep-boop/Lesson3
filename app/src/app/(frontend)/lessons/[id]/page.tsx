@@ -8,6 +8,7 @@ import {
   findReadablePlan,
   findReadableVersion,
   findReadableVersions,
+  findReleaseHistory,
   nullOnNotVisible,
 } from '@/lib/readBundle'
 import { distinctIds, relId } from '@/lib/relId'
@@ -148,7 +149,14 @@ export default async function LessonView({
   const notice = officialUpdateNotice(plan, official, versions)
   // Shown in Standard and Advanced alike (operator decision 2026-10-26): a new ARES release is when
   // teachers most need Combine, so this is the one Combine starting point Standard keeps.
-  const combineSuggestion = canEdit ? newerReleaseSuggestion(versions, official, user.id) : null
+  const combineSuggestion = canEdit
+    ? newerReleaseSuggestion(
+        versions,
+        official,
+        user.id,
+        await findReleaseHistory(payload, plan.id),
+      )
+    : null
   // "Continue editing" when the signed-in user has a draft on THIS version (SPEC §5). Only asked of
   // someone who will see the Edit button at all.
   const hasDraft =

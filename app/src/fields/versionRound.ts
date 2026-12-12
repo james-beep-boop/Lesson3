@@ -5,7 +5,7 @@
  * parent's `round` goes up by one and version numbers are unique per (parent, round, semver), so the
  * new 1.0.0 cannot clash with the old one. The ARES-imported versions of the earlier rounds are
  * stamped `replacedAt` and hidden from everyone except Site administrators
- * (`access/versioning.ts`); people's own versions stay where they are, shown as "Based on an older
+ * (`lib/versionReadAccess.ts`); people's own versions stay where they are, shown as "Based on an older
  * plan". The one writer of both is `replaceSeries` (`lib/replaceSeries.ts`), in SQL.
  *
  * ⚑ LOCAL, SYSTEM-ONLY, NOT CONTENT. No API or form may set either field: field access is

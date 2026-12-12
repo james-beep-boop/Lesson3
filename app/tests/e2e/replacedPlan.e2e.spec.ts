@@ -89,6 +89,11 @@ test('a teacher’s version from before a replace reads “Based on an older pla
   await page.goto(`${BASE}/lessons/${fx.plan.id}`)
   await expect(page.locator('.lesson-context')).toContainText('1.0.0')
   await expect(page.locator('.lesson-context')).not.toContainText(OLDER)
+  // The teacher's 2.0.1 is based on the replaced release, which they cannot read, and the page
+  // still offers to bring it onto the new Official.
+  await expect(page.getByRole('complementary', { name: 'Newer ARES release' })).toContainText(
+    'Your version 2.0.1',
+  )
 
   // The version list: the fixture's first 1.0.0 (not an ARES release, so kept and visible), the
   // teacher's 2.0.1 and the new 1.0.0. The replaced release 2.0.0 is not there.
@@ -100,6 +105,12 @@ test('a teacher’s version from before a replace reads “Based on an older pla
   await expect(panel.locator('.vp-line').filter({ hasText: OLDER })).toHaveCount(2)
   await expect(panel.locator('.vp-line').filter({ hasText: '2.0.0' })).toHaveCount(0)
   await panel.getByRole('button', { name: 'Close', exact: true }).click()
+
+  // Compare: the pickers tell an older plan's number apart.
+  await page.goto(`${BASE}/lessons/${fx.plan.id}/compare`)
+  await expect(
+    page.getByLabel('Compare from version').locator('option').filter({ hasText: '2.0.1' }),
+  ).toHaveText(`2.0.1 · ${OLDER}`)
 
   // Manage → Your saved versions.
   await page.goto(`${BASE}/admin?open=plans,plans.mine`)

@@ -17,7 +17,13 @@ Concise record of delivered product changes, newest first. Detailed implementati
   plan* or *Based on an older presentation*, and they still save, combine and open as drafts. Site
   administrators get **Manage → Replaced plans and presentations**, which lists the hidden versions
   with **Open**, **Delete now** and **Empty**. Both deletes ask for your password and keep a copy
-  in Recently deleted. `REPLACED_ITEMS_RETENTION_DAYS` (default 365) sets the year.
+  in Recently deleted. These are the only ways to remove a hidden version: the ordinary Delete
+  refuses it, even for Site administrators. `REPLACED_ITEMS_RETENTION_DAYS` (default 365) sets the
+  year.
+
+- **Set up a new school in the browser (#796).** On a phone or computer, enter the school name,
+  ARES school code and first Site Administrator's details together. Setup signs the administrator
+  in and opens Manage. Site Administrators can check and correct the school code under System.
 
 - **Room for longer presentation unit maps (#783).** Units with many lessons can use three or
   four columns. Presentations can also show a short red caption below the lesson goals. Teachers

@@ -19,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { storeDeckSpec } from '../../src/decks/storage'
 import { DECK_IMPORT_CONTENT } from '../../src/decks/versionIdentity'
+import { DeckVersions } from '../../src/collections/DeckVersions'
 import { combinePreviewEndpoint } from '../../src/endpoints/combinePreview'
 import { recentlyDeletedEndpoints } from '../../src/endpoints/recentlyDeleted'
 import { saveAsNewEndpoint } from '../../src/endpoints/versionEdit'
@@ -27,23 +28,27 @@ import { PREWARM_AFTER_COMMIT } from '../../src/jobs/prewarmDeckArtifacts'
 import { purgeReplacedItems } from '../../src/jobs/purgeDeletedItems'
 import { listDeletedItems, storedDocs, type DeletedKind } from '../../src/lib/deletedItems'
 import { findDraftCombineSuggestion } from '../../src/lib/editRecovery/draftCombineSuggestion'
-import { start } from '../../src/lib/editRecovery/kernel'
+import { start, type RecoveryToken } from '../../src/lib/editRecovery/kernel'
 import { listUnsavedWork } from '../../src/lib/editRecovery/unsavedWork'
+import { newerReleaseSuggestion } from '../../src/lib/aresReleasePresentation'
+import { findReadableVersions, findReleaseHistory } from '../../src/lib/readBundle'
 import { relId } from '../../src/lib/relId'
 import { deleteReplaced, listReplacedItems } from '../../src/lib/replacedItems'
 import { replaceSeries } from '../../src/lib/replaceSeries'
 import { nextSemverForPlan } from '../../src/lib/semver'
 import { deckSeries, planSeries, versionRoundNote } from '../../src/lib/versionSeries'
-import type { DeckVersion, LessonBundleVersion } from '../../src/payload-types'
+import type { DeckVersion, LessonBundleVersion, User } from '../../src/payload-types'
 import { drizzleOf } from '../helpers/db'
 import { setRecoveryContent } from '../helpers/editRecovery'
 import {
+  createUserVerified,
   MARK,
   minimalBundleContent,
   setupRoleFixture,
   type RoleFixture,
   type RoleKey,
 } from '../helpers/fixtures'
+import { fieldErrors } from '../helpers/payloadErrors'
 import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
 let fx: RoleFixture
@@ -64,7 +69,7 @@ const planVersionById = (id: number) =>
 
 /** Whether `role` can read this version by id with their own access (Payload's 404 otherwise). */
 async function readsById(
-  role: RoleKey,
+  role: RoleKey | User,
   collection: 'lesson-bundle-versions' | 'deck-versions',
   id: number,
 ) {
@@ -74,7 +79,7 @@ async function readsById(
       id,
       depth: 0,
       overrideAccess: false,
-      user: fx.users[role],
+      user: typeof role === 'string' ? fx.users[role] : role,
     })
     return true
   } catch (error) {
@@ -84,7 +89,7 @@ async function readsById(
 }
 
 async function listedIds(
-  role: RoleKey,
+  role: RoleKey | User,
   collection: 'lesson-bundle-versions' | 'deck-versions',
   where: object,
 ) {
@@ -94,9 +99,56 @@ async function listedIds(
     depth: 0,
     pagination: false,
     overrideAccess: false,
-    user: fx.users[role],
+    user: typeof role === 'string' ? fx.users[role] : role,
   })
   return docs.map((doc) => doc.id)
+}
+
+/** The status a handler or write answers with: its response's, or the error's. */
+const statusOf = (run: Promise<{ status: number }> | { status: number }) =>
+  Promise.resolve(run).then(
+    (response) => response.status,
+    (error: { status?: number }) => error.status,
+  )
+
+/** The ordinary delete, with `role`'s own access, as the native route and the editor's button do. */
+const nativeDelete = (
+  role: RoleKey,
+  collection: 'lesson-bundle-versions' | 'deck-versions',
+  id: number,
+) =>
+  statusOf(
+    fx.payload
+      .delete({ collection, id, overrideAccess: false, user: fx.users[role] })
+      .then(() => ({ status: 200 })),
+  )
+
+/** A Teacher with editing access in the fixture's subject-grade, made for one test. */
+const makeEditor = (name: string) =>
+  createUserVerified(fx.payload, {
+    name: `${MARK}${name}`,
+    email: `${MARK.toLowerCase()}${name}@example.com`,
+    password: 'replace-series-test-1234',
+    assignments: [{ subjectGrade: fx.subjectGrade.id, role: 'editor' }],
+  } as never)
+
+/** Start a draft on a version as `userId`, as clicking Edit does. */
+async function startDraft(
+  userId: number,
+  collection: 'lesson-bundle-versions' | 'deck-versions',
+  version: { id: number; updatedAt: string },
+  lessonPlanId?: number,
+): Promise<RecoveryToken> {
+  const started = await start({ payload: fx.payload, transactionID: undefined } as never, {
+    userId,
+    sourceVersionId: version.id,
+    collection,
+    ...(lessonPlanId ? { lessonPlanId } : {}),
+    sourceUpdatedAt: version.updatedAt,
+    schemaVersion: 'sv-1',
+  })
+  if (!started.ok) throw new Error('could not start a draft')
+  return started.token
 }
 
 /** One plan version written as the system paths write one. */
@@ -149,7 +201,8 @@ async function saveFrom(
   sourceId: number,
   reflection: string,
   mergeParent?: number,
-): Promise<LessonBundleVersion> {
+  { token, deleteSource }: { token?: RecoveryToken; deleteSource?: boolean } = {},
+): Promise<LessonBundleVersion & { sourceDeleted?: boolean }> {
   const source = await planVersionById(sourceId)
   const req = await caller(role)
   const form = new FormData()
@@ -161,13 +214,17 @@ async function saveFrom(
     }),
   )
   if (mergeParent) form.set('mergeParent', String(mergeParent))
+  if (token) {
+    form.set('recoveryGeneration', String(token.generation))
+    form.set('recoveryExpectedRevision', String(token.revision))
+  }
   req.formData = async () => form
   req.routeParams = { id: String(source.id) }
-  req.query = {}
+  req.query = deleteSource ? { deleteSource: 'true' } : {}
   const response = await saveAsNewEndpoint.handler(req)
   const body = await response.json()
   expect(response.status, JSON.stringify(body)).toBe(200)
-  return planVersionById(body.id)
+  return { ...(await planVersionById(body.id)), sourceDeleted: body.sourceDeleted }
 }
 
 async function inTransaction<T>(run: (req: PayloadRequest) => Promise<T>): Promise<T> {
@@ -182,6 +239,9 @@ async function inTransaction<T>(run: (req: PayloadRequest) => Promise<T>): Promi
     throw error
   }
 }
+
+/** The teacher reflection both the old Official and the new plan carry; teachers change it. */
+const RELEASE_REFLECTION = 'The second release reflection.'
 
 const fingerprint = (n: number) => `ares-content-v1:sha256:${MARK}${n}`.padEnd(80, '0')
 
@@ -199,6 +259,8 @@ describe('replace a lesson plan', () => {
   let t201: LessonBundleVersion
   let t202: LessonBundleVersion
   let incoming: number
+  /** The first save from the new Official (1.0.1), made by the numbering test. */
+  let edited: LessonBundleVersion
   const before = new Map<number, unknown>()
 
   beforeAll(async () => {
@@ -213,6 +275,7 @@ describe('replace a lesson plan', () => {
       source: v100.id,
       fingerprint: fingerprint(2),
       purpose: 'The second release purpose.',
+      reflection: RELEASE_REFLECTION,
     })
     await fx.payload.update({
       collection: 'lesson-plans',
@@ -251,6 +314,7 @@ describe('replace a lesson plan', () => {
           meta: { ...minimalBundleContent().meta, substrand_id: `99.7.${planId}` },
           lessons: minimalBundleContent().lessons.map((lesson) => ({
             ...lesson,
+            teacherReflection: RELEASE_REFLECTION,
             slo: { ...lesson.slo, purpose: 'The rewritten plan purpose.' },
           })),
           title: `${MARK}Replace plan rewritten`,
@@ -335,20 +399,74 @@ describe('replace a lesson plan', () => {
     const response = await combinePreviewEndpoint.handler(req)
     const body = await response.json()
     expect(response.status, JSON.stringify(body)).toBe(200)
-    expect(body.base).toEqual({ id: v200.id, semver: '2.0.0' })
+    // The replaced Official is the merge's ancestor, but the teacher cannot read it: not named.
+    expect(body.base).toBeNull()
     expect(body.plan).toMatchObject({ ok: true, ancestry: 'three-way', conflicts: [] })
   })
 
+  it('offers the teacher’s saved changes on the new Official through the replaced release', async () => {
+    // The lesson page's newer-release prompt, as it reads for the teacher with editing access.
+    const versions = await findReadableVersions(
+      fx.payload,
+      { planId, user: fx.users.editor },
+      { withAncestry: true },
+    )
+    const official = versions.find((v) => v.id === incoming)
+    expect(versions.map((v) => v.id)).not.toContain(v200.id)
+    // The readable list alone has lost the release the teacher's work is based on …
+    expect(newerReleaseSuggestion(versions, official, fx.users.editor.id)).toBeNull()
+    // … the release history keeps it, and the prompt names only the teacher's version and the Official.
+    const history = await findReleaseHistory(fx.payload, planId)
+    expect(history.map((v) => v.id)).toEqual(expect.arrayContaining([v100.id, v200.id, incoming]))
+    expect(newerReleaseSuggestion(versions, official, fx.users.editor.id, history)).toEqual({
+      ownId: t202.id,
+      ownSemver: '2.0.2',
+      officialId: incoming,
+    })
+  })
+
+  it('opens a replaced base only for a draft holding work, while editing access lasts', async () => {
+    const drafter = await makeEditor('drafter')
+    // An Edit click with no typing is not work: no exception.
+    await startDraft(drafter.id, 'lesson-bundle-versions', v100, planId)
+    expect(await readsById(drafter, 'lesson-bundle-versions', v100.id)).toBe(false)
+    // Typed work opens it, by id only.
+    await startDraft(drafter.id, 'lesson-bundle-versions', v200, planId)
+    await setRecoveryContent(fx.payload, v200.id, drafter.id, {
+      lessons: { L1: { overview: 'The drafter’s text.' } },
+    })
+    expect(await readsById(drafter, 'lesson-bundle-versions', v200.id)).toBe(true)
+    expect(await listedIds(drafter, 'lesson-bundle-versions', { id: { equals: v200.id } })).toEqual(
+      [],
+    )
+    // Losing editing access closes it, though the draft is still there.
+    const demoted = (await fx.payload.update({
+      collection: 'users',
+      id: drafter.id,
+      data: { assignments: [] },
+      overrideAccess: true,
+    })) as User
+    expect(await readsById(demoted, 'lesson-bundle-versions', v200.id)).toBe(false)
+  })
+
   it('refuses to make a replaced version Official again', async () => {
-    await expect(
-      fx.payload.update({
-        collection: 'lesson-plans',
-        id: planId,
-        data: { officialVersion: v200.id },
-        overrideAccess: false,
-        user: fx.users.siteAdmin,
-      }),
-    ).rejects.toThrow(/replaced version cannot be made Official/)
+    // The message and path are asserted so a pass cannot come from another pointer guard.
+    expect(
+      await fieldErrors(
+        fx.payload.update({
+          collection: 'lesson-plans',
+          id: planId,
+          data: { officialVersion: v200.id },
+          overrideAccess: false,
+          user: fx.users.siteAdmin,
+        }),
+      ),
+    ).toEqual([
+      {
+        message: expect.stringMatching(/replaced version cannot be made Official/),
+        path: 'officialVersion',
+      },
+    ])
     const plan = await fx.payload.findByID({ collection: 'lesson-plans', id: planId, depth: 0 })
     expect(relId(plan.officialVersion)).toBe(incoming)
   })
@@ -356,6 +474,7 @@ describe('replace a lesson plan', () => {
   it('numbers each save within the round of the version it starts from', async () => {
     const fromNew = await saveFrom('editor', incoming, 'Edited the new plan.')
     expect(fromNew).toMatchObject({ semver: '1.0.1', round: 2 })
+    edited = fromNew
     const plan = await fx.payload.findByID({ collection: 'lesson-plans', id: planId, depth: 0 })
     expect(versionRoundNote(planSeries, fromNew, plan.round)).toBeNull()
 
@@ -368,6 +487,50 @@ describe('replace a lesson plan', () => {
     expect(combined).toMatchObject({ semver: '1.0.2', round: 2 })
     expect(await nextSemverForPlan(fx.payload, planId, undefined, planSeries, 1)).toBe('2.0.4')
     expect(await nextSemverForPlan(fx.payload, planId)).toBe('1.0.3')
+  }, 60_000)
+
+  it('keeps the replaced ancestor’s text out of a conflict the teacher must resolve', async () => {
+    // Both sides changed the reflection since the replaced 2.0.0: the teacher's 2.0.2 and 1.0.1.
+    const preview = async (role: RoleKey) => {
+      const req = await caller(role)
+      req.routeParams = { id: String(t202.id) }
+      req.query = { with: String(edited.id) }
+      const response = await combinePreviewEndpoint.handler(req)
+      const body = await response.json()
+      expect(response.status, JSON.stringify(body)).toBe(200)
+      return body
+    }
+    const teacher = await preview('editor')
+    expect(teacher.base).toBeNull()
+    expect(teacher.plan).toMatchObject({ ok: true, ancestry: 'three-way' })
+    expect(teacher.plan.conflicts.length).toBeGreaterThan(0)
+    for (const conflict of teacher.plan.conflicts) expect(conflict.base).toBeNull()
+    expect(JSON.stringify(teacher)).not.toContain(RELEASE_REFLECTION)
+    expect(JSON.stringify(teacher)).not.toContain('2.0.0')
+
+    // A Site administrator can read the replaced version, so they see it as before.
+    const admin = await preview('siteAdmin')
+    expect(admin.base).toEqual({ id: v200.id, semver: '2.0.0' })
+    expect(admin.plan.conflicts.map((c: { base: string | null }) => c.base)).toContain(
+      RELEASE_REFLECTION,
+    )
+  })
+
+  it('lets nobody delete a replaced version the ordinary way, not even with Save', async () => {
+    for (const role of ['siteAdmin', 'subjectAdmin'] as const) {
+      expect([403, 404]).toContain(await nativeDelete(role, 'lesson-bundle-versions', v200.id))
+    }
+    // Save from the replaced base, asking to delete it: the save happens, the source stays.
+    const token = await startDraft(fx.users.siteAdmin.id, 'lesson-bundle-versions', v200, planId)
+    const saved = await saveFrom('siteAdmin', v200.id, 'Saved over the old plan.', undefined, {
+      token,
+      deleteSource: true,
+    })
+    expect(saved).toMatchObject({ round: 1, sourceDeleted: false })
+    expect(relId(saved.sourceVersion)).toBe(v200.id)
+    expect(await stored('lesson-bundle-versions', v200.id)).toMatchObject({
+      replacedAt: expect.any(String),
+    })
   }, 60_000)
 
   it('lists the replaced versions for Manage and deletes them through Recently deleted', async () => {
@@ -404,6 +567,15 @@ describe('replace a lesson plan', () => {
         item.title === v100.title,
     )
     expect(held).toBeDefined()
+
+    // Held, it is still the Site administrators' alone: a Subject-grade administrator, who could
+    // restore an ordinary version of their grade, neither sees it nor restores it.
+    expect((await listDeletedItems(await caller('subjectAdmin'))).map((i) => i.id)).not.toContain(
+      held!.id,
+    )
+    const scoped = await caller('subjectAdmin')
+    scoped.routeParams = { id: held!.id }
+    expect(await statusOf(recentlyDeletedEndpoints[1].handler(scoped))).toBe(404)
 
     // Restored: still replaced, in its old round, so its 1.0.0 cannot clash with the new one.
     const req = await caller()
@@ -444,8 +616,56 @@ describe('replace a presentation', () => {
   let deckId: number
   let imported: DeckVersion
   let saved: DeckVersion
+  /** A person's versions after their account was deleted: no author (and one has lost its source). */
+  let orphaned: DeckVersion
+  let orphanedNoSource: DeckVersion
   let incoming: number
-  let savedBefore: unknown
+  let draftToken: RecoveryToken
+  const before = new Map<number, unknown>()
+  const DRAFT_TEXT = 'An unsaved presentation note.'
+
+  const deckVersion = (data: Record<string, unknown>) =>
+    fx.payload.create({
+      collection: 'deck-versions',
+      data: { deck: deckId, subjectGrade: fx.subjectGrade.id, ...data } as never,
+      overrideAccess: true,
+    }) as Promise<DeckVersion>
+
+  /** Save through the real presentation save-as-new endpoint, as `role`, changing the one-liner. */
+  async function saveDeckFrom(
+    role: RoleKey,
+    sourceId: number,
+    oneliner: string,
+    token?: RecoveryToken,
+  ) {
+    const source = (await fx.payload.findByID({
+      collection: 'deck-versions',
+      id: sourceId,
+      depth: 0,
+      overrideAccess: true,
+    })) as DeckVersion
+    const save = (DeckVersions.endpoints || []).find(({ path }) => path === '/:id/save-as-new')!
+    const req = await caller(role)
+    const form = new FormData()
+    form.set(
+      'data',
+      JSON.stringify({ ...source, spec: { ...source.spec, lesson_oneliner: oneliner } }),
+    )
+    if (token) {
+      form.set('recoveryGeneration', String(token.generation))
+      form.set('recoveryExpectedRevision', String(token.revision))
+    }
+    Object.assign(req, {
+      headers: new Headers(),
+      routeParams: { id: String(source.id) },
+      query: {},
+      formData: async () => form,
+    })
+    const response = await save.handler(req)
+    const body = await response.json()
+    expect(response.status, JSON.stringify(body)).toBe(200)
+    return stored('deck-versions', body.id)
+  }
 
   beforeAll(async () => {
     const deck = await fx.payload.create({
@@ -461,16 +681,9 @@ describe('replace a presentation', () => {
       overrideAccess: true,
     })
     deckId = deck.id
-    imported = (await fx.payload.create({
-      collection: 'deck-versions',
-      data: {
-        deck: deckId,
-        subjectGrade: fx.subjectGrade.id,
-        semver: '1.0.0',
-        spec: storeDeckSpec(pilotDeckSpec()),
-      } as never,
-      overrideAccess: true,
-    })) as DeckVersion
+    // A presentation imported before release fingerprints existed: no fingerprint, no author, no
+    // source, 1.0.0. That is the only kind of version an import ever made then.
+    imported = await deckVersion({ semver: '1.0.0', spec: storeDeckSpec(pilotDeckSpec()) })
     await fx.payload.update({
       collection: 'decks',
       id: deckId,
@@ -478,19 +691,32 @@ describe('replace a presentation', () => {
       context: { [PREWARM_AFTER_COMMIT]: true },
       overrideAccess: true,
     })
-    saved = (await fx.payload.create({
-      collection: 'deck-versions',
-      data: {
-        deck: deckId,
-        subjectGrade: fx.subjectGrade.id,
-        author: fx.users.editor.id,
-        sourceVersion: imported.id,
-        semver: '1.0.1',
-        spec: storeDeckSpec({ ...pilotDeckSpec(), lesson_oneliner: 'A saved teaching note.' }),
-      } as never,
-      overrideAccess: true,
-    })) as DeckVersion
-    savedBefore = await stored('deck-versions', saved.id)
+    saved = await deckVersion({
+      author: fx.users.editor.id,
+      sourceVersion: imported.id,
+      semver: '1.0.1',
+      spec: storeDeckSpec({ ...pilotDeckSpec(), lesson_oneliner: 'A saved teaching note.' }),
+    })
+    // Deleting an account clears `author` on that person's versions (review of #795, R2).
+    orphaned = await deckVersion({
+      sourceVersion: saved.id,
+      semver: '1.0.2',
+      spec: storeDeckSpec({ ...pilotDeckSpec(), lesson_oneliner: 'A departed teacher’s note.' }),
+    })
+    orphanedNoSource = await deckVersion({
+      semver: '1.0.3',
+      spec: storeDeckSpec({ ...pilotDeckSpec(), lesson_oneliner: 'Saved from a deleted version.' }),
+    })
+    for (const version of [saved, orphaned, orphanedNoSource]) {
+      before.set(version.id, await stored('deck-versions', version.id))
+    }
+
+    // The teacher's draft on the Official, holding unsaved work.
+    draftToken = await startDraft(fx.users.editor.id, 'deck-versions', imported)
+    await drizzleOf(fx.payload).execute(sql`
+      UPDATE edit_recovery SET content = ${JSON.stringify({ spec: { lesson_oneliner: DRAFT_TEXT } })}::jsonb
+      WHERE user_id = ${fx.users.editor.id} AND deck_version_id = ${imported.id}
+    `)
 
     const raw = pilotDeckSpec()
     const result = await inTransaction((req) =>
@@ -517,35 +743,69 @@ describe('replace a presentation', () => {
       semver: '1.0.0',
       round: 2,
       replacedAt: null,
+      releaseFingerprint: expect.any(String),
     })
     expect(await stored('decks', deckId)).toMatchObject({ importFingerprint: 'replace-test-2' })
   })
 
-  it('replaces only the imported version and leaves the person’s version as it was', async () => {
+  it('replaces only the imported version and leaves every person’s version as it was', async () => {
     expect(await stored('deck-versions', imported.id)).toMatchObject({
       replacedAt: expect.any(String),
       round: 1,
     })
-    expect(await stored('deck-versions', saved.id)).toEqual(savedBefore)
+    // Including the versions whose author's account is gone: no author does not mean imported.
+    for (const [id, snapshot] of before) {
+      expect(await stored('deck-versions', id)).toEqual(snapshot)
+    }
     const deck = await fx.payload.findByID({ collection: 'decks', id: deckId, depth: 0 })
-    expect(versionRoundNote(deckSeries, saved, deck.round)).toBe('Based on an older presentation')
+    expect(versionRoundNote(deckSeries, orphaned, deck.round)).toBe(
+      'Based on an older presentation',
+    )
   })
 
   it('hides the replaced presentation version from everyone but Site administrators', async () => {
+    const kept = [saved.id, orphaned.id, orphanedNoSource.id, incoming]
     for (const role of ['teacher', 'editor', 'subjectAdmin'] as const) {
+      const listed = await listedIds(role, 'deck-versions', { deck: { equals: deckId } })
+      expect(listed).toEqual(expect.arrayContaining(kept))
+      expect(listed).not.toContain(imported.id)
+    }
+    for (const role of ['teacher', 'subjectAdmin'] as const) {
       expect(await readsById(role, 'deck-versions', imported.id)).toBe(false)
-      expect(await listedIds(role, 'deck-versions', { deck: { equals: deckId } })).toEqual(
-        expect.arrayContaining([saved.id, incoming]),
-      )
-      expect(await listedIds(role, 'deck-versions', { deck: { equals: deckId } })).not.toContain(
-        imported.id,
-      )
     }
     expect(await readsById('siteAdmin', 'deck-versions', imported.id)).toBe(true)
+    for (const role of ['siteAdmin', 'subjectAdmin'] as const) {
+      expect([403, 404]).toContain(await nativeDelete(role, 'deck-versions', imported.id))
+    }
+    expect(await stored('deck-versions', imported.id)).toBeDefined()
   })
 
-  it('numbers saves within the round they start from', async () => {
-    expect(await nextSemverForPlan(fx.payload, deckId, undefined, deckSeries)).toBe('1.0.1')
-    expect(await nextSemverForPlan(fx.payload, deckId, undefined, deckSeries, 1)).toBe('1.0.2')
+  it('keeps the teacher’s draft on the replaced Official, which still opens for them', async () => {
+    const drafts = await listUnsavedWork(await caller('editor'), fx.users.editor)
+    expect(drafts).toContainEqual(
+      expect.objectContaining({ versionId: imported.id, collection: 'deck-versions' }),
+    )
+    expect(await readsById('editor', 'deck-versions', imported.id)).toBe(true)
   })
+
+  it('numbers each save within the round it starts from, through the real Save', async () => {
+    expect(await saveDeckFrom('editor', incoming, 'Edited the new presentation.')).toMatchObject({
+      semver: '1.0.1',
+      round: 2,
+    })
+    expect(await saveDeckFrom('editor', saved.id, 'Edited the older one.')).toMatchObject({
+      semver: '1.0.4',
+      round: 1,
+    })
+    // Saving the draft from its replaced base: an older presentation, and the draft is used up.
+    const fromDraft = await saveDeckFrom('editor', imported.id, DRAFT_TEXT, draftToken)
+    expect(fromDraft).toMatchObject({ semver: '1.0.5', round: 1 })
+    expect(relId(fromDraft.author)).toBe(fx.users.editor.id)
+    expect(relId(fromDraft.sourceVersion)).toBe(imported.id)
+    const drafts = await listUnsavedWork(await caller('editor'), fx.users.editor)
+    expect(drafts.map((row) => row.versionId)).not.toContain(imported.id)
+    expect(await stored('deck-versions', imported.id)).toMatchObject({
+      replacedAt: expect.any(String),
+    })
+  }, 60_000)
 })

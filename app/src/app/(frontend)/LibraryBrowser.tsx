@@ -450,7 +450,9 @@ function SubstrandRow({
           <span className="substrand-name">
             {row.substrandName}
             {row.pinnedSemver && (
-              <span className="pinned-tag"> · v{row.pinnedSemver} (pinned)</span>
+              <span className="pinned-tag">
+                {` · v${row.pinnedSemver}${row.pinnedNote ? ` · ${row.pinnedNote}` : ''} (pinned)`}
+              </span>
             )}
             {showContext && context && <span className="substrand-context">{context}</span>}
           </span>

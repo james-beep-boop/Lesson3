@@ -186,9 +186,12 @@ export default function CombineVersions({
               ) : (
                 <>
                   <p>
-                    {review.base && review.plan.ancestry === 'three-way'
-                      ? `Based on shared version ${review.base.semver}.`
-                      : 'No usable common version was found. Choose which text to keep wherever these versions differ.'}
+                    {review.plan.ancestry !== 'three-way'
+                      ? 'No usable common version was found. Choose which text to keep wherever these versions differ.'
+                      : review.base
+                        ? `Based on shared version ${review.base.semver}.`
+                        : // Issue 770: the shared version is one an upload replaced, kept out of sight.
+                          'Based on a shared version of an older plan.'}
                   </p>
                   <h4>Changes combined automatically</h4>
                   {review.plan.changes.map((change) => (

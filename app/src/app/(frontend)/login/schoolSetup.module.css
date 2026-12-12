@@ -1,0 +1,49 @@
+.setup {
+  box-sizing: border-box;
+  max-width: 552px;
+  margin-inline: auto;
+  padding: clamp(1.5rem, 5vw, 3rem) 16px;
+}
+
+.setup h1 {
+  margin: 0;
+  font-size: clamp(1.65rem, 4vw, 2.25rem);
+}
+
+.lead {
+  margin: 0.65rem 0 1.25rem;
+  color: var(--muted);
+}
+
+.card {
+  display: grid;
+  gap: 0.875rem;
+  padding: clamp(0.875rem, 3vw, 1.25rem);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.card h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.card label {
+  margin-bottom: 0.3rem;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.card input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+}
+
+.card span[id] {
+  display: block;
+  margin-top: 0.3rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}

@@ -29,7 +29,7 @@ import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 import { isEditorFor, toId } from '../access'
 import { findCommonAncestor } from '../lib/combine/ancestry'
 import { includedVersion } from '../lib/combine/outcome'
-import { planCombine } from '../lib/combine/engine'
+import { planCombine, type CombinePlan } from '../lib/combine/engine'
 import { enforceUserRateLimit } from '../lib/rateLimit'
 import { findReadableVersion } from '../lib/readBundle'
 import { relId } from '../lib/relId'
@@ -37,6 +37,10 @@ import type { LessonBundleVersion, User } from '../payload-types'
 import { json } from './respond'
 
 const label = (v: LessonBundleVersion) => ({ id: v.id, semver: v.semver ?? null })
+
+/** The plan with the ancestor's text taken out of every conflict. */
+const withoutBaseText = (plan: CombinePlan): CombinePlan =>
+  plan.ok ? { ...plan, conflicts: plan.conflicts.map((c) => ({ ...c, base: null })) } : plan
 
 export const combinePreviewEndpoint: Endpoint = {
   path: '/:id/combine-preview',
@@ -72,11 +76,18 @@ export const combinePreviewEndpoint: Endpoint = {
     const base = await findCommonAncestor(req, user, a, b)
     const plan = planCombine({ base, a, b })
     const included = includedVersion({ a, b, base, plan })
+    // ⚑ The ancestor is found as the system (issue 770), so it may be a version this caller cannot
+    // read: the Official an upload replaced. The merge uses it; the response must not show it. Its
+    // number and its text in each conflict are left out, exactly as for a version that is not there
+    // (review of #795, R3). Every other text in the plan comes from `a` or `b`, which the caller read.
+    const baseShown =
+      base !== null &&
+      (await findReadableVersion(req.payload, { id: base.id, user, req, select: { semver: true } }))
     return json({
       a: label(a),
       b: label(b),
-      base: base ? label(base) : null,
-      plan,
+      base: base && baseShown ? label(base) : null,
+      plan: base && !baseShown ? withoutBaseText(plan) : plan,
       alreadyIncluded: included,
     })
   },

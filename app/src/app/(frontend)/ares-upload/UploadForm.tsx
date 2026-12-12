@@ -184,6 +184,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [importing, setImporting] = useState(false)
+  const [sendingZip, setSendingZip] = useState(false)
   const [sentPercent, setSentPercent] = useState<number>()
   const [pendingDestinations, setPendingDestinations] = useState<UploadChoices['destinations']>({})
   const [taxonomy, setTaxonomy] = useState<TaxonomyKey[]>([])
@@ -288,7 +289,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
           const start = zipAction('start-zip')
           start.set('name', file.name)
           start.set('size', String(file.size))
-          setSentPercent(0)
+          setSendingZip(true)
           const started = await post(start)
           await requireZipResponse(started)
           const { id } = (await started.json()) as { id: string }
@@ -301,6 +302,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
             await requireZipResponse(await post(part))
             setSentPercent(Math.floor((end / file.size) * 100))
           }
+          setSendingZip(false)
           form.set('stagedZip', id)
         } else {
           for (const file of files) form.append('files', file)
@@ -325,6 +327,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
       if (staged) void post(zipAction('cancel-zip', staged)).catch(() => {})
       throw error
     } finally {
+      setSendingZip(false)
       setSentPercent(undefined)
     }
   }
@@ -567,7 +570,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
             disabled={!files.length}
             onClick={check}
           >
-            Check files
+            Upload and review
           </button>
         )}
       </fieldset>
@@ -577,11 +580,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
         </p>
       )}
       {busy && !importing && (
-        <p role="status">
-          {sentPercent === undefined || sentPercent === 100
-            ? 'Please wait…'
-            : `Sending ZIP file… ${sentPercent}%`}
-        </p>
+        <p role="status">{sendingZip ? `Uploading… ${sentPercent ?? 0}%` : 'Reviewing files…'}</p>
       )}
       {error && <p role="alert">{error}</p>}
 

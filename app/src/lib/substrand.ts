@@ -97,6 +97,8 @@ export interface LessonRow extends CurriculumRow {
   /** "My favorites" as a list of VERSIONS (PR ②): set on a row representing a PINNED non-Official
    *  favorite — display suffix + the ?version= link target. */
   pinnedSemver?: string
+  /** "Based on an older plan" for a pinned version from before a replace (issue 770). */
+  pinnedNote?: string
   /** Overrides the row's link target (used by pinned-favorite rows: /lessons/{id}?version=X). */
   href?: string
 }

@@ -255,9 +255,7 @@ export default async function AdminDashboard({
         const { series, id } = section
         const [versions, personal] = await Promise.all([
           user && isAdmin && deletable !== false
-            ? t.time(`${id}.versions`, () =>
-                findSeriesVersions(req, user, series, deletable === true ? {} : deletable),
-              )
+            ? t.time(`${id}.versions`, () => findSeriesVersions(req, user, series, deletable))
             : [],
           user ? t.time(`${id}.mine`, () => listPersonalVersions(req, user, series)) : [],
         ])
@@ -900,7 +898,8 @@ export default async function AdminDashboard({
             `hidden` panel), so a picked file, a check in progress and the receipt all survive a
             collapse and reopen. */}
         {canUpload && (
-          <AccordionPanel id="upload" title="Upload ARES files">
+          <AccordionPanel id="upload" title="Upload lesson plans, presentations and documents">
+            <p className="lp-manage__desc">One ZIP file. The site works out what each file is.</p>
             <UploadIntro siteAdmin={siteAdmin} />
             <UploadForm headingLevel="h3" />
           </AccordionPanel>
@@ -943,6 +942,7 @@ export default async function AdminDashboard({
                         ]),
                       ) as FeatureValues,
                       schoolName: systemSettings.schoolName ?? '',
+                      aresSchoolCode: systemSettings.aresSchoolCode ?? '',
                       updatedAt: systemSettings.updatedAt,
                     }}
                   />
@@ -972,6 +972,16 @@ export default async function AdminDashboard({
                   Installation ID: <code>{installationId}</code> — this installation’s permanent
                   identity, for joining a network of schools in the future. A restored backup keeps
                   it; a database copied to set up another school needs a new one.
+                </p>
+              )}
+              {siteAdmin && systemSettings && (
+                <p className="lp-manage__desc">
+                  ARES school code:{' '}
+                  {systemSettings.aresSchoolCode ? (
+                    <code>{systemSettings.aresSchoolCode}</code>
+                  ) : (
+                    'Not set'
+                  )}
                 </p>
               )}
             </AccordionPanel>

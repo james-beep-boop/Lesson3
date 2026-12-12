@@ -5,11 +5,7 @@ import {
   enforceVersionImmutable,
   versionUpdateGrantForFormRenderOnly,
 } from '../access/versionImmutability'
-import {
-  deckVersionRead,
-  lessonBundleVersionCreate,
-  lessonBundleVersionDelete,
-} from '../access/versioning'
+import { lessonBundleVersionCreate, lessonBundleVersionDelete } from '../access/versioning'
 import { deckLinkChangeMessage, deckLinkChanges } from '../decks/linkCheck'
 import { recordPlanLessonTitle } from '../decks/planLessonTitle'
 import {
@@ -29,6 +25,7 @@ import { replacedAtField, versionRoundField } from '../fields/versionRound'
 import { holdBeforeDelete, requireCompleteDelete } from '../hooks/deletedItems'
 import { refreshMutationAuthority } from '../hooks/mutationAuthority'
 import { guardOfficialDeletion, guardVersionSubjectGrade } from '../hooks/versionSeries'
+import { deckVersionRead } from '../lib/versionReadAccess'
 import { deckSeries } from '../lib/versionSeries'
 import { cascadeDeleteDeckVersionRecovery } from './EditRecovery'
 

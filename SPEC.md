@@ -742,36 +742,47 @@ screens are #771 and #772). The groundwork is one shared function, `replaceSerie
   deleted can restore a row held before rounds existed.
 - **Replace.** `replaceSeries(req, series, parentId, incoming)` runs under the caller's locks and
   transaction. It adds 1 to the parent's round. It stamps `replacedAt` on the imported versions of
-  older rounds: lesson plan versions with a release fingerprint, and presentation versions with no
-  author. It creates the incoming version as 1.0.0 in the new round, with `sourceVersion` set to the
-  old Official, and makes it Official. A version someone made is never stamped, deleted or changed.
+  older rounds: lesson plan versions with a release fingerprint, and presentation versions with a
+  release fingerprint or, for imports made before fingerprints existed, the 1.0.0 with no author and
+  no source. "No author" alone is not enough: deleting an account clears the author on that person's
+  versions. It creates the incoming version as 1.0.0 in the new round, with `sourceVersion` set to
+  the old Official, and makes it Official. A version someone made is never stamped, deleted or
+  changed.
 - **Numbering in a round.** Save as new version, a draft save and Combine number within the source
   version's round. A Combine result goes into the newer of its two rounds. Saving from an older
   round's version continues that round's numbers (2.0.2 → 2.0.3).
-- **Labels.** A version that is not replaced, in a round lower than its parent's, reads **Based on an
-  older plan** or **Based on an older presentation** wherever its number appears: the lesson page,
-  the versions list, the editor, Manage → Your saved versions and the administrators' lists.
-  Site administrators see a replaced version labelled **Replaced**.
-- **Hidden.** Read access hides replaced versions from everyone except Site administrators, in lists
-  and by id. Two system reads still see them: Combine's common-ancestor lookup and the draft
-  newer-release suggestion. A Teacher with an open draft on a replaced version can still open that
-  version by id, so the draft still opens. A replaced version can never be made Official, so it is
-  never published or prewarmed. The catalogue's version counts leave replaced versions out except
-  for Site administrators. Replaced versions are not in the Manage cleanup lists or Your saved
-  versions.
+- **Labels.** A version that is not replaced, in a round lower than its parent's, reads **Based on
+  an older plan** or **Based on an older presentation** wherever its number appears: the lesson
+  page, the versions list, the Compare pickers, the catalogue's pinned favorites, the editor, Manage
+  → Your saved versions and the administrators' lists. Site administrators see a replaced version
+  labelled **Replaced**.
+- **Hidden.** Read access (`lib/versionReadAccess.ts`) hides replaced versions from everyone except
+  Site administrators, in lists and by id. A person can still open a replaced version by id while
+  their own draft on it holds unsaved work and they can still edit in its subject-grade, so the
+  draft still opens and saves. Three system reads still see them, and none shows them: Combine's
+  common-ancestor lookup (the preview leaves the ancestor's number and text out for a caller who
+  cannot read it), the draft newer-release suggestion, and the lesson page's newer-release prompt,
+  which finds the release a teacher's saved version was based on. A replaced version can never be
+  made Official, so it is never published, and the prewarm jobs skip one. The catalogue's version
+  counts leave replaced versions out except for Site administrators. Replaced versions are not in
+  the Manage cleanup lists or Your saved versions.
 - **Manage → Replaced plans and presentations.** Site administrators only, and shown only when the
   list is not empty. Each row shows the title, version, kind, date replaced and days left, with
   **Open** and **Delete now**. One **Empty** button deletes them all. Both deletes ask for the Site
   administrator's current password (the check uploads use). They use the normal delete, so each
   version also goes to Recently deleted. A restored version comes back still replaced, in its old
-  round. The endpoints are `GET /api/replaced-items`, `POST /api/replaced-items/:kind/:id/delete`
-  and `POST /api/replaced-items/empty`: 401 signed out, 403 for anyone else, 404 for an unknown or
+  round. The ordinary delete refuses a replaced version for everyone, Site administrators included:
+  the collection route, the editor's Delete and Save's delete-the-source. In Recently deleted a held
+  replaced version is listed and restored by Site administrators only. The endpoints are
+  `GET /api/replaced-items`, `POST /api/replaced-items/:kind/:id/delete` and
+  `POST /api/replaced-items/empty`: 401 signed out, 403 for anyone else, 404 for an unknown or
   not-replaced version, 400 without a password, 401 for a wrong password.
 - **One year.** The nightly deleted-items job also deletes replaced versions older than
   `REPLACED_ITEMS_RETENTION_DAYS` (default 365), through the normal delete, recorded as deleted by
   *Automatic cleanup*.
 - There is no way to make a replaced version Official again. The migration cannot be undone after a
-  replace: `down` refuses while any plan or presentation is past round 1.
+  replace: `down` refuses while any plan or presentation is past round 1, or while Recently deleted
+  holds one past round 1 or a replaced version.
 
 ### Recently deleted
 
@@ -1398,15 +1409,20 @@ or saved versions require the administrator to check the files again.
   for that teacher without a grant. Approval uses the regular assignment checks and records a
   Message that names the subjects and grades granted. The grant, decision and Message save
   together. A grant made from Roles & Access also closes the matching request.
-- **First-user bootstrap (amended 2026-09-18):** an empty private/local installation presents a
-  one-time setup form at `/login`. It uses Payload's native transactional `first-register` operation
-  plus Lesson3's advisory-lock recheck: exactly one concurrent caller can become user #1, be
-  automatically verified, receive `siteAdmin`, and be signed in without depending on outbound email.
+- **First-user bootstrap (amended 2026-12-12).** An installation with no accounts shows
+  **Set up this school** at `/login`. A technician can complete the form in a phone or computer
+  browser. It requires the school name, the ARES school code, the first Site Administrator's name
+  and email address, and a password entered twice. The code starts with `ARES-S` and has four to
+  six digits, for example `ARES-S0035`. It is trimmed and saved in upper case.
+  School details, the administrator's account and session, and the setup user ID and time
+  (`setupBy` and `setupAt` on System Settings) save in one transaction. The first successful
+  submission uses Payload's native first-register operation, verifies the account, and signs in the
+  Site Administrator without sending email. The browser opens Manage until the setup steps in
+  #799 are available. The existing Installation ID stays with the server.
   Ordinary anonymous `POST /api/users` is refused while the users table is empty, so a direct request
-  or stale `/signup` page cannot strand an unverified first administrator. Once any user exists,
-  first-register refuses further use and normal sign-up and confirmation begin.
-  Public-posture startup refusal remains unchanged: an internet-facing empty installation must be
-  deliberately bootstrapped before exposure.
+  or stale `/signup` page cannot strand an unverified first administrator. An advisory lock allows
+  only one setup to succeed. Once any user exists, first-register returns 403 and `/login` shows
+  sign-in. An internet-facing empty installation must be deliberately bootstrapped before exposure.
 
 | User type | Scope |
 |---|---|
@@ -1658,6 +1674,11 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   at the top of the avatar menu, and under Lesson Plans, Discussions and Manage headings. The hub may
   use **Kenya Lessons · all schools**. Never in the top bar, a logo, generated documents, emails or the
   public Explore page. Without a name, existing headings and titles are unchanged.
+
+- **ARES school code.** Site Administrators can see the saved code next to the Installation ID in
+  **Manage → System → Installation status**. They can enter or correct it under **Features** using
+  the same password-confirmed Save as the school name. Installations set up earlier may have no
+  code or setup record. A code correction preserves the setup user ID and time.
 
 - **Wrong-clock warning (added 2026-10-19).** An offline server cannot set its own time and can come
   back years off after a power cut, which breaks draft expiry, dates and sign-in timeouts. Manage

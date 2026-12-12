@@ -89,6 +89,14 @@ export const generateVersionArtifactTask: TaskConfig<{
         return { output: {} }
       }
 
+      // Issue 770: a replaced version is never prewarmed. A prewarm queued before the replace finds it
+      // here and does nothing. An export someone asked for (the `interactive` queue, which only a
+      // Site administrator can reach for a replaced version) still renders.
+      if (job.queue === 'default' && version.replacedAt) {
+        req.payload.logger.info({ versionId, kind }, 'generateVersionArtifact skipped: replaced')
+        return { output: {} }
+      }
+
       const spec: ArtifactSpec = { scope: versionScope(versionId), kind }
       let generated: GeneratedDocx | undefined
       const render = async () => {

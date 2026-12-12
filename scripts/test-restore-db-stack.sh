@@ -178,6 +178,42 @@ await payload.update({ collection: 'lesson-plans', id: plan.id, data: { official
 process.exit(0)
 EOF
 
+cat >"$SANDBOX/probe-replaced.ts" <<'EOF'
+// Issue 770: on a restored database, who can see plan A's replaced version (the [replaced] checks).
+import config from '@payload-config'
+import { createLocalReq, getPayload } from 'payload'
+import { listReplacedItems } from '../src/lib/replacedItems'
+import { createUserVerified } from '../tests/helpers/fixtures'
+
+const payload = await getPayload({ config })
+const read = { depth: 0, pagination: false, overrideAccess: true } as const
+const [plan] = (await payload.find({ collection: 'lesson-plans', where: { title: { equals: 'Probe plan A' } }, ...read })).docs
+const [replaced] = (await payload.find({ collection: 'lesson-bundle-versions',
+  where: { lessonPlan: { equals: plan.id }, replacedAt: { exists: true } }, ...read })).docs
+const [siteAdmin] = (await payload.find({ collection: 'users',
+  where: { email: { equals: 'probe-admin@restore.test' } }, ...read })).docs
+const person = (name: string, assignments: object[]) => createUserVerified(payload, {
+  name, email: `${name}@restore.test`, password: 'probe-only-1234', assignments } as never)
+const users = {
+  teacher: await person('probe-teacher', []),
+  editor: await person('probe-editor', [{ subjectGrade: plan.subjectGrade, role: 'editor' }]),
+  siteAdmin,
+}
+const out: string[] = []
+for (const [role, user] of Object.entries(users)) {
+  const { docs } = await payload.find({ collection: 'lesson-bundle-versions',
+    where: { lessonPlan: { equals: plan.id } }, depth: 0, pagination: false, overrideAccess: false, user })
+  const byId = await payload
+    .findByID({ collection: 'lesson-bundle-versions', id: replaced.id, depth: 0, overrideAccess: false, user })
+    .then(() => 'read', (error: { status?: number }) => String(error.status))
+  out.push(`${role}:${docs.length}:${byId}`)
+}
+const admin = await createLocalReq({ user: { ...siteAdmin, collection: 'users' } as never }, payload)
+out.push(`listed:${(await listReplacedItems(admin)).filter((item) => item.id === replaced.id).length}`)
+console.log(`PROBE_RESULT ${out.join(' ')}`)
+process.exit(0)
+EOF
+
 say "stack up (postgres, gotenberg, migrate, app)"
 dc up -d --wait postgres >/dev/null 2>&1 || die "postgres did not start"
 dc up -d gotenberg >/dev/null 2>&1 || die "gotenberg did not start"
@@ -584,7 +620,8 @@ OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # Behind = the NEWEST migrations undone, as one missing tail. ⚑ Update this when a newer migration lands,
 # or the backup has a gap instead of a missing tail and the restore refuses it.
 # This backup predates ARES identity and the migrations that followed it.
-LATEST_MIGRATION='20261212_142744_version_rounds'
+LATEST_MIGRATION='20261212_170000_version_rounds'
+SCHOOL_SETUP_MIGRATION='20261212_153958_school_setup'
 DECK_GOALS_CAPTION_MIGRATION='20261212_055423_deck_goals_caption'
 WARM_LESSON_PLANS_MIGRATION='20261211_220000_warm_lesson_plans_task'
 EMAIL_OUTCOME_MIGRATION='20261211_210000_email_outcome'
@@ -605,7 +642,8 @@ PENDING_MIGRATIONS=(
   "$RETIREMENT_MIGRATION" "$ACCOUNT_CONFIRMATION_MIGRATION" "$FIRST_SIGN_IN_MIGRATION"
   "$RECENTLY_DELETED_MIGRATION" "$DECK_IDS_MIGRATION" "$EDITING_ACCESS_MIGRATION"
   "$DECK_PILOT_CFU_MIGRATION" "$TOUR_SEEN_MIGRATION" "$EMAIL_OUTCOME_MIGRATION"
-  "$WARM_LESSON_PLANS_MIGRATION" "$DECK_GOALS_CAPTION_MIGRATION" "$LATEST_MIGRATION"
+  "$WARM_LESSON_PLANS_MIGRATION" "$DECK_GOALS_CAPTION_MIGRATION" "$SCHOOL_SETUP_MIGRATION"
+  "$LATEST_MIGRATION"
 )
 # Check that the manually reversed schema still describes the registered migration tail.
 REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT/app/src/migrations/index.ts" |
@@ -623,6 +661,8 @@ ALTER TABLE lesson_plans DROP COLUMN round;
 ALTER TABLE lesson_bundle_versions DROP COLUMN round, DROP COLUMN replaced_at;
 ALTER TABLE decks DROP COLUMN round;
 ALTER TABLE deck_versions DROP COLUMN round, DROP COLUMN replaced_at;
+ALTER TABLE system_settings DROP COLUMN ares_school_code,
+  DROP COLUMN setup_by, DROP COLUMN setup_at;
 ALTER TABLE deck_versions DROP COLUMN spec_goals_caption;
 DELETE FROM payload_jobs_log WHERE task_slug = 'warmLessonPlans';
 DELETE FROM payload_jobs WHERE task_slug = 'warmLessonPlans';
@@ -734,6 +774,21 @@ variant "$OLD" "$ONE_MIGRATION_BEHIND
   INSERT INTO deck_versions_texts (\"order\", parent_id, path, text)
     SELECT 1, id, 'lineageKeys', source_version_key FROM child;"
 variant "$NEW" "INSERT INTO payload_migrations (name, batch) VALUES ('29991231_000000_from_the_future', 99);"
+# Issue 770: plan A after an upload replaced it. A copy of its Official stands in for the old imported
+# 1.0.0, replaced and still in round 1, beside the Official, now 1.0.0 in round 2: the same number twice,
+# which only the (plan, round, semver) index allows. The Official keeps its content, so the drill's
+# in-server render is unchanged.
+REPLACED="lesson3-20261003T000000Z-replaced-plan.dump.age"
+variant "$REPLACED" "
+  CREATE TEMP TABLE old_official AS SELECT v.* FROM lesson_bundle_versions v
+    JOIN lesson_plans p ON p.official_version_id = v.id WHERE p.title = 'Probe plan A';
+  UPDATE old_official SET id = nextval(pg_get_serial_sequence('lesson_bundle_versions', 'id')),
+    uid = gen_random_uuid()::text, title = 'Probe plan A (replaced)',
+    replaced_at = now() - interval '10 days';
+  UPDATE lesson_bundle_versions SET round = 2 WHERE id = (SELECT official_version_id FROM lesson_plans
+    WHERE title = 'Probe plan A');
+  INSERT INTO lesson_bundle_versions SELECT * FROM old_official;
+  UPDATE lesson_plans SET round = 2 WHERE title = 'Probe plan A';"
 
 # ─── The property the swap rests on, re-verified on this Postgres ────────────────────────────────────
 say "transactional rename on $(sql postgres "SHOW server_version;")"
@@ -1058,6 +1113,25 @@ check "pooled restore: a signed-in download serves the held bytes" eq "$(downloa
 restore "" --local-file "$B1_PATH" --into lesson3_restore_check
 check "the drill still passes" has "RESTORE DRILL PASSED"
 check "the drill leaves no journal" no_journal
+
+# ─── Replaced versions come back replaced (issue 770) ───────────────────────────────────────────────
+say "a backup with a replaced plan restores with the old version still hidden and listed"
+restore "" --local-file "$SANDBOX/$REPLACED" --into probe_replaced_check
+check "[replaced] the drill passes" has "RESTORE DRILL PASSED"
+check "[replaced] plan A holds 1.0.0 in two rounds, the older one replaced" eq "$(sql probe_replaced_check "
+  SELECT string_agg(v.round || ':' || v.semver || ':' || (v.replaced_at IS NOT NULL), ' ' ORDER BY v.round)
+  FROM lesson_bundle_versions v JOIN lesson_plans p ON p.id = v.lesson_plan_id
+  WHERE p.title = 'Probe plan A' AND p.round = 2;")" "1:1.0.0:true 2:1.0.0:false"
+# Who sees it, through the app's own access rules on the restored database: role:listed:read-by-id for
+# each role, then how many times the Manage list shows it.
+OUTPUT="$(dc run --rm --no-deps -T -v "$SANDBOX/probe-replaced.ts:/app/scripts/probe-replaced.ts:ro" \
+  -e DATABASE_URI=postgres://lesson3:probe_password@postgres:5432/probe_replaced_check \
+  -e NODE_ENV=production migrate npx payload run scripts/probe-replaced.ts 2>/dev/null |
+  sed -n 's/^PROBE_RESULT //p')"
+check "[replaced] hidden from a Teacher and a Teacher with editing access; a Site administrator sees and lists it" \
+  eq "$OUTPUT" "teacher:1:404 editor:1:404 siteAdmin:2:read listed:1"
+check "[replaced] the drill leaves no journal" no_journal
+sql postgres 'DROP DATABASE probe_replaced_check;' >/dev/null
 fi
 
 fi

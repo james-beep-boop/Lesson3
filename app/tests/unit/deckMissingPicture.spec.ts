@@ -66,7 +66,7 @@ describe('a picture record whose file is missing', () => {
     const refusal = await loadDeckArt(req, pictures).catch((error: unknown) => error)
     expect(refusal).toBeInstanceOf(DeckBuildError)
     expect((refusal as DeckBuildError).lines).toEqual([
-      `The picture “${goneIds[0]}” is missing. Ask an administrator to upload the ARES files again.`,
+      `The picture “${goneIds[0]}” is missing. Ask an administrator to upload the files again.`,
     ])
     const art = await loadDeckArt(req, pictures, { leaveOutMissing: true })
     expect([...art.keys()]).toEqual([keptId])

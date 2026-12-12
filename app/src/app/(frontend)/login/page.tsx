@@ -10,7 +10,7 @@ import { getSession } from '@/lib/session'
 import { safeReturnPath } from '@/lib/signInReturn'
 import { hasRegisteredUsers } from '@/lib/firstUserBootstrap'
 import { isPublicLibraryEnabled } from '@/lib/publicLibrary'
-import { FirstUserForm } from './FirstUserForm'
+import { SchoolSetupForm } from './SchoolSetupForm'
 import { AuthPanel } from './AuthPanel'
 import SchoolName from '@/components/SchoolName'
 import { systemSettingsForRender } from '@/lib/systemFlags'
@@ -122,13 +122,7 @@ export default async function LoginPage({
           </section>
         </div>
       ) : (
-        <div className="login-layout">
-          <LoginIntro schoolName={schoolName} />
-          <section className="login-panel" aria-labelledby="login-panel-title">
-            <h2 id="login-panel-title">First-time setup</h2>
-            <FirstUserForm />
-          </section>
-        </div>
+        <SchoolSetupForm />
       )}
       <footer className="login-footer">
         <p>

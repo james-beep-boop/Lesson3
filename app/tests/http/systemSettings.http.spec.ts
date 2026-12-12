@@ -567,3 +567,50 @@ describe('School name — the password-confirmed Save remains the only HTTP writ
     expect((await stored()).document.schoolName).toBe('')
   })
 })
+
+describe('ARES school code corrections', () => {
+  it('requires a Site Administrator and their password', async () => {
+    const changes = { aresSchoolCode: 'ARES-S0035' }
+    await expectRefused(undefined, 401, { changes })
+    await expectRefused(token.teacher, 403, { changes })
+    await expectRefused(token.subjectAdmin, 403, { changes })
+    await expectRefused(token.siteAdmin, 401, { changes, password: 'incorrect-password' })
+  })
+
+  it('refuses invalid codes and edits to the setup record', async () => {
+    for (const aresSchoolCode of ['ARES-0035', 'S0035', '']) {
+      await expectRefused(token.siteAdmin, 400, { changes: { aresSchoolCode } })
+    }
+    await expectRefused(token.siteAdmin, 400, { changes: { setupBy: fx.users.teacher.id } })
+    await expectRefused(token.siteAdmin, 400, { changes: { setupAt: new Date().toISOString() } })
+  })
+
+  it('saves a normalized correction and preserves the setup record and Installation ID', async () => {
+    const before = await stored()
+    try {
+      const res = await save(
+        token.siteAdmin,
+        bodyFor(before, { changes: { aresSchoolCode: '  ares-s0035  ' } }),
+      )
+      expect(res.status, messageOf(res)).toBe(200)
+      expect(res.body).toMatchObject({ aresSchoolCode: 'ARES-S0035' })
+      const { document } = await stored()
+      expect(document).toMatchObject({
+        aresSchoolCode: 'ARES-S0035',
+        setupBy: before.document.setupBy,
+        setupAt: before.document.setupAt,
+        installationId: before.document.installationId,
+        schoolName: before.document.schoolName,
+      })
+      await expectRefused(token.siteAdmin, 409, {
+        changes: { aresSchoolCode: 'ARES-S0036' },
+        expectedUpdatedAt: before.updatedAt,
+      })
+    } finally {
+      await fx.payload.updateGlobal({
+        slug: 'system-settings',
+        data: { aresSchoolCode: before.document.aresSchoolCode },
+      })
+    }
+  })
+})
