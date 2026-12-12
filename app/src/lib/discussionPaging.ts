@@ -70,3 +70,16 @@ export const postAnchor = (seq: number): string => (seq === 0 ? 'post-0' : `repl
 /** Where a post lives: its thread page and anchor. */
 export const postHref = (topicId: number, seq: number): string =>
   `/discuss/${topicId}?page=${pageOfSeq(seq)}#${postAnchor(seq)}`
+
+/**
+ * The query flag the composers add to where they send you after a post, so the thread page shows "Your
+ * post is up." instead of an open reply box (issue 755). `ReplyArea` removes it from the address bar.
+ */
+export const POSTED_PARAM = 'posted'
+
+/** `href` (a `postHref` or `/discuss/<id>`) with the just-posted flag added, keeping its #anchor. */
+export function justPostedHref(href: string): string {
+  const url = new URL(href, 'http://x')
+  url.searchParams.set(POSTED_PARAM, '1')
+  return url.pathname + url.search + url.hash
+}

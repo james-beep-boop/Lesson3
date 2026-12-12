@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   entryPage,
+  justPostedHref,
   markRangeFor,
   pageOfSeq,
   parsePage,
@@ -75,5 +76,13 @@ describe('postHref', () => {
   it('points at the page and anchor holding the post', () => {
     expect(postHref(5, 0)).toBe('/discuss/5?page=1#post-0')
     expect(postHref(5, 73)).toBe('/discuss/5?page=2#reply-73')
+  })
+})
+
+describe('justPostedHref', () => {
+  it('adds the just-posted flag to a new topic and to a reply on any page, keeping the anchor', () => {
+    expect(justPostedHref('/discuss/5')).toBe('/discuss/5?posted=1')
+    expect(justPostedHref(postHref(5, 1))).toBe('/discuss/5?page=1&posted=1#reply-1')
+    expect(justPostedHref(postHref(5, 73))).toBe('/discuss/5?page=2&posted=1#reply-73')
   })
 })

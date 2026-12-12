@@ -932,7 +932,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                     <li>
                       Choose <em>Post</em>. Every signed-in user can read and reply. Write plain
-                      text; web links become clickable.
+                      text; web links become clickable. Your post then shows with{' '}
+                      <em>Back to discussions</em> and <em>Add a reply</em>.
                     </li>
                     <li>
                       Open a thread to reply. Replies appear oldest first. Pinned topics stay above

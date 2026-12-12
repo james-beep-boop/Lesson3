@@ -106,4 +106,30 @@ describe('moderation page boundaries', () => {
     expect(html).toContain('Mark read')
     expect(html).not.toContain('Moderation controls')
   })
+
+  it('just after posting shows the confirmation instead of the reply box (issue 755)', async () => {
+    state.admin = false
+    const html = renderToStaticMarkup(
+      await ThreadPage({
+        params: Promise.resolve({ id: '12' }),
+        searchParams: Promise.resolve({ posted: '1' }),
+      }),
+    )
+    expect(html).toContain('Your post is up.')
+    expect(html).toContain('Add a reply')
+    expect(html).not.toContain('Reply composer')
+  })
+
+  it('without the just-posted flag shows the reply box and no confirmation', async () => {
+    for (const searchParams of [{}, { page: '1' }, { posted: '0' }]) {
+      const html = renderToStaticMarkup(
+        await ThreadPage({
+          params: Promise.resolve({ id: '12' }),
+          searchParams: Promise.resolve(searchParams),
+        }),
+      )
+      expect(html).toContain('Reply composer')
+      expect(html).not.toContain('Your post is up.')
+    }
+  })
 })

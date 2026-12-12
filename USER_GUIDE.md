@@ -381,7 +381,8 @@ entry points then disappear, and existing discussions are kept.
 
 - Open **Discuss → Start a discussion**, write a title and post, then choose **Post**. Every signed-in
   user can read and reply. Name the lesson and the question or change. Write plain text; web links
-  become clickable. Replies appear oldest first. Pinned topics stay above the list of latest activity.
+  become clickable. Your post then shows with **Back to discussions** and **Add a reply**. Replies
+  appear oldest first. Pinned topics stay above the list of latest activity.
 - **Search covers titles only.** Posts cannot be edited. Only a Site administrator can
   delete a thread. You can make up to 100 posts per day, including replies.
 - **The blue dot** means new posts in discussions you started or replied to, or discussions started
