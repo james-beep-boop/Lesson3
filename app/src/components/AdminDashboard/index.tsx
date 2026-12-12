@@ -518,14 +518,15 @@ export default async function AdminDashboard({
       const drafts = unsavedRows.filter(
         (row) => (row.collection ?? planSeries.versions) === series.versions,
       )
-      const showPersonalWork = canEditSomewhere || saved.length > 0 || drafts.length > 0
+      const showSavedVersions = canEditSomewhere || saved.length > 0
+      const showDrafts = canEditSomewhere || drafts.length > 0
       const savedEmpty = `You have no saved versions yet. Open a ${series.label}, choose Edit, then save your changes. Your saved work will appear here.`
       const showCleanup = isAdmin && candidates.length > 0
 
       const panels: (
         { id: PanelId; title: string; count?: number; children: React.ReactNode } | false | null
       )[] = [
-        showPersonalWork && {
+        showSavedVersions && {
           id: `${id}.mine`,
           title: 'Your saved versions',
           count: saved.length,
@@ -545,7 +546,7 @@ export default async function AdminDashboard({
             </>
           ),
         },
-        showPersonalWork && {
+        showDrafts && {
           id: `${id}.drafts`,
           title: 'Your drafts',
           count: drafts.length,

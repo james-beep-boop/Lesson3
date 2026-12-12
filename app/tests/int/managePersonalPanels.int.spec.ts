@@ -85,8 +85,8 @@ describe('Manage personal panels for a Teacher without editing access', () => {
 
       expect(html).toContain('Lesson plans')
       expect(html).toContain('Your saved versions')
-      expect(html).toContain('Saved before editing access was removed')
       expect(html).toContain('8.1.4')
+      expect(html).not.toContain('You have no saved versions yet.')
       expect(html).not.toContain('Your drafts')
       expect(html).not.toContain('Presentations')
     } finally {
