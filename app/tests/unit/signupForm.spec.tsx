@@ -38,7 +38,12 @@ const signUp = async () => {
 describe('sign-up with emailed confirmation', () => {
   it('explains the link and gives a way forward if the email does not arrive', async () => {
     render(<SignupForm emailEnabled />)
-    expect(screen.getByText(/email you a link to confirm your account/i)).toBeTruthy()
+    const note = screen.getByText(/email you a link to confirm your account/i)
+    expect(note.tagName).toBe('P')
+    expect(document.querySelectorAll('.login-form .login-note')).toHaveLength(1)
+    expect(note.textContent).toBe(
+      'After you sign up, we will email you a link to confirm your account. Open it before signing in.',
+    )
     const done = await signUp()
     expect(done.textContent).toMatch(/send a verification link to amina@example\.com/i)
     expect(done.textContent).toContain(
@@ -50,7 +55,14 @@ describe('sign-up with emailed confirmation', () => {
 describe('sign-up with administrator approval', () => {
   it('explains administrator approval before the teacher signs up', () => {
     render(<SignupForm emailEnabled={false} />)
-    expect(screen.getByText(/Site Administrator approves your account/i)).toBeTruthy()
+    const first = screen.getByText(
+      "After you sign up, your school's Site Administrator approves your account.",
+    )
+    const second = screen.getByText(
+      'Use an email address you will remember. You will need it to sign in.',
+    )
+    expect(first.tagName).toBe('P')
+    expect(second.tagName).toBe('P')
   })
 
   it('confirms the account and names who approves it, never an email that cannot arrive', async () => {

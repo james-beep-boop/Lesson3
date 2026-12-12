@@ -982,7 +982,7 @@ summary.strand-head::before,
 .login-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-  align-items: center;
+  align-items: start;
   gap: 4rem;
   max-width: 940px;
   margin: 0 auto;
