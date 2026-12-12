@@ -1,13 +1,24 @@
 # Vendored ARES deck builder (do not edit)
 
-Source: https://github.com/markknit/cbe-generation-system branch `p2/pilot-v2-cfu-2026-12-09` at `5ea4959b`, copied 2026-12-10; the builder files are unchanged there since `01f16241`. MIT licence (`LICENSE`). Before that: branch `presentations` at `cd13c577` (2026-11-30), whose provisional copy from Mark's checkout this replaces.
+Source: https://github.com/markknit/cbe-generation-system branch `p2/grade10-run` at `e97ea246` (pushed 2026-12-11), copied 2026-12-12: the builder Mark's Grade 10 decks and the re-issued pilot package (coordination release `pilot-json-art-2026-12-11`) were built with. MIT licence (`LICENSE`). Before that: branch `p2/pilot-v2-cfu-2026-12-09` at `5ea4959b` (2026-12-10), and branch `presentations` at `cd13c577` (2026-11-30).
+
+Changes since 5ea4959b (issue 749), in `build_deck.js`, `lib/blocks.js` and `lib/figures.js` only (`git diff 5ea4959b e97ea246` of those files; upstream's new `test_*.js` files are not vendored):
+
+- `build_deck.js`: the ID ledger path comes from `ARES_ID_LEDGER`; `ARES_ID_LEDGER=none` skips only the ledger lookup, and the ID format checks and the spec-against-lesson check still run (coordination #23, `03a24824`). The unit map fits 16-lesson units above the footer (`0bc05a23`).
+- `lib/figures.js`: Venn (sets) and tree (probability) figure families, graph histogram, faint black-and-white grid lines, legend below the x-axis label, blank axes, labels moved clear of strokes, colliding tick labels dropped (`ac1b72cb`, `73054866`, `30d1475a`, `42365050`).
+- `lib/blocks.js`: no icon image when icons are off; columns/rows/head/tiles (`73290ef1`).
+
+Two faults in this `lib/figures.js`, found in review and to be fixed upstream. Lesson3 does not edit the file; `src/decks/figureGuards.ts` wraps `buildFigure` and `drawFigure` and refuses such a figure with an error (a figure that passes is drawn exactly as upstream draws it):
+
+- A histogram's frequency polygon (`series`) skips the series checks the other graph kinds run, so a point outside the axes is drawn beyond the figure. Lesson3 runs upstream's own line-graph series checks on it.
+- Label placement can move a Venn diagram value into a different set, with no error. With upstream's own documented real-number example in a 4 × 3 in box, −7 ends inside ℕ and 1, 7 outside it; the innermost set's items are also written on that set's bottom line, so they are always moved. Lesson3 refuses a Venn diagram whose value labels end outside their own region, or whose set names enter or leave a set.
 
 Changes since cd13c577 (issue 712), in `build_deck.js`, `build_aids.js`, `lib/figures.js`, `lib/quizlinks.js` and the new `lib/normalise.js`:
 
 - A check-for-understanding slide whose spec carries `slides[].cfu` is drawn as a two-part slide ("PART 1 OF 2: ANSWER", "PART 2 OF 2: REASON") from that item's question and four options; the banner reads "STOP – CHECK FOR UNDERSTANDING" (en dash). Speaker notes may carry `notes.ordered` (label and lines, in the approved template's order), which both builders print as given.
 - A spec with `cfu_expected` (the unit's CFU items for this lesson) turns quiz links off for the deck.
 - An optional `exit_ticket` in the spec.
-- The ID check (`checkIds`): the lesson data must carry `META.unitId` and the lesson's `lessonId` in ARES form, the spec's `unitId`/`lessonId` must match them, and both must be active in `data/id_ledger.json`. Lesson3 does not ship that ledger: `src/decks/index.ts` answers that one path with a ledger made for the build in progress.
+- The ID check (`checkIds`): the lesson data must carry `META.unitId` and the lesson's `lessonId` in ARES form, the spec's `unitId`/`lessonId` must match them, and both must be active in `data/id_ledger.json`. Lesson3 does not ship that ledger: Lesson3 sets `ARES_ID_LEDGER=none` (`src/decks/index.ts`, before every build).
 - Fixed dates via `lib/normalise.js`: every file the builders write (the .pptx and each .docx) has `2026-01-01T00:00:00Z` in docProps/core.xml and as every ZIP entry's date, and the .pptx has `<unitId> <lessonId>` as its Keywords. The same inputs give the same bytes, so Lesson3 no longer re-zips them.
 - Maths figures (`lib/figures.js`) in black and white.
 
@@ -33,6 +44,8 @@ Re-checked 2026-11-29 at 163af651: the same command still builds 21 slides with 
 Re-checked 2026-12-01 at cd13c577: the same command, with `DECK_ALLOW_MISSING_ART=1`, builds 21 slides with 0 layout errors (the same three `addImage()` messages). ⚑ The pilot spec predates upstream's CFU rules and flags seven slides as checks for understanding. The new builder draws each of those as the fixed STOP slide, which shows a placeholder question and leaves out that slide's title, text and pictures. Specs written under the new rules flag one or two slides, with a `PLACEHOLDER CFU` text block.
 
 Re-checked 2026-12-10 at 5ea4959b, through Lesson3's wrapper (`tests/unit/deckPilotV2.spec.ts`, with P2's Plant Nutrition L01 and L09 specs in `app/tests/fixtures/pilot-bio-2-1/`): both decks build with no `id_ledger.json` on disk, L09 has its two-part CFU slides, and two builds give the same SHA-256. The CLI command above now stops at the ID check, because the vendored fixture's lesson data has no ARES IDs and there is no ledger.
+
+Re-checked 2026-12-12 at e97ea246 (issue 749), through the same test: L01 and L09 build with `ARES_ID_LEDGER=none` and no `id_ledger.json` anywhere under `app/`, two builds give the same SHA-256, builds of different lessons at the same time all succeed, and a spec made for another lesson or unit is still refused.
 
 Plan: `docs/PLAN-presentations-and-quizzes-2026-11-27.md`. Issue #516 wires this in.
 
@@ -192,13 +205,13 @@ dfc7f3ae6ce81f13370c7c27388ba71ab06003a1ab11288807919aeb8f16feb7  ./generators/p
 ed41973f6368295c3004f7aa4d558291bf8ba9487ecfcaa37b36b2f74fd12b38  ./generators/presentations/assets/icon_web.png
 04992f5ccd7beccbdd6f5471f629fe7b03cb80aa76447d838338be53659739fd  ./generators/presentations/assets/logo_ares_trimmed.png
 6c517f794215e17e60b9286bbc86f678f51980b1761e625136d22bced6833585  ./generators/presentations/build_aids.js
-2eff62ebf366ca1d158ce104be57b61898785a127383acbc35ae37b93e42e7f8  ./generators/presentations/build_deck.js
+882e3538c069d68a2fc71b0709e78120a475c9083c264e3dae34722ec2da87c0  ./generators/presentations/build_deck.js
 d1d1433ac5f0b0fb210c262025d793caa03e3f36abde0d80be87f3268f249fbb  ./generators/presentations/lib/art.js
 dc7cce1885d3639e7f889ea561b7c894438eb474e43427973971b670b46befda  ./generators/presentations/lib/attr.js
-da4404ebed24d9d8918d446543c66bf5d9440ba8ffa743e62ca7da68d6385471  ./generators/presentations/lib/blocks.js
+862859954a5515afe308684ecfbca7c9922761acc18035f9b298e1a1c86defc2  ./generators/presentations/lib/blocks.js
 15da1ca14419893cda11e28f11a5ba2afbb23d5f702bcb342eeb67857cf28573  ./generators/presentations/lib/diagrams.js
 07cc8334a5e4026e33eb0511aad42f687cd3130d701dd3fd87ab0f9018041918  ./generators/presentations/lib/diagrams_specialised.js
-62091dfefdc662678caa8c6f123d17a3abfc375ee18daee37fd329e6d7f9045b  ./generators/presentations/lib/figures.js
+b49e6e41cf88349bcf2b3d02c0aba3e25741360f84efae8a9a949ce123e093ed  ./generators/presentations/lib/figures.js
 c8360c8fb8ccd089f7cae02d917a1a5fcde90ce2d2994e824429f97ae764e8ad  ./generators/presentations/lib/icons.js
 69806b5a102ac4aaa1ea692c24ea0ef4f3f35b59cb5d71d5693dea48965b93a1  ./generators/presentations/lib/measure.js
 bb7ae6dee1202290d45b34d74e87aa62aa0e704732c6170f2ba8f4ccc641ab9b  ./generators/presentations/lib/normalise.js

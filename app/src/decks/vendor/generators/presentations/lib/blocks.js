@@ -172,7 +172,7 @@ function render(pptx, slide, rawBlocks, region, opts) {
       let ry = y;
       b.rows.forEach((r, k) => {
         const rh = rowH(r.text, pt, w);
-        if (r.icon) slide.addImage({ path: iconPath(r.icon), x, y: ry + (rh - 0.52) / 2, w: 0.52, h: 0.52, altText: '' });
+        if (r.icon && iconPath(r.icon)) slide.addImage({ path: iconPath(r.icon), x, y: ry + (rh - 0.52) / 2, w: 0.52, h: 0.52, altText: '' });
         else if (b.type === 'numbered') {
           slide.addShape(pptx.ShapeType.ellipse, { x, y: ry + (rh - 0.5) / 2, w: 0.5, h: 0.5, fill: { color: phaseHex }, line: { color: phaseHex, width: 0 } });
           slide.addText(String(k + 1), { x, y: ry + (rh - 0.5) / 2, w: 0.5, h: 0.5, align: 'center', valign: 'middle', fontFace: CFG.font, fontSize: 20, bold: true, color: onColour(phaseHex), margin: 0 });
@@ -184,7 +184,7 @@ function render(pptx, slide, rawBlocks, region, opts) {
       slide.addShape(pptx.ShapeType.roundRect, { x, y, w, h, rectRadius: 0.14, fill: { color: tint(phaseHex, 0.8) }, line: { color: tint(phaseHex, 0.35), width: 1.25 } });
       slide.addShape(pptx.ShapeType.rect, { x: x + 0.02, y: y + 0.18, w: 0.1, h: h - 0.36, fill: { color: phaseHex }, line: { color: phaseHex, width: 0 } });
       const lead = b.head.icon ? 0.75 : 0;
-      if (b.head.icon) slide.addImage({ path: iconPath(b.head.icon), x: x + 0.3, y: y + (h - 0.6) / 2, w: 0.6, h: 0.6, altText: '' });
+      if (b.head.icon && iconPath(b.head.icon)) slide.addImage({ path: iconPath(b.head.icon), x: x + 0.3, y: y + (h - 0.6) / 2, w: 0.6, h: 0.6, altText: '' });
       const runs = [b.head.text, ...(b.items || [])].filter(Boolean).map((s, k, a) => ({ text: s, options: { bold: true, breakLine: k < a.length - 1, paraSpaceAfter: 6 } }));
       slide.addText(runs, { ...common, x: x + 0.4 + lead, y: y + 0.15, w: w - 0.7 - lead, h: h - 0.3, fontSize: pt, color: T.ink, valign: 'middle' });
     } else if (b.type === 'tiles') {
@@ -194,7 +194,7 @@ function render(pptx, slide, rawBlocks, region, opts) {
           const t = b.tiles[r * g.cols + c]; if (!t) continue;
           const tx = x + c * (g.tw + g.gap), acc = ACCENTS[(r * g.cols + c) % 5];
           slide.addShape(pptx.ShapeType.roundRect, { x: tx, y: ty, w: g.tw, h: g.rh[r], rectRadius: 0.16, fill: { color: tint(acc, 0.78) }, line: { color: acc, width: 2 } });
-          if (t.icon) slide.addImage({ path: iconPath(t.icon), x: tx + (g.tw - g.icon) / 2, y: ty + 0.15, w: g.icon, h: g.icon, altText: t.text });
+          if (t.icon && iconPath(t.icon)) slide.addImage({ path: iconPath(t.icon), x: tx + (g.tw - g.icon) / 2, y: ty + 0.15, w: g.icon, h: g.icon, altText: t.text });
           slide.addText(t.text, { ...common, x: tx + 0.15, y: ty + 0.2 + g.icon, w: g.tw - 0.3, h: g.rh[r] - g.icon - 0.3, fontSize: pt, bold: true, color: T.ink, align: 'center', valign: 'middle' });
         }
         ty += g.rh[r] + g.gap;
@@ -220,7 +220,7 @@ function render(pptx, slide, rawBlocks, region, opts) {
         const cx = x + k * (g.cw + g.gap), acc = b.columns.length > 1 ? phaseHex : phaseHex;
         slide.addShape(pptx.ShapeType.roundRect, { x: cx, y, w: g.cw, h, rectRadius: 0.12, fill: { color: tint(acc, 0.82) }, line: { color: tint(acc, 0.4), width: 1.25 } });
         const off = col.icon ? 0.6 : 0;
-        if (col.icon) slide.addImage({ path: iconPath(col.icon), x: cx + 0.18, y: y + 0.16, w: 0.5, h: 0.5, altText: '' });
+        if (col.icon && iconPath(col.icon)) slide.addImage({ path: iconPath(col.icon), x: cx + 0.18, y: y + 0.16, w: 0.5, h: 0.5, altText: '' });
         slide.addText(col.heading, { ...common, x: cx + 0.2 + off, y: y + 0.18, w: g.cw - 0.4 - off, h: Math.max(0.5, heightIn(col.heading, pt + 3, g.cw - 0.4 - off, true)), fontSize: pt + 3, bold: true, color: shade(acc, 0.5), valign: col.icon ? 'middle' : 'top' });
         const bodyY = y + 0.18 + Math.max(col.icon ? 0.55 : 0, heightIn(col.heading, pt + 3, g.cw - 0.4 - off, true)) + 0.1;
         const runs = [];

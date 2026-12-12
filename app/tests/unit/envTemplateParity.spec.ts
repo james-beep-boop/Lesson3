@@ -142,9 +142,14 @@ const COMPOSE_ONLY = new Set(['POSTGRES_PASSWORD', 'GOTENBERG_TREE', 'NODE_ENV',
  * (`decks/index.ts` overrides `artPath`), so it has no effect here. `DECK_ICONS=1` turns upstream's emoji icons
  * back on. Teachers asked for the plainer look without them, and changing it would change every deck without
  * a render-version bump, so neither is an operator setting.
+ *
+ * `ARES_ID_LEDGER` came with the deck builder re-pin to upstream e97ea246 (issue 749): it names P1's ID
+ * ledger, and `none` skips the ledger lookup. Lesson3 ships no ledger, so `decks/index.ts` sets it to
+ * `none` before every build; a value in a template would be overwritten, so it is not an operator setting.
  */
 const NEVER_IN_TEMPLATE = new Set([
   'ALLOW_FIRST_USER_BOOTSTRAP',
+  'ARES_ID_LEDGER',
   'ATTRIBUTION_YAML',
   'CBE_OUTPUT_ROOT',
   'CBE_LEGACY_RUBRIC',

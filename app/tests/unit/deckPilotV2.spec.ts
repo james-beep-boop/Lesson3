@@ -1,6 +1,7 @@
 /**
- * P2's pilot presentations (issue 712): Mark's builder at 01f16241 with two-part check-for-
- * understanding slides, ARES IDs and one fixed build date, run on his Biology SS2.1 pilot specs.
+ * P2's pilot presentations (issue 712): Mark's builder (now e97ea246, issue 749) with two-part
+ * check-for-understanding slides, ARES IDs and one fixed build date, run on his Biology SS2.1 pilot
+ * specs.
  */
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
@@ -19,7 +20,13 @@ import { bundleToAresData } from '../../src/generator/adapter'
 import { rawToBundle } from '../../src/ingest/toBundle'
 import { canonicalJson } from '../../src/lib/canonicalJson'
 import type { LessonBundleVersion } from '../../src/payload-types'
-import { pilotV2, pilotV2Plan, pilotV2Release, stubArt } from '../helpers/pilotV2Fixture'
+import {
+  pilotV2,
+  pilotV2Plan,
+  pilotV2Release,
+  randomIdSeed,
+  stubArt,
+} from '../helpers/pilotV2Fixture'
 
 type Spec = Record<string, unknown> & { slides: Record<string, unknown>[] }
 const specOf = (lesson: 1 | 9) => structuredClone(pilotV2[lesson].spec) as unknown as Spec
@@ -198,7 +205,7 @@ describe('building the pilot presentations', () => {
     expect(report.errors).toEqual([NO_PLAN_IDS])
   }, 60_000)
 
-  it('gives builds running at the same time their own ID ledger', async () => {
+  it('builds different lessons at the same time', async () => {
     const decks = await Promise.all(
       ([1, 9, 1, 9] as const).map(async (lesson) => {
         const { spec } = pilotV2[lesson]
@@ -220,8 +227,7 @@ describe('building the pilot presentations', () => {
   }, 60_000)
 
   it('keeps each build to its own unit when two units build at the same time', async () => {
-    // A ledger seen by the wrong build would not list its unit and lesson, and the builder would
-    // refuse it.
+    // Each deck carries its own plan's IDs, not another build's.
     const releases = [pilotV2Release(), pilotV2Release(), pilotV2Release()]
     const keywords = await Promise.all(
       releases.map(async (release) => {
@@ -256,6 +262,49 @@ describe('building the pilot presentations', () => {
       expect((refusal as DeckBuildError).lines).toEqual([NO_PLAN_IDS])
     }
   })
+
+  it("skips only the builder's ID ledger lookup, whatever ARES_ID_LEDGER said before", async () => {
+    // Lesson3 ships no ledger (issue 749). A path left in the environment would make the builder
+    // look for that file and refuse every deck.
+    process.env.ARES_ID_LEDGER = join(process.cwd(), 'no-such-dir/id_ledger.json')
+    const { spec } = pilotV2[9]
+    const { report } = await buildDeckWithReport(spec, pilotV2Plan(), 9, await stubArt(spec))
+    expect(report.errors).toEqual([])
+    expect(process.env.ARES_ID_LEDGER).toBe('none')
+    expect(existsSync(ledgerOnDisk)).toBe(false)
+  }, 30_000)
+
+  it("still checks the form of the plan's IDs and that the spec was made for its unit", async () => {
+    const { spec } = pilotV2[9]
+    const art = await stubArt(spec)
+    const refusal = (data: ReturnType<typeof pilotV2Plan>, deckSpec: object = spec) =>
+      buildDeck(deckSpec, data, 9, art)
+        .then(() => null)
+        .catch((error: DeckBuildError) => error.lines)
+    const badForm = [
+      "The lesson plan's ARES IDs are not in the right form. Upload the newer version of the plan to build its presentation.",
+    ]
+    const otherLesson = [
+      'This presentation was made for a different lesson. Upload the presentation made for this lesson.',
+    ]
+
+    // Without IDs of its own the spec cannot disagree, so only the form check can refuse these.
+    const { unitId: _unitId, lessonId: _lessonId, ...unnamed } = spec
+    const badUnit = pilotV2Plan()
+    badUnit.META.unitId = 'ARES-U-bad'
+    expect(await refusal(badUnit, unnamed)).toEqual(badForm)
+    const badLesson = pilotV2Plan()
+    badLesson.LESSONS[8]!.lessonId = 'lesson-9'
+    expect(await refusal(badLesson, unnamed)).toEqual(badForm)
+    expect(await refusal(pilotV2Plan(), unnamed)).toBeNull()
+
+    const otherUnit = pilotV2Plan()
+    otherUnit.META.unitId = `ARES-U-${randomIdSeed()}00`
+    expect(await refusal(otherUnit)).toEqual(otherLesson)
+    expect(await refusal(pilotV2Plan(), { ...spec, unitId: otherUnit.META.unitId })).toEqual(
+      otherLesson,
+    )
+  }, 30_000)
 
   it('names the lesson a spec was made for when the plan says another', async () => {
     const plan = pilotV2Plan()

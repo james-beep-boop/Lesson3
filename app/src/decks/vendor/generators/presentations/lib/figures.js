@@ -1,7 +1,7 @@
 'use strict';
 // Parametric figure generators (code-drawn, editable PowerPoint shapes, no photos).
 // Unlike the fixed templates in diagrams.js, a figure is built from a small JSON spec the deck author supplies:
-//   geometry | grid | circuit | atoms | flow | apparatus | graph | forces | machines | sankey | waves | rays | numberline | molecule | periodic   (see FAMILY_DOCS for the spec each takes)
+//   geometry | grid | circuit | atoms | flow | apparatus | graph | sets | tree | forces | machines | sankey | waves | rays | numberline | molecule | periodic   (see FAMILY_DOCS for the spec each takes)
 // The generator owns the drawing rules and checks the spec for science/maths errors (a label that contradicts
 // the drawing, a voltmeter in series, electrons that do not add up). Errors go back to the authoring repair loop.
 // A figure is built once into a list of primitives in a frame {w,h} (units); drawFigure() scales it into a box.
@@ -135,10 +135,10 @@ function buildGrid(sp) {
     for (let y = Math.ceil(y0 / step) * step; y <= y1 + 1e-9; y += step) out.push(L(X(x0), Y(y), X(x1), Y(y), { color: LIGHT, w: 0.5 }));
   }
   const ax = x0 <= 0 && x1 >= 0 ? 0 : x0, ay = y0 <= 0 && y1 >= 0 ? 0 : y0;
-  out.push(L(X(x0), Y(ay), X(x1) + 4, Y(ay), { w: 1.75, arrow: 'end' }), L(X(ax), Y(y0), X(ax), Y(y1) - 4, { w: 1.75, arrow: 'end' }));
+  out.push({ ...L(X(x0), Y(ay), X(x1) + 4, Y(ay), { w: 1.75, arrow: 'end' }), frame: true }, { ...L(X(ax), Y(y0), X(ax), Y(y1) - 4, { w: 1.75, arrow: 'end' }), frame: true });
   const every = sp.labels_every || step;
-  for (let x = Math.ceil(x0 / every) * every; x <= x1 + 1e-9; x += every) if (Math.abs(x - ax) > 1e-9) { out.push(L(X(x), Y(ay) - 0.9, X(x), Y(ay) + 0.9, { w: 1 })); out.push(T(X(x), Y(ay) + 4.2, +x.toFixed(6), { pt: 14, wu: 8, tick: true })); }
-  for (let y = Math.ceil(y0 / every) * every; y <= y1 + 1e-9; y += every) if (Math.abs(y - ay) > 1e-9) { out.push(L(X(ax) - 0.9, Y(y), X(ax) + 0.9, Y(y), { w: 1 })); out.push(T(X(ax) - 4.2, Y(y), +y.toFixed(6), { pt: 14, align: 'r', wu: 8, tick: true })); }
+  for (let x = Math.ceil(x0 / every) * every; x <= x1 + 1e-9; x += every) if (Math.abs(x - ax) > 1e-9) { out.push({ ...L(X(x), Y(ay) - 0.9, X(x), Y(ay) + 0.9, { w: 1 }), frame: true }); out.push(T(X(x), Y(ay) + 4.2, +x.toFixed(6), { pt: 14, wu: 8, tick: true })); }
+  for (let y = Math.ceil(y0 / every) * every; y <= y1 + 1e-9; y += every) if (Math.abs(y - ay) > 1e-9) { out.push({ ...L(X(ax) - 0.9, Y(y), X(ax) + 0.9, Y(y), { w: 1 }), frame: true }); out.push(T(X(ax) - 4.2, Y(y), +y.toFixed(6), { pt: 14, align: 'r', wu: 8, tick: true })); }
   out.push(T(X(x1) + 5, Y(ay) - 3.5, sp.x_label || 'x', { pt: 16, italic: true, wu: 8 }), T(X(ax) + 5, Y(y1) - 3, sp.y_label || 'y', { pt: 16, italic: true, wu: 8 }));
   if (ax === 0 && ay === 0) out.push(T(X(0) - 3, Y(0) + 4.2, '0', { pt: 14, wu: 6 }));
   const inside = (x, y) => x >= x0 - 1e-9 && x <= x1 + 1e-9 && y >= y0 - 1e-9 && y <= y1 + 1e-9;
@@ -360,16 +360,22 @@ function tintOf(hex) { const c = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2)
 //        bars:[{label,value,color}], hide_points:false, title}
 function buildGraph(sp) {
   const errors = [], kind = sp.kind || 'line', ax = sp.x || {}, ay = sp.y || {};
-  if (!['line', 'scatter', 'bar'].includes(kind)) return { errors: ["graph: kind must be line, scatter or bar"] };
+  if (!['line', 'scatter', 'bar', 'histogram'].includes(kind)) return { errors: ["graph: kind must be line, scatter, bar or histogram"] };
   const axErr = (a, nm) => { if (!a.label || a.label.length > 30) errors.push(`graph: ${nm} axis needs a label of 1 to 30 characters`);
     else if (!/\(.+\)/.test(a.label) && !a.unitless) errors.push(`graph: ${nm} axis label '${a.label}' needs a unit in brackets, e.g. 'Time (s)' (set unitless true only for a pure number or category)`); };
   axErr(ay, 'y'); if (kind !== 'bar') axErr(ax, 'x'); else if (!ax.label) errors.push('graph: x axis needs a label');
   if (!isNum(ay.min) || !isNum(ay.max) || ay.min >= ay.max) errors.push('graph: y needs numeric min < max');
   if (!(ay.step > 0) || (ay.max - ay.min) / ay.step > 20) errors.push('graph: y step must be positive and give at most 20 ticks');
   if (kind !== 'bar') { if (!isNum(ax.min) || !isNum(ax.max) || ax.min >= ax.max) errors.push('graph: x needs numeric min < max'); if (!(ax.step > 0) || (ax.max - ax.min) / ax.step > 20) errors.push('graph: x step must be positive and give at most 20 ticks'); }
-  const series = sp.series || [], bars = sp.bars || [];
-  if (kind === 'bar') { if (bars.length < 2 || bars.length > 8) errors.push('graph: a bar chart needs 2 to 8 bars'); bars.forEach(b => { if (!isNum(b.value)) errors.push(`graph: bar '${b.label}' needs a numeric value`); else if (b.value < ay.min || b.value > ay.max) errors.push(`graph: bar '${b.label}' value ${b.value} is outside the y axis (${ay.min} to ${ay.max})`); if (!b.label || b.label.length > 18) errors.push(`graph: bar label '${b.label}' must be 1 to 18 characters`); }); }
-  else { if (!series.length || series.length > 4) errors.push('graph: give 1 to 4 series');
+  const series = sp.series || [], bars = sp.bars || [], bins = sp.bins || [];
+  // histogram (2026-12-11, Maths Statistics): class intervals as touching bars on a numeric x axis; bar height is the value given
+  // (frequency for equal widths, frequency density for unequal widths: say which in the y label)
+  if (kind === 'histogram') { if (bins.length < 2 || bins.length > 12) errors.push('graph: a histogram needs 2 to 12 bins');
+    bins.forEach((b, i) => { if (!isNum(b.from) || !isNum(b.to) || b.from >= b.to) errors.push(`graph: bin ${i + 1} needs numeric from < to`);
+      else { if (b.from < ax.min || b.to > ax.max) errors.push(`graph: bin ${b.from}-${b.to} is outside the x axis`); if (i && isNum(bins[i - 1].to) && b.from < bins[i - 1].to - 1e-9) errors.push(`graph: bins overlap or are out of order at ${b.from}`); }
+      if (!isNum(b.value) || b.value < 0) errors.push(`graph: bin ${i + 1} needs a value of 0 or more`); else if (b.value > ay.max) errors.push(`graph: bin ${i + 1} value ${b.value} is above the y axis (max ${ay.max})`); }); }
+  else if (kind === 'bar') { if (bars.length < 2 || bars.length > 8) errors.push('graph: a bar chart needs 2 to 8 bars'); bars.forEach(b => { if (!isNum(b.value)) errors.push(`graph: bar '${b.label}' needs a numeric value`); else if (b.value < ay.min || b.value > ay.max) errors.push(`graph: bar '${b.label}' value ${b.value} is outside the y axis (${ay.min} to ${ay.max})`); if (!b.label || b.label.length > 18) errors.push(`graph: bar label '${b.label}' must be 1 to 18 characters`); }); }
+  else if (kind !== 'histogram' || series.length) { if ((!series.length && !sp.hide_points) || series.length > 4) errors.push('graph: give 1 to 4 series (0 only with hide_points, for blank axes)');
     series.forEach((s, i) => { const nm = s.name || `series ${i + 1}`, pts = s.points || [];
       if (pts.length < 1 || pts.length > 30 || !pts.every(isPt)) errors.push(`graph: ${nm} needs 1 to 30 [x,y] points`);
       else { pts.forEach(p => { if (p[0] < ax.min || p[0] > ax.max || p[1] < ay.min || p[1] > ay.max) errors.push(`graph: ${nm} point (${p[0]}, ${p[1]}) is outside the axes`); });
@@ -386,6 +392,8 @@ function buildGraph(sp) {
     bars.forEach((b, i) => { const cx = X0 + slot * (i + 0.5), c = col(b.color, i); out.push(R(cx - bw / 2, fy(b.value), bw, Y1 - fy(b.value), { fill: tintOf(c), line: c, w: 2 })); out.push(T(cx, Y1 + 3.5, b.label, { pt: 12, wu: slot, tick: true })); if (!sp.hide_points) out.push(T(cx, fy(b.value) - 2.5, fmt(b.value), { pt: 12, bold: true, wu: 12, tick: true })); });
   } else {
     for (let v = ax.min; v <= ax.max + 1e-9; v += ax.step) { out.push(L(fx(v), Y0, fx(v), Y1, { w: 0.5, color: LIGHT })); out.push(T(fx(v), Y1 + 3, fmt(v), { pt: 12, wu: 9, tick: true })); }
+    if (kind === 'histogram') bins.forEach(b => { const c = col(sp.color, 0); out.push(R(fx(b.from), fy(b.value), fx(b.to) - fx(b.from), Y1 - fy(b.value), { fill: tintOf(c), line: INK, w: 1.5 }));
+      if (!sp.hide_points && b.value > 0) out.push(T((fx(b.from) + fx(b.to)) / 2, fy(b.value) - 2.5, fmt(b.value), { pt: 12, bold: true, wu: 12, tick: true })); });
     series.forEach((s, i) => { const c = col(s.color, i), pts = s.points, style = s.style || (kind === 'scatter' ? 'none' : 'straight');
       if (!sp.hide_points) {
         if (style === 'straight') out.push(...polyline(pts.map(p => [fx(p[0]), fy(p[1])]), { color: c, w: 2.5 }));
@@ -396,11 +404,13 @@ function buildGraph(sp) {
           if (sxx > 0) { const m = sxy / sxx, b = my - m * mx, xa = Math.min(...pts.map(p => p[0])), xb = Math.max(...pts.map(p => p[0])); const ya = m * xa + b, yb = m * xb + b;
             if (ya < ay.min || ya > ay.max || yb < ay.min || yb > ay.max) errors.push(`graph: the best-fit line of ${s.name || 'series ' + (i + 1)} leaves the y axis; widen the y range`); else out.push(L(fx(xa), fy(ya), fx(xb), fy(yb), { color: c, w: 2, dash: 'dash' })); } }
         pts.forEach(p => out.push(E(fx(p[0]), fy(p[1]), 1.1, 1.1, { fill: c, line: c, w: 1 }))); }
-      if (series.length > 1) { const ly = 8 + i * 5; out.push(L(X1 - 22, ly, X1 - 17, ly, { color: c, w: 3 })); out.push(T(X1 - 15.5, ly, s.name, { pt: 12, align: 'l', wu: 18 })); } });
+      // legend below the x-axis label, two per row: inside the plot it ran past the right edge and under the slide timer (Animal Transport L1)
+      if (series.length > 1) { const lx = X0 + (i % 2) * 42, ly = 71.5 + Math.floor(i / 2) * 5; out.push(L(lx, ly, lx + 5, ly, { color: c, w: 3 })); out.push(T(lx + 6.5, ly, s.name, { pt: 12, align: 'l', wu: 34 })); } });
   }
   out.push(L(X0, Y0, X0, Y1, { w: 2.5 })); out.push(L(X0, Y1, X1, Y1, { w: 2.5 }));
   out.push(T(X0, 1.5, ay.label, { pt: 14, bold: true, align: 'l', wu: 40 })); out.push(T((X0 + X1) / 2, 66, ax.label, { pt: 14, bold: true, wu: 50 }));
-  return { w: 100, h: 69, shapes: out, errors, notes: 'graph' };
+  const legendRows = kind !== 'bar' && series.length > 1 ? Math.ceil(series.length / 2) : 0;
+  return { w: 100, h: 69 + (legendRows ? 1 + legendRows * 5 : 0), shapes: out, errors, notes: 'graph' };
 }
 
 
@@ -881,8 +891,115 @@ function buildPeriodic(sp) {
   return { w: 100, h: 66, shapes: out, errors, notes: 'periodic' };
 }
 
+
+// ---------------------------------------------------------------- sets (Venn diagrams), added 2026-12-11 for Maths
+// Real Numbers L2 (g10_math_r1) drew nested sets with geometry lines; the labels sat one box too far out, so the
+// picture read as 'irrational numbers inside the rationals'. Here every set's label sits inside its own region.
+// spec nested:  {kind:'nested', universal:'ℝ Real numbers', sets:[{label,items:[..]}, ...] outermost first, outside:[..]}
+// spec overlap: {kind:'overlap', universal:'ξ = 40 learners', sets:[{label,size}], regions:{A:'12',AB:'5',B:'8',none:'15'}, total}
+const parseNum = v => { if (isNum(v)) return v; if (typeof v !== 'string') return null; const t = v.trim();
+  let m = /^(-?\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/.exec(t); if (m) return +m[2] ? +m[1] / +m[2] : null;
+  m = /^-?\d+(?:\.\d+)?$/.exec(t); return m ? +t : null; };
+function buildSets(sp) {
+  const errors = [], kind = sp.kind || 'nested', sets = sp.sets || [], out = [];
+  if (!['nested', 'overlap'].includes(kind)) return { errors: ["sets: kind must be nested or overlap"] };
+  sets.forEach((s, i) => { if (!s || !s.label || String(s.label).length > 30) errors.push(`sets: set ${i + 1} needs a label of 1 to 30 characters`); });
+  if (sp.universal && String(sp.universal).length > 40) errors.push('sets: universal label is longer than 40 characters');
+  const itemsText = (it, where) => { if (it === undefined || it === null) return ''; const t = Array.isArray(it) ? it.map(String).join(',  ') : String(it);
+    if (t.length > 44) errors.push(`sets: items in ${where} are longer than 44 characters; give fewer`); return t; };
+  if (kind === 'nested') {
+    if (sets.length < 1 || sets.length > 5) errors.push('sets: a nested diagram needs 1 to 5 sets');
+    if (errors.length) return { errors };
+    const n = sets.length, texts = sets.map((s, i) => itemsText(s.items, s.label)), outside = itemsText(sp.outside, 'outside');
+    const anyItems = texts.some(Boolean) || !!outside, LAB = 9, IT = anyItems ? 9 : 2, INS = 4, W = 120;
+    const H = 4 + (n + 1) * LAB + (n + 1) * IT + 2;
+    const rect = k => ({ x: 2 + INS * k, y: 2 + LAB * k, w: W - 4 - 2 * INS * k, h: H - 4 - LAB * k - IT * k });
+    const levels = [{ label: sp.universal || '', items: outside }].concat(sets.map((s, i) => ({ label: s.label, items: texts[i] })));
+    levels.forEach((lv, k) => { const r = rect(k);
+      out.push(R(r.x, r.y, r.w, r.h, { line: INK, w: k ? 2 : 1.5 }));
+      if (lv.label) out.push(T(r.x + 2, r.y + LAB / 2, lv.label, { pt: 14, bold: true, align: 'l', wu: r.w - 4 }));
+      if (lv.items) { const by = k < n ? rect(k + 1).y + rect(k + 1).h : r.y + r.h; out.push(T(r.x + 2, by + (r.y + r.h - by) / 2, lv.items, { pt: 14, align: 'l', wu: r.w - 4 })); } });
+    return { w: W, h: H, shapes: out, errors, notes: 'nested sets' };
+  }
+  if (sets.length < 2 || sets.length > 3) errors.push('sets: an overlap diagram needs 2 or 3 sets');
+  if (errors.length) return { errors };
+  const n = sets.length, letters = 'ABC'.slice(0, n), W = 100, H = n === 2 ? 64 : 80, r = n === 2 ? 21 : 19;
+  const C = n === 2 ? [[39, 34], [61, 34]] : [[39, 32], [61, 32], [50, 51]];
+  out.push(R(2, 2, W - 4, H - 4, { line: INK, w: 1.5 }));
+  if (sp.universal) out.push(T(4, 7, sp.universal, { pt: 14, bold: true, align: 'l', wu: 60 }));
+  C.forEach((c, i) => out.push(E(c[0], c[1], r, r, { line: INK, w: 2 })));
+  const labPos = n === 2 ? [[C[0][0] - r * 0.75, C[0][1] - r - 4, 'r'], [C[1][0] + r * 0.75, C[1][1] - r - 4, 'l']]
+    : [[C[0][0] - r * 0.8, C[0][1] - r - 1, 'r'], [C[1][0] + r * 0.8, C[1][1] - r - 1, 'l'], [C[2][0] + r + 2, C[2][1] + r * 0.6, 'l']];
+  sets.forEach((s, i) => out.push(T(labPos[i][0], labPos[i][1], s.label, { pt: 14, bold: true, align: labPos[i][2], wu: 30 })));
+  const regs = sp.regions || {}, codeOf = (x, y) => letters.split('').filter((L_, i) => Math.hypot(x - C[i][0], y - C[i][1]) < r).join('') || 'none';
+  const valid = new Set(['none']); for (let m = 1; m < (1 << n); m++) valid.add(letters.split('').filter((_, i) => m & (1 << i)).join(''));
+  Object.keys(regs).forEach(k => { if (!valid.has(k)) errors.push(`sets: region '${k}' is not one of ${[...valid].join(', ')}`); });
+  // place each region's text at the point of that region furthest from every circle edge
+  const best = {};
+  for (let x = 4; x <= W - 4; x += 0.5) for (let y = 4; y <= H - 4; y += 0.5) {
+    const code = codeOf(x, y); let d = Math.min(...C.map(c => Math.abs(Math.hypot(x - c[0], y - c[1]) - r)));
+    if (code === 'none') { d = Math.min(d, x - 2, W - 2 - x, y - 2, H - 2 - y); if (y < 12 || x < 30 && y < 16) continue; }
+    if (!best[code] || d > best[code][2]) best[code] = [x, y, d];
+  }
+  Object.entries(regs).forEach(([k, v]) => { if (!valid.has(k) || v === '' || v === null || v === undefined) return; const t = itemsText(v, `region ${k}`);
+    if (t.length > 14) errors.push(`sets: region ${k} text '${t}' is longer than 14 characters (use counts or 1 to 3 short items)`);
+    const b = best[k]; if (b) out.push(T(b[0], b[1], t, { pt: 14, wu: 20 })); });
+  // counts are checked: region numbers must add to each set size and to the total
+  const nums = {}; Object.entries(regs).forEach(([k, v]) => { const x = parseNum(v); if (x !== null) nums[k] = x; });
+  const allNum = [...valid].every(k => k in nums);
+  sets.forEach((s, i) => { if (s.size === undefined) return; const keys = [...valid].filter(k => k.includes(letters[i]));
+    if (keys.every(k => k in nums)) { const sum = keys.reduce((a, k) => a + nums[k], 0); if (Math.abs(sum - parseNum(s.size)) > 1e-9) errors.push(`sets: the regions of ${s.label} add to ${sum}, not its size ${s.size}`); } });
+  if (sp.total !== undefined && allNum) { const sum = Object.values(nums).reduce((a, b) => a + b, 0); if (Math.abs(sum - parseNum(sp.total)) > 1e-9) errors.push(`sets: the regions add to ${sum}, not the total ${sp.total}`); }
+  return { w: W, h: H, shapes: out, errors, notes: 'overlapping sets' };
+}
+
+// ---------------------------------------------------------------- tree (probability trees), added 2026-12-11 for Maths
+// spec: {branches:[{label:'Red', p:'3/5', children:[{label:'Red', p:'2/4', outcome:'RR'}, ...]}, ...]}
+// 1 to 3 stages, 2 to 4 branches from each point, at most 12 end points. Branch probabilities given as numbers or a/b are
+// checked to add to 1 at every split; give p '' or '?' for a branch students must fill in (that split is not checked).
+function buildTree(sp) {
+  const errors = [], top = sp.branches || [];
+  let depth = 0, leaves = 0;
+  const walk = (bs, d, path) => {
+    if (bs.length < 2 || bs.length > 4) errors.push(`tree: ${path || 'the start'} needs 2 to 4 branches`);
+    depth = Math.max(depth, d);
+    const ps = bs.map(b => parseNum(b.p));
+    if (ps.every(v => v !== null) && Math.abs(ps.reduce((a, v) => a + v, 0) - 1) > 1e-6) errors.push(`tree: the branches from ${path || 'the start'} have probabilities adding to ${+ps.reduce((a, v) => a + v, 0).toFixed(4)}, not 1`);
+    bs.forEach(b => {
+      if (!b || !b.label || String(b.label).length > 12) errors.push(`tree: each branch needs a label of 1 to 12 characters (${path || 'start'})`);
+      if (b.p !== undefined && String(b.p).length > 8) errors.push(`tree: probability '${b.p}' is longer than 8 characters`);
+      if (b.p !== undefined && b.p !== '' && b.p !== '?' && parseNum(b.p) === null) errors.push(`tree: probability '${b.p}' must be a number, a fraction a/b, '' or '?'`);
+      else if (parseNum(b.p) !== null && (parseNum(b.p) < 0 || parseNum(b.p) > 1)) errors.push(`tree: probability '${b.p}' is outside 0 to 1`);
+      if (b.outcome && String(b.outcome).length > 16) errors.push(`tree: outcome '${b.outcome}' is longer than 16 characters`);
+      if (b.children && b.children.length) walk(b.children, d + 1, `${path ? path + ' then ' : ''}${b.label}`); else leaves++;
+    });
+  };
+  if (!Array.isArray(top)) return { errors: ['tree: branches must be a list'] };
+  walk(top, 1, '');
+  if (depth > 3) errors.push('tree: at most 3 stages');
+  if (leaves > 12) errors.push('tree: at most 12 end points');
+  if (errors.length) return { errors };
+  const LW = 20, B = 24, SP = 9, hasOut = JSON.stringify(top).includes('"outcome"'), OW = hasOut ? 26 : 0;
+  const W = 4 + depth * (B + LW) + OW, H = leaves * SP + 6, out = [];
+  let next = 0;
+  const place = (bs, d) => bs.map(b => { const kids = b.children && b.children.length ? place(b.children, d + 1) : null;
+    const y = kids ? kids.reduce((a, k) => a + k.y, 0) / kids.length : 3 + SP * (next++ + 0.5); return { b, d, y, kids }; });
+  const nodes = place(top, 1), rootY = nodes.reduce((a, k) => a + k.y, 0) / nodes.length;
+  out.push(E(4, rootY, 0.9, 0.9, { fill: INK, line: INK, w: 0.5 }));
+  const draw = (ns, px, py) => ns.forEach(nd => {
+    const x = 4 + (nd.d - 1) * (B + LW) + (nd.d > 1 ? 0 : 0), sx = nd.d === 1 ? px : px + LW, ex = sx + B;
+    out.push(L(sx, py, ex, nd.y, { w: 1.75 }));
+    out.push(T(ex + 1, nd.y, nd.b.label, { pt: 14, bold: true, align: 'l', wu: LW - 1 }));
+    if (nd.b.p !== undefined && nd.b.p !== '') { const up = nd.y <= py; out.push(T((sx + ex) / 2, (py + nd.y) / 2 + (up ? -3.2 : 3.2), String(nd.b.p), { pt: 14, wu: 12 })); }
+    if (nd.kids) draw(nd.kids, ex, nd.y);
+    else if (nd.b.outcome) out.push(T(4 + depth * (B + LW) + 2, nd.y, nd.b.outcome, { pt: 14, align: 'l', wu: OW - 2 }));
+  });
+  draw(nodes, 4, rootY);
+  return { w: W, h: H, shapes: out, errors, notes: 'probability tree' };
+}
+
 // ---------------------------------------------------------------- public API
-const FAMILIES = { geometry: buildGeometry, grid: buildGrid, circuit: buildCircuit, atoms: buildAtoms, flow: buildFlow, apparatus: buildApparatus, graph: buildGraph, forces: buildForces, machines: buildMachines, sankey: buildSankey, waves: buildWaves, rays: buildRays, numberline: buildNumberLine, molecule: buildMolecule, periodic: buildPeriodic };
+const FAMILIES = { geometry: buildGeometry, grid: buildGrid, circuit: buildCircuit, atoms: buildAtoms, flow: buildFlow, apparatus: buildApparatus, graph: buildGraph, sets: buildSets, tree: buildTree, forces: buildForces, machines: buildMachines, sankey: buildSankey, waves: buildWaves, rays: buildRays, numberline: buildNumberLine, molecule: buildMolecule, periodic: buildPeriodic };
 
 const FAMILY_DOCS = {
   waves: 'Transverse and longitudinal wave diagrams. spec: {"kind":"transverse","cycles":2,"show":["wavelength","amplitude","crest","trough","rest","direction"],"wavelength":{"label":"wavelength (λ)"},"amplitude":{"label":"amplitude"},"speed":340,"frequency":170,"wavelength_value":2} (kind longitudinal shows compression, rarefaction, wavelength, direction instead; cycles 1 to 4). If speed, frequency and wavelength_value are all given they are checked (v = f x wavelength). Labels are free text; give a number only if the lesson gives it.',
@@ -896,7 +1013,9 @@ const FAMILY_DOCS = {
   grid: 'Cartesian grid with plotted shapes, lines, points and vectors (transformations, graphs of lines, coordinates). spec: {"x":[-6,6],"y":[-6,6],"step":1,"shapes":[{"pts":[[1,1],[3,1],[3,2]],"labels":["A","B","C"],"color":"blue"}],"lines":[{"m":2,"c":1,"label":"y = 2x + 1"},{"x":3},{"y":2},{"p":[0,0],"q":[2,3]}],"points":[{"at":[2,3],"label":"P"}],"vectors":[{"from":[0,0],"to":[3,2],"label":"a"}]}. Colours: blue, red, green, orange, purple. Everything must lie inside the window. Never draw the image shape students must find.',
   circuit: 'Circuit diagram in standard symbols. spec: {"source":{"type":"cell|battery","label":"6 V"},"series":[{"type":"switch_closed","label":"S"},{"type":"ammeter","label":""}],"parallel":[[{"type":"bulb","label":"L1"}],[{"type":"resistor","label":"R"}]],"bottom":[]}. Types: cell, battery, bulb, resistor, variable_resistor, switch_open, switch_closed, ammeter, voltmeter, fuse, diode, led. Series parts go along the top wire; each parallel entry is one branch (a vertical column of parts). Ammeters go in series, voltmeters in a parallel branch (checked).',
   atoms: 'Bohr diagrams of atoms and ions (shells with electrons). spec: {"atoms":[{"symbol":"Na","protons":11,"neutrons":12,"shells":[2,8,1],"charge":0,"show_counts":true,"label":"atom","outer_only":false}]}. 1-4 atoms side by side (e.g. Na and Na+). Electron counts are checked against the element and charge (first 36 elements). outer_only draws dots for the outer shell only. Omit neutrons if the lesson does not give them. Do not draw an atom students are asked to draw.',
-  graph: 'Data graphs and bar charts with labelled axes. spec: {"kind":"line|scatter|bar","x":{"label":"Time (s)","min":0,"max":10,"step":2},"y":{"label":"Distance (m)","min":0,"max":20,"step":5},"series":[{"name":"Cart A","points":[[0,0],[2,4],[4,8]],"style":"straight|curve|none","best_fit":false,"color":"blue"}],"bars":[{"label":"Day 1","value":12}],"hide_points":false}. Every axis label needs a unit in brackets (Time (s)); for a bar chart x is categories (give x.label, unitless true if it has no unit). Points must lie inside the axes; joined lines need increasing x; best_fit draws a least-squares dashed line (3+ points) and must stay inside the y range. Use hide_points:true to show only empty axes when students must plot the data themselves. Use only values the lesson plan or its data table gives; never plot a result students are asked to find or predict.',
+  graph: 'Data graphs and bar charts with labelled axes. spec: {"kind":"line|scatter|bar","x":{"label":"Time (s)","min":0,"max":10,"step":2},"y":{"label":"Distance (m)","min":0,"max":20,"step":5},"series":[{"name":"Cart A","points":[[0,0],[2,4],[4,8]],"style":"straight|curve|none","best_fit":false,"color":"blue"}],"bars":[{"label":"Day 1","value":12}],"hide_points":false}. Every axis label needs a unit in brackets (Time (s)); for a bar chart x is categories (give x.label, unitless true if it has no unit). Points must lie inside the axes; joined lines need increasing x; best_fit draws a least-squares dashed line (3+ points) and must stay inside the y range. Use hide_points:true to show only empty axes when students must plot the data themselves. Histogram: kind "histogram" with a numeric x axis and "bins":[{"from":0,"to":10,"value":4},{"from":10,"to":20,"value":7}] (touching bars; y label "Frequency" with unitless true, or "Frequency density" for unequal widths); series may add a frequency polygon. Use only values the lesson plan or its data table gives; never plot a result students are asked to find or predict.',
+  sets: 'Venn diagrams with each label inside its own region. Nested: {"kind":"nested","universal":"ℝ Real numbers","sets":[{"label":"ℚ Rational numbers","items":["2/3","0.5"]},{"label":"ℤ Integers","items":["-7"]},{"label":"ℕ Natural numbers","items":["1","7"]}],"outside":["π","√2"]} (sets outermost first, 1 to 5; outside = items in the universal set but in no listed set). Overlap: {"kind":"overlap","universal":"ξ = 40 learners","sets":[{"label":"Football","size":17},{"label":"Netball","size":13}],"regions":{"A":"12","AB":"5","B":"8","none":"15"},"total":40} (2 or 3 circles A, B, C in the order of sets; region keys A, B, C, AB, AC, BC, ABC, none; each region text up to 14 characters; numeric regions are checked against each set size and the total). Leave a region out or give "?" when students must find it.',
+  tree: 'Probability tree diagrams, drawn left to right. spec: {"branches":[{"label":"Red","p":"3/5","children":[{"label":"Red","p":"2/4","outcome":"RR"},{"label":"Blue","p":"2/4","outcome":"RB"}]},{"label":"Blue","p":"2/5","children":[...]}]}. 1 to 3 stages, 2 to 4 branches at each split, at most 12 end points; labels up to 12 characters; p a decimal or a/b (checked to add to 1 at every split) or "?"/"" for a branch students must fill in; outcome (optional, end points only) up to 16 characters. Never write an outcome probability students must calculate.',
   forces: 'Free-body force diagrams: an object with force arrows drawn in proportion to their values. spec: {"object":{"shape":"box|ball|trolley","label":"Box"},"forces":[{"name":"Weight","dir":"down","value":50},{"name":"Normal force","dir":"up","value":50},{"name":"Push","dir":"right","value":30},{"name":"Friction","dir":"left","value":30}],"balanced":true,"surface":true}. dir is up, down, left, right or an angle in degrees (0 = right, 90 = up). Arrow length is proportional to value, so give real values. balanced true => the build checks that the forces add to zero; balanced false => that they do not; omit balanced when the lesson leaves it for students to decide. A label is built from name and value (override with label, or label "" to hide it). Do not give a value or direction students must find.',
   apparatus: 'Laboratory bench setups from fixed, correctly drawn parts. spec: {"parts":[{"id":"b1","type":"beaker","x":50,"size":"m","liquid":0.6,"colour":"blue"}],"links":[{"from":"f1","to":"t1"}],"labels":[{"on":"b1","text":"water","side":"right","at":"liquid"}]}. Part types: beaker, conical_flask, test_tube, measuring_cylinder, bunsen, tripod, gas_jar, trough, balance, thermometer, funnel, dish, stand. x is the position along the bench, 22 to 78 (parts at different x must not overlap: beakers and flasks are about 15 wide, a trough 30). liquid 0 to 1 (fraction full); colour blue, red, green, orange, purple or clear. A part resting on another gives on:"id" (a vessel on a tripod; a tripod, trough and balance can carry things); a bunsen sits at the same x under its tripod. A thermometer or funnel gives in:"id" (a container). solid:"granules" or "powder" draws solid on the base of a container (needed whenever a label names a solid); stopper:true seals a flask or test tube; a delivery tube is a link from a stoppered vessel to a container. inverted:true on a gas_jar on a trough. stand with holds:"id" clamps a part. Labels: side left or right, at liquid, top or base. The build checks: overlaps, a closed vessel over a flame, a flame heating nothing, a thermometer in no liquid, a tube with no stopper. Do not label what students must identify or predict.',
   flow: 'Boxes joined by arrows: a process flow or a cycle. spec: {"kind":"flow|cycle","nodes":[{"text":"Light is absorbed"},{"text":"..."}],"arrow_labels":["","..."],"per_row":4}. 2-10 nodes, each text up to 36 characters (the boxes are small: a short phrase, detail goes in the slide text). flow runs left to right and wraps in a snake; cycle places nodes in a ring, last arrow returning to the first. arrow_labels[i] labels the arrow leaving node i. Use for sequences, cycles, food chains, processes.',
@@ -913,14 +1032,111 @@ function buildFigure(json) {
 // Maths decks print in black and white: every colour is mapped to black, a mid grey or white (tell lines apart by dash and label)
 let BW = false;
 const setBW = v => { BW = !!v; };
-const bwHex = c => { if (!c || !/^[0-9A-Fa-f]{6}$/.test(c)) return c; const [r, g, b] = [0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16)), y = 0.299 * r + 0.587 * g + 0.114 * b; return y < 170 ? '1A1A1A' : y < 235 ? 'C8C8C8' : 'FFFFFF'; };
+const bwHex = c => { if (!c || !/^[0-9A-Fa-f]{6}$/.test(c)) return c; const [r, g, b] = [0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16)), y = 0.299 * r + 0.587 * g + 0.114 * b; return y < 170 ? '1A1A1A' : y < 200 ? 'C8C8C8' : y < 235 ? 'D9D9D9' : 'FFFFFF'; };
+// 2026-12-11: light greys (luminance 200 to 235, e.g. grid lines D9D9D9) stay light in black and white. They used to become
+// C8C8C8 (luminance 200), so the RO2 check no longer treated faint grid lines as faint and flagged every tick label on a
+// Maths grid (Similarity L4: 45 hits).
+// ---------------------------------------------------------------- label placement (2026-12-11)
+// Physics figures drawn with geometry (planks, pivots, force arrows) put labels across lines, circles and each other
+// (phys_1_5 L4). Before drawing, each free label (not a node-box text, not an axis tick) is checked against every stroke
+// (lines, rectangle edges, ellipse outlines, point dots) and every other label; a label that collides is moved to the
+// nearest clear spot inside the figure box (vertical moves preferred). A label that collides with nothing never moves,
+// so figures that were already clean draw exactly as before. A collision that cannot be cleared is a build error.
+const lum = c => (!c || !/^[0-9A-Fa-f]{6}$/.test(c)) ? 0 : [0, 2, 4].reduce((a, i, k) => a + parseInt(c.slice(i, i + 2), 16) * [0.299, 0.587, 0.114][k], 0);
+const LP = { trim: 0.08, pad: -0.03, maxDy: 0.9, maxDx: 1.3, stepY: 0.05, stepX: 0.08 };
+function segHitsBox(x1, y1, x2, y2, b) { // Liang-Barsky: does the segment touch the open box b?
+  let t0 = 0, t1 = 1; const dx = x2 - x1, dy = y2 - y1;
+  for (const [p, q] of [[-dx, x1 - b.x0], [dx, b.x1 - x1], [-dy, y1 - b.y0], [dy, b.y1 - y1]]) {
+    if (Math.abs(p) < 1e-12) { if (q <= 0) return false; } else { const r = q / p; if (p < 0) { if (r > t0) t0 = r; } else if (r < t1) t1 = r; }
+    if (t0 >= t1) return false;
+  }
+  return true;
+}
+const boxesHit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+function figureStrokes(fig, X, Y, s) { // every drawn outline as segments, in inches
+  const seg = [];
+  for (const sh of fig.shapes) {
+    if (sh.t === 'line') {
+      if (sh.w <= 0.75 && lum(sh.color) > 200) continue;   // light grid lines: text over a faint grid stays readable
+      let x1 = X(sh.x1), y1 = Y(sh.y1), x2 = X(sh.x2), y2 = Y(sh.y2); const d = Math.hypot(x2 - x1, y2 - y1);
+      if (d > 0) { const t = Math.min(LP.trim, d / 4), ux = (x2 - x1) / d * t, uy = (y2 - y1) / d * t; x1 += ux; y1 += uy; x2 -= ux; y2 -= uy; } // a leader line ends at its label
+      seg.push([x1, y1, x2, y2]);
+    }
+    else if (sh.t === 'rect') { const x0 = X(sh.x), y0 = Y(sh.y), x1 = x0 + sh.w * s, y1 = y0 + sh.h * s; seg.push([x0, y0, x1, y0], [x1, y0, x1, y1], [x1, y1, x0, y1], [x0, y1, x0, y0]); }
+    else if (sh.t === 'ell') {
+      const cx = X(sh.cx), cy = Y(sh.cy), rx = sh.rx * s, ry = sh.ry * s, n = 32;
+      for (let i = 0; i < n; i++) { const a = 2 * Math.PI * i / n, b = 2 * Math.PI * (i + 1) / n; seg.push([cx + rx * Math.cos(a), cy + ry * Math.sin(a), cx + rx * Math.cos(b), cy + ry * Math.sin(b)]); }
+    }
+  }
+  return seg;
+}
+function inkBox(sh, X, Y, dx = 0, dy = 0) { // the inked area of a free label, in inches
+  const lines = sh.text.split('\n');
+  const w = Math.max(...lines.map(t => widthIn(t, sh.pt, sh.bold, sh.italic))), h = lines.length * sh.pt * 0.95 / 72;
+  const cx = (sh.align === 'l' ? X(sh.x) + w / 2 : sh.align === 'r' ? X(sh.x) - w / 2 : X(sh.x)) + dx, cy = Y(sh.y) + dy;
+  // slot: the spacing two labels need from each other (the same measure as the overlap check in drawFigure)
+  const sh2 = Math.max(sh.pt * 1.25 / 72 + 0.04, lines.length * sh.pt * 1.2 / 72 + 0.04) - 0.04, sw2 = w + 0.1 - 0.04;
+  return { x0: cx - w / 2 + LP.pad, x1: cx + w / 2 - LP.pad, y0: cy - h / 2 + LP.pad, y1: cy + h / 2 - LP.pad,
+    slot: { x0: cx - sw2 / 2, x1: cx + sw2 / 2, y0: cy - sh2 / 2, y1: cy + sh2 / 2 } };
+}
+// atom symbols sit among their electron dots, element symbols in their cells: their text is the drawing, never moved
+const FIXED_LABEL_FAMILIES = new Set(['atoms', 'molecule', 'periodic']);
+function placeLabels(fig, X, Y, s, boxIn) {
+  const segs = figureStrokes(fig, X, Y, s), shift = new Map(), unresolved = [];
+  const free = fig.shapes.filter(sh => sh.t === 'text' && !sh.box && !sh.tick);
+  const fixed = fig.shapes.filter(sh => sh.t === 'text' && (sh.box || sh.tick)).map(sh => sh.box
+    ? { x0: X(sh.x) - sh.box[0] * s / 2, x1: X(sh.x) + sh.box[0] * s / 2, y0: Y(sh.y) - sh.box[1] * s / 2, y1: Y(sh.y) + sh.box[1] * s / 2, inner: true }
+    : inkBox(sh, X, Y));
+  const placed = new Map(free.map(sh => [sh, inkBox(sh, X, Y)]));
+  const lim = { x0: boxIn.x, x1: boxIn.x + boxIn.w, y0: boxIn.y, y1: boxIn.y + boxIn.h };
+  const clash = (sh, b) => segs.some(g => segHitsBox(g[0], g[1], g[2], g[3], b))
+    || fixed.some(f => !f.inner && boxesHit(f, b)) || free.some(o => o !== sh && boxesHit(placed.get(o).slot, b.slot));
+  const cands = [];
+  for (let iy = -Math.round(LP.maxDy / LP.stepY); iy <= Math.round(LP.maxDy / LP.stepY); iy++)
+    for (let ix = -Math.round(LP.maxDx / LP.stepX); ix <= Math.round(LP.maxDx / LP.stepX); ix++) {
+      const dx = ix * LP.stepX, dy = iy * LP.stepY; if (dx || dy) cands.push([dx, dy, Math.hypot(dx * 1.4, dy)]);
+    }
+  cands.sort((a, b) => a[2] - b[2]);
+  for (const sh of free) {
+    if (!clash(sh, placed.get(sh))) continue;
+    let best = null;
+    for (const [dx, dy] of cands) {
+      const b = inkBox(sh, X, Y, dx, dy);
+      if (b.x0 < lim.x0 || b.x1 > lim.x1 || b.y0 < lim.y0 || b.y1 > lim.y1) continue;
+      if (!clash(sh, b)) { best = [dx, dy, b]; break; }
+    }
+    if (best) { shift.set(sh, [best[0], best[1]]); placed.set(sh, best[2]); }
+    else unresolved.push(sh.text);
+  }
+  return { shift, unresolved };
+}
+
 function drawFigure(pptx, slide, boxIn, fig, opts = {}) {
   const rep = { errors: [], warnings: [] };
   const s = Math.min(boxIn.w / fig.w, boxIn.h / fig.h);
   const ox = boxIn.x + (boxIn.w - fig.w * s) / 2, oy = boxIn.y + (boxIn.h - fig.h * s) / 2;
   const X = v => ox + v * s, Y = v => oy + v * s;
   const font = opts.font || 'Calibri', texts = [];
+  const lp = FIXED_LABEL_FAMILIES.has(fig.family) ? { shift: new Map(), unresolved: [] } : placeLabels(fig, X, Y, s, boxIn);
+  lp.unresolved.forEach(t => rep.errors.push(`figure: label '${t.slice(0, 24)}' crosses a line, shape or another label and has no clear place nearby (move the points apart, shorten the label or drop it)`));
+  if (lp.shift.size) rep.warnings.push(`figure: ${lp.shift.size} label(s) moved clear of lines and other labels: ${[...lp.shift.keys()].map(sh => `'${sh.text.slice(0, 20)}'`).join(', ')}`);
+  // 2026-12-11 (g10_math_r2-r5): on a four-quadrant grid the x-axis '-1' and the y-axis '-1' sat on top of each other, and a
+  // drawn line (y = x, a vector) ran through tick numbers. Tick labels cannot move off their tick, so on a grid a tick label
+  // that touches an earlier tick label or is crossed by a drawn line is left out; the scale reads from its neighbours.
+  const skipTick = new Set();
+  if (fig.family === 'grid') {
+    const segs = figureStrokes({ shapes: fig.shapes.filter(sh => !sh.frame) }, X, Y, s), kept = []; // drawn content only, not the grid's own axes and tick marks
+    for (const sh of fig.shapes) {
+      if (sh.t !== 'text' || !sh.tick) continue;
+      const w = widthIn(sh.text, sh.pt, sh.bold, sh.italic), h = sh.pt * 0.75 / 72;   // the inked digits, no padding (as RO1/RO2 measure)
+      const cx = sh.align === 'r' ? X(sh.x) - w / 2 : sh.align === 'l' ? X(sh.x) + w / 2 : X(sh.x), cy = Y(sh.y);
+      const b = { x0: cx - w / 2, x1: cx + w / 2, y0: cy - h / 2, y1: cy + h / 2 };
+      if (kept.some(k => boxesHit(k, b)) || segs.some(g => segHitsBox(g[0], g[1], g[2], g[3], b))) skipTick.add(sh); else kept.push(b);
+    }
+    if (skipTick.size) rep.warnings.push(`figure: ${skipTick.size} grid tick label(s) left out (crossed by a line or touching another tick label): ${[...skipTick].map(sh => `'${sh.text}'`).join(', ')}`);
+  }
   for (const sh0 of fig.shapes) {
+    if (skipTick.has(sh0)) continue;
     const sh = BW ? { ...sh0, color: bwHex(sh0.color), line: bwHex(sh0.line), fill: bwHex(sh0.fill) } : sh0;
     if (sh.t === 'line') {
       const x1 = X(sh.x1), y1 = Y(sh.y1); let x2 = X(sh.x2), y2 = Y(sh.y2);
@@ -943,8 +1159,9 @@ function drawFigure(pptx, slide, boxIn, fig, opts = {}) {
         wIn = bw;
       } else wIn = Math.max(wIn, widthIn(sh.text.replace(/\n.*/s, ''), pt, sh.bold) + 0.12);
       const hIn = sh.box ? sh.box[1] * s : Math.max(pt * 1.25 / 72 + 0.04, lines * pt * 1.2 / 72 + 0.04);   // a 12 pt legend row needs 0.24 in, not the 0.34 in minimum of 16 pt labels
-      const x = sh.align === 'l' ? X(sh.x) : sh.align === 'r' ? X(sh.x) - wIn : X(sh.x) - wIn / 2;
-      const y = Y(sh.y) - hIn / 2;
+      const [mdx, mdy] = lp.shift.get(sh0) || [0, 0];
+      const x = (sh.align === 'l' ? X(sh.x) : sh.align === 'r' ? X(sh.x) - wIn : X(sh.x) - wIn / 2) + mdx;
+      const y = Y(sh.y) - hIn / 2 + mdy;
       if (!sh.tick) texts.push({ x, y, w: wIn, h: hIn, t: sh.text, boxed: !!sh.box });
       slide.addText(sh.text, { x, y, w: wIn, h: hIn, fontFace: font, fontSize: pt, bold: sh.bold, italic: sh.italic, color: sh.color, align: sh.align === 'l' ? 'left' : sh.align === 'r' ? 'right' : 'center', valign: 'middle', margin: 0, fit: 'none' });
     }
