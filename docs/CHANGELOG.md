@@ -15,7 +15,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
   Official 1.0.0; the old imported versions go out of sight for a year, and people's versions and
   drafts stay, marked *Based on an older presentation*. **Add as a new version** makes it the next
   whole version. When a teacher's version is Official, the new one waits for the subject-grade
-  administrator. Uploading a replaced presentation again is refused with the date it was replaced.
+  administrator. Uploading a replaced presentation again is refused with the date it was replaced,
+  by every upload route and also for presentations imported before release fingerprints. While a
+  new presentation waits, a changed picture it brings is held so the teacher's Official keeps
+  showing the picture it had.
 
 - **Choose how changed lesson plans are imported (#771).** Site administrators can start again at
   Official 1.0.0 or add the next whole version. Replace starts at 1.0.0 and keeps teachers' saved

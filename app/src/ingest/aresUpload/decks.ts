@@ -6,6 +6,9 @@ import { artWhere, readDeckArt } from '../../decks/art'
 import {
   deckImportHistory,
   findImportDeck,
+  heldPictureMessage,
+  replacedDeckVersion,
+  replacedPresentationMessage,
   replacePresentationRefusal,
   writeImportDeck,
 } from '../../decks/importDeck'
@@ -19,8 +22,6 @@ import {
 import { artIdPattern, deckArtIds, deckSpecErrors } from '../../decks/spec'
 import { officialAttachmentLayout } from '../../hooks/derivedDocumentAttachment'
 import { lessonKeysAt } from '../../lib/derivedLessonEffects'
-import { formatDay } from '../../lib/formatDate'
-import { deckReleaseFingerprint } from '../../lib/identity/deckReleaseFingerprint'
 import { relId } from '../../lib/relId'
 import { TECHNICAL_DETAILS } from '../../lib/technicalDetails'
 import { deckSeries } from '../../lib/versionSeries'
@@ -60,8 +61,6 @@ const missingLesson = (lessonId: string) =>
 // Names the presentation, since the report keeps the order of the files in the upload.
 const presentationFirst = (presentation: UploadInput) =>
   `Decide on its presentation (${shortFileName(presentation.file)}) first.`
-const replacedPresentationMessage = (date: string) =>
-  `This is the presentation that was replaced on ${formatDay(date)}. Nothing was imported.`
 const otherSubstrand = (unitId: unknown, lessonId: unknown) =>
   `This presentation belongs to a different sub-strand from its lesson plan here. Ask whoever made the files. ${TECHNICAL_DETAILS} unit ID ${unitId}${lessonId ? `, lesson ID ${lessonId}` : ''}.`
 
@@ -205,7 +204,14 @@ function matchDeck(ctx: UploadContext, file: UploadInput): Match | undefined {
   })
 }
 
-type Attempt = { file: UploadInput; match?: Match; aid?: UploadInput; artIds: Set<string> }
+type Attempt = {
+  file: UploadInput
+  match?: Match
+  aid?: UploadInput
+  artIds: Set<string>
+  /** After this upload, the presentation waits behind a person's Official (issue 772). */
+  waiting?: boolean
+}
 
 function pairAids(ctx: UploadContext, aids: UploadInput[], specs: Attempt[]) {
   const pairs = new Map<Attempt, UploadInput[]>()
@@ -353,15 +359,17 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
     : 'Added as the Official presentation.'
   let takesOver = false
   let planUpdate: UploadRow['planUpdate']
-  if (existing && !unchanged) {
-    ctx.locks.decks.push(existing.id)
-    const history = await deckImportHistory(ctx.req, existing)
+  const history = existing ? await deckImportHistory(ctx.req, existing) : undefined
+  if (existing) ctx.locks.decks.push(existing.id)
+  // An unchanged presentation may still be waiting, which holds its changed pictures.
+  if (existing && history && unchanged) {
+    attempt.waiting = history.waiting
+    ctx.signatures.push([existing.id, history.waiting])
+  }
+  if (existing && history && !unchanged) {
     ctx.signatures.push([relId(existing.officialVersion), existing.round, history.versions])
     // Old files can't creep back (issue 772): the presentation a replace archived is refused.
-    const fingerprint = deckReleaseFingerprint(spec.raw, spec.aids)
-    const replaced = history.versions.find(
-      (version) => version.replacedAt && version.releaseFingerprint === fingerprint,
-    )
+    const replaced = await replacedDeckVersion(ctx.req, history.versions, spec)
     if (replaced) {
       addRow(ctx, file, {
         status: 'refused',
@@ -378,6 +386,7 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
     }
     const { nextMajor, people } = history
     takesOver = history.officialImported
+    attempt.waiting = !takesOver && Boolean(history.official)
     if (takesOver) {
       const stay =
         people === 0
@@ -388,7 +397,9 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
         'add-version': `This becomes the new Official version (${nextMajor}). Earlier versions are kept.`,
       }
       planUpdate = { nextVersion: nextMajor, details }
-      detail = details[ctx.choices.planUpdate ?? 'add-version']
+      // The checked row is the same under either choice, so a review's tokens for both options
+      // stay valid; the report shows the chosen option's text (`checkAresUpload`).
+      detail = details['add-version']
     } else {
       detail = history.official
         ? `A teacher's version is Official, so this comes in as version ${nextMajor} for the subject-grade administrator.`
@@ -514,7 +525,8 @@ async function checkPictures(
       spec: UploadInput
     }[] = []
     const uses = []
-    for (const { file: spec, match } of usable) {
+    const held: string[] = []
+    for (const { file: spec, match, waiting } of usable) {
       const { plan, lesson } = match!
       const official = await loadLayout(plan.id)
       const previousNumber = previousLessonNumber(match!, official)
@@ -545,6 +557,11 @@ async function checkPictures(
         bytes !== null &&
         ('data' in picture ? bytes.equals(picture.data) : sha256(bytes) === picture.hash)
       ctx.signatures.push([key, previous, same])
+      // New bytes under a picture already here would change what a person's Official shows.
+      if (waiting && !same && previous.length) {
+        held.push(heldPictureMessage(artId, lessonLabel(plan, lesson)))
+        continue
+      }
       if (!same || previous.length > 1) {
         changes.push({
           plan,
@@ -562,6 +579,7 @@ async function checkPictures(
       detail: deletes
         ? `Deletes ${deletes} older ${deletes === 1 ? 'copy' : 'copies'} of this picture.`
         : undefined,
+      ...(held.length ? { warnings: held } : {}),
       requires: [
         ...new Set(
           changes.flatMap(({ plan, spec }) => [

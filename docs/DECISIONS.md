@@ -34,8 +34,18 @@ the next whole version, as for lesson plans. One choice covers both kinds in an 
 - The older per-plan presentation form (`POST /api/decks/upload`) always uses Replace, since it
   always started again at 1.0.0; it is kept non-destructive by the same writer.
 - A replaced presentation's files are refused on a later upload by matching the release fingerprint
-  of its replaced versions. Presentations imported before fingerprints existed have none, so their
-  files cannot be recognised this way.
+  of its replaced versions, or, for a version imported before release fingerprints existed, its
+  stored content (`replacedDeckVersion`, compared as `comparableDeckContent`, so IDs are ignored).
+  The writer refuses too, under the presentation's lock, so the per-plan form cannot bypass it
+  (review of round 1, R2/R3).
+- While a presentation waits behind a person's Official, a changed picture under a name already
+  stored is held, not written: pictures are per lesson and the newest by art ID is drawn, so writing
+  it would change the person's Official before the subject-grade administrator approves (R4).
+  Holding is shown as a warning; the operator uploads again after making the new version Official.
+  Versioned pictures would avoid this but are a larger change than this issue.
+- The review row's checked text is the Add text under either option, as for lesson plans; only the
+  report shows the chosen option's text. Hashing the chosen text made a review checked without an
+  option (the browser's first check) refuse the default Replace import as stale (R1).
 
 ## 2026-12-12 — Choose how to import changed lesson plans (#771)
 
@@ -18109,3 +18119,4 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-11, #775: Should the import report also show on phones? Today phones only see 'Use a wider screen'. — No <!-- agentd #775 q:506c1fdbeb11de49 -->
 - 2026-12-11, #775: Replacing a presentation deletes its old versions, so I wrote 'The new copy becomes the Official presentation in place of version X' instead of 'Earlier versions are kept'. Keep that? — Yes <!-- agentd #775 q:a2a680c1db1876f0 -->
 - 2026-12-11, #775: Update SPEC.md, which still names the old 'Check this' status, in a follow-up issue? — Yes <!-- agentd #775 q:f957c6b2c278b290 -->
+- 2026-12-12, #772: Should the server folder import start changed presentations again at 1.0.0 by default (instead of adding the next whole version unless --replace-plans is given)? — No <!-- agentd #772 q:36a5706f684fbca5 -->

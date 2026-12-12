@@ -1361,12 +1361,22 @@ choice for lesson plans applies (**Official on import** above):
   The row is **New** and says so.
 - Uploading again the files of a replaced presentation version is refused: "This is the
   presentation that was replaced on {date}. Nothing was imported." The same files as the current
-  import are **Unchanged**.
+  import are **Unchanged**. A replaced version is recognised by its release fingerprint, or, when it
+  was imported before release fingerprints, by its stored content (spec and teacher aids without
+  their IDs). The refusal is in `writeImportDeck` under the presentation's lock, so every upload
+  route (the combined upload, the per-plan form and the folder import) applies it.
 
 Only a Site administrator can approve a changed presentation on the website (decision 2026-12-10);
 the server folder import uses the operator's approval. Nothing a person saved is at stake, so all
 these rows use **Replace all N listed** (or **Approve all N listed** for Add). The teacher aids and
-pictures go with the new version as before. The older per-plan form (`POST /api/decks/upload`, with
+pictures go with the new version as before, with one exception: pictures belong to the lesson, not
+to a version, so while the newest import waits behind a person's Official (that Official was not
+saved from it), new bytes under a picture name already stored are **not** written. They would change
+what the person's Official shows before the subject-grade administrator chooses. The picture row
+stays **Unchanged** with a warning naming the picture; the per-plan form returns the same warning.
+Once the new version is Official, uploading the files again brings the picture in. A picture name
+not stored yet is added as usual. The review token covers each row's Add text whichever option is
+selected, so the tokens for both options from one review stay valid. The older per-plan form (`POST /api/decks/upload`, with
 `replace=yes`) always uses Replace, and reports a waiting version as `added`.
 
 If any selected item is marked **Replaces existing**, enter your current password on the

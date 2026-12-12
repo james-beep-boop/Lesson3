@@ -944,13 +944,39 @@ it('replaces or adds a changed presentation under either choice and deletes noth
     ).status,
   ).toBe(409)
   expect((await storedDeckVersion(original.id)).replacedAt ?? null).toBeNull()
-  const fresh = await body<UploadReport>(await send('check', files, 'siteAdmin', replaceMode))
-  expect(fresh.rows[0].detail).toContain(
+  // The browser's first check names no option; Replace is then selected by default and signed
+  // with that review's Replace token. Either option's token from one review reaches its import.
+  const fresh = await body<UploadReport>(await send('check', files, 'siteAdmin', choices))
+  expect(fresh.rows[0].planUpdate?.details.replace).toContain(
     "2 saved versions stay, marked 'Based on an older presentation'.",
   )
-  const confirmed = await confirm(fresh, 'siteAdmin', replaceMode)
+  const freshTokens = fresh.planUpdateCheckTokens!
+  const addConfirmed = await confirm(
+    { ...fresh, checkToken: freshTokens['add-version'] },
+    'siteAdmin',
+    add,
+  )
+  // Past the review check, the Add import stops only for the missing password.
+  expect(
+    (await send('import', files, 'siteAdmin', add, freshTokens['add-version'], addConfirmed))
+      .status,
+  ).toBe(400)
+  const confirmed = await confirm(
+    { ...fresh, checkToken: freshTokens.replace },
+    'siteAdmin',
+    replaceMode,
+  )
   const replace = (password?: string, client?: string) =>
-    send('import', files, 'siteAdmin', replaceMode, fresh.checkToken, confirmed, password, client)
+    send(
+      'import',
+      files,
+      'siteAdmin',
+      replaceMode,
+      freshTokens.replace,
+      confirmed,
+      password,
+      client,
+    )
 
   expect((await replace()).status).toBe(400)
   expect((await replace('wrong password')).status).toBe(401)
@@ -1018,23 +1044,23 @@ it('replaces or adds a changed presentation under either choice and deletes noth
   expect(old.planUpdateCheckTokens).toBeUndefined()
 
   // Add as a new version: the next whole version in the current round becomes Official.
+  // This review was made with Replace selected; its Add token still completes the Add import.
   const next = changed('A second revision.')
-  const nextReport = await body<UploadReport>(await send('check', next, 'siteAdmin', add))
+  const nextReport = await body<UploadReport>(await send('check', next, 'siteAdmin', replaceMode))
   expect(nextReport.rows[0]).toMatchObject({
     status: 'replace',
-    detail: 'This becomes the new Official version (2.0.0). Earlier versions are kept.',
+    detail: expect.stringContaining('with a new version 1.0.0'),
   })
-  const nextToken = await confirm(nextReport, 'siteAdmin', add)
-  expect(
-    (await send('import', next, 'siteAdmin', add, nextReport.checkToken, nextToken)).status,
-  ).toBe(400)
-  expect(
-    (
-      await body<UploadReport>(
-        await send('import', next, 'siteAdmin', add, nextReport.checkToken, nextToken, fx.password),
-      )
-    ).imported,
-  ).toEqual(['1'])
+  const addCheck = nextReport.planUpdateCheckTokens!['add-version']
+  const nextToken = await confirm({ ...nextReport, checkToken: addCheck }, 'siteAdmin', add)
+  expect((await send('import', next, 'siteAdmin', add, addCheck, nextToken)).status).toBe(400)
+  const nextDone = await body<UploadReport>(
+    await send('import', next, 'siteAdmin', add, addCheck, nextToken, fx.password),
+  )
+  expect(nextDone.imported).toEqual(['1'])
+  expect(nextDone.rows[0].detail).toBe(
+    'This becomes the new Official version (2.0.0). Earlier versions are kept.',
+  )
   const after = await fx.payload.findByID({ collection: 'decks', id: deck.id, depth: 0 })
   expect(after).toMatchObject({ uid: deck.uid, round: 2 })
   const added = await storedDeckVersion(relId(after.officialVersion)!)

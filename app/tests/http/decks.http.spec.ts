@@ -705,7 +705,19 @@ it('imports the pilot with art and replaces changed decks', async () => {
   // person's version is Official, the upload adds the next whole version beside it.
   const changed = (title: string) =>
     new File([JSON.stringify({ ...spec, lesson_title_short: title })], 'L1.spec.json')
-  const waiting = changed('Waiting title')
+  // It comes with new bytes for a picture already here. Pictures belong to the lesson, so they
+  // would change what the person's Official shows: they are held while the new version waits.
+  const pictureRows = (await art()).map(({ id }) => id)
+  const recoloured = await sharp({
+    create: { width: 8, height: 8, channels: 3, background: '#c62828' },
+  })
+    .png()
+    .toBuffer()
+  const waitingZip = new JSZip()
+    .file('L1.spec.json', JSON.stringify({ ...spec, lesson_title_short: 'Waiting title' }))
+    .file(`art/final/${spec.hero.art_id}.png`, recoloured)
+  const waiting = new File([await waitingZip.generateAsync({ type: 'arraybuffer' })], 'waiting.zip')
+  const held = `Picture ${spec.hero.art_id} is not changed yet. A teacher's version is the Official presentation for`
   expect((await upload('subjectAdmin', waiting, fx.plan.id, true)).status).toBe(403)
   expect((await upload('siteAdmin', waiting)).status).toBe(409)
   const added = await body<ImportResult>(await upload('siteAdmin', waiting, fx.plan.id, true))
@@ -715,12 +727,16 @@ it('imports the pilot with art and replaces changed decks', async () => {
     status: 'added',
     semver: '2.0.0',
   })
+  expect(added.warnings).toContainEqual(expect.stringContaining(held))
   expect(
     (await body<Deck>(await wire(`decks/${first.id}?depth=0`, 'teacher'))).officialVersion,
   ).toBe(adminCopy.id)
-  expect((await body<ImportResult>(await upload('siteAdmin', waiting))).decks[0]?.status).toBe(
-    'already here',
-  )
+  expect((await art()).map(({ id }) => id)).toEqual(pictureRows)
+  // The same files again are already here, and the picture is still held.
+  const again = await body<ImportResult>(await upload('siteAdmin', waiting))
+  expect(again.decks[0]?.status).toBe('already here')
+  expect(again.warnings).toContainEqual(expect.stringContaining(held))
+  expect((await art()).map(({ id }) => id)).toEqual(pictureRows)
 
   // Over an imported Official it replaces: the same presentation starts again at Official 1.0.0,
   // its imported versions go out of sight, and people's versions stay.
@@ -757,6 +773,26 @@ it('imports the pilot with art and replaces changed decks', async () => {
   expect(history.docs.map(({ id }) => id).sort((a, b) => a - b)).toEqual(
     [copy.id, adminCopy.id, newVersion.id].sort((a, b) => a - b),
   )
+
+  // Neither replaced presentation can come back through this form, even with Replace selected.
+  for (const old of [pilot, changed('Waiting title'), waiting]) {
+    const refused = await body<{ errors: { message: string }[] }>(
+      await upload('siteAdmin', old, fx.plan.id, true),
+      409,
+    )
+    expect(refused.errors[0]?.message).toMatch(
+      /^This is the presentation that was replaced on .+\. Nothing was imported\.$/,
+    )
+  }
+  const kept = await body<Deck>(await wire(`decks/${first.id}?depth=0`, 'teacher'))
+  expect(kept).toMatchObject({ officialVersion: newVersion.id, title: 'Replacement title' })
+  expect(
+    (
+      await body<{ totalDocs: number }>(
+        await wire(`deck-versions?where[deck][equals]=${first.id}&depth=0`, 'siteAdmin'),
+      )
+    ).totalDocs,
+  ).toBe(history.docs.length + 2)
 }, 60_000)
 
 it('allows only a Site administrator to delete a presentation with its versions and drafts', async () => {

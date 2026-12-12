@@ -11,6 +11,8 @@ import {
   lessonKeysAt,
   type DocumentSnapshot,
 } from '../lib/derivedLessonEffects'
+import { formatDay } from '../lib/formatDate'
+import { deckReleaseFingerprint } from '../lib/identity/deckReleaseFingerprint'
 import { relId } from '../lib/relId'
 import { replaceSeries } from '../lib/replaceSeries'
 import { compareVersionOrder, nextSemverFrom } from '../lib/semver'
@@ -18,7 +20,7 @@ import { lockRows, txDb } from '../lib/txDb'
 import { deckSeries, isImportedDeckVersion } from '../lib/versionSeries'
 import type { Deck, DeckVersion } from '../payload-types'
 import { deckImportFingerprint, type DeckImportSpec } from './importFiles'
-import { storeDeckAids, storeDeckSpec } from './storage'
+import { comparableDeckContent, storeDeckAids, storeDeckSpec } from './storage'
 import { DECK_IMPORT_CONTENT } from './versionIdentity'
 
 export type DeckTarget = {
@@ -30,6 +32,17 @@ export type DeckTarget = {
 
 export const replacePresentationRefusal =
   'Only a Site administrator can replace an existing presentation.'
+
+export const replacedPresentationMessage = (date: string) =>
+  `This is the presentation that was replaced on ${formatDay(date)}. Nothing was imported.`
+
+/**
+ * Why a changed picture is not stored while its presentation waits behind a person's Official
+ * (issue 772): pictures belong to the lesson, so the new bytes would change what that Official shows
+ * before the subject-grade administrator chooses the new version.
+ */
+export const heldPictureMessage = (artId: string, lesson: string) =>
+  `Picture ${artId} is not changed yet. A teacher's version is the Official presentation for ${lesson} and uses the picture already here. Upload the presentation and this picture again after the subject-grade administrator makes the new version Official.`
 
 export async function findImportDeck(
   req: PayloadRequest,
@@ -122,8 +135,11 @@ export async function writeImportDeck(
     overrideAccess: true,
     req,
   })
-  await keepAttachment(req, deck, target)
   const history = await deckImportHistory(req, deck)
+  // Old files can't creep back by any upload route: refused here, under the presentation's lock.
+  const replaced = await replacedDeckVersion(req, history.versions, spec)
+  if (replaced) throw new APIError(replacedPresentationMessage(replaced.replacedAt!), 409)
+  await keepAttachment(req, deck, target)
   const data = {
     spec: storeDeckSpec(spec.raw),
     ...(spec.aids ? storeDeckAids(spec.aids) : {}),
@@ -296,19 +312,70 @@ export async function deckImportHistory(
   const imports = versions
     .filter((version) => !version.replacedAt && isImportedDeckVersion(version))
     .sort(compareVersionOrder)
+  const latestImport = imports.at(-1)
+  const officialImported = Boolean(official && isImportedDeckVersion(official))
+  // The versions the Official was saved from, back to its import.
+  const basedOn = new Set<number>()
+  for (let at = official; at && !basedOn.has(at.id);) {
+    basedOn.add(at.id)
+    const source = relId(at.sourceVersion)
+    at = versions.find(({ id }) => id === source)
+  }
   return {
     versions,
     official,
     /** Only an imported Official is taken over; a person's Official stays, as for lesson plans. */
-    officialImported: Boolean(official && isImportedDeckVersion(official)),
+    officialImported,
+    /**
+     * The newest import waits for the subject-grade administrator: a person's version is Official
+     * and was not saved from it. Its changed pictures are held, as they would change that Official.
+     */
+    waiting: Boolean(
+      latestImport && official && !officialImported && !basedOn.has(latestImport.id),
+    ),
     /** The next whole version in the presentation's current round. */
     nextMajor: nextSemverFrom(
       versions.filter((version) => (version.round ?? 1) === round).map(({ semver }) => semver),
       'major',
     ),
     /** The newest import in sight: a new version's source, so Combine finds the shared ancestor. */
-    latestImport: imports.at(-1),
+    latestImport,
     /** Versions people saved, including those whose author's account is gone. */
     people: versions.filter((version) => !isImportedDeckVersion(version)).length,
   }
+}
+
+/**
+ * The replaced (archived) import that these files are, if any (issue 772). A replace overwrites the
+ * presentation's import fingerprint, so an archived version is matched by its own release
+ * fingerprint, or, for one imported before release fingerprints, by its stored content.
+ */
+export async function replacedDeckVersion(
+  req: PayloadRequest,
+  versions: HistoryVersion[],
+  spec: Pick<DeckImportSpec, 'raw' | 'aids'>,
+) {
+  const archived = versions.filter((version) => version.replacedAt)
+  const fingerprint = deckReleaseFingerprint(spec.raw, spec.aids)
+  const released = archived.find((version) => version.releaseFingerprint === fingerprint)
+  if (released) return released
+  const older = archived.filter((version) => !version.releaseFingerprint)
+  if (!older.length) return undefined
+  const { docs } = await req.payload.find({
+    collection: 'deck-versions',
+    where: { id: { in: older.map(({ id }) => id) } },
+    select: { spec: true, aids: true },
+    pagination: false,
+    depth: 0,
+    overrideAccess: true,
+    // IDs and a check for understanding's answers are hidden fields; the comparison needs them all.
+    showHiddenFields: true,
+    req,
+  })
+  const content = comparableDeckContent({
+    spec: storeDeckSpec(spec.raw),
+    ...(spec.aids ? storeDeckAids(spec.aids) : {}),
+  })
+  const match = docs.find((doc) => comparableDeckContent(doc as never) === content)
+  return match && older.find(({ id }) => id === match.id)
 }

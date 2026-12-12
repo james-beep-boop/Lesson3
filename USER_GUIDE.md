@@ -261,7 +261,9 @@ aids, a Site administrator chooses how it comes in. Nothing you saved is deleted
 versions and drafts of that presentation stay. After *Replace*, the new presentation is Official
 1.0.0 and your saved versions are marked *Based on an older presentation*. After *Add as a new
 version*, it is the next whole version, such as 2.0.0. When your version is Official, the new
-presentation waits for the subject-grade administrator.
+presentation waits for the subject-grade administrator, and your presentation keeps its pictures:
+a changed picture that comes with the waiting one is not used yet. The upload report says so. Upload
+the files again after the new version is made Official to bring the picture in.
 
 ### Drafts, saved versions and Recently deleted
 

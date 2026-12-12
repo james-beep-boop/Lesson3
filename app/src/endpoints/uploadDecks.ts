@@ -10,7 +10,13 @@ import {
 import { canImportDecks, isSiteAdmin, isSubjectAdminFor, toId } from '../access'
 import { findDeckArt, readDeckArt, removeReplacedDeckArt, type DeckArtKey } from '../decks/art'
 import { deckImportFingerprint, readDeckUpload } from '../decks/importFiles'
-import { findImportDeck, replacePresentationRefusal, writeImportDeck } from '../decks/importDeck'
+import {
+  deckImportHistory,
+  findImportDeck,
+  heldPictureMessage,
+  replacePresentationRefusal,
+  writeImportDeck,
+} from '../decks/importDeck'
 import { IngestError } from '../ingest/errors'
 import { deckLesson, deckPlacementWarnings, fileLesson } from '../ingest/aresUpload/deckMatching'
 import { planDestination } from '../ingest/aresUpload/plans'
@@ -73,6 +79,8 @@ export const uploadDecksEndpoint: Endpoint = {
     }
 
     const results: { id: number; lessonNumber: number; status: string; semver?: string }[] = []
+    // Lessons whose presentation waits behind a person's Official after this upload (issue 772).
+    const waiting = new Set<number>()
     const pictures: DeckArtKey[] = []
     const written: number[] = []
     // New pictures: an Official deck that uses one renders differently, so it is prewarmed too.
@@ -159,6 +167,8 @@ export const uploadDecksEndpoint: Endpoint = {
           )
         }
         if (existing?.importFingerprint === fingerprint) {
+          await lockRows(req, 'decks', [existing.id])
+          if ((await deckImportHistory(req, existing)).waiting) waiting.add(lessonNumber)
           results.push({ id: existing.id, lessonNumber, status: 'already here' })
           continue
         }
@@ -178,6 +188,17 @@ export const uploadDecksEndpoint: Endpoint = {
           existing && { deck: existing, update: 'replace' },
         )
         if (official) written.push(versionId)
+        if (existing) {
+          const deck = await req.payload.findByID({
+            collection: 'decks',
+            id: deckId,
+            select: { officialVersion: true, round: true },
+            depth: 0,
+            overrideAccess: true,
+            req,
+          })
+          if ((await deckImportHistory(req, deck)).waiting) waiting.add(lessonNumber)
+        }
         results.push({
           id: deckId,
           lessonNumber,
@@ -201,6 +222,13 @@ export const uploadDecksEndpoint: Endpoint = {
             ? await readDeckArt(req, previous.filename)
             : null
           if (previousBytes?.equals(art.data)) continue
+          // New bytes under a picture already here would change what a person's Official shows.
+          if (previous && waiting.has(lessonNumber)) {
+            input.warnings.push(
+              heldPictureMessage(artId, lessonLabel(destinationPlan, lessonNumber)),
+            )
+            continue
+          }
           newPictures.push(key)
           await req.payload.create({
             collection: 'supporting-files',

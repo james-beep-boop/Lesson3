@@ -7,6 +7,7 @@
  */
 import { sql } from '@payloadcms/db-postgres'
 import { commitTransaction, createLocalReq, initTransaction, killTransaction } from 'payload'
+import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { DeckVersions } from '../../src/collections/DeckVersions'
@@ -33,6 +34,18 @@ const OLDER = 'Based on an older presentation'
 const DRAFT = { spec: { lesson_oneliner: 'A note the teacher has not saved yet.' } }
 const jsonFile = (name: string, data: unknown) => new File([JSON.stringify(data)], name)
 const revised = (note: string) => ({ ...specFixture, lesson_oneliner: note })
+const lessonNineAids = {
+  aids: [
+    {
+      kind: 'reference_sheet',
+      title: 'Plants',
+      slide: specFixture.slides[0].title,
+      intro: 'Compare the plant cells.',
+      sections: [],
+    },
+  ],
+}
+const REPLACED = /^This is the presentation that was replaced on .+\. Nothing was imported\.$/
 let fx: RoleFixture
 
 const caller = (role: RoleKey = 'siteAdmin') =>
@@ -123,7 +136,7 @@ async function saveFrom(sourceId: number, oneliner: string) {
  * A lesson plan with an imported presentation for Lesson 9 (Official 1.0.0), a teacher's saved
  * 1.0.1 and the teacher's draft on the Official holding unsaved work.
  */
-async function seed(substrand: string) {
+async function seed(substrand: string, files = [jsonFile('L9.spec.json', specFixture)]) {
   const [plan] = await ingestItems(fx.payload, [
     {
       name: `${substrand}.json`,
@@ -141,7 +154,7 @@ async function seed(substrand: string) {
     },
   ])
   const destinations = { '1': { plan: plan.id, lesson: 9 } }
-  const first = await upload([jsonFile('L9.spec.json', specFixture)], {
+  const first = await upload(files, {
     destinations,
     replace: [],
     replaceAll: false,
@@ -173,6 +186,35 @@ async function seed(substrand: string) {
     imported: await storedVersion(imported.id),
     saved,
     draft: await draftRows(imported.id),
+  }
+}
+
+/** The shared writer over an existing presentation, as the per-plan upload form calls it. */
+async function writeOver(
+  deck: Deck,
+  raw: Record<string, unknown>,
+  aids: Record<string, unknown> | undefined,
+  update: PlanUpdate,
+) {
+  const req = await caller()
+  expect(await initTransaction(req)).toBe(true)
+  try {
+    const written = await writeImportDeck(
+      req,
+      {
+        lessonPlan: relId(deck.lessonPlan)!,
+        subjectGrade: relId(deck.subjectGrade)!,
+        substrandId: deck.substrandId,
+        lessonNumber: deck.lessonNumber!,
+      },
+      { title: 'Written again', raw, aids, lessonNumber: deck.lessonNumber!, artIds: new Set() },
+      { deck, update },
+    )
+    await commitTransaction(req)
+    return written
+  } catch (error) {
+    await killTransaction(req)
+    throw error
   }
 }
 
@@ -318,6 +360,16 @@ describe.each([
       expect((await old.commit()).deckVersions).toEqual([])
       const deck = await storedDeck(seeded.deck.id)
       expect(relId(deck.officialVersion)).toBe(incoming.id)
+    })
+
+    it('refuses the replaced presentation in the shared writer too, under its lock', async () => {
+      const deck = await storedDeck(seeded.deck.id)
+      for (const update of ['replace', 'add-version'] as PlanUpdate[])
+        await expect(writeOver(deck, specFixture, undefined, update)).rejects.toMatchObject({
+          status: 409,
+          message: expect.stringMatching(REPLACED),
+        })
+      expect(await storedDeck(seeded.deck.id)).toEqual(deck)
     })
   } else {
     it('keeps every earlier version in sight', async () => {
@@ -482,4 +534,150 @@ describe('the kept presentation’s lesson', () => {
     }
     expect(await storedDeck(deck.id)).toEqual(deck)
   }, 60_000)
+})
+
+describe.each([
+  { name: 'a spec alone', aids: undefined },
+  { name: 'a spec with teacher aids', aids: lessonNineAids },
+])('a presentation imported before release fingerprints ($name)', ({ aids }) => {
+  it('refuses its original files after a replace, in the upload and in the shared writer', async () => {
+    const files = () => [
+      jsonFile('L9.spec.json', specFixture),
+      ...(aids ? [jsonFile('L9.aids.json', aids)] : []),
+    ]
+    const seeded = await seed(`99.772.legacy.${aids ? 'aids' : 'spec'}`, files())
+    // An import from before release fingerprints: only the presentation's import fingerprint said
+    // which files it came from, and a replace overwrites that.
+    await drizzleOf(fx.payload).execute(sql`
+      UPDATE deck_versions SET release_fingerprint = NULL WHERE id = ${seeded.imported.id}
+    `)
+    const choices = {
+      destinations: seeded.destinations,
+      replace: [],
+      replaceAll: true,
+      planUpdate: 'replace' as PlanUpdate,
+    }
+    const changed = await upload([jsonFile('L9.spec.json', revised('Rewritten.'))], choices)
+    expect(changed.rows[0]).toMatchObject({ status: 'replace' })
+    await changed.commit()
+    expect(await storedVersion(seeded.imported.id)).toMatchObject({
+      replacedAt: expect.any(String),
+      releaseFingerprint: null,
+    })
+    const deck = await storedDeck(seeded.deck.id)
+    expect(deck.round).toBe(2)
+
+    const old = await upload(files(), choices)
+    expect(old.rows[0]).toMatchObject({
+      status: 'refused',
+      detail: expect.stringMatching(REPLACED),
+    })
+    if (aids) expect(old.rows[1]).toMatchObject({ status: 'refused' })
+    expect((await old.commit()).deckVersions).toEqual([])
+    await expect(writeOver(deck, specFixture, aids, 'replace')).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringMatching(REPLACED),
+    })
+    expect(await storedDeck(seeded.deck.id)).toEqual(deck)
+
+    // A different presentation is still welcome: only the replaced files are refused.
+    const other = await upload([jsonFile('L9.spec.json', revised('Another rewrite.'))], choices)
+    expect(other.rows[0]).toMatchObject({ status: 'replace' })
+  }, 120_000)
+})
+
+describe('pictures of a presentation that waits behind a person’s Official', () => {
+  const artId = specFixture.hero.art_id
+  const picture = async (background: string) =>
+    new File(
+      [
+        await sharp({ create: { width: 8, height: 8, channels: 3, background } })
+          .png()
+          .toBuffer(),
+      ],
+      `${artId}.png`,
+    )
+  const pictures = async (lessonPlan: number) =>
+    (
+      await fx.payload.find({
+        collection: 'supporting-files',
+        where: { lessonPlan: { equals: lessonPlan }, kind: { equals: 'deck-art' } },
+        sort: 'id',
+        depth: 0,
+        pagination: false,
+      })
+    ).docs.map(({ id, filename }) => ({ id, filename }))
+
+  it('holds new bytes under a picture already here until the new version is Official', async () => {
+    const seeded = await seed('99.772.teacher.picture')
+    try {
+      const choices = {
+        destinations: seeded.destinations,
+        replace: [],
+        replaceAll: true,
+        planUpdate: 'replace' as PlanUpdate,
+      }
+      // The first picture comes with the same presentation, over its imported Official.
+      const first = await upload(
+        [jsonFile('L9.spec.json', specFixture), await picture('#777777')],
+        choices,
+      )
+      expect(first.rows.map(({ status }) => status)).toEqual(['unchanged', 'new'])
+      await first.commit()
+      const before = await pictures(seeded.planId)
+      expect(before).toHaveLength(1)
+
+      await fx.payload.update({
+        collection: 'decks',
+        id: seeded.deck.id,
+        data: { officialVersion: seeded.saved.id },
+        overrideAccess: true,
+      })
+      const held = expect.stringContaining(`Picture ${artId} is not changed yet.`)
+      const files = async () => [
+        jsonFile('L9.spec.json', revised('With a new picture.')),
+        await picture('#c62828'),
+      ]
+      const changed = await upload(await files(), choices)
+      expect(changed.rows[0]).toMatchObject({ status: 'new' })
+      expect(changed.rows[1]).toMatchObject({ status: 'unchanged', warnings: [held] })
+      const tx = await changed.commit()
+      expect(tx.deckPictureChanges).toEqual([])
+      expect(await pictures(seeded.planId)).toEqual(before)
+
+      // The same files again: the presentation is already here and still waits.
+      const again = await upload(await files(), choices)
+      expect(again.rows.map(({ status }) => status)).toEqual(['unchanged', 'unchanged'])
+      expect(again.rows[1].warnings).toEqual([held])
+      await again.commit()
+      expect(await pictures(seeded.planId)).toEqual(before)
+
+      // Once the subject-grade administrator makes the new version Official, the picture comes in.
+      const {
+        docs: [waiting],
+      } = await fx.payload.find({
+        collection: 'deck-versions',
+        where: { deck: { equals: seeded.deck.id }, semver: { equals: '2.0.0' } },
+        depth: 0,
+      })
+      await fx.payload.update({
+        collection: 'decks',
+        id: seeded.deck.id,
+        data: { officialVersion: waiting!.id },
+        overrideAccess: true,
+      })
+      const later = await upload(await files(), choices)
+      expect(later.rows[1]).toMatchObject({ status: 'replace' })
+      expect(later.rows[1].warnings).toBeUndefined()
+      expect((await later.commit()).deckPictureChanges).toHaveLength(1)
+      const after = await pictures(seeded.planId)
+      expect(after).toHaveLength(1)
+      expect(after[0]!.id).not.toBe(before[0]!.id)
+    } finally {
+      await fx.payload.delete({
+        collection: 'supporting-files',
+        where: { lessonPlan: { equals: seeded.planId }, kind: { equals: 'deck-art' } },
+      })
+    }
+  }, 120_000)
 })
