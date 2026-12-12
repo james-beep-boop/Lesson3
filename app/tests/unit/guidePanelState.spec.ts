@@ -148,7 +148,7 @@ describe('which guide sections a reader sees', () => {
     expect(tasks(editing, 'manage')).toEqual([])
   })
 
-  it('a Subject-grade administrator sees Upload ARES files, as Manage offers them the screen', () => {
+  it('a Subject-grade administrator sees Upload lesson plans, presentations and documents, as Manage offers them the screen', () => {
     const admin = user({
       assignments: [{ subjectGrade: 10, role: 'subjectAdmin' }] as User['assignments'],
     })

@@ -15,7 +15,7 @@ export default async function AresUploadPage() {
   return (
     <article className="guide ares-upload">
       <PageHeader
-        title="Upload ARES files"
+        title="Upload lesson plans, presentations and documents"
         actions={<PageBackLink href="/admin" label="Back to Manage" />}
       />
       <UploadIntro siteAdmin={isSiteAdmin(user)} />

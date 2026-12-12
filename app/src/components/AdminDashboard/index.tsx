@@ -894,7 +894,8 @@ export default async function AdminDashboard({
             `hidden` panel), so a picked file, a check in progress and the receipt all survive a
             collapse and reopen. */}
         {canUpload && (
-          <AccordionPanel id="upload" title="Upload ARES files">
+          <AccordionPanel id="upload" title="Upload lesson plans, presentations and documents">
+            <p className="lp-manage__desc">One ZIP file. The site works out what each file is.</p>
             <UploadIntro siteAdmin={siteAdmin} />
             <UploadForm headingLevel="h3" />
           </AccordionPanel>

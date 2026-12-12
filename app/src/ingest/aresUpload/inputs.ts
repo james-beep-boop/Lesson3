@@ -161,8 +161,7 @@ export async function readAresUpload(files: AresUploadFile[], paths?: string[]) 
         manifest = parseLessonManifest(bytes.toString('utf8'))
       } catch (error) {
         if (budget.remaining < 0) throw new IngestError(aresExpandedTooLarge)
-        envelopeError =
-          error instanceof Error ? error.message : 'The list of ARES files cannot be read.'
+        envelopeError = error instanceof Error ? error.message : 'The list of files cannot be read.'
       }
     }
     for (const { path, read } of entries) {

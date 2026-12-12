@@ -341,7 +341,7 @@ it('queues the new Official when an administrator moves the pointer outside the 
   await move(official.get(1)!)
 }, 60_000)
 
-it('Upload ARES files: one prewarm per new Official presentation, none for the same files, one for a new picture', async () => {
+it('Upload lesson plans, presentations and documents: one prewarm per new Official presentation, none for the same files, one for a new picture', async () => {
   // Lesson titles of this test's own: the plan in `beforeAll` and plans from other files share the
   // fixture's, and a presentation whose titles match more than one plan waits for a choice.
   const tag = `${MARK}ARES prewarm`

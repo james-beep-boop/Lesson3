@@ -98,7 +98,7 @@ describe('the builder messages in plain words', () => {
     ],
     [
       "illustration 'cell_hero' has not been generated yet (run scripts/make_art.py)",
-      'The picture “cell_hero” is missing. Ask an administrator to upload the ARES files again.',
+      'The picture “cell_hero” is missing. Ask an administrator to upload the files again.',
     ],
   ])('says %j as %j', (message, plain) => {
     expect(plainBuilderMessage(message, spec)).toBe(plain)

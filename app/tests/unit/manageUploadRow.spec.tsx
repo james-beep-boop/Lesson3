@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 /**
- * The Manage row for Upload ARES files (#617). The form is mounted inside its row, and the row only
+ * The Manage upload row (#617). The form is mounted inside its row, and the row only
  * hides it, so a picked file, a check still running and an import's receipt all survive a collapse
  * and a reopen. Rendering the form only while the row is open would throw each of them away.
  */
@@ -39,7 +39,8 @@ const report: UploadReport = {
 function ManageUpload() {
   return (
     <AccordionProvider available={['upload']} initialOpen={['upload']}>
-      <AccordionPanel id="upload" title="Upload ARES files">
+      <AccordionPanel id="upload" title="Upload lesson plans, presentations and documents">
+        <p>One ZIP file. The site works out what each file is.</p>
         <UploadIntro siteAdmin />
         <UploadForm headingLevel="h3" />
       </AccordionPanel>
@@ -55,7 +56,7 @@ function choose(input: HTMLInputElement, name: string) {
 }
 
 function row() {
-  return screen.getByRole('button', { name: 'Upload ARES files' })
+  return screen.getByRole('button', { name: 'Upload lesson plans, presentations and documents' })
 }
 
 function toggleRow() {
@@ -74,9 +75,10 @@ it('keeps the chosen file and a check still running when the row closes and reop
     vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))),
   )
   render(<ManageUpload />)
+  expect(screen.getByText('One ZIP file. The site works out what each file is.')).toBeTruthy()
   const files = screen.getByLabelText<HTMLInputElement>('Files')
   choose(files, 'lessons.zip')
-  fireEvent.click(screen.getByRole('button', { name: 'Check files' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))
 
   toggleRow()
   expect(row().getAttribute('aria-expanded')).toBe('false')
@@ -102,7 +104,7 @@ it('keeps the import receipt when the row closes and reopens', async () => {
   )
   render(<ManageUpload />)
   choose(screen.getByLabelText<HTMLInputElement>('Files'), 'plan.json')
-  fireEvent.click(screen.getByRole('button', { name: 'Check files' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Import 1 file' }))
   expect(await screen.findByText('Imported 1 lesson plan.')).toBeTruthy()
 

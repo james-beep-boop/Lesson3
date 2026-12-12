@@ -284,9 +284,12 @@ test.describe('Manage page', () => {
     await page.screenshot({ path: testInfo.outputPath('teacher-landing.png'), fullPage: true })
     await expect(page.getByRole('heading', { name: 'Users', exact: true })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Roles & Access' })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Upload ARES files', exact: true })).toHaveCount(
-      0,
-    )
+    await expect(
+      page.getByRole('button', {
+        name: 'Upload lesson plans, presentations and documents',
+        exact: true,
+      }),
+    ).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Delete a plan (all versions)' })).toHaveCount(0)
     // The "Lesson plans" nav group is hidden (CSS display:none — still in the DOM, so assert
     // visibility, not count).
@@ -337,7 +340,10 @@ test.describe('Manage page', () => {
     await openPanel(page, 'Users')
     await expect(page.getByRole('heading', { name: 'Roles & Access' })).toBeVisible()
     await expect(
-      page.getByRole('button', { name: 'Upload ARES files', exact: true }),
+      page.getByRole('button', {
+        name: 'Upload lesson plans, presentations and documents',
+        exact: true,
+      }),
     ).toHaveAttribute('aria-expanded', 'false')
     await expect(page.getByRole('heading', { name: 'Presentations', exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Delete a plan (all versions)' })).toHaveCount(0)
@@ -718,12 +724,15 @@ test.describe('Manage page', () => {
       'Lesson plans',
       'Presentations',
       'Supporting documents',
-      'Upload ARES files',
+      'Upload lesson plans, presentations and documents',
       'Recently deleted',
       'System',
     ])
     await expect(
-      page.getByRole('button', { name: 'Upload ARES files', exact: true }),
+      page.getByRole('button', {
+        name: 'Upload lesson plans, presentations and documents',
+        exact: true,
+      }),
     ).toHaveAttribute('aria-expanded', 'false')
     await openPanel(page, 'Lesson plans')
     await expect(page.getByRole('heading', { name: 'Delete a plan (all versions)' })).toBeVisible()
@@ -1306,9 +1315,12 @@ test.describe('Manage page', () => {
           'background-color',
           'rgb(255, 255, 255)',
         )
-        // Upload ARES files is a disclosure like the other top-level rows; its form opens in place.
+        // Upload lesson plans, presentations and documents is a disclosure like the other top-level rows; its form opens in place.
         await expect(
-          page.getByRole('button', { name: 'Upload ARES files', exact: true }),
+          page.getByRole('button', {
+            name: 'Upload lesson plans, presentations and documents',
+            exact: true,
+          }),
         ).toHaveAttribute('aria-expanded', 'false')
         await testInfo.attach(`manage-site-admin-${width}px`, {
           body: await page.screenshot({ fullPage: true }),
@@ -1317,10 +1329,16 @@ test.describe('Manage page', () => {
       }
       // The keyboard expands the row in place, on the same page, and the picker is then reachable.
       await page.setViewportSize({ width: 1280, height: 900 })
-      const uploadRow = page.getByRole('button', { name: 'Upload ARES files', exact: true })
+      const uploadRow = page.getByRole('button', {
+        name: 'Upload lesson plans, presentations and documents',
+        exact: true,
+      })
       await uploadRow.focus()
       await page.keyboard.press('Enter')
       await expect(uploadRow).toHaveAttribute('aria-expanded', 'true')
+      await expect(
+        page.getByText('One ZIP file. The site works out what each file is.'),
+      ).toBeVisible()
       await expect(page).toHaveURL(/\/admin(\?|$)/)
       await expect(page.getByLabel('Files', { exact: true })).toBeVisible()
       // The same row closes again with Space; the form stays mounted, so only the row's state changes.
@@ -1350,7 +1368,10 @@ test.describe('Manage page', () => {
         )
         // The Upload row is a disclosure, the same as the other top-level rows.
         await expect(
-          page.getByRole('button', { name: 'Upload ARES files', exact: true }),
+          page.getByRole('button', {
+            name: 'Upload lesson plans, presentations and documents',
+            exact: true,
+          }),
         ).toHaveAttribute('aria-expanded', 'false')
         await testInfo.attach(`manage-subject-admin-${width}px`, {
           body: await page.screenshot({ fullPage: true }),
@@ -2004,11 +2025,13 @@ test.describe('Manage page', () => {
       for (const width of [360, 390]) {
         await page.setViewportSize({ width, height: 800 })
         await page.goto(`${BASE}/ares-upload`)
-        await expect(page.getByRole('heading', { name: 'Upload ARES files' })).toBeVisible()
+        await expect(
+          page.getByRole('heading', { name: 'Upload lesson plans, presentations and documents' }),
+        ).toBeVisible()
         await expect(
           page.getByText('Use a wider screen to check and import the files.'),
         ).toBeVisible()
-        await expect(page.getByRole('button', { name: 'Check files' })).toBeHidden()
+        await expect(page.getByRole('button', { name: 'Upload and review' })).toBeHidden()
         await expect
           .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
           .toBe(width)

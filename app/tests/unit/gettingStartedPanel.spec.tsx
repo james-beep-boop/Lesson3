@@ -28,7 +28,7 @@ const LABELS = [
   'Create a second Site admin',
   'Check that backups are running',
   'Set the school name',
-  'Upload the ARES files',
+  'Upload lesson plans, presentations and documents',
   'Test Word and PDF downloads',
   'Add your teachers',
   'Assign subject-grade admins',

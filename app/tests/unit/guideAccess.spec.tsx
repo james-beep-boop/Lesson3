@@ -223,7 +223,9 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     expect(
       screen.getByRole('button', { name: 'Hand administration to another person' }),
     ).not.toBeNull()
-    expect(screen.getByRole('button', { name: 'Upload ARES files' })).not.toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Upload lesson plans, presentations and documents' }),
+    ).not.toBeNull()
     expect(screen.queryByRole('button', { name: 'Approve or create an account' })).toBeNull()
     expect(
       screen.queryByRole('button', { name: 'Backups and recovery for server operators' }),

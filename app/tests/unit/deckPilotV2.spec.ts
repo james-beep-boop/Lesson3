@@ -333,7 +333,7 @@ describe('building the pilot presentations', () => {
       .catch((error: DeckBuildError) => error.lines)
     expect(refusal).toEqual([
       expect.stringContaining(
-        `The picture “${missing}” is missing. Ask an administrator to upload the ARES files again.`,
+        `The picture “${missing}” is missing. Ask an administrator to upload the files again.`,
       ),
     ])
   }, 30_000)
