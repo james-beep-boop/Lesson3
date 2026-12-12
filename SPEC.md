@@ -876,7 +876,10 @@ subject-grade administrators can open the upload. The Getting started checklist 
 row on a new site.
 
 The **Your saved versions** and **Your drafts** lists belong to their document type.
-Presentation lists appear when the caller has work to show. Site administrators can
+Each list shows, even when empty, to anyone who can edit somewhere: a Teacher with editing access,
+a Subject-grade administrator or a Site administrator. For anyone else it shows only when it holds
+their own work, for example from editing access since removed. A section left with no rows is not
+shown at all (issue 756). Site administrators can
 browse or search for presentations and confirm deletion. Deleting a presentation
 removes its versions and drafts. Deleting a lesson plan still removes its presentations.
 **Supporting documents** holds the existing view and delete tools (**View and delete supporting
