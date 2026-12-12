@@ -67,7 +67,7 @@ test('an administrator confirms a move and finds the presentation under the same
   })
   await expect(sameLesson.getByRole('button', { name: 'Lesson 2 presentation' })).toBeVisible()
   await sameLesson.getByRole('button', { name: 'Lesson 2 presentation' }).click()
-  const download = page.getByRole('link', { name: 'Download — PowerPoint' })
+  const download = page.getByRole('link', { name: 'Download PowerPoint' })
   await expect(download).toHaveAttribute(
     'href',
     new RegExp(`/api/decks/${fixture.deckId}/download`),

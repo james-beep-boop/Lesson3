@@ -84,9 +84,10 @@ async function expectPresentationMenuOpen(landing: Page) {
   expect(new URL(landing.url()).searchParams.get('presentation')).toBe(String(deckVersionId))
   expect(new URL(landing.url()).hash).toBe('#lesson-1')
   await expect(menuButton(landing)).toHaveAttribute('aria-expanded', 'true')
-  await expect(landing.locator('.share-menu')).toContainText(
-    'Everything here acts on the Lesson 1 presentation (1.0.2).',
-  )
+  await expect(landing.locator('.share-menu .share-menu__heading-meta span')).toHaveText([
+    'Lesson 1',
+    'v1.0.2',
+  ])
   await expect(landing.locator('details#lesson-1')).toHaveAttribute('open', '')
   await expect(landing.locator('details#lesson-1')).toBeInViewport()
 }
@@ -276,7 +277,7 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     const plan = await fx.payload.findByID({ collection: 'lesson-plans', id: planId, depth: 0 })
     const officialId = plan.officialVersion as number
     const pdfHref = () =>
-      page.locator('.share-menu').getByRole('link', { name: 'Download — PDF' }).getAttribute('href')
+      page.locator('.share-menu').getByRole('link', { name: 'Download PDF' }).getAttribute('href')
     const goneNotice = page.getByRole('status').filter({ hasText: 'was sent with' })
 
     await loginAs(page, fx, 'teacher')
@@ -357,9 +358,10 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     expect(new URL(page.url()).hash).toBe('#lesson-3')
     const button = page.getByRole('button', { name: 'Lesson 3 presentation' })
     await expect(button).toHaveAttribute('aria-expanded', 'true')
-    await expect(page.locator('.share-menu')).toContainText(
-      'Everything here acts on the Lesson 3 presentation (1.0.4).',
-    )
+    await expect(page.locator('.share-menu .share-menu__heading-meta span')).toHaveText([
+      'Lesson 3',
+      'v1.0.4',
+    ])
   })
 
   test('a lesson whose presentation changed with the version opens its menu from a retained version', async ({
@@ -420,9 +422,10 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     await page.waitForURL(new RegExp(`version=${retained.id}`))
     // Only the query changed, and the same Lesson 1 row now opens on the old presentation.
     await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'true')
-    await expect(page.locator('.share-menu')).toContainText(
-      'Everything here acts on the Lesson 1 presentation (0.9.1).',
-    )
+    await expect(page.locator('.share-menu .share-menu__heading-meta span')).toHaveText([
+      'Lesson 1',
+      'v0.9.1',
+    ])
   })
 
   test('a presentation reference the reader cannot follow is said on the page', async ({

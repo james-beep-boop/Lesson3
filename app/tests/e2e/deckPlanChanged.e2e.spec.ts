@@ -212,11 +212,11 @@ test('the lesson page keeps presentations and their downloads after a sub-strand
       `.doc-disclosure-row:has(> details[data-lesson="${lessonNumber}"]) .share-menu`,
     )
     const download = `/api/decks/${deck.id}/download?planVersion=${planVersion}&deckVersion=${deck.officialVersion}`
-    await expect(menu.getByRole('link', { name: 'Download — PowerPoint' })).toHaveAttribute(
+    await expect(menu.getByRole('link', { name: 'Download PowerPoint' })).toHaveAttribute(
       'href',
       `${download}&as=pptx`,
     )
-    await expect(menu.getByRole('link', { name: 'Download — PDF' })).toHaveAttribute(
+    await expect(menu.getByRole('link', { name: 'Download PDF' })).toHaveAttribute(
       'href',
       `${download}&as=pdf`,
     )

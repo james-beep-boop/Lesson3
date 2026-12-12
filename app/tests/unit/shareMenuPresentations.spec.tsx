@@ -29,6 +29,7 @@ const PPTX_ROW = 'Download all presentations — PowerPoint (.zip)'
 function open(hasPresentations: boolean, mode: InterfaceMode = 'standard') {
   render(
     <ShareMenu
+      subStrandName="Cells and Tissues"
       planId={1}
       versionId={2}
       semver="1.0.0"

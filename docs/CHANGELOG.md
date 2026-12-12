@@ -10,6 +10,13 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **The Presentation and Share menus open with a heading and grouped items (#780).** The heading
+  gives the lesson plan's sub-strand name in bold, then *Lesson 3* (or *Lesson plan*) and the version
+  (*v1.0.0*). The footer *Everything here acts on…* is gone, because messages and the forum do not act
+  on the file. The Presentation menu groups its items under small labels: Edit presentation alone,
+  **DOWNLOAD** (*PDF*, *PowerPoint*, *Teacher aids (.zip)*) and **SHARE** (*Email PDF…*, *Email
+  PowerPoint…*, *Message a colleague*, *Start a forum discussion…*). The menu's width is unchanged.
+
 - **Upload one copy of a shared presentation picture (#774).** When several folders contain the
   same picture, the upload uses it for every presentation that names it and counts it once. If
   pictures share a name but differ, the report asks you to keep one and upload again.

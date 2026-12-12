@@ -418,6 +418,7 @@ export default async function LessonView({
           <ShareMenu
             planId={plan.id}
             versionId={selectedId}
+            subStrandName={title}
             semver={selected.semver}
             deliverables={deliverables}
             canDiscuss={sharing.canDiscuss}
@@ -487,6 +488,7 @@ export default async function LessonView({
           <PresentationList
             planVersionId={selectedId}
             decks={[...deckByLesson.values()]}
+            subStrandName={title}
             canEdit={canEdit}
             sharing={sharing}
             openDeckId={referencedDeckId}
@@ -523,6 +525,7 @@ export default async function LessonView({
                   key={presentationMenuKey(selectedId, deck, deck.id === referencedDeckId)}
                   planVersionId={selectedId}
                   deck={deck}
+                  subStrandName={title}
                   canEdit={canEdit}
                   sharing={sharing}
                   initiallyOpen={deck.id === referencedDeckId}
