@@ -1,13 +1,16 @@
 import JSZip from 'jszip'
+import type { PayloadRequest } from 'payload'
+import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
 
 import bundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import deck from '../../src/decks/vendor/fixtures/L9.spec.json'
-import { pilotV2, pilotV2Plan } from '../helpers/pilotV2Fixture'
+import { pilotV2, pilotV2Plan, withAresIds } from '../helpers/pilotV2Fixture'
 import { deckAidsErrors } from '../../src/decks/aids'
 import { deckImportFingerprint, readDeckUpload } from '../../src/decks/importFiles'
 import { deckSpecErrors } from '../../src/decks/spec'
 import { comparableDeckContent, storeDeckAids, storeDeckSpec } from '../../src/decks/storage'
+import { checkAresUpload } from '../../src/ingest/aresUpload/check'
 import {
   deckDestinations,
   deckLesson,
@@ -225,6 +228,89 @@ describe('combined ARES upload recognition', () => {
     expect(inputs[1].declared).toBe('lesson-deck')
     expect(hintsAgree(inputs[1].path, plan, 9)).toBe(true)
   })
+})
+
+it.each([
+  { scenario: 'two identical copies', copies: 2, conflict: false },
+  { scenario: 'three identical copies', copies: 3, conflict: false },
+  { scenario: 'one different copy among three', copies: 3, conflict: true },
+])('checks shared pictures in a ZIP with $scenario', async ({ copies, conflict }) => {
+  const artId = 'shared_pic'
+  const png = (background: string) =>
+    sharp({ create: { width: 8, height: 8, channels: 3, background } })
+      .png()
+      .toBuffer()
+  const picture = await png('#2e7d32')
+  const lastCopy = conflict ? await png('#1565c0') : picture
+  const zip = new JSZip()
+  const titles = Array.from({ length: copies }, (_, index) => `Shared picture ${index + 1}`)
+  for (const [index, title] of titles.entries()) {
+    const substrandId = `1.${index + 1}`
+    const folder = `SS${substrandId}`
+    const lessonPlan = withAresIds(
+      {
+        ...bundle,
+        META: {
+          ...bundle.META,
+          substrand_id: substrandId,
+          substrand_name: title,
+          filePrefix: `Biology_Shared_picture_${index + 1}`,
+        },
+        FINAL_EXPLANATION: null,
+      },
+      `SHAR0${index}`,
+    )
+    const spec = {
+      ...deck,
+      unitId: lessonPlan.META.unitId,
+      lessonId: lessonPlan.LESSONS[8].lessonId,
+      hero: { ...deck.hero, art_id: artId },
+    }
+    zip.file(`${folder}/plan.json`, JSON.stringify(lessonPlan))
+    zip.file(`${folder}/L9.spec.json`, JSON.stringify(spec))
+    zip.file(`${folder}/art/${artId}.png`, index === copies - 1 ? lastCopy : picture)
+  }
+
+  const { inputs, digest } = await readAresUpload([
+    new File([await zip.generateAsync({ type: 'arraybuffer' })], 'shared.zip'),
+  ])
+  const req = {
+    user: { roles: ['siteAdmin'] },
+    payload: {
+      find: async ({ collection }: { collection: string }) => ({
+        docs: ['subjects', 'subject-grades'].includes(collection) ? [{ id: 1 }] : [],
+      }),
+    },
+  } as unknown as PayloadRequest
+  const choices = { destinations: {}, replaceAll: false, replace: [] }
+  const { report } = await checkAresUpload(req, inputs, digest, choices)
+  const selected = selectedRows(report.rows, choices)
+  const presentations = report.rows.filter(({ kind }) => kind === 'lesson-deck')
+  expect(
+    presentations.filter(({ id }) => selected.has(id)),
+    JSON.stringify(report.rows, null, 2),
+  ).toHaveLength(copies)
+
+  const pictures = report.rows.filter(({ kind }) => kind === 'deck-art')
+  expect(pictures).toHaveLength(copies)
+  const [first, ...duplicates] = pictures
+  if (conflict) {
+    for (const row of pictures)
+      expect(row).toMatchObject({
+        status: 'check',
+        detail: 'Two different pictures are both called shared_pic. Keep one and upload again.',
+      })
+  } else {
+    expect(first).toMatchObject({ status: 'new', file: 'shared.zip/SS1.1/art/shared_pic.png' })
+    expect(first.requires).toEqual(expect.arrayContaining(presentations.map(({ id }) => id)))
+    for (const title of titles) expect(first.sentence).toContain(`${title} · Lesson 9`)
+    for (const row of duplicates)
+      expect(row).toMatchObject({
+        status: 'info',
+        sentence: `Same picture as ${first.file}; uploaded once.`,
+      })
+  }
+  expect(pictures.filter(({ id }) => selected.has(id))).toEqual(conflict ? [] : [first])
 })
 
 describe('deck title matching', () => {

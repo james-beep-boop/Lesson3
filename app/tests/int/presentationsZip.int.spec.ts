@@ -16,6 +16,7 @@ import planFixture from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_
 import lessonNineSpec from '../../src/decks/vendor/fixtures/L9.spec.json'
 import { deckArtIds } from '../../src/decks/spec'
 import { storeDeckSpec } from '../../src/decks/storage'
+import { downloadDeckEndpoint } from '../../src/endpoints/downloadDeck'
 import {
   downloadPlanDecksEndpoint,
   preparePlanDecksEndpoint,
@@ -428,3 +429,102 @@ it('the ZIP leaves out what the caller cannot read, even after a full ZIP is cac
   // Restored: the cached ZIP again.
   expect(await entries(await download('teacher', planVersion), 'HIT')).toEqual(names([1, 9]))
 }, 120_000)
+
+it.each([
+  { copies: 'identical', same: true, substrands: ['98.43', '98.44'] },
+  { copies: 'different', same: false, substrands: ['98.45', '98.46'] },
+])(
+  'uploads a picture from two sub-strands with $copies copies',
+  async ({ same, substrands }) => {
+    const artId = 'shared_pic'
+    const picture = await png('#2e7d32')
+    const secondPicture = same ? picture : await png('#1565c0')
+    const zip = new JSZip()
+    const title = (id: string) => `${MARK}Shared picture ${id}`
+    for (const [index, id] of substrands.entries()) {
+      const folder = `SS${id}`
+      const lessonPlan = withAresIds({
+        ...planFixture,
+        META: {
+          ...planFixture.META,
+          subject: fx.subject.name,
+          grade: fx.subjectGrade.grade,
+          substrand_id: id,
+          substrand_name: title(id),
+          filePrefix: `${MARK}Shared_picture_${id}`,
+          titleDoc: title(id),
+        },
+        FINAL_EXPLANATION: null,
+      })
+      const presentation = {
+        ...spec,
+        unitId: lessonPlan.META.unitId,
+        lessonId: lessonPlan.LESSONS[0]!.lessonId,
+        hero: { ...spec.hero, art_id: artId },
+        slides: spec.slides.map((slide) => ({
+          ...slide,
+          blocks: slide.blocks.map((block) =>
+            block.type === 'illustration' ? { ...block, items: [artId] } : block,
+          ),
+        })),
+      }
+      zip.file(`${folder}/plan.json`, JSON.stringify(lessonPlan))
+      zip.file(`${folder}/L1.spec.json`, JSON.stringify(presentation))
+      zip.file(`${folder}/art/${artId}.png`, index ? secondPicture : picture)
+    }
+    const files = [new File([await zip.generateAsync({ type: 'arraybuffer' })], 'shared.zip')]
+    const report = await importAres(files)
+    const pictureRows = report.rows.filter(({ kind }) => kind === 'deck-art')
+    expect(pictureRows).toHaveLength(2)
+    const [first, second] = pictureRows
+    if (same) {
+      expect(first).toMatchObject({ status: 'new', file: 'shared.zip/SS98.43/art/shared_pic.png' })
+      for (const id of substrands) expect(first!.sentence).toContain(`${title(id)} · Lesson 1`)
+      expect(second).toMatchObject({
+        status: 'info',
+        sentence: `Same picture as ${first!.file}; uploaded once.`,
+      })
+    } else {
+      for (const row of pictureRows)
+        expect(row).toMatchObject({
+          status: 'check',
+          detail: 'Two different pictures are both called shared_pic. Keep one and upload again.',
+        })
+    }
+    expect(pictureRows.filter(({ id }) => report.imported?.includes(id))).toEqual(
+      same ? [first] : [],
+    )
+
+    const { docs: plans } = await payload.find({
+      collection: 'lesson-plans',
+      where: { title: { in: substrands.map(title) } },
+      depth: 0,
+    })
+    const lessonPlan = { in: plans.map(({ id }) => id) }
+    const { docs: decks } = await payload.find({
+      collection: 'decks',
+      where: { lessonPlan },
+      depth: 0,
+    })
+    expect(plans).toHaveLength(2)
+    expect(decks.map((deck) => relId(deck.lessonPlan)).sort()).toEqual(lessonPlan.in.sort())
+    const { totalDocs } = await payload.count({
+      collection: 'supporting-files',
+      where: { lessonPlan, kind: { equals: 'deck-art' } },
+    })
+    expect(totalDocs).toBe(same ? 2 : 0)
+    if (same) {
+      for (const deck of decks) {
+        const response = await call(downloadDeckEndpoint, 'teacher', { id: deck.id })
+        expect(response.status).toBe(200)
+        const pptx = await JSZip.loadAsync(await response.arrayBuffer())
+        const images = await Promise.all(
+          pptx.file(/^ppt\/media\/.*\.png$/).map((image) => image.async('nodebuffer')),
+        )
+        expect(images).toContainEqual(picture)
+      }
+      expect((await importAres(files)).imported).toEqual([])
+    }
+  },
+  120_000,
+)
