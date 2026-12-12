@@ -2,7 +2,7 @@
 import { copyFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import JSZip from 'jszip'
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 
 import cellStructure from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
@@ -470,6 +470,12 @@ test.describe('ZIP upload report', () => {
     expect(await sideScroll(page)).toBe(false)
 
     await filesInput.setInputFiles(await zip())
+    // Buttons and inputs take the full width of the form on a phone.
+    const fullWidth = async (control: Locator) => {
+      const form = (await page.locator('.ares-upload__form').boundingBox())!
+      expect((await control.boundingBox())!.width).toBeGreaterThan(form.width - 40)
+    }
+    await fullWidth(check)
     await check.click()
     await page.getByRole('button', { name: 'Import 1 file', exact: true }).click()
     await expect(page.getByText('Imported 1 lesson plan.', { exact: true })).toBeVisible()
@@ -485,10 +491,8 @@ test.describe('ZIP upload report', () => {
     const password = page.getByLabel('Enter your current password to replace files')
     await password.fill(fx.password)
     const importButton = page.getByRole('button', { name: 'Import 1 file', exact: true })
-    // Buttons and inputs take the full width of the form on a phone.
-    const form = (await page.locator('.ares-upload__form').boundingBox())!
-    for (const control of [check, password, importButton])
-      expect((await control.boundingBox())!.width).toBeGreaterThan(form.width - 40)
+    // The check report replaces Upload and review with Import until the receipt.
+    for (const control of [password, importButton]) await fullWidth(control)
     await page.screenshot({ path: testInfo.outputPath('phone-check.png'), fullPage: true })
     await importButton.click()
     await expect(page.getByRole('heading', { name: 'Import report:', exact: true })).toBeVisible()
@@ -497,6 +501,26 @@ test.describe('ZIP upload report', () => {
     await expect(rowStatus(page, 'phone.zip/phone/plan.json')).toHaveText('Added')
     expect(await sideScroll(page)).toBe(false)
     await page.screenshot({ path: testInfo.outputPath('phone-receipt.png'), fullPage: true })
+
+    // A new subject whose name has no spaces wraps on the check and the receipt, not sideways.
+    const longSubject = `${MARK}${'W'.repeat(60)}`
+    await filesInput.setInputFiles({
+      name: 'long.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(raw('99.phoneLong', longSubject, 9))),
+    })
+    await check.click()
+    const create = page.getByRole('checkbox', {
+      name: `Create ${longSubject} Grade 9`,
+      exact: false,
+    })
+    await expect(create).toBeVisible()
+    expect(await sideScroll(page)).toBe(false)
+    await create.check()
+    await page.getByRole('button', { name: 'Check these choices', exact: true }).click()
+    await page.getByRole('button', { name: 'Import 1 file', exact: true }).click()
+    await expect(page.getByText(`Created ${longSubject} Grade 9.`, { exact: true })).toBeVisible()
+    expect(await sideScroll(page)).toBe(false)
 
     // A wider screen brings Folder and the drop box back, and buttons go back to their own width.
     await page.setViewportSize({ width: 1280, height: 900 })

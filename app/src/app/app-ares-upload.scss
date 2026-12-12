@@ -5,6 +5,11 @@
  * compile it as it is.
  */
 
+/* A long unbroken name (a subject, a file) wraps instead of pushing a phone page sideways. */
+.ares-upload__form {
+  overflow-wrap: anywhere;
+}
+
 .ares-upload__fields {
   min-width: 0;
   margin-block: 1rem;
@@ -75,8 +80,9 @@
  * width and nothing pushes the page sideways at 360px.
  */
 @media (max-width: 640px) {
-  .ares-upload__folder,
-  .ares-upload__drop {
+  /* Scoped like `.ares-upload__fields label` above, so `display: none` outranks its `block`. */
+  .ares-upload__fields .ares-upload__folder,
+  .ares-upload__fields .ares-upload__drop {
     display: none;
   }
 

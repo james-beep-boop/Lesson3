@@ -418,8 +418,80 @@ it('shows upload progress, then reviewing files after the ZIP is sent', async ()
   finishSecondPart!(Response.json({}))
   await waitFor(() => expect(finishReview).toBeDefined())
   expect(screen.getByText('Reviewing files…')).toBeTruthy()
-  expect(screen.queryByText(keepOpen)).toBeNull()
+  // The server is still working on the files, so the page still has to stay open.
+  expect(screen.getByText(keepOpen)).toBeTruthy()
   finishReview!(Response.json(checkedPlan))
+  await screen.findByRole('group', { name: 'Check the files' })
+  expect(screen.queryByText(keepOpen)).toBeNull()
+})
+
+// Every send needs the page kept open: a small direct upload, its import, and a staged ZIP, which
+// is sent again on import with its percentage showing (#791).
+it('asks to keep the page open while any upload is sent, checked or imported', async () => {
+  const keepOpen = 'Keep this page open and the screen on until it finishes.'
+  const pending: Record<string, (response: Response) => void> = {}
+  const wait = (action: string) => new Promise<Response>((resolve) => (pending[action] = resolve))
+  serve({
+    check: () => wait('check'),
+    select: () => Response.json({ confirmToken: 'confirmed' }),
+    import: () => wait('import'),
+    'start-zip': () => Response.json({ id: 'staged' }),
+    'zip-part': () => wait('zip-part'),
+    'cancel-zip': () => Response.json({}),
+  })
+  render(<UploadForm />)
+
+  // A small file goes up in the check request itself.
+  choose(screen.getByLabelText<HTMLInputElement>('Files'), 'plan.json')
+  expect(screen.queryByText(keepOpen)).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))
+  await waitFor(() => expect(pending.check).toBeDefined())
+  expect(screen.getByText(keepOpen)).toBeTruthy()
+  pending.check(Response.json(checkedPlan))
+  await screen.findByRole('group', { name: 'Check the files' })
+  expect(screen.queryByText(keepOpen)).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }))
+  await waitFor(() => expect(pending.import).toBeDefined())
+  expect(screen.getByText(keepOpen)).toBeTruthy()
+  pending.import(Response.json({ ...checkedPlan, imported: ['1'] }))
+  await screen.findByText('Imported 1 lesson plan.')
+  expect(screen.queryByText(keepOpen)).toBeNull()
+
+  // A large ZIP is staged in parts for the check, and staged again for the import.
+  const transfer = new DataTransfer()
+  transfer.items.add(new File([new Uint8Array(65 * 1024 * 1024)], 'lessons.zip'))
+  const input = screen.getByLabelText<HTMLInputElement>('Files')
+  input.files = transfer.files
+  fireEvent.change(input)
+  delete pending.check
+  fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))
+  for (;;) {
+    await waitFor(() => expect(pending['zip-part']).toBeDefined())
+    const finishPart = pending['zip-part']
+    delete pending['zip-part']
+    finishPart(Response.json({}))
+    await waitFor(() => expect(pending['zip-part'] ?? pending.check).toBeDefined())
+    if (pending.check) break
+  }
+  pending.check(Response.json(checkedPlan))
+  await screen.findByRole('group', { name: 'Check the files' })
+
+  delete pending.import
+  fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }))
+  await waitFor(() => expect(pending['zip-part']).toBeDefined())
+  expect(screen.getByText('Uploading… 0%').nextElementSibling?.textContent).toBe(keepOpen)
+  for (;;) {
+    const finishPart = pending['zip-part']
+    delete pending['zip-part']
+    finishPart(Response.json({}))
+    await waitFor(() => expect(pending['zip-part'] ?? pending.import).toBeDefined())
+    if (pending.import) break
+  }
+  expect(screen.getByText(keepOpen)).toBeTruthy()
+  pending.import(Response.json({ ...checkedPlan, imported: ['1'] }))
+  await screen.findByRole('heading', { name: 'Import report:' })
+  expect(screen.queryByText(keepOpen)).toBeNull()
 })
 
 const plan = {

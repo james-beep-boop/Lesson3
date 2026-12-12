@@ -187,6 +187,8 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
   const [importing, setImporting] = useState(false)
   const [sendingZip, setSendingZip] = useState(false)
   const [sentPercent, setSentPercent] = useState<number>()
+  // True while files go to the server and it checks or imports them, with the screen held on.
+  const [keepingOpen, setKeepingOpen] = useState(false)
   const [pendingDestinations, setPendingDestinations] = useState<UploadChoices['destinations']>({})
   const [taxonomy, setTaxonomy] = useState<TaxonomyKey[]>([])
   const [reviewNeeded, setReviewNeeded] = useState(false)
@@ -333,9 +335,20 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
     }
   }
 
+  // Holds the screen on, and asks to keep the page open, while files are sent and checked or
+  // imported: a phone that sleeps or leaves the page stops the upload (#791).
+  function keepOpen() {
+    setKeepingOpen(true)
+    const letScreenSleep = holdScreenOn()
+    return () => {
+      letScreenSleep()
+      setKeepingOpen(false)
+    }
+  }
+
   async function check() {
     setBusy(true)
-    const letScreenSleep = holdScreenOn()
+    const letScreenSleep = keepOpen()
     setError('')
     setReport(undefined)
     setPassword('')
@@ -369,7 +382,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
   async function importFiles() {
     setBusy(true)
     setImporting(true)
-    const letScreenSleep = holdScreenOn()
+    const letScreenSleep = keepOpen()
     setError('')
     try {
       const { confirmToken } = await send('select', choices)
@@ -585,10 +598,11 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
           Importing…
         </p>
       )}
-      {busy && !importing && (
+      {/* A staged ZIP is sent again on import, so its percentage shows then too. */}
+      {(sendingZip || (busy && !importing)) && (
         <p role="status">{sendingZip ? `Uploading… ${sentPercent ?? 0}%` : 'Reviewing files…'}</p>
       )}
-      {sendingZip && <p>Keep this page open and the screen on until it finishes.</p>}
+      {keepingOpen && <p>Keep this page open and the screen on until it finishes.</p>}
       {error && <p role="alert">{error}</p>}
 
       {report && (

@@ -12,8 +12,9 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 - **Upload from a phone (#791).** *Upload lesson plans, presentations and documents* now works at
   every width, so a technician can set up a school from a phone. Phones choose files with **Files**;
-  the Folder picker and the drop box show on wider screens only. While a ZIP is sending, the page
-  asks you to keep it open with the screen on, and keeps the screen awake where the browser allows.
+  the Folder picker and the drop box show on wider screens only. While files are sent, checked or
+  imported, the page asks you to keep it open with the screen on, and keeps the screen awake where
+  the browser allows (asking again if you switch away and come back).
 
 - **First start from the ARES school image (#797).** A fresh server uses pre-loaded images and
   creates its own secrets and database. A copy of an unused server keeps the previous database
