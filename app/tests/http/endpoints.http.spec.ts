@@ -648,14 +648,19 @@ describe('Export endpoint (SPEC §9) — read-gated, no Official/published gate'
     }
   })
 
-  it('a Teacher (read-only role) can export DOCX end-to-end → zip', async () => {
-    const zip = await exportZip(fx.version.id, 'teacher', 'docx')
-    expect(zip.length).toBeGreaterThan(0)
-  })
-
-  it('a Teacher can export PDF end-to-end → zip (Gotenberg)', async () => {
-    const zip = await exportZip(fx.version.id, 'teacher', 'pdf')
-    expect(zip.length).toBeGreaterThan(0)
+  it.each([
+    ['a Teacher (read-only role) can export DOCX end-to-end → zip', 'docx', '8.6.0'],
+    ['a Teacher can export PDF end-to-end → zip (Gotenberg)', 'pdf', '8.7.0'],
+  ] as const)('%s', async (_name, kind, semver) => {
+    // Boot warming can prepare the shared Official fixture before these tests run. A new
+    // non-Official version lets each test still prove the cold GET and the whole handshake.
+    const cold = await makeColdVersion(`export-cold-${kind}`, semver)
+    try {
+      const zip = await exportZip(cold.id, 'teacher', kind)
+      expect(zip.length).toBeGreaterThan(0)
+    } finally {
+      await fx.payload.delete({ collection: 'lesson-bundle-versions', id: cold.id })
+    }
   })
 
   it('a stray jobId 404s on a not-ready version (binding has teeth when uncached)', async () => {
