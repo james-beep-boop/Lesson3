@@ -1,5 +1,6 @@
 import { publicLibraryBootRefusal } from '@/lib/publicLibrary'
 import { firstUserBootRefusal } from '@/lib/publicPosture'
+import type { Payload } from 'payload'
 
 // Match the full refusal and log only the trusted message from this list. Other errors can
 // contain credentials in their message, stack or nested causes.
@@ -35,7 +36,9 @@ const unavailablePage = `<!doctype html>
 </body>
 </html>`
 
-export async function payloadStartupResponse(): Promise<Response | undefined> {
+export async function payloadStartupResponse(
+  check?: (payload: Payload) => Promise<void>,
+): Promise<Response | undefined> {
   try {
     // Include config loading in the check. getPayload shares the initialized instance with
     // the page and API routes, and reruns onInit if an earlier initialization failed.
@@ -43,7 +46,8 @@ export async function payloadStartupResponse(): Promise<Response | undefined> {
       import('payload'),
       import('@payload-config'),
     ])
-    await getPayload({ config })
+    const payload = await getPayload({ config })
+    await check?.(payload)
   } catch (error) {
     const message = error instanceof Error ? error.message : undefined
     const refusal = bootRefusalMessages.find((knownMessage) => knownMessage === message)

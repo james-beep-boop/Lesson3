@@ -1,0 +1,13 @@
+[Unit]
+Description=Take a backup before starting a different school
+Requires=docker.service
+After=docker.service
+RequiresMountsFor=/srv/lesson3
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /srv/lesson3/scripts/backup-db.sh --copied-school
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+TimeoutStartSec=10min

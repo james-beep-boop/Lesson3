@@ -27,10 +27,7 @@ import { systemFlagsForRender } from '@/lib/systemFlags'
 import { deletedItemsRetentionDays } from '@/lib/deletedItemsRetention'
 import { SITE_ICONS } from '@/app/siteIcons'
 
-import '../app-tokens.scss'
-import '../app-chrome.scss'
-import '../app-dialog.scss'
-import './styles.css'
+import '../app-frontend.scss'
 import '../app-ares-upload.scss'
 import '../app-teaching-grid.scss'
 

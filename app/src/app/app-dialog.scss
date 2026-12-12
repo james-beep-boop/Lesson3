@@ -5,7 +5,7 @@
  * rules used to live twice, in `(frontend)/styles.css` and in `(payload)/custom.scss`, and had drifted:
  * a 0.6rem corner against Payload's 4px, a 0.92rem body against the 14px scale step, a 0.3rem field gap
  * against 8px, and so on. They now live only here: imported by the frontend layout (after
- * `app-tokens.scss`, before `styles.css`) and `@use`d by `custom.scss`.
+ * `app-tokens.scss`, before `styles.css`) through `app-frontend.scss` and `@use`d by `custom.scss`.
  *
  * Where the copies differed, the one written in the shared tokens (`app-tokens.scss`) won, and otherwise
  * the App pages' look. So the body text is the 14px secondary step and the field is the admin's

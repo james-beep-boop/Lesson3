@@ -18,7 +18,6 @@
  * `modal--plain` is the opt-out — because a dialog quietly losing its bar, or the two opt-outs
  * quietly gaining one, is invisible to every other test.
  */
-import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -117,12 +116,9 @@ describe('Modal renders into document.body, not where it is called', () => {
 
 // ── The chrome, on both surfaces ─────────────────────────────────────────────────────────────────
 const here = dirname(fileURLToPath(import.meta.url))
-// Each surface as it loads: the frontend layout imports the shared `app-dialog.scss` beside its own
-// `styles.css`; the admin `@use`s it from `custom.scss`. Both must carry the chrome.
+// Compile the entry each surface loads. Both include the shared dialog defaults.
 const sheets = {
-  frontend:
-    sass.compile(resolve(here, '../../src/app/app-dialog.scss')).css +
-    readFileSync(resolve(here, '../../src/app/(frontend)/styles.css'), 'utf8'),
+  frontend: sass.compile(resolve(here, '../../src/app/app-frontend.scss')).css,
   admin: sass.compile(resolve(here, '../../src/app/(payload)/custom.scss')).css,
 }
 
@@ -136,6 +132,16 @@ const rulesOf = (css: string) => {
   })
   return out
 }
+
+it('loads the desktop tour width after the shared dialog width in the frontend sheet', () => {
+  const rules = rulesOf(sheets.frontend)
+  const base = rules.findIndex((rule) => rule.selectors.includes('.modal'))
+  const desktop = rules.findIndex(
+    (rule) => rule.selectors.includes('.modal--tour') && rule.body.includes('max-width: 44rem'),
+  )
+  expect(base).toBeGreaterThanOrEqual(0)
+  expect(desktop).toBeGreaterThan(base)
+})
 
 describe.each(Object.entries(sheets))('%s stylesheet', (_surface, css) => {
   const rules = rulesOf(css)

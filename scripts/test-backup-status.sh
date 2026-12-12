@@ -56,6 +56,7 @@ if [[ "\$1 \$2" == "compose run" ]]; then
   fi
   ARTIFACT_CACHE_DIR="$SANDBOX/cache" exec sh "\$@"
 fi
+if [[ " \$* " == *" copied_hardware_id "* ]]; then printf '%s' "\${COPIED_SCHOOL_ROW:-}"; exit 0; fi
 if [[ " \$* " == *" psql "* ]]; then printf '%s\n' "\${TEST_INSTALLATION_ID-11111111-1111-1111-1111-111111111111}"; exit 0; fi
 if [[ "\$1 \$2" == "compose exec" ]]; then
   [[ "\${FAIL_DUMP:-}" == "1" ]] && { echo "pg_dump: error: connection refused" >&2; exit 3; }
@@ -352,6 +353,54 @@ check() {
 }
 
 echo "backup-db.sh destination + status contract:"
+
+# Exercise the host socket command with the same archive and status checks as the ordinary script.
+# No receipt means the app must keep the school locked, including when an unplugged USB is normally
+# treated as a harmless skip.
+copied_school='11111111-1111-1111-1111-111111111111 mac:02:00:00:00:00:02'
+snapshot_id=00000001-00000002-1
+run_copied_school() {
+  env -i TMPDIR="$SANDBOX/tmp" BACKUP_DISK_DIR="" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" \
+    BACKUP_AGE_RECIPIENT=age1testrecipient BACKUP_RCLONE_REMOTE="$1" \
+    COPIED_SCHOOL_ROW="$2" FAIL_DUMP="${3:-0}" PATH="$SANDBOX/home/bin:/usr/bin:/bin" \
+    bash "$BACKUP" --copied-school >"$SANDBOX/receipt" 2>"$SANDBOX/output" <<<"$copied_school ${4-$snapshot_id}"
+  EXIT=$?
+  CALLS="$(cat "$SANDBOX/calls")"
+  OUTPUT="$(cat "$SANDBOX/output")"
+}
+
+prepare_case
+run_copied_school drive:lesson3-backups "$copied_school"
+check 'copied school gets a receipt and its own pre-change record' 'expected a verified backup' \
+  "$([[ "$EXIT" == 0 && "$(cat "$SANDBOX/receipt")" == backup-complete ]] &&
+    grep -q "pg_dump .*--snapshot=$snapshot_id" "$SANDBOX/calls" &&
+    grep -qE '"lastSuccess": .*premigrate-school-reset-.*\.dump\.age' "$SANDBOX/repo/out/ops/backup/remote/premigrate.json" &&
+    echo 0 || echo 1)"
+
+for pending in '' '11111111-1111-1111-1111-111111111111 mac:02:00:00:00:00:03' \
+  '11111111-1111-1111-1111-111111111112 mac:02:00:00:00:00:02'; do
+  prepare_case
+  run_copied_school drive:lesson3-backups "$pending"
+  check 'no receipt when the pending school does not match' 'expected refusal before the dump' \
+    "$([[ "$EXIT" != 0 && ! -s "$SANDBOX/receipt" && "$CALLS" != *pg_dump* ]] && echo 0 || echo 1)"
+done
+
+for bad_snapshot in '' '00000001/00000002' '00000001-00000002-1 extra'; do
+  prepare_case
+  run_copied_school drive:lesson3-backups "$copied_school" 0 "$bad_snapshot"
+  check 'no receipt without a valid snapshot ID' 'expected refusal before the dump' \
+    "$([[ "$EXIT" != 0 && ! -s "$SANDBOX/receipt" && "$CALLS" != *pg_dump* ]] && echo 0 || echo 1)"
+done
+
+prepare_case
+run_copied_school drive:lesson3-backups "$copied_school" 1
+check 'failed copied school backup gives no receipt' 'expected dump failure' \
+  "$([[ "$EXIT" != 0 && ! -s "$SANDBOX/receipt" ]] && echo 0 || echo 1)"
+
+prepare_case
+run_copied_school "$SANDBOX/missing-usb" "$copied_school"
+check 'unplugged USB alone gives no copied school receipt' 'expected missing destination failure' \
+  "$([[ "$EXIT" != 0 && ! -s "$SANDBOX/receipt" && "$CALLS" != *pg_dump* ]] && echo 0 || echo 1)"
 
 # 1. A configured remote is the online/Google Drive path. It needs no host sentinel.
 prepare_case
