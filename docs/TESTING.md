@@ -1,0 +1,167 @@
+# Testing, local stack and E2E
+
+Moved from `AGENTS.md` on 2026-12-13 so agents load it only when they need it. Content unchanged.
+
+## Commands (run from `app/`)
+
+- **Lint:** `npm run lint` (ESLint 9). **Types:** `npx tsc --noEmit -p tsconfig.json`.
+- **Tests:** `npm test` = `test:int` (Vitest, **needs a disposable test DB** — the isolated probe below) + `test:e2e` (Playwright).
+  **`npm run test:unit`** (own `vitest.unit.config.mts`) runs pure DB-free unit specs in `tests/unit/`
+  **locally** (no Rock) — use it for pure logic like `src/lib/substrand.ts`; it's separate from
+  `test`/`test:int`.
+
+  ⚑ **"Locally" means a Node 24 host.** The `devEngines` gate rejects every npm invocation on any
+  other major, so on a Node 25/23 machine this runs in the deps container like everything else. **Use
+  the wrapper — do not hand-write the `docker run`:**
+
+  ```bash
+  scripts/in-deps.sh --network none -- npm run test:unit
+  ```
+
+- **⚑ `scripts/in-deps.sh` is the ONLY way to invoke the deps container.** It resolves the repo root
+  from its own location (so it is cwd-independent — see the `app/app` trap below), mounts the
+  hash-keyed `node_modules` volume, mounts the ROOT `.env.example` that `envTemplateParity.spec.ts`
+  needs, and rebuilds the image only when the dependency hash moved. Everything before a literal `--`
+  goes to `docker run`; everything after is the command; with no `--`, it is all command. With no
+  arguments it just ensures the image.
+
+  ```bash
+  scripts/in-deps.sh npm run lint
+  scripts/in-deps.sh npx tsc --noEmit -p tsconfig.json
+  scripts/in-deps.sh --network none -- npm run test:unit
+  ```
+
+  Hand-writing the shape is how the root-template mount came to exist in CI and nowhere else, and how
+  a base-image bump left a stale image answering as the previous Node major. Mount **one file, never
+  the workspace** — a workspace mount puts `.git`, and the token a checkout persists in it, inside a
+  container running third-party dev dependencies.
+- **`test:int` on a disposable local stack** (added 2026-08-05, so the Rock is no longer the only
+  option). Its own `lesson3-ci-probe_*` volumes; the seeded `lesson3_*` ones are never touched.
+  **Always pass `-p`** — a bare `docker compose down -v` targets the preserved project and destroys the
+  seeded dev database. Run from the repo root:
+
+  ```bash
+  # 0. ⚑ RESOLVE THE REPO ROOT FIRST. Every path below is derived from it, so the recipe is
+  #    cwd-independent. This is not tidiness — see the trap note under step 4.
+  ROOT=$(git rev-parse --show-toplevel) && cd "$ROOT"
+
+  # 1. stand up an isolated postgres (own volume, own network — never touches the seeded dev db)
+  #    ⚑ .env must exist: scripts/create-env.sh generates one on a fresh machine.
+  docker compose -p lesson3-ci-probe up -d --wait postgres
+
+  # 2. create the test DB inside THAT project's postgres
+  docker compose -p lesson3-ci-probe exec -T postgres psql -U lesson3 -d postgres \
+    -c "CREATE DATABASE lesson3_test;"
+
+  # 3. point the TRACKED app/test.env at it (restore afterwards — step 5)
+  PW=$(grep -E '^POSTGRES_PASSWORD=' "$ROOT/.env" | cut -d= -f2-)
+  sed -i.bak -E "s#^DATABASE_URI=.*#DATABASE_URI=postgres://lesson3:${PW}@postgres:5432/lesson3_test#" "$ROOT/app/test.env" && rm "$ROOT/app/test.env.bak"
+
+  # 4. run — note `-e NODE_ENV=test` goes to `docker run` (before the `--`), NOT to `compose up`
+  scripts/in-deps.sh --network lesson3-ci-probe_default \
+    --env-file "$ROOT/.env" -e NODE_ENV=test -- npm run test:int
+
+  # 5. restore the tracked file and PROVE it
+  git -C "$ROOT" checkout -- app/test.env && git -C "$ROOT" diff --exit-code -- app/test.env
+  ```
+
+  ⚑ **Step 0 exists because `$PWD/app` in step 4 destroyed a working day.** Run from inside `app/`,
+  `-v "$PWD/app:/app"` resolves to `<root>/app/app` — and Docker **CREATES a missing host bind
+  source**, so it silently mints `<root>/app/app/node_modules`. Next.js prefers a root-level `./app`
+  over `./src/app`, so `next build` then emits a build with **zero application routes** and exits 0;
+  the served app 500s every request with a `ChunkLoadError` that points at the bundler. Git cannot
+  track an empty directory, so `git status` stays clean and the Rock and CI never see it.
+  `scripts/in-deps.sh` now owns the mount and derives the root from its own location, so the trap is
+  unreachable through the wrapper; `$ROOT` still matters for steps 2–5, and
+  `npm run check:approuter` (below) is the net under all of it.
+
+  The container joins the probe's network and reaches postgres by service name; the probe's postgres
+  publishes **no host port**, so a host-side `psql`/`DATABASE_URI=localhost` will not reach it.
+  - ⚑ `-e NODE_ENV=test` is required on the `docker run` in step 4. The repo-root `.env` is the
+    Compose stack's and carries `NODE_ENV=production`, under which Payload runs migrate-mode and
+    `push` is OFF — so an empty test DB gets no schema and the run dies on `relation "lesson_plans"
+    does not exist`. CI never hits this because its synthetic `.env` omits `NODE_ENV` entirely. **This
+    is an environment mismatch in how the run is invoked, NOT a schema defect and NOT an argument for
+    enabling push in production**, where it would let the running app mutate the live schema.
+  - Teardown when finished: `docker compose -p lesson3-ci-probe down -v --remove-orphans` (safe — the
+    `-p` scopes `-v` to the probe's own volumes).
+  - A long session eventually exhausts the shared daily rate-limit budgets in the test DB and unrelated
+    specs start failing (`forgotPasswordGlobal:all`). Reset with
+    `docker compose -p lesson3-ci-probe exec -T postgres psql -U lesson3 -d lesson3_test -c "DELETE FROM rate_limit_counters WHERE bucket_key LIKE '%Global:all';"`
+
+- **Build:** `npm run build` (`next build`, needs a database). Use the pinned dependency container
+  against a disposable local stack or CI; the Rock is not required.
+- **Codegen (run in the pinned Node 24 deps image):** `npm run generate:types`, `npm run generate:importmap` —
+  commit the output. The local CLIs can break on newer Node.
+
+## Local stack (browser-verify UI **before** it ships)
+
+UI defects are invisible to `tsc`, ESLint and the unit suite — three in the button-system batch
+reached the deployed site because there was no local stack (DECISIONS 2026-07-30). There is one now.
+
+```bash
+scripts/create-env.sh                                                               # once per machine — creates .env with random secrets
+docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm migrate  # first run only
+scripts/dev-seed.sh                                                                # logins + one lesson plan
+scripts/dev-server.sh                                                              # then browse localhost:3000
+```
+
+Sign in at `http://localhost:3000/login` as `editor@local.test` / `local1234` (also `siteadmin`,
+`subjectadmin`, `teacher` at the same domain and password). `.claude/launch.json` → `lesson3-dev`
+runs the same dev-server script. Both scripts start Postgres themselves, so there is no separate
+`up -d postgres` step.
+
+- ⚑ **Both scripts run in the `lesson3-deps` CONTAINER, not on the host node**, and that is not a
+  preference: the `devEngines` gate in the stack conventions above rejects every npm invocation on a
+  host whose Node major isn't 24, which is why `cd app && npx payload run …` — what the seed step
+  used to say — could not work either. `scripts/dev-server.sh`'s header carries the full failure
+  trace and ties it to #214; DECISIONS 2026-08-12 has the decision.
+- To exercise the **public library** locally, pass both switches — it refuses to boot with only the
+  first, by design (`src/lib/publicLibrary.ts`). ⚑ `SERVER_URL` also turns on strict CSRF and Secure
+  cookies, which do not suit plain-HTTP localhost, so expect to work on the public pages while
+  signed out (`app/.env.example` explains the trade):
+
+  ```bash
+  PUBLIC_LIBRARY_ENABLED=1 SERVER_URL=http://localhost:3000 scripts/dev-server.sh
+  ```
+
+- `docker-compose.local.yml` publishes Postgres on **127.0.0.1:55432** and is **opt-in via `-f`**. It
+  is deliberately NOT named `docker-compose.override.yml`, which Compose auto-loads on every
+  invocation *including* `scripts/deploy.sh` — that would silently publish the database on the Rock.
+- `app/.env` (gitignored, host-only) must point at that port — it serves the host-side tools
+  (`psql`, `test.env` juggling), not the dev server, which reads the root `.env` and reaches
+  `postgres:5432` over the compose network like every other container.
+- `scripts/seed-local-dev.ts` **refuses to run unless `DATABASE_URI` is localhost** — it creates
+  accounts with a known password, so it must be impossible to aim at a shared database.
+- ⚠ A stale `app/.next` can serve **empty bodies with a 200** after a big change
+  (`Invariant: missing bootstrap script`). That reads as working. `rm -rf app/.next` and restart.
+
+### E2E tests against the local stack
+
+`test:e2e` runs Playwright + Chromium. The `lesson3-deps` image is Alpine (musl); Playwright needs
+glibc, so CI and local E2E both use the separate `lesson3-e2e` image built from the `e2e` stage of
+`app/Dockerfile`. Build it once (or after lockfile changes):
+
+```bash
+docker build --target e2e -t lesson3-e2e ./app
+```
+
+With the dev server running (`scripts/dev-server.sh`), run Playwright in a second terminal. On
+Linux (including the Spark), `--network host` lets the container reach the host's published port 3000:
+
+```bash
+docker run --rm --network host \
+  -v "$PWD/app:/app" \
+  -e E2E_BASE_URL=http://localhost:3000 \
+  lesson3-e2e npm run test:e2e
+```
+
+On macOS, replace `--network host` with `--add-host host.docker.internal:host-gateway` and set
+`E2E_BASE_URL=http://host.docker.internal:3000`.
+
+⚑ E2E fixtures seed accounts directly into the database via `DATABASE_URI`. The container must
+reach the test database (published on `127.0.0.1:55432` by `docker-compose.local.yml`), so set
+`DATABASE_URI=postgres://lesson3:<password>@host.docker.internal:55432/lesson3` (or use
+`--network host` on Linux so `localhost:55432` resolves). The `lesson3-e2e` and `lesson3-deps`
+images cannot share a `node_modules` volume (different libc), so an anonymous volume is correct here.
+
