@@ -12,6 +12,10 @@ cp "$here/lib/"backup-{common,password}.sh "$tmp/scripts/lib/"
 backup=lesson3-20261130T070000Z.dump.age
 id="disk/daily/$backup"
 printf archive >"$tmp/disk/daily/$backup"
+ln -s "$tmp/disk/daily/$backup" "$tmp/disk/daily/alias-20261130T070000Z.dump.age"
+mkdir "$tmp/disk/daily/folder-20261130T070000Z.dump.age"
+printf archive >"$tmp/disk/daily/not-a-dated-backup.dump.age"
+printf archive >"$tmp/disk/daily/lesson3..old-20261130T070000Z.dump.age"
 printf '%s\n' '-----BEGIN AGE ENCRYPTED FILE-----' >"$tmp/disk/school-recovery-key.age"
 secret='a school test password'
 cat >"$tmp/scripts/backup-db.sh" <<'STUB'
@@ -52,7 +56,7 @@ run() {
 }
 run disk < <(printf 'backup-now\n')
 run listed < <(printf 'list\n')
-grep -qxF $'backup\t'"$id"$'\t7' "$tmp/output"
+[[ "$(cat "$tmp/output")" == $'backup\t'"$id"$'\t7\nresult\tlisted' ]]
 run checked < <(printf 'check %s\n%s\n' "$id" "$secret")
 CHECK_EXIT=1 run check-failed < <(printf 'check %s\n%s\n' "$id" "$secret")
 [[ "$(cat "$tmp/calls")" == $'backup\nrestore\nrestore' ]]
@@ -64,7 +68,6 @@ for frame in 'unknown\n' 'backup-now extra\n' 'list\nextra\n' 'l\000ist\n' \
   'check disk/daily/lesson3-20261130T080000Z.dump.age\n%s\n'; do
   run refused < <(printf '%b' "${frame//%s/$secret}")
 done
-ln -s "$tmp/disk/daily/$backup" "$tmp/disk/daily/alias-20261130T070000Z.dump.age"
 run refused < <(printf 'check disk/daily/alias-20261130T070000Z.dump.age\n%s\n' "$secret")
 BACKUP_BROWSER_CONTROL=0 run refused < <(printf 'backup-now\n')
 (

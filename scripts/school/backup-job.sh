@@ -83,7 +83,9 @@ list_stream() {
   elif [[ ! -L "$root/$stream" ]]; then
     for path in "$root/$stream/"*.dump.age; do
       file="${path##*/}"
-      [[ -f "$path" && ! -L "$path" ]] && valid_name "$file" || continue
+      if [[ ! -f "$path" || -L "$path" ]] || ! valid_name "$file"; then
+        continue
+      fi
       size="$(stat -c %s -- "$path")" || return 1
       if [[ "$size" =~ $POSITIVE_INT_RE ]]; then printf '%s\t%s\n' "$file" "$size"; fi
     done
