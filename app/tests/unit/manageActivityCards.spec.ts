@@ -116,6 +116,11 @@ describe('Nested rows under an activity card', () => {
     expect(between.get('border-top')).toBe('1px solid var(--app-border)')
   })
 
+  it('keeps a button that opens a nested body clear of its row on a phone (#851)', () => {
+    const body = declarationsFor('.lp-accordion__panel > .lp-accordion > .lp-accordion__panel')
+    expect(body.get('padding-block-start')).toBe('var(--app-space-1)')
+  })
+
   it('sets nested labels at the 18px sub-region step, at a lighter weight than the card label', () => {
     const nestedHeading = declarationsFor('.lp-accordion__heading')
     expect(nestedHeading.get('font-size')).toBe('var(--app-list-heading-size)')

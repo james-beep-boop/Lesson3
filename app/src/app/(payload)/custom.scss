@@ -394,6 +394,13 @@ body {
       padding-block-start: var(--app-space-1);
     }
   }
+  // A nested body has no card padding, and its first child's top margin is zeroed below, so a body
+  // that opens with a button (Backups → "Set up backups") sat flush under its row on a phone.
+  &__panel > & > &__panel {
+    @media (max-width: 640px) {
+      padding-block-start: var(--app-space-1);
+    }
+  }
 
   // Prose and widgets that open a panel bring their own top margin, which would add to the panel's
   // padding. (The `&__panel > &:first-child > &__heading` half of this selector is GONE with the
