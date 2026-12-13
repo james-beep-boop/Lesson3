@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Essential and Core Maths diagrams in black and white (#844).** Diagrams in Essential
+  Mathematics and Core Mathematics presentations now print in black and white, as Mathematics
+  already did. Cached presentations rebuild once.
+
 - **Only staff logins count as signed in (#834).** A login from any account type other than staff
   (a future student login) is treated as signed out everywhere: pages, access rules, every
   endpoint and Payload's saved admin preferences. Staff see no change. A test fails the day a
