@@ -100,6 +100,7 @@ export type UploadReport = {
   missing: IngestReport['missing']
   taxonomyDecided: boolean
   checkToken: string
+  uploadId?: string
   planUpdateCheckTokens?: Record<PlanUpdate, string>
   confirmToken?: string
   imported?: string[]

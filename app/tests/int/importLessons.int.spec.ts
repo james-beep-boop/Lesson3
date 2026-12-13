@@ -241,7 +241,7 @@ async function webImport(out: string) {
     const form = new FormData()
     form.set('action', action)
     for (const [key, value] of Object.entries(values)) form.set(key, value)
-    if (action !== 'select') {
+    if (action === 'check') {
       form.set('paths', JSON.stringify(files.map((file) => 'grade/' + path.relative(out, file))))
       for (const blob of blobs) form.append('files', blob)
     }
@@ -263,9 +263,10 @@ async function webImport(out: string) {
       sentence: expect.stringContaining('It finds the lesson for 1 file'),
     }),
   ])
-  const { confirmToken } = await call('select', { checkToken: report.checkToken })
+  const checked = { uploadId: report.uploadId!, checkToken: report.checkToken }
+  const { confirmToken } = await call('select', checked)
   const result = await call('import', {
-    checkToken: report.checkToken,
+    ...checked,
     confirmToken: confirmToken!,
   })
   expect(result.imported).toHaveLength(files.length - 1)

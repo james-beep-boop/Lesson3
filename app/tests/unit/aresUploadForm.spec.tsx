@@ -425,13 +425,12 @@ it('shows upload progress, then reviewing files after the ZIP is sent', async ()
   expect(screen.queryByText(keepOpen)).toBeNull()
 })
 
-// Every send needs the page kept open: a small direct upload, its import, and a staged ZIP, which
-// is sent again on import with its percentage showing (#791).
+// Keep the screen on while sending, reviewing and importing on a phone (#791).
 it('asks to keep the page open while any upload is sent, checked or imported', async () => {
   const keepOpen = 'Keep this page open and the screen on until it finishes.'
   const pending: Record<string, (response: Response) => void> = {}
   const wait = (action: string) => new Promise<Response>((resolve) => (pending[action] = resolve))
-  serve({
+  const requests = serve({
     check: () => wait('check'),
     select: () => Response.json({ confirmToken: 'confirmed' }),
     import: () => wait('import'),
@@ -458,7 +457,7 @@ it('asks to keep the page open while any upload is sent, checked or imported', a
   await screen.findByText('Imported 1 lesson plan.')
   expect(screen.queryByText(keepOpen)).toBeNull()
 
-  // A large ZIP is staged in parts for the check, and staged again for the import.
+  // A large ZIP is staged in parts for the check.
   const transfer = new DataTransfer()
   transfer.items.add(new File([new Uint8Array(65 * 1024 * 1024)], 'lessons.zip'))
   const input = screen.getByLabelText<HTMLInputElement>('Files')
@@ -477,16 +476,16 @@ it('asks to keep the page open while any upload is sent, checked or imported', a
   pending.check(Response.json(checkedPlan))
   await screen.findByRole('group', { name: 'Check the files' })
 
+  requests.mockClear()
   delete pending.import
   fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }))
-  await waitFor(() => expect(pending['zip-part']).toBeDefined())
-  expect(screen.getByText('Uploading… 0%').nextElementSibling?.textContent).toBe(keepOpen)
-  for (;;) {
-    const finishPart = pending['zip-part']
-    delete pending['zip-part']
-    finishPart(Response.json({}))
-    await waitFor(() => expect(pending['zip-part'] ?? pending.import).toBeDefined())
-    if (pending.import) break
+  await waitFor(() => expect(pending.import).toBeDefined())
+  expect(screen.queryByText(/Uploading…/)).toBeNull()
+  const forms = requests.mock.calls.map(([, init]) => init.body as FormData)
+  expect(forms.map((form) => form.get('action'))).toEqual(['select', 'import'])
+  for (const form of forms) {
+    expect(form.get('uploadId')).toBe(checkedPlan.uploadId)
+    expect(Array.from(form.values()).every((field) => typeof field === 'string')).toBe(true)
   }
   expect(screen.getByText(keepOpen)).toBeTruthy()
   pending.import(Response.json({ ...checkedPlan, imported: ['1'] }))
@@ -509,7 +508,51 @@ const checkedPlan: UploadReport = {
   missing: [],
   taxonomyDecided: true,
   checkToken: 'checked',
+  uploadId: 'kept-copy',
 }
+
+it.each(['select', 'import'])(
+  'keeps the picked files when the copy expires at %s',
+  async (action) => {
+    const message = 'These files were checked more than an hour ago. Check them again.'
+    const expired = () => Response.json({ errors: [{ message }] }, { status: 409 })
+    const requests = serve({
+      check: () => Response.json(checkedPlan),
+      select: () =>
+        action === 'select' ? expired() : Response.json({ confirmToken: 'confirmed' }),
+      import: expired,
+      cancel: () => new Response(null, { status: 204 }),
+    })
+    render(<UploadForm />)
+    await checkFiles('plan.json')
+    fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }))
+    expect((await screen.findByRole('alert')).textContent).toBe(message)
+    expect(screen.getByLabelText<HTMLInputElement>('Files').files?.[0].name).toBe('plan.json')
+    fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))
+    await screen.findByRole('group', { name: 'Check the files' })
+    const form = requests.mock.lastCall?.[1].body as FormData
+    expect(form.get('action')).toBe('check')
+    expect((form.get('files') as File).name).toBe('plan.json')
+  },
+)
+
+it.each(['Cancel', 'new files'])('discards the checked copy when choosing %s', async (action) => {
+  const requests = serve({
+    check: () => Response.json(checkedPlan),
+    cancel: () => new Response(null, { status: 204 }),
+  })
+  render(<UploadForm />)
+  await checkFiles('plan.json')
+  if (action === 'Cancel') fireEvent.click(screen.getByRole('button', { name: /^Cancel$/ }))
+  else choose(screen.getByLabelText<HTMLInputElement>('Files'), 'other.json')
+  const form = requests.mock.lastCall?.[1].body as FormData
+  expect(form.get('action')).toBe('cancel')
+  expect(form.get('uploadId')).toBe(checkedPlan.uploadId)
+  expect(screen.queryByRole('group', { name: 'Check the files' })).toBeNull()
+  expect(
+    screen.getByRole<HTMLButtonElement>('button', { name: 'Upload and review' }).disabled,
+  ).toBe(action === 'Cancel')
+})
 
 it('resets the picker after an import and keeps the receipt with its file details collapsed', async () => {
   serve({

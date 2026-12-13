@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Upload ARES files once per review (#792).** Import uses the files the server already checked,
+  including large ZIPs. A review expires after an hour without activity. You can review the same
+  files again without picking them again.
+
 - **Changed presentations in an upload no longer delete anyone's work (#772).** The upload's one
   choice now covers presentations too. **Replace** keeps the presentation and starts it again at
   Official 1.0.0; the old imported versions go out of sight for a year, and people's versions and

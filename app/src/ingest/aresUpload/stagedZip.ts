@@ -1,53 +1,83 @@
 import { randomUUID } from 'node:crypto'
 import { openAsBlob } from 'node:fs'
-import { appendFile, mkdir, readdir, rm, stat } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { appendFile, mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { APIError } from 'payload'
 
-import type { AresUploadFile } from './inputs'
+import { readAresUpload } from './inputs'
 import { ARES_PART_BYTES, aresZipTooLarge, MAX_ARES_ZIP_BYTES } from './limits'
+import { aresUploadDirectory, expiresAfter, sweepExpiredAresUploads } from './uploadTempDirectory'
 
-const directoryPrefix = 'lesson3-ares-upload-'
-const stageDirectory = /^lesson3-ares-upload-[\da-f-]{36}$/
-const expiresAfter = 60 * 60 * 1000
 const maxActive = 4
 const unavailable = 'This ZIP upload is no longer available. Check the files again.'
+const checkExpired = 'These files were checked more than an hour ago. Check them again.'
+const busy = () => new APIError('Wait for your current upload to finish.', 409)
 
-type StagedZip = {
+type Zip = { size: number; received: number }
+type Upload = {
   id: string
   owner: number
   directory: string
-  name: string
-  size: number
-  received: number
+  names: string[]
+  paths?: string[]
+  zip?: Zip
+  checked: boolean
   busy: boolean
-  expiry: NodeJS.Timeout
+  expiry?: NodeJS.Timeout
+  expiresAt: number
 }
 
-// The app serves every part of a temporary upload from the same process. A restart invalidates
-// transfers in progress. Old directories left by a crash are removed on a later upload.
-const uploads = new Map<string, StagedZip>()
+// Transfers and checked copies belong to this process. A restart invalidates their IDs.
+const uploads = new Map<string, Upload>()
 
-async function discard(upload: StagedZip) {
-  upload.busy = true
+async function discard(upload: Upload) {
+  uploads.delete(upload.id)
   clearTimeout(upload.expiry)
   try {
     await rm(upload.directory, { recursive: true, force: true })
   } catch (error) {
     console.error('Could not remove a temporary ARES upload.', error)
-  } finally {
-    uploads.delete(upload.id)
   }
 }
 
-async function sweepExpired() {
-  const cutoff = Date.now() - expiresAfter
-  for (const entry of await readdir(tmpdir(), { withFileTypes: true })) {
-    if (!entry.isDirectory() || !stageDirectory.test(entry.name)) continue
-    const directory = join(tmpdir(), entry.name)
-    const info = await stat(directory, { throwIfNoEntry: false })
-    if (info && info.mtimeMs < cutoff) await rm(directory, { recursive: true, force: true })
+function release(upload: Upload) {
+  upload.busy = false
+  upload.expiresAt = Date.now() + expiresAfter
+  upload.expiry = setTimeout(() => void discard(upload), expiresAfter).unref()
+}
+
+async function startUpload(owner: number, names: string[], paths?: string[], zip?: Zip) {
+  const previous = [...uploads.values()].find((upload) => upload.owner === owner)
+  if (previous?.busy) throw busy()
+  if (
+    zip &&
+    [...uploads.values()].filter((upload) => upload !== previous && upload.zip && !upload.checked)
+      .length >= maxActive
+  )
+    throw new APIError('Several ZIP files are being uploaded. Try again shortly.', 429)
+
+  const id = randomUUID()
+  const directory = aresUploadDirectory(id)
+  const upload: Upload = {
+    id,
+    owner,
+    directory,
+    names,
+    paths,
+    zip,
+    checked: false,
+    busy: true,
+    expiresAt: 0,
+  }
+  uploads.set(id, upload)
+  try {
+    if (previous) await discard(previous)
+    await sweepExpiredAresUploads((candidate) => uploads.has(candidate))
+    await mkdir(directory, { mode: 0o700 })
+    return upload
+  } catch (error) {
+    await discard(upload)
+    throw error
   }
 }
 
@@ -61,83 +91,124 @@ export async function startStagedZip(owner: number, name: unknown, size: number)
   )
     throw new APIError('Choose one ZIP file to upload in parts.', 400)
   if (size > MAX_ARES_ZIP_BYTES) throw new APIError(aresZipTooLarge, 413)
-  const previous = [...uploads.values()].find((upload) => upload.owner === owner)
-  if (previous) {
-    if (previous.busy) throw new APIError('Wait for your current ZIP upload to finish.', 409)
-    await discard(previous)
-  }
-  if (uploads.size >= maxActive)
-    throw new APIError('Several ZIP files are being uploaded. Try again shortly.', 429)
-
-  const id = randomUUID()
-  const directory = join(tmpdir(), directoryPrefix + id)
-  const upload: StagedZip = {
-    id,
-    owner,
-    directory,
-    name,
-    size,
-    received: 0,
-    busy: true,
-    expiry: setTimeout(() => void discard(upload), expiresAfter).unref(),
-  }
-  uploads.set(id, upload)
-  try {
-    await sweepExpired()
-    await mkdir(directory, { mode: 0o700 })
-    upload.busy = false
-    return id
-  } catch (error) {
-    await discard(upload)
-    throw error
-  }
+  const upload = await startUpload(owner, [name], undefined, { size, received: 0 })
+  release(upload)
+  return upload.id
 }
 
-function findUpload(owner: number, id: unknown) {
+function findUpload(owner: number, id: unknown, checked: boolean) {
+  const missing = () => (checked ? new APIError(checkExpired, 409) : new APIError(unavailable, 404))
   const upload = typeof id === 'string' ? uploads.get(id) : undefined
-  if (!upload || upload.owner !== owner) throw new APIError(unavailable, 404)
-  if (upload.busy) throw new APIError('Wait for your current ZIP upload to finish.', 409)
+  if (!upload) throw missing()
+  if (upload.owner !== owner) throw new APIError(unavailable, 404)
+  if (upload.busy) throw busy()
+  if (upload.expiresAt <= Date.now()) {
+    void discard(upload)
+    throw missing()
+  }
   return upload
 }
 
-export async function cancelStagedZip(owner: number, id: unknown) {
-  await discard(findUpload(owner, id))
+function lock(upload: Upload) {
+  upload.busy = true
+  clearTimeout(upload.expiry)
+}
+
+export async function cancelAresUpload(owner: number, id: unknown) {
+  const upload = typeof id === 'string' ? uploads.get(id) : undefined
+  if (!upload || upload.owner !== owner) throw new APIError(unavailable, 404)
+  if (upload.busy) throw busy()
+  await discard(upload)
+}
+
+function filePath(upload: Upload, index: number) {
+  return join(upload.directory, String(index))
 }
 
 export async function appendStagedPart(owner: number, id: unknown, offset: number, part: File) {
-  const upload = findUpload(owner, id)
-  const remaining = upload.size - upload.received
+  const upload = findUpload(owner, id, false)
+  const zip = upload.zip
+  if (!zip || upload.checked) throw new APIError(unavailable, 404)
+  const remaining = zip.size - zip.received
   if (part.size < 1 || part.size !== Math.min(ARES_PART_BYTES, remaining))
     throw new APIError('A ZIP part has the wrong size. Upload the ZIP again.', 400)
-  if (offset !== upload.received)
+  if (offset !== zip.received)
     throw new APIError('A ZIP part arrived out of order. Upload the ZIP again.', 409)
-  upload.busy = true
+  lock(upload)
   try {
-    await appendFile(join(upload.directory, 'upload.zip'), Buffer.from(await part.arrayBuffer()), {
-      mode: 0o600,
-    })
-    upload.received += part.size
-    upload.busy = false
+    await appendFile(filePath(upload, 0), Buffer.from(await part.arrayBuffer()), { mode: 0o600 })
+    zip.received += part.size
+    release(upload)
   } catch (error) {
     await discard(upload)
     throw error
   }
 }
 
-export async function withStagedZip<T>(
+async function readUpload(upload: Upload) {
+  const files = await Promise.all(
+    upload.names.map(async (name, index) =>
+      Object.assign(await openAsBlob(filePath(upload, index)), { name }),
+    ),
+  )
+  if (upload.zip && files[0].size !== upload.zip.size) throw new APIError(unavailable, 409)
+  return readAresUpload(files, upload.paths)
+}
+
+export async function checkTemporaryUpload<T>(
+  owner: number,
+  source: { files: File[]; paths?: string[] } | { stagedZip: string },
+  check: (upload: Awaited<ReturnType<typeof readAresUpload>>, id: string) => Promise<T>,
+) {
+  let upload: Upload
+  if ('stagedZip' in source) {
+    upload = findUpload(owner, source.stagedZip, false)
+    const zip = upload.zip
+    if (!zip || upload.checked) throw new APIError(unavailable, 404)
+    if (zip.received !== zip.size)
+      throw new APIError('The ZIP upload is incomplete. Wait for all its parts.', 409)
+    lock(upload)
+  } else {
+    upload = await startUpload(
+      owner,
+      source.files.map(({ name }) => name),
+      source.paths,
+    )
+  }
+  try {
+    if ('files' in source) {
+      for (const [index, file] of source.files.entries()) {
+        await writeFile(filePath(upload, index), Buffer.from(await file.arrayBuffer()), {
+          mode: 0o600,
+        })
+      }
+    }
+    const result = await check(await readUpload(upload), upload.id)
+    upload.checked = true
+    release(upload)
+    return result
+  } catch (error) {
+    await discard(upload)
+    throw error
+  }
+}
+
+export async function withCheckedUpload(
   owner: number,
   id: string,
-  read: (file: AresUploadFile) => Promise<T>,
-): Promise<T> {
-  const upload = findUpload(owner, id)
-  if (upload.received !== upload.size)
-    throw new APIError('The ZIP upload is incomplete. Wait for all its parts.', 409)
-  upload.busy = true
+  action: 'select' | 'import',
+  respond: (read: () => ReturnType<typeof readAresUpload>) => Promise<Response>,
+) {
+  const upload = findUpload(owner, id, true)
+  if (!upload.checked) throw new APIError(unavailable, 409)
+  lock(upload)
+  let consumed = false
   try {
-    const blob = await openAsBlob(join(upload.directory, 'upload.zip'))
-    if (blob.size !== upload.size) throw new APIError(unavailable, 409)
-    return await read(Object.assign(blob, { name: upload.name }))
+    const response = await respond(() => readUpload(upload))
+    consumed = action === 'import' && response.ok
+    return response
   } finally {
-    await discard(upload)
+    if (consumed) await discard(upload)
+    else release(upload)
   }
 }

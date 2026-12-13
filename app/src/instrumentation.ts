@@ -1,9 +1,8 @@
 /**
  * Next.js instrumentation module (stable since Next 15; hook shape verified against installed
- * next@16 `server/instrumentation/types.d.ts`). Two duties, both env-gated no-ops unless
- * `SENTRY_DSN` is set (see lib/errorTracking):
+ * next@16 `server/instrumentation/types.d.ts`). See lib/errorTracking for the tracker.
  *
- *   - `register()` — runs once per server runtime at boot; initializes the tracker.
+ *   - `register()` — runs once per server runtime at boot.
  *   - `onRequestError()` — Next invokes it for every unhandled error in renders, route
  *     handlers, server actions and proxies; forwards to the tracker with route context only
  *     (the request HEADERS Next passes are deliberately dropped — they carry auth cookies).
@@ -21,6 +20,10 @@ export async function register(): Promise<void> {
     installLoginClientTracking(process.env.AUTH_TRUSTED_PROXY_CIDRS ?? '')
     const { initErrorTracking } = await import('./lib/errorTracking')
     initErrorTracking()
+    const { sweepExpiredAresUploads } = await import('./ingest/aresUpload/uploadTempDirectory')
+    await sweepExpiredAresUploads().catch((error) =>
+      console.error('Could not clean up old ARES uploads.', error),
+    )
   }
 }
 

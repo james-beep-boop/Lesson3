@@ -5,7 +5,7 @@ import { canImportDecks, isSiteAdmin, isSubjectAdminFor } from '../access'
 import { checkAresUpload } from '../ingest/aresUpload/check'
 import { commitAresUpload, staleUpload as stale } from '../ingest/aresUpload/commit'
 import { includesReplacement, selectedRows } from '../ingest/aresUpload/selection'
-import { readAresUpload } from '../ingest/aresUpload/inputs'
+import type { readAresUpload } from '../ingest/aresUpload/inputs'
 import {
   aresDirectTooLarge,
   MAX_ARES_DIRECT_BYTES,
@@ -14,11 +14,12 @@ import {
 } from '../ingest/aresUpload/limits'
 import {
   appendStagedPart,
-  cancelStagedZip,
+  cancelAresUpload,
+  checkTemporaryUpload,
   startStagedZip,
-  withStagedZip,
+  withCheckedUpload,
 } from '../ingest/aresUpload/stagedZip'
-import type { UploadChoices } from '../ingest/aresUpload/types'
+import type { UploadChoices, UploadRow } from '../ingest/aresUpload/types'
 import { IngestError } from '../ingest/errors'
 import { isPlanUpdate, type PlanUpdate } from '../ingest/releaseDecision'
 import { sendReleaseMessages } from '../ingest/releaseMessages'
@@ -82,8 +83,13 @@ function sign(req: PayloadRequest, ...data: unknown[]) {
     .digest('hex')
 }
 
-function checkedToken(req: PayloadRequest, digest: string, mode: PlanUpdate = 'add-version') {
-  return `${digest}.${sign(req, 'check', digest, mode)}`
+function checkedToken(
+  req: PayloadRequest,
+  uploadId: string,
+  digest: string,
+  mode: PlanUpdate = 'add-version',
+) {
+  return `${digest}.${sign(req, 'check', uploadId, digest, mode)}`
 }
 
 function matchesToken(expected: string, given: unknown) {
@@ -155,6 +161,11 @@ function readChoices(field: FormDataEntryValue | null): UploadChoices {
   return choices
 }
 
+function allRowsForbidden(rows: UploadRow[]) {
+  const files = rows.filter(({ status }) => status !== 'info')
+  return files.length > 0 && files.every(({ status, denied }) => status === 'refused' && denied)
+}
+
 export const uploadAresFilesEndpoint: Endpoint = {
   path: '/ares-upload',
   method: 'post',
@@ -186,8 +197,8 @@ export const uploadAresFilesEndpoint: Endpoint = {
       await appendStagedPart(owner, staged, Number(offset), part)
       return new Response(null, { status: 204 })
     }
-    if (action === 'cancel-zip') {
-      await cancelStagedZip(owner, staged)
+    if (action === 'cancel-zip' || action === 'cancel') {
+      await cancelAresUpload(owner, action === 'cancel-zip' ? staged : form.get('uploadId'))
       return new Response(null, { status: 204 })
     }
     if (action !== 'check' && action !== 'select' && action !== 'import')
@@ -205,120 +216,136 @@ export const uploadAresFilesEndpoint: Endpoint = {
         'Only a Site administrator can replace a lesson plan with version 1.0.0.',
         403,
       )
-    const token = form.get('checkToken')
-    if (action === 'select') {
-      // Sign the ticked choices against the check the browser is displaying. The import request
-      // recomputes that check from the original files and current records before using this token.
-      const digest = typeof token === 'string' ? token.split('.')[0] : ''
-      if (
-        !tokenPattern.test(digest) ||
-        !matchesToken(checkedToken(req, digest, choices.planUpdate), token)
-      )
-        throw new APIError(stale, 409)
-      return Response.json({ confirmToken: sign(req, 'confirm', token, choices) })
+    const check = async (upload: Awaited<ReturnType<typeof readAresUpload>>, uploadId: string) => {
+      const result = await checkAresUpload(req, upload.inputs, upload.digest, choices)
+      const { report } = result
+      report.checkToken = checkedToken(req, uploadId, report.checkToken, choices.planUpdate)
+      const tokens = report.planUpdateCheckTokens
+      if (tokens) {
+        tokens.replace = checkedToken(req, uploadId, tokens.replace, 'replace')
+        tokens['add-version'] = checkedToken(req, uploadId, tokens['add-version'], 'add-version')
+      }
+      return result
     }
 
-    const confirmation = form.get('confirmToken')
-    if (action === 'import') {
+    if (action === 'check') {
+      const files = form.getAll('files').filter((file): file is File => typeof file !== 'string')
+      if (files.reduce((total, file) => total + file.size, 0) > MAX_ARES_DIRECT_BYTES)
+        throw new APIError(aresDirectTooLarge, 413)
+      if (files.length > MAX_ARES_FILES)
+        throw new APIError(`Choose between 1 and ${MAX_ARES_FILES} files.`, 400)
+      try {
+        const pathField = form.get('paths')
+        if (staged !== null && (typeof staged !== 'string' || files.length || pathField !== null))
+          throw new APIError('Choose a ZIP file or a folder for this upload.', 400)
+        const paths: unknown = typeof pathField === 'string' ? JSON.parse(pathField) : undefined
+        if (
+          paths !== undefined &&
+          (!Array.isArray(paths) || paths.some((p) => typeof p !== 'string'))
+        )
+          throw new IngestError('Choose one folder and keep its file paths.')
+        return await checkTemporaryUpload(
+          owner,
+          typeof staged === 'string' ? { stagedZip: staged } : { files, paths },
+          async (upload, uploadId) => {
+            const { report, ctx } = await check(upload, uploadId)
+            return Response.json(
+              { ...report, uploadId },
+              {
+                status: allRowsForbidden(report.rows)
+                  ? 403
+                  : ctx.missingDestination &&
+                      report.rows.filter(({ status }) => status !== 'info').length === 1
+                    ? 404
+                    : 200,
+              },
+            )
+          },
+        )
+      } catch (error) {
+        if (error instanceof IngestError || error instanceof SyntaxError)
+          throw new APIError(error.message, 400)
+        throw error
+      }
+    }
+
+    const uploadId = form.get('uploadId')
+    if (typeof uploadId !== 'string' || form.has('files') || form.has('paths') || staged !== null)
+      throw new APIError(stale, 409)
+    const token = form.get('checkToken')
+    return withCheckedUpload(owner, uploadId, action, async (read) => {
+      if (action === 'select') {
+        // Sign the choices for this copy. Import rechecks its bytes and the current records.
+        const digest = typeof token === 'string' ? token.split('.')[0] : ''
+        if (
+          !tokenPattern.test(digest) ||
+          !matchesToken(checkedToken(req, uploadId, digest, choices.planUpdate), token)
+        )
+          throw new APIError(stale, 409)
+        return Response.json({ confirmToken: sign(req, 'confirm', token, choices) })
+      }
+
       if (
         typeof token !== 'string' ||
-        !matchesToken(sign(req, 'confirm', token, choices), confirmation)
+        !matchesToken(sign(req, 'confirm', token, choices), form.get('confirmToken'))
       )
         throw new APIError(stale, 409)
       const limited = await enforceUserRateLimit(req, 'upload')
       if (limited) return limited
-    }
 
-    const files = form.getAll('files').filter((file): file is File => typeof file !== 'string')
-    if (files.reduce((total, file) => total + file.size, 0) > MAX_ARES_DIRECT_BYTES)
-      throw new APIError(aresDirectTooLarge, 413)
-    let upload
-    try {
-      const pathField = form.get('paths')
-      if (staged !== null && (typeof staged !== 'string' || files.length || pathField !== null))
-        throw new APIError('Choose a ZIP file or a folder for this upload.', 400)
-      const paths: unknown = typeof pathField === 'string' ? JSON.parse(pathField) : undefined
+      const upload = await read()
+      const makeCheck = () => check(upload, uploadId)
+      const checked = await makeCheck()
+      const { report } = checked
+      if (!report.taxonomyDecided || !matchesToken(report.checkToken, token))
+        throw new APIError(stale, 409)
       if (
-        paths !== undefined &&
-        (!Array.isArray(paths) || paths.some((p) => typeof p !== 'string'))
+        allRowsForbidden(report.rows) ||
+        report.rows.some((row) => row.denied && choices.replace.includes(row.id))
       )
-        throw new IngestError('Choose one folder and keep its file paths.')
-      upload =
-        typeof staged === 'string'
-          ? await withStagedZip(owner, staged, (file) => readAresUpload([file]))
-          : await readAresUpload(files, paths)
-    } catch (error) {
-      if (error instanceof IngestError || error instanceof SyntaxError)
-        throw new APIError(error.message, 400)
-      throw error
-    }
-    const makeCheck = async () => {
-      const result = await checkAresUpload(req, upload.inputs, upload.digest, choices)
-      result.report.checkToken = checkedToken(req, result.report.checkToken, choices.planUpdate)
-      const tokens = result.report.planUpdateCheckTokens
-      if (tokens) {
-        tokens.replace = checkedToken(req, tokens.replace, 'replace')
-        tokens['add-version'] = checkedToken(req, tokens['add-version'], 'add-version')
+        throw new APIError('You do not have permission to import that file.', 403)
+      const selected = selectedRows(report.rows, choices)
+      if (!selected.size) return Response.json({ ...report, imported: [] })
+
+      if (includesReplacement(report.rows, selected)) {
+        // The password is checked on the import request for these signed choices only. The select
+        // token never carries password approval, and the same check must still pass under lock.
+        await reauthenticateUpload(req, form.get('password'))
       }
-      return result
-    }
-    const checked = await makeCheck()
-    const { report, ctx } = checked
-    const rows = report.rows.filter(({ status }) => status !== 'info')
-    // Every file was refused for the caller's permissions: the check and the import both say 403,
-    // whichever rows the import names (a tick by id or "replace all").
-    const forbidden =
-      rows.length > 0 && rows.every(({ status, denied }) => status === 'refused' && denied)
-    if (action === 'check') {
-      return Response.json(report, {
-        status: forbidden ? 403 : ctx.missingDestination && rows.length === 1 ? 404 : 200,
-      })
-    }
-    if (!report.taxonomyDecided || !matchesToken(report.checkToken, token))
-      throw new APIError(stale, 409)
-    if (forbidden || report.rows.some((row) => row.denied && choices.replace.includes(row.id)))
-      throw new APIError('You do not have permission to import that file.', 403)
-    const selected = selectedRows(report.rows, choices)
-    if (!selected.size) return Response.json({ ...report, imported: [] })
 
-    if (includesReplacement(report.rows, selected)) {
-      // The password is checked on the import request for these signed choices only. The select
-      // token never carries password approval, and the same check must still pass under lock.
-      await reauthenticateUpload(req, form.get('password'))
-    }
-
-    let siteAdmin: boolean
-    let tx
-    try {
-      tx = await commitAresUpload(checked, selected, makeCheck, {
-        before: async () => {
-          await refreshCaller(req)
-          if (!canImportDecks(req.user))
-            throw new APIError('Only administrators can upload these files.', 403)
-          siteAdmin = isSiteAdmin(req.user)
-          if (choices.planUpdate === 'replace' && !siteAdmin)
-            throw new APIError('Your upload permissions changed. Check the files again.', 403)
-        },
-        after: async (current) => {
-          const caller = await refreshCaller(req)
-          if (
-            siteAdmin
-              ? !isSiteAdmin(caller)
-              : current.locks.grades.some((id) => !isSubjectAdminFor(caller, id))
-          )
-            throw new APIError('Your upload permissions changed. Check the files again.', 403)
-        },
+      let siteAdmin: boolean
+      let tx
+      try {
+        tx = await commitAresUpload(checked, selected, makeCheck, {
+          before: async () => {
+            await refreshCaller(req)
+            if (!canImportDecks(req.user))
+              throw new APIError('Only administrators can upload these files.', 403)
+            siteAdmin = isSiteAdmin(req.user)
+            if (choices.planUpdate === 'replace' && !siteAdmin)
+              throw new APIError('Your upload permissions changed. Check the files again.', 403)
+          },
+          after: async (current) => {
+            const caller = await refreshCaller(req)
+            if (
+              siteAdmin
+                ? !isSiteAdmin(caller)
+                : current.locks.grades.some((id) => !isSubjectAdminFor(caller, id))
+            )
+              throw new APIError('Your upload permissions changed. Check the files again.', 403)
+          },
+        })
+      } catch (error) {
+        if (error instanceof IngestError) throw new APIError(stale, 409)
+        throw error
+      }
+      const messageWarnings = await sendReleaseMessages(req.payload, owner, tx.messages)
+      return Response.json({
+        ...report,
+        imported: [...selected],
+        messageWarnings,
+        created: tx.created,
       })
-    } catch (error) {
-      if (error instanceof IngestError) throw new APIError(stale, 409)
-      throw error
-    }
-    const messageWarnings = await sendReleaseMessages(req.payload, Number(req.user.id), tx.messages)
-    return Response.json({
-      ...report,
-      imported: [...selected],
-      messageWarnings,
-      created: tx.created,
     })
   },
 }
