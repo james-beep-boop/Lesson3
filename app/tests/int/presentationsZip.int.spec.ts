@@ -358,7 +358,7 @@ it('does not treat a deleted waiting import as current or publish its pictures o
   ).docs[0]!
   const officialId = relId(deck.officialVersion)!
   const revised = structuredClone(spec)
-  revised.lesson_title_short = `${spec.lesson_title_short} revised`
+  revised.glance.big_ideas = ['A revised idea that keeps the lesson title match.']
   const importSpec = {
     raw: revised,
     title: revised.lesson_title_short as string,
