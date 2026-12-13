@@ -482,13 +482,19 @@ After the release images are published, CI builds the usual `lesson3-online-depl
 It reads the image pins from that bundle's Compose file and pulls each pin for Linux AMD64 and
 Linux ARM64. For each processor type, it packages the unchanged deployment bundle with a
 compressed `docker save` and a plain-text `MANIFEST`. CI checks that both saved Docker image
-indexes match the release pins. The manifest records the version, platform, file and index
-checksums, and the saved image IDs for the exact pins. The draft release is published after the
-online bundle, both offline update files, and all three checksums have been attached.
+indexes match the release pins. The manifest records the version, platform, estimated disk space
+for loading the images, file and index checksums, and the saved image IDs for the exact pins.
+The draft release is published after the online bundle, both offline update files, and all three
+checksums have been attached.
 
-The release builder uses `jq`. School servers verify the manifest and both Docker indexes using
-their existing shell tools. When Docker has lost a registry digest after loading an image, the
-updater checks the saved ID and installs a local image name tied to that ID. Both classic and
+The release builder uses `jq` and `zstd` to inspect the indexes and measure the unpacked image
+layers. The updater checks free space on the installation disk and the disk used by the active
+image store. On a server that starts containerd with custom storage settings, pass its actual
+storage folder in `LESSON3_CONTAINERD_ROOT`.
+
+School servers verify the manifest and both Docker indexes using their existing shell tools.
+When Docker has lost a registry digest after loading an image, the updater checks the saved ID
+and installs a local image name tied to that ID. Both classic and
 containerd image IDs are recorded. The school boot check can verify that local name again. Update
 progress and the previous deployment record are available in `out/ops/update/` on the host.
 

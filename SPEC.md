@@ -1818,8 +1818,9 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   space, loads and verifies the images, and starts Compose
   with pulls disabled after taking the pre-migration backup. The offline path uses disk or USB backup
   destinations. The previous deployment remains available through the next successful update, with
-  its location and image references in `out/ops/update/previous.json`. The updater writes progress
-  atomically to `out/ops/update/status.json` for the existing read-only app mount.
+  its location and image references in `out/ops/update/previous.json`. The updater publishes progress
+  with atomic, best-effort writes to `out/ops/update/status.json` for the existing read-only app
+  mount. A rejected preflight leaves the last successful result visible.
 
 - **School name (Part 2, approved 2026-10-26).** The optional `system-settings.schoolName` is trimmed
   single-line plain text, at most 80 characters, with no control characters. Empty clears it; existing

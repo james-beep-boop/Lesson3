@@ -14,13 +14,33 @@ case "$(basename "$0")" in
     ;;
   mktemp)
     if [[ "${2:-}" == "${TARGET:-}/.update-stage.XXXXXX" ]]; then observe; fi
+    if [[ "${1:-}" == "${TARGET:-}/out/ops/update/.status.XXXXXX" ]]; then
+      if [[ "$FAIL_STAGE" == health-status ]] && grep -qx up "$STATE/calls"; then exit 1; fi
+    fi
     exec /usr/bin/mktemp "$@"
+    ;;
+  mv)
+    if [[ "${3:-}" == "${TARGET:-}/out/ops/update/status.json" && "$FAIL_STAGE" == final-status ]] &&
+      grep -qx health "$STATE/calls"; then
+      exit 1
+    fi
+    exec /usr/bin/mv "$@"
     ;;
   df)
     space=9999999
     [[ "${FAIL_STAGE:-}" != space ]] || space=100
-    [[ "${FAIL_STAGE:-}" != docker-space || "$2" != "$STATE/docker" ]] || space=100
+    if [[ "${FAIL_STAGE:-}" == docker-space || "${FAIL_STAGE:-}" == containerd-split ]]; then
+      [[ "$2" != "$STATE/docker" ]] || space=100
+    fi
+    [[ "${FAIL_STAGE:-}" != expanded-space || "$2" != "$STATE/docker" ]] || space=1958000
+    [[ "${FAIL_STAGE:-}" != containerd-space || "$2" != "$STATE/containerd" ]] || space=100
+    [[ "${FAIL_STAGE:-}" != managed-space || "$2" != "$STATE/docker/containerd/daemon" ]] || space=100
     printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\nfoo 99999999 0 %s 0%% /\n' "$space"
+    exit 0
+    ;;
+  containerd)
+    [[ "$*" == 'config dump' && "$FAIL_STAGE" == containerd-* ]] || stub_fail "unexpected containerd command: $*"
+    printf "root = '%s'\n" "$STATE/containerd"
     exit 0
     ;;
   docker)
@@ -45,24 +65,32 @@ case "$(basename "$0")" in
         shift 3
         [[ "$*" == "$(paste -sd' ' "$STATE/tags")" ]] || stub_fail 'did not save all the pinned images'
         scratch="$(mktemp -d "$STATE/save.XXXXXX")"
+        layer="blobs/sha256/$(printf '%064d' 100)"
+        mkdir -p "$scratch/blobs/sha256"
+        # Keep the outer asset tiny while making the layer costly to unpack.
+        dd if=/dev/zero bs=1M count=8 status=none | gzip >"$scratch/$layer"
         id=0
         [[ "$1" != *v1.2-* ]] || id=20
         for tag in "$@"; do
           id=$((id + 1))
           config="$(printf '%064d' "$id")"
           descriptor="$(printf '%064d' "$((id + 10))")"
-          jq -nc --arg tag "$tag" --arg config "blobs/sha256/$config" '{Config:$config,RepoTags:[$tag]}'
+          jq -nc --arg tag "$tag" --arg config "blobs/sha256/$config" --arg layer "$layer" \
+            '{Config:$config,RepoTags:[$tag],Layers:[$layer]}'
           jq -nc --arg tag "$tag" --arg digest "sha256:$descriptor" \
             '{digest:$digest,annotations:{"io.containerd.image.name":$tag,"org.opencontainers.image.ref.name":$tag}}' >>"$scratch/oci"
         done | jq -s --arg extra "${BUILD_EXTRA_IMAGE:-}" '
           if $extra == "1" then .[0].RepoTags += ["localhost/unexpected:latest"] else . end
         ' >"$scratch/manifest.json"
         jq -s '{manifests:.}' "$scratch/oci" >"$scratch/index.json"
-        tar -C "$scratch" -cf - manifest.json index.json
+        tar -C "$scratch" -cf - manifest.json index.json "$layer"
         ;;
       'info --format')
-        observe
+        if ! grep -Fq '"result":"success"' "$TARGET/out/ops/update/status.json"; then observe; fi
         printf '%s\n' "$STATE/docker"
+        if [[ ( "$FAIL_STAGE" == containerd-* || "$FAIL_STAGE" == managed-space ) && "$3" == *DriverStatus* ]]; then
+          printf '%s\n' '[[driver-type io.containerd.snapshotter.v1]]'
+        fi
         ;;
       'load --input')
         observe
@@ -130,7 +158,7 @@ case "$(basename "$0")" in
     exit 0
     ;;
   curl)
-    observe
+    if [[ "$FAIL_STAGE" != health-status ]]; then observe; fi
     printf 'health\n' >>"$STATE/calls"
     exit 0
     ;;
@@ -142,10 +170,11 @@ trap 'rm -rf "$TMP"' EXIT
 fail() { echo "test-offline-update: FAIL: $*" >&2; cat "$TMP/output" >&2; exit 1; }
 SELF="$ROOT/scripts/test-offline-update.sh"
 mkdir -p "$TMP/build-bin" "$TMP/school/bin" "$TMP/build"
-for stub in docker df curl mktemp; do
+for stub in docker df curl mktemp containerd; do
   ln -s "$SELF" "$TMP/build-bin/$stub"
   ln -s "$SELF" "$TMP/school/bin/$stub"
 done
+ln -s "$SELF" "$TMP/school/bin/mv"
 # Host tools come from the school's PATH. Docker and the observation stubs have their own jq.
 ln -s "$SELF" "$TMP/school/bin/jq"
 TEST_JQ="$(command -v jq)"
@@ -213,10 +242,39 @@ pack_fixture 'bad manifest row'
 cp "$BUNDLE" "$TMP/bad.tar"
 printf '%064d  bad.tar\n' 0 >"$TMP/bad.tar.sha256"
 
+# Recompute both checksums so each test reaches the deployment archive guards.
+mkdir "$TMP/untrusted"
+tar -C "$TMP/untrusted" -xzf "$TMP/v1.1/lesson3-online-deploy.tar.gz"
+untrusted="$TMP/untrusted/lesson3-deploy"
+for scenario in symlink hardlink traversal outside absolute version; do
+  tar -C "$TMP/malformed" -xf "$BUNDLE"
+  bundle="$TMP/malformed/lesson3-online-deploy.tar.gz"
+  transform=()
+  case "$scenario" in
+    symlink) ln -s VERSION "$untrusted/extra" ;;
+    hardlink) ln "$untrusted/VERSION" "$untrusted/extra" ;;
+    traversal|outside|absolute)
+      touch "$untrusted/extra"
+      case "$scenario" in
+        traversal) path='lesson3-deploy/scripts/../extra' ;;
+        outside) path='unrelated/extra' ;;
+        absolute) path='/unrelated/extra' ;;
+      esac
+      transform=(--transform="s|^lesson3-deploy/extra$|$path|")
+      ;;
+    version) printf '%s\n' v1.2 >"$untrusted/VERSION" ;;
+  esac
+  tar -C "$TMP/untrusted" -czf "$bundle" "${transform[@]}" lesson3-deploy
+  rm -f "$untrusted/extra"
+  hash="$(sha256sum <"$bundle" | cut -d' ' -f1)"
+  sed -i "s/^[0-9a-f]*  lesson3-online-deploy[.]tar[.]gz$/$hash  lesson3-online-deploy.tar.gz/" "$TMP/malformed/MANIFEST"
+  pack_fixture "$scenario"
+done
+
 prepare() {
   export STATE="$TMP/$1"
   export TARGET="$STATE/installed lesson3"
-  mkdir -p "$STATE/docker"
+  mkdir -p "$STATE/docker" "$STATE/containerd"
   cp -R "$OLD" "$TARGET"
   cp "$TARGET/.env.example" "$TARGET/.env"
   printf '\nBACKUP_AGE_RECIPIENT=age1test\nBACKUP_RCLONE_REMOTE=remote:backups\n' >>"$TARGET/.env"
@@ -234,6 +292,7 @@ run_update() {
   ! grep -q 'STUB FAILURE' "$TMP/output" || fail 'stub contract violated'
   [[ ! -e "$TARGET/.update-lock" ]] || fail 'lock was left behind'
   ! compgen -G "$TARGET/.update-file.*" >/dev/null || fail 'temporary archive was left behind'
+  ! compgen -G "$TARGET/out/ops/update/.status.*" >/dev/null || fail 'temporary status file was left behind'
   cmp "$TARGET/.env" "$STATE/original/.env" || fail '.env changed'
 }
 status_is() {
@@ -243,7 +302,9 @@ status_is() {
   ' "$TARGET/out/ops/update/status.json" >/dev/null || fail 'incorrect final status'
 }
 
-for scenario in checksum member-hash missing-classic missing-oci missing-pin bad-row wrong-platform space docker-space; do
+for scenario in checksum member-hash missing-classic missing-oci missing-pin bad-row wrong-platform space docker-space \
+  expanded-space containerd-space managed-space \
+  symlink hardlink traversal outside absolute version; do
   prepare "$scenario"
   case "$scenario" in
     checksum) file="$TMP/bad.tar"; message='checksum did not match' ;;
@@ -253,8 +314,11 @@ for scenario in checksum member-hash missing-classic missing-oci missing-pin bad
     missing-pin) file="$TMP/missing manifest pin.tar"; message='does not list every pinned image' ;;
     bad-row) file="$TMP/bad manifest row.tar"; message='invalid image list' ;;
     wrong-platform) file="$TMP/v1.1/lesson3-offline-update-v1.1-$other.tar"; message='different processor type' ;;
+    symlink|hardlink|traversal|outside|absolute) file="$TMP/$scenario.tar"; message='invalid deployment bundle' ;;
+    version) file="$TMP/$scenario.tar"; message='bundle version does not match' ;;
     *) file="$BUNDLE"; message='not enough free disk space' ;;
   esac
+  if [[ "$scenario" == managed-space ]]; then mkdir -p "$STATE/docker/containerd/daemon"; fi
   run_update "$file" "$scenario"
   [[ "$RESULT" != 0 && ! -s "$STATE/calls" && ! -e "$TARGET/.update-pending" ]] || fail "$scenario reached load or backup"
   grep -Fq "$message" "$TMP/output" || fail "missing diagnostic for $scenario"
@@ -262,7 +326,7 @@ for scenario in checksum member-hash missing-classic missing-oci missing-pin bad
   cmp "$STATE/original-images" "$STATE/loaded" || fail "$scenario changed Docker images"
   status_is checking failed
 done
-echo '  ok: bad checksums, indexes and pin lists, wrong processor and low space stop before load or backup'
+echo '  ok: invalid archives, mismatched versions, wrong processors and low space stop before load or backup'
 
 for scenario in load id backup startup; do
   prepare "fail-$scenario"
@@ -285,7 +349,17 @@ for scenario in load id backup startup; do
 done
 echo '  ok: load, image-ID, backup and startup failures retain the right phase and resume safely'
 
-for scenario in digest descriptor success; do
+for scenario in health-status final-status; do
+  prepare "$scenario"
+  run_update "$BUNDLE" "$scenario"
+  [[ "$RESULT" == 0 && "$(cat "$TARGET/VERSION")" == v1.1 && ! -e "$TARGET/.update-pending" ]] \
+    || fail "$scenario interrupted a healthy update"
+  [[ "$(cat "$STATE/calls")" == $'load\nbackup\nup\nhealth' ]] || fail "$scenario interrupted the update sequence"
+  grep -Fxq completed "$TARGET/releases/v1.0-to-v1.1/phase" || fail "$scenario prevented finalization"
+  grep -Fq 'could not save update status' "$TMP/output" || fail "$scenario was not reported"
+done
+
+for scenario in digest descriptor containerd-split success; do
   prepare "pass-$scenario"
   run_update "$BUNDLE" "$scenario"
   [[ "$RESULT" == 0 && "$(cat "$TARGET/VERSION")" == v1.1 && ! -e "$TARGET/.update-pending" ]] || fail 'update did not finish'
@@ -320,6 +394,15 @@ run_update "$BUNDLE" success
 cmp "$STATE/previous.json" "$receipt" || fail 'finalization retry changed the previous receipt'
 status_is completed success
 grep -Fxq completed "${previous%/*}/phase" || fail 'completion was not recorded in the recovery directory'
+
+cp "$TARGET/out/ops/update/status.json" "$STATE/completed-status.json"
+for scenario in already-installed rejected-file; do
+  file="$BUNDLE"
+  if [[ "$scenario" == rejected-file ]]; then file="$TMP/bad.tar"; fi
+  run_update "$file" success
+  [[ "$RESULT" != 0 && "$(cat "$STATE/calls")" == $'load\nbackup\nup\nhealth' ]] || fail "$scenario ran the update"
+  cmp "$STATE/completed-status.json" "$TARGET/out/ops/update/status.json" || fail "$scenario replaced the completed status"
+done
 
 # A failed second update must leave the previous deployment available. Its files can be
 # retired after the second update succeeds. The Docker stub rejects any image removal command.

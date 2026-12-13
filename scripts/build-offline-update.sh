@@ -25,13 +25,12 @@ while IFS= read -r pin; do
   printf '%s\t%s\n' "$pin" "$tag" >>"$stage/pins"
 done <<<"$pins"
 
-# Compress the docker-save stream so the outer tar fits GitHub's per-asset limit. Docker load
-# reads this file directly. Save only the selected platform, including on a containerd runner.
-docker save --platform "linux/$arch" "${tags[@]}" | gzip >"$stage/images.tar.gz"
+# Save only the selected platform, including on a containerd runner.
+docker save --platform "linux/$arch" "${tags[@]}" >"$stage/images.tar"
 # Classic Docker uses the config digest as .Id. The containerd store uses the saved OCI
 # descriptor. Get both from the export because the descriptor can change during docker save.
-tar -xOz -f "$stage/images.tar.gz" manifest.json >"$stage/manifest.json"
-tar -xOz -f "$stage/images.tar.gz" index.json >"$stage/index.json"
+tar -xOf "$stage/images.tar" manifest.json >"$stage/manifest.json"
+tar -xOf "$stage/images.tar" index.json >"$stage/index.json"
 while IFS=$'\t' read -r pin tag; do
   config="$(jq -er --arg tag "$tag" '.[] | select(.RepoTags | index($tag)) | .Config' "$stage/manifest.json")"
   descriptor="$(jq -er --arg tag "$tag" '.manifests[] | select(.annotations["io.containerd.image.name"] == $tag) | .digest' "$stage/index.json")"
@@ -50,10 +49,31 @@ jq -e -s --rawfile rows "$stage/images.tsv" '
   ([$images[] | [.[1], .[3]]] | sort)
 ' "$stage/manifest.json" "$stage/index.json" >/dev/null || die "saved archive does not match the release images"
 
+# Budget for the expanded save plus the unpacked layers. A layer shared by several images
+# can be unpacked in several parent chains, so count each use in the saved index.
+jq -er '
+  [.[].Layers[]] |
+  if length > 0 and all(test("^blobs/sha256/[0-9a-f]{64}$"))
+  then group_by(.)[] | [.[0], length] | @tsv
+  else error("invalid saved image layer list")
+  end
+' "$stage/manifest.json" >"$stage/layers.tsv"
+cut -f1 "$stage/layers.tsv" >"$stage/layer-paths"
+mkdir "$stage/layers"
+tar -C "$stage/layers" -xf "$stage/images.tar" -T "$stage/layer-paths"
+docker_bytes="$(stat -c %s "$stage/images.tar")"
+while IFS=$'\t' read -r layer uses; do
+  # With -f, zstd decodes compressed layers and passes plain tar layers through.
+  layer_bytes="$(zstd -qdcf -- "$stage/layers/$layer" | wc -c)"
+  docker_bytes=$((docker_bytes + layer_bytes * uses))
+done <"$stage/layers.tsv"
+# Compress the save so the outer tar fits GitHub's per-asset limit.
+gzip "$stage/images.tar"
+
 cp "$bundle" "$stage/lesson3-online-deploy.tar.gz"
 (
   cd "$stage"
-  printf 'version %s\nplatform linux/%s\n' "$version" "$arch"
+  printf 'version %s\nplatform linux/%s\ndocker-bytes %s\n' "$version" "$arch" "$docker_bytes"
   sha256sum lesson3-online-deploy.tar.gz images.tar.gz manifest.json index.json
   cat images.tsv
 ) >"$stage/MANIFEST"

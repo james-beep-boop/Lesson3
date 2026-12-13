@@ -79,17 +79,27 @@ status_source='internet'
 old_version=
 new_version=
 status_phase=checking
+publish_status=1
 failure_message=
-write_status() {
-  local result="$1" message="$2" finished=null from=null to=null tmp
+save_status() {
+  local result="$1" message finished=null from=null to=null tmp
+  message="$(json_escape "$2" 'update message')" || return
   [[ "$result" == running ]] || finished="\"$(date -u +%FT%TZ)\""
   [[ -z "$old_version" ]] || from="\"$(json_escape "$old_version" version)\""
   [[ -z "$new_version" ]] || to="\"$(json_escape "$new_version" version)\""
   tmp="$(mktemp "$status_dir/.status.XXXXXX")" || return
-  printf '{"phase":"%s","fromVersion":%s,"toVersion":%s,"source":"%s","started":"%s","finished":%s,"result":"%s","message":"%s"}\n' \
-    "$status_phase" "$from" "$to" "$status_source" "$started" "$finished" "$result" \
-    "$(json_escape "$message" 'update message')" >"$tmp" &&
-    chmod 0644 "$tmp" && mv -f "$tmp" "$status_dir/status.json"
+  if printf '{"phase":"%s","fromVersion":%s,"toVersion":%s,"source":"%s","started":"%s","finished":%s,"result":"%s","message":"%s"}\n' \
+    "$status_phase" "$from" "$to" "$status_source" "$started" "$finished" "$result" "$message" >"$tmp" &&
+    chmod 0644 "$tmp" && mv -fT "$tmp" "$status_dir/status.json"; then
+    return 0
+  fi
+  rm -f "$tmp"
+  return 1
+}
+write_status() {
+  if [[ "$publish_status" == 1 ]] && ! save_status "$@"; then
+    echo "update: could not save update status" >&2
+  fi
 }
 progress() {
   status_phase="$1"
@@ -102,8 +112,7 @@ cleanup() {
   [[ -z "$STAGE" ]] || rm -rf "$STAGE"
   [[ -z "$OFFLINE_STAGE" ]] || rm -rf "$OFFLINE_STAGE"
   if [[ "$status" != 0 ]]; then
-    write_status failed "${failure_message:-The update stopped unexpectedly. Check the terminal for details.}" \
-      || echo "update: could not save update status" >&2
+    write_status failed "${failure_message:-The update stopped unexpectedly. Check the terminal for details.}"
   fi
   rmdir "$LOCK"
   if [[ "$status" != 0 && -d "$PENDING" ]]; then
@@ -119,6 +128,10 @@ trap 'exit 143' TERM
 
 # The app needs to traverse every newly created folder under the read-only ops mount.
 (umask 022; mkdir -p "$status_dir")
+# Keep the last success visible until a new attempt passes the read-only checks.
+if grep -Fq ',"result":"success","message":' "$status_dir/status.json" 2>/dev/null; then
+  publish_status=0
+fi
 old_version="$(tr -d '[:space:]' <"$TARGET/VERSION")"
 [[ "$old_version" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] \
   || die "installed release has an invalid version"
@@ -163,6 +176,7 @@ finish_update() {
     rm -rf -- "${record%/*}/previous" "${record%/*}/bundle"
   done
   status_phase=completed
+  publish_status=1
   write_status success "ARES Lesson Plans $new_version is ready."
   set_phase "$recovery_dir" completed
 }
@@ -226,6 +240,9 @@ docker compose version >/dev/null 2>&1 || die "Docker Compose v2 is required ('d
 
 if [[ -n "$offline_file" ]]; then
   verify_offline_archive_images
+fi
+publish_status=1
+if [[ -n "$offline_file" ]]; then
   progress loading "Loading and checking the update images."
   load_offline_images
 fi

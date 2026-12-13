@@ -3,15 +3,38 @@
 # shellcheck disable=SC2154
 
 check_update_space() {
-  local available
+  local available required_bytes="$2"
   if ! available="$(free_kb "$1")" || [[ ! "$available" =~ ^[0-9]+$ ]]; then
     die "Cannot check free space for $1."
   fi
-  (( available >= required_kb )) || die "There is not enough free disk space for this update. Free up space and try again."
+  (( available >= (required_bytes + 1023) / 1024 )) ||
+    die "There is not enough free disk space for this update at $1. Free up space and try again."
+}
+
+check_docker_space() {
+  local required_bytes="$1" info docker_root containerd_root
+  info="$(docker info --format '{{println .DockerRootDir}}{{.DriverStatus}}')" || die "Cannot find Docker's storage folder."
+  docker_root="${info%%$'\n'*}"
+  [[ "$docker_root" == /* ]] || die "Cannot find Docker's storage folder."
+  local image_root="$docker_root"
+  if [[ "$info" == *'driver-type io.containerd.snapshotter.v1'* ]]; then
+    containerd_root="${LESSON3_CONTAINERD_ROOT:-}"
+    if [[ -z "$containerd_root" ]]; then
+      if [[ -d "$docker_root/containerd/daemon" ]]; then
+        containerd_root="$docker_root/containerd/daemon"
+      else
+        containerd_root="$(containerd config dump | sed -nE "s/^root = ['\"](.+)['\"]$/\1/p")" ||
+          die "Cannot find containerd's storage folder. Set LESSON3_CONTAINERD_ROOT to its full path."
+      fi
+    fi
+    [[ "$containerd_root" == /* ]] || die "Cannot find containerd's storage folder. Set LESSON3_CONTAINERD_ROOT to its full path."
+    image_root="$containerd_root"
+  fi
+  check_update_space "$image_root" "$required_bytes"
 }
 
 unpack_offline_update() {
-  local expected actual size required_kb platform member hash docker_root key value extra name
+  local expected actual size reserve=2000000000 platform member hash docker_bytes key value extra name
   local pin tag config_id descriptor_id
   local -A checksums=()
   [[ -f "$offline_file" && -r "$offline_file" ]] || die "Cannot read the offline update file."
@@ -20,8 +43,7 @@ unpack_offline_update() {
   [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || die "The update checksum is invalid."
 
   size="$(stat -Lc %s -- "$offline_file")"
-  required_kb=$(( (2 * size + 2000000000 + 1023) / 1024 ))
-  check_update_space "$TARGET"
+  check_update_space "$TARGET" "$((2 * size + reserve))"
   OFFLINE_STAGE="$(mktemp -d "$TARGET/.update-file.XXXXXX")"
   # Read from a private copy so an upload or USB file cannot change after the checksum is checked.
   head -c "$((size + 1))" -- "$offline_file" >"$OFFLINE_STAGE/update.tar"
@@ -36,17 +58,24 @@ unpack_offline_update() {
     *) die "This server has an unsupported processor type." ;;
   esac
 
-  # The manifest has two header lines, four checksums in release order and one row per image.
+  # The manifest has three header lines, four checksums in release order and one row per image.
   # Parse it as data using tools already on the school server.
   {
-    read -r key value extra && [[ "$key" == version && -z "$extra" && "$value" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] \
-      || die "The update MANIFEST has an invalid version."
+    if ! read -r key value extra || [[ "$key" != version || -n "$extra" || ! "$value" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+      die "The update MANIFEST has an invalid version."
+    fi
     new_version="$value"
-    read -r key value extra && [[ "$key" == platform && -z "$extra" && "$value" == "$platform" ]] \
-      || die "This update file is for a different processor type. Use the ${platform#linux/} file."
+    if ! read -r key value extra || [[ "$key" != platform || -n "$extra" || "$value" != "$platform" ]]; then
+      die "This update file is for a different processor type. Use the ${platform#linux/} file."
+    fi
+    if ! read -r key value extra || [[ "$key" != docker-bytes || -n "$extra" || ! "$value" =~ ^[1-9][0-9]{0,14}$ ]]; then
+      die "The update MANIFEST has an invalid storage estimate."
+    fi
+    docker_bytes="$value"
     for member in lesson3-online-deploy.tar.gz images.tar.gz manifest.json index.json; do
-      read -r hash name extra && [[ "$name" == "$member" && "$hash" =~ ^[0-9a-f]{64}$ && -z "$extra" ]] \
-        || die "The update MANIFEST is missing a valid checksum for $member."
+      if ! read -r hash name extra || [[ "$name" != "$member" || ! "$hash" =~ ^[0-9a-f]{64}$ || -n "$extra" ]]; then
+        die "The update MANIFEST is missing a valid checksum for $member."
+      fi
       checksums[$member]="$hash"
     done
     while read -r pin tag config_id descriptor_id extra || [[ -n "$pin" ]]; do
@@ -58,17 +87,14 @@ unpack_offline_update() {
     done >"$OFFLINE_STAGE/images.tsv"
   } <"$OFFLINE_STAGE/MANIFEST"
 
-  # Docker may keep its images on a different disk. Check both locations before unpacking.
-  docker_root="$(docker info --format '{{.DockerRootDir}}')" || die "Cannot find Docker's storage folder."
-  [[ "$docker_root" == /* ]] || die "Cannot find Docker's storage folder."
-  check_update_space "$docker_root"
-
   for member in lesson3-online-deploy.tar.gz images.tar.gz; do
     tar -xOf "$OFFLINE_STAGE/update.tar" "$member" >"$OFFLINE_STAGE/$member" \
       || die "The update file is missing $member."
     [[ "$(sha256_file "$OFFLINE_STAGE/$member")" == "${checksums[$member]}" ]] || die "The checksum for $member did not match."
   done
   rm "$OFFLINE_STAGE/update.tar"
+  # Measure free space after staging, so a shared disk already accounts for the saved archive.
+  check_docker_space "$((docker_bytes + reserve))"
 
   # CI checks that both Docker indexes list the exact release images. Require those same indexes
   # before docker load, including when a missing image could already be cached locally.
