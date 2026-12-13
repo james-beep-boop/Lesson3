@@ -95,6 +95,8 @@ progress() {
   status_phase="$1"
   write_status running "$2"
 }
+# ShellCheck can miss the indirect call from the EXIT trap.
+# shellcheck disable=SC2317
 cleanup() {
   local status=$?
   [[ -z "$STAGE" ]] || rm -rf "$STAGE"
