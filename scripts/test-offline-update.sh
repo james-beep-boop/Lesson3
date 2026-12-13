@@ -227,7 +227,6 @@ grep -Fq 'saved archive does not match' "$TMP/output" || fail 'the builder faile
 [[ ! -e "$TMP/v1.0/lesson3-offline-update-v1.0-$native.tar" ]] || fail 'the builder left an invalid release file'
 
 OLD="$TMP/v1.0/lesson3-deploy"
-SOURCE="$TMP/v1.1/lesson3-deploy"
 BUNDLE="$TMP/v1.1/lesson3-offline-update-v1.1-$native.tar"
 NEXT="$TMP/v1.2/lesson3-offline-update-v1.2-$native.tar"
 cmp <(tar -xOf "$BUNDLE" lesson3-online-deploy.tar.gz) "$TMP/v1.1/lesson3-online-deploy.tar.gz" \
