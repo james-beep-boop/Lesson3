@@ -289,6 +289,8 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
     lessonNumber: lesson,
     artIds,
     aids: aid?.json,
+    aresReleaseDate: file.release?.date,
+    setupFileDate: file.setupFileDate,
   }
   const key = {
     lessonPlan: plan.id,
@@ -410,6 +412,8 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
         : `Saved as version ${nextMajor}. It becomes Official when the subject-grade administrator chooses.`
     }
   }
+  ctx.setup?.matches(file.id, { kind: 'deck', plan, lesson })
+  ctx.setup?.deckUses?.(file.id, plan, lesson, artIds, Boolean(attempt.waiting))
   addRow(ctx, file, {
     status: unchanged ? 'unchanged' : takesOver ? 'replace' : 'new',
     sentence: description,
@@ -484,7 +488,21 @@ async function checkPictures(
       const row = ctx.rows.get(file.id)
       return row?.status === 'new' || row?.status === 'replace' || row?.status === 'unchanged'
     })
-    if (!usable.length) {
+    const setupUses = ctx.setup?.pictureUses?.get(artId)
+    const placements = setupUses
+      ? setupUses.map((use) => ({ ...use, spec: undefined }))
+      : usable.map(({ file, match, waiting }) => ({ ...match!, waiting, spec: file }))
+    if (ctx.setup?.ambiguousPicture?.(artId)) {
+      for (const copy of copies)
+        addRow(ctx, copy, {
+          status: 'check',
+          sentence: pictureDescription,
+          detail:
+            'This picture name matches more than one lesson. Include its presentation in the ZIP.',
+        })
+      continue
+    }
+    if (!placements.length) {
       const refused = attached.find(({ file }) => ctx.rows.get(file.id)?.status === 'refused')
       // A picture is placed only with its presentation in the same upload. One already stored under
       // this name means a presentation in the app uses it.
@@ -526,14 +544,16 @@ async function checkPictures(
       key: Parameters<typeof artWhere>[0]
       same: boolean
       replaceIds: number[]
-      spec: UploadInput
+      spec?: UploadInput
     }[] = []
     const uses = []
     const held: string[] = []
-    for (const { file: spec, match, waiting } of usable) {
-      const { plan, lesson } = match!
+    for (const { plan, lesson, spec, waiting } of placements) {
+      const match = { plan, lesson }
+      const material = { kind: 'picture', plan, lesson, name: artId } as const
+      if (ctx.setup?.keepPicture && !ctx.setup.keepPicture(file.id, material)) continue
       const official = await loadLayout(plan.id)
-      const previousNumber = previousLessonNumber(match!, official)
+      const previousNumber = previousLessonNumber(match, official)
       const index = official?.lessons?.findIndex(({ number }) => number === previousNumber) ?? -1
       const lessonKeys = official ? lessonKeysAt(official, index) : []
       const lessonId = plan.lessonIds?.[lesson - 1]
@@ -566,6 +586,7 @@ async function checkPictures(
         held.push(heldPictureMessage(artId, lessonLabel(plan, lesson)))
         continue
       }
+      ctx.setup?.matches(file.id, material)
       if (!same || previous.length > 1) {
         changes.push({
           plan,
@@ -587,7 +608,7 @@ async function checkPictures(
       requires: [
         ...new Set(
           changes.flatMap(({ plan, spec }) => [
-            ...(ctx.rows.get(spec.id)?.status === 'unchanged' ? [] : [spec.id]),
+            ...(!spec || ctx.rows.get(spec.id)?.status === 'unchanged' ? [] : [spec.id]),
             ...(plan.from ? [plan.from] : []),
           ]),
         ),
@@ -607,6 +628,8 @@ async function checkPictures(
               lessonNumber: key.lessonNumber,
               kind: 'deck-art',
               title: artId,
+              aresReleaseDate: file.release?.date,
+              setupFileDate: file.setupFileDate,
             },
             { name: picture.name, mimetype: picture.mimetype, size: picture.size, data },
             tx.written,

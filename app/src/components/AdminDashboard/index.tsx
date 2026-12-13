@@ -757,7 +757,14 @@ export default async function AdminDashboard({
           !systemSettings.gettingStarted.finished && <ReviewSetupItemsButton />}
       </div>
       <SchoolName name={schoolName} />
-      {panelEnabled && siteFacts && <GettingStartedPanel facts={siteFacts} />}
+      {panelEnabled && siteFacts && (
+        <GettingStartedPanel facts={siteFacts} schoolSetup={!systemSettings.setupFinishedAt} />
+      )}
+      {!panelEnabled && siteAdmin && !systemSettings?.setupFinishedAt && (
+        <p>
+          <Link href="/setup">Set up this school</Link>
+        </p>
+      )}
       {roleLines.length > 0 && (
         <div className="lp-admin-dash__identity">
           {roleLines.map((line) => (

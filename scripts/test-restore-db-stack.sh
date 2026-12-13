@@ -620,7 +620,8 @@ OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # Behind = the NEWEST migrations undone, as one missing tail. ⚑ Update this when a newer migration lands,
 # or the backup has a gap instead of a missing tail and the restore refuses it.
 # This backup predates ARES identity and the migrations that followed it.
-LATEST_MIGRATION='20261212_170000_version_rounds'
+LATEST_MIGRATION='20261213_004735_school_setup_steps'
+VERSION_ROUNDS_MIGRATION='20261212_170000_version_rounds'
 SCHOOL_HARDWARE_MIGRATION='20261212_153959_school_hardware'
 SCHOOL_SETUP_MIGRATION='20261212_153958_school_setup'
 DECK_GOALS_CAPTION_MIGRATION='20261212_055423_deck_goals_caption'
@@ -644,7 +645,7 @@ PENDING_MIGRATIONS=(
   "$RECENTLY_DELETED_MIGRATION" "$DECK_IDS_MIGRATION" "$EDITING_ACCESS_MIGRATION"
   "$DECK_PILOT_CFU_MIGRATION" "$TOUR_SEEN_MIGRATION" "$EMAIL_OUTCOME_MIGRATION"
   "$WARM_LESSON_PLANS_MIGRATION" "$DECK_GOALS_CAPTION_MIGRATION" "$SCHOOL_SETUP_MIGRATION"
-  "$SCHOOL_HARDWARE_MIGRATION" "$LATEST_MIGRATION"
+  "$SCHOOL_HARDWARE_MIGRATION" "$VERSION_ROUNDS_MIGRATION" "$LATEST_MIGRATION"
 )
 # Check that the manually reversed schema still describes the registered migration tail.
 REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT/app/src/migrations/index.ts" |
@@ -654,7 +655,14 @@ REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT
 PENDING_COUNT="$(printf '%s\n' "$REGISTERED_PENDING" | wc -l | tr -d ' ')"
 PENDING_NAMES="$(printf "'%s'," "${PENDING_MIGRATIONS[@]}")"
 JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail'"
-ONE_MIGRATION_BEHIND="DROP INDEX \"lesson_bundle_versions_replaced_at_idx\", \"lessonPlan_round_semver_idx\",
+ONE_MIGRATION_BEHIND="DELETE FROM payload_jobs_log WHERE task_slug = 'setupTeachingMaterials';
+DELETE FROM payload_jobs WHERE task_slug = 'setupTeachingMaterials';
+ALTER TABLE lesson_bundle_versions DROP COLUMN setup_file_date;
+ALTER TABLE deck_versions DROP COLUMN ares_release_date, DROP COLUMN setup_file_date;
+ALTER TABLE supporting_files DROP COLUMN ares_release_date, DROP COLUMN setup_file_date;
+ALTER TABLE system_settings DROP COLUMN setup_finished_at, DROP COLUMN setup_materials_job_id,
+  DROP COLUMN setup_materials_skipped, DROP COLUMN setup_preparation, DROP COLUMN setup_teachers_added;
+DROP INDEX \"lesson_bundle_versions_replaced_at_idx\", \"lessonPlan_round_semver_idx\",
   \"deck_versions_replaced_at_idx\", \"deck_round_semver_idx\";
 CREATE UNIQUE INDEX \"lessonPlan_semver_idx\" ON lesson_bundle_versions (lesson_plan_id, semver);
 CREATE UNIQUE INDEX \"deck_semver_idx\" ON deck_versions (deck_id, semver);

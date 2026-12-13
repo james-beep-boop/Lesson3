@@ -59,10 +59,13 @@ services:
     ports:
       - "${LESSON3_HTTP_PORT:-3001}:3000"
     env_file: .env
+    environment:
+      SCHOOL_INCOMING_DIR: /srv/lesson3/incoming
     # Generated DOCX/PDF cache and supporting uploads (supporting-files/ subdirectory).
     # The named volume survives container replacement. Its mount must match ARTIFACT_CACHE_DIR.
     volumes:
       - lesson3_artifact_cache:/var/cache/lesson3
+      - ${SCHOOL_INCOMING_DIR:-/srv/lesson3/incoming}:/srv/lesson3/incoming:ro
       # Host-side backup-db.sh is the sole writer. The app can report the latest successful
       # destination but cannot forge or advance it, and the directory survives container replacement.
       #

@@ -11,6 +11,14 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-12 — Choose teaching materials item by item during school setup (#799)
+
+A ZIP can be partial. The setup review compares copies of each item by release date and keeps
+the installed copy on a tie. The newest date among a ZIP's files is a guess when the ZIP has
+no release label. Approval runs the standard upload writers in one background job. Plans come
+first so presentations, pictures and supporting documents can attach correctly, even when a
+different ZIP supplies the plan. Each pass works from the oldest source to the newest.
+
 ## 2026-12-12 — Changed presentations use the same choice and are never deleted (#772)
 
 David wants lesson plans and presentations to behave the same, from shared code. A changed

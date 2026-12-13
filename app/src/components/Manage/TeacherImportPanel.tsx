@@ -15,7 +15,18 @@ import styles from './teacherSignInSheet.module.css'
 
 export function TeacherImportPanel({ schoolName }: { schoolName: string | null }) {
   const { config } = useConfig()
-  const apiBase = apiBaseFrom(config)
+  return <TeacherCsvImport schoolName={schoolName} apiBase={apiBaseFrom(config)} />
+}
+
+export function TeacherCsvImport({
+  schoolName,
+  apiBase,
+  setup = false,
+}: {
+  schoolName: string | null
+  apiBase: string
+  setup?: boolean
+}) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -52,7 +63,10 @@ export function TeacherImportPanel({ schoolName }: { schoolName: string | null }
     void run(async () => {
       const response = await fetch(`${apiBase}/users/import-teachers`, {
         method: 'POST',
-        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest',
+          ...(setup ? { 'X-School-Setup': '1' } : {}),
+        },
         body: data,
       })
       if (!response.ok) {

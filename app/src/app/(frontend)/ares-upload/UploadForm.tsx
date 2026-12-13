@@ -2,6 +2,8 @@
 
 import { useRestoreAfterDelete } from '@/components/Manage/DeletedItemsRetention'
 import {
+  useEffect,
+  useEffectEvent,
   useRef,
   useState,
   type ChangeEvent,
@@ -11,9 +13,7 @@ import {
 } from 'react'
 
 import {
-  ARES_PART_BYTES,
   aresDirectTooLarge,
-  aresZipTooLarge,
   MAX_ARES_DIRECT_BYTES,
   MAX_ARES_ZIP_BYTES,
 } from '@/ingest/aresUpload/limits'
@@ -27,28 +27,21 @@ import type { TaxonomyKey } from '@/ingest/taxonomy'
 import { includesReplacement, selectedRows } from '@/ingest/aresUpload/selection'
 import { holdScreenOn } from '@/lib/screenWakeLock'
 import { splitTechnicalDetails } from '@/lib/technicalDetails'
-import { caughtErrorMessage, passwordFailureMessage, responseErrorMessage } from '@/lib/wireError'
+import { caughtErrorMessage, passwordFailureMessage } from '@/lib/wireError'
 import { droppedFolder, FOLDER_READ_FAILED, TooManyFilesError } from './droppedFolder'
+import {
+  findAresZip,
+  postAresUpload as post,
+  requireZipResponse,
+  stageAresZip,
+  zipAction,
+  zipPercent,
+  type ZipProgress,
+} from './sendZip'
 
 const initialChoices: UploadChoices = { destinations: {}, replaceAll: false, replace: [] }
 
-function post(form: FormData) {
-  return fetch('/api/ares-upload', { method: 'POST', body: form })
-}
-
-function zipAction(action: string, id?: string) {
-  const form = new FormData()
-  form.set('action', action)
-  if (id) form.set('stagedZip', id)
-  return form
-}
-
-async function requireZipResponse(response: Response) {
-  if (response.ok) return
-  throw new Error(
-    await responseErrorMessage(response, "Couldn't send the ZIP file. Please try again."),
-  )
-}
+type PausedZip = ZipProgress & { offer?: boolean; choices?: UploadChoices }
 
 const labels: Record<UploadRow['status'], string> = {
   new: 'New',
@@ -177,6 +170,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
   const filesInput = useRef<HTMLInputElement>(null)
   const folderInput = useRef<HTMLInputElement>(null)
   const previousSelection = useRef<FileList | null>(null)
+  const uploadInFlight = useRef(false)
   const [files, setFiles] = useState<File[]>([])
   const [paths, setPaths] = useState<string[]>()
   const [choices, setChoices] = useState<UploadChoices>(initialChoices)
@@ -187,6 +181,8 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
   const [importing, setImporting] = useState(false)
   const [sendingZip, setSendingZip] = useState(false)
   const [sentPercent, setSentPercent] = useState<number>()
+  const [lookingUpZip, setLookingUpZip] = useState(false)
+  const [pausedZip, setPausedZip] = useState<PausedZip>()
   // True while files go to the server and it checks or imports them, with the screen held on.
   const [keepingOpen, setKeepingOpen] = useState(false)
   const [pendingDestinations, setPendingDestinations] = useState<UploadChoices['destinations']>({})
@@ -217,14 +213,31 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
     cancelCheckedUpload()
     clearPicker(source)
     setFiles(next)
-    setPaths(
+    const nextPaths =
       folderPaths ??
-        (next[0]?.webkitRelativePath ? next.map((file) => file.webkitRelativePath) : undefined),
-    )
+      (next[0]?.webkitRelativePath ? next.map((file) => file.webkitRelativePath) : undefined)
+    setPaths(nextPaths)
     // An import's receipt stays until the next check starts.
     if (!report?.imported) setReport(undefined)
     setPassword('')
     setError('')
+    setPausedZip(undefined)
+    const [file] = next
+    if (
+      next.length === 1 &&
+      !nextPaths &&
+      /\.zip$/i.test(file.name) &&
+      file.size > MAX_ARES_DIRECT_BYTES &&
+      file.size <= MAX_ARES_ZIP_BYTES
+    ) {
+      setLookingUpZip(true)
+      void findAresZip(file)
+        .then((progress) => {
+          if (progress) setPausedZip({ ...progress, offer: true })
+        })
+        .catch(() => {})
+        .finally(() => setLookingUpZip(false))
+    }
   }
 
   function chooseFromInput(event: ChangeEvent<HTMLInputElement>) {
@@ -255,7 +268,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
 
   async function drop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault()
-    if (busy) return
+    if (busy || lookingUpZip) return
     const { items, files } = event.dataTransfer
     const entries = Array.from(items).map((item) => item.webkitGetAsEntry?.())
     const folder = entries.find((entry) => entry?.isDirectory)
@@ -282,6 +295,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
     action: 'check' | 'select' | 'import',
     options: UploadChoices,
     token?: string,
+    stagedZip?: string,
   ) {
     const form = new FormData()
     form.set('action', action)
@@ -293,61 +307,30 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
     }
     if (token) form.set('confirmToken', token)
     if (action === 'import' && needsPassword) form.set('password', password)
-    let staged: string | undefined
-    try {
-      if (action === 'check') {
-        if (files.reduce((total, file) => total + file.size, 0) > MAX_ARES_DIRECT_BYTES) {
-          const [file] = files
-          if (files.length !== 1 || paths || !/\.zip$/i.test(file.name))
-            throw new Error(aresDirectTooLarge)
-          if (file.size > MAX_ARES_ZIP_BYTES) throw new Error(aresZipTooLarge)
-          const start = zipAction('start-zip')
-          start.set('name', file.name)
-          start.set('size', String(file.size))
-          setSendingZip(true)
-          const started = await post(start)
-          await requireZipResponse(started)
-          const { id } = (await started.json()) as { id: string }
-          staged = id
-          for (let offset = 0; offset < file.size; offset += ARES_PART_BYTES) {
-            const end = Math.min(offset + ARES_PART_BYTES, file.size)
-            const part = zipAction('zip-part', id)
-            part.set('offset', String(offset))
-            part.set('part', file.slice(offset, end))
-            await requireZipResponse(await post(part))
-            setSentPercent(Math.floor((end / file.size) * 100))
-          }
-          setSendingZip(false)
-          form.set('stagedZip', id)
-        } else {
-          for (const file of files) form.append('files', file)
-          if (paths) form.set('paths', JSON.stringify(paths))
-        }
+    if (action === 'check') {
+      if (stagedZip) form.set('stagedZip', stagedZip)
+      else {
+        for (const file of files) form.append('files', file)
+        if (paths) form.set('paths', JSON.stringify(paths))
       }
-      const response = await post(form)
-      const result = await response.json().catch(() => undefined)
-      if (action !== 'check' && response.status === 409) {
-        cancelCheckedUpload()
-        setReport(undefined)
-      }
-      if (!result || (!response.ok && !(action === 'check' && result.rows))) {
-        throw new Error(
-          // The import step asks for the password, so a wrong one is named as such.
-          passwordFailureMessage(
-            response.status,
-            result,
-            "Couldn't check or import the files. Please try again.",
-          ),
-        )
-      }
-      return result as UploadReport
-    } catch (error) {
-      if (staged) void post(zipAction('cancel-zip', staged)).catch(() => {})
-      throw error
-    } finally {
-      setSendingZip(false)
-      setSentPercent(undefined)
     }
+    const response = await post(form)
+    const result = await response.json().catch(() => undefined)
+    if (action !== 'check' && response.status === 409) {
+      cancelCheckedUpload()
+      setReport(undefined)
+    }
+    if (!result || (!response.ok && !(action === 'check' && result.rows))) {
+      throw new Error(
+        // The import step asks for the password, so a wrong one is named as such.
+        passwordFailureMessage(
+          response.status,
+          result,
+          "Couldn't check or import the files. Please try again.",
+        ),
+      )
+    }
+    return result as UploadReport
   }
 
   // Holds the screen on, and asks to keep the page open, while files are sent and checked or
@@ -361,13 +344,16 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
     }
   }
 
-  async function check() {
+  async function check(resume?: PausedZip) {
+    if (uploadInFlight.current) return
+    uploadInFlight.current = true
     setBusy(true)
     const letScreenSleep = keepOpen()
     setError('')
     setReport(undefined)
     setPassword('')
-    const next: UploadChoices = {
+    setPausedZip(undefined)
+    const next: UploadChoices = resume?.choices ?? {
       destinations: Object.fromEntries(
         Object.entries(pendingDestinations).filter(([, value]) => value.plan && value.lesson),
       ),
@@ -376,7 +362,21 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
       replace: [],
     }
     try {
-      const result = await send('check', next)
+      let stagedZip: string | undefined
+      if (files.reduce((total, file) => total + file.size, 0) > MAX_ARES_DIRECT_BYTES) {
+        const [file] = files
+        if (files.length !== 1 || paths || !/\.zip$/i.test(file.name))
+          throw new Error(aresDirectTooLarge)
+        setSendingZip(true)
+        const { id, received, paused } = await stageAresZip(file, setSentPercent, resume)
+        if (paused) {
+          setPausedZip({ id, received, choices: next })
+          return
+        }
+        stagedZip = id
+        setSendingZip(false)
+      }
+      const result = await send('check', next, undefined, stagedZip)
       setReport(result)
       setChoices({
         ...next,
@@ -393,7 +393,37 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
       setError(caughtErrorMessage(error, "Couldn't check the files. Please try again."))
     } finally {
       letScreenSleep()
+      setSendingZip(false)
+      setSentPercent(undefined)
       setBusy(false)
+      uploadInFlight.current = false
+    }
+  }
+
+  const resumeOnVisible = useEffectEvent(() => {
+    if (document.visibilityState === 'visible' && pausedZip && !pausedZip.offer && !busy)
+      void check(pausedZip)
+  })
+  useEffect(() => {
+    const onVisible = () => resumeOnVisible()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [])
+
+  async function cancelPausedZip(id: string) {
+    if (uploadInFlight.current) return
+    uploadInFlight.current = true
+    setBusy(true)
+    setError('')
+    try {
+      const response = await post(zipAction('cancel-zip', id))
+      if (response.status !== 404) await requireZipResponse(response)
+      setPausedZip(undefined)
+    } catch (error) {
+      setError(caughtErrorMessage(error, "Couldn't cancel the upload. Please try again."))
+    } finally {
+      setBusy(false)
+      uploadInFlight.current = false
     }
   }
 
@@ -589,7 +619,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
         : undefined
   return (
     <div className="ares-upload__form">
-      <fieldset disabled={busy} className="ares-upload__fields">
+      <fieldset disabled={busy || lookingUpZip} className="ares-upload__fields">
         <legend>Choose what to upload</legend>
         <label>
           Files
@@ -621,14 +651,37 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
             'You can also drop a ZIP or folder here.'
           )}
         </div>
-        {(!report || imported) && (
+        {pausedZip && (
+          <div>
+            <p role="status">
+              {pausedZip.offer
+                ? `Resume the earlier upload (${zipPercent(pausedZip.received, files[0].size)}%)?`
+                : `Upload paused at ${zipPercent(pausedZip.received, files[0].size)}%. Check the WiFi, then press Resume.`}
+            </p>
+            <button
+              type="button"
+              className="btn btn--primary lp-btn btn--style-primary"
+              onClick={() => void check(pausedZip)}
+            >
+              Resume
+            </button>
+            <button
+              type="button"
+              className="btn lp-btn"
+              onClick={() => void cancelPausedZip(pausedZip.id)}
+            >
+              Cancel upload
+            </button>
+          </div>
+        )}
+        {!pausedZip && (!report || imported) && (
           // `lp-btn` and `btn--style-primary` opt these buttons into Manage's button system
           // (custom.scss). The frontend page ignores both, and styles them with `btn--primary`.
           <button
             type="button"
             className="btn btn--primary lp-btn btn--style-primary"
             disabled={!files.length}
-            onClick={check}
+            onClick={() => void check()}
           >
             Upload and review
           </button>
@@ -639,7 +692,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
           Importing…
         </p>
       )}
-      {(sendingZip || (busy && !importing)) && (
+      {(sendingZip || (busy && !importing && !pausedZip)) && (
         <p role="status">{sendingZip ? `Uploading… ${sentPercent ?? 0}%` : 'Reviewing files…'}</p>
       )}
       {keepingOpen && <p>Keep this page open and the screen on until it finishes.</p>}
@@ -778,7 +831,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
           {!imported && (
             <>
               {choicesNeedCheck && (
-                <button type="button" className="btn lp-btn" onClick={check}>
+                <button type="button" className="btn lp-btn" onClick={() => void check()}>
                   Check these choices
                 </button>
               )}

@@ -16,6 +16,7 @@ import {
   appendStagedPart,
   cancelAresUpload,
   checkTemporaryUpload,
+  stagedZipStatus,
   startStagedZip,
   withCheckedUpload,
 } from '../ingest/aresUpload/stagedZip'
@@ -185,9 +186,21 @@ export const uploadAresFilesEndpoint: Endpoint = {
     const action = form.get('action') ?? 'check'
     const owner = Number(req.user.id)
     const staged = form.get('stagedZip')
-    if (action === 'start-zip') {
-      const id = await startStagedZip(owner, form.get('name'), Number(form.get('size')))
-      return Response.json({ id })
+    if (action === 'start-zip' || action === 'zip-status') {
+      const name = form.get('name')
+      const size = Number(form.get('size'))
+      const modified = form.get('lastModified')
+      const lastModified =
+        modified === null
+          ? undefined
+          : typeof modified === 'string' && /^-?\d+$/.test(modified)
+            ? Number(modified)
+            : NaN
+      if (action === 'zip-status') {
+        const status = stagedZipStatus(owner, staged, { name, size, lastModified })
+        return status ? Response.json(status) : new Response(null, { status: 204 })
+      }
+      return Response.json({ id: await startStagedZip(owner, name, size, lastModified) })
     }
     if (action === 'zip-part') {
       const part = form.get('part')

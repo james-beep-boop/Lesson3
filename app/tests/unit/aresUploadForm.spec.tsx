@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { UploadForm } from '@/app/(frontend)/ares-upload/UploadForm'
 import type { UploadReport, UploadRow } from '@/ingest/aresUpload/types'
-import { MAX_ARES_FILES } from '@/ingest/aresUpload/limits'
+import { ARES_PART_BYTES, MAX_ARES_FILES } from '@/ingest/aresUpload/limits'
 import { FOLDER_READ_FAILED } from '@/app/(frontend)/ares-upload/droppedFolder'
 
 function transferFiles(...names: string[]) {
@@ -371,21 +371,31 @@ async function checkFiles(...names: string[]) {
   await screen.findByRole('group', { name: 'Check the files' })
 }
 
-it('shows upload progress, then reviewing files after the ZIP is sent', async () => {
+it('keeps progress during a lost reply and reviews the ZIP after reconciling the offset', async () => {
   let finishStart!: (response: Response) => void
   let finishFirstPart!: (response: Response) => void
-  let finishSecondPart!: (response: Response) => void
+  let loseSecondReply!: (error: Error) => void
   let finishReview!: (response: Response) => void
-  let parts = 0
+  const offsets: number[] = []
   vi.stubGlobal(
     'fetch',
     vi.fn(async (_url: string, init: RequestInit) => {
-      const action = (init.body as FormData).get('action')
+      const form = init.body as FormData
+      const action = form.get('action')
+      if (action === 'zip-status')
+        return form.get('stagedZip') === 'staged'
+          ? Response.json({ id: 'staged', received: 2 * ARES_PART_BYTES })
+          : new Response(null, { status: 204 })
       if (action === 'start-zip') return new Promise<Response>((resolve) => (finishStart = resolve))
       if (action === 'zip-part') {
-        parts += 1
-        if (parts === 1) return new Promise<Response>((resolve) => (finishFirstPart = resolve))
-        if (parts === 2) return new Promise<Response>((resolve) => (finishSecondPart = resolve))
+        const offset = Number(form.get('offset'))
+        const repeated = offsets.includes(offset)
+        offsets.push(offset)
+        if (offset === 0) return new Promise<Response>((resolve) => (finishFirstPart = resolve))
+        if (offset === ARES_PART_BYTES) {
+          if (repeated) return new Response(null, { status: 409 })
+          return new Promise<Response>((_resolve, reject) => (loseSecondReply = reject))
+        }
         return Response.json({})
       }
       if (action === 'check') return new Promise<Response>((resolve) => (finishReview = resolve))
@@ -399,7 +409,9 @@ it('shows upload progress, then reviewing files after the ZIP is sent', async ()
   const input = screen.getByLabelText<HTMLInputElement>('Files')
   input.files = transfer.files
   fireEvent.change(input)
-  fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))
+  const upload = screen.getByRole<HTMLButtonElement>('button', { name: 'Upload and review' })
+  await waitFor(() => expect(upload.matches(':disabled')).toBe(false))
+  fireEvent.click(upload)
 
   // Before the first progress event, the ZIP is still being sent and its percentage is unknown.
   expect(screen.getByText('Uploading… 0%')).toBeTruthy()
@@ -413,10 +425,22 @@ it('shows upload progress, then reviewing files after the ZIP is sent', async ()
   finishStart!(Response.json({ id: 'staged' }))
   await waitFor(() => expect(finishFirstPart).toBeDefined())
   finishFirstPart!(Response.json({}))
-  await waitFor(() => expect(finishSecondPart).toBeDefined())
+  await waitFor(() => expect(loseSecondReply).toBeDefined())
   expect(await screen.findByText('Uploading… 11%')).toBeTruthy()
-  finishSecondPart!(Response.json({}))
+  vi.useFakeTimers()
+  try {
+    await act(async () => loseSecondReply(new TypeError('Failed to fetch')))
+    expect(screen.getByText('Uploading… 11%')).toBeTruthy()
+    await act(async () => vi.advanceTimersByTimeAsync(2_000))
+  } finally {
+    vi.useRealTimers()
+  }
   await waitFor(() => expect(finishReview).toBeDefined())
+  expect(offsets).toEqual([
+    0,
+    ARES_PART_BYTES,
+    ...Array.from({ length: 8 }, (_, i) => (i + 1) * ARES_PART_BYTES),
+  ])
   expect(screen.getByText('Reviewing files…')).toBeTruthy()
   // The server is still working on the files, so the page still has to stay open.
   expect(screen.getByText(keepOpen)).toBeTruthy()
@@ -435,6 +459,7 @@ it('asks to keep the page open while any upload is sent, checked or imported', a
     select: () => Response.json({ confirmToken: 'confirmed' }),
     import: () => wait('import'),
     'start-zip': () => Response.json({ id: 'staged' }),
+    'zip-status': () => new Response(null, { status: 204 }),
     'zip-part': () => wait('zip-part'),
     'cancel-zip': () => Response.json({}),
   })
@@ -464,7 +489,9 @@ it('asks to keep the page open while any upload is sent, checked or imported', a
   input.files = transfer.files
   fireEvent.change(input)
   delete pending.check
-  fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))
+  const upload = screen.getByRole<HTMLButtonElement>('button', { name: 'Upload and review' })
+  await waitFor(() => expect(upload.matches(':disabled')).toBe(false))
+  fireEvent.click(upload)
   for (;;) {
     await waitFor(() => expect(pending['zip-part']).toBeDefined())
     const finishPart = pending['zip-part']

@@ -13,13 +13,22 @@ import type { User } from '../../src/payload-types'
 const user = { id: 1, roles: ['siteAdmin'] } as unknown as User
 
 describe('readFeaturesSettings', () => {
-  it('reads the flags and freshness token as the caller', async () => {
-    const doc = { features: { forumEnabled: true }, updatedAt: '2026-10-11T00:00:00.000Z' }
+  it('reads the flags, freshness token and school setup completion as the caller', async () => {
+    const doc = {
+      features: { forumEnabled: true },
+      updatedAt: '2026-12-12T10:30:00.000Z',
+      setupFinishedAt: '2026-12-12T10:00:00.000Z',
+    }
     const findGlobal = vi.fn(async () => doc)
     const payload = { findGlobal, logger: { error: vi.fn() } } as unknown as Payload
     expect(await readFeaturesSettings(payload, { user })).toBe(doc)
     expect(findGlobal).toHaveBeenCalledWith(
-      expect.objectContaining({ slug: 'system-settings', overrideAccess: false, user }),
+      expect.objectContaining({
+        slug: 'system-settings',
+        overrideAccess: false,
+        user,
+        select: expect.objectContaining({ features: true, updatedAt: true, setupFinishedAt: true }),
+      }),
     )
   })
 

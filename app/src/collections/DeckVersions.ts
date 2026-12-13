@@ -97,6 +97,19 @@ export const DeckVersions: CollectionConfig = {
     deckSlidePreviewEndpoint,
   ],
   fields: [
+    {
+      name: 'aresReleaseDate',
+      type: 'text',
+      admin: { hidden: true },
+      access: { create: () => false, update: () => false },
+    },
+    {
+      name: 'setupFileDate',
+      type: 'text',
+      admin: { hidden: true },
+      access: { create: () => false, update: () => false },
+    },
+
     worldwideIdField(),
     originInstallationField(),
     deckReleaseFingerprintField,

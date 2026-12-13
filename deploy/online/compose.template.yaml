@@ -29,8 +29,11 @@ services:
     ports:
       - "3001:3000"
     env_file: .env
+    environment:
+      SCHOOL_INCOMING_DIR: /srv/lesson3/incoming
     volumes:
       - lesson3_artifact_cache:/var/cache/lesson3
+      - ${SCHOOL_INCOMING_DIR:-/srv/lesson3/incoming}:/srv/lesson3/incoming:ro
       - ./out/ops:/var/run/lesson3-ops:ro
       - ./out/resource-library:/var/lib/lesson3-resources:ro
     depends_on:

@@ -1,6 +1,7 @@
 import { isSiteAdmin } from '../../access'
 import { SUPPORTING_FILE_KINDS } from '../../lib/supportingFiles'
 import { checkSupportingFiles, writeSupportingFile } from '../importSupportingFiles'
+import { documentKey } from '../schoolSetup/plan'
 import { sha256 } from '../lessonManifest'
 import {
   isQuizDocument,
@@ -141,7 +142,14 @@ export const supportingFiles: UploadKind = {
       }
       const { lessonPlan, lessonNumber, lessonKey, kind } = row.attachment
       const plan = plans.get(lessonPlan)!
-      const quiz = quizMatch(namesById.get(row.file)!)
+      const name = namesById.get(row.file)!
+      ctx.setup?.matches(file.id, {
+        kind: 'document',
+        plan,
+        lesson: lessonNumber,
+        name: documentKey(kind, name.mimeType),
+      })
+      const quiz = quizMatch(name)
       if (quiz) placed.set(quiz.list.file, (placed.get(quiz.list.file) ?? 0) + 1)
       const title = plan.lessons.find(({ number }) => number === lessonNumber)?.title
       trackPlan(ctx, plan)
@@ -188,7 +196,19 @@ export const supportingFiles: UploadKind = {
       for (const { input, attachment } of pending) {
         if (!selected.has(input.file)) continue
         const { plan } = resolvedPlan(tx, plans.get(attachment.lessonPlan)!)
-        await writeSupportingFile(tx.req, { ...attachment, lessonPlan: plan }, input, tx.written)
+        const file = filesById.get(input.file)!
+        const doc = await writeSupportingFile(
+          tx.req,
+          { ...attachment, lessonPlan: plan },
+          input,
+          tx.written,
+          {
+            aresReleaseDate: file.release?.date,
+            setupFileDate: file.setupFileDate,
+          },
+        )
+        const replaced = ctx.setup?.replaceDocuments?.get(input.file)
+        if (replaced?.length) (tx.documents ??= []).push({ kept: doc.id, replaced })
       }
     })
   },

@@ -238,6 +238,11 @@ export const SystemSettings: GlobalConfig = {
       admin: { readOnly: true },
       access: { update: () => false },
     },
+    { name: 'setupFinishedAt', type: 'date', admin: { hidden: true } },
+    { name: 'setupMaterialsJobId', type: 'number', admin: { hidden: true } },
+    { name: 'setupMaterialsSkipped', type: 'checkbox', admin: { hidden: true } },
+    { name: 'setupPreparation', type: 'json', admin: { hidden: true } },
+    { name: 'setupTeachersAdded', type: 'number', admin: { hidden: true } },
     {
       name: 'features',
       type: 'group',

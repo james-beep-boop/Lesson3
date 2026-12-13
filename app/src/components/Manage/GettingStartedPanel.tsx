@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { isManualSiteStep, manageStepHref, SITE_STEPS, type SiteFacts } from '@/lib/gettingStarted'
@@ -14,7 +15,13 @@ import styles from '@/components/WelcomeDialog/gettingStarted.module.css'
 // spellings of `btn--quiet` and `btn--compact`; compact stays 26px at every width (issue 621).
 const CONTROL = 'btn lp-btn lp-btn--quiet lp-btn--compact'
 
-export function GettingStartedPanel({ facts }: { facts: SiteFacts }) {
+export function GettingStartedPanel({
+  facts,
+  schoolSetup,
+}: {
+  facts: SiteFacts
+  schoolSetup?: boolean
+}) {
   const router = useRouter()
   const [saved, setSaved] = useState<SiteFacts>({})
   const [hidden, setHidden] = useState(false)
@@ -59,6 +66,11 @@ export function GettingStartedPanel({ facts }: { facts: SiteFacts }) {
         max={SITE_STEPS.length}
         aria-labelledby="getting-started-heading"
       />
+      {schoolSetup && (
+        <p>
+          <Link href="/setup">Set up this school</Link>
+        </p>
+      )}
       <ul className={styles.panelList}>
         {SITE_STEPS.map(({ id, label, panel }) => {
           const done = Boolean(current[id])
