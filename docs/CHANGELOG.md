@@ -10,6 +10,9 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Updated credits in lesson plans and presentations (#821).** The credits recognise Kenyan teachers,
+  link to SeaVuria and ARES Education, and use the words “with AI assistance”.
+
 - **Full-grade benchmark follow-up (#794).** The web upload benchmark approves the subject and
   grade a fresh database needs before it checks and imports the grade, so it records a run. The
   full-grade test checks the process's resident memory (RSS) against 1 GB, not only V8 heap and

@@ -4,6 +4,9 @@
  * Increment whenever a fixed immutable lesson snapshot would produce different DOCX/PDF/preview
  * bytes because the pinned generator or rendering pipeline changed.
  *
+ * 14 (2026-12): Mark's final credits text and links (issue 821). Every cached Word, PDF and preview
+ * must regenerate once. The boot-time warm job (issue 757) refills the Official plan cache.
+ *
  * 13 (2026-12): re-pinned to upstream 5a59f41 (coordination #30). Every lesson-plan DOCX now goes through
  * upstream's `normaliseOfficeZip`: hyperlink relationship ids are `rIdH1…` instead of random, and
  * docProps/core.xml and every ZIP entry carry 2026-01-01T00:00:00Z instead of the build time. The same
@@ -39,4 +42,4 @@
  * copyright year is FIXED (generator/config/attribution.yaml) so this output does not change in January;
  * changing that year is a deliberate act that must accompany a bump here.
  */
-export const GENERATOR_RENDER_VERSION = 13
+export const GENERATOR_RENDER_VERSION = 14

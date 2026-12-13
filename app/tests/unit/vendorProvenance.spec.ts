@@ -88,8 +88,11 @@ describe('vendored generator provenance', () => {
     expect(count(sections, /\brichCell\(/g)).toBe(2) // overview + the full-width table row — nothing else
   })
 
-  it('records separate source commits for the libraries and attribution configuration', () => {
-    expect(record).toMatch(/Library commit:\*\* `[0-9a-f]{40}`/)
-    expect(record).toMatch(/Configuration commit:\*\* `[0-9a-f]{40}`/)
+  it('uses the recorded source commit to reproduce both the libraries and attribution configuration', () => {
+    const pin = record.match(/Source commit:\*\* `([0-9a-f]{8,40})`/)?.[1]
+    expect(pin).toBeDefined()
+    expect(record).toContain(
+      `scripts/vendor-generator.sh <path-to-cbe-generation-system-clone> ${pin}\n`,
+    )
   })
 })

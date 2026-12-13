@@ -12,6 +12,9 @@ function iconFor(contentType, title) {
   return 'web';
 }
 
+// The partner's name is always spelt 'SeaVuria' (Mark, 2026-12-12). P1's lesson data says 'Seavuria' in resource sources;
+// the printed source name is corrected here (the URL, which names the module folder, is left exactly as it is).
+function sourceName(src) { return typeof src === 'string' ? src.replace(/\bseavuria\b/gi, 'SeaVuria') : src; }
 function resourceIndex(lesson) {
   const byUrl = new Map();
   const rl = lesson.resourceLinks || {};
@@ -20,10 +23,10 @@ function resourceIndex(lesson) {
       if (!r || typeof r !== 'object' || !r.direct_url) continue;
       const key = `${ph}.${slot}`;
       if (byUrl.has(r.direct_url)) { byUrl.get(r.direct_url).also.push(key); continue; }
-      byUrl.set(r.direct_url, { key, title: r.title, source: r.source, content_type: r.content_type, url: r.direct_url, icon: iconFor(r.content_type, r.title), also: [] });
+      byUrl.set(r.direct_url, { key, title: r.title, source: sourceName(r.source), content_type: r.content_type, url: r.direct_url, icon: iconFor(r.content_type, r.title), also: [] });
     }
   }
   return [...byUrl.values()];
 }
 
-module.exports = { resourceIndex, iconFor };
+module.exports = { resourceIndex, iconFor, sourceName };
