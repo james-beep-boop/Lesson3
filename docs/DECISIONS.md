@@ -24,6 +24,10 @@ ID-bound local name when the pin is unavailable. Keeping the previous deployment
 available preserves the offline recovery path. The paired pre-migration backup is still required
 to go back after a migration.
 
+The release builder checks both Docker image indexes and records their checksums in the plain-text
+manifest. School servers can verify the file with their existing shell tools, including servers
+installed before offline updates were available.
+
 ## 2026-12-13 — Sign-in page: "Great lessons", presentations and quizzes, site links in the top bar
 
 Operator decision (David, 2026-12-13, #842). It supersedes the 2026-11-10 sign-in wording: the headline

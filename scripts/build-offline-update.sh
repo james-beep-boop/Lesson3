@@ -30,27 +30,33 @@ done <<<"$pins"
 docker save --platform "linux/$arch" "${tags[@]}" | gzip >"$stage/images.tar.gz"
 # Classic Docker uses the config digest as .Id. The containerd store uses the saved OCI
 # descriptor. Get both from the export because the descriptor can change during docker save.
-tar -xOz -f "$stage/images.tar.gz" manifest.json >"$stage/docker.json"
-tar -xOz -f "$stage/images.tar.gz" index.json >"$stage/oci.json"
+tar -xOz -f "$stage/images.tar.gz" manifest.json >"$stage/manifest.json"
+tar -xOz -f "$stage/images.tar.gz" index.json >"$stage/index.json"
 while IFS=$'\t' read -r pin tag; do
-  config="$(jq -er --arg tag "$tag" '.[] | select(.RepoTags | index($tag)) | .Config' "$stage/docker.json")"
-  descriptor="$(jq -er --arg tag "$tag" '.manifests[] | select(.annotations["io.containerd.image.name"] == $tag) | .digest' "$stage/oci.json")"
+  config="$(jq -er --arg tag "$tag" '.[] | select(.RepoTags | index($tag)) | .Config' "$stage/manifest.json")"
+  descriptor="$(jq -er --arg tag "$tag" '.manifests[] | select(.annotations["io.containerd.image.name"] == $tag) | .digest' "$stage/index.json")"
   [[ "$config" =~ ^blobs/sha256/[0-9a-f]{64}$ && "$descriptor" =~ ^sha256:[0-9a-f]{64}$ ]] \
     || die "invalid saved image identity for $pin"
   printf '%s\t%s\tsha256:%s\t%s\n' "$pin" "$tag" "${config##*/}" "$descriptor" >>"$stage/images.tsv"
 done <"$stage/pins"
 
+# Check the complete indexes before recording their hashes. School servers verify those hashes
+# and the pin list with their existing shell tools, so only the release builder needs jq.
+jq -e -s --rawfile rows "$stage/images.tsv" '
+  ($rows | rtrimstr("\n") | split("\n") | map(split("\t"))) as $images |
+  ([.[0][] | .Config as $config | .RepoTags[] | [., $config]] | sort) ==
+  ([$images[] | [.[1], ("blobs/sha256/" + (.[2] | split(":")[1]))]] | sort)
+  and ([.[1].manifests[] | [.annotations["io.containerd.image.name"], .digest]] | sort) ==
+  ([$images[] | [.[1], .[3]]] | sort)
+' "$stage/manifest.json" "$stage/index.json" >/dev/null || die "saved archive does not match the release images"
+
 cp "$bundle" "$stage/lesson3-online-deploy.tar.gz"
 (
   cd "$stage"
-  jq -Rn --arg version "$version" --arg platform "linux/$arch" \
-    --arg bundle "$(sha256sum <lesson3-online-deploy.tar.gz | cut -d' ' -f1)" \
-    --arg tar "$(sha256sum <images.tar.gz | cut -d' ' -f1)" '
-    {version: $version, platform: $platform,
-     files: {"lesson3-online-deploy.tar.gz": $bundle, "images.tar.gz": $tar},
-     images: [inputs | split("\t") | {pin: .[0], tag: .[1], configId: .[2], descriptorId: .[3]}]}
-  ' <images.tsv >MANIFEST
-)
+  printf 'version %s\nplatform linux/%s\n' "$version" "$arch"
+  sha256sum lesson3-online-deploy.tar.gz images.tar.gz manifest.json index.json
+  cat images.tsv
+) >"$stage/MANIFEST"
 output="$(dirname "$bundle")"
 asset="lesson3-offline-update-$version-$arch.tar"
 tar -C "$stage" -cf "$output/$asset" MANIFEST lesson3-online-deploy.tar.gz images.tar.gz

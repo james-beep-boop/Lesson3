@@ -345,7 +345,7 @@ tar -xzf lesson3-online-deploy.tar.gz &&
    `x86_64` for the AMD64 file or `aarch64` for the ARM64 file.
    [ARES Lesson Plans releases](https://github.com/james-beep-boop/Lesson3/releases)
 2. Put both files in the same folder on the USB key or server. Keep the file names together.
-   The server needs `jq` and free space of at least twice the update file's size plus 2 GB.
+   The server needs free space of at least twice the update file's size plus 2 GB.
    Check that the school's disk or USB backup works. An update from a file uses a local backup.
 3. Set `file` below to the full path of your update file. These commands check the file and
    extract the small deployment bundle into a temporary folder. They then run the updater

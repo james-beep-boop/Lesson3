@@ -4,11 +4,14 @@ set -euo pipefail
 
 stub_fail() { echo "STUB FAILURE: $*" >&2; exit 90; }
 observe() {
-  jq -er 'select(.result == "running" and .source == "file" and .finished == null) | .phase' \
+  "$TEST_JQ" -er 'select(.result == "running" and .source == "file" and .finished == null) | .phase' \
     "$TARGET/out/ops/update/status.json" >>"$STATE/phases" || stub_fail 'missing running status'
 }
 
 case "$(basename "$0")" in
+  jq)
+    stub_fail 'jq is unavailable on the school server'
+    ;;
   mktemp)
     if [[ "${2:-}" == "${TARGET:-}/.update-stage.XXXXXX" ]]; then observe; fi
     exec /usr/bin/mktemp "$@"
@@ -51,7 +54,9 @@ case "$(basename "$0")" in
           jq -nc --arg tag "$tag" --arg config "blobs/sha256/$config" '{Config:$config,RepoTags:[$tag]}'
           jq -nc --arg tag "$tag" --arg digest "sha256:$descriptor" \
             '{digest:$digest,annotations:{"io.containerd.image.name":$tag,"org.opencontainers.image.ref.name":$tag}}' >>"$scratch/oci"
-        done | jq -s . >"$scratch/manifest.json"
+        done | jq -s --arg extra "${BUILD_EXTRA_IMAGE:-}" '
+          if $extra == "1" then .[0].RepoTags += ["localhost/unexpected:latest"] else . end
+        ' >"$scratch/manifest.json"
         jq -s '{manifests:.}' "$scratch/oci" >"$scratch/index.json"
         tar -C "$scratch" -cf - manifest.json index.json
         ;;
@@ -63,10 +68,10 @@ case "$(basename "$0")" in
         observe
         printf 'load\n' >>"$STATE/calls"
         if [[ "$FAIL_STAGE" == load ]]; then exit 1; fi
-        tar -xOzf "$3" manifest.json | jq -r '.[] | .RepoTags[0] + " sha256:" + (.Config | split("/") | last)' >"$STATE/incoming"
+        tar -xOzf "$3" manifest.json | "$TEST_JQ" -r '.[] | .RepoTags[0] + " sha256:" + (.Config | split("/") | last)' >"$STATE/incoming"
         if [[ "$FAIL_STAGE" == id ]]; then sed -i '1s/.$/x/' "$STATE/incoming"; fi
         if [[ "$FAIL_STAGE" == descriptor ]]; then
-          tar -xOzf "$3" index.json | jq -r '.manifests[] | .annotations["io.containerd.image.name"] + " " + .digest' >"$STATE/incoming"
+          tar -xOzf "$3" index.json | "$TEST_JQ" -r '.manifests[] | .annotations["io.containerd.image.name"] + " " + .digest' >"$STATE/incoming"
         fi
         awk '{ids[$1]=$2} END {for (tag in ids) print tag, ids[tag]}' "$STATE/loaded" "$STATE/incoming" >"$STATE/combined"
         mv "$STATE/combined" "$STATE/loaded"
@@ -136,9 +141,15 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 fail() { echo "test-offline-update: FAIL: $*" >&2; cat "$TMP/output" >&2; exit 1; }
 SELF="$ROOT/scripts/test-offline-update.sh"
-mkdir -p "$TMP/home/bin" "$TMP/build"
-for stub in docker df curl mktemp; do ln -s "$SELF" "$TMP/home/bin/$stub"; done
-export PATH="$TMP/home/bin:$PATH"
+mkdir -p "$TMP/build-bin" "$TMP/school/bin" "$TMP/build"
+for stub in docker df curl mktemp; do
+  ln -s "$SELF" "$TMP/build-bin/$stub"
+  ln -s "$SELF" "$TMP/school/bin/$stub"
+done
+# Host tools come from the school's PATH. Docker and the observation stubs have their own jq.
+ln -s "$SELF" "$TMP/school/bin/jq"
+TEST_JQ="$(command -v jq)"
+export PATH="$TMP/build-bin:$PATH"
 export STATE="$TMP/build"
 app_digest="sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 migrate_digest="sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
@@ -158,6 +169,13 @@ for version in v1.0 v1.1 v1.2; do
   if [[ "$version" != v1.0 ]]; then make_release "$version" "$native"; fi
 done
 make_release v1.1 "$other"
+: >"$STATE/pulled"; : >"$STATE/tags"
+if BUILDING=1 BUILD_ARCH="$native" BUILD_EXTRA_IMAGE=1 "$ROOT/scripts/build-offline-update.sh" v1.0 "$native" \
+  "$TMP/v1.0/lesson3-online-deploy.tar.gz" >"$TMP/output" 2>&1; then
+  fail 'the builder accepted a save archive with an unexpected image'
+fi
+grep -Fq 'saved archive does not match' "$TMP/output" || fail 'the builder failed for the wrong reason'
+[[ ! -e "$TMP/v1.0/lesson3-offline-update-v1.0-$native.tar" ]] || fail 'the builder left an invalid release file'
 
 OLD="$TMP/v1.0/lesson3-deploy"
 SOURCE="$TMP/v1.1/lesson3-deploy"
@@ -166,18 +184,32 @@ NEXT="$TMP/v1.2/lesson3-offline-update-v1.2-$native.tar"
 cmp <(tar -xOf "$BUNDLE" lesson3-online-deploy.tar.gz) "$TMP/v1.1/lesson3-online-deploy.tar.gz" \
   || fail 'offline release changed the online deployment bundle'
 mkdir "$TMP/malformed"
+pack_fixture() {
+  local name="$1"
+  tar -C "$TMP/malformed" -cf "$TMP/$name.tar" MANIFEST lesson3-online-deploy.tar.gz images.tar.gz
+  (cd "$TMP" && sha256sum "$name.tar" >"$name.tar.sha256")
+}
+for index in manifest.json index.json; do
+  tar -C "$TMP/malformed" -xf "$BUNDLE"
+  tar -C "$TMP/malformed" -xzf "$TMP/malformed/images.tar.gz"
+  if [[ "$index" == manifest.json ]]; then
+    jq '.[1:]' "$TMP/malformed/$index" >"$TMP/malformed/short.json"
+  else
+    jq '.manifests |= .[1:]' "$TMP/malformed/$index" >"$TMP/malformed/short.json"
+  fi
+  mv "$TMP/malformed/short.json" "$TMP/malformed/$index"
+  tar -C "$TMP/malformed" -czf "$TMP/malformed/images.tar.gz" manifest.json index.json
+  if [[ "$index" == manifest.json ]]; then pack_fixture 'bad member'; fi
+  # Recompute the archive checksum so the test reaches the index check.
+  hash="$(sha256sum <"$TMP/malformed/images.tar.gz" | cut -d' ' -f1)"
+  sed -i "s/^[0-9a-f]*  images[.]tar[.]gz$/$hash  images.tar.gz/" "$TMP/malformed/MANIFEST"
+  pack_fixture "missing image in $index"
+done
 tar -C "$TMP/malformed" -xf "$BUNDLE"
-tar -C "$TMP/malformed" -xzf "$TMP/malformed/images.tar.gz"
-jq '.[1:]' "$TMP/malformed/manifest.json" >"$TMP/malformed/short.json"
-mv "$TMP/malformed/short.json" "$TMP/malformed/manifest.json"
-tar -C "$TMP/malformed" -czf "$TMP/malformed/images.tar.gz" manifest.json index.json
-tar -C "$TMP/malformed" -cf "$TMP/bad member.tar" MANIFEST lesson3-online-deploy.tar.gz images.tar.gz
-hash="$(sha256sum <"$TMP/malformed/images.tar.gz" | cut -d' ' -f1)"
-jq --arg hash "$hash" '.files["images.tar.gz"]=$hash' "$TMP/malformed/MANIFEST" >"$TMP/malformed/short.json"
-mv "$TMP/malformed/short.json" "$TMP/malformed/MANIFEST"
-tar -C "$TMP/malformed" -cf "$TMP/missing image.tar" MANIFEST lesson3-online-deploy.tar.gz images.tar.gz
-(cd "$TMP" && sha256sum 'missing image.tar' >'missing image.tar.sha256' &&
-  sha256sum 'bad member.tar' >'bad member.tar.sha256')
+sed -i '$d' "$TMP/malformed/MANIFEST"
+pack_fixture 'missing manifest pin'
+printf '%s\n' 'invalid image row' >>"$TMP/malformed/MANIFEST"
+pack_fixture 'bad manifest row'
 cp "$BUNDLE" "$TMP/bad.tar"
 printf '%064d  bad.tar\n' 0 >"$TMP/bad.tar.sha256"
 
@@ -197,7 +229,7 @@ prepare() {
 run_update() {
   local file="$1" stage="$2"
   RESULT=0
-  env -i HOME="$TMP/home" PATH=/usr/bin:/bin TARGET="$TARGET" STATE="$STATE" FAIL_STAGE="$stage" \
+  env -i HOME="$TMP/school" PATH=/usr/bin:/bin TEST_JQ="$TEST_JQ" TARGET="$TARGET" STATE="$STATE" FAIL_STAGE="$stage" \
     bash "$SOURCE/update.sh" --from "$file" "$TARGET" >"$TMP/output" 2>&1 || RESULT=$?
   ! grep -q 'STUB FAILURE' "$TMP/output" || fail 'stub contract violated'
   [[ ! -e "$TARGET/.update-lock" ]] || fail 'lock was left behind'
@@ -211,12 +243,15 @@ status_is() {
   ' "$TARGET/out/ops/update/status.json" >/dev/null || fail 'incorrect final status'
 }
 
-for scenario in checksum member-hash missing wrong-platform space docker-space; do
+for scenario in checksum member-hash missing-classic missing-oci missing-pin bad-row wrong-platform space docker-space; do
   prepare "$scenario"
   case "$scenario" in
     checksum) file="$TMP/bad.tar"; message='checksum did not match' ;;
     member-hash) file="$TMP/bad member.tar"; message='checksum for images.tar.gz did not match' ;;
-    missing) file="$TMP/missing image.tar"; message='missing a pinned image' ;;
+    missing-classic) file="$TMP/missing image in manifest.json.tar"; message='manifest.json did not match' ;;
+    missing-oci) file="$TMP/missing image in index.json.tar"; message='index.json did not match' ;;
+    missing-pin) file="$TMP/missing manifest pin.tar"; message='does not list every pinned image' ;;
+    bad-row) file="$TMP/bad manifest row.tar"; message='invalid image list' ;;
     wrong-platform) file="$TMP/v1.1/lesson3-offline-update-v1.1-$other.tar"; message='different processor type' ;;
     *) file="$BUNDLE"; message='not enough free disk space' ;;
   esac
@@ -224,9 +259,10 @@ for scenario in checksum member-hash missing wrong-platform space docker-space; 
   [[ "$RESULT" != 0 && ! -s "$STATE/calls" && ! -e "$TARGET/.update-pending" ]] || fail "$scenario reached load or backup"
   grep -Fq "$message" "$TMP/output" || fail "missing diagnostic for $scenario"
   diff -qr --exclude=out "$STATE/original" "$TARGET" >/dev/null || fail "$scenario changed the installation"
+  cmp "$STATE/original-images" "$STATE/loaded" || fail "$scenario changed Docker images"
   status_is checking failed
 done
-echo '  ok: checksum, missing image, wrong processor and both disk checks stop before load or backup'
+echo '  ok: bad checksums, indexes and pin lists, wrong processor and low space stop before load or backup'
 
 for scenario in load id backup startup; do
   prepare "fail-$scenario"

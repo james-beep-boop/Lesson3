@@ -11,8 +11,9 @@ check_update_space() {
 }
 
 unpack_offline_update() {
-  local expected actual size required_kb platform member hash docker_root
-  need jq
+  local expected actual size required_kb platform member hash docker_root key value extra name
+  local pin tag config_id descriptor_id
+  local -A checksums=()
   [[ -f "$offline_file" && -r "$offline_file" ]] || die "Cannot read the offline update file."
   [[ -f "$offline_file.sha256" ]] || die "The update checksum file is missing. Put it next to the update file."
   read -r expected _ <"$offline_file.sha256" || die "Cannot read the update checksum."
@@ -34,23 +35,49 @@ unpack_offline_update() {
     aarch64) platform=linux/arm64 ;;
     *) die "This server has an unsupported processor type." ;;
   esac
-  new_version="$(jq -er '.version | strings | select(test("^v[0-9]+\\.[0-9]+(\\.[0-9]+)?$"))' "$OFFLINE_STAGE/MANIFEST")" \
-    || die "The update MANIFEST has an invalid version."
-  jq -e --arg platform "$platform" '.platform == $platform' "$OFFLINE_STAGE/MANIFEST" >/dev/null \
-    || die "This update file is for a different processor type. Use the ${platform#linux/} file."
+
+  # The manifest has two header lines, four checksums in release order and one row per image.
+  # Parse it as data using tools already on the school server.
+  {
+    read -r key value extra && [[ "$key" == version && -z "$extra" && "$value" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] \
+      || die "The update MANIFEST has an invalid version."
+    new_version="$value"
+    read -r key value extra && [[ "$key" == platform && -z "$extra" && "$value" == "$platform" ]] \
+      || die "This update file is for a different processor type. Use the ${platform#linux/} file."
+    for member in lesson3-online-deploy.tar.gz images.tar.gz manifest.json index.json; do
+      read -r hash name extra && [[ "$name" == "$member" && "$hash" =~ ^[0-9a-f]{64}$ && -z "$extra" ]] \
+        || die "The update MANIFEST is missing a valid checksum for $member."
+      checksums[$member]="$hash"
+    done
+    while read -r pin tag config_id descriptor_id extra || [[ -n "$pin" ]]; do
+      [[ "$pin" =~ ^[a-zA-Z0-9./_:-]+@sha256:[0-9a-f]{64}$ &&
+        "$tag" == "localhost/lesson3-offline:$new_version-${pin##*:}" &&
+        "$config_id" =~ ^sha256:[0-9a-f]{64}$ && "$descriptor_id" =~ ^sha256:[0-9a-f]{64}$ && -z "$extra" ]] \
+        || die "The update MANIFEST has an invalid image list."
+      printf '%s\t%s\t%s\t%s\n' "$pin" "$tag" "$config_id" "$descriptor_id"
+    done >"$OFFLINE_STAGE/images.tsv"
+  } <"$OFFLINE_STAGE/MANIFEST"
+
   # Docker may keep its images on a different disk. Check both locations before unpacking.
   docker_root="$(docker info --format '{{.DockerRootDir}}')" || die "Cannot find Docker's storage folder."
   [[ "$docker_root" == /* ]] || die "Cannot find Docker's storage folder."
   check_update_space "$docker_root"
 
   for member in lesson3-online-deploy.tar.gz images.tar.gz; do
-    hash="$(jq -er --arg member "$member" '.files[$member] | strings | select(test("^[0-9a-f]{64}$"))' "$OFFLINE_STAGE/MANIFEST")" \
-      || die "The update MANIFEST is missing a checksum for $member."
     tar -xOf "$OFFLINE_STAGE/update.tar" "$member" >"$OFFLINE_STAGE/$member" \
       || die "The update file is missing $member."
-    [[ "$(sha256_file "$OFFLINE_STAGE/$member")" == "$hash" ]] || die "The checksum for $member did not match."
+    [[ "$(sha256_file "$OFFLINE_STAGE/$member")" == "${checksums[$member]}" ]] || die "The checksum for $member did not match."
   done
   rm "$OFFLINE_STAGE/update.tar"
+
+  # CI checks that both Docker indexes list the exact release images. Require those same indexes
+  # before docker load, including when a missing image could already be cached locally.
+  for member in manifest.json index.json; do
+    actual="$(tar -xOzf "$OFFLINE_STAGE/images.tar.gz" "$member" | sha256sum)" \
+      || die "The update has an incomplete Docker image archive."
+    [[ "${actual%% *}" == "${checksums[$member]}" ]] \
+      || die "The Docker image index $member did not match. An image may be missing or unexpected."
+  done
 
   # The release bundle contains only plain files and directories under lesson3-deploy.
   local bundle="$OFFLINE_STAGE/lesson3-online-deploy.tar.gz"
@@ -72,32 +99,8 @@ verify_offline_archive_images() {
   local pins listed
   pins="$("${compose[@]}" -f "$SOURCE/compose.yaml" config --no-env-resolution --images | sort -u)" \
     || die "Cannot read the pinned release images."
-  jq -er --arg version "$new_version" '
-    .images[] | select(
-      (.pin | test("^[a-zA-Z0-9./_:-]+@sha256:[0-9a-f]{64}$")) and
-      (.tag == ("localhost/lesson3-offline:" + $version + "-" + (.pin | split(":") | last))) and
-      (.configId | test("^sha256:[0-9a-f]{64}$")) and
-      (.descriptorId | test("^sha256:[0-9a-f]{64}$"))
-    ) | [.pin, .tag, .configId, .descriptorId] | @tsv
-  ' "$OFFLINE_STAGE/MANIFEST" >"$OFFLINE_STAGE/images.tsv" || die "The update MANIFEST has an invalid image list."
   listed="$(cut -f1 "$OFFLINE_STAGE/images.tsv" | sort)"
   [[ -n "$pins" && "$pins" == "$listed" ]] || die "The update MANIFEST does not list every pinned image."
-
-  # Require the exact images in the archive before docker load, even if Docker already has them.
-  # Check both formats because the two Docker image stores read different index files.
-  if ! tar -xOzf "$OFFLINE_STAGE/images.tar.gz" manifest.json >"$OFFLINE_STAGE/docker.json" ||
-    ! tar -xOzf "$OFFLINE_STAGE/images.tar.gz" index.json >"$OFFLINE_STAGE/oci.json"; then
-    die "The update has an incomplete Docker image archive."
-  fi
-  jq -e -s '
-    def name: .annotations["io.containerd.image.name"];
-    .[0].images as $images |
-    ([.[1][] | .Config as $config | .RepoTags[] | [., $config]] | sort) ==
-    ([$images[] | [.tag, ("blobs/sha256/" + (.configId | split(":")[1]))]] | sort)
-    and ([.[2].manifests[] | [name, .digest]] | sort) ==
-    ([$images[] | [.tag, .descriptorId]] | sort)
-  ' "$OFFLINE_STAGE/MANIFEST" "$OFFLINE_STAGE/docker.json" "$OFFLINE_STAGE/oci.json" >/dev/null \
-    || die "The update file is missing a pinned image or contains an unexpected image."
 }
 
 load_offline_images() {

@@ -1812,8 +1812,10 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
 
 - **Offline release updates (#846).** The release contains an offline update tar and checksum for
   each supported Linux architecture. Each tar carries the regular release bundle, all of its pinned
-  images, and a manifest binding the release and platform to file hashes and image IDs. The terminal
-  updater verifies the package and available space, loads and verifies the images, and starts Compose
+  images, and a plain-text manifest binding the release and platform to file hashes and image IDs.
+  CI checks both Docker image indexes against the pins and records their hashes in the manifest.
+  The terminal updater uses the existing school server tools to verify the package and available
+  space, loads and verifies the images, and starts Compose
   with pulls disabled after taking the pre-migration backup. The offline path uses disk or USB backup
   destinations. The previous deployment remains available through the next successful update, with
   its location and image references in `out/ops/update/previous.json`. The updater writes progress
