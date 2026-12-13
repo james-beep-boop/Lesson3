@@ -14,6 +14,8 @@ import { setupTeachingMaterialsTask } from './jobs/setupTeachingMaterials'
 import { aresUploadTask } from './jobs/aresUpload'
 import { schoolSetupEndpoint } from './endpoints/schoolSetup'
 import { copiedServerEndpoints } from './endpoints/copiedServer'
+import { backupJobsEndpoints } from './endpoints/backupJobs'
+import { BackupJobs } from './collections/BackupJobs'
 import { Subject } from './collections/Subject'
 import { SubjectGrade } from './collections/SubjectGrade'
 import { Decks } from './collections/Decks'
@@ -124,6 +126,7 @@ export default buildConfig({
   // downloads) and its email (`endpoints/emailVersion.ts`, issue 654).
   endpoints: [
     ...copiedServerEndpoints,
+    ...backupJobsEndpoints,
     ...recentlyDeletedEndpoints,
     // Manage → Replaced plans and presentations (issue 770; Site-Admin-only).
     ...replacedItemsEndpoints,
@@ -219,6 +222,7 @@ export default buildConfig({
     Favorites,
     Messages,
     EditingAccessRequests,
+    BackupJobs,
     EditRecovery,
     // Discussions (`docs/DESIGN-discussions-2026-10-09.md`): gated by the `forumEnabled` setting.
     DiscussionTopics,

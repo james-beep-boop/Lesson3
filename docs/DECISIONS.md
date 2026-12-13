@@ -11,6 +11,20 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-13 — Run backup and check jobs from Manage (#828)
+
+David chose to let Site Administrators make and check backups from a phone on the school's
+Wi-Fi. This supersedes the 2026-10-04 decision to limit Manage to backup reporting. A single
+**Back up to USB** action completes the copy, verifies its encrypted bytes and file list, and
+makes the drive ready to remove. Checking a backup restores a test copy and deletes it.
+The app talks to an on-demand host service running as the existing USB-owning login.
+The backup password stays in memory and goes to age through a private terminal.
+The next issues cover browser setup and live recovery. [Approved plan](https://claude.ai/artifact/F5VZVJFL3A7t2aYiaNJ4LQ)
+
+Many school servers are off at 02:00. The school timer checks five minutes after boot and
+hourly, and makes each backup label when it is due by the server's calendar. The Rock's
+cron schedule continues.
+
 ## 2026-12-13 — Use Mark's final credits in Word, PDF and presentations (#821)
 
 Use the ARES wording settled on 2026-12-12, from `main` at `91c4e5fa` for lesson plans and
@@ -5867,6 +5881,8 @@ Reproduced on the unchanged `main` lockfile (exit 1).
   `sass` bump**.
 
 ## 2026-10-04 — Backup recovery is a server-operator procedure; Manage only reports its state
+
+Superseded for browser backup and check jobs by [the 2026-12-13 decision](#2026-12-13--run-backup-and-check-jobs-from-manage-828).
 
 Lesson2 exposed browser buttons for backup and restore. Lesson3 deliberately does not port them.
 A restore can replace the live database, depends on an encrypted backup and an off-box private

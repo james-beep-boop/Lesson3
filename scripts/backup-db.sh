@@ -4,7 +4,7 @@
 #   folder is skipped as "not set up" until it exists (see below).
 # USB/cloud: BACKUP_RCLONE_REMOTE (optional). At least one destination is required.
 # Records: out/ops/backup/<disk|usb|remote>/<stream>.json (v2); pre-3a files are moved there once.
-# Usage: no label = daily; --label weekly|monthly|premigrate[-suffix]. See docs/OPS.md.
+# Usage: no label = daily; --label weekly|monthly|premigrate[-suffix]; --if-due for the school timer.
 # The host's copied-school socket uses --copied-school and expects a success receipt on stdout.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
@@ -20,8 +20,23 @@ DB_NAME="$(env_get BACKUP_DB_NAME)"; DB_NAME="${DB_NAME:-lesson3}"
 DB_USER="$(env_get BACKUP_DB_USER)"; DB_USER="${DB_USER:-lesson3}"
 BACKUP_RECORD_DIR="$REPO_DIR/out/ops/backup"
 COPIED_SCHOOL=0
+BROWSER=0
+BROWSER_USB=0
+IF_DUE=0
+DUE_CHILD=0
 DUMP_SNAPSHOT=()
-if [[ "${1:-}" == --copied-school ]]; then
+case "${1:-}" in
+  --browser)
+    BROWSER=1
+    exec 3>&1 1>&2
+    if [[ -n "$REMOTE" && "$(external_kind "$REMOTE")" == usb ]]; then
+      BROWSER_USB=1
+    else
+      REMOTE=''
+    fi ;;
+  --if-due) IF_DUE=1 ;;
+  --due-label) DUE_CHILD=1 ;;
+  --copied-school)
   COPIED_SCHOOL=1
   # Keep ordinary progress and failure logs in the host journal. Only a receipt uses the socket.
   exec 3>&1 1>&2
@@ -31,8 +46,9 @@ if [[ "${1:-}" == --copied-school ]]; then
   DUMP_SNAPSHOT=("--snapshot=$SNAPSHOT_ID")
   # The school app talks to Compose's fixed database. Scheduled backups may target a different one.
   DB_NAME=lesson3
-  DB_USER=lesson3
-fi
+  DB_USER=lesson3 ;;
+esac
+if [[ "$IF_DUE" == 1 && -z "$BACKUP_AGE_RECIPIENT" ]]; then exit 0; fi
 # The default disk folder needs root to create, so a server set up before disk copies existed has none
 # (2026-10-27: the Rock's deploy stopped on it). Until someone creates it (school setup does), skip the
 # disk copy and let Manage say "None set up", rather than failing every backup. A folder someone chose,
@@ -44,6 +60,9 @@ if [[ "$DISK_DIR" == "$DEFAULT_DISK_DIR" && ! -e "$DISK_DIR" ]] \
 fi
 LOCK_WAIT="$(env_get BACKUP_LOCK_WAIT_SECONDS)"; LOCK_WAIT="${LOCK_WAIT:-3600}"
 LABEL=""; [[ "${1:-}" != --label || -z "${2:-}" ]] || LABEL="$2"
+if [[ "$DUE_CHILD" == 1 ]]; then
+  case "${2:-}" in daily) ;; weekly|monthly) LABEL="$2" ;; *) exit 1 ;; esac
+fi
 if [[ "$COPIED_SCHOOL" == 1 ]]; then
   read -r request_id </proc/sys/kernel/random/uuid
   LABEL="premigrate-school-reset-$request_id"
@@ -128,7 +147,8 @@ record_failure() { # exit-status
 
 cleanup() {
   local status=$?
-  if [[ "$status" -ne 0 && "$LOCKED" -eq 1 && -n "$STREAM" ]]; then
+  # The timer reports the combined exit status. Its children own all per-backup records.
+  if [[ "$IF_DUE" == 0 && "$status" -ne 0 && "$LOCKED" -eq 1 && -n "$STREAM" ]]; then
     for target in "${TARGETS[@]}"; do
       [[ "${DONE[$target]:-0}" == 1 ]] && continue
       select_destination "$target"
@@ -169,11 +189,20 @@ fi
 mkdir -p "$BACKUP_RECORD_DIR"
 # Only operational records are public to the read-only app mount, never backup archives.
 chmod 0755 "$REPO_DIR/out/ops" "$BACKUP_RECORD_DIR"
-exec 8>"$BACKUP_RECORD_DIR/.lock"
 STAGE=lock
-if ! flock -n 8; then
-  echo "backup-db: another backup is running; waiting up to ${LOCK_WAIT}s for it to finish"
-  flock -w "$LOCK_WAIT" 8 || die "another backup was still running after ${LOCK_WAIT}s"
+if [[ "$DUE_CHILD" == 1 ]]; then
+  [[ /proc/self/fd/8 -ef "$BACKUP_RECORD_DIR/.lock" ]] && flock -n 8 || die 'missing scheduler lock'
+else
+  exec 8>"$BACKUP_RECORD_DIR/.lock"
+  if ! flock -n 8; then
+    if [[ "$IF_DUE" == 1 ]]; then exit 0; fi
+    if [[ "$BROWSER" == 1 ]]; then
+      printf 'result\tbusy\n' >&3 || true
+      exit 0
+    fi
+    echo "backup-db: another backup is running; waiting up to ${LOCK_WAIT}s for it to finish"
+    flock -w "$LOCK_WAIT" 8 || die "another backup was still running after ${LOCK_WAIT}s"
+  fi
 fi
 LOCKED=1; STAGE=setup
 # Upgrade the compact groups emitted by the pre-3b writer, preserving success/history verbatim.
@@ -251,6 +280,37 @@ migrate_records() {
   done
 }
 migrate_records
+if [[ "$IF_DUE" == 1 ]]; then
+  # Compare calendar dates in the server's time zone. UTC arithmetic on those date strings keeps
+  # the seven-day comparison independent of daylight-saving transitions.
+  today="$(date +%F)"
+  week_ago="$(date -u -d "$today 7 days ago" +%F)"
+  status=0
+  for stream in daily weekly monthly; do
+    latest=''
+    for target in "${TARGETS[@]}"; do
+      RECORD_FILE="$BACKUP_RECORD_DIR/$target/$stream.json"
+      success="$(previous_group lastSuccess)"
+      if [[ "$success" =~ \"coversUntil\":\ \"($ISO_RE)\" ]]; then
+        taken="${BASH_REMATCH[1]}"
+        if [[ "$target" != remote ]]; then
+          if [[ ! "$success" =~ \"filename\":\ \"([a-zA-Z0-9_.+-]+\.dump\.age)\" ]]; then continue; fi
+          file="${ROOTS[$target]}/$stream/${BASH_REMATCH[1]}"
+          [[ -f "$file" && ! -L "$file" ]] || continue
+        fi
+        day="$(date -d "$taken" +%F)" || continue
+        if [[ "$day" > "$latest" ]]; then latest="$day"; fi
+      fi
+    done
+    case "$stream" in
+      daily) [[ "$latest" != "$today" ]] || continue ;;
+      weekly) [[ -z "$latest" || "$latest" < "$week_ago" || "$latest" == "$week_ago" ]] || continue ;;
+      monthly) [[ -z "$latest" || "${latest:0:7}" < "${today:0:7}" ]] || continue ;;
+    esac
+    "$BASH" "$REPO_DIR/scripts/backup-db.sh" --due-label "$stream" || status=1
+  done
+  exit "$status"
+fi
 [[ "${#TARGETS[@]}" -gt 0 ]] || die "no backup destination is set up: create the disk backup folder ($DEFAULT_DISK_DIR) or set BACKUP_RCLONE_REMOTE"
 for target in "${TARGETS[@]}"; do reject_unsupported_json_controls "${ROOTS[$target]}" 'backup destination'; done
 reject_unsupported_json_controls "$DB_NAME" BACKUP_DB_NAME
@@ -373,6 +433,7 @@ for target in "${TARGETS[@]}"; do
   fi
 done
 if [[ "${#READY[@]}" -eq 0 ]]; then
+  [[ "$BROWSER" == 0 ]] || die 'no backup destination is connected'
   [[ "$COPIED_SCHOOL" == 0 ]] || die 'no connected destination for the copied school backup'
   [[ "$ANY_ERROR" -ne 0 ]] || echo 'backup-db: no connected destination; no backup written'
   exit "$ANY_ERROR"
@@ -843,6 +904,16 @@ copy_destination() (
   for path in "$STREAM/$NAME" "$STREAM/$NAME.files" "$STREAM/$NAME.files.sha256"; do
     [[ "${INVENTORY[$path]:--1}" == "$(wc -c <"$TMP/${path#*/}")" ]] || die 'backup copy has the wrong size or is missing'
   done
+  if [[ "$BROWSER_USB" == 1 && "$KIND" == usb ]]; then
+    printf 'progress\tverify\n' >&3 || true
+    local source written
+    for path in "$NAME" "$NAME.files" "$NAME.files.sha256"; do
+      [[ -f "$WRITE_ROOT/$STREAM/$path" && ! -L "$WRITE_ROOT/$STREAM/$path" ]] \
+        || die 'USB backup file is missing or unsafe'
+      source="$(sha256_file "$TMP/$path")" && written="$(sha256_file "$WRITE_ROOT/$STREAM/$path")" \
+        && [[ "$source" == "$written" ]] || die 'USB backup checksum does not match'
+    done
+  fi
   [[ "$KIND" == remote ]] || sync -f "$WRITE_ROOT" || die 'could not sync the backup copy and its file lists'
   verify_destination
   echo "backup-db: uploaded ${DEST_ROOT%/}/$STREAM/$NAME ($added new bytes including the pool and file list)"
@@ -874,5 +945,28 @@ fi
 if [[ "$COPIED_SCHOOL" == 1 && "$ANY_ERROR" == 0 && "$SUCCESS_COUNT" -gt 0 ]]; then
   sync -f "$BACKUP_RECORD_DIR" || die 'could not sync the copied school backup record'
   printf 'backup-complete\n' >&3
+fi
+if [[ "$BROWSER" == 1 && "$ANY_ERROR" == 0 ]]; then
+  if [[ "$BROWSER_USB" == 1 ]]; then
+    [[ -n "${FDS[usb]:-}" ]] || die 'the configured USB backup drive is not connected'
+    select_destination usb
+    MOUNT_INFO="${MOUNTS[usb]}"
+    verify_mount
+    device="$(findmnt -T "$DEST_ROOT" -n --nofsroot -o SOURCE)" || die 'cannot identify the USB device'
+    [[ "$device" =~ ^/dev/[a-zA-Z0-9._/-]+$ ]] || die 'invalid USB device'
+    # Unmount only the verified filesystem. UDisks checks for other users of the drive before
+    # powering it off. The backup lock stays held until both steps succeed.
+    [[ "$(lsblk -snro TYPE,TRAN -- "$device")" =~ (^|$'\n')disk\ usb($|$'\n') ]] || die 'destination is not a USB drive'
+    verify_mount
+    usb_fd="${FDS[usb]}"
+    exec {usb_fd}<&-
+    printf 'progress\tremove\n' >&3 || true
+    udisksctl unmount -b "$device" --no-user-interaction \
+      && udisksctl power-off -b "$device" --no-user-interaction || die 'could not safely remove the USB drive'
+    printf 'result\tusb\n' >&3 || true
+  else
+    [[ "$SUCCESS_COUNT" -gt 0 ]] || die 'no disk backup was written'
+    printf 'result\tdisk\n' >&3 || true
+  fi
 fi
 exit "$ANY_ERROR"

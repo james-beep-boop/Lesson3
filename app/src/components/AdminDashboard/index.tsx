@@ -21,6 +21,8 @@ import { deletableVersionsWhere } from '../../access/versioning'
 import { resolveAccessSummary } from '../../lib/accessScopes'
 import { assignmentCountsBySubjectGrade, NO_ASSIGNMENTS } from '../../lib/assignmentCounts'
 import { collectBackupStatus } from '../../lib/backupStatus'
+import { backupBrowserEnabled, backupUsbConfigured } from '../../lib/backupJobs'
+import { BackupJobsPanel } from '../Manage/BackupJobsPanel'
 import { collectSystemFacts } from '../../lib/systemFacts'
 import { readEmailOutcome } from '../../lib/emailOutcome'
 import { relId, distinctIds } from '../../lib/relId'
@@ -998,16 +1000,20 @@ export default async function AdminDashboard({
             </AccordionPanel>
             {backupStatus && (
               <AccordionPanel id="system.backups" title="Backups">
-                <p className="lp-manage__desc">
-                  What the backup records on this server show, one statement at a time. This page
-                  reports status only; it cannot start a backup or restore data. Site Administrator
-                  access does not grant access to the server command line or the private recovery
-                  key. See the{' '}
-                  <Link href="/guide?open=manage&at=manage.backups">
-                    backup and recovery instructions
-                  </Link>
-                  .
-                </p>
+                {backupBrowserEnabled() ? (
+                  <BackupJobsPanel usb={backupUsbConfigured()} />
+                ) : (
+                  <p className="lp-manage__desc">
+                    What the backup records on this server show, one statement at a time. This page
+                    reports status only; it cannot start a backup or restore data. Site
+                    Administrator access does not grant access to the server command line or the
+                    private recovery key. See the{' '}
+                    <Link href="/guide?open=manage&at=manage.backups">
+                      backup and recovery instructions
+                    </Link>
+                    .
+                  </p>
+                )}
                 <BackupStatusPanel status={backupStatus} />
               </AccordionPanel>
             )}

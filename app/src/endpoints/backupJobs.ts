@@ -1,0 +1,132 @@
+import { APIError, type Endpoint, type Payload, type PayloadRequest } from 'payload'
+
+import { parseBackupJob, type BackupJobRequest } from '../lib/backupJobProtocol'
+import { backupBrowserEnabled, backupJobSlot, runHostBackupJob } from '../lib/backupJobs'
+import { assertSiteAdmin, hasJsonContentType, json, refreshCaller } from './respond'
+
+const noStore = { 'Cache-Control': 'no-store' }
+const busy = 'A backup job is already running'
+
+function authorize(req: PayloadRequest) {
+  if (!backupBrowserEnabled()) throw new APIError('Not found', 404)
+  assertSiteAdmin(req)
+}
+
+async function readJob(req: PayloadRequest) {
+  const site = req.headers.get('sec-fetch-site')
+  const origin = req.headers.get('origin')
+  const sameOrigin = site
+    ? site === 'same-origin'
+    : !origin ||
+      origin === `${req.protocol}//${req.headers.get('host')}` ||
+      origin === req.payload.config.serverURL
+  if (!sameOrigin || !hasJsonContentType(req.headers) || !req.body) {
+    throw new APIError('Open Backups on the school server to run a job.', 400)
+  }
+
+  // Bound a chunked request too. Do not hand JSON decoder errors containing body text to Payload.
+  const reader = req.body.getReader()
+  const decoder = new TextDecoder('utf-8', { fatal: true })
+  let raw = ''
+  let bytes = 0
+  let parsed: unknown
+  try {
+    for (;;) {
+      const { value, done } = await reader.read()
+      if (done) break
+      bytes += value.byteLength
+      if (bytes > 8192) {
+        void reader.cancel().catch(() => {})
+        throw new APIError('Backup request is too large.', 413)
+      }
+      raw += decoder.decode(value, { stream: true })
+    }
+    parsed = JSON.parse(raw + decoder.decode())
+  } catch (error) {
+    if (error instanceof APIError) throw error
+    throw new APIError('Invalid backup job.', 400)
+  } finally {
+    reader.releaseLock()
+  }
+  const request = parseBackupJob(parsed)
+  if (!request) throw new APIError('Invalid backup job.', 400)
+  return request
+}
+
+type Lease = NonNullable<ReturnType<typeof backupJobSlot.acquire>>
+
+async function finishJob(payload: Payload, id: number, request: BackupJobRequest, lease: Lease) {
+  try {
+    const outcome = await runHostBackupJob(request, (phase) => {
+      lease.state.progress = phase
+    }).catch(() => ({ result: 'unavailable' as const, backups: [] }))
+    await payload.update({
+      collection: 'backup-jobs',
+      id,
+      overrideAccess: true,
+      data: { result: outcome.result },
+    })
+    return outcome
+  } finally {
+    lease.release()
+  }
+}
+
+export const backupJobsEndpoints: Endpoint[] = [
+  {
+    path: '/backup-control/recent',
+    method: 'get',
+    async handler(req) {
+      authorize(req)
+      const active = backupJobSlot.active
+      const { docs } = await req.payload.find({
+        collection: 'backup-jobs',
+        overrideAccess: true,
+        depth: 0,
+        sort: ['-createdAt', '-id'],
+        limit: 10,
+      })
+      return json({ jobs: docs, active }, 200, noStore)
+    },
+  },
+  {
+    path: '/backup-control/run',
+    method: 'post',
+    async handler(req) {
+      authorize(req)
+      const request = await readJob(req)
+      const lease = backupJobSlot.acquire()
+      if (!lease) throw new APIError(busy, 409)
+      let id: number
+      try {
+        const actor = await refreshCaller(req)
+        assertSiteAdmin(req)
+        const record = await req.payload.create({
+          collection: 'backup-jobs',
+          overrideAccess: true,
+          data: {
+            actor: actor.name,
+            actorId: actor.id,
+            job: request.job,
+            result: 'incomplete',
+          },
+        })
+        id = record.id
+        lease.state.id = id
+      } catch (error) {
+        lease.release()
+        throw error
+      }
+      // The backing socket and record outlive the browser request. A sleeping phone can read the
+      // result when it comes back. Keep the password in this call only.
+      const completion = finishJob(req.payload, id, request, lease)
+      if (request.job === 'list') {
+        const outcome = await completion
+        return json(outcome, outcome.result === 'busy' ? 409 : 200, noStore)
+      }
+      const { logger } = req.payload
+      void completion.catch(() => logger.error('Could not record the backup job result.'))
+      return json({ id }, 202, noStore)
+    },
+  },
+]

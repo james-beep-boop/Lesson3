@@ -242,6 +242,9 @@ if [[ ! -f "$STATE_DIR/recipient" ]]; then
   checkpoint recipient
 fi
 
+if [[ ! -f "$STATE_DIR/schedule" ]] && systemctl is-enabled --quiet lesson3-school-backups.timer 2>/dev/null; then
+  checkpoint schedule
+fi
 if [[ ! -f "$STATE_DIR/schedule" ]]; then
   CRON_DIR="${BACKUP_CRON_DIR:-/etc/cron.d}"
   CRON_USER="$(id -un)"; [[ "$CRON_USER" =~ ^[a-zA-Z0-9_.-]+$ ]] || die 'unsupported cron user name'

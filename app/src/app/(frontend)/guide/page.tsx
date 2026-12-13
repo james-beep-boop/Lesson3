@@ -1530,10 +1530,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     new backups are encrypted for a recovery key held by the school.
                   </p>
                   <p>
-                    A successful backup means an encrypted copy was sent. It does not prove the
-                    backup can be restored. <em>Manage → System → Installation status</em> reports
-                    status only; it cannot start a backup or restore data. Ask the person who
-                    manages the server to change its settings.
+                    A successful copy does not prove the backup can be restored. Open{' '}
+                    <em>Manage → System → Backups</em> for details about each copy. If the
+                    technician has enabled backup jobs, you can make and check a backup there.
                   </p>
                   <p>
                     If <em>Manage</em> says the server and this device show different times: a
@@ -1569,14 +1568,46 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 >
                   <p>
                     Being a Site administrator in ARES Lesson Plans does not give you a server login
-                    or a recovery key. You can check backups in the browser.
+                    or a recovery key. If your technician has enabled backup jobs, you can make and
+                    check a backup from <em>Manage → System → Backups</em> on the school network.
                   </p>
+                  <h4>Make a backup</h4>
+                  <ol>
+                    <li>Plug in the school’s USB backup drive.</li>
+                    <li>
+                      Press <strong>Back up to USB</strong>.
+                    </li>
+                    <li>
+                      Wait for <strong>Backup done. You can remove the drive now.</strong>
+                    </li>
+                  </ol>
+                  <p>
+                    If there is no USB drive set up, press <strong>Back up now</strong> to make a
+                    copy on the server disk.
+                  </p>
+                  <h4>Check that a backup works</h4>
+                  <ol>
+                    <li>
+                      Press <strong>Choose a backup</strong> and pick a copy.
+                    </li>
+                    <li>
+                      Press <strong>Check a backup</strong>.
+                    </li>
+                    <li>
+                      Enter the backup password from the recovery sheet and press{' '}
+                      <strong>Start check</strong>.
+                    </li>
+                    <li>
+                      Wait for <strong>This backup restores correctly</strong>. The server has
+                      restored and removed a test copy.
+                    </li>
+                  </ol>
                   <h4>How backups work</h4>
                   <p>
-                    Once the technician has set them up, backups happen automatically every night.
-                    You do not need to do anything to start each backup. Copies can be saved on the
-                    server’s own disk and on a USB drive (or online). Your school may have only one
-                    of these set up. Check each backup line to see which copies succeeded:
+                    Once the technician has set them up, backups happen automatically. You do not
+                    need to do anything to start each backup. Copies can be saved on the server’s
+                    own disk and on a USB drive (or online). Your school may have only one of these
+                    set up. Check each backup line to see which copies succeeded:
                   </p>
                   <ul>
                     <li>
@@ -1586,14 +1617,14 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                     <li>
                       <strong>On the school’s USB backup drive.</strong> Leave the drive plugged
-                      into the server so the nightly backup reaches it. When someone can, take it to
+                      into the server so the next backup reaches it. When someone can, take it to
                       another building, and plug it back in when it returns. A copy kept away from
                       the server can survive if the server is stolen or damaged.
                     </li>
                   </ul>
                   <p>
-                    The server must be switched on at night (around 2 a.m.). If it is normally
-                    switched off at night, ask the technician to change the backup time.
+                    On a school server the backup schedule checks what is due soon after startup and
+                    each hour while the server is on.
                   </p>
                   <h4>Check your backups</h4>
                   <p>
@@ -1609,8 +1640,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     <li>
                       <strong>USB backup: Overdue</strong> means the newest copy is older than the
                       school’s USB backup limit. This is 30 days unless the technician has set a
-                      different limit. Plug the drive back in so the next nightly backup can use it.
-                      A fresh disk copy never hides an overdue USB copy.
+                      different limit. Plug the drive back in so the next backup can use it. A fresh
+                      disk copy never hides an overdue USB copy.
                     </li>
                     <li>
                       <strong>Not connected</strong> is fine while the drive is away, but the drive
@@ -1669,9 +1700,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                   </ul>
                   <p>
-                    Setting up backups, making a backup by hand and recovering data need a login to
-                    the server. The technician’s steps are in the Operations manual,{' '}
-                    <code>docs/OPS.md</code> Part 1, which comes with the program.
+                    The technician’s steps for setting up backups and recovering data are in the
+                    Operations manual, <code>docs/OPS.md</code> Part 1, which comes with the
+                    program.
                   </p>
                 </GuideAccordionPanel>
               )}

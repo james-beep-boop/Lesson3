@@ -21,6 +21,7 @@ export const collectionClasses = {
   favorites: { kind: 'local' },
   'editing-access-requests': { kind: 'local' },
   'edit-recovery': { kind: 'local' },
+  'backup-jobs': { kind: 'local' },
   'discussion-participation': { kind: 'local' },
   'payload-kv': { kind: 'local' },
   'payload-jobs': { kind: 'local' },

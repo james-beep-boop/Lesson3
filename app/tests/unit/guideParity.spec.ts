@@ -287,8 +287,16 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim: 'does not prove the backup can be restored',
   },
   {
-    what: 'Manage reports backup state but cannot perform a backup or restore',
-    claim: 'reports status only; it cannot start a backup or restore data',
+    what: 'Manage can make and check a backup when the technician enables jobs',
+    claim: 'the technician has enabled backup jobs, you can make and check a backup there',
+  },
+  {
+    what: 'the USB backup confirms removal after it finishes',
+    claim: 'Backup done. You can remove the drive now.',
+  },
+  {
+    what: 'checking a backup confirms that the test copy was restored and removed',
+    claim: 'The server has restored and removed a test copy.',
   },
   {
     what: 'password recovery requires the encrypted identity as well as the backup',
@@ -325,7 +333,7 @@ const CLAIMS: { what: string; claim: string }[] = [
   {
     // Operator decision 2026-10-27: the drive normally stays plugged in, so the nightly backup reaches it.
     what: 'the overdue-USB action line',
-    claim: 'Plug the drive back in so the next nightly backup can use it',
+    claim: 'Plug the drive back in so the next backup can use it',
   },
   {
     // 2026-10-27: a missing default disk folder is skipped, not a failure (the Rock's deploy).
@@ -415,7 +423,10 @@ const OPS_CLAIMS: { what: string; claim: string }[] = [
     what: 'setup locks the school recovery key with the backup password',
     claim: "It makes the school's recovery key and locks it with the password.",
   },
-  { what: 'setup installs the nightly schedule', claim: 'install the nightly schedule' },
+  {
+    what: 'setup installs cron where the school timer is absent',
+    claim: 'setup installs the nightly schedule',
+  },
   {
     what: 'setup proves the first backup by restoring it into a test database',
     claim: 'checks it by restoring it into a test copy of the database',
@@ -446,9 +457,8 @@ const OPS_CLAIMS: { what: string; claim: string }[] = [
     claim: 'cd /srv/lesson3 && scripts/backup-db.sh',
   },
   {
-    what: 'the nightly, weekly and monthly backup times, by the server’s clock',
-    claim:
-      "backups run every night at 02:00, by the server's clock (weekly copies on Sunday at 02:10, monthly copies on the 1st at 02:20).",
+    what: 'the school schedule checks at boot and hourly',
+    claim: 'The school timer checks five minutes after the server starts and once an hour',
   },
   {
     what: 'the backup-list command',

@@ -1894,7 +1894,7 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     cloud respectively. Set either to 0 to turn off the extra copy for that destination. Each
     successful backup prunes its own stream on its verified destination and protects the new copy.
     A pruning failure is a warning.
-  - USB normally stays plugged in for automatic nightly backups and is taken away when someone
+  - USB normally stays plugged in for automatic backups and is taken away when someone
     can; reconnect it when it returns. Release-bundle updates accept a working disk-only backup
     destination. The updater keeps per-destination pre-update records with its recovery files.
   - **USB absence is neutral, recorded as "not connected".** It never creates a missing USB folder
@@ -1931,6 +1931,26 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     "Not agreed"; Lesson3 picks no defaults. A missing or malformed record is never evidence that no
     backup exists. Facts are **read-only**: recorded operational state is allowed, but never
     operator-authored on this screen.
+  - **Browser backup jobs (2026-12-13, #828).** A Site Administrator can run jobs in
+    **Manage → System → Backups** when the server sets `BACKUP_BROWSER_CONTROL=1`.
+    School first start enables the switch. Other installations default to the status view.
+    **Back up to USB** makes a new copy, checks the encrypted archive and its file list, then
+    unmounts and powers off the drive before saying it can be removed. **Back up now** makes a
+    disk copy when USB is unset. **Choose a backup** lists the available copies newest first,
+    including online copies. **Check a backup** unlocks the school's recovery key with the
+    backup password, checks the backup in a disposable database, then removes the test copy.
+    The app sends the password once over the local socket. The host gives it to age through a
+    private terminal. It is kept out of files, logs, process arguments, environment and database.
+    A check can safely run on a trusted school network and uses the same trusted backup
+    destinations as the technician's restore command.
+  - The socket activates a short-lived host service for one fixed job at a time. It uses the
+    backup owner's existing login. The app records the person, time, job and result and
+    shows the latest ten jobs. Live replacement follows the technician procedure below.
+  - **School timer.** Five minutes after boot and once an hour, the backup login checks whether
+    today's daily copy, a weekly copy at intervals of seven local calendar days, or this month's
+    monthly copy is due. Each label is made at most once a day in routine operation. The check
+    and writes share the backup lock. The timer needs no overnight uptime. The Rock keeps its
+    cron schedule.
   - ⚑ **DECIDED 2026-08-22 — TWO RECIPIENTS. Key custody had made an OFFLINE school unable to restore
     its own backups.** The rule below is deliberate and works for an internet-connected deployment: the
     ciphertext can travel to wherever the identity is held, which is exactly how the 2026-08-22 drill
@@ -1969,8 +1989,8 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     has no saved locked identity (operator decision); earlier backups still need their earlier key or
     ARES. ARES's recipient is unchanged. The password appears only on the terminal recovery sheet,
     never in any file, log, receipt, process argument or environment variable.
-    Setup writes the school public recipient, installs `/etc/cron.d/lesson3-backups` as root with jobs
-    running as the operator, refreshes only the app on its installed image to load the settings, and
+    Setup writes the school public recipient, installs the operator's cron schedule when the
+    school timer is absent, refreshes only the app on its installed image to load the settings, and
     proves the first backup with a full disposable-database restore drill. Its public setup receipt
     records the recipient and dates; Manage reports "Password-locked (set up …)" only for a valid
     receipt matching its configured recipient. The recovery sheet names the school, installation,

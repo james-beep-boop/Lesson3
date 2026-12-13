@@ -40,14 +40,14 @@ Keep these three things apart:
 
 ## How backups work
 
-Every night the program makes one **locked (encrypted) copy** of everything: lesson plans and all their
+The program makes a **locked (encrypted) copy** of everything: lesson plans and all their
 versions, accounts, roles, messages and drafts. It saves that copy in up to two places:
 
 - **On the server's own disk** (normally the folder `/var/lib/lesson3-backups`). This copy helps after
   a mistake, such as a bad update or a deleted lesson. **It is lost if the disk breaks, the server is
   stolen or burned, or the server is wiped and reinstalled.**
 - **On the school's USB backup drive** (or, for some schools, an online store). Leave the drive plugged
-  in so the nightly backup reaches it. When someone can, take it to another building, and plug it back
+  in so the next backup reaches it. When someone can, take it to another building, and plug it back
   in when it returns. A copy kept away from the server can survive if the server is stolen or damaged.
 
 Each place keeps several copies. The server keeps up to four regular copies. It keeps the latest
@@ -84,7 +84,7 @@ the setup does, step by step.
 1. The program is installed and working.
 2. ARES's public recovery key is in `.env` as `BACKUP_AGE_RECIPIENT=age1…`.
 3. The backup tools are installed. On Ubuntu 24.04:
-   `sudo apt-get update && sudo apt-get install age rclone cron util-linux coreutils`.
+   `sudo apt-get update && sudo apt-get install age rclone cron util-linux coreutils udisks2`.
 4. The school's USB drive is plugged in and **mounted** (opened by Linux) as its own drive, not as part
    of the server's main disk, and it has an empty folder for the backups. Setup does not format or mount
    drives.
@@ -104,8 +104,9 @@ scripts/setup-school-backups.sh
    until this matches.
 3. It makes the school's recovery key and **locks it with the password**. Only the locked key is ever
    saved, beside the disk backups and on the USB drive.
-4. It may ask for your `sudo` password, to make the disk backup folder and to install the nightly
-   schedule (the file `/etc/cron.d/lesson3-backups`). The backups run as your login, not as `root`.
+4. It may ask for your `sudo` password to make the disk backup folder. The school timer runs
+   backups as your login. On servers without that timer, setup installs the nightly schedule
+   in `/etc/cron.d/lesson3-backups`.
 5. It restarts the program once so it reads the new settings. This interrupts it for a moment.
 6. It makes the first backup and checks it by restoring it into a test copy of the database, which it
    then deletes.
@@ -130,9 +131,16 @@ When setup has finished, **Manage → System → Backups** shows a line for each
 ## Make a backup now
 <a id="routine-backup"></a>
 
-You do not need to do this normally: backups run every night at 02:00, by the server's clock (weekly
-copies on Sunday at 02:10, monthly copies on the 1st at 02:20). Make one by hand when you want the USB
-drive to have today's work before taking it away.
+The school timer checks five minutes after the server starts and once an hour while it is on.
+It makes a daily backup if one is due today, a weekly copy after seven days, and a monthly copy
+as soon as a new month starts. The Rock still runs its scheduled backups from cron.
+
+To take today's work away on a USB drive, plug in the school's drive. On the school network, sign
+in as a Site Administrator and open **Manage → System → Backups**. Choose **Back up to USB**.
+Wait until you see **Backup done. You can remove the drive now.** When no USB drive is set up,
+**Back up now** writes to the server disk.
+
+On a server that has only the status display, use the terminal steps below.
 
 1. If **this school's** USB drive is away, plug it in. It must be mounted in the same place as during
    setup.
@@ -174,7 +182,7 @@ Do not delete the `.lesson3-installation` file. It is what keeps the old folder'
 school's, so a folder that still holds it is refused. The only time it moves is with the old backups, as in
 step 2. A long folder name is shortened in the middle in the message; `.env` has the full name.
 
-**To change the backup time** (for example, if the server is switched off at night): open the
+**To change the backup time on a server that uses cron**, open the
 schedule with `sudo nano /etc/cron.d/lesson3-backups`. Each backup line starts with two numbers, the
 minute and the hour (`0 2` means 02:00). Change them to a time when the server is on, keeping the
 weekly and monthly lines a few minutes later than the daily one. Save and close; the schedule notices
@@ -220,7 +228,12 @@ A backup that has never been restored might not work. This check restores one ba
 copy** of the database and checks it. It does **not** touch the school's live data.
 
 You need the backup drive (or the disk backup folder) and the backup password from the recovery
-sheet. From the installation folder, run (change both paths to the real ones, and `BACKUP.dump.age` to
+sheet. On the school network, open **Manage → System → Backups** and press **Choose a backup**.
+Pick a copy by its date and place. Press **Check a backup**, enter the backup password, and
+press **Start check**. **This backup restores correctly** means the test copy passed and was removed.
+Only check backups from the school's own backup folders and drives.
+
+On a server that has only the status display, run from the installation folder (change both paths to the real ones, and `BACKUP.dump.age` to
 a real backup file name; do not rename the file):
 
 ```bash
@@ -388,7 +401,10 @@ source checkout. A Site administrator's browser login does not grant a server lo
    every boot, including starts interrupted after `.env` was saved. The backup socket lets the
    browser request a pre-change backup when a technician chooses **Start fresh**. For a different
    installation folder, set `LESSON3_INSTALL_DIR` in the two boot units and adjust the installation
-   paths in all four units before enabling them.
+   paths in those units before enabling them.
+
+   For Mark's image, [set the backup login and link and enable the browser socket and backup
+   timer](#enable-browser-backups-and-the-school-timer). Use the existing desktop login on the image.
 5. Boot two disposable copies on separate machines or virtual machines with different hardware IDs.
    Keep both offline. On a phone on each server's local network, open
    `http://ares.local:3001/login` and look for **Set up this school**.
@@ -430,6 +446,101 @@ After starting fresh, set up backups for the new school using a new destination 
 the old folder and its recovery key with the old school's backups. Before running
 `scripts/setup-school-backups.sh` for the new school, move the old setup checkpoints from
 `out/ops/.school-backup-setup` to a private folder with the old school's records.
+
+### Enable browser backups and the school timer
+
+Use the existing desktop login that mounts the USB drive and owns the backups. It must be in
+the `docker` group and able to write the backup folders. Use the app's container UID for
+`SocketUser` (the supplied images use 1001). The app's read-only mount needs to traverse
+`out/ops`.
+
+For Mark's image, set `BACKUP_LOGIN` below to the desktop login. Run as the image technician with
+sudo after step 4 of [Preparing an ARES image](#preparing-an-ares-image) and before first boot.
+The browser jobs, timer backups and the **Start fresh** backup all run as that login. First start
+gives the login ownership of the private `.env` and `out/ops`.
+
+```bash
+BACKUP_LOGIN=replace-with-desktop-login
+sudo usermod -aG docker "$BACKUP_LOGIN"
+for unit in lesson3-copied-school-backup@.service lesson3-backup-jobs@.service lesson3-school-backups.service; do
+  sudo install -d "/etc/systemd/system/$unit.d"
+  printf '[Service]\nUser=%s\n' "$BACKUP_LOGIN" |
+    sudo tee "/etc/systemd/system/$unit.d/backup-login.conf" >/dev/null
+done
+sudo systemctl link /srv/lesson3/scripts/school/lesson3-backup-jobs@.service \
+  /srv/lesson3/scripts/school/lesson3-school-backups.service
+for unit in lesson3-first-start.service lesson3-school-boot.service; do
+  sudo install -d "/etc/systemd/system/$unit.d"
+  printf '[Service]\nEnvironment=LESSON3_BACKUP_USER=%s\n' "$BACKUP_LOGIN" |
+    sudo tee "/etc/systemd/system/$unit.d/backup-login.conf" >/dev/null
+done
+sudo systemctl enable /srv/lesson3/scripts/school/lesson3-backup-jobs.socket \
+  /srv/lesson3/scripts/school/lesson3-school-backups.timer
+```
+
+On an existing school installation, set `User=` to the backup login for all three services.
+Transfer ownership of `.env`, `out/ops` and the backup status files to that login if needed. Keep
+`.env` mode 600 and `out/ops` mode 755. Set `BACKUP_BROWSER_CONTROL=1` in `.env` and recreate the app
+so it reads the new value. If `/etc/cron.d/lesson3-backups` already exists on a school server, move
+it out of `/etc/cron.d` before starting the timer. Start the two enabled units with
+`sudo systemctl start lesson3-backup-jobs.socket lesson3-school-backups.timer`.
+Each service starts only to do its work. The socket and timer wait in systemd between jobs.
+
+The desktop login must be signed in so Ubuntu mounts the USB backup drive for it. Power-off
+from a system service can require a Polkit rule even while the desktop is signed in. On Ubuntu,
+if required, use `sudoedit /etc/polkit-1/rules.d/60-lesson3-backup-usb.rules` and fill in the
+existing login and the approved USB drive's serial from `lsblk -d -o NAME,TRAN,SERIAL`.
+For rotated drives, add each approved serial to the rule.
+
+```javascript
+polkit.addRule(function (action, subject) {
+  if (subject.user === 'replace-with-desktop-login' &&
+      action.id === 'org.freedesktop.udisks2.power-off-drive' &&
+      action.lookup('drive.serial') === 'replace-with-backup-usb-serial') {
+    return polkit.Result.YES
+  }
+})
+```
+
+Try **Back up to USB** on the school network with the school's drive connected. If you do not see
+the removal message, leave the drive connected and check
+`journalctl -u 'lesson3-backup-jobs@*.service'`. Use a trusted school network for a check
+that asks for the backup password. If power is lost during the check and the test database is
+still present, inspect `lesson3_restore_check` before removing it. The browser refuses to
+overwrite an existing database with that name.
+
+#### Enable browser jobs on the Rock test site
+
+On **Rock5b**, sign in as **david**. Run this after updating the test installation to a build
+that includes the browser jobs. Use the test installation's own path and `.env`.
+
+```bash
+(
+  set -euo pipefail
+  read -r -p 'Rock test installation folder: ' rock_test_dir
+  [[ "$rock_test_dir" =~ ^/[A-Za-z0-9._/-]+$ && -f "$rock_test_dir/.env" ]]
+  cd "$rock_test_dir"
+  rock_test_dir="$PWD"
+  units=deploy/school
+  [[ ! -f scripts/school/lesson3-backup-jobs.socket ]] || units=scripts/school
+  staged_units="$(mktemp -d)"
+  trap 'rm -f "$staged_units"/lesson3-backup-jobs{.socket,@.service}; rmdir "$staged_units"' EXIT
+  for unit in lesson3-backup-jobs.socket lesson3-backup-jobs@.service; do
+    sed -e "s|/srv/lesson3|$rock_test_dir|g" -e 's/^User=lesson3-unconfigured$/User=david/' \
+      "$units/$unit" >"$staged_units/$unit"
+    sudo install -m 0644 "$staged_units/$unit" "/etc/systemd/system/$unit"
+  done
+  mkdir -p out/ops
+  chmod 0755 out/ops
+  sed -i '/^BACKUP_BROWSER_CONTROL=/d' .env
+  printf '\nBACKUP_BROWSER_CONTROL=1\n' >>.env
+  sudo systemctl daemon-reload
+  sudo systemctl enable --now lesson3-backup-jobs.socket
+  docker compose up -d --no-deps --no-build --force-recreate app
+)
+```
+
+Keep the Rock's cron lines. If the test site uses USB, use the school's USB removal setup above.
 
 ## Upload a whole grade in the browser
 

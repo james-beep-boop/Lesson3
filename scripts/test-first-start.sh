@@ -16,6 +16,17 @@ bundle="$tmp/lesson3-deploy"
 for file in "$root/deploy/school/"*; do cmp "$file" "$bundle/scripts/school/${file##*/}"; done
 grep -Fxq 'ConditionPathExists=!/srv/lesson3/.env' "$bundle/scripts/school/lesson3-first-start.service"
 grep -Fxq 'After=docker.service lesson3-first-start.service' "$bundle/scripts/school/lesson3-school-boot.service"
+[[ -x "$bundle/scripts/school/backup-job.sh" ]]
+grep -Fxq 'MaxConnections=1' "$bundle/scripts/school/lesson3-backup-jobs.socket"
+grep -Fxq 'OnCalendar=hourly' "$bundle/scripts/school/lesson3-school-backups.timer"
+awk '
+  /^### Enable browser backups and the school timer$/ { section = 1; next }
+  section && /^### / { exit }
+  section && /^for unit in .*lesson3-copied-school-backup@\.service[ ;]/ { copied_service = 1 }
+  copied_service && /^  printf .*User=%s/ { user_setting = 1 }
+  /^done$/ { copied_service = 0 }
+  END { exit !user_setting }
+' "$bundle/OPS.md" || fail 'the image instructions must give the copied-school backup service the backup login'
 
 cat >"$tmp/bin/docker" <<'STUB'
 #!/usr/bin/env bash
@@ -157,6 +168,7 @@ boot
 cp .env "$tmp/first.env"
 cp "mock/volumes/$default_volume/installation-id" "$tmp/first.id"
 [[ "$(stat -c '%a' .env)" == 600 && "$(secret ADMIN_URL)" == http://ares.local:3001 ]]
+[[ "$(secret BACKUP_BROWSER_CONTROL)" == 1 ]]
 [[ "$(stat -c '%a' .first-start-kept)" == 700 ]] || fail "new first-start records directory must have mode 700"
 [[ "$(cat out/ops/hardware-id)" == "dmi:$old_id" ]]
 no_secret .env
@@ -166,6 +178,36 @@ boot
 cmp .env "$tmp/first.env"
 cmp out/ops/first-start.log "$tmp/first.log"
 no_start_or_stop
+
+cat >"$tmp/bin/id" <<'STUB'
+#!/usr/bin/env bash
+set -eu
+[[ "$#" == 2 && "$1" == -u ]]
+printf '%s\n' "$2" >>"$LESSON3_INSTALL_DIR/mock/uid-lookups"
+case "$2" in
+  school-backup) echo 1000 ;;
+  root-alias) echo 0 ;;
+  missing-login) exit 1 ;;
+  lookup-failed) echo 1000; exit 1 ;;
+  *) exit 99 ;;
+esac
+STUB
+cat >"$tmp/bin/chown" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$LESSON3_INSTALL_DIR/mock/ownership"
+STUB
+chmod +x "$tmp/bin/id" "$tmp/bin/chown"
+
+fresh backup-login
+for login in 'school/backup' '-root' root-alias missing-login lookup-failed; do
+  LESSON3_BACKUP_USER="$login" refused 'The backup login must be an existing non-root user.' ./scripts/school/first-start.sh
+  [[ ! -e mock/ownership ]] || fail "invalid backup login reached chown"
+  no_start_or_stop
+done
+[[ "$(cat mock/uid-lookups)" == $'root-alias\nmissing-login\nlookup-failed' ]]
+LESSON3_BACKUP_USER=school-backup boot
+grep -Fxq -- '-- school-backup .env out/ops' mock/ownership
+[[ "$(stat -c '%a' .env)" == 600 && "$(stat -c '%a' out/ops)" == 755 ]]
 
 fresh second
 printf '00000000-0000-0000-0000-000000000000\n' >"$LESSON3_SYS_DIR/class/dmi/id/product_uuid"
