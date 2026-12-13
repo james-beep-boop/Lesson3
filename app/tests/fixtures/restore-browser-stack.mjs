@@ -1,0 +1,215 @@
+// Run only by test-restore-db-stack.sh, on its private Compose network.
+import assert from 'node:assert/strict'
+import { spawn, execFileSync } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
+import { setTimeout as delay } from 'node:timers/promises'
+
+const [archive] = process.argv.slice(2)
+const path = 'out/ops/backup-jobs.sock'
+const journalPath = 'out/ops/restore-journal.json'
+const receiptPath = 'out/ops/restore-browser-job.json'
+const password = randomBytes(16).toString('hex')
+let interruptNext = false
+let hostJobs = 0
+
+// The stack's first backup already uses this probe key. Make a password-locked copy in the
+// backup folder, as school setup does. The random test password travels only over pipes and a PTY.
+await new Promise((resolve, reject) => {
+  const age = spawn('script', [
+    '-q',
+    '-e',
+    '--echo',
+    'never',
+    '-c',
+    'age -p -o disk-backups/school-recovery-key.age keys/identity',
+    '/dev/null',
+  ])
+  const timer = setTimeout(() => age.kill(), 15_000)
+  let output = ''
+  age.stdout.on('data', (chunk) => {
+    output += chunk.toString()
+    for (;;) {
+      const prompt = /(?:Enter|Confirm) passphrase[^:\n]*:/.exec(output)
+      if (!prompt) break
+      output = output.slice(prompt.index + prompt[0].length)
+      age.stdin.write(password + '\n')
+    }
+  })
+  age.stderr.resume()
+  age.on('error', reject)
+  age.stdin.on('error', reject)
+  age.on('close', (code) => {
+    clearTimeout(timer)
+    if (code === 0) resolve()
+    else reject(new Error('Could not create the locked test key'))
+  })
+})
+
+// Stand in for systemd socket activation. The endpoint, host dispatcher, age, Postgres, migrations
+// and app restart are real. Like the host service, the child outlives a disconnected app socket.
+const server = createServer({ allowHalfOpen: true }, (socket) => {
+  const interrupt = interruptNext ? { RESTORE_TEST_INTERRUPT_AFTER: 'approved' } : {}
+  interruptNext = false
+  const child = spawn('bash', ['scripts/school/backup-job.sh'], {
+    env: {
+      ...process.env,
+      ...interrupt,
+      RESTORE_APP_WAIT_SECONDS: '240',
+      RESTORE_APP_POLL_SECONDS: '1',
+    },
+    stdio: ['pipe', 'pipe', 'ignore'],
+  })
+  hostJobs++
+  socket.on('error', () => socket.destroy())
+  child.stdin.on('error', () => {})
+  socket.pipe(child.stdin)
+  child.stdout.on('data', (chunk) => {
+    if (!socket.destroyed) socket.write(chunk)
+  })
+  child.on('close', () => {
+    hostJobs--
+    socket.end()
+  })
+})
+await new Promise((resolve, reject) => {
+  server.once('error', reject)
+  server.listen(path, () => {
+    chmodSync(path, 0o666)
+    resolve()
+  })
+})
+
+const api = 'http://app:3000/api'
+const fetchApi = (route, options) =>
+  fetch(api + route, { ...options, signal: AbortSignal.timeout(8_000) })
+const jsonPost = (body, headers) => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', ...headers },
+  body: JSON.stringify(body),
+})
+const eventually = async (description, read) => {
+  for (let tries = 0; tries < 300; tries++) {
+    const result = await read()
+    if (result) return result
+    await delay(1000)
+  }
+  throw new Error(description)
+}
+const readRecord = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null)
+const journal = () => readRecord(journalPath)
+const sql = (query, database) =>
+  execFileSync(
+    'docker',
+    ['compose', 'exec', '-T', 'postgres', 'psql', '-U', 'lesson3', '-d', database, '-tAc', query],
+    { encoding: 'utf8' },
+  ).trim()
+const plans = () => sql('SELECT count(*) FROM lesson_plans', 'lesson3')
+const kept = (name) => sql(`SELECT count(*) FROM pg_database WHERE datname = '${name}'`, 'postgres')
+const discard = () =>
+  execFileSync('bash', ['scripts/restore-db.sh', '--discard-previous', '--older-than', '30d'])
+const expire = () => {
+  // Simulate the deadline passing without changing the host or database clock.
+  const raw = readFileSync(journalPath, 'utf8')
+  const past = new Date(Date.now() - 1000).toISOString().replace(/\.\d{3}Z$/, 'Z')
+  const edited = raw.replace(/("undoUntil": ")[^"]+"/, `$1${past}"`)
+  assert.notEqual(edited, raw)
+  writeFileSync(journalPath, edited)
+}
+async function login() {
+  return eventually('The app did not let the probe administrator sign in', async () => {
+    const response = await fetchApi(
+      '/users/login',
+      jsonPost({
+        email: 'probe-admin@restore.test',
+        password: 'probe-only-1234',
+      }),
+    ).catch(() => null)
+    if (response?.ok) return (await response.json()).token
+  })
+}
+let token
+const headers = () => ({ Authorization: `JWT ${token}` })
+const run = (body) => fetchApi('/backup-control/run', jsonPost(body, headers()))
+async function mutate(body, expected = 'restore-finished') {
+  const response = await run(body)
+  assert.equal(response.status, 202, body.job)
+  const { id } = await response.json()
+  assert.match(id, /^[0-9a-f]{32}$/)
+  const receipt = await eventually(`No host result for ${body.job}`, () => {
+    const row = readRecord(receiptPath)
+    return hostJobs === 0 && row?.id === id && row.result !== 'incomplete' && row
+  })
+  assert.equal(receipt.result, expected, body.job)
+  assert.equal(Buffer.from(receipt.actorHex, 'hex').toString(), 'Probe admin')
+  token = await login()
+  await eventually('The Backups page did not receive the host result', async () => {
+    const recent = await fetchApi('/backup-control/recent', { headers: headers() })
+    assert.equal(recent.status, 200)
+    const raw = await recent.text()
+    assert(!raw.includes(password), 'the API exposed the backup password')
+    const data = JSON.parse(raw)
+    return !data.active && data.restore.receipt?.id === id
+  })
+  return id
+}
+
+try {
+  token = await login()
+  assert.equal(plans(), '2')
+  const response = await run({ job: 'list' })
+  assert.equal(response.status, 200)
+  const id = 'disk/daily/' + archive
+  const listed = (await response.json()).backups.find((backup) => backup.id === id)
+  assert(listed, 'the real host dispatcher lists the backup')
+  const restore = { job: 'restore', id, password, typed: listed.at.slice(0, 10) }
+
+  assert.equal((await run({ ...restore, typed: '2000-01-01' })).status, 400)
+  assert.equal(journal(), null)
+  await mutate({ ...restore, password: 'wrong test password' }, 'restore-failed')
+  assert.equal(journal(), null)
+  assert.equal(plans(), '2')
+  console.log('ok   browser restore refuses a wrong date or password without touching live data')
+
+  const restored = await mutate(restore)
+  assert.equal(plans(), '1')
+  assert.equal(journal().state, 'provisional')
+  await mutate({ job: 'undo', journal: restored, typed: 'undo' })
+  assert.equal(plans(), '2')
+  assert.equal(journal().state, 'undone')
+  const undone = journal().undone
+  discard()
+  assert.equal(kept(undone), '1')
+  expire()
+  discard()
+  assert.equal(kept(undone), '0')
+  assert.equal(journal(), null)
+  console.log('ok   browser undo puts the original data back and keeps the undone copy for 30 days')
+
+  interruptNext = true
+  const interrupted = await mutate(restore, 'restore-failed')
+  assert.equal(journal().state, 'approved')
+  assert.equal(plans(), '2')
+  await mutate({ job: 'resume', journal: interrupted })
+  assert.equal(journal().state, 'provisional')
+  assert.equal(plans(), '1')
+  const previous = journal().previous
+  discard()
+  assert.equal(kept(previous), '1')
+  assert.equal(journal().state, 'provisional')
+  expire()
+  discard()
+  assert.equal(kept(previous), '0')
+  assert.equal(plans(), '1')
+  assert.equal(journal(), null)
+  assert(
+    !readFileSync('out/ops/restore-browser.log', 'utf8').includes(password),
+    'audit exposed password',
+  )
+  console.log(
+    'ok   browser resume finishes the approved restore and scheduled discard waits 30 days',
+  )
+} finally {
+  server.close()
+}

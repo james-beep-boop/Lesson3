@@ -46,11 +46,39 @@ export type BackupProgress = 'backup' | 'verify' | 'remove' | 'check' | 'key'
 /** Setup's `drive` is an id from `usb-list`, `none` (disk only for now) or `resume`. The server turns
  *  an id back into a folder from its own fresh list; the app never sends a path. `typed` is the
  *  password as the technician typed it back from paper. */
-export type BackupJobRequest =
+export type StandardBackupJobRequest =
   | { job: 'backup-now' | 'list' | 'setup-start' | 'usb-list' | 'sheet-shown' }
   | { job: 'check'; id: string; password: string }
   | { job: 'setup'; drive: string; password: string; typed: string }
   | { job: 'set-time'; time: string }
+
+export type RestoreJobRequest =
+  | { job: 'restore'; id: string; password: string; typed: string }
+  | { job: 'undo'; journal: string; typed: 'undo' }
+  | { job: 'resume'; journal: string }
+
+export type BackupJobRequest = StandardBackupJobRequest | RestoreJobRequest | { job: 'status' }
+export type RestoreJobResult =
+  | 'restore-finished'
+  | 'restore-failed'
+  | 'status-ready'
+  | 'incomplete'
+  | 'refused'
+  | 'busy'
+  | 'list-failed'
+  | 'key-missing'
+  | 'unavailable'
+
+export const isRestoreId = (value: unknown): value is string =>
+  typeof value === 'string' && value.length === 32 && /^[0-9a-f]+$/.test(value)
+
+export function isRestoreJob(request: BackupJobRequest): request is RestoreJobRequest {
+  return request.job === 'restore' || request.job === 'undo' || request.job === 'resume'
+}
+
+export type RestoreActor = { runId: string; actorId: number; actorHex: string }
+export type HostBackupRequest =
+  StandardBackupJobRequest | { job: 'status' } | (RestoreJobRequest & RestoreActor)
 
 export type BackupChoice = {
   id: string
@@ -61,11 +89,26 @@ export type BackupChoice = {
 }
 
 const backupId =
-  /^(disk|usb|remote)\/(daily|weekly|monthly|premigrate)\/([A-Za-z0-9_][A-Za-z0-9_.+-]*-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z(?:-[A-Za-z0-9_.+-]+)?\.dump\.age)$/
+  /^(disk|usb|remote)\/(daily|weekly|monthly|premigrate)\/([A-Za-z0-9_][A-Za-z0-9_.+-]*-\d{8}T\d{6}Z(?:-[A-Za-z0-9_.+-]+)?\.dump\.age)$/
+
+// The terminal's first timestamp is the backup time. A label, such as a pre-undo label, can
+// contain another timestamp.
+function backupInstant(id: string) {
+  const [, year, month, day, hour, minute, second] =
+    /-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z/.exec(id)!
+  return `${year}-${month}-${day}T${hour}:${minute}:${second}.000Z`
+}
 
 export function isBackupId(id: string): boolean {
   const fields = backupId.exec(id)
   return !!fields && fields[0] === id && fields[3].length <= 247 && !id.includes('..')
+}
+
+export function backupDate(id: string) {
+  const at = backupInstant(id)
+  return Number.isFinite(Date.parse(at)) && new Date(at).toISOString() === at
+    ? at.slice(0, 10)
+    : null
 }
 
 /** One line, at most 1024 bytes: what the host reads as a password. */
@@ -83,10 +126,11 @@ export const isBackupTime = (time: string) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test
 export function parseBackupJob(body: unknown): BackupJobRequest | null {
   if (!body || typeof body !== 'object') return null
   const fields = Object.keys(body)
-  const { job, id, password, drive, typed, time } = body as Record<string, unknown>
+  const { job, id, password, drive, typed, time, journal } = body as Record<string, unknown>
   if (
     (job === 'backup-now' ||
       job === 'list' ||
+      job === 'status' ||
       job === 'setup-start' ||
       job === 'usb-list' ||
       job === 'sheet-shown') &&
@@ -104,6 +148,21 @@ export function parseBackupJob(body: unknown): BackupJobRequest | null {
     return { job, id, password }
   }
   if (
+    job === 'restore' &&
+    fields.length === 4 &&
+    typeof id === 'string' &&
+    isBackupId(id) &&
+    isSecret(password) &&
+    typeof typed === 'string' &&
+    typed.length === 10
+  ) {
+    return { job, id, password, typed }
+  }
+  if (job === 'undo' && fields.length === 3 && isRestoreId(journal) && typed === 'undo') {
+    return { job, journal, typed }
+  }
+  if (job === 'resume' && fields.length === 2 && isRestoreId(journal)) return { job, journal }
+  if (
     job === 'setup' &&
     fields.length === 4 &&
     typeof drive === 'string' &&
@@ -120,10 +179,16 @@ export function parseBackupJob(body: unknown): BackupJobRequest | null {
 }
 
 /** The line the host reads for a request. Only the fields checked above reach it. */
-export function backupJobFrame(request: BackupJobRequest): string {
+export function backupJobFrame(request: HostBackupRequest): string {
   switch (request.job) {
     case 'check':
       return `check ${request.id}\n${request.password}\n`
+    case 'restore':
+      return `restore ${request.id} ${request.runId} ${request.actorId} ${request.actorHex}\n${request.password}\n${request.typed}\n`
+    case 'undo':
+      return `undo ${request.journal} ${request.runId} ${request.actorId} ${request.actorHex}\n${request.typed}\n`
+    case 'resume':
+      return `resume ${request.journal} ${request.runId} ${request.actorId} ${request.actorHex}\n`
     case 'setup':
       return `setup ${request.drive}\n${request.password}\n${request.typed}\n`
     case 'set-time':
@@ -258,9 +323,9 @@ export function parseBackupList(lines: string[]): BackupChoice[] {
     ) {
       throw new Error('Invalid backup list')
     }
-    const [, place, stream, , year, month, day, hour, minute, second] = backupId.exec(id)!
-    const at = `${year}-${month}-${day}T${hour}:${minute}:${second}.000Z`
-    if (!Number.isFinite(Date.parse(at)) || new Date(at).toISOString() !== at || choices.has(id)) {
+    const [, place, stream] = backupId.exec(id)!
+    const at = backupInstant(id)
+    if (!backupDate(id) || choices.has(id)) {
       throw new Error('Invalid backup date or duplicate backup')
     }
     choices.set(id, { id, place: place as BackupChoice['place'], stream, at, bytes: Number(size) })

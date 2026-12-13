@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { parseBackupJob, parseBackupList } from '../../src/lib/backupJobProtocol'
+import {
+  backupDate,
+  backupJobFrame,
+  parseBackupJob,
+  parseBackupList,
+} from '../../src/lib/backupJobProtocol'
 import { createBackupJobSlot } from '../../src/lib/backupJobs'
 
 const old = 'disk/daily/lesson3-20261130T220000Z.dump.age'
@@ -38,6 +43,29 @@ describe('browser backup jobs', () => {
     }
     const valid = `backup\t${old}\t26`
     expect(() => parseBackupList([valid, valid])).toThrow()
+  })
+
+  it('uses the same date as the terminal when a backup label also contains a timestamp', () => {
+    const id = 'disk/premigrate/lesson3-20261211T230000Z-prerestore-undo-20261130T220000Z.dump.age'
+    expect(backupDate(id)).toBe('2026-12-11')
+    expect(parseBackupList([`backup\t${id}\t42`])[0].at).toBe('2026-12-11T23:00:00.000Z')
+  })
+
+  it('uses a fixed restore frame with actor data added by the server', () => {
+    const request = {
+      job: 'restore',
+      id: old,
+      typed: '2026-11-30',
+      password: 'fixture only',
+    } as const
+    const runId = 'f'.repeat(32)
+    expect(parseBackupJob(request)).toEqual(request)
+    expect(parseBackupJob({ ...request, actorId: 12 })).toBeNull()
+    expect(backupJobFrame({ ...request, runId, actorId: 12, actorHex: '416461' })).toBe(
+      `restore ${old} ${runId} 12 416461\nfixture only\n2026-11-30\n`,
+    )
+    expect(parseBackupJob({ job: 'undo', journal: runId, typed: 'undo\n' })).toBeNull()
+    expect(parseBackupJob({ job: 'resume', journal: runId + '\n' })).toBeNull()
   })
 
   it('only accepts the fixed request fields and a single-line password', () => {

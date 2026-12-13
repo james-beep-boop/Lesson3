@@ -21,6 +21,10 @@ grep -Fxq 'MaxConnections=1' "$bundle/scripts/school/lesson3-backup-jobs.socket"
 grep -Fxq 'OnCalendar=hourly' "$bundle/scripts/school/lesson3-school-backups.timer"
 # The timer makes no backup until setup has written its receipt (the school key exists by then).
 grep -Fxq 'ConditionPathExists=/srv/lesson3/out/ops/backup-setup.json' "$bundle/scripts/school/lesson3-school-backups.service"
+grep -Fxq 'OnCalendar=daily' "$bundle/scripts/school/lesson3-restore-retention.timer"
+grep -Fxq 'Persistent=true' "$bundle/scripts/school/lesson3-restore-retention.timer"
+grep -Fxq 'ExecStart=/bin/bash /srv/lesson3/scripts/restore-db.sh --discard-previous --older-than 30d' \
+  "$bundle/scripts/school/lesson3-restore-retention.service"
 awk '
   /^### Enable browser backups and the school timer$/ { section = 1; next }
   section && /^### / { exit }
@@ -233,6 +237,39 @@ LESSON3_BACKUP_USER=school-backup boot
 [[ -d "$LESSON3_BACKUP_DISK_DIR" && "$(stat -c '%a' "$LESSON3_BACKUP_DISK_DIR")" == 700 ]]
 grep -Fq "Created the disk backup folder" mock/output
 [[ -z "$(find "$tmp" -maxdepth 1 -name '.backup-disk.partial.*')" ]] || fail "a leftover folder stayed"
+
+# A browser operation interrupted with the app down must resume on the same hardware before
+# opening the database or starting writers. A copied server and a disabled switch must refuse.
+cat >"$tmp/bin/runuser" <<'STUB'
+#!/usr/bin/env bash
+set -eu
+[[ "$*" == '-u school-backup -- bash scripts/restore-db.sh --resume --browser-id 0123456789abcdef0123456789abcdef' ]]
+printf 'restore resumed\n' >>mock/calls
+sed -i 's/"state": "swapped"/"state": "provisional"/' out/ops/restore-journal.json
+STUB
+chmod +x "$tmp/bin/runuser"
+cat >out/ops/restore-journal.json <<'JOURNAL'
+{
+  "state": "swapped",
+  "browserId": "0123456789abcdef0123456789abcdef",
+  "version": "1"
+}
+JOURNAL
+rm -f mock/app-running
+: >mock/calls
+new_hardware
+LESSON3_BACKUP_USER=school-backup refused 'A restore was interrupted' ./scripts/school/first-start.sh
+no_start_or_stop
+printf '%s\n' "$old_id" >"$LESSON3_SYS_DIR/class/dmi/id/product_uuid"
+sed -i 's/^BACKUP_BROWSER_CONTROL=1$/BACKUP_BROWSER_CONTROL=0/' .env
+LESSON3_BACKUP_USER=school-backup refused 'A restore was interrupted' ./scripts/school/first-start.sh
+no_start_or_stop
+[[ "$(grep -c '^restore resumed$' mock/calls || true)" == 0 ]]
+sed -i 's/^BACKUP_BROWSER_CONTROL=0$/BACKUP_BROWSER_CONTROL=1/' .env
+: >mock/calls
+LESSON3_BACKUP_USER=school-backup boot
+awk '/^restore resumed$/ { resumed = 1 } /^compose exec / { exit !resumed } END { if (!resumed) exit 1 }' mock/calls
+[[ -f mock/app-running ]]
 
 # The image's ARES recovery key reaches .env once; a bad file is reported and never used.
 fresh ares-key

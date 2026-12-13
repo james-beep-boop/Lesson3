@@ -29,8 +29,22 @@ STUB
 cat >"$tmp/scripts/restore-db.sh" <<'STUB'
 #!/usr/bin/env bash
 set -eu
-[[ "$#" == 5 && "$1" == --local-file && -r "$2" && "$3" == --into &&
-  "$4" == lesson3_restore_check && "$5" == --discard-check && -r "$AGE_IDENTITY" ]]
+case "$1" in
+  --status) [[ "$#" == 1 ]]; printf 'status\n' >>"$BACKUP_REPO_DIR/calls"; exit ;;
+  --undo|--resume)
+    [[ "$#" == 3 && "$2" == --browser-id && "$3" == 0123456789abcdef0123456789abcdef ]]
+    if [[ "$1" == --undo ]]; then IFS= read -r typed; [[ "$typed" == undo ]]; fi
+    printf '%s\n' "$1" >>"$BACKUP_REPO_DIR/calls"
+    exit ;;
+esac
+[[ "$1" == --local-file && -r "$2" && "${2##*/}" == lesson3-20261130T070000Z.dump.age &&
+  "$3" == --into && -r "$AGE_IDENTITY" ]]
+if [[ "$4" == lesson3_restore_check ]]; then
+  [[ "$#" == 5 && "$5" == --discard-check ]]
+else
+  [[ "$#" == 9 && "$4" == lesson3 && "$5" == --force-prod && "$6" == --browser-id &&
+    "$7" == 0123456789abcdef0123456789abcdef && "$8" == --backup-date && "$9" == 2026-11-30 ]]
+fi
 printf 'Enter passphrase: ' >/dev/tty
 IFS= read -r answer </dev/tty
 [[ "$answer" == 'a school test password' ]] || exit 1
@@ -38,7 +52,7 @@ IFS= read -r answer </dev/tty
 for pid in "$$" "$PPID"; do
   ! grep -aFq -- "$answer" /proc/"$pid"/cmdline /proc/"$pid"/environ || exit 2
 done
-printf 'restore\n' >>"$BACKUP_REPO_DIR/calls"
+printf '%s\n' "$4" >>"$BACKUP_REPO_DIR/calls"
 # Even raw restore output is private. This would expose a password if the wrapper printed its PTY.
 printf '%s\n' "$answer"
 exit "${CHECK_EXIT:-0}"
@@ -68,7 +82,7 @@ run listed < <(printf 'list\n')
 [[ "$(cat "$tmp/output")" == $'backup\t'"$id"$'\t7\nresult\tlisted' ]]
 run checked < <(printf 'check %s\n%s\n' "$id" "$secret")
 CHECK_EXIT=1 run check-failed < <(printf 'check %s\n%s\n' "$id" "$secret")
-[[ "$(cat "$tmp/calls")" == $'restore\nrestore' ]]
+[[ "$(cat "$tmp/calls")" == $'lesson3_restore_check\nlesson3_restore_check' ]]
 
 for frame in 'unknown\n' 'backup-now extra\n' 'list\nextra\n' 'l\000ist\n' \
   "check /tmp/$backup\n%s\n" "check disk/../$backup\n%s\n" \
@@ -83,12 +97,31 @@ BACKUP_BROWSER_CONTROL=0 run refused < <(printf 'backup-now\n')
   flock -n 9
   run busy < <(printf 'list\n')
 ) 9>"$tmp/out/ops/backup/.lock"
-[[ "$(cat "$tmp/calls")" == $'restore\nrestore' ]]
+[[ "$(cat "$tmp/calls")" == $'lesson3_restore_check\nlesson3_restore_check' ]]
 # The longest password the app sends (1024 bytes) reaches the restore; one byte more is refused.
 long="$(printf 'p%.0s' {1..1024})"
 run check-failed < <(printf 'check %s\n%s\n' "$id" "$long")
 run refused < <(printf 'check %s\n%s\n' "$id" "${long}p")
-[[ "$(cat "$tmp/calls")" == $'restore\nrestore' ]]
+[[ "$(cat "$tmp/calls")" == $'lesson3_restore_check\nlesson3_restore_check' ]]
+
+: >"$tmp/calls"
+run_id=0123456789abcdef0123456789abcdef
+actor='22 416461'
+run status-ready < <(printf 'status\n')
+run refused < <(printf 'restore %s %s %s\n%s\n2026-12-01\n' "$id" "$run_id" "$actor" "$secret")
+run refused < <(printf 'restore disk/daily/missing-20261130T070000Z.dump.age %s %s\n%s\n2026-11-30\n' "$run_id" "$actor" "$secret")
+BACKUP_BROWSER_CONTROL=0 run refused < <(printf 'restore %s %s %s\n%s\n2026-11-30\n' "$id" "$run_id" "$actor" "$secret")
+run refused < <(printf 'undo %s %s %s\nUndo\n' "$run_id" "$run_id" "$actor")
+[[ "$(cat "$tmp/calls")" == status ]]
+run restore-finished < <(printf 'restore %s %s %s\n%s\n2026-11-30\n' "$id" "$run_id" "$actor" "$secret")
+grep -qF "\"target\":\"$id\",\"actorId\":22,\"actorHex\":\"416461\"" "$tmp/out/ops/restore-browser-job.json"
+run restore-finished < <(printf 'undo %s %s %s\nundo\n' "$run_id" "$run_id" "$actor")
+run restore-finished < <(printf 'resume %s %s %s\n' "$run_id" "$run_id" "$actor")
+[[ "$(cat "$tmp/calls")" == $'status\nlesson3\n--undo\n--resume' ]]
+if grep -Fq -- "$secret" "$tmp/out/ops/restore-browser.log" "$tmp/out/ops/restore-browser-job.json"; then
+  printf 'The restore password was written to the audit.\n' >&2
+  exit 1
+fi
 
 # Browser backup setup (#829) through the same socket script, with stubbed host tools. The
 # installation folder is read-only, like a school image's root-owned /srv/lesson3.

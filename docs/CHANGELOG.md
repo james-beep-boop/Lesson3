@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Restore from the browser (#830).** A Site Administrator can restore a listed backup from
+  Manage → System → Backups using the backup password and date. The page follows the restart and
+  reports the result. Undo is available for 30 days, and an interrupted restore can be finished.
+
 - **Set up backups from the browser (#829).** A Site Administrator can choose the USB drive, write
   down the suggested backup password, type it back, and get a printable recovery sheet, from
   Manage → System → Backups or the Backups step of Set up this school. A stopped setup carries on

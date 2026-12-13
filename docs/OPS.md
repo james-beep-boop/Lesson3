@@ -339,10 +339,39 @@ recovery: Not yet tested**, which needs a whole machine rebuilt from its backups
 <a id="recover-lost-data"></a>
 
 Recovery **replaces everything** in ARES Lesson Plans with the contents of one backup. Work saved
-after that backup is lost. The restore is staged. It checks the backup in a separate database first,
-stops the application itself, and keeps the previous database until you discard it, so the restore can
-be undone until then. Work saved after the restore is lost if you undo it. Do this only when data is
-really lost or damaged, and agree it with the school's administrator first.
+after that backup is lost. Agree the restore with the school's administrator first.
+
+### Restore in the browser
+
+Use a trusted school network and sign in as a Site Administrator. Have the backup password from
+the recovery sheet ready. If the backup is on a USB drive, plug it in and leave it connected.
+
+1. Open **Manage → System → Backups** and select **Choose a backup**.
+2. Pick the backup by its date and place. Select **Restore this backup** and read which work
+   will be lost.
+3. Enter the backup password. Type the date shown on the form. Select **Start restore**.
+4. Keep the page open while the program checks the backup and restarts. The page checks again
+   by itself. If it asks you to sign in, use the account and password from the date of the backup.
+5. When the page says **The backup was restored**, open a lesson you know and check that it is
+   back. Try downloading it as Word and PDF.
+
+The page shows **Undo available until** and the date. To put back the data you had before the
+restore, select **Undo restore**, type **undo**, and select **Undo restore** again. Anything saved
+since the restore will be lost from the live program. The server backs up that work before undoing.
+After 30 days, a daily check removes the old copy the server kept aside. An undone restore also
+keeps its replaced copy for 30 days.
+
+After a power cut, turn the server back on and open **Backups**. If the page offers **Finish the
+restore**, select it and wait for the result. If the power went off before the backup was ready,
+this clears the unfinished copy so you can try again. If the program was stopped for a swap, the
+school server finishes that step as it starts. If the page stays unavailable, ask your technician
+to check the restore from the terminal.
+
+### Restore from the terminal
+
+It checks the backup in a separate database first, stops the application itself, and keeps the
+previous database until you discard it, so the restore can be undone until then. Work saved
+after the restore is lost if you undo it.
 
 **Before you start**, look at **School recovery key** in **Manage → System → Backups**:
 
@@ -539,29 +568,33 @@ gives the login ownership of the private `.env` and `out/ops`.
 ```bash
 BACKUP_LOGIN=replace-with-desktop-login
 sudo usermod -aG docker "$BACKUP_LOGIN"
-for unit in lesson3-copied-school-backup@.service lesson3-backup-jobs@.service lesson3-school-backups.service; do
+for unit in lesson3-copied-school-backup@.service lesson3-backup-jobs@.service lesson3-school-backups.service lesson3-restore-retention.service; do
   sudo install -d "/etc/systemd/system/$unit.d"
   printf '[Service]\nUser=%s\n' "$BACKUP_LOGIN" |
     sudo tee "/etc/systemd/system/$unit.d/backup-login.conf" >/dev/null
 done
 sudo systemctl link /srv/lesson3/scripts/school/lesson3-backup-jobs@.service \
-  /srv/lesson3/scripts/school/lesson3-school-backups.service
+  /srv/lesson3/scripts/school/lesson3-school-backups.service \
+  /srv/lesson3/scripts/school/lesson3-restore-retention.service
 for unit in lesson3-first-start.service lesson3-school-boot.service; do
   sudo install -d "/etc/systemd/system/$unit.d"
   printf '[Service]\nEnvironment=LESSON3_BACKUP_USER=%s\n' "$BACKUP_LOGIN" |
     sudo tee "/etc/systemd/system/$unit.d/backup-login.conf" >/dev/null
 done
 sudo systemctl enable /srv/lesson3/scripts/school/lesson3-backup-jobs.socket \
-  /srv/lesson3/scripts/school/lesson3-school-backups.timer
+  /srv/lesson3/scripts/school/lesson3-school-backups.timer \
+  /srv/lesson3/scripts/school/lesson3-restore-retention.timer
 ```
 
-The timer service starts only after backup setup has written `out/ops/backup-setup.json`. On an
-existing school installation, set `User=` to the backup login for all three services.
+The backup timer service starts only after setup has written `out/ops/backup-setup.json`. The
+restore timer checks once a day and catches up at the next boot if the server was off. It removes
+only expired copies kept by a browser restore or undo. On an existing school installation, set
+`User=` to the backup login for all four services.
 Transfer ownership of `.env`, `out/ops` and the backup status files to that login if needed. Keep
 `.env` mode 600 and `out/ops` mode 755. Set `BACKUP_BROWSER_CONTROL=1` in `.env` and recreate the app
 so it reads the new value. If `/etc/cron.d/lesson3-backups` already exists on a school server, move
-it out of `/etc/cron.d` before starting the timer. Start the two enabled units with
-`sudo systemctl start lesson3-backup-jobs.socket lesson3-school-backups.timer`.
+it out of `/etc/cron.d` before starting the timer. Start the enabled units with
+`sudo systemctl start lesson3-backup-jobs.socket lesson3-school-backups.timer lesson3-restore-retention.timer`.
 Each service starts only to do its work. The socket and timer wait in systemd between jobs.
 
 The desktop login must be signed in so Ubuntu mounts the USB backup drive for it. Power-off
@@ -602,8 +635,8 @@ that includes the browser jobs. Use the test installation's own path and `.env`.
   units=deploy/school
   [[ ! -f scripts/school/lesson3-backup-jobs.socket ]] || units=scripts/school
   staged_units="$(mktemp -d)"
-  trap 'rm -f "$staged_units"/lesson3-backup-jobs{.socket,@.service}; rmdir "$staged_units"' EXIT
-  for unit in lesson3-backup-jobs.socket lesson3-backup-jobs@.service; do
+  trap 'rm -f "$staged_units"/lesson3-backup-jobs{.socket,@.service} "$staged_units"/lesson3-restore-retention.{service,timer}; rmdir "$staged_units"' EXIT
+  for unit in lesson3-backup-jobs.socket lesson3-backup-jobs@.service lesson3-restore-retention.service lesson3-restore-retention.timer; do
     sed -e "s|/srv/lesson3|$rock_test_dir|g" -e 's/^User=lesson3-unconfigured$/User=david/' \
       "$units/$unit" >"$staged_units/$unit"
     sudo install -m 0644 "$staged_units/$unit" "/etc/systemd/system/$unit"
@@ -613,7 +646,7 @@ that includes the browser jobs. Use the test installation's own path and `.env`.
   sed -i '/^BACKUP_BROWSER_CONTROL=/d' .env
   printf '\nBACKUP_BROWSER_CONTROL=1\n' >>.env
   sudo systemctl daemon-reload
-  sudo systemctl enable --now lesson3-backup-jobs.socket
+  sudo systemctl enable --now lesson3-backup-jobs.socket lesson3-restore-retention.timer
   docker compose up -d --no-deps --no-build --force-recreate app
 )
 ```

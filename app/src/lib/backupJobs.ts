@@ -8,10 +8,12 @@ import {
   parseSetupStatus,
   parseUsbDrives,
   type BackupChoice,
-  type BackupJobRequest,
   type BackupJobResult,
   type BackupProgress,
+  type HostBackupRequest,
+  type RestoreJobResult,
   type SetupStatus,
+  type StandardBackupJobRequest,
   type UsbDrive,
 } from './backupJobProtocol'
 
@@ -22,7 +24,7 @@ export const backupUsbConfigured = () => {
   return !!external && (external.startsWith('/') || !external.includes(':'))
 }
 
-type JobState = { id?: number; progress?: BackupProgress }
+type JobState = { id?: number; restoreId?: string; progress?: BackupProgress }
 export function createBackupJobSlot() {
   let current: JobState | undefined
   return {
@@ -45,7 +47,7 @@ export function createBackupJobSlot() {
 
 export const backupJobSlot = createBackupJobSlot()
 
-type JobName = BackupJobRequest['job']
+type JobName = HostBackupRequest['job']
 
 // The first three jobs keep their original rule: any of these failures may end them.
 const earlierFailures: BackupJobResult[] = [
@@ -58,7 +60,13 @@ const earlierFailures: BackupJobResult[] = [
 ]
 const common: BackupJobResult[] = ['refused', 'busy']
 /** Every result a job may end with. Anything else is an invalid answer. */
-const outcomes: Record<JobName, BackupJobResult[]> = {
+const restoreOutcomes: RestoreJobResult[] = [
+  'refused',
+  'busy',
+  'restore-finished',
+  'restore-failed',
+]
+const outcomes: Record<JobName, (BackupJobResult | RestoreJobResult)[]> = {
   'backup-now': [...earlierFailures, 'disk', 'usb'],
   list: [...earlierFailures, 'listed', 'list-partial'],
   check: [...earlierFailures, 'checked'],
@@ -81,6 +89,10 @@ const outcomes: Record<JobName, BackupJobResult[]> = {
   ],
   'set-time': [...common, 'time-set', 'time-failed', 'setup-failed'],
   'sheet-shown': [...common, 'set-up', 'setup-failed'],
+  restore: [...restoreOutcomes, 'key-missing', 'list-failed'],
+  status: [...common, 'status-ready', 'restore-failed'],
+  undo: restoreOutcomes,
+  resume: restoreOutcomes,
 }
 const progressCodes: Record<JobName, BackupProgress[]> = {
   'backup-now': ['backup', 'verify', 'remove'],
@@ -91,6 +103,10 @@ const progressCodes: Record<JobName, BackupProgress[]> = {
   setup: ['key', 'backup', 'check'],
   'set-time': [],
   'sheet-shown': [],
+  restore: [],
+  status: [],
+  undo: [],
+  resume: [],
 }
 /** Data rows a job may send before its result, by their first field. */
 const dataRows: Record<JobName, string[]> = {
@@ -102,20 +118,32 @@ const dataRows: Record<JobName, string[]> = {
   setup: [],
   'set-time': [],
   'sheet-shown': [],
+  restore: [],
+  status: [],
+  undo: [],
+  resume: [],
 }
-const longJobs = new Set<JobName>(['backup-now', 'check', 'setup'])
+const longJobs = new Set<JobName>(['backup-now', 'check', 'setup', 'restore', 'undo', 'resume'])
 
-export type HostBackupOutcome = {
-  result: BackupJobResult
+export type HostBackupOutcome<Result = BackupJobResult> = {
+  result: Result
   backups: BackupChoice[]
   drives?: UsbDrive[]
   setup?: SetupStatus
 }
 
-export async function runHostBackupJob(
-  request: BackupJobRequest,
+export function runHostBackupJob(
+  request: StandardBackupJobRequest,
   progress: (phase: BackupProgress) => void,
-): Promise<HostBackupOutcome> {
+): Promise<HostBackupOutcome>
+export function runHostBackupJob(
+  request: Exclude<HostBackupRequest, StandardBackupJobRequest>,
+  progress: (phase: BackupProgress) => void,
+): Promise<HostBackupOutcome<RestoreJobResult>>
+export async function runHostBackupJob(
+  request: HostBackupRequest,
+  progress: (phase: BackupProgress) => void,
+): Promise<HostBackupOutcome<BackupJobResult | RestoreJobResult>> {
   const socket = createConnection({
     path: join(OPS_DIR, 'backup-jobs.sock'),
     signal: AbortSignal.timeout(longJobs.has(request.job) ? 2 * 60 * 60 * 1000 + 5000 : 60_000),
@@ -123,7 +151,7 @@ export async function runHostBackupJob(
   socket.setEncoding('utf8')
   socket.end(backupJobFrame(request))
 
-  let result: BackupJobResult | undefined
+  let result: BackupJobResult | RestoreJobResult | undefined
   let pending = ''
   let received = 0
   const rows: string[] = []
@@ -148,9 +176,9 @@ export async function runHostBackupJob(
         } else if (
           type === 'result' &&
           !extra.length &&
-          outcomes[request.job].includes(value as BackupJobResult)
+          outcomes[request.job].includes(value as BackupJobResult | RestoreJobResult)
         ) {
-          result = value as BackupJobResult
+          result = value as BackupJobResult | RestoreJobResult
         } else {
           throw new Error('Invalid backup job response')
         }

@@ -1965,9 +1965,27 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     ARES recovery key is missing. Contact ARES." The school timer runs only once setup has written
     `out/ops/backup-setup.json`. Where the schedule is the login's crontab (the Rock), the page
     sets the time; weekly and monthly copies follow 10 and 20 minutes later.
+  - **Browser restore (2026-12-13, #830).** A Site Administrator selects a listed backup with
+    **Restore this backup**, sees its date and place and the work that will be lost, and enters
+    the backup password and types the backup's UTC date. The app checks the date before it calls
+    the host and the host checks the date and current list again. The same staged restore script
+    checks the password, verifies the staged copy and swaps it in. The password uses the same
+    private input as a check. The app polls the journal during the restart. The journal ties
+    **Undo restore** and **Finish the restore** to the specific browser restore, checked under
+    the same lock as the database swap. Undo asks for the word `undo` and warns about work saved
+    since the restore. A daily timer removes the retained copy once the 30-day deadline passes,
+    including a copy retained after undo. Before deleting, it checks that the copy still has
+    the same database identity and still refuses connections. An interrupted or failed check
+    keeps its safety copy.
+    The technician's typed-name discard remains available for terminal recovery.
   - The socket activates a short-lived host service for one fixed job at a time. It uses the
-    backup owner's existing login. The app records the person, time, job and result and
-    shows the latest ten jobs. Live replacement follows the technician procedure below.
+    backup owner's existing login. The app records the person, time, job and result and shows the
+    latest ten backup jobs. The host records the restore actor, time, selected backup or restore
+    reference, and result outside the database, so they survive the swap. The page reads the
+    latest receipt and the restore journal from the read-only operations mount. Both app and
+    host require `BACKUP_BROWSER_CONTROL=1`. At school boot, an already approved swap that could
+    leave the app unavailable is resumed on the same machine before starting the app. An
+    interrupted staged copy can be cleared with **Finish the restore** in the browser.
   - **School timer.** Five minutes after boot and once an hour, the backup login checks whether
     today's daily copy, a weekly copy at intervals of seven local calendar days, or this month's
     monthly copy is due. Each label is made at most once a day in routine operation. The check
@@ -2026,7 +2044,8 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     so a backup from newer software is refused; the installed migrations applied to that copy only; a
     lesson plan read through the Local API and rendered as DOCX and PDF), and only after a typed
     confirmation stops writers and swaps it in with two renames in one transaction. The previous
-    database is kept until `--discard-previous`; `--undo` puts it back, taking a backup first because
+    database is kept until `--discard-previous` (scheduled after 30 days for browser restores);
+    `--undo` puts it back, taking a backup first because
     undoing loses work saved since. Every step is journaled so an interrupted run is completed or
     reversed, never guessed. A restore that passes shows that backup came back on that server; it is
     not evidence that an installation can be rebuilt elsewhere. `docs/OPS.md` is canonical.

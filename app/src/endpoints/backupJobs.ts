@@ -1,12 +1,21 @@
+import { randomUUID } from 'node:crypto'
 import { APIError, type Endpoint, type Payload, type PayloadRequest } from 'payload'
 
-import { parseBackupJob, type BackupJobRequest } from '../lib/backupJobProtocol'
+import {
+  backupDate,
+  isRestoreJob,
+  parseBackupJob,
+  type BackupJobRequest,
+  type RestoreJobResult,
+  type StandardBackupJobRequest,
+} from '../lib/backupJobProtocol'
 import {
   backupBrowserEnabled,
   backupJobSlot,
   runHostBackupJob,
   type HostBackupOutcome,
 } from '../lib/backupJobs'
+import { readRestoreControl } from '../lib/restoreControl'
 import { assertSiteAdmin, hasJsonContentType, json, refreshCaller } from './respond'
 
 const noStore = { 'Cache-Control': 'no-store' }
@@ -63,12 +72,24 @@ async function readJob(req: PayloadRequest) {
   }
   const request = parseBackupJob(parsed)
   if (!request) throw new APIError('Invalid backup job.', 400)
+  if (request.job === 'restore' && request.typed !== backupDate(request.id)) {
+    throw new APIError('The date did not match. No data was changed.', 400)
+  }
   return request
 }
 
 type Lease = NonNullable<ReturnType<typeof backupJobSlot.acquire>>
 
-async function finishJob(payload: Payload, id: number, request: BackupJobRequest, lease: Lease) {
+// A connection can fail before the host can write a receipt. Keep that answer for the page that
+// submitted the request. The host journal and receipts are authoritative after a restart.
+let restoreReply: { id: string; result: RestoreJobResult } | undefined
+
+async function finishJob(
+  payload: Payload,
+  id: number,
+  request: StandardBackupJobRequest,
+  lease: Lease,
+) {
   try {
     const outcome = await runHostBackupJob(request, (phase) => {
       lease.state.progress = phase
@@ -92,14 +113,17 @@ export const backupJobsEndpoints: Endpoint[] = [
     async handler(req) {
       authorize(req)
       const active = backupJobSlot.active
-      const { docs } = await req.payload.find({
-        collection: 'backup-jobs',
-        overrideAccess: true,
-        depth: 0,
-        sort: ['-createdAt', '-id'],
-        limit: 10,
-      })
-      return json({ jobs: docs, active }, 200, noStore)
+      const [{ docs }, restore] = await Promise.all([
+        req.payload.find({
+          collection: 'backup-jobs',
+          overrideAccess: true,
+          depth: 0,
+          sort: ['-createdAt', '-id'],
+          limit: 10,
+        }),
+        readRestoreControl(),
+      ])
+      return json({ jobs: docs, active, restore, restoreReply }, 200, noStore)
     },
   },
   {
@@ -114,6 +138,31 @@ export const backupJobsEndpoints: Endpoint[] = [
       try {
         const actor = await refreshCaller(req)
         assertSiteAdmin(req)
+        if (request.job === 'status') {
+          const outcome = await runHostBackupJob(request, () => {})
+            .catch(() => ({ result: 'unavailable' as const }))
+            .finally(lease.release)
+          return json({ result: outcome.result, restore: await readRestoreControl() }, 200, noStore)
+        }
+        if (isRestoreJob(request)) {
+          const runId = randomUUID().replaceAll('-', '')
+          lease.state.restoreId = runId
+          restoreReply = undefined
+          const actorHex = Buffer.from(actor.name || String(actor.id))
+            .subarray(0, 512)
+            .toString('hex')
+          // The socket-activated host service outlives this process. Its durable receipt and
+          // journal are outside the database being replaced.
+          void runHostBackupJob({ ...request, runId, actorId: actor.id, actorHex }, () => {})
+            .then(({ result }) => {
+              restoreReply = { id: runId, result }
+            })
+            .catch(() => {
+              restoreReply = { id: runId, result: 'unavailable' }
+            })
+            .finally(lease.release)
+          return json({ id: runId }, 202, noStore)
+        }
         const record = await req.payload.create({
           collection: 'backup-jobs',
           overrideAccess: true,
