@@ -131,12 +131,14 @@ for operation in upload create edit; do
   echo "  ok: $operation failure leaves a draft that a rerun finishes"
 done
 
-grep -Fq 'run: bash scripts/publish-release-bundle.sh "$GITHUB_REF_NAME" dist/lesson3-online-deploy.tar.gz' \
-  "$ROOT/.github/workflows/publish-containers.yml" || fail 'workflow no longer invokes tested helper'
-grep -Fq 'for arch in amd64 arm64; do' "$ROOT/.github/workflows/publish-containers.yml" \
-  && grep -Fq 'scripts/build-offline-update.sh "$GITHUB_REF_NAME" "$arch" dist/lesson3-online-deploy.tar.gz' \
-    "$ROOT/.github/workflows/publish-containers.yml" || fail 'workflow no longer builds both offline files'
+workflow="$ROOT/.github/workflows/publish-containers.yml"
+grep -Fq "run: bash scripts/publish-release-bundle.sh \"\$GITHUB_REF_NAME\" dist/lesson3-online-deploy.tar.gz" \
+  "$workflow" || fail 'workflow no longer invokes tested helper'
+if ! grep -Fq 'for arch in amd64 arm64; do' "$workflow" ||
+  ! grep -Fq "scripts/build-offline-update.sh \"\$GITHUB_REF_NAME\" \"\$arch\" dist/lesson3-online-deploy.tar.gz" "$workflow"; then
+  fail 'workflow no longer builds both offline files'
+fi
 ! grep -Eq 'lesson3-(app|migrate).*:latest|matrix\.package.*:latest' \
-  "$ROOT/.github/workflows/publish-containers.yml" \
+  "$workflow" \
   || fail 'independent image jobs must not publish a non-atomic latest alias'
 echo 'test-publish-release-bundle: PASS'

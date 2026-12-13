@@ -23,7 +23,7 @@ case "$(basename "$0")" in
   docker)
     case "$1 $2" in
       'pull --platform')
-        [[ "${BUILDING:-}" == 1 && "$3" == "linux/$ARCH" && "$4" == *@sha256:* ]] || stub_fail "unexpected pull: $*"
+        [[ "${BUILDING:-}" == 1 && "$3" == "linux/${BUILD_ARCH:-}" && "$4" == *@sha256:* ]] || stub_fail "unexpected pull: $*"
         printf '%s\n' "$4" >>"$STATE/pulled"
         ;;
       'image tag')
@@ -38,7 +38,7 @@ case "$(basename "$0")" in
         fi
         ;;
       'save --platform')
-        [[ "${BUILDING:-}" == 1 && "$3" == "linux/$ARCH" ]] || stub_fail "wrong save platform: $*"
+        [[ "${BUILDING:-}" == 1 && "$3" == "linux/${BUILD_ARCH:-}" ]] || stub_fail "wrong save platform: $*"
         shift 3
         [[ "$*" == "$(paste -sd' ' "$STATE/tags")" ]] || stub_fail 'did not save all the pinned images'
         scratch="$(mktemp -d "$STATE/save.XXXXXX")"
@@ -147,7 +147,7 @@ case "$(uname -m)" in x86_64) native=amd64; other=arm64 ;; aarch64) native=arm64
 make_release() {
   local version="$1" arch="$2"
   : >"$STATE/pulled"; : >"$STATE/tags"
-  BUILDING=1 ARCH="$arch" "$ROOT/scripts/build-offline-update.sh" "$version" "$arch" \
+  BUILDING=1 BUILD_ARCH="$arch" "$ROOT/scripts/build-offline-update.sh" "$version" "$arch" \
     "$TMP/$version/lesson3-online-deploy.tar.gz" >"$TMP/output" 2>&1 || fail "building $version-$arch"
 }
 for version in v1.0 v1.1 v1.2; do
@@ -289,4 +289,17 @@ while IFS= read -r image; do
   awk -v image="$image" '$1 == image {found=1} END {exit !found}' "$STATE/loaded" || fail "previous image was removed: $image"
 done <"$STATE/previous-image-names"
 status_is completed success v1.1
+
+# Older installations may lack the status mount folders. The app runs as a different user.
+prepare restricted-umask
+rm -rf "$TARGET/out"
+(
+  umask 077
+  run_update "$BUNDLE" success
+  [[ "$RESULT" == 0 ]] || fail 'update with a restrictive umask did not finish'
+  for dir in out out/ops out/ops/update; do
+    [[ "$(stat -c %a "$TARGET/$dir")" == 755 ]] || fail "the app cannot traverse $dir"
+  done
+  [[ "$(stat -c %a "$TARGET/out/ops/update/status.json")" == 644 ]] || fail 'the app cannot read status'
+)
 echo 'test-offline-update: PASS'

@@ -4,8 +4,9 @@
 
 check_update_space() {
   local available
-  available="$(free_kb "$1")" && [[ "$available" =~ ^[0-9]+$ ]] \
-    || die "Cannot check free space for $1."
+  if ! available="$(free_kb "$1")" || [[ ! "$available" =~ ^[0-9]+$ ]]; then
+    die "Cannot check free space for $1."
+  fi
   (( available >= required_kb )) || die "There is not enough free disk space for this update. Free up space and try again."
 }
 
@@ -53,12 +54,14 @@ unpack_offline_update() {
 
   # The release bundle contains only plain files and directories under lesson3-deploy.
   local bundle="$OFFLINE_STAGE/lesson3-online-deploy.tar.gz"
-  LC_ALL=C tar -tzf "$bundle" | awk '
+  if ! LC_ALL=C tar -tzf "$bundle" | awk '
     !/^lesson3-deploy\/[a-zA-Z0-9_.@/-]*$/ || /(^|\/)\.\.(\/|$)/ {bad=1}
     END {exit bad}
-  ' && LC_ALL=C tar -tvzf "$bundle" | awk '
+  ' || ! LC_ALL=C tar -tvzf "$bundle" | awk '
     !/^[-d]/ {bad=1} END {exit bad}
-  ' || die "The update contains an invalid deployment bundle."
+  '; then
+    die "The update contains an invalid deployment bundle."
+  fi
   (umask 022; tar -C "$OFFLINE_STAGE" --no-same-owner --no-same-permissions -xzf "$bundle")
   SOURCE="$OFFLINE_STAGE/lesson3-deploy"
   [[ -f "$SOURCE/VERSION" && "$(<"$SOURCE/VERSION")" == "$new_version" ]] \
@@ -82,9 +85,10 @@ verify_offline_archive_images() {
 
   # Require the exact images in the archive before docker load, even if Docker already has them.
   # Check both formats because the two Docker image stores read different index files.
-  tar -xOzf "$OFFLINE_STAGE/images.tar.gz" manifest.json >"$OFFLINE_STAGE/docker.json" &&
-    tar -xOzf "$OFFLINE_STAGE/images.tar.gz" index.json >"$OFFLINE_STAGE/oci.json" \
-    || die "The update has an incomplete Docker image archive."
+  if ! tar -xOzf "$OFFLINE_STAGE/images.tar.gz" manifest.json >"$OFFLINE_STAGE/docker.json" ||
+    ! tar -xOzf "$OFFLINE_STAGE/images.tar.gz" index.json >"$OFFLINE_STAGE/oci.json"; then
+    die "The update has an incomplete Docker image archive."
+  fi
   jq -e -s '
     def name: .annotations["io.containerd.image.name"];
     .[0].images as $images |

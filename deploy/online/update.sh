@@ -73,8 +73,8 @@ STAGE=""
 OFFLINE_STAGE=""
 status_dir="$TARGET/out/ops/update"
 started="$(date -u +%FT%TZ)"
-status_source=internet
-[[ -z "$offline_file" ]] || status_source=file
+status_source='internet'
+[[ -z "$offline_file" ]] || status_source='file'
 old_version=
 new_version=
 status_phase=checking
@@ -114,7 +114,8 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-mkdir -p -m 0755 "$status_dir"
+# The app needs to traverse every newly created folder under the read-only ops mount.
+(umask 022; mkdir -p "$status_dir")
 old_version="$(tr -d '[:space:]' <"$TARGET/VERSION")"
 [[ "$old_version" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] \
   || die "installed release has an invalid version"
@@ -131,9 +132,9 @@ for file in "${bundle_files[@]}" scripts/backup-db.sh scripts/restore-db.sh \
   [[ -f "$SOURCE/$file" ]] || die "new release bundle is incomplete: missing $file"
 done
 # Derive the backup helpers from the shipped scripts so a partial lib directory cannot pass.
-for file in $(grep -hoE 'lib/backup-[[:alnum:]_.-]+\.sh' "$SOURCE/scripts/"*.sh | sort -u); do
+while IFS= read -r file; do
   [[ -f "$SOURCE/scripts/$file" ]] || die "new release bundle is incomplete: missing scripts/$file"
-done
+done < <(grep -hoE 'lib/backup-[[:alnum:]_.-]+\.sh' "$SOURCE/scripts/"*.sh | sort -u)
 new_version="$(tr -d '[:space:]' <"$SOURCE/VERSION")"
 [[ "$new_version" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] \
   || die "new release has an invalid version"

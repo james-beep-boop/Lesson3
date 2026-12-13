@@ -5,7 +5,7 @@
  * (verified in installed source), against the real `rate_limit_counters` table. Run only on a
  * disposable database. HTTP client isolation has separate real-network coverage.
  */
-import { describe, it, beforeAll, afterAll, expect } from 'vitest'
+import { describe, it, beforeAll, beforeEach, afterEach, afterAll, expect, vi } from 'vitest'
 import { getPayload, type Payload } from 'payload'
 
 import config from '../../src/payload.config.js'
@@ -36,6 +36,16 @@ beforeAll(async () => {
   })
   userId = user.id
 }, 60_000)
+
+beforeEach(() => {
+  // Each budget assertion must stay in one fixed window, even if CI runs across its boundary.
+  const now = Date.now()
+  vi.spyOn(Date, 'now').mockReturnValue(now)
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 afterAll(async () => {
   if (!payload) return
