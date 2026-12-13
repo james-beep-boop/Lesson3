@@ -1268,7 +1268,7 @@ it('checks a release larger than 100 MB in bounded parts and rejects incomplete 
   expect((await post(start, 'teacher')).status).toBe(403)
   const oversized = await post(start, 'siteAdmin')
   expect(oversized.status).toBe(413)
-  expect(await oversized.text()).toContain('256 MB')
+  expect(await oversized.text()).toContain('4 GB')
 
   start.set('size', String(file.size))
   const { id } = await body<{ id: string }>(await post(start, 'siteAdmin'))
@@ -1307,4 +1307,104 @@ it('checks a release larger than 100 MB in bounded parts and rejects incomplete 
   )
   expect(receipt.rows).toEqual(report.rows)
   expect(receipt.imported).toEqual(['1'])
+}, 120_000)
+
+function status(role?: RoleKey, uploadId?: string) {
+  const query = uploadId ? `?uploadId=${uploadId}` : ''
+  return fetch(`${base}/api/ares-upload${query}`, {
+    headers: role ? { Authorization: `JWT ${tokens[role]}` } : {},
+  })
+}
+
+type JobStatus = { uploadId: string; action: string; state: string; report?: UploadReport }
+
+async function finishedJob(uploadId: string, role: RoleKey = 'siteAdmin') {
+  for (let attempt = 0; attempt < 240; attempt++) {
+    const current = await body<JobStatus>(await status(role, uploadId))
+    if (current.state === 'done' || current.state === 'failed') return current
+    await new Promise((resolve) => setTimeout(resolve, 500))
+  }
+  throw new Error('The background upload did not finish.')
+}
+
+it('checks and imports a ZIP sent in parts in the background, for its owner only', async () => {
+  const owner = 'siteAdmin'
+  const content = plan('99.backgroundZip')
+  const file = await archive(
+    new JSZip().file('plan.json', JSON.stringify(content)).file('notes.bin', 'not an ARES file'),
+  )
+  const form = (fields: Record<string, string | Blob>) => {
+    const data = new FormData()
+    for (const [key, value] of Object.entries(fields)) data.set(key, value)
+    return data
+  }
+  expect((await status()).status).toBe(401)
+  expect((await status('teacher')).status).toBe(403)
+  expect((await status(owner)).status).toBe(204)
+
+  const { id } = await body<{ id: string }>(
+    await post(form({ action: 'start-zip', name: file.name, size: String(file.size) }), owner),
+  )
+  const check = form({ action: 'check', background: '1', stagedZip: id })
+  check.set('choices', JSON.stringify(noChoices))
+  // Before the last part arrives, the ZIP cannot be checked.
+  expect((await post(check, owner)).status).toBe(409)
+  const part = form({ action: 'zip-part', stagedZip: id, offset: '0', part: file })
+  expect((await post(part, owner)).status).toBe(204)
+
+  expect((await post(check)).status).toBe(401)
+  expect((await post(check, 'teacher')).status).toBe(403)
+  expect((await post(check, 'subjectAdmin')).status).toBe(404)
+  expect(await body(await post(check, owner), 202)).toEqual({ uploadId: id })
+  // Another user's upload is not found, by ID or as the latest.
+  expect((await status('subjectAdmin', id)).status).toBe(404)
+  expect((await status('subjectAdmin')).status).toBe(204)
+  expect((await status('teacher', id)).status).toBe(403)
+
+  const checked = await finishedJob(id)
+  expect(checked).toMatchObject({ uploadId: id, action: 'check', state: 'done' })
+  const report = checked.report!
+  expect(report.background).toBe(true)
+  expect(report.uploadId).toBe(id)
+  expect(report.rows.map(({ file, status }) => [file, status])).toEqual([
+    ['mixed.zip/notes.bin', 'unrecognised'],
+    ['mixed.zip/plan.json', 'new'],
+  ])
+  expect((await body<JobStatus>(await status(owner))).uploadId).toBe(id)
+
+  // New choices are checked on the server again, without sending the ZIP again.
+  const recheck = form({ action: 'check', background: '1', uploadId: id })
+  recheck.set('choices', JSON.stringify(noChoices))
+  expect((await post(recheck, 'subjectAdmin')).status).toBe(404)
+  expect(await body(await post(recheck, owner), 202)).toEqual({ uploadId: id })
+  const again = (await finishedJob(id)).report!
+  expect(again.rows).toEqual(report.rows)
+
+  const confirmToken = await confirm(again, owner)
+  const importing = () =>
+    send('import', id, owner, noChoices, again.checkToken, confirmToken, undefined)
+  expect(
+    (await send('import', id, undefined, noChoices, again.checkToken, confirmToken)).status,
+  ).toBe(401)
+  expect(
+    (await send('import', id, 'teacher', noChoices, again.checkToken, confirmToken)).status,
+  ).toBe(403)
+  expect(
+    (await send('import', id, 'subjectAdmin', noChoices, again.checkToken, confirmToken)).status,
+  ).toBe(404)
+  expect(await body(await importing(), 202)).toEqual({ uploadId: id })
+  const imported = await finishedJob(id)
+  expect(imported).toMatchObject({ action: 'import', state: 'done' })
+  const planRow = again.rows.find(({ file }) => file === 'mixed.zip/plan.json')!
+  expect(imported.report!.imported).toEqual([planRow.id])
+  expect(imported.report!.error).toBeUndefined()
+  const { docs } = await fx.payload.find({
+    collection: 'lesson-plans',
+    where: { title: { equals: content.META.titleDoc } },
+    depth: 0,
+  })
+  expect(docs).toHaveLength(1)
+  // The receipt stays for its owner. The files are spent.
+  expect((await body<JobStatus>(await status(owner))).report?.imported).toEqual([planRow.id])
+  expect((await importing()).status).toBe(409)
 }, 120_000)

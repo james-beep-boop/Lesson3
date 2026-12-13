@@ -11,6 +11,31 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-12 — Large web uploads run as a background job, unit by unit (#794)
+
+A whole grade is about 1.7 GB of pictures, so a ZIP sent in parts is no longer read into memory.
+`zipFile.ts` reads the central directory (ZIP64 included) and inflates one entry at a time from
+disk. It refuses an entry whose bytes pass its declared size or fail its CRC. The folder import's
+indexer now takes a file source (`indexAresFiles`), so the ZIP is grouped into units by the same
+code and each unit is checked and committed as the folder import does. Both imports therefore
+give the same records, and memory stays at about one unit.
+
+- The `aresUpload` job is queued with the upload ID and an HMAC of it. Upload state stays in
+  memory on `globalThis`, as staged ZIPs did, and the job runs in the same process (the autorun
+  runner). A restart forgets it. A database table would survive restarts, but the staged ZIP is
+  in the container's `/tmp` and does not survive either.
+- One job at a time: a promise chain in the process. The runner's `protect` already stops a
+  second batch while one runs, so other jobs wait during an import, as for school setup.
+- The check token for a background report is a hash of each unit's token for the chosen plan
+  update. Import signs choices against it as before. The job re-checks each unit before it
+  commits it and stops at the first that changed. Units already imported stay imported, as
+  in the folder import, and the receipt says where it stopped.
+- Free space is checked at `start-zip` with `statfs`. Two directories on one device add up.
+- Direct uploads and single-request ZIPs stay synchronous with the 256 MB / 512 MB limits,
+  because they are read into memory.
+- The page asks for the status only when the server finds an earlier background upload, so a
+  normal visit makes no extra request.
+
 ## 2026-12-12 — Choose teaching materials item by item during school setup (#799)
 
 A ZIP can be partial. The setup review compares copies of each item by release date and keeps

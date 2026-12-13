@@ -356,9 +356,10 @@ it('explains why import is disabled and counts eligible files when enabled', asy
 })
 
 // Serves each request by its form action, so one test can script the whole check-and-import flow.
+// A GET asks for the ZIP checked or imported in the background (`status`).
 function serve(handlers: Record<string, () => Response | Promise<Response>>) {
   const request = vi.fn(async (_url: string, init: RequestInit) => {
-    const action = (init.body as FormData).get('action') as string
+    const action = init.body ? ((init.body as FormData).get('action') as string) : 'status'
     return handlers[action]()
   })
   vi.stubGlobal('fetch', request)
@@ -380,6 +381,7 @@ it('keeps progress during a lost reply and reviews the ZIP after reconciling the
   vi.stubGlobal(
     'fetch',
     vi.fn(async (_url: string, init: RequestInit) => {
+      if (!init.body) return finished(checkedPlan)
       const form = init.body as FormData
       const action = form.get('action')
       if (action === 'zip-status')
@@ -444,7 +446,7 @@ it('keeps progress during a lost reply and reviews the ZIP after reconciling the
   expect(screen.getByText('Reviewing files…')).toBeTruthy()
   // The server is still working on the files, so the page still has to stay open.
   expect(screen.getByText(keepOpen)).toBeTruthy()
-  finishReview!(Response.json(checkedPlan))
+  finishReview!(queued())
   await screen.findByRole('group', { name: 'Check the files' })
   expect(screen.queryByText(keepOpen)).toBeNull()
 })
@@ -462,6 +464,10 @@ it('asks to keep the page open while any upload is sent, checked or imported', a
     'zip-status': () => new Response(null, { status: 204 }),
     'zip-part': () => wait('zip-part'),
     'cancel-zip': () => Response.json({}),
+    status: () =>
+      pending.import
+        ? finished({ ...checkedPlan, imported: ['1'] }, 'import')
+        : finished(checkedPlan),
   })
   render(<UploadForm />)
 
@@ -489,6 +495,7 @@ it('asks to keep the page open while any upload is sent, checked or imported', a
   input.files = transfer.files
   fireEvent.change(input)
   delete pending.check
+  delete pending.import
   const upload = screen.getByRole<HTMLButtonElement>('button', { name: 'Upload and review' })
   await waitFor(() => expect(upload.matches(':disabled')).toBe(false))
   fireEvent.click(upload)
@@ -500,7 +507,8 @@ it('asks to keep the page open while any upload is sent, checked or imported', a
     await waitFor(() => expect(pending['zip-part'] ?? pending.check).toBeDefined())
     if (pending.check) break
   }
-  pending.check(Response.json(checkedPlan))
+  // The server has the ZIP, so the page may close while the server checks it.
+  pending.check(queued())
   await screen.findByRole('group', { name: 'Check the files' })
 
   requests.mockClear()
@@ -508,14 +516,16 @@ it('asks to keep the page open while any upload is sent, checked or imported', a
   fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }))
   await waitFor(() => expect(pending.import).toBeDefined())
   expect(screen.queryByText(/Uploading…/)).toBeNull()
-  const forms = requests.mock.calls.map(([, init]) => init.body as FormData)
+  const forms = requests.mock.calls.flatMap(([, init]) =>
+    init.body ? [init.body as FormData] : [],
+  )
   expect(forms.map((form) => form.get('action'))).toEqual(['select', 'import'])
   for (const form of forms) {
     expect(form.get('uploadId')).toBe(checkedPlan.uploadId)
     expect(Array.from(form.values()).every((field) => typeof field === 'string')).toBe(true)
   }
   expect(screen.getByText(keepOpen)).toBeTruthy()
-  pending.import(Response.json({ ...checkedPlan, imported: ['1'] }))
+  pending.import(queued())
   await screen.findByRole('heading', { name: 'Import report:' })
   expect(screen.queryByText(keepOpen)).toBeNull()
 })
@@ -536,6 +546,23 @@ const checkedPlan: UploadReport = {
   taxonomyDecided: true,
   checkToken: 'checked',
   uploadId: 'kept-copy',
+}
+
+// A ZIP sent in parts is checked and imported in the background. The page reads the result.
+const queued = () => Response.json({ uploadId: checkedPlan.uploadId }, { status: 202 })
+function finished(report: UploadReport, action: 'check' | 'import' = 'check') {
+  return Response.json({
+    uploadId: checkedPlan.uploadId,
+    action,
+    state: 'done',
+    phase: action === 'check' ? 'checking' : 'importing',
+    done: 1,
+    total: 1,
+    counting: 'lessons',
+    waiting: false,
+    report: { ...report, background: true },
+    choices: { destinations: {}, replace: [], replaceAll: false },
+  })
 }
 
 it.each(['select', 'import'])(
@@ -1063,4 +1090,76 @@ it('says why a file was not added, and starts the receipt with closed details', 
   ])
   expect(screen.queryByText(/becomes the new Official|Added as the Official/)).toBeNull()
   for (const item of Array.from(open.children)) expect(item.className).toBe('')
+})
+
+it('shows a background import after the page reopens, then its receipt', async () => {
+  let imported = false
+  const running = {
+    uploadId: checkedPlan.uploadId,
+    action: 'import',
+    state: 'running',
+    phase: 'importing',
+    done: 120,
+    total: 728,
+    counting: 'lessons',
+    waiting: false,
+  }
+  const requests = serve({
+    status: () =>
+      imported ? finished({ ...checkedPlan, imported: ['1'] }, 'import') : Response.json(running),
+  })
+  render(<UploadForm earlierUpload />)
+  expect(await screen.findByText('Importing… 120 of 728 lessons')).toBeTruthy()
+  expect(
+    screen.getByText(
+      'You can close this page. The import carries on, and this page shows it when you come back.',
+    ),
+  ).toBeTruthy()
+  imported = true
+  expect(await screen.findByText('Imported 1 lesson plan.', {}, { timeout: 5_000 })).toBeTruthy()
+  expect(screen.queryByText(/carries on/)).toBeNull()
+  // The page finds the upload, then follows it by its ID. It sends nothing.
+  const urls = requests.mock.calls.map(([url, init]) => (init.body ? 'POST' : url))
+  expect(urls[0]).toBe('/api/ares-upload')
+  expect(new Set(urls.slice(1))).toEqual(new Set(['/api/ares-upload?uploadId=kept-copy']))
+})
+
+it('waits for another upload, then checks new choices on the server without the ZIP', async () => {
+  const missing = { subject: 'Biology', grade: 9, similarTo: [], newSubject: true, files: ['1'] }
+  let status: Response | (() => Response) = () =>
+    finished({ ...checkedPlan, missing: [missing], taxonomyDecided: false })
+  const requests = serve({
+    status: () => (typeof status === 'function' ? status() : status),
+    check: queued,
+  })
+  render(<UploadForm earlierUpload />)
+  await screen.findByRole('group', { name: 'Check the files' })
+  expect(
+    screen.getByRole<HTMLInputElement>('checkbox', { name: 'Create Biology Grade 9' }).checked,
+  ).toBe(true)
+  status = () =>
+    Response.json({
+      uploadId: checkedPlan.uploadId,
+      action: 'check',
+      state: 'queued',
+      phase: 'reading',
+      done: 0,
+      total: 0,
+      counting: 'files',
+      waiting: true,
+    })
+  fireEvent.click(screen.getByRole('button', { name: 'Check these choices' }))
+  expect(await screen.findByText('Waiting for another upload to finish…')).toBeTruthy()
+  const form = requests.mock.calls.find(([, init]) => init.body)![1].body as FormData
+  expect(form.get('action')).toBe('check')
+  expect(form.get('background')).toBe('1')
+  expect(form.get('uploadId')).toBe(checkedPlan.uploadId)
+  expect(form.has('files')).toBe(false)
+  expect(JSON.parse(String(form.get('choices'))).taxonomy).toEqual([
+    { subject: 'Biology', grade: 9 },
+  ])
+  status = () => finished(checkedPlan)
+  expect(
+    await screen.findByRole('button', { name: 'Import 1 file' }, { timeout: 5_000 }),
+  ).toBeTruthy()
 })

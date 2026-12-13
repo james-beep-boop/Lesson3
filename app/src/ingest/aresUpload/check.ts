@@ -161,5 +161,5 @@ export async function checkAresUpload(
         }
       : {}),
   }
-  return { ctx, report }
+  return { ctx, report, tokenFor }
 }

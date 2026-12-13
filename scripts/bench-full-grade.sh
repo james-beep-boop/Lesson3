@@ -8,16 +8,18 @@ say() { printf 'bench-full-grade: %s\n' "$*" >&2; }
 usage() {
   cat <<'USAGE'
 Usage: scripts/bench-full-grade.sh [--units 26] [--lessons 271] [--picture-mb 2.3]
-                                  [--max-minutes N] [--dry-run]
+                                  [--max-minutes N] [--web-upload] [--dry-run]
 --lessons is the total across all units. The time limit applies to background preparation.
+--web-upload imports the grade as one ZIP through Upload ARES files instead of the server folder.
 USAGE
 }
 
-units=26 lessons=271 picture_mb=2.3 max_minutes=0 dry_run=0
+units=26 lessons=271 picture_mb=2.3 max_minutes=0 dry_run=0 web_upload=0
 while (( $# )); do
   case "$1" in
     --help|-h) usage; exit 0 ;;
     --dry-run) dry_run=1; shift; continue ;;
+    --web-upload) web_upload=1; shift; continue ;;
     --units|--lessons|--picture-mb|--max-minutes)
       [[ -n "${2:-}" && "$2" != --* ]] || die "$1 needs a value"
       case "$1" in
@@ -47,8 +49,15 @@ Build the current checkout's app, builder and Gotenberg images.
 Start isolated lesson3-perf-<run id>-… containers with docker-compose.yml CPU and memory limits.
 Use a private network, temporary storage, no published ports and no named volumes.
 Generate with --units $units --lessons $lessons --picture-mb $picture_mb.
-Migrate and import with import-lessons.ts --yes. Measure wall time and peak import memory.
 PLAN
+  if (( web_upload )); then
+    cat <<'PLAN'
+Zip the grade, migrate and start the app. Send the ZIP in 8 MB parts as Site administrator.
+Check and import it in the background. Measure wall time and the app's peak memory.
+PLAN
+  else
+    printf 'Migrate and import with import-lessons.ts --yes. Measure wall time and peak import memory.\n'
+  fi
   if (( max_minutes )); then
     printf 'Run background preparation for up to %s minutes.\n' "$max_minutes"
   else
@@ -68,6 +77,10 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 [[ -f "$root/app/scripts/make-full-grade.ts" && -f "$root/app/src/ingest/aresUpload/folder.ts" ]] ||
   die "the checkout needs the synthetic grade generator (#675) and folder importer (#676)"
 for tool in docker jq; do command -v "$tool" >/dev/null || die "$tool is required"; done
+if (( web_upload )); then
+  [[ -f "$root/app/scripts/bench-web-upload.mjs" && -f "$root/app/src/jobs/aresUpload.ts" ]] ||
+    die "the checkout needs the background web upload (#794)"
+fi
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/lesson3-perf-XXXXXXXX")"
 work="$(cd "$work" && pwd -P)"
@@ -130,7 +143,7 @@ ENV
 # explicit allowlist keeps production ports, volumes, networks and env files outside this stack.
 POSTGRES_PASSWORD=benchmark docker compose --env-file /dev/null -p "$run" \
   -f "$root/docker-compose.yml" config --no-env-resolution --format json |
-  jq --arg run "$run" --arg work "$work" '
+  jq --arg run "$run" --arg work "$work" --argjson web "$web_upload" '
     def bind($source; $target; $readOnly):
       {type: "bind", source: ($work + $source), target: $target, read_only: $readOnly};
     {name: $run, networks: {default: {internal: true}}, services:
@@ -149,7 +162,7 @@ POSTGRES_PASSWORD=benchmark docker compose --env-file /dev/null -p "$run" \
     | .services.migrate.env_file = .services.app.env_file
     | .services.app.volumes = [
         bind("/cache"; "/var/cache/lesson3"; false), bind("/out/ops"; "/var/run/lesson3-ops"; true)
-      ]
+      ] + (if $web == 1 then [bind("/input"; "/bench"; true)] else [] end)
     | .services.migrate.volumes = [.services.app.volumes[0], bind("/input"; "/bench"; false)]
   ' >"$work/config.json"
 mv "$work/config.json" "$compose_file"
@@ -175,23 +188,46 @@ sql() { compose exec -T postgres psql -X -U lesson3 -d lesson3 -At -v ON_ERROR_S
 cli() { compose run --rm --no-deps -T --name "$run-cli" "$@"; }
 host_user="$(id -u):$(id -g)"
 cli migrate
+zip_option=()
+if (( web_upload )); then zip_option=(--zip); fi
 cli --user "$host_user" migrate node --import tsx scripts/make-full-grade.ts \
-  --out /bench/grade --units "$units" --lessons "$lessons" --picture-mb "$picture_mb"
+  --out /bench/grade --units "$units" --lessons "$lessons" --picture-mb "$picture_mb" "${zip_option[@]}"
 
 peak_cmd='cat /sys/fs/cgroup/memory.peak 2>/dev/null ||
   cat /sys/fs/cgroup/memory/memory.max_usage_in_bytes'
-say "importing the grade"
-import_start="$(date +%s%3N)"
-# The inner shell expands these variables.
-# shellcheck disable=SC2016
-cli --user "$host_user" migrate sh -ec '
-  node node_modules/payload/bin.js run scripts/import-lessons.ts -- /bench/grade --yes
-  peak=$(sh -ec "$1")
-  printf "import peak bytes: %s\n" "$peak"
-' sh "$peak_cmd" | tee "$work/import.log"
-import_ms=$(( $(date +%s%3N) - import_start ))
-import_peak="$(sed -n 's/^import peak bytes: //p' "$work/import.log")"
-[[ "$import_peak" =~ ^[0-9]+$ ]] || die "could not read the importer memory peak"
+start_app() {
+  compose up -d --no-build "$@" app
+  wait_until 120 docker exec "$app" node -e '
+    fetch("http://127.0.0.1:3000/login", {signal: AbortSignal.timeout(3000)})
+      .then(r => { if (!r.ok) process.exitCode = 1; }, () => { process.exitCode = 1; })
+  ' || { compose logs --tail 25 app >&2; die "app did not become ready"; }
+}
+# The Site administrator's password for this run's temporary database.
+admin_password="$(od -An -tx1 -N18 /dev/urandom | tr -d ' \n')"
+if (( web_upload )); then
+  say "uploading the grade as one ZIP"
+  zip_bytes="$(stat -c %s "$work/input/grade.zip")"
+  start_app
+  docker exec -i -e BENCH_ZIP=/bench/grade.zip -e BENCH_PASSWORD="$admin_password" "$app" \
+    node --input-type=module - <"$root/app/scripts/bench-web-upload.mjs" >"$work/web.json" ||
+    { compose logs --tail 25 app >&2; die "the web upload failed"; }
+  import_peak="$(docker exec "$app" sh -ec "$peak_cmd")"
+  [[ "$import_peak" =~ ^[0-9]+$ ]] || die "could not read the app memory peak"
+  import_ms="$(jq -er '.totalMs' "$work/web.json")"
+else
+  say "importing the grade"
+  import_start="$(date +%s%3N)"
+  # The inner shell expands these variables.
+  # shellcheck disable=SC2016
+  cli --user "$host_user" migrate sh -ec '
+    node node_modules/payload/bin.js run scripts/import-lessons.ts -- /bench/grade --yes
+    peak=$(sh -ec "$1")
+    printf "import peak bytes: %s\n" "$peak"
+  ' sh "$peak_cmd" | tee "$work/import.log"
+  import_ms=$(( $(date +%s%3N) - import_start ))
+  import_peak="$(sed -n 's/^import peak bytes: //p' "$work/import.log")"
+  [[ "$import_peak" =~ ^[0-9]+$ ]] || die "could not read the importer memory peak"
+fi
 [[ "$(sql 'SELECT count(*) FROM lesson_plans WHERE official_version_id IS NOT NULL')" == "$units" &&
    "$(sql 'SELECT count(*) FROM decks WHERE official_version_id IS NOT NULL')" == "$lessons" ]] ||
   die "the import did not create all requested Official plans and presentations"
@@ -205,13 +241,6 @@ queued_decks="$(sql "SELECT count(DISTINCT input->>'deckVersionId') FROM payload
                      WHERE task_slug = 'prewarmDeckArtifacts'")"
 [[ "$queued_decks" == "$lessons" ]] || die "only $queued_decks of $lessons presentations were queued"
 
-start_app() {
-  compose up -d --no-build "$@" app
-  wait_until 120 docker exec "$app" node -e '
-    fetch("http://127.0.0.1:3000/login", {signal: AbortSignal.timeout(3000)})
-      .then(r => { if (!r.ok) process.exitCode = 1; }, () => { process.exitCode = 1; })
-  ' || { compose logs --tail 25 app >&2; die "app did not become ready"; }
-}
 say "running background preparation"
 start_app
 prep_start=$SECONDS
@@ -283,23 +312,33 @@ if [[ "$prep_status" == 'time limit' ]]; then
   start_app --force-recreate
 fi
 say "loading Manage three times"
-docker exec -i "$app" node --input-type=module - >"$work/manage-wall.json" <<'JS'
-import { randomUUID } from 'node:crypto'
-const password = randomUUID()
-const result = await fetch('http://127.0.0.1:3000/api/users/first-register', {
-  method: 'POST',
-  signal: AbortSignal.timeout(30_000),
-  headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({
-    schoolName: 'Benchmark School',
-    aresSchoolCode: 'ARES-S0000',
-    name: 'Benchmark Site Administrator',
-    email: 'benchmark@local.test',
-    password,
-    passwordAgain: password,
-  }),
-})
-if (!result.ok) throw new Error('Site administrator setup returned HTTP ' + result.status)
+docker exec -i -e BENCH_PASSWORD="$admin_password" -e BENCH_SIGN_IN="$web_upload" "$app" \
+  node --input-type=module - >"$work/manage-wall.json" <<'JS'
+const password = process.env.BENCH_PASSWORD
+const email = 'benchmark@local.test'
+// The web upload already set up the Site administrator. Otherwise this sets them up.
+const result =
+  process.env.BENCH_SIGN_IN === '1'
+    ? await fetch('http://127.0.0.1:3000/api/users/login', {
+        method: 'POST',
+        signal: AbortSignal.timeout(30_000),
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      })
+    : await fetch('http://127.0.0.1:3000/api/users/first-register', {
+        method: 'POST',
+        signal: AbortSignal.timeout(30_000),
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          schoolName: 'Benchmark School',
+          aresSchoolCode: 'ARES-S0000',
+          name: 'Benchmark Site Administrator',
+          email,
+          password,
+          passwordAgain: password,
+        }),
+      })
+if (!result.ok) throw new Error('Site administrator sign-in returned HTTP ' + result.status)
 const { user } = await result.json()
 const cookie = result.headers.get('set-cookie')?.split(';')[0]
 if (!user?.roles?.includes('siteAdmin') || !cookie) throw new Error('Site administrator setup failed')
@@ -327,8 +366,14 @@ printf '\nFull-grade benchmark on %s (run %s)\n\n' "$(hostname)" "$run"
 printf '| Measure | Result |\n| --- | --- |\n'
 row() { printf '| %s | %s |\n' "$1" "$2"; }
 row 'Synthetic grade' "$units units, $lessons lessons, $picture_mb MB of pictures per lesson (target)"
-row 'Folder import wall time' "$import_ms ms"
-row 'Import app peak memory' "$import_peak bytes (folder import container)"
+if (( web_upload )); then
+  row 'ZIP size' "$zip_bytes bytes"
+  row 'Web upload wall time' "$(jq -r '"\(.totalMs) ms (send \(.uploadMs) ms, check \(.checkMs) ms, import \(.importMs) ms)"' "$work/web.json")"
+  row 'Web upload app peak memory' "$import_peak bytes (app container, from start to receipt)"
+else
+  row 'Folder import wall time' "$import_ms ms"
+  row 'Import app peak memory' "$import_peak bytes (folder import container)"
+fi
 row 'Preparation' "$prep_status after $prep_seconds s, $remaining jobs left"
 row 'App / Gotenberg peak memory during preparation' "$app_peak / $gotenberg_peak bytes"
 row 'Supporting-files folder' "$files_bytes bytes"

@@ -10,6 +10,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Upload a whole grade in the browser (#794).** Upload ARES files takes one ZIP up to 4 GB
+  (8 GB unpacked). After the ZIP is sent, the server checks and imports it in the background,
+  one unit at a time, and shows how far it has got. You can close the page and come back to the
+  progress or the receipt. One large upload runs at a time. The upload stops early if the server
+  is short of free space. The server folder import is now the fallback.
+
 - **Set up this school (#799).** Site administrators can combine teaching materials already
   in Lesson3, server ZIPs and a ZIP from their phone or computer. The review chooses the newest
   copy of each item. Setup also adds teachers from CSV, prints their sign-in sheet and shows

@@ -1344,8 +1344,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       <em>Upload lesson plans, presentations and documents</em> to expand it.
                     </li>
                     <li>
-                      Choose a ZIP, a folder or individual files. For a whole release, use one ZIP
-                      up to 256 MB.
+                      Choose a ZIP, a folder or individual files. For a whole release or a whole
+                      grade, use one ZIP up to 4 GB.
                     </li>
                     <li>
                       When uploading Quick Checks or Answer Keys, choose Word or PDF copies. Include
@@ -1356,6 +1356,11 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       Choose <strong>Upload and review</strong>. Keep the page open while the ZIP is
                       sent. Files that need something from you come first. The rest fold into one
                       line per kind; choose <strong>Show details</strong> to see them.
+                    </li>
+                    <li>
+                      After a large ZIP is sent, the site checks and imports it on its own and shows
+                      how far it has got. You can close the page. Open this section again to see the
+                      progress or the result.
                     </li>
                     <li>
                       Where a presentation says <strong>Needs your decision</strong>, choose its

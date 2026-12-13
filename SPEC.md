@@ -1296,11 +1296,14 @@ A root `LESSONS.json` can declare `lesson-plan`, `lesson-deck` (also `deck-spec`
 check. An omitted kind in a manifest entry means `lesson-plan`. A declared kind the program does not
 know waits for a program update without being parsed. Without a declaration, one registered content
 check must pass. The check skips files with no match or more than one kind match. Upload data never
-executes. The combined upload accepts a full release in one ZIP up to 256 MiB. It allows 10,000
-directory entries per ZIP and 8,000 files per batch, of which up to 5,000 can be JSON. It checks
-the actual directory count before opening an archive and limits expanded bytes to 512 MiB across
-the batch. Individual JSON files still have a 5 MiB limit and presentation pictures have a 10 MiB limit.
-The original upload endpoints retain their own limits.
+executes. The combined upload accepts a whole grade in one ZIP up to 4 GiB that expands to at most
+8 GiB. It allows 12,000 directory entries per ZIP and 9,000 files per batch, of which up to 5,000
+can be JSON. The synthetic 728-lesson grade (5,891 files, 1,523 of them JSON) fits with at least 50%
+to spare. The check reads the actual directory count and the declared sizes before it opens a file,
+and stops a file whose inflated bytes pass its declared size or fail its CRC. Files and ZIPs checked
+in a single request are read into memory, so they keep the older limits: 256 MiB for a ZIP and
+512 MiB expanded across the batch. Individual JSON files still have a 5 MiB limit, presentation
+pictures 10 MiB and other files 512 MiB. The original upload endpoints retain their own limits.
 
 For a transfer over 64 MiB, choose one ZIP. The browser sends it in 8 MiB parts so each request
 fits through the public site. The app keeps one in-progress transfer per administrator and up
@@ -1310,12 +1313,33 @@ Resume asks for the owner's current offset and sends the remaining parts. Return
 page tries Resume once. After reopening the page, picking a ZIP with the same name, size and
 last-modified time offers to resume it. A paused transfer expires after an hour without activity.
 Cancel upload removes its parts immediately. The app never extracts the archive onto disk.
+Before it accepts the first part, the app checks free space. The temporary folder needs room for the
+ZIP, and the file volume (`ARTIFACT_CACHE_DIR`) for what it expands to, plus 5 GiB on each disk.
+One disk holding both needs all three. Otherwise it refuses with HTTP 507: "The server doesn't
+have enough free space for this upload. It needs about N GB more." The check repeats this once it
+knows the expanded size.
 The check saves no lesson plans, presentations or supporting files. It keeps a private temporary
 copy of the ZIP or the direct upload for its administrator. **Import** uses that copy by ID and
 checks its bytes and the confirmation before saving. The copy is removed after import, on cancel
 or a new check, or after an hour without activity. An expired check asks the administrator to
 check again and keeps their file selection. Old temporary files are also swept at server start
 and on later uploads.
+
+A ZIP sent in parts is checked and imported by an `aresUpload` background job. Files checked in a
+single request stay synchronous. The job reads the ZIP from disk one entry at a time and groups its
+files into units exactly as the server folder import does. It checks and imports each unit
+separately with the same code, so the two give the same plans, presentations and pictures. The page
+shows "Reading the ZIP… X of Y files", "Checking… X of Y lessons" and "Importing… X of Y lessons".
+The job carries on if the page closes. `GET /api/ares-upload` returns the administrator's latest
+background upload: its state and progress, and its report or receipt once it ends. With
+`?uploadId=` it returns that upload, or 404 if it belongs to someone else. Reopening the upload
+screen shows the progress or the result. One upload job runs at a time per server. A second waits
+and shows "Waiting for another upload to finish…". Import signs the choices against the check as a
+direct upload does. The job checks each unit again before it commits it, and stops at the first
+unit that changed or failed. The receipt names the unit, and its files marked Added stay imported.
+The job runs as the administrator who queued it, with their current permissions. Background
+uploads live in the server's memory, so a restart forgets them and their temporary copies are swept.
+The server folder import remains the fallback when the browser cannot send the file.
 
 The upload checks lesson plans first. A plan added by the same upload, or a release that will become
 Official, can also supply destinations for its presentations and supporting files. A file that needs one of

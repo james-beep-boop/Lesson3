@@ -39,6 +39,7 @@ import { SAVEABLE_FLAGS } from '../../lib/systemFlagNames'
 import { readFeaturesSettings } from '../Manage/readFeaturesSettings'
 import { AccordionPanel, AccordionProvider } from '../Manage/Accordion'
 import { UploadForm } from '@/app/(frontend)/ares-upload/UploadForm'
+import { backgroundStatus } from '@/ingest/aresUpload/background'
 import { UploadIntro } from '@/app/(frontend)/ares-upload/UploadIntro'
 import { resolveServerPanelState, withAncestors, type PanelId } from '../Manage/panelState'
 import {
@@ -908,7 +909,10 @@ export default async function AdminDashboard({
           <AccordionPanel id="upload" title="Upload lesson plans, presentations and documents">
             <p className="lp-manage__desc">One ZIP file. The site works out what each file is.</p>
             <UploadIntro siteAdmin={siteAdmin} />
-            <UploadForm headingLevel="h3" />
+            <UploadForm
+              headingLevel="h3"
+              earlierUpload={Boolean(user && backgroundStatus(Number(user.id), null))}
+            />
           </AccordionPanel>
         )}
 

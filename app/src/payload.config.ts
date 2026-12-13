@@ -11,6 +11,7 @@ import sharp from 'sharp'
 import { Users } from './collections/Users'
 import { setupStepsEndpoints } from './endpoints/setupSteps'
 import { setupTeachingMaterialsTask } from './jobs/setupTeachingMaterials'
+import { aresUploadTask } from './jobs/aresUpload'
 import { schoolSetupEndpoint } from './endpoints/schoolSetup'
 import { copiedServerEndpoints } from './endpoints/copiedServer'
 import { Subject } from './collections/Subject'
@@ -64,7 +65,7 @@ import { recentlyDeletedEndpoints } from './endpoints/recentlyDeleted'
 import { replacedItemsEndpoints } from './endpoints/replacedItems'
 import { serverTimeEndpoint } from './endpoints/serverTime'
 import { gettingStartedEndpoint } from './endpoints/gettingStarted'
-import { uploadAresFilesEndpoint } from './endpoints/uploadAresFiles'
+import { uploadAresFilesEndpoint, uploadAresFilesStatusEndpoint } from './endpoints/uploadAresFiles'
 import { downloadPlanDecksEndpoint, preparePlanDecksEndpoint } from './endpoints/downloadPlanDecks'
 import { emailPlanDecksEndpoint } from './endpoints/emailVersion'
 import { SITE_ICONS } from './app/siteIcons'
@@ -131,6 +132,7 @@ export default buildConfig({
     serverTimeEndpoint,
     gettingStartedEndpoint,
     uploadAresFilesEndpoint,
+    uploadAresFilesStatusEndpoint,
     ...setupStepsEndpoints,
     preparePlanDecksEndpoint,
     downloadPlanDecksEndpoint,
@@ -249,6 +251,7 @@ export default buildConfig({
       prewarmDeckArtifactsTask,
       warmLessonPlansTask,
       setupTeachingMaterialsTask,
+      aresUploadTask,
     ],
     // LOCK DOWN the job surface (Payload's defaults are permissive). Without this, the
     // `run` endpoint defaults to `() => true` (callable UNAUTHENTICATED), and `queue`/`cancel`

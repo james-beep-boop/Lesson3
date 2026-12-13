@@ -16,6 +16,10 @@ default="$(PATH="$work:$PATH" "$benchmark" --dry-run)"
 small="$(PATH="$work:$PATH" "$benchmark" --units 2 --lessons 3 --picture-mb .5 --max-minutes 8 --dry-run)"
 [[ "$small" == *'--units 2 --lessons 3 --picture-mb .5'* ]]
 [[ "$small" == *'up to 8 minutes'* ]]
+[[ "$small" == *'import-lessons.ts --yes'* ]]
+web="$(PATH="$work:$PATH" "$benchmark" --web-upload --units 67 --lessons 728 --dry-run)"
+[[ "$web" == *'--units 67 --lessons 728 --picture-mb 2.3'* ]]
+[[ "$web" == *'Send the ZIP in 8 MB parts'* && "$web" != *'import-lessons.ts'* ]]
 for option in --units --max-minutes --picture-mb; do
   if "$benchmark" --dry-run "$option" 0 > /dev/null 2>&1; then
     echo "Expected dry run to reject $option 0" >&2

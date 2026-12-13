@@ -431,11 +431,34 @@ the old folder and its recovery key with the old school's backups. Before runnin
 `scripts/setup-school-backups.sh` for the new school, move the old setup checkpoints from
 `out/ops/.school-backup-setup` to a private folder with the old school's records.
 
+## Upload a whole grade in the browser
+
+**Manage → Upload lesson plans, presentations and documents** takes one ZIP up to 4 GB that expands
+to at most 8 GB. That is enough for a whole grade. The browser sends a ZIP over 64 MB in 8 MB parts.
+An `aresUpload` background job then checks it and imports it one unit at a time. The administrator
+can close the page and come back to the progress or the receipt. One upload job runs at a time, and
+while it runs, the job runner starts no other jobs. Background preparation of the new files starts
+after the import finishes. A restart of the app forgets uploads in progress and their temporary
+copies are swept. Upload the ZIP again after a restart.
+
+Before it accepts a ZIP, the app checks free space inside the app container. The container's
+temporary folder (`/tmp`, on Docker's disk) needs room for the ZIP. The file volume needs room for
+what it expands to. Each disk keeps 5 GB spare on top. If there is not enough, the upload is refused
+with "The server doesn't have enough free space for this upload. It needs about N GB more." To see
+the free space the app sees, run:
+
+```bash
+cd /srv/lesson3
+docker compose exec -T app df -h /tmp /var/cache/lesson3
+```
+
 ## Import ARES files from a server folder
 
-Use `import-lessons.ts` for a folder of lesson plans, presentations, teacher aids, pictures and
-supporting documents. Use this command for a whole grade or for files brought to a school on a USB
-stick.
+Use the browser upload above where you can. Use `import-lessons.ts` as the fallback, for a folder of
+lesson plans, presentations, teacher aids, pictures and supporting documents that the browser cannot
+send. For example, use it for files brought to a school on a USB stick, or when the server is too
+short of space to keep a temporary copy of the ZIP. Both imports check and import each unit with
+the same code and give the same result.
 
 1. Put the files in one folder. If you received a ZIP, unpack it first. Keep the folders inside it
    and keep `LESSONS.json` at the top if one was supplied. The import refuses symbolic links.
@@ -506,7 +529,9 @@ remove their containers, images and storage on exit or Ctrl-C. They share Docker
 - `scripts/bench-full-grade.sh` measures the folder import, background preparation, storage and
   Manage for 26 synthetic units and 271 lessons. It uses the production Docker CPU and memory
   limits and the application's default cache ceiling. The report counts presentations skipped
-  for cache space separately from failed jobs.
+  for cache space separately from failed jobs. With `--web-upload`, it zips the grade and imports
+  it through the browser upload instead: it sends the ZIP in parts, then checks and imports it in
+  the background. It reports the wall time of each stage and the app container's peak memory.
 
 Check the plan first. `--lessons` is the total across all units. `--picture-mb` changes the target
 size of the pictures for each lesson.
@@ -515,6 +540,7 @@ size of the pictures for each lesson.
 scripts/bench-full-grade.sh --dry-run
 scripts/bench-full-grade.sh --units 2 --lessons 3 --picture-mb 0.5 --max-minutes 10
 scripts/bench-full-grade.sh
+scripts/bench-full-grade.sh --web-upload --units 67 --lessons 728 --max-minutes 10
 ```
 
 Use Docker Compose with `config --no-env-resolution` and `jq` on the Rock. With `age`, `age-keygen`
@@ -528,6 +554,18 @@ loads three times after preparation, with the runner deferred for those reads if
 was reached. The table shows successful PowerPoint and PDF phase times as median and 95th
 percentile in seconds. Peak memory comes from each container's kernel counter since startup,
 including file cache. Copy the final Markdown table into the issue.
+
+With `--web-upload`, background preparation starts as soon as the import finishes, so the
+preparation time in the table leaves out the first few seconds. The app's 1,500 MB memory limit
+includes Next.js and file cache, so the import itself should stay well below it.
+
+Web upload of the 728-lesson grade (`--web-upload --units 67 --lessons 728`):
+
+| Measure | Result on the Rock |
+| --- | --- |
+| ZIP size | Not yet measured (#794) |
+| Web upload wall time (send, check, import) | Not yet measured (#794) |
+| App peak memory, from start to receipt | Not yet measured (#794) |
 
 ## Optional PDF link library
 
