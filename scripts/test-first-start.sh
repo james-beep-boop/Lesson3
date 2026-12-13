@@ -171,6 +171,36 @@ cmp .env "$tmp/first.env"
 cmp out/ops/first-start.log "$tmp/first.log"
 no_start_or_stop
 
+cat >"$tmp/bin/id" <<'STUB'
+#!/usr/bin/env bash
+set -eu
+[[ "$#" == 2 && "$1" == -u ]]
+printf '%s\n' "$2" >>"$LESSON3_INSTALL_DIR/mock/uid-lookups"
+case "$2" in
+  school-backup) echo 1000 ;;
+  root-alias) echo 0 ;;
+  missing-login) exit 1 ;;
+  lookup-failed) echo 1000; exit 1 ;;
+  *) exit 99 ;;
+esac
+STUB
+cat >"$tmp/bin/chown" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$LESSON3_INSTALL_DIR/mock/ownership"
+STUB
+chmod +x "$tmp/bin/id" "$tmp/bin/chown"
+
+fresh backup-login
+for login in 'school/backup' '-root' root-alias missing-login lookup-failed; do
+  LESSON3_BACKUP_USER="$login" refused 'The backup login must be an existing non-root user.' ./scripts/school/first-start.sh
+  [[ ! -e mock/ownership ]] || fail "invalid backup login reached chown"
+  no_start_or_stop
+done
+[[ "$(cat mock/uid-lookups)" == $'root-alias\nmissing-login\nlookup-failed' ]]
+LESSON3_BACKUP_USER=school-backup boot
+grep -Fxq -- '-- school-backup .env out/ops' mock/ownership
+[[ "$(stat -c '%a' .env)" == 600 && "$(stat -c '%a' out/ops)" == 755 ]]
+
 fresh second
 printf '00000000-0000-0000-0000-000000000000\n' >"$LESSON3_SYS_DIR/class/dmi/id/product_uuid"
 mkdir -p "$LESSON3_SYS_DIR/class/net"/{en1/device,en0/device,en0/wireless,ethvirtual}

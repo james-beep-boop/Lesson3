@@ -108,7 +108,7 @@ psql() {
 }
 
 finish_start() {
-  local planned_hardware previous result
+  local planned_hardware previous result backup_uid
   volume="$(cat "$pending/volume")"
   planned_hardware="$(cat "$pending/hardware-id")"
   previous="$(cat "$pending/previous-volume")"
@@ -145,9 +145,11 @@ finish_start() {
     printf '\nBACKUP_BROWSER_CONTROL=1\n' >>.env
   fi
   if [[ -n "${LESSON3_BACKUP_USER:-}" ]]; then
-    [[ "$LESSON3_BACKUP_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]] &&
-      [[ "$(id -u "$LESSON3_BACKUP_USER")" =~ ^[1-9][0-9]*$ ]] \
-      || fail "The backup login must be an existing non-root user."
+    if [[ ! "$LESSON3_BACKUP_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]] ||
+      ! backup_uid="$(id -u "$LESSON3_BACKUP_USER" 2>/dev/null)" ||
+      [[ ! "$backup_uid" =~ ^[1-9][0-9]*$ ]]; then
+      fail "The backup login must be an existing non-root user."
+    fi
     chown -- "$LESSON3_BACKUP_USER" .env "$ops"
     chmod 0755 "$ops"
   fi
