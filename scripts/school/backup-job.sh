@@ -61,6 +61,17 @@ exec </dev/null
 
 if [[ "$job" == backup-now ]]; then
   reply progress backup
+  if [[ -z "$(env_get BACKUP_AGE_RECIPIENT_SCHOOL)" ]]; then
+    # Before backup setup there is no school key, so this backup opens only with ARES's key. Its file
+    # pool would belong to that key alone, and setup could then not use this backup place for the
+    # school key. Keep these backups apart, on the disk only: setup and later backups never use them,
+    # and ARES can still restore them.
+    disk="$(destination_setting BACKUP_DISK_DIR /var/lib/lesson3-backups)"
+    [[ "$disk" == /* && -d "$disk" ]] || fail backup-failed
+    BACKUP_DISK_DIR="$disk/before-setup" BACKUP_RCLONE_REMOTE='' \
+      "$BASH" "$script_dir/backup-db.sh" --browser || fail backup-failed
+    exit 0
+  fi
   "$BASH" "$script_dir/backup-db.sh" --browser || fail backup-failed
   exit 0
 fi
@@ -108,8 +119,8 @@ if [[ -n "$external" ]]; then
     places[remote]="$external"
   elif [[ "$external" == /* && -d "$external" && ! -L "$external" &&
           -f "$external/.lesson3-backup-volume" && ! -L "$external/.lesson3-backup-volume" ]]; then
-    mounted="$(findmnt -T "$external" -n -o MAJ:MIN)" || fail list-failed
-    boot="$(findmnt -T / -n -o MAJ:MIN)" || fail list-failed
+    mounted="$(findmnt -T "$external" -rn -o MAJ:MIN)" || fail list-failed
+    boot="$(root_device)" || fail list-failed
     if [[ -n "$mounted" && "$mounted" != "$boot" ]]; then places[usb]="$external"; fi
   fi
 fi

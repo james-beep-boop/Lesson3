@@ -123,6 +123,19 @@ describe('browser backup setup answers', () => {
     expect(parseSetupStatus(['state\tdone', 'chosen\tnone', 'schedule\tsystem'])).toMatchObject({
       chosen: null,
     })
+    // Setup finished while no page was open: the sheet step waits for the paper password.
+    expect(parseSetupStatus(['state\tsheet', `chosen\tusb\t${folder}`, 'schedule\ttimer'])).toEqual(
+      { state: 'sheet', chosen: { kind: 'usb', place: folder }, schedule: 'timer' },
+    )
+    // An online place set up earlier, named beside "No USB drive" while a drive can be chosen.
+    expect(
+      parseSetupStatus([
+        'state\tnew',
+        'online\tschool-cloud:lesson3',
+        'schedule\tcron',
+        `password\t${words}`,
+      ]),
+    ).toMatchObject({ online: 'school-cloud:lesson3' })
     for (const lines of [
       ['state\tnew', 'schedule\ttimer'],
       ['state\tresume', 'schedule\ttimer', `password\t${words}`],
@@ -135,6 +148,10 @@ describe('browser backup setup answers', () => {
       ['state\tdone', 'schedule\tcron', 'disk\t/var\tlib'],
       ['state\tdone', 'schedule\tcron', 'unknown\tx'],
       ['state\tnew', 'schedule\tcron', 'password\tone-two'],
+      ['state\tsheet', 'schedule\tcron', `password\t${words}`],
+      ['state\tnew', 'schedule\tcron', `password\t${words}`, `online\t${folder}`],
+      ['state\tnew', 'schedule\tcron', `password\t${words}`, 'online\tno-colon'],
+      ['state\tresume', 'schedule\tcron', 'chosen\tnone', 'online\tcloud:x'],
     ]) {
       expect(() => parseSetupStatus(lines)).toThrow()
     }
@@ -170,6 +187,10 @@ describe('browser backup setup answers', () => {
     })
     expect(steps).toEqual(['key', 'backup', 'check'])
     expect(host.sent).toEqual([`setup none\n${words}\n${words}\n`])
+    for (const result of ['drive-in-use', 'drive-full', 'wrong-password']) {
+      host.reply = `result\t${result}\n`
+      await expect(runHostBackupJob(setup, () => {})).resolves.toEqual({ result, backups: [] })
+    }
     for (const reply of [
       'result\tlisted\n',
       'result\tchecked\n',

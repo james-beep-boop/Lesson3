@@ -28,6 +28,8 @@ export const backupResultText: Record<BackupJobResult, string> = {
   'setup-failed': 'Setup stopped. Open setup again to carry on.',
   'time-set': 'Backup time saved.',
   'time-failed': 'The backup time could not be saved.',
+  'drive-in-use': 'This USB drive holds the backups of another server.',
+  'drive-full': 'This USB drive is nearly full.',
 }
 
 export const backupJobText: Record<BackupJobName, string> = {

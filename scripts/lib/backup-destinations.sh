@@ -1,7 +1,19 @@
 # Shared destination guards for backup and school setup. Requires lib.sh, backup-common.sh,
 # die/need and KIND, DEST_ROOT, TMP; callers never bypass identity, mount or free-space checks.
 # What a USB destination is mounted from, recorded once and compared before every write and prune.
-mount_identity() { findmnt -T "$DEST_ROOT" -n -o TARGET,SOURCE,FSTYPE,MAJ:MIN; }
+# Raw output: device numbers are never padded, so they compare equal to root_device's.
+mount_identity() { findmnt -T "$DEST_ROOT" -rn -o TARGET,SOURCE,FSTYPE,MAJ:MIN; }
+root_device() { findmnt -T / -rn -o MAJ:MIN; }
+
+# Publish a complete file ($1) under its final name ($2) without ever replacing a file already there.
+# A hard link does that in one step. FAT and exFAT drives have no hard links; there a rename that
+# refuses an existing name (mv -n, RENAME_NOREPLACE) does the same. Succeeds only if $2 is now $1's
+# file; on failure $1 is left for the caller.
+publish_new() {
+  if ln -- "$1" "$2" 2>/dev/null; then rm -f -- "$1"; return 0; fi
+  mv -n -T -- "$1" "$2" 2>/dev/null || true
+  [[ ! -e "$1" ]]
+}
 
 # Linux's open directory fd anchors local writes, even if a mount is lazily removed during a copy.
 open_local() {
@@ -14,16 +26,16 @@ open_local() {
     [[ -d "$DEST_ROOT" ]] || not_connected
     [[ ! -L "$DEST_ROOT/.lesson3-backup-volume" ]] || die 'USB sentinel must not be a symlink'
     need findmnt
-    local mount_target root_device
-    mount_target="$(findmnt -T "$DEST_ROOT" -n -o TARGET)" || not_connected
+    local mount_target root
+    mount_target="$(findmnt -T "$DEST_ROOT" -rn -o TARGET)" || not_connected
     if [[ -z "$mount_target" || "$mount_target" == / ]]; then
       [[ ! -e "$DEST_ROOT/.lesson3-backup-volume" ]] || die 'USB destination is on the root filesystem'
       not_connected
     fi
     [[ -f "$DEST_ROOT/.lesson3-backup-volume" || "${PREPARE_USB:-0}" == 1 ]] || die 'USB destination needs a regular .lesson3-backup-volume sentinel'
     MOUNT_INFO="$(mount_identity)" || die 'cannot identify the USB filesystem'
-    root_device="$(findmnt -T / -n -o MAJ:MIN)" || die 'cannot identify the root filesystem'
-    [[ -n "$MOUNT_INFO" && -n "$root_device" && "${MOUNT_INFO##* }" != "$root_device" ]] || die 'USB destination is backed by the root filesystem'
+    root="$(root_device)" || die 'cannot identify the root filesystem'
+    [[ -n "$MOUNT_INFO" && -n "$root" && "${MOUNT_INFO##* }" != "$root" ]] || die 'USB destination is backed by the root filesystem'
   fi
   exec 9<"$DEST_ROOT" || die 'cannot hold the backup directory open'
   WRITE_ROOT=/proc/self/fd/9
@@ -75,8 +87,8 @@ claim_marker() {
   elif [[ ! -e "$marker" && ! -L "$marker" ]]; then
     temporary="$(mktemp "$WRITE_ROOT/.lesson3-installation.XXXXXX")" || die 'cannot prepare the installation marker'
     if ! cp "$TMP/marker/.lesson3-installation" "$temporary"; then rm -f "$temporary"; die 'cannot write the installation marker'; fi
-    # A hard link publishes a complete marker without ever replacing another writer's claim.
-    ln "$temporary" "$marker" 2>/dev/null || true
+    # Publish a complete marker without ever replacing another writer's claim.
+    publish_new "$temporary" "$marker" || true
     rm -f "$temporary"
   fi
   check_marker
@@ -104,7 +116,7 @@ USB_LABEL_RE='^[[:alnum:]][[:alnum:] ._+-]{0,63}$'
 usb_drives() {
   local media="${BACKUP_MEDIA_DIR:-}" root mount info device free id
   if [[ -z "$media" ]]; then media="/media/$(id -un)" || return 1; fi
-  root="$(findmnt -T / -n -o MAJ:MIN)" || return 1
+  root="$(root_device)" || return 1
   [[ -n "$root" ]] || return 1
   for mount in "$media"/*; do
     [[ -d "$mount" && ! -L "$mount" && "${mount##*/}" =~ $USB_LABEL_RE ]] || continue

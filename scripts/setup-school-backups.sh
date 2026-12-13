@@ -66,18 +66,37 @@ schedule_kind() {
   elif [[ -e "${BACKUP_CRON_DIR:-/etc/cron.d}/lesson3-backups" ]]; then echo system
   else echo cron; fi
 }
+# One of this installation's three schedule lines: daily, weekly (Sundays) or monthly (the 1st), as
+# setup writes them or as OPS.md's manual step 5 lays them out (any spacing). Sets CRON_KIND and
+# CRON_AT (HH:MM). Any other line stays someone else's, even one that runs backup-db.sh: another
+# label (premigrate-…), other days, extra options or a second command.
+CRON_LINE_RE='^[[:space:]]*([0-9]{1,2})[[:space:]]+([0-9]{1,2})[[:space:]]+(\*[[:space:]]+\*[[:space:]]+\*|\*[[:space:]]+\*[[:space:]]+0|1[[:space:]]+\*[[:space:]]+\*)[[:space:]]+((\\.|[^[:space:]\\])+)([[:space:]]+--label[[:space:]]+(weekly|monthly))?([[:space:]]+>>[[:space:]]*(\\.|[^[:space:]\\])+[[:space:]]+2>&1)?[[:space:]]*$'
+managed_cron_line() {
+  local quoted days
+  printf -v quoted '%q' "$CRON_COMMAND"
+  [[ "$1" =~ $CRON_LINE_RE ]] || return 1
+  [[ "${BASH_REMATCH[4]}" == "$CRON_COMMAND" || "${BASH_REMATCH[4]}" == "$quoted" ]] || return 1
+  (( 10#${BASH_REMATCH[1]} < 60 && 10#${BASH_REMATCH[2]} < 24 )) || return 1
+  days="${BASH_REMATCH[3]//[[:space:]]/}"
+  case "$days:${BASH_REMATCH[7]}" in
+    '***:') CRON_KIND=daily ;;
+    '**0:weekly') CRON_KIND=weekly ;;
+    '1**:monthly') CRON_KIND=monthly ;;
+    *) return 1 ;;
+  esac
+  printf -v CRON_AT '%02d:%02d' "$((10#${BASH_REMATCH[2]}))" "$((10#${BASH_REMATCH[1]}))"
+}
 # HH:MM of this installation's daily line in the crontab, if there is one.
 schedule_time() {
   local line
-  line="$(crontab -l 2>/dev/null | grep -F -- "$CRON_COMMAND" | grep -v -e '^[[:space:]]*#' -e '--label' | head -n1)" || true
-  [[ "$line" =~ ^[[:space:]]*([0-9]{1,2})[[:space:]]+([0-9]{1,2})[[:space:]] ]] || return 0
-  (( 10#${BASH_REMATCH[1]} < 60 && 10#${BASH_REMATCH[2]} < 24 )) || return 0
-  printf '%02d:%02d\n' "$((10#${BASH_REMATCH[2]}))" "$((10#${BASH_REMATCH[1]}))"
+  while IFS= read -r line; do
+    if managed_cron_line "$line" && [[ "$CRON_KIND" == daily ]]; then printf '%s\n' "$CRON_AT"; return 0; fi
+  done < <(crontab -l 2>/dev/null || true)
 }
-# Replaces this installation's lines in the crontab; other lines stay. Weekly and monthly copies run
-# 10 and 20 minutes after the daily one.
+# Replaces this installation's three lines in the crontab; other lines stay. Weekly and monthly
+# copies run 10 and 20 minutes after the daily one.
 install_user_schedule() {
-  local hour="$1" minute="$2" current command log offset at
+  local hour="$1" minute="$2" current command log offset at line
   printf -v command '%q ' "$CRON_COMMAND"
   printf -v log '%q' "$REPO_DIR/out/backup.log"
   if ! current="$(crontab -l 2>"$TMP/crontab-error")"; then
@@ -86,7 +105,11 @@ install_user_schedule() {
     current=''
   fi
   {
-    if [[ -n "$current" ]]; then printf '%s\n' "$current" | grep -vF -e "$CRON_COMMAND" -e "$CRON_MARK" || true; fi
+    if [[ -n "$current" ]]; then
+      while IFS= read -r line; do
+        [[ "$line" == "$CRON_MARK" ]] || managed_cron_line "$line" || printf '%s\n' "$line"
+      done <<<"$current"
+    fi
     printf '%s\n' "$CRON_MARK"
     for offset in 0 10 20; do
       at=$((hour * 60 + minute + offset))
@@ -101,20 +124,44 @@ install_user_schedule() {
 }
 
 DISK_DIR="$(destination_setting BACKUP_DISK_DIR /var/lib/lesson3-backups)"
+RECEIPT="$REPO_DIR/out/ops/backup-setup.json"
+# A school key exists (or is being made), so the password is fixed: setup can only carry on.
+key_made() {
+  [[ -n "$DISK_DIR" && ( -e "$DISK_DIR/school-recovery-key.age" || -e "$DISK_DIR/.school-recovery-key.age.staged" ) ]] ||
+    [[ -f "$STATE_DIR/key" ]]
+}
+# The backup place stays open to a new choice until a key exists. A drive refused before then (full,
+# another school's backups, not writable) leaves the technician free to choose another one.
+choice_fixed() { key_made && [[ -f "$STATE_DIR/external-dir" ]]; }
+# Finished means the receipt that switches on the school timer is published too, not only the checkpoint.
+setup_finished() { [[ -f "$STATE_DIR/completed" && -f "$RECEIPT" ]]; }
+# The USB or online place set before this setup first ran. "No USB drive" keeps an online place,
+# never an old USB folder.
+original_remote() {
+  local remote
+  if [[ -f "$STATE_DIR/original-remote" ]]; then remote="$(cat "$STATE_DIR/original-remote")"
+  else remote="$(destination_setting BACKUP_RCLONE_REMOTE '')"; fi
+  if [[ -n "$remote" && "$(external_kind "$remote")" == remote ]]; then printf '%s' "$remote"; fi
+}
 if [[ "$MODE" == status ]]; then
   [[ -f .env ]] || die 'no .env; run this from an installed ARES Lesson Plans bundle'
   [[ -n "$(env_get BACKUP_AGE_RECIPIENT)" ]] || fail recipient-missing 'configure ARES’s BACKUP_AGE_RECIPIENT first'
+  # sheet: setup finished in the browser, but no page has shown the recovery sheet yet.
   state=new
-  if [[ -f "$STATE_DIR/completed" ]]; then
+  if setup_finished; then
     state=done
-  elif [[ -n "$DISK_DIR" && ( -e "$DISK_DIR/school-recovery-key.age" || -e "$DISK_DIR/.school-recovery-key.age.staged" ) ]]; then
+    if [[ -f "$STATE_DIR/sheet-pending" ]]; then state=sheet; fi
+  elif key_made; then
     state=resume
   fi
   reply state "$state"
   if [[ -n "$DISK_DIR" ]]; then reply disk "$DISK_DIR"; fi
-  if [[ -f "$STATE_DIR/external-dir" ]]; then
+  if choice_fixed; then
     REMOTE="$(cat "$STATE_DIR/external-dir")"
     if [[ -z "$REMOTE" ]]; then reply chosen none; else reply chosen "$(external_kind "$REMOTE")" "$REMOTE"; fi
+  else
+    REMOTE="$(original_remote)"
+    if [[ -n "$REMOTE" ]]; then reply online "$REMOTE"; fi
   fi
   kind="$(schedule_kind)"
   reply schedule "$kind"
@@ -151,13 +198,30 @@ if [[ "$MODE" == terminal ]]; then
 fi
 open_state
 if [[ "$MODE" == browser ]]; then
-  # The page chose a drive only when none was recorded, and says "resume" after that. Anything else
-  # comes from a stale page: refuse it before reading or writing anything.
-  if [[ -f "$STATE_DIR/external-dir" ]]; then
+  # The page offers a choice of drive until a key exists, and says "resume" after that, as the
+  # status job reports. Anything else comes from a stale page: refuse it before reading or writing.
+  if choice_fixed; then
     [[ "$CHOICE" == resume ]] || fail refused 'a backup drive was already chosen; open setup again'
   else
     [[ "$CHOICE" != resume ]] || fail refused 'no backup drive was chosen yet; open setup again'
   fi
+fi
+if [[ "$MODE" == browser ]] && setup_finished; then
+  # Setup has finished. This step only checks the password from paper against the saved key, so a
+  # page can show the recovery sheet: right after setup, or when the page was closed while setup
+  # finished. It never needs the backup drive.
+  KEY_FILE="$DISK_DIR/school-recovery-key.age"
+  [[ -f "$KEY_FILE" && ! -L "$KEY_FILE" ]] || die 'the saved school key is missing'
+  with_backup_password bash -o pipefail -c 'age -d "$1" | age-keygen -y' _ "$KEY_FILE" \
+    || fail wrong-password 'that password did not unlock the saved school key'
+  RECIPIENT="$(printf '%s' "$AGE_OUTPUT" | tr -d '\r' | grep -oE 'age1[0-9a-z]{40,}' | tail -n1)" || true
+  AGE_OUTPUT=''
+  [[ -n "$RECIPIENT" && "$RECIPIENT" == "$(env_get BACKUP_AGE_RECIPIENT_SCHOOL)" ]] \
+    || fail wrong-password 'that password unlocks a key these backups do not use'
+  if [[ -f "$STATE_DIR/sheet-pending" ]]; then rm -f "$STATE_DIR/sheet-pending"; sync -f "$STATE_DIR"; fi
+  unset PASSWORD
+  RESULT=set-up
+  exit 0
 fi
 TMP="$(mktemp -d)"
 
@@ -166,7 +230,7 @@ remember() {
   local file="$STATE_DIR/$1" temporary
   temporary="$(mktemp "$STATE_DIR/.step.XXXXXX")"
   printf '%s\n' "$2" >"$temporary"; sync -f "$temporary"
-  mv -f "$temporary" "$file"; sync -f "$STATE_DIR"
+  mv -fT "$temporary" "$file"; sync -f "$STATE_DIR"
 }
 checkpoint() {
   remember "$1" done
@@ -196,6 +260,8 @@ setting() {
   sync -f "$temporary"; mv -f "$temporary" .env; sync -f "$REPO_DIR"
 }
 as_root() { if [[ "$EUID" -eq 0 ]]; then "$@"; else sudo "$@"; fi; }
+# open_local's answer when the chosen USB drive is not mounted.
+not_connected() { fail drive-missing 'the chosen USB drive is not connected'; }
 # The external destination's guards read KIND/DEST_ROOT/WRITE_ROOT/MOUNT_INFO (lib/backup-destinations.sh).
 select_external() {
   KIND="$(external_kind "$REMOTE")"; DEST_ROOT="$REMOTE"; WRITE_ROOT="$REMOTE"; MOUNT_INFO=''
@@ -218,11 +284,13 @@ if [[ -f "$STATE_DIR/disk-dir" ]]; then
 else remember disk-dir "$DISK_DIR"; fi
 [[ "$REPO_DIR" != *%* && "$REPO_DIR" != *$'\n'* ]] || die 'the installation path cannot contain a newline or cron percent sign'
 
-if [[ ! -f "$STATE_DIR/external-dir" ]]; then
-  REMOTE="$(destination_setting BACKUP_RCLONE_REMOTE '')"
+[[ -f "$STATE_DIR/original-remote" ]] || remember original-remote "$(destination_setting BACKUP_RCLONE_REMOTE '')"
+if ! choice_fixed; then
+  ORIGINAL="$(original_remote)"
   if [[ "$MODE" == browser ]]; then
     case "$CHOICE" in
-      none) [[ "$REMOTE" != /* ]] || REMOTE='' ;;
+      # The page names the online place, if there is one, beside "No USB drive".
+      none) REMOTE="$ORIGINAL" ;;
       /*)
         # The job took this folder from its list of mounted USB drives. Make only the folder.
         [[ -d "${CHOICE%/*}" ]] || fail drive-missing 'the chosen USB drive is no longer connected'
@@ -238,15 +306,13 @@ if [[ ! -f "$STATE_DIR/external-dir" ]]; then
         ask 'Absolute backup folder on the mounted USB drive: '
         [[ "$REPLY" == /* ]] || die 'the USB folder must be an absolute path on the mounted drive'
         REMOTE="$REPLY" ;;
-      n|N|no|NO|'') [[ "$REMOTE" != /* ]] || REMOTE='' ;;
+      n|N|no|NO|'') REMOTE="$ORIGINAL" ;;
       *) die 'answer y or n' ;;
     esac
   fi
   remember external-dir "$REMOTE"
 fi
 REMOTE="$(cat "$STATE_DIR/external-dir")"
-setting BACKUP_DISK_DIR "$DISK_DIR"
-setting BACKUP_RCLONE_REMOTE "$REMOTE"
 # School setup normally runs as the operator. Elevate only creation of the protected host folder
 # and installation of the root-owned cron file; the cron itself runs as this operator.
 if [[ ! -d "$DISK_DIR" ]]; then
@@ -265,14 +331,23 @@ if [[ -n "$REMOTE" ]]; then
   if [[ "$KIND" == usb ]]; then
     [[ -d "$REMOTE" ]] || fail drive-missing 'connect the selected USB drive before resuming setup'
     # Only here may the drive lack its sentinel: setup writes it just below.
-    PREPARE_USB=1 open_local; check_space
+    PREPARE_USB=1 open_local
+    RESULT=drive-full; check_space
+    # A folder that holds another installation's backups is refused; the page offers the choice again.
+    RESULT=drive-in-use; claim_marker
+    RESULT=setup-failed
+  else
+    claim_marker
   fi
-  claim_marker; verify_mount
+  verify_mount
   if [[ "$KIND" == usb ]]; then
     [[ -f "$WRITE_ROOT/.lesson3-backup-volume" ]] || : >"$WRITE_ROOT/.lesson3-backup-volume"
     sync -f "$WRITE_ROOT"
   fi
 fi
+# Only a place that passed its checks reaches .env.
+setting BACKUP_DISK_DIR "$DISK_DIR"
+setting BACKUP_RCLONE_REMOTE "$REMOTE"
 [[ -f "$STATE_DIR/destinations" ]] || checkpoint destinations
 
 CANONICAL_KEY="$DISK_DIR/school-recovery-key.age"
@@ -386,8 +461,11 @@ if [[ -n "$REMOTE" && ! -f "$STATE_DIR/key" ]]; then
     else
       KEY_COPY="$(mktemp "$WRITE_ROOT/.school-recovery-key.XXXXXX")"
       cp "$KEY_FILE" "$KEY_COPY"; sync -f "$KEY_COPY"
-      ln "$KEY_COPY" "$WRITE_ROOT/school-recovery-key.age" || die 'the USB recovery key changed while copying'
-      rm -f "$KEY_COPY"; sync -f "$WRITE_ROOT"
+      if ! publish_new "$KEY_COPY" "$WRITE_ROOT/school-recovery-key.age"; then
+        rm -f "$KEY_COPY"; die 'the USB recovery key changed while copying'
+      fi
+      cmp -s "$KEY_FILE" "$WRITE_ROOT/school-recovery-key.age" || die 'the USB recovery key changed while copying'
+      sync -f "$WRITE_ROOT"
     fi
   else
     # Directory copy honours immutable checks; copyto does not on the installed rclone.
@@ -436,11 +514,21 @@ CRON
   checkpoint schedule
 fi
 
+# The file name of the newest successful daily backup recorded for a backup place (disk, usb, remote).
+last_success() {
+  sed -n 's/^  "lastSuccess": {.*"filename": "\([^"]*\)".*/\1/p' "$REPO_DIR/out/ops/backup/$1/daily.json" 2>/dev/null |
+    head -n1
+}
 if [[ ! -f "$STATE_DIR/backup" ]]; then
   progress backup
   "$SCRIPT_DIR/backup-db.sh" || fail backup-failed 'first backup failed; fix the destination and resume setup'
-  FILENAME="$(sed -n 's/.*"filename": "\([^"]*\)".*/\1/p' "$REPO_DIR/out/ops/backup/disk/daily.json" | head -n1)"
+  FILENAME="$(last_success disk)"
   [[ "$FILENAME" == *.dump.age && "$FILENAME" != */* ]] || die 'the first disk backup was not recorded'
+  # backup-db.sh skips an unplugged USB drive without failing. The recovery sheet names every chosen
+  # place, so the first backup must be on each of them.
+  if [[ -n "$REMOTE" && "$(last_success "$(external_kind "$REMOTE")")" != "$FILENAME" ]]; then
+    fail backup-failed 'the first backup did not reach the USB drive or online place; connect it and resume setup'
+  fi
   remember backup-file "$FILENAME"; checkpoint backup
 fi
 FILENAME="$(cat "$STATE_DIR/backup-file")"
@@ -457,14 +545,21 @@ if [[ ! -f "$STATE_DIR/drill" ]]; then
   checkpoint drill
 fi
 [[ -f "$STATE_DIR/completed-at" ]] || remember completed-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-[[ -f "$STATE_DIR/completed" ]] || checkpoint completed
+# In the browser, the page shows the recovery sheet after one more password check (above).
+if [[ "$MODE" == browser && ! -f "$STATE_DIR/sheet-pending" ]]; then
+  remember sheet-pending yes
+fi
 CREATED_AT="$(cat "$STATE_DIR/key-created-at")"
 # Read-only public receipt for Manage. No password or private key, even encrypted, enters out/ops.
+# It switches the school timer on, so it is published before setup counts as finished: a power cut
+# in between leaves setup to resume, never "set up" with the timer off.
 RECEIPT_TMP="$(mktemp "$REPO_DIR/out/ops/.backup-setup.XXXXXX")"
 printf '{"version":1,"installationId":"%s","recipient":"%s","keyCreatedAt":"%s","completedAt":"%s"}\n' \
   "$INSTALLATION_ID" "$RECIPIENT" "$CREATED_AT" "$(cat "$STATE_DIR/completed-at")" >"$RECEIPT_TMP"
 chmod 0644 "$RECEIPT_TMP"; sync -f "$RECEIPT_TMP"
-mv -f "$RECEIPT_TMP" "$REPO_DIR/out/ops/backup-setup.json"; sync -f "$REPO_DIR/out/ops"
+mv -fT "$RECEIPT_TMP" "$RECEIPT" || { rm -f "$RECEIPT_TMP"; die 'could not publish the backup setup receipt'; }
+sync -f "$REPO_DIR/out/ops"
+[[ -f "$STATE_DIR/completed" ]] || checkpoint completed
 if [[ "$MODE" == browser ]]; then
   # The browser shows the recovery sheet; the password never comes back from the server.
   unset PASSWORD
@@ -478,6 +573,14 @@ if [[ "$MODE" == browser ]]; then
     || echo 'setup-school-backups: could not restart the app; it reads the new backup settings at the next start' >&2
   exit 0
 fi
-printf '\nRECOVERY SHEET — ARES Lesson Plans\nSchool: %s\nInstallation ID: %s\nDisk backups: %s\nUSB/cloud backups: %s\nLocked school key: school-recovery-key.age (beside the backups)\nBackup password: %s\n\n1. Plug in the backup drive. Find the backup file and the files/ folder from that same backup place.\n2. From this installation, run (use the real paths):\n   AGE_IDENTITY=/path/to/school-recovery-key.age scripts/restore-db.sh --local-file /path/to/daily/backup.dump.age --into lesson3 --force-prod\n3. Type the backup password when asked, then follow the restore checks and confirmation.\n\nKeep this sheet away from the server. ARES’s recovery key still opens the backups.\n' \
-  "$SCHOOL_NAME" "$INSTALLATION_ID" "$DISK_DIR" "${REMOTE:-not configured}" "$PASSWORD" >&6
+# The same three steps as the page's sheet (app/src/lib/recoverySheet.ts). restore-db.sh takes only
+# plain characters in a live restore's path, so the backup folder, whatever its name, gets a short link.
+SHEET_FOLDER="$DISK_DIR"
+if [[ -n "$REMOTE" && "$(external_kind "$REMOTE")" == usb ]]; then SHEET_FOLDER="$REMOTE"; fi
+quote="'"
+SHEET_WORD="'${SHEET_FOLDER//$quote/$quote\\$quote$quote}'"
+printf '\nRECOVERY SHEET — ARES Lesson Plans\nSchool: %s\nInstallation ID: %s\nDisk backups: %s\nUSB/online backups: %s\nLocked school key: school-recovery-key.age (beside the backups)\nBackup password: %s\n\n1. Plug in the backup drive. Open a terminal in the ARES Lesson Plans installation folder.\n2. Link the backup folder (or the disk backup folder) to a short name, then restore the newest file in its daily folder:\n   ln -sfn %s /tmp/lesson3-backups\n   AGE_IDENTITY=/tmp/lesson3-backups/school-recovery-key.age scripts/restore-db.sh --local-file /tmp/lesson3-backups/daily/NEWEST-FILE.dump.age --into lesson3 --force-prod\n3. Type the backup password when asked, then follow the restore checks and confirmation.\n\nKeep this sheet away from the server. ARES’s recovery key still opens the backups.\n' \
+  "$SCHOOL_NAME" "$INSTALLATION_ID" "$DISK_DIR" "${REMOTE:-not configured}" "$PASSWORD" \
+  "$SHEET_WORD" >&6
 unset PASSWORD REPLY
+if [[ -f "$STATE_DIR/sheet-pending" ]]; then rm -f "$STATE_DIR/sheet-pending"; sync -f "$STATE_DIR"; fi

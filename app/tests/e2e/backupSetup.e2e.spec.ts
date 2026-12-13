@@ -22,15 +22,35 @@ test.afterAll(async () => {
 const noSideScroll = async (page: Page, width: number) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
 
+const words = 'cactus-hazard-tumble-ninth'
+const folder = '/media/school/SCHOOL BACKUP/lesson3-backups'
+
+async function openSetup(page: Page) {
+  await page.goto(`${BASE}/admin?open=system,system.backups`)
+  const panel = await panelRegion(page, 'Backups')
+  await panel.getByRole('button', { name: 'Set up backups' }).click()
+  return panel
+}
+
+/** Closing the sheet always asks: saying no keeps it, saying yes closes it for good. */
+async function closeSheet(page: Page) {
+  const dialog = page.getByRole('dialog', { name: 'Recovery sheet' })
+  page.once('dialog', (confirm) => void confirm.dismiss())
+  await dialog.getByRole('button', { name: 'Close sheet' }).click()
+  await expect(dialog.getByRole('region', { name: 'Recovery sheet' })).toBeVisible()
+  page.once('dialog', (confirm) => void confirm.accept())
+  await dialog.getByRole('button', { name: 'Close sheet' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText(words)).toHaveCount(0)
+}
+
 for (const width of [360, 1280]) {
   test(`set up backups from Manage at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await loginAs(page, fx, 'siteAdmin')
-    await page.goto(`${BASE}/admin?open=system,system.backups`)
-    const panel = await panelRegion(page, 'Backups')
-    await panel.getByRole('button', { name: 'Set up backups' }).click()
+    const panel = await openSetup(page)
 
-    const usb = panel.getByRole('radio', { name: /USB drive SCHOOLUSB · 31\.5 GB free/ })
+    const usb = panel.getByRole('radio', { name: /USB drive SCHOOL BACKUP · 31\.5 GB free/ })
     await expect(usb).toBeChecked()
     await expect(panel.getByRole('radio', { name: 'No USB drive yet: disk only' })).toBeVisible()
     await noSideScroll(page, width)
@@ -57,16 +77,14 @@ for (const width of [360, 1280]) {
 
     const dialog = page.getByRole('dialog', { name: 'Recovery sheet' })
     const sheet = dialog.getByRole('region', { name: 'Recovery sheet' })
-    await expect(sheet).toContainText('cactus-hazard-tumble-ninth')
-    await expect(sheet).toContainText('/media/school/SCHOOLUSB/lesson3-backups')
+    await expect(sheet).toContainText(words)
+    await expect(sheet).toContainText(folder)
     await expect(sheet).toContainText('/var/lib/lesson3-backups')
     await expect(sheet.getByRole('listitem')).toHaveCount(3)
+    // A drive name with spaces still restores: the folder is linked to a short name first.
+    await expect(sheet).toContainText(`ln -sfn '${folder}' /tmp/lesson3-backups`)
+    await expect(sheet).toContainText('--local-file /tmp/lesson3-backups/daily/')
     await noSideScroll(page, width)
-
-    // Closing before printing asks first; saying no keeps the sheet.
-    page.once('dialog', (confirm) => void confirm.dismiss())
-    await dialog.getByRole('button', { name: 'Close sheet' }).click()
-    await expect(sheet).toBeVisible()
 
     // On paper only the sheet appears.
     await page.emulateMedia({ media: 'print' })
@@ -75,13 +93,12 @@ for (const width of [360, 1280]) {
     await expect(page.getByRole('heading', { name: 'Recent backup jobs' })).toBeHidden()
     await page.emulateMedia({ media: 'screen' })
 
+    // The print dialog may have been cancelled (no printer), so closing still asks first.
     await page.evaluate(() => {
       window.print = () => {}
     })
     await dialog.getByRole('button', { name: 'Print recovery sheet' }).click()
-    await dialog.getByRole('button', { name: 'Close sheet' }).click()
-    await expect(dialog).toBeHidden()
-    await expect(page.getByText('cactus-hazard-tumble-ninth')).toHaveCount(0)
+    await closeSheet(page)
 
     await expect(panel.getByText('Backups are set up.', { exact: true })).toBeVisible()
     const time = panel.getByLabel('Backup time')
@@ -92,3 +109,51 @@ for (const width of [360, 1280]) {
     await noSideScroll(page, width)
   })
 }
+
+test('a page closed while setup finished shows the sheet after the paper password', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 360, height: 900 })
+  await loginAs(page, fx, 'siteAdmin')
+  let panel = await openSetup(page)
+  await panel.getByRole('button', { name: 'Continue' }).click()
+  await panel.getByRole('button', { name: 'I have written it down' }).click()
+  await panel.getByLabel('Type the backup password from your paper').fill(words)
+  await panel.getByRole('button', { name: 'Set up backups' }).click()
+  await expect(
+    panel.getByText(/Making the school recovery key|Making the first backup/),
+  ).toBeVisible()
+
+  // The phone is closed. The server finishes setup without it.
+  const later = await context.newPage()
+  await page.close()
+  await later.setViewportSize({ width: 360, height: 900 })
+  await expect
+    .poll(
+      async () =>
+        (await (await later.request.get(`${BASE}/api/backup-control/recent`)).json()).jobs[0]
+          ?.result,
+      { timeout: 15_000 },
+    )
+    .toBe('set-up')
+
+  panel = await openSetup(later)
+  await expect(panel.getByText(/Backups were set up while this page was closed/)).toBeVisible()
+  await expect(later.getByTestId('suggested-password')).toHaveCount(0)
+  const typed = panel.getByLabel('Type the backup password from your paper')
+  await typed.fill('another-paper-password')
+  await panel.getByRole('button', { name: 'Show recovery sheet' }).click()
+  await expect(panel.getByText(/does not open the school key/)).toBeVisible()
+  await expect(later.getByRole('dialog', { name: 'Recovery sheet' })).toHaveCount(0)
+
+  await panel.getByRole('button', { name: 'Set up backups' }).click()
+  await panel.getByLabel('Type the backup password from your paper').fill(words)
+  await panel.getByRole('button', { name: 'Show recovery sheet' }).click()
+  const sheet = later.getByRole('dialog', { name: 'Recovery sheet' }).getByRole('region')
+  await expect(sheet).toContainText(words)
+  await expect(sheet).toContainText(folder)
+  await noSideScroll(later, 360)
+  await closeSheet(later)
+  await expect(panel.getByText('Backups are set up.', { exact: true })).toBeVisible()
+})

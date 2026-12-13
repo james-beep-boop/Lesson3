@@ -1165,7 +1165,9 @@ export interface BackupJob {
     | 'root-needed'
     | 'setup-failed'
     | 'time-set'
-    | 'time-failed';
+    | 'time-failed'
+    | 'drive-in-use'
+    | 'drive-full';
   updatedAt: string;
   createdAt: string;
 }

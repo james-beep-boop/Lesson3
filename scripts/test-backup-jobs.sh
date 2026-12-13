@@ -23,6 +23,7 @@ cat >"$tmp/scripts/backup-db.sh" <<'STUB'
 set -eu
 [[ "$#" == 1 && "$1" == --browser ]]
 printf 'backup\n' >>"$BACKUP_REPO_DIR/calls"
+printf '%s|%s\n' "${BACKUP_DISK_DIR-unset}" "${BACKUP_RCLONE_REMOTE-unset}" >>"$BACKUP_REPO_DIR/backup-places"
 printf 'result\tdisk\n'
 STUB
 cat >"$tmp/scripts/restore-db.sh" <<'STUB'
@@ -54,12 +55,20 @@ run() {
     exit 1
   fi
 }
+school_key="age1$(printf 'k%.0s' {1..58})"
+# Before setup there is no school key: Back up now keeps its ARES-only backups in their own disk
+# folder, so setup can still use the backup places for the school key (#829).
 run disk < <(printf 'backup-now\n')
+BACKUP_AGE_RECIPIENT_SCHOOL="$school_key" run disk < <(printf 'backup-now\n')
+[[ "$(cat "$tmp/backup-places")" == "$tmp/disk/before-setup|"$'\n'"$tmp/disk|" ]]
+BACKUP_DISK_DIR="$tmp/no-disk-folder" run backup-failed < <(printf 'backup-now\n')
+[[ "$(cat "$tmp/calls")" == $'backup\nbackup' ]]
+: >"$tmp/calls"
 run listed < <(printf 'list\n')
 [[ "$(cat "$tmp/output")" == $'backup\t'"$id"$'\t7\nresult\tlisted' ]]
 run checked < <(printf 'check %s\n%s\n' "$id" "$secret")
 CHECK_EXIT=1 run check-failed < <(printf 'check %s\n%s\n' "$id" "$secret")
-[[ "$(cat "$tmp/calls")" == $'backup\nrestore\nrestore' ]]
+[[ "$(cat "$tmp/calls")" == $'restore\nrestore' ]]
 
 for frame in 'unknown\n' 'backup-now extra\n' 'list\nextra\n' 'l\000ist\n' \
   "check /tmp/$backup\n%s\n" "check disk/../$backup\n%s\n" \
@@ -74,7 +83,7 @@ BACKUP_BROWSER_CONTROL=0 run refused < <(printf 'backup-now\n')
   flock -n 9
   run busy < <(printf 'list\n')
 ) 9>"$tmp/out/ops/backup/.lock"
-[[ "$(cat "$tmp/calls")" == $'backup\nrestore\nrestore' ]]
+[[ "$(cat "$tmp/calls")" == $'restore\nrestore' ]]
 
 # Browser backup setup (#829) through the same socket script, with stubbed host tools. The
 # installation folder is read-only, like a school image's root-owned /srv/lesson3.
@@ -83,12 +92,14 @@ media="$tmp/media/u"
 # lib.sh puts $HOME/bin first on PATH, so the stubbed host tools live there.
 bin="$tmp/home/bin"
 mkdir -p "$school/scripts/school" "$school/scripts/lib" "$school/scripts/vendor" "$school/out/ops" \
-  "$school/disk" "$bin" "$media"/{SCHOOLUSB,ROOTFOLDER,FAKEROOT,SATADISK}
+  "$school/disk" "$bin" "$media"/{SCHOOLUSB,ROOTFOLDER,FAKEROOT,SATADISK,OTHERUSB/lesson3-backups,FULLUSB}
 cp "$here/school/backup-job.sh" "$school/scripts/school/"
 cp "$here/lib.sh" "$here/setup-school-backups.sh" "$school/scripts/"
 cp "$here/lib/"backup-{common,password,destinations}.sh "$school/scripts/lib/"
 cp "$here/vendor/eff_large_wordlist.txt" "$school/scripts/vendor/"
 installation=12345678-1234-4123-8123-123456789abc
+other_installation=87654321-4321-4321-8321-cba987654321
+printf '%s\n' "$other_installation" >"$media/OTHERUSB/lesson3-backups/.lesson3-installation"
 ares="age1$(printf 'a%.0s' {1..58})"
 cat >"$school/.env" <<ENV
 POSTGRES_PASSWORD=not-a-real-secret
@@ -98,20 +109,24 @@ BACKUP_DISK_DIR=$school/disk
 BACKUP_AGE_RECIPIENT_SCHOOL=
 ENV
 chmod 0600 "$school/.env"
-# Mount table: <mount point> <MAJ:MIN> <device>. The root filesystem is 8:1.
+# Mount table: <mount point> <MAJ:MIN> <device>. The root filesystem is 8:1, on a USB disk (a server
+# that boots from USB), so only the root-filesystem check keeps FAKEROOT out of the drive list.
 cat >"$tmp/mounts" <<MOUNTS
 $media/SCHOOLUSB 8:17 /dev/sdb1
 $media/FAKEROOT 8:1 /dev/sda1
 $media/SATADISK 8:33 /dev/sdc1
+$media/OTHERUSB 8:49 /dev/sdd1
+$media/FULLUSB 8:65 /dev/sde1
 MOUNTS
 
 cat >"$bin/findmnt" <<'STUB'
 #!/usr/bin/env bash
-# findmnt -T <path> | -M <mount point>, -n, -r, -o <columns>
+# findmnt -T <path> | -M <mount point>, -n, -r, -o <columns>. Like the real one, the table layout
+# (no -r) pads MAJ:MIN; only raw output is safe to compare.
 set -eu
-mode='' path='' columns=''
+mode='' path='' columns='' raw=0
 while (($#)); do
-  case "$1" in -T|-M) mode="$1"; path="$2"; shift ;; -o) columns="$2"; shift ;; esac
+  case "$1" in -T|-M) mode="$1"; path="$2"; shift ;; -o) columns="$2"; shift ;; --*) ;; -*r*) raw=1 ;; esac
   shift
 done
 [[ "$path" != /proc/self/fd/* ]] || path="$(readlink -f "$path")"
@@ -124,6 +139,7 @@ while read -r mount majmin device; do
 done <"$TEST_MOUNTS"
 if [[ "$mode" == -M && "$size" == 0 ]]; then exit 1; fi
 read -r mount majmin device <<<"$best"
+[[ "$raw" == 1 ]] || printf -v majmin '%-7s' "$majmin"
 out=()
 IFS=, read -ra wanted <<<"$columns"
 for column in "${wanted[@]}"; do
@@ -133,7 +149,29 @@ echo "${out[*]}"
 STUB
 cat >"$bin/lsblk" <<'STUB'
 #!/usr/bin/env bash
-if [[ "${*: -1}" == /dev/sdb1 ]]; then printf 'part \ndisk usb\n'; else printf 'part \ndisk sata\n'; fi
+case "${*: -1}" in /dev/sdc1) printf 'part \ndisk sata\n' ;; *) printf 'part \ndisk usb\n' ;; esac
+STUB
+# Free space: the FULLUSB drive is nearly full; everything else has room.
+cat >"$bin/df" <<'STUB'
+#!/usr/bin/env bash
+path="$(readlink -f -- "${*: -1}")"
+available=50000000
+[[ "$path" != "$TEST_FULL"* ]] || available=1000
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\nstub 99999999 0 %s 1%% /\n' "$available"
+STUB
+# The drives are FAT, like most thumb drives: no hard links there.
+cat >"$bin/ln" <<'STUB'
+#!/usr/bin/env bash
+for arg; do
+  [[ "$arg" == -* ]] && continue
+  dir="$(readlink -f -- "$(dirname -- "$arg")")"
+  if [[ "$dir" == "$TEST_NO_LINKS"/* ]]; then
+    echo "$dir" >>"$TEST_LINKS"
+    echo "ln: failed to create hard link '$arg': Operation not permitted" >&2
+    exit 1
+  fi
+done
+PATH=/usr/bin:/bin exec ln "$@"
 STUB
 cat >"$bin/systemctl" <<'STUB'
 #!/usr/bin/env bash
@@ -208,16 +246,24 @@ else
   printf '# created: now\nAGE-SECRET-KEY-1%s\n' "$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 fi
 STUB
+# Writes the disk copy, and the USB copy unless the drive is "unplugged" (TEST_SKIP_USB), which the
+# real backup-db.sh skips without failing.
 cat >"$school/scripts/backup-db.sh" <<'STUB'
 #!/usr/bin/env bash
 set -eu
 [[ "$#" == 0 ]]
 echo backup >>"$TEST_CALLS"
 [[ "${TEST_BACKUP_FAIL:-0}" == 0 ]] || exit 1
-mkdir -p "$BACKUP_REPO_DIR/out/ops/backup/disk" "$BACKUP_REPO_DIR/disk/daily"
-printf archive >"$BACKUP_REPO_DIR/disk/daily/lesson3-20261213T070000Z.dump.age"
-printf '{\n  "lastSuccess": {"filename": "lesson3-20261213T070000Z.dump.age"}\n}\n' \
-  >"$BACKUP_REPO_DIR/out/ops/backup/disk/daily.json"
+name="lesson3-$(date -u +%Y%m%dT%H%M%S%NZ).dump.age"
+record() {
+  mkdir -p "$BACKUP_REPO_DIR/out/ops/backup/$1" "$2/daily"
+  printf archive >"$2/daily/$name"
+  printf '{\n  "version": 2,\n  "lastSuccess": {"seq": 1, "filename": "%s", "destination": "%s"},\n  "lastAttempt": {"seq": 1}\n}\n' \
+    "$name" "$2" >"$BACKUP_REPO_DIR/out/ops/backup/$1/daily.json"
+}
+record disk "$BACKUP_REPO_DIR/disk"
+usb="$(grep '^BACKUP_RCLONE_REMOTE=' "$BACKUP_REPO_DIR/.env" | tail -n1 | cut -d= -f2-)"
+if [[ -n "$usb" && "${TEST_SKIP_USB:-0}" == 0 ]]; then record usb "$usb"; fi
 STUB
 cat >"$school/scripts/restore-db.sh" <<'STUB'
 #!/usr/bin/env bash
@@ -235,15 +281,25 @@ chmod +x "$bin"/* "$school/scripts/"*.sh
 
 export HOME="$tmp/home" TEST_MOUNTS="$tmp/mounts" TEST_CALLS="$tmp/setup-calls" TEST_CRONTAB="$tmp/crontab"
 export TEST_INSTALLATION="$installation" BACKUP_MEDIA_DIR="$media" BACKUP_SETUP_RESTART_DELAY=0
+export TEST_FULL="$media/FULLUSB" TEST_NO_LINKS="$media" TEST_LINKS="$tmp/links-refused"
 export BACKUP_REPO_DIR="$school"
 unset BACKUP_DISK_DIR BACKUP_RCLONE_REMOTE BACKUP_BROWSER_CONTROL
-printf '30 3 * * * /elsewhere/prune-db.sh\n' >"$TEST_CRONTAB"
+command="$school/scripts/backup-db.sh"
+# Other people's lines, some of which run backup-db.sh too, must all survive setup and Backup time.
+others="30 3 * * * /elsewhere/prune-db.sh
+0 4 * * * $command --label premigrate-maintenance >> /var/log/maintenance.log 2>&1
+15 1 * * 3 $command >> /var/log/wednesday.log 2>&1
+0 2 * * * $command >> $school/out/backup.log 2>&1; /elsewhere/notify.sh
+# 0 2 * * * $command"
+printf '%s\n' "$others" >"$TEST_CRONTAB"
 : >"$TEST_CALLS"
 chmod 0555 "$school"
 drive_id() { printf '%s' "$1" | sha256sum | cut -c1-16; }
 usb_id="$(drive_id "$media/SCHOOLUSB")"
 usb_folder="$media/SCHOOLUSB/lesson3-backups"
 key="$school/disk/school-recovery-key.age"
+state="$school/out/ops/.school-backup-setup"
+receipt="$school/out/ops/backup-setup.json"
 job() { # expected result, frame (printf format), arguments
   local expected="$1" format="$2" status=0
   shift 2
@@ -262,28 +318,43 @@ no_password() {
   fi
 }
 expect() { if ! "$@"; then printf 'Setup check failed: %s\n' "$*" >&2; exit 1; fi; }
+has() { grep -qxF -- "$1" "$tmp/output"; }
+lacks() { ! grep -q -- "$1" "$tmp/output"; }
+status_is() { job setup-ready 'setup-start\n'; expect has "state"$'\t'"$1"; }
+managed() { # this installation's three schedule lines, as "minute hour day month weekday"
+  grep -E "^[0-9]+ [0-9]+ (\* \* \* $command|\* \* 0 $command --label weekly|1 \* \* $command --label monthly) >> [^ ]+ 2>&1\$" \
+    "$TEST_CRONTAB" | cut -d' ' -f1-5 | paste -sd'|' -
+}
 
-# Only the mounted USB drive is offered: never a folder on the root filesystem or a non-USB disk.
+# Only USB drives are offered: never a folder on the root filesystem (even when the root disk is on
+# USB) or a non-USB disk.
 job usb-listed 'usb-list\n'
-expect [ "$(cut -f1,2,4 "$tmp/output")" == "drive"$'\t'"$usb_id"$'\t'"$usb_folder"$'\n'"result"$'\t'usb-listed ]
+expect [ "$(cut -f1,2,4 "$tmp/output")" == "$(printf 'drive\t%s\t%s\n' \
+  "$(drive_id "$media/FULLUSB")" "$media/FULLUSB/lesson3-backups" \
+  "$(drive_id "$media/OTHERUSB")" "$media/OTHERUSB/lesson3-backups" \
+  "$usb_id" "$usb_folder")"$'\n'"result"$'\t'usb-listed ]
 expect grep -qE '^drive	[0-9a-f]{16}	[1-9][0-9]*	' "$tmp/output"
 
 # Without the ARES recovery key nothing starts and nothing is made.
 job recipient-missing 'setup-start\n'
 job recipient-missing 'setup %s\n%s\n%s\n' "$usb_id" 'paper password 1' 'paper password 1'
-expect [ ! -e "$school/out/ops/.school-backup-setup" ]
+expect [ ! -e "$state" ]
 chmod 0755 "$school"
 printf 'BACKUP_AGE_RECIPIENT=%s' "$ares" >>"$school/.env" # no final newline: the append must add one
 chmod 0555 "$school"
 
-job setup-ready 'setup-start\n'
-grep -qxF "state"$'\t'"new" "$tmp/output"
-grep -qxF "disk"$'\t'"$school/disk" "$tmp/output"
-grep -qxF "schedule"$'\t'"cron" "$tmp/output"
-if grep -q '^chosen' "$tmp/output"; then echo 'a new setup has no chosen drive' >&2; exit 1; fi
+status_is new
+expect has "disk"$'\t'"$school/disk"
+expect has "schedule"$'\t'"cron"
+expect lacks '^chosen' && expect lacks '^online'
 password="$(sed -n 's/^password\t//p' "$tmp/output")"
 expect [ "$(grep -o -- - <<<"$password" | wc -l)" -ge 3 ]
 expect [ ! -e "$key" ]
+# An online place set up earlier is named, so "No USB drive" can say it stays. An old USB path is not.
+BACKUP_RCLONE_REMOTE=schoolcloud:lesson3 status_is new
+expect has "online"$'\t'"schoolcloud:lesson3"
+BACKUP_RCLONE_REMOTE=/media/old/lesson3-backups status_is new
+expect lacks '^online'
 
 # A folder on the root filesystem, a non-USB disk or an unknown id is refused before setup runs.
 for refused_id in "$(drive_id "$media/FAKEROOT")" "$(drive_id "$media/ROOTFOLDER")" \
@@ -299,52 +370,109 @@ expect [ ! -e "$key" ] && expect [ ! -s "$TEST_CALLS" ]
 # A password typed back wrong makes no key and changes nothing.
 job mismatch 'setup %s\n%s\n%s\n' "$usb_id" "$password" "$password-typo"
 expect [ ! -e "$key" ] && expect [ ! -s "$TEST_CALLS" ]
-expect [ -z "$(find "$school/out/ops/.school-backup-setup" -type f ! -name .lock)" ]
+expect [ -z "$(find "$state" -type f ! -name .lock)" ]
+
+# A drive refused before the key is made (another school's backups, nearly full) leaves the choice
+# open: no key, nothing in .env, and the next drive can still be chosen.
+job drive-in-use 'setup %s\n%s\n%s\n' "$(drive_id "$media/OTHERUSB")" "$password" "$password"
+expect [ "$(cat "$media/OTHERUSB/lesson3-backups/.lesson3-installation")" == "$other_installation" ]
+job drive-full 'setup %s\n%s\n%s\n' "$(drive_id "$media/FULLUSB")" "$password" "$password"
+expect [ ! -e "$key" ] && expect grep -qxF 'BACKUP_RCLONE_REMOTE=' "$school/.env"
+expect [ "$(grep -c '^BACKUP_RCLONE_REMOTE=' "$school/.env")" == 1 ]
+status_is new
+expect lacks '^chosen'
 
 # A power cut stand-in: the first backup fails after the key is saved.
 TEST_BACKUP_FAIL=1 job backup-failed 'setup %s\n%s\n%s\n' "$usb_id" "$password" "$password"
-grep -qxF "progress"$'\t'"key" "$tmp/output"
+expect has "progress"$'\t'"key"
 expect [ -f "$key" ] && expect cmp -s "$key" "$usb_folder/school-recovery-key.age"
+# The drive has no hard links: the marker and the locked key were published by a no-replace rename.
+expect [ "$(cat "$usb_folder/.lesson3-installation")" == "$installation" ]
+expect [ "$(grep -cxF "$usb_folder" "$TEST_LINKS")" -ge 2 ]
+expect [ -z "$(find "$usb_folder" -name '.school-recovery-key.*' -o -name '.lesson3-installation.*')" ]
 locked="$(sha256sum <"$key")"
 expect grep -qxF "BACKUP_RCLONE_REMOTE=$usb_folder" "$school/.env"
 expect grep -qxF "BACKUP_AGE_RECIPIENT=$ares" "$school/.env"
 expect grep -qxF "POSTGRES_PASSWORD=not-a-real-secret" "$school/.env"
 no_password "$password"
 
-job setup-ready 'setup-start\n'
-grep -qxF "state"$'\t'"resume" "$tmp/output"
-grep -qxF "chosen"$'\t'"usb"$'\t'"$usb_folder" "$tmp/output"
-if grep -q '^password' "$tmp/output"; then echo 'resume must not suggest a new password' >&2; exit 1; fi
+status_is resume
+expect has "chosen"$'\t'"usb"$'\t'"$usb_folder"
+expect lacks '^password'
 # A drive id after a drive was chosen is stale; a different password never replaces the saved key.
 job refused 'setup %s\n%s\n%s\n' "$usb_id" "$password" "$password"
 job wrong-password 'setup resume\n%s\n%s\n' 'another paper password' 'another paper password'
 expect [ "$(sha256sum <"$key")" == "$locked" ]
 no_password 'another paper password'
 
+# The USB drive was unplugged before the first backup: the disk copy alone is not "set up".
+TEST_SKIP_USB=1 job backup-failed 'setup resume\n%s\n%s\n' "$password" "$password"
+expect [ ! -e "$state/backup" ]
+status_is resume
+
+# Power fails between publishing the receipt (which switches the timer on) and the last checkpoint:
+# setup is not finished and carries on. Here the receipt cannot be published at all.
+mkdir -p "$receipt/in-the-way"
+: >"$TEST_CALLS"
+job setup-failed 'setup resume\n%s\n%s\n' "$password" "$password"
+expect [ ! -e "$state/completed" ]
+status_is resume
+rm -r "$receipt"
+
 : >"$TEST_CALLS"
 job set-up 'setup resume\n%s\n%s\n' "$password" "$password"
 expect [ "$(sha256sum <"$key")" == "$locked" ]
-expect [ "$(grep -c '^progress' "$tmp/output")" == 3 ]
-grep -qxF "progress"$'\t'"check" "$tmp/output"
-expect [ "$(grep -v '^compose exec' "$TEST_CALLS")" == $'backup\ndrill\ncompose up -d --no-deps --no-build --pull never --wait app' ]
+expect [ "$(grep -c '^progress' "$tmp/output")" == 1 ] && expect has "progress"$'\t'"key"
+expect [ "$(grep -v '^compose exec' "$TEST_CALLS")" == 'compose up -d --no-deps --no-build --pull never --wait app' ]
 expect grep -qE '^BACKUP_AGE_RECIPIENT_SCHOOL=age1[0-9a-f]{58}$' "$school/.env"
-expect [ -f "$school/out/ops/backup-setup.json" ] && expect [ -f "$usb_folder/.lesson3-backup-volume" ]
+expect [ -f "$receipt" ] && expect [ -f "$state/completed" ] && expect [ -f "$usb_folder/.lesson3-backup-volume" ]
 expect [ "$(stat -c %a "$school/.env")" == 600 ]
-cron_line() { grep -F -- "$school/scripts/backup-db.sh" "$TEST_CRONTAB" | sed -n "${1}p" | cut -d' ' -f1-5; }
-expect [ "$(cron_line 1)" == '0 2 * * *' ] && expect [ "$(cron_line 2)" == '10 2 * * 0' ] && expect [ "$(cron_line 3)" == '20 2 1 * *' ]
-expect grep -qxF '30 3 * * * /elsewhere/prune-db.sh' "$TEST_CRONTAB"
+expect [ "$(managed)" == '0 2 * * *|10 2 * * 0|20 2 1 * *' ]
+expect [ "$(head -n 5 "$TEST_CRONTAB")" == "$others" ]
 if grep -q sudo "$TEST_CALLS"; then echo 'browser setup must never call sudo' >&2; exit 1; fi
 no_password "$password"
 
-job setup-ready 'setup-start\n'
-grep -qxF "state"$'\t'"done" "$tmp/output"
-grep -qxF "time"$'\t'"02:00" "$tmp/output"
+# The page that started setup was closed: setup is finished, but no page has shown the recovery
+# sheet. The password from paper shows it, once, and never needs the drive or another backup.
+status_is sheet
+expect has "chosen"$'\t'"usb"$'\t'"$usb_folder"
+expect lacks '^password'
+job refused 'setup %s\n%s\n%s\n' "$usb_id" "$password" "$password"
+job wrong-password 'setup resume\n%s\n%s\n' 'another paper password' 'another paper password'
+status_is sheet
+: >"$TEST_CALLS"
+mv "$media/SCHOOLUSB" "$tmp/unplugged"
+job set-up 'setup resume\n%s\n%s\n' "$password" "$password"
+mv "$tmp/unplugged" "$media/SCHOOLUSB"
+expect [ ! -s "$TEST_CALLS" ] && expect lacks '^progress'
+status_is done
+expect has "time"$'\t'"02:00"
+no_password "$password"
+no_password 'another paper password'
 
-# The backup time: only HH:MM, only where this login's crontab holds the schedule.
+# An older run could count setup finished before its receipt was published. That is not "set up":
+# setup carries on and publishes it.
+rm "$receipt"
+status_is resume
+job set-up 'setup resume\n%s\n%s\n' "$password" "$password"
+expect [ -f "$receipt" ]
+job set-up 'setup resume\n%s\n%s\n' "$password" "$password"
+status_is done
+
+# The backup time: only HH:MM, only where this login's crontab holds the schedule. Only this
+# installation's three lines change, also when they use OPS.md's manual layout.
 job time-set 'set-time 23:55\n'
-expect [ "$(cron_line 1)" == '55 23 * * *' ] && expect [ "$(cron_line 2)" == '5 0 * * 0' ] && expect [ "$(cron_line 3)" == '15 0 1 * *' ]
-expect [ "$(grep -cF -- "$school/scripts/backup-db.sh" "$TEST_CRONTAB")" == 3 ]
-expect grep -qxF '30 3 * * * /elsewhere/prune-db.sh' "$TEST_CRONTAB"
+expect [ "$(managed)" == '55 23 * * *|5 0 * * 0|15 0 1 * *' ]
+expect [ "$(head -n 5 "$TEST_CRONTAB")" == "$others" ]
+printf '%s\n%s\n%s\n%s\n' "$others" \
+  "0  2 * * *  $command                 >> $school/out/backup.log 2>&1" \
+  "10 2 * * 0  $command --label weekly  >> $school/out/backup.log 2>&1" \
+  "20 2 1 * *  $command --label monthly >> $school/out/backup.log 2>&1" >"$TEST_CRONTAB"
+status_is done
+expect has "time"$'\t'"02:00"
+job time-set 'set-time 06:30\n'
+expect [ "$(managed)" == '30 6 * * *|40 6 * * 0|50 6 1 * *' ]
+expect [ "$(head -n 5 "$TEST_CRONTAB")" == "$others" ] && expect [ "$(wc -l <"$TEST_CRONTAB")" == 9 ]
 cp "$TEST_CRONTAB" "$tmp/crontab.saved"
 for frame in 'set-time 24:00\n' 'set-time 7:00\n' 'set-time 07:00 \n' 'set-time 07:00\nextra\n'; do
   job refused "$frame"
@@ -353,8 +481,8 @@ TEST_TIMER=1 job refused 'set-time 07:00\n'
 TEST_CRONTAB_FAULT=1 job time-failed 'set-time 07:00\n'
 expect cmp -s "$TEST_CRONTAB" "$tmp/crontab.saved"
 TEST_TIMER=1 job setup-ready 'setup-start\n'
-grep -qxF "schedule"$'\t'"timer" "$tmp/output"
-if grep -q '^time' "$tmp/output"; then echo 'the timer has no backup time' >&2; exit 1; fi
+expect has "schedule"$'\t'"timer"
+expect lacks '^time'
 chmod 0755 "$school"
 
 printf 'Backup jobs shell checks passed.\n'

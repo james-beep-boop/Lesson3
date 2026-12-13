@@ -86,20 +86,28 @@ network, or in a terminal on the server. Both do the same steps with the same co
    backups**, or press **Set up a USB backup** in the Backups step of **Set up this school**.
 3. Choose the USB drive from the list, or **No USB drive yet: disk only**. If the drive is not in
    the list, plug it in again. If it still doesn't appear, sign in on the server's own screen once,
-   then press **Look again**.
+   then press **Look again**. If the server already sends backups to an online place, that choice
+   reads **No USB drive: disk and online** and keeps it; choosing a USB drive takes its place.
 4. The page shows a backup password of four words. **Write it on paper.** Press **I have written it
    down**, then type the password back from the paper. No key is made until it matches.
 5. Press **Set up backups** and wait. Setup makes the school key, makes the first backup and checks
    it. This can take several minutes. Keep the page open.
 6. The **recovery sheet** appears once. Press **Print recovery sheet**, or copy it onto paper. Keep it
    away from the server. The password is not saved anywhere, and the page cannot show it again.
+   Closing the sheet always asks first, because the page cannot tell a printed sheet from a
+   cancelled print. The sheet's restore steps first link the backup folder to
+   `/tmp/lesson3-backups`, so a drive name with spaces still works.
 7. On a school server, backups are then made automatically while the server is on. Where the backup
    time comes from this login's crontab (the Rock), the page offers **Backup time**. Weekly and
    monthly copies are made 10 and 20 minutes after it.
 
 **If setup stops** (a power cut, or the phone was closed): open setup again. Type the **same**
 password from your paper and press **Carry on**. It reuses the key it already made. A different
-password never replaces the saved key.
+password never replaces the saved key. Until a key is made, setup offers the drive choice again, so
+a drive it refused can be swapped for another one. If setup finished while the page was closed, the
+page says so: type the password from your paper and press **Show recovery sheet** to see the sheet.
+It does not need the USB drive for this. Setup counts as finished only when the receipt that
+switches the school timer on is saved.
 
 **What the messages mean:**
 
@@ -108,6 +116,9 @@ password never replaces the saved key.
 | The ARES recovery key is missing. Contact ARES. | The image has no `/etc/ares/lesson3-backup-recipient`. Nothing was made. |
 | The disk backup folder is missing. | Make it once (below) and try again. |
 | The server cannot write to this USB drive. | Check the drive (below), or use another drive. Drives formatted by Windows (FAT, exFAT, NTFS) work. |
+| This USB drive holds the backups of another server. | Its `lesson3-backups` folder belongs to another installation. Use another drive. No key was made. |
+| This USB drive is nearly full. | Use another drive, or one with more free space. No key was made. |
+| The first backup did not finish. | Leave the USB drive plugged in and press **Carry on**. Setup also stops here if the drive was unplugged before the first backup reached it. |
 | A backup job is already running | Wait for it to finish, then try again. |
 
 The browser route needs the [browser jobs and backup login](#enable-browser-backups-and-the-school-timer).
@@ -198,6 +209,12 @@ To take today's work away on a USB drive, plug in the school's drive. On the sch
 in as a Site Administrator and open **Manage → System → Backups**. Choose **Back up to USB**.
 Wait until you see **Backup done. You can remove the drive now.** When no USB drive is set up,
 **Back up now** writes to the server disk.
+
+Before backups are set up there is no school key, so **Back up now** makes a backup that only ARES's
+key opens. It goes to `before-setup` inside the disk backup folder (normally
+`/var/lib/lesson3-backups/before-setup`), never to the folders setup uses, so setup can still add the
+school key there. These backups are not in **Choose a backup**. ARES restores them from the terminal
+if needed. Once setup has checked its first backup, the `before-setup` folder can be deleted.
 
 On a server that has only the status display, use the terminal steps below.
 
@@ -605,7 +622,10 @@ Keep the Rock's cron lines. If the test site uses USB, use the school's USB remo
 
 Browser backup setup and **Backup time** on the Rock use **david**'s own crontab, the same lines as
 step 5 of the manual setup below. **Backup time** replaces only the three `backup-db.sh` lines of
-this installation and keeps every other line. If `/etc/cron.d/lesson3-backups` exists on the
+this installation: the daily line, the Sunday `--label weekly` line and the 1st-of-month
+`--label monthly` line, each with nothing after its `>> log 2>&1`. Every other line stays, also one
+that runs `backup-db.sh` with another label (such as `premigrate-…`), on other days or with more
+commands. If `/etc/cron.d/lesson3-backups` exists on the
 Rock, the time can only be changed there; to manage it from the browser instead, move those lines
 into `crontab -e` once and run `sudo rm /etc/cron.d/lesson3-backups`. Setup on the Rock needs no
 sudo when the disk backup folder already exists.

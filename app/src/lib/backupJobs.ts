@@ -76,6 +76,8 @@ const outcomes: Record<JobName, BackupJobResult[]> = {
     'backup-failed',
     'check-failed',
     'setup-failed',
+    'drive-in-use',
+    'drive-full',
   ],
   'set-time': [...common, 'time-set', 'time-failed', 'setup-failed'],
 }
@@ -93,7 +95,7 @@ const dataRows: Record<JobName, string[]> = {
   'backup-now': [],
   check: [],
   list: ['backup'],
-  'setup-start': ['state', 'disk', 'chosen', 'schedule', 'time', 'password'],
+  'setup-start': ['state', 'disk', 'chosen', 'online', 'schedule', 'time', 'password'],
   'usb-list': ['drive'],
   setup: [],
   'set-time': [],

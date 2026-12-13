@@ -13,7 +13,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 - **Set up backups from the browser (#829).** A Site Administrator can choose the USB drive, write
   down the suggested backup password, type it back, and get a printable recovery sheet, from
   Manage → System → Backups or the Backups step of Set up this school. A stopped setup carries on
-  with the same password. School first start prepares the disk folder and the ARES key.
+  with the same password. School first start prepares the disk folder and the ARES key. A page
+  closed while setup finished can still show the recovery sheet with the paper password.
 
 - **Backups from Manage (#828).** Site Administrators can make and safely remove a USB copy,
   choose a backup, and check that it restores when the technician enables browser jobs. The

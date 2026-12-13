@@ -1,15 +1,17 @@
 'use client'
 
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import type {
   BackupJobRequest,
   BackupJobResult,
+  BackupPlace,
   BackupProgress,
   SetupStatus,
   UsbDrive,
 } from '../../lib/backupJobProtocol'
 import type { BackupJob } from '../../payload-types'
+import { recoveryCommands } from '../../lib/recoverySheet'
 import { holdScreenOn } from '../../lib/screenWakeLock'
 import Modal from '../Modal'
 import { backupResultText } from './backupJobText'
@@ -28,11 +30,15 @@ const setupResults: Partial<Record<BackupJobResult, string>> = {
   mismatch: 'The password you typed does not match. No key was made.',
   'wrong-password':
     'That password does not open the school key made earlier. Type the backup password from your paper.',
-  'backup-failed': 'The first backup did not finish. Leave the USB drive plugged in and try again.',
+  'backup-failed':
+    'The first backup did not finish. Leave the USB drive plugged in and try again: setup carries on where it stopped.',
   'check-failed':
     'The first backup could not be checked. Try again: setup carries on where it stopped.',
   'drive-read-only':
     'The server cannot write to this USB drive. Ask your technician to see "Set up backups" in OPS.md.',
+  'drive-in-use':
+    'This USB drive holds the backups of another server. Choose another drive. No key was made.',
+  'drive-full': 'This USB drive is nearly full. Choose another drive. No key was made.',
   refused: 'This page is out of date. Start setup again.',
   unavailable: 'The server could not confirm the result. Open setup again to carry on.',
   incomplete: 'The server could not confirm the result. Open setup again to carry on.',
@@ -40,19 +46,35 @@ const setupResults: Partial<Record<BackupJobResult, string>> = {
 
 const message = (result: BackupJobResult) => setupResults[result] ?? backupResultText[result]
 
+// The sheet step runs right after setup, while the server restarts the app for the new settings.
+const sheetRetry: BackupJobResult[] = ['busy', 'unavailable', 'incomplete']
+const sheetDeadlineMs = 5 * 60 * 1000
+const sheetLater =
+  'Backups are set up. To see the recovery sheet, open setup again and type the backup password from your paper.'
+
 function size(bytes: number): string {
   if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(1)} GB`
   if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`
   return `${Math.round(bytes / 1_000)} KB`
 }
 
+const wait = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    const timer = window.setTimeout(resolve, ms)
+    signal.addEventListener('abort', () => {
+      window.clearTimeout(timer)
+      resolve()
+    })
+  })
+
 type Outcome = { result: BackupJobResult; drives?: UsbDrive[]; setup?: SetupStatus; id?: number }
 
-async function runJob(request: BackupJobRequest): Promise<Outcome> {
+async function runJob(request: BackupJobRequest, signal?: AbortSignal): Promise<Outcome> {
   const response = await fetch('/api/backup-control/run', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
+    signal,
   })
   if (response.status === 409) return { result: 'busy' }
   if (!response.ok) return { result: 'unavailable' }
@@ -64,14 +86,16 @@ type Phase =
   | { name: 'loading' }
   | { name: 'drive'; drives: UsbDrive[] }
   | { name: 'password' }
-  | { name: 'running'; id: number }
+  | { name: 'running' }
   | { name: 'sheet' }
   | { name: 'done' }
 
 /**
  * Sets up a school's backups through the host's backup-job socket (#829). The server suggests the
  * backup password; this page shows it once and keeps it only in memory until the recovery sheet
- * has been closed. The server never sends it back.
+ * has been closed. The server never sends it back. The sheet appears only after the server has
+ * checked the password against the saved key once more, which also tells the server that a page
+ * has shown it. A page closed while setup finished can do that step later with the paper copy.
  */
 export function BackupSetup({
   school,
@@ -95,10 +119,16 @@ export function BackupSetup({
   const [time, setTime] = useState('02:00')
   const [timeNotice, setTimeNotice] = useState('')
   const [savingTime, setSavingTime] = useState(false)
-  // The only copy of the password on this side. Cleared when the sheet closes.
+  // The only copy of the password on this side, set when the sheet opens and cleared when it closes.
   const [password, setPassword] = useState('')
-  const [usb, setUsb] = useState<string | null>(null)
-  const [printed, setPrinted] = useState(false)
+  // Where the backups go besides the disk: the chosen USB drive, the online place, or none.
+  const [external, setExternal] = useState<BackupPlace | null>(null)
+  const stopped = useRef<AbortController | null>(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    stopped.current = controller
+    return () => controller.abort()
+  }, [])
 
   async function start() {
     setPhase({ name: 'loading' })
@@ -116,10 +146,10 @@ export function BackupSetup({
     const setup = outcome.setup
     setStatus(setup)
     if (setup.time) setTime(setup.time)
-    if (setup.chosen !== undefined) setUsb(setup.chosen?.place ?? null)
+    if (setup.chosen !== undefined) setExternal(setup.chosen)
     if (setup.state === 'done') {
       setPhase({ name: 'done' })
-    } else if (setup.chosen === undefined) {
+    } else if (setup.chosen === undefined && setup.state !== 'sheet') {
       await lookForDrives()
     } else {
       setPhase({ name: 'password' })
@@ -144,14 +174,71 @@ export function BackupSetup({
   function chooseDrive(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (phase.name !== 'drive') return
-    setUsb(phase.drives.find(({ id }) => id === drive)?.folder ?? null)
+    const folder = phase.drives.find(({ id }) => id === drive)?.folder
+    setExternal(
+      folder
+        ? { kind: 'usb', place: folder }
+        : status?.online
+          ? { kind: 'remote', place: status.online }
+          : null,
+    )
     setNotice('')
     setPhase({ name: 'password' })
   }
 
+  /** Follows a job that runs on after its request, until the server has recorded its result. */
+  async function follow(id: number, signal: AbortSignal, steps: boolean): Promise<BackupJobResult> {
+    for (;;) {
+      try {
+        const response = await fetch('/api/backup-control/recent', { signal, cache: 'no-store' })
+        if (!response.ok) throw new Error()
+        const data: { jobs: BackupJob[]; active?: { id?: number; progress?: BackupProgress } } =
+          await response.json()
+        if (data.active?.id !== id) {
+          return data.jobs.find((entry) => entry.id === id)?.result ?? 'unavailable'
+        }
+        if (steps) {
+          const step = data.active.progress && setupSteps[data.active.progress]
+          setProgress(step || 'Setting up backups…')
+        }
+      } catch {
+        if (signal.aborted) return 'unavailable'
+        // The app restarts once at the end of setup, so a failed read is retried.
+        setProgress('Waiting for the server. Keep this page open…')
+      }
+      await wait(1500, signal)
+      if (signal.aborted) return 'unavailable'
+    }
+  }
+
+  async function runSetupJob(
+    request: BackupJobRequest,
+    signal: AbortSignal,
+    steps: boolean,
+  ): Promise<BackupJobResult> {
+    const outcome = await runJob(request, signal).catch((): Outcome => ({ result: 'unavailable' }))
+    return outcome.id === undefined ? outcome.result : follow(outcome.id, signal, steps)
+  }
+
+  /** The server checks the paper password against the saved key and records the sheet as shown. */
+  async function sheetStep(secret: string, signal: AbortSignal): Promise<BackupJobResult> {
+    const deadline = Date.now() + sheetDeadlineMs
+    for (;;) {
+      const result = await runSetupJob(
+        { job: 'setup', drive: 'resume', password: secret, typed: secret },
+        signal,
+        false,
+      )
+      if (!sheetRetry.includes(result) || signal.aborted || Date.now() > deadline) return result
+      setProgress('Preparing the recovery sheet. Keep this page open…')
+      await wait(5000, signal)
+    }
+  }
+
   async function setUp(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!status) return
+    if (!status || !stopped.current) return
+    const signal = stopped.current.signal
     const typed = String(new FormData(event.currentTarget).get('typed') ?? '')
     const suggested = status.state === 'new' ? status.password! : typed
     if (typed !== suggested) {
@@ -160,74 +247,48 @@ export function BackupSetup({
       )
       return
     }
-    const request: BackupJobRequest = {
-      job: 'setup',
-      drive: status.chosen !== undefined ? 'resume' : drive,
-      password: suggested,
-      typed,
-    }
     setNotice('')
-    setProgress('Starting backup setup…')
-    const outcome = await runJob(request).catch((): Outcome => ({ result: 'unavailable' }))
-    if (outcome.id === undefined) {
-      setProgress('')
-      setNotice(message(outcome.result))
-      return
-    }
-    setPassword(suggested)
-    setPhase({ name: 'running', id: outcome.id })
-  }
-
-  // Follow the running job. The app restarts once at the end of setup, so a failed read is retried.
-  const running = phase.name === 'running' ? phase.id : undefined
-  useEffect(() => {
-    if (running === undefined) return
+    setPhase({ name: 'running' })
     const releaseScreen = holdScreenOn()
-    const controller = new AbortController()
-    let timer: number | undefined
-    const read = async () => {
-      try {
-        const response = await fetch('/api/backup-control/recent', {
-          signal: controller.signal,
-          cache: 'no-store',
-        })
-        if (!response.ok) throw new Error()
-        const data: { jobs: BackupJob[]; active?: { id?: number; progress?: BackupProgress } } =
-          await response.json()
-        if (controller.signal.aborted) return
-        if (data.active?.id === running) {
-          const step = data.active.progress && setupSteps[data.active.progress]
-          setProgress(step || 'Setting up backups…')
-        } else {
-          const job = data.jobs.find((entry) => entry.id === running)
-          const result = job?.result ?? 'unavailable'
-          setProgress('')
-          if (result === 'set-up') {
-            setPrinted(false)
-            setPhase({ name: 'sheet' })
-          } else {
-            setPassword('')
-            setNotice(message(result))
-            setPhase({ name: 'idle' })
-          }
-          return
+    let result: BackupJobResult
+    try {
+      if (status.state === 'sheet') {
+        setProgress('Checking the password…')
+        result = await sheetStep(suggested, signal)
+      } else {
+        setProgress('Starting backup setup…')
+        result = await runSetupJob(
+          {
+            job: 'setup',
+            drive: status.chosen !== undefined ? 'resume' : drive,
+            password: suggested,
+            typed,
+          },
+          signal,
+          true,
+        )
+        if (result === 'set-up') {
+          setProgress('Preparing the recovery sheet. Keep this page open…')
+          result = await sheetStep(suggested, signal)
+          if (result !== 'set-up' && result !== 'wrong-password') result = 'incomplete'
         }
-      } catch {
-        if (controller.signal.aborted) return
-        setProgress('Waiting for the server. Keep this page open…')
       }
-      timer = window.setTimeout(() => void read(), 1500)
-    }
-    void read()
-    return () => {
-      controller.abort()
-      window.clearTimeout(timer)
+    } finally {
       releaseScreen()
     }
-  }, [running])
+    if (signal.aborted) return
+    setProgress('')
+    if (result === 'set-up') {
+      setPassword(suggested)
+      setPhase({ name: 'sheet' })
+      return
+    }
+    setNotice(result === 'incomplete' && status.state !== 'sheet' ? sheetLater : message(result))
+    setPhase({ name: 'idle' })
+  }
 
-  // Leaving before the sheet is printed loses the only copy of the password on screen.
-  const unsaved = phase.name === 'running' || (phase.name === 'sheet' && !printed)
+  // Leaving now loses the result, or the only copy of the sheet on screen.
+  const unsaved = phase.name === 'running' || phase.name === 'sheet'
   useEffect(() => {
     if (!unsaved) return
     const warn = (event: BeforeUnloadEvent) => {
@@ -238,11 +299,11 @@ export function BackupSetup({
     return () => window.removeEventListener('beforeunload', warn)
   }, [unsaved])
 
+  // A print dialog that was cancelled looks the same as one that printed, so closing always asks.
   function closeSheet() {
     if (
-      !printed &&
       !window.confirm(
-        'Close the recovery sheet? It cannot be shown again. Print it or copy it onto paper first.',
+        'Close the recovery sheet? It cannot be shown again. Make sure it is printed or copied onto paper.',
       )
     ) {
       return
@@ -265,7 +326,10 @@ export function BackupSetup({
   }
 
   const disk = status?.disk
-  const online = status?.chosen?.kind === 'remote'
+  const online = external?.kind === 'remote'
+  const commands = recoveryCommands(
+    external?.kind === 'usb' ? external.place : disk || '/var/lib/lesson3-backups',
+  )
 
   return (
     <div className={styles.setup}>
@@ -306,8 +370,15 @@ export function BackupSetup({
                 checked={drive === 'none'}
                 onChange={() => setDrive('none')}
               />{' '}
-              No USB drive yet: disk only
+              {status?.online
+                ? `No USB drive: disk and online (${status.online})`
+                : 'No USB drive yet: disk only'}
             </label>
+            {status?.online && (
+              <p className={styles.hint}>
+                A USB drive takes the place of the online backups at {status.online}.
+              </p>
+            )}
           </fieldset>
           <div className={styles.actions}>
             <button type="submit" className={primary}>
@@ -322,7 +393,12 @@ export function BackupSetup({
 
       {phase.name === 'password' && status && (
         <form onSubmit={(event) => void setUp(event)} autoComplete="off">
-          {status.state === 'resume' ? (
+          {status.state === 'sheet' ? (
+            <p>
+              Backups were set up while this page was closed. Type the backup password from your
+              paper to see the recovery sheet.
+            </p>
+          ) : status.state === 'resume' ? (
             <p>
               Setup stopped before it finished. Type the backup password from your paper to carry
               on.
@@ -344,7 +420,7 @@ export function BackupSetup({
               </div>
             </>
           ) : null}
-          {(status.state === 'resume' || written) && (
+          {(status.state !== 'new' || written) && (
             <>
               <label htmlFor={typedId}>Type the backup password from your paper</label>
               <input
@@ -359,8 +435,12 @@ export function BackupSetup({
                 className={styles.field}
               />
               <div className={styles.actions}>
-                <button type="submit" className={primary} disabled={!!progress}>
-                  {status.state === 'resume' ? 'Carry on' : 'Set up backups'}
+                <button type="submit" className={primary}>
+                  {status.state === 'sheet'
+                    ? 'Show recovery sheet'
+                    : status.state === 'resume'
+                      ? 'Carry on'
+                      : 'Set up backups'}
                 </button>
                 {status.state === 'new' && (
                   <button type="button" className={button} onClick={() => void start()}>
@@ -373,7 +453,7 @@ export function BackupSetup({
         </form>
       )}
 
-      {phase.name === 'running' && (
+      {phase.name === 'running' && status?.state !== 'sheet' && (
         <p>Setup makes the first backup and checks it. This can take several minutes.</p>
       )}
 
@@ -398,7 +478,7 @@ export function BackupSetup({
               <dt>Disk backups</dt>
               <dd>{disk || 'None set up'}</dd>
               <dt>{online ? 'Online backups' : 'USB backups'}</dt>
-              <dd>{usb || 'No USB drive yet'}</dd>
+              <dd>{external?.place || 'No USB drive yet'}</dd>
               <dt>Locked school key</dt>
               <dd>school-recovery-key.age, beside the backups</dd>
               <dt>Backup password</dt>
@@ -407,15 +487,14 @@ export function BackupSetup({
             <h4>To recover</h4>
             <ol>
               <li>
-                Plug in the backup drive. Find the backup file and the files/ folder from that same
-                backup place.
+                Plug in the backup drive. Open a terminal in the ARES Lesson Plans installation
+                folder.
               </li>
               <li>
-                From this installation, run (use the real paths):{' '}
-                <code>
-                  AGE_IDENTITY=/path/to/school-recovery-key.age scripts/restore-db.sh --local-file
-                  /path/to/daily/backup.dump.age --into lesson3 --force-prod
-                </code>
+                Link the backup folder to a short name, then restore the newest file in its daily
+                folder (type its real name):
+                <code className={styles.command}>{commands.link}</code>
+                <code className={styles.command}>{commands.restore}</code>
               </li>
               <li>
                 Type the backup password when asked, then follow the restore checks and
@@ -425,14 +504,7 @@ export function BackupSetup({
             <p>ARES&apos;s recovery key still opens the backups.</p>
           </section>
           <div className={`${styles.actions} ${styles.screenOnly}`}>
-            <button
-              type="button"
-              className={primary}
-              onClick={() => {
-                window.print()
-                setPrinted(true)
-              }}
-            >
+            <button type="button" className={primary} onClick={() => window.print()}>
               Print recovery sheet
             </button>
             <button type="button" className={button} onClick={closeSheet}>
@@ -448,7 +520,7 @@ export function BackupSetup({
           <ul>
             <li>Disk: {status.disk || 'None set up'}</li>
             <li>
-              {online ? 'Online' : 'USB drive'}: {usb || 'No USB drive yet'}
+              {online ? 'Online' : 'USB drive'}: {external?.place || 'No USB drive yet'}
             </li>
           </ul>
           {status.schedule === 'timer' && (

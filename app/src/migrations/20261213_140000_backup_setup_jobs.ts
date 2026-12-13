@@ -19,6 +19,8 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
     ALTER TYPE "public"."enum_backup_jobs_result" ADD VALUE 'setup-failed';
     ALTER TYPE "public"."enum_backup_jobs_result" ADD VALUE 'time-set';
     ALTER TYPE "public"."enum_backup_jobs_result" ADD VALUE 'time-failed';
+    ALTER TYPE "public"."enum_backup_jobs_result" ADD VALUE 'drive-in-use';
+    ALTER TYPE "public"."enum_backup_jobs_result" ADD VALUE 'drive-full';
   `)
 }
 
@@ -32,7 +34,7 @@ export async function down({ db }: MigrateDownArgs): Promise<void> {
     DELETE FROM "backup_jobs" WHERE "result" IN (
       'setup-ready', 'recipient-missing', 'usb-listed', 'usb-list-failed', 'set-up', 'mismatch',
       'wrong-password', 'drive-missing', 'drive-read-only', 'root-needed', 'setup-failed', 'time-set',
-      'time-failed'
+      'time-failed', 'drive-in-use', 'drive-full'
     );
     DROP TYPE "public"."enum_backup_jobs_job";
     DROP TYPE "public"."enum_backup_jobs_result";

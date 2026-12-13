@@ -33,6 +33,21 @@ piece of code. Choices made while building it:
   uses. A root-owned `/etc/cron.d/lesson3-backups` is left alone and reported as set on the server.
 - **The app restarts once, at the end of browser setup**, after it has had time to record the
   result, so Manage reads the new settings. The terminal keeps restarting it at the recipient step.
+- **Back up now before setup** stays visible (David, 2026-12-13) and works. With no school key its
+  backup opens only with ARES's key, and its file pool would then belong to that key alone; the
+  server never holds ARES's private key, so setup could not re-encrypt it for the school key. Those
+  backups go to `before-setup` inside the disk folder, disk only, apart from the places setup uses.
+- **The recovery sheet is a separate, password-checked step.** Setup marks the sheet as pending;
+  the page shows it only after the host has unlocked the saved key with the paper password again,
+  and that step clears the mark. A page closed while setup finished can therefore still show the
+  sheet once, without the password being stored anywhere. The step never needs the USB drive.
+- **Finished means the receipt is published.** The receipt switches the school timer on, so it is
+  written before the last checkpoint and the status needs both.
+- **A drive can be chosen again until a key exists**, so a refused drive never traps setup. Settings
+  reach `.env` only after the drive passed its checks. The first backup must be recorded on the
+  chosen USB or online place, not only on disk, because backup-db.sh skips an unplugged drive.
+- **FAT and exFAT drives** have no hard links. Markers and the locked key copy are published with a
+  hard link where possible, otherwise with a rename that refuses an existing name (`mv -n`).
 
 ## 2026-12-13 — Run backup and check jobs from Manage (#828)
 

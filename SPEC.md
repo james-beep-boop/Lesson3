@@ -1952,8 +1952,14 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     takes a path from the app, mounts or formats anything. The page shows the suggestion once and
     the technician types it back; the host compares both before anything is read or written. The
     recovery sheet is shown once, printable, from the page's memory; the password is never saved
-    or sent back. A stopped setup resumes from its checkpoints, and a different password never
-    replaces a saved key. School first start makes the disk folder for the backup login and copies
+    or sent back. The sheet appears after the host has checked the paper password against the saved
+    key once more, which also records that a page showed it; a page closed while setup finished
+    does that step later (`setup-start` reports `sheet`). A stopped setup resumes from its
+    checkpoints, and a different password never replaces a saved key. Until a key exists the drive
+    can be chosen again, so a drive refused as full or holding another installation's backups is
+    replaced, not kept. Setup counts as finished only once its receipt is published, and the first
+    backup must reach every chosen place. Before setup, Back up now writes ARES-only backups to
+    `<disk folder>/before-setup`, apart from the places setup uses. School first start makes the disk folder for the backup login and copies
     ARES's recipient from `/etc/ares/lesson3-backup-recipient`; without it setup stops with "The
     ARES recovery key is missing. Contact ARES." The school timer runs only once setup has written
     `out/ops/backup-setup.json`. Where the schedule is the login's crontab (the Rock), the page

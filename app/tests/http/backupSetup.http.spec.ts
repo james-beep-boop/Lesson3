@@ -62,7 +62,7 @@ it('returns 404 for every setup job on the test app with the switch off', async 
 
 it('refuses a path, extra fields or a bad time before reaching the host', async () => {
   for (const body of [
-    { job: 'setup', drive: '/media/school/SCHOOLUSB', password: words, typed: words },
+    { job: 'setup', drive: '/media/school/SCHOOL BACKUP', password: words, typed: words },
     { job: 'setup', drive, password: words, typed: words, folder: '/tmp' },
     { job: 'usb-list', path: '/media' },
     { job: 'set-time', time: '25:00' },
@@ -84,7 +84,7 @@ it('runs the whole setup through the host socket and records no password', async
   expect(drives.status).toBe(200)
   expect(await drives.json()).toMatchObject({
     result: 'usb-listed',
-    drives: [{ id: drive, label: 'SCHOOLUSB', freeBytes: 31500000000 }],
+    drives: [{ id: drive, label: 'SCHOOL BACKUP', freeBytes: 31500000000 }],
   })
 
   const mismatch = await run({ job: 'setup', drive, password: words, typed: 'cactus' }, admin)
@@ -102,6 +102,30 @@ it('runs the whole setup through the host socket and records no password', async
   await expect
     .poll(async () => (await recent(admin)).jobs[0], { timeout: 10_000 })
     .toMatchObject({ id, job: 'setup', actorId: fx.users.siteAdmin.id, result: 'set-up' })
+
+  // No page has shown the recovery sheet yet. Only the password from paper finishes that step.
+  const waiting = await run({ job: 'setup-start' }, admin)
+  expect(await waiting.json()).toEqual({
+    result: 'setup-ready',
+    backups: [],
+    setup: {
+      state: 'sheet',
+      disk: '/var/lib/lesson3-backups',
+      chosen: { kind: 'usb', place: '/media/school/SCHOOL BACKUP/lesson3-backups' },
+      schedule: 'cron',
+    },
+  })
+  for (const [password, result] of [
+    ['another-paper-password', 'wrong-password'],
+    [words, 'set-up'],
+  ]) {
+    const step = await run({ job: 'setup', drive: 'resume', password, typed: password }, admin)
+    expect(step.status).toBe(202)
+    const { id: stepId } = await step.json()
+    await expect
+      .poll(async () => (await recent(admin)).jobs[0], { timeout: 10_000 })
+      .toMatchObject({ id: stepId, job: 'setup', result })
+  }
 
   const time = await run({ job: 'set-time', time: '06:30' }, admin)
   expect(time.status).toBe(200)

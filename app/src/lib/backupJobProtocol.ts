@@ -36,6 +36,8 @@ export const backupJobResults = [
   'setup-failed',
   'time-set',
   'time-failed',
+  'drive-in-use',
+  'drive-full',
 ] as const
 export type BackupJobResult = (typeof backupJobResults)[number]
 
@@ -158,11 +160,14 @@ export function parseUsbDrives(lines: string[]): UsbDrive[] {
 
 export type BackupPlace = { kind: 'usb' | 'remote'; place: string }
 export type SetupStatus = {
-  /** `new`: no school key yet. `resume`: a key was saved before setup stopped. */
-  state: 'new' | 'resume' | 'done'
+  /** `new`: no school key yet. `resume`: a key was saved before setup stopped. `sheet`: setup
+   *  finished but no page has shown the recovery sheet yet (the page was closed meanwhile). */
+  state: 'new' | 'resume' | 'sheet' | 'done'
   disk?: string
-  /** The drive chosen when setup started; missing until one is chosen. `null` means disk only. */
+  /** The drive chosen for this key; missing while a drive can still be chosen. `null`: no USB drive. */
   chosen?: BackupPlace | null
+  /** While a drive can still be chosen: the online place set up before, which "No USB drive" keeps. */
+  online?: string
   /** `timer`: made when due (school images). `cron`: this login's crontab, time set from Manage.
    *  `system`: a root-owned cron file, changed only from a terminal. */
   schedule: 'timer' | 'cron' | 'system'
@@ -182,7 +187,10 @@ export function parseSetupStatus(lines: string[]): SetupStatus {
       throw invalid()
     }
     seen.add(kind)
-    if (kind === 'state' && (value === 'new' || value === 'resume' || value === 'done')) {
+    if (
+      kind === 'state' &&
+      (value === 'new' || value === 'resume' || value === 'sheet' || value === 'done')
+    ) {
       status.state = value
     } else if (kind === 'disk' && absolutePath(value)) {
       status.disk = value
@@ -196,6 +204,13 @@ export function parseSetupStatus(lines: string[]): SetupStatus {
       (value === 'remote' || absolutePath(place))
     ) {
       status.chosen = { kind: value, place }
+    } else if (
+      kind === 'online' &&
+      plainValue.test(value) &&
+      !value.startsWith('/') &&
+      value.includes(':')
+    ) {
+      status.online = value
     } else if (
       kind === 'schedule' &&
       (value === 'timer' || value === 'cron' || value === 'system')
@@ -217,6 +232,7 @@ export function parseSetupStatus(lines: string[]): SetupStatus {
     !status.state ||
     !status.schedule ||
     (status.state === 'new') !== !!status.password ||
+    (status.online !== undefined && status.chosen !== undefined) ||
     (status.time && status.schedule !== 'cron')
   ) {
     throw invalid()

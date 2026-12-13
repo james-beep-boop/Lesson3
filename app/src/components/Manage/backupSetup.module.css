@@ -71,6 +71,13 @@
   font-size: 0.85em;
 }
 
+.command {
+  display: block;
+  margin-block: 0.25rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 @media (min-width: 480px) {
   .sheet dl {
     grid-template-columns: max-content minmax(0, 1fr);
