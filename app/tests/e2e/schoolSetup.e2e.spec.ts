@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { getPayload } from 'payload'
 
 import config from '../../src/payload.config'
+import type { OnlineCheck } from '../../src/ingest/schoolSetup/onlineRelease'
 import { clearLoginTargetBudget } from '../helpers/db'
 import { E2E_BASE } from '../helpers/e2e'
 import { deleteUserFixture, MARK, MARK_BASE, purgeMarked } from '../helpers/fixtures'
@@ -51,6 +52,42 @@ for (const width of [360, 1280]) {
         page.getByRole('heading', { name: 'Teaching materials', exact: true }),
       ).toBeVisible()
       await expect(page.getByRole('checkbox', { name: 'Already in Lesson3' })).toBeChecked()
+      let online: OnlineCheck = { state: 'offline', message: 'No internet right now.' }
+      await page.route('**/api/setup', (route) =>
+        route.request().method() === 'POST' &&
+        route.request().postDataJSON().action === 'online-check'
+          ? route.fulfill({ json: online })
+          : route.continue(),
+      )
+      await page.getByRole('button', { name: 'Check online' }).click()
+      await expect(page.getByText('No internet right now.')).toBeVisible()
+      await expect(page.getByRole('link', { name: /download on Kenya Lessons/ })).toHaveAttribute(
+        'href',
+        'https://kenyalessons.org/teaching-materials/',
+      )
+      await expect(page.getByText('(uses your data)', { exact: true })).toBeVisible()
+      await noOverflow()
+      const sha256 = 'a'.repeat(64)
+      const onlineRelease = {
+        id: 'Grade 10',
+        date: '2026-12-12',
+        size: 1_700_000_000,
+        sha256,
+        url: `https://kenyalessons.org/teaching-materials/ares-2026-12-12-${sha256}.zip`,
+      }
+      online = { state: 'offline', message: 'No internet right now.', release: onlineRelease }
+      await page.getByRole('button', { name: 'Check online' }).click()
+      await expect(page.getByRole('link', { name: 'Download from Kenya Lessons' })).toHaveAttribute(
+        'href',
+        onlineRelease.url,
+      )
+      await expect(
+        page.getByText('(1700 MB when last checked, uses your data)', { exact: true }),
+      ).toBeVisible()
+      online = { state: 'available', release: onlineRelease }
+      await page.getByRole('button', { name: 'Check online' }).click()
+      await expect(page.getByRole('button', { name: 'Download and add as a source' })).toBeEnabled()
+      await noOverflow()
       const release = setupReleaseFixture()
       release.plan.META.subject = `Biology ${MARK}`
       release.plan.META.titleDoc = `${MARK} school setup`

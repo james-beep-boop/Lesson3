@@ -16,9 +16,13 @@ export const supportingFilesTooLarge = 'The files take up more than 200 MB. Uplo
 
 type Input = { name: string; size: number; read: () => Promise<Buffer> }
 
-export type SupportingFileInput =
-  | { file: string; reason: string }
-  | { file: string; name: SupportingFileName; bytes: Buffer; hash: string }
+export type FileOnDisk = { size: number; hash: string; read: () => Promise<Buffer> }
+
+export type SupportingDocument = { file: string; name: SupportingFileName } & (
+  { bytes: Buffer; hash: string } | FileOnDisk
+)
+
+export type SupportingFileInput = { file: string; reason: string } | SupportingDocument
 
 export async function prepareSupportingFileInputs(files: Input[]): Promise<SupportingFileInput[]> {
   if (files.length > MAX_SUPPORTING_FILES)

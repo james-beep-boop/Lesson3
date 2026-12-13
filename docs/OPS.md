@@ -519,6 +519,100 @@ raise `ARTIFACT_CACHE_MAX_BYTES` in `.env` (the value is in bytes) and recreate 
 so it reads the new setting. Teachers can still request files when the cache is full. Their downloads
 can replace older temporary copies.
 
+## Publish teaching materials on Kenya Lessons
+
+Run these steps on the Rock 5B as `david`. The public address for school setup is
+<https://kenyalessons.org/teaching-materials/>. School servers use its `latest.json`. Phones can open
+the same page to see the size before downloading.
+
+### One-time setup on the Rock
+
+Create the folder and set up a local web server for the releases. The new listener is on the Rock's
+loopback address. Its public HTTPS connection comes through the existing Cloudflare Tunnel.
+
+```bash
+sudo apt-get update
+sudo apt-get install -y jq zip unzip
+if ! command -v nginx >/dev/null; then sudo apt-get install -y nginx-light; fi
+sudo install -d -o david -g "$(id -gn david)" -m 0755 /srv/lesson3/published/teaching-materials
+sudo tee /etc/nginx/conf.d/lesson3-teaching-materials.conf >/dev/null <<'NGINX'
+server {
+    listen 127.0.0.1:3080;
+    root /srv/lesson3/published;
+    gzip off;
+
+    location = /teaching-materials/ {
+        add_header Cache-Control "no-store" always;
+        try_files /teaching-materials/index.html =404;
+    }
+    location = /teaching-materials/latest.json {
+        add_header Cache-Control "no-store" always;
+        try_files $uri =404;
+    }
+    location ~ "^/teaching-materials/ares-[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-f0-9]{64}\.zip$" {
+        add_header Content-Disposition attachment;
+        try_files $uri =404;
+    }
+    location / {
+        return 404;
+    }
+}
+NGINX
+sudo nginx -t && sudo systemctl enable --now nginx && sudo systemctl reload nginx
+```
+
+In the Cloudflare Tunnel, put a rule for host `kenyalessons.org` and path
+`^/teaching-materials/` ahead of its existing rule for the app. Point the new rule to
+`http://127.0.0.1:3080`. For a tunnel configured on the Rock, add this entry to its `ingress`
+list, run `cloudflared tunnel ingress validate`, then run `sudo systemctl restart cloudflared`.
+For a tunnel managed in the dashboard, add that host, path and service under Published application routes.
+[Cloudflare Tunnel configuration](https://developers.cloudflare.com/tunnel/features/locally-managed-tunnels/configuration-file/)
+
+```yaml
+- hostname: kenyalessons.org
+  path: ^/teaching-materials/
+  service: http://127.0.0.1:3080
+```
+
+### Publish a ZIP
+
+Copy Mark's release ZIP onto the Rock. From `/srv/lesson3`, run the publisher. If the ZIP already
+has a top-level `LESSONS.json`, give only the ZIP path. Otherwise give the release ID and the date
+Mark supplied. The script labels a copy and prints the public ZIP link when it finishes.
+
+```bash
+cd /srv/lesson3
+scripts/publish-teaching-materials.sh /path/to/marks-release.zip release-id YYYY-MM-DD
+```
+
+The file list in a publisher-added `LESSONS.json` records each file's SHA-256 and kind using the
+standard release format. The app still checks the contents of each file before importing it.
+A labelled ZIP is published byte for byte. The newest release uses
+its own ZIP address, so a resumed download can keep reading the same file. Keep prior ZIPs available
+while schools are downloading them.
+
+Open the public page on a phone with mobile data. It should show the release date, size and download
+link. Check that a request for one byte of the ZIP returns `206 Partial Content`.
+
+```bash
+latest=$(curl -fsS https://kenyalessons.org/teaching-materials/latest.json)
+printf '%s\n' "$latest" | jq .
+zip_url=$(jq -er .url <<<"$latest")
+curl -fsS -D - -o /dev/null -H 'Range: bytes=0-0' "$zip_url"
+```
+
+At the school, sign in as a Site administrator and open **Set up this school → Teaching materials**.
+Choose **Check online**. After you confirm the download, a verified ZIP appears with the other sources.
+The school server keeps downloading if you close the page. To see progress when you return,
+choose **Check online** and **Download and add as a source** again. If the download paused, this
+also continues it. If this is the first check and the server is offline, the phone link shows
+the current size on Kenya Lessons.
+
+School setup checks ZIPs up to 4 GB compressed and 8 GB unpacked, with up to 512 MB of JSON per ZIP.
+The school server keeps its most recent verified online ZIP in
+`$ARTIFACT_CACHE_DIR/school-setup/incoming`. It removes the previous online ZIP after verifying
+the new one. To keep older or additional ZIPs as sources, place them in `SCHOOL_INCOMING_DIR`.
+
 ## Benchmarks on the Rock
 
 Run these from a separate checkout on the Rock. Both scripts build temporary Docker stacks and
@@ -564,6 +658,7 @@ Web upload of the 728-lesson grade (`--web-upload --units 67 --lessons 728`):
 
 | Measure | Result on the Rock |
 | --- | --- |
+| Date and commit of the run | Not yet measured (#794) |
 | ZIP size | Not yet measured (#794) |
 | Web upload wall time (send, check, import) | Not yet measured (#794) |
 | App peak memory, from start to receipt | Not yet measured (#794) |

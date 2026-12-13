@@ -2,6 +2,8 @@
  * Reads a ZIP on disk one file at a time. Nothing is extracted to disk, and only the file being
  * read is held in memory. Used for ZIPs sent in parts, which can hold a whole grade.
  */
+import { createHash } from 'node:crypto'
+import { constants } from 'node:fs'
 import { open, type FileHandle } from 'node:fs/promises'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -11,6 +13,7 @@ import { IngestError } from '../errors'
 
 export type ZipFileEntry = {
   name: string
+  date?: string
   /** Declared expanded size. Reading stops if the data is any longer. */
   size: number
   compressedSize: number
@@ -20,6 +23,8 @@ export type ZipFileEntry = {
 }
 
 export type ZipFileLimits = {
+  maxBytes?: number
+  zipTooLarge?: string
   maxEntries: number
   maxFiles: number
   maxExpandedBytes: number
@@ -61,6 +66,7 @@ function readEntries(directory: Buffer, dataEnd: number, limits: ZipFileLimits) 
       throw new IngestError(`Too many ZIP entries (max ${limits.maxEntries})`)
     const flags = directory.readUInt16LE(at + 8)
     const method = directory.readUInt16LE(at + 10)
+    const dosDate = directory.readUInt16LE(at + 14)
     const crc = directory.readUInt32LE(at + 16)
     let compressedSize = directory.readUInt32LE(at + 20)
     let size = directory.readUInt32LE(at + 24)
@@ -101,7 +107,15 @@ function readEntries(directory: Buffer, dataEnd: number, limits: ZipFileLimits) 
     if (names.size > limits.maxFiles) throw new IngestError(limits.tooManyFiles)
     expanded += size
     if (expanded > limits.maxExpandedBytes) throw new IngestError(limits.expandedTooLarge)
-    entries.push({ name, size, compressedSize, method, crc, offset })
+    const year = 1980 + (dosDate >> 9)
+    const month = (dosDate >> 5) & 15
+    const day = dosDate & 31
+    const timestamp = new Date(Date.UTC(year, month - 1, day))
+    const date =
+      timestamp.getUTCMonth() === month - 1 && timestamp.getUTCDate() === day
+        ? timestamp.toISOString().slice(0, 10)
+        : undefined
+    entries.push({ name, date, size, compressedSize, method, crc, offset })
   }
   return { entries, expandedBytes: expanded }
 }
@@ -115,9 +129,14 @@ async function* compressedBytes(handle: FileHandle, start: number, length: numbe
 }
 
 export async function openZipFile(path: string, limits: ZipFileLimits) {
-  const handle = await open(path, 'r')
+  const flags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
+  const handle = await open(path, flags)
   try {
-    const { size } = await handle.stat()
+    const original = await handle.stat()
+    const { size } = original
+    if (!original.isFile()) throw unreadableZip()
+    if (limits.maxBytes !== undefined && size > limits.maxBytes)
+      throw new IngestError(limits.zipTooLarge ?? 'This ZIP is too large.')
     const tailLength = Math.min(size, 22 + 0xffff)
     const tailStart = size - tailLength
     const tail = await readAt(handle, tailStart, tailLength)
@@ -154,9 +173,9 @@ export async function openZipFile(path: string, limits: ZipFileLimits) {
     const directory = await readAt(handle, directoryStart, directorySize)
     const { entries, expandedBytes } = readEntries(directory, directoryStart, limits)
 
-    async function read(entry: ZipFileEntry, max: number) {
+    async function read(entry: ZipFileEntry, max: number, sourceHandle = handle) {
       if (entry.size > max) throw new IngestError('This file is too large.')
-      const header = await readAt(handle, entry.offset, 30)
+      const header = await readAt(sourceHandle, entry.offset, 30)
       if (header.readUInt32LE(0) !== LOCAL) throw unreadableZip()
       const start = entry.offset + 30 + header.readUInt16LE(26) + header.readUInt16LE(28)
       if (start + entry.compressedSize > directoryStart) throw unreadableZip()
@@ -170,7 +189,7 @@ export async function openZipFile(path: string, limits: ZipFileLimits) {
           chunks.push(chunk)
         }
       }
-      const source = compressedBytes(handle, start, entry.compressedSize)
+      const source = compressedBytes(sourceHandle, start, entry.compressedSize)
       if (entry.method === 8) await pipeline(Readable.from(source), createInflateRaw(), collect)
       else await collect(source)
       const data = Buffer.concat(chunks, total)
@@ -178,7 +197,40 @@ export async function openZipFile(path: string, limits: ZipFileLimits) {
       return data
     }
 
-    return { entries, expandedBytes, read, close: () => handle.close() }
+    async function assertUnchanged(sourceHandle: FileHandle) {
+      const checked = await sourceHandle.stat()
+      if (
+        !checked.isFile() ||
+        checked.dev !== original.dev ||
+        checked.ino !== original.ino ||
+        checked.size !== size ||
+        checked.ctimeMs !== original.ctimeMs ||
+        checked.mtimeMs !== original.mtimeMs
+      )
+        throw new IngestError('The ZIP changed while it was being read. Try again.')
+    }
+
+    async function readSaved(entry: ZipFileEntry) {
+      const sourceHandle = await open(path, flags)
+      try {
+        await assertUnchanged(sourceHandle)
+        const bytes = await read(entry, entry.size, sourceHandle)
+        await assertUnchanged(sourceHandle)
+        return bytes
+      } finally {
+        await sourceHandle.close()
+      }
+    }
+
+    async function digest() {
+      const hash = createHash('sha256')
+      for await (const chunk of handle.createReadStream({ start: 0, autoClose: false }))
+        hash.update(chunk)
+      await assertUnchanged(handle)
+      return hash.digest('hex')
+    }
+
+    return { entries, expandedBytes, read, readSaved, digest, close: () => handle.close() }
   } catch (error) {
     await handle.close()
     throw error

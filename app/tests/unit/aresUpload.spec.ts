@@ -319,6 +319,27 @@ describe('combined ARES upload recognition', () => {
     expect(inputs[1].declared).toBe('lesson-deck')
     expect(hintsAgree(inputs[1].path, plan, 9)).toBe(true)
   })
+
+  it('reads a presentation named by a standard release manifest', async () => {
+    const text = JSON.stringify(deck)
+    const zip = new JSZip().file('presentation.json', text).file(
+      'LESSONS.json',
+      JSON.stringify({
+        format: 1,
+        release: { id: 'published', date: '2026-12-12' },
+        minProgram: '1.0',
+        schemaVersion: '1.2.0',
+        files: { 'presentation.json': { sha256: sha256(text), kind: 'lesson-deck' } },
+      }),
+    )
+    const { inputs } = await readAresUpload([
+      new File([await zip.generateAsync({ type: 'arraybuffer' })], 'published.zip'),
+    ])
+    const presentation = inputs.find(({ path }) => path === 'presentation.json')!
+    expect((await recogniseFile(presentation)).match?.kind).toBe('lesson-deck')
+    expect(presentation.warnings).toEqual([])
+    expect(presentation.release).toEqual({ id: 'published', date: '2026-12-12' })
+  })
 })
 
 it.each([
