@@ -116,14 +116,23 @@ describe('a non-staff login is signed out', () => {
       return tourSeenEndpoint.handler(req)
     }
 
+    const before = await fx.payload.findByID({ collection: 'users', id, depth: 0 })
     expect(await statusOf(() => call(student))).toBe(401)
     const untouched = await fx.payload.findByID({ collection: 'users', id, depth: 0 })
-    expect(untouched.tourSeenAt ?? null).toBeNull()
+    expect(untouched.tourSeenAt ?? null).toBe(before.tourSeenAt ?? null)
+    expect(untouched.updatedAt).toBe(before.updatedAt)
 
     // Control: the teacher themself gets through the same gate.
     expect((await call(fx.users.teacher)).status).toBe(200)
   })
 })
+
+/**
+ * Payload's permission map grants these to ANY login (its default access is `Boolean(user)`), but
+ * Payload gives them `endpoints: false` and `graphQL: false`, so no request reaches them. The unit
+ * sweep exempts the same list; the REST test below proves no route answers for them.
+ */
+const UNREACHABLE_COLLECTIONS = ['payload-migrations'] as const
 
 type Caller = 'signedOut' | 'student' | 'teacher'
 
@@ -175,10 +184,31 @@ describe('a signed request from a non-staff login, through the REST router', () 
     expect(user?.id).toBe(fx.users.teacher.id)
     expect((user as { _strategy?: string } | null)?._strategy).toBe('test-only-student')
 
-    // Payload's own permission map over every collection, global and field: the signed-out one.
+    // Payload's own permission map over every reachable collection, global and field: the
+    // signed-out one. Unreachable surfaces are left out of the map and proven unreachable below.
     const signedOut = await fx.payload.auth({ headers: new Headers() })
     expect(signedOut.user).toBeNull()
-    expect(permissions).toEqual(signedOut.permissions)
+    const reachable = (map: typeof permissions) => {
+      const collections = { ...map.collections } as Record<string, unknown>
+      for (const slug of UNREACHABLE_COLLECTIONS) delete collections[slug]
+      return { ...map, collections }
+    }
+    expect(reachable(permissions)).toEqual(reachable(signedOut.permissions))
+  })
+
+  it('cannot reach the collections left out of the permission map, signed in or not', async () => {
+    for (const slug of UNREACHABLE_COLLECTIONS) {
+      for (const [method, path, body] of [
+        ['GET', `/${slug}?depth=0`, undefined],
+        ['POST', `/${slug}`, { name: 'by a student', batch: 1 }],
+        ['DELETE', `/${slug}?where[name][equals]=x`, undefined],
+      ] as const) {
+        const signedOut = await api('signedOut', method, path, body)
+        expect(signedOut.status, `${method} ${path}`).toBe(501)
+        expect(await api('student', method, path, body), `${method} ${path}`).toEqual(signedOut)
+        expect((await api('teacher', method, path, body)).status, `${method} ${path}`).toBe(501)
+      }
+    }
   })
 
   it('gets the signed-out answer from `authenticated` (reading subjects)', async () => {
@@ -205,6 +235,8 @@ describe('a signed request from a non-staff login, through the REST router', () 
 
   it("gets the signed-out answer from custom endpoints' sign-in checks", async () => {
     const id = fx.users.teacher.id
+    // The teacher control above already stamped the tour, so compare with the stored value now.
+    const before = await fx.payload.findByID({ collection: 'users', id, depth: 0 })
     for (const [method, path, body] of [
       ['POST', `/users/${id}/tour-seen`, { teacher: true }],
       ['GET', '/resource-library', undefined],
@@ -214,7 +246,8 @@ describe('a signed request from a non-staff login, through the REST router', () 
       expect(await api('student', method, path, body), path).toEqual(signedOut)
     }
     const untouched = await fx.payload.findByID({ collection: 'users', id, depth: 0 })
-    expect(untouched.tourSeenAt ?? null).toBeNull()
+    expect(untouched.tourSeenAt ?? null).toBe(before.tourSeenAt ?? null)
+    expect(untouched.updatedAt).toBe(before.updatedAt)
   })
 
   it("gets the signed-out answer from Payload's preference routes, and stores nothing", async () => {
