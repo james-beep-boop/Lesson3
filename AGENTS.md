@@ -1,12 +1,63 @@
-# Engineering Conventions
+# Lesson3 (ARES Lesson Plans): instructions for coding agents
 
-Human-facing engineering conventions for Lesson3. Canonical spec: `SPEC.md`. AI-assistant
-operating rules: `CLAUDE.md` (it points here for conventions rather than duplicating them).
-Decisions + reasoning: `docs/DECISIONS.md`. Where to start / current state: `docs/NEXT-SESSION.md`.
-**`COMPUTING-ENVIRONMENT.md`** lists all available machines, their Tailscale addresses, roles, and hardware. Read it when deciding where to run a task.
+Shared by every agent: Claude (via `CLAUDE.md`, which imports this file) and Codex, interactive or
+run by agentd. Keep it short: anything needed only for some tasks lives in `docs/` with a pointer here.
 
-For the coder: an issue may include reference code or review findings; treat them as a starting point
-and verify them. The issue text is the specification, and `SPEC.md` still wins.
+- **`SPEC.md`** is canonical for architecture and domain rules. It is large: grep its headings and
+  read only the section you are changing.
+- **`docs/DECISIONS.md`** is the dated history. Don't read it whole; grep it before reversing a
+  deliberate choice (see Hard-won rules).
+- Testing, local stack and E2E: **`docs/TESTING.md`**. Releasing: **`docs/RELEASING.md`**.
+  Authorization and user-type names in full: **`docs/AUTHORIZATION-AND-NAMES.md`**.
+
+## Which rules apply to you
+
+- **agentd run (unattended):** the task prompt's rules win over this file. Don't run git commands
+  that change the repo, don't push, don't stop to propose a plan; finish, or end with `BLOCKED:`.
+  Don't edit `docs/DECISIONS.md` unless the task lists it. The issue text is the specification and
+  `SPEC.md` still wins; treat reference code or review findings in an issue as a starting point and
+  verify them.
+- **Interactive session (David is present):** see "Interactive sessions" at the end.
+
+## Project
+
+A **versioned lesson-plan repository**: ingest ARES-generated CBE lesson plans as v1.0.0 → basic
+teacher editing → bulletproof versioning → **high-fidelity DOCX/PDF export**. Offline use is
+secondary. A clean-slate rewrite of the deleted `Lesson2` (Laravel); do not port its code.
+
+Architecture (reasoning: `SPEC.md` §0): Node.js/TypeScript single runtime; **Payload CMS** (Postgres)
+for data model, auth, field-level RBAC, versioning, admin UI and API; **DOCX/PDF by reusing ARES's own
+Node generator** (`cbe-generation-system`), embedded in-process; a Node-capable host. Do not invent
+features beyond the spec, and do not add a second language on the core path.
+
+## Non-negotiable design rules
+
+- **Edit the data, never the document.** DOCX/PDF are regenerated build artifacts; there is no Word round-trip.
+- **Content is structured JSON** (the sub-strand bundle: `META, UNIT, LESSONS[], FINAL_EXPLANATION, SUMMARY_TABLE`). Model it as **native Payload nested fields**, not a JSON blob.
+- **The editing UI's grammar must stay a subset of the generator's input grammar.** Prose fields are plain strings: `\n` = paragraph; a leading `- ` = bullet; **no inline markup**. `framework[].phase` is a controlled dropdown. Required lesson-level `resourceLinks` are resolved upstream, stored losslessly as system-only fields, and rendered inline beneath the phase label; they are never editable, and Lesson3 never runs the Python recommender.
+- **Versioning:** whole-bundle immutable snapshots; first ingested = `1.0.0`; default bump = patch; one official version per bundle.
+- **Ingest extracts `.js` → JSON. Never `require()`/execute an uploaded `.js`** (RCE risk).
+- **Field-level permissions:** a Teacher with editing access = prose values; Subject Admin = `META`/`aresKeywords`/`phase`/structure/answer-keys; see `SPEC.md` §5.
+
+
+## Authorization and names (full text: `docs/AUTHORIZATION-AND-NAMES.md`; SPEC §8 is canonical)
+
+- **Three user types, and that is the whole list:** Site Administrator (global), Subject
+  Administrator (per subject-grade, at most one), Teacher. Editing access is a per-subject-grade
+  *capability* a Teacher holds, never a fourth type.
+- **Never write "Editor"** as a type or label: not in UI text, `userTypeLabel`, test names, failure
+  messages or new docs. Say "Teacher with editing access". **Keep** the code identifiers and stored
+  values (`'editor'`, `isEditorFor`, `assign-editor` routes, `lib/editorGroups.ts`). Leave dated
+  records (DECISIONS, CHANGELOG, `docs/archive/`) as they are.
+- **D6a is asymmetric** and server-enforced in `enforceAssignmentScope`: a Subject Administrator may
+  hand administration to someone who already has editing access there (demoting themselves), and may
+  never remove an administrator. Do not "restore" the symmetric rule.
+- **Roles & Access shows emails to Subject Administrators** (SPEC §8 carve-out, pinned by
+  `tests/int/editorGroupsAccess.int.spec.ts`). Everywhere else non-Site-Admins never see others'
+  emails. Read SPEC §8 before "fixing" it as a leak.
+- `Subject` = discipline; `SubjectGrade` = subject + integer grade (the unit roles attach to); `class`
+  is reserved. **`draft`** means only a user's private, unnumbered draft; a numbered save is a version.
+- The public product name is **ARES Lesson Plans**; `Lesson3` is only the repository name.
 
 ## Stack conventions
 
@@ -34,249 +85,69 @@ and verify them. The issue text is the specification, and `SPEC.md` still wins.
 - **Versioning:** immutable `lesson-bundle-versions` snapshots (semver) + a per-plan official-version
   pointer; editing forks a Not-Official working copy (no Payload drafts).
 
-## Project layout (`app/`)
 
-- `src/collections` — Payload collections (Users, Subject, SubjectGrade, LessonPlans, LessonBundleVersions).
-- `src/access` — reusable access functions (the authz source of truth).
-- `src/fields`, `src/hooks` — shared field configs (`lessonContent`, `bundleFields`) + collection hooks
-  (`bundleVersion`, the shared `fieldSplit`).
-- `src/generator` — the DOCX/PDF generator boundary (`generateForVersion`, `docxToPdf`, `previewBundle`,
-  the `compact` format) + `vendor/` (the pristine ARES generator).
-- `src/ingest` — safe `.js`/`.json` extraction (parse-never-execute), the contract validator/schema.
-- `src/endpoints` — custom Payload endpoints (export, preview, upload, shared param parsers).
-- `src/app/(frontend)` — "The App" (role-aware UI all roles log into); `src/app/(payload)` — admin.
-- `src/lib`, `src/components`, `src/migrations`, `src/payload-types.ts` (generated).
-- `scripts/` — dev/gate CLIs run via `npx tsx …` or `payload run …` (top-level-await required).
+## Commands (run from `app/`; details and traps in `docs/TESTING.md`)
 
-## Commands (run from `app/`)
-
-- **Lint:** `npm run lint` (ESLint 9). **Types:** `npx tsc --noEmit -p tsconfig.json`.
-- **Tests:** `npm test` = `test:int` (Vitest, **needs a disposable test DB** — the isolated probe below) + `test:e2e` (Playwright).
-  **`npm run test:unit`** (own `vitest.unit.config.mts`) runs pure DB-free unit specs in `tests/unit/`
-  **locally** (no Rock) — use it for pure logic like `src/lib/substrand.ts`; it's separate from
-  `test`/`test:int`.
-
-  ⚑ **"Locally" means a Node 24 host.** The `devEngines` gate rejects every npm invocation on any
-  other major, so on a Node 25/23 machine this runs in the deps container like everything else. **Use
-  the wrapper — do not hand-write the `docker run`:**
-
-  ```bash
-  scripts/in-deps.sh --network none -- npm run test:unit
-  ```
-
-- **⚑ `scripts/in-deps.sh` is the ONLY way to invoke the deps container.** It resolves the repo root
-  from its own location (so it is cwd-independent — see the `app/app` trap below), mounts the
-  hash-keyed `node_modules` volume, mounts the ROOT `.env.example` that `envTemplateParity.spec.ts`
-  needs, and rebuilds the image only when the dependency hash moved. Everything before a literal `--`
-  goes to `docker run`; everything after is the command; with no `--`, it is all command. With no
-  arguments it just ensures the image.
-
-  ```bash
-  scripts/in-deps.sh npm run lint
-  scripts/in-deps.sh npx tsc --noEmit -p tsconfig.json
-  scripts/in-deps.sh --network none -- npm run test:unit
-  ```
-
-  Hand-writing the shape is how the root-template mount came to exist in CI and nowhere else, and how
-  a base-image bump left a stale image answering as the previous Node major. Mount **one file, never
-  the workspace** — a workspace mount puts `.git`, and the token a checkout persists in it, inside a
-  container running third-party dev dependencies.
-- **`test:int` on a disposable local stack** (added 2026-08-05, so the Rock is no longer the only
-  option). Its own `lesson3-ci-probe_*` volumes; the seeded `lesson3_*` ones are never touched.
-  **Always pass `-p`** — a bare `docker compose down -v` targets the preserved project and destroys the
-  seeded dev database. Run from the repo root:
-
-  ```bash
-  # 0. ⚑ RESOLVE THE REPO ROOT FIRST. Every path below is derived from it, so the recipe is
-  #    cwd-independent. This is not tidiness — see the trap note under step 4.
-  ROOT=$(git rev-parse --show-toplevel) && cd "$ROOT"
-
-  # 1. stand up an isolated postgres (own volume, own network — never touches the seeded dev db)
-  #    ⚑ .env must exist: scripts/create-env.sh generates one on a fresh machine.
-  docker compose -p lesson3-ci-probe up -d --wait postgres
-
-  # 2. create the test DB inside THAT project's postgres
-  docker compose -p lesson3-ci-probe exec -T postgres psql -U lesson3 -d postgres \
-    -c "CREATE DATABASE lesson3_test;"
-
-  # 3. point the TRACKED app/test.env at it (restore afterwards — step 5)
-  PW=$(grep -E '^POSTGRES_PASSWORD=' "$ROOT/.env" | cut -d= -f2-)
-  sed -i.bak -E "s#^DATABASE_URI=.*#DATABASE_URI=postgres://lesson3:${PW}@postgres:5432/lesson3_test#" "$ROOT/app/test.env" && rm "$ROOT/app/test.env.bak"
-
-  # 4. run — note `-e NODE_ENV=test` goes to `docker run` (before the `--`), NOT to `compose up`
-  scripts/in-deps.sh --network lesson3-ci-probe_default \
-    --env-file "$ROOT/.env" -e NODE_ENV=test -- npm run test:int
-
-  # 5. restore the tracked file and PROVE it
-  git -C "$ROOT" checkout -- app/test.env && git -C "$ROOT" diff --exit-code -- app/test.env
-  ```
-
-  ⚑ **Step 0 exists because `$PWD/app` in step 4 destroyed a working day.** Run from inside `app/`,
-  `-v "$PWD/app:/app"` resolves to `<root>/app/app` — and Docker **CREATES a missing host bind
-  source**, so it silently mints `<root>/app/app/node_modules`. Next.js prefers a root-level `./app`
-  over `./src/app`, so `next build` then emits a build with **zero application routes** and exits 0;
-  the served app 500s every request with a `ChunkLoadError` that points at the bundler. Git cannot
-  track an empty directory, so `git status` stays clean and the Rock and CI never see it.
-  `scripts/in-deps.sh` now owns the mount and derives the root from its own location, so the trap is
-  unreachable through the wrapper; `$ROOT` still matters for steps 2–5, and
-  `npm run check:approuter` (below) is the net under all of it.
-
-  The container joins the probe's network and reaches postgres by service name; the probe's postgres
-  publishes **no host port**, so a host-side `psql`/`DATABASE_URI=localhost` will not reach it.
-  - ⚑ `-e NODE_ENV=test` is required on the `docker run` in step 4. The repo-root `.env` is the
-    Compose stack's and carries `NODE_ENV=production`, under which Payload runs migrate-mode and
-    `push` is OFF — so an empty test DB gets no schema and the run dies on `relation "lesson_plans"
-    does not exist`. CI never hits this because its synthetic `.env` omits `NODE_ENV` entirely. **This
-    is an environment mismatch in how the run is invoked, NOT a schema defect and NOT an argument for
-    enabling push in production**, where it would let the running app mutate the live schema.
-  - Teardown when finished: `docker compose -p lesson3-ci-probe down -v --remove-orphans` (safe — the
-    `-p` scopes `-v` to the probe's own volumes).
-  - A long session eventually exhausts the shared daily rate-limit budgets in the test DB and unrelated
-    specs start failing (`forgotPasswordGlobal:all`). Reset with
-    `docker compose -p lesson3-ci-probe exec -T postgres psql -U lesson3 -d lesson3_test -c "DELETE FROM rate_limit_counters WHERE bucket_key LIKE '%Global:all';"`
-
-- **Build:** `npm run build` (`next build`, needs a database). Use the pinned dependency container
-  against a disposable local stack or CI; the Rock is not required.
-- **Codegen (run in the pinned Node 24 deps image):** `npm run generate:types`, `npm run generate:importmap` —
-  commit the output. The local CLIs can break on newer Node.
-
-## Local stack (browser-verify UI **before** it ships)
-
-UI defects are invisible to `tsc`, ESLint and the unit suite — three in the button-system batch
-reached the deployed site because there was no local stack (DECISIONS 2026-07-30). There is one now.
-
-```bash
-scripts/create-env.sh                                                               # once per machine — creates .env with random secrets
-docker compose -f docker-compose.yml -f docker-compose.local.yml run --rm migrate  # first run only
-scripts/dev-seed.sh                                                                # logins + one lesson plan
-scripts/dev-server.sh                                                              # then browse localhost:3000
-```
-
-Sign in at `http://localhost:3000/login` as `editor@local.test` / `local1234` (also `siteadmin`,
-`subjectadmin`, `teacher` at the same domain and password). `.claude/launch.json` → `lesson3-dev`
-runs the same dev-server script. Both scripts start Postgres themselves, so there is no separate
-`up -d postgres` step.
-
-- ⚑ **Both scripts run in the `lesson3-deps` CONTAINER, not on the host node**, and that is not a
-  preference: the `devEngines` gate in the stack conventions above rejects every npm invocation on a
-  host whose Node major isn't 24, which is why `cd app && npx payload run …` — what the seed step
-  used to say — could not work either. `scripts/dev-server.sh`'s header carries the full failure
-  trace and ties it to #214; DECISIONS 2026-08-12 has the decision.
-- To exercise the **public library** locally, pass both switches — it refuses to boot with only the
-  first, by design (`src/lib/publicLibrary.ts`). ⚑ `SERVER_URL` also turns on strict CSRF and Secure
-  cookies, which do not suit plain-HTTP localhost, so expect to work on the public pages while
-  signed out (`app/.env.example` explains the trade):
-
-  ```bash
-  PUBLIC_LIBRARY_ENABLED=1 SERVER_URL=http://localhost:3000 scripts/dev-server.sh
-  ```
-
-- `docker-compose.local.yml` publishes Postgres on **127.0.0.1:55432** and is **opt-in via `-f`**. It
-  is deliberately NOT named `docker-compose.override.yml`, which Compose auto-loads on every
-  invocation *including* `scripts/deploy.sh` — that would silently publish the database on the Rock.
-- `app/.env` (gitignored, host-only) must point at that port — it serves the host-side tools
-  (`psql`, `test.env` juggling), not the dev server, which reads the root `.env` and reaches
-  `postgres:5432` over the compose network like every other container.
-- `scripts/seed-local-dev.ts` **refuses to run unless `DATABASE_URI` is localhost** — it creates
-  accounts with a known password, so it must be impossible to aim at a shared database.
-- ⚠ A stale `app/.next` can serve **empty bodies with a 200** after a big change
-  (`Invariant: missing bootstrap script`). That reads as working. `rm -rf app/.next` and restart.
-
-### E2E tests against the local stack
-
-`test:e2e` runs Playwright + Chromium. The `lesson3-deps` image is Alpine (musl); Playwright needs
-glibc, so CI and local E2E both use the separate `lesson3-e2e` image built from the `e2e` stage of
-`app/Dockerfile`. Build it once (or after lockfile changes):
-
-```bash
-docker build --target e2e -t lesson3-e2e ./app
-```
-
-With the dev server running (`scripts/dev-server.sh`), run Playwright in a second terminal. On
-Linux (including the Spark), `--network host` lets the container reach the host's published port 3000:
-
-```bash
-docker run --rm --network host \
-  -v "$PWD/app:/app" \
-  -e E2E_BASE_URL=http://localhost:3000 \
-  lesson3-e2e npm run test:e2e
-```
-
-On macOS, replace `--network host` with `--add-host host.docker.internal:host-gateway` and set
-`E2E_BASE_URL=http://host.docker.internal:3000`.
-
-⚑ E2E fixtures seed accounts directly into the database via `DATABASE_URI`. The container must
-reach the test database (published on `127.0.0.1:55432` by `docker-compose.local.yml`), so set
-`DATABASE_URI=postgres://lesson3:<password>@host.docker.internal:55432/lesson3` (or use
-`--network host` on Linux so `localhost:55432` resolves). The `lesson3-e2e` and `lesson3-deps`
-images cannot share a `node_modules` volume (different libc), so an anonymous volume is correct here.
-
-## Releasing
-
-**Push an annotated tag. That is the whole process — do not create the release by hand.**
-
-```bash
-git tag -a v0.81 -m "Lesson3 v0.81" && git push origin v0.81
-```
-
-`.github/workflows/publish-containers.yml` then validates the tag shape (`vX.Y[.Z]`) and that the
-commit is contained in `origin/main`, builds and pushes the multi-arch images to ghcr.io, builds the
-checksummed deployment bundle with those image **digests** baked into `compose.yaml`, and publishes the
-release **with the bundle already attached** — assembled as a draft, made visible only once the assets
-are on it. A final step then walks the install path from `docs/LOCAL-SERVER-DEPLOYMENT.md` and fails the
-run if it does not lead to this version.
-
-⚑ **Creating a published release in the GitHub UI before the workflow runs reopens a real hole.** GitHub serves a
-release as "Latest" the moment it exists, so `releases/latest/download/lesson3-online-deploy.tar.gz` —
-the exact command deployers are given — returns **404** until the job attaches the bundle. v0.80 sat in
-that state for 17 minutes. The window is self-healing only while the job succeeds; if it fails, the
-version stays advertised and uninstallable until a human notices. A workflow-created draft is the
-expected retry state: a rerun attaches/replaces its assets and publishes it. If a release is already
-published, the workflow replaces its assets and emits a `::warning::` because the unsafe window existed.
-
-Publishing takes ~20 minutes (two multi-arch image builds). To confirm afterwards:
-
-```bash
-curl -fsSLO https://github.com/james-beep-boop/Lesson3/releases/latest/download/lesson3-online-deploy.tar.gz.sha256
-```
+- Lint: `npm run lint` (ESLint only). Format: `npm run format:check` (Prettier; `npm run format` to
+  fix). Types: `npx tsc --noEmit -p tsconfig.json`. Unit tests: `npm run test:unit`.
+- On a host without Node 24, run them through the deps container, and **only** through the wrapper:
+  `scripts/in-deps.sh npm run lint`, `scripts/in-deps.sh --network none -- npm run test:unit`.
+- `test:int`, `test:http` and E2E need a disposable database: follow `docs/TESTING.md` exactly.
+  ⚑ Always `docker compose -p lesson3-ci-probe …`; a bare `down -v` destroys the seeded dev database.
+- Codegen (`npm run generate:types`, `generate:importmap`) runs in the deps image; commit the output.
+- agentd coders: see the end of "Writing agentd issues" for `.agentd/coder-setup.sh` and `coder-check.sh`.
+- UI changes are browser-verified on the local stack before they ship (`docs/TESTING.md` → Local stack).
 
 ## Practices
 
-- **Verify before coding** against Payload / `docx` / Next.js: read installed source or official docs;
-  trust installed source over memory. **Pin dependency versions** and upgrade deliberately.
-- **Surgical edits / minimal churn.** Byte-stability of generator output is the product — prove each
-  change (golden-file DOCX diff, type-check, or boot). "Done" requires evidence.
-- **Security:** ingest **extracts** ARES `.js`/`.json` to data; never execute uploaded code. Enforce
-  all rules server-side, not only in the UI. The export/preview endpoints are the authz boundary.
-- **Write for Kenyan high school teachers** (operator rule, 2026-10-27; `docs/DECISIONS.md`). The
-  Guide, `USER_GUIDE.md`, screen wording, messages and the technician manuals use plain everyday
-  English, short sentences, one step per line, no unexplained jargon, and say what each step is for
-  and what success looks like. Commands and paths appear only in technician sections.
-- **Tests:** colocate (`app/tests/int`, `app/tests/e2e`) and run before declaring work done.
-  Integration tests need a database; HTTP/browser tests also need a running app using that same
-  database. Use a disposable local stack or CI, never a live installation for fixture-driven tests.
-  `test:http` and the legacy-named `test:rock` are fixture-writing suites, not live health checks.
-  HTTP tests require `docker-compose.test.yml`, including its public and internal private-PDF apps.
-- **Formatting/linting:** ESLint 9 (`npm run lint`) + Prettier 3 (`npm run format:check`, or
-  `npm run format` to fix); tsc clean. ⚑ **Two commands, not one.** `npm run lint` is ESLint
-  ONLY — this line used to name Prettier while giving only the ESLint command, and 106 files
-  drifted before anyone checked. CI now runs both; the globs live in the package.json scripts so
-  local and CI cannot disagree, and Payload's generated output is excluded via
-  `app/.prettierignore` (regenerate it, never reformat it).
-- **Deployment runbook:** `docs/ROCK5B-SETUP.md` (first stand-up) + the schema-change workflow in
-  `docs/NEXT-SESSION.md`. origin/main is the single source of truth — push first, then pull on the Rock.
-- Commit freely on a working branch. Pushing to a feature branch is pre-authorised.
-- `main` is a protected branch (operator decision 2026-11-25, keeping protection that was found
-  re-enabled): every change, docs-only included, goes branch → PR → green `gate` → merge. A direct
-  push to `main` is rejected with GH006. Never force-push. Never rewrite published history.
-- Tell the operator what was pushed and where, in one line, after pushing.
-- The deployment is a demo server; the 2026-10-14 decision to remove branch protection for speed is
-  superseded by the line above.
+- **Verify before coding** against Payload, `docx` and Next.js: read installed source or official
+  docs; trust installed source over memory (Payload 3 is a Next.js-native rewrite; treat pre-2026
+  recollection as suspect). Pin dependency versions and upgrade deliberately.
+- **Surgical edits, minimal churn.** Byte-stability of generator output is the product: prove each
+  change (golden-file DOCX diff, type-check or boot). "Done" requires evidence.
+- **Security:** enforce every rule server-side, not only in the UI. The export and preview endpoints
+  are the authz boundary.
+- **Write for Kenyan high school teachers** (operator rule, 2026-10-27). The Guide, `USER_GUIDE.md`,
+  screen wording, messages and technician manuals use plain everyday English, short sentences, one
+  step per line, no unexplained jargon, and say what each step is for and what success looks like.
+  Commands and paths appear only in technician sections. Simpler wording must still be true: check
+  each sentence that states a fact against the code or screen it describes.
+- **Tests** live in `app/tests/{unit,int,http,e2e}` and run before declaring work done. Fixture-
+  writing suites (`test:http`, `test:rock`) never run against a live installation.
+- `main` is protected: every change goes branch → PR → green `gate` → merge. Never force-push or
+  rewrite published history. Deployment: `docs/ROCK5B-SETUP.md`, plus the schema-change workflow in
+  `docs/NEXT-SESSION.md`; origin/main is the source of truth.
+- When the spec is ambiguous, choose the simplest maintainable option and document the deviation
+  in `SPEC.md`. External sources (Payload docs, `docx`, ARES `cbe-generation-system`):
+  `docs/EXTERNAL-DEPENDENCIES.md`.
+
+## Hard-won rules (agreed 2026-12-13; history in `docs/DECISIONS.md`)
+
+- For a bug fix, show the new test catches the bug: undo the fix, run the test, see it fail,
+  restore. If your sandbox can't run that test, say so in your summary.
+- Endpoints authorize the caller, then write with `overrideAccess: true` (also the Local API
+  default). That skips field access too, so a field the caller must not set is owned by a hook,
+  never by field access. Each new or changed endpoint (or auth-affecting hook) ships in the same PR
+  with `tests/http` coverage of its 401/403/404 and the success path.
+  Pin any other security-critical invariant with a fast unit or wiring test, not review alone.
+- An endpoint that waits on a lock and then writes with `overrideAccess` re-reads its caller after
+  the last lock (`reassertSiteAdmin` or the equivalent check) and refuses if they lost access.
+- Authorization facts come from `app/src/access` and the hooks, not from SPEC or this file. Hiding a
+  control in the UI never fixes an over-broad server permission. `Boolean(user)` means any signed-in
+  principal, never "staff": a future student login will be one too.
+- Sign-in, sign-up and password reset never reveal whether an account exists (same message, status
+  and timing either way).
+- Payload first: before any custom endpoint, editor, permission layer, workflow or storage code,
+  check whether Payload already does it (collection config, access, hooks, versions, jobs, Local
+  API; see `.claude/skills/payload/reference/`). Build custom only for a real gap, and name the gap
+  in a code comment.
+- Before reversing a deliberate choice (a ⚑ comment, or code that looks wrong on purpose), grep
+  `docs/DECISIONS.md` for it and show why its reasoning no longer holds.
 
 ## Writing agentd issues
 
 agentd makes changes to this repo unattended, from issues the owner approves. The general working
-rules are in `CLAUDE.md` ("Working agreements"). These rules are for writing the issues themselves,
+rules are above ("Which rules apply to you"). These rules are for writing the issues themselves,
 agreed with the agentd project on 2026-11-29.
 
 1. **A migration needs the restore script.** If an issue may add a migration (any change to
@@ -323,3 +194,13 @@ CI.
   and/or `app/package-lock.json` gets `npm ci --ignore-scripts`, then runs Lesson3's own
   `scripts/patch-payload-ui.mjs`; branches with no changed npm inputs keep the normal scripts-enabled
   install. The install stamp records which path built `app/node_modules`.
+
+## Interactive sessions
+
+- Plan first for work over 3 steps or touching architecture; if the plan breaks, stop and re-plan.
+- Read, review and draft agentd issues; agentd makes the code changes. You may commit and push to a
+  feature branch (never to `main`); say in one line what you pushed and where.
+- When David corrects a standing rule, propose a one-line change to this file. Record a dated
+  decision in `docs/DECISIONS.md` only when David makes one.
+- Machines, Tailscale addresses and roles: `COMPUTING-ENVIRONMENT.md`.
+- Use a subagent only when asked or when work is truly parallel.

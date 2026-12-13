@@ -37,7 +37,7 @@ dev_ensure_deps_image
 docker rm -f -v lesson3-dev-server >/dev/null 2>&1 || true
 
 echo "› starting Next dev on http://localhost:3000"
-echo "  (sign in with the seeded local users — see AGENTS.md → Local stack)"
+echo "  (sign in with the seeded local users — see docs/TESTING.md → Local stack)"
 
 # ⚑ `--env-file .env` rather than a hand-picked list of `-e` flags. The root `.env` is the file the
 # compose services themselves read, and it ALREADY carries the container-side
