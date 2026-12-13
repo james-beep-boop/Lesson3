@@ -37,6 +37,13 @@ OUTPUT="" EXIT=0
 
 say() { echo "── $*"; }
 die() { echo "test-restore-db-stack: ERROR: $*" >&2; exit 1; }
+# up_or_die message command…: run a stack start quietly; on failure show what Compose said, then die.
+up_or_die() {
+  local message="$1" out; shift
+  out="$("$@" 2>&1)" && return 0
+  printf '%s\n' "$out" | tail -n 40 | sed 's/^/     /' >&2
+  die "$message"
+}
 
 [[ "$PART" == all || "$PART" == 1 || "$PART" == 2 ]] || die "RESTORE_PROBE_PART must be 1, 2 or unset (got '$PART')"
 in_part() { [[ "$PART" == all || "$PART" == "$1" ]]; }
@@ -215,11 +222,11 @@ process.exit(0)
 EOF
 
 say "stack up (postgres, gotenberg, migrate, app)"
-dc up -d --wait postgres >/dev/null 2>&1 || die "postgres did not start"
-dc up -d gotenberg >/dev/null 2>&1 || die "gotenberg did not start"
+up_or_die "postgres did not start" dc up -d --wait postgres
+up_or_die "gotenberg did not start" dc up -d gotenberg
 dc run --rm --no-deps -T migrate >/dev/null 2>&1 || die "initial migrate failed"
 seed "Probe plan A" || die "seeding plan A failed"
-dc up -d app >/dev/null 2>&1 || die "app did not start"
+up_or_die "app did not start" dc up -d app
 
 # ─── Backups to restore from ─────────────────────────────────────────────────────────────────────────
 # A database's supporting files are in supporting-files/<its storage key> (scripts/lib.sh).
@@ -353,7 +360,7 @@ check "the file pool holds the file from the OID folder" eq \
   "$(T age -d -i keys/identity "$SANDBOX/backups/files/$HASH.age")" "supporting PDF"
 check "the file pool holds the deleted file from the OID folder" eq \
   "$(T age -d -i keys/identity "$SANDBOX/backups/files/$HELD_HASH.age")" "held worksheet"
-dc up -d app >/dev/null 2>&1 || die "app did not restart"
+up_or_die "app did not restart" dc up -d app
 check "the app boots on the old layout" app_booted
 check "the app moved the OID folder to the storage key's" eq "$(supporting_bytes lesson3)" "supporting PDF"
 check "no OID folder is left" in_files 'test ! -e "$1"' "$LIVE_OID"
@@ -553,7 +560,7 @@ sql2() { dc2 exec -T postgres psql -U lesson3 -d lesson3 -tAc "$1" 2>&1; }
 sed -n "/^  AGE_KEY=.*<<'STEPS'\$/,/^  STEPS\$/p" "$ROOT/docs/OPS.md" | sed -e '1d' -e '$d' -e 's/^  //' \
   >"$SITE/steps.sh"
 grep -q 'pg_restore' "$SITE/steps.sh" || die "could not find the documented second-site steps in docs/OPS.md"
-dc2 up -d --wait postgres >/dev/null 2>&1 || die "the second site's postgres did not start"
+up_or_die "the second site's postgres did not start" dc2 up -d --wait postgres
 # On standard input, as the document runs them: a docker command there that reads its input would swallow
 # the rest of the steps, and the run would stop early without an error.
 OUTPUT="$(T2 env AGE_KEY="$SANDBOX/keys/identity" BACKUP="$SANDBOX/backups/daily/$B1" \
@@ -564,7 +571,7 @@ OUTPUT="$(T2 env AGE_KEY="$SANDBOX/keys/identity" BACKUP="$LEGACY" \
   bash -euo pipefail <"$SITE/steps.sh" 2>&1)"; EXIT=$?
 check "site 2: the documented steps succeed" ok_exit
 check "site 2: the database kept the key from the dump" eq "$(sql2 'SELECT storage_key FROM supporting_files_storage;')" "$LIVE_KEY"
-dc2 up -d app >/dev/null 2>&1 || die "the second site's app did not start"
+up_or_die "the second site's app did not start" dc2 up -d app
 check "site 2: the app boots" app_booted dc2
 OUTPUT="$(download dc2 probe.pdf)"
 check "site 2: a signed-in download serves the file" eq "$OUTPUT" "supporting PDF"
@@ -592,7 +599,7 @@ dc2 run --rm --no-deps -T --entrypoint sh app -ec '
   printf "%s" "held worksheet" >"supporting-files/$1/held.pdf"
   printf "%s" "another database" >"supporting-files/$2/probe.pdf"' sh "$LIVE_OID" "$SITE_OID" >/dev/null \
   || die "could not lay out the kept volume"
-dc2 up -d app >/dev/null 2>&1 || die "the second site's app did not restart"
+up_or_die "the second site's app did not restart" dc2 up -d app
 check "site 2: the app boots on the recorded folder" app_booted dc2
 OUTPUT="$(download dc2 probe.pdf)"
 check "site 2: it serves the recorded folder's file, not the new OID's" eq "$OUTPUT" "supporting PDF"
@@ -643,7 +650,8 @@ OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # Behind = the NEWEST migrations undone, as one missing tail. ⚑ Update this when a newer migration lands,
 # or the backup has a gap instead of a missing tail and the restore refuses it.
 # This backup predates ARES identity and the migrations that followed it.
-LATEST_MIGRATION='20261213_130000_backup_browser_jobs'
+LATEST_MIGRATION='20261213_140000_backup_setup_jobs'
+BACKUP_JOBS_MIGRATION='20261213_130000_backup_browser_jobs'
 ARES_UPLOAD_MIGRATION='20261213_120000_ares_upload_task'
 SCHOOL_SETUP_STEPS_MIGRATION='20261213_004735_school_setup_steps'
 VERSION_ROUNDS_MIGRATION='20261212_170000_version_rounds'
@@ -671,7 +679,7 @@ PENDING_MIGRATIONS=(
   "$DECK_PILOT_CFU_MIGRATION" "$TOUR_SEEN_MIGRATION" "$EMAIL_OUTCOME_MIGRATION"
   "$WARM_LESSON_PLANS_MIGRATION" "$DECK_GOALS_CAPTION_MIGRATION" "$SCHOOL_SETUP_MIGRATION"
   "$SCHOOL_HARDWARE_MIGRATION" "$VERSION_ROUNDS_MIGRATION" "$SCHOOL_SETUP_STEPS_MIGRATION"
-  "$ARES_UPLOAD_MIGRATION" "$LATEST_MIGRATION"
+  "$ARES_UPLOAD_MIGRATION" "$BACKUP_JOBS_MIGRATION" "$LATEST_MIGRATION"
 )
 # Check that the manually reversed schema still describes the registered migration tail.
 REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT/app/src/migrations/index.ts" |

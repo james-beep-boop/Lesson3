@@ -3,7 +3,7 @@
 { set +xa; } 2>/dev/null
 set -euo pipefail
 trap '' PIPE
-unset PASSWORD request AGE_OUTPUT
+unset PASSWORD CONFIRM request AGE_OUTPUT
 export LC_ALL=C
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/lib.sh
@@ -12,27 +12,49 @@ source "$script_dir/lib.sh"
 source "$script_dir/lib/backup-common.sh"
 # shellcheck source=scripts/lib/backup-password.sh
 source "$script_dir/lib/backup-password.sh"
+# shellcheck source=scripts/lib/backup-destinations.sh
+source "$script_dir/lib/backup-destinations.sh"
 
 reply() { printf '%s\t%s\n' "$1" "$2" || true; }
 fail() { reply result "$1"; exit 1; }
 [[ "$(env_get BACKUP_BROWSER_CONTROL)" == 1 ]] || fail refused
 
 # Read to EOF after the app half-closes its socket. A NUL, limit hit, or timeout is an invalid frame.
+# The longest valid frame is setup's: its command line and two passwords of up to 1024 bytes each.
 read_status=0
-IFS= read -r -d '' -n 2048 -t 5 request || read_status=$?
+IFS= read -r -d '' -n 4096 -t 5 request || read_status=$?
 [[ "$read_status" == 1 ]] || fail refused
 file_re='[a-zA-Z0-9_][a-zA-Z0-9_.+-]*-[0-9]{8}T[0-9]{6}Z(-[a-zA-Z0-9_.+-]+)?\.dump\.age'
 id_re="^(disk|usb|remote)/(daily|weekly|monthly|premigrate)/($file_re)$"
+secret_ok() { [[ "${#1}" -ge 1 && "${#1}" -le 1024 && "$1" != *[$'\001'-$'\037'$'\177']* ]]; }
 case "$request" in
   $'backup-now\n') job=backup-now ;;
   $'list\n') job=list ;;
+  $'setup-start\n') job=setup-start ;;
+  $'usb-list\n') job=usb-list ;;
+  $'sheet-shown\n') job=sheet-shown ;;
+  'set-time '*$'\n')
+    job=set-time
+    at="${request#set-time }"; at="${at%$'\n'}"
+    [[ "$at" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || fail refused
+    ;;
+  'setup '*$'\n'*$'\n'*$'\n')
+    # A drive id from usb-list, "none" or "resume"; then the password and the copy typed back.
+    job=setup
+    choice="${request%%$'\n'*}"; choice="${choice#setup }"
+    PASSWORD="${request#*$'\n'}"; CONFIRM="${PASSWORD#*$'\n'}"; CONFIRM="${CONFIRM%$'\n'}"
+    PASSWORD="${PASSWORD%%$'\n'*}"
+    if ! { [[ "$choice" =~ ^(none|resume|[0-9a-f]{16})$ ]] && secret_ok "$PASSWORD" && secret_ok "$CONFIRM"; }; then
+      fail refused
+    fi
+    ;;
   'check '*$'\n'*$'\n')
     job=check
     id="${request%%$'\n'*}"; id="${id#check }"
     PASSWORD="${request#*$'\n'}"; PASSWORD="${PASSWORD%$'\n'}"
-    [[ "${#id}" -le 275 && "$id" != *..* && "$id" =~ $id_re &&
-      "${#PASSWORD}" -ge 1 && "${#PASSWORD}" -le 1024 && "$PASSWORD" != *[$'\001'-$'\037'$'\177']* ]] \
-      || fail refused
+    if ! { [[ "${#id}" -le 275 && "$id" != *..* && "$id" =~ $id_re ]] && secret_ok "$PASSWORD"; }; then
+      fail refused
+    fi
     ;;
   *) fail refused ;;
 esac
@@ -41,9 +63,50 @@ exec </dev/null
 
 if [[ "$job" == backup-now ]]; then
   reply progress backup
+  if [[ -z "$(env_get BACKUP_AGE_RECIPIENT_SCHOOL)" ]]; then
+    # Before backup setup there is no school key, so this backup opens only with ARES's key. Its file
+    # pool would belong to that key alone, and setup could then not use this backup place for the
+    # school key. Keep these backups apart, on the disk only: setup and later backups never use them,
+    # and ARES can still restore them.
+    disk="$(destination_setting BACKUP_DISK_DIR /var/lib/lesson3-backups)"
+    [[ "$disk" == /* && -d "$disk" ]] || fail backup-failed
+    BACKUP_DISK_DIR="$disk/before-setup" BACKUP_RCLONE_REMOTE='' \
+      "$BASH" "$script_dir/backup-db.sh" --browser || fail backup-failed
+    exit 0
+  fi
   "$BASH" "$script_dir/backup-db.sh" --browser || fail backup-failed
   exit 0
 fi
+
+# Setup shares the terminal script's code. It answers on fd 3 and holds the only copy of the socket,
+# so the app sees the end of the job when setup sends its result.
+setup_script=("$BASH" "$script_dir/setup-school-backups.sh")
+case "$job" in
+  setup-start) exec 3>&1 1>&2; exec "${setup_script[@]}" --status ;;
+  set-time) exec 3>&1 1>&2; exec "${setup_script[@]}" --set-time "$at" ;;
+  sheet-shown) exec 3>&1 1>&2; exec "${setup_script[@]}" --sheet-shown ;;
+  usb-list)
+    drives="$(usb_drives)" || fail usb-list-failed
+    while IFS=$'\t' read -r drive free mount; do
+      if [[ -n "$drive" ]]; then printf 'drive\t%s\t%s\t%s\n' "$drive" "$free" "$mount/lesson3-backups" || true; fi
+    done <<<"$drives"
+    reply result usb-listed
+    exit 0 ;;
+  setup)
+    folder="$choice"
+    if [[ "$choice" =~ ^[0-9a-f]{16}$ ]]; then
+      # Only a drive that is still in the list now. The app never sends a path.
+      drives="$(usb_drives)" || fail refused
+      folder=''
+      while IFS=$'\t' read -r drive _ mount; do
+        if [[ "$drive" == "$choice" ]]; then folder="$mount/lesson3-backups"; fi
+      done <<<"$drives"
+      [[ -n "$folder" ]] || fail refused
+    fi
+    exec 3>&1 1>&2
+    # printf is a builtin: the password goes through a pipe, never argv or the environment.
+    exec "${setup_script[@]}" --browser "$folder" < <(printf '%s\n%s\n' "$PASSWORD" "$CONFIRM") ;;
+esac
 
 # The same lock used by backup-db.sh protects the list and the selected backup from retention.
 record_dir="$REPO_DIR/out/ops/backup"
@@ -59,8 +122,8 @@ if [[ -n "$external" ]]; then
     places[remote]="$external"
   elif [[ "$external" == /* && -d "$external" && ! -L "$external" &&
           -f "$external/.lesson3-backup-volume" && ! -L "$external/.lesson3-backup-volume" ]]; then
-    mounted="$(findmnt -T "$external" -n -o MAJ:MIN)" || fail list-failed
-    boot="$(findmnt -T / -n -o MAJ:MIN)" || fail list-failed
+    mounted="$(findmnt -T "$external" -rn -o MAJ:MIN)" || fail list-failed
+    boot="$(root_device)" || fail list-failed
     if [[ -n "$mounted" && "$mounted" != "$boot" ]]; then places[usb]="$external"; fi
   fi
 fi

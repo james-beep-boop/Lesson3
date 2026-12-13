@@ -4,6 +4,9 @@ Requires=docker.service
 After=docker.service lesson3-first-start.service lesson3-school-boot.service
 RequiresMountsFor=/srv/lesson3
 ConditionPathExists=/srv/lesson3/.env
+# The schedule is installed off. Backup setup switches it on by writing its receipt, so no backup is
+# made before the school key exists.
+ConditionPathExists=/srv/lesson3/out/ops/backup-setup.json
 
 [Service]
 Type=oneshot

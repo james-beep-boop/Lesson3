@@ -3,11 +3,16 @@ import { join } from 'node:path'
 
 import { OPS_DIR } from './backupStatus'
 import {
+  backupJobFrame,
   parseBackupList,
+  parseSetupStatus,
+  parseUsbDrives,
   type BackupChoice,
   type BackupJobRequest,
   type BackupJobResult,
   type BackupProgress,
+  type SetupStatus,
+  type UsbDrive,
 } from './backupJobProtocol'
 
 export const backupBrowserEnabled = () => process.env.BACKUP_BROWSER_CONTROL === '1'
@@ -40,64 +45,110 @@ export function createBackupJobSlot() {
 
 export const backupJobSlot = createBackupJobSlot()
 
-const failures = new Set<BackupJobResult>([
+type JobName = BackupJobRequest['job']
+
+// The first three jobs keep their original rule: any of these failures may end them.
+const earlierFailures: BackupJobResult[] = [
   'refused',
   'busy',
   'backup-failed',
   'list-failed',
   'check-failed',
   'key-missing',
-])
-const successes = {
-  'backup-now': ['disk', 'usb'],
-  list: ['listed', 'list-partial'],
-  check: ['checked'],
+]
+const common: BackupJobResult[] = ['refused', 'busy']
+/** Every result a job may end with. Anything else is an invalid answer. */
+const outcomes: Record<JobName, BackupJobResult[]> = {
+  'backup-now': [...earlierFailures, 'disk', 'usb'],
+  list: [...earlierFailures, 'listed', 'list-partial'],
+  check: [...earlierFailures, 'checked'],
+  'setup-start': [...common, 'setup-ready', 'recipient-missing', 'setup-failed'],
+  'usb-list': [...common, 'usb-listed', 'usb-list-failed'],
+  setup: [
+    ...common,
+    'set-up',
+    'recipient-missing',
+    'mismatch',
+    'wrong-password',
+    'drive-missing',
+    'drive-read-only',
+    'root-needed',
+    'backup-failed',
+    'check-failed',
+    'setup-failed',
+    'drive-in-use',
+    'drive-full',
+  ],
+  'set-time': [...common, 'time-set', 'time-failed', 'setup-failed'],
+  'sheet-shown': [...common, 'set-up', 'setup-failed'],
 }
-const progressCodes: Record<BackupJobRequest['job'], string[]> = {
+const progressCodes: Record<JobName, BackupProgress[]> = {
   'backup-now': ['backup', 'verify', 'remove'],
   check: ['check'],
   list: [],
+  'setup-start': [],
+  'usb-list': [],
+  setup: ['key', 'backup', 'check'],
+  'set-time': [],
+  'sheet-shown': [],
+}
+/** Data rows a job may send before its result, by their first field. */
+const dataRows: Record<JobName, string[]> = {
+  'backup-now': [],
+  check: [],
+  list: ['backup'],
+  'setup-start': ['state', 'disk', 'chosen', 'online', 'schedule', 'time', 'password'],
+  'usb-list': ['drive'],
+  setup: [],
+  'set-time': [],
+  'sheet-shown': [],
+}
+const longJobs = new Set<JobName>(['backup-now', 'check', 'setup'])
+
+export type HostBackupOutcome = {
+  result: BackupJobResult
+  backups: BackupChoice[]
+  drives?: UsbDrive[]
+  setup?: SetupStatus
 }
 
 export async function runHostBackupJob(
   request: BackupJobRequest,
   progress: (phase: BackupProgress) => void,
-): Promise<{ result: BackupJobResult; backups: BackupChoice[] }> {
+): Promise<HostBackupOutcome> {
   const socket = createConnection({
     path: join(OPS_DIR, 'backup-jobs.sock'),
-    signal: AbortSignal.timeout(request.job === 'list' ? 60_000 : 2 * 60 * 60 * 1000 + 5000),
+    signal: AbortSignal.timeout(longJobs.has(request.job) ? 2 * 60 * 60 * 1000 + 5000 : 60_000),
   })
   socket.setEncoding('utf8')
-  socket.end(
-    request.job === 'check' ? `check ${request.id}\n${request.password}\n` : `${request.job}\n`,
-  )
+  socket.end(backupJobFrame(request))
 
   let result: BackupJobResult | undefined
   let pending = ''
   let received = 0
-  const list: string[] = []
+  const rows: string[] = []
   try {
     for await (const chunk of socket) {
       received += Buffer.byteLength(chunk)
       if (received > 2 * 1024 * 1024) throw new Error('Backup job response too large')
       const lines = (pending + chunk).split('\n')
       pending = lines.pop()!
-      if (pending.length > 512) throw new Error('Invalid backup job response')
+      if (pending.length > 2048) throw new Error('Invalid backup job response')
       for (const line of lines) {
         const [type, value, ...extra] = line.split('\t')
         if (result) throw new Error('Data after the end of a backup job')
-        if (type === 'backup' && request.job === 'list') {
-          list.push(line)
+        if (dataRows[request.job].includes(type)) {
+          rows.push(line)
         } else if (
           type === 'progress' &&
           !extra.length &&
-          progressCodes[request.job].includes(value)
+          progressCodes[request.job].includes(value as BackupProgress)
         ) {
           progress(value as BackupProgress)
         } else if (
           type === 'result' &&
           !extra.length &&
-          (failures.has(value as BackupJobResult) || successes[request.job].includes(value))
+          outcomes[request.job].includes(value as BackupJobResult)
         ) {
           result = value as BackupJobResult
         } else {
@@ -106,8 +157,22 @@ export async function runHostBackupJob(
       }
     }
     if (pending || !result) throw new Error('Incomplete backup job response')
-    const backups = successes.list.includes(result) ? parseBackupList(list) : []
-    return { result, backups }
+    if (request.job === 'list') {
+      return {
+        result,
+        backups: result === 'listed' || result === 'list-partial' ? parseBackupList(rows) : [],
+      }
+    }
+    if (request.job === 'usb-list') {
+      return { result, backups: [], drives: result === 'usb-listed' ? parseUsbDrives(rows) : [] }
+    }
+    if (request.job === 'setup-start') {
+      return result === 'setup-ready'
+        ? { result, backups: [], setup: parseSetupStatus(rows) }
+        : { result, backups: [] }
+    }
+    if (rows.length) throw new Error('Unexpected backup job data')
+    return { result, backups: [] }
   } finally {
     socket.destroy()
   }

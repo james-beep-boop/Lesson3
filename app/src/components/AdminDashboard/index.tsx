@@ -23,6 +23,7 @@ import { assignmentCountsBySubjectGrade, NO_ASSIGNMENTS } from '../../lib/assign
 import { collectBackupStatus } from '../../lib/backupStatus'
 import { backupBrowserEnabled, backupUsbConfigured } from '../../lib/backupJobs'
 import { BackupJobsPanel } from '../Manage/BackupJobsPanel'
+import { BackupSetup } from '../Manage/BackupSetup'
 import { collectSystemFacts } from '../../lib/systemFacts'
 import { readEmailOutcome } from '../../lib/emailOutcome'
 import { relId, distinctIds } from '../../lib/relId'
@@ -1001,7 +1002,10 @@ export default async function AdminDashboard({
             {backupStatus && (
               <AccordionPanel id="system.backups" title="Backups">
                 {backupBrowserEnabled() ? (
-                  <BackupJobsPanel usb={backupUsbConfigured()} />
+                  <>
+                    <BackupSetup school={schoolName} installation={installationId} />
+                    <BackupJobsPanel usb={backupUsbConfigured()} />
+                  </>
                 ) : (
                   <p className="lp-manage__desc">
                     What the backup records on this server show, one statement at a time. This page

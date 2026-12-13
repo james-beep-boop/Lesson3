@@ -1,0 +1,139 @@
+.setup {
+  margin-block: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.choices {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choices legend {
+  margin-block-end: 0.5rem;
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+}
+
+.field {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 26rem;
+}
+
+.password {
+  font-family: monospace;
+  font-size: 1.25em;
+  font-weight: 700;
+}
+
+.hint {
+  font-size: 0.9em;
+}
+
+.dialog:global(.modal) {
+  max-width: 40rem;
+  max-height: calc(100dvh - 2 * var(--app-space-3));
+  overflow: auto;
+}
+
+.sheet {
+  overflow-wrap: anywhere;
+}
+
+.sheet dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.15rem;
+}
+
+.sheet dt {
+  font-weight: 600;
+}
+
+.sheet dd {
+  margin: 0 0 0.4rem;
+}
+
+.sheet code {
+  font-size: 0.85em;
+}
+
+.command {
+  display: block;
+  margin-block: 0.25rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 480px) {
+  .sheet dl {
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: 1rem;
+  }
+}
+
+@media (max-width: 479px) {
+  .actions > * {
+    width: 100%;
+  }
+}
+
+@page recovery-sheet {
+  size: A4 portrait;
+  margin: 15mm;
+}
+
+@media print {
+  :global(html):has(.dialog),
+  :global(body):has(.dialog) {
+    height: auto !important;
+    overflow: visible !important;
+    background: white !important;
+  }
+
+  /* Modal is portalled as a direct child of body. Only that backdrop belongs on paper. */
+  :global(body):has(> :global(.modal-backdrop) > .dialog) > :not(:has(> .dialog)),
+  .screenOnly {
+    display: none !important;
+  }
+
+  :global(.modal-backdrop):has(> .dialog),
+  .dialog,
+  .dialog :global(.modal__content) {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: white !important;
+    color: black !important;
+    box-shadow: none !important;
+  }
+
+  .dialog {
+    page: recovery-sheet;
+    font: 12pt/1.4 sans-serif;
+  }
+
+  .dialog :global(.modal__title) {
+    display: none !important;
+  }
+}

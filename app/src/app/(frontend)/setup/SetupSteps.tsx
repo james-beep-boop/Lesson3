@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState, type ReactNode } from 'react'
 
+import { BackupSetup } from '@/components/Manage/BackupSetup'
 import { TeacherCsvImport } from '@/components/Manage/TeacherImportPanel'
 import PasswordInput from '@/components/PasswordInput'
 import { MAX_ARES_DIRECT_BYTES, MAX_ARES_ZIP_BYTES } from '@/ingest/aresUpload/limits'
@@ -56,6 +57,7 @@ export function SetupSteps({
   setupAt,
   backups,
   backupSummary,
+  backupSetup,
 }: {
   status: SetupStatus
   school: string | null
@@ -66,6 +68,8 @@ export function SetupSteps({
   setupAt: string | null
   backups: ReactNode
   backupSummary: string
+  /** The server runs browser backup jobs, so the USB backup can be set up here. */
+  backupSetup?: boolean
 }) {
   const router = useRouter()
   const [status, setStatus] = useState(initialStatus)
@@ -526,6 +530,15 @@ export function SetupSteps({
           <h2>Backups</h2>
           <p>Check where this server keeps its backups.</p>
           <div className={styles.card}>{backups}</div>
+          {backupSetup && (
+            <div className={styles.card}>
+              <BackupSetup
+                school={school}
+                installation={installation}
+                startLabel="Set up a USB backup"
+              />
+            </div>
+          )}
           <div className={styles.actions}>
             <button
               className={primary}

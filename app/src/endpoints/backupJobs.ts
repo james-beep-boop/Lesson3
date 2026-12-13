@@ -1,11 +1,24 @@
 import { APIError, type Endpoint, type Payload, type PayloadRequest } from 'payload'
 
 import { parseBackupJob, type BackupJobRequest } from '../lib/backupJobProtocol'
-import { backupBrowserEnabled, backupJobSlot, runHostBackupJob } from '../lib/backupJobs'
+import {
+  backupBrowserEnabled,
+  backupJobSlot,
+  runHostBackupJob,
+  type HostBackupOutcome,
+} from '../lib/backupJobs'
 import { assertSiteAdmin, hasJsonContentType, json, refreshCaller } from './respond'
 
 const noStore = { 'Cache-Control': 'no-store' }
 const busy = 'A backup job is already running'
+// These answer within a minute, so the browser waits for them. The others run on after the request.
+const quickJobs = new Set<BackupJobRequest['job']>([
+  'list',
+  'usb-list',
+  'setup-start',
+  'set-time',
+  'sheet-shown',
+])
 
 function authorize(req: PayloadRequest) {
   if (!backupBrowserEnabled()) throw new APIError('Not found', 404)
@@ -59,7 +72,7 @@ async function finishJob(payload: Payload, id: number, request: BackupJobRequest
   try {
     const outcome = await runHostBackupJob(request, (phase) => {
       lease.state.progress = phase
-    }).catch(() => ({ result: 'unavailable' as const, backups: [] }))
+    }).catch((): HostBackupOutcome => ({ result: 'unavailable', backups: [] }))
     await payload.update({
       collection: 'backup-jobs',
       id,
@@ -120,7 +133,7 @@ export const backupJobsEndpoints: Endpoint[] = [
       // The backing socket and record outlive the browser request. A sleeping phone can read the
       // result when it comes back. Keep the password in this call only.
       const completion = finishJob(req.payload, id, request, lease)
-      if (request.job === 'list') {
+      if (quickJobs.has(request.job)) {
         const outcome = await completion
         return json(outcome, outcome.result === 'busy' ? 409 : 200, noStore)
       }

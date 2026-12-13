@@ -11,6 +11,45 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-13 — Set up backups from the browser (#829)
+
+David chose option C of the [backup plan](https://claude.ai/artifact/F5VZVJFL3A7t2aYiaNJ4LQ): a
+Site Administrator sets up a school's backups from Manage or from Set up this school, through the
+on-call backup-job socket. The terminal script stays, and the browser runs the same script in its
+`--status`, `--browser` and `--set-time` modes, so the steps, checkpoints and key handling are one
+piece of code. Choices made while building it:
+
+- **The host suggests the password** (the EFF word list lives with the scripts) and compares the
+  typed-back copy itself before anything is made. The page keeps the password in memory only, for
+  the recovery sheet.
+- **Root-owned parts.** School first start makes `/var/lib/lesson3-backups` for the backup login and
+  copies ARES's recipient into `.env`. The timer unit waits for setup's receipt, because a backup
+  made before the school key would give the disk folder a file pool with other recovery keys, and
+  setup then refuses that folder.
+- **`.env` on a root-owned installation folder** cannot be replaced by the backup login. Setup then
+  appends a changed setting as one short line (the last line wins for Compose and `env_get`) and
+  never rewrites the secrets. Where the folder is writable (the Rock) the atomic rewrite stays.
+- **Backup time** is the backup login's crontab, which needs no root and is what the Rock already
+  uses. A root-owned `/etc/cron.d/lesson3-backups` is left alone and reported as set on the server.
+- **The app restarts once, at the end of browser setup**, after it has had time to record the
+  result, so Manage reads the new settings. The terminal keeps restarting it at the recipient step.
+- **Back up now before setup** stays visible (David, 2026-12-13) and works. With no school key its
+  backup opens only with ARES's key, and its file pool would then belong to that key alone; the
+  server never holds ARES's private key, so setup could not re-encrypt it for the school key. Those
+  backups go to `before-setup` inside the disk folder, disk only, apart from the places setup uses.
+- **The recovery sheet is a separate, password-checked step.** Setup marks the sheet as pending;
+  the page shows it only after the host has unlocked the saved key with the paper password again.
+  The mark is cleared only when the page reports the sheet on screen (`sheet-shown`), never by the
+  password check, so a phone closed before the answer arrived can still show it. After that, every
+  sheet request is refused as stale. Nothing stores the password. The step never needs the USB drive.
+- **Finished means the receipt is published.** The receipt switches the school timer on, so it is
+  written before the last checkpoint and the status needs both.
+- **A drive can be chosen again until a key exists**, so a refused drive never traps setup. Settings
+  reach `.env` only after the drive passed its checks. The first backup must be recorded on the
+  chosen USB or online place, not only on disk, because backup-db.sh skips an unplugged drive.
+- **FAT and exFAT drives** have no hard links. Markers and the locked key copy are published with a
+  hard link where possible, otherwise with a rename that refuses an existing name (`mv -n`).
+
 ## 2026-12-13 — Run backup and check jobs from Manage (#828)
 
 David chose to let Site Administrators make and check backups from a phone on the school's
@@ -18240,3 +18279,4 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-11, #775: Replacing a presentation deletes its old versions, so I wrote 'The new copy becomes the Official presentation in place of version X' instead of 'Earlier versions are kept'. Keep that? — Yes <!-- agentd #775 q:a2a680c1db1876f0 -->
 - 2026-12-11, #775: Update SPEC.md, which still names the old 'Check this' status, in a follow-up issue? — Yes <!-- agentd #775 q:f957c6b2c278b290 -->
 - 2026-12-12, #772: Should the server folder import start changed presentations again at 1.0.0 by default (instead of adding the next whole version unless --replace-plans is given)? — No <!-- agentd #772 q:36a5706f684fbca5 -->
+- 2026-12-13, #829: Hide 'Back up now' in Manage until backups are set up? — No <!-- agentd #829 q:b624aebe02aedb03 -->
