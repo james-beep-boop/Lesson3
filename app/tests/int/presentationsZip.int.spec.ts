@@ -357,8 +357,20 @@ it('does not treat a deleted waiting import as current or publish its pictures o
     })
   ).docs[0]!
   const officialId = relId(deck.officialVersion)!
-  const revised = structuredClone(spec)
-  revised.glance.big_ideas = ['A revised idea that keeps the lesson title match.']
+  // Match by ARES ID: other files' plans share this plan's lesson titles, and a presentation whose
+  // titles fit more than one plan waits for a choice instead of offering Replace.
+  const stored = await payload.findByID({
+    collection: 'lesson-bundle-versions',
+    id: planVersion,
+    depth: 0,
+  })
+  const revised = {
+    ...structuredClone(spec),
+    unitId: stored.meta?.unitId,
+    lessonId: stored.lessons?.[0]?.lessonId,
+  }
+  expect(revised.lessonId).toMatch(/^ARES-L-/)
+  revised.glance.big_ideas = ['A revised idea for the same lesson.']
   const importSpec = {
     raw: revised,
     title: revised.lesson_title_short as string,
@@ -387,7 +399,8 @@ it('does not treat a deleted waiting import as current or publish its pictures o
   const artId = [...importSpec.artIds][0]!
   const archive = await deckUploadZip({ 1: revised }, { [artId]: await png('#c62828') })
   const report = (await ares([archive], 'check')) as UploadReport
-  expect(report.rows.find(({ kind }) => kind === 'lesson-deck')?.status).toBe('replace')
+  const row = report.rows.find(({ kind }) => kind === 'lesson-deck')
+  expect(row?.status, JSON.stringify(row)).toBe('replace')
 
   const pictureRows = async () =>
     (
