@@ -18,8 +18,14 @@ if [[ "$(basename "$0")" == gh ]]; then
       ;;
     upload|create)
       [[ "${1:-}" == "$TEST_BUNDLE" && "${2:-}" == "$TEST_BUNDLE.sha256" ]] \
-        || stub_fail 'both release assets must be attached'
+        || stub_fail 'the deployment bundle and its checksum must be attached'
       shift 2
+      for arch in amd64 arm64; do
+        offline="$STUB_ROOT/lesson3-offline-update-v1.1-$arch.tar"
+        [[ "${1:-}" == "$offline" && "${2:-}" == "$offline.sha256" ]] \
+          || stub_fail "the $arch file and its checksum must be attached"
+        shift 2
+      done
       if [[ "$operation" == upload ]]; then
         [[ "$state" != absent && "$*" == --clobber ]] || stub_fail 'invalid upload'
       else
@@ -54,7 +60,12 @@ fail() { echo "test-publish-release-bundle: FAIL: $*" >&2; cat "$TMP/output" >&2
 mkdir "$TMP/bin"
 ln -s "$ROOT/scripts/test-publish-release-bundle.sh" "$TMP/bin/gh"
 bundle="$TMP/bundle with spaces.tar.gz"
-touch "$bundle" "$bundle.sha256"
+assets=("$bundle" "$bundle.sha256")
+for arch in amd64 arm64; do
+  offline="$TMP/lesson3-offline-update-v1.1-$arch.tar"
+  assets+=("$offline" "$offline.sha256")
+done
+for asset in "${assets[@]}"; do printf 'fixture\n' >"$asset"; done
 
 prepare() {
   echo "$1" >"$TMP/state"
@@ -96,6 +107,16 @@ run_publish success
 check_published false $'view\ncreate\nedit'
 echo '  ok: absent release is created with draft assets before publication'
 
+for asset in "${assets[@]}"; do
+  prepare draft false
+  mv "$asset" "$TMP/missing"
+  run_publish success
+  [[ "$RESULT" != 0 && ! -s "$TMP/calls" && "$(cat "$TMP/state")" == draft ]] \
+    || fail "missing $(basename "$asset") reached GitHub"
+  mv "$TMP/missing" "$asset"
+done
+echo '  ok: a missing file or checksum blocks publication before any GitHub operation'
+
 for operation in upload create edit; do
   if [[ "$operation" == upload ]]; then prepare draft true; else prepare absent false; fi
   prerelease="$(cat "$TMP/prerelease")"
@@ -110,9 +131,14 @@ for operation in upload create edit; do
   echo "  ok: $operation failure leaves a draft that a rerun finishes"
 done
 
-grep -Fq 'run: bash scripts/publish-release-bundle.sh "$GITHUB_REF_NAME" dist/lesson3-online-deploy.tar.gz' \
-  "$ROOT/.github/workflows/publish-containers.yml" || fail 'workflow no longer invokes tested helper'
+workflow="$ROOT/.github/workflows/publish-containers.yml"
+grep -Fq "run: bash scripts/publish-release-bundle.sh \"\$GITHUB_REF_NAME\" dist/lesson3-online-deploy.tar.gz" \
+  "$workflow" || fail 'workflow no longer invokes tested helper'
+if ! grep -Fq 'for arch in amd64 arm64; do' "$workflow" ||
+  ! grep -Fq "scripts/build-offline-update.sh \"\$GITHUB_REF_NAME\" \"\$arch\" dist/lesson3-online-deploy.tar.gz" "$workflow"; then
+  fail 'workflow no longer builds both offline files'
+fi
 ! grep -Eq 'lesson3-(app|migrate).*:latest|matrix\.package.*:latest' \
-  "$ROOT/.github/workflows/publish-containers.yml" \
+  "$workflow" \
   || fail 'independent image jobs must not publish a non-atomic latest alias'
 echo 'test-publish-release-bundle: PASS'

@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Update a school server without internet (#846).** Releases include an update file for AMD64 and
+  ARM64. A technician can update an existing school server from a USB key or a file using the
+  tools already installed. The update takes a local backup and keeps the previous release
+  available for recovery until the next successful update.
+
 - **Essential and Core Maths diagrams in black and white (#844).** Diagrams in Essential
   Mathematics and Core Mathematics presentations now print in black and white, as Mathematics
   already did. Cached presentations rebuild once.

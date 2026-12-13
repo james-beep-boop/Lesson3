@@ -59,6 +59,7 @@ done
 for helper in "$ROOT/scripts/lib/"backup-*.sh; do
   cmp "$helper" "$BUNDLE/scripts/lib/${helper##*/}" || fail "backup helper $helper was not packaged"
 done
+cmp "$ROOT/deploy/online/offline-update.sh" "$BUNDLE/scripts/lib/offline-update.sh" || fail "offline update helper was not packaged"
 cmp "$ROOT/scripts/setup-school-backups.sh" "$BUNDLE/scripts/setup-school-backups.sh" || fail "school setup was not packaged"
 cmp "$ROOT/scripts/vendor/eff_large_wordlist.txt" "$BUNDLE/scripts/vendor/eff_large_wordlist.txt" || fail "EFF word list was not packaged"
 cmp "$ROOT/NOTICE" "$BUNDLE/NOTICE" || fail "word-list attribution was not packaged"

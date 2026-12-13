@@ -138,6 +138,12 @@ jobs:
           scripts/build-local-deploy-bundle.sh \
             "$GITHUB_REF_NAME" dist "$app_digest" "$migrate_digest"
           scripts/verify-release-bundle-images.sh dist/lesson3-online-deploy.tar.gz "$GITHUB_REF_NAME"
+      - name: Build offline updates from the published image pins
+        run: |
+          set -euo pipefail
+          for arch in amd64 arm64; do
+            scripts/build-offline-update.sh "$GITHUB_REF_NAME" "$arch" dist/lesson3-online-deploy.tar.gz
+          done
       # The release is PUBLISHED WITH ITS BUNDLE ALREADY ATTACHED, by way of a draft.
       #
       # Creating a release first and uploading assets afterwards leaves a window in which GitHub
@@ -146,7 +152,7 @@ jobs:
       # hand before the job ran. A draft is never served by `releases/latest`, so assembling the
       # release as a draft and making it visible only once its assets are on it CLOSES that window
       # rather than shortening it. Pushing the tag is now the only step a human performs.
-      - name: Publish the release with its bundle attached
+      - name: Publish the release with its online and offline assets attached
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/publish-release-bundle.sh "$GITHUB_REF_NAME" dist/lesson3-online-deploy.tar.gz

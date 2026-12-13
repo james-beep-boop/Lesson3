@@ -17,6 +17,12 @@ case "$(basename "$0")" in
     [[ "${1:-}" == -f ]] || stub_fail 'Compose manifest must be explicit'
     manifest="$2"; shift 2
     operation="${1:-}"; shift
+    if [[ "$operation" == config ]]; then
+      [[ "$manifest" == "$TEST_TARGET/.update-pending/previous/compose.yaml" && "$*" == '--no-env-resolution --images' ]] \
+        || stub_fail 'previous image list did not use the original Compose'
+      awk '$1 == "image:" {print $2}' "$manifest"
+      exit 0
+    fi
     printf '%s\n' "$operation" >>"$STUB_ROOT/calls"
     cmp -s "$manifest" "$TEST_NEW/compose.yaml" || stub_fail 'wrong images selected'
     case "$operation" in
@@ -103,7 +109,8 @@ prepare() {
   cp "$TARGET/.env.example" "$TARGET/.env"
   printf '\nBACKUP_AGE_RECIPIENT=age1test\nBACKUP_RCLONE_REMOTE=remote:backups\n' >>"$TARGET/.env"
   mkdir "$CASE/original"
-  cp -p "$TARGET/compose.yaml" "$TARGET/VERSION" "$TARGET/.env.example" "$TARGET/DEPLOYMENT.md" "$CASE/original/"
+  cp -p "$TARGET/compose.yaml" "$TARGET/VERSION" "$TARGET/.env.example" "$TARGET/DEPLOYMENT.md" \
+    "$TARGET/NOTICE" "$TARGET/install.sh" "$TARGET/update.sh" "$CASE/original/"
   [[ ! -f "$TARGET/OPS.md" ]] || cp -p "$TARGET/OPS.md" "$CASE/original/"
   cp -Rp "$TARGET/scripts" "$CASE/original/scripts"
   cp "$TARGET/.env" "$CASE/env"

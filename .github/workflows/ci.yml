@@ -180,7 +180,11 @@ jobs:
         run: ./scripts/test-restore-db.sh
 
       - name: local-server release bundle (no image pulls)
-        run: ./scripts/test-local-deploy-bundle.sh
+        run: |
+          shellcheck -x deploy/online/{install,offline-update,update}.sh \
+            scripts/{build-local-deploy-bundle,build-offline-update,publish-release-bundle,test-online-update,test-offline-update,test-publish-release-bundle}.sh
+          ./scripts/test-local-deploy-bundle.sh
+          ./scripts/test-offline-update.sh
 
       - name: release image manifests (stubbed registry)
         run: ./scripts/test-merge-release-images.sh

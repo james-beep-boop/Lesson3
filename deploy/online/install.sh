@@ -8,19 +8,27 @@ need() { command -v "$1" >/dev/null 2>&1 || die "'$1' is required"; }
 prepare_only=0
 offline=0
 check_images=0
-for arg in "$@"; do
-  case "$arg" in
+image_map=
+while (( $# )); do
+  case "$1" in
     --prepare-only) prepare_only=1 ;;
     --offline) offline=1 ;;
     --check-images) check_images=1 ;;
+    --update-image-map)
+      [[ -f "${2:-}" ]] || die "the update image list is missing"
+      image_map="$(realpath -- "$2")"
+      shift
+      ;;
     -h|--help)
       echo "Usage: [LESSON3_URL=http://server:3001] ./install.sh [--offline] [--prepare-only]"
       echo "       ./install.sh --check-images"
       exit 0
       ;;
-    *) die "unknown argument '$arg'" ;;
+    *) die "unknown argument '$1'" ;;
   esac
+  shift
 done
+[[ -z "$image_map" || "$check_images" == 1 ]] || die "the update image list requires --check-images"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
@@ -29,17 +37,43 @@ cd "$ROOT"
   || die "incomplete release bundle (compose.yaml, .env.example and VERSION are required)"
 
 verify_local_images() {
-  local images image digests
+  local images image digests tag config_id descriptor_id actual local_ref
   images="$(docker compose -f compose.yaml config --no-env-resolution --images 2>/dev/null)" \
     || die "could not read the release images from compose.yaml"
   [[ -n "$images" ]] || die "no release images were found in compose.yaml"
   while IFS= read -r image; do
+    # An offline update can install a local name encoding both verified IDs. School boot
+    # checks that name again before re-creating a container.
+    if [[ "$image" =~ ^localhost/lesson3-offline/([0-9a-f]{64}):([0-9a-f]{64})$ ]]; then
+      descriptor_id="sha256:${BASH_REMATCH[1]}" config_id="sha256:${BASH_REMATCH[2]}"
+      actual="$(docker image inspect --format '{{.Id}}' "$image" 2>/dev/null)" || actual=
+      [[ "$actual" == "$config_id" || "$actual" == "$descriptor_id" ]] \
+        || die "the offline image is missing or has the wrong ID: $image"
+      continue
+    fi
     [[ "$image" =~ ^[a-zA-Z0-9./_:-]+@sha256:[0-9a-f]{64}$ ]] \
       || die "an image in compose.yaml is missing a valid digest pin"
-    if ! digests="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image" 2>/dev/null)" \
-      || ! grep -q "@${image##*@}$" <<<"$digests"; then
-      die "the pre-loaded image is missing or has the wrong digest: $image. Load the pinned image before trying again"
+    if [[ -n "$image_map" ]]; then
+      # Even if the registry pin is already cached, verify the image just loaded from the file.
+      read -r tag config_id descriptor_id < <(awk -v pin="$image" '$1 == pin {print $2, $3, $4}' "$image_map") \
+        || die "the update file is missing an image: $image"
+      [[ "$tag" =~ ^localhost/lesson3-offline:v[0-9.]+-[0-9a-f]{64}$ && \
+        "$config_id" =~ ^sha256:[0-9a-f]{64}$ && "$descriptor_id" =~ ^sha256:[0-9a-f]{64}$ ]] \
+        || die "the update has an invalid image ID for $image"
+      actual="$(docker image inspect --format '{{.Id}}' "$tag" 2>/dev/null)" || actual=
+      [[ "$actual" == "$config_id" || "$actual" == "$descriptor_id" ]] \
+        || die "the loaded image is missing or has the wrong ID: $image"
     fi
+    if digests="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image" 2>/dev/null)" \
+      && grep -q "@${image##*@}$" <<<"$digests"; then
+      continue
+    fi
+    [[ -n "$image_map" ]] \
+      || die "the pre-loaded image is missing or has the wrong digest: $image. Load the pinned image before trying again"
+    local_ref="localhost/lesson3-offline/${descriptor_id#sha256:}:${config_id#sha256:}"
+    # Tag the checked ID directly so the runtime name cannot resolve a different image.
+    docker image tag "$actual" "$local_ref"
+    printf '%s\t%s\n' "$image" "$local_ref"
   done <<<"$images"
 }
 

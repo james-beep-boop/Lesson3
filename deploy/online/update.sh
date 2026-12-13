@@ -2,15 +2,16 @@
 # Apply this release bundle to an existing bundle-based ARES Lesson Plans installation.
 set -euo pipefail
 
-die() { echo "update: ERROR: $*" >&2; exit 1; }
+die() { failure_message="$*"; echo "update: ERROR: $*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "'$1' is required"; }
 atomic_copy() {
   cp -p "$1" "$2.update-tmp"
   mv -f "$2.update-tmp" "$2"
 }
 set_phase() {
-  printf '%s\n' "$1" >"$PENDING/phase.tmp"
-  mv -f "$PENDING/phase.tmp" "$PENDING/phase"
+  local dir="$1" phase="$2"
+  printf '%s\n' "$phase" >"$dir/phase.tmp"
+  mv -f "$dir/phase.tmp" "$dir/phase"
 }
 semver_gt() {
   local a_major a_minor a_patch b_major b_minor b_patch
@@ -25,31 +26,44 @@ semver_gt() {
   ((10#$a_patch > 10#$b_patch))
 }
 
-case "${1:-}" in
-  -h|--help|"")
-    echo "Usage: [ALLOW_UNBACKED_UPDATE=1] ./update.sh /absolute/path/to/lesson3"
-    [[ -n "${1:-}" ]] && exit 0 || exit 2
-    ;;
-esac
+usage() { echo "Usage: [ALLOW_UNBACKED_UPDATE=1] ./update.sh [--from FILE] /absolute/path/to/lesson3"; }
+offline_file=
+TARGET=
+while (( $# )); do
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    --from)
+      [[ -n "${2:-}" && -z "$offline_file" ]] || die "--from needs one update file"
+      offline_file="$2"
+      [[ "$offline_file" == /* ]] || offline_file="$PWD/$offline_file"
+      shift
+      ;;
+    -*) die "unknown argument '$1'" ;;
+    *) [[ -z "$TARGET" ]] || die "pass one installation folder"; TARGET="$1" ;;
+  esac
+  shift
+done
+[[ -n "$TARGET" ]] || { usage; exit 2; }
 
 SOURCE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TARGET="$1"
 [[ "$TARGET" == /* ]] || die "installation path must be absolute"
-TARGET="$(cd "$TARGET" 2>/dev/null && pwd)" || die "installation directory not found: $1"
-[[ "$TARGET" != "$SOURCE" ]] || die "extract the new bundle elsewhere, then pass the existing installation path"
-bundle_files=(compose.yaml .env.example VERSION DEPLOYMENT.md OPS.md NOTICE update.sh)
-for file in "${bundle_files[@]}" scripts/backup-db.sh scripts/restore-db.sh \
-  scripts/prune-db.sh scripts/heartbeat.sh scripts/lib.sh; do
-  [[ -f "$SOURCE/$file" ]] || die "new release bundle is incomplete: missing $file"
-done
-# Derive required helpers from the shipped scripts' source paths, so a partial lib directory
-# cannot pass validation and a new backup helper does not need another hand-maintained list.
-for file in $(grep -hoE 'lib/backup-[[:alnum:]_.-]+\.sh' "$SOURCE/scripts/"*.sh | sort -u); do
-  [[ -f "$SOURCE/scripts/$file" ]] || die "new release bundle is incomplete: missing scripts/$file"
-done
+TARGET="$(cd "$TARGET" 2>/dev/null && pwd)" || die "installation directory not found"
+[[ -n "$offline_file" || "$TARGET" != "$SOURCE" ]] \
+  || die "extract the new bundle elsewhere, then pass the existing installation path"
 [[ -f "$TARGET/compose.yaml" && -f "$TARGET/.env" && -f "$TARGET/.env.example" \
   && -f "$TARGET/VERSION" && -x "$TARGET/scripts/backup-db.sh" ]] \
   || die "target is not a bundle-based ARES Lesson Plans installation"
+
+# Resolve relative mounts and env_file against the installation, not the staged bundle directory.
+# Use the same .env precedence and destination defaults as the backup script.
+for file in scripts/lib.sh scripts/lib/backup-common.sh; do
+  [[ -f "$SOURCE/$file" ]] || die "new release bundle is incomplete: missing $file"
+done
+# shellcheck source=scripts/lib.sh disable=SC1091
+BACKUP_REPO_DIR="$TARGET" source "$SOURCE/scripts/lib.sh"
+# shellcheck source=scripts/lib/backup-common.sh disable=SC1091
+source "$SOURCE/scripts/lib/backup-common.sh"
+compose=(docker compose --project-directory "$TARGET" --env-file "$TARGET/.env")
 
 # The lock protects both the snapshot and phase transitions from concurrent updaters. A killed
 # process may leave it behind; never guess that a different updater (or its Compose child) is dead.
@@ -57,9 +71,49 @@ PENDING="$TARGET/.update-pending"
 LOCK="$TARGET/.update-lock"
 mkdir "$LOCK" 2>/dev/null || die "update lock exists at $LOCK; confirm no updater is running before removing it"
 STAGE=""
+OFFLINE_STAGE=""
+status_dir="$TARGET/out/ops/update"
+started="$(date -u +%FT%TZ)"
+status_source='internet'
+[[ -z "$offline_file" ]] || status_source='file'
+old_version=
+new_version=
+status_phase=checking
+publish_status=1
+failure_message=
+save_status() {
+  local result="$1" message finished=null from=null to=null tmp
+  message="$(json_escape "$2" 'update message')" || return
+  [[ "$result" == running ]] || finished="\"$(date -u +%FT%TZ)\""
+  [[ -z "$old_version" ]] || from="\"$(json_escape "$old_version" version)\""
+  [[ -z "$new_version" ]] || to="\"$(json_escape "$new_version" version)\""
+  tmp="$(mktemp "$status_dir/.status.XXXXXX")" || return
+  if printf '{"phase":"%s","fromVersion":%s,"toVersion":%s,"source":"%s","started":"%s","finished":%s,"result":"%s","message":"%s"}\n' \
+    "$status_phase" "$from" "$to" "$status_source" "$started" "$finished" "$result" "$message" >"$tmp" &&
+    chmod 0644 "$tmp" && mv -fT "$tmp" "$status_dir/status.json"; then
+    return 0
+  fi
+  rm -f "$tmp"
+  return 1
+}
+write_status() {
+  if [[ "$publish_status" == 1 ]] && ! save_status "$@"; then
+    echo "update: could not save update status" >&2
+  fi
+}
+progress() {
+  status_phase="$1"
+  write_status running "$2"
+}
+# ShellCheck can miss the indirect call from the EXIT trap.
+# shellcheck disable=SC2317
 cleanup() {
   local status=$?
   [[ -z "$STAGE" ]] || rm -rf "$STAGE"
+  [[ -z "$OFFLINE_STAGE" ]] || rm -rf "$OFFLINE_STAGE"
+  if [[ "$status" != 0 ]]; then
+    write_status failed "${failure_message:-The update stopped unexpectedly. Check the terminal for details.}"
+  fi
   rmdir "$LOCK"
   if [[ "$status" != 0 && -d "$PENDING" ]]; then
     echo "update: pending update retained at $PENDING; rerun the original pending bundle to resume." >&2
@@ -72,23 +126,66 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-new_version="$(tr -d '[:space:]' <"$SOURCE/VERSION")"
+# The app needs to traverse every newly created folder under the read-only ops mount.
+(umask 022; mkdir -p "$status_dir")
+# Keep the last success visible until a new attempt passes the read-only checks.
+if grep -Fq ',"result":"success","message":' "$status_dir/status.json" 2>/dev/null; then
+  publish_status=0
+fi
 old_version="$(tr -d '[:space:]' <"$TARGET/VERSION")"
-[[ "$new_version" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] \
-  || die "new release has invalid version '$new_version'"
 [[ "$old_version" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] \
-  || die "installed release has invalid version '$old_version'"
+  || die "installed release has an invalid version"
+progress checking "Checking the update."
+if [[ -n "$offline_file" ]]; then
+  # shellcheck source=deploy/online/offline-update.sh disable=SC1091
+  source "$SOURCE/scripts/lib/offline-update.sh"
+  need docker
+  unpack_offline_update
+fi
+bundle_files=(compose.yaml .env.example VERSION DEPLOYMENT.md OPS.md NOTICE install.sh update.sh)
+for file in "${bundle_files[@]}" scripts/backup-db.sh scripts/restore-db.sh \
+  scripts/prune-db.sh scripts/heartbeat.sh scripts/lib.sh scripts/lib/offline-update.sh; do
+  [[ -f "$SOURCE/$file" ]] || die "new release bundle is incomplete: missing $file"
+done
+# Derive the backup helpers from the shipped scripts so a partial lib directory cannot pass.
+while IFS= read -r file; do
+  [[ -f "$SOURCE/scripts/$file" ]] || die "new release bundle is incomplete: missing scripts/$file"
+done < <(grep -hoE 'lib/backup-[[:alnum:]_.-]+\.sh' "$SOURCE/scripts/"*.sh | sort -u)
+new_version="$(tr -d '[:space:]' <"$SOURCE/VERSION")"
+[[ "$new_version" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] \
+  || die "new release has an invalid version"
+same_bundle() {
+  local dir="$1" file
+  for file in "${bundle_files[@]}"; do
+    cmp -s "$SOURCE/$file" "$dir/bundle/$file" || return 1
+  done
+  diff -qr "$SOURCE/scripts" "$dir/bundle/scripts" >/dev/null || return 1
+  if [[ -n "$offline_file" ]]; then
+    cmp -s "$OFFLINE_STAGE/MANIFEST" "$dir/MANIFEST"
+  else
+    [[ ! -e "$dir/MANIFEST" ]]
+  fi
+}
+finish_update() {
+  local record
+  atomic_copy "$recovery_dir/previous.json" "$status_dir/previous.json"
+  # Retire the older deployment files once the new previous release is recorded. Keep backup
+  # evidence and leave any historical recovery directories created by earlier updaters alone.
+  for record in "$TARGET/releases/"v*-to-"$old_version"/previous.json; do
+    [[ -f "$record" && "$record" != "$recovery_dir/previous.json" ]] || continue
+    rm -rf -- "${record%/*}/previous" "${record%/*}/bundle"
+  done
+  status_phase=completed
+  publish_status=1
+  write_status success "ARES Lesson Plans $new_version is ready."
+  set_phase "$recovery_dir" completed
+}
 phase=staged
 if [[ -e "$PENDING" ]]; then
   for file in phase previous/VERSION previous/compose.yaml previous/.env.example; do
     [[ -f "$PENDING/$file" ]] || die "pending update state is incomplete; missing $file"
   done
-  for file in "${bundle_files[@]}"; do
-    cmp -s "$SOURCE/$file" "$PENDING/bundle/$file" \
-      || die "conflicting bundle: pending update requires the original $file (including image digests)"
-  done
-  diff -qr "$SOURCE/scripts" "$PENDING/bundle/scripts" >/dev/null \
-    || die "conflicting bundle: pending update requires the original scripts"
+  same_bundle "$PENDING" || die "conflicting bundle: retry with the same release files and update method"
   phase="$(cat "$PENDING/phase")"
   case "$phase" in staged|backed-up|activating) ;; *) die "invalid pending phase '$phase'" ;; esac
   [[ "$phase" == staged || -f "$PENDING/backup.log" ]] \
@@ -101,8 +198,24 @@ if [[ -e "$PENDING" ]]; then
   old_version="$previous_version"
   echo "update: resuming $old_version -> $new_version (phase: $phase)"
 elif [[ "$new_version" == "$old_version" ]]; then
-  cmp -s "$SOURCE/compose.yaml" "$TARGET/compose.yaml" \
-    || die "same version '$old_version' has different Compose/image identity; refusing replacement"
+  # A power cut after archiving can interrupt finalization even after the receipt is published.
+  archived=0
+  for recovery_dir in "$TARGET/releases/"v*-to-"$new_version"; do
+    [[ -f "$recovery_dir/previous.json" && -d "$recovery_dir/bundle" ]] || continue
+    same_bundle "$recovery_dir" || continue
+    archived=1
+    if [[ ! -f "$recovery_dir/phase" || "$(<"$recovery_dir/phase")" != completed ]] ||
+      ! cmp -s "$recovery_dir/previous.json" "$status_dir/previous.json"; then
+      old_version="$(<"$recovery_dir/previous/VERSION")"
+      finish_update
+      echo "update: ARES Lesson Plans $new_version is ready."
+      exit 0
+    fi
+  done
+  if [[ "$archived" == 0 ]]; then
+    cmp -s "$SOURCE/compose.yaml" "$TARGET/compose.yaml" \
+      || die "same version '$old_version' has different Compose/image identity; refusing replacement"
+  fi
   die "target already reports version '$old_version'; no pending update to resume"
 fi
 semver_gt "$new_version" "$old_version" \
@@ -117,7 +230,7 @@ missing_keys="$(comm -23 \
   <(sed -nE 's/^([A-Z][A-Z0-9_]*)=.*/\1/p' "$TARGET/.env" | sort -u))"
 if [[ -n "$missing_keys" ]]; then
   echo "update: the existing .env is missing keys required by the new template:" >&2
-  printf '  %s\n' $missing_keys >&2
+  while IFS= read -r key; do printf '  %s\n' "$key" >&2; done <<<"$missing_keys"
   die "add the missing keys from the new .env.example, then rerun the update"
 fi
 
@@ -125,7 +238,16 @@ need docker
 need curl
 docker compose version >/dev/null 2>&1 || die "Docker Compose v2 is required ('docker compose')"
 
+if [[ -n "$offline_file" ]]; then
+  verify_offline_archive_images
+fi
+publish_status=1
+if [[ -n "$offline_file" ]]; then
+  progress loading "Loading and checking the update images."
+  load_offline_images
+fi
 if [[ ! -d "$PENDING" ]]; then
+  progress staging "Saving the current deployment files."
   STAGE="$(mktemp -d "$TARGET/.update-stage.XXXXXX")"
   mkdir "$STAGE/bundle" "$STAGE/previous"
   for file in "${bundle_files[@]}"; do
@@ -134,33 +256,42 @@ if [[ ! -d "$PENDING" ]]; then
   cp -Rp "$SOURCE/scripts" "$STAGE/bundle/scripts"
   cp -p "$TARGET/compose.yaml" "$TARGET/VERSION" "$TARGET/.env.example" "$STAGE/previous/"
   cp -Rp "$TARGET/scripts" "$STAGE/previous/scripts"
-  [[ ! -f "$TARGET/DEPLOYMENT.md" ]] || cp -p "$TARGET/DEPLOYMENT.md" "$STAGE/previous/"
-  [[ ! -f "$TARGET/OPS.md" ]] || cp -p "$TARGET/OPS.md" "$STAGE/previous/"
+  for file in DEPLOYMENT.md OPS.md NOTICE install.sh update.sh; do
+    [[ ! -f "$TARGET/$file" ]] || cp -p "$TARGET/$file" "$STAGE/previous/"
+  done
+  [[ -z "$offline_file" ]] || cp "$OFFLINE_STAGE/MANIFEST" "$STAGE/"
   printf '%s\n' staged >"$STAGE/phase"
   mv "$STAGE" "$PENDING"
   STAGE=""
 fi
 
-# Resolve relative mounts and env_file against the installation, not the staged bundle directory.
-# Use the same .env precedence and destination defaults as the backup script.
-BACKUP_REPO_DIR="$TARGET" source "$SOURCE/scripts/lib.sh"
-source "$SOURCE/scripts/lib/backup-common.sh"
-compose=(docker compose --project-directory "$TARGET" --env-file "$TARGET/.env")
-echo "update: downloading $new_version images before activation"
-"${compose[@]}" -f "$PENDING/bundle/compose.yaml" pull
+activation_compose="$PENDING/bundle/compose.yaml"
+if [[ -n "$offline_file" ]]; then
+  activation_compose="$OFFLINE_STAGE/compose.yaml"
+else
+  progress downloading "Downloading the update images."
+  echo "update: downloading $new_version images before activation"
+  "${compose[@]}" -f "$activation_compose" pull || die "Downloading the update images failed."
+fi
 
 if [[ "$phase" != activating ]]; then
   cmp -s "$TARGET/compose.yaml" "$PENDING/previous/compose.yaml" \
     || die "active Compose changed outside the pending update; refusing to take a misleading backup"
 fi
 if [[ "$phase" == staged ]]; then
+  progress backup "Making a backup before updating the database."
   recipient="$(env_get BACKUP_AGE_RECIPIENT)"
   disk_destination="$(destination_setting BACKUP_DISK_DIR /var/lib/lesson3-backups)"
   external_destination="$(destination_setting BACKUP_RCLONE_REMOTE '')"
+  backup_command=(scripts/backup-db.sh)
+  if [[ -n "$offline_file" && -n "$external_destination" && "$(external_kind "$external_destination")" == remote ]]; then
+    external_destination=
+    backup_command=(env BACKUP_RCLONE_REMOTE= scripts/backup-db.sh)
+  fi
   if [[ -n "$recipient" && ( -n "$disk_destination" || -n "$external_destination" ) ]]; then
     echo "update: taking encrypted pre-migration backup (record: $PENDING/backup.log)"
     # Preserve the original backup's filename/destination, even when routine backups later run.
-    if ! scripts/backup-db.sh --label "premigrate-$new_version" >"$PENDING/backup.log" 2>&1; then
+    if ! "${backup_command[@]}" --label "premigrate-$new_version" >"$PENDING/backup.log" 2>&1; then
       cat "$PENDING/backup.log" >&2
       die "pre-migration backup failed; no activation attempted"
     fi
@@ -182,15 +313,23 @@ if [[ "$phase" == staged ]]; then
     echo "update: WARNING: proceeding without a backup (ALLOW_UNBACKED_UPDATE=1)" >&2
     printf '%s\n' 'Explicitly allowed without a backup: ALLOW_UNBACKED_UPDATE=1' >"$PENDING/backup.log"
   else
+    if [[ -n "$offline_file" ]]; then
+      die "Set up a disk or USB backup before updating from a file."
+    fi
     die "backups are not configured; configure them first or explicitly set ALLOW_UNBACKED_UPDATE=1"
   fi
-  set_phase backed-up
+  set_phase "$PENDING" backed-up
 fi
 
 # Mark the conservative migration boundary BEFORE replacing anything. A retry can repair a partial
 # file activation, but must never replace the original snapshot or take a post-migration backup.
-set_phase activating
-for file in compose.yaml .env.example DEPLOYMENT.md OPS.md NOTICE; do
+progress activating "Updating the database and starting ARES Lesson Plans."
+set_phase "$PENDING" activating
+atomic_copy "$activation_compose" "$TARGET/compose.yaml"
+for file in .env.example DEPLOYMENT.md OPS.md NOTICE; do
+  atomic_copy "$PENDING/bundle/$file" "$TARGET/$file"
+done
+for file in install.sh update.sh; do
   atomic_copy "$PENDING/bundle/$file" "$TARGET/$file"
 done
 # Install nested helpers and the word list before activating scripts that source them.
@@ -209,14 +348,29 @@ echo "update: applying migrations and starting $new_version"
 
 admin_url="$(grep -E '^ADMIN_URL=' .env | tail -n1 | cut -d= -f2-)"
 health_url="http://127.0.0.1:3001/login"
+health_probe=(curl -fsS)
+[[ -z "$offline_file" ]] || health_probe+=(--noproxy '*')
+progress checking-health "Waiting for ARES Lesson Plans to answer."
 deadline=$((SECONDS + 300))
 for _ in $(seq 1 60); do
   remaining=$((deadline - SECONDS))
   ((remaining > 0)) || break
-  if curl -fsS --max-time "$((remaining < 5 ? remaining : 5))" "$health_url" >/dev/null 2>&1; then
+  if "${health_probe[@]}" --max-time "$((remaining < 5 ? remaining : 5))" "$health_url" >/dev/null 2>&1; then
+    images="$("${compose[@]}" -f "$PENDING/previous/compose.yaml" config --no-env-resolution --images | sort -u)"
+    separator=
+    {
+      printf '{"version":"%s","path":"releases/%s/previous","images":[' "$old_version" "${recovery_dir##*/}"
+      while IFS= read -r image; do
+        printf '%s"%s"' "$separator" "$(json_escape "$image" 'previous image')"
+        separator=,
+      done <<<"$images"
+      printf ']}\n'
+    } >"$PENDING/previous.json"
+    chmod 0644 "$PENDING/previous.json"
     atomic_copy "$PENDING/bundle/VERSION" "$TARGET/VERSION"
     mkdir -p "$TARGET/releases"
     mv "$PENDING" "$recovery_dir"
+    finish_update
     echo "update: ARES Lesson Plans $new_version is ready at ${admin_url%/}/login"
     echo "update: original deployment files and backup evidence retained at $recovery_dir"
     exit 0

@@ -30,7 +30,7 @@ fix it, send the exact error message to ARES.
 | --- | --- | --- |
 | Install on a new school server | [Install on a new server](#download-and-install), then [Hand over a new server](#hand-over-a-new-server) | A server login, internet, and an empty installation folder |
 | Put newer lesson plans on a server | [Add or update lesson plans](#add-or-update-lesson-plans) | A Site administrator login and the ARES lesson ZIP |
-| Update the program | [Update to a later release](#update-to-a-later-release) | A server login, internet, the existing installation folder, and working backups |
+| Update the program | [Update to a later release](#update-to-a-later-release) | A server login, internet or an update file, the existing installation folder, and working backups |
 | Set up backups | [Set up backups](#configure-backups-before-real-use) | A server login, ARES's public recovery key, and the school's USB backup drive |
 | Make a backup now, check a backup, or recover lost data | `OPS.md` in the installation folder, part 1 | A server login; for recovery, the backup drive and the recovery sheet |
 
@@ -56,8 +56,8 @@ The server needs:
 - **At least 4 GB of memory**; 8 GB is better, because making PDFs uses a lot.
 - **Enough disk space** for the program, the database, the files it makes, and several backups. Check
   with `df -h` before you install or update.
-- **Internet** while you install or update. It must be able to reach `github.com`, `ghcr.io` and
-  Docker Hub.
+- **Internet** for a new installation or an internet update. The server must be able to reach
+  `github.com`, `ghcr.io` and Docker Hub. An update file also works without internet.
 - The tools `curl`, `openssl`, `tar` and `sha256sum`.
 
 ARES Lesson Plans is for the school's own network. Computers on that network reach it on port
@@ -323,6 +323,8 @@ survive if that disk fails. **Never skip the backup for a school with real data.
 backup script may not know about disk backups; in that case keep its USB or online backup working for
 this update.)
 
+### From the internet
+
 Download the new release into a **new temporary folder** (not the installation folder), check it, and
 run its updater. The commands stop by themselves if the download or the check fails:
 
@@ -334,6 +336,38 @@ sha256sum -c lesson3-online-deploy.tar.gz.sha256 &&
 tar -xzf lesson3-online-deploy.tar.gz &&
 ./lesson3-deploy/update.sh /srv/lesson3
 ```
+
+### From a USB key or a file
+
+1. On a device with internet, open the release from ARES. Download
+   `lesson3-offline-update-<version>-amd64.tar` and its matching `.tar.sha256` file.
+   Use the `arm64` files for an ARM64 server such as the Rock. On the server, `uname -m` prints
+   `x86_64` for the AMD64 file or `aarch64` for the ARM64 file.
+   [ARES Lesson Plans releases](https://github.com/james-beep-boop/Lesson3/releases)
+2. Put both files in the same folder on the USB key or server. Keep the file names together.
+   The installation disk needs at least twice the update file's size plus 2 GB free. The disk
+   that holds the container images also needs room for the unpacked images. If space runs short,
+   the updater shows which folder is on the disk that needs more room.
+   Check that the school's disk or USB backup works. An update from a file uses a local backup.
+3. Set `file` below to the full path of your update file. These commands check the file and
+   extract the small deployment bundle into a temporary folder. They then run the updater
+   from that bundle, which also works when the installed version is too old to read update files.
+
+   ```bash
+   file=/media/usb/lesson3-offline-update-v1.2.3-amd64.tar
+   workdir="$(mktemp -d)" &&
+   read -r expected _ <"$file.sha256" &&
+   actual="$(sha256sum <"$file")" &&
+   test "${actual%% *}" = "$expected" &&
+   tar -xOf "$file" lesson3-online-deploy.tar.gz >"$workdir/lesson3-online-deploy.tar.gz" &&
+   tar -xzf "$workdir/lesson3-online-deploy.tar.gz" -C "$workdir" &&
+   "$workdir/lesson3-deploy/update.sh" --from "$file" /srv/lesson3
+   ```
+
+   If the check stops before the updater runs, get a fresh copy of the file and its checksum.
+   Leave the key connected until the updater says the new version is ready.
+
+### Check the update
 
 **What you should see:** the updater reports success only after the new version answers. Then check:
 
@@ -352,6 +386,7 @@ tar -xzf lesson3-online-deploy.tar.gz &&
 | Some `.env` keys are missing | Open `.env.example` in the **new** download folder. Copy only the missing lines into the **installed** `.env`. Do not change any existing line. Run the same updater command again. If you do not know what value a line needs, ask ARES. |
 | The backup failed, or backups are not configured | Fix the backups first, using the installed `OPS.md`. Do not use the option to update without a backup on a school with data. |
 | The download or checksum failed | Stop. Do not unpack or run that download. Download it again and check it again. |
+| There is not enough free disk space | Ask ARES to help free up space, then run the update again. |
 | The update was interrupted | Keep the download folder and run exactly the same updater command again. If it mentions a lock, see [What the updater does](#update-recovery-details-for-the-server-operator). |
 | Starting the program or preparing the database failed | Keep everything as it is. Send ARES the error and the output of `docker compose logs migrate app`, run in the installation folder. |
 
@@ -387,9 +422,9 @@ This release-bundle path is the only supported way to install a school server. D
 repository or run `scripts/deploy.sh` on a new school server; that script exists for the
 developer-managed Rock source checkout and builds a different Compose topology locally. The
 installation runs prebuilt, multi-architecture containers from GitHub Container Registry, so the server
-needs Docker but not Git, Node.js, npm or the source tree. It still needs outbound internet during
-installation and every update. The planned USB distribution is not implemented yet;
-`install.sh --prepare-only` only writes configuration and does not make an offline installation bundle.
+needs Docker but not Git, Node.js, npm or the source tree. Installing from this bundle on a new
+server requires outbound internet. Each release also offers an update file that supplies all
+container images for an existing installation.
 
 This deployment keeps PostgreSQL and Gotenberg internal to Docker, disables the public lesson-library
 surface, and leaves `SERVER_URL` empty. Public service requires HTTPS, a reverse proxy, and the complete
@@ -421,13 +456,14 @@ time of any use in the site's incident log.
 After the checks in [Update to a later release](#update-to-a-later-release) pass, the update is
 complete. Use this section when investigating a failed or interrupted update.
 
-The updater stages the bundle and original deployment files in `.update-pending/`, then pulls the new
-images **without replacing the active Compose file**. It next takes an encrypted pre-migration backup,
+The updater stages the bundle and original deployment files in `.update-pending/`. It pulls the
+release images for an internet update or verifies and loads them for an update from a file. It then
+takes an encrypted pre-migration backup,
 records its log and backup identity, activates the staged files, runs migrations, and waits for `/login`.
 Only successful health verification advances `VERSION`. It refuses activation without configured
 backups. Only an empty or disposable installation should use `ALLOW_UNBACKED_UPDATE=1`.
 
-**Retry the exact same extracted bundle after a failure.** `.update-pending/phase` records `staged`,
+**Retry the same updater command with the same release files after a failure.** `.update-pending/phase` records `staged`,
 `backed-up`, or `activating`; the updater resumes that transaction and rejects another version or changed
 bundle contents, including changed image digests under the same version. Failed pulls leave the active
 files untouched. Once a backup is recorded, retries never replace it with a potentially post-migration
@@ -440,8 +476,10 @@ fresh transaction because it may belong to an unfinished update.
 After health succeeds, the transaction moves to `releases/<old-version>-to-<new-version>/`, preserving
 `previous/`, `bundle/`, `backup.log`, and the pre-update backup's record when available
 (`backup/<disk|usb|remote>/premigrate.json`, or `premigrate-backup.json` / `backup-status.json`
-from an older backup script). Existing recovery records
-are never overwritten. The installation's `.env` is always left in place.
+from an older backup script). `out/ops/update/previous.json` gives the previous deployment's folder
+and image names. The updater keeps these files through a failed update and retires them after the
+next successful one. Docker images and backup evidence stay available. The installation's `.env`
+stays in place. `out/ops/update/status.json` records the current step and final result.
 
 If startup or health fails, **no automatic rollback is attempted**: migrations may already have run.
 Inspect `docker compose logs migrate app` and fix the problem before resuming. To return to old images,
@@ -449,7 +487,9 @@ restore the paired pre-migration database and original deployment files as an ex
 do not just remove `.update-pending` or restart the old Compose definition against a new schema. Keep the
 database backup and recovery record until login, representative lesson, DOCX, PDF, and backup checks pass.
 After an abrupt process termination, `.update-lock` can remain: remove that empty lock directory only
-after confirming no updater or its Compose child is still running, then resume the same bundle.
+after confirming no updater or its Compose child is still running. Any `.update-file.*` folder
+left by that run is temporary. Remove it if it is taking up space, keep `.update-pending`, and
+run the same update command again.
 
 ## Trial on an Apple Silicon Mac
 
