@@ -12,7 +12,7 @@ const journalPath = 'out/ops/restore-journal.json'
 const receiptPath = 'out/ops/restore-browser-job.json'
 const password = randomBytes(16).toString('hex')
 let interruptNext = false
-let hostJobs = 0
+let completedHostJobs = 0
 
 // The stack's first backup already uses this probe key. Make a password-locked copy in the
 // backup folder, as school setup does. The random test password travels only over pipes and a PTY.
@@ -61,7 +61,6 @@ const server = createServer({ allowHalfOpen: true }, (socket) => {
     },
     stdio: ['pipe', 'pipe', 'ignore'],
   })
-  hostJobs++
   socket.on('error', () => socket.destroy())
   child.stdin.on('error', () => {})
   socket.pipe(child.stdin)
@@ -69,7 +68,7 @@ const server = createServer({ allowHalfOpen: true }, (socket) => {
     if (!socket.destroyed) socket.write(chunk)
   })
   child.on('close', () => {
-    hostJobs--
+    completedHostJobs++
     socket.end()
   })
 })
@@ -133,14 +132,17 @@ let token
 const headers = () => ({ Authorization: `JWT ${token}` })
 const run = (body) => fetchApi('/backup-control/run', jsonPost(body, headers()))
 async function mutate(body, expected = 'restore-finished') {
+  const completedBefore = completedHostJobs
   const response = await run(body)
   assert.equal(response.status, 202, body.job)
   const { id } = await response.json()
   assert.match(id, /^[0-9a-f]{32}$/)
-  const receipt = await eventually(`No host result for ${body.job}`, () => {
-    const row = readRecord(receiptPath)
-    return hostJobs === 0 && row?.id === id && row.result !== 'incomplete' && row
-  })
+  await eventually(
+    `Host dispatcher did not exit for ${body.job}`,
+    () => completedHostJobs > completedBefore,
+  )
+  const receipt = readRecord(receiptPath)
+  assert.equal(receipt?.id, id, `Host dispatcher exited without writing a receipt for ${body.job}`)
   assert.equal(receipt.result, expected, body.job)
   assert.equal(Buffer.from(receipt.actorHex, 'hex').toString(), 'Probe admin')
   token = await login()

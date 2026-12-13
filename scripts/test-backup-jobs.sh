@@ -121,6 +121,10 @@ done
 for invalid_password in '' "$secret"$'\r' "${long}p"; do
   run refused < <(printf 'restore %s %s %s\n%s\n2026-11-30\n' "$id" "$run_id" "$actor" "$invalid_password")
 done
+printf -v max_actor '61%.0s' {1..512}
+for invalid_actor in '' '6' '6g' "${max_actor}61"; do
+  run refused < <(printf 'resume %s %s 22 %s\n' "$run_id" "$run_id" "$invalid_actor")
+done
 if [[ -e "$tmp/out/ops/restore-browser.log" ]]; then
   printf 'A malformed restore request reached the audit log.\n' >&2
   exit 1
@@ -132,7 +136,8 @@ run refused < <(printf 'undo %s %s %s\nUndo\n' "$run_id" "$run_id" "$actor")
 run restore-finished < <(printf 'restore %s %s %s\n%s\n2026-11-30\n' "$id" "$run_id" "$actor" "$secret")
 grep -qF "\"target\":\"$id\",\"actorId\":22,\"actorHex\":\"416461\"" "$tmp/out/ops/restore-browser-job.json"
 run restore-finished < <(printf 'undo %s %s %s\nundo\n' "$run_id" "$run_id" "$actor")
-run restore-finished < <(printf 'resume %s %s %s\n' "$run_id" "$run_id" "$actor")
+run restore-finished < <(printf 'resume %s %s 22 %s\n' "$run_id" "$run_id" "$max_actor")
+grep -qF "\"actorHex\":\"$max_actor\"" "$tmp/out/ops/restore-browser-job.json"
 [[ "$(cat "$tmp/calls")" == $'status\nlesson3\n--undo\n--resume' ]]
 if grep -Fq -- "$secret" "$tmp/out/ops/restore-browser.log" "$tmp/out/ops/restore-browser-job.json"; then
   printf 'The restore password was written to the audit.\n' >&2

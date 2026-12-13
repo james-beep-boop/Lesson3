@@ -55,6 +55,9 @@ for (const width of [360, 1280]) {
   })
 
   test(`restore and undo from Manage at ${width}px`, async ({ page }) => {
+    test.setTimeout(60_000)
+    // Idle journal polls start five seconds apart. Allow time for the response and render too.
+    const expectJournal = expect.configure({ timeout: 12_000 })
     await page.setViewportSize({ width, height: 900 })
     await loginAs(page, fx, 'siteAdmin')
     const id = '0123456789abcdef'.repeat(2)
@@ -155,7 +158,7 @@ for (const width of [360, 1280]) {
     // An undo confirmation already open in another tab must not switch to a newer restore.
     const supersedingId = 'f'.repeat(32)
     journalId = supersedingId
-    await expect(panel.getByLabel('Type undo')).toHaveCount(0)
+    await expectJournal(panel.getByLabel('Type undo')).toHaveCount(0)
     expect(request).toMatchObject({ job: 'restore' })
     await panel.getByRole('button', { name: 'Undo restore', exact: true }).click()
     await fits()
@@ -176,10 +179,10 @@ for (const width of [360, 1280]) {
     await expect(restore).toBeEnabled()
     await fits()
     state = 'staging'
-    await expect(finish).toBeEnabled()
+    await expectJournal(finish).toBeEnabled()
     await expect(restore).toBeDisabled()
     journalId = null
-    await expect(
+    await expectJournal(
       panel.getByText('Ask your technician to close this restore before starting another one.'),
     ).toBeVisible()
     await expect(finish).toHaveCount(0)

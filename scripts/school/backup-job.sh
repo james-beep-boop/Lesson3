@@ -34,9 +34,10 @@ case "$request" in
   'restore '*$'\n'*$'\n'*$'\n'|'undo '*$'\n'*$'\n'|'resume '*$'\n')
     header="${request%%$'\n'*}"
     IFS=' ' read -r job target run_id actor_id actor extra <<<"$header"
+    # musl's regex engine limits counted repetitions to 255. Bound the hex length separately.
     [[ "$header" == "$job $target $run_id $actor_id $actor" && -z "$extra" &&
       "$run_id" =~ ^[0-9a-f]{32}$ && "$actor_id" =~ ^[1-9][0-9]{0,15}$ &&
-      "$actor" =~ ^([0-9a-f]{2}){1,512}$ ]] || fail refused
+      "${#actor}" -le 1024 && "$actor" =~ ^([0-9a-f]{2})+$ ]] || fail refused
     tail="${request#*$'\n'}"
     case "$job" in
       restore)
