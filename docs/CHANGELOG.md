@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Sign-in page wording and links (#842).** The sign-in page reads "Great lessons. Ready to teach." and
+  its lead line mentions presentations and quizzes. "ARES Education" and "Seavuria" in the top bar link
+  to their sites. The footer line "By ARES Education and Seavuria" is gone; the app version stays.
+
 - **Only staff logins count as signed in (#834).** A login from any account type other than staff
   (a future student login) is treated as signed out everywhere: pages, access rules, every
   endpoint and Payload's saved admin preferences. Staff see no change. A test fails the day a

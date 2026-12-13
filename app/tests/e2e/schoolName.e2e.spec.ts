@@ -29,7 +29,7 @@ test('an unset name leaves the existing sign-in, tab, menu and headings unchange
   await setSchoolName(fx.payload, '')
   await page.goto(`${BASE}/login`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    /^Good lessons\.\s*Ready to teach\.$/,
+    /^Great lessons\.\s*Ready to teach\.$/,
   )
   await expect(page).toHaveTitle('Sign in — ARES Lesson Plans')
   await expect(page.locator('.school-name')).toHaveCount(0)
@@ -67,6 +67,41 @@ test('the password-confirmed Save sets the label and Cancel leaves it unchanged'
   await page.reload()
   await expect(page.locator('.lp-admin-dash > .school-name')).toHaveText(NAME)
 })
+
+for (const width of [1280, 390]) {
+  test(`the sign-in wording, the top-bar site links and the footer at ${width}px`, async ({
+    page,
+  }) => {
+    await setSchoolName(fx.payload, '')
+    await page.setViewportSize({ width, height: 850 })
+    await page.goto(`${BASE}/login`)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      /^Great lessons\.\s*Ready to teach\.$/,
+    )
+    await expect(page.locator('.login-lead')).toHaveText(
+      'Find, adapt, and download lesson plans, presentations and quizzes for your classroom.',
+    )
+    const credit = page.locator('.login-brandbar__credit')
+    await expect(credit).toHaveText('ARES Education & Seavuria')
+    for (const [name, href] of [
+      ['ARES Education', 'https://areseducation.org'],
+      ['Seavuria', 'https://www.seavuria.org'],
+    ] as const) {
+      const link = credit.getByRole('link', { name, exact: true })
+      await expect(link).toHaveAttribute('href', href)
+      await expect(link).toHaveAttribute('target', '_blank')
+      await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    }
+    const footer = page.locator('.login-footer')
+    await expect(footer).not.toContainText('By ARES Education')
+    await expect(footer.locator('.app-version')).toBeVisible()
+    const header = page.locator('.login-brandbar')
+    expect(await header.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    expect(await credit.evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(
+      width,
+    )
+  })
+}
 
 for (const width of [1280, 375]) {
   test(`school name appears in all five locations at ${width}px without changing the top bar`, async ({
