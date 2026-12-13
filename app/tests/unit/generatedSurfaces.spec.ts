@@ -13,6 +13,7 @@ import type { SanitizedConfig } from 'payload'
 
 import {
   JOB_STATS_GLOBAL_SLUG,
+  PREFERENCES_SLUG,
   applyGeneratedSurfacePolicy,
   noApiWrites,
 } from '../../src/access/generatedSurfaces'
@@ -86,15 +87,52 @@ describe('applyGeneratedSurfacePolicy', () => {
     scheduling = true,
     collections: { slug: string; access: Record<string, unknown> }[] = [
       { slug: LOCKED_DOCUMENTS_SLUG, access: {} },
+      { slug: PREFERENCES_SLUG, access: {} },
     ],
   ) => ({ collections, globals, jobs: { scheduling } }) as unknown as SanitizedConfig
 
   it('fails closed when the lock collection is missing', () => {
     expect(() =>
       applyGeneratedSurfacePolicy(
-        fakeConfig([{ slug: JOB_STATS_GLOBAL_SLUG, access: {} }], true, []),
+        fakeConfig([{ slug: JOB_STATS_GLOBAL_SLUG, access: {} }], true, [
+          { slug: PREFERENCES_SLUG, access: {} },
+        ]),
       ),
     ).toThrow(LOCKED_DOCUMENTS_SLUG)
+  })
+
+  it('fails closed when the preferences collection is missing', () => {
+    expect(() =>
+      applyGeneratedSurfacePolicy(
+        fakeConfig([{ slug: JOB_STATS_GLOBAL_SLUG, access: {} }], true, [
+          { slug: LOCKED_DOCUMENTS_SLUG, access: {} },
+        ]),
+      ),
+    ).toThrow(PREFERENCES_SLUG)
+  })
+
+  it('wraps the preference gates once, however often it runs', async () => {
+    const read = () => ({ id: { exists: true } })
+    const handler = async () => new Response(null, { status: 204 })
+    const preferences = {
+      slug: PREFERENCES_SLUG,
+      access: { read },
+      endpoints: [{ path: '/:key', method: 'get', handler }],
+    }
+    const config = fakeConfig([{ slug: JOB_STATS_GLOBAL_SLUG, access: {} }], true, [
+      { slug: LOCKED_DOCUMENTS_SLUG, access: {} },
+      preferences,
+    ])
+    applyGeneratedSurfacePolicy(config)
+    const [wrappedRead, wrappedHandler] = [
+      preferences.access.read,
+      preferences.endpoints[0].handler,
+    ]
+    applyGeneratedSurfacePolicy(config)
+    expect(preferences.access.read).toBe(wrappedRead)
+    expect(preferences.endpoints[0].handler).toBe(wrappedHandler)
+    expect(call(wrappedRead, ACTORS.teacher)).toEqual(read())
+    expect(call(wrappedRead, { id: 1, collection: 'students' })).toBe(false)
   })
 
   it('fails closed when scheduling is on but the global is missing', () => {
@@ -165,5 +203,41 @@ describe('native lock collection on the built config', () => {
   it('does not lock the system-settings global', { timeout: 30_000 }, async () => {
     const settings = (await built()).globals.find((global) => global.slug === 'system-settings')
     expect(settings?.lockDocuments).toBe(false)
+  })
+})
+
+// Issue 834. The signed-out half for a non-staff login is proven by
+// tests/unit/nonStaffLoginSignedOut.spec.ts (it sweeps this collection too); the wire proof is
+// tests/int/nonStaffLogin.int.spec.ts.
+describe('preferences collection on the built config', () => {
+  const builtPreferences = async () =>
+    (await (await import('../../src/payload.config')).default).collections.find(
+      (collection) => collection.slug === PREFERENCES_SLUG,
+    )
+
+  it('still gives staff their own rows, exactly as Payload does', { timeout: 30_000 }, async () => {
+    const preferences = await builtPreferences()
+    const own = {
+      and: [{ 'user.value': { equals: 1 } }, { 'user.relationTo': { equals: 'users' } }],
+    }
+    for (const op of ['read', 'update', 'delete'] as const) {
+      expect(call(preferences?.access[op], ACTORS.teacher), op).toEqual(own)
+      expect(call(preferences?.access[op], ACTORS.anonymous), op).toBe(false)
+    }
+    expect(call(preferences?.access.create, ACTORS.teacher)).toBe(true)
+    expect(call(preferences?.access.create, ACTORS.anonymous)).toBe(false)
+  })
+
+  it('refuses a login from any other collection', { timeout: 30_000 }, async () => {
+    const preferences = await builtPreferences()
+    const ops = Object.entries(preferences?.access ?? {}).filter(([, fn]) => fn instanceof Function)
+    expect(ops.map(([op]) => op)).toEqual(expect.arrayContaining(['create', 'read', 'update']))
+    for (const collection of ['students', undefined]) {
+      for (const [op, fn] of ops) {
+        expect(call(fn, { id: 1, collection, roles: ['siteAdmin'] }), `${collection} ${op}`).toBe(
+          false,
+        )
+      }
+    }
   })
 })

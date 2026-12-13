@@ -1,11 +1,11 @@
 import type { CollectionBeforeOperationHook } from 'payload'
 
+import { staffUser } from '../access/staffUser'
 import { refreshCaller } from '../endpoints/respond'
 import { findReadableVersion } from '../lib/readBundle'
 import { relId } from '../lib/relId'
 import { lockRows, takeAdvisoryLock } from '../lib/txDb'
 import { deckSeries } from '../lib/versionSeries'
-import type { User } from '../payload-types'
 
 /**
  * Native user/plan PATCH and user/plan/version DELETE must wait BEFORE Payload reads the target and
@@ -16,6 +16,11 @@ import type { User } from '../payload-types'
  *
  * Installed Payload starts the transaction before beforeOperation, then runs access and reads the
  * document afterwards. The shared administrator lock also serializes bulk writes (no args.id).
+ *
+ * A login from another auth collection (issue 834) skips this exactly as a signed-out request does:
+ * it takes no locks and the collection access that runs next refuses it with the signed-out answer.
+ * Only `overrideAccess` means "trusted"; a non-staff caller never has it here, so skipping is not a
+ * bypass.
  */
 export const refreshMutationAuthority: CollectionBeforeOperationHook = async ({
   args,
@@ -24,7 +29,8 @@ export const refreshMutationAuthority: CollectionBeforeOperationHook = async ({
   overrideAccess,
   req,
 }) => {
-  if (overrideAccess || !req.user || (operation !== 'update' && operation !== 'delete')) return args
+  const caller = staffUser(req.user)
+  if (overrideAccess || !caller || (operation !== 'update' && operation !== 'delete')) return args
   // Authenticated in-place version updates are unconditionally refused by immutability already.
   if (
     (collection.slug === 'lesson-bundle-versions' || collection.slug === deckSeries.versions) &&
@@ -40,7 +46,7 @@ export const refreshMutationAuthority: CollectionBeforeOperationHook = async ({
     else if (collection.slug === 'lesson-bundle-versions') {
       const version = await findReadableVersion(req.payload, {
         id,
-        user: req.user as User,
+        user: caller,
         req,
         select: { lessonPlan: true },
       })

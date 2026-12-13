@@ -11,8 +11,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 ## Unreleased
 
 - **Only staff logins count as signed in (#834).** A login from any account type other than staff
-  (a future student login) is treated as signed out everywhere: pages, access rules and every
-  endpoint. Staff see no change. A test fails the day a second login type is added, so its access
+  (a future student login) is treated as signed out everywhere: pages, access rules, every
+  endpoint and Payload's saved admin preferences. Staff see no change. A test fails the day a second login type is added, so its access
   has to be granted on purpose.
 
 - **Set up backups from the browser (#829).** A Site Administrator can choose the USB drive, write

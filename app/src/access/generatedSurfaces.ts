@@ -20,9 +20,9 @@
  * NOT A POLICY ENGINE: one explicit, named assignment per surface, no slug-pattern matching. Add a
  * surface here only with its own decision and wire test.
  */
-import type { Access, SanitizedConfig } from 'payload'
+import type { Access, Endpoint, SanitizedConfig } from 'payload'
 
-import { siteAdminOnly } from './index'
+import { isStaffUser, siteAdminOnly } from './index'
 import {
   LOCKED_DOCUMENTS_SLUG,
   lockCreate,
@@ -46,6 +46,7 @@ export const noApiWrites: Access = () => false
 
 export const applyGeneratedSurfacePolicy = (config: SanitizedConfig): SanitizedConfig => {
   applyLockedDocumentsPolicy(config)
+  applyPreferencesPolicy(config)
   const jobStats = config.globals.find((global) => global.slug === JOB_STATS_GLOBAL_SLUG)
   if (!jobStats) {
     // Payload only generates the global when some task has a `schedule` (expireEditRecovery does).
@@ -88,4 +89,58 @@ const applyLockedDocumentsPolicy = (config: SanitizedConfig): void => {
     update: lockUpdate,
     delete: lockDelete,
   }
+}
+
+/** Payload's per-login UI preferences collection (installed `preferences/config.js`). */
+export const PREFERENCES_SLUG = 'payload-preferences'
+
+/** Every function this file has already wrapped, so applying the policy twice wraps nothing twice. */
+const staffOnlyWrapped = new WeakSet<object>()
+
+/** Refuse a non-staff login (issue 834) with the signed-out answer (`false`), else ask `access`. */
+const staffOnlyAccess = (access: Access): Access => {
+  if (staffOnlyWrapped.has(access)) return access
+  const wrapped: Access = (args) => (isStaffUser(args.req.user) ? access(args) : false)
+  staffOnlyWrapped.add(wrapped)
+  return wrapped
+}
+
+/**
+ * Run `handler` as if signed out unless the caller is staff, so a non-staff login gets exactly the
+ * signed-out response (Payload's preference GET answers 200 "not found", POST and DELETE 401).
+ */
+const signedOutUnlessStaff = (handler: Endpoint['handler']): Endpoint['handler'] => {
+  if (staffOnlyWrapped.has(handler)) return handler
+  const wrapped: Endpoint['handler'] = (req) => {
+    if (!isStaffUser(req.user)) req.user = null
+    return handler(req)
+  }
+  staffOnlyWrapped.add(wrapped)
+  return wrapped
+}
+
+/**
+ * Payload's preferences collection (issue 834). Its access and its three `/:key` routes let ANY login
+ * read and write its own rows (`create` falls back to Payload's `defaultAccess`, any login). Rows are
+ * scoped by login collection and id, so a student would never see a teacher's, but a login from a
+ * collection nobody has granted anything must get the signed-out answer here too, like everywhere
+ * else. Payload always generates this collection, so a missing one means a rename.
+ */
+const applyPreferencesPolicy = (config: SanitizedConfig): void => {
+  const preferences = config.collections.find((collection) => collection.slug === PREFERENCES_SLUG)
+  if (!preferences) {
+    throw new Error(
+      `Payload no longer generates the '${PREFERENCES_SLUG}' collection. A Payload upgrade has ` +
+        'probably renamed it: find the new preferences collection and update ' +
+        'src/access/generatedSurfaces.ts before booting.',
+    )
+  }
+  const access = preferences.access as Record<string, unknown>
+  for (const [operation, fn] of Object.entries(access)) {
+    if (typeof fn === 'function') access[operation] = staffOnlyAccess(fn as Access)
+  }
+  preferences.endpoints = (preferences.endpoints || []).map((endpoint) => ({
+    ...endpoint,
+    handler: signedOutUnlessStaff(endpoint.handler),
+  }))
 }

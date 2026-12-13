@@ -13,13 +13,10 @@ import { describe, expect, it } from 'vitest'
 import type { Endpoint, SanitizedConfig } from 'payload'
 
 /**
- * Generated surfaces Payload itself keeps per-login, so a student reaching them touches nothing of
- * staff's. Each needs its reason; nothing else is skipped.
+ * Generated surfaces no request can reach. Each needs its reason; nothing else is skipped (Payload's
+ * per-login `payload-preferences` included: `access/generatedSurfaces.ts` gates it).
  */
 const EXEMPT_COLLECTIONS: Record<string, string> = {
-  // Payload scopes every preference row to `user.relationTo === req.user.collection` AND the id, so a
-  // student only ever sees its own preferences, never a teacher's with the same id.
-  'payload-preferences': 'scoped by Payload to the login collection and id',
   // `endpoints: false` and `graphQL: false` in Payload's own config: no API reaches it.
   'payload-migrations': 'no REST or GraphQL route exists',
 }
