@@ -44,11 +44,11 @@ afterAll(async () => {
 })
 
 it('requires sign-in and a Site administrator for every setup job', async () => {
-  const tokens = await Promise.all(
-    (['teacher', 'editor', 'subjectAdmin'] as const).map((role) =>
-      login(fx.users[role].email, fx.password),
-    ),
-  )
+  // One at a time: the server allows one sign-in in flight per client and answers 429 to the rest.
+  const tokens: string[] = []
+  for (const role of ['teacher', 'editor', 'subjectAdmin'] as const) {
+    tokens.push(await login(fx.users[role].email, fx.password))
+  }
   for (const body of setupJobs) {
     expect((await run(body)).status).toBe(401)
     for (const token of tokens) expect((await run(body, token)).status).toBe(403)
