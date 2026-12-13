@@ -1943,6 +1943,21 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     private terminal. It is kept out of files, logs, process arguments, environment and database.
     A check can safely run on a trusted school network and uses the same trusted backup
     destinations as the technician's restore command.
+  - **Browser backup setup (2026-12-13, #829).** The same page, and the Backups step of **Set up
+    this school**, run `scripts/setup-school-backups.sh` through the same socket with three more
+    fixed jobs: `usb-list`, `setup <drive id|none|resume>` and `set-time <HH:MM>`, plus
+    `setup-start`, which reports where setup is and suggests a four-word password when a new key is
+    needed. `usb-list` offers only drives Ubuntu mounted under `/media/<login>` that are on a USB
+    disk and not on the root filesystem; setup turns a listed id back into a folder itself and never
+    takes a path from the app, mounts or formats anything. The page shows the suggestion once and
+    the technician types it back; the host compares both before anything is read or written. The
+    recovery sheet is shown once, printable, from the page's memory; the password is never saved
+    or sent back. A stopped setup resumes from its checkpoints, and a different password never
+    replaces a saved key. School first start makes the disk folder for the backup login and copies
+    ARES's recipient from `/etc/ares/lesson3-backup-recipient`; without it setup stops with "The
+    ARES recovery key is missing. Contact ARES." The school timer runs only once setup has written
+    `out/ops/backup-setup.json`. Where the schedule is the login's crontab (the Rock), the page
+    sets the time; weekly and monthly copies follow 10 and 20 minutes later.
   - The socket activates a short-lived host service for one fixed job at a time. It uses the
     backup owner's existing login. The app records the person, time, job and result and
     shows the latest ten jobs. Live replacement follows the technician procedure below.

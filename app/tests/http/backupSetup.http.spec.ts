@@ -1,0 +1,113 @@
+import { afterAll, beforeAll, expect, it } from 'vitest'
+import { setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import { login, url } from '../helpers/httpWire'
+
+// Browser backup setup (#829) through the same job endpoint and the stubbed host socket
+// (tests/fixtures/backup-job-socket.mjs).
+let fx: RoleFixture
+let admin: string
+const words = 'cactus-hazard-tumble-ninth'
+const drive = '5c0f3a9e1b7d2c46'
+const jobs = '/api/backup-control'
+const setupJobs = [
+  { job: 'setup-start' },
+  { job: 'usb-list' },
+  { job: 'setup', drive, password: words, typed: words },
+  { job: 'set-time', time: '06:30' },
+]
+
+const authorization = (token?: string): Record<string, string> =>
+  token ? { Authorization: `JWT ${token}` } : {}
+const run = (body: unknown, token?: string, base?: string) =>
+  fetch(`${base ?? url('')}${jobs}/run`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authorization(token) },
+    body: JSON.stringify(body),
+  })
+const recent = async (token: string) =>
+  (await fetch(url(`${jobs}/recent`), { headers: authorization(token) })).json()
+
+beforeAll(async () => {
+  fx = await setupRoleFixture()
+  admin = await login(fx.users.siteAdmin.email, fx.password)
+}, 60_000)
+
+afterAll(async () => {
+  if (fx) {
+    await fx.payload.delete({
+      collection: 'backup-jobs',
+      where: { actorId: { equals: fx.users.siteAdmin.id } },
+    })
+    await fx.teardown()
+  }
+})
+
+it('requires sign-in and a Site administrator for every setup job', async () => {
+  const tokens = await Promise.all(
+    (['teacher', 'editor', 'subjectAdmin'] as const).map((role) =>
+      login(fx.users[role].email, fx.password),
+    ),
+  )
+  for (const body of setupJobs) {
+    expect((await run(body)).status).toBe(401)
+    for (const token of tokens) expect((await run(body, token)).status).toBe(403)
+  }
+})
+
+it('returns 404 for every setup job on the test app with the switch off', async () => {
+  for (const body of setupJobs) {
+    expect((await run(body, admin, 'http://pdf-private:3000')).status).toBe(404)
+  }
+})
+
+it('refuses a path, extra fields or a bad time before reaching the host', async () => {
+  for (const body of [
+    { job: 'setup', drive: '/media/school/SCHOOLUSB', password: words, typed: words },
+    { job: 'setup', drive, password: words, typed: words, folder: '/tmp' },
+    { job: 'usb-list', path: '/media' },
+    { job: 'set-time', time: '25:00' },
+  ]) {
+    expect((await run(body, admin)).status).toBe(400)
+  }
+})
+
+it('runs the whole setup through the host socket and records no password', async () => {
+  const start = await run({ job: 'setup-start' }, admin)
+  expect(start.status).toBe(200)
+  expect(await start.json()).toEqual({
+    result: 'setup-ready',
+    backups: [],
+    setup: { state: 'new', disk: '/var/lib/lesson3-backups', schedule: 'cron', password: words },
+  })
+
+  const drives = await run({ job: 'usb-list' }, admin)
+  expect(drives.status).toBe(200)
+  expect(await drives.json()).toMatchObject({
+    result: 'usb-listed',
+    drives: [{ id: drive, label: 'SCHOOLUSB', freeBytes: 31500000000 }],
+  })
+
+  const mismatch = await run({ job: 'setup', drive, password: words, typed: 'cactus' }, admin)
+  expect(mismatch.status).toBe(202)
+  const { id: mismatchId } = await mismatch.json()
+  await expect
+    .poll(async () => (await recent(admin)).jobs[0], { timeout: 10_000 })
+    .toMatchObject({ id: mismatchId, job: 'setup', result: 'mismatch' })
+
+  const setup = await run({ job: 'setup', drive, password: words, typed: words }, admin)
+  expect(setup.status).toBe(202)
+  const { id } = await setup.json()
+  const busy = await run({ job: 'usb-list' }, admin)
+  expect(busy.status).toBe(409)
+  await expect
+    .poll(async () => (await recent(admin)).jobs[0], { timeout: 10_000 })
+    .toMatchObject({ id, job: 'setup', actorId: fx.users.siteAdmin.id, result: 'set-up' })
+
+  const time = await run({ job: 'set-time', time: '06:30' }, admin)
+  expect(time.status).toBe(200)
+  expect(await time.json()).toEqual({ result: 'time-set', backups: [] })
+
+  const listed = JSON.stringify(await recent(admin))
+  expect(listed).not.toContain(words)
+  expect(listed).toContain('setup-start')
+}, 30_000)

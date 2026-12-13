@@ -107,8 +107,41 @@ psql() {
     psql -X -qAt -U lesson3 -d lesson3 -v ON_ERROR_STOP=1 "$@" 2>/dev/null
 }
 
+backup_login_ok() {
+  local backup_uid
+  [[ "$1" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]] && backup_uid="$(id -u "$1" 2>/dev/null)" &&
+    [[ "$backup_uid" =~ ^[1-9][0-9]*$ ]]
+}
+
+# Browser backup setup runs as the backup login, which cannot create root-owned places. Prepare the
+# disk backup folder for it and copy the ARES recovery key that the image supplies. Neither step stops
+# the school server: setup reports what is missing.
+prepare_backups() {
+  local disk="${LESSON3_BACKUP_DISK_DIR:-/var/lib/lesson3-backups}"
+  local ares="${LESSON3_ARES_RECIPIENT_FILE:-/etc/ares/lesson3-backup-recipient}" recipient
+  if [[ -n "${LESSON3_BACKUP_USER:-}" && ! -e "$disk" && ! -L "$disk" ]]; then
+    if backup_login_ok "$LESSON3_BACKUP_USER" && mkdir -m 0700 -- "$disk" && chown -- "$LESSON3_BACKUP_USER" "$disk"; then
+      log "Created the disk backup folder $disk for $LESSON3_BACKUP_USER."
+    else
+      log "Could not create the disk backup folder $disk."
+    fi
+  fi
+  if [[ -f "$ares" && -z "$(key BACKUP_AGE_RECIPIENT .env | tail -n1)" ]]; then
+    recipient="$(head -c 256 "$ares" | tr -d '[:space:]')"
+    if [[ "$recipient" =~ ^age1[0-9a-z]{40,200}$ ]]; then
+      # Append, like a manual edit: the file keeps its owner and mode, and no other line changes.
+      if [[ -n "$(tail -c1 .env)" ]]; then printf '\n' >>.env; fi
+      printf 'BACKUP_AGE_RECIPIENT=%s\n' "$recipient" >>.env
+      sync -f .env
+      log "Saved the ARES recovery key for backups."
+    else
+      log "The ARES recovery key in $ares is not a valid age public key. It was not used."
+    fi
+  fi
+}
+
 finish_start() {
-  local planned_hardware previous result backup_uid
+  local planned_hardware previous result
   volume="$(cat "$pending/volume")"
   planned_hardware="$(cat "$pending/hardware-id")"
   previous="$(cat "$pending/previous-volume")"
@@ -145,11 +178,7 @@ finish_start() {
     printf '\nBACKUP_BROWSER_CONTROL=1\n' >>.env
   fi
   if [[ -n "${LESSON3_BACKUP_USER:-}" ]]; then
-    if [[ ! "$LESSON3_BACKUP_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]] ||
-      ! backup_uid="$(id -u "$LESSON3_BACKUP_USER" 2>/dev/null)" ||
-      [[ ! "$backup_uid" =~ ^[1-9][0-9]*$ ]]; then
-      fail "The backup login must be an existing non-root user."
-    fi
+    backup_login_ok "$LESSON3_BACKUP_USER" || fail "The backup login must be an existing non-root user."
     chown -- "$LESSON3_BACKUP_USER" .env "$ops"
     chmod 0755 "$ops"
   fi
@@ -214,6 +243,7 @@ volume="$(key LESSON3_PGDATA_VOLUME .env)"
 [[ "$volume" =~ $volume_pattern ]] || fail "The .env names an unexpected database volume."
 [[ "$(key LESSON3_ARTIFACT_VOLUME .env)" == "$(cache_volume "$volume")" ]] \
   || fail "The .env names an unexpected render cache volume."
+prepare_backups
 volumes="$(list_volumes)" || exit 1
 grep -Fxq "$volume" <<<"$volumes" || fail "The database volume in .env is missing."
 wait_for_postgres "$volume"

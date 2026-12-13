@@ -11,6 +11,29 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-13 — Set up backups from the browser (#829)
+
+David chose option C of the [backup plan](https://claude.ai/artifact/F5VZVJFL3A7t2aYiaNJ4LQ): a
+Site Administrator sets up a school's backups from Manage or from Set up this school, through the
+on-call backup-job socket. The terminal script stays, and the browser runs the same script in its
+`--status`, `--browser` and `--set-time` modes, so the steps, checkpoints and key handling are one
+piece of code. Choices made while building it:
+
+- **The host suggests the password** (the EFF word list lives with the scripts) and compares the
+  typed-back copy itself before anything is made. The page keeps the password in memory only, for
+  the recovery sheet.
+- **Root-owned parts.** School first start makes `/var/lib/lesson3-backups` for the backup login and
+  copies ARES's recipient into `.env`. The timer unit waits for setup's receipt, because a backup
+  made before the school key would give the disk folder a file pool with other recovery keys, and
+  setup then refuses that folder.
+- **`.env` on a root-owned installation folder** cannot be replaced by the backup login. Setup then
+  appends a changed setting as one short line (the last line wins for Compose and `env_get`) and
+  never rewrites the secrets. Where the folder is writable (the Rock) the atomic rewrite stays.
+- **Backup time** is the backup login's crontab, which needs no root and is what the Rock already
+  uses. A root-owned `/etc/cron.d/lesson3-backups` is left alone and reported as set on the server.
+- **The app restarts once, at the end of browser setup**, after it has had time to record the
+  result, so Manage reads the new settings. The terminal keeps restarting it at the recipient step.
+
 ## 2026-12-13 — Run backup and check jobs from Manage (#828)
 
 David chose to let Site Administrators make and check backups from a phone on the school's

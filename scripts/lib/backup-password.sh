@@ -30,3 +30,20 @@ with_backup_password() {
   wait "$pid" || result=$?
   return "$result"
 }
+
+# Four random words from the EFF long list ($1), joined by hyphens, in SUGGESTION. Uses the OS random
+# source, never bash RANDOM; rejection sampling avoids modulo bias. The terminal and browser setup share it.
+# shellcheck disable=SC2034 # SUGGESTION is read by the caller.
+suggest_backup_password() {
+  local words number i
+  mapfile -t words < <(cut -f2 "$1")
+  [[ "${#words[@]}" -eq 7776 ]] || return 1
+  SUGGESTION=''
+  for ((i = 0; i < 4; i++)); do
+    while :; do
+      number="$(od -An -N4 -tu4 /dev/urandom)"; number="${number//[[:space:]]/}"
+      (( number < 4294967296 / 7776 * 7776 )) && break
+    done
+    SUGGESTION+="${SUGGESTION:+-}${words[number % 7776]}"
+  done
+}

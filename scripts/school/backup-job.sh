@@ -3,7 +3,7 @@
 { set +xa; } 2>/dev/null
 set -euo pipefail
 trap '' PIPE
-unset PASSWORD request AGE_OUTPUT
+unset PASSWORD CONFIRM request AGE_OUTPUT
 export LC_ALL=C
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/lib.sh
@@ -12,6 +12,8 @@ source "$script_dir/lib.sh"
 source "$script_dir/lib/backup-common.sh"
 # shellcheck source=scripts/lib/backup-password.sh
 source "$script_dir/lib/backup-password.sh"
+# shellcheck source=scripts/lib/backup-destinations.sh
+source "$script_dir/lib/backup-destinations.sh"
 
 reply() { printf '%s\t%s\n' "$1" "$2" || true; }
 fail() { reply result "$1"; exit 1; }
@@ -23,16 +25,34 @@ IFS= read -r -d '' -n 2048 -t 5 request || read_status=$?
 [[ "$read_status" == 1 ]] || fail refused
 file_re='[a-zA-Z0-9_][a-zA-Z0-9_.+-]*-[0-9]{8}T[0-9]{6}Z(-[a-zA-Z0-9_.+-]+)?\.dump\.age'
 id_re="^(disk|usb|remote)/(daily|weekly|monthly|premigrate)/($file_re)$"
+secret_ok() { [[ "${#1}" -ge 1 && "${#1}" -le 1024 && "$1" != *[$'\001'-$'\037'$'\177']* ]]; }
 case "$request" in
   $'backup-now\n') job=backup-now ;;
   $'list\n') job=list ;;
+  $'setup-start\n') job=setup-start ;;
+  $'usb-list\n') job=usb-list ;;
+  'set-time '*$'\n')
+    job=set-time
+    at="${request#set-time }"; at="${at%$'\n'}"
+    [[ "$at" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || fail refused
+    ;;
+  'setup '*$'\n'*$'\n'*$'\n')
+    # A drive id from usb-list, "none" or "resume"; then the password and the copy typed back.
+    job=setup
+    choice="${request%%$'\n'*}"; choice="${choice#setup }"
+    PASSWORD="${request#*$'\n'}"; CONFIRM="${PASSWORD#*$'\n'}"; CONFIRM="${CONFIRM%$'\n'}"
+    PASSWORD="${PASSWORD%%$'\n'*}"
+    if ! { [[ "$choice" =~ ^(none|resume|[0-9a-f]{16})$ ]] && secret_ok "$PASSWORD" && secret_ok "$CONFIRM"; }; then
+      fail refused
+    fi
+    ;;
   'check '*$'\n'*$'\n')
     job=check
     id="${request%%$'\n'*}"; id="${id#check }"
     PASSWORD="${request#*$'\n'}"; PASSWORD="${PASSWORD%$'\n'}"
-    [[ "${#id}" -le 275 && "$id" != *..* && "$id" =~ $id_re &&
-      "${#PASSWORD}" -ge 1 && "${#PASSWORD}" -le 1024 && "$PASSWORD" != *[$'\001'-$'\037'$'\177']* ]] \
-      || fail refused
+    if ! { [[ "${#id}" -le 275 && "$id" != *..* && "$id" =~ $id_re ]] && secret_ok "$PASSWORD"; }; then
+      fail refused
+    fi
     ;;
   *) fail refused ;;
 esac
@@ -44,6 +64,35 @@ if [[ "$job" == backup-now ]]; then
   "$BASH" "$script_dir/backup-db.sh" --browser || fail backup-failed
   exit 0
 fi
+
+# Setup shares the terminal script's code. It answers on fd 3 and holds the only copy of the socket,
+# so the app sees the end of the job when setup sends its result.
+setup=("$BASH" "$script_dir/setup-school-backups.sh")
+case "$job" in
+  setup-start) exec 3>&1 1>&2; exec "${setup[@]}" --status ;;
+  set-time) exec 3>&1 1>&2; exec "${setup[@]}" --set-time "$at" ;;
+  usb-list)
+    drives="$(usb_drives)" || fail usb-list-failed
+    while IFS=$'\t' read -r drive free mount; do
+      if [[ -n "$drive" ]]; then printf 'drive\t%s\t%s\t%s\n' "$drive" "$free" "$mount/lesson3-backups" || true; fi
+    done <<<"$drives"
+    reply result usb-listed
+    exit 0 ;;
+  setup)
+    folder="$choice"
+    if [[ "$choice" =~ ^[0-9a-f]{16}$ ]]; then
+      # Only a drive that is still in the list now. The app never sends a path.
+      drives="$(usb_drives)" || fail refused
+      folder=''
+      while IFS=$'\t' read -r drive _ mount; do
+        if [[ "$drive" == "$choice" ]]; then folder="$mount/lesson3-backups"; fi
+      done <<<"$drives"
+      [[ -n "$folder" ]] || fail refused
+    fi
+    exec 3>&1 1>&2
+    # printf is a builtin: the password goes through a pipe, never argv or the environment.
+    exec "${setup[@]}" --browser "$folder" < <(printf '%s\n%s\n' "$PASSWORD" "$CONFIRM") ;;
+esac
 
 # The same lock used by backup-db.sh protects the list and the selected backup from retention.
 record_dir="$REPO_DIR/out/ops/backup"

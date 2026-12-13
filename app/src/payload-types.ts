@@ -1138,7 +1138,7 @@ export interface BackupJob {
   id: number;
   actor: string;
   actorId: number;
-  job: 'backup-now' | 'list' | 'check';
+  job: 'backup-now' | 'list' | 'check' | 'setup-start' | 'usb-list' | 'setup' | 'set-time';
   result:
     | 'incomplete'
     | 'disk'
@@ -1152,7 +1152,20 @@ export interface BackupJob {
     | 'list-failed'
     | 'check-failed'
     | 'key-missing'
-    | 'unavailable';
+    | 'unavailable'
+    | 'setup-ready'
+    | 'recipient-missing'
+    | 'usb-listed'
+    | 'usb-list-failed'
+    | 'set-up'
+    | 'mismatch'
+    | 'wrong-password'
+    | 'drive-missing'
+    | 'drive-read-only'
+    | 'root-needed'
+    | 'setup-failed'
+    | 'time-set'
+    | 'time-failed';
   updatedAt: string;
   createdAt: string;
 }

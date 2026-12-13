@@ -4,43 +4,18 @@ import { useEffect, useId, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import type {
   BackupChoice,
-  BackupJobName,
   BackupJobRequest,
   BackupJobResult,
   BackupProgress,
 } from '../../lib/backupJobProtocol'
 import type { BackupJob } from '../../payload-types'
 import { usePanelOpen } from './Accordion'
+import { backupJobText, backupProgressText, backupResultText } from './backupJobText'
 import { LocalTime } from './LocalTime'
 
-const results: Record<BackupJobResult, string> = {
-  incomplete: 'No result recorded.',
-  disk: 'Backup done.',
-  usb: 'Backup done. You can remove the drive now.',
-  listed: 'Backups listed.',
-  'list-partial': 'The online backups could not be listed.',
-  checked: 'This backup restores correctly',
-  refused: 'That backup is no longer available. Choose a backup again.',
-  busy: 'A backup job is already running',
-  'backup-failed': 'The backup did not finish. If you used a USB drive, leave it plugged in.',
-  'list-failed': 'The server could not list the backups.',
-  'check-failed': 'The check did not finish. Check the backup password and try again.',
-  'key-missing': 'The school recovery key is missing or unreadable.',
-  unavailable: 'The server could not confirm the result. Ask your technician to check.',
-}
-
-const steps: Record<BackupProgress, string> = {
-  backup: 'Making the backup…',
-  verify: 'Checking the copy on the USB drive…',
-  remove: 'Getting the USB drive ready to remove…',
-  check: 'Restoring into a test copy…',
-}
-
-const names: Record<BackupJobName, string> = {
-  'backup-now': 'Back up now',
-  list: 'List backups',
-  check: 'Check a backup',
-}
+const results = backupResultText
+const steps = backupProgressText
+const names = backupJobText
 
 const places: Record<BackupChoice['place'], string> = {
   disk: 'Server disk',

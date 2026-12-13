@@ -5,6 +5,7 @@ import { TimedText } from '@/components/Manage/LocalTime'
 import { setupStatus } from '@/ingest/schoolSetup/status'
 import { appVersionLabel, currentAppVersion } from '@/lib/appVersion'
 import { collectBackupStatus } from '@/lib/backupStatus'
+import { backupBrowserEnabled } from '@/lib/backupJobs'
 import { requireUser } from '@/lib/session'
 import { SetupSteps } from './SetupSteps'
 
@@ -39,6 +40,7 @@ export default async function SetupPage() {
       version={appVersionLabel(currentAppVersion())}
       creator={creator?.name ?? null}
       setupAt={settings.setupAt ?? null}
+      backupSetup={backupBrowserEnabled()}
       backups={
         <dl>
           {destinations.map(({ key, label, value }) => (
