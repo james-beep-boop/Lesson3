@@ -1822,6 +1822,22 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   with atomic, best-effort writes to `out/ops/update/status.json` for the existing read-only app
   mount. A rejected preflight leaves the last successful result visible.
 
+- **Signed updates (#847).** The release signs `lesson3-online-deploy.tar.gz` and each offline update
+  file with `ssh-keygen -Y sign -n lesson3-update`, using the `LESSON3_UPDATE_SIGNING_KEY` secret, and
+  attaches the `.sig` files in the same draft-then-publish step. The job fails, before any GitHub
+  call, if the secret is missing or its signatures do not verify against the bundle's
+  `update-signers`. Each installation keeps `update-signers` (OpenSSH allowed-signers, principal
+  `ares-lesson3`, namespace `lesson3-update`). Updates run the **installed** updater
+  (`update.sh --bundle FILE` for a downloaded bundle, `--from FILE` for an offline file). It
+  verifies a private copy of the file against the installed `update-signers` before unpacking,
+  loading or the backup; the incoming copy is never consulted. A refusal reads "This update is
+  damaged or not from ARES. Nothing was changed." The new `update-signers` is installed only once
+  the new version answers, so a release signed by the current key can introduce a new one
+  (rotation, OPS Part 2). An installation without `update-signers` updates on checksums once and
+  trusts the shipped key afterwards. `status.json` gains `signature`: `pending`, `verified`,
+  `refused`, `no-trusted-key` or `override`. `ALLOW_UNSIGNED_UPDATE=1` is a terminal-only override
+  for ARES staff that prints a warning and records `override`; the browser update path never sets it.
+
 - **School name (Part 2, approved 2026-10-26).** The optional `system-settings.schoolName` is trimmed
   single-line plain text, at most 80 characters, with no control characters. Empty clears it; existing
   installations have no name and display no placeholder. A Site Administrator sets it through

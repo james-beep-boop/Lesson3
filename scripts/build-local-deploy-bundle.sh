@@ -30,7 +30,7 @@ sed \
   -e "s/__LESSON3_MIGRATE_DIGEST__/$MIGRATE_DIGEST/g" \
   "$ROOT/deploy/online/compose.template.yaml" >"$BUNDLE/compose.yaml"
 cp "$ROOT/.env.example" "$BUNDLE/.env.example"
-cp "$ROOT/deploy/online/install.sh" "$ROOT/deploy/online/update.sh" "$BUNDLE/"
+cp "$ROOT/deploy/online/install.sh" "$ROOT/deploy/online/update.sh" "$ROOT/deploy/online/update-signers" "$BUNDLE/"
 cp "$ROOT/docs/LOCAL-SERVER-DEPLOYMENT.md" "$BUNDLE/DEPLOYMENT.md"
 cp "$ROOT/docs/OPS.md" "$BUNDLE/OPS.md"
 cp "$ROOT/scripts/backup-db.sh" "$ROOT/scripts/restore-db.sh" "$ROOT/scripts/prune-db.sh" \

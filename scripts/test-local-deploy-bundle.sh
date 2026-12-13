@@ -63,6 +63,7 @@ cmp "$ROOT/deploy/online/offline-update.sh" "$BUNDLE/scripts/lib/offline-update.
 cmp "$ROOT/scripts/setup-school-backups.sh" "$BUNDLE/scripts/setup-school-backups.sh" || fail "school setup was not packaged"
 cmp "$ROOT/scripts/vendor/eff_large_wordlist.txt" "$BUNDLE/scripts/vendor/eff_large_wordlist.txt" || fail "EFF word list was not packaged"
 cmp "$ROOT/NOTICE" "$BUNDLE/NOTICE" || fail "word-list attribution was not packaged"
+cmp "$ROOT/deploy/online/update-signers" "$BUNDLE/update-signers" || fail "trusted update key was not packaged"
 
 bash -n "$BUNDLE/install.sh" "$BUNDLE/update.sh" "$BUNDLE/scripts/"*.sh
 grep -Fq 'There is no default ARES Lesson Plans username or password.' "$BUNDLE/install.sh" \
@@ -130,20 +131,30 @@ staged_config="$(docker compose --project-directory "$BUNDLE" --env-file "$BUNDL
 grep -Fq "$BUNDLE/out/ops" <<<"$staged_config" \
   || fail "staged Compose resolved mounts outside the installation"
 
+# The checks below run a new bundle's updater from its unpacked folder. Only an installation from
+# before signed updates may do that (test-online-update.sh covers signed updates), so each target
+# models one.
+old_installation() {
+  cp -R "$BUNDLE" "$1"
+  rm "$1/update-signers"
+}
+
 # An incomplete helper directory must be refused before touching the installation.
 missing_bundle="$TMP/missing-helper-bundle"
 cp -R "$NEW_BUNDLE" "$missing_bundle"
 helper="$(find "$missing_bundle/scripts/lib" -name 'backup-*.sh' -type f | head -n1)"
 rm "$helper"
-if "$missing_bundle/update.sh" "$BUNDLE" >"$TMP/missing-helper.out" 2>&1; then
+helper_target="$TMP/missing-helper-target"
+old_installation "$helper_target"
+if "$missing_bundle/update.sh" "$helper_target" >"$TMP/missing-helper.out" 2>&1; then
   fail "updater accepted a bundle missing a sourced backup helper"
 fi
 grep -Fq 'new release bundle is incomplete: missing scripts/lib/' "$TMP/missing-helper.out" \
   || fail "updater did not identify the missing backup helper"
-[[ ! -e "$BUNDLE/.update-pending" ]] || fail "incomplete bundle changed the installation"
+[[ ! -e "$helper_target/.update-pending" ]] || fail "incomplete bundle changed the installation"
 
 missing_target="$TMP/missing-key-target"
-cp -R "$BUNDLE" "$missing_target"
+old_installation "$missing_target"
 sed -i.bak '/^ADMIN_URL=/d' "$missing_target/.env"
 rm "$missing_target/.env.bak"
 if "$NEW_BUNDLE/update.sh" "$missing_target" >"$TMP/missing.out" 2>&1; then
@@ -153,7 +164,7 @@ grep -Eq 'existing \.env is missing keys' "$TMP/missing.out" \
   || fail "updater did not explain the missing environment key"
 
 downgrade_target="$TMP/downgrade-target"
-cp -R "$BUNDLE" "$downgrade_target"
+old_installation "$downgrade_target"
 printf '%s\n' v0.0.1 >"$downgrade_target/VERSION"
 if "$BUNDLE/update.sh" "$downgrade_target" >"$TMP/downgrade.out" 2>&1; then
   fail "updater accepted a version downgrade"

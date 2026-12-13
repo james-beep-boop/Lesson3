@@ -484,8 +484,8 @@ Linux ARM64. For each processor type, it packages the unchanged deployment bundl
 compressed `docker save` and a plain-text `MANIFEST`. CI checks that both saved Docker image
 indexes match the release pins. The manifest records the version, platform, estimated disk space
 for loading the images, file and index checksums, and the saved image IDs for the exact pins.
-The draft release is published after the online bundle, both offline update files, and all three
-checksums have been attached.
+The draft release is published after the online bundle, both offline update files, and their three
+checksums and three signatures have been attached (see "Signed updates" below).
 
 The release builder uses `jq` and `zstd` to inspect the indexes and measure the unpacked image
 layers. The updater checks free space on the installation disk and the disk used by the active
@@ -497,6 +497,58 @@ When Docker has lost a registry digest after loading an image, the updater check
 and installs a local image name tied to that ID. Both classic and
 containerd image IDs are recorded. The school boot check can verify that local name again. Update
 progress and the previous deployment record are available in `out/ops/update/` on the host.
+
+## Signed updates
+
+Every release file a server can update from is signed by ARES: `lesson3-online-deploy.tar.gz` and
+both offline update files each have a `.sig` beside them. A checksum only proves a file is not
+damaged, because whoever makes a file can also make its checksum. A signature proves ARES made it.
+
+**What the server trusts.** Each installation keeps `update-signers` in its folder (from
+`deploy/online/update-signers`, OpenSSH allowed-signers format, principal `ares-lesson3`, namespace
+`lesson3-update`). The installed updater checks an update's signature against that file with
+`ssh-keygen -Y verify` before it unpacks anything or takes the backup. It never uses the
+`update-signers` inside the update. The new release's copy replaces the installed one only after the
+new version has started and answered.
+
+**Key custody (owner).** The owner holds the one private signing key. It lives in two places only: the
+owner's password manager, and the GitHub Actions secret `LESSON3_UPDATE_SIGNING_KEY`, which the release job
+uses to sign. Nobody else keeps a copy, and it is never committed. Its public line is committed in
+`deploy/online/update-signers`. The release job fails before publishing if the secret is missing,
+or if a signature it makes does not verify against the `update-signers` in the bundle it is
+releasing. A release never appears without its signatures.
+
+**What a refusal means.** "This update is damaged or not from ARES. Nothing was changed." means the
+file, its `.sig`, or both were changed after ARES signed them, or the file was signed by a key this
+server does not trust. The installation, its images and its backups are untouched. Download all the
+files again from the release page. If the refusal repeats with fresh copies from GitHub, treat it
+as a possible attack: do not override it, and check the release and the signing secret.
+
+**Override (ARES staff only).** In a terminal, `ALLOW_UNSIGNED_UPDATE=1` skips the signature check
+(checksums are still checked). The updater prints a warning and `status.json` records
+`"signature":"override"`. Use it only for a file you built or checked yourself. The browser update
+path must never set it.
+
+**Older installations.** A server installed before signed updates has no `update-signers`. It
+updates on checksums once (DEPLOYMENT.md, "Older test servers without update-signers") and trusts
+the shipped key from then on. `status.json` records `"signature":"no-trusted-key"` for that update.
+
+**Rotating the key** (for example if the private key may have leaked):
+
+1. Make a new key on a trusted machine, as for the first one:
+   `ssh-keygen -t ed25519 -N '' -C 'ARES Lesson3 updates' -f ~/lesson3-update-signing-new`
+2. Add the new public line to `deploy/online/update-signers` **below** the current line, merge it,
+   and release. That release is still signed by the current key, so every server accepts it. After
+   it has finished, each server trusts both keys.
+3. Replace the `LESSON3_UPDATE_SIGNING_KEY` secret with the new private key, save it in the password
+   manager, and delete the old private key and both key files from the machine.
+4. Remove the old line from `update-signers` and release again. That release is signed by the new
+   key. After it, servers trust only the new key.
+
+Keep the current line in step 2. A release whose `update-signers` lacks the key that signed it
+fails the release job. A server that has not taken the step 2 release still trusts only the old key,
+so it must take that release before any release signed by the new key. If the old key leaked, do
+steps 2 to 4 quickly: until step 4 reaches a server, it still accepts files signed by the old key.
 
 ## Preparing an ARES image
 

@@ -152,9 +152,14 @@ jobs:
       # hand before the job ran. A draft is never served by `releases/latest`, so assembling the
       # release as a draft and making it visible only once its assets are on it CLOSES that window
       # rather than shortening it. Pushing the tag is now the only step a human performs.
-      - name: Publish the release with its online and offline assets attached
+      #
+      # The same step signs the online bundle and both offline files (#847). It fails before
+      # touching GitHub when the signing secret is missing or does not match the committed
+      # deploy/online/update-signers, so a release never appears without its signatures.
+      - name: Sign and publish the release with its online and offline assets attached
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LESSON3_UPDATE_SIGNING_KEY: ${{ secrets.LESSON3_UPDATE_SIGNING_KEY }}
         run: bash scripts/publish-release-bundle.sh "$GITHUB_REF_NAME" dist/lesson3-online-deploy.tar.gz
 
       # A release that is ADVERTISED but not INSTALLABLE is worse than no release: GitHub keeps
@@ -188,7 +193,9 @@ jobs:
           cd "$work"
           # Asset availability can lag the upload by a moment; a few retries, not indefinite patience.
           for attempt in 1 2 3 4 5; do
-            if curl -fsSLO "$base/$asset" && curl -fsSLO "$base/$asset.sha256"; then break; fi
+            if curl -fsSLO "$base/$asset" && curl -fsSLO "$base/$asset.sha256" && curl -fsSLO "$base/$asset.sig"; then
+              break
+            fi
             if [[ "$attempt" == 5 ]]; then
               echo "::error::$base/$asset is not downloadable — the documented install path is broken"
               exit 1
@@ -197,6 +204,8 @@ jobs:
           done
 
           sha256sum -c "$asset.sha256"
+          ssh-keygen -Y verify -f "$GITHUB_WORKSPACE/deploy/online/update-signers" -I ares-lesson3 \
+            -n lesson3-update -s "$asset.sig" <"$asset"
           tar -xzf "$asset"
           got="$(tr -d '[:space:]' <lesson3-deploy/VERSION)"
           if [[ "$got" != "$tag" ]]; then

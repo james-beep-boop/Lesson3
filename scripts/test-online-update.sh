@@ -61,6 +61,11 @@ case "$(basename "$0")" in
     exit 0
     ;;
   sleep) exit 0 ;;
+  tar)
+    # Proves a refused update never reached unpacking.
+    echo tar >>"$STUB_ROOT/tar-calls"
+    exec "$TEST_TAR" "$@"
+    ;;
   backup-db.sh)
     [[ "$PWD" == "$TEST_TARGET" ]] || stub_fail 'backup ran outside installation'
     echo backup >>"$STUB_ROOT/calls"
@@ -82,7 +87,7 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 fail() { echo "test-online-update: FAIL: $*" >&2; cat "$TMP/output" >&2; exit 1; }
 mkdir -p "$TMP/bin" "$TMP/home/bin"
-for stub in docker curl sleep; do
+for stub in docker curl sleep tar; do
   ln -s "$ROOT/scripts/test-online-update.sh" "$TMP/bin/$stub"
   # lib.sh puts the operator's ~/bin first, including when the updater reuses env helpers.
   ln -s "$ROOT/scripts/test-online-update.sh" "$TMP/home/bin/$stub"
@@ -90,9 +95,28 @@ done
 
 app_digest="sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 migrate_digest="sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+TEST_TAR="$(command -v tar)"
+# Throwaway signing keys: "trusted" is the one every test release ships; "other" and "evil" are not.
+mkdir "$TMP/keys"
+for key in trusted other evil; do
+  ssh-keygen -q -t ed25519 -N '' -C "test $key" -f "$TMP/keys/$key"
+  printf 'ares-lesson3 namespaces="lesson3-update" %s\n' "$(cut -d' ' -f1,2 "$TMP/keys/$key.pub")" \
+    >"$TMP/keys/$key.signers"
+done
+# Pack DIR as DIR.tar.gz (top folder lesson3-deploy) with its checksum and a signature.
+pack() {
+  local dir="$1" key="${2:-trusted}" namespace="${3:-lesson3-update}"
+  rm -f "$dir.tar.gz" "$dir.tar.gz.sig"
+  "$TEST_TAR" -C "${dir%/*}" -czf "$dir.tar.gz" --transform="s|^${dir##*/}|lesson3-deploy|" "${dir##*/}"
+  (cd "${dir%/*}" && sha256sum "${dir##*/}.tar.gz" >"${dir##*/}.tar.gz.sha256")
+  ssh-keygen -Y sign -q -f "$TMP/keys/$key" -n "$namespace" "$dir.tar.gz" </dev/null
+}
 for version in v1.0 v1.1 v1.2; do
   "$ROOT/scripts/build-local-deploy-bundle.sh" "$version" "$TMP/$version" "$app_digest" "$migrate_digest" >/dev/null
   tar -C "$TMP/$version" -xzf "$TMP/$version/lesson3-online-deploy.tar.gz"
+  cmp "$ROOT/deploy/online/update-signers" "$TMP/$version/lesson3-deploy/update-signers" \
+    || fail 'the bundle does not ship deploy/online/update-signers'
+  cp "$TMP/keys/trusted.signers" "$TMP/$version/lesson3-deploy/update-signers"
   cp "$ROOT/scripts/test-online-update.sh" "$TMP/$version/lesson3-deploy/scripts/backup-db.sh"
 done
 OLD="$TMP/v1.0/lesson3-deploy"
@@ -100,6 +124,7 @@ NEW="$TMP/v1.1/lesson3-deploy"
 NEXT="$TMP/v1.2/lesson3-deploy"
 cp -R "$NEW" "$TMP/conflicting"
 sed 's/sha256:aaaaaaaa/sha256:cccccccc/g' "$NEW/compose.yaml" >"$TMP/conflicting/compose.yaml"
+for dir in "$OLD" "$NEW" "$NEXT" "$TMP/conflicting"; do pack "$dir"; done
 
 prepare() {
   CASE="$TMP/$1"
@@ -110,29 +135,41 @@ prepare() {
   printf '\nBACKUP_AGE_RECIPIENT=age1test\nBACKUP_RCLONE_REMOTE=remote:backups\n' >>"$TARGET/.env"
   mkdir "$CASE/original"
   cp -p "$TARGET/compose.yaml" "$TARGET/VERSION" "$TARGET/.env.example" "$TARGET/DEPLOYMENT.md" \
-    "$TARGET/NOTICE" "$TARGET/install.sh" "$TARGET/update.sh" "$CASE/original/"
+    "$TARGET/NOTICE" "$TARGET/install.sh" "$TARGET/update.sh" "$TARGET/update-signers" "$CASE/original/"
   [[ ! -f "$TARGET/OPS.md" ]] || cp -p "$TARGET/OPS.md" "$CASE/original/"
   cp -Rp "$TARGET/scripts" "$CASE/original/scripts"
   cp "$TARGET/.env" "$CASE/env"
   echo original >"$CASE/database"
   : >"$CASE/calls"
+  : >"$CASE/tar-calls"
   : >"$TMP/output"
   PENDING="$TARGET/.update-pending"
   ARCHIVE="$TARGET/releases/v1.0-to-v1.1"
 }
+# Runs the INSTALLED updater with SOURCE's signed bundle, as the manual does. FILE "-" instead runs
+# SOURCE's own updater from the unpacked folder, the way installations without a trusted key update.
 run_update() {
-  local mode="$1" source="${2:-$NEW}"
-  if env -i HOME="$TMP/home" PATH="$TMP/bin:/usr/bin:/bin" \
-    STUB_ROOT="$CASE" TEST_TARGET="$TARGET" TEST_ORIGINAL="$CASE/original" \
+  local mode="$1" source="${2:-$NEW}" file="${3:-}" updater override=()
+  [[ -n "$file" ]] || file="$source.tar.gz"
+  updater=(bash "$TARGET/update.sh" --bundle "$file" "$TARGET")
+  [[ "$file" != - ]] || updater=(bash "$source/update.sh" "$TARGET")
+  [[ -z "${ALLOW_UNSIGNED_UPDATE:-}" ]] || override=(ALLOW_UNSIGNED_UPDATE="$ALLOW_UNSIGNED_UPDATE")
+  if env -i HOME="$TMP/home" PATH="$TMP/bin:/usr/bin:/bin" TMPDIR="${TMPDIR:-/tmp}" TEST_TAR="$TEST_TAR" \
+    STUB_ROOT="$CASE" TEST_TARGET="$TARGET" TEST_ORIGINAL="$CASE/original" "${override[@]}" \
     TEST_BACKUP_LAYOUT="${TEST_BACKUP_LAYOUT:-legacy}" TEST_NEW="$source" FAIL_STAGE="$mode" TEST_RECORDED_VERSION="$(cat "$TARGET/VERSION")" \
-    bash "$source/update.sh" "$TARGET" >"$TMP/output" 2>&1; then
+    "${updater[@]}" >"$TMP/output" 2>&1; then
     RESULT=0
   else
     RESULT=$?
   fi
   ! grep -q 'STUB FAILURE' "$TMP/output" || fail 'stub contract violated'
   [[ ! -e "$TARGET/.update-lock" ]] || fail 'updater left its lock behind'
+  ! compgen -G "$TARGET/.update-file.*" >/dev/null || fail 'updater left its unpacked bundle behind'
   cmp -s "$TARGET/.env" "$CASE/env" || fail 'updater changed operator .env'
+}
+status_signature() {
+  jq -e --arg signature "$1" '.signature == $signature' "$TARGET/out/ops/update/status.json" >/dev/null \
+    || fail "status does not record signature '$1'"
 }
 failed_with() {
   [[ "$RESULT" != 0 ]] || fail "update should fail: $1"
@@ -330,5 +367,114 @@ active_unchanged
 count_is backup 0
 count_is up 0
 echo '  ok: disabling both destinations cannot bypass the backup requirement'
+
+# Signed updates (#847). Each refusal must come before unpacking, the backup and Docker.
+refused_before_unpacking() {
+  failed_with "$2"
+  [[ ! -s "$CASE/tar-calls" ]] || fail "$1 unpacked the bundle"
+  [[ ! -e "$PENDING" && ! -s "$CASE/calls" ]] || fail "$1 reached staging, backup or Docker"
+  active_unchanged
+  cmp -s "$TARGET/update-signers" "$CASE/original/update-signers" || fail "$1 changed the trusted key"
+  jq -e '.phase == "checking" and .result == "failed"' "$TARGET/out/ops/update/status.json" >/dev/null \
+    || fail "$1 did not record a failed check"
+}
+# Treat the now-installed release as the starting point for one more update.
+installed_is_original() {
+  rm -rf "$CASE/original"
+  mkdir "$CASE/original"
+  cp -p "$TARGET/compose.yaml" "$TARGET/VERSION" "$TARGET/.env.example" "$TARGET/DEPLOYMENT.md" \
+    "$TARGET/update-signers" "$CASE/original/"
+  cp -Rp "$TARGET/scripts" "$CASE/original/scripts"
+  echo original >"$CASE/database"
+  : >"$CASE/calls"
+  : >"$CASE/tar-calls"
+}
+mkdir "$TMP/unsigned"
+for scenario in changed-byte missing-signature other-key other-namespace incoming-key; do
+  prepare "signature-$scenario"
+  dir="$TMP/unsigned/$scenario"
+  cp -R "$NEW" "$dir"
+  case "$scenario" in
+    changed-byte)
+      pack "$dir"
+      # Whoever changes the file can also write a matching checksum; only the signature catches it.
+      printf 'x' | dd of="$dir.tar.gz" bs=1 seek=200 conv=notrunc status=none
+      (cd "$TMP/unsigned" && sha256sum "$scenario.tar.gz" >"$scenario.tar.gz.sha256")
+      ;;
+    missing-signature) pack "$dir"; rm "$dir.tar.gz.sig" ;;
+    other-key) pack "$dir" other ;;
+    other-namespace) pack "$dir" trusted lesson3-other ;;
+    incoming-key)
+      # The incoming bundle trusts the key that signed it. Only the installed key may count.
+      cp "$TMP/keys/evil.signers" "$dir/update-signers"
+      pack "$dir" evil
+      ;;
+  esac
+  message="damaged or not from ARES. Nothing was changed."
+  [[ "$scenario" != missing-signature ]] || message='signature file missing-signature.tar.gz.sig is missing'
+  run_update success "$NEW" "$dir.tar.gz"
+  refused_before_unpacking "$scenario" "$message"
+  status_signature refused
+done
+echo '  ok: a changed byte, a missing signature, another key, another namespace and a key trusted only by the update are refused before unpacking'
+
+prepare signature-verified
+run_update success
+completed
+status_signature verified
+jq -e '.source == "internet" and .result == "success"' "$TARGET/out/ops/update/status.json" >/dev/null \
+  || fail 'signed internet update did not record success'
+echo '  ok: a correct signature passes and is recorded'
+
+prepare unsigned-folder
+run_update success "$NEW" -
+refused_before_unpacking unsigned-folder 'accepts only signed updates'
+echo '  ok: an unpacked download cannot bypass the signature check'
+
+prepare unsigned-override
+ALLOW_UNSIGNED_UPDATE=1 run_update success "$NEW" "$TMP/unsigned/other-key.tar.gz"
+completed
+grep -Fq 'WARNING: not checking that this update comes from ARES' "$TMP/output" || fail 'override printed no warning'
+status_signature override
+echo '  ok: ALLOW_UNSIGNED_UPDATE=1 is allowed from the terminal with a warning and a status record'
+
+# An installation from before signing updates on checksums, then trusts the shipped key.
+prepare no-trusted-key
+rm "$TARGET/update-signers" "$CASE/original/update-signers"
+run_update success "$NEW" -
+completed
+status_signature no-trusted-key
+[[ ! -e "$ARCHIVE/previous/update-signers" ]] || fail 'previous snapshot invented a trusted key'
+cmp -s "$TARGET/update-signers" "$NEW/update-signers" || fail 'the new release key was not trusted after the update'
+installed_is_original
+run_update success "$NEXT" "$TMP/unsigned/other-key.tar.gz"
+failed_with 'damaged or not from ARES'
+[[ "$(cat "$TARGET/VERSION")" == v1.1 && ! -s "$CASE/calls" && ! -s "$CASE/tar-calls" ]] || fail 'unsigned follow-up update was not refused'
+run_update success "$NEXT"
+[[ "$RESULT" == 0 && "$(cat "$TARGET/VERSION")" == v1.2 ]] || fail 'signed follow-up update failed'
+echo '  ok: an installation without a trusted key updates on checksums and requires signatures afterwards'
+
+# Key rotation: a release signed by the current key ships the new key. A failed start must not
+# switch keys early, so the retry is still checked against the current key.
+prepare key-rotation
+rotated="$TMP/rotated"
+cp -R "$NEW" "$rotated"
+cp "$TMP/keys/other.signers" "$rotated/update-signers"
+pack "$rotated"
+run_update startup "$rotated"
+failed_with 'a migration may have run'
+cmp -s "$TARGET/update-signers" "$TMP/keys/trusted.signers" || fail 'a failed update switched the trusted key'
+run_update success "$rotated"
+[[ "$RESULT" == 0 && "$(cat "$TARGET/VERSION")" == v1.1 ]] || fail 'rotation retry failed'
+cmp -s "$TARGET/update-signers" "$TMP/keys/other.signers" || fail 'the rotated key was not trusted after the update'
+cmp -s "$ARCHIVE/previous/update-signers" "$TMP/keys/trusted.signers" || fail 'previous key not kept for recovery'
+installed_is_original
+cp -R "$NEXT" "$TMP/next-old-key" && pack "$TMP/next-old-key" trusted
+run_update success "$TMP/next-old-key"
+failed_with 'damaged or not from ARES'
+cp -R "$NEXT" "$TMP/next-new-key" && pack "$TMP/next-new-key" other
+run_update success "$TMP/next-new-key"
+[[ "$RESULT" == 0 && "$(cat "$TARGET/VERSION")" == v1.2 ]] || fail 'update signed by the rotated key failed'
+echo '  ok: key rotation trusts the new key only after the rotating update succeeds'
 
 echo 'test-online-update: PASS'

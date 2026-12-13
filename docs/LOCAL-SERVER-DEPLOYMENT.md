@@ -323,48 +323,46 @@ survive if that disk fails. **Never skip the backup for a school with real data.
 backup script may not know about disk backups; in that case keep its USB or online backup working for
 this update.)
 
+Every update is signed by ARES. The updater already installed on the server checks the signature
+before it opens the update. If the update was damaged or did not come from ARES, it stops and
+changes nothing. These steps need the file `/srv/lesson3/update-signers`. If it is missing, the
+server is an early test server: see [Older test servers](#older-test-servers-without-update-signers).
+
 ### From the internet
 
-Download the new release into a **new temporary folder** (not the installation folder), check it, and
-run its updater. The commands stop by themselves if the download or the check fails:
+Download the new release into a **new temporary folder** (not the installation folder). Then run
+the **installed** updater on the download. The commands stop by themselves if a download or a check
+fails:
 
 ```bash
 workdir="$(mktemp -d)" && cd "$workdir" &&
-curl -fLO https://github.com/james-beep-boop/Lesson3/releases/latest/download/lesson3-online-deploy.tar.gz \
-  -fLO https://github.com/james-beep-boop/Lesson3/releases/latest/download/lesson3-online-deploy.tar.gz.sha256 &&
-sha256sum -c lesson3-online-deploy.tar.gz.sha256 &&
-tar -xzf lesson3-online-deploy.tar.gz &&
-./lesson3-deploy/update.sh /srv/lesson3
+base=https://github.com/james-beep-boop/Lesson3/releases/latest/download &&
+curl -fLO "$base/lesson3-online-deploy.tar.gz" -fLO "$base/lesson3-online-deploy.tar.gz.sha256" \
+  -fLO "$base/lesson3-online-deploy.tar.gz.sig" &&
+/srv/lesson3/update.sh --bundle "$workdir/lesson3-online-deploy.tar.gz" /srv/lesson3
 ```
 
 ### From a USB key or a file
 
 1. On a device with internet, open the release from ARES. Download
-   `lesson3-offline-update-<version>-amd64.tar` and its matching `.tar.sha256` file.
-   Use the `arm64` files for an ARM64 server such as the Rock. On the server, `uname -m` prints
-   `x86_64` for the AMD64 file or `aarch64` for the ARM64 file.
+   `lesson3-offline-update-<version>-amd64.tar` and its matching `.tar.sha256` and `.tar.sig`
+   files. Use the `arm64` files for an ARM64 server such as the Rock. On the server, `uname -m`
+   prints `x86_64` for the AMD64 file or `aarch64` for the ARM64 file.
    [ARES Lesson Plans releases](https://github.com/james-beep-boop/Lesson3/releases)
-2. Put both files in the same folder on the USB key or server. Keep the file names together.
+2. Put all three files in the same folder on the USB key or server. Do not rename them.
    The installation disk needs at least twice the update file's size plus 2 GB free. The disk
    that holds the container images also needs room for the unpacked images. If space runs short,
    the updater shows which folder is on the disk that needs more room.
    Check that the school's disk or USB backup works. An update from a file uses a local backup.
-3. Set `file` below to the full path of your update file. These commands check the file and
-   extract the small deployment bundle into a temporary folder. They then run the updater
-   from that bundle, which also works when the installed version is too old to read update files.
+3. Set `file` below to the full path of your update file, then run the installed updater. It
+   checks the signature and the checksum before it opens the file.
 
    ```bash
    file=/media/usb/lesson3-offline-update-v1.2.3-amd64.tar
-   workdir="$(mktemp -d)" &&
-   read -r expected _ <"$file.sha256" &&
-   actual="$(sha256sum <"$file")" &&
-   test "${actual%% *}" = "$expected" &&
-   tar -xOf "$file" lesson3-online-deploy.tar.gz >"$workdir/lesson3-online-deploy.tar.gz" &&
-   tar -xzf "$workdir/lesson3-online-deploy.tar.gz" -C "$workdir" &&
-   "$workdir/lesson3-deploy/update.sh" --from "$file" /srv/lesson3
+   /srv/lesson3/update.sh --from "$file" /srv/lesson3
    ```
 
-   If the check stops before the updater runs, get a fresh copy of the file and its checksum.
+   If a check fails, nothing is changed. Get a fresh copy of all three files.
    Leave the key connected until the updater says the new version is ready.
 
 ### Check the update
@@ -386,6 +384,9 @@ tar -xzf lesson3-online-deploy.tar.gz &&
 | Some `.env` keys are missing | Open `.env.example` in the **new** download folder. Copy only the missing lines into the **installed** `.env`. Do not change any existing line. Run the same updater command again. If you do not know what value a line needs, ask ARES. |
 | The backup failed, or backups are not configured | Fix the backups first, using the installed `OPS.md`. Do not use the option to update without a backup on a school with data. |
 | The download or checksum failed | Stop. Do not unpack or run that download. Download it again and check it again. |
+| This update is damaged or not from ARES. Nothing was changed. | The signature did not match. Do not use those files. Download all of them again from the ARES releases page and run the same command. If it happens again, tell ARES: someone may have changed the file. |
+| The update signature file is missing | Put the `.sig` file next to the update file. Its name is the update file's name with `.sig` added. Run the same command again. |
+| This installation accepts only signed updates | The updater inside a download was started. Use the commands above: they run the installed updater. |
 | There is not enough free disk space | Ask ARES to help free up space, then run the update again. |
 | The update was interrupted | Keep the download folder and run exactly the same updater command again. If it mentions a lock, see [What the updater does](#update-recovery-details-for-the-server-operator). |
 | Starting the program or preparing the database failed | Keep everything as it is. Send ARES the error and the output of `docker compose logs migrate app`, run in the installation folder. |
@@ -481,6 +482,16 @@ and image names. The updater keeps these files through a failed update and retir
 next successful one. Docker images and backup evidence stay available. The installation's `.env`
 stays in place. `out/ops/update/status.json` records the current step and final result.
 
+Before anything else, the updater checks the update file's signature (`<file>.sig`) with
+`ssh-keygen -Y verify` against the installation's own `update-signers`. It never uses the copy inside
+the update. A failure stops before the file is unpacked and before the backup. The new release's
+`update-signers` replaces the installed one only after the new version answers, so a retry after a
+failed start is still checked against the key that accepted it. `status.json` records the result in
+`signature`: `verified`, `refused`, `no-trusted-key` (an older installation, checked by checksum
+only) or `override`. ARES staff can set `ALLOW_UNSIGNED_UPDATE=1` in a terminal to skip the check;
+the updater prints a warning and records `override`. Never use it for a file of unknown origin.
+Key custody and rotation are in `OPS.md` Part 2, "Signed updates".
+
 If startup or health fails, **no automatic rollback is attempted**: migrations may already have run.
 Inspect `docker compose logs migrate app` and fix the problem before resuming. To return to old images,
 restore the paired pre-migration database and original deployment files as an explicit recovery operation;
@@ -490,6 +501,36 @@ After an abrupt process termination, `.update-lock` can remain: remove that empt
 after confirming no updater or its Compose child is still running. Any `.update-file.*` folder
 left by that run is temporary. Remove it if it is taking up space, keep `.update-pending`, and
 run the same update command again.
+
+### Older test servers without update-signers
+
+A server installed before signed updates has no `/srv/lesson3/update-signers`. Its updater cannot
+check signatures, so update it once with the new release's own updater. After that update it has the
+key and accepts only signed updates. No school servers were installed before signing.
+
+From the internet:
+
+```bash
+workdir="$(mktemp -d)" && cd "$workdir" &&
+curl -fLO https://github.com/james-beep-boop/Lesson3/releases/latest/download/lesson3-online-deploy.tar.gz \
+  -fLO https://github.com/james-beep-boop/Lesson3/releases/latest/download/lesson3-online-deploy.tar.gz.sha256 &&
+sha256sum -c lesson3-online-deploy.tar.gz.sha256 &&
+tar -xzf lesson3-online-deploy.tar.gz &&
+./lesson3-deploy/update.sh /srv/lesson3
+```
+
+From an update file:
+
+```bash
+file=/media/usb/lesson3-offline-update-v1.2.3-amd64.tar
+workdir="$(mktemp -d)" &&
+read -r expected _ <"$file.sha256" &&
+actual="$(sha256sum <"$file")" &&
+test "${actual%% *}" = "$expected" &&
+tar -xOf "$file" lesson3-online-deploy.tar.gz >"$workdir/lesson3-online-deploy.tar.gz" &&
+tar -xzf "$workdir/lesson3-online-deploy.tar.gz" -C "$workdir" &&
+"$workdir/lesson3-deploy/update.sh" --from "$file" /srv/lesson3
+```
 
 ## Trial on an Apple Silicon Mac
 
@@ -603,7 +644,10 @@ git push origin v0.84
 **Do not click GitHub's “Create a new release” button.** Pushing the tag is the only human publication
 step. The workflow publishes matching multi-architecture `lesson3-app` and `lesson3-migrate` images,
 emits provenance and SBOM attestations, resolves both published manifest digests into the bundle,
-creates a draft release with the bundle and checksum already attached, and only then publishes it.
+signs the bundle and both offline update files with the `LESSON3_UPDATE_SIGNING_KEY` secret,
+creates a draft release with every file, checksum and signature already attached, and only then
+publishes it. It fails before touching GitHub if that secret is missing or does not match
+`deploy/online/update-signers` (`OPS.md` Part 2, "Signed updates").
 This ordering prevents `releases/latest/download/...` from advertising a release whose bundle is not
 yet available.
 

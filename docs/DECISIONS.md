@@ -11,6 +11,29 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-13 — Program updates are signed by ARES (#847; replaces "Checksums, not signing keys")
+
+David chose option C of the [browser update plan](https://claude.ai/artifact/6HLRCR3m1XcrExoCELiC2A),
+which signs updates. It replaces the 2026-10-26 decision "Checksums, not signing keys"
+(commissioning design §5) for **program updates**. That decision accepted that a checksum cannot
+prove where a file came from, because the files came from ARES's own pages or a technician's USB
+key. Once a phone can send the server a 1 GB file, and the browser can start an update, that no
+longer holds: whoever makes a file also makes its checksum. A checksum still catches damage.
+
+- **One OpenSSH ed25519 key, no new tools.** Releases are signed with `ssh-keygen -Y sign` (namespace
+  `lesson3-update`) and servers verify with `ssh-keygen -Y verify`. OpenSSH is already on every
+  server and runner. The public line ships as `update-signers` in every bundle.
+- **Only the installed key counts.** The installed updater checks the file before unpacking it, so
+  the update cannot vouch for itself. The online path therefore runs the installed updater with
+  `--bundle FILE` rather than the updater inside the download. The new key is trusted only after the
+  update succeeds; rotation ships the new line in a release signed by the current key.
+- **Fail closed.** The release job refuses to publish without the secret or with a key that does not
+  match `update-signers`. A missing or bad signature stops the update with nothing changed. A
+  terminal-only `ALLOW_UNSIGNED_UPDATE=1` exists for ARES staff and is recorded in `status.json`.
+- **Older installations** (test servers only; no schools yet) update once on checksums and then
+  trust the key.
+- Lesson sets are unchanged: they are still checked by checksum and warn rather than block.
+
 ## 2026-12-13 — One offline file per processor type for updates (#846)
 
 David chose option C of the [browser update plan](https://claude.ai/artifact/6HLRCR3m1XcrExoCELiC2A).
@@ -2239,7 +2262,8 @@ Agreed with the operator, with Mark's input, while planning
 - **USB is the primary route** for installs, reinstalls and updates; internet (kenyalessons.org, phone
   tether, or a school connection) is supported but never relied on. Data costs Kenyan technicians and
   teachers real money; nothing downloads without stating its size and asking.
-- **Checksums, not signing keys** (decided later the same day): files on sticks and kenyalessons.org are
+- **Checksums, not signing keys** (decided later the same day; for program updates, replaced on
+  2026-12-13 by "Program updates are signed by ARES", #847): files on sticks and kenyalessons.org are
   checked by sha256. Program updates whose checksum fails are refused; lesson sets warn and never block.
   The operator accepts that a checksum cannot prove a file came from ARES if kenyalessons.org itself
   were taken over; USB updates from a technician are unaffected.

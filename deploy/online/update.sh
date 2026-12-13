@@ -26,16 +26,22 @@ semver_gt() {
   ((10#$a_patch > 10#$b_patch))
 }
 
-usage() { echo "Usage: [ALLOW_UNBACKED_UPDATE=1] ./update.sh [--from FILE] /absolute/path/to/lesson3"; }
+usage() {
+  echo "Usage: [ALLOW_UNBACKED_UPDATE=1] ./update.sh [--from FILE | --bundle FILE] /absolute/path/to/lesson3"
+  echo "  --from FILE    an offline update file (lesson3-offline-update-<version>-<cpu>.tar)"
+  echo "  --bundle FILE  a downloaded lesson3-online-deploy.tar.gz (images come from the internet)"
+}
 offline_file=
+bundle_file=
 TARGET=
 while (( $# )); do
   case "$1" in
     -h|--help) usage; exit 0 ;;
-    --from)
-      [[ -n "${2:-}" && -z "$offline_file" ]] || die "--from needs one update file"
-      offline_file="$2"
-      [[ "$offline_file" == /* ]] || offline_file="$PWD/$offline_file"
+    --from|--bundle)
+      [[ -n "${2:-}" && -z "$offline_file$bundle_file" ]] || die "$1 needs one update file"
+      file="$2"
+      [[ "$file" == /* ]] || file="$PWD/$file"
+      if [[ "$1" == --from ]]; then offline_file="$file"; else bundle_file="$file"; fi
       shift
       ;;
     -*) die "unknown argument '$1'" ;;
@@ -48,7 +54,7 @@ done
 SOURCE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 [[ "$TARGET" == /* ]] || die "installation path must be absolute"
 TARGET="$(cd "$TARGET" 2>/dev/null && pwd)" || die "installation directory not found"
-[[ -n "$offline_file" || "$TARGET" != "$SOURCE" ]] \
+[[ -n "$offline_file$bundle_file" || "$TARGET" != "$SOURCE" ]] \
   || die "extract the new bundle elsewhere, then pass the existing installation path"
 [[ -f "$TARGET/compose.yaml" && -f "$TARGET/.env" && -f "$TARGET/.env.example" \
   && -f "$TARGET/VERSION" && -x "$TARGET/scripts/backup-db.sh" ]] \
@@ -81,15 +87,18 @@ new_version=
 status_phase=checking
 publish_status=1
 failure_message=
+# pending (a key is trusted, not checked yet), verified, refused, override or no-trusted-key.
+signature_status=
 save_status() {
-  local result="$1" message finished=null from=null to=null tmp
+  local result="$1" message finished=null from=null to=null signature=null tmp
   message="$(json_escape "$2" 'update message')" || return
   [[ "$result" == running ]] || finished="\"$(date -u +%FT%TZ)\""
   [[ -z "$old_version" ]] || from="\"$(json_escape "$old_version" version)\""
   [[ -z "$new_version" ]] || to="\"$(json_escape "$new_version" version)\""
+  [[ -z "$signature_status" ]] || signature="\"$signature_status\""
   tmp="$(mktemp "$status_dir/.status.XXXXXX")" || return
-  if printf '{"phase":"%s","fromVersion":%s,"toVersion":%s,"source":"%s","started":"%s","finished":%s,"result":"%s","message":"%s"}\n' \
-    "$status_phase" "$from" "$to" "$status_source" "$started" "$finished" "$result" "$message" >"$tmp" &&
+  if printf '{"phase":"%s","fromVersion":%s,"toVersion":%s,"source":"%s","started":"%s","finished":%s,"result":"%s","message":"%s","signature":%s}\n' \
+    "$status_phase" "$from" "$to" "$status_source" "$started" "$finished" "$result" "$message" "$signature" >"$tmp" &&
     chmod 0644 "$tmp" && mv -fT "$tmp" "$status_dir/status.json"; then
     return 0
   fi
@@ -135,14 +144,53 @@ fi
 old_version="$(tr -d '[:space:]' <"$TARGET/VERSION")"
 [[ "$old_version" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] \
   || die "installed release has an invalid version"
+
+# ⚑ Signed updates (#847). An update file must carry a signature made by a key in the INSTALLED
+# update-signers; the incoming file's own copy is never consulted. An installation from before
+# signing has no such file: it checks checksums as before and trusts the new release's key once that
+# update has finished. ALLOW_UNSIGNED_UPDATE=1 is a terminal-only override for ARES staff. The
+# browser update path must never set it.
+signers="$TARGET/update-signers"
+update_file="$offline_file$bundle_file"
+not_from_ares="This update is damaged or not from ARES. Nothing was changed."
+[[ -z "$update_file" || ( -f "$update_file" && -r "$update_file" ) ]] || die "Cannot read the update file."
+if [[ "${ALLOW_UNSIGNED_UPDATE:-}" == 1 ]]; then
+  signature_status=override
+  echo "update: WARNING: not checking that this update comes from ARES (ALLOW_UNSIGNED_UPDATE=1)" >&2
+elif [[ -e "$signers" ]]; then
+  signature_status=pending
+  [[ -n "$update_file" ]] || die "This installation accepts only signed updates. Download the release files, then run: $TARGET/update.sh --bundle /path/to/lesson3-online-deploy.tar.gz $TARGET"
+  need ssh-keygen
+  if [[ ! -f "$update_file.sig" ]]; then
+    signature_status=refused
+    die "The update signature file ${update_file##*/}.sig is missing. Put it next to the update file. Nothing was changed."
+  fi
+else
+  signature_status=no-trusted-key
+  echo "update: this installation does not trust an update signing key yet; checking checksums only" >&2
+fi
+# Called by the unpack helpers on their private copy of the update file, before anything reads it.
+verify_update_signature() {
+  [[ "$signature_status" == pending ]] || return 0
+  if ! ssh-keygen -Y verify -f "$signers" -I ares-lesson3 -n lesson3-update -s "$update_file.sig" <"$1" >&2; then
+    signature_status=refused
+    die "$not_from_ares"
+  fi
+  signature_status=verified
+}
+
 progress checking "Checking the update."
-if [[ -n "$offline_file" ]]; then
+if [[ -n "$update_file" ]]; then
   # shellcheck source=deploy/online/offline-update.sh disable=SC1091
   source "$SOURCE/scripts/lib/offline-update.sh"
+fi
+if [[ -n "$offline_file" ]]; then
   need docker
   unpack_offline_update
+elif [[ -n "$bundle_file" ]]; then
+  unpack_release_bundle
 fi
-bundle_files=(compose.yaml .env.example VERSION DEPLOYMENT.md OPS.md NOTICE install.sh update.sh)
+bundle_files=(compose.yaml .env.example VERSION DEPLOYMENT.md OPS.md NOTICE install.sh update.sh update-signers)
 for file in "${bundle_files[@]}" scripts/backup-db.sh scripts/restore-db.sh \
   scripts/prune-db.sh scripts/heartbeat.sh scripts/lib.sh scripts/lib/offline-update.sh; do
   [[ -f "$SOURCE/$file" ]] || die "new release bundle is incomplete: missing $file"
@@ -175,6 +223,9 @@ finish_update() {
     [[ -f "$record" && "$record" != "$recovery_dir/previous.json" ]] || continue
     rm -rf -- "${record%/*}/previous" "${record%/*}/bundle"
   done
+  # Trust the new release's signing key only now that it runs. A retry after a failed start is
+  # still checked against the key that accepted the first attempt (key rotation, OPS Part 2).
+  atomic_copy "$recovery_dir/bundle/update-signers" "$TARGET/update-signers"
   status_phase=completed
   publish_status=1
   write_status success "ARES Lesson Plans $new_version is ready."
@@ -256,7 +307,7 @@ if [[ ! -d "$PENDING" ]]; then
   cp -Rp "$SOURCE/scripts" "$STAGE/bundle/scripts"
   cp -p "$TARGET/compose.yaml" "$TARGET/VERSION" "$TARGET/.env.example" "$STAGE/previous/"
   cp -Rp "$TARGET/scripts" "$STAGE/previous/scripts"
-  for file in DEPLOYMENT.md OPS.md NOTICE install.sh update.sh; do
+  for file in DEPLOYMENT.md OPS.md NOTICE install.sh update.sh update-signers; do
     [[ ! -f "$TARGET/$file" ]] || cp -p "$TARGET/$file" "$STAGE/previous/"
   done
   [[ -z "$offline_file" ]] || cp "$OFFLINE_STAGE/MANIFEST" "$STAGE/"
