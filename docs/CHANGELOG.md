@@ -10,6 +10,9 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Updated credits in lesson plans and presentations (#821).** The credits recognise Kenyan teachers,
+  link to SeaVuria and ARES Education, and use the words “with AI assistance”.
+
 - **Check online during school setup (#800).** Site administrators can see the latest Kenya
   Lessons ZIP, its date and size, then download up to 4 GB as a teaching materials source.
   The server keeps downloading if the phone screen closes. Interrupted downloads can resume.

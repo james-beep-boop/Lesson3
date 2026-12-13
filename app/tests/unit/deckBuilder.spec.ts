@@ -130,6 +130,69 @@ it('renders the pilot slide count and titles in order with placeholder art', asy
   }
 }, 20_000)
 
+it('links the credits on the first and last slides and spells the resource source SeaVuria', async () => {
+  vi.stubEnv('DECK_ALLOW_MISSING_ART', '1')
+  const resource = bundle.LESSONS[6]!.resourceLinks.dqb.video
+  const plan = structuredClone(bundle)
+  const lessonNumber = manifest.lesson
+  plan.LESSONS[lessonNumber - 1]!.resourceLinks.dqb.video = resource
+  const deck = await JSZip.loadAsync(await buildDeck(spec, plan, lessonNumber))
+  const { window } = new JSDOM()
+  try {
+    const parser = new window.DOMParser()
+    const readXml = async (path: string) =>
+      parser.parseFromString(await deck.file(path)!.async('string'), 'application/xml')
+    const textOf = (node: Element) =>
+      Array.from(node.getElementsByTagName('a:t'), (run) => run.textContent).join('')
+    const credits = [
+      ['SeaVuria', 'https://www.seavuria.org/'],
+      ['ARES Education', 'https://areseducation.org/'],
+      ['CC BY-NC 4.0', 'https://creativecommons.org/licenses/by-nc/4.0/'],
+    ] as const
+    for (const number of [1, manifest.slideCount]) {
+      const slide = await readXml(`ppt/slides/slide${number}.xml`)
+      const rels = await readXml(`ppt/slides/_rels/slide${number}.xml.rels`)
+      const targets = new Map(
+        Array.from(rels.getElementsByTagName('Relationship'), (rel) => [
+          rel.getAttribute('Id'),
+          rel.getAttribute('Target'),
+        ]),
+      )
+      const footer = Array.from(slide.getElementsByTagName('a:p')).find((p) =>
+        textOf(p).startsWith('©'),
+      )!
+      const text = textOf(footer)
+      expect(text).toContain('Designed with, reviewed, and validated by Kenyan teachers.')
+      expect(text).toContain('(with AI assistance)')
+      expect(text).not.toMatch(/https?:\/\//)
+      const runs = Array.from(footer.getElementsByTagName('a:r'))
+      const linked = runs.flatMap((run) => {
+        const link = run.getElementsByTagName('a:hlinkClick')[0]
+        return link ? [[textOf(run), targets.get(link.getAttribute('r:id'))]] : []
+      })
+      expect(linked).toEqual(credits)
+      for (const [name] of credits) {
+        const firstMention = runs.find((run) => textOf(run).includes(name))!
+        expect(firstMention.getElementsByTagName('a:hlinkClick')).toHaveLength(1)
+      }
+    }
+
+    const resources = textOf((await readXml('ppt/slides/slide4.xml')).documentElement)
+    expect(resources).toContain(`ARES resources for Lesson ${lessonNumber}`)
+    expect(resources).toContain(resource.title)
+    expect(resources).toContain('SeaVuria. ')
+    expect(resources).not.toContain('Seavuria. ')
+    const resourceRels = await readXml('ppt/slides/_rels/slide4.xml.rels')
+    expect(
+      Array.from(resourceRels.getElementsByTagName('Relationship'), (rel) =>
+        rel.getAttribute('Target'),
+      ),
+    ).toContain(resource.direct_url)
+  } finally {
+    window.close()
+  }
+}, 20_000)
+
 it('places uploaded art on the title slide with the spec alt text', async () => {
   vi.stubEnv('DECK_ALLOW_MISSING_ART', '1')
   const png = await sharp({

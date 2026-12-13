@@ -19,8 +19,10 @@ const nodeRequire = createRequire(import.meta.url)
 const { attribution } = nodeRequire('../../src/generator/vendor/lib/attribution.js') as {
   attribution: () => {
     license: { full_name?: string; url: string; name?: string }
+    organisations: { name: string; url: string }[]
     header: { text: string }[]
     footer: string
+    footerLinks: string
   }
 }
 
@@ -47,19 +49,27 @@ function withoutOracleOnlyNotes(blocks: string[]): { blocks: string[]; removed: 
 
 /**
  * The hyperlinks the attribution block must emit in a Lesson Sequence, derived from the CONFIG (not from
- * the generated document): every licence-name / licence-URL occurrence in the header block, plus every
- * occurrence in the footer once per lesson. Each links to the licence URL (vendor/lib/attribution.js).
+ * the generated document). Names and visible URLs link throughout the full block. The footer links
+ * only the first mention of each target when configured for first mentions, once per lesson.
  */
 function expectedAttributionHyperlinks(lessonCount: number): string[] {
   const a = attribution()
-  const names = [a.license.full_name, a.license.url, a.license.name]
-    .filter((n): n is string => Boolean(n))
-    .sort((x, y) => y.length - x.length)
+  const targets = new Map<string, string>()
+  for (const name of [a.license.full_name, a.license.url, a.license.name]) {
+    if (name) targets.set(name, a.license.url)
+  }
+  for (const { name, url } of a.organisations) {
+    targets.set(name, url)
+    targets.set(url, url)
+  }
+  const names = [...targets.keys()].sort((x, y) => y.length - x.length)
   const rx = new RegExp(names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g')
-  const matches = (text: string) => (text.match(rx) ?? []).length
-  const total =
-    a.header.reduce((sum, h) => sum + matches(h.text), 0) + matches(a.footer) * lessonCount
-  return Array<string>(total).fill(a.license.url)
+  const header = a.header.flatMap(({ text }) => text.match(rx) ?? [])
+  const footer = a.footer.match(rx) ?? []
+  const footerLinks = a.footerLinks === 'first_mention' ? [...new Set(footer)] : footer
+  return [...header, ...Array.from({ length: lessonCount }).flatMap(() => footerLinks)].map(
+    (name) => targets.get(name)!,
+  )
 }
 
 export const norm = (s: string) => s.replace(/\s+/g, ' ').trim()

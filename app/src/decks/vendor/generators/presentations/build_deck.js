@@ -17,7 +17,7 @@ const JSZip = require('jszip');
 const PptxGenJS = require('pptxgenjs');
 const { ROOT, CFG, PHASE_ORDER, T, onColour, tint, shade } = require('./lib/theme');
 const { heightIn, lineCount, widthIn } = require('./lib/measure');
-const { deckAttribution, footerText } = require('./lib/attr');
+const { deckAttribution, footerText, footerRuns } = require('./lib/attr');
 const quizLinks = require('./lib/quizlinks');
 const { resourceIndex } = require('./lib/resources');
 const { render } = require('./lib/blocks');
@@ -128,7 +128,9 @@ function build(dataPath, lessonNo, specPath, outPath) {
     const logoH = 0.5, lw1 = logoH * LOGO_AR.seavuria, lw2 = logoH * LOGO_AR.ares;
     const panelW = lw1 + lw2 + 0.5, textW = T.W - 2 * T.MX - panelW - 0.3, pt = 10;
     const th = heightIn(txt, pt, textW), top = Math.min(T.H - 0.18 - th, T.H - 0.18 - logoH);
-    slide.addText(txt, { x: T.MX, y: T.H - 0.18 - th, w: textW, h: th, fontFace: CFG.font, fontSize: pt, color: dark ? 'BBBBBB' : '666666', margin: 0, valign: 'bottom', fit: 'none' });
+    // names and printed URLs are hyperlinks on the title and last slide (Mark, 2026-12-12); same colour as the rest of the line
+    const runs = footerRuns(attr, meta, lessonNo, full, { color: dark ? 'BBBBBB' : '666666' });
+    slide.addText(runs, { x: T.MX, y: T.H - 0.18 - th, w: textW, h: th, fontFace: CFG.font, fontSize: pt, color: dark ? 'BBBBBB' : '666666', margin: 0, valign: 'bottom', fit: 'none' });
     const px = T.W - T.MX - panelW, py = T.H - 0.18 - logoH - 0.06;
     if (dark) slide.addShape(pptx.ShapeType.roundRect, { x: px, y: py, w: panelW, h: logoH + 0.12, rectRadius: 0.08, fill: { color: 'FFFFFF' }, line: { color: 'FFFFFF', width: 0 } });
     slide.addImage({ path: LOGO.ares, x: px + 0.15, y: py + 0.06, w: lw2, h: logoH, altText: 'ARES Education logo' });

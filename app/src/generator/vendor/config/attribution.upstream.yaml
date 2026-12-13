@@ -7,6 +7,23 @@
 
 year: auto   # "auto" = current year at generation time
 
+# Organisation websites (Mark, 2026-12-12). Spelling is always "SeaVuria".
+# Link rules (Mark, 2026-12-12, P0 briefs 20261212T173318Z / 20261212T180039Z):
+#   * substrand_header (full block): every organisation name and URL and the
+#     licence name/URL are hyperlinks, AND the URLs are printed visibly, so
+#     printed copies (schools are offline) still carry the addresses once.
+#   * lesson_footer (short line): NO printed URLs. The names are the links:
+#     the FIRST mention of "SeaVuria", "ARES Education" and "CC BY-NC 4.0" in
+#     each occurrence of the line is a hyperlink to its URL; later mentions
+#     are plain text. This replaces the "print the URL visibly" rule for the
+#     short line only (see lesson_footer_links).
+# AI reference: no tool names; the exact words "(with AI assistance)".
+organisations:
+  - name: "SeaVuria"
+    url: "https://www.seavuria.org/"
+  - name: "ARES Education"
+    url: "https://areseducation.org/"
+
 license:
   name: "CC BY-NC 4.0"
   full_name: "Creative Commons Attribution-NonCommercial 4.0 International License"
@@ -24,18 +41,27 @@ substrand_header:
       and is not officially endorsed or published by KICD.
   - label: "Content & Pedagogy"
     text: >-
-      Developed and adapted by the educator team at SeaVuria (registered
-      501(c)(3) in the United States and registered NGO in Kenya, No. 872-850A-BF11),
+      Developed and adapted by the educator team at SeaVuria
+      (https://www.seavuria.org/; registered 501(c)(3) in the United States and
+      registered NGO in Kenya, No. 872-850A-BF11),
       who designed
       the pedagogical framework, lesson templates and exemplar lessons on which
       this material is based.
+  # Teacher Involvement added directly after Content & Pedagogy (Mark,
+  # 2026-12-12, P0 brief 20261212T181530Z): on all documents now, so teachers
+  # see it during their review; every document is teacher-reviewed before release.
+  - label: "Teacher Involvement"
+    text: >-
+      Designed with, reviewed, and validated by Kenyan teachers.
+  # Production & Layout: Mark's wording, 2026-12-12 (P0 brief 20261212T181530Z);
+  # "Lessons drafted and compiled by ARES Education (with AI assistance)." removed.
   - label: "Production & Layout"
     text: >-
       Educational design and curriculum sequencing by SeaVuria. Technical
       layout, structural formatting, and digital optimization/implementation
-      executed in partnership with ARES Education (registered 501(c)(3) in the
-      United States and Canada (as Afretech Aid) and registered NGO in Kenya),
-      with lesson drafting and compilation assisted by AI (Claude, Anthropic).
+      executed in partnership with ARES Education (with AI assistance)
+      (https://areseducation.org/; registered 501(c)(3) in the United States
+      and Canada (as Afretech Aid) and registered NGO in Kenya).
   - label: "Licensing & Copyright"
     text: >-
       © {YEAR} SeaVuria and ARES Education. This work is licensed under a Creative
@@ -49,16 +75,23 @@ substrand_header:
       covered by this license. Linked external resources (e.g. CK-12, Khan
       Academy, PhET) are subject to their own licenses.
 
-# Short line, placed AFTER EACH LESSON in the Lesson Sequence, on the title
-# slide of each Quick Check deck, and at the bottom of each Answer Key.
-# Render the license name as a hyperlink AND print the URL visibly
-# (printed copies lose hyperlinks; schools are offline).
+# Short line, placed AFTER EACH LESSON in the Lesson Sequence, in the footer
+# of the GS/EM/Core companion documents, on the title slide of each Quick
+# Check deck, and at the bottom of each Answer Key. No URLs printed (Mark,
+# 2026-12-12: "the attributions are already long"); the names are the links.
+# Teacher sentence added 2026-12-12 (P0 brief 20261212T181530Z).
 lesson_footer: >-
-  © {YEAR} SeaVuria and ARES Education. Aligned with KICD objectives. Developed by
-  SeaVuria; technical implementation by ARES (with AI assistance from Claude).
-  Licensed under CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/).
+  © {YEAR} SeaVuria and ARES Education. Aligned with KICD objectives.
+  Developed by SeaVuria; technical implementation by ARES Education (with AI
+  assistance). Designed with, reviewed, and validated by Kenyan teachers.
+  Licensed under CC BY-NC 4.0.
 
-# Short line for EVERY slide of a lesson presentation deck (the full
+# How renderers link lesson_footer: "first_mention" = hyperlink only the first
+# mention of each organisation name and of the licence name (license.name).
+lesson_footer_links: first_mention
+
+# Short line for EVERY slide of a lesson presentation deck (no URLs: they
+# would not fit; Mark 2026-12-12) (the full
 # lesson_footer above goes on the title slide and the last slide instead).
 # The presentation builder appends the generated part:
 #   [Subject] G[grade] . [SoW name] . Lesson [#]
