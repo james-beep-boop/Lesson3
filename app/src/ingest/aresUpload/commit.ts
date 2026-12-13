@@ -11,8 +11,14 @@ import type { UploadContext, UploadReport, UploadTransaction } from './types'
 export const staleUpload =
   'Check the files again. The files, choices or saved versions may have changed.'
 
+/** What the import compares under its locks. The first check's files need not be kept. */
+export type CheckSummary = {
+  ctx: Pick<UploadContext, 'req' | 'locks'>
+  report: Pick<UploadReport, 'rows' | 'missing' | 'checkToken'>
+}
+
 export async function commitAresUpload(
-  { ctx, report }: { ctx: UploadContext; report: UploadReport },
+  { ctx, report }: CheckSummary,
   selected: ReadonlySet<string>,
   recheck: () => Promise<{ ctx: UploadContext; report: UploadReport }>,
   authorization?: {

@@ -10,6 +10,7 @@ import { createLocalReq } from 'payload'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { makeFullGrade } from '../../scripts/make-full-grade'
+import { zipExpandedBytes } from '../../src/app/(frontend)/ares-upload/zipExpandedBytes'
 import { readDeckAids, readDeckSpec } from '../../src/decks/storage'
 import {
   uploadAresFilesEndpoint,
@@ -336,7 +337,12 @@ async function stagedUpload(zipPath: string) {
     expect(response.status, text).toBe(status)
     return text ? JSON.parse(text) : undefined
   }
-  const { id } = await call({ action: 'start-zip', name: 'grade.zip', size: String(zip.size) })
+  const { id } = await call({
+    action: 'start-zip',
+    name: 'grade.zip',
+    size: String(zip.size),
+    expandedSize: String(await zipExpandedBytes(zip)),
+  })
   for (let offset = 0; offset < zip.size; offset += ARES_PART_BYTES) {
     const part = zip.slice(offset, offset + ARES_PART_BYTES)
     await call({ action: 'zip-part', stagedZip: id, offset: String(offset), part }, 204)

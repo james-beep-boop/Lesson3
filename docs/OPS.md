@@ -443,7 +443,8 @@ copies are swept. Upload the ZIP again after a restart.
 
 Before it accepts a ZIP, the app checks free space inside the app container. The container's
 temporary folder (`/tmp`, on Docker's disk) needs room for the ZIP. The file volume needs room for
-what it expands to. Each disk keeps 5 GB spare on top. If there is not enough, the upload is refused
+what it expands to, which the browser reads from the ZIP before sending it. Each disk keeps 5 GB
+spare on top. If there is not enough, the upload is refused
 with "The server doesn't have enough free space for this upload. It needs about N GB more." To see
 the free space the app sees, run:
 
@@ -651,7 +652,9 @@ including file cache. Record the results in this section of OPS, not in the issu
 from the printed table into the matching rows below, with the date and the commit the run used.
 
 With `--web-upload`, background preparation starts as soon as the import finishes, so the
-preparation time in the table leaves out the first few seconds. The app's 1,500 MB memory limit
+preparation time in the table leaves out the first few seconds. The benchmark does not send the
+expanded size the browser reads from the ZIP, so before the first part the server asks for room
+for the most the ZIP could expand to: 8 GB plus the ZIP and the 5 GB margin. The app's 1,500 MB memory limit
 includes Next.js and file cache, so the import itself should stay well below it.
 
 Web upload of the 728-lesson grade (`--web-upload --units 67 --lessons 728`):

@@ -206,7 +206,16 @@ export const uploadAresFilesEndpoint: Endpoint = {
         const status = stagedZipStatus(owner, staged, { name, size, lastModified })
         return status ? Response.json(status) : new Response(null, { status: 204 })
       }
-      return Response.json({ id: await startStagedZip(owner, name, size, lastModified) })
+      const expanded = form.get('expandedSize')
+      const expandedSize =
+        expanded === null
+          ? undefined
+          : typeof expanded === 'string' && /^\d+$/.test(expanded)
+            ? Number(expanded)
+            : NaN
+      return Response.json({
+        id: await startStagedZip(owner, name, size, lastModified, expandedSize),
+      })
     }
     if (action === 'zip-part') {
       const part = form.get('part')

@@ -1,6 +1,13 @@
 import type { BackgroundStatus } from '@/ingest/aresUpload/background'
-import { ARES_PART_BYTES, aresZipTooLarge, MAX_ARES_ZIP_BYTES } from '@/ingest/aresUpload/limits'
+import {
+  ARES_PART_BYTES,
+  aresExpandedTooLarge,
+  aresZipTooLarge,
+  MAX_ARES_EXPANDED_BYTES,
+  MAX_ARES_ZIP_BYTES,
+} from '@/ingest/aresUpload/limits'
 import { responseErrorMessage } from '@/lib/wireError'
+import { zipExpandedBytes } from './zipExpandedBytes'
 
 export type { BackgroundStatus }
 
@@ -86,7 +93,13 @@ export async function stageAresZip(
     offset = current.received
     showProgress(offset)
   } else {
-    const start = await postAresUpload(zipFileAction('start-zip', file))
+    // Refuse what can't fit before sending any part.
+    const expanded = await zipExpandedBytes(file)
+    if (expanded !== undefined && expanded > MAX_ARES_EXPANDED_BYTES)
+      throw new Error(aresExpandedTooLarge)
+    const form = zipFileAction('start-zip', file)
+    if (expanded !== undefined) form.set('expandedSize', String(expanded))
+    const start = await postAresUpload(form)
     await requireZipResponse(start)
     const started = (await start.json()) as { id: string }
     id = started.id

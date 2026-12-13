@@ -17,7 +17,7 @@ import type { PlanUpdate } from '../releaseDecision'
 import { sendReleaseMessages } from '../releaseMessages'
 import { taxonomyKey } from '../taxonomy'
 import { checkAresUpload } from './check'
-import { commitAresUpload, staleUpload } from './commit'
+import { commitAresUpload, staleUpload, type CheckSummary } from './commit'
 import { indexAresFiles, indexedReleaseRefusal, releaseRefusalMessage } from './folder'
 import { assertFreeSpace } from './freeSpace'
 import {
@@ -330,6 +330,7 @@ function mergeRow(rows: Map<string, UploadRow>, row: UploadRow) {
 
 async function checkLarge(req: PayloadRequest, upload: Upload, job: BackgroundUpload) {
   const zip = await openZip(upload, job.zip)
+  // Refuse early by name. Indexing also counts JSON objects under other names.
   if (zip.entries.filter(({ name }) => /\.json$/i.test(name)).length > MAX_ARES_JSON_FILES)
     throw new IngestError(`Choose up to ${MAX_ARES_JSON_FILES} JSON files at a time.`)
   await assertFreeSpace(0, zip.expandedBytes)
@@ -342,7 +343,11 @@ async function checkLarge(req: PayloadRequest, upload: Upload, job: BackgroundUp
       read: readFrom(job.zip),
       display: (name) => `${upload.names[0]}/${name}`,
     },
-    { listUnknown: true, progress: (done) => (job.done = done) },
+    {
+      listUnknown: true,
+      progress: (done) => (job.done = done),
+      maxJsonFiles: MAX_ARES_JSON_FILES,
+    },
   )
   const index = job.index
   const grouped = index.unitsFor(job.choices.destinations)
@@ -452,6 +457,22 @@ async function checkLarge(req: PayloadRequest, upload: Upload, job: BackgroundUp
   upload.checked = true
 }
 
+/**
+ * Checks a unit before its locks are taken, and keeps only what the import compares. The unit is
+ * checked again under the locks, so the first check's files can be freed meanwhile.
+ */
+export async function firstCheck(
+  makeCheck: () => Promise<{ ctx: UploadContext; report: UploadReport }>,
+  token: string,
+): Promise<CheckSummary> {
+  const { ctx, report } = await makeCheck()
+  if (report.checkToken !== token) throw new IngestError(staleUpload)
+  return {
+    ctx: { req: ctx.req, locks: ctx.locks },
+    report: { rows: report.rows, missing: report.missing, checkToken: report.checkToken },
+  }
+}
+
 async function importLarge(req: PayloadRequest, upload: Upload, job: BackgroundUpload) {
   const { index, units } = job
   if (!index || !units || !job.report) throw new APIError(unavailable, 409)
@@ -472,8 +493,7 @@ async function importLarge(req: PayloadRequest, upload: Upload, job: BackgroundU
     try {
       if (writing.size) {
         const makeCheck = () => checkUnit(req, index, unit, job.choices, createdHere)
-        const checked = await makeCheck()
-        if (checked.report.checkToken !== tokens[mode]) throw new IngestError(staleUpload)
+        const checked = await firstCheck(makeCheck, tokens[mode])
         const tx = await commitAresUpload(checked, writing, makeCheck, authorization)
         for (const id of writing) imported.add(id)
         for (const item of tx.createdTaxonomy) createdHere.set(taxonomyKey(item), item)

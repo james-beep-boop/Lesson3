@@ -1,0 +1,89 @@
+// @vitest-environment happy-dom
+/** Set up this school refuses a ZIP that can't be checked before it sends any part of it. */
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
+
+import type { SetupStatus } from '@/ingest/schoolSetup/status'
+import { storedZip } from '../helpers/storedZip'
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
+// The teachers step pulls in a stylesheet the test runner can't load. It isn't shown here.
+vi.mock('@/components/Manage/TeacherImportPanel', () => ({ TeacherCsvImport: () => null }))
+
+const { SetupSteps } = await import('@/app/(frontend)/setup/SetupSteps')
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+function renderSetup() {
+  const sent: string[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/setup') return Response.json({ sources: [], token: 'review' })
+      const action = String((init?.body as FormData).get('action'))
+      sent.push(action)
+      if (action === 'zip-status') return new Response(null, { status: 204 })
+      if (action === 'start-zip') return Response.json({ id: 'staged' })
+      return new Response(null, { status: 204 })
+    }),
+  )
+  render(
+    <SetupSteps
+      status={{ state: 'empty' } as SetupStatus}
+      school="Test School"
+      code={null}
+      installation={null}
+      version="1.0.0"
+      creator={null}
+      setupAt={null}
+      backups={null}
+      backupSummary=""
+    />,
+  )
+  return sent
+}
+
+function choose(file: File) {
+  const input = screen.getByLabelText<HTMLInputElement>('Choose a ZIP on this phone or computer')
+  Object.defineProperty(input, 'files', { value: [file], configurable: true })
+  fireEvent.change(input)
+}
+
+/** A ZIP over the direct-upload size, sent in parts, whose directory claims `size` per file. */
+function largeZip(count: number, size: number) {
+  const bytes = storedZip([
+    { name: 'padding.bin', data: Buffer.alloc(65 * 1024 * 1024) },
+    ...Array.from({ length: count }, (_, i) => ({ name: `${i}.pdf`, data: Buffer.from('x') })),
+  ])
+  for (let at = bytes.indexOf(Buffer.from([0x50, 0x4b, 1, 2])); at >= 0;) {
+    if (size) bytes.writeUInt32LE(size, at + 24)
+    at = bytes.indexOf(Buffer.from([0x50, 0x4b, 1, 2]), at + 4)
+  }
+  return new File([new Uint8Array(bytes)], 'school.zip')
+}
+
+it('refuses a ZIP larger than 4 GB before sending any part', async () => {
+  const sent = renderSetup()
+  const file = new File(['PK'], 'school.zip')
+  Object.defineProperty(file, 'size', { value: 4 * 1024 ** 3 + 1 })
+  choose(file)
+  expect((await screen.findByRole('alert')).textContent).toBe('This ZIP is larger than 4 GB.')
+  expect(sent.filter((action) => action !== 'zip-status')).toEqual([])
+})
+
+it('refuses a ZIP whose files expand past 8 GB before sending any part', async () => {
+  const sent = renderSetup()
+  choose(largeZip(3, 0xf0000000))
+  expect((await screen.findByRole('alert')).textContent).toBe('The files expand to more than 8 GB.')
+  expect(sent.filter((action) => action !== 'zip-status')).toEqual([])
+})
+
+it('sends a ZIP over 64 MB in parts for the review, without the 256 MB check', async () => {
+  const sent = renderSetup()
+  choose(largeZip(1, 0))
+  await vi.waitFor(() => expect(sent).toContain('zip-part'))
+  expect(sent).not.toContain('check')
+})

@@ -1303,7 +1303,14 @@ to spare. The check reads the actual directory count and the declared sizes befo
 and stops a file whose inflated bytes pass its declared size or fail its CRC. Files and ZIPs checked
 in a single request are read into memory, so they keep the older limits: 256 MiB for a ZIP and
 512 MiB expanded across the batch. Individual JSON files still have a 5 MiB limit, presentation
-pictures 10 MiB and other files 512 MiB. The original upload endpoints retain their own limits.
+pictures 10 MiB and other files 512 MiB. A ZIP sent in parts counts JSON by content, as a single
+request does, so a JSON object under another name counts too. It is checked one unit at a time.
+Pictures and Word or PDF documents stay in the ZIP until they are written; each check reads a
+document again to confirm it is the copy indexed. The rest of one unit may hold at most 256 MiB,
+with parsed JSON counted at 24 times its text (the densest JSON measured took 21 times), or the
+check stops and names the unit. An import checks each unit again under its locks and keeps only
+the first check's locks, rows and token meanwhile. The original upload
+endpoints retain their own limits.
 
 For a transfer over 64 MiB, choose one ZIP. The browser sends it in 8 MiB parts so each request
 fits through the public site. The app keeps one in-progress transfer per administrator and up
@@ -1316,8 +1323,12 @@ Cancel upload removes its parts immediately. The app never extracts the archive 
 Before it accepts the first part, the app checks free space. The temporary folder needs room for the
 ZIP, and the file volume (`ARTIFACT_CACHE_DIR`) for what it expands to, plus 5 GiB on each disk.
 One disk holding both needs all three. Otherwise it refuses with HTTP 507: "The server doesn't
-have enough free space for this upload. It needs about N GB more." The check repeats this once it
-knows the expanded size.
+have enough free space for this upload. It needs about N GB more." The browser reads the expanded
+size from the ZIP's directory and sends it with the first request. It refuses a ZIP over 4 GiB, or
+one that expands past 8 GiB, without sending any part; so does the server (HTTP 413). If the
+browser can't read the directory, or a sender leaves the size out, the server assumes the most the
+ZIP could expand to: 1,032 times its size (the limit of deflate), up to 8 GiB. The check
+repeats this with the expanded size the server reads. Set up this school sends a ZIP the same way.
 The check saves no lesson plans, presentations or supporting files. It keeps a private temporary
 copy of the ZIP or the direct upload for its administrator. **Import** uses that copy by ID and
 checks its bytes and the confirmation before saving. The copy is removed after import, on cancel
