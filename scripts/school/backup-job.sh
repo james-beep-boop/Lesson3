@@ -43,8 +43,8 @@ case "$request" in
         id="$target"
         PASSWORD="${tail%%$'\n'*}"
         CONFIRM="${tail#*$'\n'}"; CONFIRM="${CONFIRM%$'\n'}"
-        [[ "${#id}" -le 275 && "$id" != *..* && "$id" =~ $id_re ]] && secret_ok "$PASSWORD" ||
-          fail refused
+        [[ "${#id}" -le 275 && "$id" != *..* && "$id" =~ $id_re ]] || fail refused
+        secret_ok "$PASSWORD" || fail refused
         # Match the first timestamp, as restore-db.sh does. Later timestamps can be in a label.
         stamp_re='-([0-9]{4})([0-9]{2})([0-9]{2})T[0-9]{6}Z'
         [[ "${id##*/}" =~ $stamp_re ]] || fail refused

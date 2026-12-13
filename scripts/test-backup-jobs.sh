@@ -109,6 +109,17 @@ run_id=0123456789abcdef0123456789abcdef
 actor='22 416461'
 run status-ready < <(printf 'status\n')
 run refused < <(printf 'restore %s %s %s\n%s\n2026-12-01\n' "$id" "$run_id" "$actor" "$secret")
+# Reject malformed frames before recording a restore attempt.
+for invalid_id in "disk/../$backup" "disk/unknown/$backup" 'disk/daily/lesson3..old-20261130T070000Z.dump.age'; do
+  run refused < <(printf 'restore %s %s %s\n%s\n2026-11-30\n' "$invalid_id" "$run_id" "$actor" "$secret")
+done
+for invalid_password in '' "$secret"$'\r' "${long}p"; do
+  run refused < <(printf 'restore %s %s %s\n%s\n2026-11-30\n' "$id" "$run_id" "$actor" "$invalid_password")
+done
+if [[ -e "$tmp/out/ops/restore-browser.log" ]]; then
+  printf 'A malformed restore request reached the audit log.\n' >&2
+  exit 1
+fi
 run refused < <(printf 'restore disk/daily/missing-20261130T070000Z.dump.age %s %s\n%s\n2026-11-30\n' "$run_id" "$actor" "$secret")
 BACKUP_BROWSER_CONTROL=0 run refused < <(printf 'restore %s %s %s\n%s\n2026-11-30\n' "$id" "$run_id" "$actor" "$secret")
 run refused < <(printf 'undo %s %s %s\nUndo\n' "$run_id" "$run_id" "$actor")
