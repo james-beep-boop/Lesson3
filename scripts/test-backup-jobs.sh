@@ -467,6 +467,10 @@ expect [ ! -s "$TEST_CALLS" ] && expect lacks '^progress'
 # on screen, and the paper password shows it again meanwhile.
 status_is sheet
 job set-up 'setup resume\n%s\n%s\n' "$password" "$password"
+# Checking the paper password only verifies it: a page that closed before it received the sheet
+# still finds the sheet waiting, not "done".
+status_is sheet
+job set-up 'setup resume\n%s\n%s\n' "$password" "$password"
 job set-up 'sheet-shown\n'
 status_is 'done'
 expect has "time"$'\t'"02:00"
