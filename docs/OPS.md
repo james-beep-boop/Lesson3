@@ -553,7 +553,8 @@ ports. It uses temporary storage and creates no named volumes.
 loads three times after preparation, with the runner deferred for those reads if the time limit
 was reached. The table shows successful PowerPoint and PDF phase times as median and 95th
 percentile in seconds. Peak memory comes from each container's kernel counter since startup,
-including file cache. Copy the final Markdown table into the issue.
+including file cache. Record the results in this section of OPS, not in the issue: copy the values
+from the printed table into the matching rows below, with the date and the commit the run used.
 
 With `--web-upload`, background preparation starts as soon as the import finishes, so the
 preparation time in the table leaves out the first few seconds. The app's 1,500 MB memory limit

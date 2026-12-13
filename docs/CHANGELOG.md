@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Full-grade benchmark follow-up (#794).** The web upload benchmark approves the subject and
+  grade a fresh database needs before it checks and imports the grade, so it records a run. The
+  full-grade test checks the process's resident memory (RSS) against 1 GB, not only V8 heap and
+  buffers. The Rock run is still to be recorded in OPS, under *Benchmarks on the Rock*.
+
 - **Upload a whole grade in the browser (#794).** Upload ARES files takes one ZIP up to 4 GB
   (8 GB unpacked). After the ZIP is sent, the server checks and imports it in the background,
   one unit at a time, and shows how far it has got. You can close the page and come back to the
