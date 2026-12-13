@@ -146,7 +146,13 @@ export async function runHostBackupJob(
 ): Promise<HostBackupOutcome<BackupJobResult | RestoreJobResult>> {
   const socket = createConnection({
     path: join(OPS_DIR, 'backup-jobs.sock'),
-    signal: AbortSignal.timeout(longJobs.has(request.job) ? 2 * 60 * 60 * 1000 + 5000 : 60_000),
+    signal: AbortSignal.timeout(
+      longJobs.has(request.job)
+        ? 2 * 60 * 60 * 1000 + 5000
+        : request.job === 'status'
+          ? 3000
+          : 60_000,
+    ),
   })
   socket.setEncoding('utf8')
   socket.end(backupJobFrame(request))

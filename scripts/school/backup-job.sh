@@ -93,6 +93,17 @@ unset request
 exec </dev/null
 
 restore_script=("$BASH" "$script_dir/restore-db.sh")
+# Status may connect while a job is running, including after the app process restarts.
+# Keep the lock until the final receipt is durable. A power cut releases it automatically.
+mkdir -p "$REPO_DIR/out/ops"
+exec 6>>"$REPO_DIR/out/ops/.backup-browser.lock"
+lock_status=0
+flock -n -E 75 6 || lock_status=$?
+case "$lock_status" in
+  0) ;;
+  75) fail busy ;;
+  *) fail unavailable ;;
+esac
 if [[ "$job" == status ]]; then
   "${restore_script[@]}" --status >/dev/null 2>&1 || fail restore-failed
   reply result status-ready

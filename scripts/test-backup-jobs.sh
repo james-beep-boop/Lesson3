@@ -108,6 +108,11 @@ run refused < <(printf 'check %s\n%s\n' "$id" "${long}p")
 run_id=0123456789abcdef0123456789abcdef
 actor='22 416461'
 run status-ready < <(printf 'status\n')
+(
+  flock -n 9
+  run busy < <(printf 'status\n')
+  run busy < <(printf 'restore %s %s %s\n%s\n2026-11-30\n' "$id" "$run_id" "$actor" "$secret")
+) 9>"$tmp/out/ops/.backup-browser.lock"
 run refused < <(printf 'restore %s %s %s\n%s\n2026-12-01\n' "$id" "$run_id" "$actor" "$secret")
 # Reject malformed frames before recording a restore attempt.
 for invalid_id in "disk/../$backup" "disk/unknown/$backup" 'disk/daily/lesson3..old-20261130T070000Z.dump.age'; do

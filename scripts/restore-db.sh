@@ -106,10 +106,12 @@ exec 3<&0 0</dev/null
 LIVE_DB="lesson3"
 OPS_DIR="$REPO_DIR/out/ops"
 JOURNAL="$OPS_DIR/restore-journal.json"
+ACTIVE_JOURNAL="$JOURNAL"
+RETAINED="$OPS_DIR/restore-retained"
 RESTORE_LOG="$OPS_DIR/restore.log"
 LOCK="$OPS_DIR/.restore.lock"
 TMP=""
-J_KEYS="id state backup backupDate backupTime browserId undoUntil incoming previous undone incomingOid previousOid installed checkPlan checkVersion services undoFrom incomingFolder incomingLegacy previousFolder previousLegacy startedAt updatedAt"
+J_KEYS="id state backup backupDate backupTime browserId undoUntil incoming previous undone incomingOid previousOid installed checkPlan checkVersion services undoFrom incomingFolder incomingLegacy previousFolder previousLegacy supersedes startedAt updatedAt"
 
 now_utc() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
@@ -142,18 +144,21 @@ take_lock() {
 # Journal values are identifiers, timestamps, version strings and validated file names only, so this
 # flat one-key-per-line JSON needs no escaping and is read back without a JSON tool on the server.
 j_get() {
-  [[ -f "$JOURNAL" ]] || { printf ''; return 0; }
-  sed -n "s/^  \"$1\": \"\\(.*\\)\",\\{0,1\\}\$/\\1/p" "$JOURNAL" | head -n1
+  local file="${2:-$JOURNAL}"
+  [[ -f "$file" ]] || { printf ''; return 0; }
+  sed -n "s/^  \"$1\": \"\\(.*\\)\",\\{0,1\\}\$/\\1/p" "$file" | head -n1
 }
 
 j_write() { # key=value … — rewrites the whole journal atomically with the given keys changed
-  local k v kv tmp
+  local k v kv tmp fresh=0
+  if [[ "$1" == --new ]]; then fresh=1; shift; fi
   mkdir -p "$OPS_DIR"
   tmp="$(mktemp "$OPS_DIR/.restore-journal.XXXXXX")"
   {
     printf '{\n  "version": "1"'
     for k in $J_KEYS; do
-      v="$(j_get "$k")"
+      v=""
+      if [[ "$fresh" == 0 ]]; then v="$(j_get "$k")"; fi
       for kv in "$@"; do [[ "${kv%%=*}" == "$k" ]] && v="${kv#*=}"; done
       [[ "$k" == updatedAt ]] && v="$(now_utc)"
       printf ',\n  "%s": "%s"' "$k" "$v"
@@ -168,7 +173,11 @@ j_write() { # key=value … — rewrites the whole journal atomically with the g
 
 # Move to a new state: journal first, then a line in the append-only log (the timeline of a recovery).
 set_state() {
-  j_write "state=$1" "${@:2}"
+  if [[ "$1" == staging ]]; then
+    j_write --new "state=$1" "${@:2}"
+  else
+    j_write "state=$1" "${@:2}"
+  fi
   echo "$(now_utc) $(j_get id) $1" >>"$RESTORE_LOG"
   # ⚑ TEST-ONLY: simulate an interruption right after this state is durable. SIGKILL skips the EXIT
   # trap, exactly as a power cut would, so the lock is left behind and the journal is all that remains.
@@ -179,11 +188,27 @@ set_state() {
 }
 
 close_journal() { # outcome
-  local id; id="$(j_get id)"
+  local id prior history
+  id="$(j_get id)"
+  [[ "$id" =~ ^[A-Za-z0-9_]+$ ]] || die 'invalid restore journal id'
+  prior="$(j_get supersedes)"
   j_write "state=$1"
   echo "$(now_utc) $id $1" >>"$RESTORE_LOG"
   mkdir -p "$OPS_DIR/restore-history"
-  mv -f "$JOURNAL" "$OPS_DIR/restore-history/restore-$id.json"
+  history="$OPS_DIR/restore-history/restore-$id.json"
+  if [[ "$1" == reversed && -n "$prior" ]]; then
+    # Before approval the live database still belongs to the earlier restore. Put its undo back
+    # in one rename. Until then the reversed state can be resumed if power is cut again.
+    [[ "$prior" =~ ^[0-9]{8}T[0-9]{6}Z$ && "$(j_get id "$RETAINED/$prior.json")" == "$prior" ]] ||
+      die 'the earlier restore journal is missing; ask a technician before restoring again'
+    if [[ ! "$JOURNAL" -ef "$history" ]]; then ln -f "$JOURNAL" "$history"; fi
+    mv -f "$RETAINED/$prior.json" "$JOURNAL"
+  else
+    if [[ "$1" == closed && "$JOURNAL" == "$ACTIVE_JOURNAL" && "$id" =~ ^[0-9]{8}T[0-9]{6}Z$ ]]; then
+      rm -f -- "$RETAINED/$id.json"
+    fi
+    mv -f "$JOURNAL" "$history"
+  fi
   sync -f "$OPS_DIR"
 }
 
@@ -221,15 +246,32 @@ db_exists() {
 # and dropping it must not delete files the fenced one still needs (review 2026-11-29). A journal
 # missing either value, and any other fenced database, is unknown, so the caller keeps the files.
 db_files_folder() { # name allow-connections(t|f)
-  local found="" legacy=""
+  local found legacy record="$JOURNAL" key id name_key expected_oid oid
   if [[ "$2" == t ]]; then
     supporting_files_folder "$DB_USER" "$1"
     return
   fi
   case "$1" in
-    "$(j_get previous)") found="$(j_get previousFolder)"; legacy="$(j_get previousLegacy)" ;;
-    "$(j_get incoming)"|"$(j_get undone)") found="$(j_get incomingFolder)"; legacy="$(j_get incomingLegacy)" ;;
+    "$(j_get previous)") key=previous ;;
+    "$(j_get incoming)"|"$(j_get undone)") key=incoming ;;
+    *)
+      # Older fenced copies still own their supporting files while they wait for retention.
+      [[ "$1" =~ ^lesson3_(before_restore|undone)_([0-9]{8}T[0-9]{6}Z)$ ]] || return 1
+      name_key=previous; key=previous
+      if [[ "${BASH_REMATCH[1]}" == undone ]]; then name_key=undone; key=incoming; fi
+      id="${BASH_REMATCH[2]}"; record="$RETAINED/$id.json"
+      if [[ "$(j_get id "$ACTIVE_JOURNAL")" == "$id" ]]; then record="$ACTIVE_JOURNAL"; fi
+      [[ "$(j_get id "$record")" == "$id" && "$(j_get "$name_key" "$record")" == "$1" ]] || return 1 ;;
   esac
+  # If a database name was reused, that database could own a different folder. Keep the files
+  # when its identity differs from the one in the browser restore's journal.
+  if [[ "$record" != "$ACTIVE_JOURNAL" || -n "$(j_get browserId "$record")" ]]; then
+    expected_oid="$(j_get "${key}Oid" "$record")"
+    [[ "$expected_oid" =~ ^[1-9][0-9]{0,9}$ ]] || return 1
+    oid="$(psql_admin -c "SELECT oid FROM pg_database WHERE datname = '$1';")" || return 1
+    [[ "$oid" == "$expected_oid" ]] || return 1
+  fi
+  found="$(j_get "${key}Folder" "$record")"; legacy="$(j_get "${key}Legacy" "$record")"
   [[ "$found" =~ $STORAGE_KEY_RE || "$found" =~ ^[0-9]+$ ]] || return 1
   [[ "$legacy" == - || "$legacy" =~ ^[0-9]+$ ]] || return 1
   printf '%s %s' "$found" "$legacy"
@@ -566,6 +608,80 @@ do_undo_steps() {
   fi
 }
 
+discard_previous() {
+  local state browser_id expires target prefix id answer intended_oid present
+  state="$(j_get state)"
+  browser_id="$(j_get browserId)"
+  if [[ -n "$OLDER_THAN" ]]; then
+    # Only a checked browser replacement or a completed undo is eligible. A terminal restore
+    # and a failed startup check always keep their safety copy until a person acts.
+    [[ "$browser_id" =~ ^[0-9a-f]{32}$ ]] || return 0
+    case "$state" in
+      closed) close_journal closed; return 0 ;;
+      provisional|accepted|undone) ;;
+      *) return 0 ;;
+    esac
+    expires="$(deadline_epoch)" || die 'cannot read the undo deadline'
+    (( $(date -u +%s) >= expires )) || return 0
+  fi
+  case "$state" in
+    provisional)
+      [[ -n "$OLDER_THAN" ]] ||
+        die "run --confirm first, after you have signed in, opened a lesson and exported it"
+      target="$(j_get previous)"; prefix=lesson3_before_restore_ ;;
+    accepted) target="$(j_get previous)"; prefix=lesson3_before_restore_ ;;
+    undone) target="$(j_get undone)"; prefix=lesson3_undone_ ;;
+    *) die "nothing to discard (state: '$state'); see --status" ;;
+  esac
+  id="$(j_get id)"
+  [[ "$id" =~ ^[A-Za-z0-9_]+$ && "$target" == "$prefix$id" && ${#target} -le 63 ]] ||
+    die 'invalid database name in the restore journal'
+  if [[ -z "$OLDER_THAN" ]]; then
+    echo "restore-db: this permanently drops '$target'. It cannot be undone."
+    printf 'Type the database name (%s) to continue: ' "$target"
+    answer=""; read -r answer <&3 || true
+    [[ "$answer" == "$target" ]] || die "not confirmed; nothing was dropped"
+  fi
+  # An unreachable server must not be mistaken for a database that was already dropped. For
+  # unattended deletion, check the catalog identity and fence, not just a reused database name.
+  if [[ -n "$OLDER_THAN" ]]; then
+    if [[ "$state" == undone ]]; then intended_oid="$(j_get incomingOid)"
+    else intended_oid="$(j_get previousOid)"; fi
+    [[ "$intended_oid" =~ ^[1-9][0-9]{0,9}$ ]] || die 'missing database identity in the restore journal'
+    present="$(psql_admin -c "SELECT oid::text || '|' || datallowconn::text FROM pg_database WHERE datname = '$target';")" ||
+      die "could not check whether '$target' exists"
+    [[ -z "$present" || "$present" == "$intended_oid|false" ]] ||
+      die "database '$target' no longer matches the fenced copy in the restore journal"
+  else
+    present="$(psql_admin -c "SELECT 1 FROM pg_database WHERE datname = '$target';")" ||
+      die "could not check whether '$target' exists"
+  fi
+  if [[ -n "$present" ]]; then
+    drop_restored_database "$target" || die "could not drop $target"
+  fi
+  close_journal closed
+  echo "restore-db: dropped '$target'. The restore journal is closed (kept under out/ops/restore-history/)."
+}
+
+discard_expired() {
+  local receipt current prior=""
+  current="$(j_get id)"
+  case "$(j_get state)" in
+    staging|migrating|checking|checked|reversed) prior="$(j_get supersedes)" ;;
+  esac
+  for receipt in "$RETAINED/"*.json; do
+    [[ -f "$receipt" ]] || continue
+    # A power cut may leave the same journal in both places. Only the active copy owns that step.
+    [[ "$receipt" != "$RETAINED/$current.json" && "$receipt" != "$RETAINED/$prior.json" ]] || continue
+    (
+      JOURNAL="$receipt"
+      [[ "$receipt" == "$RETAINED/$(j_get id).json" ]] || die "retained restore journal has the wrong name: $receipt"
+      discard_previous
+    )
+  done
+  if journal_open; then discard_previous; fi
+}
+
 # ─── Journal commands ────────────────────────────────────────────────────────────────────────────────
 
 case "$MODE" in
@@ -618,59 +734,9 @@ case "$MODE" in
     do_undo_steps
     exit 0 ;;
   discard-previous)
-    if [[ -n "$OLDER_THAN" ]] && ! journal_open; then exit 0; fi
+    if [[ -n "$OLDER_THAN" && ! -d "$RETAINED" ]] && ! journal_open; then exit 0; fi
     take_lock
-    state="$(j_get state)"
-    browser_id="$(j_get browserId)"
-    if [[ -n "$OLDER_THAN" ]]; then
-      # Only a checked browser replacement or a completed undo is eligible. A terminal restore
-      # and a failed startup check always keep their safety copy until a person acts.
-      [[ "$browser_id" =~ ^[0-9a-f]{32}$ ]] || exit 0
-      case "$state" in
-        closed) close_journal closed; exit 0 ;;
-        provisional|accepted|undone) ;;
-        *) exit 0 ;;
-      esac
-      expires="$(deadline_epoch)" || die 'cannot read the undo deadline'
-      (( $(date -u +%s) >= expires )) || exit 0
-    fi
-    case "$state" in
-      provisional)
-        [[ -n "$OLDER_THAN" ]] ||
-          die "run --confirm first, after you have signed in, opened a lesson and exported it"
-        target="$(j_get previous)"; prefix=lesson3_before_restore_ ;;
-      accepted) target="$(j_get previous)"; prefix=lesson3_before_restore_ ;;
-      undone) target="$(j_get undone)"; prefix=lesson3_undone_ ;;
-      *) die "nothing to discard (state: '$state'); see --status" ;;
-    esac
-    id="$(j_get id)"
-    [[ "$id" =~ ^[A-Za-z0-9_]+$ && "$target" == "$prefix$id" && ${#target} -le 63 ]] ||
-      die 'invalid database name in the restore journal'
-    if [[ -z "$OLDER_THAN" ]]; then
-      echo "restore-db: this permanently drops '$target'. It cannot be undone."
-      printf 'Type the database name (%s) to continue: ' "$target"
-      answer=""; read -r answer <&3 || true
-      [[ "$answer" == "$target" ]] || die "not confirmed; nothing was dropped"
-    fi
-    # An unreachable server must not be mistaken for a database that was already dropped. For
-    # unattended deletion, check the catalog identity and fence, not just a reused database name.
-    if [[ -n "$OLDER_THAN" ]]; then
-      if [[ "$state" == undone ]]; then intended_oid="$(j_get incomingOid)"
-      else intended_oid="$(j_get previousOid)"; fi
-      [[ "$intended_oid" =~ ^[1-9][0-9]{0,9}$ ]] || die 'missing database identity in the restore journal'
-      present="$(psql_admin -c "SELECT oid::text || '|' || datallowconn::text FROM pg_database WHERE datname = '$target';")" ||
-        die "could not check whether '$target' exists"
-      [[ -z "$present" || "$present" == "$intended_oid|false" ]] ||
-        die "database '$target' no longer matches the fenced copy in the restore journal"
-    else
-      present="$(psql_admin -c "SELECT 1 FROM pg_database WHERE datname = '$target';")" ||
-        die "could not check whether '$target' exists"
-    fi
-    if [[ -n "$present" ]]; then
-      drop_restored_database "$target"
-    fi
-    close_journal closed
-    echo "restore-db: dropped '$target'. The restore journal is closed (kept under out/ops/restore-history/)."
+    if [[ -n "$OLDER_THAN" ]]; then discard_expired; else discard_previous; fi
     exit 0 ;;
 esac
 
@@ -717,11 +783,23 @@ if [[ "$DISCARD_CHECK" == 1 ]]; then
     || die 'cannot check whether the test database exists'
   [[ -z "$existing" ]] || die 'the test database already exists; have a technician inspect it'
 fi
-LIVE=0
+LIVE=0; SUPERSEDES=""
 if [[ "$INTO" == "$LIVE_DB" ]]; then
   LIVE=1
   [[ -z "$CHECK_PLAN" || "$CHECK_PLAN" =~ ^[1-9][0-9]*$ ]] || die "--check-plan must be a lesson plan id"
-  if journal_open; then die "a restore is already in progress (state '$(j_get state)'). Run --status to see it."; fi
+  if journal_open; then
+    state="$(j_get state)"
+    case "$state" in
+      provisional|accepted|undone)
+        if [[ -n "$BROWSER_ID" && "$(j_get browserId)" =~ ^[0-9a-f]{32}$ ]]; then
+          SUPERSEDES="$(j_get id)"
+          [[ "$SUPERSEDES" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || die 'invalid earlier restore journal id'
+          deadline_epoch >/dev/null || die 'the earlier restore has no valid retention deadline'
+        fi ;;
+    esac
+    [[ -n "$SUPERSEDES" ]] ||
+      die "a restore is already in progress (state '$state'). Run --status to see it."
+  fi
 fi
 
 TMP="$(mktemp -d)"
@@ -929,10 +1007,21 @@ if [[ "$LIVE" -eq 1 ]]; then
     [[ "$PREVIOUS_OID" =~ ^[1-9][0-9]{0,9}$ ]] || die "cannot identify the live database; nothing was changed"
   fi
   ID="$(date -u +%Y%m%dT%H%M%SZ)"
+  [[ "$ID" != "$SUPERSEDES" && ! -e "$RETAINED/$ID.json" && ! -e "$OPS_DIR/restore-history/restore-$ID.json" ]] ||
+    die 'a restore already used this timestamp; try again'
+  if [[ -n "$SUPERSEDES" ]]; then
+    mkdir -p "$RETAINED"
+    # Keep the current journal readable until its replacement is written atomically. A power
+    # cut before that write leaves the active journal authoritative and retention skips the copy.
+    if [[ ! "$JOURNAL" -ef "$RETAINED/$SUPERSEDES.json" ]]; then
+      ln -f "$JOURNAL" "$RETAINED/$SUPERSEDES.json"
+      sync -f "$OPS_DIR"
+    fi
+  fi
   INTO="lesson3_incoming_$ID"
   set_state staging "previousFolder=${PREVIOUS_FOLDER%% *}" "previousLegacy=${PREVIOUS_FOLDER#* }" "id=$ID" "backup=$SOURCE_LABEL" "backupDate=$BACKUP_DATE" "backupTime=$BACKUP_TIME" "browserId=$BROWSER_ID" \
     "incoming=$INTO" "previous=lesson3_before_restore_$ID" "previousOid=$PREVIOUS_OID" "installed=$INSTALLED" \
-    "checkPlan=$CHECK_PLAN" "startedAt=$(now_utc)"
+    "checkPlan=$CHECK_PLAN" "supersedes=$SUPERSEDES" "startedAt=$(now_utc)"
 fi
 
 # A failure from here to the confirmation leaves the live database untouched; on the live path it also

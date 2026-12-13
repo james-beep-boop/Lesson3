@@ -3,7 +3,6 @@ Description=Discard Lesson3 data kept for undo after its 30 days
 Requires=docker.service
 After=docker.service lesson3-first-start.service lesson3-school-boot.service
 RequiresMountsFor=/srv/lesson3
-ConditionPathExists=/srv/lesson3/out/ops/restore-journal.json
 
 [Service]
 Type=oneshot

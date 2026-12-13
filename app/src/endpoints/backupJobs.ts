@@ -106,6 +106,25 @@ async function finishJob(
   }
 }
 
+async function recentRestore(active: typeof backupJobSlot.active) {
+  const restore = await readRestoreControl()
+  if (restore.receipt?.result !== 'incomplete') return restore
+  if (active?.restoreId === restore.receipt.id) return { ...restore, running: true }
+
+  // The socket service can outlive this app process. Before calling an incomplete receipt an
+  // interruption, ask the host about its lock, then re-read in case it just finished the job.
+  const status = await runHostBackupJob({ job: 'status' }, () => {}).catch(() => null)
+  if (status?.result === 'busy') return { ...restore, running: true }
+  const current = await readRestoreControl()
+  if (current.receipt?.result !== 'incomplete') return current
+  const statusUnavailable = status?.result !== 'status-ready'
+  return {
+    ...current,
+    running: statusUnavailable || current.receipt.id !== restore.receipt.id,
+    statusUnavailable,
+  }
+}
+
 export const backupJobsEndpoints: Endpoint[] = [
   {
     path: '/backup-control/recent',
@@ -121,7 +140,7 @@ export const backupJobsEndpoints: Endpoint[] = [
           sort: ['-createdAt', '-id'],
           limit: 10,
         }),
-        readRestoreControl(),
+        recentRestore(active),
       ])
       return json({ jobs: docs, active, restore, restoreReply }, 200, noStore)
     },

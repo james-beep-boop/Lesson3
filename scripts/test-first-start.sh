@@ -17,7 +17,7 @@ for file in "$root/deploy/school/"*; do cmp "$file" "$bundle/scripts/school/${fi
 grep -Fxq 'ConditionPathExists=!/srv/lesson3/.env' "$bundle/scripts/school/lesson3-first-start.service"
 grep -Fxq 'After=docker.service lesson3-first-start.service' "$bundle/scripts/school/lesson3-school-boot.service"
 [[ -x "$bundle/scripts/school/backup-job.sh" ]]
-grep -Fxq 'MaxConnections=1' "$bundle/scripts/school/lesson3-backup-jobs.socket"
+grep -Fxq 'MaxConnections=2' "$bundle/scripts/school/lesson3-backup-jobs.socket"
 grep -Fxq 'OnCalendar=hourly' "$bundle/scripts/school/lesson3-school-backups.timer"
 # The timer makes no backup until setup has written its receipt (the school key exists by then).
 grep -Fxq 'ConditionPathExists=/srv/lesson3/out/ops/backup-setup.json' "$bundle/scripts/school/lesson3-school-backups.service"

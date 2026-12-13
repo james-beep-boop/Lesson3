@@ -361,6 +361,9 @@ since the restore will be lost from the live program. The server backs up that w
 After 30 days, a daily check removes the old copy the server kept aside. An undone restore also
 keeps its replaced copy for 30 days.
 
+You can choose another backup after a restore or undo finishes. You can undo the latest restore.
+Earlier copies stay on the server until their own 30 days are up.
+
 After a power cut, turn the server back on and open **Backups**. If the page offers **Finish the
 restore**, select it and wait for the result. If the power went off before the backup was ready,
 this clears the unfinished copy so you can try again. If the program was stopped for a swap, the
@@ -596,6 +599,9 @@ so it reads the new value. If `/etc/cron.d/lesson3-backups` already exists on a 
 it out of `/etc/cron.d` before starting the timer. Start the enabled units with
 `sudo systemctl start lesson3-backup-jobs.socket lesson3-school-backups.timer lesson3-restore-retention.timer`.
 Each service starts only to do its work. The socket and timer wait in systemd between jobs.
+After updating an existing browser backup installation, wait for its backup and restore jobs to
+finish. Run `sudo systemctl daemon-reload` and `sudo systemctl restart lesson3-backup-jobs.socket`
+to let the new app check the host while a restore is running.
 
 The desktop login must be signed in so Ubuntu mounts the USB backup drive for it. Power-off
 from a system service can require a Polkit rule even while the desktop is signed in. On Ubuntu,
@@ -623,7 +629,8 @@ overwrite an existing database with that name.
 #### Enable browser jobs on the Rock test site
 
 On **Rock5b**, sign in as **david**. Run this after updating the test installation to a build
-that includes the browser jobs. Use the test installation's own path and `.env`.
+that includes the browser jobs. Wait for any backup or restore to finish first. Use the test
+installation's own path and `.env`.
 
 ```bash
 (
@@ -647,6 +654,7 @@ that includes the browser jobs. Use the test installation's own path and `.env`.
   printf '\nBACKUP_BROWSER_CONTROL=1\n' >>.env
   sudo systemctl daemon-reload
   sudo systemctl enable --now lesson3-backup-jobs.socket lesson3-restore-retention.timer
+  sudo systemctl restart lesson3-backup-jobs.socket
   docker compose up -d --no-deps --no-build --force-recreate app
 )
 ```
@@ -1327,7 +1335,8 @@ incoming copy; nothing live had changed). After it, resume **completes** what wa
 the swap committed is read from Postgres's catalog, not inferred. An undo resumes the same way. One
 run at a time holds a kernel `flock` on `out/ops/.restore.lock`; the kernel releases it however the
 run ends, so a killed run leaves nothing to clear. A closed journal is kept under
-`out/ops/restore-history/`. Only one restore can be open at a time.
+`out/ops/restore-history/`. Only one restore can run at a time. If another browser restore starts,
+the earlier completed journal waits in `out/ops/restore-retained/` until its original deadline.
 
 Branch cover: `scripts/test-restore-db.sh` (stubbed, CI). The real thing, against an isolated stack
 laid out like a release-bundle installation — swap, terminated and refused connections, migrate on the

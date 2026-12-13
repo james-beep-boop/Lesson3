@@ -1970,15 +1970,20 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     the backup password and types the backup's UTC date. The app checks the date before it calls
     the host and the host checks the date and current list again. The same staged restore script
     checks the password, verifies the staged copy and swaps it in. The password uses the same
-    private input as a check. The app polls the journal during the restart. The journal ties
+    private input as a check. The app polls the journal during the restart and checks the host
+    job lock before treating an unfinished receipt as an interruption. The journal ties
     **Undo restore** and **Finish the restore** to the specific browser restore, checked under
     the same lock as the database swap. Undo asks for the word `undo` and warns about work saved
     since the restore. A daily timer removes the retained copy once the 30-day deadline passes,
-    including a copy retained after undo. Before deleting, it checks that the copy still has
+    including a copy retained after undo. A completed browser restore or undo allows a new
+    restore. Undo acts on the latest restore. Earlier copies keep their original deadlines.
+    If the new restore is reversed before approval, the earlier journal becomes current again.
+    Before deleting, the timer checks that the copy still has
     the same database identity and still refuses connections. An interrupted or failed check
     keeps its safety copy.
     The technician's typed-name discard remains available for terminal recovery.
-  - The socket activates a short-lived host service for one fixed job at a time. It uses the
+  - The socket activates a short-lived host service for one fixed job at a time and allows
+    a status connection alongside it. It uses the
     backup owner's existing login. The app records the person, time, job and result and shows the
     latest ten backup jobs. The host records the restore actor, time, selected backup or restore
     reference, and result outside the database, so they survive the swap. The page reads the

@@ -46,7 +46,7 @@ function size(bytes: number): string {
 type Recent = {
   jobs: BackupJob[]
   active?: { id?: number; restoreId?: string; progress?: BackupProgress }
-  restore?: RestoreControl
+  restore?: RestoreControl & { running?: boolean; statusUnavailable?: boolean }
   restoreReply?: { id: string; result: RestoreJobResult }
 }
 
@@ -98,17 +98,22 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
   const [notice, setNotice] = useState('')
   const [choices, setChoices] = useState<BackupChoice[]>()
   const [selected, setSelected] = useState('')
-  const [asking, setAsking] = useState<'check' | 'restore' | 'undo'>()
+  const [asking, setAsking] = useState<'check' | 'restore' | { undoFor: string }>()
   const [refresh, setRefresh] = useState(0)
   const active = recent?.active
   const journal = recent?.restore?.journal
   const hasJournal = !!journal
   const receipt = recent?.restore?.receipt
-  const restoring = !!restorePending || !!active?.restoreId
+  const restoring = !!restorePending || !!active?.restoreId || recent?.restore?.running === true
   const busy = loading || !!active || watched !== undefined || restoring
   const poll = !!active || watched !== undefined || restoring
   const choice = choices?.find((item) => item.id === selected)
   const canResume = !!journal?.id && !['provisional', 'accepted', 'undone'].includes(journal.state)
+  const restoreBlocked = journal && (!journal.id || canResume)
+  const undoTarget = typeof asking === 'object' ? asking.undoFor : undefined
+  const restoreProgress = recent?.restore?.statusUnavailable
+    ? 'Could not check the restore. This page will try again.'
+    : 'Working on the restore…'
   const progress = active?.progress
     ? steps[active.progress]
     : poll
@@ -117,21 +122,30 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
 
   useEffect(() => {
     if (!open) return
-    const controller = new AbortController()
+    let disposed = false
+    let request: AbortController | undefined
     let timer: number | undefined
     const read = async () => {
+      request = new AbortController()
+      const deadline = window.setTimeout(() => request?.abort(), 5000)
       try {
         const response = await fetch('/api/backup-control/recent', {
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
+          signal: request.signal,
         })
+        if (disposed) return
         if (restoring && (response.status === 401 || response.status === 403)) {
           router.replace('/login?next=' + encodeURIComponent('/admin?open=system,system.backups'))
           return
         }
         if (!response.ok) throw new Error()
         const data: Recent = await response.json()
-        if (controller.signal.aborted) return
+        if (disposed) return
         setRecent(data)
+        setAsking((current) =>
+          typeof current === 'object' && current.undoFor !== data.restore?.journal?.id
+            ? undefined
+            : current,
+        )
         setRecentUnavailable(false)
         if (restarting) {
           setRestarting(false)
@@ -140,7 +154,8 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
         if (
           restorePending &&
           restorePending !== 'sending' &&
-          restorePending !== data.active?.restoreId
+          restorePending !== data.active?.restoreId &&
+          !data.restore?.running
         ) {
           const last = data.restore?.receipt
           const reply = data.restoreReply
@@ -154,6 +169,7 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
             setRestorePending(undefined)
             if (result && result !== 'restore-finished') setNotice(restoreResults[result])
             else if (!result && !data.restore?.journal && !last) setNotice(results.unavailable)
+            else setNotice('')
           }
         }
         if (watched !== undefined && watched !== data.active?.id) {
@@ -163,19 +179,21 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
           if (job?.result === 'disk' || job?.result === 'usb') router.refresh()
         }
       } catch {
-        if (!controller.signal.aborted) {
+        if (!disposed) {
           setRecentUnavailable(true)
           if (restoring) setRestarting(true)
         }
       } finally {
-        if ((poll || hasJournal) && !controller.signal.aborted) {
+        window.clearTimeout(deadline)
+        if ((poll || hasJournal) && !disposed) {
           timer = window.setTimeout(() => void read(), poll ? 1000 : 5000)
         }
       }
     }
     void read()
     return () => {
-      controller.abort()
+      disposed = true
+      request?.abort()
       window.clearTimeout(timer)
     }
   }, [open, poll, refresh, router, watched, restorePending, restoring, restarting, hasJournal])
@@ -253,13 +271,13 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
     const password = values.get('password')
     const typed = values.get('typed')
     form.reset()
-    if (busy) return
-    if (asking === 'undo' && journal?.id) {
+    if (busy || (asking === 'restore' && restoreBlocked)) return
+    if (undoTarget && undoTarget === journal?.id && journal.canUndo) {
       if (typed !== 'undo') {
         setNotice('Type undo to continue. No data was changed.')
         return
       }
-      void run({ job: 'undo', journal: journal.id, typed })
+      void run({ job: 'undo', journal: undoTarget, typed })
     } else if (asking === 'restore' && choice && typeof password === 'string') {
       if (typeof typed !== 'string' || typed !== backupDate(choice.id)) {
         setNotice('The date did not match. No data was changed.')
@@ -324,6 +342,9 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
                         {places[choice.place]} · {formatInstant(choice.at, false)}
                       </p>
                       <p>Work saved after {formatInstant(choice.at, false)} will be lost.</p>
+                      {journal?.canUndo && (
+                        <p>After this restore, you can only undo the latest restore.</p>
+                      )}
                     </>
                   )}
                   <label htmlFor={passwordId}>Backup password</label>
@@ -345,7 +366,11 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
                     </>
                   )}
                   <div style={controls}>
-                    <button className={button} type="submit" disabled={busy}>
+                    <button
+                      className={button}
+                      type="submit"
+                      disabled={busy || (asking === 'restore' && !!restoreBlocked)}
+                    >
                       {asking === 'restore' ? 'Start restore' : 'Start check'}
                     </button>
                     <button className={button} type="button" onClick={() => setAsking(undefined)}>
@@ -366,7 +391,7 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
                   <button
                     className={button}
                     type="button"
-                    disabled={busy || !recent || !!journal}
+                    disabled={busy || !recent || !!restoreBlocked}
                     onClick={() => setAsking('restore')}
                   >
                     Restore this backup
@@ -378,17 +403,21 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
         </div>
       )}
       <p role="status">
-        {restarting ? restartMessage : notice || (restoring ? 'Working on the restore…' : progress)}
+        {restarting ? restartMessage : restoring ? restoreProgress : notice || progress}
       </p>
-      {journal?.id && !restoring && (
+      {journal && !restoring && (
         <div>
           <p>{journalText[journal.state]}</p>
+          {!journal.id && (
+            <p>Ask your technician to close this restore before starting another one.</p>
+          )}
+          {canResume && <p>Finish this restore before starting another one.</p>}
           {journal.canUndo && journal.undoUntil && (
             <p>
               Undo available until <LocalDay at={journal.undoUntil} />
             </p>
           )}
-          {journal.canUndo && asking === 'undo' ? (
+          {journal.canUndo && undoTarget === journal.id ? (
             <form method="post" onSubmit={submit}>
               <p>Anything saved since the restore will be lost.</p>
               <label htmlFor={typedId}>Type undo</label>
@@ -404,12 +433,12 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
             </form>
           ) : (
             <div style={controls}>
-              {journal.canUndo && (
+              {journal.canUndo && journal.id && (
                 <button
                   className={button}
                   type="button"
                   disabled={busy}
-                  onClick={() => setAsking('undo')}
+                  onClick={() => setAsking({ undoFor: journal.id! })}
                 >
                   Undo restore
                 </button>
@@ -437,7 +466,12 @@ export function BackupJobsPanel({ usb }: { usb: boolean }) {
               receipt.job
             ]
           }{' '}
-          · {restoreResults[receipt.result]}
+          ·{' '}
+          {receipt.result === 'incomplete' && restoring
+            ? recent?.restore?.statusUnavailable
+              ? 'Checking job status'
+              : 'In progress'
+            : restoreResults[receipt.result]}
           {receipt.job === 'restore' && <> · {receipt.target}</>}
         </p>
       )}

@@ -109,13 +109,13 @@ const plans = () => sql('SELECT count(*) FROM lesson_plans', 'lesson3')
 const kept = (name) => sql(`SELECT count(*) FROM pg_database WHERE datname = '${name}'`, 'postgres')
 const discard = () =>
   execFileSync('bash', ['scripts/restore-db.sh', '--discard-previous', '--older-than', '30d'])
-const expire = () => {
+const expire = (file = journalPath) => {
   // Simulate the deadline passing without changing the host or database clock.
-  const raw = readFileSync(journalPath, 'utf8')
+  const raw = readFileSync(file, 'utf8')
   const past = new Date(Date.now() - 1000).toISOString().replace(/\.\d{3}Z$/, 'Z')
   const edited = raw.replace(/("undoUntil": ")[^"]+"/, `$1${past}"`)
   assert.notEqual(edited, raw)
-  writeFileSync(journalPath, edited)
+  writeFileSync(file, edited)
 }
 async function login() {
   return eventually('The app did not let the probe administrator sign in', async () => {
@@ -178,15 +178,11 @@ try {
   await mutate({ job: 'undo', journal: restored, typed: 'undo' })
   assert.equal(plans(), '2')
   assert.equal(journal().state, 'undone')
-  const undone = journal().undone
+  const { id: undoneId, undone, undoUntil } = journal()
   discard()
   assert.equal(kept(undone), '1')
-  expire()
-  discard()
-  assert.equal(kept(undone), '0')
-  assert.equal(journal(), null)
-  console.log('ok   browser undo puts the original data back and keeps the undone copy for 30 days')
 
+  // A new restore can start right away even though the undone copy is still being kept.
   interruptNext = true
   const interrupted = await mutate(restore, 'restore-failed')
   assert.equal(journal().state, 'approved')
@@ -194,10 +190,21 @@ try {
   await mutate({ job: 'resume', journal: interrupted })
   assert.equal(journal().state, 'provisional')
   assert.equal(plans(), '1')
+  await mutate({ job: 'undo', journal: restored, typed: 'undo' }, 'restore-failed')
+  assert.equal(journal().browserId, interrupted)
+  assert.equal(plans(), '1')
   const previous = journal().previous
+  const retained = `out/ops/restore-retained/${undoneId}.json`
+  assert.equal(readRecord(retained).undoUntil, undoUntil)
   discard()
+  assert.equal(kept(undone), '1')
   assert.equal(kept(previous), '1')
   assert.equal(journal().state, 'provisional')
+  expire(retained)
+  discard()
+  assert.equal(kept(undone), '0')
+  assert.equal(kept(previous), '1')
+  console.log('ok   the earlier undo copy keeps its own deadline after a second restore')
   expire()
   discard()
   assert.equal(kept(previous), '0')

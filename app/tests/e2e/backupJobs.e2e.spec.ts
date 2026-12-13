@@ -17,6 +17,11 @@ test.afterAll(async () => {
   }
 })
 
+test.beforeEach(async ({ page }) => {
+  // Supported browsers such as Safari 16.4 do not provide this static method.
+  await page.addInitScript(() => Reflect.deleteProperty(AbortSignal, 'any'))
+})
+
 for (const width of [360, 1280]) {
   test(`backup and check from Manage at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
@@ -55,7 +60,9 @@ for (const width of [360, 1280]) {
     const id = '0123456789abcdef'.repeat(2)
     let request: Record<string, unknown> | undefined
     let restarting = false
-    let state: 'provisional' | 'undone' | undefined
+    let running = false
+    let state: 'staging' | 'starting' | 'provisional' | 'undo-swapped' | 'undone' | undefined
+    let journalId: string | null = id
     await page.route('**/api/backup-control/recent', async (route) => {
       if (restarting) {
         await route.fulfill({ status: 503 })
@@ -65,12 +72,20 @@ for (const width of [360, 1280]) {
         json: {
           jobs: [],
           restore: {
+            running,
             journal: state && {
-              id,
+              id: journalId,
               state,
               backupDate: '2026-12-12',
               undoUntil: new Date(Date.now() + 30 * 86400_000).toISOString(),
               canUndo: state === 'provisional',
+            },
+            receipt: state && {
+              id,
+              job: request?.job,
+              actor: 'School administrator',
+              at: new Date().toISOString(),
+              result: running || state === 'staging' ? 'incomplete' : 'restore-finished',
             },
           },
         },
@@ -91,6 +106,19 @@ for (const width of [360, 1280]) {
         width,
       )
     const restart = panel.getByText('The program is restarting. This page reloads by itself')
+    const finish = panel.getByRole('button', { name: 'Finish the restore' })
+    const incomplete = panel.getByText('No job result was recorded. Check the restore state.', {
+      exact: false,
+    })
+    async function expectRunning() {
+      restarting = false
+      running = true
+      await expect(restart).toHaveCount(0)
+      await expect(panel.getByText('Working on the restore…')).toBeVisible()
+      await expect(panel.getByText('In progress', { exact: false })).toBeVisible()
+      await expect(finish).toHaveCount(0)
+      await expect(incomplete).toHaveCount(0)
+    }
     await panel.getByRole('button', { name: 'Choose a backup' }).click()
     await panel.getByRole('button', { name: 'Restore this backup' }).click()
     await expect(panel.getByText(/Work saved after .* will be lost/)).toBeVisible()
@@ -109,24 +137,52 @@ for (const width of [360, 1280]) {
     await panel.getByRole('button', { name: 'Start restore' }).click()
     await expect(restart).toBeVisible()
     expect(request).toMatchObject({ job: 'restore', typed: '2026-12-12' })
+    state = 'starting'
+    await expectRunning()
     state = 'provisional'
-    restarting = false
+    running = false
     await expect(panel.getByText('The backup was restored.')).toBeVisible()
     await expect(panel.getByText(/Undo available until/)).toBeVisible()
     await expect(panel.getByRole('button', { name: /Confirm|Delete old data/ })).toHaveCount(0)
+    await panel.getByRole('button', { name: 'Choose a backup' }).click()
+    await panel.getByRole('button', { name: 'Restore this backup' }).click()
+    await expect(
+      panel.getByText('After this restore, you can only undo the latest restore.'),
+    ).toBeVisible()
+    await panel.getByRole('button', { name: 'Cancel' }).click()
     await panel.getByRole('button', { name: 'Undo restore', exact: true }).click()
     await expect(panel.getByText('Anything saved since the restore will be lost.')).toBeVisible()
+    // An undo confirmation already open in another tab must not switch to a newer restore.
+    const supersedingId = 'f'.repeat(32)
+    journalId = supersedingId
+    await expect(panel.getByLabel('Type undo')).toHaveCount(0)
+    expect(request).toMatchObject({ job: 'restore' })
+    await panel.getByRole('button', { name: 'Undo restore', exact: true }).click()
     await fits()
     await panel.getByLabel('Type undo').fill('undo')
     await panel.getByRole('button', { name: 'Undo restore', exact: true }).click()
     await expect(restart).toBeVisible()
-    expect(request).toEqual({ job: 'undo', journal: id, typed: 'undo' })
+    expect(request).toEqual({ job: 'undo', journal: supersedingId, typed: 'undo' })
+    state = 'undo-swapped'
+    await expectRunning()
     state = 'undone'
-    restarting = false
+    running = false
     await expect(
       panel.getByText('The restore was undone. The data from before the restore is back.'),
     ).toBeVisible()
     await expect(panel.getByRole('button', { name: 'Undo restore', exact: true })).toHaveCount(0)
+    await panel.getByRole('button', { name: 'Choose a backup' }).click()
+    const restore = panel.getByRole('button', { name: 'Restore this backup' })
+    await expect(restore).toBeEnabled()
     await fits()
+    state = 'staging'
+    await expect(finish).toBeEnabled()
+    await expect(restore).toBeDisabled()
+    journalId = null
+    await expect(
+      panel.getByText('Ask your technician to close this restore before starting another one.'),
+    ).toBeVisible()
+    await expect(finish).toHaveCount(0)
+    await expect(restore).toBeDisabled()
   })
 }
