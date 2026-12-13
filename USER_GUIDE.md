@@ -615,9 +615,13 @@ One ZIP file. The site works out what each file is.
    version still includes the lesson. When the Official version leaves it out, find the files
    under **Lesson removed** in **Manage**.
 8. If the upload asks for your current password, enter it to confirm the changes.
-9. Choose **Import**. The import report says how many lesson plans, presentations, teacher aids,
-   pictures and supporting documents were saved. Files that were not saved, and any warnings, stay listed
-   under the report. The saved files fold into one line per kind; choose **Show details** to see them.
+9. Choose **Import**. The site uses the files it already received. The report says how many lesson
+   plans, presentations, teacher aids, pictures and supporting documents were saved. Files that
+   were not saved, and any warnings, stay listed under the report. The saved files fold into one
+   line per kind. Choose **Show details** to see them.
+
+Choose **Cancel** if you want to stop after a review. If you leave the review for more than an hour,
+choose **Upload and review** again. Your files are still selected.
 
 After an import the file choice is cleared, so the **Upload and review** button waits for new files.
 Choose files again for the next batch. The report stays on the screen until you choose

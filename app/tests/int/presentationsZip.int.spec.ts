@@ -84,12 +84,16 @@ async function uploadDecks(file: File) {
   return result.decks.map(({ status }) => status)
 }
 
-async function ares(files: File[], action: string, checkToken?: string, confirmToken?: string) {
+async function ares(source: File[] | UploadReport, action: string, confirmToken?: string) {
   const form = new FormData()
   form.set('action', action)
-  for (const file of files) form.append('files', file)
   form.set('choices', JSON.stringify(noChoices))
-  if (checkToken) form.set('checkToken', checkToken)
+  if (Array.isArray(source)) {
+    for (const file of source) form.append('files', file)
+  } else {
+    form.set('uploadId', source.uploadId!)
+    form.set('checkToken', source.checkToken)
+  }
   if (confirmToken) form.set('confirmToken', confirmToken)
   const response = await call(uploadAresFilesEndpoint, 'siteAdmin', { form })
   const result = await response.json()
@@ -99,8 +103,8 @@ async function ares(files: File[], action: string, checkToken?: string, confirmT
 
 async function importAres(files: File[]) {
   const report = (await ares(files, 'check')) as UploadReport
-  const { confirmToken } = await ares([], 'select', report.checkToken)
-  return (await ares(files, 'import', report.checkToken, confirmToken)) as UploadReport
+  const { confirmToken } = await ares(report, 'select')
+  return (await ares(report, 'import', confirmToken)) as UploadReport
 }
 
 /** lesson number → its deck's Official version, for one plan. */

@@ -59,17 +59,23 @@ const aids = {
 
 function send(
   action: 'check' | 'select' | 'import',
-  files: File[],
+  source: File[] | string | undefined,
   role?: RoleKey,
   choices = noChoices,
   checkToken?: string,
   confirmToken?: string,
   password?: string,
   client?: string,
+  extraFiles?: File[],
 ) {
   const body = new FormData()
   body.set('action', action)
-  for (const file of files) body.append('files', file)
+  if (Array.isArray(source)) {
+    for (const file of source) body.append('files', file)
+  } else if (source) {
+    body.set('uploadId', source)
+  }
+  for (const file of extraFiles ?? []) body.append('files', file)
   body.set('choices', JSON.stringify(choices))
   if (checkToken) body.set('checkToken', checkToken)
   if (confirmToken) body.set('confirmToken', confirmToken)
@@ -95,7 +101,7 @@ async function body<T>(response: Response, status = 200): Promise<T> {
 }
 
 async function confirm(report: UploadReport, role: RoleKey, choices = noChoices) {
-  const response = await send('select', [], role, choices, report.checkToken)
+  const response = await send('select', report.uploadId, role, choices, report.checkToken)
   return (await body<{ confirmToken: string }>(response)).confirmToken
 }
 
@@ -104,7 +110,7 @@ async function importChecked(files: File[], role: RoleKey = 'siteAdmin', choices
   return body<UploadReport>(
     await send(
       'import',
-      files,
+      report.uploadId,
       role,
       choices,
       report.checkToken,
@@ -168,6 +174,48 @@ afterEach(async () => {
   await fx?.teardown()
 })
 
+it('authorizes confirmation and import by the checked copy ID', async () => {
+  const site = 'siteAdmin'
+  const files = [makeFile('plan.json', plan('99.keptCopy'))]
+  const first = await body<UploadReport>(await send('check', files, site))
+  expect(first.uploadId).toMatch(uuid)
+  const approval = await confirm(first, site)
+  const oldImport = (role?: RoleKey, uploadId = first.uploadId) =>
+    send('import', uploadId, role, noChoices, first.checkToken, approval)
+
+  expect((await oldImport()).status).toBe(401)
+  expect((await oldImport('teacher')).status).toBe(403)
+  expect((await oldImport('subjectAdmin')).status).toBe(404)
+  expect(
+    (await send('select', first.uploadId, 'subjectAdmin', noChoices, first.checkToken)).status,
+  ).toBe(404)
+
+  const current = await body<UploadReport>(await send('check', files, site))
+  expect(current.uploadId).not.toBe(first.uploadId)
+  const missing = await oldImport(site)
+  expect(missing.status).toBe(409)
+  expect(await missing.text()).toContain(
+    'These files were checked more than an hour ago. Check them again.',
+  )
+  // The previous approval cannot be attached to a different copy, even of the same files.
+  expect((await oldImport(site, current.uploadId)).status).toBe(409)
+  expect((await send('select', current.uploadId, site, noChoices, first.checkToken)).status).toBe(
+    409,
+  )
+  const receipt = await body<UploadReport>(
+    await send(
+      'import',
+      current.uploadId,
+      site,
+      noChoices,
+      current.checkToken,
+      await confirm(current, site),
+    ),
+  )
+  expect(receipt.rows).toEqual(current.rows)
+  expect(receipt.imported).toEqual(['1'])
+})
+
 it('binds each plan update option to its review and confirmation', async () => {
   const initial = plan('99.planUpdateChoice')
   const files = (titleDoc: string) => [
@@ -207,14 +255,25 @@ it('binds each plan update option to its review and confirmation', async () => {
   const addToken = await confirm(checked, site, add)
   const replacedCheck = { ...checked, checkToken: checked.planUpdateCheckTokens!.replace }
   expect(
-    (await send('import', revised, site, replace, replacedCheck.checkToken, addToken, fx.password))
-      .status,
+    (
+      await send(
+        'import',
+        checked.uploadId,
+        site,
+        replace,
+        replacedCheck.checkToken,
+        addToken,
+        fx.password,
+      )
+    ).status,
   ).toBe(409)
   // Selecting a different mode with the first mode's check token cannot approve the import.
-  expect((await send('select', [], site, replace, checked.checkToken)).status).toBe(409)
+  expect((await send('select', checked.uploadId, site, replace, checked.checkToken)).status).toBe(
+    409,
+  )
   expect((await count()).totalDocs).toBe(1)
   const added = await body<UploadReport>(
-    await send('import', revised, site, add, checked.checkToken, addToken, fx.password),
+    await send('import', checked.uploadId, site, add, checked.checkToken, addToken, fx.password),
   )
   expect(added.imported).toHaveLength(1)
   expect(added.rows[0].detail).toContain('Official version (2.0.0)')
@@ -226,7 +285,7 @@ it('binds each plan update option to its review and confirmation', async () => {
     (
       await send(
         'import',
-        fresh,
+        freshCheck.uploadId,
         'subjectAdmin',
         replace,
         freshCheck.checkToken,
@@ -235,12 +294,20 @@ it('binds each plan update option to its review and confirmation', async () => {
       )
     ).status,
   ).toBe(403)
-  expect((await send('import', fresh, site, replace, freshCheck.checkToken, token)).status).toBe(
-    400,
-  )
+  expect(
+    (await send('import', freshCheck.uploadId, site, replace, freshCheck.checkToken, token)).status,
+  ).toBe(400)
   expect((await count()).totalDocs).toBe(2)
   const done = await body<UploadReport>(
-    await send('import', fresh, site, replace, freshCheck.checkToken, token, fx.password),
+    await send(
+      'import',
+      freshCheck.uploadId,
+      site,
+      replace,
+      freshCheck.checkToken,
+      token,
+      fx.password,
+    ),
   )
   expect(done.imported).toHaveLength(1)
   expect(done.rows[0].detail).toContain(
@@ -314,7 +381,7 @@ it('commits a lesson retirement only with an individual tick from an administrat
   const bulk = { ...noChoices, replaceAll: true }
   const unticked = await send(
     'import',
-    files,
+    checked.uploadId,
     admin,
     bulk,
     checked.checkToken,
@@ -322,9 +389,10 @@ it('commits a lesson retirement only with an individual tick from an administrat
   )
   expect((await body<UploadReport>(unticked)).imported).toEqual([])
   const ticked = { ...noChoices, replace: [row.id] }
-  const token = await confirm(checked, admin, ticked)
+  const checkedAgain = await body<UploadReport>(await send('check', files, admin))
+  const token = await confirm(checkedAgain, admin, ticked)
   const commit = (role?: RoleKey) =>
-    send('import', files, role, ticked, checked.checkToken, token, fx.password)
+    send('import', checkedAgain.uploadId, role, ticked, checkedAgain.checkToken, token, fx.password)
   expect((await commit()).status).toBe(401)
   expect((await commit('teacher')).status).toBe(403)
   expect(await countVersions()).toEqual(before)
@@ -345,7 +413,7 @@ it('commits a lesson retirement only with an individual tick from an administrat
     (
       await send(
         'import',
-        otherFiles,
+        refused.uploadId,
         admin,
         deniedTick,
         refused.checkToken,
@@ -725,13 +793,22 @@ it('checks and writes a mixed batch, then skips unchanged copies', async () => {
   expect(await fx.payload.count({ collection: 'decks' })).toEqual(before)
   const token = await confirm(report, 'siteAdmin')
   expect(
-    (await send('import', files, 'siteAdmin', noChoices, report.checkToken, '0'.repeat(64))).status,
+    (
+      await send(
+        'import',
+        report.uploadId,
+        'siteAdmin',
+        noChoices,
+        report.checkToken,
+        '0'.repeat(64),
+      )
+    ).status,
   ).toBe(409)
   expect(
     (
       await send(
         'import',
-        files,
+        report.uploadId,
         'siteAdmin',
         { ...noChoices, replaceAll: true },
         report.checkToken,
@@ -742,18 +819,21 @@ it('checks and writes a mixed batch, then skips unchanged copies', async () => {
   zip.file('notes.js', 'throw new Error("edited but still skipped")')
   const changed = await send(
     'import',
-    [await archive(zip)],
+    report.uploadId,
     'siteAdmin',
     noChoices,
     report.checkToken,
     token,
+    undefined,
+    undefined,
+    [await archive(zip)],
   )
   expect(changed.status).toBe(409)
   expect(await changed.text()).toContain('Check the files again')
   expect(await fx.payload.count({ collection: 'decks' })).toEqual(before)
 
   const done = await body<UploadReport>(
-    await send('import', files, 'siteAdmin', noChoices, report.checkToken, token),
+    await send('import', report.uploadId, 'siteAdmin', noChoices, report.checkToken, token),
   )
   expect(done.imported).toHaveLength(6)
   const { docs: decks } = await fx.payload.find({
@@ -909,7 +989,7 @@ it('replaces or adds a changed presentation under either choice and deletes noth
       (
         await send(
           'import',
-          files,
+          refused.uploadId,
           'subjectAdmin',
           approved,
           refused.checkToken,
@@ -940,7 +1020,7 @@ it('replaces or adds a changed presentation under either choice and deletes noth
     (
       await send(
         'import',
-        files,
+        report.uploadId,
         'siteAdmin',
         add,
         report.planUpdateCheckTokens!['add-version'],
@@ -949,7 +1029,9 @@ it('replaces or adds a changed presentation under either choice and deletes noth
       )
     ).status,
   ).toBe(409)
-  expect((await send('select', [], 'siteAdmin', add, report.checkToken)).status).toBe(409)
+  expect((await send('select', report.uploadId, 'siteAdmin', add, report.checkToken)).status).toBe(
+    409,
+  )
 
   // A person saving again makes the review stale; the fresh one counts both saved versions.
   await save('1.0.2')
@@ -957,7 +1039,7 @@ it('replaces or adds a changed presentation under either choice and deletes noth
     (
       await send(
         'import',
-        files,
+        report.uploadId,
         'siteAdmin',
         replaceMode,
         report.checkToken,
@@ -981,8 +1063,16 @@ it('replaces or adds a changed presentation under either choice and deletes noth
   )
   // Past the review check, the Add import stops only for the missing password.
   expect(
-    (await send('import', files, 'siteAdmin', add, freshTokens['add-version'], addConfirmed))
-      .status,
+    (
+      await send(
+        'import',
+        fresh.uploadId,
+        'siteAdmin',
+        add,
+        freshTokens['add-version'],
+        addConfirmed,
+      )
+    ).status,
   ).toBe(400)
   const confirmed = await confirm(
     { ...fresh, checkToken: freshTokens.replace },
@@ -992,7 +1082,7 @@ it('replaces or adds a changed presentation under either choice and deletes noth
   const replace = (password?: string, client?: string) =>
     send(
       'import',
-      files,
+      fresh.uploadId,
       'siteAdmin',
       replaceMode,
       freshTokens.replace,
@@ -1076,9 +1166,11 @@ it('replaces or adds a changed presentation under either choice and deletes noth
   })
   const addCheck = nextReport.planUpdateCheckTokens!['add-version']
   const nextToken = await confirm({ ...nextReport, checkToken: addCheck }, 'siteAdmin', add)
-  expect((await send('import', next, 'siteAdmin', add, addCheck, nextToken)).status).toBe(400)
+  expect(
+    (await send('import', nextReport.uploadId, 'siteAdmin', add, addCheck, nextToken)).status,
+  ).toBe(400)
   const nextDone = await body<UploadReport>(
-    await send('import', next, 'siteAdmin', add, addCheck, nextToken, fx.password),
+    await send('import', nextReport.uploadId, 'siteAdmin', add, addCheck, nextToken, fx.password),
   )
   expect(nextDone.imported).toEqual(['1'])
   expect(nextDone.rows[0].detail).toBe(
@@ -1138,4 +1230,17 @@ it('checks a release larger than 100 MB in bounded parts and rejects incomplete 
   expect(report.rows[0]).toMatchObject({ file: 'mixed.zip/plan.json', status: 'new' })
   expect(await fx.payload.count({ collection: 'lesson-plans' })).toEqual(before)
   expect((await post(check, 'siteAdmin')).status).toBe(404)
+  expect(report.uploadId).toBe(id)
+  const receipt = await body<UploadReport>(
+    await send(
+      'import',
+      id,
+      'siteAdmin',
+      noChoices,
+      report.checkToken,
+      await confirm(report, 'siteAdmin'),
+    ),
+  )
+  expect(receipt.rows).toEqual(report.rows)
+  expect(receipt.imported).toEqual(['1'])
 }, 120_000)

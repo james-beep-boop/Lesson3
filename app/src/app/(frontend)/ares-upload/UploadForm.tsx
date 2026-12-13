@@ -205,7 +205,16 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
     setReviewNeeded(false)
   }
 
+  function cancelCheckedUpload() {
+    if (!report?.uploadId || report.imported) return
+    const form = new FormData()
+    form.set('action', 'cancel')
+    form.set('uploadId', report.uploadId)
+    void post(form).catch(() => {})
+  }
+
   function choose(next: File[], source?: HTMLInputElement, folderPaths?: string[]) {
+    cancelCheckedUpload()
     clearPicker(source)
     setFiles(next)
     setPaths(
@@ -277,8 +286,8 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
     const form = new FormData()
     form.set('action', action)
     form.set('choices', JSON.stringify(options))
-    // A new check starts without the last check's token.
     if (action !== 'check' && report) {
+      if (report.uploadId) form.set('uploadId', report.uploadId)
       const checked = options.planUpdate && report.planUpdateCheckTokens?.[options.planUpdate]
       form.set('checkToken', checked ?? report.checkToken)
     }
@@ -286,7 +295,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
     if (action === 'import' && needsPassword) form.set('password', password)
     let staged: string | undefined
     try {
-      if (action !== 'select') {
+      if (action === 'check') {
         if (files.reduce((total, file) => total + file.size, 0) > MAX_ARES_DIRECT_BYTES) {
           const [file] = files
           if (files.length !== 1 || paths || !/\.zip$/i.test(file.name))
@@ -317,7 +326,10 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
       }
       const response = await post(form)
       const result = await response.json().catch(() => undefined)
-      if (action !== 'check' && response.status === 409) setReport(undefined)
+      if (action !== 'check' && response.status === 409) {
+        cancelCheckedUpload()
+        setReport(undefined)
+      }
       if (!result || (!response.ok && !(action === 'check' && result.rows))) {
         throw new Error(
           // The import step asks for the password, so a wrong one is named as such.
@@ -627,7 +639,6 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
           Importing…
         </p>
       )}
-      {/* A staged ZIP is sent again on import, so its percentage shows then too. */}
       {(sendingZip || (busy && !importing)) && (
         <p role="status">{sendingZip ? `Uploading… ${sentPercent ?? 0}%` : 'Reviewing files…'}</p>
       )}
@@ -805,6 +816,9 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
                   ? 'Importing…'
                   : (importDisabledReason ??
                     `Import ${selected.size} ${selected.size === 1 ? 'file' : 'files'}`)}
+              </button>
+              <button type="button" className="btn lp-btn" onClick={() => choose([])}>
+                Cancel
               </button>
             </>
           )}

@@ -1304,11 +1304,14 @@ The original upload endpoints retain their own limits.
 
 For a transfer over 64 MiB, choose one ZIP. The browser sends it in 8 MiB parts so each request
 fits through the public site. The app keeps one in-progress transfer per administrator and up
-to four at a time. It verifies the part order and total size before opening the ZIP. It removes
-the temporary copy after reading it or after an hour. Interrupted transfers can be started again.
-The app never extracts the archive onto disk. The check can read the temporary ZIP but saves no
-lesson plans, presentations or supporting files. Import sends the same ZIP again and checks its bytes and
-the confirmation before saving.
+to four at a time. It verifies the part order and total size before opening the ZIP.
+Interrupted transfers can be started again. The app never extracts the archive onto disk.
+The check saves no lesson plans, presentations or supporting files. It keeps a private temporary
+copy of the ZIP or the direct upload for its administrator. **Import** uses that copy by ID and
+checks its bytes and the confirmation before saving. The copy is removed after import, on cancel
+or a new check, or after an hour without activity. An expired check asks the administrator to
+check again and keeps their file selection. Old temporary files are also swept at server start
+and on later uploads.
 
 The upload checks lesson plans first. A plan added by the same upload, or a release that will become
 Official, can also supply destinations for its presentations and supporting files. A file that needs one of

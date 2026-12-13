@@ -1,10 +1,11 @@
 /** ZIP import reporting on the combined upload page, against a disposable database and running app. */
-import { copyFile, mkdir } from 'node:fs/promises'
+import { copyFile, mkdir, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import JSZip from 'jszip'
-import { test, expect, type Locator, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page, type Request } from '@playwright/test'
 
 import cellStructure from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
+import { MAX_ARES_DIRECT_BYTES } from '../../src/ingest/aresUpload/limits'
 import { rawToBundle } from '../../src/ingest/toBundle'
 import { relId } from '../../src/lib/relId'
 import { stripIds } from '../../src/lib/stripIds'
@@ -23,6 +24,34 @@ const rowStatus = (page: Page, file: string) =>
 // True when the page scrolls sideways at the current width.
 const sideScroll = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+
+async function importWithoutFiles(page: Page, button: Locator, receipt: string) {
+  const requests: Request[] = []
+  const observe = (request: Request) => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/ares-upload')
+      requests.push(request)
+  }
+  page.on('request', observe)
+  try {
+    await button.click()
+    await expect(page.getByText(receipt, { exact: true })).toBeVisible()
+  } finally {
+    page.off('request', observe)
+  }
+  const forms = await Promise.all(
+    requests.map((request) => {
+      const body = request.postDataBuffer()
+      expect(body).not.toBeNull()
+      return new Response(Uint8Array.from(body!), { headers: request.headers() }).formData()
+    }),
+  )
+  expect(forms.map((form) => form.get('action'))).toEqual(['select', 'import'])
+  for (const form of forms) {
+    expect(form.get('uploadId')).toBeTruthy()
+    expect(form.get('uploadId')).toBe(forms[0].get('uploadId'))
+    expect(Array.from(form.values()).every((field) => typeof field === 'string')).toBe(true)
+  }
+}
 
 // Rows that need nothing fold into one line per kind, behind **Show details**. This opens them all.
 async function openAllDetails(page: Page) {
@@ -76,6 +105,34 @@ test.describe('ZIP upload report', () => {
     await fx?.teardown()
   })
 
+  test('checks a ZIP over 64 MB and imports the checked copy', async ({ page }, testInfo) => {
+    await loginAs(page, fx, 'siteAdmin')
+    await page.goto(`${BASE}/ares-upload`)
+    const zip = await new JSZip()
+      .file('plan.json', JSON.stringify(raw('99.stagedBrowserZip')))
+      .file('padding.bin', Buffer.alloc(MAX_ARES_DIRECT_BYTES), { compression: 'STORE' })
+      .generateAsync({ type: 'nodebuffer' })
+    expect(zip.length).toBeGreaterThan(MAX_ARES_DIRECT_BYTES)
+    await mkdir(testInfo.outputDir, { recursive: true })
+    const filename = testInfo.outputPath('large.zip')
+    await writeFile(filename, zip)
+    try {
+      await page.getByLabel('Files', { exact: true }).setInputFiles(filename)
+      await page.getByRole('button', { name: 'Upload and review', exact: true }).click()
+      await expect(page.getByText('Lesson plans: 1 new', { exact: true })).toBeVisible()
+    } finally {
+      await unlink(filename)
+    }
+    await importWithoutFiles(
+      page,
+      page.getByRole('button', { name: 'Import 1 file', exact: true }),
+      'Imported 1 lesson plan.',
+    )
+    await openAllDetails(page)
+    await expect(rowStatus(page, 'large.zip/plan.json')).toHaveText('Added')
+    await expect(rowStatus(page, 'large.zip/padding.bin')).toHaveText('Not a known file type')
+  })
+
   test('imports valid files and shows rejected and skipped filenames after refresh', async ({
     page,
   }, testInfo) => {
@@ -123,8 +180,7 @@ test.describe('ZIP upload report', () => {
     await expect(
       checkReport.getByText('This lesson plan uses an older format (1.0.0). It still works.'),
     ).toHaveCount(2)
-    await importButton.click()
-    await expect(page.getByText('Imported 2 lesson plans.', { exact: true })).toBeVisible()
+    await importWithoutFiles(page, importButton, 'Imported 2 lesson plans.')
     await expect(rowStatus(page, 'lessons.zip/broken.json')).toHaveText('Not a known file type')
     await page.screenshot({ path: testInfo.outputPath('mixed-upload.png'), fullPage: true })
 
