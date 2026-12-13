@@ -40,6 +40,7 @@ export const backupJobText: Record<BackupJobName, string> = {
   'usb-list': 'Look for USB drives',
   setup: 'Set up backups',
   'set-time': 'Change backup time',
+  'sheet-shown': 'Show the recovery sheet',
 }
 
 export const backupProgressText: Record<BackupProgress, string> = {

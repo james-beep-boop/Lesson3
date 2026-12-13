@@ -5,8 +5,9 @@ import { createServer } from 'node:net'
 const path = process.argv[2]
 const disk = 'disk/daily/lesson3-20261211T050000Z.dump.age'
 const usb = 'usb/weekly/lesson3-20261212T060000Z-weekly.dump.age'
-// Browser backup setup (#829). A finished setup waits for its recovery sheet step (the paper
-// password checked again); after that the next run starts a new setup.
+// Browser backup setup (#829). A finished setup waits for its recovery sheet: the paper password
+// checked again shows it, as often as needed, until the page reports it on screen (sheet-shown).
+// After that the next run starts a new setup.
 const words = 'cactus-hazard-tumble-ninth'
 const drive = '5c0f3a9e1b7d2c46'
 const folder = '/media/school/SCHOOL BACKUP/lesson3-backups'
@@ -18,7 +19,7 @@ createServer({ allowHalfOpen: true }, (socket) => {
   let frame = ''
   socket.on('data', (chunk) => {
     frame += chunk
-    if (frame.length > 2048) socket.destroy()
+    if (frame.length > 4096) socket.destroy()
   })
   socket.on('end', () => {
     if (frame === 'list\n') {
@@ -47,6 +48,8 @@ createServer({ allowHalfOpen: true }, (socket) => {
     } else if (frame.startsWith(`setup ${drive}\n`)) {
       socket.end('result\tmismatch\n')
     } else if (frame === `setup resume\n${words}\n${words}\n`) {
+      socket.end(sheetPending ? 'result\tset-up\n' : 'result\trefused\n')
+    } else if (frame === 'sheet-shown\n') {
       socket.end(sheetPending ? 'result\tset-up\n' : 'result\trefused\n')
       sheetPending = false
     } else if (frame.startsWith('setup resume\n')) {

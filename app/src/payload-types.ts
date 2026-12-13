@@ -1138,7 +1138,7 @@ export interface BackupJob {
   id: number;
   actor: string;
   actorId: number;
-  job: 'backup-now' | 'list' | 'check' | 'setup-start' | 'usb-list' | 'setup' | 'set-time';
+  job: 'backup-now' | 'list' | 'check' | 'setup-start' | 'usb-list' | 'setup' | 'set-time' | 'sheet-shown';
   result:
     | 'incomplete'
     | 'disk'

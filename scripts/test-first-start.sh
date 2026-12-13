@@ -197,6 +197,8 @@ esac
 STUB
 cat >"$tmp/bin/chown" <<'STUB'
 #!/usr/bin/env bash
+# TEST_CHOWN_FAIL: a power cut stand-in, between making the disk backup folder and giving it away.
+[[ -z "${TEST_CHOWN_FAIL:-}" || "$*" != *.partial.* ]] || exit 1
 printf '%s\n' "$*" >>"$LESSON3_INSTALL_DIR/mock/ownership"
 STUB
 chmod +x "$tmp/bin/id" "$tmp/bin/chown"
@@ -211,12 +213,26 @@ done
 LESSON3_BACKUP_USER=school-backup boot
 grep -Fxq -- '-- school-backup .env out/ops' mock/ownership
 [[ "$(stat -c '%a' .env)" == 600 && "$(stat -c '%a' out/ops)" == 755 ]]
-# First start makes the root-owned disk backup folder for the backup login, once.
-grep -Fxq -- "-- school-backup $LESSON3_BACKUP_DISK_DIR" mock/ownership
+# First start makes the root-owned disk backup folder for the backup login, once. The folder is
+# given away before it appears under its own name.
+grep -Eq -- "^-- school-backup ${tmp//./\\.}/\\.backup-disk\\.partial\\.[A-Za-z0-9]{6}\$" mock/ownership
 [[ "$(stat -c '%a' "$LESSON3_BACKUP_DISK_DIR")" == 700 ]]
+[[ -z "$(find "$tmp" -maxdepth 1 -name '.backup-disk.partial.*')" ]]
 : >mock/ownership
 LESSON3_BACKUP_USER=school-backup boot
 [[ ! -s mock/ownership ]] || fail "an existing disk backup folder was changed"
+
+# Power fails after the folder is made and before it is given away: no root-owned backup folder is
+# left, and the next start makes it properly, removing the leftover.
+rmdir "$LESSON3_BACKUP_DISK_DIR"
+TEST_CHOWN_FAIL=1 LESSON3_BACKUP_USER=school-backup boot
+[[ ! -e "$LESSON3_BACKUP_DISK_DIR" ]] || fail "a disk backup folder appeared before it was given away"
+grep -Fq "Could not create the disk backup folder" mock/output
+mkdir -m 0700 "$tmp/.backup-disk.partial.left01"
+LESSON3_BACKUP_USER=school-backup boot
+[[ -d "$LESSON3_BACKUP_DISK_DIR" && "$(stat -c '%a' "$LESSON3_BACKUP_DISK_DIR")" == 700 ]]
+grep -Fq "Created the disk backup folder" mock/output
+[[ -z "$(find "$tmp" -maxdepth 1 -name '.backup-disk.partial.*')" ]] || fail "a leftover folder stayed"
 
 # The image's ARES recovery key reaches .env once; a bad file is reported and never used.
 fresh ares-key

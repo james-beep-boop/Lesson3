@@ -7,6 +7,7 @@
 #                        "none" (no USB drive yet) or "resume". The password and the copy typed back
 #                        from paper arrive as two lines on stdin, never in argv or the environment.
 #   --set-time <HH:MM>   the backup time, where this login's crontab holds the schedule
+#   --sheet-shown        a page has shown the recovery sheet: it is not offered again
 # These modes answer on fd 3 with tab-separated lines that end with one "result" line.
 set +x  # Even an inherited xtrace must never log a password.
 set +a
@@ -25,6 +26,7 @@ case "$#:${1:-}" in
   1:--status) MODE=status ;;
   2:--browser) MODE=browser; CHOICE="$2" ;;
   2:--set-time) MODE=time; TIME="$2" ;;
+  1:--sheet-shown) MODE=shown ;;
   *) echo 'usage: scripts/setup-school-backups.sh' >&2; exit 2 ;;
 esac
 RESULT=setup-failed; SENT=0; TMP=''; PASSWORD=''; CONFIRM=''; AGE_OUTPUT=''; STAGE=setup
@@ -68,14 +70,18 @@ schedule_kind() {
 }
 # One of this installation's three schedule lines: daily, weekly (Sundays) or monthly (the 1st), as
 # setup writes them or as OPS.md's manual step 5 lays them out (any spacing). Sets CRON_KIND and
-# CRON_AT (HH:MM). Any other line stays someone else's, even one that runs backup-db.sh: another
-# label (premigrate-…), other days, extra options or a second command.
-CRON_LINE_RE='^[[:space:]]*([0-9]{1,2})[[:space:]]+([0-9]{1,2})[[:space:]]+(\*[[:space:]]+\*[[:space:]]+\*|\*[[:space:]]+\*[[:space:]]+0|1[[:space:]]+\*[[:space:]]+\*)[[:space:]]+((\\.|[^[:space:]\\])+)([[:space:]]+--label[[:space:]]+(weekly|monthly))?([[:space:]]+>>[[:space:]]*(\\.|[^[:space:]\\])+[[:space:]]+2>&1)?[[:space:]]*$'
+# CRON_AT (HH:MM). Each line appends to this installation's out/backup.log. Any other line stays
+# someone else's, even one that runs backup-db.sh: another label (premigrate-…), other days, extra
+# options, a second command or another log.
+CRON_LINE_RE='^[[:space:]]*([0-9]{1,2})[[:space:]]+([0-9]{1,2})[[:space:]]+(\*[[:space:]]+\*[[:space:]]+\*|\*[[:space:]]+\*[[:space:]]+0|1[[:space:]]+\*[[:space:]]+\*)[[:space:]]+((\\.|[^[:space:]\\])+)([[:space:]]+--label[[:space:]]+(weekly|monthly))?[[:space:]]+>>[[:space:]]*((\\.|[^[:space:]\\])+)[[:space:]]+2>&1[[:space:]]*$'
 managed_cron_line() {
-  local quoted days
+  local quoted days log quoted_log
   printf -v quoted '%q' "$CRON_COMMAND"
+  log="$REPO_DIR/out/backup.log"
+  printf -v quoted_log '%q' "$log"
   [[ "$1" =~ $CRON_LINE_RE ]] || return 1
   [[ "${BASH_REMATCH[4]}" == "$CRON_COMMAND" || "${BASH_REMATCH[4]}" == "$quoted" ]] || return 1
+  [[ "${BASH_REMATCH[8]}" == "$log" || "${BASH_REMATCH[8]}" == "$quoted_log" ]] || return 1
   (( 10#${BASH_REMATCH[1]} < 60 && 10#${BASH_REMATCH[2]} < 24 )) || return 1
   days="${BASH_REMATCH[3]//[[:space:]]/}"
   case "$days:${BASH_REMATCH[7]}" in
@@ -188,6 +194,15 @@ if [[ "$MODE" == time ]]; then
   RESULT=time-set
   exit 0
 fi
+if [[ "$MODE" == shown ]]; then
+  # Only the page sends this, once the sheet is on its screen. Until then a page closed in between can
+  # still show the sheet with the paper password; after it, every sheet request is refused.
+  open_state
+  { setup_finished && [[ -f "$STATE_DIR/sheet-pending" ]]; } || fail refused 'no recovery sheet is waiting to be shown'
+  rm -f "$STATE_DIR/sheet-pending"; sync -f "$STATE_DIR"
+  RESULT=set-up
+  exit 0
+fi
 
 for tool in docker age age-keygen script flock rclone findmnt sync; do need "$tool"; done
 [[ -f .env ]] || die 'no .env; run this from an installed ARES Lesson Plans bundle'
@@ -209,7 +224,9 @@ fi
 if [[ "$MODE" == browser ]] && setup_finished; then
   # Setup has finished. This step only checks the password from paper against the saved key, so a
   # page can show the recovery sheet: right after setup, or when the page was closed while setup
-  # finished. It never needs the backup drive.
+  # finished. It never needs the backup drive. The sheet stays waiting until the page says it has
+  # shown it (--sheet-shown); a request after that comes from a stale page.
+  [[ -f "$STATE_DIR/sheet-pending" ]] || fail refused 'the recovery sheet was already shown'
   KEY_FILE="$DISK_DIR/school-recovery-key.age"
   [[ -f "$KEY_FILE" && ! -L "$KEY_FILE" ]] || die 'the saved school key is missing'
   with_backup_password bash -o pipefail -c 'age -d "$1" | age-keygen -y' _ "$KEY_FILE" \
@@ -218,7 +235,6 @@ if [[ "$MODE" == browser ]] && setup_finished; then
   AGE_OUTPUT=''
   [[ -n "$RECIPIENT" && "$RECIPIENT" == "$(env_get BACKUP_AGE_RECIPIENT_SCHOOL)" ]] \
     || fail wrong-password 'that password unlocks a key these backups do not use'
-  if [[ -f "$STATE_DIR/sheet-pending" ]]; then rm -f "$STATE_DIR/sheet-pending"; sync -f "$STATE_DIR"; fi
   unset PASSWORD
   RESULT=set-up
   exit 0
@@ -545,7 +561,8 @@ if [[ ! -f "$STATE_DIR/drill" ]]; then
   checkpoint drill
 fi
 [[ -f "$STATE_DIR/completed-at" ]] || remember completed-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-# In the browser, the page shows the recovery sheet after one more password check (above).
+# In the browser, the page shows the recovery sheet after one more password check (above), and the
+# sheet stays waiting until the page reports that it is on screen (--sheet-shown).
 if [[ "$MODE" == browser && ! -f "$STATE_DIR/sheet-pending" ]]; then
   remember sheet-pending yes
 fi
@@ -579,7 +596,7 @@ SHEET_FOLDER="$DISK_DIR"
 if [[ -n "$REMOTE" && "$(external_kind "$REMOTE")" == usb ]]; then SHEET_FOLDER="$REMOTE"; fi
 quote="'"
 SHEET_WORD="'${SHEET_FOLDER//$quote/$quote\\$quote$quote}'"
-printf '\nRECOVERY SHEET — ARES Lesson Plans\nSchool: %s\nInstallation ID: %s\nDisk backups: %s\nUSB/online backups: %s\nLocked school key: school-recovery-key.age (beside the backups)\nBackup password: %s\n\n1. Plug in the backup drive. Open a terminal in the ARES Lesson Plans installation folder.\n2. Link the backup folder (or the disk backup folder) to a short name, then restore the newest file in its daily folder:\n   ln -sfn %s /tmp/lesson3-backups\n   AGE_IDENTITY=/tmp/lesson3-backups/school-recovery-key.age scripts/restore-db.sh --local-file /tmp/lesson3-backups/daily/NEWEST-FILE.dump.age --into lesson3 --force-prod\n3. Type the backup password when asked, then follow the restore checks and confirmation.\n\nKeep this sheet away from the server. ARES’s recovery key still opens the backups.\n' \
+printf '\nRECOVERY SHEET — ARES Lesson Plans\nSchool: %s\nInstallation ID: %s\nDisk backups: %s\nUSB/cloud backups: %s\nLocked school key: school-recovery-key.age (beside the backups)\nBackup password: %s\n\n1. Plug in the backup drive. Open a terminal in the ARES Lesson Plans installation folder.\n2. Link the backup folder (or the disk backup folder) to a short name, then restore the newest file in its daily folder:\n   ln -sfn %s /tmp/lesson3-backups\n   AGE_IDENTITY=/tmp/lesson3-backups/school-recovery-key.age scripts/restore-db.sh --local-file /tmp/lesson3-backups/daily/NEWEST-FILE.dump.age --into lesson3 --force-prod\n3. Type the backup password when asked, then follow the restore checks and confirmation.\n\nKeep this sheet away from the server. ARES’s recovery key still opens the backups.\n' \
   "$SCHOOL_NAME" "$INSTALLATION_ID" "$DISK_DIR" "${REMOTE:-not configured}" "$PASSWORD" \
   "$SHEET_WORD" >&6
 unset PASSWORD REPLY

@@ -32,6 +32,19 @@ async function openSetup(page: Page) {
   return panel
 }
 
+/** Leaving by `leave` (Back, a link) asks first; saying no keeps this page and what it shows. */
+async function stayOnLeave(page: Page, leave: () => Promise<unknown>) {
+  const at = page.url()
+  const asked = page.waitForEvent('dialog')
+  const left = leave()
+  const question = await asked
+  expect(question.type()).toBe('confirm')
+  expect(question.message()).toContain('Leave this page?')
+  await question.dismiss()
+  await left
+  expect(page.url()).toBe(at)
+}
+
 /** Closing the sheet always asks: saying no keeps it, saying yes closes it for good. */
 async function closeSheet(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'Recovery sheet' })
@@ -74,6 +87,17 @@ for (const width of [360, 1280]) {
         /Starting backup setup|Making the school recovery key|Making the first backup/,
       ),
     ).toBeVisible()
+    // A link inside the app asks before leaving while setup runs (or once the sheet is open).
+    await stayOnLeave(page, () =>
+      page.evaluate(() => {
+        const link = document.createElement('a')
+        link.href = '/'
+        link.textContent = 'Home'
+        document.body.append(link)
+        link.click()
+        link.remove()
+      }),
+    )
 
     const dialog = page.getByRole('dialog', { name: 'Recovery sheet' })
     const sheet = dialog.getByRole('region', { name: 'Recovery sheet' })
@@ -92,6 +116,12 @@ for (const width of [360, 1280]) {
     await expect(dialog.getByRole('button', { name: 'Print recovery sheet' })).toBeHidden()
     await expect(page.getByRole('heading', { name: 'Recent backup jobs' })).toBeHidden()
     await page.emulateMedia({ media: 'screen' })
+
+    // The browser's Back button asks before the only on-screen copy goes, and again on a second try.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await stayOnLeave(page, () => page.evaluate(() => window.history.back()))
+      await expect(sheet).toContainText(words)
+    }
 
     // The print dialog may have been cancelled (no printer), so closing still asks first.
     await page.evaluate(() => {

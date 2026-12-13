@@ -84,6 +84,11 @@ BACKUP_BROWSER_CONTROL=0 run refused < <(printf 'backup-now\n')
   run busy < <(printf 'list\n')
 ) 9>"$tmp/out/ops/backup/.lock"
 [[ "$(cat "$tmp/calls")" == $'restore\nrestore' ]]
+# The longest password the app sends (1024 bytes) reaches the restore; one byte more is refused.
+long="$(printf 'p%.0s' {1..1024})"
+run check-failed < <(printf 'check %s\n%s\n' "$id" "$long")
+run refused < <(printf 'check %s\n%s\n' "$id" "${long}p")
+[[ "$(cat "$tmp/calls")" == $'restore\nrestore' ]]
 
 # Browser backup setup (#829) through the same socket script, with stubbed host tools. The
 # installation folder is read-only, like a school image's root-owned /srv/lesson3.
@@ -285,12 +290,17 @@ export TEST_FULL="$media/FULLUSB" TEST_NO_LINKS="$media" TEST_LINKS="$tmp/links-
 export BACKUP_REPO_DIR="$school"
 unset BACKUP_DISK_DIR BACKUP_RCLONE_REMOTE BACKUP_BROWSER_CONTROL
 command="$school/scripts/backup-db.sh"
-# Other people's lines, some of which run backup-db.sh too, must all survive setup and Backup time.
+# Other people's lines, some of which run backup-db.sh too, must all survive setup and Backup time:
+# also ones with this installation's command and times, when they write to another log or none.
 others="30 3 * * * /elsewhere/prune-db.sh
 0 4 * * * $command --label premigrate-maintenance >> /var/log/maintenance.log 2>&1
 15 1 * * 3 $command >> /var/log/wednesday.log 2>&1
 0 2 * * * $command >> $school/out/backup.log 2>&1; /elsewhere/notify.sh
-# 0 2 * * * $command"
+# 0 2 * * * $command
+0 4 * * * $command >> /var/log/maintenance.log 2>&1
+10 4 * * 0 $command --label weekly >> /var/log/maintenance.log 2>&1
+20 4 1 * * $command --label monthly"
+others_lines="$(wc -l <<<"$others")"
 printf '%s\n' "$others" >"$TEST_CRONTAB"
 : >"$TEST_CALLS"
 chmod 0555 "$school"
@@ -322,7 +332,7 @@ has() { grep -qxF -- "$1" "$tmp/output"; }
 lacks() { ! grep -q -- "$1" "$tmp/output"; }
 status_is() { job setup-ready 'setup-start\n'; expect has "state"$'\t'"$1"; }
 managed() { # this installation's three schedule lines, as "minute hour day month weekday"
-  grep -E "^[0-9]+ [0-9]+ (\* \* \* $command|\* \* 0 $command --label weekly|1 \* \* $command --label monthly) >> [^ ]+ 2>&1\$" \
+  grep -E "^[0-9]+ [0-9]+ (\* \* \* $command|\* \* 0 $command --label weekly|1 \* \* $command --label monthly) >> $school/out/backup.log 2>&1\$" \
     "$TEST_CRONTAB" | cut -d' ' -f1-5 | paste -sd'|' -
 }
 
@@ -402,8 +412,16 @@ expect lacks '^password'
 # A drive id after a drive was chosen is stale; a different password never replaces the saved key.
 job refused 'setup %s\n%s\n%s\n' "$usb_id" "$password" "$password"
 job wrong-password 'setup resume\n%s\n%s\n' 'another paper password' 'another paper password'
+# The longest password the app accepts fits the frame twice and reaches the key check.
+job wrong-password 'setup resume\n%s\n%s\n' "$long" "$long"
+job refused 'setup resume\n%s\n%s\n' "${long}p" "${long}p"
 expect [ "$(sha256sum <"$key")" == "$locked" ]
 no_password 'another paper password'
+no_password "$long"
+# No recovery sheet is waiting before setup has finished.
+for frame in 'sheet-shown\n' 'sheet-shown extra\n' 'sheet-shown\nextra\n'; do
+  job refused "$frame"
+done
 
 # The USB drive was unplugged before the first backup: the disk copy alone is not "set up".
 TEST_SKIP_USB=1 job backup-failed 'setup resume\n%s\n%s\n' "$password" "$password"
@@ -428,7 +446,7 @@ expect grep -qE '^BACKUP_AGE_RECIPIENT_SCHOOL=age1[0-9a-f]{58}$' "$school/.env"
 expect [ -f "$receipt" ] && expect [ -f "$state/completed" ] && expect [ -f "$usb_folder/.lesson3-backup-volume" ]
 expect [ "$(stat -c %a "$school/.env")" == 600 ]
 expect [ "$(managed)" == '0 2 * * *|10 2 * * 0|20 2 1 * *' ]
-expect [ "$(head -n 5 "$TEST_CRONTAB")" == "$others" ]
+expect [ "$(head -n "$others_lines" "$TEST_CRONTAB")" == "$others" ]
 if grep -q sudo "$TEST_CALLS"; then echo 'browser setup must never call sudo' >&2; exit 1; fi
 no_password "$password"
 
@@ -445,8 +463,17 @@ mv "$media/SCHOOLUSB" "$tmp/unplugged"
 job set-up 'setup resume\n%s\n%s\n' "$password" "$password"
 mv "$tmp/unplugged" "$media/SCHOOLUSB"
 expect [ ! -s "$TEST_CALLS" ] && expect lacks '^progress'
+# The page may have closed before it received that answer: the sheet waits until a page reports it
+# on screen, and the paper password shows it again meanwhile.
+status_is sheet
+job set-up 'setup resume\n%s\n%s\n' "$password" "$password"
+job set-up 'sheet-shown\n'
 status_is 'done'
 expect has "time"$'\t'"02:00"
+# After that every sheet request comes from a stale page.
+job refused 'setup resume\n%s\n%s\n' "$password" "$password"
+job refused 'sheet-shown\n'
+expect [ ! -s "$TEST_CALLS" ]
 no_password "$password"
 no_password 'another paper password'
 
@@ -457,13 +484,15 @@ status_is resume
 job set-up 'setup resume\n%s\n%s\n' "$password" "$password"
 expect [ -f "$receipt" ]
 job set-up 'setup resume\n%s\n%s\n' "$password" "$password"
+status_is sheet
+job set-up 'sheet-shown\n'
 status_is 'done'
 
 # The backup time: only HH:MM, only where this login's crontab holds the schedule. Only this
 # installation's three lines change, also when they use OPS.md's manual layout.
 job time-set 'set-time 23:55\n'
 expect [ "$(managed)" == '55 23 * * *|5 0 * * 0|15 0 1 * *' ]
-expect [ "$(head -n 5 "$TEST_CRONTAB")" == "$others" ]
+expect [ "$(head -n "$others_lines" "$TEST_CRONTAB")" == "$others" ]
 printf '%s\n%s\n%s\n%s\n' "$others" \
   "0  2 * * *  $command                 >> $school/out/backup.log 2>&1" \
   "10 2 * * 0  $command --label weekly  >> $school/out/backup.log 2>&1" \
@@ -472,7 +501,7 @@ status_is 'done'
 expect has "time"$'\t'"02:00"
 job time-set 'set-time 06:30\n'
 expect [ "$(managed)" == '30 6 * * *|40 6 * * 0|50 6 1 * *' ]
-expect [ "$(head -n 5 "$TEST_CRONTAB")" == "$others" ] && expect [ "$(wc -l <"$TEST_CRONTAB")" == 9 ]
+expect [ "$(head -n "$others_lines" "$TEST_CRONTAB")" == "$others" ] && expect [ "$(wc -l <"$TEST_CRONTAB")" == "$((others_lines + 4))" ]
 cp "$TEST_CRONTAB" "$tmp/crontab.saved"
 for frame in 'set-time 24:00\n' 'set-time 7:00\n' 'set-time 07:00 \n' 'set-time 07:00\nextra\n'; do
   job refused "$frame"

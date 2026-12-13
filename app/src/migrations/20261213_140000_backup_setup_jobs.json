@@ -13113,7 +13113,8 @@
         "setup-start",
         "usb-list",
         "setup",
-        "set-time"
+        "set-time",
+        "sheet-shown"
       ]
     },
     "public.enum_backup_jobs_result": {

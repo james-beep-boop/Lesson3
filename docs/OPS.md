@@ -623,9 +623,9 @@ Keep the Rock's cron lines. If the test site uses USB, use the school's USB remo
 Browser backup setup and **Backup time** on the Rock use **david**'s own crontab, the same lines as
 step 5 of the manual setup below. **Backup time** replaces only the three `backup-db.sh` lines of
 this installation: the daily line, the Sunday `--label weekly` line and the 1st-of-month
-`--label monthly` line, each with nothing after its `>> log 2>&1`. Every other line stays, also one
-that runs `backup-db.sh` with another label (such as `premigrate-…`), on other days or with more
-commands. If `/etc/cron.d/lesson3-backups` exists on the
+`--label monthly` line, each ending in `>> /srv/lesson3/out/backup.log 2>&1` with nothing after it.
+Every other line stays, also one that runs `backup-db.sh` with another label (such as
+`premigrate-…`), on other days, with more commands, or writing to another log or none. If `/etc/cron.d/lesson3-backups` exists on the
 Rock, the time can only be changed there; to manage it from the browser instead, move those lines
 into `crontab -e` once and run `sudo rm /etc/cron.d/lesson3-backups`. Setup on the Rock needs no
 sudo when the disk backup folder already exists.

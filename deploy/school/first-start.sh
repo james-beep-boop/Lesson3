@@ -119,10 +119,17 @@ backup_login_ok() {
 prepare_backups() {
   local disk="${LESSON3_BACKUP_DISK_DIR:-/var/lib/lesson3-backups}"
   local ares="${LESSON3_ARES_RECIPIENT_FILE:-/etc/ares/lesson3-backup-recipient}" recipient
+  local partial="${disk%/*}/.${disk##*/}.partial" made=''
   if [[ -n "${LESSON3_BACKUP_USER:-}" && ! -e "$disk" && ! -L "$disk" ]]; then
-    if backup_login_ok "$LESSON3_BACKUP_USER" && mkdir -m 0700 -- "$disk" && chown -- "$LESSON3_BACKUP_USER" "$disk"; then
+    # The folder appears only once it belongs to the backup login: it is made and given away under
+    # another name first. A power cut in between leaves only that empty folder, removed here.
+    rmdir -- "$partial".* 2>/dev/null || true
+    if backup_login_ok "$LESSON3_BACKUP_USER" && made="$(mktemp -d -- "$partial.XXXXXX")" &&
+      chown -- "$LESSON3_BACKUP_USER" "$made" && mv -T -- "$made" "$disk"; then
+      sync -f "$disk" || true
       log "Created the disk backup folder $disk for $LESSON3_BACKUP_USER."
     else
+      if [[ -n "$made" ]]; then rmdir -- "$made" 2>/dev/null || true; fi
       log "Could not create the disk backup folder $disk."
     fi
   fi

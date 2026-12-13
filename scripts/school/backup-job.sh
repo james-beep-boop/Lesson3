@@ -20,8 +20,9 @@ fail() { reply result "$1"; exit 1; }
 [[ "$(env_get BACKUP_BROWSER_CONTROL)" == 1 ]] || fail refused
 
 # Read to EOF after the app half-closes its socket. A NUL, limit hit, or timeout is an invalid frame.
+# The longest valid frame is setup's: its command line and two passwords of up to 1024 bytes each.
 read_status=0
-IFS= read -r -d '' -n 2048 -t 5 request || read_status=$?
+IFS= read -r -d '' -n 4096 -t 5 request || read_status=$?
 [[ "$read_status" == 1 ]] || fail refused
 file_re='[a-zA-Z0-9_][a-zA-Z0-9_.+-]*-[0-9]{8}T[0-9]{6}Z(-[a-zA-Z0-9_.+-]+)?\.dump\.age'
 id_re="^(disk|usb|remote)/(daily|weekly|monthly|premigrate)/($file_re)$"
@@ -31,6 +32,7 @@ case "$request" in
   $'list\n') job=list ;;
   $'setup-start\n') job=setup-start ;;
   $'usb-list\n') job=usb-list ;;
+  $'sheet-shown\n') job=sheet-shown ;;
   'set-time '*$'\n')
     job=set-time
     at="${request#set-time }"; at="${at%$'\n'}"
@@ -82,6 +84,7 @@ setup_script=("$BASH" "$script_dir/setup-school-backups.sh")
 case "$job" in
   setup-start) exec 3>&1 1>&2; exec "${setup_script[@]}" --status ;;
   set-time) exec 3>&1 1>&2; exec "${setup_script[@]}" --set-time "$at" ;;
+  sheet-shown) exec 3>&1 1>&2; exec "${setup_script[@]}" --sheet-shown ;;
   usb-list)
     drives="$(usb_drives)" || fail usb-list-failed
     while IFS=$'\t' read -r drive free mount; do

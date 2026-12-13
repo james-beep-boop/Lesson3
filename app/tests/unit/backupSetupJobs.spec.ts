@@ -39,6 +39,11 @@ describe('browser backup setup requests', () => {
     expect(parseBackupJob({ ...setup, drive: 'resume' })).not.toBeNull()
     expect(parseBackupJob({ job: 'setup-start' })).toEqual({ job: 'setup-start' })
     expect(parseBackupJob({ job: 'usb-list' })).toEqual({ job: 'usb-list' })
+    expect(parseBackupJob({ job: 'sheet-shown' })).toEqual({ job: 'sheet-shown' })
+    // The longest password fits; the host reads a frame of two of them.
+    expect(
+      parseBackupJob({ ...setup, password: 'p'.repeat(1024), typed: 'p'.repeat(1024) }),
+    ).not.toBeNull()
     expect(parseBackupJob({ job: 'set-time', time: '07:05' })).toEqual({
       job: 'set-time',
       time: '07:05',
@@ -55,6 +60,8 @@ describe('browser backup setup requests', () => {
       { ...setup, typed: 'é'.repeat(513) },
       { job: 'usb-list', path: '/media' },
       { job: 'setup-start', password: words },
+      { job: 'sheet-shown', password: words },
+      { ...setup, password: 'p'.repeat(1025), typed: 'p'.repeat(1025) },
       { job: 'set-time', time: '24:00' },
       { job: 'set-time', time: '7:00' },
       { job: 'set-time', time: '07:00\n' },
@@ -70,6 +77,7 @@ describe('browser backup setup requests', () => {
     )
     expect(backupJobFrame({ job: 'set-time', time: '21:30' })).toBe('set-time 21:30\n')
     expect(backupJobFrame({ job: 'usb-list' })).toBe('usb-list\n')
+    expect(backupJobFrame({ job: 'sheet-shown' })).toBe('sheet-shown\n')
   })
 })
 
@@ -207,5 +215,24 @@ describe('browser backup setup answers', () => {
     await expect(runHostBackupJob({ job: 'set-time', time: '01:00' }, () => {})).rejects.toThrow()
     host.reply = 'result\tset-up\n'
     await expect(runHostBackupJob({ job: 'usb-list' }, () => {})).rejects.toThrow()
+  })
+
+  it('reports the recovery sheet as shown, with no data and no progress', async () => {
+    for (const result of ['set-up', 'refused']) {
+      host.reply = `result\t${result}\n`
+      await expect(runHostBackupJob({ job: 'sheet-shown' }, () => {})).resolves.toEqual({
+        result,
+        backups: [],
+      })
+    }
+    expect(host.sent.at(-1)).toBe('sheet-shown\n')
+    for (const reply of [
+      'progress\tkey\nresult\tset-up\n',
+      'state\tdone\nresult\tset-up\n',
+      'result\tchecked\n',
+    ]) {
+      host.reply = reply
+      await expect(runHostBackupJob({ job: 'sheet-shown' }, () => {})).rejects.toThrow()
+    }
   })
 })

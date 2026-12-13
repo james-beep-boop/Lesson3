@@ -6,6 +6,7 @@ export const backupJobNames = [
   'usb-list',
   'setup',
   'set-time',
+  'sheet-shown',
 ] as const
 export type BackupJobName = (typeof backupJobNames)[number]
 
@@ -46,7 +47,7 @@ export type BackupProgress = 'backup' | 'verify' | 'remove' | 'check' | 'key'
  *  an id back into a folder from its own fresh list; the app never sends a path. `typed` is the
  *  password as the technician typed it back from paper. */
 export type BackupJobRequest =
-  | { job: 'backup-now' | 'list' | 'setup-start' | 'usb-list' }
+  | { job: 'backup-now' | 'list' | 'setup-start' | 'usb-list' | 'sheet-shown' }
   | { job: 'check'; id: string; password: string }
   | { job: 'setup'; drive: string; password: string; typed: string }
   | { job: 'set-time'; time: string }
@@ -84,7 +85,11 @@ export function parseBackupJob(body: unknown): BackupJobRequest | null {
   const fields = Object.keys(body)
   const { job, id, password, drive, typed, time } = body as Record<string, unknown>
   if (
-    (job === 'backup-now' || job === 'list' || job === 'setup-start' || job === 'usb-list') &&
+    (job === 'backup-now' ||
+      job === 'list' ||
+      job === 'setup-start' ||
+      job === 'usb-list' ||
+      job === 'sheet-shown') &&
     fields.length === 1
   ) {
     return { job }

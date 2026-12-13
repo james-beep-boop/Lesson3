@@ -12,7 +12,13 @@ import { assertSiteAdmin, hasJsonContentType, json, refreshCaller } from './resp
 const noStore = { 'Cache-Control': 'no-store' }
 const busy = 'A backup job is already running'
 // These answer within a minute, so the browser waits for them. The others run on after the request.
-const quickJobs = new Set<BackupJobRequest['job']>(['list', 'usb-list', 'setup-start', 'set-time'])
+const quickJobs = new Set<BackupJobRequest['job']>([
+  'list',
+  'usb-list',
+  'setup-start',
+  'set-time',
+  'sheet-shown',
+])
 
 function authorize(req: PayloadRequest) {
   if (!backupBrowserEnabled()) throw new APIError('Not found', 404)

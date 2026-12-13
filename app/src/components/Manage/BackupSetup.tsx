@@ -49,6 +49,8 @@ const message = (result: BackupJobResult) => setupResults[result] ?? backupResul
 // The sheet step runs right after setup, while the server restarts the app for the new settings.
 const sheetRetry: BackupJobResult[] = ['busy', 'unavailable', 'incomplete']
 const sheetDeadlineMs = 5 * 60 * 1000
+const leaveQuestion =
+  'Leave this page? Backup setup is running or the recovery sheet is open. The sheet cannot be shown again here.'
 const sheetLater =
   'Backups are set up. To see the recovery sheet, open setup again and type the backup password from your paper.'
 
@@ -94,8 +96,9 @@ type Phase =
  * Sets up a school's backups through the host's backup-job socket (#829). The server suggests the
  * backup password; this page shows it once and keeps it only in memory until the recovery sheet
  * has been closed. The server never sends it back. The sheet appears only after the server has
- * checked the password against the saved key once more, which also tells the server that a page
- * has shown it. A page closed while setup finished can do that step later with the paper copy.
+ * checked the password against the saved key once more. Once it is on screen the page tells the
+ * server (`sheet-shown`), which then refuses to offer it again. A page closed before that can show
+ * it later with the paper copy.
  */
 export function BackupSetup({
   school,
@@ -287,16 +290,53 @@ export function BackupSetup({
     setPhase({ name: 'idle' })
   }
 
-  // Leaving now loses the result, or the only copy of the sheet on screen.
+  // The sheet is on screen: from now on the server does not offer it again. If this report is lost,
+  // the sheet stays waiting and the paper password shows it once more, which is harmless.
+  const sheetOpen = phase.name === 'sheet'
+  useEffect(() => {
+    if (sheetOpen) void runJob({ job: 'sheet-shown' }).catch(() => undefined)
+  }, [sheetOpen])
+
+  // Leaving now loses the result, or the only copy of the sheet on screen. A page unload, the
+  // browser's Back button and a link inside the app all ask first.
   const unsaved = phase.name === 'running' || phase.name === 'sheet'
   useEffect(() => {
     if (!unsaved) return
-    const warn = (event: BeforeUnloadEvent) => {
+    function warn(event: BeforeUnloadEvent) {
       event.preventDefault()
       event.returnValue = ''
     }
+    function stop() {
+      window.removeEventListener('beforeunload', warn)
+      window.removeEventListener('popstate', onBack)
+      document.removeEventListener('click', onClick, true)
+    }
+    // Back moves off an extra history entry for this same page, so the page stays until answered.
+    function onBack() {
+      if (window.confirm(leaveQuestion)) {
+        stop()
+        window.history.back()
+      } else {
+        window.history.pushState({ backupSetupGuard: true }, '')
+      }
+    }
+    // Next's links navigate in their own click handler, which this capturing one runs before.
+    function onClick(event: MouseEvent) {
+      const link = (event.target as Element | null)?.closest?.('a[href]')
+      if (!(link instanceof HTMLAnchorElement) || event.defaultPrevented) return
+      if (link.target && link.target !== '_self') return
+      if (new URL(link.href, window.location.href).origin !== window.location.origin) return
+      if (!window.confirm(leaveQuestion)) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+    }
+    window.history.pushState({ backupSetupGuard: true }, '')
     window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
+    window.addEventListener('popstate', onBack)
+    document.addEventListener('click', onClick, true)
+    // The extra entry stays when setup ends: popping it here would race the page's refresh.
+    return stop
   }, [unsaved])
 
   // A print dialog that was cancelled looks the same as one that printed, so closing always asks.

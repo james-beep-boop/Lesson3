@@ -38,9 +38,10 @@ piece of code. Choices made while building it:
   server never holds ARES's private key, so setup could not re-encrypt it for the school key. Those
   backups go to `before-setup` inside the disk folder, disk only, apart from the places setup uses.
 - **The recovery sheet is a separate, password-checked step.** Setup marks the sheet as pending;
-  the page shows it only after the host has unlocked the saved key with the paper password again,
-  and that step clears the mark. A page closed while setup finished can therefore still show the
-  sheet once, without the password being stored anywhere. The step never needs the USB drive.
+  the page shows it only after the host has unlocked the saved key with the paper password again.
+  The mark is cleared only when the page reports the sheet on screen (`sheet-shown`), never by the
+  password check, so a phone closed before the answer arrived can still show it. After that, every
+  sheet request is refused as stale. Nothing stores the password. The step never needs the USB drive.
 - **Finished means the receipt is published.** The receipt switches the school timer on, so it is
   written before the last checkpoint and the status needs both.
 - **A drive can be chosen again until a key exists**, so a refused drive never traps setup. Settings

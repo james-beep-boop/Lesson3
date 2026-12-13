@@ -80,6 +80,7 @@ const outcomes: Record<JobName, BackupJobResult[]> = {
     'drive-full',
   ],
   'set-time': [...common, 'time-set', 'time-failed', 'setup-failed'],
+  'sheet-shown': [...common, 'set-up', 'setup-failed'],
 }
 const progressCodes: Record<JobName, BackupProgress[]> = {
   'backup-now': ['backup', 'verify', 'remove'],
@@ -89,6 +90,7 @@ const progressCodes: Record<JobName, BackupProgress[]> = {
   'usb-list': [],
   setup: ['key', 'backup', 'check'],
   'set-time': [],
+  'sheet-shown': [],
 }
 /** Data rows a job may send before its result, by their first field. */
 const dataRows: Record<JobName, string[]> = {
@@ -99,6 +101,7 @@ const dataRows: Record<JobName, string[]> = {
   'usb-list': ['drive'],
   setup: [],
   'set-time': [],
+  'sheet-shown': [],
 }
 const longJobs = new Set<JobName>(['backup-now', 'check', 'setup'])
 

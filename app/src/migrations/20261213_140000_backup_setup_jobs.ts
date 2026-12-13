@@ -6,6 +6,7 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
     ALTER TYPE "public"."enum_backup_jobs_job" ADD VALUE 'usb-list';
     ALTER TYPE "public"."enum_backup_jobs_job" ADD VALUE 'setup';
     ALTER TYPE "public"."enum_backup_jobs_job" ADD VALUE 'set-time';
+    ALTER TYPE "public"."enum_backup_jobs_job" ADD VALUE 'sheet-shown';
     ALTER TYPE "public"."enum_backup_jobs_result" ADD VALUE 'setup-ready';
     ALTER TYPE "public"."enum_backup_jobs_result" ADD VALUE 'recipient-missing';
     ALTER TYPE "public"."enum_backup_jobs_result" ADD VALUE 'usb-listed';
@@ -28,7 +29,7 @@ export async function down({ db }: MigrateDownArgs): Promise<void> {
   // The older app cannot show setup jobs, so their records go with the values.
   await db.execute(sql`
     DELETE FROM "backup_jobs"
-    WHERE "job" IN ('setup-start', 'usb-list', 'setup', 'set-time');
+    WHERE "job" IN ('setup-start', 'usb-list', 'setup', 'set-time', 'sheet-shown');
     ALTER TABLE "backup_jobs" ALTER COLUMN "job" SET DATA TYPE text;
     ALTER TABLE "backup_jobs" ALTER COLUMN "result" SET DATA TYPE text;
     DELETE FROM "backup_jobs" WHERE "result" IN (

@@ -1953,8 +1953,9 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     the technician types it back; the host compares both before anything is read or written. The
     recovery sheet is shown once, printable, from the page's memory; the password is never saved
     or sent back. The sheet appears after the host has checked the paper password against the saved
-    key once more, which also records that a page showed it; a page closed while setup finished
-    does that step later (`setup-start` reports `sheet`). A stopped setup resumes from its
+    key once more. The sheet stays waiting until the page reports it on screen (`sheet-shown`);
+    after that every sheet request is refused. A page closed before that shows it later with the
+    paper password (`setup-start` reports `sheet`). A stopped setup resumes from its
     checkpoints, and a different password never replaces a saved key. Until a key exists the drive
     can be chosen again, so a drive refused as full or holding another installation's backups is
     replaced, not kept. Setup counts as finished only once its receipt is published, and the first
