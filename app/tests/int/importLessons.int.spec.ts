@@ -666,13 +666,10 @@ describe('full grade folder import', () => {
   ) {
     const { out, totals } = await grade(name, options)
     const zipPath = await zipFolder(out)
-    // The app's working memory: the JavaScript heap and the file buffers outside it.
-    const used = () => {
-      const { heapUsed, arrayBuffers } = process.memoryUsage()
-      return heapUsed + arrayBuffers
-    }
-    let peak = used()
-    const timer = setInterval(() => (peak = Math.max(peak, used())), 20)
+    // The 1 GB requirement is the process's resident memory (RSS). It includes the JavaScript heap,
+    // file buffers and native memory that V8's own counters leave out.
+    let peak = process.memoryUsage.rss()
+    const timer = setInterval(() => (peak = Math.max(peak, process.memoryUsage.rss())), 20)
     let result
     try {
       result = await backgroundWebImport(zipPath)
@@ -683,7 +680,7 @@ describe('full grade folder import', () => {
     expect(report.rows).toHaveLength(totals.files)
     expect(receipt.error).toBeUndefined()
     expect(receipt.imported).toHaveLength(totals.files)
-    expect(peak).toBeLessThan(1_000_000_000)
+    expect(peak, 'peak process RSS in bytes').toBeLessThan(1_000_000_000)
     const web = await snapshot()
     expect(web.data).toHaveLength(options.units)
     expect(web.deckVersionIds).toHaveLength(options.lessons)
@@ -700,7 +697,7 @@ describe('full grade folder import', () => {
     180_000,
   )
   it.skipIf(process.env.LESSON3_FULL_GRADE_SLOW !== '1')(
-    'checks and imports all 728 lessons, zipped, in the background with less than 1 GB',
+    'checks and imports all 728 lessons, zipped, in the background with peak RSS under 1 GB',
     () => zippedWebParity('zip-728', { units: 67, lessons: 728, pictureMb: 2.3 }),
     3_600_000,
   )
