@@ -1,7 +1,7 @@
 import { sql } from '@payloadcms/db-postgres'
 import type { Payload, PayloadRequest } from 'payload'
 
-import { isSiteAdmin } from '../access'
+import { isSiteAdmin, staffUser } from '../access'
 import type { User } from '../payload-types'
 import { pendingRequestsWhere } from './editingAccessRequests'
 import { rowsOf, txDb, type TxSource } from './txDb'
@@ -12,7 +12,7 @@ export type PendingAccount = Pick<User, 'id' | 'name' | 'email' | 'createdAt'>
  * The Site Administrator's queue includes both false and NULL, as does the Users search filter.
  */
 export async function listAwaitingApproval(req: PayloadRequest): Promise<PendingAccount[]> {
-  if (!isSiteAdmin(req.user as User | null)) return []
+  if (!isSiteAdmin(staffUser(req.user))) return []
   const { docs } = await req.payload.find({
     collection: 'users',
     where: { or: [{ _verified: { equals: false } }, { _verified: { exists: false } }] },

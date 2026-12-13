@@ -24,7 +24,7 @@ const context = { mergeParent: 2, resolvedKeys: [] }
 const prose = { 'lesson:one': { overview: 'Keep this prose' } }
 const request = () =>
   ({
-    user: { id: 3, roles: ['siteAdmin'] },
+    user: { id: 3, collection: 'users', roles: ['siteAdmin'] },
     payload: { logger: { warn: mock.warn } },
     routeParams: { id: '1' },
     // Every Payload request has one; recovery names its version in it (issue 770).

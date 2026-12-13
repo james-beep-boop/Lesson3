@@ -19,14 +19,18 @@ it.each(['siteWelcomeRead', 'adminWelcomeDeferredAt', 'adminGrantReads'])(
 )
 
 it.each([
-  { viewer: 'another teacher', user: { id: 2 }, visible: false },
+  { viewer: 'another teacher', user: { id: 2, collection: 'users' }, visible: false },
   {
     viewer: 'another subject-grade administrator',
-    user: { id: 3, assignments: [{ subjectGrade: 5, role: 'subjectAdmin' }] },
+    user: { id: 3, collection: 'users', assignments: [{ subjectGrade: 5, role: 'subjectAdmin' }] },
     visible: false,
   },
-  { viewer: 'the account owner', user: { id: 1 }, visible: true },
-  { viewer: 'a Site administrator', user: { id: 4, roles: ['siteAdmin'] }, visible: true },
+  { viewer: 'the account owner', user: { id: 1, collection: 'users' }, visible: true },
+  {
+    viewer: 'a Site administrator',
+    user: { id: 4, collection: 'users', roles: ['siteAdmin'] },
+    visible: true,
+  },
   { viewer: 'a trusted server read', user: null, overrideAccess: true, visible: true },
 ])(
   'applies grant acknowledgement privacy for $viewer',

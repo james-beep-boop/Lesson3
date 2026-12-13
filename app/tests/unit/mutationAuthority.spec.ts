@@ -62,6 +62,30 @@ describe('native mutation authority', () => {
     expect(req.payload.findByID).not.toHaveBeenCalled()
   })
 
+  // Issue 834: a login from another collection takes the signed-out path (no locks, no 401 here), so
+  // collection access answers it exactly as it answers a signed-out request.
+  it.each([
+    ['users', 'update'],
+    ['users', 'delete'],
+    ['lesson-plans', 'update'],
+    ['lesson-plans', 'delete'],
+    ['lesson-bundle-versions', 'delete'],
+    ['decks', 'update'],
+  ])('passes a non-staff or signed-out %s %s on to collection access', async (slug, operation) => {
+    for (const user of [
+      null,
+      { id: 7, roles: ['siteAdmin'], collection: 'students' },
+      { id: 7, roles: ['siteAdmin'] },
+    ]) {
+      const { call, req, args } = request(slug, operation)
+      ;(req as { user: unknown }).user = user
+      expect(await call(), JSON.stringify(user)).toBe(args)
+      expect(takeAdvisoryLock).not.toHaveBeenCalled()
+      expect(lockRows).not.toHaveBeenCalled()
+      expect(req.payload.findByID).not.toHaveBeenCalled()
+    }
+  })
+
   it('does not take write locks for reads', async () => {
     const { call, args } = request('lesson-plans', 'read')
     expect(await call()).toBe(args)

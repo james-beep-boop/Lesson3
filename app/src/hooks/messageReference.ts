@@ -3,6 +3,7 @@ import { APIError, type CollectionBeforeValidateHook } from 'payload'
 import { UNNAMED_PRESENTATION_LABEL } from '../lib/lessonReference'
 import { nullOnNotVisible } from '../lib/readBundle'
 import { chooseReference, findReferenceTarget } from '../lib/referenceTarget'
+import { isStaffUser } from '../access/staffUser'
 import { relId } from '../lib/relId'
 import type { User } from '../payload-types'
 
@@ -29,7 +30,7 @@ export const validateContextLink: CollectionBeforeValidateHook = async ({
   const replying = data?.replyTo != null
 
   if (replying) {
-    if (!req.user) throw new APIError('Sign in to reply to a message.', 403)
+    if (!isStaffUser(req.user)) throw new APIError('Sign in to reply to a message.', 403)
     const id = relId(data.replyTo)
     if (id == null) throw new APIError('The message you are replying to is not available.', 404)
     const original = await req.payload

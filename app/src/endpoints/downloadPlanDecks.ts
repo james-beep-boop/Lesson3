@@ -38,6 +38,7 @@ import { deckOnPlanVersion } from '../lib/derivedLessonEffects'
 import { relId } from '../lib/relId'
 import { json } from './respond'
 import type { Deck, DeckVersion, LessonBundleVersion } from '../payload-types'
+import { staffUser } from '../access'
 
 /**
  * The Official presentations the caller may have for this plan version (`:id`), in lesson order, read
@@ -45,7 +46,8 @@ import type { Deck, DeckVersion, LessonBundleVersion } from '../payload-types'
  * ZIP download and the email of all presentations (`emailVersion.ts`, issue 654).
  */
 export async function readablePlanDecks(req: PayloadRequest) {
-  const { payload, user } = req
+  const { payload } = req
+  const user = staffUser(req.user)
   if (!user) throw new APIError('Sign in to download presentations.', 401)
   const planVersionId = relId(req.routeParams?.id)
   if (!planVersionId) throw new APIError('Lesson plan not found.', 404)

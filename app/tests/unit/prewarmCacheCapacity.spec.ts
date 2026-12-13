@@ -68,7 +68,7 @@ function request(deckVersionId: number) {
   }
   return {
     routeParams: { id: '3' },
-    user: { id: 1 },
+    user: { id: 1, collection: 'users' },
     payload: {
       findByID: async ({ collection }: { collection: keyof typeof records }) => records[collection],
       logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn() },

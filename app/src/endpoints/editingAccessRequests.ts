@@ -8,7 +8,13 @@ import {
   type PayloadRequest,
 } from 'payload'
 
-import { isSiteAdmin, isSubjectAdminFor, isSubjectAdminForAny } from '../access'
+import {
+  isSiteAdmin,
+  isStaffUser,
+  isSubjectAdminFor,
+  isSubjectAdminForAny,
+  staffUser,
+} from '../access'
 import {
   availableTeachingGrades,
   findOwnEditingRequests,
@@ -33,7 +39,7 @@ function requestIds(value: unknown): number[] {
 }
 
 function assertApprover(req: PayloadRequest) {
-  if (!req.user) throw new APIError('Unauthorized', 401)
+  if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
   const user = req.user as User
   if (!isSiteAdmin(user) && !isSubjectAdminForAny(user)) throw new APIError('Forbidden', 403)
   return user
@@ -53,7 +59,7 @@ async function inApprovalTransaction<T>(req: PayloadRequest, work: () => Promise
 }
 
 async function submit(req: PayloadRequest) {
-  const userId = req.user?.id
+  const userId = staffUser(req.user)?.id
   if (userId == null) throw new APIError('Unauthorized', 401)
   const body = await readJsonBody<{
     subjectGradeIds?: unknown

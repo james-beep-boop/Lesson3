@@ -21,7 +21,7 @@ import {
 } from 'payload'
 
 import { json, refreshCaller } from './respond'
-import { isEditorFor, isSubjectAdminFor, toId } from '../access'
+import { isEditorFor, isStaffUser, isSubjectAdminFor, toId } from '../access'
 import { canDeleteVersionDoc } from '../access/versioning'
 import { applyEditorFieldSplit, type FieldSplitPolicy } from '../hooks/fieldSplit'
 import { VERSION_EDITOR_KEYS } from '../hooks/bundleVersion'
@@ -134,7 +134,7 @@ async function authorize(
   role: 'editor' | 'admin',
   series: VersionSeries,
 ): Promise<Snapshot> {
-  if (!req.user) throw new APIError('Unauthorized', 401)
+  if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
   const id = req.routeParams?.id as string | undefined
   if (!id) throw new APIError('Missing version id', 400)
 

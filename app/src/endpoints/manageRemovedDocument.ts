@@ -6,7 +6,7 @@ import {
   type Endpoint,
 } from 'payload'
 
-import { isSiteAdmin, isSubjectAdminFor, isSubjectAdminForAny, toId } from '../access'
+import { isSiteAdmin, isStaffUser, isSubjectAdminFor, isSubjectAdminForAny, toId } from '../access'
 import { officialAttachmentLayout } from '../hooks/derivedDocumentAttachment'
 import {
   attachedLessonNumber,
@@ -27,7 +27,7 @@ export const manageRemovedDocumentEndpoint = (
   path: '/:id/removed-lesson',
   method,
   handler: async (req) => {
-    if (!req.user) throw new APIError('Sign in to manage this document.', 401)
+    if (!isStaffUser(req.user)) throw new APIError('Sign in to manage this document.', 401)
     const deletesPresentation = method === 'delete' && collection === 'decks'
     if (deletesPresentation && !isSiteAdmin(req.user))
       throw new APIError('Only a Site administrator can delete a whole presentation.', 403)

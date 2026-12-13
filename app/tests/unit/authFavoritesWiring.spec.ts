@@ -7,18 +7,22 @@ import { markMessagesReadEndpoint } from '../../src/endpoints/markMessagesRead'
 
 const callers = [
   { label: 'anonymous caller', user: null, unlock: false },
-  { label: 'Teacher', user: { id: 1, roles: [] }, unlock: false },
+  { label: 'Teacher', user: { id: 1, collection: 'users', roles: [] }, unlock: false },
   {
     label: 'Teacher with editing access',
-    user: { id: 2, assignments: [{ subjectGrade: 7, role: 'editor' }] },
+    user: { id: 2, collection: 'users', assignments: [{ subjectGrade: 7, role: 'editor' }] },
     unlock: false,
   },
   {
     label: 'Subject Administrator',
-    user: { id: 3, assignments: [{ subjectGrade: 7, role: 'subjectAdmin' }] },
+    user: { id: 3, collection: 'users', assignments: [{ subjectGrade: 7, role: 'subjectAdmin' }] },
     unlock: false,
   },
-  { label: 'Site Administrator', user: { id: 4, roles: ['siteAdmin'] }, unlock: true },
+  {
+    label: 'Site Administrator',
+    user: { id: 4, collection: 'users', roles: ['siteAdmin'] },
+    unlock: true,
+  },
 ]
 
 describe('native unlock access wiring', () => {
@@ -58,7 +62,7 @@ describe('read receipts are system-written', () => {
   it('uses a recipient-scoped system write and never trusts a supplied readAt', async () => {
     const update = vi.fn().mockResolvedValue({ docs: [{ id: 10 }] })
     const req = {
-      user: { id: 7 },
+      user: { id: 7, collection: 'users' },
       payload: { update },
       headers: new Headers(),
       json: async () => ({ ids: [10, 11], readAt: '2000-01-01T00:00:00.000Z' }),

@@ -129,7 +129,7 @@ describe('versionReadAccess', () => {
   const user = (
     roles: User['roles'] = [],
     assignments: { subjectGrade: number; role: 'editor' | 'subjectAdmin' }[] = [],
-  ) => ({ id: 5, roles, assignments }) as unknown as User
+  ) => ({ id: 5, collection: 'users', roles, assignments }) as unknown as User
   const editor = () => user([], [{ subjectGrade: 11, role: 'editor' }])
   const drafts = vi.mocked(hasUnsavedWork)
   beforeEach(() => {
@@ -273,14 +273,21 @@ describe('versionReadAccess', () => {
 })
 
 describe('replaced versions are not deletable by any person', () => {
-  const siteAdmin = { id: 1, roles: ['siteAdmin'], assignments: [] } as unknown as User
+  const siteAdmin = {
+    id: 1,
+    collection: 'users',
+    roles: ['siteAdmin'],
+    assignments: [],
+  } as unknown as User
   const subjectAdmin = {
     id: 2,
+    collection: 'users',
     roles: [],
     assignments: [{ subjectGrade: 11, role: 'subjectAdmin' }],
   } as unknown as User
   const editor = {
     id: 3,
+    collection: 'users',
     roles: [],
     assignments: [{ subjectGrade: 11, role: 'editor' }],
   } as unknown as User

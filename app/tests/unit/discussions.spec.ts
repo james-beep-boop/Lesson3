@@ -29,8 +29,8 @@ import { rejectContentEdits } from '../../src/hooks/discussions.js'
 import { parseReadRange, parseTopicRedaction } from '../../src/endpoints/discussionActions.js'
 import type { User } from '../../src/payload-types.js'
 
-const teacher = { id: 7, roles: [] } as unknown as User
-const siteAdmin = { id: 1, roles: ['siteAdmin'] } as unknown as User
+const teacher = { id: 7, collection: 'users', roles: [] } as unknown as User
+const siteAdmin = { id: 1, collection: 'users', roles: ['siteAdmin'] } as unknown as User
 
 /** A request whose settings read says the forum is `on`. */
 const reqFor = (user: User | null, on: boolean) =>

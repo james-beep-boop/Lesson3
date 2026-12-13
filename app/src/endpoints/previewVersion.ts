@@ -42,7 +42,7 @@ import { findReadableVersion } from '../lib/readBundle'
 import { allowDraftBaseRead } from '../lib/versionReadAccess'
 import { enforceUserRateLimit } from '../lib/rateLimit'
 import { runWithConversionSlot } from '../lib/conversionLimit'
-import { isEditorFor, toId } from '../access'
+import { isEditorFor, isStaffUser, toId } from '../access'
 import { enforceVersionFieldSplit } from '../hooks/bundleVersion'
 import { bundleToAresData, versionDeliverables } from '../generator/adapter'
 import { generateDeliverableDocx } from '../generator'
@@ -116,7 +116,7 @@ export const previewVersionEndpoint: Endpoint = {
   path: '/:id/preview',
   method: 'get',
   handler: async (req: PayloadRequest): Promise<Response> => {
-    if (!req.user) throw new APIError('Unauthorized', 401)
+    if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
     const limited = await enforceUserRateLimit(req, 'preview')
     if (limited) return limited
     const id = req.routeParams?.id as string | undefined
@@ -143,7 +143,7 @@ export const previewVersionUnsavedEndpoint: Endpoint = {
   path: '/:id/preview',
   method: 'post',
   handler: async (req: PayloadRequest): Promise<Response> => {
-    if (!req.user) throw new APIError('Unauthorized', 401)
+    if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
     const limited = await enforceUserRateLimit(req, 'preview')
     if (limited) return limited
     const id = req.routeParams?.id as string | undefined
@@ -179,7 +179,7 @@ export const previewVersionPdfEndpoint: Endpoint = {
   path: '/:id/preview-pdf',
   method: 'post',
   handler: async (req: PayloadRequest): Promise<Response> => {
-    if (!req.user) throw new APIError('Unauthorized', 401)
+    if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
     const limited = await enforceUserRateLimit(req, 'previewPdf')
     if (limited) return limited
     const id = req.routeParams?.id as string | undefined

@@ -15,10 +15,10 @@ import { enqueueDetached } from '../lib/enqueue'
 import { validateContextLink } from '../hooks/messageReference'
 export { validateContextLink } from '../hooks/messageReference'
 import { relId } from '../lib/relId'
+import { isStaffUser, staffUser } from '../access'
 import { MAX_MESSAGE_LENGTH } from '../lib/messageText'
 import { MESSAGE_PING_SLUG, type MessagePingInput } from '../jobs/messagePing'
 import { markMessagesReadEndpoint } from '../endpoints/markMessagesRead'
-import type { User } from '../payload-types'
 
 /**
  * Internal messaging (SPEC §10) — any user may message any user. Flat, no threads: one row per
@@ -45,7 +45,7 @@ import type { User } from '../payload-types'
 
 /** Sender or recipient only — messages are private (no Site Admin read; see header comment). */
 const senderOrRecipient: Access = ({ req: { user } }) => {
-  const u = user as User | null
+  const u = staffUser(user)
   if (!u) return false
   const ownRows: Where = { or: [{ sender: { equals: u.id } }, { recipient: { equals: u.id } }] }
   return ownRows
@@ -147,7 +147,7 @@ export const Messages: CollectionConfig = {
   },
   access: {
     read: senderOrRecipient,
-    create: ({ req: { user } }) => Boolean(user),
+    create: ({ req: { user } }) => isStaffUser(user),
     update: () => false,
     delete: () => false,
   },

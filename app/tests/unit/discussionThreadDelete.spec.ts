@@ -37,7 +37,7 @@ describe('thread deletion rechecks administrator permissions after waiting', () 
     const remove = vi.fn()
     const info = vi.fn()
     const req = {
-      user: { id: 7, roles: ['siteAdmin'] },
+      user: { id: 7, collection: 'users', roles: ['siteAdmin'] },
       routeParams: { id: '12' },
       payload: { findByID, delete: remove, logger: { info } },
     } as unknown as PayloadRequest

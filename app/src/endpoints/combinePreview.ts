@@ -26,7 +26,7 @@
  */
 import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 
-import { isEditorFor, toId } from '../access'
+import { isEditorFor, isStaffUser, toId } from '../access'
 import { findCommonAncestor } from '../lib/combine/ancestry'
 import { includedVersion } from '../lib/combine/outcome'
 import { planCombine, type CombinePlan } from '../lib/combine/engine'
@@ -56,7 +56,7 @@ export const combinePreviewEndpoint: Endpoint = {
   path: '/:id/combine-preview',
   method: 'get',
   handler: async (req: PayloadRequest): Promise<Response> => {
-    if (!req.user) throw new APIError('Unauthorized', 401)
+    if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
     const user = req.user as User
     // Shares the preview admission bucket; planCombine separately bounds synchronous work across
     // the entire document. A request rate alone cannot bound the cost of one admitted preview.

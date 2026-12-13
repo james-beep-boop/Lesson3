@@ -1440,6 +1440,9 @@ or saved versions require the administrator to check the files again.
 
 ## 8. Roles & authorization
 
+- **A student user type is expected (2026-12-13):** it will be its own auth collection and gets
+  nothing by default: it is treated as signed out (`staffUser` in `access/staffUser.ts`) until
+  access is granted on purpose. A unit test fails the day a second auth collection is added.
 - **Authority after waiting:** native user/plan updates and user/plan/version deletes acquire the
   shared administrator lock and relevant target/plan row lock before refreshing the caller and
   evaluating Payload access. This deliberately serializes those native mutations across plans;
