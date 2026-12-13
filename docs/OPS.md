@@ -476,9 +476,24 @@ The rest of this manual is the operator's reference. New school installations us
 described in DEPLOYMENT.md; the **Deploy** section below is specifically for the developer-managed Rock
 source checkout. A Site administrator's browser login does not grant a server login.
 
+## Building offline updates
+
+After the release images are published, CI builds the usual `lesson3-online-deploy.tar.gz`.
+It reads the image pins from that bundle's Compose file and pulls each pin for Linux AMD64 and
+Linux ARM64. For each processor type, it packages the unchanged deployment bundle with a
+compressed `docker save` and a `MANIFEST`. The manifest records the version, platform, file
+checksums, and the saved image IDs for the exact pins. The draft release is published after the
+online bundle, both offline update files, and all three checksums have been attached.
+
+Prepare school servers with `jq` so they can read the update manifest without internet access. When
+Docker has lost a registry digest after loading an image, the updater checks the saved ID and
+installs a local image name tied to that ID. Both classic and containerd image IDs are recorded.
+The school boot check can verify that local name again. Update progress and the previous deployment
+record are available in `out/ops/update/` on the host.
+
 ## Preparing an ARES image
 
-1. On the ARES image builder, install Docker Engine with Compose v2, OpenSSL and curl.
+1. On the ARES image builder, install Docker Engine with Compose v2, OpenSSL, curl and jq.
    Use a Lesson3 release that includes school setup and the copied-server screen.
 2. Verify the release bundle's checksum and unpack it into `/srv/lesson3`.
    Keep the folder and its scripts under root ownership because systemd runs them as root.

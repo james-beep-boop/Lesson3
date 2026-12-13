@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Update a school server without internet (#846).** Releases include an update file for AMD64 and
+  ARM64. A technician can update from a USB key or a file after checking it and making a local
+  backup. The server keeps the previous release available for recovery until the next successful
+  update.
+
 - **Sign-in page wording and links (#842).** The sign-in page reads "Great lessons. Ready to teach." and
   its lead line mentions presentations and quizzes. "ARES Education" and "Seavuria" in the top bar link
   to their sites. The footer line "By ARES Education and Seavuria" is gone; the app version stays.

@@ -11,6 +11,19 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-13 — One offline file per processor type for updates (#846)
+
+David chose option C of the [browser update plan](https://claude.ai/artifact/6HLRCR3m1XcrExoCELiC2A).
+The terminal updater will also serve the browser workflow. The first step delivers one update tar
+per processor type plus its checksum. CI builds them from the published image pins and attaches them
+to the same draft as the online bundle. Signed packages and the Manage controls are later steps.
+
+Docker save/load can drop repository digest references. The release records both the image config
+ID and saved OCI descriptor ID for each pin. The updater checks the loaded image and uses an
+ID-bound local name when the pin is unavailable. Keeping the previous deployment files and images
+available preserves the offline recovery path. The paired pre-migration backup is still required
+to go back after a migration.
+
 ## 2026-12-13 — Sign-in page: "Great lessons", presentations and quizzes, site links in the top bar
 
 Operator decision (David, 2026-12-13, #842). It supersedes the 2026-11-10 sign-in wording: the headline
