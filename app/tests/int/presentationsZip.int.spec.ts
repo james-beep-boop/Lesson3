@@ -424,9 +424,11 @@ it('does not treat a deleted waiting import as current or publish its pictures o
   const form = new FormData()
   form.set('lessonPlan', String(plan))
   form.set('file', archive)
-  const response = await call(uploadDecksEndpoint, 'subjectAdmin', { form })
-  expect(response.status).toBe(403)
-  expect(await response.text()).toContain('Only a Site administrator can replace')
+  // Called in-process, the endpoint throws the APIError its HTTP route sends as the refusal.
+  await expect(call(uploadDecksEndpoint, 'subjectAdmin', { form })).rejects.toMatchObject({
+    status: 403,
+    message: expect.stringContaining('Only a Site administrator can replace'),
+  })
   expect(await pictureRows()).toEqual(picturesBefore)
 }, 60_000)
 
