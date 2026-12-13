@@ -287,6 +287,13 @@ describe('a table and a link in the same Final Explanation field', () => {
 describe('attribution', () => {
   const FOOTER = 'Aligned with KICD objectives'
   const HEADER = 'This work is licensed under a'
+  const TEACHERS = 'Designed with, reviewed, and validated by Kenyan teachers.'
+  const COPYRIGHT = '© 2026 SeaVuria and ARES Education.'
+  const LINKS = [
+    ['SeaVuria', 'https://www.seavuria.org/'],
+    ['ARES Education', 'https://areseducation.org/'],
+    ['CC BY-NC 4.0', 'https://creativecommons.org/licenses/by-nc/4.0/'],
+  ]
 
   it('appears in the body of the lesson plan, assessment documents and filled summary', async () => {
     const out = await generateBundleDocx(data())
@@ -299,27 +306,70 @@ describe('attribution', () => {
       const { xml } = await parts(out[name])
       expect(xml, `${name} carries the attribution block`).toContain('Curriculum Alignment')
       expect(xml, `${name} names the licence`).toContain(HEADER)
-      expect(xml, `${name} names the creators`).toContain('SeaVuria and ARES Education.')
-      expect(xml, `${name} has no old copyright wording`).not.toContain('SeaVuria and ARES.')
+      const text = xml.replace(/<[^>]+>/g, '')
+      expect(text, `${name} names the creators`).toContain(COPYRIGHT)
+      expect(text, `${name} has no old copyright wording`).not.toContain('SeaVuria and ARES.')
+      expect(text, `${name} credits Kenyan teachers`).toContain(`Teacher Involvement: ${TEACHERS}`)
+      expect(text.indexOf('Teacher Involvement')).toBeGreaterThan(
+        text.indexOf('Content &amp; Pedagogy'),
+      )
+      expect(text.indexOf('Teacher Involvement')).toBeLessThan(
+        text.indexOf('Production &amp; Layout'),
+      )
+      expect(text).toContain('(with AI assistance)')
+      expect(text).not.toContain('Claude, Anthropic')
+      for (const [, url] of LINKS) expect(text).toContain(url)
     }
   })
 
-  it('puts the short footer after EVERY lesson, and the full block once', async () => {
-    const { xml } = await parts(await generateLessonSequenceDocx(data()))
-    expect(count(xml, FOOTER)).toBe(2)
-    expect(count(xml, '© 2026 SeaVuria and ARES Education.')).toBe(3)
-    expect(count(xml, HEADER)).toBe(1)
-    const three = data({
-      LESSONS: [1, 2, 3].map((n) => lesson(n, `Lesson ${n}`, links(`L${n}`))),
-    })
-    const threeXml = (await parts(await generateLessonSequenceDocx(three))).xml
-    expect(count(threeXml, FOOTER)).toBe(3)
-    expect(count(threeXml, '© 2026 SeaVuria and ARES Education.')).toBe(4)
-  })
+  it.each([2, 3])(
+    'links each of %i lesson footers and prints the full block once',
+    async (total) => {
+      const lessons = Array.from({ length: total }, (_, i) =>
+        lesson(i + 1, `Lesson ${i + 1}`, links(`L${i + 1}`)),
+      )
+      const { xml, rels } = await parts(
+        await generateLessonSequenceDocx(data({ LESSONS: lessons })),
+      )
+      const { window } = new JSDOM(xml, { contentType: 'application/xml' })
+      try {
+        const doc = window.document
+        const relationships = new window.DOMParser().parseFromString(rels, 'application/xml')
+        const targets = new Map(
+          Array.from(relationships.getElementsByTagName('Relationship'), (rel) => [
+            rel.getAttribute('Id'),
+            rel.getAttribute('Target'),
+          ]),
+        )
+        const footers = Array.from(doc.getElementsByTagName('w:p')).filter((p) =>
+          p.textContent?.includes(FOOTER),
+        )
+        expect(footers).toHaveLength(total)
+        expect(count(doc.documentElement.textContent!, COPYRIGHT)).toBe(total + 1)
+        expect(count(doc.documentElement.textContent!, HEADER)).toBe(1)
+        for (const footer of footers) {
+          expect(footer.textContent).toContain(TEACHERS)
+          expect(footer.textContent).toContain('(with AI assistance)')
+          expect(footer.textContent).not.toMatch(/https?:\/\//)
+          const runs = Array.from(footer.children)
+          const linked = runs.filter((run) => run.tagName === 'w:hyperlink')
+          expect(
+            linked.map((link) => [link.textContent, targets.get(link.getAttribute('r:id'))]),
+          ).toEqual(LINKS)
+          for (const link of linked) {
+            const firstMention = runs.find((run) => run.textContent?.includes(link.textContent!))
+            expect(firstMention).toBe(link)
+          }
+        }
+      } finally {
+        window.close()
+      }
+    },
+  )
 
   it('uses the FIXED configured copyright year, never the render-time year', async () => {
     const { xml } = await parts(await generateTeacherKeyDocx(data()))
-    expect(xml).toContain('© 2026 SeaVuria and ARES Education.')
+    expect(xml.replace(/<[^>]+>/g, '')).toContain(COPYRIGHT)
     // Stable across wall-clock years: rendering "in 2031" must not change the stamped year. The module
     // caches after first use, so load a FRESH copy to prove the config — not the cache — decides it.
     vi.useFakeTimers({ toFake: ['Date'] })

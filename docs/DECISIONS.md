@@ -11,6 +11,19 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-13 — Use Mark's final credits in Word, PDF and presentations (#821)
+
+Use the ARES wording settled on 2026-12-12, from `main` at `91c4e5fa` for lesson plans and
+`p2/grade10-run` at `3e77c2b6` for presentations. The full lesson-plan block prints linked website
+addresses for paper copies and puts Teacher Involvement after Content & Pedagogy. The short credits
+link the first SeaVuria, ARES Education and CC BY-NC 4.0 mentions in the Lesson Sequence and on the
+first and last presentation slides. The Compact Teacher Guide and Student Summary Table read the new
+short text from the shared configuration.
+
+Keep the live copyright year fixed at 2026 for reproducible downloads. Plan render version 14 and
+presentation render version 12 rebuild cached files with the new wording and links. The boot-time
+warm job from #757 refills the Official lesson plan cache.
+
 ## 2026-12-12 — Large web uploads run as a background job, unit by unit (#794)
 
 A whole grade is about 1.7 GB of pictures, so a ZIP sent in parts is no longer read into memory.

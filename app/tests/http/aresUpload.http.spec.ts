@@ -8,6 +8,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import planFixture from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import specFixture from '../../src/decks/vendor/fixtures/L9.spec.json'
 import { readDeckAids } from '../../src/decks/storage'
+import { zipExpandedBytes } from '../../src/app/(frontend)/ares-upload/zipExpandedBytes'
 import { uploadAresFilesEndpoint } from '../../src/endpoints/uploadAresFiles'
 import { bundleToAresData } from '../../src/generator/adapter'
 import { contractDrift } from '../../src/ingest/contract'
@@ -1206,7 +1207,10 @@ it('only resumes the owner’s ZIP and rejects offsets that skip or repeat bytes
     return form
   }
   const details = { name: file.name, size: String(file.size), lastModified: '123456' }
-  const start = request('start-zip', details)
+  const start = request('start-zip', {
+    ...details,
+    expandedSize: String(await zipExpandedBytes(file)),
+  })
   const { id } = await body<{ id: string }>(await post(start, owner))
   const status = request('zip-status', { stagedZip: id })
   const lookup = request('zip-status', details)

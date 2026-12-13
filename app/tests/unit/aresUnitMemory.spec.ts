@@ -4,7 +4,7 @@
  */
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, relative } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import type { PayloadRequest } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -17,9 +17,10 @@ vi.mock('../../src/ingest/aresUpload/plans', async (original) => ({
   loadOfficialPlans: async () => [],
 }))
 // A small budget keeps the test small. The real one is 256 MB.
+const budget = 16 * 1024 * 1024
 vi.mock('../../src/ingest/aresUpload/limits', async (original) => ({
   ...(await original<typeof import('../../src/ingest/aresUpload/limits')>()),
-  MAX_ARES_UNIT_BYTES: 1024 * 1024,
+  MAX_ARES_UNIT_BYTES: 16 * 1024 * 1024,
 }))
 
 const req = {} as PayloadRequest
@@ -67,53 +68,104 @@ const pdf = (bytes: number, fill = 1) =>
   Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(bytes, fill)])
 
 describe('memory for one unit', () => {
-  it('keeps Word and PDF documents on disk, however many one unit has', async () => {
-    const grade = join(root, 'grade')
-    // Together they are well over the unit's budget. Each is within the per-file limit.
-    const documents = ['L1_StudentMaterials', 'L2_StudentMaterials', 'AssessmentMaterials'].map(
+  const grade = () => join(root, 'grade')
+  const documents = () =>
+    ['L1_StudentMaterials', 'L2_StudentMaterials', 'AssessmentMaterials'].map(
       (kind) => `${unitFolder}/${prefix}_${kind}.pdf`,
     )
-    for (const name of documents) await writeFile(join(grade, name), pdf(600 * 1024))
+  // Together they are over the unit's budget. Each is within the per-file limit.
+  const documentBytes = 6 * 1024 * 1024
+
+  async function withFiles(files: Record<string, Buffer>, test: () => Promise<void>) {
+    for (const [name, bytes] of Object.entries(files)) {
+      await mkdir(dirname(join(grade(), name)), { recursive: true })
+      await writeFile(join(grade(), name), bytes)
+    }
     try {
-      const index = await indexAresFiles(req, await folderSource(grade), { listUnknown: true })
+      await test()
+    } finally {
+      for (const name of Object.keys(files)) await rm(join(grade(), name))
+    }
+  }
+
+  it('fits the unit’s own lesson plan and presentations well within the budget', async () => {
+    const index = await indexAresFiles(req, await folderSource(grade()), { listUnknown: true })
+    const json = index.units[0].files.filter(({ path }) => path.endsWith('.json'))
+    const text = await Promise.all(json.map(({ path }) => readFile(join(grade(), path))))
+    expect(text.reduce((total, bytes) => total + bytes.length, 0) * 24).toBeLessThan(budget / 2)
+    await expect(index.readUnit(index.units[0])).resolves.toBeDefined()
+  })
+
+  it('keeps Word and PDF documents on disk, however many one unit has', async () => {
+    const files = Object.fromEntries(documents().map((name) => [name, pdf(documentBytes)]))
+    await withFiles(files, async () => {
+      const index = await indexAresFiles(req, await folderSource(grade()), { listUnknown: true })
       expect(index.units).toHaveLength(1)
       const { inputs } = await index.readUnit(index.units[0])
-      const held = inputs.filter(({ path }) => documents.includes(path))
-      expect(held.map(({ path }) => path).sort()).toEqual([...documents].sort())
+      const held = inputs.filter(({ path }) => documents().includes(path))
+      expect(held.map(({ path }) => path).sort()).toEqual([...documents()].sort())
       for (const input of held) {
         expect(input.error).toBeUndefined()
         expect(input.bytes).toHaveLength(0)
-        expect(input.document?.size).toBe(pdf(600 * 1024).length)
+        expect(input.document?.size).toBe(pdf(documentBytes).length)
       }
       // Read when written, and only if the file has not changed since it was checked.
-      expect(await held[0].document!.read()).toEqual(pdf(600 * 1024))
-      await writeFile(join(grade, held[0].path), pdf(600 * 1024, 2))
+      expect((await held[0].document!.read()).equals(pdf(documentBytes))).toBe(true)
+      await writeFile(join(grade(), held[0].path), pdf(documentBytes, 2))
       await expect(held[0].document!.read()).rejects.toThrow('may have changed')
-    } finally {
-      for (const name of documents) await rm(join(grade, name))
-    }
+    })
+  })
+
+  it('notices a document replaced after the files were indexed', async () => {
+    const [document] = documents()
+    await withFiles({ [document]: pdf(1024) }, async () => {
+      const index = await indexAresFiles(req, await folderSource(grade()), { listUnknown: true })
+      await writeFile(join(grade(), document), pdf(1024, 2))
+      await expect(index.readUnit(index.units[0])).rejects.toThrow('may have changed')
+      // The same size and a different first byte, too.
+      await writeFile(
+        join(grade(), document),
+        Buffer.concat([Buffer.from('%PDF-1.6\n'), Buffer.alloc(1024, 1)]),
+      )
+      await expect(index.readUnit(index.units[0])).rejects.toThrow('may have changed')
+    })
   })
 
   it('refuses a unit whose other files are too large to check together', async () => {
-    const grade = join(root, 'grade')
     const extras = ['notes/a.bin', 'notes/b.mp4', 'c.pptx'].map((name) => `${unitFolder}/${name}`)
-    await mkdir(join(grade, unitFolder, 'notes'))
-    for (const name of extras) await writeFile(join(grade, name), Buffer.alloc(400 * 1024, 3))
-    try {
-      const index = await indexAresFiles(req, await folderSource(grade), { listUnknown: true })
+    const files = Object.fromEntries(extras.map((name) => [name, Buffer.alloc(6 * 1024 * 1024, 3)]))
+    await withFiles(files, async () => {
+      const index = await indexAresFiles(req, await folderSource(grade()), { listUnknown: true })
       expect(index.units).toHaveLength(1)
       const unit = index.units[0]
       expect(unit.files.map(({ path }) => path)).toEqual(expect.arrayContaining(extras))
       await expect(index.readUnit(unit)).rejects.toThrow(
-        `The files for ${unit.label} are too large to check together: more than 1 MB besides pictures and Word or PDF documents.`,
+        `The files for ${unit.label} are too large to check together.`,
       )
       // Without them, the same unit is within its budget.
       await expect(
         index.readUnit({ files: unit.files.filter(({ path }) => !extras.includes(path)) }),
       ).resolves.toBeDefined()
-    } finally {
-      await rm(join(grade, unitFolder, 'notes'), { recursive: true, force: true })
-      await rm(join(grade, unitFolder, 'c.pptx'), { force: true })
+    })
+  })
+
+  it('counts parsed JSON at the memory it takes, not its text', async () => {
+    // 700 KB of `{"records":[{},{},…]}` takes about 15 MB once parsed, though its text is small.
+    const dense = Buffer.from(`{"records":[${Array(240_000).fill('{}').join(',')}]}`)
+    expect(dense.length).toBeLessThan(budget / 16)
+    for (const name of ['records.dat', 'records', 'notes/list.txt']) {
+      const path = `${unitFolder}/${name}`
+      await withFiles({ [path]: dense }, async () => {
+        const index = await indexAresFiles(req, await folderSource(grade()), { listUnknown: true })
+        const unit = index.units[0]
+        expect(unit.files.map((file) => file.path)).toContain(path)
+        await expect(index.readUnit(unit)).rejects.toThrow('too large to check together')
+      })
+      // The same bytes as text that isn't JSON are held as they are, well within the budget.
+      await withFiles({ [path]: Buffer.alloc(dense.length, 0x20) }, async () => {
+        const index = await indexAresFiles(req, await folderSource(grade()), { listUnknown: true })
+        await expect(index.readUnit(index.units[0])).resolves.toBeDefined()
+      })
     }
   })
 })

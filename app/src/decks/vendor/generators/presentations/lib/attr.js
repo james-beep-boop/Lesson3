@@ -15,6 +15,10 @@ function deckAttribution() {
   const year = a.year === 'auto' ? String(new Date().getFullYear()) : String(a.year);
   const fill = t => String(t).replace(/\{YEAR\}/g, year).replace(/\s+/g, ' ').trim();
   const out = { year, slideFooter: fill(a.slide_footer), lessonFooter: fill(a.lesson_footer), licenseName: a.license && a.license.name };
+  // Names that carry a website, from attribution.yaml (organisations[] and license); the URLs are never printed in lesson_footer.
+  out.links = {};
+  for (const o of a.organisations || []) if (o && o.name && o.url) out.links[o.name] = o.url;
+  if (a.license && a.license.name && a.license.url) out.links[a.license.name] = a.license.url;
   for (const k of ['slideFooter', 'lessonFooter']) if (out[k].includes('{YEAR}')) throw new Error('attribution: unreplaced {YEAR}');
   return out;
 }
@@ -28,4 +32,33 @@ function footerText(attr, meta, lessonNo, full) {
   return `${full ? attr.lessonFooter : attr.slideFooter} · ${generatedFooter(meta, lessonNo)}`;
 }
 
-module.exports = { deckAttribution, generatedFooter, footerText };
+// Title/last-slide footer links (Mark, 2026-12-12, attribution.yaml lesson_footer_links: first_mention): the FIRST mention
+// of "SeaVuria", "ARES Education" and the licence name is a hyperlink to its URL; later mentions are plain text; no URL
+// is printed. The names and URLs come from attribution.yaml, so it stays the only source.
+function linkMap(attr) {
+  const map = {};
+  for (const [name, url] of Object.entries(attr.links || {})) if (attr.lessonFooter.includes(name)) map[name] = url;
+  return map;
+}
+// The footer as text runs: first mention of each linked name is a hyperlink; everything else is plain. Joined, the runs equal footerText().
+function footerRuns(attr, meta, lessonNo, full, runOpts = {}) {
+  const txt = footerText(attr, meta, lessonNo, full);
+  const map = full ? linkMap(attr) : {};
+  const keys = Object.keys(map).sort((a, b) => b.length - a.length);
+  if (!keys.length) return [{ text: txt, options: { ...runOpts } }];
+  const re = new RegExp(keys.map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
+  const runs = [], seen = new Set(); let last = 0, m;
+  while ((m = re.exec(txt))) {
+    if (seen.has(m[0])) continue;   // later mentions stay plain
+    seen.add(m[0]);
+    if (m.index > last) runs.push({ text: txt.slice(last, m.index), options: { ...runOpts } });
+    runs.push({ text: m[0], options: { ...runOpts, hyperlink: { url: map[m[0]], tooltip: map[m[0]] } } });
+    last = m.index + m[0].length;
+  }
+  if (last < txt.length) runs.push({ text: txt.slice(last), options: { ...runOpts } });
+  return runs;
+}
+// The URLs a full footer may link to (validator: allowed on the title and last slide only).
+function attributionUrls(attr) { return new Set(Object.values(linkMap(attr))); }
+
+module.exports = { deckAttribution, generatedFooter, footerText, footerRuns, attributionUrls };

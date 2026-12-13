@@ -13,6 +13,7 @@ import {
   aresZipTooLarge,
   MAX_ARES_EXPANDED_BYTES,
   MAX_ARES_ZIP_BYTES,
+  MAX_DEFLATE_RATIO,
 } from './limits'
 import { aresUploadDirectory, expiresAfter, sweepExpiredAresUploads } from './uploadTempDirectory'
 
@@ -117,9 +118,12 @@ export async function startStagedZip(
   if (expandedSize !== undefined && expandedSize > MAX_ARES_EXPANDED_BYTES)
     throw new APIError(aresExpandedTooLarge, 413)
   // The ZIP is kept on the temporary disk and its files on the file volume. The browser reads the
-  // expanded size from the ZIP's directory. Without it, assume pictures, which barely compress.
+  // expanded size from the ZIP's directory. Without it, assume the most the ZIP could expand to.
   // The check repeats this with the expanded size the server reads.
-  await assertFreeSpace(size, expandedSize ?? size)
+  await assertFreeSpace(
+    size,
+    expandedSize ?? Math.min(MAX_ARES_EXPANDED_BYTES, size * MAX_DEFLATE_RATIO),
+  )
   const upload = await startUpload(owner, [name], undefined, { size, received: 0, lastModified })
   release(upload)
   return upload.id

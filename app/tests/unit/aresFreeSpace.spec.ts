@@ -21,7 +21,7 @@ function stubDisks(free: number, oneDisk = true) {
 describe('free space for a ZIP sent in parts', () => {
   it('refuses start-zip when one disk cannot hold the ZIP, its files and 5 GB more', async () => {
     stubDisks(6 * GB)
-    const refused = startStagedZip(901, 'grade.zip', 2 * GB)
+    const refused = startStagedZip(901, 'grade.zip', 2 * GB, undefined, 2 * GB)
     await expect(refused).rejects.toMatchObject({
       status: 507,
       message:
@@ -31,7 +31,7 @@ describe('free space for a ZIP sent in parts', () => {
 
   it('accepts start-zip with enough room', async () => {
     stubDisks(9 * GB)
-    const id = await startStagedZip(902, 'grade.zip', 2 * GB)
+    const id = await startStagedZip(902, 'grade.zip', 2 * GB, undefined, 2 * GB)
     expect(typeof id).toBe('string')
     await cancelAresUpload(902, id)
   })
@@ -53,6 +53,24 @@ describe('free space for a ZIP sent in parts', () => {
     stubDisks(9.5 * GB)
     const id = await startStagedZip(905, 'grade.zip', 2 * GB, undefined, 2.5 * GB)
     await cancelAresUpload(905, id)
+  })
+
+  // A sender that omits the expanded size, or a browser that can't read the ZIP's directory.
+  it('assumes the most a ZIP can expand to when start-zip does not say', async () => {
+    // A 2 GB ZIP could expand to the 8 GB limit. The file volume, on its own disk, has 8 GB free.
+    stubDisks(8 * GB, false)
+    await expect(startStagedZip(907, 'grade.zip', 2 * GB)).rejects.toMatchObject({
+      status: 507,
+      message: expect.stringContaining('It needs about 5 GB more.'),
+    })
+    // Deflate expands at most 1032 times, so a 1 MB ZIP needs about 1 GB on the file volume.
+    stubDisks(6.5 * GB, false)
+    const id = await startStagedZip(908, 'grade.zip', 1024 ** 2)
+    await cancelAresUpload(908, id)
+    stubDisks(5.9 * GB, false)
+    await expect(startStagedZip(909, 'grade.zip', 1024 ** 2)).rejects.toMatchObject({
+      status: 507,
+    })
   })
 
   it('refuses start-zip when the files expand past 8 GB, or the expanded size is not a size', async () => {

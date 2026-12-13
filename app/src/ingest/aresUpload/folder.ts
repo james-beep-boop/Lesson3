@@ -33,7 +33,7 @@ import {
   matchingAidSpec,
 } from './deckMatching'
 import { fileStem, readAresFile, safePath, inspectJson } from './inputs'
-import { MAX_ARES_UNIT_BYTES } from './limits'
+import { JSON_MEMORY_FACTOR, MAX_ARES_UNIT_BYTES } from './limits'
 import { loadOfficialPlans, planDestination } from './plans'
 import { indexQuizStems, officialQuizFilePrefix, parseQuizList, type QuizList } from './quizLists'
 import { knownUploadKind, recogniseFile } from './registry'
@@ -481,19 +481,24 @@ export async function indexAresFiles(
       const inputs: UploadInput[] = []
       let held = 0
       for (const file of unit.files) {
-        if (file.error || file.picture || file.document) {
+        if (file.error || file.picture) {
           inputs.push({ ...file, bytes: Buffer.alloc(0) })
           continue
         }
         const input = await load(file.path, file.id)
         if (input.error || sha256(input.bytes) !== file.hash) throw new IngestError(staleUpload)
-        // A lesson plan or presentation is kept parsed. Its size stands for the memory it takes.
-        held += input.bytes.length
+        input.duplicateDeckLessonId = file.duplicateDeckLessonId
+        if (file.document) {
+          // Checked against the copy indexed, then left on disk until it is written.
+          inputs.push({ ...input, bytes: Buffer.alloc(0), document: file.document })
+          continue
+        }
+        // Parsed JSON takes more memory than its text: up to about 21 times for `[{},{},…]`.
+        held += input.json ? input.bytes.length * JSON_MEMORY_FACTOR : input.bytes.length
         if (held > MAX_ARES_UNIT_BYTES)
           throw new IngestError(
-            `The files for ${unit.label ?? 'one unit'} are too large to check together: more than ${MAX_ARES_UNIT_BYTES / 1024 ** 2} MB besides pictures and Word or PDF documents. Remove files that aren't ARES files and try again.`,
+            `The files for ${unit.label ?? 'one unit'} are too large to check together. Upload fewer files at a time, without files that aren't ARES files.`,
           )
-        input.duplicateDeckLessonId = file.duplicateDeckLessonId
         input.bytes = input.json ? Buffer.alloc(0) : input.bytes
         inputs.push(input)
       }

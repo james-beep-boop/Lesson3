@@ -652,7 +652,9 @@ including file cache. Record the results in this section of OPS, not in the issu
 from the printed table into the matching rows below, with the date and the commit the run used.
 
 With `--web-upload`, background preparation starts as soon as the import finishes, so the
-preparation time in the table leaves out the first few seconds. The app's 1,500 MB memory limit
+preparation time in the table leaves out the first few seconds. The benchmark does not send the
+expanded size the browser reads from the ZIP, so before the first part the server asks for room
+for the most the ZIP could expand to: 8 GB plus the ZIP and the 5 GB margin. The app's 1,500 MB memory limit
 includes Next.js and file cache, so the import itself should stay well below it.
 
 Web upload of the 728-lesson grade (`--web-upload --units 67 --lessons 728`):

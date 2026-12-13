@@ -11,11 +11,15 @@ Concise record of delivered product changes, newest first. Detailed implementati
 ## Unreleased
 
 - **Web upload limits follow-up (#819).** A large ZIP is refused before any part is sent when the
-  server can't hold what it expands to: the browser reads the expanded size from the ZIP. A ZIP
-  that expands past 8 GB is refused at once, on Upload ARES files and in Set up this school. Word
-  and PDF documents stay in the ZIP until they are written, so a unit with many large documents
-  fits in memory, and a unit's other files may hold at most 256 MB. JSON files are counted by
-  content, not only by the `.json` name.
+  server can't hold what it expands to: the browser reads the expanded size from the ZIP, and
+  without it the server assumes the most the ZIP could expand to. A ZIP that expands past 8 GB is
+  refused at once, on Upload ARES files and in Set up this school. Word and PDF documents stay in
+  the ZIP until they are written, so a unit with many large documents fits in memory. The rest of
+  a unit may hold at most 256 MB, counting parsed JSON at the memory it takes. JSON files are
+  counted by content, not only by the `.json` name.
+
+- **Updated credits in lesson plans and presentations (#821).** The credits recognise Kenyan teachers,
+  link to SeaVuria and ARES Education, and use the words “with AI assistance”.
 
 - **Full-grade benchmark follow-up (#794).** The web upload benchmark approves the subject and
   grade a fresh database needs before it checks and imports the grade, so it records a run. The

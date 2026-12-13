@@ -4,10 +4,20 @@ The seven files under `lib/` are copied byte-verbatim from the ARES CBE generati
 not be edited locally. Lesson3 integration remains outside those files. The fidelity gates, not the
 commit label alone, are the acceptance proof for this pin.
 
-## Current library source pin
+## Current library and attribution configuration source pin
 
 - **Repository:** `markknit/cbe-generation-system`
 - **Branch:** `main`
+- **Source commit:** `91c4e5fa`. The library files last changed in `40f4fd2` / `c642ed1`.
+- **Vendored:** 2026-12-13
+
+Changes since `5a59f41`: `lib/attribution.js` and `config/attribution.yaml` carry Mark's final
+credits. The full block adds Teacher Involvement, organisation websites and “(with AI assistance)”.
+The short footer links the first mention of each organisation and the licence, with link text in
+place of printed addresses. The other six library files are byte-identical to the previous pin.
+
+### Previous pin `5a59f41` (2026-12-11)
+
 - **Library commit:** `5a59f41097b156226241b991b9d5d1be7c6bb209` (`5a59f41`, upstream `main` 2026-12-10). The
   library files last changed in `1eec44dd` (2026-12-10).
 - **Vendored:** 2026-12-11
@@ -42,7 +52,7 @@ commit label alone, are the acceptance proof for this pin.
   Observe resources (Lesson3's controlled vocabulary already prevents one). `docx_kit.js` and `attribution.js`
   are byte-identical to the previous pin.
 
-## Attribution configuration pin — 2026-10-22
+## Previous attribution configuration pin — 2026-10-22
 
 - **Configuration commit:** `d3d2b875d5a2e6e6ad2409f900a4df06fd245c3e` (upstream 2026-10-21).
 - Only `config/attribution.yaml` is synced from this revision. (When it was synced the vendored `lib/` files
@@ -71,13 +81,13 @@ gap without changing the authorship or provenance of the byte-pristine library f
 | `lib/build_docs.js` | `generators/lib/build_docs.js` | `dfbd948831e938c3f91c55d76e73fd01ecf871cc28099a1cefb9ef290bbcf02e` |
 | `lib/sections.js` | `generators/lib/sections.js` | `5a2c3b8fcf9c503637f1c470e51f8f1b1092505a05b37d45043e2fa9e067233d` |
 | `lib/docx_kit.js` | `generators/lib/docx_kit.js` | `3359cf217a07975b276907ecb2628970ef0b8981b509c67e1bc37a686486cfbd` |
-| `lib/attribution.js` | `generators/lib/attribution.js` | `7ac867b861ea1be8f6cfe8590cf7171c94b5536cc828c4d29983bd6abe6f9288` |
+| `lib/attribution.js` | `generators/lib/attribution.js` | `bfe4dd7ef077059d0362bfb1eba0341b76124eab59951e2933d6fb6a04207024` |
 | `lib/lesson_contract.js` | `generators/lib/lesson_contract.js` | `942057146084408534fe066f5293693416fa87c540aa61f62f3d1d6b56a32252` |
 | `lib/lesson_ids.js` | `generators/lib/lesson_ids.js` | `bdf5b4952de7cdb327428c63eb176d2f29096df8c7b3e8b083c8458f61a7ba73` |
 | `lib/normalise.js` | `generators/lib/normalise.js` | `6e0c3c013a6b3dca8cbb7d2bb6d1e941dd3f489d88f1d526bdc4ed63abbc8fbe` |
 | `ingest/ares-contract.schema.json` | `ares-contract.schema.json` | `b0a96f1cea6847c126dd4faba8a445138b19240aa6d7b5c929456792feefd9fe` |
 | `ingest/ares-contract-1.1.0.schema.json` | `ares-contract.schema.json` (R1) | `6a103c32ea4ef00dd919f73918e45cb0dbc7c597cb768f0a77d45ed93063e501` |
-| `vendor/config/attribution.upstream.yaml` | `config/attribution.yaml` | `0f20f7dba14508f7eeb74b78bf82d4b38657d06801f97a33109669d8ebe4649c` |
+| `vendor/config/attribution.upstream.yaml` | `config/attribution.yaml` | `d76dbdde80e78f3255b896b4ace991c9ae9b58996d17d38f6c1fe357f56b9160` |
 
 `tests/unit/vendorProvenance.spec.ts` recomputes these hashes from the files on disk, so this table cannot
 silently drift from the vendored bytes.
@@ -90,7 +100,7 @@ file says `year: auto`, which stamps the **render-time** year: the same immutabl
 January would change bytes, contradicting the byte-stability contract in `renderVersion.ts`.
 
 Lesson3 therefore ships `generator/config/attribution.yaml` (SHA-256
-`4650f3e27ccbecad9737c4c8f3a5a9676774635bb43cb8823e7d84fb77975f89`) whose **only** difference from the pristine
+`add9dd42cd97b61bfbbe80ea74cce7b3e5b36b442866ed73dcca436effe45d72`) whose **only** difference from the pristine
 copy is `year: 2026` — the **configured copyright year for this generator release**. It is not a claim about
 when any particular lesson was first published, and it says nothing about future lessons. `scripts/
 vendor-generator.sh` produces it and aborts unless that is the only changed line. Changing the year later is
@@ -133,13 +143,10 @@ From the Lesson3 repository root:
 scripts/vendor-generator.sh <path-to-cbe-generation-system-clone> <library-commit-sha> [config-commit-sha]
 ```
 
-Omitting the configuration revision preserves the original single-commit behavior. To reproduce
-**the current split pins**, pass both revisions explicitly:
+The current library and configuration files share one revision. To reproduce this pin, run:
 
 ```sh
-scripts/vendor-generator.sh <path-to-cbe-generation-system-clone> \
-  5a59f41097b156226241b991b9d5d1be7c6bb209 \
-  d3d2b875d5a2e6e6ad2409f900a4df06fd245c3e
+scripts/vendor-generator.sh <path-to-cbe-generation-system-clone> 91c4e5fa
 ```
 
 The script copies the seven library files from the library revision, and the pristine attribution
