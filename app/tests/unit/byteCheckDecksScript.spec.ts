@@ -20,6 +20,8 @@ const presentation = join(
 )
 
 let dir: string
+let original: Buffer
+let artFiles: Map<string, Buffer>
 
 async function write(file: string, bytes: Buffer | string) {
   const path = join(dir, file)
@@ -54,18 +56,16 @@ afterAll(async () => {
 })
 
 describe('with a reference presentation built from the pilot fixture', () => {
-  let original: Buffer
-
   beforeAll(async () => {
-    const art = await stubArt(spec)
-    const jpeg = await sharp(art.get(spec.hero.art_id)!).jpeg().toBuffer()
-    art.set(spec.hero.art_id, jpeg)
-    original = await buildDeck(spec, plan, ids.lesson, art)
+    artFiles = await stubArt(spec)
+    const jpeg = await sharp(artFiles.get(spec.hero.art_id)!).jpeg().toBuffer()
+    artFiles.set(spec.hero.art_id, jpeg)
+    original = await buildDeck(spec, plan, ids.lesson, artFiles)
 
     await write(join('package', inputs, 'L01.spec.json'), JSON.stringify(spec))
     await write(join('package', inputs, 'L01.aids.json'), JSON.stringify(aids))
     await write(join('package', inputs, 'L01.ids.json'), JSON.stringify(ids))
-    for (const [id, bytes] of art) {
+    for (const [id, bytes] of artFiles) {
       await write(
         join('package', inputs, 'art', `${id}.${id === spec.hero.art_id ? 'jpg' : 'png'}`),
         bytes,
@@ -93,6 +93,57 @@ describe('with a reference presentation built from the pilot fixture', () => {
     expect(result, result.stderr).toMatchObject({
       status: 1,
       lines: [`${ids.deck}: different (bytes only)`, '0 same, 1 different, 0 could not build'],
+    })
+  }, 60_000)
+
+  it('builds and matches a package with no aids file', async () => {
+    const packageFolder = 'without-aids'
+    const jsonFolder = join('_json_for_lesson_editor', strand)
+    await write(join(packageFolder, jsonFolder, 'L01.spec.json'), JSON.stringify(spec))
+    await write(join(packageFolder, jsonFolder, 'L01.ids.json'), JSON.stringify(ids))
+    for (const [id, bytes] of artFiles) {
+      await write(
+        join(packageFolder, jsonFolder, 'art', `${id}.${id === spec.hero.art_id ? 'jpg' : 'png'}`),
+        bytes,
+      )
+    }
+    await write(join(packageFolder, presentation), original)
+
+    const result = run(packageFolder)
+    expect(result, result.stderr).toMatchObject({
+      status: 0,
+      lines: [`${ids.deck}: same`, '1 same, 0 different, 0 could not build'],
+    })
+  }, 60_000)
+
+  it('finds the JSON and presentation trees from a Drive folder download', async () => {
+    const packageFolder = 'drive-package'
+    const jsonFolder = join('Biology_JSON', ids.folder)
+    const deckStrand = join('Biology', ids.folder)
+    await write(join(packageFolder, jsonFolder, 'L01.spec.json'), JSON.stringify(spec))
+    await write(join(packageFolder, jsonFolder, 'L01.aids.json'), JSON.stringify(aids))
+    await write(join(packageFolder, jsonFolder, 'L01.ids.json'), JSON.stringify(ids))
+    for (const [id, bytes] of artFiles) {
+      await write(
+        join(packageFolder, jsonFolder, 'art', `${id}.${id === spec.hero.art_id ? 'jpg' : 'png'}`),
+        bytes,
+      )
+    }
+    await write(
+      join(
+        packageFolder,
+        deckStrand,
+        'Presentations',
+        'Lesson_01_Why_does_our_sukuma_wiki_wilt',
+        ids.deck,
+      ),
+      original,
+    )
+
+    const result = run(packageFolder)
+    expect(result, result.stderr).toMatchObject({
+      status: 0,
+      lines: [`${ids.deck}: same`, '1 same, 0 different, 0 could not build'],
     })
   }, 60_000)
 })

@@ -1,15 +1,17 @@
 /**
- * Rebuild Mark's pilot presentations and compare their PowerPoint bytes.
+ * Rebuild Mark's presentations and compare their PowerPoint bytes.
  *
  *   npx tsx scripts/byte-check-decks.ts <package folder> <lesson-data folder> [--out <folder>]
  *
- * Run from app/. Give the unpacked package and the upstream data/outputs/v2 folder (or a
- * subset of it). --out saves each successful build under <folder>/<Subject>/<SS>/<deck>.pptx
- * and refuses to overwrite an existing file.
+ * Run from app/. The package may have JSON under _json_for_lesson_editor/<Subject>/<SS>/ and
+ * presentations under <Subject>/<SS>/, or separate Drive folders such as <Subject>_JSON/<SS>/ and
+ * <Subject>/<SS>/. Aids files are optional. Give the upstream data/outputs/v2 folder (or a subset
+ * of it) as the second argument. --out saves each successful build under the JSON tree path and
+ * refuses to overwrite an existing file.
  */
 import { createHash } from 'node:crypto'
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
-import { basename, dirname, join, relative } from 'node:path'
+import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { basename, dirname, join, relative, sep } from 'node:path'
 import { parseArgs } from 'node:util'
 
 import { buildDeckWithReport } from '../src/decks'
@@ -43,6 +45,30 @@ async function readPlans(folder: string) {
 
 async function uploadFile(path: string) {
   return new File([await readFile(path)], basename(path))
+}
+
+async function optionalUploadFile(path: string) {
+  try {
+    return await uploadFile(path)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+    throw error
+  }
+}
+
+async function jsonInputDir(packageDir: string) {
+  const nested = join(packageDir, '_json_for_lesson_editor')
+  try {
+    if ((await stat(nested)).isDirectory()) return nested
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  }
+  return packageDir
+}
+
+function presentationStrand(strand: string) {
+  const [subject, ...rest] = strand.split(sep)
+  return subject?.endsWith('_JSON') ? join(subject.slice(0, -'_JSON'.length), ...rest) : strand
 }
 
 async function readPicture(folder: string, artId: string) {
@@ -86,7 +112,7 @@ async function main() {
     )
   }
 
-  const inputDir = join(packageDir, '_json_for_lesson_editor')
+  const inputDir = await jsonInputDir(packageDir)
   const sidecars = await findFiles(inputDir, (name) => deckSidecarKind(name) === 'presentation-ids')
   if (!sidecars.length) throw new Error(`No Lnn.ids.json files in ${inputDir}`)
   const plans = await readPlans(dataDir)
@@ -118,14 +144,16 @@ async function main() {
       if (!Array.isArray(rawPlan.LESSONS)) throw new Error(`No LESSONS list in plan ${ids.unitId}`)
 
       const stem = sidecar.replace(/\.ids\.json$/i, '')
-      const files = await Promise.all([
+      const [specFile, aidsFile] = await Promise.all([
         uploadFile(`${stem}.spec.json`),
-        uploadFile(`${stem}.aids.json`),
+        optionalUploadFile(`${stem}.aids.json`),
       ])
       // The app validates and pairs the three files on import. Aids go to their own fields, so the
       // PowerPoint builder gets the spec read back from storage and the separate aids builder gets
       // the aids.
-      const { specs } = await readDeckUpload([...files, idsFile])
+      const { specs } = await readDeckUpload(
+        [specFile, aidsFile, idsFile].filter((file): file is File => file !== undefined),
+      )
       const input = specs[0]!
       const spec = readDeckSpec(storeDeckSpec(input.raw))
       if (!isObject(spec)) throw new Error('The imported presentation spec could not be read')
@@ -152,7 +180,7 @@ async function main() {
 
     const difference = await compareBuild(
       pptx,
-      join(packageDir, strand, 'Presentations'),
+      join(packageDir, presentationStrand(strand), 'Presentations'),
       name,
     ).catch((error: unknown) => `could not compare: ${oneLine(error)}`)
     if (difference) {
