@@ -36,6 +36,25 @@ give the same records, and memory stays at about one unit.
 - The page asks for the status only when the server finds an earlier background upload, so a
   normal visit makes no extra request.
 
+## 2026-12-12 — Publish teaching materials on the Rock (#800)
+
+David chose Kenya Lessons as the one online home. School setup checks its small release record over
+HTTPS and asks before downloading. The public ZIP address includes its checksum so the server
+can resume the same release. Completed downloads join the existing source list from a writable
+inbox on the app volume. The incoming folder a technician fills stays read-only in the app.
+The phone can open the same release page to see the current size even if the school server has
+never been online.
+
+The download runs on the school server so a phone can sleep or close the page. Setup uses the
+staged-upload ZIP reader to check full-grade archives, keeping pictures and supporting files on
+disk until they are needed. The school server keeps the last verified online ZIP until it verifies
+a replacement and drops unfinished copies of superseded releases. The publisher uses the established
+file kinds in `LESSONS.json` so earlier apps can read mixed releases.
+
+USB-stick sources (David's condition 5) are still due. The backup-screens helper is absent.
+When it is available, use it to list ARES ZIPs from any folder on the plugged-in stick, mounted
+read-only, and hide those sources when the helper is absent.
+
 ## 2026-12-12 — Choose teaching materials item by item during school setup (#799)
 
 A ZIP can be partial. The setup review compares copies of each item by release date and keeps

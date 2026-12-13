@@ -6,10 +6,16 @@ import { useEffect, useState, type ReactNode } from 'react'
 
 import { TeacherCsvImport } from '@/components/Manage/TeacherImportPanel'
 import PasswordInput from '@/components/PasswordInput'
-import { MAX_ARES_DIRECT_BYTES } from '@/ingest/aresUpload/limits'
+import { MAX_ARES_DIRECT_BYTES, MAX_ARES_ZIP_BYTES } from '@/ingest/aresUpload/limits'
+import {
+  TEACHING_MATERIALS_URL,
+  type OnlineCheck,
+  type OnlineDownload,
+} from '@/ingest/schoolSetup/onlineRelease'
 import { INSTALLED, MATERIAL_TYPES } from '@/ingest/schoolSetup/plan'
 import type { TeachingMaterialsReview } from '@/ingest/schoolSetup/review'
 import type { SetupStatus } from '@/ingest/schoolSetup/status'
+import { formatCalendarDay } from '@/lib/formatDate'
 import { holdScreenOn } from '@/lib/screenWakeLock'
 import { caughtErrorMessage, responseErrorMessage } from '@/lib/wireError'
 import { findAresZip, postAresUpload, stageAresZip, zipAction } from '../ares-upload/sendZip'
@@ -34,6 +40,10 @@ async function post<T>(action: string, fields?: object): Promise<T> {
 function dateLabel(date: string | null, guessed?: boolean) {
   if (!date) return 'Date unknown'
   return guessed ? `${date} (newest file date, a guess)` : date
+}
+
+function downloadSize(bytes: number) {
+  return bytes < 1_000_000 ? `${Math.ceil(bytes / 1000)} KB` : `${Math.ceil(bytes / 1_000_000)} MB`
 }
 
 export function SetupSteps({
@@ -73,6 +83,9 @@ export function SetupSteps({
   const [phone, setPhone] = useState<string>()
   const [percent, setPercent] = useState<number>()
   const [sending, setSending] = useState(false)
+  const [online, setOnline] = useState<OnlineCheck>()
+  const [checkingOnline, setCheckingOnline] = useState(false)
+  const [downloadPercent, setDownloadPercent] = useState<number>()
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -140,7 +153,6 @@ export function SetupSteps({
       const release = holdScreenOn()
       let staged: string | undefined
       try {
-        const form = zipAction('check')
         if (file.size > MAX_ARES_DIRECT_BYTES) {
           const transfer = await stageAresZip(file, setPercent, await findAresZip(file))
           if (transfer.paused) {
@@ -148,12 +160,15 @@ export function SetupSteps({
             return
           }
           staged = transfer.id
-          form.set('stagedZip', staged)
-        } else form.append('files', file)
-        const response = await postAresUpload(form)
-        if (!response.ok)
-          throw new Error(await responseErrorMessage(response, "Couldn't check this ZIP."))
-        const { uploadId } = (await response.json()) as { uploadId: string }
+        } else {
+          const form = zipAction('check')
+          form.append('files', file)
+          const response = await postAresUpload(form)
+          if (!response.ok)
+            throw new Error(await responseErrorMessage(response, "Couldn't check this ZIP."))
+          staged = ((await response.json()) as { uploadId: string }).uploadId
+        }
+        const uploadId = staged
         const result = await post<Review>('preview', { phone: uploadId })
         setPhone(uploadId)
         setReview(result)
@@ -172,6 +187,44 @@ export function SetupSteps({
   function move(next: number) {
     setError('')
     setStep(next)
+  }
+
+  function checkOnline() {
+    void run(async () => {
+      setCheckingOnline(true)
+      try {
+        setOnline(await post<OnlineCheck>('online-check'))
+      } finally {
+        setCheckingOnline(false)
+      }
+    })
+  }
+
+  function download(sha256: string) {
+    void run(async () => {
+      setDownloadPercent(0)
+      const releaseScreen = holdScreenOn()
+      try {
+        let transfer = await post<OnlineDownload>('online-download', { sha256 })
+        while (transfer.state === 'downloading') {
+          setDownloadPercent(transfer.percent)
+          await new Promise((resolve) => window.setTimeout(resolve, 2000))
+          transfer = await post<OnlineDownload>('online-download-status', { sha256 })
+        }
+        if (transfer.state === 'paused') throw new Error(transfer.message)
+        const result = await post<Review>('preview', { phone })
+        const previous = new Set(review?.sources.map(({ id }) => id))
+        setReview(result)
+        setChosen((ids) =>
+          result.sources
+            .filter(({ id, error }) => !error && (ids.includes(id) || !previous.has(id)))
+            .map(({ id }) => id),
+        )
+      } finally {
+        releaseScreen()
+        setDownloadPercent(undefined)
+      }
+    })
   }
 
   const names = new Map(review?.sources.map(({ id, label }) => [id, label]))
@@ -237,6 +290,64 @@ export function SetupSteps({
             </section>
           ))}
           <div className={styles.card}>
+            <h3>Add more</h3>
+            <button className={plain} type="button" disabled={busy} onClick={checkOnline}>
+              Check online
+            </button>
+            {checkingOnline && <p role="status">Checking online…</p>}
+            {online?.state === 'available' && (
+              <>
+                <p role="status">
+                  {formatCalendarDay(online.release.date)} · {downloadSize(online.release.size)}
+                </p>
+                {online.release.size <= MAX_ARES_ZIP_BYTES ? (
+                  <>
+                    <p>
+                      About {Math.max(1, Math.ceil(online.release.size / 37_500_000))} min at 5
+                      Mbps. A slower connection will take longer.
+                    </p>
+                    <button
+                      className={primary}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => download(online.release.sha256)}
+                    >
+                      Download and add as a source
+                    </button>
+                    {downloadPercent !== undefined && (
+                      <p role="status">Downloading to this server… {downloadPercent}%</p>
+                    )}
+                  </>
+                ) : (
+                  <p>This ZIP is larger than 4 GB. Ask for smaller ZIP files.</p>
+                )}
+              </>
+            )}
+            {online && online.state !== 'available' && (
+              <>
+                <p role="status">{online.message}</p>
+                <p>
+                  Open the link on a phone with mobile data. Save the ZIP, then choose it below.
+                </p>
+                {online.release ? (
+                  <p>
+                    <a href={online.release.url} target="_blank" rel="noreferrer">
+                      Download from Kenya Lessons
+                    </a>{' '}
+                    <span>
+                      ({downloadSize(online.release.size)} when last checked, uses your data)
+                    </span>
+                  </p>
+                ) : (
+                  <p>
+                    <a href={TEACHING_MATERIALS_URL} target="_blank" rel="noreferrer">
+                      See the ZIP size and download on Kenya Lessons
+                    </a>{' '}
+                    <span>(uses your data)</span>
+                  </p>
+                )}
+              </>
+            )}
             <label>
               Choose a ZIP on this phone or computer
               <input

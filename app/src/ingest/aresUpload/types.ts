@@ -6,6 +6,7 @@ import type { AresRelease } from '../lessonManifest'
 import type { PlanUpdate } from '../releaseDecision'
 import type { TaxonomyKey } from '../taxonomy'
 import type { MaterialMatch } from '../schoolSetup/plan'
+import type { FileOnDisk } from '../supportingFileInputs'
 
 export type UploadChoices = {
   taxonomy?: TaxonomyKey[]
@@ -54,6 +55,7 @@ export type UploadInput = {
   path: string
   set: string
   bytes: Buffer
+  document?: FileOnDisk
   json?: Record<string, unknown>
   picture?:
     DeckArtFile | (Omit<DeckArtFile, 'data'> & { hash: string; read: () => Promise<Buffer> })

@@ -10,8 +10,15 @@ import {
   type PayloadRequest,
 } from 'payload'
 
-import { withCheckedZip, type CheckedZip } from '../ingest/aresUpload/stagedZip'
+import { withSetupZip, type SetupZipUpload } from '../ingest/aresUpload/stagedZip'
 import { staleUpload } from '../ingest/aresUpload/commit'
+import { aresZipTooLarge, MAX_ARES_ZIP_BYTES } from '../ingest/aresUpload/limits'
+import {
+  activeOnlineDownload,
+  checkOnline,
+  onlineDownloadStatus,
+  startOnlineDownload,
+} from '../ingest/schoolSetup/onlineMaterials'
 import { INSTALLED } from '../ingest/schoolSetup/plan'
 import { reviewTeachingMaterials } from '../ingest/schoolSetup/review'
 import {
@@ -20,7 +27,7 @@ import {
   signSetup,
   type SetupImport,
 } from '../ingest/schoolSetup/run'
-import { incomingSources } from '../ingest/schoolSetup/sources'
+import { incomingSources, readSetupZip } from '../ingest/schoolSetup/sources'
 import { setupStatus } from '../ingest/schoolSetup/status'
 import { takeAdvisoryLock } from '../lib/txDb'
 import { reauthenticateUpload } from './reauthenticate'
@@ -67,8 +74,10 @@ type Body = {
   selected?: unknown
   token?: unknown
   password?: unknown
+  sha256?: unknown
 }
 const sourceId = /^(?:installed|[a-f0-9]{64}|[a-f0-9-]{36})$/
+const downloadBusy = 'A download is already running. Wait for it to finish.'
 
 const steps: Endpoint = {
   path: '/setup',
@@ -80,11 +89,43 @@ const steps: Endpoint = {
     if (
       !body ||
       Object.keys(body).some(
-        (key) => !['action', 'phone', 'selected', 'token', 'password'].includes(key),
+        (key) => !['action', 'phone', 'selected', 'token', 'password', 'sha256'].includes(key),
       )
     )
       throw new APIError('Choose from the listed ZIPs.', 400)
     const { action, token, password } = body
+    if (action === 'online-check') return json(await checkOnline(), 200, noStore)
+    if (action === 'online-download' || action === 'online-download-status') {
+      const { sha256 } = body
+      if (typeof sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(sha256))
+        throw new APIError('Check online to choose a release.', 400)
+      if (action === 'online-download-status')
+        return json(onlineDownloadStatus(sha256), 200, noStore)
+      const replyIfRunning = () => {
+        const running = activeOnlineDownload()
+        if (!running) return
+        if (running.sha256 !== sha256) throw new APIError(downloadBusy, 409)
+        return json(running.status, 202, noStore)
+      }
+      const running = replyIfRunning()
+      if (running) return running
+      const checked = await checkOnline()
+      if (checked.state !== 'available') throw new APIError(checked.message, 503)
+      if (checked.release.sha256 !== sha256)
+        throw new APIError('The online release has changed. Check online again.', 409)
+      if (checked.release.size > MAX_ARES_ZIP_BYTES) throw new APIError(aresZipTooLarge, 413)
+      return changeSetup(req, async () => {
+        const running = replyIfRunning()
+        if (running) return running
+        const current = await setupStatus(req.payload, await settingsFor(req))
+        if (current.state === 'importing')
+          throw new APIError('The teaching materials are being imported.', 409)
+        const started = startOnlineDownload(checked.release, (err) =>
+          req.payload.logger.error({ err }, 'Could not download teaching materials'),
+        )
+        return json(started, 202, noStore)
+      })
+    }
     if (action === 'skip-materials' || action === 'finish' || action === 'skip') {
       return changeSetup(req, async () => {
         const settings = await settingsFor(req)
@@ -115,9 +156,13 @@ const steps: Endpoint = {
     const selected = rawSelected as string[] | undefined
     const phoneId = typeof body.phone === 'string' ? body.phone : undefined
 
-    async function review(phone?: CheckedZip) {
+    async function review(phone?: SetupZipUpload) {
       const available = await incomingSources()
-      if (phone && phoneId) available.push({ id: phoneId, label: phone.name, read: phone.read })
+      const incomingIds = available.map(({ id }) => id)
+      if (phone && phoneId) {
+        const { name, path } = phone
+        available.push({ id: phoneId, label: name, read: () => readSetupZip(path, name) })
+      }
       const ids = new Set([INSTALLED, ...available.map(({ id }) => id)])
       if (selected?.some((id) => !ids.has(id)))
         throw new APIError('Choose from the listed ZIPs.', 404)
@@ -130,6 +175,13 @@ const steps: Endpoint = {
       const ticket = randomUUID()
       try {
         return await changeSetup(req, async () => {
+          if (activeOnlineDownload()) throw new APIError(downloadBusy, 409)
+          const incoming = await incomingSources()
+          if (
+            incoming.length !== incomingIds.length ||
+            incoming.some(({ id }, i) => id !== incomingIds[i])
+          )
+            throw new APIError(staleUpload, 409)
           const settings = await settingsFor(req)
           const current = await setupStatus(req.payload, settings)
           if (current.state === 'importing' || current.state === 'preparing')
@@ -169,7 +221,7 @@ const steps: Endpoint = {
         throw error
       }
     }
-    return phoneId ? withCheckedZip(owner, phoneId, review) : review()
+    return phoneId ? withSetupZip(owner, phoneId, review) : review()
   },
 }
 
