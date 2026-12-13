@@ -254,6 +254,22 @@ prepare_backups
 volumes="$(list_volumes)" || exit 1
 grep -Fxq "$volume" <<<"$volumes" || fail "The database volume in .env is missing."
 wait_for_postgres "$volume"
+
+# If the approved operation stopped the app, the browser cannot safely take over yet. Resume on
+# this same machine before starting writers or using a database whose connections may be fenced.
+restore_state="$(sed -n 's/^  "state": "\([^"]*\)",$/\1/p' "$ops/restore-journal.json" 2>/dev/null || true)"
+case "$restore_state" in
+  approved|writers-stopped|swapped|starting|undo-approved|undo-services-stopped|undo-backed-up|undo-swapped)
+    restore_id="$(sed -n 's/^  "browserId": "\([a-f0-9]\{32\}\)",$/\1/p' "$ops/restore-journal.json")"
+    [[ -n "$restore_id" && "$(key BACKUP_BROWSER_CONTROL .env)" == 1 &&
+       -f "$ops/hardware-id" && "$(<"$ops/hardware-id")" == "$hardware" ]] ||
+      fail "A restore was interrupted. Ask your technician to finish it before the app starts."
+    backup_login_ok "${LESSON3_BACKUP_USER:-}" || fail "Cannot find the backup login to finish the restore."
+    log "Finishing the interrupted restore before starting the app."
+    runuser -u "$LESSON3_BACKUP_USER" -- bash scripts/restore-db.sh --resume --browser-id "$restore_id" ||
+      fail "The restore did not finish. Ask your technician to check the restore journal."
+    ;;
+esac
 read_database
 
 if [[ "$hardware" != "$recorded" && "$setup" == empty && -z "$copied" ]]; then

@@ -1,6 +1,7 @@
 // The HTTP and browser CI jobs use the real API and a disposable host socket in out/ops.
-import { chmodSync } from 'node:fs'
+import { chmodSync, renameSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
+import { dirname, join } from 'node:path'
 
 const path = process.argv[2]
 const disk = 'disk/daily/lesson3-20261211T050000Z.dump.age'
@@ -12,6 +13,52 @@ const words = 'cactus-hazard-tumble-ninth'
 const drive = '5c0f3a9e1b7d2c46'
 const folder = '/media/school/SCHOOL BACKUP/lesson3-backups'
 let sheetPending = false
+let wrongRestoreReachedHost = false
+let restoreJournal
+const ops = dirname(path)
+const timestamp = (offset = 0) =>
+  new Date(Date.now() + offset).toISOString().replace(/\.\d{3}Z$/, 'Z')
+function writeRecord(file, record) {
+  const target = join(ops, file)
+  writeFileSync(target + '.tmp', JSON.stringify(record), { mode: 0o644 })
+  renameSync(target + '.tmp', target)
+}
+
+function restoreJob(frame, socket) {
+  const [line, secret, typed] = frame.trimEnd().split('\n')
+  const [job, target, id, actorId, actorHex] = line.split(' ')
+  if (job === 'restore' && (target !== usb || typed !== '2026-12-12')) {
+    wrongRestoreReachedHost = true
+    socket.end('result\trefused\n')
+    return
+  }
+  if (job === 'restore' && secret !== 'school fixture password') {
+    socket.end('result\trestore-failed\n')
+    return
+  }
+  if (
+    job !== 'restore' &&
+    (target !== restoreJournal?.browserId || (job === 'undo' && secret !== 'undo'))
+  ) {
+    socket.end('result\trefused\n')
+    return
+  }
+  const receipt = { id, job, target, actorId: Number(actorId), actorHex, at: timestamp() }
+  writeRecord('restore-browser-job.json', { ...receipt, result: 'incomplete' })
+  setTimeout(() => {
+    restoreJournal = {
+      state: job === 'undo' ? 'undone' : 'provisional',
+      browserId: job === 'restore' ? id : target,
+      backupDate: '2026-12-12',
+      startedAt: timestamp(),
+      updatedAt: timestamp(),
+      undoUntil: timestamp(30 * 86400_000),
+    }
+    writeRecord('restore-journal.json', restoreJournal)
+    writeRecord('restore-browser-job.json', { ...receipt, result: 'restore-finished' })
+    socket.end('result\trestore-finished\n')
+  }, 1800)
+}
 
 createServer({ allowHalfOpen: true }, (socket) => {
   socket.on('error', () => socket.destroy())
@@ -30,6 +77,10 @@ createServer({ allowHalfOpen: true }, (socket) => {
       setTimeout(() => socket.end('progress\tremove\nresult\tusb\n'), 3200)
     } else if (frame === `check ${usb}\nschool fixture password\n`) {
       socket.end('progress\tcheck\nresult\tchecked\n')
+    } else if (frame === 'status\n') {
+      socket.end(wrongRestoreReachedHost ? 'result\trestore-failed\n' : 'result\tstatus-ready\n')
+    } else if (/^(restore|undo|resume) /.test(frame)) {
+      restoreJob(frame, socket)
     } else if (frame === 'setup-start\n') {
       socket.end(
         sheetPending

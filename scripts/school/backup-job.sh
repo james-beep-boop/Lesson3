@@ -20,7 +20,7 @@ fail() { reply result "$1"; exit 1; }
 [[ "$(env_get BACKUP_BROWSER_CONTROL)" == 1 ]] || fail refused
 
 # Read to EOF after the app half-closes its socket. A NUL, limit hit, or timeout is an invalid frame.
-# The longest valid frame is setup's: its command line and two passwords of up to 1024 bytes each.
+# Restore frames include the authenticated actor supplied by the app, in hex so names stay one line.
 read_status=0
 IFS= read -r -d '' -n 4096 -t 5 request || read_status=$?
 [[ "$read_status" == 1 ]] || fail refused
@@ -30,6 +30,38 @@ secret_ok() { [[ "${#1}" -ge 1 && "${#1}" -le 1024 && "$1" != *[$'\001'-$'\037'$
 case "$request" in
   $'backup-now\n') job=backup-now ;;
   $'list\n') job=list ;;
+  $'status\n') job=status ;;
+  'restore '*$'\n'*$'\n'*$'\n'|'undo '*$'\n'*$'\n'|'resume '*$'\n')
+    header="${request%%$'\n'*}"
+    IFS=' ' read -r job target run_id actor_id actor extra <<<"$header"
+    # musl's regex engine limits counted repetitions to 255. Bound the hex length separately.
+    [[ "$header" == "$job $target $run_id $actor_id $actor" && -z "$extra" &&
+      "$run_id" =~ ^[0-9a-f]{32}$ && "$actor_id" =~ ^[1-9][0-9]{0,15}$ &&
+      "${#actor}" -le 1024 && "$actor" =~ ^([0-9a-f]{2})+$ ]] || fail refused
+    tail="${request#*$'\n'}"
+    case "$job" in
+      restore)
+        id="$target"
+        PASSWORD="${tail%%$'\n'*}"
+        CONFIRM="${tail#*$'\n'}"; CONFIRM="${CONFIRM%$'\n'}"
+        [[ "${#id}" -le 275 && "$id" != *..* && "$id" =~ $id_re ]] || fail refused
+        secret_ok "$PASSWORD" || fail refused
+        # Match the first timestamp, as restore-db.sh does. Later timestamps can be in a label.
+        stamp_re='-([0-9]{4})([0-9]{2})([0-9]{2})T[0-9]{6}Z'
+        [[ "${id##*/}" =~ $stamp_re ]] || fail refused
+        [[ "$CONFIRM" == "${BASH_REMATCH[1]}-${BASH_REMATCH[2]}-${BASH_REMATCH[3]}" ]] || fail refused
+        ;;
+      undo|resume)
+        [[ "$target" =~ ^[0-9a-f]{32}$ ]] || fail refused
+        if [[ "$job" == undo ]]; then
+          [[ "$tail" == $'undo\n' ]] || fail refused
+        else
+          [[ -z "$tail" ]] || fail refused
+        fi
+        ;;
+    esac
+    unset tail
+    ;;
   $'setup-start\n') job=setup-start ;;
   $'usb-list\n') job=usb-list ;;
   $'sheet-shown\n') job=sheet-shown ;;
@@ -60,6 +92,58 @@ case "$request" in
 esac
 unset request
 exec </dev/null
+
+restore_script=("$BASH" "$script_dir/restore-db.sh")
+# Status may connect while a job is running, including after the app process restarts.
+# Keep the lock until the final receipt is durable. A power cut releases it automatically.
+mkdir -p "$REPO_DIR/out/ops"
+exec 6>>"$REPO_DIR/out/ops/.backup-browser.lock"
+lock_status=0
+flock -n -E 75 6 || lock_status=$?
+case "$lock_status" in
+  0) ;;
+  75) fail busy ;;
+  *) fail unavailable ;;
+esac
+if [[ "$job" == status ]]; then
+  "${restore_script[@]}" --status >/dev/null 2>&1 || fail restore-failed
+  reply result status-ready
+  exit 0
+fi
+
+if [[ "$job" == restore || "$job" == undo || "$job" == resume ]]; then
+  # PostgreSQL is about to be swapped. The app's job collection can disappear with it, and its
+  # process will be stopped. Keep an audit on the host, using only the validated, non-secret fields.
+  # The latest record is replaced atomically for the page; the log also keeps earlier attempts.
+  audit_dir="$REPO_DIR/out/ops"
+  mkdir -p "$audit_dir"
+  audit_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  restore_result=restore-failed
+  write_restore_record() {
+    local result="$1" tmp
+    tmp="$(mktemp "$audit_dir/.restore-browser-job.XXXXXX")" || return 1
+    printf '{"id":"%s","job":"%s","target":"%s","actorId":%s,"actorHex":"%s","at":"%s","result":"%s"}\n' \
+      "$run_id" "$job" "$target" "$actor_id" "$actor" "$audit_at" "$result" >"$tmp" &&
+      cat "$tmp" >>"$audit_dir/restore-browser.log" &&
+      chmod 0644 "$tmp" && mv -f "$tmp" "$audit_dir/restore-browser-job.json" && sync -f "$audit_dir"
+  }
+  # Capture allowlisted outcomes only, including early refusals after this validated request.
+  fail() { restore_result="$1"; reply result "$1"; exit 1; }
+  write_restore_record incomplete || fail restore-failed
+  trap 'write_restore_record "$restore_result" || exit 1' EXIT
+  if [[ "$job" != restore ]]; then
+    # Do not take the backup lock here: undo makes a pre-undo backup under that lock.
+    if [[ "$job" == undo ]]; then
+      printf 'undo\n' | "${restore_script[@]}" --undo --browser-id "$target" >/dev/null 2>&1 ||
+        fail restore-failed
+    else
+      "${restore_script[@]}" --resume --browser-id "$target" >/dev/null 2>&1 || fail restore-failed
+    fi
+    restore_result=restore-finished
+    reply result "$restore_result"
+    exit 0
+  fi
+fi
 
 if [[ "$job" == backup-now ]]; then
   reply progress backup
@@ -186,10 +270,14 @@ while IFS=$'\t' read -r name _; do
 done <<<"$rows"
 [[ "$found" == 1 ]] || fail refused
 
-reply progress check
+if [[ "$job" == check ]]; then reply progress check; fi
 if [[ "$place" == remote ]]; then
   tmp="$(mktemp -d)"
-  trap 'rm -f -- "$tmp/key"; rmdir -- "$tmp"' EXIT
+  if [[ "$job" == restore ]]; then
+    trap 'rm -f -- "$tmp/key"; rmdir -- "$tmp"; write_restore_record "$restore_result" || exit 1' EXIT
+  else
+    trap 'rm -f -- "$tmp/key"; rmdir -- "$tmp"' EXIT
+  fi
   key="$tmp/key"
   rclone cat "${root%/}/school-recovery-key.age" --count 8193 --drive-skip-shortcuts >"$key" || fail key-missing
   args=(--from "$stream/$file")
@@ -208,7 +296,14 @@ head -c 40 "$key" | grep -aqE '^(age-encryption\.org/v1|-----BEGIN AGE ENCRYPTED
 # The PTY is private. Tool output can include archive-supplied strings, so never forward or log it.
 # Its idle deadline exceeds the socket service's total run deadline.
 export AGE_IDENTITY="$key" BACKUP_PTY_IDLE_SECONDS=7500 BACKUP_PTY_SINGLE_PROMPT=1
-with_backup_password "$BASH" "$script_dir/restore-db.sh" "${args[@]}" --into lesson3_restore_check --discard-check \
-  || fail check-failed
+if [[ "$job" == restore ]]; then
+  with_backup_password "${restore_script[@]}" "${args[@]}" --into lesson3 --force-prod \
+    --browser-id "$run_id" --backup-date "$CONFIRM" || fail restore-failed
+  restore_result=restore-finished
+  reply result "$restore_result"
+else
+  with_backup_password "${restore_script[@]}" "${args[@]}" --into lesson3_restore_check --discard-check \
+    || fail check-failed
+  reply result checked
+fi
 unset PASSWORD AGE_OUTPUT
-reply result checked
