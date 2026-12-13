@@ -154,6 +154,13 @@ export const LessonBundleVersions: CollectionConfig = {
     aresExportEndpoint,
   ],
   fields: [
+    {
+      name: 'setupFileDate',
+      type: 'text',
+      admin: { hidden: true },
+      access: { create: () => false, update: () => false },
+    },
+
     // Worldwide identity (2026-10-19, `fields/identity.ts`): not content — `DROP_KEYS` excludes both
     // from copies and comparisons, so a teacher's save gets a fresh uid and no release fingerprint.
     worldwideIdField(),

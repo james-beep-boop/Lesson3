@@ -1487,12 +1487,33 @@ or saved versions require the administrator to check the files again.
   School details, the administrator's account and session, and the setup user ID and time
   (`setupBy` and `setupAt` on System Settings) save in one transaction. The first successful
   submission uses Payload's native first-register operation, verifies the account, and signs in the
-  Site Administrator without sending email. The browser opens Manage until the setup steps in
-  #799 are available. The existing Installation ID stays with the server.
+  Site Administrator without sending email. The browser opens **Set up this school** at `/setup`. The existing Installation ID stays with the server.
   Ordinary anonymous `POST /api/users` is refused while the users table is empty, so a direct request
   or stale `/signup` page cannot strand an unverified first administrator. An advisory lock allows
   only one setup to succeed. Once any user exists, first-register returns 403 and `/login` shows
   sign-in. An internet-facing empty installation must be deliberately bootstrapped before exposure.
+- **Set up this school.** Only a Site Administrator can open `/setup`. Manage shows the link until
+  the administrator finishes or skips setup. The five parts cover school details, teaching materials,
+  teachers, backups and a summary. Choose teaching materials already in Lesson3, ZIPs in the server's
+  incoming folder, or a ZIP sent from a phone or computer. The server lists the ZIPs itself and the
+  browser uses its IDs. The installation mounts `SCHOOL_INCOMING_DIR` read-only into the app.
+  A ZIP can have only some of the materials. A date from `LESSONS.json` takes precedence over the
+  newest file date inside a ZIP. The review labels the file-date guess. The newest available copy of
+  each item wins. An equal date keeps the copy in Lesson3. Plans match by unit ID, presentations by
+  lesson ID, pictures by their art name within the lesson, and supporting documents by their existing
+  attachment and file type. Older plans and presentations can use the normal upload's legacy
+  matching. The review shows counts by source and date and names plans with no presentation.
+  If a large ZIP upload pauses during setup, choose the same ZIP again within an hour to continue.
+  **Use these** starts one background import with the standard replacement at 1.0.0 where that
+  replacement can move Official. A person's Official version retains the standard upload protection.
+  The importer writes winning plans before their dependants and checks the selection again before
+  saving. Within each pass, it works from the oldest source to the newest. Teachers can use the
+  server while files are being prepared. The setup progress record keeps a JSON list of the plan
+  and deck version IDs being prepared and the start time. This is job status, contains no teaching
+  content, and is read only by Site Administrators.
+  The teacher step uses the standard CSV and printable sign-in sheet. The backup step shows the
+  existing disk and USB backup status. The summary shows the school, code, Installation ID,
+  teaching materials, teachers added, backups, app version and the person who set up the school.
 - **Copied-school decision.** While a different hardware ID is pending, every page opens
   **This server was set up before**. It shows the school name and code, the recorded setup date
   and name when available, and counts of accounts, saved lesson plan and presentation versions,

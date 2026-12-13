@@ -68,6 +68,7 @@ import * as migration_20261212_055423_deck_goals_caption from './20261212_055423
 import * as migration_20261212_153958_school_setup from './20261212_153958_school_setup'
 import * as migration_20261212_153959_school_hardware from './20261212_153959_school_hardware'
 import * as migration_20261212_170000_version_rounds from './20261212_170000_version_rounds'
+import * as migration_20261213_004735_school_setup_steps from './20261213_004735_school_setup_steps'
 
 export const migrations = [
   {
@@ -419,5 +420,10 @@ export const migrations = [
     up: migration_20261212_170000_version_rounds.up,
     down: migration_20261212_170000_version_rounds.down,
     name: '20261212_170000_version_rounds',
+  },
+  {
+    up: migration_20261213_004735_school_setup_steps.up,
+    down: migration_20261213_004735_school_setup_steps.down,
+    name: '20261213_004735_school_setup_steps',
   },
 ]

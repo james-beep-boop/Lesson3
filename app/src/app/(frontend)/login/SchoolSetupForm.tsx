@@ -36,7 +36,7 @@ export function SchoolSetupForm() {
         body: JSON.stringify(details),
       })
       if (response.ok) {
-        window.location.replace('/admin')
+        window.location.replace('/setup')
         return
       }
       if (response.status === 403) {

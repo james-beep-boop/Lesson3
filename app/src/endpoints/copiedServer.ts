@@ -103,7 +103,9 @@ export async function resolveCopiedServer(
       await remintInstallationIdentity(req)
       await db.execute(sql`
         UPDATE system_settings SET school_name = NULL, ares_school_code = NULL,
-          setup_at = NULL, setup_by = NULL, getting_started_finished = false,
+          setup_at = NULL, setup_by = NULL, setup_finished_at = NULL,
+          setup_materials_job_id = NULL, setup_materials_skipped = NULL,
+          setup_preparation = NULL, setup_teachers_added = NULL, getting_started_finished = false,
           getting_started_panel_hidden = false, getting_started_download = false,
           getting_started_subject_admins = false, getting_started_discussions = false
         WHERE id = ${school.id}

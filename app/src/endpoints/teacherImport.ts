@@ -20,7 +20,7 @@ import {
   type TeacherCodeSheet,
   type TeacherImportReport,
 } from '../lib/teacherSignInContract'
-import { lockRows, rowsOf, sqlIdList, txDb } from '../lib/txDb'
+import { lockRows, rowsOf, sqlIdList, takeAdvisoryLock, txDb } from '../lib/txDb'
 import {
   assertDeclaredBodyWithin,
   assertSiteAdmin,
@@ -156,6 +156,16 @@ export const importTeachersEndpoint: Endpoint = {
         )
       }
 
+      if (codes.length && req.headers.get('X-School-Setup') === '1') {
+        await takeAdvisoryLock(req, 'systemSettings')
+        const settings = await req.payload.findGlobal({ slug: 'system-settings', depth: 0, req })
+        await req.payload.updateGlobal({
+          slug: 'system-settings',
+          data: { setupTeachersAdded: (settings.setupTeachersAdded ?? 0) + codes.length },
+          req,
+          overrideAccess: true,
+        })
+      }
       rejected.sort((a, b) => a.line - b.line)
       return { added: codes.length, notAdded: rejected.length, rejected, codes, expiresAt }
     })

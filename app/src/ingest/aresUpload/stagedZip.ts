@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { openAsBlob } from 'node:fs'
-import { appendFile, mkdir, rm, writeFile } from 'node:fs/promises'
+import { appendFile, copyFile, mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { APIError } from 'payload'
 
@@ -244,5 +244,33 @@ export async function withCheckedUpload(
   } finally {
     if (consumed) await discard(upload)
     else release(upload)
+  }
+}
+
+export type CheckedZip = {
+  name: string
+  read: () => ReturnType<typeof readAresUpload>
+  copy: (to: string) => Promise<void>
+}
+
+/** Setup uses the same checked, caller-owned ZIP as Upload ARES files. */
+export async function withCheckedZip<T>(
+  owner: number,
+  id: string,
+  respond: (zip: CheckedZip) => Promise<T>,
+) {
+  const upload = findUpload(owner, id, true)
+  const [name] = upload.names
+  if (!upload.checked || upload.paths || upload.names.length !== 1 || !/\.zip$/i.test(name))
+    throw new APIError('Choose one ZIP for school setup.', 400)
+  lock(upload)
+  try {
+    return await respond({
+      name,
+      read: () => readUpload(upload),
+      copy: (to) => copyFile(filePath(upload, 0), to),
+    })
+  } finally {
+    release(upload)
   }
 }

@@ -3,7 +3,8 @@ import type { Payload, PayloadRequest } from 'payload'
 import type { User } from '../../payload-types'
 
 /**
- * School name, features, freshness token and checklist state, read with the caller’s access.
+ * School details, features, freshness token, checklist state and setup completion.
+ * Read with the caller’s access.
  * Only Site Administrators can read this global. Null when the read fails.
  *
  * ⚑ NEVER THROWS (review of #380, 2026-10-11). It is one member of the Manage page's parallel reads, and
@@ -29,6 +30,7 @@ export async function readFeaturesSettings(
         aresSchoolCode: true,
         updatedAt: true,
         gettingStarted: true,
+        setupFinishedAt: true,
       },
     })
   } catch (err) {

@@ -24,7 +24,7 @@ import {
 } from './limits'
 import type { UploadInput } from './types'
 
-type Input = { path: string; read: (max: number) => Promise<Buffer> }
+type Input = { path: string; date?: string; read: (max: number) => Promise<Buffer> }
 export type AresUploadFile = Pick<File, 'name' | 'size' | 'arrayBuffer' | 'stream'>
 
 export function safePath(path: string) {
@@ -164,7 +164,7 @@ export async function readAresUpload(files: AresUploadFile[], paths?: string[]) 
         envelopeError = error instanceof Error ? error.message : 'The list of files cannot be read.'
       }
     }
-    for (const { path, read } of entries) {
+    for (const { path, read, date } of entries) {
       const file = display(path)
       const relative = path.slice(root.length)
       if (path === root + MANIFEST_NAME) {
@@ -172,7 +172,12 @@ export async function readAresUpload(files: AresUploadFile[], paths?: string[]) 
           manifest,
           new Set(entries.map((entry) => entry.path.slice(root.length))),
         ).map((name) => `${name}. ${MISSING_FROM_SET}`)
-        add(set, path, file, { manifest: true, error: envelopeError, warnings })
+        add(set, path, file, {
+          manifest: true,
+          error: envelopeError,
+          warnings,
+          release: manifest?.release,
+        })
         continue
       }
       if (envelopeError) {
@@ -188,7 +193,7 @@ export async function readAresUpload(files: AresUploadFile[], paths?: string[]) 
           throw new IngestError(`Choose up to ${MAX_ARES_JSON_FILES} JSON files at a time.`)
       })
       if (budget.remaining < 0) throw new IngestError(aresExpandedTooLarge)
-      add(set, path, file, fields)
+      add(set, path, file, { ...fields, fileDate: date })
     }
   }
 
@@ -217,6 +222,9 @@ export async function readAresUpload(files: AresUploadFile[], paths?: string[]) 
         .filter((entry) => !entry.dir)
         .map((entry) => ({
           path: entry.unsafeOriginalName ?? entry.name,
+          date: Number.isFinite(entry.date.getTime())
+            ? entry.date.toISOString().slice(0, 10)
+            : undefined,
           read: (max: number) => readBoundedZipEntry(entry, budget, max, 'file'),
         }))
       if (!entries.length) add(set, path, path, { error: 'This ZIP contains no files.' })

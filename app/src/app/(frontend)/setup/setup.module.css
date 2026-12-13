@@ -1,0 +1,91 @@
+.setup {
+  width: 100%;
+  max-width: 43rem;
+  margin: 0 auto;
+  padding: 1rem;
+  color: var(--lp-text, inherit);
+  overflow-wrap: anywhere;
+}
+
+.progress {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.35rem;
+  list-style: none;
+  padding: 0;
+}
+
+.progress li {
+  border-top: 0.3rem solid var(--lp-border, #ccd7d4);
+  padding-top: 0.45rem;
+  line-height: 1.2;
+  font-size: 0.8rem;
+}
+
+.progress li[data-reached] {
+  border-color: var(--lp-accent, #157653);
+}
+
+.progress li[aria-current] {
+  font-weight: 700;
+}
+
+.card {
+  border: 1px solid var(--lp-border, #ccd7d4);
+  border-radius: 0.65rem;
+  padding: 1rem;
+  margin-block: 1rem;
+  min-inline-size: 0;
+}
+
+.card h2,
+.card h3,
+.card p:first-child {
+  margin-top: 0;
+}
+
+.setup dd {
+  margin: 0 0 0.6rem;
+}
+
+.setup dt {
+  font-weight: 650;
+}
+
+.setup input:not([type='checkbox']),
+.setup progress {
+  display: block;
+  max-width: 100%;
+}
+
+.setup button,
+.setup a {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin-block: 1rem;
+}
+
+.source {
+  display: flex;
+  gap: 0.55rem;
+  align-items: baseline;
+  font-weight: 700;
+}
+
+.source input {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 640px) {
+  .actions > * {
+    width: 100%;
+    text-align: center;
+  }
+}

@@ -142,6 +142,8 @@ export async function writeImportDeck(
   await keepAttachment(req, deck, target)
   const data = {
     spec: storeDeckSpec(spec.raw),
+    aresReleaseDate: spec.aresReleaseDate,
+    setupFileDate: spec.setupFileDate,
     ...(spec.aids ? storeDeckAids(spec.aids) : {}),
   }
   const context = { [DECK_IMPORT_CONTENT]: { raw: spec.raw, aids: spec.aids } }
@@ -208,6 +210,8 @@ async function createImportDeck(req: PayloadRequest, target: DeckTarget, spec: D
         subjectGrade: target.subjectGrade,
         semver: '1.0.0',
         spec: storeDeckSpec(spec.raw),
+        aresReleaseDate: spec.aresReleaseDate,
+        setupFileDate: spec.setupFileDate,
         ...(spec.aids ? storeDeckAids(spec.aids) : {}),
       } as never,
       context: { [DECK_IMPORT_CONTENT]: { raw: spec.raw, aids: spec.aids } },

@@ -13,9 +13,7 @@ import {
 } from 'react'
 
 import {
-  ARES_PART_BYTES,
   aresDirectTooLarge,
-  aresZipTooLarge,
   MAX_ARES_DIRECT_BYTES,
   MAX_ARES_ZIP_BYTES,
 } from '@/ingest/aresUpload/limits'
@@ -29,65 +27,21 @@ import type { TaxonomyKey } from '@/ingest/taxonomy'
 import { includesReplacement, selectedRows } from '@/ingest/aresUpload/selection'
 import { holdScreenOn } from '@/lib/screenWakeLock'
 import { splitTechnicalDetails } from '@/lib/technicalDetails'
-import { caughtErrorMessage, passwordFailureMessage, responseErrorMessage } from '@/lib/wireError'
+import { caughtErrorMessage, passwordFailureMessage } from '@/lib/wireError'
 import { droppedFolder, FOLDER_READ_FAILED, TooManyFilesError } from './droppedFolder'
+import {
+  findAresZip,
+  postAresUpload as post,
+  requireZipResponse,
+  stageAresZip,
+  zipAction,
+  zipPercent,
+  type ZipProgress,
+} from './sendZip'
 
 const initialChoices: UploadChoices = { destinations: {}, replaceAll: false, replace: [] }
-const partRetryDelays = [0, 2_000, 5_000, 10_000]
 
-type ZipProgress = { id: string; received: number }
 type PausedZip = ZipProgress & { offer?: boolean; choices?: UploadChoices }
-
-function post(form: FormData) {
-  return fetch('/api/ares-upload', { method: 'POST', body: form })
-}
-
-function zipAction(action: string, id?: string) {
-  const form = new FormData()
-  form.set('action', action)
-  if (id) form.set('stagedZip', id)
-  return form
-}
-
-function zipFileAction(action: 'start-zip' | 'zip-status', file: File) {
-  const form = zipAction(action)
-  form.set('name', file.name)
-  form.set('size', String(file.size))
-  form.set('lastModified', String(file.lastModified))
-  return form
-}
-
-function zipPercent(received: number, size: number) {
-  return Math.floor((received / size) * 100)
-}
-
-async function requireZipResponse(response: Response) {
-  if (response.ok) return
-  throw new Error(
-    await responseErrorMessage(response, "Couldn't send the ZIP file. Please try again."),
-  )
-}
-
-async function sendZipPart(file: File, id: string, offset: number) {
-  const end = Math.min(offset + ARES_PART_BYTES, file.size)
-  const part = zipAction('zip-part', id)
-  part.set('offset', String(offset))
-  part.set('part', file.slice(offset, end))
-  for (const delay of partRetryDelays) {
-    if (delay) await new Promise<void>((resolve) => setTimeout(resolve, delay))
-    const response = await post(part).catch(() => undefined)
-    if (response?.ok) return end
-    if (response && [401, 403, 404].includes(response.status)) await requireZipResponse(response)
-    if (response?.status === 409) {
-      // The write may have finished even if the browser lost its reply.
-      const status = await post(zipAction('zip-status', id)).catch(() => undefined)
-      if (status?.ok) {
-        const { received } = (await status.json()) as ZipProgress
-        if (received >= end) return received
-      }
-    }
-  }
-}
 
 const labels: Record<UploadRow['status'], string> = {
   new: 'New',
@@ -277,12 +231,9 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
       file.size <= MAX_ARES_ZIP_BYTES
     ) {
       setLookingUpZip(true)
-      void post(zipFileAction('zip-status', file))
-        .then(async (response) => {
-          if (response.status === 200) {
-            const progress = (await response.json()) as ZipProgress
-            setPausedZip({ ...progress, offer: true })
-          }
+      void findAresZip(file)
+        .then((progress) => {
+          if (progress) setPausedZip({ ...progress, offer: true })
         })
         .catch(() => {})
         .finally(() => setLookingUpZip(false))
@@ -382,41 +333,6 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
     return result as UploadReport
   }
 
-  async function stageZip(file: File, options: UploadChoices, resume?: ZipProgress) {
-    setSendingZip(true)
-    setSentPercent(zipPercent(resume?.received ?? 0, file.size))
-    let id: string
-    let offset = 0
-    if (resume) {
-      const status = await post(zipAction('zip-status', resume.id)).catch(() => undefined)
-      if (!status || status.status === 409 || status.status >= 500) {
-        setPausedZip({ id: resume.id, received: resume.received, choices: options })
-        return
-      }
-      await requireZipResponse(status)
-      const progress = (await status.json()) as ZipProgress
-      id = progress.id
-      offset = progress.received
-      setSentPercent(zipPercent(offset, file.size))
-    } else {
-      const start = await post(zipFileAction('start-zip', file))
-      await requireZipResponse(start)
-      const started = (await start.json()) as { id: string }
-      id = started.id
-    }
-    while (offset < file.size) {
-      const received = await sendZipPart(file, id, offset)
-      if (received === undefined) {
-        setPausedZip({ id, received: offset, choices: options })
-        return
-      }
-      offset = received
-      setSentPercent(zipPercent(offset, file.size))
-    }
-    setSendingZip(false)
-    return id
-  }
-
   // Holds the screen on, and asks to keep the page open, while files are sent and checked or
   // imported: a phone that sleeps or leaves the page stops the upload (#791).
   function keepOpen() {
@@ -451,9 +367,14 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
         const [file] = files
         if (files.length !== 1 || paths || !/\.zip$/i.test(file.name))
           throw new Error(aresDirectTooLarge)
-        if (file.size > MAX_ARES_ZIP_BYTES) throw new Error(aresZipTooLarge)
-        stagedZip = await stageZip(file, next, resume)
-        if (!stagedZip) return
+        setSendingZip(true)
+        const { id, received, paused } = await stageAresZip(file, setSentPercent, resume)
+        if (paused) {
+          setPausedZip({ id, received, choices: next })
+          return
+        }
+        stagedZip = id
+        setSendingZip(false)
       }
       const result = await send('check', next, undefined, stagedZip)
       setReport(result)

@@ -142,7 +142,7 @@ export default function WelcomeDialog({
   // same as a reload; the key is the route AppMain keys on.
   const pathname = usePathname()
   const location = `${pathname}?${useSearchParams()}`
-  if (pathname === TEACHING_PATH) return null
+  if (pathname === TEACHING_PATH || pathname === '/setup') return null
   return <Welcome key={location} {...props} remembered={remembered} />
 }
 

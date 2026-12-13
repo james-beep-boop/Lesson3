@@ -43,6 +43,8 @@ export function deckIdsAgree(spec: Record<string, unknown>, ids?: Record<string,
 }
 
 export type DeckImportSpec = {
+  aresReleaseDate?: string
+  setupFileDate?: string
   lessonNumber: number
   title: string
   raw: Record<string, unknown>

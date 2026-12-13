@@ -139,6 +139,7 @@ export interface Config {
       accountConfirmationEmail: TaskAccountConfirmationEmail;
       prewarmDeckArtifacts: TaskPrewarmDeckArtifacts;
       warmLessonPlans: TaskWarmLessonPlans;
+      setupTeachingMaterials: TaskSetupTeachingMaterials;
       inline: {
         input: unknown;
         output: unknown;
@@ -207,6 +208,7 @@ export interface LessonPlan {
  */
 export interface LessonBundleVersion {
   id: number;
+  setupFileDate?: string | null;
   uid?: string | null;
   releaseFingerprint?: string | null;
   originInstallation?: string | null;
@@ -496,6 +498,8 @@ export interface Subject {
  */
 export interface SupportingFile {
   id: number;
+  aresReleaseDate?: string | null;
+  setupFileDate?: string | null;
   uid?: string | null;
   originInstallation?: string | null;
   contentHash?: string | null;
@@ -549,6 +553,8 @@ export interface Deck {
  */
 export interface DeckVersion {
   id: number;
+  aresReleaseDate?: string | null;
+  setupFileDate?: string | null;
   uid?: string | null;
   originInstallation?: string | null;
   releaseFingerprint?: string | null;
@@ -1297,7 +1303,8 @@ export interface PayloadJob {
           | 'passwordResetEmail'
           | 'accountConfirmationEmail'
           | 'prewarmDeckArtifacts'
-          | 'warmLessonPlans';
+          | 'warmLessonPlans'
+          | 'setupTeachingMaterials';
         taskID: string;
         input?:
           | {
@@ -1342,6 +1349,7 @@ export interface PayloadJob {
         | 'accountConfirmationEmail'
         | 'prewarmDeckArtifacts'
         | 'warmLessonPlans'
+        | 'setupTeachingMaterials'
       )
     | null;
   queue?: string | null;
@@ -1455,6 +1463,7 @@ export interface LessonPlansSelect<T extends boolean = true> {
  * via the `definition` "lesson-bundle-versions_select".
  */
 export interface LessonBundleVersionsSelect<T extends boolean = true> {
+  setupFileDate?: T;
   uid?: T;
   releaseFingerprint?: T;
   originInstallation?: T;
@@ -1634,6 +1643,8 @@ export interface LessonBundleVersionsSelect<T extends boolean = true> {
  * via the `definition` "supporting-files_select".
  */
 export interface SupportingFilesSelect<T extends boolean = true> {
+  aresReleaseDate?: T;
+  setupFileDate?: T;
   uid?: T;
   originInstallation?: T;
   contentHash?: T;
@@ -1675,6 +1686,8 @@ export interface DecksSelect<T extends boolean = true> {
  * via the `definition` "deck-versions_select".
  */
 export interface DeckVersionsSelect<T extends boolean = true> {
+  aresReleaseDate?: T;
+  setupFileDate?: T;
   uid?: T;
   originInstallation?: T;
   releaseFingerprint?: T;
@@ -2470,6 +2483,19 @@ export interface SystemSetting {
   aresSchoolCode?: string | null;
   setupBy?: number | null;
   setupAt?: string | null;
+  setupFinishedAt?: string | null;
+  setupMaterialsJobId?: number | null;
+  setupMaterialsSkipped?: boolean | null;
+  setupPreparation?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  setupTeachersAdded?: number | null;
   /**
    * Runtime capabilities. Each one sits INSIDE a deploy-time env ceiling — a flag can never grant what the environment forbids.
    */
@@ -2542,6 +2568,11 @@ export interface SystemSettingsSelect<T extends boolean = true> {
   aresSchoolCode?: T;
   setupBy?: T;
   setupAt?: T;
+  setupFinishedAt?: T;
+  setupMaterialsJobId?: T;
+  setupMaterialsSkipped?: T;
+  setupPreparation?: T;
+  setupTeachersAdded?: T;
   features?:
     | T
     | {
@@ -2696,6 +2727,25 @@ export interface TaskWarmLessonPlans {
     startedAt?: number | null;
     built?: number | null;
     cached?: number | null;
+  };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskSetupTeachingMaterials".
+ */
+export interface TaskSetupTeachingMaterials {
+  input: {
+    selection:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
+    signature: string;
   };
   output?: unknown;
 }
