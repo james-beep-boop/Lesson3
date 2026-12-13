@@ -12,6 +12,7 @@
  * Structure/rule validation of the finished file is done independently by scripts/validate_deck.js.
  */
 const fs = require('fs');
+const MATHS_SUBJECTS = new Set(['Mathematics', 'Essential Mathematics', 'Core Mathematics']);   // black-and-white figures (src/generate_deck.py MATHS_SUBJECTS)
 const path = require('path');
 const JSZip = require('jszip');
 const PptxGenJS = require('pptxgenjs');
@@ -89,7 +90,7 @@ function checkIds(data, lesson, spec) {
 
 function build(dataPath, lessonNo, specPath, outPath) {
   const data = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
-  require('./lib/figures').setBW(/^math/i.test(String(data.META.subject)));   // Maths diagrams print in black and white
+  require('./lib/figures').setBW(MATHS_SUBJECTS.has(String(data.META.subject).trim()));   // Maths diagrams print in black and white (exact subject; same set as src/generate_deck.py)
   const spec = JSON.parse(fs.readFileSync(specPath, 'utf8'));
   const lesson = data.LESSONS.find(l => l.number === lessonNo);
   if (!lesson) throw new Error(`lesson ${lessonNo} not in ${dataPath}`);

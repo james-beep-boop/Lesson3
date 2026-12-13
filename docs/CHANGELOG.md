@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Essential and Core Maths diagrams in black and white (#844).** Diagrams in Essential
+  Mathematics and Core Mathematics presentations now print in black and white, as Mathematics
+  already did. Cached presentations rebuild once.
+
 - **Sign-in page wording and links (#842).** The sign-in page reads "Great lessons. Ready to teach." and
   its lead line mentions presentations and quizzes. "ARES Education" and "Seavuria" in the top bar link
   to their sites. The footer line "By ARES Education and Seavuria" is gone; the app version stays.

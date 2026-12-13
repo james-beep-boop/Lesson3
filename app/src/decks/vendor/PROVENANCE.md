@@ -1,6 +1,8 @@
 # Vendored ARES deck builder (do not edit)
 
-Source: https://github.com/markknit/cbe-generation-system branch `p2/grade10-run` at `3e77c2b6`, copied 2026-12-13. Mark used this revision for the final Grade 10 package of 404 decks. MIT licence (`LICENSE`). The previous copy was `010ac349` (2026-12-12). Earlier Grade 10 packages used `f0556b30`; the re-issued pilot package (coordination release `pilot-json-art-2026-12-11`) used `e97ea246` from the same branch. Earlier copies came from branch `p2/pilot-v2-cfu-2026-12-09` at `5ea4959b` (2026-12-10) and branch `presentations` at `cd13c577` (2026-11-30).
+Source: https://github.com/markknit/cbe-generation-system branch `p2/grade10-run` at `00a97790`, copied 2026-12-13. Mark used `3e77c2b6` for the final Grade 10 package of 404 decks. MIT licence (`LICENSE`). The previous copy was `3e77c2b6` (2026-12-13), before it `010ac349` (2026-12-12). Earlier Grade 10 packages used `f0556b30`; the re-issued pilot package (coordination release `pilot-json-art-2026-12-11`) used `e97ea246` from the same branch. Earlier copies came from branch `p2/pilot-v2-cfu-2026-12-09` at `5ea4959b` (2026-12-10) and branch `presentations` at `cd13c577` (2026-11-30).
+
+Changes since `3e77c2b6` (issue 844): exact Maths subject list for black-and-white figures (Essential and Core Mathematics too). Only `build_deck.js` changed.
 
 Changes since `010ac349` (`bad41a55`, `7a4a0bbf`, `edccc14f`): `build_deck.js`, `lib/attr.js`, `lib/resources.js` and `config/attribution.yaml` carry Mark's final credits. The title and last slide link the first mention of each organisation and the licence using their names. The credits recognise Kenyan teachers and use “(with AI assistance)”. The resource slide spells the source SeaVuria.
 
@@ -214,7 +216,7 @@ dfc7f3ae6ce81f13370c7c27388ba71ab06003a1ab11288807919aeb8f16feb7  ./generators/p
 ed41973f6368295c3004f7aa4d558291bf8ba9487ecfcaa37b36b2f74fd12b38  ./generators/presentations/assets/icon_web.png
 04992f5ccd7beccbdd6f5471f629fe7b03cb80aa76447d838338be53659739fd  ./generators/presentations/assets/logo_ares_trimmed.png
 6c517f794215e17e60b9286bbc86f678f51980b1761e625136d22bced6833585  ./generators/presentations/build_aids.js
-02a127187fc9ff626e18aebb54f53486013d4de3e02bd419c4b685d577fa63b8  ./generators/presentations/build_deck.js
+cd598fb9ef9ad3c3cba5a2fa09157d3ce2af9ed375aaada1d176ef09cc28e800  ./generators/presentations/build_deck.js
 d1d1433ac5f0b0fb210c262025d793caa03e3f36abde0d80be87f3268f249fbb  ./generators/presentations/lib/art.js
 40d1809255c22f4dc7980fdbf68bb94c17d0c2d11b5bd5866081ab88b7da5199  ./generators/presentations/lib/attr.js
 862859954a5515afe308684ecfbca7c9922761acc18035f9b298e1a1c86defc2  ./generators/presentations/lib/blocks.js
