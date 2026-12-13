@@ -67,10 +67,10 @@ fi
 
 # Setup shares the terminal script's code. It answers on fd 3 and holds the only copy of the socket,
 # so the app sees the end of the job when setup sends its result.
-setup=("$BASH" "$script_dir/setup-school-backups.sh")
+setup_script=("$BASH" "$script_dir/setup-school-backups.sh")
 case "$job" in
-  setup-start) exec 3>&1 1>&2; exec "${setup[@]}" --status ;;
-  set-time) exec 3>&1 1>&2; exec "${setup[@]}" --set-time "$at" ;;
+  setup-start) exec 3>&1 1>&2; exec "${setup_script[@]}" --status ;;
+  set-time) exec 3>&1 1>&2; exec "${setup_script[@]}" --set-time "$at" ;;
   usb-list)
     drives="$(usb_drives)" || fail usb-list-failed
     while IFS=$'\t' read -r drive free mount; do
@@ -91,7 +91,7 @@ case "$job" in
     fi
     exec 3>&1 1>&2
     # printf is a builtin: the password goes through a pipe, never argv or the environment.
-    exec "${setup[@]}" --browser "$folder" < <(printf '%s\n%s\n' "$PASSWORD" "$CONFIRM") ;;
+    exec "${setup_script[@]}" --browser "$folder" < <(printf '%s\n%s\n' "$PASSWORD" "$CONFIRM") ;;
 esac
 
 # The same lock used by backup-db.sh protects the list and the selected backup from retention.

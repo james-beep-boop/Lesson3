@@ -18263,3 +18263,4 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-11, #775: Replacing a presentation deletes its old versions, so I wrote 'The new copy becomes the Official presentation in place of version X' instead of 'Earlier versions are kept'. Keep that? — Yes <!-- agentd #775 q:a2a680c1db1876f0 -->
 - 2026-12-11, #775: Update SPEC.md, which still names the old 'Check this' status, in a follow-up issue? — Yes <!-- agentd #775 q:f957c6b2c278b290 -->
 - 2026-12-12, #772: Should the server folder import start changed presentations again at 1.0.0 by default (instead of adding the next whole version unless --replace-plans is given)? — No <!-- agentd #772 q:36a5706f684fbca5 -->
+- 2026-12-13, #829: Hide 'Back up now' in Manage until backups are set up? — No <!-- agentd #829 q:b624aebe02aedb03 -->
