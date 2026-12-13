@@ -12,7 +12,7 @@ import type { TeachingMaterialsReview } from '@/ingest/schoolSetup/review'
 import type { SetupStatus } from '@/ingest/schoolSetup/status'
 import { holdScreenOn } from '@/lib/screenWakeLock'
 import { caughtErrorMessage, responseErrorMessage } from '@/lib/wireError'
-import { postAresUpload, stageAresZip, zipAction } from '../ares-upload/sendZip'
+import { findAresZip, postAresUpload, stageAresZip, zipAction } from '../ares-upload/sendZip'
 import styles from './setup.module.css'
 
 type Review = TeachingMaterialsReview & { token: string }
@@ -128,14 +128,26 @@ export function SetupSteps({
     }
     void run(async () => {
       setSending(true)
-      setPhone(undefined)
+      if (phone) {
+        setPhone(undefined)
+        setChosen((ids) => ids.filter((id) => id !== phone))
+        setReview(
+          (current) =>
+            current && { ...current, sources: current.sources.filter(({ id }) => id !== phone) },
+        )
+      }
       setPercent(0)
       const release = holdScreenOn()
       let staged: string | undefined
       try {
         const form = zipAction('check')
         if (file.size > MAX_ARES_DIRECT_BYTES) {
-          staged = await stageAresZip(file, setPercent)
+          const transfer = await stageAresZip(file, setPercent, await findAresZip(file))
+          if (transfer.paused) {
+            setError('The upload paused. Choose the same ZIP to continue.')
+            return
+          }
+          staged = transfer.id
           form.set('stagedZip', staged)
         } else form.append('files', file)
         const response = await postAresUpload(form)
@@ -231,7 +243,11 @@ export function SetupSteps({
                 type="file"
                 accept=".zip,application/zip"
                 disabled={busy}
-                onChange={(event) => chooseZip(event.target.files?.[0])}
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0]
+                  event.currentTarget.value = ''
+                  chooseZip(file)
+                }}
               />
             </label>
             {sending && (

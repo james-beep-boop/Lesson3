@@ -15,6 +15,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
   copy of each item. Setup also adds teachers from CSV, prints their sign-in sheet and shows
   backup status while the server prepares lesson plans and presentations.
 
+- **Resume large ZIP uploads (#793).** The upload tries again when the connection drops. If it
+  pauses, choose **Resume** to send the remaining parts. After reopening the page, choose the same
+  ZIP to resume within an hour.
+
 - **Upload ARES files once per review (#792).** Import uses the files the server already checked,
   including large ZIPs. A review expires after an hour without activity. You can review the same
   files again without picking them again.

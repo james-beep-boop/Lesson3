@@ -1304,8 +1304,12 @@ The original upload endpoints retain their own limits.
 
 For a transfer over 64 MiB, choose one ZIP. The browser sends it in 8 MiB parts so each request
 fits through the public site. The app keeps one in-progress transfer per administrator and up
-to four at a time. It verifies the part order and total size before opening the ZIP.
-Interrupted transfers can be started again. The app never extracts the archive onto disk.
+to four at a time. It accepts a part only at the current end and verifies the total size before
+opening the ZIP. The browser retries a failed part after about 2, 5 and 10 seconds, then pauses.
+Resume asks for the owner's current offset and sends the remaining parts. Returning to a paused
+page tries Resume once. After reopening the page, picking a ZIP with the same name, size and
+last-modified time offers to resume it. A paused transfer expires after an hour without activity.
+Cancel upload removes its parts immediately. The app never extracts the archive onto disk.
 The check saves no lesson plans, presentations or supporting files. It keeps a private temporary
 copy of the ZIP or the direct upload for its administrator. **Import** uses that copy by ID and
 checks its bytes and the confirmation before saving. The copy is removed after import, on cancel
@@ -1499,6 +1503,7 @@ or saved versions require the administrator to check the files again.
   lesson ID, pictures by their art name within the lesson, and supporting documents by their existing
   attachment and file type. Older plans and presentations can use the normal upload's legacy
   matching. The review shows counts by source and date and names plans with no presentation.
+  If a large ZIP upload pauses during setup, choose the same ZIP again within an hour to continue.
   **Use these** starts one background import with the standard replacement at 1.0.0 where that
   replacement can move Official. A person's Official version retains the standard upload protection.
   The importer writes winning plans before their dependants and checks the selection again before
