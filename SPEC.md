@@ -1304,8 +1304,12 @@ The original upload endpoints retain their own limits.
 
 For a transfer over 64 MiB, choose one ZIP. The browser sends it in 8 MiB parts so each request
 fits through the public site. The app keeps one in-progress transfer per administrator and up
-to four at a time. It verifies the part order and total size before opening the ZIP.
-Interrupted transfers can be started again. The app never extracts the archive onto disk.
+to four at a time. It accepts a part only at the current end and verifies the total size before
+opening the ZIP. The browser retries a failed part after about 2, 5 and 10 seconds, then pauses.
+Resume asks for the owner's current offset and sends the remaining parts. Returning to a paused
+page tries Resume once. After reopening the page, picking a ZIP with the same name, size and
+last-modified time offers to resume it. A paused transfer expires after an hour without activity.
+Cancel upload removes its parts immediately. The app never extracts the archive onto disk.
 The check saves no lesson plans, presentations or supporting files. It keeps a private temporary
 copy of the ZIP or the direct upload for its administrator. **Import** uses that copy by ID and
 checks its bytes and the confirmation before saving. The copy is removed after import, on cancel

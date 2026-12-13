@@ -5,7 +5,7 @@ import JSZip from 'jszip'
 import { test, expect, type Locator, type Page, type Request } from '@playwright/test'
 
 import cellStructure from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
-import { MAX_ARES_DIRECT_BYTES } from '../../src/ingest/aresUpload/limits'
+import { ARES_PART_BYTES, MAX_ARES_DIRECT_BYTES } from '../../src/ingest/aresUpload/limits'
 import { rawToBundle } from '../../src/ingest/toBundle'
 import { relId } from '../../src/lib/relId'
 import { stripIds } from '../../src/lib/stripIds'
@@ -105,33 +105,120 @@ test.describe('ZIP upload report', () => {
     await fx?.teardown()
   })
 
-  test('checks a ZIP over 64 MB and imports the checked copy', async ({ page }, testInfo) => {
-    await loginAs(page, fx, 'siteAdmin')
-    await page.goto(`${BASE}/ares-upload`)
-    const zip = await new JSZip()
-      .file('plan.json', JSON.stringify(raw('99.stagedBrowserZip')))
-      .file('padding.bin', Buffer.alloc(MAX_ARES_DIRECT_BYTES), { compression: 'STORE' })
-      .generateAsync({ type: 'nodebuffer' })
-    expect(zip.length).toBeGreaterThan(MAX_ARES_DIRECT_BYTES)
-    await mkdir(testInfo.outputDir, { recursive: true })
-    const filename = testInfo.outputPath('large.zip')
-    await writeFile(filename, zip)
-    try {
-      await page.getByLabel('Files', { exact: true }).setInputFiles(filename)
-      await page.getByRole('button', { name: 'Upload and review', exact: true }).click()
-      await expect(page.getByText('Lesson plans: 1 new', { exact: true })).toBeVisible()
-    } finally {
-      await unlink(filename)
-    }
-    await importWithoutFiles(
+  for (const mode of ['clean', 'retry', 'resume', 'reload', 'foreground'] as const) {
+    test(`checks a ZIP over 64 MB and imports the checked copy (${mode})`, async ({
       page,
-      page.getByRole('button', { name: 'Import 1 file', exact: true }),
-      'Imported 1 lesson plan.',
-    )
-    await openAllDetails(page)
-    await expect(rowStatus(page, 'large.zip/plan.json')).toHaveText('Added')
-    await expect(rowStatus(page, 'large.zip/padding.bin')).toHaveText('Not a known file type')
-  })
+    }, testInfo) => {
+      await loginAs(page, fx, 'siteAdmin')
+      await page.goto(`${BASE}/ares-upload`)
+      const content = raw(`99.stagedBrowserZip${mode}`)
+      const zip = await new JSZip()
+        .file('plan.json', JSON.stringify(content))
+        .file('padding.bin', Buffer.alloc(MAX_ARES_DIRECT_BYTES), { compression: 'STORE' })
+        .generateAsync({ type: 'nodebuffer' })
+      expect(zip.length).toBeGreaterThan(MAX_ARES_DIRECT_BYTES)
+      await mkdir(testInfo.outputDir, { recursive: true })
+      const filename = testInfo.outputPath('large.zip')
+      await writeFile(filename, zip)
+
+      const interruptedAt = 2 * ARES_PART_BYTES
+      const percent = Math.floor((interruptedAt / zip.length) * 100)
+      const attempts: number[] = []
+      let starts = 0
+      let resumes = 0
+      let failures = mode === 'clean' ? 0 : mode === 'retry' ? 2 : 4
+      await page.route('**/api/ares-upload', async (route) => {
+        // The action and offset precede the file part in the multipart body.
+        const fields = route.request().postDataBuffer()?.subarray(0, 1_024).toString() ?? ''
+        const action = /name="action"\r\n\r\n([^\r]+)/.exec(fields)?.[1]
+        if (action === 'start-zip') starts++
+        if (action === 'zip-status' && fields.includes('name="stagedZip"')) resumes++
+        if (action === 'zip-part') {
+          const offset = Number(/name="offset"\r\n\r\n(\d+)/.exec(fields)?.[1])
+          attempts.push(offset)
+          if (offset === interruptedAt && failures > 0) {
+            failures--
+            await route.abort('failed')
+            return
+          }
+        }
+        await route.continue()
+      })
+
+      const files = page.getByLabel('Files', { exact: true })
+      try {
+        await files.setInputFiles(filename)
+        await page.getByRole('button', { name: 'Upload and review', exact: true }).click()
+        if (mode === 'retry') {
+          await expect.poll(() => failures).toBe(1)
+          await expect(page.getByText(`Uploading… ${percent}%`, { exact: true })).toBeVisible()
+        }
+        if (mode === 'resume' || mode === 'reload' || mode === 'foreground') {
+          await expect(
+            page.getByText(`Upload paused at ${percent}%. Check the WiFi, then press Resume.`),
+          ).toBeVisible({ timeout: 45_000 })
+          await expect(
+            page.getByRole('button', { name: 'Cancel upload', exact: true }),
+          ).toBeVisible()
+          expect(attempts).toEqual([0, ARES_PART_BYTES, ...Array<number>(4).fill(interruptedAt)])
+          if (mode === 'reload') {
+            await page.reload()
+            await files.setInputFiles(filename)
+            await expect(page.getByText(`Resume the earlier upload (${percent}%)?`)).toBeVisible()
+          }
+          if (mode === 'foreground') {
+            await page.evaluate(() => {
+              Object.defineProperty(document, 'visibilityState', { value: 'visible' })
+              document.dispatchEvent(new Event('visibilitychange'))
+              document.dispatchEvent(new Event('visibilitychange'))
+            })
+          } else {
+            await page.getByRole('button', { name: 'Resume', exact: true }).click()
+          }
+        }
+        await expect(page.getByText('Lesson plans: 1 new', { exact: true })).toBeVisible({
+          timeout: 45_000,
+        })
+      } finally {
+        await unlink(filename)
+      }
+      const complete = Array.from(
+        { length: Math.ceil(zip.length / ARES_PART_BYTES) },
+        (_, index) => index * ARES_PART_BYTES,
+      )
+      const failed = mode === 'clean' ? 0 : mode === 'retry' ? 2 : 4
+      expect(attempts).toEqual([
+        ...complete.slice(0, 2),
+        ...Array<number>(failed).fill(interruptedAt),
+        ...complete.slice(2),
+      ])
+      expect(starts).toBe(1)
+      expect(resumes).toBe(mode === 'clean' || mode === 'retry' ? 0 : 1)
+      await importWithoutFiles(
+        page,
+        page.getByRole('button', { name: 'Import 1 file', exact: true }),
+        'Imported 1 lesson plan.',
+      )
+      await openAllDetails(page)
+      await expect(rowStatus(page, 'large.zip/plan.json')).toHaveText('Added')
+      await expect(rowStatus(page, 'large.zip/padding.bin')).toHaveText('Not a known file type')
+      const {
+        docs: [plan],
+      } = await fx.payload.find({
+        collection: 'lesson-plans',
+        where: { title: { equals: content.META.titleDoc } },
+        depth: 0,
+      })
+      const version = await fx.payload.findByID({
+        collection: 'lesson-bundle-versions',
+        id: relId(plan.officialVersion)!,
+        depth: 0,
+      })
+      expect(version.lessons).toMatchObject([
+        { title: content.LESSONS[0].title, slo: content.LESSONS[0].slo },
+      ])
+    })
+  }
 
   test('imports valid files and shows rejected and skipped filenames after refresh', async ({
     page,

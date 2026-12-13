@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
-import { access, mkdir, rm, utimes } from 'node:fs/promises'
+import { access, mkdir, rm, stat, utimes } from 'node:fs/promises'
+import { join } from 'node:path'
 import JSZip from 'jszip'
 import type { PayloadRequest } from 'payload'
 import sharp from 'sharp'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import bundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import deck from '../../src/decks/vendor/fixtures/L9.spec.json'
@@ -31,6 +32,7 @@ import {
   appendStagedPart,
   cancelAresUpload,
   checkTemporaryUpload,
+  stagedZipStatus,
   startStagedZip,
   withCheckedUpload,
 } from '../../src/ingest/aresUpload/stagedZip'
@@ -132,6 +134,51 @@ describe('combined ARES upload recognition', () => {
         withCheckedUpload(1, id, 'import', async () => Response.json({})),
       ).rejects.toMatchObject({ status: 409 })
     } finally {
+      await cancelAresUpload(1, id).catch((error) => {
+        if (error.status !== 404) throw error
+      })
+    }
+  })
+
+  it('keeps paused parts for an hour without activity and removes them immediately on cancel', async () => {
+    const file = { name: 'plans.zip', size: ARES_PART_BYTES + 1, lastModified: 123456 }
+    const part = new File([new Uint8Array(ARES_PART_BYTES)], 'part')
+    const start = async () => {
+      const id = await startStagedZip(1, file.name, file.size, file.lastModified)
+      await appendStagedPart(1, id, 0, part)
+      return id
+    }
+
+    const cancelled = await start()
+    const cancelledPath = aresUploadDirectory(cancelled)
+    expect((await stat(join(cancelledPath, '0'))).size).toBe(ARES_PART_BYTES)
+    await cancelAresUpload(1, cancelled)
+    await expect(access(cancelledPath)).rejects.toMatchObject({ code: 'ENOENT' })
+
+    const id = await start()
+    const now = Date.now()
+    const minute = 60_000
+    const clock = vi.spyOn(Date, 'now')
+    try {
+      clock.mockReturnValue(now + expiresAfter - minute)
+      expect(stagedZipStatus(1, null, file)).toEqual({
+        id,
+        name: file.name,
+        size: file.size,
+        received: ARES_PART_BYTES,
+      })
+      clock.mockReturnValue(now + expiresAfter + minute)
+      expect(stagedZipStatus(1, id, file)?.received).toBe(ARES_PART_BYTES)
+      clock.mockReturnValue(now + 2 * expiresAfter + 2 * minute)
+      expect(() => stagedZipStatus(1, id, file)).toThrow(expect.objectContaining({ status: 404 }))
+      await expect(
+        appendStagedPart(1, id, ARES_PART_BYTES, new File(['a'], 'part')),
+      ).rejects.toMatchObject({ status: 404 })
+      await vi.waitFor(async () => {
+        await expect(access(aresUploadDirectory(id))).rejects.toMatchObject({ code: 'ENOENT' })
+      })
+    } finally {
+      clock.mockRestore()
       await cancelAresUpload(1, id).catch((error) => {
         if (error.status !== 404) throw error
       })
