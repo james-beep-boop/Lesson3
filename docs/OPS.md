@@ -443,7 +443,8 @@ copies are swept. Upload the ZIP again after a restart.
 
 Before it accepts a ZIP, the app checks free space inside the app container. The container's
 temporary folder (`/tmp`, on Docker's disk) needs room for the ZIP. The file volume needs room for
-what it expands to. Each disk keeps 5 GB spare on top. If there is not enough, the upload is refused
+what it expands to, which the browser reads from the ZIP before sending it. Each disk keeps 5 GB
+spare on top. If there is not enough, the upload is refused
 with "The server doesn't have enough free space for this upload. It needs about N GB more." To see
 the free space the app sees, run:
 

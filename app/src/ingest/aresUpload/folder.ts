@@ -33,6 +33,7 @@ import {
   matchingAidSpec,
 } from './deckMatching'
 import { fileStem, readAresFile, safePath, inspectJson } from './inputs'
+import { MAX_ARES_UNIT_BYTES } from './limits'
 import { loadOfficialPlans, planDestination } from './plans'
 import { indexQuizStems, officialQuizFilePrefix, parseQuizList, type QuizList } from './quizLists'
 import { knownUploadKind, recogniseFile } from './registry'
@@ -127,7 +128,12 @@ export async function indexAresFolder(req: PayloadRequest, directory: string) {
 export async function indexAresFiles(
   req: PayloadRequest,
   source: AresFileSource,
-  options: { listUnknown?: true; progress?: (done: number, total: number) => void } = {},
+  options: {
+    listUnknown?: true
+    progress?: (done: number, total: number) => void
+    /** JSON is counted by content, as the upload checked in one request counts it. */
+    maxJsonFiles?: number
+  } = {},
 ) {
   const names = [...source.names].sort()
   const display = source.display ?? ((name: string) => name)
@@ -138,10 +144,21 @@ export async function indexAresFiles(
     manifest = parseLessonManifest(bytes.toString('utf8'))
     manifestHash = sha256(bytes)
   }
+  let jsonFiles = 0
+  const countJson = () => {
+    if (options.maxJsonFiles !== undefined && ++jsonFiles > options.maxJsonFiles)
+      throw new IngestError(`Choose up to ${options.maxJsonFiles} JSON files at a time.`)
+  }
 
-  async function load(name: string, id: string): Promise<UploadInput> {
+  async function load(name: string, id: string, indexing = false): Promise<UploadInput> {
     const fields = safePath(name)
-      ? await readAresFile(name, name, (max) => source.read(name, max), manifest)
+      ? await readAresFile(
+          name,
+          name,
+          (max) => source.read(name, max),
+          manifest,
+          indexing ? countJson : undefined,
+        )
       : { error: 'This file has an invalid path.' }
     const file = {
       id,
@@ -157,25 +174,24 @@ export async function indexAresFiles(
   }
 
   async function index(name: string, id: string): Promise<IndexedFile> {
-    const file = await load(name, id)
+    const file = await load(name, id, true)
     const result = file.error ? undefined : await recogniseFile(file)
     const { bytes, json, picture, ...rest } = file
     const hash = sha256(bytes)
     const kind = result?.match?.kind
     const entry: IndexedFile = { ...rest, kind, hash }
+    const readAgain = (size: number) => async () => {
+      const data = await source.read(name, size)
+      if (sha256(data) !== hash) throw new IngestError(staleUpload)
+      return data
+    }
+    // Pictures and documents are read again only when they are written, so a unit's check does
+    // not hold them in memory.
     if (picture && 'data' in picture) {
       const { name: pictureName, mimetype, size } = picture
-      entry.picture = {
-        name: pictureName,
-        mimetype,
-        size,
-        hash,
-        read: async () => {
-          const data = await source.read(name, size)
-          if (sha256(data) !== hash) throw new IngestError(staleUpload)
-          return data
-        },
-      }
+      entry.picture = { name: pictureName, mimetype, size, hash, read: readAgain(size) }
+    } else if (kind === 'supporting-file') {
+      entry.document = { size: bytes.length, hash, read: readAgain(bytes.length) }
     }
     // A malformed spec can still carry enough information to find the affected unit.
     if (
@@ -459,17 +475,24 @@ export async function indexAresFiles(
     warnings: missingFromManifest(manifest, new Set(names)).map(
       (name) => `${name}. ${MISSING_FROM_SET}`,
     ),
-    async readUnit(unit: { files: IndexedFile[] }) {
+    async readUnit(unit: { label?: string; files: IndexedFile[] }) {
       if (manifestHash && sha256(await source.read(MANIFEST_NAME, MAX_FILE_BYTES)) !== manifestHash)
         throw new IngestError(staleUpload)
       const inputs: UploadInput[] = []
+      let held = 0
       for (const file of unit.files) {
-        if (file.error || file.picture) {
+        if (file.error || file.picture || file.document) {
           inputs.push({ ...file, bytes: Buffer.alloc(0) })
           continue
         }
         const input = await load(file.path, file.id)
         if (input.error || sha256(input.bytes) !== file.hash) throw new IngestError(staleUpload)
+        // A lesson plan or presentation is kept parsed. Its size stands for the memory it takes.
+        held += input.bytes.length
+        if (held > MAX_ARES_UNIT_BYTES)
+          throw new IngestError(
+            `The files for ${unit.label ?? 'one unit'} are too large to check together: more than ${MAX_ARES_UNIT_BYTES / 1024 ** 2} MB besides pictures and Word or PDF documents. Remove files that aren't ARES files and try again.`,
+          )
         input.duplicateDeckLessonId = file.duplicateDeckLessonId
         input.bytes = input.json ? Buffer.alloc(0) : input.bytes
         inputs.push(input)

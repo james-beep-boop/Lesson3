@@ -11,7 +11,11 @@ import { readDeckAids } from '../../src/decks/storage'
 import { uploadAresFilesEndpoint } from '../../src/endpoints/uploadAresFiles'
 import { bundleToAresData } from '../../src/generator/adapter'
 import { contractDrift } from '../../src/ingest/contract'
-import { ARES_PART_BYTES, MAX_ARES_ZIP_BYTES } from '../../src/ingest/aresUpload/limits'
+import {
+  ARES_PART_BYTES,
+  MAX_ARES_EXPANDED_BYTES,
+  MAX_ARES_ZIP_BYTES,
+} from '../../src/ingest/aresUpload/limits'
 import { sha256 } from '../../src/ingest/lessonManifest'
 import type { UploadChoices, UploadReport } from '../../src/ingest/aresUpload/types'
 import { positiveIntEnv } from '../../src/lib/env'
@@ -1270,7 +1274,18 @@ it('checks a release larger than 100 MB in bounded parts and rejects incomplete 
   expect(oversized.status).toBe(413)
   expect(await oversized.text()).toContain('4 GB')
 
+  // The browser sends what the files expand to, read from the ZIP's directory.
   start.set('size', String(file.size))
+  start.set('expandedSize', String(MAX_ARES_EXPANDED_BYTES + 1))
+  expect((await post(start)).status).toBe(401)
+  expect((await post(start, 'teacher')).status).toBe(403)
+  const expandsTooFar = await post(start, 'siteAdmin')
+  expect(expandsTooFar.status).toBe(413)
+  expect(await expandsTooFar.text()).toContain('8 GB')
+  start.set('expandedSize', 'a lot')
+  expect((await post(start, 'siteAdmin')).status).toBe(400)
+
+  start.set('expandedSize', String(file.size))
   const { id } = await body<{ id: string }>(await post(start, 'siteAdmin'))
   const check = new FormData()
   check.set('action', 'check')

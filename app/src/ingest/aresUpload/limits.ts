@@ -12,6 +12,9 @@ export const MAX_ARES_MEMORY_ZIP_BYTES = 256 * 1024 * 1024
 export const MAX_ARES_MEMORY_EXPANDED_BYTES = 512 * 1024 * 1024
 // One file other than a lesson plan or picture, such as a Word or PDF document.
 export const MAX_ARES_FILE_BYTES = 512 * 1024 * 1024
+// What checking one unit holds in memory. Pictures and Word or PDF documents stay on disk until
+// they are written, so this counts lesson plans, presentations and files of other kinds.
+export const MAX_ARES_UNIT_BYTES = 256 * 1024 * 1024
 
 // Leave room for multipart fields below the public site's request limit.
 export const MAX_ARES_DIRECT_BYTES = 64 * 1024 * 1024

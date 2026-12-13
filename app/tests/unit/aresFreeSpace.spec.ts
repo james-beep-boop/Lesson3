@@ -36,6 +36,36 @@ describe('free space for a ZIP sent in parts', () => {
     await cancelAresUpload(902, id)
   })
 
+  // A 2 GB ZIP of compressible files that expands to 6 GB, as the browser reads its directory.
+  it('refuses start-zip by the expanded size, not the ZIP size, before any part is sent', async () => {
+    stubDisks(8 * GB)
+    await expect(startStagedZip(903, 'grade.zip', 2 * GB, undefined, 6 * GB)).rejects.toMatchObject(
+      {
+        status: 507,
+        message: expect.stringContaining('It needs about 5 GB more.'),
+      },
+    )
+    stubDisks(8 * GB, false)
+    await expect(startStagedZip(904, 'grade.zip', 2 * GB, undefined, 6 * GB)).rejects.toMatchObject(
+      { status: 507, message: expect.stringContaining('It needs about 3 GB more.') },
+    )
+    // Pictures barely compress. Room for the ZIP, its files and the margin is enough.
+    stubDisks(9.5 * GB)
+    const id = await startStagedZip(905, 'grade.zip', 2 * GB, undefined, 2.5 * GB)
+    await cancelAresUpload(905, id)
+  })
+
+  it('refuses start-zip when the files expand past 8 GB, or the expanded size is not a size', async () => {
+    stubDisks(100 * GB)
+    await expect(startStagedZip(906, 'grade.zip', GB, undefined, 8 * GB + 1)).rejects.toMatchObject(
+      { status: 413, message: 'The files expand to more than 8 GB.' },
+    )
+    for (const expanded of [-1, 1.5, Number.NaN])
+      await expect(startStagedZip(906, 'grade.zip', GB, undefined, expanded)).rejects.toMatchObject(
+        { status: 400 },
+      )
+  })
+
   it('checks each disk for its own part when the files are on another disk', async () => {
     stubDisks(7.5 * GB, false)
     await expect(assertFreeSpace(2 * GB, 2 * GB)).resolves.toBeUndefined()

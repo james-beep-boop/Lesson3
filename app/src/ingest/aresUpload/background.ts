@@ -330,6 +330,7 @@ function mergeRow(rows: Map<string, UploadRow>, row: UploadRow) {
 
 async function checkLarge(req: PayloadRequest, upload: Upload, job: BackgroundUpload) {
   const zip = await openZip(upload, job.zip)
+  // Refuse early by name. Indexing also counts JSON objects under other names.
   if (zip.entries.filter(({ name }) => /\.json$/i.test(name)).length > MAX_ARES_JSON_FILES)
     throw new IngestError(`Choose up to ${MAX_ARES_JSON_FILES} JSON files at a time.`)
   await assertFreeSpace(0, zip.expandedBytes)
@@ -342,7 +343,11 @@ async function checkLarge(req: PayloadRequest, upload: Upload, job: BackgroundUp
       read: readFrom(job.zip),
       display: (name) => `${upload.names[0]}/${name}`,
     },
-    { listUnknown: true, progress: (done) => (job.done = done) },
+    {
+      listUnknown: true,
+      progress: (done) => (job.done = done),
+      maxJsonFiles: MAX_ARES_JSON_FILES,
+    },
   )
   const index = job.index
   const grouped = index.unitsFor(job.choices.destinations)

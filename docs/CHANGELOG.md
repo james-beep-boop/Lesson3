@@ -10,6 +10,13 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Web upload limits follow-up (#819).** A large ZIP is refused before any part is sent when the
+  server can't hold what it expands to: the browser reads the expanded size from the ZIP. A ZIP
+  that expands past 8 GB is refused at once, on Upload ARES files and in Set up this school. Word
+  and PDF documents stay in the ZIP until they are written, so a unit with many large documents
+  fits in memory, and a unit's other files may hold at most 256 MB. JSON files are counted by
+  content, not only by the `.json` name.
+
 - **Full-grade benchmark follow-up (#794).** The web upload benchmark approves the subject and
   grade a fresh database needs before it checks and imports the grade, so it records a run. The
   full-grade test checks the process's resident memory (RSS) against 1 GB, not only V8 heap and

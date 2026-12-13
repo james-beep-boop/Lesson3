@@ -7,7 +7,13 @@ import { APIError } from 'payload'
 import type { BackgroundUpload } from './background'
 import { assertFreeSpace } from './freeSpace'
 import { readAresUpload } from './inputs'
-import { ARES_PART_BYTES, aresZipTooLarge, MAX_ARES_ZIP_BYTES } from './limits'
+import {
+  ARES_PART_BYTES,
+  aresExpandedTooLarge,
+  aresZipTooLarge,
+  MAX_ARES_EXPANDED_BYTES,
+  MAX_ARES_ZIP_BYTES,
+} from './limits'
 import { aresUploadDirectory, expiresAfter, sweepExpiredAresUploads } from './uploadTempDirectory'
 
 const maxActive = 4
@@ -95,6 +101,7 @@ export async function startStagedZip(
   name: unknown,
   size: number,
   lastModified?: number,
+  expandedSize?: number,
 ) {
   if (
     typeof name !== 'string' ||
@@ -102,13 +109,17 @@ export async function startStagedZip(
     !/^[^/\\\x00-\x1f\x7f]+\.zip$/i.test(name) ||
     !Number.isSafeInteger(size) ||
     size < 1 ||
-    (lastModified !== undefined && !Number.isSafeInteger(lastModified))
+    (lastModified !== undefined && !Number.isSafeInteger(lastModified)) ||
+    (expandedSize !== undefined && (!Number.isSafeInteger(expandedSize) || expandedSize < 0))
   )
     throw new APIError('Choose one ZIP file to upload in parts.', 400)
   if (size > MAX_ARES_ZIP_BYTES) throw new APIError(aresZipTooLarge, 413)
-  // The ZIP is kept on the temporary disk. Pictures barely compress, so its files need about as
-  // much again on the file volume. The check repeats this with the real expanded size.
-  await assertFreeSpace(size, size)
+  if (expandedSize !== undefined && expandedSize > MAX_ARES_EXPANDED_BYTES)
+    throw new APIError(aresExpandedTooLarge, 413)
+  // The ZIP is kept on the temporary disk and its files on the file volume. The browser reads the
+  // expanded size from the ZIP's directory. Without it, assume pictures, which barely compress.
+  // The check repeats this with the expanded size the server reads.
+  await assertFreeSpace(size, expandedSize ?? size)
   const upload = await startUpload(owner, [name], undefined, { size, received: 0, lastModified })
   release(upload)
   return upload.id
