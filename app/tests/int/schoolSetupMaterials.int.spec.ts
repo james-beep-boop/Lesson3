@@ -91,7 +91,7 @@ it('imports only the winning plans and presentations at 1.0.0', async () => {
         expect.objectContaining({
           kind: 'student-materials',
           aresReleaseDate: '2026-12-01',
-          contentHash: sha256(newerDocument),
+          contentHash: `sha256:${sha256(newerDocument)}`,
         }),
         expect.objectContaining({
           kind: 'deck-art',
