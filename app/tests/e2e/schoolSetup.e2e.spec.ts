@@ -51,6 +51,20 @@ for (const width of [360, 1280]) {
         page.getByRole('heading', { name: 'Teaching materials', exact: true }),
       ).toBeVisible()
       await expect(page.getByRole('checkbox', { name: 'Already in Lesson3' })).toBeChecked()
+      await page.route('**/api/setup', (route) =>
+        route.request().method() === 'POST' &&
+        route.request().postDataJSON().action === 'online-check'
+          ? route.fulfill({ json: { state: 'offline', message: 'No internet right now.' } })
+          : route.continue(),
+      )
+      await page.getByRole('button', { name: 'Check online' }).click()
+      await expect(page.getByText('No internet right now.')).toBeVisible()
+      await expect(page.getByRole('link', { name: /download on Kenya Lessons/ })).toHaveAttribute(
+        'href',
+        'https://kenyalessons.org/teaching-materials/',
+      )
+      await expect(page.getByText('(uses your data)', { exact: true })).toBeVisible()
+      await noOverflow()
       const release = setupReleaseFixture()
       release.plan.META.subject = `Biology ${MARK}`
       release.plan.META.titleDoc = `${MARK} school setup`

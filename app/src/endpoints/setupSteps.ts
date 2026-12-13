@@ -12,6 +12,8 @@ import {
 
 import { withCheckedZip, type CheckedZip } from '../ingest/aresUpload/stagedZip'
 import { staleUpload } from '../ingest/aresUpload/commit'
+import { aresMemoryZipTooLarge, MAX_ARES_MEMORY_ZIP_BYTES } from '../ingest/aresUpload/limits'
+import { checkOnline, downloadRelease, onlineIncoming } from '../ingest/schoolSetup/onlineMaterials'
 import { INSTALLED } from '../ingest/schoolSetup/plan'
 import { reviewTeachingMaterials } from '../ingest/schoolSetup/review'
 import {
@@ -67,8 +69,10 @@ type Body = {
   selected?: unknown
   token?: unknown
   password?: unknown
+  sha256?: unknown
 }
 const sourceId = /^(?:installed|[a-f0-9]{64}|[a-f0-9-]{36})$/
+let downloading = false
 
 const steps: Endpoint = {
   path: '/setup',
@@ -80,11 +84,33 @@ const steps: Endpoint = {
     if (
       !body ||
       Object.keys(body).some(
-        (key) => !['action', 'phone', 'selected', 'token', 'password'].includes(key),
+        (key) => !['action', 'phone', 'selected', 'token', 'password', 'sha256'].includes(key),
       )
     )
       throw new APIError('Choose from the listed ZIPs.', 400)
     const { action, token, password } = body
+    if (action === 'online-check') return json(await checkOnline(), 200, noStore)
+    if (action === 'online-download') {
+      if (typeof body.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(body.sha256))
+        throw new APIError('Check online to choose a release.', 400)
+      if (downloading)
+        throw new APIError('A download is already running. Wait and check again.', 409)
+      downloading = true
+      try {
+        const checked = await checkOnline()
+        if (checked.state !== 'available') throw new APIError(checked.message, 503)
+        if (checked.release.sha256 !== body.sha256)
+          throw new APIError('The online release has changed. Check online again.', 409)
+        if (checked.release.size > MAX_ARES_MEMORY_ZIP_BYTES)
+          throw new APIError(aresMemoryZipTooLarge, 413)
+        await reassertSiteAdmin(req)
+        const result = await downloadRelease(checked.release, onlineIncoming(), req.signal)
+        if (!result.ok) throw new APIError(result.message, 422)
+        return json({}, 200, noStore)
+      } finally {
+        downloading = false
+      }
+    }
     if (action === 'skip-materials' || action === 'finish' || action === 'skip') {
       return changeSetup(req, async () => {
         const settings = await settingsFor(req)

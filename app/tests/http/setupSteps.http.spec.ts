@@ -43,6 +43,8 @@ it.each([undefined, 'teacher', 'subjectAdmin'] as const)(
       { action: 'use' },
       { action: 'finish' },
       { action: 'skip' },
+      { action: 'online-check' },
+      { action: 'online-download' },
     ]) {
       expect((await request(role, body)).status).toBe(expected)
     }
@@ -68,3 +70,25 @@ it('lists the sources for a Site administrator and refuses a path or unknown ID'
     (await request('siteAdmin', { action: 'use', selected: ['installed'], token: 'stale' })).status,
   ).toBe(409)
 })
+
+it('lets a Site administrator check online and rejects a caller-supplied download address', async () => {
+  const checked = await request('siteAdmin', { action: 'online-check' })
+  expect(checked.status).toBe(200)
+  expect(checked.headers.get('cache-control')).toBe('no-store')
+  const result = await checked.json()
+  expect(['available', 'offline', 'unavailable']).toContain(result.state)
+  if (result.state === 'available') {
+    expect(result.release.url).toMatch(/^https:\/\/kenyalessons\.org\/teaching-materials\//)
+  } else {
+    expect(result.message).toEqual(expect.any(String))
+  }
+  expect(
+    (
+      await request('siteAdmin', {
+        action: 'online-download',
+        sha256: 'a'.repeat(64),
+        url: 'https://example.test/materials.zip',
+      })
+    ).status,
+  ).toBe(400)
+}, 10_000)

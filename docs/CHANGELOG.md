@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Check online during school setup (#800).** Site administrators can see the latest Kenya
+  Lessons ZIP, its date and size, then download it as a teaching materials source. Interrupted
+  downloads can resume. When the school server is offline, technicians can use their phone's
+  mobile data and choose the saved ZIP.
+
 - **Upload a whole grade in the browser (#794).** Upload ARES files takes one ZIP up to 4 GB
   (8 GB unpacked). After the ZIP is sent, the server checks and imports it in the background,
   one unit at a time, and shows how far it has got. You can close the page and come back to the

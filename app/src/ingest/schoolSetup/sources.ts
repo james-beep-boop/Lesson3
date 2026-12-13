@@ -7,6 +7,7 @@ import { APIError } from 'payload'
 import { readAresUpload } from '../aresUpload/inputs'
 import { aresMemoryZipTooLarge, MAX_ARES_MEMORY_ZIP_BYTES } from '../aresUpload/limits'
 import { IngestError } from '../errors'
+import { onlineIncoming } from './onlineMaterials'
 
 export type SetupSource = {
   id: string
@@ -45,7 +46,7 @@ export async function readSetupZip(path: string, name: string) {
   }
 }
 
-export async function incomingSources(directory = process.env.SCHOOL_INCOMING_DIR) {
+async function listIncoming(directory: string | undefined, online = false): Promise<SetupSource[]> {
   if (!directory) return []
   const entries = await readdir(directory, { withFileTypes: true }).catch(
     (error: NodeJS.ErrnoException) => {
@@ -56,11 +57,25 @@ export async function incomingSources(directory = process.env.SCHOOL_INCOMING_DI
   return entries
     .filter((entry) => /\.zip$/i.test(entry.name) && (entry.isFile() || entry.isSymbolicLink()))
     .sort((a, b) => a.name.localeCompare(b.name))
-    .map(({ name }) => ({
-      id: createHash('sha256').update('school-incoming:').update(name).digest('hex'),
-      label: name,
-      read: () => readSetupZip(join(directory, name), name),
-    }))
+    .map(({ name }) => {
+      const date = online && /^ares-(\d{4}-\d{2}-\d{2})-[0-9a-f]{64}\.zip$/.exec(name)?.[1]
+      return {
+        id: createHash('sha256')
+          .update(online ? 'school-online:' : 'school-incoming:')
+          .update(name)
+          .digest('hex'),
+        label: date ? `Online release · ${date}` : name,
+        read: () => readSetupZip(join(directory, name), name),
+      }
+    })
+}
+
+export async function incomingSources(directory = process.env.SCHOOL_INCOMING_DIR) {
+  const [local, online] = await Promise.all([
+    listIncoming(directory),
+    listIncoming(onlineIncoming(), true),
+  ])
+  return [...local, ...online]
 }
 
 export function chooseSources<T extends { id: string }>(sources: T[], ids: string[]) {
