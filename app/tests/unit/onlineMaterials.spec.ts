@@ -1,20 +1,27 @@
 import { createHash } from 'node:crypto'
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, open, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { createServer, type RequestListener } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import JSZip from 'jszip'
+import sharp from 'sharp'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import {
   checkOnline,
   downloadRelease,
   fetchLatest,
+  onlineDownloadStatus,
   onlineIncoming,
   parseLatest,
+  startOnlineDownload,
 } from '../../src/ingest/schoolSetup/onlineMaterials'
 import { TEACHING_MATERIALS_URL } from '../../src/ingest/schoolSetup/onlineRelease'
-import { incomingSources, inspectSetupSource } from '../../src/ingest/schoolSetup/sources'
+import {
+  incomingSources,
+  inspectSetupSource,
+  readSetupZip,
+} from '../../src/ingest/schoolSetup/sources'
 
 const manifest = {
   format: 1,
@@ -148,6 +155,80 @@ it('deletes a damaged download and leaves no ZIP to choose', async () => {
   )
   expect(result).toEqual({ ok: false, message: 'The download is damaged. Try again.' })
   expect(await readdir(directory)).toEqual([])
+})
+
+it('reports a server download separately from the request that starts it', async () => {
+  vi.stubEnv('ARTIFACT_CACHE_DIR', await workspace())
+  vi.stubGlobal('fetch', async () => new Response('example zip bytes'))
+  const logError = vi.fn()
+  expect(startOnlineDownload(release, logError)).toEqual({ state: 'downloading', percent: 0 })
+  await vi.waitFor(() => expect(onlineDownloadStatus(release.sha256)).toEqual({ state: 'ready' }))
+  expect(logError).not.toHaveBeenCalled()
+  expect(await incomingSources('')).toHaveLength(1)
+})
+
+it('removes superseded downloads and keeps the previous ZIP until its replacement is verified', async () => {
+  vi.stubEnv('ARTIFACT_CACHE_DIR', await workspace())
+  const directory = onlineIncoming()
+  await mkdir(directory, { recursive: true })
+  const old = `ares-2026-12-01-${'a'.repeat(64)}.zip`
+  const unfinished = `ares-2026-12-02-${'b'.repeat(64)}.zip.part`
+  const keep = 'technician.zip'
+  for (const name of [old, unfinished, keep]) await writeFile(join(directory, name), 'fixture')
+  expect(
+    await downloadRelease(
+      release,
+      directory,
+      undefined,
+      async () => new Response('x'.repeat(release.size)),
+    ),
+  ).toMatchObject({ ok: false })
+  expect((await readdir(directory)).sort()).toEqual([old, keep].sort())
+  expect(
+    await downloadRelease(
+      release,
+      directory,
+      undefined,
+      async () => new Response('example zip bytes'),
+    ),
+  ).toEqual({ ok: true })
+  const current = new URL(release.url).pathname.split('/').at(-1)!
+  expect((await readdir(directory)).sort()).toEqual([current, keep].sort())
+  expect(await incomingSources('')).toHaveLength(1)
+})
+
+it('reads a ZIP over 256 MB and keeps its picture and document bytes on disk for the writers', async () => {
+  const picture = await sharp({ create: { width: 8, height: 8, channels: 3, background: 'green' } })
+    .png()
+    .toBuffer()
+  const document = Buffer.from('%PDF-1.7')
+  const date = new Date('2026-12-01T00:00:00Z')
+  const zip = await new JSZip()
+    .file('cell.png', picture, { date })
+    .file('Biology_Cell_Structure_L9_QuickCheck.pdf', document, { date })
+    .generateAsync({ type: 'nodebuffer' })
+  const end = zip.length - 22
+  const central = zip.readUInt32LE(end + 16)
+  // Put the central directory after a sparse gap to exercise the large ZIP path cheaply.
+  const largeCentral = 257 * 1024 * 1024
+  zip.writeUInt32LE(largeCentral, end + 16)
+  const directory = await workspace()
+  const path = join(directory, 'grade.zip')
+  const handle = await open(path, 'w')
+  try {
+    await handle.write(zip.subarray(0, central))
+    await handle.write(zip.subarray(central), 0, zip.length - central, largeCentral)
+  } finally {
+    await handle.close()
+  }
+  const { inputs } = await readSetupZip(path, 'grade.zip')
+  expect(inputs.map(({ bytes, fileDate }) => [bytes.length, fileDate])).toEqual([
+    [0, '2026-12-01'],
+    [0, '2026-12-01'],
+  ])
+  const art = inputs[0].picture
+  expect(art && 'read' in art && (await art.read())).toEqual(picture)
+  expect(await inputs[1].document?.read()).toEqual(document)
 })
 
 it('resumes from the saved byte, checks the archive, and adds it as a normal setup source', async () => {

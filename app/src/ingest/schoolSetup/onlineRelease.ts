@@ -11,3 +11,8 @@ export type OnlineRelease = {
 export type OnlineCheck =
   | { state: 'available'; release: OnlineRelease }
   | { state: 'offline' | 'unavailable'; message: string; release?: OnlineRelease }
+
+export type OnlineDownload =
+  | { state: 'downloading'; percent: number }
+  | { state: 'ready' }
+  | { state: 'paused'; message: string }

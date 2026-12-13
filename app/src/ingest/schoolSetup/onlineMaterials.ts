@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
-import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -8,7 +8,12 @@ import type { ReadableStream } from 'node:stream/web'
 
 import { formatCalendarDay } from '../../lib/formatDate'
 import { isObject } from '../resourceLinks'
-import { TEACHING_MATERIALS_URL, type OnlineCheck, type OnlineRelease } from './onlineRelease'
+import {
+  TEACHING_MATERIALS_URL,
+  type OnlineCheck,
+  type OnlineDownload,
+  type OnlineRelease,
+} from './onlineRelease'
 
 const latestUrl = new URL('latest.json', TEACHING_MATERIALS_URL).href
 const offline = 'No internet right now.'
@@ -19,6 +24,7 @@ const paused = 'The download paused. Choose Download and add as a source to cont
 
 const zipName = ({ date, sha256 }: Pick<OnlineRelease, 'date' | 'sha256'>) =>
   `ares-${date}-${sha256}.zip`
+export const onlineZipName = /^ares-(\d{4}-\d{2}-\d{2})-[a-f0-9]{64}\.zip$/
 
 /** The technician's incoming folder is read-only. This inbox lives on the writable data volume. */
 export const onlineIncoming = () =>
@@ -113,28 +119,42 @@ async function matchesDigest(path: string, expected: string) {
   return hash.digest('hex') === expected
 }
 
+async function removeSuperseded(directory: string, keep: string, partialSuffix = '') {
+  for (const name of await readdir(directory)) {
+    if (!name.endsWith(partialSuffix)) continue
+    const archive = name.slice(0, name.length - partialSuffix.length)
+    if (archive !== keep && onlineZipName.test(archive))
+      await rm(join(directory, name), { force: true })
+  }
+}
+
 /** A partial file is private to the app and named for the expected digest. Only a verified ZIP is listed. */
 export async function downloadRelease(
   release: OnlineRelease,
   directory: string,
-  requestSignal?: AbortSignal,
+  progress?: (received: number) => void,
   get: typeof fetch = fetch,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
-  const destination = join(directory, zipName(release))
+  const name = zipName(release)
+  const destination = join(directory, name)
   const partial = `${destination}.part`
   const stop = new AbortController()
-  const signal = requestSignal ? AbortSignal.any([requestSignal, stop.signal]) : stop.signal
+  const { signal } = stop
   const timer = setTimeout(() => stop.abort(), 20_000)
   try {
     await mkdir(directory, { recursive: true, mode: 0o700 })
+    await removeSuperseded(directory, name, '.part')
     const completedSize = await fileSize(destination)
     if (completedSize !== undefined) {
-      if (completedSize === release.size && (await matchesDigest(destination, release.sha256)))
+      if (completedSize === release.size && (await matchesDigest(destination, release.sha256))) {
+        await removeSuperseded(directory, name)
         return { ok: true }
+      }
       await rm(destination)
       throw new DamagedDownload()
     }
     let offset = (await fileSize(partial)) ?? 0
+    progress?.(offset)
     if (offset > release.size) throw new DamagedDownload()
     if (offset < release.size) {
       const headers = {
@@ -173,6 +193,7 @@ export async function downloadRelease(
             offset += chunk.length
             if (offset > release.size) throw new DamagedDownload()
             yield chunk
+            progress?.(offset)
           }
         },
         output,
@@ -182,6 +203,7 @@ export async function downloadRelease(
     if (offset !== release.size) return { ok: false, message: paused }
     if (!(await matchesDigest(partial, release.sha256))) throw new DamagedDownload()
     await rename(partial, destination)
+    await removeSuperseded(directory, name)
     return { ok: true }
   } catch (error) {
     if (error instanceof DamagedDownload) {
@@ -198,4 +220,44 @@ export async function downloadRelease(
   } finally {
     clearTimeout(timer)
   }
+}
+
+// Like staged ZIPs, this installation runs one app process. Only progress lives in memory.
+// Partial bytes survive both a closed browser and a server restart.
+const downloadKey = Symbol.for('lesson3.onlineMaterialsDownload')
+const shared = globalThis as typeof globalThis & {
+  [downloadKey]?: { sha256: string; status: OnlineDownload }
+}
+
+export function activeOnlineDownload() {
+  const current = shared[downloadKey]
+  return current?.status.state === 'downloading' ? current : undefined
+}
+
+export function onlineDownloadStatus(sha256: string): OnlineDownload {
+  const current = shared[downloadKey]
+  return current?.sha256 === sha256 ? current.status : { state: 'paused', message: paused }
+}
+
+export function startOnlineDownload(release: OnlineRelease, logError: (error: unknown) => void) {
+  const current: NonNullable<(typeof shared)[typeof downloadKey]> = {
+    sha256: release.sha256,
+    status: { state: 'downloading', percent: 0 },
+  }
+  shared[downloadKey] = current
+  void downloadRelease(release, onlineIncoming(), (received) => {
+    current.status = {
+      state: 'downloading',
+      percent: Math.min(99, Math.floor((received * 100) / release.size)),
+    }
+  }).then(
+    (result) => {
+      current.status = result.ok ? { state: 'ready' } : { state: 'paused', message: result.message }
+    },
+    (error: unknown) => {
+      current.status = { state: 'paused', message: paused }
+      logError(error)
+    },
+  )
+  return current.status
 }

@@ -320,7 +320,7 @@ describe('combined ARES upload recognition', () => {
     expect(hintsAgree(inputs[1].path, plan, 9)).toBe(true)
   })
 
-  it('detects the kind of files in a publisher-added checksum list', async () => {
+  it('reads a presentation named by a standard release manifest', async () => {
     const text = JSON.stringify(deck)
     const zip = new JSZip().file('presentation.json', text).file(
       'LESSONS.json',
@@ -329,8 +329,7 @@ describe('combined ARES upload recognition', () => {
         release: { id: 'published', date: '2026-12-12' },
         minProgram: '1.0',
         schemaVersion: '1.2.0',
-        detectKinds: true,
-        files: { 'presentation.json': { sha256: sha256(text) } },
+        files: { 'presentation.json': { sha256: sha256(text), kind: 'lesson-deck' } },
       }),
     )
     const { inputs } = await readAresUpload([

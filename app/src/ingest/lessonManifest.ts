@@ -14,7 +14,6 @@ export type LessonManifest = {
   release: AresRelease
   schemaVersion: string
   minProgram: string
-  detectKinds?: boolean
   files: Record<string, ManifestFile>
 }
 export type ManifestFile = { sha256: string; kind?: string }
@@ -69,8 +68,6 @@ export function parseLessonManifest(
       `These files are newer than this app. Ask your technician to update ARES Lesson Plans, then upload again. ${TECHNICAL_DETAILS} set format ${v.format}, schema ${v.schemaVersion}, minimum program ${v.minProgram}; this app: program ${program}, format 1, schema ${SUPPORTED_SCHEMA_VERSIONS.join(' or ')}.`,
     )
   }
-  if (v.detectKinds !== undefined && typeof v.detectKinds !== 'boolean')
-    return bad('invalid detectKinds')
   if (!object(v.files)) return bad('files must map paths to checksums and kinds')
   for (const [name, file] of Object.entries(v.files)) {
     if (

@@ -10,6 +10,7 @@ import {
   type SupportingFileTarget,
 } from '../supportingFileNames'
 import { TECHNICAL_DETAILS } from '../../lib/technicalDetails'
+import type { SupportingDocument } from '../supportingFileInputs'
 import { hasDocumentContent } from './inputs'
 import { indexQuizStems, officialQuizFilePrefix, parseQuizList } from './quizLists'
 import { addRow, lessonLabel, resolvedPlan, trackPlan, type UploadKind } from './types'
@@ -28,7 +29,8 @@ export const supportingFiles: UploadKind = {
         ? { candidateError: 'The Quick Check list is missing unit or lesson details.' }
         : 'This file does not contain a Quick Check list.'
     },
-    'supporting-file': async ({ path, bytes, json }) => {
+    'supporting-file': async ({ path, bytes, json, document }) => {
+      if (document) return null
       if (!json && unstoredQuizDocument(path)) return null
       const name = parseSupportingFileName(path)
       return name && (await hasDocumentContent(bytes, name.mimeType))
@@ -76,10 +78,13 @@ export const supportingFiles: UploadKind = {
     )
     const stems = indexQuizStems(lists)
     const filesById = new Map(files.map(({ file }) => [file.id, file]))
-    const inputs = files.flatMap(({ file, kind }) => {
+    const inputs = files.flatMap<SupportingDocument>(({ file, kind }) => {
       if (kind === 'quick-check-list') return []
       const name = parseSupportingFileName(file.path)
-      if (name) return [{ file: file.id, name, bytes: file.bytes, hash: sha256(file.bytes) }]
+      if (name) {
+        const contents = file.document ?? { bytes: file.bytes, hash: sha256(file.bytes) }
+        return [{ file: file.id, name, ...contents }]
+      }
       addRow(ctx, file, {
         status: 'info',
         sentence: 'Quick Check / Answer Key source file. Upload the Word or PDF copy instead.',

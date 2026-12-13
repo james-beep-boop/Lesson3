@@ -585,8 +585,9 @@ cd /srv/lesson3
 scripts/publish-teaching-materials.sh /path/to/marks-release.zip release-id YYYY-MM-DD
 ```
 
-The file list in a publisher-added `LESSONS.json` records each file's SHA-256. The uploader identifies
-each kind from the file itself. A labelled ZIP is published byte for byte. The newest release uses
+The file list in a publisher-added `LESSONS.json` records each file's SHA-256 and kind using the
+standard release format. The app still checks the contents of each file before importing it.
+A labelled ZIP is published byte for byte. The newest release uses
 its own ZIP address, so a resumed download can keep reading the same file. Keep prior ZIPs available
 while schools are downloading them.
 
@@ -602,13 +603,15 @@ curl -fsS -D - -o /dev/null -H 'Range: bytes=0-0' "$zip_url"
 
 At the school, sign in as a Site administrator and open **Set up this school → Teaching materials**.
 Choose **Check online**. After you confirm the download, a verified ZIP appears with the other sources.
-If it pauses, choose **Download and add as a source** again to continue. If this is the first check
-and the server is offline, the phone link shows the current size on Kenya Lessons.
+The school server keeps downloading if you close the page. To see progress when you return,
+choose **Check online** and **Download and add as a source** again. If the download paused, this
+also continues it. If this is the first check and the server is offline, the phone link shows
+the current size on Kenya Lessons.
 
-School setup checks ZIPs up to 256 MB compressed and 512 MB unpacked. For a larger ZIP, use
-**Manage → Upload ARES files**. The school server stores its online downloads in
-`$ARTIFACT_CACHE_DIR/school-setup/incoming`. It also reads ZIPs a technician places in
-`SCHOOL_INCOMING_DIR`.
+School setup checks ZIPs up to 4 GB compressed and 8 GB unpacked, with up to 512 MB of JSON per ZIP.
+The school server keeps its most recent verified online ZIP in
+`$ARTIFACT_CACHE_DIR/school-setup/incoming`. It removes the previous online ZIP after verifying
+the new one. To keep older or additional ZIPs as sources, place them in `SCHOOL_INCOMING_DIR`.
 
 ## Benchmarks on the Rock
 

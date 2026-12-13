@@ -7,8 +7,14 @@ trap 'rm -rf -- "$work"' EXIT
 export TEACHING_MATERIALS_PUBLISH_DIR="$work/published"
 
 mkdir -p -- "$work/contents/Grade 10"
-printf 'plan\n' > "$work/contents/Grade 10/plan.json"
-printf 'slides\n' > "$work/contents/Grade 10/teacher’s slides [draft]?.json"
+printf '{"LESSONS":[]}\n' > "$work/contents/Grade 10/plan.json"
+printf '{"lesson_title_short":"Cells","slides":[]}\n' > "$work/contents/Grade 10/teacher’s slides [draft]?.json"
+printf '{"aids":[]}\n' > "$work/contents/Grade 10/aids.json"
+printf '{"quizSchemaVersion":1}\n' > "$work/contents/Grade 10/quick-check.json"
+printf '{"lessonId":"a"}\n' > "$work/contents/Grade 10/L1.ids.json"
+printf '\211PNG\r\n\032\n' > "$work/contents/Grade 10/cell.png"
+printf '%%PDF-1.5\n' > "$work/contents/Grade 10/QuickCheck.pdf"
+printf 'Read me\n' > "$work/contents/Grade 10/readme.txt"
 (
   cd "$work/contents"
   zip -qr "$work/unlabelled.zip" 'Grade 10'
@@ -26,8 +32,19 @@ unzip -p "$zip" LESSONS.json > "$work/label.json"
 plan_hash=$(sha256sum "$work/contents/Grade 10/plan.json")
 slides_hash=$(sha256sum "$work/contents/Grade 10/teacher’s slides [draft]?.json")
 jq -e --arg plan "${plan_hash%% *}" --arg slides "${slides_hash%% *}" '
-  .release == {id:"December release", date:"2026-12-12"} and .detectKinds and
-  .files == {"Grade 10/plan.json":{sha256:$plan},"Grade 10/teacher’s slides [draft]?.json":{sha256:$slides}}
+  .release == {id:"December release", date:"2026-12-12"} and (has("detectKinds") | not) and
+  .files["Grade 10/plan.json"] == {sha256:$plan, kind:"lesson-plan"} and
+  .files["Grade 10/teacher’s slides [draft]?.json"] == {sha256:$slides, kind:"lesson-deck"} and
+  (.files | map_values(.kind)) == {
+    "Grade 10/plan.json":"lesson-plan",
+    "Grade 10/teacher’s slides [draft]?.json":"lesson-deck",
+    "Grade 10/aids.json":"teacher-aids",
+    "Grade 10/quick-check.json":"quick-check-list",
+    "Grade 10/L1.ids.json":"presentation-ids",
+    "Grade 10/cell.png":"deck-art",
+    "Grade 10/QuickCheck.pdf":"supporting-file",
+    "Grade 10/readme.txt":"unrecognised"
+  }
 ' "$work/label.json" >/dev/null
 if unzip -Z -1 "$work/unlabelled.zip" | grep -Fx LESSONS.json; then
   echo 'The original ZIP was changed.' >&2

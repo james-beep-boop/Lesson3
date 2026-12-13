@@ -263,27 +263,28 @@ export async function withCheckedUpload(
   }
 }
 
-export type CheckedZip = {
+export type SetupZipUpload = {
   name: string
-  read: () => ReturnType<typeof readAresUpload>
+  path: string
   copy: (to: string) => Promise<void>
 }
 
-/** Setup uses the same checked, caller-owned ZIP as Upload ARES files. */
-export async function withCheckedZip<T>(
+/** Setup can review a checked single upload or a completed transfer owned by this caller. */
+export async function withSetupZip<T>(
   owner: number,
   id: string,
-  respond: (zip: CheckedZip) => Promise<T>,
+  respond: (zip: SetupZipUpload) => Promise<T>,
 ) {
   const upload = findUpload(owner, id, true)
   const [name] = upload.names
-  if (!upload.checked || upload.paths || upload.names.length !== 1 || !/\.zip$/i.test(name))
+  const ready = upload.zip ? upload.zip.received === upload.zip.size : upload.checked
+  if (!ready || upload.paths || upload.names.length !== 1 || !/\.zip$/i.test(name))
     throw new APIError('Choose one ZIP for school setup.', 400)
   lock(upload)
   try {
     return await respond({
       name,
-      read: () => readUpload(upload),
+      path: filePath(upload, 0),
       copy: (to) => copyFile(filePath(upload, 0), to),
     })
   } finally {

@@ -10,7 +10,7 @@ import { officialAttachmentLayout } from '@/hooks/derivedDocumentAttachment'
 import { lockRows } from '@/lib/txDb'
 import type { SupportingFile } from '@/payload-types'
 import type { IngestReq } from './index'
-import type { SupportingFileInput } from './supportingFileInputs'
+import type { SupportingDocument, SupportingFileInput } from './supportingFileInputs'
 import {
   matchSupportingFileName,
   type SupportingFileName,
@@ -48,9 +48,12 @@ export type SupportingFileReport = {
 
 type Pending = {
   attachment: Attachment
-  input: Extract<SupportingFileInput, { bytes: Buffer }>
+  input: SupportingDocument
   previousLesson: string | number | null | undefined
 }
+
+const inputSize = (input: SupportingDocument) =>
+  'bytes' in input ? input.bytes.length : input.size
 
 async function targetsFor(prefixes: string[], req: IngestReq) {
   const targets = new Map<string, SupportingFileTarget[]>()
@@ -116,7 +119,7 @@ async function storedHashes(matches: Pending[], req: IngestReq) {
     matches.flatMap(({ attachment: { lessonPlan, kind }, input, previousLesson }) =>
       previousLesson === undefined
         ? []
-        : [attachmentKey(lessonPlan, previousLesson, kind, input.bytes.length)],
+        : [attachmentKey(lessonPlan, previousLesson, kind, inputSize(input))],
     ),
   )
   const { docs } = await req.payload.find({
@@ -127,7 +130,7 @@ async function storedHashes(matches: Pending[], req: IngestReq) {
           ...new Set(matches.map(({ attachment }) => attachment.lessonPlan).filter((id) => id > 0)),
         ],
       },
-      filesize: { in: [...new Set(matches.map(({ input }) => input.bytes.length))] },
+      filesize: { in: [...new Set(matches.map(({ input }) => inputSize(input)))] },
     },
     select: {
       filename: true,
@@ -234,12 +237,12 @@ export async function checkSupportingFiles(
     if (!('input' in candidate)) return candidate
     const { attachment, input, previousLesson } = candidate
     const { lessonPlan, lessonNumber, lessonKey, kind } = attachment
-    const key =
-      attachmentKey(lessonPlan, lessonKey ?? lessonNumber, kind, input.bytes.length) + input.hash
+    const size = inputSize(input)
+    const key = attachmentKey(lessonPlan, lessonKey ?? lessonNumber, kind, size) + input.hash
     const info = { file: input.file, attachment }
     if (
       previousLesson !== undefined &&
-      hashes.has(attachmentKey(lessonPlan, previousLesson, kind, input.bytes.length) + input.hash)
+      hashes.has(attachmentKey(lessonPlan, previousLesson, kind, size) + input.hash)
     )
       return { ...info, status: 'alreadyHere' }
     if (queued.has(key))
@@ -303,8 +306,8 @@ export async function writeSupportingFile(
     {
       name: input.name.name,
       mimetype: input.name.mimeType,
-      data: input.bytes,
-      size: input.bytes.length,
+      data: 'bytes' in input ? input.bytes : await input.read(),
+      size: inputSize(input),
     },
     written,
   )

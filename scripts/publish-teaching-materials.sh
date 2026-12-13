@@ -6,6 +6,37 @@ export LC_ALL=C.UTF-8
 die() { printf '%s\n' "$*" >&2; exit 1; }
 valid_date() { [[ $(date -u -d "$1" +%F 2>/dev/null) == "$1" && $1 =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; }
 
+# Declare the existing ARES kinds so earlier apps can read mixed releases. The
+# uploader still validates each file's contents before it offers to import it.
+file_kind() {
+  local name=${1##*/} bytes=$2 size header kind
+  name=${name,,}
+  if [[ $name =~ ^l[0-9]+\.ids\.json$ ]]; then printf '%s' presentation-ids; return; fi
+  if [[ $name =~ ^l[0-9]+\.layout\.json$ ]]; then printf '%s' presentation-layout; return; fi
+  case $name in
+    *.png|*.jpg|*.jpeg|*.webp) printf '%s' deck-art; return ;;
+    *.pdf|*.docx|*.pptx|*.html) printf '%s' supporting-file; return ;;
+  esac
+  size=$(stat -c %s "$bytes")
+  if (( size <= 5 * 1024 * 1024 )); then
+    kind=$(jq -Rrs '
+      ltrimstr("\uFEFF") | fromjson? | objects |
+      if (.LESSONS | type) == "array" then "lesson-plan"
+      elif (.slides | type) == "array" and has("lesson_title_short") then "lesson-deck"
+      elif (.aids | type) == "array" then "teacher-aids"
+      elif has("quizSchemaVersion") then "quick-check-list"
+      else empty end
+    ' "$bytes")
+    if [[ -n $kind ]]; then printf '%s' "$kind"; return; fi
+  fi
+  # The upload check also recognises pictures whose names have no usual extension.
+  header=$(od -An -tx1 -N12 "$bytes" | tr -d ' \n')
+  case $header in
+    89504e470d0a1a0a*|ffd8ff*|52494646????????57454250) printf '%s' deck-art ;;
+    *) printf '%s' unrecognised ;;
+  esac
+}
+
 [[ $# == 1 || $# == 3 ]] || die "Usage: $0 FILE.zip [RELEASE_ID YYYY-MM-DD]"
 archive=$(realpath -e -- "$1")
 [[ -f $archive ]] || die 'Choose a ZIP file.'
@@ -54,15 +85,17 @@ if [[ ! -f $work/LESSONS.json ]]; then
     selector=${selector//\*/\\*}
     selector=${selector//\?/\\?}
     [[ $selector != -* ]] || selector="\\$selector"
-    hash=$(unzip -p "$staged" "$selector" | sha256sum)
-    printf '%s\t%s\n' "$name" "${hash%% *}"
+    unzip -p "$staged" "$selector" > "$work/entry"
+    hash=$(sha256sum "$work/entry")
+    kind=$(file_kind "$name" "$work/entry")
+    printf '%s\t%s\t%s\n' "$name" "${hash%% *}" "$kind"
   done < "$work/entries" > "$work/checksums"
   [[ -s $work/checksums ]] || die 'The ZIP contains no files.'
   jq -Rn --arg id "$id" --arg date "$released" '
     {format: 1, release: {id: $id, date: $date}, schemaVersion: "1.2.0",
-     minProgram: "1.0", detectKinds: true,
-     files: (reduce inputs as $line ({}; ($line | split("\t")) as [$path, $sha]
-       | .[$path] = {sha256: $sha}))}
+     minProgram: "1.0",
+     files: (reduce inputs as $line ({}; ($line | split("\t")) as [$path, $sha, $kind]
+       | .[$path] = {sha256: $sha, kind: $kind}))}
   ' < "$work/checksums" > "$work/LESSONS.json"
   TZ=UTC touch -d "$released" "$work/LESSONS.json"
   (cd "$work" && TZ=UTC zip -q release.zip LESSONS.json)

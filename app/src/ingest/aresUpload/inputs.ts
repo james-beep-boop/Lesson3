@@ -84,10 +84,7 @@ export async function readAresFile(
 ): Promise<Partial<UploadInput>> {
   const entry =
     manifest && Object.hasOwn(manifest.files, relative) ? manifest.files[relative] : undefined
-  // Publisher-added labels have checksums but leave kind detection to the normal file checkers.
-  const declared = entry
-    ? (entry.kind ?? (manifest?.detectKinds ? undefined : 'lesson-plan'))
-    : undefined
+  const declared = entry ? (entry.kind ?? 'lesson-plan') : undefined
   const warnings = manifest && !entry ? ['The file is missing from the list in LESSONS.json.'] : []
   const isJson = /\.json$/i.test(path)
   if (isJson) countJson?.()
