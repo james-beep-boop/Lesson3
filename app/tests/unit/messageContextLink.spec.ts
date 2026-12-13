@@ -27,7 +27,7 @@ const hookArgs = (findByID: () => Promise<unknown>, data: Record<string, unknown
   ({
     data,
     operation: 'create',
-    req: { user: { id: 1 }, payload: { findByID: vi.fn(findByID) } },
+    req: { user: { id: 1, collection: 'users' }, payload: { findByID: vi.fn(findByID) } },
   }) as never
 
 const LINKED = { version: 5, lessonPlan: 9 }
@@ -194,7 +194,7 @@ describe('reply reference inheritance', () => {
         collection: 'messages',
         id: 8,
         overrideAccess: false,
-        user: { id: 1 },
+        user: { id: 1, collection: 'users' },
       }),
     )
   })

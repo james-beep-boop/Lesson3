@@ -5,7 +5,7 @@
  */
 import { APIError, type PayloadRequest } from 'payload'
 
-import { isSiteAdmin } from '../access'
+import { isSiteAdmin, isStaffUser } from '../access'
 import type { User } from '../payload-types'
 
 /**
@@ -21,7 +21,7 @@ import type { User } from '../payload-types'
  * Payload `Access` function returning a boolean. Neither THROWS, which is what an endpoint needs.
  */
 export function assertSiteAdmin(req: PayloadRequest): void {
-  if (!req.user) throw new APIError('Unauthorized', 401)
+  if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
   if (!isSiteAdmin(req.user as User)) throw new APIError('Forbidden', 403)
 }
 
@@ -43,7 +43,7 @@ export function assertSiteAdmin(req: PayloadRequest): void {
  * it is now. Returns that refreshed caller.
  */
 export async function refreshCaller(req: PayloadRequest): Promise<User> {
-  if (!req.user) throw new APIError('Unauthorized', 401)
+  if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
   const caller = req.user as User
   const fresh = await req.payload.findByID({
     collection: 'users',

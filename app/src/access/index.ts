@@ -1,6 +1,9 @@
 import type { Access, FieldAccess, PayloadRequest } from 'payload'
 import type { User } from '@/payload-types'
 import { hasRegisteredUsers } from '@/lib/firstUserBootstrap'
+import { staffUser } from './staffUser'
+
+export { isStaffUser, staffUser, STAFF_COLLECTION } from './staffUser'
 
 /**
  * Authorization helpers and access functions (SPEC §8, §5).
@@ -26,7 +29,8 @@ export const toId = (ref: SubjectGradeRef | null | undefined): number | undefine
   return typeof ref === 'object' ? ref.id : ref
 }
 
-const asUser = (user: unknown): User | null => (user as User) ?? null
+/** Every access function here reads the caller through this: a non-staff login is signed out. */
+const asUser = staffUser
 
 export const isSiteAdmin = (user: User | null | undefined): boolean =>
   Boolean(user?.roles?.includes('siteAdmin'))
@@ -78,7 +82,8 @@ export const subjectGradeIdsByRole = (
 // Collection-level access
 // ---------------------------------------------------------------------------
 
-export const authenticated: Access = ({ req: { user } }) => Boolean(user)
+/** Any signed-in STAFF user (see `staffUser`); a login from another collection is signed out. */
+export const authenticated: Access = ({ req: { user } }) => asUser(user) !== null
 
 export const siteAdminOnly: Access = ({ req: { user } }) => isSiteAdmin(asUser(user))
 
@@ -164,7 +169,7 @@ export const usersCollectionCreate: Access = async ({ req }) => {
   return hasRegisteredUsers(req.payload, req)
 }
 
-export const usersCollectionRead: Access = ({ req: { user } }) => Boolean(user)
+export const usersCollectionRead: Access = ({ req: { user } }) => asUser(user) !== null
 
 /** Update self, or any user if site admin / a subject admin (field access + the
  *  beforeChange scoping hook then constrain *what* a subject admin may change). */

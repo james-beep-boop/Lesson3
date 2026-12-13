@@ -6,7 +6,7 @@ import {
   type Endpoint,
 } from 'payload'
 
-import { isSiteAdmin, isSubjectAdminForAny } from '@/access'
+import { isSiteAdmin, isStaffUser, isSubjectAdminForAny } from '@/access'
 import { subjectAdminGrants } from '@/lib/adminWelcome'
 import { isManualSiteStep, type SubjectGrant } from '@/lib/gettingStarted'
 import { relId } from '@/lib/relId'
@@ -27,7 +27,7 @@ export const gettingStartedEndpoint: Endpoint = {
   path: '/getting-started/:action',
   method: 'post',
   handler: async (req) => {
-    if (!req.user) throw new APIError('Unauthorized', 401)
+    if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
 
     const action = req.routeParams?.action
     const sitePanel = action === 'hide' || action === 'show' || action === 'mark-done'

@@ -1,7 +1,7 @@
 import type { Access, FieldAccess, Where } from 'payload'
 
 import type { User } from '@/payload-types'
-import { isSiteAdmin, isSubjectAdminFor, subjectGradeIdsByRole, toId } from './index'
+import { isSiteAdmin, isSubjectAdminFor, staffUser, subjectGradeIdsByRole, toId } from './index'
 import type { Assignment } from './index'
 
 const subjectGradeFrom = (value: unknown): number | undefined =>
@@ -13,7 +13,7 @@ const subjectGradeIdFor = (args: { data?: unknown; doc?: unknown }): number | un
   return subjectGradeFrom(data?.subjectGrade ?? doc?.subjectGrade)
 }
 
-export const lessonPlanRead: Access = ({ req: { user } }) => Boolean(user)
+export const lessonPlanRead: Access = ({ req: { user } }) => staffUser(user) !== null
 
 // NO caller-access create path exists — same reasoning as `lessonBundleVersionCreate` below, applied
 // to the plan (audit 2026-07-20). A plan is only ever born from a SYSTEM path: ingest creates
@@ -31,16 +31,16 @@ export const lessonPlanRead: Access = ({ req: { user } }) => Boolean(user)
 export const lessonPlanCreate: Access = () => false
 
 export const lessonPlanUpdate: Access = ({ req: { user } }) => {
-  const u = user as User | null | undefined
+  const u = staffUser(user)
   if (isSiteAdmin(u)) return true
   const ids = subjectGradeIdsByRole(u, ['subjectAdmin'])
   return ids.length ? ({ subjectGrade: { in: ids } } satisfies Where) : false
 }
 
-export const lessonPlanDelete: Access = ({ req: { user } }) => isSiteAdmin(user as User)
+export const lessonPlanDelete: Access = ({ req: { user } }) => isSiteAdmin(staffUser(user))
 
 export const canSetOfficialVersion: FieldAccess = ({ req: { user }, data, doc }) => {
-  const u = user as User | null | undefined
+  const u = staffUser(user)
   if (isSiteAdmin(u)) return true
   return isSubjectAdminFor(u, subjectGradeIdFor({ data, doc }))
 }
@@ -96,7 +96,7 @@ export const deletableVersionsWhere = (u: User | null | undefined): Where | fals
 }
 
 export const lessonBundleVersionDelete: Access = ({ req: { user } }) =>
-  deletableVersionsWhere(user as User | null | undefined)
+  deletableVersionsWhere(staffUser(user))
 
 /**
  * Per-DOCUMENT form of `deletableVersionsWhere` — the SAME policy evaluated against one version's

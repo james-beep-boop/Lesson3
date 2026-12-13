@@ -33,7 +33,7 @@
  */
 import type { Access, PayloadRequest, Where } from 'payload'
 
-import { authenticated } from './index'
+import { authenticated, isStaffUser, staffUser } from './index'
 
 /** Payload's slug for the generated lock collection (installed `locked-documents/config.js`). */
 export const LOCKED_DOCUMENTS_SLUG = 'payload-locked-documents'
@@ -64,7 +64,7 @@ export async function canEditLockTarget(
   relationTo: unknown,
   id: unknown,
 ): Promise<boolean> {
-  if (!req.user || !isLockable(relationTo) || id == null) return false
+  if (!isStaffUser(req.user) || !isLockable(relationTo) || id == null) return false
   const update = req.payload.collections[relationTo]?.config.access.update
   if (!update) return false
   const grant = await update({ id: id as number, req })
@@ -102,7 +102,7 @@ export const lockRead: Access = authenticated
  * may edit. Global locks have no Take over to support here (no lockable global is edited in the form).
  */
 export const lockUpdate: Access = async ({ req, id, data }) => {
-  if (!req.user || id == null || !data) return false
+  if (!isStaffUser(req.user) || id == null || !data) return false
   const keys = Object.keys(data)
   if (keys.length !== 1 || keys[0] !== 'user') return false
   if (refId(data.user as Ref) !== req.user.id) return false
@@ -112,5 +112,7 @@ export const lockUpdate: Access = async ({ req, id, data }) => {
 }
 
 /** Unlock on leave: the holder's own row only. A stale lock simply expires (five minutes). */
-export const lockDelete: Access = ({ req: { user } }) =>
-  user ? ({ 'user.value': { equals: user.id } } satisfies Where) : false
+export const lockDelete: Access = ({ req: { user } }) => {
+  const staff = staffUser(user)
+  return staff ? ({ 'user.value': { equals: staff.id } } satisfies Where) : false
+}

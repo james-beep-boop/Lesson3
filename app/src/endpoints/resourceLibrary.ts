@@ -18,6 +18,7 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 
 import type { Endpoint, PayloadRequest } from 'payload'
+import { isStaffUser } from '../access'
 
 export const MAX_RESOURCE_PDF_BYTES = 25 * 1024 * 1024
 
@@ -130,7 +131,7 @@ export const resourceLibraryListEndpoint: Endpoint = {
   path: '/resource-library',
   method: 'get',
   handler: async (req) => {
-    if (!req.user) return unauthorized()
+    if (!isStaffUser(req.user)) return unauthorized()
 
     const root = configuredRoot()
     if (!root) return Response.json({ configured: false, files: [] })
@@ -156,7 +157,7 @@ export const resourceLibraryFileEndpoint: Endpoint = {
     const root = configuredRoot()
     if (!root) return notFound()
     // Old installations already set the directory. Only a separate explicit opt-in publishes it.
-    if (process.env.PDF_LIBRARY_PUBLIC !== '1' && !req.user) return unauthorized()
+    if (process.env.PDF_LIBRARY_PUBLIC !== '1' && !isStaffUser(req.user)) return unauthorized()
     const token = req.routeParams?.token
     if (typeof token !== 'string') return notFound()
 

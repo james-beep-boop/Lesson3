@@ -6,8 +6,10 @@ import { APIError, type Access, type CollectionConfig, type Payload, type Where 
 
 import {
   isSiteAdmin,
+  isStaffUser,
   isSubjectAdminFor,
   isSubjectAdminForAny,
+  staffUser,
   subjectGradeIdsByRole,
   toId,
 } from '@/access'
@@ -70,8 +72,9 @@ export async function setSupportingFileDirectory(payload: Payload) {
 }
 
 const read: Access = async ({ req, isReadingStaticFile }) => {
-  if (!req.user && isReadingStaticFile) throw new APIError('Sign in to download this file.', 401)
-  if (!req.user) return false
+  if (!isStaffUser(req.user) && isReadingStaticFile)
+    throw new APIError('Sign in to download this file.', 401)
+  if (!isStaffUser(req.user)) return false
   if (isReadingStaticFile) {
     const filename = req.routeParams?.filename
     if (typeof filename !== 'string') throw new APIError('File not found.', 404)
@@ -108,7 +111,7 @@ const read: Access = async ({ req, isReadingStaticFile }) => {
 }
 
 const create: Access = async ({ req, data }) => {
-  const user = req.user
+  const user = staffUser(req.user)
   if (!isSiteAdmin(user) && !isSubjectAdminForAny(user)) return false
   if (!data) return true // Payload asks without a record when drawing the Create button.
   const id = relId(data.lessonPlan)
@@ -126,8 +129,9 @@ const create: Access = async ({ req, data }) => {
 }
 
 const remove: Access = ({ req }) => {
-  if (isSiteAdmin(req.user)) return true
-  const grades = subjectGradeIdsByRole(req.user, ['subjectAdmin'])
+  const user = staffUser(req.user)
+  if (isSiteAdmin(user)) return true
+  const grades = subjectGradeIdsByRole(user, ['subjectAdmin'])
   return grades.length > 0 && { 'lessonPlan.subjectGrade': { in: grades } }
 }
 
@@ -174,7 +178,11 @@ export const SupportingFiles: CollectionConfig = {
   hooks: {
     beforeOperation: [
       ({ args, operation, overrideAccess, req }) => {
-        if ((operation === 'create' || operation === 'delete') && !overrideAccess && !req.user) {
+        if (
+          (operation === 'create' || operation === 'delete') &&
+          !overrideAccess &&
+          !isStaffUser(req.user)
+        ) {
           throw new APIError('Sign in to manage supporting files.', 401)
         }
         if (operation === 'create' && req.file) {

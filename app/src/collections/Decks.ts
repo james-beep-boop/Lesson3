@@ -1,6 +1,6 @@
 import { APIError, type CollectionConfig } from 'payload'
 
-import { canManageCurriculum } from '../access'
+import { canManageCurriculum, isStaffUser } from '../access'
 import { systemOnly } from '../access/bundle'
 import {
   canSetOfficialVersion,
@@ -44,7 +44,7 @@ export const Decks: CollectionConfig = {
     hidden: ({ user }) => !canManageCurriculum(user as User),
   },
   access: {
-    read: ({ req }) => Boolean(req.user) && { lessonNumber: { exists: true } },
+    read: ({ req }) => isStaffUser(req.user) && { lessonNumber: { exists: true } },
     create: lessonPlanCreate,
     update: lessonPlanUpdate,
     delete: lessonPlanDelete,
@@ -52,7 +52,7 @@ export const Decks: CollectionConfig = {
   hooks: {
     beforeOperation: [
       ({ args, operation, overrideAccess, req }) => {
-        if (operation === 'delete' && !overrideAccess && !req.user)
+        if (operation === 'delete' && !overrideAccess && !isStaffUser(req.user))
           throw new APIError('Sign in to delete a presentation.', 401)
         return args
       },

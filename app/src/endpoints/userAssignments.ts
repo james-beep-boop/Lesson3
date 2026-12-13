@@ -60,7 +60,7 @@ import {
   requireExpectedUpdatedAt,
   MAX_CONTROL_BODY_BYTES,
 } from './respond'
-import { isSiteAdmin, isSubjectAdminFor, toId, type Assignment } from '../access'
+import { isSiteAdmin, isStaffUser, isSubjectAdminFor, toId, type Assignment } from '../access'
 import { assignmentAction, type AssignmentRole } from '../lib/assignmentRoles'
 import type { User } from '../payload-types'
 
@@ -197,7 +197,7 @@ function assignmentEndpoint(mode: 'assign' | 'unassign', role: GrantableRole): E
     path: `/:id/${assignmentAction(mode, role)}`,
     method: 'post',
     handler: async (req: PayloadRequest): Promise<Response> => {
-      if (!req.user) throw new APIError('Unauthorized', 401)
+      if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
       // ⚑ D6a, AMENDED 2026-08-19. VACATING an administrator remains Site-Admin-only and is refused
       // before the body is even read — a Subject Administrator calling it gets a 403 on the route they
       // used rather than a confusing failure deeper in the stack.

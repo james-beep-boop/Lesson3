@@ -47,7 +47,10 @@ describe('usersCollectionCreate initial-setup gate', () => {
   it('allows a Site Administrator without querying initialization state', async () => {
     const count = vi.fn()
     await expect(
-      access({ user: { roles: ['siteAdmin'], assignments: [] }, payload: { count } }),
+      access({
+        user: { collection: 'users', roles: ['siteAdmin'], assignments: [] },
+        payload: { count },
+      }),
     ).resolves.toBe(true)
     expect(count).not.toHaveBeenCalled()
   })
@@ -55,7 +58,7 @@ describe('usersCollectionCreate initial-setup gate', () => {
   it('refuses an authenticated non-administrator without querying initialization state', async () => {
     const count = vi.fn()
     await expect(
-      access({ user: { roles: [], assignments: [] }, payload: { count } }),
+      access({ user: { collection: 'users', roles: [], assignments: [] }, payload: { count } }),
     ).resolves.toBe(false)
     expect(count).not.toHaveBeenCalled()
   })

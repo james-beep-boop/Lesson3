@@ -7,7 +7,7 @@ import {
   type PayloadRequest,
 } from 'payload'
 
-import { canImportDecks, isSiteAdmin, isSubjectAdminFor, toId } from '../access'
+import { canImportDecks, isSiteAdmin, isStaffUser, isSubjectAdminFor, toId } from '../access'
 import { findDeckArt, readDeckArt, removeReplacedDeckArt, type DeckArtKey } from '../decks/art'
 import { deckImportFingerprint, readDeckUpload } from '../decks/importFiles'
 import {
@@ -53,7 +53,7 @@ export const uploadDecksEndpoint: Endpoint = {
   path: '/upload',
   method: 'post',
   handler: async (req) => {
-    if (!req.user) throw new APIError('Sign in to upload presentations.', 401)
+    if (!isStaffUser(req.user)) throw new APIError('Sign in to upload presentations.', 401)
     if (!canImportDecks(req.user)) {
       throw new APIError('Only administrators can upload presentations.', 403)
     }

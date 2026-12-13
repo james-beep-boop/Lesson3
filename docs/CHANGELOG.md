@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Only staff logins count as signed in (#834).** A login from any account type other than staff
+  (a future student login) is treated as signed out everywhere: pages, access rules and every
+  endpoint. Staff see no change. A test fails the day a second login type is added, so its access
+  has to be granted on purpose.
+
 - **Set up backups from the browser (#829).** A Site Administrator can choose the USB drive, write
   down the suggested backup password, type it back, and get a printable recovery sheet, from
   Manage → System → Backups or the Backups step of Set up this school. A stopped setup carries on

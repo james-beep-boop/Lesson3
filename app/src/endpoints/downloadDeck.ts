@@ -21,6 +21,7 @@ import { enforceUserRateLimit } from '../lib/rateLimit'
 import { findReadablePlan, findReadableVersion } from '../lib/readBundle'
 import { deckOnPlanVersion } from '../lib/derivedLessonEffects'
 import { relId } from '../lib/relId'
+import { isStaffUser, staffUser } from '../access'
 
 /**
  * The presentation version a request names, with the lesson plan version it is shown with: the
@@ -29,7 +30,7 @@ import { relId } from '../lib/relId'
  * one presentation (`emailVersion.ts`, issue 654), so both refuse exactly the same requests.
  */
 export async function authorizeDeckRequest(req: PayloadRequest) {
-  if (!req.user) throw new APIError('Sign in to download presentations.', 401)
+  if (!isStaffUser(req.user)) throw new APIError('Sign in to download presentations.', 401)
   const id = relId(req.routeParams?.id)
   if (!id) throw new APIError('Presentation not found.', 404)
   const requestedVersion = relId(req.query?.planVersion)
@@ -63,7 +64,7 @@ export async function readDeckBuildInputs(
   }: { deckId: number; deckVersionId: number | null; planVersionId: number | null },
 ) {
   const { payload } = req
-  const user = req.user
+  const user = staffUser(req.user)
   if (!user) throw new APIError('Sign in to download presentations.', 401)
   const deck = await payload.findByID({
     collection: 'decks',
@@ -107,7 +108,8 @@ export const downloadDeckEndpoint: Endpoint = {
   path: '/:id/download',
   method: 'get',
   handler: async (req) => {
-    const { payload, user } = req
+    const { payload } = req
+    const user = staffUser(req.user)
     if (!user) throw new APIError('Sign in to download presentations.', 401)
     const id = relId(req.routeParams?.id)
     if (!id) throw new APIError('Presentation not found.', 404)

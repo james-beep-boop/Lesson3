@@ -73,7 +73,7 @@ describe('signup trust classifier', () => {
   })
 
   it('does not count an authenticated create', async () => {
-    await create({ user: { id: 1 } })
+    await create({ user: { id: 1, collection: 'users' } })
     expect(consumeRateLimit).not.toHaveBeenCalled()
   })
 

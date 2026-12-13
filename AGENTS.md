@@ -133,8 +133,10 @@ features beyond the spec, and do not add a second language on the core path.
 - An endpoint that waits on a lock and then writes with `overrideAccess` re-reads its caller after
   the last lock (`reassertSiteAdmin` or the equivalent check) and refuses if they lost access.
 - Authorization facts come from `app/src/access` and the hooks, not from SPEC or this file. Hiding a
-  control in the UI never fixes an over-broad server permission. `Boolean(user)` means any signed-in
-  principal, never "staff": a future student login will be one too.
+  control in the UI never fixes an over-broad server permission.
+- Decide access with `staffUser(req.user)` / `isStaffUser`, never `Boolean(req.user)` or
+  `req.user as User`: a future student login is also a signed-in user. Where a missing user means
+  'the system', keep `req.user`.
 - Sign-in, sign-up and password reset never reveal whether an account exists (same message, status
   and timing either way).
 - Payload first: before any custom endpoint, editor, permission layer, workflow or storage code,

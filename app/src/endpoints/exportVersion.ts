@@ -39,13 +39,14 @@ import { authorizeVersionExportRequest } from './exportAuth'
 import { parseDeliverableTag } from './parseFormat'
 import { enforceUserRateLimit } from '../lib/rateLimit'
 import type { PayloadJob } from '../payload-types'
+import { isStaffUser } from '../access'
 
 /** GET — serve-only download. Idempotent, side-effect free; never enqueues. */
 export const exportVersionEndpoint: Endpoint = {
   path: '/:id/export',
   method: 'get',
   handler: async (req: PayloadRequest): Promise<Response> => {
-    if (!req.user) throw new APIError('Unauthorized', 401)
+    if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
 
     const { version, spec } = await authorizeVersionExportRequest(req)
     const { kind } = spec
@@ -78,7 +79,7 @@ export const exportVersionDocEndpoint: Endpoint = {
   path: '/:id/export/doc',
   method: 'get',
   handler: async (req: PayloadRequest): Promise<Response> => {
-    if (!req.user) throw new APIError('Unauthorized', 401)
+    if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
 
     const { spec } = await authorizeVersionExportRequest(req)
     const tag = parseDeliverableTag(req)
@@ -111,7 +112,7 @@ export const exportVersionPrepareEndpoint: Endpoint = {
   path: '/:id/export',
   method: 'post',
   handler: async (req: PayloadRequest): Promise<Response> => {
-    if (!req.user) throw new APIError('Unauthorized', 401)
+    if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
 
     const limited = await enforceUserRateLimit(req, 'export')
     if (limited) return limited
@@ -158,7 +159,7 @@ export const exportVersionStatusEndpoint: Endpoint = {
   path: '/:id/export/status',
   method: 'get',
   handler: async (req: PayloadRequest): Promise<Response> => {
-    if (!req.user) throw new APIError('Unauthorized', 401)
+    if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
 
     const jobId = typeof req.query?.jobId === 'string' ? req.query.jobId : undefined
     if (!jobId) throw new APIError('Missing jobId', 400)

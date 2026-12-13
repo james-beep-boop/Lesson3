@@ -28,6 +28,7 @@ import { rowsOf } from '../lib/txDb'
 import type { User } from '../payload-types'
 import { moderate, noRowsReason, routeId } from './moderate'
 import { assertSiteAdmin, json, MAX_CONTROL_BODY_BYTES, readJsonBody } from './respond'
+import { isStaffUser } from '../access'
 
 const requireForumOn = async (req: PayloadRequest): Promise<void> => {
   if (!(await isForumEnabled(req))) throw new APIError('Discussions are switched off.', 403)
@@ -53,7 +54,7 @@ export const markReadEndpoint: Endpoint = {
   path: '/:id/mark-read',
   method: 'post',
   handler: async (req: PayloadRequest): Promise<Response> => {
-    if (!req.user) throw new APIError('Unauthorized', 401)
+    if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
     await requireForumOn(req)
     const topicId = routeId(req)
     const range = parseReadRange(await readJsonBody(req, MAX_CONTROL_BODY_BYTES))

@@ -42,7 +42,7 @@ const source = {
     },
   ],
 }
-const caller = { id: 3, roles: ['siteAdmin'] }
+const caller = { id: 3, collection: 'users', roles: ['siteAdmin'] }
 const request = (findByID: ReturnType<typeof vi.fn>, combine = true) => {
   const form = new FormData()
   form.set('data', JSON.stringify({ ...source, title: 'Changed prose' }))

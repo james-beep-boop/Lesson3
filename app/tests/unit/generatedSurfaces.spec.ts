@@ -29,18 +29,20 @@ import { siteAdminOnly } from '../../src/access'
 // Synthetic users, one per user type plus the editing-access capability (SPEC §8).
 const ACTORS = {
   anonymous: null,
-  teacher: { id: 1, roles: [], assignments: [] },
+  teacher: { id: 1, collection: 'users', roles: [], assignments: [] },
   'teacher with editing access': {
     id: 2,
+    collection: 'users',
     roles: [],
     assignments: [{ subjectGrade: 10, role: 'editor' }],
   },
   'subject-grade administrator': {
     id: 3,
+    collection: 'users',
     roles: [],
     assignments: [{ subjectGrade: 10, role: 'subjectAdmin' }],
   },
-  'site administrator': { id: 4, roles: ['siteAdmin'], assignments: [] },
+  'site administrator': { id: 4, collection: 'users', roles: ['siteAdmin'], assignments: [] },
 } as const
 
 type AccessFn = (args: { req: { user: unknown } }) => unknown

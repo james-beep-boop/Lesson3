@@ -52,7 +52,7 @@
  */
 import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 
-import { isEditorFor, isSiteAdmin, toId } from '../access'
+import { isEditorFor, isSiteAdmin, isStaffUser, toId } from '../access'
 import { canDeleteVersionDoc } from '../access/versioning'
 import { findReadableVersion, nullOnNotVisible } from '../lib/readBundle'
 import { deckSeries, planSeries, type VersionSeries } from '../lib/versionSeries'
@@ -113,7 +113,7 @@ async function loadVersion(
  * 404 as a caller who cannot read it at all — see the note on 404 vs 403 above.
  */
 async function loadEditable(req: PayloadRequest, collection: VersionSeries['versions']) {
-  if (!req.user) throw new APIError('Unauthorized', 401)
+  if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
   const version = await loadVersion(req, collection)
   if (!isEditorFor(req.user as User, toId(version.subjectGrade))) {
     throw new APIError('Version not found', 404)
@@ -123,7 +123,7 @@ async function loadEditable(req: PayloadRequest, collection: VersionSeries['vers
 
 /** Site-Admin gate for ops 5 and 6. */
 async function loadForAdmin(req: PayloadRequest, collection: VersionSeries['versions']) {
-  if (!req.user) throw new APIError('Unauthorized', 401)
+  if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
   if (!isSiteAdmin(req.user as User)) {
     throw new APIError('Only a site administrator may view recovery metadata.', 403)
   }
@@ -356,7 +356,7 @@ const recoveryUnsavedCountFor = (collection: VersionSeries['versions']): Endpoin
   path: '/:id/recovery/unsaved-count',
   method: 'get',
   handler: async (req) => {
-    if (!req.user) throw new APIError('Unauthorized', 401)
+    if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
     const version = await loadVersion(req, collection)
     if (!canDeleteVersionDoc(req.user as User, version)) {
       throw new APIError('Only someone who may delete this version can see this.', 403)

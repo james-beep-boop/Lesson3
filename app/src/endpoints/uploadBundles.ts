@@ -21,7 +21,7 @@
  */
 import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 
-import { isSiteAdmin } from '../access'
+import { isSiteAdmin, isStaffUser } from '../access'
 import { enforceUserRateLimit } from '../lib/rateLimit'
 import { sendReleaseMessages } from '../ingest/releaseMessages'
 import { ingestUploadItems } from '../ingest'
@@ -37,7 +37,7 @@ export const uploadBundlesEndpoint: Endpoint = {
   path: '/upload',
   method: 'post',
   handler: async (req: PayloadRequest): Promise<Response> => {
-    if (!req.user) throw new APIError('Unauthorized', 401)
+    if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
     if (!isSiteAdmin(req.user as User)) {
       throw new APIError('Forbidden — Site administrator only', 403)
     }

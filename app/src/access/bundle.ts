@@ -1,8 +1,7 @@
 import type { FieldAccess } from 'payload'
 
-import type { User } from '@/payload-types'
 import type { Assignment } from './index'
-import { isEditorFor, isSubjectAdminFor, toId } from './index'
+import { isEditorFor, isSubjectAdminFor, staffUser, toId } from './index'
 
 /**
  * Field-level access for the lesson-plan content fields (SPEC §5), shared by the
@@ -24,11 +23,11 @@ const subjectGradeIdFor = (args: { doc?: unknown; data?: unknown }): number | un
 
 /** Teachers with editing access (and above) may set this field's value. */
 export const canEditProse: FieldAccess = ({ req: { user }, doc, data }) =>
-  isEditorFor(user as User, subjectGradeIdFor({ doc, data }))
+  isEditorFor(staffUser(user), subjectGradeIdFor({ doc, data }))
 
 /** Subject Admins (and Site Admins) only — META, phase, duration, answer keys, structure. */
 export const canEditStructure: FieldAccess = ({ req: { user }, doc, data }) =>
-  isSubjectAdminFor(user as User, subjectGradeIdFor({ doc, data }))
+  isSubjectAdminFor(staffUser(user), subjectGradeIdFor({ doc, data }))
 
 /** System-only: the resource column and lesson numbers are never user-editable; they
  *  are set by ingest/order via the structural hook (which runs after field access). */
