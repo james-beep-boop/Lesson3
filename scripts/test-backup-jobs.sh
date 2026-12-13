@@ -445,7 +445,7 @@ mv "$media/SCHOOLUSB" "$tmp/unplugged"
 job set-up 'setup resume\n%s\n%s\n' "$password" "$password"
 mv "$tmp/unplugged" "$media/SCHOOLUSB"
 expect [ ! -s "$TEST_CALLS" ] && expect lacks '^progress'
-status_is done
+status_is 'done'
 expect has "time"$'\t'"02:00"
 no_password "$password"
 no_password 'another paper password'
@@ -457,7 +457,7 @@ status_is resume
 job set-up 'setup resume\n%s\n%s\n' "$password" "$password"
 expect [ -f "$receipt" ]
 job set-up 'setup resume\n%s\n%s\n' "$password" "$password"
-status_is done
+status_is 'done'
 
 # The backup time: only HH:MM, only where this login's crontab holds the schedule. Only this
 # installation's three lines change, also when they use OPS.md's manual layout.
@@ -468,7 +468,7 @@ printf '%s\n%s\n%s\n%s\n' "$others" \
   "0  2 * * *  $command                 >> $school/out/backup.log 2>&1" \
   "10 2 * * 0  $command --label weekly  >> $school/out/backup.log 2>&1" \
   "20 2 1 * *  $command --label monthly >> $school/out/backup.log 2>&1" >"$TEST_CRONTAB"
-status_is done
+status_is 'done'
 expect has "time"$'\t'"02:00"
 job time-set 'set-time 06:30\n'
 expect [ "$(managed)" == '30 6 * * *|40 6 * * 0|50 6 1 * *' ]
