@@ -20,6 +20,7 @@ import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 
 import { json, readJsonBody } from './respond'
 import type { User } from '../payload-types'
+import { isStaffUser } from '../access'
 
 /**
  * Raw-body ceiling for this endpoint.
@@ -72,7 +73,7 @@ export const markMessagesReadEndpoint: Endpoint = {
   path: '/mark-read',
   method: 'post',
   handler: async (req: PayloadRequest): Promise<Response> => {
-    if (!req.user) throw new APIError('Unauthorized', 401)
+    if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
 
     const ids = await readMarkReadIds(req)
     if (ids.length === 0) return json({ ok: true, updated: 0 })

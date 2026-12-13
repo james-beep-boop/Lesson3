@@ -17,7 +17,7 @@ import {
   type Where,
 } from 'payload'
 
-import { isSiteAdmin } from '../access'
+import { isSiteAdmin, staffUser } from '../access'
 import { systemOnly } from '../access/bundle'
 import type { User } from '../payload-types'
 import { likeAllWords } from './discussionText'
@@ -37,7 +37,7 @@ export {
 
 /** Create a topic or reply: a signed-in caller, and the forum on. Nobody may post while it is off. */
 export const forumPosting: Access = async ({ req }) =>
-  Boolean(req.user) && (await isForumEnabled(req))
+  staffUser(req.user) !== null && (await isForumEnabled(req))
 
 /**
  * Read topics and replies: any signed-in caller while the forum is on; while it is OFF, the Site
@@ -45,8 +45,9 @@ export const forumPosting: Access = async ({ req }) =>
  * problem can be found and removed without re-exposing the forum to everyone.
  */
 export const forumReading: Access = async ({ req }) => {
-  if (!req.user) return false
-  if (isSiteAdmin(req.user as User)) return true
+  const user = staffUser(req.user)
+  if (!user) return false
+  if (isSiteAdmin(user)) return true
   return isForumEnabled(req)
 }
 
@@ -55,8 +56,9 @@ export const forumReading: Access = async ({ req }) => {
  * there is no moderation reason to read it while off, so the Site Administrator gets no exception.
  */
 export const ownParticipation: Access = async ({ req }) => {
-  if (!req.user || !(await isForumEnabled(req))) return false
-  return { user: { equals: (req.user as User).id } }
+  const user = staffUser(req.user)
+  if (!user || !(await isForumEnabled(req))) return false
+  return { user: { equals: user.id } }
 }
 
 // ─── Client inputs ─────────────────────────────────────────────────────────────────────────────────

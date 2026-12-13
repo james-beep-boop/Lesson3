@@ -15,7 +15,7 @@
  */
 import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 
-import { isEditorFor, toId } from '../access'
+import { isEditorFor, staffUser, toId } from '../access'
 import {
   builderNotes,
   deckEntryPage,
@@ -33,7 +33,6 @@ import { runWithConversionSlot } from '../lib/conversionLimit'
 import { enforceUserRateLimit } from '../lib/rateLimit'
 import { relId } from '../lib/relId'
 import { allowDraftBaseRead } from '../lib/versionReadAccess'
-import type { User } from '../payload-types'
 import { readDeckBuildInputs } from './downloadDeck'
 import { parsePreviewForm } from './previewParse'
 import { json } from './respond'
@@ -53,7 +52,7 @@ export const deckSlidePreviewEndpoint: Endpoint = {
   method: 'post',
   handler: async (req) => {
     const { payload } = req
-    const user = req.user as User | null
+    const user = staffUser(req.user)
     if (!user) throw new APIError('Sign in to edit presentations.', 401)
     const id = relId(req.routeParams?.id)
     const planVersionId = editorPlanVersion(req)

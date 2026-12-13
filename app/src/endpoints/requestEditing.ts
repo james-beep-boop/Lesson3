@@ -17,7 +17,7 @@ import {
 import { json, refreshCaller } from './respond'
 import { findOwnEditingRequests, storeEditingRequest } from '../lib/editingAccessRequests'
 import { lockRows, takeAdvisoryLock } from '../lib/txDb'
-import { toId, isEditorFor } from '../access'
+import { isEditorFor, isStaffUser, toId } from '../access'
 import { findReadablePlan } from '../lib/readBundle'
 import { enforceSharedRateLimit } from '../lib/rateLimit'
 import { subjectGradeLabel } from '../lib/substrand'
@@ -69,7 +69,7 @@ export const requestEditingEndpoint: Endpoint = {
   path: '/:id/request-editing',
   method: 'post',
   handler: async (req: PayloadRequest): Promise<Response> => {
-    if (!req.user) throw new APIError('Unauthorized', 401)
+    if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
     const shouldCommit = await initTransaction(req)
     try {
       await takeAdvisoryLock(req, 'adminCount')

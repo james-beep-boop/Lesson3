@@ -14,6 +14,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
   its lead line mentions presentations and quizzes. "ARES Education" and "Seavuria" in the top bar link
   to their sites. The footer line "By ARES Education and Seavuria" is gone; the app version stays.
 
+- **Only staff logins count as signed in (#834).** A login from any account type other than staff
+  (a future student login) is treated as signed out everywhere: pages, access rules, every
+  endpoint and Payload's saved admin preferences. Staff see no change. A test fails the day a
+  second login type is added, so its access has to be granted on purpose.
+
 - **Restore from the browser (#830).** A Site Administrator can restore a listed backup from
   Manage → System → Backups using the backup password and date. The page follows the restart and
   reports the result. Undo is available for 30 days, and an interrupted restore can be finished.

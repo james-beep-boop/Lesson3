@@ -12,14 +12,19 @@ import { notFound, redirect } from 'next/navigation'
 import { getPayload, type Payload } from 'payload'
 import config from '@payload-config'
 
+import { staffUser } from '@/access/staffUser'
 import type { User } from '@/payload-types'
 
 // `cache` dedupes within a single request render: the layout and the page both resolve the
 // session, but `payload.auth` (cookie verify + user lookup) then runs only once per request.
+//
+// ⚑ STAFF ONLY. A login from any auth collection other than `users` (a future student login) comes
+// back as `user: null`, so every page, `requireUser` and `requireUserOrNotFound` treat it as signed
+// out until someone grants it access on purpose (access/staffUser.ts, SPEC §8).
 export const getSession = cache(async (): Promise<{ payload: Payload; user: User | null }> => {
   const payload = await getPayload({ config })
   const { user } = await payload.auth({ headers: await nextHeaders() })
-  return { payload, user: user as User | null }
+  return { payload, user: staffUser(user) }
 })
 
 /** Like getSession, but redirects to /login when there's no authenticated user. */

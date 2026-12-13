@@ -43,7 +43,7 @@ import { passwordResetEmailTask } from './jobs/passwordResetEmail'
 import { accountConfirmationEmailTask } from './jobs/accountConfirmationEmail'
 import { prewarmDeckArtifactsTask } from './jobs/prewarmDeckArtifacts'
 import { enqueueWarmLessonPlans, warmLessonPlansTask } from './jobs/warmLessonPlans'
-import { isSiteAdmin } from './access'
+import { isSiteAdmin, staffUser } from './access'
 import { applyGeneratedSurfacePolicy } from './access/generatedSurfaces'
 import { isPublicLibraryEnabled, publicLibraryBootRefusal } from './lib/publicLibrary'
 import { firstUserBootRefusal, isUndefinedTableError } from './lib/publicPosture'
@@ -264,9 +264,9 @@ export default buildConfig({
     // both use the Local API's default `overrideAccess: true`, so access control is bypassed for
     // them — only EXTERNAL REST callers are gated.
     access: {
-      run: ({ req }) => isSiteAdmin(req.user),
-      queue: ({ req }) => isSiteAdmin(req.user),
-      cancel: ({ req }) => isSiteAdmin(req.user),
+      run: ({ req }) => isSiteAdmin(staffUser(req.user)),
+      queue: ({ req }) => isSiteAdmin(staffUser(req.user)),
+      cancel: ({ req }) => isSiteAdmin(staffUser(req.user)),
     },
     // The above gates the job-system endpoints, but the `payload-jobs` collection itself ships
     // with NO access block → it falls back to Payload's `defaultAccess` (any authenticated user),
@@ -282,7 +282,7 @@ export default buildConfig({
       ...defaultJobsCollection,
       access: {
         ...defaultJobsCollection.access,
-        read: ({ req }) => isSiteAdmin(req.user),
+        read: ({ req }) => isSiteAdmin(staffUser(req.user)),
         create: () => false,
         update: () => false,
         delete: () => false,

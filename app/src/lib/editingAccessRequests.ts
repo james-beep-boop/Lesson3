@@ -1,7 +1,13 @@
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, type Payload, type PayloadRequest, type Where } from 'payload'
 
-import { canUseAdminPanel, isEditorFor, isSiteAdmin, subjectGradeIdsByRole } from '../access'
+import {
+  canUseAdminPanel,
+  isEditorFor,
+  isSiteAdmin,
+  staffUser,
+  subjectGradeIdsByRole,
+} from '../access'
 import type { EditingAccessRequest, SubjectGrade, User } from '../payload-types'
 import { relId } from './relId'
 import { subjectGradeLabel } from './substrand'
@@ -91,7 +97,7 @@ export function pendingRequestsWhere(user: User | null): Where | null {
 
 /** These lookups return only the details used by the approval panel. Email stays Site-Admin-only. */
 export async function listPendingEditingAccess(req: PayloadRequest): Promise<PendingTeacher[]> {
-  const user = req.user as User | null
+  const user = staffUser(req.user)
   const siteAdmin = isSiteAdmin(user)
   const where = pendingRequestsWhere(user)
   if (!where) return []

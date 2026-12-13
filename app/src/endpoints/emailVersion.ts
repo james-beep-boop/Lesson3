@@ -33,6 +33,7 @@ import {
   type EmailVersionArtifactInput,
 } from '../jobs/emailVersionArtifact'
 import type { User } from '../payload-types'
+import { isStaffUser } from '../access'
 
 /**
  * Read and validate the recipient, refusing an honestly declared oversized body before it is
@@ -65,7 +66,7 @@ function emailHandler(
   authorize: (req: PayloadRequest) => Promise<EmailTarget>,
 ): (req: PayloadRequest) => Promise<Response> {
   return async (req) => {
-    if (!req.user) throw new APIError('Unauthorized', 401)
+    if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
 
     const limited = await enforceUserRateLimit(req, 'email')
     if (limited) return limited

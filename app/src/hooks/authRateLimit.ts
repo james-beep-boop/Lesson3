@@ -27,6 +27,7 @@
 import type { CollectionBeforeOperationHook } from 'payload'
 import { APIError } from 'payload'
 
+import { isStaffUser } from '../access/staffUser'
 import { consumeRateLimit, type Bucket } from '../lib/rateLimit'
 import { loginClient } from '../lib/loginProtection'
 import { createHash } from 'node:crypto'
@@ -148,7 +149,8 @@ export const rateLimitAuthOperations: CollectionBeforeOperationHook = async ({
   const kind =
     operation === 'login' || operation === 'forgotPassword'
       ? operation
-      : operation === 'create' && !req.user && !overrideAccess
+      : // ⚑ A non-staff login (a future student) creating a staff account is a signup like any other.
+        operation === 'create' && !isStaffUser(req.user) && !overrideAccess
         ? ('signup' as const)
         : null
   if (!kind) return args

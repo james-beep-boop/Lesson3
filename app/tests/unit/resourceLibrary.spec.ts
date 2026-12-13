@@ -93,7 +93,7 @@ describe('PDF access independently of public discovery', () => {
       expect((await resourceLibraryFileEndpoint.handler({ routeParams } as never)).status).toBe(401)
       const signedIn = await resourceLibraryFileEndpoint.handler({
         routeParams,
-        user: { id: 1 },
+        user: { id: 1, collection: 'users' },
       } as never)
       expect(signedIn.status).toBe(200)
       expect(await signedIn.text()).toBe('%PDF-1.7\nprivate')

@@ -1,6 +1,6 @@
 import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 
-import { canImportDecks, isSiteAdmin } from '../access'
+import { canImportDecks, isSiteAdmin, isStaffUser } from '../access'
 import {
   backgroundStatus,
   checkedBackgroundUpload,
@@ -167,7 +167,7 @@ export const uploadAresFilesStatusEndpoint: Endpoint = {
   path: '/ares-upload',
   method: 'get',
   handler: async (req) => {
-    if (!req.user) throw new APIError(signInRejected, 401)
+    if (!isStaffUser(req.user)) throw new APIError(signInRejected, 401)
     if (!canImportDecks(req.user)) throw new APIError(adminsOnly, 403)
     const status = backgroundStatus(Number(req.user.id), req.searchParams.get('uploadId'))
     const headers = { 'Cache-Control': 'no-store' }
@@ -181,7 +181,7 @@ export const uploadAresFilesEndpoint: Endpoint = {
   path: '/ares-upload',
   method: 'post',
   handler: async (req) => {
-    if (!req.user) {
+    if (!isStaffUser(req.user)) {
       logRejectedSignIn(req)
       throw new APIError(signInRejected, 401)
     }

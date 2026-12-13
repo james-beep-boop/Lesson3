@@ -21,12 +21,13 @@ import { hasUnread } from '../lib/discussions'
 import { isForumEnabled } from '../lib/systemFlags'
 import type { User } from '../payload-types'
 import { json } from './respond'
+import { isStaffUser } from '../access'
 
 export const navStateEndpoint: Endpoint = {
   path: '/nav-state',
   method: 'get',
   handler: async (req: PayloadRequest): Promise<Response> => {
-    if (!req.user) throw new APIError('Unauthorized', 401)
+    if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
     const forumEnabled = await isForumEnabled(req)
     const unread = forumEnabled
       ? await hasUnread(req.payload, (req.user as User).id).catch(() => false)

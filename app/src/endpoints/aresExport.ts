@@ -22,6 +22,7 @@ import {
   R2_SCHEMA_VERSION,
 } from '../ingest/contract'
 import type { LessonBundleVersion, User } from '../payload-types'
+import { isStaffUser } from '../access'
 
 /**
  * Both export revisions require `belowExpectations`. A plan
@@ -65,7 +66,7 @@ export const aresExportEndpoint: Endpoint = {
   path: '/:id/ares-export',
   method: 'get',
   handler: async (req: PayloadRequest): Promise<Response> => {
-    if (!req.user) throw new APIError('Unauthorized', 401)
+    if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
 
     const id = req.routeParams?.id as string | undefined
     if (!id) throw new APIError('Missing version id', 400)

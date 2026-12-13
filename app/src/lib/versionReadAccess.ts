@@ -31,8 +31,7 @@
  */
 import type { Access, PayloadRequest, Where } from 'payload'
 
-import { isSiteAdmin, subjectGradeIdsByRole } from '../access'
-import type { User } from '../payload-types'
+import { isSiteAdmin, staffUser, subjectGradeIdsByRole } from '../access'
 import { hasUnsavedWork } from './editRecovery/kernel'
 import { relId } from './relId'
 import { deckSeries, planSeries, type VersionSeries } from './versionSeries'
@@ -80,7 +79,7 @@ const editorRead = (req: PayloadRequest, series: VersionSeries, versionId: numbe
 export const versionReadAccess =
   (series: VersionSeries): Access =>
   async ({ req, id }) => {
-    const user = req.user as User | null | undefined
+    const user = staffUser(req.user)
     if (!user) return false
     if (isSiteAdmin(user)) return true
     if (id == null) return notReplaced

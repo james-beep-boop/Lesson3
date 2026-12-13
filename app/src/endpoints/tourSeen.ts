@@ -19,7 +19,7 @@ import {
   type Endpoint,
 } from 'payload'
 
-import { editingAccessScopeIds } from '@/access'
+import { editingAccessScopeIds, isStaffUser } from '@/access'
 import { lockRows } from '@/lib/txDb'
 import type { User } from '@/payload-types'
 
@@ -32,7 +32,7 @@ export const tourSeenEndpoint: Endpoint = {
   path: '/:id/tour-seen',
   method: 'post',
   handler: async (req) => {
-    if (!req.user) throw new APIError('Unauthorized', 401)
+    if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
     if (String(req.routeParams?.id) !== String(req.user.id)) throw new APIError('Forbidden', 403)
 
     const body = await readJsonBody<{ teacher?: unknown; subjectGradeIds?: unknown }>(

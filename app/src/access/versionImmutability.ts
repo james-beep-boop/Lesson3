@@ -34,8 +34,7 @@
 import type { Access, CollectionBeforeChangeHook } from 'payload'
 import { APIError, type Where } from 'payload'
 
-import type { User } from '@/payload-types'
-import { isSiteAdmin, subjectGradeIdsByRole } from './index'
+import { isSiteAdmin, staffUser, subjectGradeIdsByRole } from './index'
 
 /**
  * `access.update` for lesson-bundle-versions — a FORM-RENDER grant, not a write grant (see the
@@ -43,7 +42,7 @@ import { isSiteAdmin, subjectGradeIdsByRole } from './index'
  * Admin everywhere. Every write this appears to allow is rejected by {@link enforceVersionImmutable}.
  */
 export const versionUpdateGrantForFormRenderOnly: Access = ({ req: { user } }) => {
-  const u = user as User | null | undefined
+  const u = staffUser(user)
   if (isSiteAdmin(u)) return true
   const ids = subjectGradeIdsByRole(u, ['editor', 'subjectAdmin'])
   return ids.length ? ({ subjectGrade: { in: ids } } satisfies Where) : false

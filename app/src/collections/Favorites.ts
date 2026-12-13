@@ -7,7 +7,7 @@ import type {
 
 import { APIError } from 'payload'
 
-import { isSiteAdmin } from '../access'
+import { isSiteAdmin, isStaffUser, staffUser } from '../access'
 import { findReadableVersion } from '../lib/readBundle'
 import { relId } from '../lib/relId'
 import type { User } from '../payload-types'
@@ -37,7 +37,7 @@ import type { User } from '../payload-types'
 
 /** Own rows only; Site Admin sees all (global role, per SPEC §8). */
 const ownFavorites: Access = ({ req: { user } }) => {
-  const u = user as User | null
+  const u = staffUser(user)
   if (!u) return false
   if (isSiteAdmin(u)) return true
   return { user: { equals: u.id } }
@@ -118,7 +118,7 @@ export const Favorites: CollectionConfig = {
   indexes: [{ fields: ['user', 'version'], unique: true }],
   access: {
     read: ownFavorites,
-    create: ({ req: { user } }) => Boolean(user),
+    create: ({ req: { user } }) => isStaffUser(user),
     update: () => false,
     delete: ownFavorites,
   },
