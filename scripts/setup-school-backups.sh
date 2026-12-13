@@ -195,8 +195,8 @@ if [[ "$MODE" == time ]]; then
   exit 0
 fi
 if [[ "$MODE" == shown ]]; then
-  # Only the page sends this, once the sheet is on its screen. Until then a page closed in between can
-  # still show the sheet with the paper password; after it, every sheet request is refused.
+  # Only the page sends this, once the browser has painted the sheet. Until then a page closed in between
+  # can still show the sheet with the paper password; after it, every sheet request is refused.
   open_state
   { setup_finished && [[ -f "$STATE_DIR/sheet-pending" ]]; } || fail refused 'no recovery sheet is waiting to be shown'
   rm -f "$STATE_DIR/sheet-pending"; sync -f "$STATE_DIR"
