@@ -1392,7 +1392,14 @@ it('checks and imports a ZIP sent in parts in the background, for its owner only
   expect(
     (await send('import', id, 'subjectAdmin', noChoices, again.checkToken, confirmToken)).status,
   ).toBe(404)
-  expect(await body(await importing(), 202)).toEqual({ uploadId: id })
+  const submissions = await Promise.all([importing(), importing()])
+  expect(submissions.map(({ status }) => status).sort()).toEqual([202, 409])
+  expect(
+    await body(
+      submissions.find(({ status }) => status === 202)!,
+      202,
+    ),
+  ).toEqual({ uploadId: id })
   const imported = await finishedJob(id)
   expect(imported).toMatchObject({ action: 'import', state: 'done' })
   const planRow = again.rows.find(({ file }) => file === 'mixed.zip/plan.json')!

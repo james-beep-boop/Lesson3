@@ -264,6 +264,7 @@ const declinedMessage = (item: MissingTaxonomy): string =>
 
 /** A Subject or SubjectGrade this upload created. */
 export type CreatedTaxonomy = TaxonomyKey & { newSubject: boolean }
+export type CreatedTaxonomyRecord = CreatedTaxonomy & { subjectId: number; subjectGradeId: number }
 
 /**
  * Create the approved taxonomy inside the upload's write transaction (SPEC §7, amended 2026-10-21).
@@ -275,10 +276,10 @@ async function createApprovedTaxonomy(
   payload: Payload,
   req: IngestReq,
   keys: TaxonomyKey[],
-): Promise<{ ids: Map<string, number>; created: CreatedTaxonomy[] }> {
+): Promise<{ ids: Map<string, number>; created: CreatedTaxonomyRecord[] }> {
   await takeAdvisoryLock(req, 'taxonomyCreate')
   const ids = new Map<string, number>()
-  const created: CreatedTaxonomy[] = []
+  const created: CreatedTaxonomyRecord[] = []
   const subjectIds = new Map<string, { id: number; isNew: boolean }>()
   for (const key of keys) {
     let subject = subjectIds.get(key.subject)
@@ -334,7 +335,12 @@ async function createApprovedTaxonomy(
         req,
       })
       sgId = doc.id
-      created.push({ subject: key.subject, grade: key.grade, newSubject: subject.isNew })
+      created.push({
+        ...key,
+        newSubject: subject.isNew,
+        subjectId: subject.id,
+        subjectGradeId: sgId,
+      })
     }
     ids.set(taxonomyKey(key), sgId)
   }
@@ -727,6 +733,7 @@ async function prepareItems(
   partial: boolean,
   approvals?: TaxonomyKey[],
   preflightReq: IngestReq = { payload },
+  createdHere: ReadonlyMap<string, CreatedTaxonomyRecord> = new Map(),
 ): Promise<{
   prepared: Prepared[]
   rejected: IngestRejection[]
@@ -741,7 +748,13 @@ async function prepareItems(
   /** Web upload: validated files whose taxonomy is missing, held until classification below. */
   const pending: (Omit<Prepared, 'subjectGrade' | 'existingPlanId' | 'binding'> & {
     subjectExists: boolean
+    createdGrade?: number
   })[] = []
+  const newSubjects = new Set(
+    [...createdHere.values()]
+      .filter(({ newSubject }) => newSubject)
+      .map(({ subjectId }) => subjectId),
+  )
   // Memoize taxonomy resolution across the batch: a directory of sub-strands is typically all one
   // subject-grade, so without this `resolveTaxonomy` re-runs its 2 finds for every file.
   const sgCache = new Map<string, Promise<ResolvedTaxonomy>>()
@@ -780,11 +793,24 @@ async function prepareItems(
         identity: incomingIdentity(data),
       }
       const binding = await resolvePreparedBinding(preflightReq, { ...candidate, subjectGrade })
-      if (subjectGrade == null) {
+      const ownGrade = createdHere.get(taxonomyKey(taxonomy))
+      // A background import may have created this exact grade in an earlier unit. Keep the
+      // original taxonomy decision, while using the saved grade for locks and checking bindings.
+      const createdGrade =
+        !binding &&
+        ownGrade?.subjectGradeId === subjectGrade &&
+        ownGrade?.subjectId === resolved.subjectId
+          ? ownGrade.subjectGradeId
+          : undefined
+      if (subjectGrade == null || createdGrade !== undefined) {
         if (!partial) {
           throw new IngestError(await missingTaxonomyMessage(payload, resolved, preflightReq))
         }
-        pending.push({ ...candidate, subjectExists: resolved.subjectId != null })
+        pending.push({
+          ...candidate,
+          subjectExists: resolved.subjectId != null && !newSubjects.has(resolved.subjectId),
+          createdGrade,
+        })
         continue
       }
       prepared.push({
@@ -806,13 +832,14 @@ async function prepareItems(
   let missing: MissingTaxonomy[] = []
   let offeredByKey = new Map<string, MissingTaxonomy>()
   if (pending.length > 0) {
-    const { docs: subjects } = await payload.find({
+    const { docs } = await payload.find({
       collection: 'subjects',
       pagination: false,
       depth: 0,
       select: { name: true },
       req: preflightReq,
     })
+    const subjects = docs.filter(({ id }) => !newSubjects.has(id))
     // Reconcile with taxonomy created since each file was resolved (a concurrent upload or Manage):
     // a file whose exact subject now exists is looked up again, so it either resolves normally or
     // waits only on its grade — never "differs from itself only in capitals or spacing".
@@ -861,14 +888,19 @@ async function prepareItems(
   }
   if (pending.length > 0) {
     const approved = new Set(approvals?.map(taxonomyKey))
-    for (const { subjectExists: _, ...p } of pending) {
+    for (const { subjectExists: _, createdGrade, ...p } of pending) {
       const item = offeredByKey.get(taxonomyKey(p.taxonomy))
       if (!item) continue // blocked, already rejected
       if (approvals && !approved.has(taxonomyKey(item))) {
         rejected.push({ file: p.name, error: declinedMessage(item) })
         continue
       }
-      prepared.push({ ...p, subjectGrade: null, existingPlanId: null, binding: null })
+      prepared.push({
+        ...p,
+        subjectGrade: createdGrade ?? null,
+        existingPlanId: null,
+        binding: null,
+      })
     }
   }
   const needsConfirmation = !approvals && missing.length > 0
@@ -1013,9 +1045,10 @@ export async function checkPlanUpload(
   req: IngestReq,
   items: IngestItem[],
   approvals?: TaxonomyKey[],
+  createdHere?: ReadonlyMap<string, CreatedTaxonomyRecord>,
 ) {
   const { payload } = req
-  const preflight = await prepareItems(payload, items, true, approvals, req)
+  const preflight = await prepareItems(payload, items, true, approvals, req, createdHere)
   const { rejected } = preflight
   // A zip/directory is one set. A refused set never prevents unrelated sets' valid files.
   const {
@@ -1055,6 +1088,7 @@ export async function writePrepared(
     planUpdate?: PlanUpdate
     reassertReplaceAccess?: () => Promise<void>
     deferPrewarm?: (versionId: number) => void
+    recordCreatedTaxonomy?: (created: CreatedTaxonomyRecord[]) => void
   },
   transaction?: IngestReq,
 ): Promise<
@@ -1387,7 +1421,14 @@ export async function writePrepared(
     }
     await reassertReplaceAccess?.()
     if (!transaction) await commitTransaction(req)
-    return { bundles: results, skipped, created, alreadyHere, olderNotImported }
+    upload?.recordCreatedTaxonomy?.(created)
+    return {
+      bundles: results,
+      skipped,
+      created: created.map(({ subject, grade, newSubject }) => ({ subject, grade, newSubject })),
+      alreadyHere,
+      olderNotImported,
+    }
   } catch (e) {
     if (!transaction) await killTransaction(req)
     throw e

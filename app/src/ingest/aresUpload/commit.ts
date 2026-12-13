@@ -30,6 +30,7 @@ export async function commitAresUpload(
     pictures: [],
     messages: { bundles: [] },
     created: [],
+    createdTaxonomy: [],
     planVersions: [],
     deckVersions: [],
     deckPictureChanges: [],
