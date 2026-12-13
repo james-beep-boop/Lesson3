@@ -6,6 +6,13 @@ let fx: RoleFixture
 let admin: string
 const password = 'school fixture password'
 const usb = 'usb/weekly/lesson3-20261212T060000Z-weekly.dump.age'
+const restore = { job: 'restore', id: usb, password, typed: '2026-12-12' }
+const recoveryJobs = [
+  restore,
+  { job: 'status' },
+  { job: 'undo', journal: 'a'.repeat(32), typed: 'undo' },
+  { job: 'resume', journal: 'a'.repeat(32) },
+]
 const backupJobs = '/api/backup-control'
 
 const authorization = (token?: string): Record<string, string> =>
@@ -37,10 +44,12 @@ afterAll(async () => {
 
 it('requires sign-in and a Site administrator for both endpoints', async () => {
   expect((await run({ job: 'list' })).status).toBe(401)
+  for (const job of recoveryJobs) expect((await run(job)).status).toBe(401)
   expect((await recent()).status).toBe(401)
   for (const role of ['teacher', 'editor', 'subjectAdmin'] as const) {
     const token = await login(fx.users[role].email, fx.password)
     expect((await run({ job: 'backup-now' }, token)).status).toBe(403)
+    for (const job of recoveryJobs) expect((await run(job, token)).status).toBe(403)
     expect((await recent(token)).status).toBe(403)
   }
 })
@@ -48,6 +57,7 @@ it('requires sign-in and a Site administrator for both endpoints', async () => {
 it('returns 404 on the test app with the switch off', async () => {
   const off = 'http://pdf-private:3000'
   expect((await run({ job: 'list' }, admin, off)).status).toBe(404)
+  for (const job of recoveryJobs) expect((await run(job, admin, off)).status).toBe(404)
   expect((await recent(admin, off)).status).toBe(404)
 })
 
@@ -97,3 +107,56 @@ it('lists, runs and records jobs through the host socket', async () => {
   expect(await (await recent(admin)).text()).not.toContain(password)
   expect((await fetch(url('/api/backup-jobs'), { headers: authorization(admin) })).status).toBe(403)
 }, 20_000)
+
+it('refuses mistaken confirmations before reaching the host and records recovery results', async () => {
+  for (const typed of ['2026-12-11', '2026-12-13', '12 Dec 2026', '']) {
+    expect((await run({ ...restore, typed }, admin)).status).toBe(400)
+  }
+  expect((await run({ ...restore, password: '' }, admin)).status).toBe(400)
+  expect((await run({ ...restore, actor: 'Someone else' }, admin)).status).toBe(400)
+  expect(
+    (
+      await run({ ...restore, typed: '2026-12-12' }, admin, undefined, {
+        'Sec-Fetch-Site': 'cross-site',
+      })
+    ).status,
+  ).toBe(400)
+  const response = await run({ job: 'status' }, admin)
+  expect(response.status).toBe(200)
+  // The socket fixture returns restore-failed here if it ever received a restore with a wrong date.
+  expect(await response.json()).toMatchObject({ result: 'status-ready' })
+
+  async function complete(job: object) {
+    const response = await run(job, admin)
+    expect(response.status).toBe(202)
+    const { id } = await response.json()
+    await expect
+      .poll(
+        async () => {
+          const data = await (await recent(admin)).json()
+          return data.active ? null : data.restore.receipt
+        },
+        { timeout: 8000 },
+      )
+      .toMatchObject({
+        id,
+        actorId: fx.users.siteAdmin.id,
+        result: 'restore-finished',
+      })
+    return id
+  }
+
+  const id = await complete(restore)
+  const status = await (await recent(admin)).json()
+  expect(status.restore.journal).toMatchObject({ id, state: 'provisional', canUndo: true })
+  expect(status.restore.receipt).toMatchObject({ id, job: 'restore', target: usb })
+  expect(JSON.stringify(status)).not.toContain(password)
+  expect((await run({ job: 'undo', journal: id, typed: 'Undo' }, admin)).status).toBe(400)
+  await complete({ job: 'resume', journal: id })
+  await complete({ job: 'undo', journal: id, typed: 'undo' })
+  expect((await (await recent(admin)).json()).restore.journal).toMatchObject({
+    id,
+    state: 'undone',
+    canUndo: false,
+  })
+}, 30_000)

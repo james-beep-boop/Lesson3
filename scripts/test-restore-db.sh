@@ -99,9 +99,14 @@ case "$args" in
     while [[ "$1" != -ec ]]; do shift; done
     exec sh "$@" ;;
   *"FROM pg_database WHERE datname = '"*)
+    [[ "${FAIL_CATALOG:-0}" != 1 ]] || exit 1
     name="${args#*datname = \'}"; name="${name%%\'*}"
     # `lesson3_incoming_*` in DBS stands for whichever timestamped copy the run creates.
-    [[ " $DBS " == *" $name "* || ( " $DBS " == *" lesson3_incoming_* "* && "$name" == lesson3_incoming_* ) ]] && echo 1 ;;
+    if [[ " $DBS " == *" $name "* || ( " $DBS " == *" lesson3_incoming_* "* && "$name" == lesson3_incoming_* ) ]]; then
+      if [[ "$args" == *"datallowconn::text"* ]]; then echo "${CATALOG_IDENTITY:-12345|false}"
+      elif [[ "$args" == *"SELECT oid FROM"* ]]; then echo "${CATALOG_IDENTITY%%|*}"
+      else echo 1; fi
+    fi ;;
   *"count(*) FROM pg_stat_activity"*) echo 0 ;;
   *"pg_tables"*) printf '%s\n' "$TABLES_FIXTURE" ;;
   *"UNION ALL"*|*"count(*) AS n"*)
@@ -199,6 +204,8 @@ run() {
     TMP_FREE_KB="${TMP_FREE_KB:-99999999}" VOLUME_FREE_KB="${VOLUME_FREE_KB:-99999999}" \
     LIVE_BYTES="${LIVE_BYTES:-1000}" CHECK_FAILS="${CHECK_FAILS:-0}" RESTORE_APP_WAIT_SECONDS=5 \
     LOCK_HELD="${LOCK_HELD:-0}" ARCHIVE_FIXTURE="${ARCHIVE_FIXTURE:-}" BACKUP_RCLONE_REMOTE="${BACKUP_RCLONE_REMOTE:-}" \
+    BACKUP_BROWSER_CONTROL="${BACKUP_BROWSER_CONTROL:-0}" FAIL_CATALOG="${FAIL_CATALOG:-0}" \
+    CATALOG_IDENTITY="${CATALOG_IDENTITY:-12345|false}" \
     FILE_NAMES_FIXTURE="${FILE_NAMES_FIXTURE:-}" \
     ARTIFACT_CACHE_DIR="$SANDBOX/cache" CACHE_DELETE_FAIL="${CACHE_DELETE_FAIL:-0}" \
     CHECK_CACHE_EMPTY="${CHECK_CACHE_EMPTY:-0}" SHARED_KEY="${SHARED_KEY:-}" LEGACY_DBS="${LEGACY_DBS:-}" \
@@ -207,6 +214,7 @@ run() {
     RAW_DB_NAMES="${RAW_DB_NAMES:-}" TWO_KEY_DBS="${TWO_KEY_DBS:-}" NO_KEY_DBS="${NO_KEY_DBS:-}" \
     PENDING_DBS="${PENDING_DBS:-}" PENDING_FOLDER="${PENDING_FOLDER:-}" BAD_LEGACY_DBS="${BAD_LEGACY_DBS:-}" \
     REAPPEARED_DBS="${REAPPEARED_DBS:-}" \
+    RESTORE_TEST_INTERRUPT_AFTER="${RESTORE_TEST_INTERRUPT_AFTER:-}" \
     bash "$RESTORE" "$@" <"$SANDBOX/answer" >"$SANDBOX/output" 2>&1
   EXIT=$?
   OUTPUT="$(cat "$SANDBOX/output")"
@@ -224,7 +232,7 @@ journal() { # state [extra key=value…]
   local f="$SANDBOX/repo/out/ops/restore-journal.json" k v kv
   {
     printf '{\n  "version": "1"'
-    for k in id state backup backupDate backupTime incoming previous undone installed checkPlan checkVersion services undoFrom incomingFolder incomingLegacy previousFolder previousLegacy startedAt updatedAt; do
+    for k in id state backup backupDate backupTime browserId undoUntil incoming previous undone incomingOid previousOid installed checkPlan checkVersion services undoFrom incomingFolder incomingLegacy previousFolder previousLegacy supersedes startedAt updatedAt; do
       case "$k" in
         id) v=20261021T000000Z ;; state) v="$1" ;; incoming) v=lesson3_incoming_20261021T000000Z ;;
         previous) v=lesson3_before_restore_20261021T000000Z ;; services) v=app ;; backupDate) v=2026-10-20 ;;
@@ -563,6 +571,118 @@ check "--discard-previous needs the name typed" not_called 'DROP DATABASE'
 DBS="lesson3 lesson3_before_restore_20261021T000000Z" run "lesson3_before_restore_20261021T000000Z" --discard-previous
 check "--discard-previous drops the previous database" called 'DROP DATABASE "lesson3_before_restore_20261021T000000Z"'
 check "--discard-previous closes the journal" no_journal
+
+# A browser deadline survives restarts and is checked under the script's database swap lock.
+BROWSER=1234567890abcdef1234567890abcdef
+PREVIOUS=lesson3_before_restore_20261021T000000Z
+future="$(date -u -d '1 day' +%FT%TZ)"
+expired="$(date -u -d '1 day ago' +%FT%TZ)"
+prepare_case
+BACKUP_BROWSER_CONTROL=1 live "" # terminal mode still asks for the date
+check "enabling the browser preserves terminal confirmation" has "Type the backup's date"
+prepare_case
+BACKUP_BROWSER_CONTROL=1 run "" --local-file "$SANDBOX/lesson3-20261020T030000Z.dump.age" \
+  --into lesson3 --force-prod --browser-id "$BROWSER" --backup-date 2026-10-21
+check "browser restore checks the date before doing database work" not_called 'CREATE DATABASE'
+check "wrong browser date leaves no journal" no_journal
+
+second_restore() {
+  BACKUP_BROWSER_CONTROL=1 run "" --local-file "$SANDBOX/lesson3-20261020T030000Z.dump.age" \
+    --into lesson3 --force-prod --browser-id 22222222222222222222222222222222 --backup-date 2026-10-20
+}
+
+# Before approval, a failed replacement must return the original undo and its original deadline.
+for s in provisional accepted undone; do
+  prepare_case
+  journal "$s" browserId="$BROWSER" undoUntil="$future" undone=lesson3_undone_20261021T000000Z
+  old="$SANDBOX/repo/out/ops/restore-journal.json"
+  cp "$old" "$SANDBOX/original-journal"
+  CHECK_FAILS=1 second_restore
+  check "another browser restore stages even after $s" called 'CREATE DATABASE "lesson3_incoming_'
+  check "failed staging after $s restores the earlier journal verbatim" cmp -s "$old" "$SANDBOX/original-journal"
+  check "failed staging after $s does not stop the application" not_called 'compose stop'
+done
+
+prepare_case
+journal provisional browserId="$BROWSER" undoUntil="$expired" previousOid=12345
+old="$SANDBOX/repo/out/ops/restore-journal.json"
+retained="$SANDBOX/repo/out/ops/restore-retained/20261021T000000Z.json"
+RESTORE_TEST_INTERRUPT_AFTER=staging second_restore
+check "a power cut during staging saves the prior undo journal" test -f "$retained"
+BACKUP_BROWSER_CONTROL=1 DBS="lesson3 $PREVIOUS" run "" --discard-previous --older-than 30d
+check "retention protects the earlier copy while staging awaits recovery" not_called "DROP DATABASE \"$PREVIOUS\""
+BACKUP_BROWSER_CONTROL=1 run "" --resume --browser-id 22222222222222222222222222222222
+check "resume before approval reinstates the original undo" state_is provisional
+check "resume after an interruption removes the redundant retained journal" test ! -e "$retained"
+check "resume reinstates the original browser id" grep -qF "$BROWSER" "$old"
+
+prepare_case
+journal provisional
+second_restore
+check "a restore started from the terminal still blocks a browser replacement" has 'a restore is already in progress'
+check "the browser does not overwrite a terminal journal" not_called 'CREATE DATABASE'
+
+prepare_case
+undone=lesson3_undone_20261021T000000Z
+undone_key="$(stub_key "$undone")"
+journal undone browserId="$BROWSER" undoUntil="$expired" incomingOid=12345 undone="$undone" \
+  incomingFolder="$undone_key" incomingLegacy=-
+retained="$SANDBOX/repo/out/ops/restore-retained"
+mkdir -p "$SANDBOX/cache/supporting-files/$undone_key" "$SANDBOX/cache/supporting-files/$(stub_key lesson3)"
+mkdir -p "$retained"
+mv "$SANDBOX/repo/out/ops/restore-journal.json" "$retained/20261021T000000Z.json"
+BACKUP_BROWSER_CONTROL=1 DBS="lesson3 $undone" CATALOG_IDENTITY='12346|false' \
+  run "" --discard-previous --older-than 30d
+check "retention refuses a different database at an earlier undo's name" failed
+check "the earlier undo is kept after a catalog mismatch" test -f "$retained/20261021T000000Z.json"
+check "retention drops nothing after a catalog mismatch" not_called 'DROP DATABASE'
+BACKUP_BROWSER_CONTROL=1 DBS="lesson3 $undone" BLOCKED_DBS="$undone" run "" --discard-previous --older-than 30d
+check "retention drops an expired earlier undo with no current journal" called "DROP DATABASE \"$undone\""
+check "the expired earlier undo moves to history" test -f "$SANDBOX/repo/out/ops/restore-history/restore-20261021T000000Z.json"
+check "retention removes the earlier copy's files" test ! -e "$SANDBOX/cache/supporting-files/$undone_key"
+check "retention keeps the live database's files" test -d "$SANDBOX/cache/supporting-files/$(stub_key lesson3)"
+
+for s in provisional accepted undone; do
+  prepare_case
+  journal "$s" browserId="$BROWSER" undoUntil="$future" undone=lesson3_undone_20261021T000000Z
+  BACKUP_BROWSER_CONTROL=1 run "" --discard-previous --older-than 30d
+  check "scheduled discard waits after $s" state_is "$s"
+  check "scheduled discard never drops early after $s" not_called 'DROP DATABASE'
+done
+
+prepare_case
+journal provisional browserId="$BROWSER" undoUntil="$expired" previousOid=12345
+BACKUP_BROWSER_CONTROL=1 run undo --undo --browser-id 00000000000000000000000000000000
+check "stale undo cannot replace a different restore" has 'the restore has changed'
+BACKUP_BROWSER_CONTROL=1 run undo --undo --browser-id "$BROWSER"
+check "browser undo refuses after the deadline" has '30 days for undo have ended'
+check "both refused undo requests leave the app running" not_called 'compose stop'
+BACKUP_BROWSER_CONTROL=0 run "" --discard-previous --older-than 30d
+check "switch off preserves the previous data even after the deadline" state_is provisional
+BACKUP_BROWSER_CONTROL=1 FAIL_CATALOG=1 run "" --discard-previous --older-than 30d
+check "failed catalog query cannot close the journal" state_is provisional
+check "failed catalog query is reported" failed
+for catalog in '12346|false' '12345|true'; do
+  BACKUP_BROWSER_CONTROL=1 DBS="lesson3 $PREVIOUS" CATALOG_IDENTITY="$catalog" run "" --discard-previous --older-than 30d
+  check "scheduled discard refuses a changed catalog identity ($catalog)" has 'no longer matches the fenced copy'
+  check "scheduled discard leaves a changed database alone ($catalog)" not_called 'DROP DATABASE'
+done
+BACKUP_BROWSER_CONTROL=1 DBS="lesson3 $PREVIOUS" run "" --discard-previous --older-than 30d
+check "scheduled discard drops the expired previous database" called "DROP DATABASE \"$PREVIOUS\""
+check "scheduled discard closes the journal" no_journal
+
+for s in live-check-failed undo-swapped; do
+  prepare_case
+  journal "$s" browserId="$BROWSER" undoUntil="$expired"
+  BACKUP_BROWSER_CONTROL=1 run "" --discard-previous --older-than 30d
+  check "scheduled discard preserves a recovery in $s" state_is "$s"
+  check "scheduled discard drops nothing in $s" not_called 'DROP DATABASE'
+done
+
+prepare_case
+journal accepted undoUntil="$expired"
+BACKUP_BROWSER_CONTROL=1 run "" --discard-previous --older-than 30d
+check "scheduled discard leaves a terminal restore alone" state_is accepted
 
 # The previous database refuses connections, and it is never reopened to be read: a run killed while it
 # was open would leave it open with nothing to close it. The journal recorded its folder instead.

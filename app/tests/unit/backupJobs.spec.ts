@@ -1,6 +1,14 @@
-import { describe, expect, it } from 'vitest'
-import { parseBackupJob, parseBackupList } from '../../src/lib/backupJobProtocol'
-import { createBackupJobSlot } from '../../src/lib/backupJobs'
+import type { PayloadRequest } from 'payload'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { backupJobsEndpoints } from '../../src/endpoints/backupJobs'
+import {
+  backupDate,
+  backupJobFrame,
+  parseBackupJob,
+  parseBackupList,
+} from '../../src/lib/backupJobProtocol'
+import * as host from '../../src/lib/backupJobs'
+import * as restoreControl from '../../src/lib/restoreControl'
 
 const old = 'disk/daily/lesson3-20261130T220000Z.dump.age'
 const newest = 'usb/monthly/lesson3-20261201T020000Z-monthly.dump.age'
@@ -40,6 +48,29 @@ describe('browser backup jobs', () => {
     expect(() => parseBackupList([valid, valid])).toThrow()
   })
 
+  it('uses the same date as the terminal when a backup label also contains a timestamp', () => {
+    const id = 'disk/premigrate/lesson3-20261211T230000Z-prerestore-undo-20261130T220000Z.dump.age'
+    expect(backupDate(id)).toBe('2026-12-11')
+    expect(parseBackupList([`backup\t${id}\t42`])[0].at).toBe('2026-12-11T23:00:00.000Z')
+  })
+
+  it('uses a fixed restore frame with actor data added by the server', () => {
+    const request = {
+      job: 'restore',
+      id: old,
+      typed: '2026-11-30',
+      password: 'fixture only',
+    } as const
+    const runId = 'f'.repeat(32)
+    expect(parseBackupJob(request)).toEqual(request)
+    expect(parseBackupJob({ ...request, actorId: 12 })).toBeNull()
+    expect(backupJobFrame({ ...request, runId, actorId: 12, actorHex: '416461' })).toBe(
+      `restore ${old} ${runId} 12 416461\nfixture only\n2026-11-30\n`,
+    )
+    expect(parseBackupJob({ job: 'undo', journal: runId, typed: 'undo\n' })).toBeNull()
+    expect(parseBackupJob({ job: 'resume', journal: runId + '\n' })).toBeNull()
+  })
+
   it('only accepts the fixed request fields and a single-line password', () => {
     const valid = { job: 'check', id: old, password: 'a phrase with spaces ' }
     expect(parseBackupJob(valid)).toEqual(valid)
@@ -57,7 +88,7 @@ describe('browser backup jobs', () => {
   })
 
   it('holds one job at a time and a previous job cannot release a new one', () => {
-    const slot = createBackupJobSlot()
+    const slot = host.createBackupJobSlot()
     const first = slot.acquire()!
     expect(slot.active).toBe(first.state)
     expect(slot.acquire()).toBeNull()
@@ -67,5 +98,71 @@ describe('browser backup jobs', () => {
     expect(slot.acquire()).toBeNull()
     second.release()
     expect(slot.active).toBeUndefined()
+  })
+})
+
+describe('recent restore after the app restarts', () => {
+  const id = 'a'.repeat(32)
+  const incomplete = {
+    journal: { id, state: 'starting', backupDate: '2026-11-30', undoUntil: null, canUndo: false },
+    receipt: {
+      id,
+      job: 'restore',
+      target: old,
+      actorId: 1,
+      actor: 'School administrator',
+      at: '2026-11-30T22:00:00Z',
+      result: 'incomplete',
+    },
+  } satisfies restoreControl.RestoreControl
+
+  const recent = async () => {
+    vi.stubEnv('BACKUP_BROWSER_CONTROL', '1')
+    const response = await backupJobsEndpoints[0]!.handler({
+      user: { roles: ['siteAdmin'] },
+      payload: { find: async () => ({ docs: [] }) },
+    } as unknown as PayloadRequest)
+    expect(response.status).toBe(200)
+    const data = await response.json()
+    expect(data.active).toBeUndefined()
+    return data.restore
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllEnvs()
+  })
+
+  it('continues polling for a host job that is still running after the app restart', async () => {
+    vi.spyOn(restoreControl, 'readRestoreControl').mockResolvedValue(incomplete)
+    const socket = vi
+      .spyOn(host, 'runHostBackupJob')
+      .mockResolvedValue({ result: 'busy', backups: [] })
+    expect(await recent()).toMatchObject({ ...incomplete, running: true })
+    expect(socket).toHaveBeenCalledWith({ job: 'status' }, expect.any(Function))
+  })
+
+  it('reports an interruption when the host is idle and the incomplete receipt remains', async () => {
+    vi.spyOn(restoreControl, 'readRestoreControl').mockResolvedValue(incomplete)
+    vi.spyOn(host, 'runHostBackupJob').mockResolvedValue({ result: 'status-ready', backups: [] })
+    expect(await recent()).toMatchObject({ ...incomplete, running: false })
+  })
+
+  it('keeps checking when the host lock status is unavailable', async () => {
+    vi.spyOn(restoreControl, 'readRestoreControl').mockResolvedValue(incomplete)
+    vi.spyOn(host, 'runHostBackupJob').mockRejectedValue(new Error('fixture socket unavailable'))
+    expect(await recent()).toMatchObject({ ...incomplete, running: true, statusUnavailable: true })
+  })
+
+  it('reads the final result if the job finishes before the host reports idle', async () => {
+    const finished = {
+      journal: { ...incomplete.journal, state: 'provisional' },
+      receipt: { ...incomplete.receipt, result: 'restore-finished' },
+    } satisfies restoreControl.RestoreControl
+    vi.spyOn(restoreControl, 'readRestoreControl')
+      .mockResolvedValueOnce(incomplete)
+      .mockResolvedValueOnce(finished)
+    vi.spyOn(host, 'runHostBackupJob').mockResolvedValue({ result: 'status-ready', backups: [] })
+    expect(await recent()).toEqual(finished)
   })
 })

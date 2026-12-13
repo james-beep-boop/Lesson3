@@ -11,6 +11,13 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-13 — Restore from the browser (#830)
+
+David chose to ask for the backup password and the backup date. The browser offers Undo for 30
+days, then the daily retention timer removes the old copy. A restore that still needs attention
+keeps its safety copy. The existing terminal steps are available to a technician. Restore receipts
+live beside the host journal so a database replacement cannot erase its own record.
+
 ## 2026-12-13 — Set up backups from the browser (#829)
 
 David chose option C of the [backup plan](https://claude.ai/artifact/F5VZVJFL3A7t2aYiaNJ4LQ): a

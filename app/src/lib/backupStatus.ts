@@ -218,6 +218,8 @@ const JOURNAL_STATES = [
   'undo-backed-up',
   'undo-swapped',
   'undone',
+  'reversed',
+  'closed',
 ] as const
 type JournalState = (typeof JOURNAL_STATES)[number]
 
@@ -227,6 +229,8 @@ export interface RestoreJournal {
   backupDate: string
   startedAt: string
   updatedAt: string
+  browserId?: string
+  undoUntil?: string
 }
 
 export const isRestoreJournal = (value: unknown): value is RestoreJournal =>
@@ -235,7 +239,11 @@ export const isRestoreJournal = (value: unknown): value is RestoreJournal =>
   typeof value.backupDate === 'string' &&
   /^\d{4}-\d{2}-\d{2}$/.test(value.backupDate) &&
   isIsoUtcSeconds(value.startedAt) &&
-  isIsoUtcSeconds(value.updatedAt)
+  isIsoUtcSeconds(value.updatedAt) &&
+  (value.browserId === undefined ||
+    value.browserId === '' ||
+    (typeof value.browserId === 'string' && /^[0-9a-f]{32}$/.test(value.browserId))) &&
+  (value.undoUntil === undefined || value.undoUntil === '' || isIsoUtcSeconds(value.undoUntil))
 
 // ─── Settings: the school's agreement and who recovers (A3, A4) ──────────────────────────────────────
 
@@ -670,6 +678,14 @@ function restoreStatement(journal: RestoreJournal): BackupStatement {
   const base = { key: 'restore' as const, label: 'Restore' }
   switch (journal.state) {
     case 'provisional':
+      if (journal.browserId && journal.undoUntil) {
+        return {
+          ...base,
+          state: 'ok',
+          value: [`Restored from ${from}`],
+          detail: ['The old data stays on the server for 30 days.'],
+        }
+      }
       return {
         ...base,
         state: 'attention',
@@ -708,6 +724,10 @@ function restoreStatement(journal: RestoreJournal): BackupStatement {
         value: [`A restore from ${from} was undone`],
         detail: ['The data from before the restore is live again.'],
       }
+    case 'reversed':
+      return { ...base, state: 'ok', value: ['The interrupted restore was cleared'] }
+    case 'closed':
+      return { ...base, state: 'ok', value: ['The old data was removed'] }
     case 'undo-approved':
     case 'undo-services-stopped':
     case 'undo-backed-up':
@@ -815,6 +835,9 @@ async function readJson<T>(path: string, guard: (v: unknown) => v is T): Promise
 const read = <T>(path: string, guard: (v: unknown) => v is T) =>
   withDeadline(readJson(path, guard), READ_TIMEOUT_MS)
 
+export const readOpsRecord = read
+export const readRestoreJournal = () => read(RESTORE_JOURNAL_FILE, isRestoreJournal)
+
 export interface DestinationEvidence {
   kind: BackupDestination
   records: StreamRecord[]
@@ -841,7 +864,7 @@ export async function collectBackupEvidence(settings: BackupSettings) {
         return { kind, records: files.filter((r): r is StreamRecord => r !== null), legacy }
       }),
     ),
-    read(RESTORE_JOURNAL_FILE, isRestoreJournal),
+    readRestoreJournal(),
     read(join(OPS_DIR, 'backup-setup.json'), isSetupReceipt),
   ])
   return {

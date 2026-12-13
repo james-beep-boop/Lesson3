@@ -138,6 +138,7 @@ DATABASE_URI=postgres://lesson3:probe_password@postgres:5432/lesson3
 POSTGRES_PASSWORD=probe_password
 PAYLOAD_SECRET=restore_probe_only_throwaway_secret
 NODE_ENV=production
+BACKUP_BROWSER_CONTROL=1
 ADMIN_URL=http://localhost:3001
 SERVER_URL=
 GOTENBERG_URL=http://gotenberg:3000
@@ -1190,6 +1191,14 @@ fi
 fi
 
 if in_part 1; then
+say "browser restore, undo, resume and scheduled discard through the real app"
+mkdir -p "$SANDBOX/scripts/school"
+cp "$ROOT/scripts/school/backup-job.sh" "$SANDBOX/scripts/school/"
+cp "$ROOT/app/tests/fixtures/restore-browser-stack.mjs" "$SANDBOX/"
+T_ENV="--network ${PROJECT}_default" T node restore-browser-stack.mjs "$B1" || die "browser restore probe failed"
+T rm -f "$SANDBOX/disk-backups/school-recovery-key.age"
+seed "Probe plan B (after the browser restore)" || die "could not seed plan B again"
+
 say "school setup: real USB mount, age password prompts, power cuts and independent recovery"
 mv "$SANDBOX/disk-backups" "$SANDBOX/disk-before-school-key"
 mkdir -p "$SANDBOX/usb" "$SANDBOX/cron"

@@ -8,7 +8,7 @@ ConditionPathExists=/srv/lesson3/.env
 [Service]
 Type=oneshot
 ExecStart=/srv/lesson3/scripts/school/first-start.sh
-TimeoutStartSec=15min
+TimeoutStartSec=2h
 
 [Install]
 WantedBy=multi-user.target

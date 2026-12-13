@@ -1,0 +1,13 @@
+[Unit]
+Description=Discard Lesson3 data kept for undo after its 30 days
+Requires=docker.service
+After=docker.service lesson3-first-start.service lesson3-school-boot.service
+RequiresMountsFor=/srv/lesson3
+
+[Service]
+Type=oneshot
+# Set to the same backup owner as lesson3-backup-jobs@.service.
+User=lesson3-unconfigured
+ExecStart=/bin/bash /srv/lesson3/scripts/restore-db.sh --discard-previous --older-than 30d
+UMask=0077
+TimeoutStartSec=15min
