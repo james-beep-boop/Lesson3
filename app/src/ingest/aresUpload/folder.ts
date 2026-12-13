@@ -22,6 +22,7 @@ import {
   type SupportingFileTarget,
 } from '../supportingFileNames'
 import { MAX_FILE_BYTES } from '../uploadFiles'
+import { checkAresUpload } from './check'
 import { staleUpload } from './commit'
 import {
   aidReferences,
@@ -35,7 +36,7 @@ import { fileStem, readAresFile, safePath, inspectJson } from './inputs'
 import { loadOfficialPlans, planDestination } from './plans'
 import { indexQuizStems, officialQuizFilePrefix, parseQuizList, type QuizList } from './quizLists'
 import { knownUploadKind, recogniseFile } from './registry'
-import type { PlanDestination, UploadInput } from './types'
+import type { PlanDestination, UploadChoices, UploadInput, UploadRow } from './types'
 
 type IndexedFile = Omit<UploadInput, 'bytes' | 'json'> & {
   hash: string
@@ -49,6 +50,8 @@ type IndexedFile = Omit<UploadInput, 'bytes' | 'json'> & {
   }
   aid?: { references: string[]; ids: Record<string, unknown> }
 }
+
+type IndexedUnit = { label: string; files: IndexedFile[] }
 
 async function listFiles(root: string, directory = ''): Promise<string[]> {
   const names: string[] = []
@@ -284,7 +287,7 @@ export async function indexAresFiles(
     }
   }
 
-  const units = new Map<string, { label: string; files: IndexedFile[] }>()
+  const units = new Map<string, IndexedUnit>()
   function add(file: IndexedFile, key = nearby(file.path) ?? file.path) {
     const unit = units.get(key) ?? { label: labels.get(key) ?? key, files: [] }
     unit.files.push(file)
@@ -417,8 +420,41 @@ export async function indexAresFiles(
     }
   }
 
+  function unitsFor(destinations: UploadChoices['destinations']) {
+    const parents = new Map<string, string>()
+    function group(key: string) {
+      while (parents.has(key)) key = parents.get(key)!
+      return key
+    }
+    for (const [key, unit] of units) {
+      for (const file of unit.files) {
+        const choice = file.deck && destinations[file.id]
+        const plan = choice && byId.get(choice.plan)
+        if (!plan) continue
+        const from = group(key)
+        const to = group(keyOf(plan))
+        if (from !== to) parents.set(from, to)
+      }
+    }
+    if (!parents.size) return [...units.values()]
+    // Keep the destination plan and its chosen presentation in the same check and transaction.
+    const grouped = new Map<string, IndexedUnit>()
+    for (const [key, unit] of units) {
+      const target = group(key)
+      const combined = grouped.get(target)
+      if (!combined)
+        grouped.set(target, { label: labels.get(target) ?? unit.label, files: [...unit.files] })
+      else {
+        const present = new Set(combined.files)
+        combined.files.push(...unit.files.filter((file) => !present.has(file)))
+      }
+    }
+    return [...grouped.values()]
+  }
+
   return {
     units: [...units.values()],
+    unitsFor,
     manifest: manifest && display(MANIFEST_NAME),
     warnings: missingFromManifest(manifest, new Set(names)).map(
       (name) => `${name}. ${MISSING_FROM_SET}`,
@@ -444,4 +480,34 @@ export async function indexAresFiles(
       }
     },
   }
+}
+
+/** Check for a saved release conflict anywhere in a manifested set before writing any unit. */
+export async function indexedReleaseRefusal(
+  req: PayloadRequest,
+  index: Awaited<ReturnType<typeof indexAresFiles>>,
+  folder?: true,
+) {
+  if (!index.manifest) return
+  for (const unit of index.units) {
+    const plans = unit.files.filter(({ kind }) => kind === 'lesson-plan')
+    if (!plans.length) continue
+    const { inputs, digest } = await index.readUnit({ files: plans })
+    const { ctx, report } = await checkAresUpload(
+      req,
+      inputs,
+      digest,
+      { destinations: {}, replace: [], replaceAll: false },
+      folder ? { folder } : { background: true },
+    )
+    if (ctx.refusedSets.size) return releaseRefusalMessage(report.rows, ctx.refusedSets)
+  }
+}
+
+export function releaseRefusalMessage(rows: UploadRow[], refusals: ReadonlyMap<string, string>) {
+  const reasons = new Set(refusals.values())
+  return (
+    rows.find((row) => row.detail && reasons.has(row.detail))?.detail ??
+    'This ARES release conflicts with a release already here. Nothing from this set was imported.'
+  )
 }

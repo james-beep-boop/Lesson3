@@ -10,10 +10,11 @@ import deck from '../../src/decks/vendor/fixtures/L9.spec.json'
 import { checkAresUpload } from '../../src/ingest/aresUpload/check'
 import { indexAresFolder } from '../../src/ingest/aresUpload/folder'
 import { loadOfficialPlans } from '../../src/ingest/aresUpload/plans'
+import { taxonomyKey } from '../../src/ingest/taxonomy'
 
 vi.mock('../../src/ingest/aresUpload/plans', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/ingest/aresUpload/plans')>()),
-  loadOfficialPlans: vi.fn().mockResolvedValue([]),
+  loadOfficialPlans: vi.fn(async () => []),
 }))
 
 let root: string
@@ -116,7 +117,7 @@ it('checks a presentation and its companions together even in a differently numb
       replace: [],
       replaceAll: false,
     },
-    true,
+    { folder: true },
   )
   expect(report.rows).toMatchObject([
     {
@@ -164,13 +165,85 @@ it('checks each synthetic unit independently with the web upload registry', asyn
         replace: [],
         replaceAll: false,
       },
-      true,
+      { folder: true },
     )
     expect(report.rows.filter(({ status }) => status !== 'new')).toEqual([])
     expect(report.rows.filter(({ kind }) => kind === 'lesson-plan')).toHaveLength(1)
     pictures += report.rows.filter(({ kind }) => kind === 'deck-art').length
   }
   expect(pictures).toBe(generated.pictures)
+})
+
+it('binds a unit to its reviewed taxonomy and accepts the exact grade the job created', async () => {
+  const directory = join(root, 'grade')
+  await makeFullGrade({ out: directory, units: 2, lessons: 2, pictureMb: 0.55, seed: 'taxonomy' })
+  let taxonomyExists = false
+  const req = {
+    payload: {
+      find: async ({ collection }: { collection: string }) => ({
+        docs: !taxonomyExists
+          ? []
+          : collection === 'subjects'
+            ? [{ id: 1, name: 'Biology' }]
+            : collection === 'subject-grades'
+              ? [{ id: 2 }]
+              : [],
+      }),
+    },
+  } as unknown as PayloadRequest
+  const { readUnit, units } = await indexAresFolder(req, directory)
+  const { inputs, digest } = await readUnit(units[1])
+  const taxonomy = { subject: 'Biology', grade: 10 }
+  const choices = { destinations: {}, replace: [], replaceAll: false, taxonomy: [taxonomy] }
+  const created = { ...taxonomy, subjectId: 1, subjectGradeId: 2, newSubject: true }
+  const checked = await checkAresUpload(req, inputs, digest, choices, { folder: true })
+  expect(checked.report.missing).toMatchObject([{ ...taxonomy, newSubject: true }])
+  taxonomyExists = true
+  const external = await checkAresUpload(req, inputs, digest, choices, { folder: true })
+  expect(external.report.checkToken).not.toBe(checked.report.checkToken)
+  const own = await checkAresUpload(req, inputs, digest, choices, {
+    folder: true,
+    createdHere: new Map([[taxonomyKey(taxonomy), created]]),
+  })
+  expect(own.report.checkToken).toBe(checked.report.checkToken)
+  expect(own.ctx.locks.grades).toContain(created.subjectGradeId)
+})
+
+it('checks a presentation and its companions with the incoming plan chosen in another unit', async () => {
+  const out = join(root, 'grade')
+  await makeFullGrade({ out, units: 2, lessons: 2, pictureMb: 0.55, seed: 'destination' })
+  const file = join(out, 'Biology/SS99.1_Synthetic_Cell_Structure_1/L1.spec.json')
+  const spec = JSON.parse(await readFile(file, 'utf8'))
+  spec.lesson_title_short = 'A title without an automatic match'
+  spec.unit_map_titles = [spec.lesson_title_short]
+  await writeFile(file, JSON.stringify(spec))
+  const targetFolder = join(out, 'Biology/SS99.2_Synthetic_Cell_Structure_2')
+  await rm(join(targetFolder, 'L1.spec.json'))
+  await rm(join(targetFolder, 'L1.aids.json'))
+  await rm(join(targetFolder, 'art'), { recursive: true })
+  const req = {
+    payload: {
+      find: async ({ collection }: { collection: string }) => ({
+        docs: ['subjects', 'subject-grades'].includes(collection) ? [{ id: 1 }] : [],
+      }),
+    },
+  } as unknown as PayloadRequest
+  const index = await indexAresFolder(req, out)
+  const [first, second] = index.units
+  const presentation = first.files.find(({ path }) => path.endsWith('L1.spec.json'))!
+  expect(presentation).toMatchObject({ kind: 'lesson-deck' })
+  const target = second.files.find(({ kind }) => kind === 'lesson-plan')!
+  const choices = {
+    destinations: { [presentation.id]: { plan: target.plan!.id, lesson: 1 } },
+    replace: [],
+    replaceAll: false,
+  }
+  const regrouped = index.unitsFor(choices.destinations)
+  expect(regrouped).toHaveLength(1)
+  const { inputs, digest } = await index.readUnit(regrouped[0])
+  const { report } = await checkAresUpload(req, inputs, digest, choices, { folder: true })
+  expect(report.rows.filter(({ status }) => status !== 'new')).toEqual([])
+  expect(report.rows.find(({ id }) => id === presentation.id)?.requires).toEqual([target.id])
 })
 
 it('groups a renamed presentation and aids with the unit matched by lesson ID alone', async () => {
@@ -205,7 +278,7 @@ it('groups a renamed presentation and aids with the unit matched by lesson ID al
     inputs,
     digest,
     { destinations: {}, replace: [], replaceAll: false },
-    true,
+    { folder: true },
   )
   expect(report.rows).toEqual(
     expect.arrayContaining([

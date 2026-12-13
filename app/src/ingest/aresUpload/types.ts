@@ -1,7 +1,7 @@
 import type { PayloadRequest } from 'payload'
 import type { DeckArtKey } from '../../decks/art'
 import type { DeckArtFile } from '../../decks/importFiles'
-import type { CreatedTaxonomy, IngestReport } from '../index'
+import type { CreatedTaxonomy, CreatedTaxonomyRecord, IngestReport } from '../index'
 import type { AresRelease } from '../lessonManifest'
 import type { PlanUpdate } from '../releaseDecision'
 import type { TaxonomyKey } from '../taxonomy'
@@ -124,6 +124,7 @@ export type UploadTransaction = {
   written: string[]
   pictures: (DeckArtKey & { replaceIds: number[] })[]
   created: CreatedTaxonomy[]
+  createdTaxonomy: CreatedTaxonomyRecord[]
   messages: Pick<IngestReport, 'bundles'>
   /** Official lesson-plan versions to prepare after a folder unit commits. */
   planVersions: number[]
@@ -157,6 +158,8 @@ export type UploadContext = {
   setup?: SetupUploadCheck
   req: PayloadRequest
   folder?: true
+  background?: true
+  createdHere?: ReadonlyMap<string, CreatedTaxonomyRecord>
   choices: UploadChoices
   rows: Map<string, CheckedRow>
   plans: PlanDestination[]

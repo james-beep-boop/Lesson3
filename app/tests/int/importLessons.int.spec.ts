@@ -1,5 +1,5 @@
 /** Execute the supported production entry through the actual Payload CLI (including exit codes). */
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { execFile } from 'node:child_process'
 import { createWriteStream, openAsBlob } from 'node:fs'
 import { mkdir, mkdtemp, readFile, readdir, rename, writeFile, rm } from 'node:fs/promises'
@@ -17,11 +17,12 @@ import {
 } from '../../src/endpoints/uploadAresFiles'
 import type { BackgroundStatus } from '../../src/ingest/aresUpload/background'
 import { ARES_PART_BYTES } from '../../src/ingest/aresUpload/limits'
-import type { UploadReport } from '../../src/ingest/aresUpload/types'
+import type { UploadChoices, UploadReport } from '../../src/ingest/aresUpload/types'
 import { importLessons } from '../../src/ingest/importLessons'
 import { sha256 } from '../../src/ingest/lessonManifest'
 import { jobMatchesVersion } from '../../src/jobs/generateVersionArtifact'
 import { listDeletedItems } from '../../src/lib/deletedItems'
+import * as rateLimit from '../../src/lib/rateLimit'
 import { relId } from '../../src/lib/relId'
 import {
   deckPrewarmsSince,
@@ -307,23 +308,23 @@ async function siteAdminReq(urlSuffix?: string) {
 }
 
 /** Runs the queued background job for this upload, as the job runner would, and reads its result. */
-async function runUploadJob(uploadId: string) {
+async function runUploadJob(uploadId: string, state: BackgroundStatus['state'] = 'done') {
   const { docs } = await fx.payload.find({
     collection: 'payload-jobs',
     where: { taskSlug: { equals: 'aresUpload' }, completedAt: { exists: false } },
     ...localRead,
   })
-  const job = docs.find(({ input }) => (input as { uploadId?: string }).uploadId === uploadId)
-  expect(job).toBeDefined()
-  await fx.payload.jobs.runByID({ id: job!.id })
+  const jobs = docs.filter(({ input }) => (input as { uploadId?: string }).uploadId === uploadId)
+  expect(jobs).toHaveLength(1)
+  await fx.payload.jobs.runByID({ id: jobs[0].id })
   const req = await siteAdminReq(`/api/ares-upload?${new URLSearchParams({ uploadId })}`)
   const status: BackgroundStatus = await (await uploadAresFilesStatusEndpoint.handler(req)).json()
-  expect(status.state, status.error).toBe('done')
-  return status.report!
+  expect(status.state, status.error).toBe(state)
+  return status
 }
 
-/** Sends a ZIP in parts like the browser, then checks and imports it in the background. */
-async function backgroundWebImport(zipPath: string) {
+/** Sends a ZIP in parts through the web endpoint and runs its queued checks and imports. */
+async function stagedUpload(zipPath: string) {
   const zip = await openAsBlob(zipPath)
   async function call(fields: Record<string, string | Blob>, status = 200) {
     const form = new FormData()
@@ -341,12 +342,35 @@ async function backgroundWebImport(zipPath: string) {
     await call({ action: 'zip-part', stagedZip: id, offset: String(offset), part }, 204)
   }
   await call({ action: 'check', background: '1', stagedZip: id }, 202)
-  const report = await runUploadJob(id)
+  return {
+    id: id as string,
+    report: (await runUploadJob(id)).report!,
+    recheck: async (choices: UploadChoices) => {
+      await call(
+        { action: 'check', background: '1', uploadId: id, choices: JSON.stringify(choices) },
+        202,
+      )
+      return (await runUploadJob(id)).report!
+    },
+    submit: async (report: UploadReport, choices?: UploadChoices) => {
+      const checked = {
+        uploadId: id,
+        checkToken: report.checkToken,
+        ...(choices ? { choices: JSON.stringify(choices) } : {}),
+      }
+      const { confirmToken } = await call({ action: 'select', ...checked })
+      return () => call({ action: 'import', ...checked, confirmToken }, 202)
+    },
+  }
+}
+
+async function backgroundWebImport(zipPath: string) {
+  const { id, report, submit } = await stagedUpload(zipPath)
   expect(report.rows.filter(({ status }) => status !== 'new')).toEqual([])
-  const checked = { uploadId: id, checkToken: report.checkToken }
-  const { confirmToken } = await call({ action: 'select', ...checked })
-  await call({ action: 'import', ...checked, confirmToken }, 202)
-  return { report, receipt: await runUploadJob(id) }
+  await (
+    await submit(report)
+  )()
+  return { report, receipt: (await runUploadJob(id)).report! }
 }
 
 async function snapshot() {
@@ -695,6 +719,286 @@ describe('full grade folder import', () => {
     'checks and imports the zipped grade in the background, as the folder import does',
     () => zippedWebParity('zip-parity', { units: 2, lessons: 3, pictureMb: 0.55 }),
     180_000,
+  )
+
+  it('imports every unit that shares newly approved taxonomy, like the folder import', async () => {
+    const { out, plans, totals } = await grade('zip-taxonomy', {
+      units: 5,
+      lessons: 5,
+      pictureMb: 0.55,
+    })
+    const subject = `Quetzal ${gradeMark}`
+    for (const [i, file] of plans.entries()) {
+      const raw = JSON.parse(await readFile(file, 'utf8'))
+      raw.META.subject = i < 3 ? subject : fx.subject.name
+      raw.META.grade = i === 2 ? 9 : 8
+      await writeFile(file, JSON.stringify(raw))
+    }
+    const approvals = [
+      { subject, grade: 8 },
+      { subject, grade: 9 },
+      { subject: fx.subject.name, grade: 8 },
+    ]
+    const clean = async () => {
+      await purgeMarked(fx.payload, gradeMark)
+      await fx.payload.delete({
+        collection: 'subject-grades',
+        where: { subject: { equals: fx.subject.id }, grade: { equals: 8 } },
+      })
+    }
+    try {
+      const upload = await stagedUpload(await zipFolder(out))
+      expect(upload.report.missing.map(({ files }) => files.length).sort()).toEqual([1, 2, 2])
+      expect(upload.report.taxonomyDecided).toBe(false)
+      const choices = { taxonomy: approvals, destinations: {}, replace: [], replaceAll: false }
+      const reviewed = await upload.recheck(choices)
+      expect(reviewed.taxonomyDecided).toBe(true)
+      await (
+        await upload.submit(reviewed, choices)
+      )()
+      const { report } = await runUploadJob(upload.id)
+      expect(report!.error).toBeUndefined()
+      expect(report!.created).toEqual(
+        expect.arrayContaining(approvals.map((item) => expect.objectContaining(item))),
+      )
+      expect(report!.created).toHaveLength(3)
+      expect(report!.imported).toHaveLength(totals.files)
+      const web = await snapshot()
+      expect(web.data).toHaveLength(5)
+
+      await clean()
+      const folder = await importGrade(out)
+      expect(folder.code, folder.lines.join('\n')).toBe(0)
+      expect((await snapshot()).data).toEqual(web.data)
+    } finally {
+      await clean()
+    }
+  }, 180_000)
+
+  it('writes one shared picture onto every lesson that uses it, like the folder import', async () => {
+    const { out, plans } = await grade('zip-shared-picture', {
+      units: 2,
+      lessons: 2,
+      pictureMb: 0.55,
+    })
+    const shared = 'shared_picture'
+    const picture = path.join(out, `${shared}.jpg`)
+    for (const [i, plan] of plans.entries()) {
+      const directory = path.dirname(plan)
+      const file = path.join(directory, 'L1.spec.json')
+      const json = await readFile(file, 'utf8')
+      const old = JSON.parse(json).hero.art_id as string
+      const original = path.join(directory, 'art', 'final', `${old}.jpg`)
+      if (i === 0) await rename(original, picture)
+      else await rm(original)
+      await writeFile(file, json.replaceAll(old, shared))
+    }
+    const zip = await zipFolder(out)
+    const { report, receipt } = await backgroundWebImport(zip)
+    const pictureRows = report.rows.filter(({ file }) => file.endsWith(`${shared}.jpg`))
+    expect(pictureRows).toHaveLength(1)
+    expect(receipt.error).toBeUndefined()
+    expect(receipt.imported?.filter((id) => id === pictureRows[0].id)).toHaveLength(1)
+    const web = await snapshot()
+    expect(
+      web.data.map(({ pictures }) => pictures.filter(({ title }) => title === shared).length),
+    ).toEqual([1, 1])
+
+    const { docs } = await fx.payload.find({
+      collection: 'supporting-files',
+      where: { title: { equals: shared } },
+      sort: 'id',
+      ...localRead,
+    })
+    await fx.payload.delete({ collection: 'supporting-files', id: docs[1].id })
+    const retry = await stagedUpload(zip)
+    const added = retry.report.rows.filter(({ status }) => status === 'new')
+    expect(added).toEqual([expect.objectContaining({ file: pictureRows[0].file })])
+    await (
+      await retry.submit(retry.report)
+    )()
+    const repaired = (await runUploadJob(retry.id)).report!
+    expect(repaired.error).toBeUndefined()
+    expect(repaired.imported).toEqual([added[0].id])
+    expect((await snapshot()).data).toEqual(web.data)
+
+    await purgeMarked(fx.payload, gradeMark)
+    const folder = await importGrade(out)
+    expect(folder.code, folder.lines.join('\n')).toBe(0)
+    expect((await snapshot()).data).toEqual(web.data)
+  }, 180_000)
+
+  it('checks and imports choices that swap two presentations between incoming units', async () => {
+    const { out, plans, totals } = await grade('zip-destinations', {
+      units: 2,
+      lessons: 2,
+      pictureMb: 0.55,
+    })
+    const shortTitles = [
+      'Presentation from the first folder',
+      'Presentation from the second folder',
+    ]
+    const unitIds: string[] = []
+    for (const [i, file] of plans.entries()) {
+      unitIds.push(JSON.parse(await readFile(file, 'utf8')).META.unitId)
+      const spec = path.join(path.dirname(file), 'L1.spec.json')
+      const raw = JSON.parse(await readFile(spec, 'utf8'))
+      delete raw.unitId
+      delete raw.lessonId
+      raw.lesson_title_short = shortTitles[i]
+      raw.unit_map_titles = [shortTitles[i]]
+      await writeFile(spec, JSON.stringify(raw))
+    }
+    const upload = await stagedUpload(await zipFolder(out))
+    const rows = upload.report.rows.filter(({ picker }) => picker)
+    expect(rows).toHaveLength(2)
+    const incoming = upload.report.plans.filter(({ id }) => id < 0)
+    expect(incoming).toHaveLength(2)
+    const choices = {
+      destinations: {
+        [rows[0].id]: { plan: incoming[1].id, lesson: 1 },
+        [rows[1].id]: { plan: incoming[0].id, lesson: 1 },
+      },
+      replace: [],
+      replaceAll: false,
+    }
+    const reviewed = await upload.recheck(choices)
+    expect(reviewed.rows.filter(({ status }) => status !== 'new')).toEqual([])
+    await (
+      await upload.submit(reviewed, choices)
+    )()
+    const { report } = await runUploadJob(upload.id)
+    expect(report!.error).toBeUndefined()
+    expect(report!.imported).toHaveLength(totals.files)
+    const web = await snapshot()
+    for (const [i, title] of shortTitles.entries()) {
+      const target = web.data.find(({ unit }) => unit === unitIds[1 - i])
+      expect(target?.presentations[0].versions[0].spec).toMatchObject({ lesson_title_short: title })
+    }
+  }, 180_000)
+
+  it.each(['before review', 'after review'])(
+    'refuses the entire ZIP and folder when a release conflict appears %s',
+    async (when) => {
+      const saved = raw()
+      saved.META.substrand_id = '99.release-conflict'
+      saved.META.titleDoc = `${gradeMark} Conflicting release`
+      const incoming = raw()
+      incoming.META.substrand_id = '99.release-new'
+      incoming.META.titleDoc = `${gradeMark} New unit in release`
+      const changed = structuredClone(saved)
+      changed.LESSONS[0].slo.purpose = 'The release has different lesson content.'
+      const writeRelease = async (
+        directory: string,
+        plans: Record<string, ReturnType<typeof raw>>,
+      ) => {
+        const files: Record<string, { sha256: string }> = {}
+        for (const [name, plan] of Object.entries(plans)) {
+          const file = path.join(directory, name)
+          const json = JSON.stringify(plan)
+          await mkdir(path.dirname(file), { recursive: true })
+          await writeFile(file, json)
+          files[name] = { sha256: sha256(json) }
+        }
+        await writeFile(
+          path.join(directory, 'LESSONS.json'),
+          JSON.stringify({
+            format: 1,
+            release: { id: 'Conflicting release', date: '2026-12-12' },
+            schemaVersion: '1.0.0',
+            minProgram: '1.08',
+            files,
+          }),
+        )
+      }
+      const seed = path.join(root, 'saved-release')
+      const source = path.join(root, 'conflicting-release')
+      await writeRelease(seed, { 'plan.json': saved })
+      // The new unit comes first to catch checks that discover a refusal only after committing it.
+      await writeRelease(source, { 'A/plan.json': incoming, 'B/plan.json': changed })
+      const installRelease = async () => {
+        const result = await importGrade(seed)
+        expect(result.code, result.lines.join('\n')).toBe(0)
+      }
+      if (when === 'before review') await installRelease()
+      const upload = await stagedUpload(await zipFolder(source))
+      if (when === 'before review') {
+        expect(upload.report.rows.map(({ status }) => status)).toEqual([
+          'refused',
+          'refused',
+          'refused',
+        ])
+        expect(upload.report.rows[0].detail).toContain('its contents differ')
+      } else {
+        expect(upload.report.rows.filter(({ status }) => status === 'new')).toHaveLength(2)
+        await installRelease()
+      }
+      await (
+        await upload.submit(upload.report)
+      )()
+      if (when === 'before review') {
+        const { report } = await runUploadJob(upload.id)
+        expect(report!.imported).toEqual([])
+      } else {
+        const status = await runUploadJob(upload.id, 'failed')
+        expect(status.error).toContain('its contents differ')
+      }
+      const web = await snapshot()
+      expect(web.data.map(({ title }) => title)).toEqual([saved.META.titleDoc])
+      expect(web.planVersionIds).toHaveLength(1)
+
+      const folder = await importGrade(source)
+      expect(folder.code, folder.lines.join('\n')).toBe(3)
+      expect((await snapshot()).data).toEqual(web.data)
+    },
+    180_000,
+  )
+
+  it.each(['another import', 'a new review'])(
+    'refuses a pending import when %s claims the ZIP first',
+    async (other) => {
+      const simultaneous = other === 'another import'
+      const { out, totals } = await grade(
+        simultaneous ? 'zip-double-import' : 'zip-rechecked-import',
+      )
+      const upload = await stagedUpload(await zipFolder(out))
+      const submit = await upload.submit(upload.report)
+      const enforce = rateLimit.enforceUserRateLimit
+      let release!: () => void
+      const gate = new Promise<void>((resolve) => (release = resolve))
+      const limited = vi
+        .spyOn(rateLimit, 'enforceUserRateLimit')
+        .mockImplementation(async (...args) => {
+          const result = await enforce(...args)
+          await gate
+          return result
+        })
+      const pending = Promise.allSettled(simultaneous ? [submit(), submit()] : [submit()])
+      let latest: UploadReport | undefined
+      try {
+        await vi.waitFor(() => expect(limited).toHaveBeenCalledTimes(simultaneous ? 2 : 1))
+        if (!simultaneous) {
+          latest = await upload.recheck({ destinations: {}, replace: [], replaceAll: false })
+          expect(latest.checkToken).toBe(upload.report.checkToken)
+        }
+        release()
+        expect(await pending).toEqual(
+          expect.arrayContaining([
+            { status: 'rejected', reason: expect.objectContaining({ status: 409 }) },
+            ...(simultaneous ? [{ status: 'fulfilled', value: { uploadId: upload.id } }] : []),
+          ]),
+        )
+      } finally {
+        release()
+        await pending
+        limited.mockRestore()
+      }
+      if (latest) await (await upload.submit(latest))()
+      const { report } = await runUploadJob(upload.id)
+      expect(report!.error).toBeUndefined()
+      expect(report!.imported).toHaveLength(totals.files)
+    },
+    120_000,
   )
   it.skipIf(process.env.LESSON3_FULL_GRADE_SLOW !== '1')(
     'checks and imports all 728 lessons, zipped, in the background with peak RSS under 1 GB',

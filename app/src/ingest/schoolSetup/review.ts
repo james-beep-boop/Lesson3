@@ -161,7 +161,7 @@ export async function reviewTeachingMaterials(
         items.push({ row, match, source: batch.source.id, ...batch.dating! }),
     }
     const digest = batch.upload!.digest
-    const scan = () => checkAresUpload(req, inputs, digest, choices, undefined, args)
+    const scan = () => checkAresUpload(req, inputs, digest, choices, { setup: args })
     let result = await scan()
     if (result.report.missing.length) {
       items.length = 0
@@ -170,8 +170,7 @@ export async function reviewTeachingMaterials(
         inputs,
         digest,
         { ...choices, taxonomy: result.report.missing },
-        undefined,
-        args,
+        { setup: args },
       )
     }
     if (catalogue) {

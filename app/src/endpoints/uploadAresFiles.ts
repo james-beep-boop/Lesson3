@@ -328,7 +328,7 @@ export const uploadAresFilesEndpoint: Endpoint = {
       const selected = selectedRows(report.rows, choices)
       if (includesReplacement(report.rows, selected))
         await reauthenticateUpload(req, form.get('password'))
-      await queueBackgroundImport(req, background.upload, choices, selected)
+      await queueBackgroundImport(req, background, choices, selected)
       return Response.json({ uploadId }, { status: 202 })
     }
     return withCheckedUpload(owner, uploadId, action, async (read) => {
