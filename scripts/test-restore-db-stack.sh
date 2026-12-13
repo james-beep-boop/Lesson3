@@ -422,6 +422,29 @@ check "remote copy restores through the real drill" has "RESTORE DRILL PASSED"
 check "remote restore holds plan A" eq "$(sql probe_remote_check 'SELECT count(*) FROM lesson_plans;')" 1
 sql postgres 'DROP DATABASE probe_remote_check;' >/dev/null
 
+say "browser check drops its own database and files and preserves a pre-existing database"
+check_files_before="$(in_files 'ls -1 | sort')"
+restore "" --local-file "$SANDBOX/disk-backups/daily/$B1" --into lesson3_restore_check --discard-check
+check "browser check exits after successful cleanup" ok_exit
+check "browser check verified the backup" has "RESTORE DRILL PASSED"
+check "browser check removed its test database" eq \
+  "$(sql postgres "SELECT count(*) FROM pg_database WHERE datname = 'lesson3_restore_check';")" 0
+check "browser check removed its supporting files" eq "$(in_files 'ls -1 | sort')" "$check_files_before"
+bad_check="$SANDBOX/browser-check-no-tables.dump.age"
+dc exec -T postgres pg_dump -U lesson3 -d lesson3 -Fc --schema-only --exclude-schema=public \
+  | T age -r "$RECIPIENT" -o "$bad_check" || die "could not make the incomplete browser check fixture"
+restore "" --local-file "$bad_check" --into lesson3_restore_check --discard-check
+check "browser check fails after restoring an incomplete schema" has "RESTORE DRILL FAILED"
+check "browser check reports the failed check after cleanup" bad_exit
+check "browser check removed the failed test database" eq \
+  "$(sql postgres "SELECT count(*) FROM pg_database WHERE datname = 'lesson3_restore_check';")" 0
+sql postgres 'CREATE DATABASE lesson3_restore_check;' >/dev/null
+sql lesson3_restore_check 'CREATE TABLE keep_me (value integer); INSERT INTO keep_me VALUES (42);' >/dev/null
+restore "" --local-file "$SANDBOX/disk-backups/daily/$B1" --into lesson3_restore_check --discard-check
+check "browser check refuses a pre-existing database" bad_exit
+check "browser check leaves that database alone" eq "$(sql lesson3_restore_check 'SELECT value FROM keep_me;')" 42
+sql postgres 'DROP DATABASE lesson3_restore_check;' >/dev/null
+
 say "second site: a plain pg_restore carries the storage key; a drill over such a copy keeps the live files"
 sql postgres "CREATE DATABASE probe_second_site;" >/dev/null
 T sh -c 'age -d -i keys/identity "$1" | tar -xOf - database.dump' sh "$SANDBOX/backups/daily/$B1" |
@@ -620,7 +643,8 @@ OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # Behind = the NEWEST migrations undone, as one missing tail. ⚑ Update this when a newer migration lands,
 # or the backup has a gap instead of a missing tail and the restore refuses it.
 # This backup predates ARES identity and the migrations that followed it.
-LATEST_MIGRATION='20261213_120000_ares_upload_task'
+LATEST_MIGRATION='20261213_130000_backup_browser_jobs'
+ARES_UPLOAD_MIGRATION='20261213_120000_ares_upload_task'
 SCHOOL_SETUP_STEPS_MIGRATION='20261213_004735_school_setup_steps'
 VERSION_ROUNDS_MIGRATION='20261212_170000_version_rounds'
 SCHOOL_HARDWARE_MIGRATION='20261212_153959_school_hardware'
@@ -647,7 +671,7 @@ PENDING_MIGRATIONS=(
   "$DECK_PILOT_CFU_MIGRATION" "$TOUR_SEEN_MIGRATION" "$EMAIL_OUTCOME_MIGRATION"
   "$WARM_LESSON_PLANS_MIGRATION" "$DECK_GOALS_CAPTION_MIGRATION" "$SCHOOL_SETUP_MIGRATION"
   "$SCHOOL_HARDWARE_MIGRATION" "$VERSION_ROUNDS_MIGRATION" "$SCHOOL_SETUP_STEPS_MIGRATION"
-  "$LATEST_MIGRATION"
+  "$ARES_UPLOAD_MIGRATION" "$LATEST_MIGRATION"
 )
 # Check that the manually reversed schema still describes the registered migration tail.
 REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT/app/src/migrations/index.ts" |
@@ -657,7 +681,9 @@ REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT
 PENDING_COUNT="$(printf '%s\n' "$REGISTERED_PENDING" | wc -l | tr -d ' ')"
 PENDING_NAMES="$(printf "'%s'," "${PENDING_MIGRATIONS[@]}")"
 JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail'"
-ONE_MIGRATION_BEHIND="DELETE FROM payload_jobs_log WHERE task_slug = 'aresUpload';
+ONE_MIGRATION_BEHIND="DROP TABLE backup_jobs;
+DROP TYPE enum_backup_jobs_job, enum_backup_jobs_result;
+DELETE FROM payload_jobs_log WHERE task_slug = 'aresUpload';
 DELETE FROM payload_jobs WHERE task_slug = 'aresUpload';
 DELETE FROM payload_jobs_log WHERE task_slug = 'setupTeachingMaterials';
 DELETE FROM payload_jobs WHERE task_slug = 'setupTeachingMaterials';

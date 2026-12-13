@@ -162,6 +162,11 @@ jobs:
           shellcheck deploy/online/install.sh deploy/school/first-start.sh scripts/build-local-deploy-bundle.sh scripts/test-first-start.sh
           ./scripts/test-first-start.sh
 
+      - name: Browser backup socket commands and password handling (stubbed)
+        run: |
+          shellcheck -x scripts/school/backup-job.sh scripts/test-backup-jobs.sh
+          ./scripts/test-backup-jobs.sh
+
       # Branch cover for deploy.sh's sidecar decision, with git/docker stubbed. That decision shipped
       # three defects in three days and CI never invoked deploy.sh at all — it runs `up -d --build`
       # above. Pure bash, no daemon, no network: safe to run on the runner in seconds.
@@ -293,6 +298,19 @@ jobs:
       - name: Build e2e image (browser runner — glibc + pinned Node + chromium)
         if: matrix.suite == 'e2e'
         run: docker build --target e2e -t lesson3-e2e ./app
+
+      - name: Stub the school backup socket (wire and browser suites)
+        if: matrix.suite == 'http' || matrix.suite == 'e2e'
+        run: |
+          mkdir -p out/ops
+          chmod 0755 out/ops
+          node app/tests/fixtures/backup-job-socket.mjs "$PWD/out/ops/backup-jobs.sock" > "$RUNNER_TEMP/backup-job-socket.log" 2>&1 &
+          for _ in {1..40}; do
+            if [[ -S out/ops/backup-jobs.sock ]]; then exit 0; fi
+            sleep 0.25
+          done
+          cat "$RUNNER_TEMP/backup-job-socket.log"
+          exit 1
 
       - name: Stack up (postgres → migrate → app + gotenberg)
         # `up --build` also runs `next build` (builder stage) + applies migrations to `lesson3`, so a

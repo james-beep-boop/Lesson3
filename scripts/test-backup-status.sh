@@ -218,6 +218,9 @@ case "$cmd" in
     esac
     mkdir -p "${dst%/*}"
     cp "$src" "$dst"
+    if [[ -n "${CORRUPT_BROWSER_COPY:-}" && "$dst" == *"$CORRUPT_BROWSER_COPY" ]]; then
+      printf '?' | dd of="$dst" bs=1 count=1 conv=notrunc status=none
+    fi
     [[ ! -f "$s/copy-mtime" ]] || touch -r "$s/copy-mtime" "$dst"
     [[ "$dst" != *.dump.age ]] || cp "$src" "$s/uploaded-backup"
     ;;
@@ -235,6 +238,9 @@ EOF
 
   cat >"$SANDBOX/home/bin/date" <<EOF
 #!/usr/bin/env bash
+if [[ "\$*" == '+%F' && -f "$SANDBOX/clock" ]]; then
+  exec /usr/bin/date -d "\$(cat "$SANDBOX/clock")" +%F
+fi
 if [[ "\$*" == '-u +%Y-%m-%dT%H:%M:%SZ' ]]; then
   if [[ -f "$SANDBOX/clock" ]]; then cat "$SANDBOX/clock"; exit; fi
   if [[ -n "\${FIXED_BACKUP_TIME:-}" ]]; then
@@ -1718,6 +1724,85 @@ else
   check 'a default folder that already held a backup and vanished is an error' 'expected nonzero exit, no skip' \
     "$([[ $EXIT -ne 0 && "$OUTPUT" != *'skipping the disk copy'* ]] && echo 0 || echo 1)"
 fi
+
+# Hourly school timer. Its own process and each backup hold the same real lock. Use the server's
+# local day (three hours ahead of UTC) and real archives alongside stubbed success records.
+prepare_timer() {
+  prepare_case
+  mkdir -p "$SANDBOX/repo/scripts/lib" "$SANDBOX/disk" "$SANDBOX/repo/out/ops/backup/disk"
+  cp "$BACKUP" "$SANDBOX/repo/scripts/backup-db.sh"
+  cp "$(dirname "$BACKUP")/lib.sh" "$SANDBOX/repo/scripts/"
+  cp "$(dirname "$BACKUP")/lib/"backup-{common,destinations}.sh "$SANDBOX/repo/scripts/lib/"
+  cp /usr/bin/flock "$SANDBOX/home/bin/flock"
+  printf '2026-12-09T22:00:00Z\n' >"$SANDBOX/clock"
+}
+set_due_record() {
+  local stream="$1" at="$2"
+  mkdir -p "$SANDBOX/disk/$stream"
+  printf 'backup' >"$SANDBOX/disk/$stream/previous.dump.age"
+  printf '  "lastSuccess": {"coversUntil": "%s", "filename": "previous.dump.age"},\n' "$at" \
+    >"$SANDBOX/repo/out/ops/backup/disk/$stream.json"
+}
+run_timer() {
+  env -i TZ=Africa/Nairobi TMPDIR="$SANDBOX/tmp" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" \
+    BACKUP_DISK_DIR="$SANDBOX/disk" BACKUP_AGE_RECIPIENT=age1testrecipient \
+    PATH="$SANDBOX/home/bin:/usr/bin:/bin" bash "$BACKUP" --if-due >"$SANDBOX/output" 2>&1
+  EXIT=$?; CALLS="$(cat "$SANDBOX/calls")"; OUTPUT="$(cat "$SANDBOX/output")"
+}
+prepare_timer
+set_due_record weekly '2026-12-08T10:00:00Z'
+set_due_record monthly '2026-12-01T10:00:00Z'
+run_timer
+check 'timer makes the missing local daily copy' 'expected one archive' \
+  "$([[ $EXIT == 0 && $(archive_uploads) == 1 && -f "$SANDBOX/disk/daily/lesson3-20261209T220000Z.dump.age" ]] && echo 0 || echo 1)"
+run_timer
+check 'timer repeats nothing in the same hour' 'expected the same one archive' \
+  "$([[ $EXIT == 0 && $(archive_uploads) == 1 ]] && echo 0 || echo 1)"
+set_due_record weekly '2026-12-03T10:00:00Z'
+run_timer
+check 'timer makes last week’s copy after seven local dates' 'expected one more weekly archive' \
+  "$([[ $EXIT == 0 && $(archive_uploads) == 2 && -f "$SANDBOX/disk/weekly/lesson3-20261209T220000Z-weekly.dump.age" ]] && echo 0 || echo 1)"
+set_due_record monthly '2026-11-30T10:00:00Z'
+run_timer
+check 'timer makes the monthly copy when the newest is from last month' 'expected one more monthly archive' \
+  "$([[ $EXIT == 0 && $(archive_uploads) == 3 && -f "$SANDBOX/disk/monthly/lesson3-20261209T220000Z-monthly.dump.age" ]] && echo 0 || echo 1)"
+
+for fault in none archive list unmount power-off; do
+  prepare_case
+  if [[ "$fault" == list ]]; then with_one_file; fi
+  USB="$SANDBOX/usb/lesson3-backups"
+  mkdir -p "$USB"; : >"$USB/.lesson3-backup-volume"
+  sed -i '2i if [[ "$*" == *"--nofsroot"* ]]; then echo /dev/test-usb; exit; fi' "$SANDBOX/home/bin/findmnt"
+  cat >"$SANDBOX/home/bin/lsblk" <<'STUB'
+#!/usr/bin/env bash
+printf 'part \ndisk usb\n'
+STUB
+  cat >"$SANDBOX/home/bin/udisksctl" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$HOME/../eject"
+[[ "$1" != "$USB_FAULT" ]]
+STUB
+  chmod +x "$SANDBOX/home/bin/lsblk" "$SANDBOX/home/bin/udisksctl"
+  corrupt=""
+  case "$fault" in archive) corrupt=.dump.age ;; list) corrupt=.files ;; esac
+  env -i TMPDIR="$SANDBOX/tmp" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" \
+    BACKUP_DISK_DIR="" BACKUP_AGE_RECIPIENT=age1testrecipient BACKUP_RCLONE_REMOTE="$USB" \
+    PATH="$SANDBOX/home/bin:/usr/bin:/bin" CORRUPT_BROWSER_COPY="$corrupt" USB_FAULT="$fault" \
+    bash "$BACKUP" --browser >"$SANDBOX/receipt" 2>"$SANDBOX/output"
+  EXIT=$?; CALLS="$(cat "$SANDBOX/calls")"; OUTPUT="$(cat "$SANDBOX/output")"
+  if [[ "$fault" == none ]]; then
+    check 'browser USB succeeds only after unmount and power-off' 'expected removal receipt' \
+      "$([[ $EXIT == 0 && $(wc -l <"$SANDBOX/eject") == 2 ]] &&
+        grep -qx $'result\tusb' "$SANDBOX/receipt" && echo 0 || echo 1)"
+  else
+    check "browser USB fault ($fault) never confirms removal" 'expected an error and no receipt' \
+      "$([[ $EXIT != 0 ]] && ! grep -q $'result\t' "$SANDBOX/receipt" && echo 0 || echo 1)"
+    if [[ "$fault" == archive || "$fault" == list ]]; then
+      check "browser USB fault ($fault) blocks unmount" 'expected checksum failure, no eject' \
+        "$([[ ! -e "$SANDBOX/eject" && "$OUTPUT" == *'checksum does not match'* ]] && echo 0 || echo 1)"
+    fi
+  fi
+done
 
 echo
 printf 'backup status: %d passed, %d failed\n' "$pass" "$fail"

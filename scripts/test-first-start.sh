@@ -16,6 +16,9 @@ bundle="$tmp/lesson3-deploy"
 for file in "$root/deploy/school/"*; do cmp "$file" "$bundle/scripts/school/${file##*/}"; done
 grep -Fxq 'ConditionPathExists=!/srv/lesson3/.env' "$bundle/scripts/school/lesson3-first-start.service"
 grep -Fxq 'After=docker.service lesson3-first-start.service' "$bundle/scripts/school/lesson3-school-boot.service"
+[[ -x "$bundle/scripts/school/backup-job.sh" ]]
+grep -Fxq 'MaxConnections=1' "$bundle/scripts/school/lesson3-backup-jobs.socket"
+grep -Fxq 'OnCalendar=hourly' "$bundle/scripts/school/lesson3-school-backups.timer"
 
 cat >"$tmp/bin/docker" <<'STUB'
 #!/usr/bin/env bash
@@ -157,6 +160,7 @@ boot
 cp .env "$tmp/first.env"
 cp "mock/volumes/$default_volume/installation-id" "$tmp/first.id"
 [[ "$(stat -c '%a' .env)" == 600 && "$(secret ADMIN_URL)" == http://ares.local:3001 ]]
+[[ "$(secret BACKUP_BROWSER_CONTROL)" == 1 ]]
 [[ "$(stat -c '%a' .first-start-kept)" == 700 ]] || fail "new first-start records directory must have mode 700"
 [[ "$(cat out/ops/hardware-id)" == "dmi:$old_id" ]]
 no_secret .env

@@ -42,12 +42,15 @@ need() { command -v "$1" >/dev/null 2>&1 || die "'$1' not found on PATH — see 
 need docker
 
 MODE=""; FROM=""; INTO="lesson3_restore_check"; FORCE_PROD=0; LOCAL_FILE=""; LOCAL_POOL=""; CHECK_PLAN=""
+DISCARD_CHECK=0
+CHECK_CREATED=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --list) MODE="list"; shift; STREAM="${1:-}"; [[ "$STREAM" == -* ]] && STREAM=""; [[ -n "$STREAM" ]] && shift || true ;;
     --from) FROM="${2:?--from needs a path}"; shift 2 ;;
     --into) INTO="${2:?--into needs a db name}"; shift 2 ;;
     --force-prod) FORCE_PROD=1; shift ;;
+    --discard-check) DISCARD_CHECK=1; shift ;;
     # ⚑ THE SAFE DRILL PATH, AND IT IS NAMED RATHER THAN IMPROVISED. The private age identity is held
     # off-box (SPEC §11), so a drill has to bring the CIPHERTEXT to the key rather than the key to the
     # ciphertext — the backup is encrypted and safe to move; the identity is not. The first working
@@ -93,7 +96,13 @@ J_KEYS="id state backup backupDate backupTime incoming previous undone installed
 now_utc() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 cleanup() {
-  [[ -z "$TMP" ]] || rm -rf "$TMP"
+  local status=$?
+  if [[ "$CHECK_CREATED" == 1 ]] && ! drop_restored_database "$INTO"; then
+    echo 'restore-db: could not remove the browser check database' >&2
+    status=1
+  fi
+  if [[ -n "$TMP" ]]; then rm -rf "$TMP" || status=1; fi
+  exit "$status"
 }
 trap cleanup EXIT
 
@@ -597,6 +606,10 @@ fi
 # DATABASE (the name is quoted there, but rejecting anything but [A-Za-z_][A-Za-z0-9_]* closes the
 # identifier-injection door entirely — operator-only, but this runs with DB-owner privileges).
 [[ "$INTO" =~ ^[A-Za-z_][A-Za-z0-9_]{0,62}$ ]] || die "invalid target DB name: $INTO"
+if [[ "$DISCARD_CHECK" == 1 ]]; then
+  [[ "$INTO" == lesson3_restore_check && "$FORCE_PROD" == 0 ]] || die 'invalid browser check target'
+  trap 'exit 143' TERM
+fi
 if [[ "$INTO" == "lesson3" && "$FORCE_PROD" -ne 1 ]]; then
   die "refusing to restore into live 'lesson3' without --force-prod (use a disposable target for drills)"
 fi
@@ -607,6 +620,11 @@ fi
 # A drill takes the lock too: dropping its old copy checks every database for a shared folder, using
 # the folders the journal recorded, which must not change under it during a live run.
 take_lock
+if [[ "$DISCARD_CHECK" == 1 ]]; then
+  existing="$(psql_admin -c "SELECT datname FROM pg_database WHERE datname = 'lesson3_restore_check';")" \
+    || die 'cannot check whether the test database exists'
+  [[ -z "$existing" ]] || die 'the test database already exists; have a technician inspect it'
+fi
 LIVE=0
 if [[ "$INTO" == "$LIVE_DB" ]]; then
   LIVE=1
@@ -645,7 +663,7 @@ else
 fi
 
 ENC_BYTES="$(wc -c <"$ENC" | tr -d '[:space:]')"
-if [[ "$LIVE" -eq 1 ]]; then
+if [[ "$LIVE" -eq 1 || "$DISCARD_CHECK" == 1 ]]; then
   # The decrypted dump is the ciphertext's size less a few bytes of age framing.
   NEED_KB=$(( ENC_BYTES / 1024 + 65536 ))
   HAVE_KB="$(free_kb "$TMP")"
@@ -771,7 +789,7 @@ fi
 # The unlocked key is no longer needed once the archives and pool entries have been decrypted.
 unset UNLOCKED_IDENTITY
 
-if [[ "$LIVE" -eq 1 ]]; then
+if [[ "$LIVE" -eq 1 || "$DISCARD_CHECK" == 1 ]]; then
   echo "restore-db: preflight —"
   PLAIN_BYTES="$(wc -c <"$PLAIN" | tr -d '[:space:]')"
   docker compose exec -T postgres pg_restore -l <"$PLAIN" >/dev/null \
@@ -793,7 +811,9 @@ if [[ "$LIVE" -eq 1 ]]; then
   [[ "$HAVE_KB" -ge "$NEED_KB" ]] \
     || die "not enough space on the database volume for a second copy: need ${NEED_KB} KB, have ${HAVE_KB} KB. Nothing was changed."
   echo "  database volume has room for the incoming copy (need ${NEED_KB} KB, have ${HAVE_KB} KB)"
+fi
 
+if [[ "$LIVE" -eq 1 ]]; then
   if [[ -f "$REPO_DIR/VERSION" ]]; then
     INSTALLED="$(tr -d '[:space:]' <"$REPO_DIR/VERSION")"
   else
@@ -822,10 +842,11 @@ fi
 restore_die() { [[ "$LIVE" -ne 1 ]] || fail_staged "$*"; die "$*"; }
 
 echo "restore-db: (re)creating target DB '$INTO'"
-if db_exists "$INTO"; then
+if [[ "$DISCARD_CHECK" == 0 ]] && db_exists "$INTO"; then
   drop_restored_database "$INTO" || restore_die "could not remove the previous copy of '$INTO'."
 fi
 psql_admin -c "CREATE DATABASE \"$INTO\";" >/dev/null || restore_die "could not create '$INTO'."
+CHECK_CREATED="$DISCARD_CHECK"
 
 echo "restore-db: restoring into '$INTO'"
 # Stream the plain dump into pg_restore running in the container.

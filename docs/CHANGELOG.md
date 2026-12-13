@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Backups from Manage (#828).** Site Administrators can make and safely remove a USB copy,
+  choose a backup, and check that it restores when the technician enables browser jobs. The
+  school timer makes backups when they are due, even when the server is off at night.
+
 - **Web upload limits follow-up (#819).** A large ZIP is refused before any part is sent when the
   server can't hold what it expands to: the browser reads the expanded size from the ZIP, and
   without it the server assumes the most the ZIP could expand to. A ZIP that expands past 8 GB is

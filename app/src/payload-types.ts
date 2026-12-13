@@ -78,6 +78,7 @@ export interface Config {
     favorites: Favorite;
     messages: Message;
     'editing-access-requests': EditingAccessRequest;
+    'backup-jobs': BackupJob;
     'edit-recovery': EditRecovery;
     'discussion-topics': DiscussionTopic;
     'discussion-replies': DiscussionReply;
@@ -101,6 +102,7 @@ export interface Config {
     favorites: FavoritesSelect<false> | FavoritesSelect<true>;
     messages: MessagesSelect<false> | MessagesSelect<true>;
     'editing-access-requests': EditingAccessRequestsSelect<false> | EditingAccessRequestsSelect<true>;
+    'backup-jobs': BackupJobsSelect<false> | BackupJobsSelect<true>;
     'edit-recovery': EditRecoverySelect<false> | EditRecoverySelect<true>;
     'discussion-topics': DiscussionTopicsSelect<false> | DiscussionTopicsSelect<true>;
     'discussion-replies': DiscussionRepliesSelect<false> | DiscussionRepliesSelect<true>;
@@ -1125,6 +1127,32 @@ export interface EditingAccessRequest {
   status: 'pending' | 'approved' | 'refused';
   decidedBy?: (number | null) | User;
   decidedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "backup-jobs".
+ */
+export interface BackupJob {
+  id: number;
+  actor: string;
+  actorId: number;
+  job: 'backup-now' | 'list' | 'check';
+  result:
+    | 'incomplete'
+    | 'disk'
+    | 'usb'
+    | 'listed'
+    | 'list-partial'
+    | 'checked'
+    | 'refused'
+    | 'busy'
+    | 'backup-failed'
+    | 'list-failed'
+    | 'check-failed'
+    | 'key-missing'
+    | 'unavailable';
   updatedAt: string;
   createdAt: string;
 }
@@ -2314,6 +2342,18 @@ export interface EditingAccessRequestsSelect<T extends boolean = true> {
   status?: T;
   decidedBy?: T;
   decidedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "backup-jobs_select".
+ */
+export interface BackupJobsSelect<T extends boolean = true> {
+  actor?: T;
+  actorId?: T;
+  job?: T;
+  result?: T;
   updatedAt?: T;
   createdAt?: T;
 }

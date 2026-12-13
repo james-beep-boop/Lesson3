@@ -711,8 +711,8 @@ choose **View and delete supporting documents**.
   sharing are available, whether PDFs are working, where backups are sent, when the last backup
   succeeded, and whether new backups are encrypted for a recovery key held by the school. A
   successful backup means an encrypted copy was sent; it does not prove the backup can be restored.
-  *Manage → System → Installation status* reports status only; it cannot start a backup or restore
-  data. Ask the person who manages the server to change its settings. If the last email failed to
+  Open **Manage → System → Backups** for details about each copy. If the technician has enabled
+  backup jobs, you can make and check a backup there. If the last email failed to
   send, the Email service row says when. Until email works again, approve new accounts in Users and
   give people a reset link or code yourself.
 - **If Manage says the server and this device show different times:** a school server with no
@@ -734,11 +734,27 @@ choose **View and delete supporting documents**.
 *Who: Site admin*
 
 Being a Site administrator in ARES Lesson Plans does not give you a server login or a recovery key.
-You can check backups in the browser.
+If your technician has enabled backup jobs, you can make and check a backup from
+**Manage → System → Backups** on the school network.
+
+**Make a backup**
+
+1. Plug in the school’s USB backup drive.
+2. Press **Back up to USB**.
+3. Wait for **Backup done. You can remove the drive now.**
+
+If there is no USB drive set up, press **Back up now** to make a copy on the server disk.
+
+**Check that a backup works**
+
+1. Press **Choose a backup** and pick a copy.
+2. Press **Check a backup**.
+3. Enter the backup password from the recovery sheet and press **Start check**.
+4. Wait for **This backup restores correctly**. The server has restored and removed a test copy.
 
 **How backups work**
 
-Once the technician has set them up, backups happen automatically every night. You do not need to
+Once the technician has set them up, backups happen automatically. You do not need to
 do anything to start each backup. Copies can be saved on the server’s own disk and on a USB drive
 (or online). Your school may have only one of these set up. Check each backup line to see which
 copies succeeded:
@@ -746,12 +762,12 @@ copies succeeded:
 - **On the server’s own disk.** This copy helps after a mistake, such as a bad update or a deleted
   lesson. It is lost if the disk breaks, the server is stolen or burned, or the server is wiped and
   reinstalled.
-- **On the school’s USB backup drive.** Leave the drive plugged into the server so the nightly backup
+- **On the school’s USB backup drive.** Leave the drive plugged into the server so the next backup
   reaches it. When someone can, take it to another building, and plug it back in when it returns.
   A copy kept away from the server can survive if the server is stolen or damaged.
 
-The server must be switched on at night (around 2 a.m.). If it is normally switched off at night,
-ask the technician to change the backup time.
+On a school server the backup schedule checks what is due soon after startup and each hour
+while the server is on.
 
 **Check your backups**
 
@@ -762,7 +778,7 @@ Open **Manage → System → Backups**. Each line is one finding:
   copy online instead of on a USB drive sees **Remote backup**.
 - **USB backup: Overdue** means the newest copy is older than the school’s USB backup limit. This
   is 30 days unless the technician has set a different limit. Plug the drive back in so the next
-  nightly backup can use it. A fresh disk copy never hides an overdue USB copy.
+  backup can use it. A fresh disk copy never hides an overdue USB copy.
 - **Not connected** is fine while the drive is away, but the drive still needs to come back.
 - **USB backup: None set up** means no USB backup has been configured. Ask the technician to add one, so that a
   copy can leave the building.
@@ -790,8 +806,8 @@ on the Backups page:
   technician needs that key.
 - **Recovery needs ARES** — contact ARES. Do not try to recover data without them.
 
-Setting up backups, making a backup by hand and recovering data need a login to the server. The
-technician’s steps are in the Operations manual, `docs/OPS.md` Part 1, which comes with the program.
+The technician’s steps for setting up backups and recovering data are in the Operations manual,
+`docs/OPS.md` Part 1, which comes with the program.
 
 ### Switch and moderate Discussions
 

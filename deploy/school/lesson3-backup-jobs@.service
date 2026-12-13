@@ -1,0 +1,18 @@
+[Unit]
+Description=Run a Lesson3 browser backup job
+Requires=docker.service
+After=docker.service lesson3-first-start.service lesson3-school-boot.service
+RequiresMountsFor=/srv/lesson3
+
+[Service]
+Type=oneshot
+# Placeholder. Image setup sets User to the existing backup owner's desktop login.
+User=lesson3-unconfigured
+ExecStart=/bin/bash /srv/lesson3/scripts/school/backup-job.sh
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+PrivateTmp=yes
+UMask=0077
+LimitCORE=0
+TimeoutStartSec=2h

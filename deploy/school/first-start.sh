@@ -140,6 +140,17 @@ finish_start() {
   [[ -f .env && "$(key LESSON3_PGDATA_VOLUME .env)" == "$volume" &&
     "$(key LESSON3_ARTIFACT_VOLUME .env)" == "$(cache_volume "$volume")" &&
     "$(key LESSON3_APP_RESTART .env)" == on-failure ]] || fail "The .env does not match the saved first-start plan."
+  if [[ "$(key BACKUP_BROWSER_CONTROL .env)" != 1 ]]; then
+    sed -i '/^BACKUP_BROWSER_CONTROL=/d' .env
+    printf '\nBACKUP_BROWSER_CONTROL=1\n' >>.env
+  fi
+  if [[ -n "${LESSON3_BACKUP_USER:-}" ]]; then
+    [[ "$LESSON3_BACKUP_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]] &&
+      [[ "$(id -u "$LESSON3_BACKUP_USER")" =~ ^[1-9][0-9]*$ ]] \
+      || fail "The backup login must be an existing non-root user."
+    chown -- "$LESSON3_BACKUP_USER" .env "$ops"
+    chmod 0755 "$ops"
+  fi
   sync -f .
 
   # This is the only path that can switch a Postgres container to a different volume. It is

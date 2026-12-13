@@ -3,6 +3,8 @@
 services:
   app:
     environment:
+      BACKUP_BROWSER_CONTROL: "1"
+      BACKUP_RCLONE_REMOTE: /media/lesson3-test-backup
       PDF_LIBRARY_DIR: /var/lib/lesson3-test-pdfs
       PDF_LIBRARY_PUBLIC: "1"
       # The Docker test runner acts as a synthetic proxy for two-client isolation tests.
@@ -30,6 +32,7 @@ services:
       service: app
     ports: !reset []
     environment:
+      BACKUP_BROWSER_CONTROL: "0"
       PDF_LIBRARY_DIR: /var/lib/lesson3-test-pdfs
       SERVER_URL: ""
       PUBLIC_LIBRARY_ENABLED: "0"
