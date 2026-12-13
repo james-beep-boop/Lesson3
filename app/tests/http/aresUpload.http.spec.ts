@@ -1188,6 +1188,70 @@ it('replaces or adds a changed presentation under either choice and deletes noth
   ).toBe(5)
 }, 90_000)
 
+it('only resumes the owner’s ZIP and rejects offsets that skip or repeat bytes', async () => {
+  const owner = 'siteAdmin'
+  const file = await archive(
+    new JSZip()
+      .file('plan.json', JSON.stringify(plan('99.resumedZip')))
+      .file('padding.bin', Buffer.alloc(ARES_PART_BYTES), { compression: 'STORE' }),
+  )
+  function request(action: string, fields: Record<string, string | Blob>) {
+    const form = new FormData()
+    form.set('action', action)
+    for (const [key, value] of Object.entries(fields)) form.set(key, value)
+    return form
+  }
+  const details = { name: file.name, size: String(file.size), lastModified: '123456' }
+  const start = request('start-zip', details)
+  const { id } = await body<{ id: string }>(await post(start, owner))
+  const status = request('zip-status', { stagedZip: id })
+  const lookup = request('zip-status', details)
+  expect((await post(status)).status).toBe(401)
+  expect((await post(status, 'teacher')).status).toBe(403)
+  expect((await post(status, 'subjectAdmin')).status).toBe(404)
+  expect((await post(lookup, 'subjectAdmin')).status).toBe(204)
+  for (const different of [{ name: 'different.zip' }, { size: '1' }, { lastModified: '0' }]) {
+    expect((await post(request('zip-status', { ...details, ...different }), owner)).status).toBe(
+      204,
+    )
+  }
+  const progress = { id, name: file.name, size: file.size }
+  expect(await body(await post(status, owner))).toEqual({ ...progress, received: 0 })
+
+  const first = request('zip-part', {
+    stagedZip: id,
+    offset: '0',
+    part: file.slice(0, ARES_PART_BYTES),
+  })
+  expect((await post(first, owner)).status).toBe(204)
+  const saved = await body<{ received: number }>(await post(lookup, owner))
+  expect(saved).toEqual({ ...progress, received: ARES_PART_BYTES })
+  const remaining = request('zip-part', {
+    stagedZip: id,
+    offset: String(saved.received),
+    part: file.slice(saved.received),
+  })
+  expect((await post(remaining)).status).toBe(401)
+  expect((await post(remaining, 'teacher')).status).toBe(403)
+  expect((await post(remaining, 'subjectAdmin')).status).toBe(404)
+  remaining.set('offset', String(saved.received + 1))
+  expect((await post(remaining, owner)).status).toBe(409)
+  expect((await post(first, owner)).status).toBe(409)
+  remaining.set('offset', String(saved.received))
+  expect((await post(remaining, owner)).status).toBe(204)
+  expect(await body(await post(status, owner))).toEqual({ ...progress, received: file.size })
+
+  const reviewed = await body<UploadReport>(await post(request('check', { stagedZip: id }), owner))
+  expect(reviewed.rows[0]).toMatchObject({ file: 'mixed.zip/plan.json', status: 'new' })
+  const receipt = await body<UploadReport>(
+    await send('import', id, owner, noChoices, reviewed.checkToken, await confirm(reviewed, owner)),
+  )
+  expect(receipt.rows).toEqual(reviewed.rows)
+  expect(receipt.imported).toEqual(['1'])
+  expect((await post(status, owner)).status).toBe(404)
+  expect((await post(remaining, owner)).status).toBe(404)
+}, 60_000)
+
 it('checks a release larger than 100 MB in bounded parts and rejects incomplete or oversized transfers', async () => {
   const zip = new JSZip()
     .file('plan.json', JSON.stringify(plan('1.1')))

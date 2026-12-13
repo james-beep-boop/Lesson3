@@ -620,6 +620,11 @@ One ZIP file. The site works out what each file is.
    were not saved, and any warnings, stay listed under the report. The saved files fold into one
    line per kind. Choose **Show details** to see them.
 
+If a large ZIP upload pauses, check the WiFi and choose **Resume**. The upload carries on from where
+it stopped. If you closed or reloaded the page, choose the same ZIP and then choose **Resume**.
+The site keeps the parts it received for an hour without activity. Choose **Cancel upload** to
+stop and remove those parts.
+
 Choose **Cancel** if you want to stop after a review. If you leave the review for more than an hour,
 choose **Upload and review** again. Your files are still selected.
 

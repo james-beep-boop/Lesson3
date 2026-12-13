@@ -13,7 +13,7 @@ const unavailable = 'This ZIP upload is no longer available. Check the files aga
 const checkExpired = 'These files were checked more than an hour ago. Check them again.'
 const busy = () => new APIError('Wait for your current upload to finish.', 409)
 
-type Zip = { size: number; received: number }
+type Zip = { size: number; received: number; lastModified?: number }
 type Upload = {
   id: string
   owner: number
@@ -81,17 +81,23 @@ async function startUpload(owner: number, names: string[], paths?: string[], zip
   }
 }
 
-export async function startStagedZip(owner: number, name: unknown, size: number) {
+export async function startStagedZip(
+  owner: number,
+  name: unknown,
+  size: number,
+  lastModified?: number,
+) {
   if (
     typeof name !== 'string' ||
     name.length > 255 ||
     !/^[^/\\\x00-\x1f\x7f]+\.zip$/i.test(name) ||
     !Number.isSafeInteger(size) ||
-    size < 1
+    size < 1 ||
+    (lastModified !== undefined && !Number.isSafeInteger(lastModified))
   )
     throw new APIError('Choose one ZIP file to upload in parts.', 400)
   if (size > MAX_ARES_ZIP_BYTES) throw new APIError(aresZipTooLarge, 413)
-  const upload = await startUpload(owner, [name], undefined, { size, received: 0 })
+  const upload = await startUpload(owner, [name], undefined, { size, received: 0, lastModified })
   release(upload)
   return upload.id
 }
@@ -114,6 +120,37 @@ function lock(upload: Upload) {
   clearTimeout(upload.expiry)
 }
 
+function findStagedZip(owner: number, id: unknown) {
+  const upload = findUpload(owner, id, false)
+  if (!upload.zip || upload.checked) throw new APIError(unavailable, 404)
+  return { upload, zip: upload.zip }
+}
+
+export function stagedZipStatus(
+  owner: number,
+  id: unknown,
+  file: { name: unknown; size: number; lastModified?: number },
+) {
+  // A reopened page has the file but no ID. Only look for a matching transfer owned by this user.
+  let matchingId = id
+  if (id === null) {
+    if (!Number.isSafeInteger(file.lastModified)) return
+    matchingId = [...uploads.values()].find(
+      (upload) =>
+        upload.owner === owner &&
+        !upload.checked &&
+        upload.names[0] === file.name &&
+        upload.zip?.size === file.size &&
+        upload.zip.lastModified === file.lastModified,
+    )?.id
+    if (!matchingId) return
+  }
+  const { upload, zip } = findStagedZip(owner, matchingId)
+  clearTimeout(upload.expiry)
+  release(upload)
+  return { id: upload.id, name: upload.names[0], size: zip.size, received: zip.received }
+}
+
 export async function cancelAresUpload(owner: number, id: unknown) {
   const upload = typeof id === 'string' ? uploads.get(id) : undefined
   if (!upload || upload.owner !== owner) throw new APIError(unavailable, 404)
@@ -126,14 +163,12 @@ function filePath(upload: Upload, index: number) {
 }
 
 export async function appendStagedPart(owner: number, id: unknown, offset: number, part: File) {
-  const upload = findUpload(owner, id, false)
-  const zip = upload.zip
-  if (!zip || upload.checked) throw new APIError(unavailable, 404)
+  const { upload, zip } = findStagedZip(owner, id)
+  if (offset !== zip.received)
+    throw new APIError('A ZIP part arrived out of order. Resume the upload.', 409)
   const remaining = zip.size - zip.received
   if (part.size < 1 || part.size !== Math.min(ARES_PART_BYTES, remaining))
     throw new APIError('A ZIP part has the wrong size. Upload the ZIP again.', 400)
-  if (offset !== zip.received)
-    throw new APIError('A ZIP part arrived out of order. Upload the ZIP again.', 409)
   lock(upload)
   try {
     await appendFile(filePath(upload, 0), Buffer.from(await part.arrayBuffer()), { mode: 0o600 })
@@ -162,10 +197,9 @@ export async function checkTemporaryUpload<T>(
 ) {
   let upload: Upload
   if ('stagedZip' in source) {
-    upload = findUpload(owner, source.stagedZip, false)
-    const zip = upload.zip
-    if (!zip || upload.checked) throw new APIError(unavailable, 404)
-    if (zip.received !== zip.size)
+    const staged = findStagedZip(owner, source.stagedZip)
+    upload = staged.upload
+    if (staged.zip.received !== staged.zip.size)
       throw new APIError('The ZIP upload is incomplete. Wait for all its parts.', 409)
     lock(upload)
   } else {
