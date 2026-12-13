@@ -58,7 +58,10 @@ The server needs:
   with `df -h` before you install or update.
 - **Internet** for a new installation or an internet update. The server must be able to reach
   `github.com`, `ghcr.io` and Docker Hub. An update file also works without internet.
-- The tools `curl`, `openssl`, `tar` and `sha256sum`.
+- The tools `curl`, `openssl`, `tar` and `sha256sum`, and the OpenSSH client (`ssh-keygen`), which
+  checks that each update comes from ARES. The installer stops if `ssh-keygen` cannot check a
+  signature. Install it now (on Ubuntu or Debian: `sudo apt-get install openssh-client`): a school
+  server may have no internet when it next updates.
 
 ARES Lesson Plans is for the school's own network. Computers on that network reach it on port
 **3001**. **Do not open port 3001 to the internet.** Putting it on the public internet needs extra
@@ -489,7 +492,12 @@ the update. A failure stops before the file is unpacked and before the backup. T
 failed start is still checked against the key that accepted it. `status.json` records the result in
 `signature`: `verified`, `refused`, `no-trusted-key` (an older installation, checked by checksum
 only) or `override`. ARES staff can set `ALLOW_UNSIGNED_UPDATE=1` in a terminal to skip the check;
-the updater prints a warning and records `override`. Never use it for a file of unknown origin.
+the updater prints a warning and records `override` (or, when the attempt stops at its first checks
+after an earlier success, keeps that success and adds `unsignedOverride`). Never use it for a file
+of unknown origin. Without an update file, the installed updater stops and shows the
+`--bundle` command; an older test server without `update-signers` first checks that `ssh-keygen`
+works, because it accepts only signed updates afterwards. A bundle update also needs free space of
+twice the file size plus 2 GB on the installation disk before it copies the file.
 Key custody and rotation are in `OPS.md` Part 2, "Signed updates".
 
 If startup or health fails, **no automatic rollback is attempted**: migrations may already have run.
@@ -646,8 +654,9 @@ step. The workflow publishes matching multi-architecture `lesson3-app` and `less
 emits provenance and SBOM attestations, resolves both published manifest digests into the bundle,
 signs the bundle and both offline update files with the `LESSON3_UPDATE_SIGNING_KEY` secret,
 creates a draft release with every file, checksum and signature already attached, and only then
-publishes it. It fails before touching GitHub if that secret is missing or does not match
-`deploy/online/update-signers` (`OPS.md` Part 2, "Signed updates").
+publishes it. It fails before touching GitHub if that secret is missing or does not match the
+`update-signers` servers trust now (the previous release's), or if the release's own
+`update-signers` holds no valid key (`OPS.md` Part 2, "Signed updates").
 This ordering prevents `releases/latest/download/...` from advertising a release whose bundle is not
 yet available.
 

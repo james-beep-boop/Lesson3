@@ -15,7 +15,7 @@ Concise record of delivered product changes, newest first. Detailed implementati
   damaged file, or one not made by ARES, is refused with "This update is damaged or not from ARES.
   Nothing was changed." Technicians now run the installed updater: `update.sh --bundle` for an
   internet download, `update.sh --from` for an update file. The release refuses to publish
-  unsigned files.
+  unsigned files. Servers need the OpenSSH client (`ssh-keygen`); the installer checks it.
 
 - **Update a school server without internet (#846).** Releases include an update file for AMD64 and
   ARM64. A technician can update an existing school server from a USB key or a file using the

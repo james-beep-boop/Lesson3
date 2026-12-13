@@ -120,8 +120,10 @@ jobs:
       contents: write
       packages: read
     steps:
+      # Full history and tags: the publish step finds the previous release's update-signers.
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
@@ -154,8 +156,9 @@ jobs:
       # rather than shortening it. Pushing the tag is now the only step a human performs.
       #
       # The same step signs the online bundle and both offline files (#847). It fails before
-      # touching GitHub when the signing secret is missing or does not match the committed
-      # deploy/online/update-signers, so a release never appears without its signatures.
+      # touching GitHub when the signing secret is missing, or when a server running the previous
+      # release would refuse the signature, so a release never appears without valid signatures. It
+      # writes the key that check used to dist/trusted-update-signers for the check after publishing.
       - name: Sign and publish the release with its online and offline assets attached
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -204,7 +207,8 @@ jobs:
           done
 
           sha256sum -c "$asset.sha256"
-          ssh-keygen -Y verify -f "$GITHUB_WORKSPACE/deploy/online/update-signers" -I ares-lesson3 \
+          # The key servers trust NOW (the previous release's), which a key handoff release differs from.
+          ssh-keygen -Y verify -f "$GITHUB_WORKSPACE/dist/trusted-update-signers" -I ares-lesson3 \
             -n lesson3-update -s "$asset.sig" <"$asset"
           tar -xzf "$asset"
           got="$(tr -d '[:space:]' <lesson3-deploy/VERSION)"

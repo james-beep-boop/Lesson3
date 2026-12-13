@@ -119,6 +119,31 @@ grep -Fq 'create and test a second Site Administrator' "$BUNDLE/install.sh" \
     || fail "ADMIN_URL was not written from a valid LESSON3_URL"
 )
 
+# Updates are signed (#847). A terminal install, and the check in "Preparing an ARES image", prove
+# ssh-keygen can verify a signature while the server can still install it.
+(
+  cd "$TMP"
+  rm -rf signing && cp -r "$BUNDLE" signing && cd signing && rm -f .env
+  ./install.sh --check-signing >/dev/null || fail "installer could not check signatures with a working ssh-keygen"
+  mkdir "$TMP/old-ssh"
+  # shellcheck disable=SC2016 # $1 belongs to the stub
+  printf '#!/bin/sh\n[ "$1" != -Y ] || { echo "illegal option -- Y" >&2; exit 1; }\nexec %s "$@"\n' \
+    "$(command -v ssh-keygen)" >"$TMP/old-ssh/ssh-keygen"
+  chmod +x "$TMP/old-ssh/ssh-keygen"
+  for args in --check-signing --offline ''; do
+    # shellcheck disable=SC2086 # '' runs the plain terminal install
+    if output="$(PATH="$TMP/old-ssh:$PATH" LESSON3_URL=http://192.168.1.50:3001 ./install.sh $args 2>&1)"; then
+      fail "installer ($args) accepted an ssh-keygen that cannot check signatures"
+    fi
+    grep -Fq 'this server cannot check signed updates. Install a current OpenSSH client' <<<"$output" \
+      || fail "installer ($args) did not explain the missing signature check: $output"
+  done
+  [[ ! -e .env ]] || fail "installer wrote .env without a working signature check"
+  # School first start runs offline from a prepared image, which was checked when it was prepared.
+  PATH="$TMP/old-ssh:$PATH" LESSON3_URL=http://192.168.1.50:3001 ./install.sh --prepare-only >/dev/null \
+    || fail "school first start must not need ssh-keygen"
+)
+
 "$ROOT/scripts/build-local-deploy-bundle.sh" \
   v0.1 "$TMP/new-assets" "$app_digest" "$migrate_digest" >/dev/null
 tar -C "$TMP/new-assets" -xzf "$TMP/new-assets/lesson3-online-deploy.tar.gz"

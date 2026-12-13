@@ -54,8 +54,14 @@ done
 SOURCE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 [[ "$TARGET" == /* ]] || die "installation path must be absolute"
 TARGET="$(cd "$TARGET" 2>/dev/null && pwd)" || die "installation directory not found"
+# An installation that trusts a key updates only through its own updater and a signed file. Say so
+# before anything else, so nobody is told to unpack and run a download before its signature is checked.
+signed_usage="This installation accepts only signed updates. Download lesson3-online-deploy.tar.gz with its .sha256 and .sig files into a new folder, then run: $TARGET/update.sh --bundle /path/to/lesson3-online-deploy.tar.gz $TARGET"
+if [[ -z "$offline_file$bundle_file" && -e "$TARGET/update-signers" && "${ALLOW_UNSIGNED_UPDATE:-}" != 1 ]]; then
+  die "$signed_usage"
+fi
 [[ -n "$offline_file$bundle_file" || "$TARGET" != "$SOURCE" ]] \
-  || die "extract the new bundle elsewhere, then pass the existing installation path"
+  || die "pass the update file: $TARGET/update.sh --bundle /path/to/lesson3-online-deploy.tar.gz $TARGET"
 [[ -f "$TARGET/compose.yaml" && -f "$TARGET/.env" && -f "$TARGET/.env.example" \
   && -f "$TARGET/VERSION" && -x "$TARGET/scripts/backup-db.sh" ]] \
   || die "target is not a bundle-based ARES Lesson Plans installation"
@@ -125,7 +131,7 @@ cleanup() {
   fi
   rmdir "$LOCK"
   if [[ "$status" != 0 && -d "$PENDING" ]]; then
-    echo "update: pending update retained at $PENDING; rerun the original pending bundle to resume." >&2
+    echo "update: pending update retained at $PENDING; run the same update command with the same files to resume." >&2
     if [[ "$(cat "$PENDING/phase" 2>/dev/null)" == activating ]]; then
       echo "update: a migration may have run. No rollback was attempted; restore the paired pre-migration database before using old images." >&2
     fi
@@ -157,9 +163,20 @@ not_from_ares="This update is damaged or not from ARES. Nothing was changed."
 if [[ "${ALLOW_UNSIGNED_UPDATE:-}" == 1 ]]; then
   signature_status=override
   echo "update: WARNING: not checking that this update comes from ARES (ALLOW_UNSIGNED_UPDATE=1)" >&2
+  # Keep an earlier success visible (see above), but always record that this attempt used the
+  # override. Once the attempt publishes its own status, "signature":"override" records it.
+  if [[ "$publish_status" == 0 ]]; then
+    override_tmp="$(mktemp "$status_dir/.status.XXXXXX")" || die "Cannot record the unsigned update override."
+    if ! sed -E 's/,"unsignedOverride":"[^"]*"//; $ s/\}$/,"unsignedOverride":"'"$started"'"}/' \
+      "$status_dir/status.json" >"$override_tmp" || ! chmod 0644 "$override_tmp" ||
+      ! mv -fT "$override_tmp" "$status_dir/status.json"; then
+      rm -f "$override_tmp"
+      die "Cannot record the unsigned update override."
+    fi
+  fi
 elif [[ -e "$signers" ]]; then
   signature_status=pending
-  [[ -n "$update_file" ]] || die "This installation accepts only signed updates. Download the release files, then run: $TARGET/update.sh --bundle /path/to/lesson3-online-deploy.tar.gz $TARGET"
+  [[ -n "$update_file" ]] || die "$signed_usage"
   need ssh-keygen
   if [[ ! -f "$update_file.sig" ]]; then
     signature_status=refused
@@ -202,6 +219,12 @@ done < <(grep -hoE 'lib/backup-[[:alnum:]_.-]+\.sh' "$SOURCE/scripts/"*.sh | sor
 new_version="$(tr -d '[:space:]' <"$SOURCE/VERSION")"
 [[ "$new_version" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] \
   || die "new release has an invalid version"
+# After this update the server accepts only signed updates. Check it can verify them while it can
+# still install the tool, before the backup.
+if [[ "$signature_status" == no-trusted-key ]]; then
+  bash "$SOURCE/install.sh" --check-signing >/dev/null \
+    || die "This server cannot check signed updates. Install a current OpenSSH client (ssh-keygen), then run the update again. Nothing was changed."
+fi
 same_bundle() {
   local dir="$1" file
   for file in "${bundle_files[@]}"; do

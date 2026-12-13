@@ -1825,8 +1825,9 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
 - **Signed updates (#847).** The release signs `lesson3-online-deploy.tar.gz` and each offline update
   file with `ssh-keygen -Y sign -n lesson3-update`, using the `LESSON3_UPDATE_SIGNING_KEY` secret, and
   attaches the `.sig` files in the same draft-then-publish step. The job fails, before any GitHub
-  call, if the secret is missing or its signatures do not verify against the bundle's
-  `update-signers`. Each installation keeps `update-signers` (OpenSSH allowed-signers, principal
+  call, if the secret is missing, if its signatures do not verify against the `update-signers` of
+  the previous release tag (the bundle's own only when no earlier release has one), or if the
+  bundle's `update-signers` holds no valid `ares-lesson3` key. Each installation keeps `update-signers` (OpenSSH allowed-signers, principal
   `ares-lesson3`, namespace `lesson3-update`). Updates run the **installed** updater
   (`update.sh --bundle FILE` for a downloaded bundle, `--from FILE` for an offline file). It
   verifies a private copy of the file against the installed `update-signers` before unpacking,
@@ -1836,7 +1837,11 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   (rotation, OPS Part 2). An installation without `update-signers` updates on checksums once and
   trusts the shipped key afterwards. `status.json` gains `signature`: `pending`, `verified`,
   `refused`, `no-trusted-key` or `override`. `ALLOW_UNSIGNED_UPDATE=1` is a terminal-only override
-  for ARES staff that prints a warning and records `override`; the browser update path never sets it.
+  for ARES staff that prints a warning and records `override` (after an earlier success, a refused
+  preflight keeps that success and adds `unsignedOverride`); the browser update path never sets it.
+  The installer and the ARES image preparation check that `ssh-keygen` can verify a signature
+  (`install.sh --check-signing`); an installation without `update-signers` checks it before its
+  first signed-era update.
 
 - **School name (Part 2, approved 2026-10-26).** The optional `system-settings.schoolName` is trimmed
   single-line plain text, at most 80 characters, with no control characters. Empty clears it; existing

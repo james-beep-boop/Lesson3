@@ -24,17 +24,46 @@ done
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 (umask 077; printf '%s\n' "$LESSON3_UPDATE_SIGNING_KEY" >"$work/signing-key")
-tar -xOzf "$bundle" lesson3-deploy/update-signers >"$work/update-signers" \
+
+# Servers check this release against the update-signers they already run, which is the previous
+# release's copy, never this release's (a key handoff ships a new key signed by the current one). The
+# first release with update-signers has no earlier copy: servers take it on checksums, and its own
+# copy must then trust the key that signs the next release. The post-publish check reads this file.
+# This release's copy is what servers trust after it. Refuse one that would leave them trusting no key.
+tar -xOzf "$bundle" lesson3-deploy/update-signers >"$work/next-signers" \
   || die "the deployment bundle has no update-signers file"
+keys=0
+while IFS= read -r line || [[ -n "$line" ]]; do
+  [[ -z "$line" || "$line" == '#'* ]] && continue
+  if [[ ! "$line" =~ ^ares-lesson3\ namespaces=\"lesson3-update\"\ (ssh-ed25519\ [A-Za-z0-9+/]+=*)(\ .*)?$ ]] ||
+    ! printf '%s\n' "${BASH_REMATCH[1]}" >"$work/key.pub" || ! ssh-keygen -l -f "$work/key.pub" >/dev/null 2>&1; then
+    die "deploy/online/update-signers has a line that is not an ares-lesson3 ssh-ed25519 key: $line"
+  fi
+  keys=$((keys + 1))
+done <"$work/next-signers"
+((keys > 0)) || die "deploy/online/update-signers trusts no key"
+
+trusted="$(dirname "$bundle")/trusted-update-signers"
+git rev-parse --verify --quiet "$tag^{commit}" >/dev/null || die "the release tag $tag is not in this checkout"
+[[ "$(git rev-parse --is-shallow-repository)" == false ]] \
+  || die "the release checkout needs full history and tags (fetch-depth: 0) to find the key servers trust"
+if previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$tag^" 2>/dev/null)" &&
+  git cat-file -e "$previous:deploy/online/update-signers" 2>/dev/null; then
+  git show "$previous:deploy/online/update-signers" >"$trusted"
+  trusted_from="deploy/online/update-signers in $previous"
+else
+  cp "$work/next-signers" "$trusted"
+  trusted_from="deploy/online/update-signers in $tag (no earlier release trusts a key)"
+fi
 for file in "${signed[@]}"; do
   # ssh-keygen asks before replacing a signature, so remove one left by an earlier attempt.
   rm -f "$file.sig"
   ssh-keygen -Y sign -q -f "$work/signing-key" -n lesson3-update "$file" </dev/null \
     || die "could not sign ${file##*/} with LESSON3_UPDATE_SIGNING_KEY"
-  # Prove a server running this release would accept the next one signed the same way.
-  ssh-keygen -Y verify -f "$work/update-signers" -I ares-lesson3 -n lesson3-update \
+  # Prove a server running the current release would accept this one.
+  ssh-keygen -Y verify -f "$trusted" -I ares-lesson3 -n lesson3-update \
     -s "$file.sig" <"$file" >/dev/null \
-    || die "LESSON3_UPDATE_SIGNING_KEY does not match deploy/online/update-signers (see OPS.md, Signed updates)"
+    || die "LESSON3_UPDATE_SIGNING_KEY does not match $trusted_from (see OPS.md, Signed updates)"
 done
 rm -f "$work/signing-key"
 

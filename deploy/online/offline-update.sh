@@ -67,9 +67,12 @@ extract_deploy_bundle() {
 
 # update.sh --bundle: a downloaded lesson3-online-deploy.tar.gz. Its images are pulled later.
 unpack_release_bundle() {
-  local size
+  local size reserve=2000000000
   read_update_checksum
   size="$(stat -Lc %s -- "$update_file")"
+  # The private copy and its unpacked files land on the installation disk before any check, and the
+  # images pulled later need room too. Use the same rule as an offline update file.
+  check_update_space "$TARGET" "$((2 * size + reserve))"
   OFFLINE_STAGE="$(mktemp -d "$TARGET/.update-file.XXXXXX")"
   copy_update_file "$size" "$OFFLINE_STAGE/lesson3-online-deploy.tar.gz"
   extract_deploy_bundle "$OFFLINE_STAGE/lesson3-online-deploy.tar.gz"

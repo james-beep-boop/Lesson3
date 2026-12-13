@@ -61,6 +61,17 @@ case "$(basename "$0")" in
     exit 0
     ;;
   sleep) exit 0 ;;
+  df)
+    space=9999999
+    [[ "$FAIL_STAGE" != space ]] || space=100
+    printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\nfoo 99999999 0 %s 0%% /\n' "$space"
+    exit 0
+    ;;
+  ssh-keygen)
+    # An OpenSSH client too old to check signatures.
+    [[ "$FAIL_STAGE" != old-ssh-keygen || "${1:-}" != -Y ]] || { echo "illegal option -- Y" >&2; exit 1; }
+    exec "$TEST_SSH_KEYGEN" "$@"
+    ;;
   tar)
     # Proves a refused update never reached unpacking.
     echo tar >>"$STUB_ROOT/tar-calls"
@@ -87,7 +98,7 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 fail() { echo "test-online-update: FAIL: $*" >&2; cat "$TMP/output" >&2; exit 1; }
 mkdir -p "$TMP/bin" "$TMP/home/bin"
-for stub in docker curl sleep tar; do
+for stub in docker curl sleep tar df ssh-keygen; do
   ln -s "$ROOT/scripts/test-online-update.sh" "$TMP/bin/$stub"
   # lib.sh puts the operator's ~/bin first, including when the updater reuses env helpers.
   ln -s "$ROOT/scripts/test-online-update.sh" "$TMP/home/bin/$stub"
@@ -96,6 +107,7 @@ done
 app_digest="sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 migrate_digest="sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 TEST_TAR="$(command -v tar)"
+TEST_SSH_KEYGEN="$(command -v ssh-keygen)"
 # Throwaway signing keys: "trusted" is the one every test release ships; "other" and "evil" are not.
 mkdir "$TMP/keys"
 for key in trusted other evil; do
@@ -147,14 +159,16 @@ prepare() {
   ARCHIVE="$TARGET/releases/v1.0-to-v1.1"
 }
 # Runs the INSTALLED updater with SOURCE's signed bundle, as the manual does. FILE "-" instead runs
-# SOURCE's own updater from the unpacked folder, the way installations without a trusted key update.
+# SOURCE's own updater from the unpacked folder, the way installations without a trusted key update;
+# FILE "installed" runs the installed updater with no file at all.
 run_update() {
   local mode="$1" source="${2:-$NEW}" file="${3:-}" updater override=()
   [[ -n "$file" ]] || file="$source.tar.gz"
   updater=(bash "$TARGET/update.sh" --bundle "$file" "$TARGET")
   [[ "$file" != - ]] || updater=(bash "$source/update.sh" "$TARGET")
+  [[ "$file" != installed ]] || updater=(bash "$TARGET/update.sh" "$TARGET")
   [[ -z "${ALLOW_UNSIGNED_UPDATE:-}" ]] || override=(ALLOW_UNSIGNED_UPDATE="$ALLOW_UNSIGNED_UPDATE")
-  if env -i HOME="$TMP/home" PATH="$TMP/bin:/usr/bin:/bin" TMPDIR="${TMPDIR:-/tmp}" TEST_TAR="$TEST_TAR" \
+  if env -i HOME="$TMP/home" PATH="$TMP/bin:/usr/bin:/bin" TMPDIR="${TMPDIR:-/tmp}" TEST_TAR="$TEST_TAR" TEST_SSH_KEYGEN="$TEST_SSH_KEYGEN" \
     STUB_ROOT="$CASE" TEST_TARGET="$TARGET" TEST_ORIGINAL="$CASE/original" "${override[@]}" \
     TEST_BACKUP_LAYOUT="${TEST_BACKUP_LAYOUT:-legacy}" TEST_NEW="$source" FAIL_STAGE="$mode" TEST_RECORDED_VERSION="$(cat "$TARGET/VERSION")" \
     "${updater[@]}" >"$TMP/output" 2>&1; then
@@ -389,6 +403,13 @@ installed_is_original() {
   : >"$CASE/calls"
   : >"$CASE/tar-calls"
 }
+# Change one byte of FILE at OFFSET to a different value (a fixed value could already be there).
+change_byte() {
+  local old
+  old="$(od -An -tu1 -j "$2" -N1 "$1" | tr -d ' ')"
+  # shellcheck disable=SC2059
+  printf "\\$(printf '%03o' $(((old + 1) % 256)))" | dd of="$1" bs=1 seek="$2" conv=notrunc status=none
+}
 mkdir "$TMP/unsigned"
 for scenario in changed-byte missing-signature other-key other-namespace incoming-key; do
   prepare "signature-$scenario"
@@ -398,7 +419,7 @@ for scenario in changed-byte missing-signature other-key other-namespace incomin
     changed-byte)
       pack "$dir"
       # Whoever changes the file can also write a matching checksum; only the signature catches it.
-      printf 'x' | dd of="$dir.tar.gz" bs=1 seek=200 conv=notrunc status=none
+      change_byte "$dir.tar.gz" 200
       (cd "$TMP/unsigned" && sha256sum "$scenario.tar.gz" >"$scenario.tar.gz.sha256")
       ;;
     missing-signature) pack "$dir"; rm "$dir.tar.gz.sig" ;;
@@ -426,17 +447,55 @@ jq -e '.source == "internet" and .result == "success"' "$TARGET/out/ops/update/s
   || fail 'signed internet update did not record success'
 echo '  ok: a correct signature passes and is recorded'
 
-prepare unsigned-folder
-run_update success "$NEW" -
-refused_before_unpacking unsigned-folder 'accepts only signed updates'
-echo '  ok: an unpacked download cannot bypass the signature check'
+# Without a file, both the installed updater and one run from an unpacked download stop before
+# taking the lock, and tell the technician to give the installed updater the signed download.
+for updater in - installed; do
+  prepare "unsigned-folder$updater"
+  run_update success "$NEW" "$updater"
+  failed_with "accepts only signed updates.*with its .sha256 and .sig files.*$TARGET/update.sh --bundle "
+  ! grep -qi 'extract' "$TMP/output" || fail 'told the technician to unpack and run a download first'
+  [[ ! -s "$CASE/tar-calls" && ! -e "$PENDING" && ! -s "$CASE/calls" && ! -e "$TARGET/out/ops/update" ]] \
+    || fail "an update without a signed file ($updater) did something"
+  active_unchanged
+done
+echo '  ok: without a signed file, the updater points to the signed download and changes nothing'
+
+# The private copy of a downloaded bundle needs room on the installation disk: check it first.
+prepare low-space
+run_update space
+refused_before_unpacking low-space 'not enough free disk space'
+status_signature pending
+echo '  ok: too little disk space stops a bundle update before it is copied'
 
 prepare unsigned-override
 ALLOW_UNSIGNED_UPDATE=1 run_update success "$NEW" "$TMP/unsigned/other-key.tar.gz"
 completed
 grep -Fq 'WARNING: not checking that this update comes from ARES' "$TMP/output" || fail 'override printed no warning'
 status_signature override
+# After a success, an override attempt that fails its first checks keeps that success visible and
+# records the override beside it, every time.
+cp "$TARGET/out/ops/update/status.json" "$CASE/success.json"
+cp "$NEXT.tar.gz" "$TMP/unsigned/bad-checksum.tar.gz"
+printf '%064d  bad-checksum.tar.gz\n' 0 >"$TMP/unsigned/bad-checksum.tar.gz.sha256"
+for attempt in 1 2; do
+  ALLOW_UNSIGNED_UPDATE=1 run_update success "$NEXT" "$TMP/unsigned/bad-checksum.tar.gz"
+  failed_with 'checksum did not match'
+  grep -Fq 'WARNING: not checking that this update comes from ARES' "$TMP/output" || fail 'override printed no warning'
+  jq -e --slurpfile before "$CASE/success.json" \
+    '(.unsignedOverride | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T")) and (del(.unsignedOverride) == $before[0])' \
+    "$TARGET/out/ops/update/status.json" >/dev/null || fail "override attempt $attempt was not recorded beside the success"
+done
+[[ "$(grep -o unsignedOverride "$TARGET/out/ops/update/status.json" | wc -l)" == 1 ]] || fail 'override recorded twice'
 echo '  ok: ALLOW_UNSIGNED_UPDATE=1 is allowed from the terminal with a warning and a status record'
+
+# An installation from before signing must be able to check signatures before it trusts a key.
+prepare no-ssh-keygen
+rm "$TARGET/update-signers" "$CASE/original/update-signers"
+run_update old-ssh-keygen "$NEW" -
+failed_with 'cannot check signed updates. Install a current OpenSSH client'
+[[ ! -e "$PENDING" && ! -s "$CASE/calls" && ! -e "$TARGET/update-signers" ]] || fail 'update went on without a working ssh-keygen'
+active_unchanged
+echo '  ok: an installation without a working ssh-keygen is told to install it before it trusts a key'
 
 # An installation from before signing updates on checksums, then trusts the shipped key.
 prepare no-trusted-key

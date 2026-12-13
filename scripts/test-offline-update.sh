@@ -265,6 +265,13 @@ printf '%064d  bad.tar\n' 0 >"$TMP/bad.tar.sha256"
 sign "$TMP/bad.tar"
 
 # Signed updates (#847): files that must be refused before anything is unpacked.
+# Change one byte of FILE at OFFSET to a different value (a fixed value could already be there).
+change_byte() {
+  local old
+  old="$(od -An -tu1 -j "$2" -N1 "$1" | tr -d ' ')"
+  # shellcheck disable=SC2059
+  printf "\\$(printf '%03o' $(((old + 1) % 256)))" | dd of="$1" bs=1 seek="$2" conv=notrunc status=none
+}
 mkdir "$TMP/unsigned"
 for scenario in sig-changed-byte sig-missing sig-other-key sig-namespace; do
   file="$TMP/unsigned/$scenario.tar"
@@ -273,7 +280,7 @@ for scenario in sig-changed-byte sig-missing sig-other-key sig-namespace; do
     sig-changed-byte)
       cp "$BUNDLE.sig" "$file.sig"
       # Whoever changes the file can also write a matching checksum; only the signature catches it.
-      printf 'x' | dd of="$file" bs=1 seek=600 conv=notrunc status=none
+      change_byte "$file" 600
       ;;
     sig-missing) ;;
     sig-other-key) sign "$file" other ;;
