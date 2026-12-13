@@ -19,6 +19,14 @@ grep -Fxq 'After=docker.service lesson3-first-start.service' "$bundle/scripts/sc
 [[ -x "$bundle/scripts/school/backup-job.sh" ]]
 grep -Fxq 'MaxConnections=1' "$bundle/scripts/school/lesson3-backup-jobs.socket"
 grep -Fxq 'OnCalendar=hourly' "$bundle/scripts/school/lesson3-school-backups.timer"
+awk '
+  /^### Enable browser backups and the school timer$/ { section = 1; next }
+  section && /^### / { exit }
+  section && /^for unit in .*lesson3-copied-school-backup@\.service[ ;]/ { copied_service = 1 }
+  copied_service && /^  printf .*User=%s/ { user_setting = 1 }
+  /^done$/ { copied_service = 0 }
+  END { exit !user_setting }
+' "$bundle/OPS.md" || fail 'the image instructions must give the copied-school backup service the backup login'
 
 cat >"$tmp/bin/docker" <<'STUB'
 #!/usr/bin/env bash

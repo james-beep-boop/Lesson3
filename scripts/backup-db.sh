@@ -147,7 +147,8 @@ record_failure() { # exit-status
 
 cleanup() {
   local status=$?
-  if [[ "$status" -ne 0 && "$LOCKED" -eq 1 && -n "$STREAM" ]]; then
+  # The timer reports the combined exit status. Its children own all per-backup records.
+  if [[ "$IF_DUE" == 0 && "$status" -ne 0 && "$LOCKED" -eq 1 && -n "$STREAM" ]]; then
     for target in "${TARGETS[@]}"; do
       [[ "${DONE[$target]:-0}" == 1 ]] && continue
       select_destination "$target"

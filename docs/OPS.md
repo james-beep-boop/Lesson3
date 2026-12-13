@@ -455,18 +455,20 @@ the `docker` group and able to write the backup folders. Use the app's container
 `out/ops`.
 
 For Mark's image, set `BACKUP_LOGIN` below to the desktop login. Run as the image technician with
-sudo after unpacking the release to `/srv/lesson3`, before the first boot. The jobs run as that
-login. First start gives the login ownership of the private `.env` and `out/ops`.
+sudo after step 4 of [Preparing an ARES image](#preparing-an-ares-image) and before first boot.
+The browser jobs, timer backups and the **Start fresh** backup all run as that login. First start
+gives the login ownership of the private `.env` and `out/ops`.
 
 ```bash
 BACKUP_LOGIN=replace-with-desktop-login
 sudo usermod -aG docker "$BACKUP_LOGIN"
-for unit in lesson3-backup-jobs@.service lesson3-school-backups.service; do
+for unit in lesson3-copied-school-backup@.service lesson3-backup-jobs@.service lesson3-school-backups.service; do
   sudo install -d "/etc/systemd/system/$unit.d"
   printf '[Service]\nUser=%s\n' "$BACKUP_LOGIN" |
     sudo tee "/etc/systemd/system/$unit.d/backup-login.conf" >/dev/null
-  sudo systemctl link "/srv/lesson3/scripts/school/$unit"
 done
+sudo systemctl link /srv/lesson3/scripts/school/lesson3-backup-jobs@.service \
+  /srv/lesson3/scripts/school/lesson3-school-backups.service
 for unit in lesson3-first-start.service lesson3-school-boot.service; do
   sudo install -d "/etc/systemd/system/$unit.d"
   printf '[Service]\nEnvironment=LESSON3_BACKUP_USER=%s\n' "$BACKUP_LOGIN" |
@@ -476,11 +478,11 @@ sudo systemctl enable /srv/lesson3/scripts/school/lesson3-backup-jobs.socket \
   /srv/lesson3/scripts/school/lesson3-school-backups.timer
 ```
 
-On an existing school installation, use the same login. Transfer ownership of `.env` and
-`out/ops` and the backup status files to that login if needed. Keep `.env` mode 600 and
-`out/ops` mode 755. Set `BACKUP_BROWSER_CONTROL=1` in `.env` and recreate the app so it reads the
-new value. If `/etc/cron.d/lesson3-backups` already exists on a school server, move it out of
-`/etc/cron.d` before starting the timer. Start the two enabled units with
+On an existing school installation, set `User=` to the backup login for all three services.
+Transfer ownership of `.env`, `out/ops` and the backup status files to that login if needed. Keep
+`.env` mode 600 and `out/ops` mode 755. Set `BACKUP_BROWSER_CONTROL=1` in `.env` and recreate the app
+so it reads the new value. If `/etc/cron.d/lesson3-backups` already exists on a school server, move
+it out of `/etc/cron.d` before starting the timer. Start the two enabled units with
 `sudo systemctl start lesson3-backup-jobs.socket lesson3-school-backups.timer`.
 Each service starts only to do its work. The socket and timer wait in systemd between jobs.
 

@@ -215,6 +215,7 @@ case "$cmd" in
       remote) [[ "$3" != drive:* ]] || exit 9 ;;
       sidecar) [[ "$3" != *.files ]] || exit 9 ;;
       checksum) [[ "$3" != *.files.sha256 ]] || exit 9 ;;
+      /*) [[ "$dst" != *.dump.age || ! "${dst%/*}" -ef "$FAIL_COPY" ]] || exit 9 ;;
     esac
     mkdir -p "${dst%/*}"
     cp "$src" "$dst"
@@ -1745,9 +1746,13 @@ set_due_record() {
 }
 run_timer() {
   env -i TZ=Africa/Nairobi TMPDIR="$SANDBOX/tmp" HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" \
-    BACKUP_DISK_DIR="$SANDBOX/disk" BACKUP_AGE_RECIPIENT=age1testrecipient \
+    BACKUP_DISK_DIR="$SANDBOX/disk" BACKUP_AGE_RECIPIENT=age1testrecipient BACKUP_RCLONE_REMOTE="${1:-}" \
+    FAIL_COPY="${2:-}" \
     PATH="$SANDBOX/home/bin:/usr/bin:/bin" bash "$BACKUP" --if-due >"$SANDBOX/output" 2>&1
   EXIT=$?; CALLS="$(cat "$SANDBOX/calls")"; OUTPUT="$(cat "$SANDBOX/output")"
+}
+timer_outcome() {
+  STATUS="$SANDBOX/repo/out/ops/backup/$1/$2.json" group lastAttempt | grep -Fq "\"outcome\": \"$3\""
 }
 prepare_timer
 set_due_record weekly '2026-12-08T10:00:00Z'
@@ -1766,6 +1771,32 @@ set_due_record monthly '2026-11-30T10:00:00Z'
 run_timer
 check 'timer makes the monthly copy when the newest is from last month' 'expected one more monthly archive' \
   "$([[ $EXIT == 0 && $(archive_uploads) == 3 && -f "$SANDBOX/disk/monthly/lesson3-20261209T220000Z-monthly.dump.age" ]] && echo 0 || echo 1)"
+
+prepare_timer
+USB="$SANDBOX/usb/lesson3-backups"
+mkdir -p "$USB/weekly"; : >"$USB/.lesson3-backup-volume"
+run_timer "$USB" "$USB/weekly"
+check 'timer reports a failed weekly USB backup and still runs the monthly backup' 'expected exit 1 and independent weekly and monthly outcomes' \
+  "$([[ $EXIT == 1 ]] && timer_outcome usb weekly failure && timer_outcome disk weekly success &&
+    timer_outcome usb monthly success && timer_outcome disk monthly success && echo 0 || echo 1)"
+check 'weekly USB failure leaves both daily successes intact' 'expected two daily successes' \
+  "$(timer_outcome disk daily success && timer_outcome usb daily success && echo 0 || echo 1)"
+
+prepare_timer
+mkdir "$SANDBOX/disk/monthly"
+run_timer "$SANDBOX/absent-usb" "$SANDBOX/disk/monthly"
+check 'timer reports a failed monthly disk backup with USB disconnected' 'expected exit 1, monthly disk failure and USB not connected' \
+  "$([[ $EXIT == 1 ]] && timer_outcome disk monthly failure && timer_outcome usb monthly notConnected && echo 0 || echo 1)"
+check 'monthly disk failure preserves daily disk success and USB not connected' 'expected the daily attempts to keep their outcomes' \
+  "$(timer_outcome disk daily success && timer_outcome usb daily notConnected && echo 0 || echo 1)"
+
+prepare_timer
+USB="$SANDBOX/usb/lesson3-backups"
+mkdir -p "$USB" "$SANDBOX/disk/daily"; : >"$USB/.lesson3-backup-volume"
+run_timer "$USB" "$SANDBOX/disk/daily"
+check 'timer keeps a partial daily failure with its original cause' 'expected exit 1, the disk error and USB success' \
+  "$([[ $EXIT == 1 ]] && timer_outcome disk daily failure && timer_outcome usb daily success &&
+    grep -Fq '"reason": "backup copy failed"' "$SANDBOX/repo/out/ops/backup/disk/daily.json" && echo 0 || echo 1)"
 
 for fault in none archive list unmount power-off; do
   prepare_case
