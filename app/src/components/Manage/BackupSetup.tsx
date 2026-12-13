@@ -290,11 +290,19 @@ export function BackupSetup({
     setPhase({ name: 'idle' })
   }
 
-  // The sheet is on screen: from now on the server does not offer it again. If this report is lost,
-  // the sheet stays waiting and the paper password shows it once more, which is harmless.
+  // The sheet is painted on screen: from now on the server does not offer it again. The report waits
+  // for two animation frames: the first runs before the sheet is painted, the second after it. A page
+  // closed before then leaves the sheet waiting for the paper password. If this report is lost, the
+  // sheet stays waiting too, which is harmless.
   const sheetOpen = phase.name === 'sheet'
   useEffect(() => {
-    if (sheetOpen) void runJob({ job: 'sheet-shown' }).catch(() => undefined)
+    if (!sheetOpen) return
+    let frame = window.requestAnimationFrame(() => {
+      frame = window.requestAnimationFrame(() => {
+        void runJob({ job: 'sheet-shown' }).catch(() => undefined)
+      })
+    })
+    return () => window.cancelAnimationFrame(frame)
   }, [sheetOpen])
 
   // Leaving now loses the result, or the only copy of the sheet on screen. A page unload, the
