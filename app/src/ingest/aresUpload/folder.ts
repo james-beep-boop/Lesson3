@@ -95,29 +95,55 @@ function unitLabel(plan: PlanDestination) {
   return plan.unitId ? `${plan.unitId} (${plan.title})` : plan.title
 }
 
+/** The files of one upload: a server folder or a ZIP on disk. */
+export type AresFileSource = {
+  set: string
+  names: string[]
+  read: (name: string, max: number) => Promise<Buffer>
+  /** The name shown in the report. */
+  display?: (name: string) => string
+}
+
 export async function indexAresFolder(req: PayloadRequest, directory: string) {
   const root = path.resolve(directory)
   const stat = await lstat(root)
   if (stat.isSymbolicLink())
     throw new IngestError('Symbolic links are not supported as import folders.')
   if (!stat.isDirectory()) throw new IngestError('Import path must be a directory.')
-  const names = (await listFiles(root)).sort()
+  return indexAresFiles(req, {
+    set: root,
+    names: await listFiles(root),
+    read: (name, max) => readFile(path.join(root, name), max),
+  })
+}
+
+/**
+ * Indexes every file without keeping its bytes, then groups the files by unit so that each unit
+ * can be checked and imported on its own. The web upload also lists files of unknown kinds.
+ */
+export async function indexAresFiles(
+  req: PayloadRequest,
+  source: AresFileSource,
+  options: { listUnknown?: true; progress?: (done: number, total: number) => void } = {},
+) {
+  const names = [...source.names].sort()
+  const display = source.display ?? ((name: string) => name)
   let manifest: LessonManifest | undefined
   let manifestHash: string | undefined
   if (names.includes(MANIFEST_NAME)) {
-    const bytes = await readFile(path.join(root, MANIFEST_NAME), MAX_FILE_BYTES)
+    const bytes = await source.read(MANIFEST_NAME, MAX_FILE_BYTES)
     manifest = parseLessonManifest(bytes.toString('utf8'))
     manifestHash = sha256(bytes)
   }
 
   async function load(name: string, id: string): Promise<UploadInput> {
     const fields = safePath(name)
-      ? await readAresFile(name, name, (max) => readFile(path.join(root, name), max), manifest)
+      ? await readAresFile(name, name, (max) => source.read(name, max), manifest)
       : { error: 'This file has an invalid path.' }
     const file = {
       id,
-      set: root,
-      file: name,
+      set: source.set,
+      file: display(name),
       path: name,
       warnings: [],
       bytes: Buffer.alloc(0),
@@ -142,7 +168,7 @@ export async function indexAresFolder(req: PayloadRequest, directory: string) {
         size,
         hash,
         read: async () => {
-          const data = await readFile(path.join(root, name), size)
+          const data = await source.read(name, size)
           if (sha256(data) !== hash) throw new IngestError(staleUpload)
           return data
         },
@@ -201,6 +227,7 @@ export async function indexAresFolder(req: PayloadRequest, directory: string) {
   for (const name of names) {
     if (name === MANIFEST_NAME) continue
     files.push(await index(name, String(files.length + 1)))
+    options.progress?.(files.length, names.length)
   }
 
   const incoming = files.flatMap(({ plan }) => (plan ? [plan] : []))
@@ -385,21 +412,19 @@ export async function indexAresFolder(req: PayloadRequest, directory: string) {
       )
       const match = matchingAidSpec(aid.references, fileLesson(name), folder, aid.ids)
       add(file, match?.unit)
-    } else if (file.error || kind || file.declared) {
+    } else if (file.error || kind || file.declared || options.listUnknown) {
       add(file)
     }
   }
 
   return {
     units: [...units.values()],
+    manifest: manifest && display(MANIFEST_NAME),
     warnings: missingFromManifest(manifest, new Set(names)).map(
       (name) => `${name}. ${MISSING_FROM_SET}`,
     ),
     async readUnit(unit: { files: IndexedFile[] }) {
-      if (
-        manifestHash &&
-        sha256(await readFile(path.join(root, MANIFEST_NAME), MAX_FILE_BYTES)) !== manifestHash
-      )
+      if (manifestHash && sha256(await source.read(MANIFEST_NAME, MAX_FILE_BYTES)) !== manifestHash)
         throw new IngestError(staleUpload)
       const inputs: UploadInput[] = []
       for (const file of unit.files) {

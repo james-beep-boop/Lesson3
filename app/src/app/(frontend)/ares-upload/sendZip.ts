@@ -1,5 +1,8 @@
+import type { BackgroundStatus } from '@/ingest/aresUpload/background'
 import { ARES_PART_BYTES, aresZipTooLarge, MAX_ARES_ZIP_BYTES } from '@/ingest/aresUpload/limits'
 import { responseErrorMessage } from '@/lib/wireError'
+
+export type { BackgroundStatus }
 
 const partRetryDelays = [0, 2_000, 5_000, 10_000]
 
@@ -95,4 +98,48 @@ export async function stageAresZip(
     showProgress(offset)
   }
   return { id, received: offset, paused: false }
+}
+
+/** The caller's ZIP checked or imported in the background: the given one, or the latest. */
+export async function backgroundUploadStatus(uploadId?: string) {
+  const query = uploadId ? `?uploadId=${encodeURIComponent(uploadId)}` : ''
+  const response = await fetch(`/api/ares-upload${query}`, { cache: 'no-store' })
+  if (response.status === 204) return
+  if (!response.ok)
+    throw new Error(
+      await responseErrorMessage(response, "Couldn't find this upload. Check the files again."),
+    )
+  return (await response.json()) as BackgroundStatus
+}
+
+const pollMs = 2_000
+
+/** Waits for the background job. A dropped connection only delays the next look. */
+export async function waitForBackgroundUpload(
+  uploadId: string,
+  progress: (status: BackgroundStatus) => void,
+  stopped: () => boolean,
+) {
+  for (;;) {
+    const status = await backgroundUploadStatus(uploadId).catch((error: unknown) => {
+      if (error instanceof TypeError) return null
+      throw error
+    })
+    if (stopped()) return
+    if (status === undefined)
+      throw new Error('This ZIP upload is no longer available. Check the files again.')
+    if (status) {
+      progress(status)
+      if (status.state === 'done' || status.state === 'failed') return status
+    }
+    await new Promise((resolve) => setTimeout(resolve, pollMs))
+  }
+}
+
+export function backgroundProgress(status: BackgroundStatus) {
+  if (status.state === 'queued')
+    return status.waiting ? 'Waiting for another upload to finish…' : 'Starting…'
+  const count = `${status.done.toLocaleString('en')} of ${status.total.toLocaleString('en')} ${status.counting}`
+  if (status.phase === 'reading') return `Reading the ZIP… ${count}`
+  return `${status.phase === 'checking' ? 'Checking' : 'Importing'}… ${count}`
 }

@@ -27,15 +27,19 @@ import type { TaxonomyKey } from '@/ingest/taxonomy'
 import { includesReplacement, selectedRows } from '@/ingest/aresUpload/selection'
 import { holdScreenOn } from '@/lib/screenWakeLock'
 import { splitTechnicalDetails } from '@/lib/technicalDetails'
-import { caughtErrorMessage, passwordFailureMessage } from '@/lib/wireError'
+import { caughtErrorMessage, passwordFailureMessage, responseErrorMessage } from '@/lib/wireError'
 import { droppedFolder, FOLDER_READ_FAILED, TooManyFilesError } from './droppedFolder'
 import {
+  backgroundProgress,
+  backgroundUploadStatus,
   findAresZip,
   postAresUpload as post,
   requireZipResponse,
   stageAresZip,
+  waitForBackgroundUpload,
   zipAction,
   zipPercent,
+  type BackgroundStatus,
   type ZipProgress,
 } from './sendZip'
 
@@ -165,7 +169,14 @@ function skippedReason(row: UploadRow, imported: Set<string>, fileName: (id: str
 
 // `headingLevel` ranks the receipt's headings under the page's own heading: h2 on the direct upload
 // page, h3 inside the Manage row, whose title is already an h2.
-export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h2' | 'h3' }) {
+// `earlierUpload`: the server is checking or importing this user's ZIP, or holds its result.
+export function UploadForm({
+  headingLevel: Heading = 'h2',
+  earlierUpload = false,
+}: {
+  headingLevel?: 'h2' | 'h3'
+  earlierUpload?: boolean
+}) {
   const restoreAfterDelete = useRestoreAfterDelete()
   const filesInput = useRef<HTMLInputElement>(null)
   const folderInput = useRef<HTMLInputElement>(null)
@@ -188,6 +199,9 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
   const [pendingDestinations, setPendingDestinations] = useState<UploadChoices['destinations']>({})
   const [taxonomy, setTaxonomy] = useState<TaxonomyKey[]>([])
   const [reviewNeeded, setReviewNeeded] = useState(false)
+  // A ZIP sent in parts is checked and imported on the server, which carries on if the page closes.
+  const [job, setJob] = useState<BackgroundStatus>()
+  const unmounted = useRef(false)
 
   // Empties both pickers and forgets the choices made for the files they held.
   function clearPicker(source?: HTMLInputElement) {
@@ -316,7 +330,8 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
     }
     const response = await post(form)
     const result = await response.json().catch(() => undefined)
-    if (action !== 'check' && response.status === 409) {
+    // A ZIP on the server stays there, so it can be checked again without sending it again.
+    if (action !== 'check' && response.status === 409 && !report?.background) {
       cancelCheckedUpload()
       setReport(undefined)
     }
@@ -338,13 +353,85 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
   function keepOpen() {
     setKeepingOpen(true)
     const letScreenSleep = holdScreenOn()
+    let released = false
     return () => {
+      if (released) return
+      released = true
       letScreenSleep()
       setKeepingOpen(false)
     }
   }
 
-  async function check(resume?: PausedZip) {
+  // Shows a finished background check (its report, with the choices it used) or import (receipt).
+  function showFinished(status: BackgroundStatus) {
+    setJob(undefined)
+    const result = status.report
+    if (status.error) setError(status.error)
+    if (!result) return
+    setReport(result)
+    if (result.imported) {
+      clearPicker()
+      setFiles([])
+      setPaths(undefined)
+      return
+    }
+    const used = status.choices ?? initialChoices
+    setChoices({
+      ...used,
+      replaceAll: false,
+      replace: [],
+      planUpdate: result.planUpdateCheckTokens ? (used.planUpdate ?? 'replace') : undefined,
+    })
+    setPendingDestinations(used.destinations)
+    setTaxonomy(
+      result.taxonomyDecided
+        ? []
+        : result.missing
+            .filter((item) => !item.similarTo.length)
+            .map(({ subject, grade }) => ({ subject, grade })),
+    )
+    setReviewNeeded(false)
+  }
+
+  async function waitForJob(uploadId: string) {
+    const status = await waitForBackgroundUpload(uploadId, setJob, () => unmounted.current)
+    if (status) showFinished(status)
+  }
+
+  // Reopening the page shows an upload that is still being checked or imported, or its result.
+  const showEarlierUpload = useEffectEvent(async (status: BackgroundStatus | undefined) => {
+    if (!status || unmounted.current) return
+    if (status.state === 'done' || status.state === 'failed') {
+      showFinished(status)
+      return
+    }
+    setJob(status)
+    setBusy(true)
+    setImporting(status.action === 'import')
+    try {
+      await waitForJob(status.uploadId)
+    } catch (error) {
+      setError(caughtErrorMessage(error, "Couldn't check the files. Please try again."))
+    } finally {
+      setJob(undefined)
+      setBusy(false)
+      setImporting(false)
+    }
+  })
+  useEffect(() => {
+    unmounted.current = false
+    if (earlierUpload)
+      backgroundUploadStatus().then(
+        (status) => void showEarlierUpload(status),
+        () => undefined,
+      )
+    return () => {
+      unmounted.current = true
+    }
+  }, [earlierUpload])
+
+  // `recheck` checks a ZIP already on the server again, with new choices.
+  async function check(resume?: PausedZip, recheck?: string) {
     if (uploadInFlight.current) return
     uploadInFlight.current = true
     setBusy(true)
@@ -363,7 +450,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
     }
     try {
       let stagedZip: string | undefined
-      if (files.reduce((total, file) => total + file.size, 0) > MAX_ARES_DIRECT_BYTES) {
+      if (!recheck && files.reduce((total, file) => total + file.size, 0) > MAX_ARES_DIRECT_BYTES) {
         const [file] = files
         if (files.length !== 1 || paths || !/\.zip$/i.test(file.name))
           throw new Error(aresDirectTooLarge)
@@ -375,6 +462,24 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
         }
         stagedZip = id
         setSendingZip(false)
+      }
+      if (stagedZip || recheck) {
+        const form = new FormData()
+        form.set('action', 'check')
+        form.set('background', '1')
+        form.set('choices', JSON.stringify(next))
+        if (stagedZip) form.set('stagedZip', stagedZip)
+        else form.set('uploadId', recheck!)
+        const response = await post(form)
+        if (response.status !== 202)
+          throw new Error(
+            await responseErrorMessage(response, "Couldn't check the files. Please try again."),
+          )
+        // The server has the ZIP. The page may now close or sleep.
+        letScreenSleep()
+        const { uploadId } = (await response.json()) as { uploadId: string }
+        await waitForJob(uploadId)
+        return
       }
       const result = await send('check', next, undefined, stagedZip)
       setReport(result)
@@ -393,6 +498,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
       setError(caughtErrorMessage(error, "Couldn't check the files. Please try again."))
     } finally {
       letScreenSleep()
+      setJob(undefined)
       setSendingZip(false)
       setSentPercent(undefined)
       setBusy(false)
@@ -435,6 +541,11 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
     try {
       const { confirmToken } = await send('select', choices)
       const result = await send('import', choices, confirmToken)
+      if (report?.background) {
+        letScreenSleep()
+        await waitForJob(report.uploadId!)
+        return
+      }
       setReport(result)
       // The import happened, so the selection is spent. A failed import keeps it for a retry.
       clearPicker()
@@ -444,6 +555,7 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
       setError(caughtErrorMessage(error, "Couldn't import the files. Please try again."))
     } finally {
       letScreenSleep()
+      setJob(undefined)
       setPassword('')
       setBusy(false)
       setImporting(false)
@@ -687,16 +799,37 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
           </button>
         )}
       </fieldset>
-      {importing && (
+      {importing && !job && (
         <p role="status" className="visually-hidden">
           Importing…
         </p>
       )}
-      {(sendingZip || (busy && !importing && !pausedZip)) && (
-        <p role="status">{sendingZip ? `Uploading… ${sentPercent ?? 0}%` : 'Reviewing files…'}</p>
+      {(sendingZip || job || (busy && !importing && !pausedZip)) && (
+        <p role="status">
+          {sendingZip
+            ? `Uploading… ${sentPercent ?? 0}%`
+            : job
+              ? backgroundProgress(job)
+              : 'Reviewing files…'}
+        </p>
       )}
       {keepingOpen && <p>Keep this page open and the screen on until it finishes.</p>}
-      {error && <p role="alert">{error}</p>}
+      {job && (
+        <p>
+          You can close this page. The {job.action === 'import' ? 'import' : 'check'} carries on,
+          and this page shows it when you come back.
+        </p>
+      )}
+      {(error || report?.error) && <p role="alert">{error || report?.error}</p>}
+      {report?.background && !busy && (error || report.error) && (
+        <button
+          type="button"
+          className="btn lp-btn"
+          onClick={() => void check(undefined, report.uploadId)}
+        >
+          Check the files again
+        </button>
+      )}
 
       {report && (
         // Keyed so the receipt starts with its own, closed disclosures.
@@ -831,7 +964,13 @@ export function UploadForm({ headingLevel: Heading = 'h2' }: { headingLevel?: 'h
           {!imported && (
             <>
               {choicesNeedCheck && (
-                <button type="button" className="btn lp-btn" onClick={() => void check()}>
+                <button
+                  type="button"
+                  className="btn lp-btn"
+                  onClick={() =>
+                    void check(undefined, report.background ? report.uploadId : undefined)
+                  }
+                >
                   Check these choices
                 </button>
               )}

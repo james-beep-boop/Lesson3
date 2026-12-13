@@ -1,8 +1,10 @@
 /** ZIP import reporting on the combined upload page, against a disposable database and running app. */
-import { copyFile, mkdir, unlink, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, readdir, rm, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import JSZip from 'jszip'
 import { test, expect, type Locator, type Page, type Request } from '@playwright/test'
+
+import { makeFullGrade } from '../../scripts/make-full-grade'
 
 import cellStructure from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
 import { ARES_PART_BYTES, MAX_ARES_DIRECT_BYTES } from '../../src/ingest/aresUpload/limits'
@@ -935,5 +937,82 @@ test.describe('ZIP upload report', () => {
     })
     await expect(savedRow).toBeVisible()
     await expect(savedRow).toContainText('Version 1.0.1 · Based on an older presentation')
+  })
+
+  test('keeps importing a large ZIP after the page closes and shows it when the page reopens', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(600_000)
+    // The role fixture already uses sub-strand 99.1 in its own grade, so this grade starts empty.
+    const grade = 10
+    await fx.payload.create({
+      collection: 'subject-grades',
+      data: { subject: fx.subject.id, grade },
+    })
+    const out = testInfo.outputPath('grade')
+    await rm(out, { recursive: true, force: true })
+    await mkdir(testInfo.outputDir, { recursive: true })
+    const lessons = 60
+    const totals = await makeFullGrade({
+      out,
+      seed: `${MARK}background`,
+      units: 3,
+      lessons,
+      pictureMb: 1.2,
+    })
+    const zip = new JSZip()
+    for (const entry of await readdir(out, { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile()) continue
+      const file = join(entry.parentPath, entry.name)
+      const name = file.slice(out.length + 1)
+      let contents = await readFile(file)
+      if (name.endsWith('_data.json')) {
+        const bundle = JSON.parse(contents.toString())
+        bundle.META.subject = fx.subject.name
+        bundle.META.grade = grade
+        bundle.META.titleDoc = `${MARK}Background ${bundle.META.unitId}`
+        contents = Buffer.from(JSON.stringify(bundle))
+      }
+      zip.file(name, contents, { compression: 'STORE' })
+    }
+    const filename = testInfo.outputPath('grade.zip')
+    await writeFile(filename, await zip.generateAsync({ type: 'nodebuffer' }))
+    await rm(out, { recursive: true })
+
+    try {
+      await loginAs(page, fx, 'siteAdmin')
+      await page.goto(`${BASE}/ares-upload`)
+      await page.getByLabel('Files', { exact: true }).setInputFiles(filename)
+      await page.getByRole('button', { name: 'Upload and review', exact: true }).click()
+      await expect(page.getByText('Lesson plans: 3 new', { exact: true })).toBeVisible({
+        timeout: 120_000,
+      })
+    } finally {
+      await unlink(filename)
+    }
+    await page
+      .getByRole('button', { name: `Import ${totals.files.toLocaleString('en')} files` })
+      .click()
+    await expect(
+      page.getByText(
+        'You can close this page. The import carries on, and this page shows it when you come back.',
+      ),
+    ).toBeVisible()
+    const context = page.context()
+    await page.close()
+
+    const reopened = await context.newPage()
+    await reopened.goto(`${BASE}/ares-upload`)
+    await expect(reopened.getByText(/^Importing… \d+ of 60 lessons$/)).toBeVisible({
+      timeout: 60_000,
+    })
+    await expect(reopened.getByText(/^Imported 3 lesson plans, /)).toBeVisible({
+      timeout: 300_000,
+    })
+    const { totalDocs } = await fx.payload.count({
+      collection: 'decks',
+      where: { 'lessonPlan.title': { like: `${MARK}Background` } },
+    })
+    expect(totalDocs).toBe(lessons)
   })
 })

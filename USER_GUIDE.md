@@ -593,7 +593,8 @@ Answer Keys.
 One ZIP file. The site works out what each file is.
 
 1. Open **Manage** and choose **Upload lesson plans, presentations and documents** to expand it.
-2. Choose a ZIP, a folder or individual files. For a whole release, use one ZIP up to 256 MB.
+2. Choose a ZIP, a folder or individual files. For a whole release or a whole grade, use one ZIP
+   up to 4 GB.
 3. Choose **Upload and review**. Keep the page open while the ZIP is sent. Files that need something from
    you are listed first, each with what it is in bold and its file name in grey. The other files
    fold into one line per kind, such as "Presentations: 25 new". Choose **Show details** under a
@@ -624,6 +625,17 @@ If a large ZIP upload pauses, check the WiFi and choose **Resume**. The upload c
 it stopped. If you closed or reloaded the page, choose the same ZIP and then choose **Resume**.
 The site keeps the parts it received for an hour without activity. Choose **Cancel upload** to
 stop and remove those parts.
+
+Once a large ZIP has been sent, the site checks it, and later imports it, on its own. The page shows
+how far it has got, such as "Checking… 300 of 728 lessons" or "Importing… 120 of 728 lessons". You
+can close the page. When you open this section again, it shows the progress, the report or the
+import receipt. Only one large upload runs at a time. If someone else's is running, the page says
+"Waiting for another upload to finish…" and starts yours after it. If an import stops partway, the
+receipt says which unit stopped it and why. The files marked **Added** were imported. Choose
+**Check the files again**, then import the rest.
+
+If the server does not have enough free space, the upload stops before it sends the ZIP and says
+how many more GB it needs. Ask the technician to free some space.
 
 Choose **Cancel** if you want to stop after a review. If you leave the review for more than an hour,
 choose **Upload and review** again. Your files are still selected.

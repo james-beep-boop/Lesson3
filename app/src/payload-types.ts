@@ -140,6 +140,7 @@ export interface Config {
       prewarmDeckArtifacts: TaskPrewarmDeckArtifacts;
       warmLessonPlans: TaskWarmLessonPlans;
       setupTeachingMaterials: TaskSetupTeachingMaterials;
+      aresUpload: TaskAresUpload;
       inline: {
         input: unknown;
         output: unknown;
@@ -1304,7 +1305,8 @@ export interface PayloadJob {
           | 'accountConfirmationEmail'
           | 'prewarmDeckArtifacts'
           | 'warmLessonPlans'
-          | 'setupTeachingMaterials';
+          | 'setupTeachingMaterials'
+          | 'aresUpload';
         taskID: string;
         input?:
           | {
@@ -1350,6 +1352,7 @@ export interface PayloadJob {
         | 'prewarmDeckArtifacts'
         | 'warmLessonPlans'
         | 'setupTeachingMaterials'
+        | 'aresUpload'
       )
     | null;
   queue?: string | null;
@@ -2745,6 +2748,17 @@ export interface TaskSetupTeachingMaterials {
       | number
       | boolean
       | null;
+    signature: string;
+  };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskAresUpload".
+ */
+export interface TaskAresUpload {
+  input: {
+    uploadId: string;
     signature: string;
   };
   output?: unknown;

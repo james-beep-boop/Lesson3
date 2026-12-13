@@ -23,7 +23,7 @@ import {
 import { readAresUpload } from '../../src/ingest/aresUpload/inputs'
 import {
   ARES_PART_BYTES,
-  MAX_ARES_ZIP_BYTES,
+  MAX_ARES_MEMORY_ZIP_BYTES,
   MAX_ARES_ZIP_ENTRIES,
 } from '../../src/ingest/aresUpload/limits'
 import { recogniseFile } from '../../src/ingest/aresUpload/registry'
@@ -89,7 +89,7 @@ describe('combined ARES upload recognition', () => {
   it('refuses ZIPs over the compressed size or actual directory limits', async () => {
     const oversized = {
       name: 'too-large.zip',
-      size: MAX_ARES_ZIP_BYTES + 1,
+      size: MAX_ARES_MEMORY_ZIP_BYTES + 1,
       arrayBuffer: () => {
         throw new Error('The file should not be read.')
       },

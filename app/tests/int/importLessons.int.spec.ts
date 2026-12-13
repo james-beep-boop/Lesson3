@@ -1,14 +1,22 @@
 /** Execute the supported production entry through the actual Payload CLI (including exit codes). */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { execFile } from 'node:child_process'
-import { openAsBlob } from 'node:fs'
+import { createWriteStream, openAsBlob } from 'node:fs'
 import { mkdir, mkdtemp, readFile, readdir, rename, writeFile, rm } from 'node:fs/promises'
+import { Readable } from 'node:stream'
+import { finished } from 'node:stream/promises'
+import JSZip from 'jszip'
 import { createLocalReq } from 'payload'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { makeFullGrade } from '../../scripts/make-full-grade'
 import { readDeckAids, readDeckSpec } from '../../src/decks/storage'
-import { uploadAresFilesEndpoint } from '../../src/endpoints/uploadAresFiles'
+import {
+  uploadAresFilesEndpoint,
+  uploadAresFilesStatusEndpoint,
+} from '../../src/endpoints/uploadAresFiles'
+import type { BackgroundStatus } from '../../src/ingest/aresUpload/background'
+import { ARES_PART_BYTES } from '../../src/ingest/aresUpload/limits'
 import type { UploadReport } from '../../src/ingest/aresUpload/types'
 import { importLessons } from '../../src/ingest/importLessons'
 import { sha256 } from '../../src/ingest/lessonManifest'
@@ -270,6 +278,75 @@ async function webImport(out: string) {
     confirmToken: confirmToken!,
   })
   expect(result.imported).toHaveLength(files.length - 1)
+}
+
+async function zipFolder(out: string) {
+  const zip = new JSZip()
+  for (const file of await paths(out)) {
+    // Read each file only when the ZIP reaches it.
+    const contents = Readable.from(
+      (async function* () {
+        yield await readFile(file)
+      })(),
+    )
+    zip.file(path.relative(out, file), contents, { binary: true, createFolders: false })
+  }
+  const target = `${out}.zip`
+  const output = createWriteStream(target)
+  const written = finished(output)
+  zip.generateNodeStream({ streamFiles: true }).pipe(output)
+  await written
+  return target
+}
+
+async function siteAdminReq(urlSuffix?: string) {
+  return createLocalReq(
+    { urlSuffix, user: { ...fx.users.siteAdmin, collection: 'users' } },
+    fx.payload,
+  )
+}
+
+/** Runs the queued background job for this upload, as the job runner would, and reads its result. */
+async function runUploadJob(uploadId: string) {
+  const { docs } = await fx.payload.find({
+    collection: 'payload-jobs',
+    where: { taskSlug: { equals: 'aresUpload' }, completedAt: { exists: false } },
+    ...localRead,
+  })
+  const job = docs.find(({ input }) => (input as { uploadId?: string }).uploadId === uploadId)
+  expect(job).toBeDefined()
+  await fx.payload.jobs.runByID({ id: job!.id })
+  const req = await siteAdminReq(`/api/ares-upload?${new URLSearchParams({ uploadId })}`)
+  const status: BackgroundStatus = await (await uploadAresFilesStatusEndpoint.handler(req)).json()
+  expect(status.state, status.error).toBe('done')
+  return status.report!
+}
+
+/** Sends a ZIP in parts like the browser, then checks and imports it in the background. */
+async function backgroundWebImport(zipPath: string) {
+  const zip = await openAsBlob(zipPath)
+  async function call(fields: Record<string, string | Blob>, status = 200) {
+    const form = new FormData()
+    for (const [key, value] of Object.entries(fields)) form.set(key, value)
+    const req = await siteAdminReq()
+    req.formData = async () => form
+    const response = await uploadAresFilesEndpoint.handler(req)
+    const text = await response.text()
+    expect(response.status, text).toBe(status)
+    return text ? JSON.parse(text) : undefined
+  }
+  const { id } = await call({ action: 'start-zip', name: 'grade.zip', size: String(zip.size) })
+  for (let offset = 0; offset < zip.size; offset += ARES_PART_BYTES) {
+    const part = zip.slice(offset, offset + ARES_PART_BYTES)
+    await call({ action: 'zip-part', stagedZip: id, offset: String(offset), part }, 204)
+  }
+  await call({ action: 'check', background: '1', stagedZip: id }, 202)
+  const report = await runUploadJob(id)
+  expect(report.rows.filter(({ status }) => status !== 'new')).toEqual([])
+  const checked = { uploadId: id, checkToken: report.checkToken }
+  const { confirmToken } = await call({ action: 'select', ...checked })
+  await call({ action: 'import', ...checked, confirmToken }, 202)
+  return { report, receipt: await runUploadJob(id) }
 }
 
 async function snapshot() {
@@ -582,6 +659,51 @@ describe('full grade folder import', () => {
     expect(totalDocs).toBe(after.deckVersionIds.length)
     await nothingHeld()
   }, 180_000)
+
+  async function zippedWebParity(
+    name: string,
+    options: { units: number; lessons: number; pictureMb: number },
+  ) {
+    const { out, totals } = await grade(name, options)
+    const zipPath = await zipFolder(out)
+    // The app's working memory: the JavaScript heap and the file buffers outside it.
+    const used = () => {
+      const { heapUsed, arrayBuffers } = process.memoryUsage()
+      return heapUsed + arrayBuffers
+    }
+    let peak = used()
+    const timer = setInterval(() => (peak = Math.max(peak, used())), 20)
+    let result
+    try {
+      result = await backgroundWebImport(zipPath)
+    } finally {
+      clearInterval(timer)
+    }
+    const { report, receipt } = result
+    expect(report.rows).toHaveLength(totals.files)
+    expect(receipt.error).toBeUndefined()
+    expect(receipt.imported).toHaveLength(totals.files)
+    expect(peak).toBeLessThan(1_000_000_000)
+    const web = await snapshot()
+    expect(web.data).toHaveLength(options.units)
+    expect(web.deckVersionIds).toHaveLength(options.lessons)
+
+    await purgeMarked(fx.payload, gradeMark)
+    const folder = await importGrade(out)
+    expect(folder.code, folder.lines.join('\n')).toBe(0)
+    expect((await snapshot()).data).toEqual(web.data)
+  }
+
+  it(
+    'checks and imports the zipped grade in the background, as the folder import does',
+    () => zippedWebParity('zip-parity', { units: 2, lessons: 3, pictureMb: 0.55 }),
+    180_000,
+  )
+  it.skipIf(process.env.LESSON3_FULL_GRADE_SLOW !== '1')(
+    'checks and imports all 728 lessons, zipped, in the background with less than 1 GB',
+    () => zippedWebParity('zip-728', { units: 67, lessons: 728, pictureMb: 2.3 }),
+    3_600_000,
+  )
 
   async function measure(lessons: number) {
     const { out } = await grade(`heap-${lessons}`, { units: 26, lessons, pictureMb: 2.3 })

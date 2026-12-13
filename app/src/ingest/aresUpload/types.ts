@@ -112,6 +112,8 @@ export type UploadReport = {
   messageWarnings?: string[]
   created?: CreatedTaxonomy[]
   error?: string
+  /** Checked and imported by a background job (a ZIP sent in parts). */
+  background?: true
 }
 
 export type UploadTransaction = {

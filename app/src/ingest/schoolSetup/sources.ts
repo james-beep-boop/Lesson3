@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { APIError } from 'payload'
 
 import { readAresUpload } from '../aresUpload/inputs'
-import { aresZipTooLarge, MAX_ARES_ZIP_BYTES } from '../aresUpload/limits'
+import { aresMemoryZipTooLarge, MAX_ARES_MEMORY_ZIP_BYTES } from '../aresUpload/limits'
 import { IngestError } from '../errors'
 
 export type SetupSource = {
@@ -20,7 +20,7 @@ export async function readSetupZip(path: string, name: string) {
   try {
     const stat = await handle.stat()
     if (!stat.isFile()) throw new IngestError('This is not a ZIP file.')
-    if (stat.size > MAX_ARES_ZIP_BYTES) throw new IngestError(aresZipTooLarge)
+    if (stat.size > MAX_ARES_MEMORY_ZIP_BYTES) throw new IngestError(aresMemoryZipTooLarge)
     const bytes = new ArrayBuffer(stat.size)
     const buffer = new Uint8Array(bytes)
     let offset = 0

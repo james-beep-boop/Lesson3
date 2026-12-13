@@ -4,6 +4,8 @@ import { appendFile, copyFile, mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { APIError } from 'payload'
 
+import type { BackgroundUpload } from './background'
+import { assertFreeSpace } from './freeSpace'
 import { readAresUpload } from './inputs'
 import { ARES_PART_BYTES, aresZipTooLarge, MAX_ARES_ZIP_BYTES } from './limits'
 import { aresUploadDirectory, expiresAfter, sweepExpiredAresUploads } from './uploadTempDirectory'
@@ -14,7 +16,7 @@ const checkExpired = 'These files were checked more than an hour ago. Check them
 const busy = () => new APIError('Wait for your current upload to finish.', 409)
 
 type Zip = { size: number; received: number; lastModified?: number }
-type Upload = {
+export type Upload = {
   id: string
   owner: number
   directory: string
@@ -25,12 +27,19 @@ type Upload = {
   busy: boolean
   expiry?: NodeJS.Timeout
   expiresAt: number
+  /** A ZIP sent in parts is checked and imported by a background job. */
+  background?: BackgroundUpload
+  /** Imported. Only the receipt is kept. */
+  spent?: true
 }
 
-// Transfers and checked copies belong to this process. A restart invalidates their IDs.
-const uploads = new Map<string, Upload>()
+// Transfers and checked copies belong to this process. A restart invalidates their IDs. The
+// upload page and the background job may load this module separately, so they share one registry.
+const registry = Symbol.for('lesson3.aresUploads')
+const shared = globalThis as typeof globalThis & { [registry]?: Map<string, Upload> }
+const uploads = (shared[registry] ??= new Map<string, Upload>())
 
-async function discard(upload: Upload) {
+export async function discard(upload: Upload) {
   uploads.delete(upload.id)
   clearTimeout(upload.expiry)
   try {
@@ -40,7 +49,7 @@ async function discard(upload: Upload) {
   }
 }
 
-function release(upload: Upload) {
+export function release(upload: Upload) {
   upload.busy = false
   upload.expiresAt = Date.now() + expiresAfter
   upload.expiry = setTimeout(() => void discard(upload), expiresAfter).unref()
@@ -97,15 +106,21 @@ export async function startStagedZip(
   )
     throw new APIError('Choose one ZIP file to upload in parts.', 400)
   if (size > MAX_ARES_ZIP_BYTES) throw new APIError(aresZipTooLarge, 413)
+  // The ZIP is kept on the temporary disk. Pictures barely compress, so its files need about as
+  // much again on the file volume. The check repeats this with the real expanded size.
+  await assertFreeSpace(size, size)
   const upload = await startUpload(owner, [name], undefined, { size, received: 0, lastModified })
   release(upload)
   return upload.id
 }
 
-function findUpload(owner: number, id: unknown, checked: boolean) {
+export const uploadById = (id: string) => uploads.get(id)
+export const allUploads = () => [...uploads.values()]
+
+export function findUpload(owner: number, id: unknown, checked: boolean) {
   const missing = () => (checked ? new APIError(checkExpired, 409) : new APIError(unavailable, 404))
   const upload = typeof id === 'string' ? uploads.get(id) : undefined
-  if (!upload) throw missing()
+  if (!upload || upload.spent) throw missing()
   if (upload.owner !== owner) throw new APIError(unavailable, 404)
   if (upload.busy) throw busy()
   if (upload.expiresAt <= Date.now()) {
@@ -115,12 +130,12 @@ function findUpload(owner: number, id: unknown, checked: boolean) {
   return upload
 }
 
-function lock(upload: Upload) {
+export function lock(upload: Upload) {
   upload.busy = true
   clearTimeout(upload.expiry)
 }
 
-function findStagedZip(owner: number, id: unknown) {
+export function findStagedZip(owner: number, id: unknown) {
   const upload = findUpload(owner, id, false)
   if (!upload.zip || upload.checked) throw new APIError(unavailable, 404)
   return { upload, zip: upload.zip }
@@ -158,7 +173,7 @@ export async function cancelAresUpload(owner: number, id: unknown) {
   await discard(upload)
 }
 
-function filePath(upload: Upload, index: number) {
+export function filePath(upload: Upload, index: number) {
   return join(upload.directory, String(index))
 }
 
@@ -181,6 +196,7 @@ export async function appendStagedPart(owner: number, id: unknown, offset: numbe
 }
 
 async function readUpload(upload: Upload) {
+  if (upload.background) throw new APIError('Check these files again.', 409)
   const files = await Promise.all(
     upload.names.map(async (name, index) =>
       Object.assign(await openAsBlob(filePath(upload, index)), { name }),

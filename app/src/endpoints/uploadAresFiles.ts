@@ -1,7 +1,13 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
 import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 
-import { canImportDecks, isSiteAdmin, isSubjectAdminFor } from '../access'
+import { canImportDecks, isSiteAdmin } from '../access'
+import {
+  backgroundStatus,
+  checkedBackgroundUpload,
+  importAuthorization,
+  queueBackgroundCheck,
+  queueBackgroundImport,
+} from '../ingest/aresUpload/background'
 import { checkAresUpload } from '../ingest/aresUpload/check'
 import { commitAresUpload, staleUpload as stale } from '../ingest/aresUpload/commit'
 import { includesReplacement, selectedRows } from '../ingest/aresUpload/selection'
@@ -20,16 +26,17 @@ import {
   startStagedZip,
   withCheckedUpload,
 } from '../ingest/aresUpload/stagedZip'
-import type { UploadChoices, UploadRow } from '../ingest/aresUpload/types'
+import { checkedToken, matchesToken, signUpload } from '../ingest/aresUpload/tokens'
+import type { UploadChoices, UploadReport, UploadRow } from '../ingest/aresUpload/types'
 import { IngestError } from '../ingest/errors'
-import { isPlanUpdate, type PlanUpdate } from '../ingest/releaseDecision'
+import { isPlanUpdate } from '../ingest/releaseDecision'
 import { sendReleaseMessages } from '../ingest/releaseMessages'
 import { isObject } from '../ingest/resourceLinks'
 import { MAX_SUBJECT_NAME_LENGTH, taxonomyKey } from '../ingest/taxonomy'
 import { canonicalJson } from '../lib/canonicalJson'
 import { enforceUserRateLimit } from '../lib/rateLimit'
 import { reauthenticateUpload } from './reauthenticate'
-import { assertDeclaredBodyWithin, refreshCaller } from './respond'
+import { assertDeclaredBodyWithin } from './respond'
 
 const tokenPattern = /^[a-f0-9]{64}$/
 
@@ -75,30 +82,6 @@ function logRejectedSignIn(req: PayloadRequest) {
       unverifiedTokenClaims: cookies.map((cookie) => unverifiedCookieClaims(cookie, now)),
     },
     'ARES upload sign-in rejected',
-  )
-}
-
-function sign(req: PayloadRequest, ...data: unknown[]) {
-  return createHmac('sha256', req.payload.secret)
-    .update(canonicalJson(['ares-upload', req.user?.id, ...data]))
-    .digest('hex')
-}
-
-function checkedToken(
-  req: PayloadRequest,
-  uploadId: string,
-  digest: string,
-  mode: PlanUpdate = 'add-version',
-) {
-  return `${digest}.${sign(req, 'check', uploadId, digest, mode)}`
-}
-
-function matchesToken(expected: string, given: unknown) {
-  return (
-    typeof given === 'string' &&
-    expected.length === given.length &&
-    Buffer.byteLength(given) === expected.length &&
-    timingSafeEqual(Buffer.from(expected), Buffer.from(given))
   )
 }
 
@@ -167,19 +150,42 @@ function allRowsForbidden(rows: UploadRow[]) {
   return files.length > 0 && files.every(({ status, denied }) => status === 'refused' && denied)
 }
 
+function assertImportable(report: UploadReport, choices: UploadChoices) {
+  if (
+    allRowsForbidden(report.rows) ||
+    report.rows.some((row) => row.denied && choices.replace.includes(row.id))
+  )
+    throw new APIError('You do not have permission to import that file.', 403)
+}
+
+const signInRejected =
+  'Your sign-in was not accepted for this upload. Sign out, sign in again, and retry.'
+const adminsOnly = 'Only administrators can upload these files.'
+
+/** Progress, report or receipt of the caller's ZIP that is checked and imported in the background. */
+export const uploadAresFilesStatusEndpoint: Endpoint = {
+  path: '/ares-upload',
+  method: 'get',
+  handler: async (req) => {
+    if (!req.user) throw new APIError(signInRejected, 401)
+    if (!canImportDecks(req.user)) throw new APIError(adminsOnly, 403)
+    const status = backgroundStatus(Number(req.user.id), req.searchParams.get('uploadId'))
+    const headers = { 'Cache-Control': 'no-store' }
+    return status
+      ? Response.json(status, { headers })
+      : new Response(null, { status: 204, headers })
+  },
+}
+
 export const uploadAresFilesEndpoint: Endpoint = {
   path: '/ares-upload',
   method: 'post',
   handler: async (req) => {
     if (!req.user) {
       logRejectedSignIn(req)
-      throw new APIError(
-        'Your sign-in was not accepted for this upload. Sign out, sign in again, and retry.',
-        401,
-      )
+      throw new APIError(signInRejected, 401)
     }
-    if (!canImportDecks(req.user))
-      throw new APIError('Only administrators can upload these files.', 403)
+    if (!canImportDecks(req.user)) throw new APIError(adminsOnly, 403)
     assertDeclaredBodyWithin(req, MAX_ARES_REQUEST_BYTES, aresDirectTooLarge)
     const form = await req.formData?.().catch(() => null)
     if (!form) throw new APIError('Choose files or a folder to upload.', 400)
@@ -241,6 +247,19 @@ export const uploadAresFilesEndpoint: Endpoint = {
       return result
     }
 
+    if (action === 'check' && form.get('background') === '1') {
+      // A ZIP sent in parts, or a new check of one, runs as a background job.
+      const uploadId = form.get('uploadId')
+      if (form.has('files') || form.has('paths') || (staged === null) === (uploadId === null))
+        throw new APIError('Choose a ZIP file or a folder for this upload.', 400)
+      const id = await queueBackgroundCheck(
+        req,
+        staged !== null ? { stagedZip: staged } : { uploadId },
+        choices,
+      )
+      return Response.json({ uploadId: id }, { status: 202 })
+    }
+
     if (action === 'check') {
       const files = form.getAll('files').filter((file): file is File => typeof file !== 'string')
       if (files.reduce((total, file) => total + file.size, 0) > MAX_ARES_DIRECT_BYTES)
@@ -286,6 +305,32 @@ export const uploadAresFilesEndpoint: Endpoint = {
     if (typeof uploadId !== 'string' || form.has('files') || form.has('paths') || staged !== null)
       throw new APIError(stale, 409)
     const token = form.get('checkToken')
+    const background = action === 'import' && checkedBackgroundUpload(owner, uploadId)
+    if (background) {
+      if (
+        typeof token !== 'string' ||
+        !matchesToken(signUpload(req, 'confirm', token, choices), form.get('confirmToken'))
+      )
+        throw new APIError(stale, 409)
+      const limited = await enforceUserRateLimit(req, 'upload')
+      if (limited) return limited
+      const { report, tokens, choices: checkedWith } = background
+      // Destinations and new subjects are part of the check. The job checks each unit again.
+      const checkedChoices = (value: UploadChoices) =>
+        canonicalJson([value.taxonomy ?? null, value.destinations])
+      if (
+        !report.taxonomyDecided ||
+        !matchesToken(tokens[choices.planUpdate ?? 'add-version'], token) ||
+        checkedChoices(choices) !== checkedChoices(checkedWith)
+      )
+        throw new APIError(stale, 409)
+      assertImportable(report, choices)
+      const selected = selectedRows(report.rows, choices)
+      if (includesReplacement(report.rows, selected))
+        await reauthenticateUpload(req, form.get('password'))
+      await queueBackgroundImport(req, background.upload, choices, selected)
+      return Response.json({ uploadId }, { status: 202 })
+    }
     return withCheckedUpload(owner, uploadId, action, async (read) => {
       if (action === 'select') {
         // Sign the choices for this copy. Import rechecks its bytes and the current records.
@@ -295,12 +340,12 @@ export const uploadAresFilesEndpoint: Endpoint = {
           !matchesToken(checkedToken(req, uploadId, digest, choices.planUpdate), token)
         )
           throw new APIError(stale, 409)
-        return Response.json({ confirmToken: sign(req, 'confirm', token, choices) })
+        return Response.json({ confirmToken: signUpload(req, 'confirm', token, choices) })
       }
 
       if (
         typeof token !== 'string' ||
-        !matchesToken(sign(req, 'confirm', token, choices), form.get('confirmToken'))
+        !matchesToken(signUpload(req, 'confirm', token, choices), form.get('confirmToken'))
       )
         throw new APIError(stale, 409)
       const limited = await enforceUserRateLimit(req, 'upload')
@@ -312,11 +357,7 @@ export const uploadAresFilesEndpoint: Endpoint = {
       const { report } = checked
       if (!report.taxonomyDecided || !matchesToken(report.checkToken, token))
         throw new APIError(stale, 409)
-      if (
-        allRowsForbidden(report.rows) ||
-        report.rows.some((row) => row.denied && choices.replace.includes(row.id))
-      )
-        throw new APIError('You do not have permission to import that file.', 403)
+      assertImportable(report, choices)
       const selected = selectedRows(report.rows, choices)
       if (!selected.size) return Response.json({ ...report, imported: [] })
 
@@ -326,28 +367,9 @@ export const uploadAresFilesEndpoint: Endpoint = {
         await reauthenticateUpload(req, form.get('password'))
       }
 
-      let siteAdmin: boolean
       let tx
       try {
-        tx = await commitAresUpload(checked, selected, makeCheck, {
-          before: async () => {
-            await refreshCaller(req)
-            if (!canImportDecks(req.user))
-              throw new APIError('Only administrators can upload these files.', 403)
-            siteAdmin = isSiteAdmin(req.user)
-            if (choices.planUpdate === 'replace' && !siteAdmin)
-              throw new APIError('Your upload permissions changed. Check the files again.', 403)
-          },
-          after: async (current) => {
-            const caller = await refreshCaller(req)
-            if (
-              siteAdmin
-                ? !isSiteAdmin(caller)
-                : current.locks.grades.some((id) => !isSubjectAdminFor(caller, id))
-            )
-              throw new APIError('Your upload permissions changed. Check the files again.', 403)
-          },
-        })
+        tx = await commitAresUpload(checked, selected, makeCheck, importAuthorization(req, choices))
       } catch (error) {
         if (error instanceof IngestError) throw new APIError(stale, 409)
         throw error

@@ -12,6 +12,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
 
 import { accountConfirmationEmailTask } from '../../src/jobs/accountConfirmationEmail'
+import { aresUploadTask } from '../../src/jobs/aresUpload'
 import { emailVersionArtifactTask } from '../../src/jobs/emailVersionArtifact'
 import { expireEditRecoveryTask } from '../../src/jobs/expireEditRecovery'
 import { generateVersionArtifactTask } from '../../src/jobs/generateVersionArtifact'
@@ -34,6 +35,7 @@ const tasks = [
   prewarmDeckArtifactsTask,
   warmLessonPlansTask,
   setupTeachingMaterialsTask,
+  aresUploadTask,
 ]
 
 const migrations = new URL('../../src/migrations/', import.meta.url)

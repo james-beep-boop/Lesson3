@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 
 import { canImportDecks, isSiteAdmin } from '@/access'
+import { backgroundStatus } from '@/ingest/aresUpload/background'
 import PageBackLink from '@/components/PageBackLink'
 import PageHeader from '@/components/PageHeader'
 import { requireUser } from '@/lib/session'
@@ -19,7 +20,7 @@ export default async function AresUploadPage() {
         actions={<PageBackLink href="/admin" label="Back to Manage" />}
       />
       <UploadIntro siteAdmin={isSiteAdmin(user)} />
-      <UploadForm />
+      <UploadForm earlierUpload={Boolean(backgroundStatus(Number(user.id), null))} />
     </article>
   )
 }

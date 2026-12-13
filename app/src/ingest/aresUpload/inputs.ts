@@ -14,12 +14,13 @@ import {
 import { isObject } from '../resourceLinks'
 import { MAX_FILE_BYTES, openUploadZip, readBoundedZipEntry } from '../uploadFiles'
 import {
-  aresExpandedTooLarge,
-  aresZipTooLarge,
-  MAX_ARES_EXPANDED_BYTES,
+  aresMemoryExpandedTooLarge,
+  aresMemoryZipTooLarge,
+  MAX_ARES_FILE_BYTES,
   MAX_ARES_FILES,
   MAX_ARES_JSON_FILES,
-  MAX_ARES_ZIP_BYTES,
+  MAX_ARES_MEMORY_EXPANDED_BYTES,
+  MAX_ARES_MEMORY_ZIP_BYTES,
   MAX_ARES_ZIP_ENTRIES,
 } from './limits'
 import type { UploadInput } from './types'
@@ -93,7 +94,7 @@ export async function readAresFile(
       ? MAX_FILE_BYTES
       : /\.(png|jpe?g|webp)$/i.test(path)
         ? 10 * 1024 * 1024
-        : MAX_ARES_EXPANDED_BYTES
+        : MAX_ARES_FILE_BYTES
     bytes = await read(max)
   } catch (error) {
     return {
@@ -112,11 +113,12 @@ export async function readAresFile(
   return { bytes, warnings, declared, release: manifest?.release }
 }
 
+/** Reads a direct upload, or a ZIP checked in one request, into memory. */
 export async function readAresUpload(files: AresUploadFile[], paths?: string[]) {
   if (!files.length || files.length > MAX_ARES_FILES)
     throw new IngestError(`Choose between 1 and ${MAX_ARES_FILES} files.`)
-  if (files.reduce((total, file) => total + file.size, 0) > MAX_ARES_EXPANDED_BYTES)
-    throw new IngestError(aresExpandedTooLarge)
+  if (files.reduce((total, file) => total + file.size, 0) > MAX_ARES_MEMORY_EXPANDED_BYTES)
+    throw new IngestError(aresMemoryExpandedTooLarge)
   if (
     paths &&
     (paths.length !== files.length ||
@@ -128,7 +130,10 @@ export async function readAresUpload(files: AresUploadFile[], paths?: string[]) 
 
   const inputs: UploadInput[] = []
   const digest = new Array<string>(files.length)
-  const budget = { limit: MAX_ARES_EXPANDED_BYTES, remaining: MAX_ARES_EXPANDED_BYTES }
+  const budget = {
+    limit: MAX_ARES_MEMORY_EXPANDED_BYTES,
+    remaining: MAX_ARES_MEMORY_EXPANDED_BYTES,
+  }
   let jsonCount = 0
 
   function add(set: string, path: string, file: string, fields: Partial<UploadInput>) {
@@ -160,7 +165,7 @@ export async function readAresUpload(files: AresUploadFile[], paths?: string[]) 
         const bytes = await envelope.read(MAX_FILE_BYTES)
         manifest = parseLessonManifest(bytes.toString('utf8'))
       } catch (error) {
-        if (budget.remaining < 0) throw new IngestError(aresExpandedTooLarge)
+        if (budget.remaining < 0) throw new IngestError(aresMemoryExpandedTooLarge)
         envelopeError = error instanceof Error ? error.message : 'The list of files cannot be read.'
       }
     }
@@ -192,7 +197,7 @@ export async function readAresUpload(files: AresUploadFile[], paths?: string[]) 
         if (++jsonCount > MAX_ARES_JSON_FILES)
           throw new IngestError(`Choose up to ${MAX_ARES_JSON_FILES} JSON files at a time.`)
       })
-      if (budget.remaining < 0) throw new IngestError(aresExpandedTooLarge)
+      if (budget.remaining < 0) throw new IngestError(aresMemoryExpandedTooLarge)
       add(set, path, file, { ...fields, fileDate: date })
     }
   }
@@ -202,14 +207,14 @@ export async function readAresUpload(files: AresUploadFile[], paths?: string[]) 
     const path = paths?.[index] ?? file.name
     if (!paths && /\.zip$/i.test(path)) {
       const set = `zip-${index}`
-      if (file.size > MAX_ARES_ZIP_BYTES) throw new IngestError(aresZipTooLarge)
+      if (file.size > MAX_ARES_MEMORY_ZIP_BYTES) throw new IngestError(aresMemoryZipTooLarge)
       const bytes = Buffer.from(await file.arrayBuffer())
       digest[index] = sha256(bytes)
       let zip
       try {
         zip = await openUploadZip(file, {
           bytes,
-          maxBytes: MAX_ARES_ZIP_BYTES,
+          maxBytes: MAX_ARES_MEMORY_ZIP_BYTES,
           maxEntries: MAX_ARES_ZIP_ENTRIES,
           uniquePaths: true,
         })
@@ -237,7 +242,7 @@ export async function readAresUpload(files: AresUploadFile[], paths?: string[]) 
           const bytes = Buffer.from(await file.arrayBuffer())
           digest[index] = sha256(bytes)
           budget.remaining -= bytes.length
-          if (budget.remaining < 0) throw new IngestError(aresExpandedTooLarge)
+          if (budget.remaining < 0) throw new IngestError(aresMemoryExpandedTooLarge)
           return bytes
         },
       })

@@ -27,6 +27,7 @@ async function run(reports: UploadRow[][], yes: boolean, approve = true) {
   const units = reports.map((_, i) => ({ label: `Unit ${i + 1}`, files: [] }))
   vi.mocked(indexAresFolder).mockResolvedValue({
     units,
+    manifest: undefined,
     warnings: [],
     readUnit: async (unit) => ({
       inputs: [],
@@ -42,6 +43,7 @@ async function run(reports: UploadRow[][], yes: boolean, approve = true) {
       taxonomyDecided: true,
       checkToken: digest,
     },
+    tokenFor: () => digest,
   }))
   const print = vi.fn<(line: string) => void>()
   const ask = vi.fn().mockResolvedValue(approve)
