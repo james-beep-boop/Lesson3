@@ -44,9 +44,11 @@ and breaks a stored enum, a URL and a migration. What must never appear is an **
 
 ⚑ **The public product name is ARES Lesson Plans** (operator decision 2026-10-27: it superseded
 "Lesson Plan Editor" because most teachers come to find and print, not to edit). The sign-in page's
-wording is the approved 2026-11-10 interface refinement: "Good lessons. Ready to teach." and "Find,
-adapt, and download lesson plans for your classroom." It replaced the 2026-10-27 line "Find, edit and
-print lesson plans."; "adapt" keeps editing named (see DECISIONS 2026-11-10). `Lesson3` is only the repository
+wording is the operator's 2026-12-13 wording (DECISIONS 2026-12-13): "Great lessons. Ready to teach."
+and "Find, adapt, and download lesson plans, presentations and quizzes for your classroom." It
+superseded the 2026-11-10 wording, "Good lessons. Ready to teach." and "Find, adapt, and download
+lesson plans for your classroom." (DECISIONS 2026-11-10), which had replaced the 2026-10-27 line "Find,
+edit and print lesson plans."; "adapt" keeps editing named. `Lesson3` is only the repository
 name. With "Editor" gone from the product name, the user-facing surface is clean again and must stay
 that way: `USER_GUIDE.md`, `/guide`, `README.md` and `AGENTS.md` do not use the word as a name or a
 type, and no `Editor` string literal reaches a screen. Treat a new occurrence as a defect.

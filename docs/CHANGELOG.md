@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Sign-in page wording and links (#842).** The sign-in page reads "Great lessons. Ready to teach." and
+  its lead line mentions presentations and quizzes. "ARES Education" and "Seavuria" in the top bar link
+  to their sites. The footer line "By ARES Education and Seavuria" is gone; the app version stays.
+
 - **Restore from the browser (#830).** A Site Administrator can restore a listed backup from
   Manage → System → Backups using the backup password and date. The page follows the restart and
   reports the result. Undo is available for 30 days, and an interrupted restore can be finished.

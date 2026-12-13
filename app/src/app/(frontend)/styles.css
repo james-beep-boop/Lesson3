@@ -985,6 +985,15 @@ summary.strand-head::before,
   color: var(--muted);
   font-size: var(--app-secondary-size);
 }
+/* The two site links keep the credit's muted colour; they are underlined only on hover and focus. */
+.login-brandbar__credit a {
+  color: inherit;
+  text-decoration: none;
+}
+.login-brandbar__credit a:hover,
+.login-brandbar__credit a:focus-visible {
+  text-decoration: underline;
+}
 .login-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
@@ -1153,9 +1162,6 @@ summary.strand-head::before,
 .login-footer p {
   margin: 0;
 }
-.login-footer .app-version {
-  margin-top: 0.5rem;
-}
 @media (max-width: 760px) {
   .login-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -1190,12 +1196,6 @@ summary.strand-head::before,
   .auth-tab {
     padding-inline: 6px;
     font-size: var(--app-secondary-size);
-  }
-}
-/* The credit is repeated, with links, in the footer; on a narrow strip the brand keeps the room. */
-@media (max-width: 520px) {
-  .login-brandbar__credit {
-    display: none;
   }
 }
 

@@ -40,11 +40,13 @@ function LoginIntro({
         <p className="login-kicker">For your classroom</p>
       )}
       <Headline className="login-headline">
-        Good lessons.
+        Great lessons.
         <br />
         Ready to teach.
       </Headline>
-      <p className="login-lead">Find, adapt, and download lesson plans for your classroom.</p>
+      <p className="login-lead">
+        Find, adapt, and download lesson plans, presentations and quizzes for your classroom.
+      </p>
       {children}
     </div>
   )
@@ -84,7 +86,15 @@ export default async function LoginPage({
       */}
       <header className="app-header login-brandbar">
         <span className="brand">ARES Lesson Plans</span>
-        <span className="login-brandbar__credit">ARES Education &amp; Seavuria</span>
+        <span className="login-brandbar__credit">
+          <a href="https://areseducation.org" target="_blank" rel="noopener noreferrer">
+            ARES Education
+          </a>
+          {' & '}
+          <a href="https://www.seavuria.org" target="_blank" rel="noopener noreferrer">
+            Seavuria
+          </a>
+        </span>
       </header>
       {/*
         ⚑ ONE BRANCH, NOT A GUARD PER ELEMENT. "The setup screen shows the setup form and nothing
@@ -125,16 +135,6 @@ export default async function LoginPage({
         <SchoolSetupForm />
       )}
       <footer className="login-footer">
-        <p>
-          By{' '}
-          <a href="https://areseducation.org" target="_blank" rel="noopener noreferrer">
-            ARES Education
-          </a>{' '}
-          and{' '}
-          <a href="https://www.seavuria.org" target="_blank" rel="noopener noreferrer">
-            Seavuria
-          </a>
-        </p>
         <AppVersion />
       </footer>
     </div>
