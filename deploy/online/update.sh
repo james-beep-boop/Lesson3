@@ -9,8 +9,9 @@ atomic_copy() {
   mv -f "$2.update-tmp" "$2"
 }
 set_phase() {
-  printf '%s\n' "$1" >"$PENDING/phase.tmp"
-  mv -f "$PENDING/phase.tmp" "$PENDING/phase"
+  local dir="$1" phase="$2"
+  printf '%s\n' "$phase" >"$dir/phase.tmp"
+  mv -f "$dir/phase.tmp" "$dir/phase"
 }
 semver_gt() {
   local a_major a_minor a_patch b_major b_minor b_patch
@@ -161,6 +162,7 @@ finish_update() {
   done
   status_phase=completed
   write_status success "ARES Lesson Plans $new_version is ready."
+  set_phase "$recovery_dir" completed
 }
 phase=staged
 if [[ -e "$PENDING" ]]; then
@@ -180,13 +182,14 @@ if [[ -e "$PENDING" ]]; then
   old_version="$previous_version"
   echo "update: resuming $old_version -> $new_version (phase: $phase)"
 elif [[ "$new_version" == "$old_version" ]]; then
-  # A power cut after archiving can leave the previous-release receipt unpublished.
+  # A power cut after archiving can interrupt finalization even after the receipt is published.
   archived=0
   for recovery_dir in "$TARGET/releases/"v*-to-"$new_version"; do
     [[ -f "$recovery_dir/previous.json" && -d "$recovery_dir/bundle" ]] || continue
     same_bundle "$recovery_dir" || continue
     archived=1
-    if ! cmp -s "$recovery_dir/previous.json" "$status_dir/previous.json"; then
+    if [[ ! -f "$recovery_dir/phase" || "$(<"$recovery_dir/phase")" != completed ]] ||
+      ! cmp -s "$recovery_dir/previous.json" "$status_dir/previous.json"; then
       old_version="$(<"$recovery_dir/previous/VERSION")"
       finish_update
       echo "update: ARES Lesson Plans $new_version is ready."
@@ -296,13 +299,13 @@ if [[ "$phase" == staged ]]; then
     fi
     die "backups are not configured; configure them first or explicitly set ALLOW_UNBACKED_UPDATE=1"
   fi
-  set_phase backed-up
+  set_phase "$PENDING" backed-up
 fi
 
 # Mark the conservative migration boundary BEFORE replacing anything. A retry can repair a partial
 # file activation, but must never replace the original snapshot or take a post-migration backup.
 progress activating "Updating the database and starting ARES Lesson Plans."
-set_phase activating
+set_phase "$PENDING" activating
 atomic_copy "$activation_compose" "$TARGET/compose.yaml"
 for file in .env.example DEPLOYMENT.md OPS.md NOTICE; do
   atomic_copy "$PENDING/bundle/$file" "$TARGET/$file"

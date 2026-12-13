@@ -275,6 +275,16 @@ run_update "$BUNDLE" success
   || fail 'finalization retry reran the update'
 cmp "$STATE/previous.json" "$receipt" || fail 'finalization retry did not publish the previous receipt'
 
+# A shutdown can also happen after publishing the receipt but before finalization completes.
+printf '%s\n' activating >"${previous%/*}/phase"
+rm "$TARGET/out/ops/update/status.json"
+run_update "$BUNDLE" success
+[[ "$RESULT" == 0 && "$(cat "$STATE/calls")" == $'load\nbackup\nup\nhealth' ]] \
+  || fail 'could not finish an archived update with a published previous receipt'
+cmp "$STATE/previous.json" "$receipt" || fail 'finalization retry changed the previous receipt'
+status_is completed success
+grep -Fxq completed "${previous%/*}/phase" || fail 'completion was not recorded in the recovery directory'
+
 # A failed second update must leave the previous deployment available. Its files can be
 # retired after the second update succeeds. The Docker stub rejects any image removal command.
 cp "$receipt" "$STATE/previous.json"

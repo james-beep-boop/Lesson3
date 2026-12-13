@@ -29,7 +29,9 @@ import type { DeckVersion, LessonBundleVersion } from '../payload-types'
 // 10: ARES presentations @ f0556b30 add a goals caption and columns for long unit maps (issue 783).
 // 11: ARES presentations @ 010ac349 omit the unit map's 'So far:' line when it has no text (issue 789).
 // 12: Mark's final credits text and links (issue 821). Every cached presentation must rebuild once.
-export const DECK_RENDER_VERSION = 12
+// 13: ARES presentations @ 00a97790 (issue 844): black-and-white figures for Essential and Core
+// Mathematics too, not only Mathematics. Every cached presentation must rebuild once.
+export const DECK_RENDER_VERSION = 13
 
 /**
  * The builder's lesson data for a plan version: the generator's data object with the plan's unit
