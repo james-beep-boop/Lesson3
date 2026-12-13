@@ -11,6 +11,21 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-13 — Sign-in page: "Great lessons", presentations and quizzes, site links in the top bar
+
+Operator decision (David, 2026-12-13, #842). It supersedes the 2026-11-10 sign-in wording: the headline
+is now "Great lessons. / Ready to teach." (was "Good lessons."), and the lead line is "Find, adapt, and
+download lesson plans, presentations and quizzes for your classroom." (was "…lesson plans for your
+classroom.").
+
+- The top bar's "ARES Education" and "Seavuria" link to areseducation.org and seavuria.org, in a new
+  tab. They keep the muted credit style and are underlined on hover and focus.
+- The sign-in footer no longer has the "By ARES Education and Seavuria" line; it keeps the app version.
+  The Guide page footer is unchanged.
+- The top-bar credit stays visible on phones. It was hidden at 520px only because the footer repeated
+  the links there; with the footer line gone, phones would have had no links. On a phone the bar stacks,
+  so the credit wraps onto its own line under the name.
+
 ## 2026-12-13 — Restore from the browser (#830)
 
 David chose to ask for the backup password and the backup date. The browser offers Undo for 30
