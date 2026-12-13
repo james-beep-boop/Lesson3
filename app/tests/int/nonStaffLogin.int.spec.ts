@@ -176,6 +176,48 @@ async function api(caller: Caller, method: string, path: string, body?: unknown)
   return { status: response.status, body: parsed }
 }
 
+/**
+ * Every grant in a sanitized Payload permission map, as `path` → `'true'` or the JSON of its `where`
+ * (Payload keeps `{ permission: true, where }` when access returns a query). False grants are
+ * dropped by Payload's sanitizer, and so are left out here too.
+ */
+function grantsOf(node: unknown, path = '', out = new Map<string, string>()) {
+  if (node === true) out.set(path, 'true')
+  else if (node && typeof node === 'object') {
+    if ('permission' in node) {
+      const { permission, where } = node as { permission: unknown; where?: unknown }
+      if (permission === true) out.set(path, where === undefined ? 'true' : JSON.stringify(where))
+    } else {
+      for (const [key, child] of Object.entries(node)) {
+        grantsOf(child, path ? `${path}.${key}` : key, out)
+      }
+    }
+  }
+  return out
+}
+
+/**
+ * The reachable grants in `map` that `baseline` does not give: neither the same grant at the same
+ * path, nor a plain `true` at a parent path (Payload folds an all-true subtree into one `true`).
+ */
+function grantsBeyond(map: unknown, baseline: unknown): string[] {
+  const base = grantsOf(baseline)
+  const unreachable = UNREACHABLE_COLLECTIONS.map((slug) => `collections.${slug}`)
+  return [...grantsOf(map)]
+    .filter(
+      ([path]) => !unreachable.some((prefix) => path === prefix || path.startsWith(`${prefix}.`)),
+    )
+    .filter(([path, grant]) => {
+      if (base.get(path) === grant) return false
+      const parts = path.split('.')
+      for (let end = parts.length - 1; end > 0; end--) {
+        if (base.get(parts.slice(0, end).join('.')) === 'true') return false
+      }
+      return true
+    })
+    .map(([path, grant]) => (grant === 'true' ? path : `${path} where ${grant}`))
+}
+
 describe('a signed request from a non-staff login, through the REST router', () => {
   it('authenticates as the student (collection `students`) with no more permission than signed out', async () => {
     const headers = new Headers({ Authorization: `${STUDENT_SCHEME} ${studentSecret}` })
@@ -184,16 +226,23 @@ describe('a signed request from a non-staff login, through the REST router', () 
     expect(user?.id).toBe(fx.users.teacher.id)
     expect((user as { _strategy?: string } | null)?._strategy).toBe('test-only-student')
 
-    // Payload's own permission map over every reachable collection, global and field: the
-    // signed-out one. Unreachable surfaces are left out of the map and proven unreachable below.
+    // Payload's own permission map over every reachable collection, global and field: nothing the
+    // student is granted that signed out is not. Unreachable surfaces are left out and proven
+    // unreachable below. A subset, not equality: the student may get LESS, e.g. Payload's `sessions`
+    // field on `users` reads `user?.id === doc?.id`, and the map is built with no doc, so signed out
+    // (`undefined === undefined`) gets `read` there and any real login, staff or student, does not.
     const signedOut = await fx.payload.auth({ headers: new Headers() })
     expect(signedOut.user).toBeNull()
-    const reachable = (map: typeof permissions) => {
-      const collections = { ...map.collections } as Record<string, unknown>
-      for (const slug of UNREACHABLE_COLLECTIONS) delete collections[slug]
-      return { ...map, collections }
-    }
-    expect(reachable(permissions)).toEqual(reachable(signedOut.permissions))
+    expect(grantsBeyond(permissions, signedOut.permissions)).toEqual([])
+
+    // Control: the same check does catch a login with more than signed out.
+    const teacher = await fx.payload.auth({
+      headers: new Headers({ Authorization: (await authHeader('teacher'))! }),
+    })
+    expect(teacher.user?.collection).toBe('users')
+    expect(grantsBeyond(teacher.permissions, signedOut.permissions)).toContain(
+      'collections.subjects.read',
+    )
   })
 
   it('cannot reach the collections left out of the permission map, signed in or not', async () => {
