@@ -8,12 +8,14 @@ need() { command -v "$1" >/dev/null 2>&1 || die "'$1' is required"; }
 prepare_only=0
 offline=0
 check_images=0
+check_signing=0
 image_map=
 while (( $# )); do
   case "$1" in
     --prepare-only) prepare_only=1 ;;
     --offline) offline=1 ;;
     --check-images) check_images=1 ;;
+    --check-signing) check_signing=1 ;;
     --update-image-map)
       [[ -f "${2:-}" ]] || die "the update image list is missing"
       image_map="$(realpath -- "$2")"
@@ -22,6 +24,7 @@ while (( $# )); do
     -h|--help)
       echo "Usage: [LESSON3_URL=http://server:3001] ./install.sh [--offline] [--prepare-only]"
       echo "       ./install.sh --check-images"
+      echo "       ./install.sh --check-signing"
       exit 0
       ;;
     *) die "unknown argument '$1'" ;;
@@ -35,6 +38,32 @@ cd "$ROOT"
 
 [[ -f compose.yaml && -f .env.example && -f VERSION ]] \
   || die "incomplete release bundle (compose.yaml, .env.example and VERSION are required)"
+
+# Updates are signed (#847). Prove this server's ssh-keygen can check an update signature while the
+# server can still install it: a school without internet could not install it before an update.
+check_update_verifier() {
+  local dir ok=0
+  dir="$(mktemp -d)" || die "could not make a temporary folder"
+  if command -v ssh-keygen >/dev/null 2>&1 && {
+    ssh-keygen -q -t ed25519 -N '' -C check -f "$dir/key" &&
+      printf 'check\n' >"$dir/file" &&
+      ssh-keygen -Y sign -q -f "$dir/key" -n lesson3-update "$dir/file" &&
+      printf 'ares-lesson3 namespaces="lesson3-update" %s\n' "$(cut -d' ' -f1,2 "$dir/key.pub")" >"$dir/signers" &&
+      ssh-keygen -Y verify -f "$dir/signers" -I ares-lesson3 -n lesson3-update -s "$dir/file.sig" <"$dir/file"
+  } </dev/null >/dev/null 2>&1; then
+    ok=1
+  fi
+  rm -rf "$dir"
+  (( ok )) || die "this server cannot check signed updates. Install a current OpenSSH client (ssh-keygen; on Ubuntu or Debian: sudo apt-get install openssh-client), then run this again"
+}
+if (( check_signing )); then
+  check_update_verifier
+  echo "install: this server can check signed updates"
+  exit 0
+fi
+# A terminal install checks it. School first start (--prepare-only) and the boot check
+# (--check-images) run offline, where nothing could be installed: Preparing an ARES image checks it.
+(( prepare_only || check_images )) || check_update_verifier
 
 verify_local_images() {
   local images image digests tag config_id descriptor_id actual local_ref

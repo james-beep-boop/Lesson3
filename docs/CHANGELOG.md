@@ -13,6 +13,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
 - **More room around buttons on phones (#851).** Page headings leave space before the content
   below. Stacked buttons in lesson and presentation menus, the Guide, and Manage are easier to tap
   separately.
+- **Updates are signed by ARES (#847).** Every release file a server can update from now has a
+  signature. The server checks it with the key it already trusts before it opens the update. A
+  damaged file, or one not made by ARES, is refused with "This update is damaged or not from ARES.
+  Nothing was changed." Technicians now run the installed updater: `update.sh --bundle` for an
+  internet download, `update.sh --from` for an update file. The release refuses to publish
+  unsigned files. Servers need the OpenSSH client (`ssh-keygen`); the installer checks it.
 
 - **Update a school server without internet (#846).** Releases include an update file for AMD64 and
   ARM64. A technician can update an existing school server from a USB key or a file using the

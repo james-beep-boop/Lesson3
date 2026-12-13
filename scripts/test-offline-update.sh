@@ -157,6 +157,11 @@ case "$(basename "$0")" in
     [[ "$FAIL_STAGE" != backup ]] || exit 1
     exit 0
     ;;
+  tar)
+    # Proves a refused update never reached unpacking.
+    printf 'tar\n' >>"$STATE/tar-calls"
+    exec "$TEST_TAR" "$@"
+    ;;
   curl)
     if [[ "$FAIL_STAGE" != health-status ]]; then observe; fi
     printf 'health\n' >>"$STATE/calls"
@@ -175,6 +180,19 @@ for stub in docker df curl mktemp containerd; do
   ln -s "$SELF" "$TMP/school/bin/$stub"
 done
 ln -s "$SELF" "$TMP/school/bin/mv"
+ln -s "$SELF" "$TMP/school/bin/tar"
+TEST_TAR="$(command -v tar)"
+# Throwaway signing keys: "trusted" is the one every test release ships; "other" and "evil" are not.
+mkdir "$TMP/keys"
+for key in trusted other evil; do
+  ssh-keygen -q -t ed25519 -N '' -C "test $key" -f "$TMP/keys/$key"
+  printf 'ares-lesson3 namespaces="lesson3-update" %s\n' "$(cut -d' ' -f1,2 "$TMP/keys/$key.pub")" \
+    >"$TMP/keys/$key.signers"
+done
+sign() {
+  rm -f "$1.sig"
+  ssh-keygen -Y sign -q -f "$TMP/keys/${2:-trusted}" -n "${3:-lesson3-update}" "$1" </dev/null
+}
 # Host tools come from the school's PATH. Docker and the observation stubs have their own jq.
 ln -s "$SELF" "$TMP/school/bin/jq"
 TEST_JQ="$(command -v jq)"
@@ -189,11 +207,13 @@ make_release() {
   : >"$STATE/pulled"; : >"$STATE/tags"
   BUILDING=1 BUILD_ARCH="$arch" "$ROOT/scripts/build-offline-update.sh" "$version" "$arch" \
     "$TMP/$version/lesson3-online-deploy.tar.gz" >"$TMP/output" 2>&1 || fail "building $version-$arch"
+  sign "$TMP/$version/lesson3-offline-update-$version-$arch.tar"
 }
 for version in v1.0 v1.1 v1.2; do
   "$ROOT/scripts/build-local-deploy-bundle.sh" "$version" "$TMP/$version" "$app_digest" "$migrate_digest" >/dev/null
   tar -C "$TMP/$version" -xzf "$TMP/$version/lesson3-online-deploy.tar.gz"
   cp "$SELF" "$TMP/$version/lesson3-deploy/scripts/backup-db.sh"
+  cp "$TMP/keys/trusted.signers" "$TMP/$version/lesson3-deploy/update-signers"
   tar -C "$TMP/$version" -czf "$TMP/$version/lesson3-online-deploy.tar.gz" lesson3-deploy
   if [[ "$version" != v1.0 ]]; then make_release "$version" "$native"; fi
 done
@@ -207,7 +227,6 @@ grep -Fq 'saved archive does not match' "$TMP/output" || fail 'the builder faile
 [[ ! -e "$TMP/v1.0/lesson3-offline-update-v1.0-$native.tar" ]] || fail 'the builder left an invalid release file'
 
 OLD="$TMP/v1.0/lesson3-deploy"
-SOURCE="$TMP/v1.1/lesson3-deploy"
 BUNDLE="$TMP/v1.1/lesson3-offline-update-v1.1-$native.tar"
 NEXT="$TMP/v1.2/lesson3-offline-update-v1.2-$native.tar"
 cmp <(tar -xOf "$BUNDLE" lesson3-online-deploy.tar.gz) "$TMP/v1.1/lesson3-online-deploy.tar.gz" \
@@ -217,6 +236,7 @@ pack_fixture() {
   local name="$1"
   tar -C "$TMP/malformed" -cf "$TMP/$name.tar" MANIFEST lesson3-online-deploy.tar.gz images.tar.gz
   (cd "$TMP" && sha256sum "$name.tar" >"$name.tar.sha256")
+  sign "$TMP/$name.tar" "${@:2}"
 }
 for index in manifest.json index.json; do
   tar -C "$TMP/malformed" -xf "$BUNDLE"
@@ -241,6 +261,41 @@ printf '%s\n' 'invalid image row' >>"$TMP/malformed/MANIFEST"
 pack_fixture 'bad manifest row'
 cp "$BUNDLE" "$TMP/bad.tar"
 printf '%064d  bad.tar\n' 0 >"$TMP/bad.tar.sha256"
+sign "$TMP/bad.tar"
+
+# Signed updates (#847): files that must be refused before anything is unpacked.
+# Change one byte of FILE at OFFSET to a different value (a fixed value could already be there).
+change_byte() {
+  local old
+  old="$(od -An -tu1 -j "$2" -N1 "$1" | tr -d ' ')"
+  # shellcheck disable=SC2059
+  printf "\\$(printf '%03o' $(((old + 1) % 256)))" | dd of="$1" bs=1 seek="$2" conv=notrunc status=none
+}
+mkdir "$TMP/unsigned"
+for scenario in sig-changed-byte sig-missing sig-other-key sig-namespace; do
+  file="$TMP/unsigned/$scenario.tar"
+  cp "$BUNDLE" "$file"
+  case "$scenario" in
+    sig-changed-byte)
+      cp "$BUNDLE.sig" "$file.sig"
+      # Whoever changes the file can also write a matching checksum; only the signature catches it.
+      change_byte "$file" 600
+      ;;
+    sig-missing) ;;
+    sig-other-key) sign "$file" other ;;
+    sig-namespace) sign "$file" trusted lesson3-other ;;
+  esac
+  (cd "$TMP/unsigned" && sha256sum "$scenario.tar" >"$scenario.tar.sha256")
+done
+# The update trusts the key that signed it. Only the installed key may count.
+tar -C "$TMP/malformed" -xf "$BUNDLE"
+rm -rf "$TMP/evil" && mkdir "$TMP/evil"
+tar -C "$TMP/evil" -xzf "$TMP/malformed/lesson3-online-deploy.tar.gz"
+cp "$TMP/keys/evil.signers" "$TMP/evil/lesson3-deploy/update-signers"
+tar -C "$TMP/evil" -czf "$TMP/malformed/lesson3-online-deploy.tar.gz" lesson3-deploy
+hash="$(sha256sum <"$TMP/malformed/lesson3-online-deploy.tar.gz" | cut -d' ' -f1)"
+sed -i "s/^[0-9a-f]*  lesson3-online-deploy[.]tar[.]gz$/$hash  lesson3-online-deploy.tar.gz/" "$TMP/malformed/MANIFEST"
+pack_fixture 'sig-incoming-key' evil
 
 # Recompute both checksums so each test reaches the deployment archive guards.
 mkdir "$TMP/untrusted"
@@ -280,15 +335,16 @@ prepare() {
   printf '\nBACKUP_AGE_RECIPIENT=age1test\nBACKUP_RCLONE_REMOTE=remote:backups\n' >>"$TARGET/.env"
   cp "$SELF" "$TARGET/scripts/backup-db.sh"
   cp -R "$TARGET" "$STATE/original"
-  : >"$STATE/calls"; : >"$STATE/phases"
+  : >"$STATE/calls"; : >"$STATE/phases"; : >"$STATE/tar-calls"
   awk '$1 == "image:" {print $2, "original"}' "$OLD/compose.yaml" >"$STATE/loaded"
   cp "$STATE/loaded" "$STATE/original-images"
 }
+# Runs the INSTALLED updater, as the manual does, so only the installed key decides.
 run_update() {
   local file="$1" stage="$2"
   RESULT=0
-  env -i HOME="$TMP/school" PATH=/usr/bin:/bin TEST_JQ="$TEST_JQ" TARGET="$TARGET" STATE="$STATE" FAIL_STAGE="$stage" \
-    bash "$SOURCE/update.sh" --from "$file" "$TARGET" >"$TMP/output" 2>&1 || RESULT=$?
+  env -i HOME="$TMP/school" PATH=/usr/bin:/bin TEST_JQ="$TEST_JQ" TEST_TAR="$TEST_TAR" TARGET="$TARGET" STATE="$STATE" FAIL_STAGE="$stage" \
+    bash "$TARGET/update.sh" --from "$file" "$TARGET" >"$TMP/output" 2>&1 || RESULT=$?
   ! grep -q 'STUB FAILURE' "$TMP/output" || fail 'stub contract violated'
   [[ ! -e "$TARGET/.update-lock" ]] || fail 'lock was left behind'
   ! compgen -G "$TARGET/.update-file.*" >/dev/null || fail 'temporary archive was left behind'
@@ -302,11 +358,15 @@ status_is() {
   ' "$TARGET/out/ops/update/status.json" >/dev/null || fail 'incorrect final status'
 }
 
-for scenario in checksum member-hash missing-classic missing-oci missing-pin bad-row wrong-platform space docker-space \
+for scenario in sig-changed-byte sig-missing sig-other-key sig-namespace sig-incoming-key \
+  checksum member-hash missing-classic missing-oci missing-pin bad-row wrong-platform space docker-space \
   expanded-space containerd-space managed-space \
   symlink hardlink traversal outside absolute version; do
   prepare "$scenario"
   case "$scenario" in
+    sig-missing) file="$TMP/unsigned/$scenario.tar"; message='signature file sig-missing.tar.sig is missing' ;;
+    sig-incoming-key) file="$TMP/$scenario.tar"; message='damaged or not from ARES. Nothing was changed.' ;;
+    sig-*) file="$TMP/unsigned/$scenario.tar"; message='damaged or not from ARES. Nothing was changed.' ;;
     checksum) file="$TMP/bad.tar"; message='checksum did not match' ;;
     member-hash) file="$TMP/bad member.tar"; message='checksum for images.tar.gz did not match' ;;
     missing-classic) file="$TMP/missing image in manifest.json.tar"; message='manifest.json did not match' ;;
@@ -325,7 +385,18 @@ for scenario in checksum member-hash missing-classic missing-oci missing-pin bad
   diff -qr --exclude=out "$STATE/original" "$TARGET" >/dev/null || fail "$scenario changed the installation"
   cmp "$STATE/original-images" "$STATE/loaded" || fail "$scenario changed Docker images"
   status_is checking failed
+  if [[ "$scenario" == sig-* ]]; then
+    [[ ! -s "$STATE/tar-calls" ]] || fail "$scenario unpacked the update file"
+    jq -e '.signature == "refused"' "$TARGET/out/ops/update/status.json" >/dev/null || fail "$scenario did not record the refusal"
+  else
+    # The first free-space check reads only the file size, so it runs before the signature check.
+    expected=verified
+    [[ "$scenario" != space ]] || expected=pending
+    jq -e --arg expected "$expected" '.signature == $expected' "$TARGET/out/ops/update/status.json" >/dev/null \
+      || fail "$scenario skipped the signature"
+  fi
 done
+echo '  ok: a changed byte, a missing signature, another key, another namespace and a key trusted only by the update are refused before unpacking'
 echo '  ok: invalid archives, mismatched versions, wrong processors and low space stop before load or backup'
 
 for scenario in load id backup startup; do
@@ -366,7 +437,8 @@ for scenario in digest descriptor containerd-split success; do
   [[ "$(cat "$STATE/phases")" == $'checking\nloading\nstaging\nbackup\nactivating\nchecking-health' ]] || fail 'wrong progress sequence'
   [[ "$(cat "$STATE/calls")" == $'load\nbackup\nup\nhealth' ]] || fail 'wrong update order'
   status_is completed success
-  jq -e '.toVersion == "v1.1"' "$TARGET/out/ops/update/status.json" >/dev/null || fail 'missing target version'
+  jq -e '.toVersion == "v1.1" and .signature == "verified"' "$TARGET/out/ops/update/status.json" >/dev/null \
+    || fail 'missing target version or signature check'
   receipt="$TARGET/out/ops/update/previous.json"
   jq -e '.version == "v1.0" and .path == "releases/v1.0-to-v1.1/previous" and (.images | length == 4)' "$receipt" >/dev/null \
     || fail 'previous release is missing from the receipt'
