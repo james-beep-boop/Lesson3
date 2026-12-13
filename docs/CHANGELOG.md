@@ -13,6 +13,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 - **Updated credits in lesson plans and presentations (#821).** The credits recognise Kenyan teachers,
   link to SeaVuria and ARES Education, and use the words “with AI assistance”.
 
+- **Full-grade benchmark follow-up (#794).** The web upload benchmark approves the subject and
+  grade a fresh database needs before it checks and imports the grade, so it records a run. The
+  full-grade test checks the process's resident memory (RSS) against 1 GB, not only V8 heap and
+  buffers. The Rock run is still to be recorded in OPS, under *Benchmarks on the Rock*.
+
 - **Check online during school setup (#800).** Site administrators can see the latest Kenya
   Lessons ZIP, its date and size, then download up to 4 GB as a teaching materials source.
   The server keeps downloading if the phone screen closes. Interrupted downloads can resume.

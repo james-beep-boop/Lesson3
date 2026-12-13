@@ -11,7 +11,10 @@ vi.mock('payload', async (original) => ({
   ...(await original<typeof import('payload')>()),
   createLocalReq: vi.fn(async () => ({})),
 }))
-vi.mock('../../src/ingest/aresUpload/folder', () => ({ indexAresFolder: vi.fn() }))
+vi.mock('../../src/ingest/aresUpload/folder', async (original) => ({
+  ...(await original<typeof import('../../src/ingest/aresUpload/folder')>()),
+  indexAresFolder: vi.fn(),
+}))
 vi.mock('../../src/ingest/aresUpload/check', () => ({ checkAresUpload: vi.fn() }))
 vi.mock('../../src/ingest/aresUpload/commit', async (original) => ({
   ...(await original<typeof import('../../src/ingest/aresUpload/commit')>()),
@@ -27,6 +30,7 @@ async function run(reports: UploadRow[][], yes: boolean, approve = true) {
   const units = reports.map((_, i) => ({ label: `Unit ${i + 1}`, files: [] }))
   vi.mocked(indexAresFolder).mockResolvedValue({
     units,
+    unitsFor: () => units,
     manifest: undefined,
     warnings: [],
     readUnit: async (unit) => ({

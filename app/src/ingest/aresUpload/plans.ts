@@ -116,11 +116,12 @@ export const lessonPlans: UploadKind = {
       ctx.req,
       items,
       siteUpload ? ctx.choices.taxonomy : undefined,
+      ctx.createdHere,
     )
     if (siteUpload) ctx.missing = base.missing
     const errors = new Map(base.rejected.map(({ file, error }) => [file, error]))
     const refusedSets = new Map(refused.map((failure) => [failure.setId, failure.message]))
-    if (siteUpload) {
+    if (siteUpload || ctx.background) {
       for (const [setId, error] of refusedSets) {
         if (setId) ctx.refusedSets.set(setId, error)
       }
@@ -131,6 +132,7 @@ export const lessonPlans: UploadKind = {
       if (error && (siteUpload || isSubjectAdminFor(ctx.req.user, subjectGradeOf.get(file.id))))
         addRow(ctx, file, { status: 'refused', sentence, detail: error })
     }
+    const pendingTaxonomy = new Set(base.missing.flatMap(({ files }) => files))
     for (const plan of prepared) {
       const file = files.find(({ file }) => file.id === plan.name)!.file
       const decision = official.find((item) => item.file === plan.name)
@@ -153,7 +155,10 @@ export const lessonPlans: UploadKind = {
         destination.previousNumbers = decision.retirement.previousNumbers
       ctx.setup?.matches(file.id, { kind: 'plan', plan: destination })
       trackPlan(ctx, destination)
-      ctx.signatures.push([destination.id, destination.subjectGrade])
+      ctx.signatures.push([
+        destination.id,
+        pendingTaxonomy.has(file.id) ? null : destination.subjectGrade,
+      ])
       const description = `Lesson plan: ${planLabel(destination)}.`
       // The release and the documents a plan leaves out are information, not problems: they go in
       // the row's details, so a plan that needs nothing still folds into its group's line.
@@ -261,6 +266,7 @@ export const lessonPlans: UploadKind = {
             planUpdate,
           ),
           planUpdate,
+          recordCreatedTaxonomy: (created) => tx.createdTaxonomy.push(...created),
           deferPrewarm:
             ctx.folder || ctx.setup
               ? (id) => {

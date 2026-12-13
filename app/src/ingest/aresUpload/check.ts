@@ -11,7 +11,6 @@ import {
   addRow,
   planLabel,
   shortFileName,
-  type SetupUploadCheck,
   type UploadChoices,
   type UploadContext,
   type UploadInput,
@@ -24,13 +23,11 @@ export async function checkAresUpload(
   inputs: UploadInput[],
   digest: string,
   choices: UploadChoices,
-  folder?: true,
-  setup?: SetupUploadCheck,
+  options: Pick<UploadContext, 'folder' | 'setup' | 'createdHere' | 'background'> = {},
 ) {
   const ctx: UploadContext = {
+    ...options,
     req,
-    folder,
-    setup,
     choices,
     rows: new Map(),
     plans: [],
@@ -89,7 +86,7 @@ export async function checkAresUpload(
     }
   }
 
-  if (setup?.plans) ctx.plans = setup.plans
+  if (ctx.setup?.plans) ctx.plans = ctx.setup.plans
   else if (uploadKinds.slice(1).some((kind) => matched.has(kind)))
     ctx.plans = await loadOfficialPlans(req)
   for (const entry of uploadKinds) {
@@ -112,16 +109,18 @@ export async function checkAresUpload(
     ctx.plans = [...new Map(ctx.plans.map((plan) => [plan.id, plan])).values()]
   }
   const rows = inputs.map((file) => ctx.rows.get(file.id)!)
-  const plans = rows.some(({ picker }) => picker)
-    ? ctx.plans
-        .filter(
-          (plan) =>
-            plan.substrandId &&
-            (isSiteAdmin(req.user) || isSubjectAdminFor(req.user, plan.subjectGrade ?? undefined)),
-        )
-        .map((plan) => ({ id: plan.id, label: planLabel(plan), lessons: plan.lessons }))
-        .sort((a, b) => a.label.localeCompare(b.label) || a.id - b.id)
-    : []
+  const plans =
+    ctx.background || rows.some(({ picker }) => picker)
+      ? ctx.plans
+          .filter(
+            (plan) =>
+              plan.substrandId &&
+              (isSiteAdmin(req.user) ||
+                isSubjectAdminFor(req.user, plan.subjectGrade ?? undefined)),
+          )
+          .map((plan) => ({ id: plan.id, label: planLabel(plan), lessons: plan.lessons }))
+          .sort((a, b) => a.label.localeCompare(b.label) || a.id - b.id)
+      : []
   const taxonomyDecided = choices.taxonomy !== undefined || !ctx.missing.length
   const missing = ctx.missing.map((item) => ({
     ...item,
@@ -132,7 +131,9 @@ export async function checkAresUpload(
       digest,
       // Keep report wording and file kind out of the existing confirmation data.
       rows.map(({ display: _display, ...row }) => row),
-      plans,
+      // The background job makes other units' plans available as it goes. Only actual
+      // destinations (in the rows and signatures) bind the import, not the picker catalogue.
+      ctx.background ? null : plans,
       missing,
       ctx.signatures,
       choices.taxonomy ?? null,

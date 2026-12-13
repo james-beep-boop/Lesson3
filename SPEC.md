@@ -1327,15 +1327,19 @@ and on later uploads.
 
 A ZIP sent in parts is checked and imported by an `aresUpload` background job. Files checked in a
 single request stay synchronous. The job reads the ZIP from disk one entry at a time and groups its
-files into units exactly as the server folder import does. It checks and imports each unit
-separately with the same code, so the two give the same plans, presentations and pictures. The page
+files into units as the server folder import does. The check and import keep a presentation with
+the incoming plan chosen for it. A picture shared across units has one report row and is saved
+with each lesson that uses it. Both import routes check a named release across the whole set
+before writing any unit. The job can use a subject or grade it created for an earlier unit and
+still checks for other changes before writing. The page
 shows "Reading the ZIP… X of Y files", "Checking… X of Y lessons" and "Importing… X of Y lessons".
 The job carries on if the page closes. `GET /api/ares-upload` returns the administrator's latest
 background upload: its state and progress, and its report or receipt once it ends. With
 `?uploadId=` it returns that upload, or 404 if it belongs to someone else. Reopening the upload
 screen shows the progress or the result. One upload job runs at a time per server. A second waits
 and shows "Waiting for another upload to finish…". Import signs the choices against the check as a
-direct upload does. The job checks each unit again before it commits it, and stops at the first
+direct upload does. Only one request can start an import from a checked ZIP. The job checks each
+unit again before it commits it, and stops at the first
 unit that changed or failed. The receipt names the unit, and its files marked Added stay imported.
 The job runs as the administrator who queued it, with their current permissions. Background
 uploads live in the server's memory, so a restart forgets them and their temporary copies are swept.

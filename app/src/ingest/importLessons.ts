@@ -5,7 +5,7 @@ import { restoreAfterDelete } from '../lib/deletedItemsCopy'
 import { deletedItemsRetentionDays } from '../lib/deletedItemsRetention'
 import { checkAresUpload } from './aresUpload/check'
 import { commitAresUpload, staleUpload } from './aresUpload/commit'
-import { indexAresFolder } from './aresUpload/folder'
+import { indexAresFolder, indexedReleaseRefusal } from './aresUpload/folder'
 import { selectedRows } from './aresUpload/selection'
 import type { UploadChoices, UploadRow } from './aresUpload/types'
 import { IngestError } from './errors'
@@ -31,7 +31,10 @@ export async function importLessons(
 ): Promise<number> {
   let folder
   try {
-    folder = await indexAresFolder(await createLocalReq({}, payload), directory)
+    const req = await createLocalReq({}, payload)
+    folder = await indexAresFolder(req, directory)
+    const refusal = await indexedReleaseRefusal(req, folder, true)
+    if (refusal) throw new LessonSetRefused(refusal)
   } catch (error) {
     io.print(message(error))
     return error instanceof LessonSetRefused ? 3 : 1
@@ -50,7 +53,7 @@ export async function importLessons(
       }
       const makeCheck = async () => {
         const { inputs, digest } = await folder.readUnit(unit)
-        return checkAresUpload(req, inputs, digest, choices, true)
+        return checkAresUpload(req, inputs, digest, choices, { folder: true })
       }
       let checked = await makeCheck()
       if (!checked.report.taxonomyDecided) {
@@ -82,7 +85,8 @@ export async function importLessons(
       )
       if (refused.length) {
         print(`refused. ${reasons(refused)}`)
-        exitCode ||= checked.ctx.refusedSets.size ? 3 : 2
+        if (checked.ctx.refusedSets.size) return 3
+        exitCode ||= 2
         continue
       }
       const notes = rows.flatMap((row) => [
@@ -139,6 +143,7 @@ export async function importLessons(
       )
     } catch (error) {
       print(`refused. ${message(error)}`)
+      if (error instanceof LessonSetRefused) return 3
       if (error instanceof IngestError) exitCode ||= error.message === staleUpload ? 4 : 2
       else exitCode = 1
     }

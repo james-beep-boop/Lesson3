@@ -11,13 +11,14 @@ import { canImportDecks, isSiteAdmin, isSubjectAdminFor } from '../../access'
 import { refreshCaller } from '../../endpoints/respond'
 import { canonicalJson } from '../../lib/canonicalJson'
 import { IngestError } from '../errors'
+import type { CreatedTaxonomyRecord } from '../index'
 import { sha256 } from '../lessonManifest'
 import type { PlanUpdate } from '../releaseDecision'
 import { sendReleaseMessages } from '../releaseMessages'
 import { taxonomyKey } from '../taxonomy'
 import { checkAresUpload } from './check'
 import { commitAresUpload, staleUpload } from './commit'
-import { indexAresFiles } from './folder'
+import { indexAresFiles, indexedReleaseRefusal, releaseRefusalMessage } from './folder'
 import { assertFreeSpace } from './freeSpace'
 import {
   aresExpandedTooLarge,
@@ -47,7 +48,8 @@ const modes: PlanUpdate[] = ['replace', 'add-version']
 
 type Index = Awaited<ReturnType<typeof indexAresFiles>>
 type ZipHolder = { file?: ZipFile; entries?: Map<string, ZipFileEntry> }
-type UnitCheck = { ids: string[]; weight: number; tokens: Record<PlanUpdate, string> }
+type Unit = Index['units'][number]
+type UnitCheck = { unit: Unit; ids: string[]; weight: number; tokens: Record<PlanUpdate, string> }
 
 export type BackgroundUpload = {
   action: 'check' | 'import'
@@ -135,18 +137,28 @@ export function checkedBackgroundUpload(owner: number, id: unknown) {
   if (typeof id !== 'string' || !uploadById(id)?.background) return undefined
   const upload = findUpload(owner, id, true)
   const job = upload.background
-  if (!upload.checked || !job?.report || !job.tokens || !job.units)
+  if (
+    !upload.checked ||
+    job?.action !== 'check' ||
+    job.state !== 'done' ||
+    !job.report ||
+    !job.tokens ||
+    !job.units
+  )
     throw new APIError(unavailable, 409)
-  return { upload, report: job.report, tokens: job.tokens, choices: job.choices }
+  return { upload, job, report: job.report, tokens: job.tokens, choices: job.choices }
 }
 
 export async function queueBackgroundImport(
   req: PayloadRequest,
-  upload: Upload,
+  checked: NonNullable<ReturnType<typeof checkedBackgroundUpload>>,
   choices: UploadChoices,
   selected: ReadonlySet<string>,
 ) {
-  const job = upload.background!
+  const { upload, job } = checked
+  // Password and rate-limit checks yield to other requests. Claim the same review synchronously.
+  const current = checkedBackgroundUpload(Number(req.user!.id), upload.id)
+  if (current?.job !== job) throw new APIError(staleUpload, 409)
   await queueJob(req.payload, upload, {
     ...job,
     action: 'import',
@@ -265,12 +277,56 @@ function readFrom(holder: ZipHolder) {
   }
 }
 
-const lessonsIn = (unit: Index['units'][number]) =>
+const lessonsIn = (unit: Unit) =>
   unit.files.reduce(
     (total, file) =>
       total + (file.kind === 'lesson-plan' && file.plan ? file.plan.lessons.length : 0),
     0,
   )
+
+function unitTaxonomy(unit: Unit) {
+  return unit.files.flatMap(({ kind, plan, error }) =>
+    kind === 'lesson-plan' && plan && !error
+      ? [taxonomyKey({ subject: plan.subject.trim(), grade: plan.grade })]
+      : [],
+  )
+}
+
+async function checkUnit(
+  req: PayloadRequest,
+  index: Index,
+  unit: Unit,
+  choices: UploadChoices,
+  createdHere?: ReadonlyMap<string, CreatedTaxonomyRecord>,
+) {
+  const taxonomy = new Set(unitTaxonomy(unit))
+  const { inputs, digest } = await index.readUnit(unit)
+  return checkAresUpload(
+    req,
+    inputs,
+    digest,
+    { ...choices, taxonomy: choices.taxonomy?.filter((key) => taxonomy.has(taxonomyKey(key))) },
+    { background: true, createdHere },
+  )
+}
+
+const writable = (row: UploadRow) => row.status === 'new' || row.status === 'replace'
+
+function mergeRow(rows: Map<string, UploadRow>, row: UploadRow) {
+  const first = rows.get(row.id)
+  if (!first) rows.set(row.id, row)
+  else if (writable(row)) {
+    // A shared picture can have a new or replaced attachment even if another unit has it already.
+    const summary = first.status === 'replace' ? first : row
+    rows.set(row.id, {
+      ...summary,
+      requires: [
+        ...new Set([...(writable(first) ? (first.requires ?? []) : []), ...(row.requires ?? [])]),
+      ],
+      warnings: [...new Set([...(first.warnings ?? []), ...(row.warnings ?? [])])],
+    })
+  }
+}
 
 async function checkLarge(req: PayloadRequest, upload: Upload, job: BackgroundUpload) {
   const zip = await openZip(upload, job.zip)
@@ -289,9 +345,16 @@ async function checkLarge(req: PayloadRequest, upload: Upload, job: BackgroundUp
     { listUnknown: true, progress: (done) => (job.done = done) },
   )
   const index = job.index
-  const lessons = index.units.map(lessonsIn)
+  const grouped = index.unitsFor(job.choices.destinations)
+  const taxonomy = new Set(grouped.flatMap(unitTaxonomy))
+  const stray = job.choices.taxonomy?.filter((key) => !taxonomy.has(taxonomyKey(key)))
+  if (stray?.length)
+    throw new IngestError(
+      `Approved items not needed by these files: ${stray.map(({ subject, grade }) => `${subject} — Grade ${grade}`).join(', ')}. Nothing was imported; upload again.`,
+    )
+  const lessons = grouped.map(lessonsIn)
   const byLesson = lessons.some(Boolean)
-  const weights = index.units.map((unit, i) => (byLesson ? lessons[i] : unit.files.length))
+  const weights = grouped.map((unit, i) => (byLesson ? lessons[i] : unit.files.length))
   Object.assign(job, {
     phase: 'checking',
     counting: byLesson ? 'lessons' : 'files',
@@ -313,17 +376,22 @@ async function checkLarge(req: PayloadRequest, upload: Upload, job: BackgroundUp
   const units: UnitCheck[] = []
   let taxonomyDecided = true
   let planUpdate = false
-  for (const [i, unit] of index.units.entries()) {
-    const { inputs, digest } = await index.readUnit(unit)
-    const { report, tokenFor } = await checkAresUpload(req, inputs, digest, job.choices)
+  let refusal: string | undefined
+  for (const [i, unit] of grouped.entries()) {
+    const { ctx, report, tokenFor } = await checkUnit(req, index, unit, job.choices)
+    if (ctx.refusedSets.size) refusal ??= releaseRefusalMessage(report.rows, ctx.refusedSets)
     units.push({
-      ids: report.rows.map(({ id }) => id),
+      unit,
+      ids: report.rows.filter(writable).map(({ id }) => id),
       weight: weights[i],
       tokens: { replace: tokenFor('replace'), 'add-version': tokenFor('add-version') },
     })
-    // A picture used in two units is listed once.
-    for (const row of report.rows) if (!rows.has(row.id)) rows.set(row.id, row)
-    for (const plan of report.plans) plans.set(plan.id, plan)
+    for (const row of report.rows) mergeRow(rows, row)
+    const incoming = new Set(ctx.plans.filter(({ from }) => from).map(({ id }) => id))
+    for (const plan of report.plans) {
+      // Prefer an incoming Official over the saved version listed by other units' pickers.
+      if (!plans.has(plan.id) || incoming.has(plan.id)) plans.set(plan.id, plan)
+    }
     for (const item of report.missing) {
       const key = taxonomyKey(item)
       const known = missing.get(key)
@@ -332,6 +400,28 @@ async function checkLarge(req: PayloadRequest, upload: Upload, job: BackgroundUp
     taxonomyDecided &&= report.taxonomyDecided
     planUpdate ||= Boolean(report.planUpdateCheckTokens)
     job.done += weights[i]
+  }
+  if (refusal) {
+    for (const [id, row] of rows)
+      rows.set(id, {
+        id,
+        file: row.file,
+        kind: row.kind,
+        status: 'refused',
+        sentence: row.sentence,
+        detail:
+          id === '0'
+            ? refusal
+            : row.status === 'refused'
+              ? row.detail
+              : 'This file comes with a lesson set that could not be uploaded. See LESSONS.json.',
+        denied: row.denied,
+        warnings: row.warnings,
+      })
+    plans.clear()
+    missing.clear()
+    taxonomyDecided = true
+    planUpdate = false
   }
   const tokens = Object.fromEntries(
     modes.map((mode) => [
@@ -346,9 +436,12 @@ async function checkLarge(req: PayloadRequest, upload: Upload, job: BackgroundUp
   ) as Record<PlanUpdate, string>
   job.units = units
   job.tokens = tokens
+  const reportRows = [...rows.values()].sort((a, b) => Number(a.id) - Number(b.id))
   job.report = {
-    rows: [...rows.values()].sort((a, b) => Number(a.id) - Number(b.id)),
-    plans: [...plans.values()].sort((a, b) => a.label.localeCompare(b.label) || a.id - b.id),
+    rows: reportRows,
+    plans: reportRows.some(({ picker }) => picker)
+      ? [...plans.values()].sort((a, b) => a.label.localeCompare(b.label) || a.id - b.id)
+      : [],
     missing: [...missing.values()],
     taxonomyDecided,
     checkToken: tokens[job.choices.planUpdate ?? 'add-version'],
@@ -365,23 +458,25 @@ async function importLarge(req: PayloadRequest, upload: Upload, job: BackgroundU
   await openZip(upload, job.zip)
   const mode = job.choices.planUpdate ?? 'add-version'
   const selected = new Set(job.selected)
+  const refusal = selected.size && (await indexedReleaseRefusal(req, index))
+  if (refusal) throw new IngestError(refusal)
   const authorization = importAuthorization(req, job.choices)
   const imported = new Set<string>()
+  const createdHere = new Map<string, CreatedTaxonomyRecord>()
   const created: NonNullable<UploadReport['created']> = []
   const bundles: Parameters<typeof sendReleaseMessages>[2]['bundles'] = []
   let error: string | undefined
-  for (const [i, unit] of index.units.entries()) {
-    const ids = new Set(units[i].ids.filter((id) => selected.has(id) && !imported.has(id)))
+  for (const { unit, ids, tokens, weight } of units) {
+    // A picture's single report row can stand for a separate write in each unit.
+    const writing = new Set(ids.filter((id) => selected.has(id)))
     try {
-      if (ids.size) {
-        const makeCheck = async () => {
-          const { inputs, digest } = await index.readUnit(unit)
-          return checkAresUpload(req, inputs, digest, job.choices)
-        }
+      if (writing.size) {
+        const makeCheck = () => checkUnit(req, index, unit, job.choices, createdHere)
         const checked = await makeCheck()
-        if (checked.report.checkToken !== units[i].tokens[mode]) throw new IngestError(staleUpload)
-        const tx = await commitAresUpload(checked, ids, makeCheck, authorization)
-        for (const id of ids) imported.add(id)
+        if (checked.report.checkToken !== tokens[mode]) throw new IngestError(staleUpload)
+        const tx = await commitAresUpload(checked, writing, makeCheck, authorization)
+        for (const id of writing) imported.add(id)
+        for (const item of tx.createdTaxonomy) createdHere.set(taxonomyKey(item), item)
         created.push(...tx.created)
         bundles.push(...tx.messages.bundles)
       }
@@ -392,7 +487,7 @@ async function importLarge(req: PayloadRequest, upload: Upload, job: BackgroundU
         : reason
       break
     }
-    job.done += units[i].weight
+    job.done += weight
   }
   const messageWarnings = await sendReleaseMessages(req.payload, upload.owner, { bundles })
   job.report = { ...job.report, imported: [...imported], created, messageWarnings, error }
@@ -422,6 +517,7 @@ export async function runBackgroundUpload(payload: Payload, uploadId: string) {
   const job = upload?.background
   if (!upload || !job || job.state !== 'queued') return
   await takeTurn(async () => {
+    if (upload.background !== job || job.state !== 'queued') return
     job.state = 'running'
     try {
       const user = await payload.findByID({
