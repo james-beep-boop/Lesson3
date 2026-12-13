@@ -4,10 +4,12 @@ import { getPayload } from 'payload'
 import config from '../../src/payload.config'
 import { clearLoginTargetBudget } from '../helpers/db'
 import { E2E_BASE } from '../helpers/e2e'
-import { deleteUserFixture } from '../helpers/fixtures'
+import { deleteUserFixture, MARK, purgeMarked } from '../helpers/fixtures'
+import { setupReleaseFixture, setupZipFixture } from '../helpers/setupZip'
 
 for (const width of [360, 1280]) {
   test(`sets up a school from a ${width}px browser`, async ({ page }) => {
+    test.setTimeout(120_000)
     const payload = await getPayload({ config })
     expect(
       await payload.count({ collection: 'users' }),
@@ -15,6 +17,12 @@ for (const width of [360, 1280]) {
     ).toMatchObject({ totalDocs: 0 })
     const original = await payload.findGlobal({ slug: 'system-settings', depth: 0 })
     const email = `school-setup-${width}-${Date.now()}@example.test`
+    const teacher = `school-teacher-${width}-${Date.now()}@example.test`
+    const noOverflow = async () => {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true,
+      )
+    }
     const password = 'School setup browser password!'
     try {
       await page.setViewportSize({ width, height: 850 })
@@ -36,15 +44,78 @@ for (const width of [360, 1280]) {
       await page.getByLabel('Password', { exact: true }).fill(password)
       await page.getByLabel('Password again', { exact: true }).fill(password)
       await page.getByRole('button', { name: 'Set up this school', exact: true }).click()
-      await expect(page).toHaveURL(/\/admin\/?$/)
+      await expect(page).toHaveURL(/\/setup\/?$/)
+      await expect(
+        page.getByRole('heading', { name: 'Teaching materials', exact: true }),
+      ).toBeVisible()
+      const release = setupReleaseFixture()
+      release.plan.META.subject = `Biology ${MARK}`
+      release.plan.META.titleDoc = `${MARK} school setup`
+      const zip = await setupZipFixture(
+        [{ path: 'plan.json', data: release.plan, kind: 'lesson-plan' }],
+        '2026-12-01',
+      )
+      await page.getByLabel('Choose a ZIP on this phone or computer').setInputFiles({
+        name: 'school-teaching-materials.zip',
+        mimeType: 'application/zip',
+        buffer: zip,
+      })
+      await expect(
+        page.getByRole('checkbox', { name: 'school-teaching-materials.zip' }),
+      ).toBeChecked()
+      await noOverflow()
+      await page.getByRole('button', { name: 'See what this school will get' }).click()
+      await expect(page.getByRole('heading', { name: 'What this school will get' })).toBeVisible()
+      await expect(page.getByText('1 from school-teaching-materials.zip')).toBeVisible()
+      await expect(
+        page.getByRole('heading', { name: 'Lesson plans without presentations' }),
+      ).toBeVisible()
+      await noOverflow()
+
+      await page.getByRole('button', { name: 'Use these' }).click()
+      await page.getByLabel('Teacher CSV file').setInputFiles({
+        name: 'teachers.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from(`First name,Last name,Email\n${MARK},Akinyi,${teacher}\n`),
+      })
+      await page.getByRole('button', { name: 'Add teachers' }).click()
+      await expect(page.getByRole('button', { name: 'Print sign-in sheet' })).toBeVisible()
+      await noOverflow()
+      page.once('dialog', (dialog) => dialog.accept())
+      await page.getByRole('button', { name: 'Close sheet' }).click()
+      await page.getByRole('button', { name: 'Continue to backups' }).click()
+      await expect(page.getByRole('heading', { name: 'Backups', exact: true })).toBeVisible()
+      await expect(page.getByText('USB backup', { exact: true })).toBeVisible()
+      await noOverflow()
+      await page.getByRole('button', { name: 'Finish setup' }).click()
+      await expect(page.getByRole('heading', { name: 'School setup is done' })).toBeVisible()
+      await expect(page.getByText('ARES-S0035', { exact: true })).toBeVisible()
+      await expect(page.getByText('1', { exact: true })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Teaching materials ready' })).toBeVisible({
+        timeout: 60_000,
+      })
+      await noOverflow()
+
+      await page.getByRole('link', { name: 'Go to Manage' }).click()
       await expect(page.getByRole('heading', { name: 'Manage', exact: true })).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Set up this school' })).toHaveCount(0)
     } finally {
       const { docs } = await payload.find({
         collection: 'users',
         where: { email: { equals: email } },
       })
       if (docs[0]) {
-        const { schoolName, aresSchoolCode, setupBy, setupAt } = original
+        const {
+          schoolName,
+          aresSchoolCode,
+          setupBy,
+          setupAt,
+          setupFinishedAt,
+          setupMaterialsJobId,
+          setupMaterialsSkipped,
+          setupPreparation,
+          setupTeachersAdded,
+        } = original
         await payload.updateGlobal({
           slug: 'system-settings',
           data: {
@@ -52,10 +123,16 @@ for (const width of [360, 1280]) {
             aresSchoolCode: aresSchoolCode ?? null,
             setupBy: setupBy ?? null,
             setupAt: setupAt ?? null,
+            setupFinishedAt: setupFinishedAt ?? null,
+            setupMaterialsJobId: setupMaterialsJobId ?? null,
+            setupMaterialsSkipped: setupMaterialsSkipped ?? false,
+            setupPreparation: setupPreparation ?? null,
+            setupTeachersAdded: setupTeachersAdded ?? null,
           },
         })
         await deleteUserFixture(payload, docs[0].id)
       }
+      await purgeMarked(payload, MARK)
       await clearLoginTargetBudget(payload, email)
     }
   })

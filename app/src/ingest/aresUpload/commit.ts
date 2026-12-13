@@ -15,7 +15,12 @@ export async function commitAresUpload(
   { ctx, report }: { ctx: UploadContext; report: UploadReport },
   selected: ReadonlySet<string>,
   recheck: () => Promise<{ ctx: UploadContext; report: UploadReport }>,
-  authorization?: { before: () => Promise<void>; after: (ctx: UploadContext) => Promise<void> },
+  authorization?: {
+    before: () => Promise<void>
+    after: (ctx: UploadContext) => Promise<void>
+    /** Setup prepares the full school library after the import. */
+    deferPrewarm?: boolean
+  },
 ) {
   const { req } = ctx
   const tx: UploadTransaction = {
@@ -49,10 +54,30 @@ export async function commitAresUpload(
     throw error
   }
   await removeReplacedDeckArt(req.payload, tx.pictures, req.user?.name)
-  for (const id of tx.planVersions) await prewarmVersionArtifacts(req, id)
-  await prewarmDeckArtifacts(req.payload, {
-    versions: tx.deckVersions,
-    pictures: tx.deckPictureChanges,
-  })
+  for (const { kept, replaced } of tx.documents ?? []) {
+    if (
+      await req.payload.findByID({
+        collection: 'supporting-files',
+        id: kept,
+        disableErrors: true,
+        depth: 0,
+      })
+    ) {
+      const deleted = await req.payload.delete({
+        collection: 'supporting-files',
+        where: { id: { in: replaced } },
+        context: { deletedItemActorName: req.user?.name },
+      })
+      if (deleted.errors.length)
+        throw new Error('Could not put the older supporting documents in Recently deleted.')
+    }
+  }
+  if (!authorization?.deferPrewarm) {
+    for (const id of tx.planVersions) await prewarmVersionArtifacts(req, id)
+    await prewarmDeckArtifacts(req.payload, {
+      versions: tx.deckVersions,
+      pictures: tx.deckPictureChanges,
+    })
+  }
   return tx
 }

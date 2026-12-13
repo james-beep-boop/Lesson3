@@ -19,6 +19,7 @@ import { messagePingTask } from '../../src/jobs/messagePing'
 import { passwordResetEmailTask } from '../../src/jobs/passwordResetEmail'
 import { purgeDeletedItemsTask } from '../../src/jobs/purgeDeletedItems'
 import { prewarmDeckArtifactsTask } from '../../src/jobs/prewarmDeckArtifacts'
+import { setupTeachingMaterialsTask } from '../../src/jobs/setupTeachingMaterials'
 import { warmLessonPlansTask } from '../../src/jobs/warmLessonPlans'
 
 // The order of `jobs.tasks` in `payload.config.ts`.
@@ -32,6 +33,7 @@ const tasks = [
   accountConfirmationEmailTask,
   prewarmDeckArtifactsTask,
   warmLessonPlansTask,
+  setupTeachingMaterialsTask,
 ]
 
 const migrations = new URL('../../src/migrations/', import.meta.url)

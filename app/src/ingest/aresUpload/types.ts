@@ -5,6 +5,7 @@ import type { CreatedTaxonomy, IngestReport } from '../index'
 import type { AresRelease } from '../lessonManifest'
 import type { PlanUpdate } from '../releaseDecision'
 import type { TaxonomyKey } from '../taxonomy'
+import type { MaterialMatch } from '../schoolSetup/plan'
 
 export type UploadChoices = {
   taxonomy?: TaxonomyKey[]
@@ -62,6 +63,8 @@ export type UploadInput = {
   warnings: string[]
   error?: string
   manifest?: boolean
+  fileDate?: string
+  setupFileDate?: string
   /** The list of files (LESSONS.json) that was refused, which this file came with. */
   refusedSet?: string
 }
@@ -71,6 +74,8 @@ export type PlanDestination = {
   official: number | null
   from?: string
   unitId?: string
+  /** For source comparison only. Legacy plans can share the unique ID of their newer copy. */
+  setupUnitId?: string
   lessonIds?: (string | null | undefined)[]
   /** Match companions to the previous Official lesson by ID during a retirement. */
   previousNumbers?: Record<number, number>
@@ -122,9 +127,30 @@ export type UploadTransaction = {
   deckVersions: number[]
   /** New presentation pictures: Official decks that use them are prewarmed after the commit. */
   deckPictureChanges: DeckArtKey[]
+  documents?: { kept: number; replaced: number[] }[]
+}
+
+export type PictureUse = { plan: PlanDestination; lesson: number; waiting: boolean }
+
+export type SetupUploadCheck = {
+  matches: (id: string, match: MaterialMatch) => void
+  plans?: PlanDestination[]
+  // A picture-only ZIP can supply art for a presentation from a different source.
+  pictureUses?: Map<string, PictureUse[]>
+  ambiguousPicture?: (artId: string) => boolean
+  keepPicture?: (id: string, match: MaterialMatch) => boolean
+  deckUses?: (
+    id: string,
+    plan: PlanDestination,
+    lesson: number,
+    artIds: Set<string>,
+    waiting: boolean,
+  ) => void
+  replaceDocuments?: Map<string, number[]>
 }
 
 export type UploadContext = {
+  setup?: SetupUploadCheck
   req: PayloadRequest
   folder?: true
   choices: UploadChoices

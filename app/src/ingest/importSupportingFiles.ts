@@ -17,6 +17,8 @@ import {
   type SupportingFileTarget,
 } from './supportingFileNames'
 
+type ImportDate = Pick<SupportingFile, 'aresReleaseDate' | 'setupFileDate'>
+
 type Attachment = {
   lessonPlan: number
   title: string
@@ -293,10 +295,11 @@ export async function writeSupportingFile(
   { lessonPlan, lessonNumber, kind }: Attachment,
   input: Pending['input'],
   written: string[],
+  dates?: ImportDate,
 ) {
-  await writeImportAttachment(
+  return writeImportAttachment(
     req,
-    { lessonPlan, lessonNumber, kind, title: input.name.name.slice(0, 200) },
+    { lessonPlan, lessonNumber, kind, title: input.name.name.slice(0, 200), ...dates },
     {
       name: input.name.name,
       mimetype: input.name.mimeType,
@@ -309,7 +312,7 @@ export async function writeSupportingFile(
 
 export async function writeImportAttachment(
   req: IngestReq,
-  data: Pick<SupportingFile, 'lessonPlan' | 'lessonNumber' | 'kind' | 'title'>,
+  data: Pick<SupportingFile, 'lessonPlan' | 'lessonNumber' | 'kind' | 'title'> & ImportDate,
   file: { name: string; mimetype: string; data: Buffer; size: number },
   written: string[],
 ) {
@@ -323,6 +326,7 @@ export async function writeImportAttachment(
     req,
   })
   if (doc.filename) written.push(doc.filename)
+  return doc
 }
 
 export async function removeRolledBackFiles(payload: Payload, written: string[]) {

@@ -1,0 +1,47 @@
+import { rm } from 'node:fs/promises'
+import { createLocalReq, type TaskConfig } from 'payload'
+
+import { reassertSiteAdmin } from '../endpoints/respond'
+import {
+  jobPhone,
+  matchesSetupSignature,
+  runSetupImport,
+  SETUP_MATERIALS_TASK,
+  setupZip,
+  signSetup,
+  type SetupImport,
+} from '../ingest/schoolSetup/run'
+
+export const setupTeachingMaterialsTask: TaskConfig<{
+  input: { selection: SetupImport; signature: string }
+  output: object
+}> = {
+  slug: SETUP_MATERIALS_TASK,
+  retries: 0,
+  inputSchema: [
+    { name: 'selection', type: 'json', required: true },
+    { name: 'signature', type: 'text', required: true },
+  ],
+  handler: async ({ input: { selection, signature }, job, req: { payload } }) => {
+    if (!matchesSetupSignature(signature, signSetup(payload, selection)))
+      throw new Error('Invalid setup selection')
+    const settings = await payload.findGlobal({ slug: 'system-settings', depth: 0 })
+    if (settings.setupMaterialsJobId !== Number(job.id) || settings.setupPreparation)
+      return { output: {} }
+    try {
+      const user = await payload.findByID({ collection: 'users', id: selection.owner, depth: 0 })
+      const req = await createLocalReq({ user: { ...user, collection: 'users' } }, payload)
+      await reassertSiteAdmin(req)
+      await runSetupImport(req, selection, jobPhone(selection), async (setupPreparation) => {
+        await payload.updateGlobal({
+          slug: 'system-settings',
+          data: { setupPreparation },
+          overrideAccess: true,
+        })
+      })
+    } finally {
+      if (selection.phone) await rm(setupZip(selection.ticket), { force: true })
+    }
+    return { output: {} }
+  },
+}

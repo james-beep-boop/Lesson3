@@ -9,6 +9,8 @@ import { fileURLToPath } from 'url'
 import sharp from 'sharp'
 
 import { Users } from './collections/Users'
+import { setupStepsEndpoints } from './endpoints/setupSteps'
+import { setupTeachingMaterialsTask } from './jobs/setupTeachingMaterials'
 import { schoolSetupEndpoint } from './endpoints/schoolSetup'
 import { copiedServerEndpoints } from './endpoints/copiedServer'
 import { Subject } from './collections/Subject'
@@ -129,6 +131,7 @@ export default buildConfig({
     serverTimeEndpoint,
     gettingStartedEndpoint,
     uploadAresFilesEndpoint,
+    ...setupStepsEndpoints,
     preparePlanDecksEndpoint,
     downloadPlanDecksEndpoint,
     emailPlanDecksEndpoint,
@@ -245,6 +248,7 @@ export default buildConfig({
       accountConfirmationEmailTask,
       prewarmDeckArtifactsTask,
       warmLessonPlansTask,
+      setupTeachingMaterialsTask,
     ],
     // LOCK DOWN the job surface (Payload's defaults are permissive). Without this, the
     // `run` endpoint defaults to `() => true` (callable UNAUTHENTICATED), and `queue`/`cancel`

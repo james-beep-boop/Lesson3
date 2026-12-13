@@ -151,6 +151,7 @@ export const lessonPlans: UploadKind = {
       )
       if (decision?.retirement && decision.willMove)
         destination.previousNumbers = decision.retirement.previousNumbers
+      ctx.setup?.matches(file.id, { kind: 'plan', plan: destination })
       trackPlan(ctx, destination)
       ctx.signatures.push([destination.id, destination.subjectGrade])
       const description = `Lesson plan: ${planLabel(destination)}.`
@@ -244,7 +245,12 @@ export const lessonPlans: UploadKind = {
     }
 
     ctx.write.push(async (tx, selected) => {
-      const writing = prepared.filter((plan) => selected.has(plan.name))
+      const writing = prepared
+        .filter((plan) => selected.has(plan.name))
+        .map((plan) => {
+          const date = files.find(({ file }) => file.id === plan.name)?.file.setupFileDate
+          return date ? { ...plan, data: { ...plan.data, setupFileDate: date } } : plan
+        })
       if (!writing.length) return
       const result = await writePrepared(
         tx.req.payload,
@@ -255,11 +261,12 @@ export const lessonPlans: UploadKind = {
             planUpdate,
           ),
           planUpdate,
-          deferPrewarm: ctx.folder
-            ? (id) => {
-                tx.planVersions.push(id)
-              }
-            : undefined,
+          deferPrewarm:
+            ctx.folder || ctx.setup
+              ? (id) => {
+                  tx.planVersions.push(id)
+                }
+              : undefined,
         },
         tx.req,
       )
