@@ -4,13 +4,15 @@ import { getPayload } from 'payload'
 import config from '../../src/payload.config'
 import { clearLoginTargetBudget } from '../helpers/db'
 import { E2E_BASE } from '../helpers/e2e'
-import { deleteUserFixture, MARK, purgeMarked } from '../helpers/fixtures'
+import { deleteUserFixture, MARK, MARK_BASE, purgeMarked } from '../helpers/fixtures'
 import { setupReleaseFixture, setupZipFixture } from '../helpers/setupZip'
 
 for (const width of [360, 1280]) {
   test(`sets up a school from a ${width}px browser`, async ({ page }) => {
     test.setTimeout(120_000)
     const payload = await getPayload({ config })
+    // Match the shared fixture's crash recovery before testing the actual empty installation.
+    await purgeMarked(payload, MARK_BASE)
     expect(
       await payload.count({ collection: 'users' }),
       'Requires a disposable, empty test database',
@@ -39,7 +41,7 @@ for (const width of [360, 1280]) {
       await page.getByLabel('School name', { exact: true }).fill('Kisumu School')
       await page.getByLabel('ARES school code', { exact: true }).fill('ares-s0035')
       await expect(form.getByRole('status')).toHaveText('✓ Looks right (ARES-S and 4 numbers)')
-      await page.getByLabel('Your name', { exact: true }).fill('Site Administrator')
+      await page.getByLabel('Your name', { exact: true }).fill(`${MARK} Site Administrator`)
       await page.getByLabel('Email address', { exact: true }).fill(email)
       await page.getByLabel('Password', { exact: true }).fill(password)
       await page.getByLabel('Password again', { exact: true }).fill(password)
@@ -48,6 +50,7 @@ for (const width of [360, 1280]) {
       await expect(
         page.getByRole('heading', { name: 'Teaching materials', exact: true }),
       ).toBeVisible()
+      await expect(page.getByRole('checkbox', { name: 'Already in Lesson3' })).toBeChecked()
       const release = setupReleaseFixture()
       release.plan.META.subject = `Biology ${MARK}`
       release.plan.META.titleDoc = `${MARK} school setup`
@@ -72,7 +75,12 @@ for (const width of [360, 1280]) {
       ).toBeVisible()
       await noOverflow()
 
+      const queued = page.waitForResponse(
+        (response) =>
+          response.url() === `${E2E_BASE}/api/setup` && response.request().method() === 'POST',
+      )
       await page.getByRole('button', { name: 'Use these' }).click()
+      expect((await queued).status(), 'School setup queued the selected ZIP').toBe(202)
       await page.getByLabel('Teacher CSV file').setInputFiles({
         name: 'teachers.csv',
         mimeType: 'text/csv',

@@ -869,7 +869,7 @@ test.describe('ZIP upload report', () => {
       showHiddenFields: true,
     })
     // A Teacher with editing access saved their own 1.0.1 of the presentation.
-    await fx.payload.create({
+    const savedPresentation = await fx.payload.create({
       collection: 'deck-versions',
       data: {
         deck: deck.id,
@@ -928,8 +928,12 @@ test.describe('ZIP upload report', () => {
     await page.context().clearCookies()
     await loginAs(page, fx, 'editor')
     await page.goto(`${BASE}/admin?open=presentations,presentations.mine`)
-    await expect(
-      page.locator('.lp-manage__row').filter({ hasText: 'Version 1.0.1' }).first(),
-    ).toContainText('Version 1.0.1 · Based on an older presentation')
+    const savedRow = page.locator('.lp-manage__row').filter({
+      has: page.locator(
+        `a[href="/admin/collections/deck-versions/${savedPresentation.id}?edit=1"]`,
+      ),
+    })
+    await expect(savedRow).toBeVisible()
+    await expect(savedRow).toContainText('Version 1.0.1 · Based on an older presentation')
   })
 })
