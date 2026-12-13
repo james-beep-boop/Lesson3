@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sourced by update.sh. Verify the release and stage its files before touching Docker.
+# Sourced by update.sh. Verify an update file and stage its files before touching Docker.
 # shellcheck disable=SC2154
 
 check_update_space() {
@@ -33,22 +33,60 @@ check_docker_space() {
   check_update_space "$image_root" "$required_bytes"
 }
 
+read_update_checksum() {
+  [[ -f "$update_file" && -r "$update_file" ]] || die "Cannot read the update file."
+  [[ -f "$update_file.sha256" ]] || die "The update checksum file is missing. Put it next to the update file."
+  read -r update_checksum _ <"$update_file.sha256" || die "Cannot read the update checksum."
+  [[ "$update_checksum" =~ ^[0-9a-f]{64}$ ]] || die "The update checksum is invalid."
+}
+
+# Check the signature first, then the checksum. Both read a private copy, so an upload or USB file
+# cannot change after it is checked.
+copy_update_file() {
+  local size="$1" copy="$2"
+  head -c "$((size + 1))" -- "$update_file" >"$copy"
+  verify_update_signature "$copy"
+  [[ "$(sha256_file "$copy")" == "$update_checksum" ]] \
+    || die "The update file checksum did not match. Get a fresh copy of both files."
+}
+
+# The release bundle contains only plain files and directories under lesson3-deploy.
+extract_deploy_bundle() {
+  local bundle="$1"
+  if ! LC_ALL=C tar -tzf "$bundle" | awk '
+    !/^lesson3-deploy\/[a-zA-Z0-9_.@/-]*$/ || /(^|\/)\.\.(\/|$)/ {bad=1}
+    END {exit bad}
+  ' || ! LC_ALL=C tar -tvzf "$bundle" | awk '
+    !/^[-d]/ {bad=1} END {exit bad}
+  '; then
+    die "The update contains an invalid deployment bundle."
+  fi
+  (umask 022; tar -C "$OFFLINE_STAGE" --no-same-owner --no-same-permissions -xzf "$bundle")
+  SOURCE="$OFFLINE_STAGE/lesson3-deploy"
+}
+
+# update.sh --bundle: a downloaded lesson3-online-deploy.tar.gz. Its images are pulled later.
+unpack_release_bundle() {
+  local size reserve=2000000000
+  read_update_checksum
+  size="$(stat -Lc %s -- "$update_file")"
+  # The private copy and its unpacked files land on the installation disk before any check, and the
+  # images pulled later need room too. Use the same rule as an offline update file.
+  check_update_space "$TARGET" "$((2 * size + reserve))"
+  OFFLINE_STAGE="$(mktemp -d "$TARGET/.update-file.XXXXXX")"
+  copy_update_file "$size" "$OFFLINE_STAGE/lesson3-online-deploy.tar.gz"
+  extract_deploy_bundle "$OFFLINE_STAGE/lesson3-online-deploy.tar.gz"
+}
+
 unpack_offline_update() {
-  local expected actual size reserve=2000000000 platform member hash docker_bytes key value extra name
+  local actual size reserve=2000000000 platform member hash docker_bytes key value extra name
   local pin tag config_id descriptor_id
   local -A checksums=()
-  [[ -f "$offline_file" && -r "$offline_file" ]] || die "Cannot read the offline update file."
-  [[ -f "$offline_file.sha256" ]] || die "The update checksum file is missing. Put it next to the update file."
-  read -r expected _ <"$offline_file.sha256" || die "Cannot read the update checksum."
-  [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || die "The update checksum is invalid."
-
+  read_update_checksum
   size="$(stat -Lc %s -- "$offline_file")"
   check_update_space "$TARGET" "$((2 * size + reserve))"
   OFFLINE_STAGE="$(mktemp -d "$TARGET/.update-file.XXXXXX")"
-  # Read from a private copy so an upload or USB file cannot change after the checksum is checked.
-  head -c "$((size + 1))" -- "$offline_file" >"$OFFLINE_STAGE/update.tar"
-  actual="$(sha256_file "$OFFLINE_STAGE/update.tar")"
-  [[ "$actual" == "$expected" ]] || die "The update file checksum did not match. Get a fresh copy of both files."
+  copy_update_file "$size" "$OFFLINE_STAGE/update.tar"
 
   tar -xOf "$OFFLINE_STAGE/update.tar" MANIFEST >"$OFFLINE_STAGE/MANIFEST" \
     || die "The update file is missing its MANIFEST."
@@ -105,18 +143,7 @@ unpack_offline_update() {
       || die "The Docker image index $member did not match. An image may be missing or unexpected."
   done
 
-  # The release bundle contains only plain files and directories under lesson3-deploy.
-  local bundle="$OFFLINE_STAGE/lesson3-online-deploy.tar.gz"
-  if ! LC_ALL=C tar -tzf "$bundle" | awk '
-    !/^lesson3-deploy\/[a-zA-Z0-9_.@/-]*$/ || /(^|\/)\.\.(\/|$)/ {bad=1}
-    END {exit bad}
-  ' || ! LC_ALL=C tar -tvzf "$bundle" | awk '
-    !/^[-d]/ {bad=1} END {exit bad}
-  '; then
-    die "The update contains an invalid deployment bundle."
-  fi
-  (umask 022; tar -C "$OFFLINE_STAGE" --no-same-owner --no-same-permissions -xzf "$bundle")
-  SOURCE="$OFFLINE_STAGE/lesson3-deploy"
+  extract_deploy_bundle "$OFFLINE_STAGE/lesson3-online-deploy.tar.gz"
   [[ -f "$SOURCE/VERSION" && "$(<"$SOURCE/VERSION")" == "$new_version" ]] \
     || die "The deployment bundle version does not match the MANIFEST."
 }

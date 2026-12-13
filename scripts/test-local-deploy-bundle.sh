@@ -63,6 +63,7 @@ cmp "$ROOT/deploy/online/offline-update.sh" "$BUNDLE/scripts/lib/offline-update.
 cmp "$ROOT/scripts/setup-school-backups.sh" "$BUNDLE/scripts/setup-school-backups.sh" || fail "school setup was not packaged"
 cmp "$ROOT/scripts/vendor/eff_large_wordlist.txt" "$BUNDLE/scripts/vendor/eff_large_wordlist.txt" || fail "EFF word list was not packaged"
 cmp "$ROOT/NOTICE" "$BUNDLE/NOTICE" || fail "word-list attribution was not packaged"
+cmp "$ROOT/deploy/online/update-signers" "$BUNDLE/update-signers" || fail "trusted update key was not packaged"
 
 bash -n "$BUNDLE/install.sh" "$BUNDLE/update.sh" "$BUNDLE/scripts/"*.sh
 grep -Fq 'There is no default ARES Lesson Plans username or password.' "$BUNDLE/install.sh" \
@@ -118,6 +119,31 @@ grep -Fq 'create and test a second Site Administrator' "$BUNDLE/install.sh" \
     || fail "ADMIN_URL was not written from a valid LESSON3_URL"
 )
 
+# Updates are signed (#847). A terminal install, and the check in "Preparing an ARES image", prove
+# ssh-keygen can verify a signature while the server can still install it.
+(
+  cd "$TMP"
+  rm -rf signing && cp -r "$BUNDLE" signing && cd signing && rm -f .env
+  ./install.sh --check-signing >/dev/null || fail "installer could not check signatures with a working ssh-keygen"
+  mkdir "$TMP/old-ssh"
+  # shellcheck disable=SC2016 # $1 belongs to the stub
+  printf '#!/bin/sh\n[ "$1" != -Y ] || { echo "illegal option -- Y" >&2; exit 1; }\nexec %s "$@"\n' \
+    "$(command -v ssh-keygen)" >"$TMP/old-ssh/ssh-keygen"
+  chmod +x "$TMP/old-ssh/ssh-keygen"
+  for args in --check-signing --offline ''; do
+    # shellcheck disable=SC2086 # '' runs the plain terminal install
+    if output="$(PATH="$TMP/old-ssh:$PATH" LESSON3_URL=http://192.168.1.50:3001 ./install.sh $args 2>&1)"; then
+      fail "installer ($args) accepted an ssh-keygen that cannot check signatures"
+    fi
+    grep -Fq 'this server cannot check signed updates. Install a current OpenSSH client' <<<"$output" \
+      || fail "installer ($args) did not explain the missing signature check: $output"
+  done
+  [[ ! -e .env ]] || fail "installer wrote .env without a working signature check"
+  # School first start runs offline from a prepared image, which was checked when it was prepared.
+  PATH="$TMP/old-ssh:$PATH" LESSON3_URL=http://192.168.1.50:3001 ./install.sh --prepare-only >/dev/null \
+    || fail "school first start must not need ssh-keygen"
+)
+
 "$ROOT/scripts/build-local-deploy-bundle.sh" \
   v0.1 "$TMP/new-assets" "$app_digest" "$migrate_digest" >/dev/null
 tar -C "$TMP/new-assets" -xzf "$TMP/new-assets/lesson3-online-deploy.tar.gz"
@@ -130,20 +156,30 @@ staged_config="$(docker compose --project-directory "$BUNDLE" --env-file "$BUNDL
 grep -Fq "$BUNDLE/out/ops" <<<"$staged_config" \
   || fail "staged Compose resolved mounts outside the installation"
 
+# The checks below run a new bundle's updater from its unpacked folder. Only an installation from
+# before signed updates may do that (test-online-update.sh covers signed updates), so each target
+# models one.
+old_installation() {
+  cp -R "$BUNDLE" "$1"
+  rm "$1/update-signers"
+}
+
 # An incomplete helper directory must be refused before touching the installation.
 missing_bundle="$TMP/missing-helper-bundle"
 cp -R "$NEW_BUNDLE" "$missing_bundle"
 helper="$(find "$missing_bundle/scripts/lib" -name 'backup-*.sh' -type f | head -n1)"
 rm "$helper"
-if "$missing_bundle/update.sh" "$BUNDLE" >"$TMP/missing-helper.out" 2>&1; then
+helper_target="$TMP/missing-helper-target"
+old_installation "$helper_target"
+if "$missing_bundle/update.sh" "$helper_target" >"$TMP/missing-helper.out" 2>&1; then
   fail "updater accepted a bundle missing a sourced backup helper"
 fi
 grep -Fq 'new release bundle is incomplete: missing scripts/lib/' "$TMP/missing-helper.out" \
   || fail "updater did not identify the missing backup helper"
-[[ ! -e "$BUNDLE/.update-pending" ]] || fail "incomplete bundle changed the installation"
+[[ ! -e "$helper_target/.update-pending" ]] || fail "incomplete bundle changed the installation"
 
 missing_target="$TMP/missing-key-target"
-cp -R "$BUNDLE" "$missing_target"
+old_installation "$missing_target"
 sed -i.bak '/^ADMIN_URL=/d' "$missing_target/.env"
 rm "$missing_target/.env.bak"
 if "$NEW_BUNDLE/update.sh" "$missing_target" >"$TMP/missing.out" 2>&1; then
@@ -153,7 +189,7 @@ grep -Eq 'existing \.env is missing keys' "$TMP/missing.out" \
   || fail "updater did not explain the missing environment key"
 
 downgrade_target="$TMP/downgrade-target"
-cp -R "$BUNDLE" "$downgrade_target"
+old_installation "$downgrade_target"
 printf '%s\n' v0.0.1 >"$downgrade_target/VERSION"
 if "$BUNDLE/update.sh" "$downgrade_target" >"$TMP/downgrade.out" 2>&1; then
   fail "updater accepted a version downgrade"
