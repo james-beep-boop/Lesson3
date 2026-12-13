@@ -107,9 +107,10 @@ const CLAIMS: { what: string; claim: string }[] = [
     what: 'Combine suggestion dismissal is temporary',
     claim: 'Not now hides the suggestion until you reload the page',
   },
+  // Issue 772: an upload never deletes what a person saved, for plans and presentations alike.
   {
-    what: 'replacement approval for people’s work',
-    claim: 'version or draft saved by a person',
+    what: 'replacing by upload deletes nothing a person saved',
+    claim: 'Replacing a lesson plan or presentation deletes nothing a person saved.',
   },
   {
     what: 'upload preserves a teacher Official',
@@ -139,21 +140,16 @@ const CLAIMS: { what: string; claim: string }[] = [
   },
   {
     // The upload fingerprints the presentation and its teacher aids together (`deckImportFingerprint`),
-    // and only a Site administrator may approve replacing a presentation.
-    what: 'during testing an approved ARES replacement of a changed presentation or its aids deletes saved versions and drafts',
+    // and only a Site administrator may approve replacing a presentation (issue 772: nothing deleted).
+    what: 'an ARES upload of a changed presentation or its aids keeps saved versions and drafts',
     claim:
-      'When ARES sends a changed presentation or changed teacher aids and a Site administrator approves replacing it, everyone’s saved versions and drafts of that presentation are deleted. It starts again at Official 1.0.0.',
+      'When ARES sends a changed presentation or changed teacher aids, a Site administrator chooses how it comes in. Nothing you saved is deleted: your saved versions and drafts of that presentation stay.',
   },
   {
     // A draft is not a version: only a saved version can be downloaded, so a draft must be saved first.
     what: 'only Save as new version makes a numbered version; a draft has no number',
     claim:
       'Save as new version makes a new numbered version; Save as draft keeps a private draft with no number',
-  },
-  {
-    what: 'to keep work through a replacement, save the draft as a version and download that version',
-    claim:
-      'open that version from Manage → Presentations → Your saved versions and choose Download PowerPoint',
   },
   {
     what: 'teacher notes are for the teacher, not the projector',

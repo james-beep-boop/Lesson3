@@ -10,6 +10,16 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Changed presentations in an upload no longer delete anyone's work (#772).** The upload's one
+  choice now covers presentations too. **Replace** keeps the presentation and starts it again at
+  Official 1.0.0; the old imported versions go out of sight for a year, and people's versions and
+  drafts stay, marked *Based on an older presentation*. **Add as a new version** makes it the next
+  whole version. When a teacher's version is Official, the new one waits for the subject-grade
+  administrator. Uploading a replaced presentation again is refused with the date it was replaced,
+  by every upload route and also for presentations imported before release fingerprints. While a
+  new presentation waits, a changed picture it brings is held so the teacher's Official keeps
+  showing the picture it had.
+
 - **Decide which school a copied server belongs to (#798).** A Site Administrator can sign in and
   keep the school. A technician can type the old school's code to back it up and start fresh with
   the ARES teaching materials and a new Installation ID.

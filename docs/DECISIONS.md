@@ -11,6 +11,51 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-12 — Changed presentations use the same choice and are never deleted (#772)
+
+David wants lesson plans and presentations to behave the same, from shared code. A changed
+presentation used to delete the presentation, every saved version and every draft, then create a
+new 1.0.0. It is now kept: `writeImportDeck` (`decks/importDeck.ts`) locks the presentation row and
+either calls `replaceSeries` (Replace) or adds the next whole version and makes it Official (Add).
+The id, uid and lesson attachment stay; the attachment is set exactly as the deleted-and-recreated
+presentation would have had it (an untracked one moves to the lesson's number in the upload, a
+tracked one gains the lesson's ARES key). Over a person's Official, the new presentation waits as
+the next whole version, as for lesson plans. One choice covers both kinds in an upload.
+
+- "Imported" for a presentation version is `deckSeries.importedSql`, with a TypeScript twin
+  (`isImportedDeckVersion`) for the review and the writer. People's versions are the rest, so a
+  version whose author's account was deleted is still a person's.
+- With nothing deleted, a presentation row no longer needs its own tick box, the review no longer
+  counts drafts, and the version rows are no longer locked to fence new drafts.
+  `deckDraftsForReplacement` was removed.
+- The folder importer's `--replace-plans` (named in #771) now also replaces presentations. Without
+  it, changed presentations come in as the next whole version, so nothing goes out of sight unless
+  the operator asks.
+- The older per-plan presentation form (`POST /api/decks/upload`) always uses Replace, since it
+  always started again at 1.0.0; it is kept non-destructive by the same writer.
+- A replaced presentation's files are refused on a later upload by matching the release fingerprint
+  of its replaced versions, or, for a version imported before release fingerprints existed, its
+  stored content (`replacedDeckVersion`, compared as `comparableDeckContent`, so IDs are ignored).
+  The writer refuses too, under the presentation's lock, so the per-plan form cannot bypass it
+  (review of round 1, R2/R3).
+- While a presentation waits behind a person's Official, a changed picture under a name already
+  stored is held, not written: pictures are per lesson and the newest by art ID is drawn, so writing
+  it would change the person's Official before the subject-grade administrator approves (R4).
+  Holding is shown as a warning; the operator uploads again after making the new version Official.
+  Versioned pictures would avoid this but are a larger change than this issue.
+- The review row's checked text is the Add text under either option, as for lesson plans; only the
+  report shows the chosen option's text. Hashing the chosen text made a review checked without an
+  option (the browser's first check) refuse the default Replace import as stale (R1).
+- "Already here" needs the files to be the newest import that still exists (`isNewestDeckImport`),
+  not only the presentation's import fingerprint: deleting a waiting version leaves that fingerprint
+  behind, and a retry then wrote nothing and let a changed picture through to a teacher's Official.
+  Both upload routes decide it under the presentation's lock (R4). The comparison covers everything
+  the fingerprint hashes, including the teacher-aids file's `no_aid_reason`, which the save
+  comparison does not read; the content match against an old replaced import uses the same rule.
+- With no tick box on a presentation row, a Subject-grade administrator approves it with "replace
+  all". An import in which every row was refused for the caller's permissions now answers 403, as
+  its check does, whichever rows it names.
+
 ## 2026-12-12 — A large PDF was refused for its trailer, not its size (#809)
 
 A direct supporting-file upload of 11 MB returned 400 "The following field is invalid: file". The size
@@ -18113,3 +18158,4 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-11, #775: Should the import report also show on phones? Today phones only see 'Use a wider screen'. — No <!-- agentd #775 q:506c1fdbeb11de49 -->
 - 2026-12-11, #775: Replacing a presentation deletes its old versions, so I wrote 'The new copy becomes the Official presentation in place of version X' instead of 'Earlier versions are kept'. Keep that? — Yes <!-- agentd #775 q:a2a680c1db1876f0 -->
 - 2026-12-11, #775: Update SPEC.md, which still names the old 'Check this' status, in a follow-up issue? — Yes <!-- agentd #775 q:f957c6b2c278b290 -->
+- 2026-12-12, #772: Should the server folder import start changed presentations again at 1.0.0 by default (instead of adding the next whole version unless --replace-plans is given)? — No <!-- agentd #772 q:36a5706f684fbca5 -->

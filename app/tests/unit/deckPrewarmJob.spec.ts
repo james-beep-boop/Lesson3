@@ -145,6 +145,8 @@ describe('the Decks hook leaves post-commit prewarms to their callers', () => {
     expect(await writeImportDeck(req as never, target, spec as never)).toEqual({
       deckId: 3,
       versionId: 8,
+      semver: '1.0.0',
+      official: true,
     })
     expect(updates.map(({ collection, context }) => [collection, context])).toEqual([
       ['decks', { [PREWARM_AFTER_COMMIT]: true }],

@@ -858,6 +858,72 @@ it('updates the review immediately and sends the selected plan update token', as
   expect(posted[2].get('confirmToken')).toBe('confirmed')
 })
 
+it.each([
+  {
+    kinds: ['lesson-deck'] as const,
+    legend: 'How should changed presentations be added?',
+    replace:
+      "The new presentation becomes version 1.0.0. The old Official is kept out of sight for a year. Saved versions stay, marked 'Based on an older presentation'.",
+  },
+  {
+    kinds: ['lesson-plan', 'lesson-deck'] as const,
+    legend: 'How should changed lesson plans and presentations be added?',
+    replace:
+      "The new plan or presentation becomes version 1.0.0. The old Official is kept out of sight for a year. Saved versions stay, marked 'Based on an older plan' or 'Based on an older presentation'.",
+  },
+])('names presentations in the one update choice ($legend)', async ({ kinds, legend, replace }) => {
+  const details = {
+    replace: 'Replaces the Official (version 1.0.0) with a new version 1.0.0.',
+    'add-version': 'This becomes the new Official version (2.0.0). Earlier versions are kept.',
+  }
+  const report: UploadReport = {
+    ...checkedPlan,
+    rows: kinds.map((kind, index) => ({
+      id: String(index + 1),
+      file: `${kind}.json`,
+      kind,
+      status: 'replace',
+      sentence: `Changed ${kind}.`,
+      detail: details.replace,
+      planUpdate: { nextVersion: '2.0.0', details },
+    })),
+    checkToken: 'replace-checked',
+    planUpdateCheckTokens: { replace: 'replace-checked', 'add-version': 'add-checked' },
+  }
+  serve({ check: () => Response.json(report) })
+  render(<UploadForm />)
+  await checkFiles('upload.zip')
+  const group = screen.getByRole('group', { name: legend })
+  expect(group.textContent).toContain(replace)
+  expect(group.textContent).toContain('The new ')
+  fireEvent.click(screen.getByRole('checkbox', { name: `Replace all ${kinds.length} listed` }))
+  // A replaced plan or presentation is kept out of sight, not deleted: no Recently deleted note.
+  expect(screen.queryByText(/Recently deleted/)).toBeNull()
+  expect(screen.getByLabelText('Enter your current password to replace files')).toBeTruthy()
+})
+
+it('still notes Recently deleted for an older presentation picture an upload replaces', async () => {
+  const report: UploadReport = {
+    ...checkedPlan,
+    rows: [
+      {
+        id: '1',
+        file: 'art/picture.png',
+        kind: 'deck-art',
+        status: 'replace',
+        sentence: 'Picture used in Lesson 1.',
+        detail: 'Deletes 1 older copy of this picture.',
+      },
+    ],
+  }
+  serve({ check: () => Response.json(report) })
+  render(<UploadForm />)
+  await checkFiles('upload.zip')
+  expect(screen.queryByRole('radio', { name: 'Replace (start again at 1.0.0)' })).toBeNull()
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Replace all 1 listed' }))
+  expect(screen.getByText(/Recently deleted/)).toBeTruthy()
+})
+
 it('says why a file was not added, and starts the receipt with closed details', async () => {
   const rows: UploadRow[] = [
     { id: '1', file: 'new.json', kind: 'lesson-plan', status: 'new', sentence: 'New plan.' },

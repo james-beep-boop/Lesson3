@@ -36,6 +36,20 @@ export const deckSeries = {
 export type VersionSeries = typeof planSeries | typeof deckSeries
 
 /**
+ * `deckSeries.importedSql` for a version already read (issue 772): the upload uses it to tell an
+ * imported Official from a person's, and to count people's versions. Keep the two in step.
+ */
+export function isImportedDeckVersion(version: {
+  releaseFingerprint?: string | null
+  author?: unknown
+  sourceVersion?: unknown
+  semver?: string | null
+}): boolean {
+  if (version.releaseFingerprint) return true
+  return version.author == null && version.sourceVersion == null && version.semver === '1.0.0'
+}
+
+/**
  * What a version list shows after the number (issue 770): "Replaced" for a replaced version (only a
  * Site administrator can see one), the series' "Based on an older …" for a version kept from an
  * earlier round, or null. `round` defaults to 1, as for every row before rounds existed.

@@ -264,17 +264,19 @@ export const uploadAresFilesEndpoint: Endpoint = {
     }
     const checked = await makeCheck()
     const { report, ctx } = checked
+    const rows = report.rows.filter(({ status }) => status !== 'info')
+    // Every file was refused for the caller's permissions: the check and the import both say 403,
+    // whichever rows the import names (a tick by id or "replace all").
+    const forbidden =
+      rows.length > 0 && rows.every(({ status, denied }) => status === 'refused' && denied)
     if (action === 'check') {
-      const rows = report.rows.filter(({ status }) => status !== 'info')
-      const forbidden =
-        rows.length && rows.every(({ status, denied }) => status === 'refused' && denied)
       return Response.json(report, {
         status: forbidden ? 403 : ctx.missingDestination && rows.length === 1 ? 404 : 200,
       })
     }
     if (!report.taxonomyDecided || !matchesToken(report.checkToken, token))
       throw new APIError(stale, 409)
-    if (report.rows.some((row) => row.denied && choices.replace.includes(row.id)))
+    if (forbidden || report.rows.some((row) => row.denied && choices.replace.includes(row.id)))
       throw new APIError('You do not have permission to import that file.', 403)
     const selected = selectedRows(report.rows, choices)
     if (!selected.size) return Response.json({ ...report, imported: [] })

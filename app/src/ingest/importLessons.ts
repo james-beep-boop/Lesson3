@@ -97,7 +97,8 @@ export async function importLessons(
         continue
       }
       const bulk = replacements.filter((row) => !row.individual)
-      const restoreNote = bulk.some(({ kind }) => kind !== 'lesson-plan')
+      // A replaced plan or presentation deletes nothing (issue 772); an older picture still goes.
+      const restoreNote = bulk.some((row) => row.kind !== 'lesson-plan' && !row.planUpdate)
         ? ` ${restoreAfterDelete(deletedItemsRetentionDays)}`
         : ''
       const confirmed =
