@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+import { access, mkdir, rm, utimes } from 'node:fs/promises'
 import JSZip from 'jszip'
 import type { PayloadRequest } from 'payload'
 import sharp from 'sharp'
@@ -27,9 +29,10 @@ import { recogniseFile } from '../../src/ingest/aresUpload/registry'
 import { selectedRows } from '../../src/ingest/aresUpload/selection'
 import {
   appendStagedPart,
-  cancelStagedZip,
+  cancelAresUpload,
+  checkTemporaryUpload,
   startStagedZip,
-  withStagedZip,
+  withCheckedUpload,
 } from '../../src/ingest/aresUpload/stagedZip'
 import {
   shortFileName,
@@ -37,6 +40,11 @@ import {
   type UploadInput,
   type UploadRow,
 } from '../../src/ingest/aresUpload/types'
+import {
+  aresUploadDirectory,
+  expiresAfter,
+  sweepExpiredAresUploads,
+} from '../../src/ingest/aresUpload/uploadTempDirectory'
 import { pictureSentence } from '../../src/ingest/aresUpload/decks'
 import { SUPPORTED_SCHEMA_VERSIONS } from '../../src/ingest/contract'
 import { sha256 } from '../../src/ingest/lessonManifest'
@@ -97,30 +105,59 @@ describe('combined ARES upload recognition', () => {
     expect(inputs[0].error).toContain(`Too many ZIP entries (max ${MAX_ARES_ZIP_ENTRIES})`)
   })
 
-  it('checks complete staged bytes and removes the staging copy after they are read', async () => {
+  it('checks complete staged bytes and removes the copy after import', async () => {
     const zip = new JSZip().file('data.bin', Buffer.alloc(ARES_PART_BYTES, 42))
     const file = new File([await zip.generateAsync({ type: 'arraybuffer' })], 'release.zip')
     const id = await startStagedZip(1, file.name, file.size)
     const first = new File([file.slice(0, ARES_PART_BYTES)], 'part')
     const last = new File([file.slice(ARES_PART_BYTES)], 'part')
     try {
-      const read = (zipFile: Parameters<typeof readAresUpload>[0][number]) =>
-        readAresUpload([zipFile])
+      const check = () => checkTemporaryUpload(1, { stagedZip: id }, async (upload) => upload)
       await expect(appendStagedPart(2, id, 0, first)).rejects.toMatchObject({ status: 404 })
       await expect(appendStagedPart(1, id, 0, last)).rejects.toMatchObject({ status: 400 })
       await expect(appendStagedPart(1, id, ARES_PART_BYTES, first)).rejects.toMatchObject({
         status: 409,
       })
-      await expect(withStagedZip(1, id, read)).rejects.toMatchObject({ status: 409 })
+      await expect(check()).rejects.toMatchObject({ status: 409 })
       await appendStagedPart(1, id, 0, first)
       await appendStagedPart(1, id, ARES_PART_BYTES, last)
-      const staged = await withStagedZip(1, id, read)
+      const staged = await check()
       expect(staged.digest).toBe((await readAresUpload([file])).digest)
-      await expect(withStagedZip(1, id, read)).rejects.toMatchObject({ status: 404 })
+      const imported = await withCheckedUpload(1, id, 'import', async (read) => {
+        expect((await read()).digest).toBe(staged.digest)
+        return Response.json({})
+      })
+      expect(imported.ok).toBe(true)
+      await expect(
+        withCheckedUpload(1, id, 'import', async () => Response.json({})),
+      ).rejects.toMatchObject({ status: 409 })
     } finally {
-      await cancelStagedZip(1, id).catch((error) => {
+      await cancelAresUpload(1, id).catch((error) => {
         if (error.status !== 404) throw error
       })
+    }
+  })
+
+  it('sweeps expired leftover directories and preserves recent or active uploads', async () => {
+    const expired = aresUploadDirectory(randomUUID())
+    const activeId = randomUUID()
+    const active = aresUploadDirectory(activeId)
+    const recent = aresUploadDirectory(randomUUID())
+    const old = new Date(Date.now() - expiresAfter - 1000)
+    try {
+      for (const directory of [expired, active, recent]) await mkdir(directory, { mode: 0o700 })
+      await utimes(expired, old, old)
+      await utimes(active, old, old)
+      await sweepExpiredAresUploads((id) => id === activeId)
+      await expect(access(expired)).rejects.toMatchObject({ code: 'ENOENT' })
+      await expect(access(active)).resolves.toBeUndefined()
+      await expect(access(recent)).resolves.toBeUndefined()
+      // The same sweep on server start has no live uploads.
+      await sweepExpiredAresUploads()
+      await expect(access(active)).rejects.toMatchObject({ code: 'ENOENT' })
+    } finally {
+      for (const directory of [expired, active, recent])
+        await rm(directory, { recursive: true, force: true })
     }
   })
 
