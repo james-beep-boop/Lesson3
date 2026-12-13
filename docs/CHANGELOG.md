@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **More room around buttons on phones (#851).** Page headings leave space before the content
+  below. Stacked buttons in lesson and presentation menus, the Guide, and Manage are easier to tap
+  separately.
+
 - **Update a school server without internet (#846).** Releases include an update file for AMD64 and
   ARM64. A technician can update an existing school server from a USB key or a file using the
   tools already installed. The update takes a local backup and keeps the previous release

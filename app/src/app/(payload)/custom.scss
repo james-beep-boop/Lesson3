@@ -381,16 +381,18 @@ body {
   // Kept `+` because the two compile identically today, because it mirrors the top-level rule, and
   // because what the gap should be under an intro paragraph is a design decision, not a defect to
   // pre-empt. ⚑ If a group body ever gains one, make that decision rather than adding a third rule.
-  // ⚑ NESTED ROWS (issue 619) are indented under their card and divided by one light rule, not spaced by
-  // a gap. The card body already has 16px of padding, and this adds one more 16px, so a row's label starts
-  // about 33px in from the outline, close to the mockup. The rule belongs to the row below it (`+`), so
-  // the first row opens flush under its header and the last draws no trailing line. Two levels at most
-  // (`panelState`), so there is no third indent to set.
+  // ⚑ NESTED ROWS (issue 619) are indented under their card and divided by one light rule. The card
+  // body already has 16px of padding, and this adds one more 16px, so a row's label starts about
+  // 33px in from the outline. The divider and the extra phone spacing belong to the row below (`+`).
   &__panel > & {
     margin-inline-start: var(--app-space-3);
   }
   &__panel > & + & {
     border-top: 1px solid var(--app-border);
+
+    @media (max-width: 640px) {
+      padding-block-start: var(--app-space-1);
+    }
   }
 
   // Prose and widgets that open a panel bring their own top margin, which would add to the panel's
@@ -474,6 +476,13 @@ body {
     // true beats an exception list that grows with every panel that wraps its markup.
     li:last-child {
       border-bottom: 0;
+    }
+
+    // Restore buttons sit below their metadata, outside the shared horizontal row layout.
+    @media (max-width: 640px) {
+      > li:has(> .btn) {
+        padding-block: var(--app-space-1);
+      }
     }
   }
 
@@ -950,6 +959,12 @@ body {
 
   &__row {
     border-bottom: 1px solid var(--app-border);
+
+    @media (max-width: 640px) {
+      & + & {
+        padding-block-start: var(--app-space-1);
+      }
+    }
   }
 
   &__summary {

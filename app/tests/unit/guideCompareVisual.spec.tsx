@@ -164,6 +164,14 @@ describe('Guide + Compare visual system', () => {
     expect(body).toMatch(/font-weight:\s*700/)
   })
 
+  it('puts space below the shared heading when its actions stack', () => {
+    const headings = rulesFor('.page-heading')
+    const desktop = headings.find((rule) => rule.media === null)
+    const phone = headings.find((rule) => rule.media === '(max-width: 640px)')
+    expect(desktop?.body).toMatch(/margin-block-end:\s*var\(--app-space-2\)/)
+    expect(phone?.body).toMatch(/margin-block-end:\s*var\(--app-space-3\)/)
+  })
+
   it('lets no rule re-declare a competing page-title size on the Guide', () => {
     // The regression that would undo fix #1. `.guide h1` and `.page-heading h1` are BOTH (0-1-1),
     // so a restated size would not lose loudly — it would win or lose on source order. The
