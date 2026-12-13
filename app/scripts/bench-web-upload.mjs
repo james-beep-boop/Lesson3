@@ -1,6 +1,7 @@
 // Web upload benchmark step, run inside the benchmark's app container by scripts/bench-full-grade.sh.
-// It sets up the first Site administrator, sends BENCH_ZIP in parts as the browser does, checks it
-// and imports every file in the background, then prints the session cookie and the timings as JSON.
+// It sets up the first Site administrator, sends BENCH_ZIP in parts as the browser does, approves the
+// subjects and grades the files need, checks and imports every file in the background, then prints
+// the session cookie and the timings as JSON.
 import { openAsBlob } from 'node:fs'
 
 const base = 'http://127.0.0.1:3000'
@@ -71,13 +72,30 @@ for (let offset = 0; offset < zip.size; offset += partBytes) {
   await call({ action: 'zip-part', stagedZip: id, offset: String(offset), part }, 204)
 }
 const uploaded = performance.now()
-await call({ action: 'check', background: '1', stagedZip: id }, 202)
-const report = await finished(id)
+// The browser's choices. A fresh database has none of the grade's subjects and grades, so the first
+// check reports them as missing. Like the browser, the benchmark approves them with a second check.
+// The check, the select and the import must send the same choices.
+const choicesFor = (taxonomy) =>
+  JSON.stringify({
+    destinations: {},
+    replace: [],
+    replaceAll: false,
+    ...(taxonomy ? { taxonomy } : {}),
+  })
+let choices = choicesFor()
+await call({ action: 'check', background: '1', stagedZip: id, choices }, 202)
+let report = await finished(id)
+if (report.missing?.length) {
+  choices = choicesFor(report.missing.map(({ subject, grade }) => ({ subject, grade })))
+  await call({ action: 'check', background: '1', uploadId: id, choices }, 202)
+  report = await finished(id)
+}
 const refused = report.rows.filter(({ status }) => status !== 'new')
 if (refused.length)
   throw new Error(`${refused.length} files are not new, such as ${refused[0].file}`)
+if (!report.taxonomyDecided) throw new Error('Some subjects or grades still need approval')
 const checked = performance.now()
-const signed = { uploadId: id, checkToken: report.checkToken }
+const signed = { uploadId: id, checkToken: report.checkToken, choices }
 const { confirmToken } = await call({ action: 'select', ...signed }, 200)
 await call({ action: 'import', ...signed, confirmToken }, 202)
 const receipt = await finished(id)
