@@ -10,16 +10,16 @@ import { DisplayNameForm } from './DisplayNameForm'
 /**
  * Top-right user menu — the two-letter initials avatar that opens a small dropdown:
  *   line 1: the user's type (Teacher / Subject-grade administrator / Site administrator)
- *   scope: up to two lines — "Administrator: …" and "Editing access: …" — each shown only when the
- *          user holds that kind of grant (DESIGN-user-model-language, 2026-07-29). "Editor" is no
- *          longer a type: an editor-only user shows "Teacher" plus an "Editing access:" line.
+ *   scope: "Administrator: …" when the user administers a subject-grade (DESIGN-user-model-language,
+ *          2026-07-29). No "Editing access" line (issue 857): it repeats What I teach. "Editor" is no
+ *          longer a type, so an editor-only user shows just "Teacher".
  *   next:  the login name (email)
  *   then:  "Messages" (with the unread count) — moved here from the top nav
  *   then:  "What I teach", except for a Site administrator, who can already edit everything (#856)
  *   then:  "Log Out"
- *   foot:  the application version, quiet ("ARES Lesson Plans · Version 1.14"), from the same source
- *          as the sign-in page and the Guide footer. It is the SOFTWARE's version — a lesson plan's
- *          own version ("Version 1.0.0") belongs to the lesson page, never here.
+ *   foot:  the application version, quiet ("Version 1.14"), from the same source as the sign-in page
+ *          and the Guide footer. It is the SOFTWARE's version — a lesson plan's own version ("Version
+ *          1.0.0") belongs to the lesson page, never here.
  *
  * Shared by BOTH surfaces (frontend header + admin header) so they match exactly; each surface only
  * supplies the theme colors for the shared `.user-menu*` classes. Logout clears the shared auth cookie
@@ -39,8 +39,8 @@ export function UserMenu({
 }: {
   schoolName?: React.ReactNode
   typeLabel: UserTypeLabel
-  /** Pre-formatted access-scope lines ("Administrator: …" / "Editing access: …"), already ordered
-   *  and filtered; each renders as its own line beneath the type. Empty for plain teachers. */
+  /** Pre-formatted access-scope lines ("Administrator: …"), already filtered by
+   *  `accountMenuScopeLines`; each renders as its own line beneath the type. Empty for teachers. */
   scopeLines?: string[]
   /** Source for the two-letter avatar (the user's name). */
   displayName: string
@@ -140,7 +140,7 @@ export function UserMenu({
           <button type="button" className="user-menu__logout" onClick={onLogout}>
             Log Out
           </button>
-          <div className="user-menu__version">ARES Lesson Plans · {appVersion}</div>
+          <div className="user-menu__version">{appVersion}</div>
         </div>
       )}
     </div>
