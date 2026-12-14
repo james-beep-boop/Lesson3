@@ -33,7 +33,7 @@ Keep these three things apart:
 | Set up a school's backups for the first time | [Set up backups](#school-setup-password-locked-recovery-key) |
 | Make a backup now, or change the backup time | [Make a backup now](#routine-backup) |
 | Keep the backups working after a program update | [After a program update](#upgrading-an-older-backup-arrangement) |
-| Install a newer version | [Update Lesson3](#update-lesson3) |
+| Install a newer version | [Update ARES Lesson Plans](#update-ares-lesson-plans) |
 | A program update did not work, or you want the old version back | [Go back to the previous version](#go-back-to-the-previous-version) |
 | Check that a backup can really be restored | [Check a backup](#check-a-backup) |
 | Put back lost or damaged data | [Recover lost data](#recover-lost-data) |
@@ -300,11 +300,11 @@ does not run twice each night.
 If `scripts/setup-school-backups.sh` is missing, the program is older. Update the whole program; do not
 copy single scripts into it.
 
-## Update Lesson3
+## Update ARES Lesson Plans
 
 1. Ask teachers to save their work. Choose a quiet time. Check that the school has a recent backup.
 2. Connect your phone or computer to the school's Wi-Fi. Sign in as a Site administrator.
-3. Open **Manage → System → Update Lesson3**. Check the installed version and free space.
+3. Open **Manage → System → Update ARES Lesson Plans**. Check the installed version and free space.
 4. Choose where to get the update.
    - **USB key**. Keep the ARES update file and its `.sha256` and `.sig` files together in
      `ARES/lesson3-updates/` on the key. Plug it into the server. Tap **Look for updates**.
@@ -313,22 +313,22 @@ copy single scripts into it.
      pauses, tap **Resume upload**. The update file can be up to 2 GB.
    - **Internet**. Tap **Check the internet**. This fetches a small version file. Read the size
      before you tap **Download version**. The server downloads only the parts of the program it needs.
-5. Tap **Update to…**. Wait for Lesson3 to check the ARES signature. Read the steps, enter your
+5. Tap **Update to…**. Wait for ARES Lesson Plans to check the ARES signature. Read the steps, enter your
    sign-in password and tap **Start update**.
-6. Leave the page open. It reloads after Lesson3 restarts. Read the result on the page or under
+6. Leave the page open. It reloads after ARES Lesson Plans restarts. Read the result on the page or under
    **Past updates**.
 
-If **Update Lesson3** is missing from Manage, ask your technician to check
+If **Update ARES Lesson Plans** is missing from Manage, ask your technician to check
 [Enable browser updates](#enable-browser-updates). The terminal instructions in **DEPLOYMENT.md → Update from the terminal** also work without the browser.
 
 ## Go back to the previous version
 
-If the update did not start, check the result in **Update Lesson3**. It tells you if the server
+If the update did not start, check the result in **Update ARES Lesson Plans**. It tells you if the server
 went back by itself. If it says the job stopped before finishing, ask your technician to check it.
 
 To go back on purpose, tap **Go back to version…** when it is available. Work saved since that
 update will be lost. Read the date, enter your sign-in password, type **GO BACK** and tap **Go back**.
-Keep the page open until Lesson3 answers.
+Keep the page open until ARES Lesson Plans answers.
 
 ### Go back from the terminal
 
@@ -610,7 +610,7 @@ need the release that includes browser updates and a working `update-signers`.
 )
 ```
 
-Sign in as a Site administrator and open **Manage → System → Update Lesson3**. Check that it
+Sign in as a Site administrator and open **Manage → System → Update ARES Lesson Plans**. Check that it
 shows the installed version. To disable the feature, set `UPDATE_BROWSER_CONTROL=0` in `.env`,
 recreate the app and stop the socket after any job finishes.
 

@@ -88,7 +88,7 @@ JOURNAL="$TARGET/.go-back-pending"
 if [[ -n "${LESSON3_BROWSER_GO_BACK_RECEIPT:-}" ]]; then
   [[ ! -e "$JOURNAL" && -f "$receipt" &&
     "$(sha256sum <"$receipt" | cut -d' ' -f1)" == "$LESSON3_BROWSER_GO_BACK_RECEIPT" ]] ||
-    die "The version you confirmed is no longer available. Refresh Update Lesson3."
+    die "The version you confirmed is no longer available. Refresh Update ARES Lesson Plans."
 fi
 started="$(date -u +%FT%TZ)"
 from=; to=; status_phase=checking; finished_ok=0

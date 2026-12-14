@@ -420,7 +420,8 @@ export function SetupSteps({
         <>
           <h2>What this school will get</h2>
           <p>
-            The newest copy of each item wins. If dates match, the copy already in Lesson3 stays.
+            The newest copy of each item wins. If dates match, the copy already on this server
+            stays.
           </p>
           {Object.entries(MATERIAL_TYPES).map(([kind, label]) => {
             const groups = review.groups.filter((group) => group.kind === kind)
@@ -572,7 +573,7 @@ export function SetupSteps({
                   : 'Preparing teaching materials'}
               </h3>
               {status.state === 'importing' && (
-                <p>Importing the chosen files. You can use Lesson3 while this runs.</p>
+                <p>Importing the chosen files. You can use ARES Lesson Plans while this runs.</p>
               )}
               {status.state === 'preparing' && (
                 <>

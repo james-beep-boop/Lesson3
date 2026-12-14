@@ -350,7 +350,7 @@ export async function reviewTeachingMaterials(
     sources: [
       {
         id: INSTALLED,
-        label: 'Already in Lesson3',
+        label: 'Already on this server',
         date: null,
         guessed: false,
         error: undefined,

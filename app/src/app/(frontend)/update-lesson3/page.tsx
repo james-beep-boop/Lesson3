@@ -18,7 +18,7 @@ export default async function UpdateLesson3Page() {
   return (
     <article className={`guide ${styles.page}`}>
       <PageHeader
-        title="Update Lesson3"
+        title="Update ARES Lesson Plans"
         actions={<PageBackLink href="/admin?open=system" label="Back to Manage" />}
       />
       <UpdateLesson3 />

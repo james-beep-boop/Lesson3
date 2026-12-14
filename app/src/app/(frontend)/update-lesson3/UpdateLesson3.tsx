@@ -27,8 +27,8 @@ const sources: Record<UpdateSource, string> = {
 const resultText: Record<string, (job: UpdateActivity) => string> = {
   updated: ({ to }) => `Updated to ${to}.`,
   'went-back': ({ from, to }) =>
-    `Version ${to} did not start. Lesson3 went back to ${from}. Nothing was lost.`,
-  reverted: ({ to }) => `Lesson3 went back to ${to}.`,
+    `Version ${to} did not start. ARES Lesson Plans went back to ${from}. Nothing was lost.`,
+  reverted: ({ to }) => `ARES Lesson Plans went back to ${to}.`,
   failed: () => 'The update or go back did not finish. Ask your technician to check it.',
   unsigned: () => 'This update is damaged or could not be checked as signed by ARES.',
   missing: () => 'The file is no longer available. Put it back and look for updates again.',
@@ -43,7 +43,7 @@ const updateSteps = [
   'Check the update.',
   'Get the new program ready.',
   'Back up the school’s work.',
-  'Stop Lesson3 and keep a copy to go back to.',
+  'Stop ARES Lesson Plans and keep a copy to go back to.',
   'Start the new version and check it opens.',
 ]
 
@@ -173,8 +173,8 @@ export function UpdateLesson3() {
       const actual = document.querySelector('.app-version')?.textContent?.trim()
       setOlderReleaseResult(
         actual === appVersionLabel(launch.goBackVersion)
-          ? `Lesson3 went back to ${launch.goBackVersion}.`
-          : 'Lesson3 is back online. Open Manage to check the installed version.',
+          ? `ARES Lesson Plans went back to ${launch.goBackVersion}.`
+          : 'ARES Lesson Plans is back online. Open Manage to check the installed version.',
       )
       return false
     }
@@ -311,7 +311,7 @@ export function UpdateLesson3() {
 
       <div role="status" aria-live="polite">
         {notice && <p>{notice}</p>}
-        {restarting && <p>Lesson3 is restarting. This page reloads by itself.</p>}
+        {restarting && <p>ARES Lesson Plans is restarting. This page reloads by itself.</p>}
         {visibleResult && <p>{visibleResult}</p>}
         {busy && activity?.job === 'update' && activity.result === 'running' && (
           <ol aria-label="Update progress">
@@ -350,7 +350,7 @@ export function UpdateLesson3() {
                   <li key={step}>{step}</li>
                 ))}
               </ol>
-              <p>Lesson3 will be unavailable for a few minutes.</p>
+              <p>ARES Lesson Plans will be unavailable for a few minutes.</p>
             </>
           ) : (
             <p>
@@ -435,7 +435,7 @@ export function UpdateLesson3() {
                         {source === 'internet' ||
                         (activity?.target === candidate.id && activity.result === 'verified')
                           ? 'Signed by ARES.'
-                          : 'Lesson3 checks the ARES signature when you choose the update.'}
+                          : 'ARES Lesson Plans checks the ARES signature when you choose the update.'}
                       </p>
                       <button
                         className="btn btn--primary"

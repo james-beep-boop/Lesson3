@@ -1011,7 +1011,7 @@ export default async function AdminDashboard({
             </AccordionPanel>
             {updateBrowserEnabled() && (
               <p>
-                <Link href="/update-lesson3">Update Lesson3</Link>
+                <Link href="/update-lesson3">Update ARES Lesson Plans</Link>
               </p>
             )}
             {backupStatus && (

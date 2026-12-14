@@ -127,7 +127,7 @@ if [[ -n "$browser_from" ]]; then
   # After the go-back copy, a technician uses the original terminal recovery command.
   unset ALLOW_UNSIGNED_UPDATE ALLOW_UNBACKED_UPDATE
   [[ -s "$TARGET/update-signers" && "$(tr -d '[:space:]' <"$TARGET/VERSION")" == "$browser_from" ]] ||
-    die "The installation changed. Refresh Update Lesson3 or call ARES."
+    die "The installation changed. Refresh Update ARES Lesson Plans or call ARES."
   if [[ -e "$PENDING" ]]; then
     case "$(cat "$PENDING/phase" 2>/dev/null)" in
       staged|backed-up) ;;

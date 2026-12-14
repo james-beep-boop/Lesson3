@@ -1856,8 +1856,8 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   (`install.sh --check-signing`); an installation without `update-signers` checks it before its
   first signed-era update.
 
-- **Update Lesson3 in Manage (#849).** A Site administrator can use **Manage → System →
-  Update Lesson3** on school Wi-Fi. `UPDATE_BROWSER_CONTROL=1` enables the page and API for the
+- **Update ARES Lesson Plans in Manage (#849).** A Site administrator can use **Manage → System →
+  Update ARES Lesson Plans** on school Wi-Fi. `UPDATE_BROWSER_CONTROL=1` enables the page and API for the
   installation. The default is off. The app rechecks the sign-in password and account for
   update and deliberate go-back. Go-back also requires typing `GO BACK` and accepting the loss
   of work saved since the dated copy. The confirmation names the installed and chosen versions.

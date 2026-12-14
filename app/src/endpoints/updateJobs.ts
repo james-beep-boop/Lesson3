@@ -36,7 +36,7 @@ function sameOrigin(req: PayloadRequest) {
         origin !== `${req.protocol}//${req.headers.get('host')}` &&
         origin !== req.payload.config.serverURL
   )
-    throw new APIError('Open Update Lesson3 on the school server.', 400)
+    throw new APIError('Open Update ARES Lesson Plans on the school server.', 400)
 }
 
 async function readBody(req: PayloadRequest, limit: number) {
@@ -81,7 +81,7 @@ async function host(command: Parameters<typeof runHostUpdateJob>[0]) {
   })
   if (reply.result === 'busy') throw new APIError(alreadyRunning, 409)
   if (reply.result === 'refused')
-    throw new APIError('Refresh Update Lesson3 and choose the update again.', 409)
+    throw new APIError('Refresh Update ARES Lesson Plans and choose the update again.', 409)
   if (reply.result === 'network')
     throw new APIError(
       'Could not check for updates. Check the internet connection and try again.',

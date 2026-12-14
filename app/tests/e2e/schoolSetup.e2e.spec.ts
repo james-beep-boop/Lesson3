@@ -51,7 +51,7 @@ for (const width of [360, 1280]) {
       await expect(
         page.getByRole('heading', { name: 'Teaching materials', exact: true }),
       ).toBeVisible()
-      await expect(page.getByRole('checkbox', { name: 'Already in Lesson3' })).toBeChecked()
+      await expect(page.getByRole('checkbox', { name: 'Already on this server' })).toBeChecked()
       let online: OnlineCheck = { state: 'offline', message: 'No internet right now.' }
       await page.route('**/api/setup', (route) =>
         route.request().method() === 'POST' &&

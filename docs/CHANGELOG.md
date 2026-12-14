@@ -10,7 +10,7 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
-- **Update Lesson3 from Manage (#849).** Site administrators on enabled school servers can update
+- **Update ARES Lesson Plans from Manage (#849).** Site administrators on enabled school servers can update
   from a USB key, the server image, a phone or the internet. The page checks each update's ARES
   signature, shows progress through a restart and keeps the last ten results. Going back asks for
   the sign-in password and **GO BACK**, and explains which saved work will be lost.
