@@ -2,7 +2,7 @@ import React from 'react'
 import { getPayload } from 'payload'
 import config from '@payload-config'
 
-import { canUseAdminPanel, userTypeLabel } from '../../access'
+import { canUseAdminPanel, isSiteAdmin, userTypeLabel } from '../../access'
 import { resolveAccessSummary } from '../../lib/accessScopes'
 import { appVersionLabel, currentAppVersion } from '../../lib/appVersion'
 import { countWaitingForApproval } from '../../lib/awaitingApproval'
@@ -110,6 +110,7 @@ export async function AppNav({
         unread={unread}
         userId={user.id}
         appVersion={appVersionLabel(currentAppVersion())}
+        showTeaching={!isSiteAdmin(user)}
       />
     </nav>
   )

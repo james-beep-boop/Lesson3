@@ -10,6 +10,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **What do you teach? is clearer (#856).** The buttons now read **Send editing requests (N)** and
+  **Skip for now**. **Message the Site Administrator** sends a short note to every Site
+  Administrator about a subject or grade that isn't listed; the usual daily message limit applies.
+  A teacher who can already edit every open grade sees **Continue** instead of the request
+  buttons. Site Administrators no longer see **What I teach** in the account menu. Subjects with no
+  Grade 10–12 subject-grade are no longer listed, in this grid or the review grid in Manage.
 - **More room around buttons on phones (#851).** Page headings leave space before the content
   below. Stacked buttons in lesson and presentation menus, the Guide, and Manage are easier to tap
   separately.

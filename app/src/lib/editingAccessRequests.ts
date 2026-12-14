@@ -63,7 +63,8 @@ export async function loadTeachingGrid(
     }
   }
   return {
-    rows: [...rows.values()],
+    // A subject with no Grade 10-12 subject-grade would be a row of dashes, so it is left out (#856).
+    rows: [...rows.values()].filter(({ cells }) => Object.keys(cells).length > 0),
     columns: TEACHING_GRADES.map((grade) => ({ grade, comingLater: !available.has(grade) })),
   }
 }

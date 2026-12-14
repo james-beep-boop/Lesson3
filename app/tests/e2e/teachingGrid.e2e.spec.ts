@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 import { E2E_BASE as BASE, loginAs, loginUser } from '../helpers/e2e'
 import { createUserVerified, MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
@@ -9,6 +9,7 @@ let biologyGrade10: number
 let secondSubject: string
 let thirdSubject: string
 let fourthSubject: string
+let noGradeSubject: string
 const extraSubjectIds: (number | string)[] = []
 const extraSubjectGradeIds: (number | string)[] = []
 
@@ -52,6 +53,10 @@ test.beforeAll(async () => {
     data: { subject: essentialMath.id, grade: 10 },
   })
   extraSubjectGradeIds.push(essentialMathGrade.id)
+  // A subject with no Grade 10-12 subject-grade is not a row in either grid (#856).
+  noGradeSubject = `${namePrefix} No Grades`
+  const noGrades = await payload.create({ collection: 'subjects', data: { name: noGradeSubject } })
+  extraSubjectIds.push(noGrades.id)
 })
 
 test.afterAll(async () => {
@@ -104,17 +109,26 @@ for (const width of [320, 360, 1280]) {
       await expect(
         grid.getByRole('checkbox', { name: `${secondSubject}, Grade 10`, exact: true }),
       ).toHaveCount(0)
+      await expect(grid.getByRole('row', { name: new RegExp(noGradeSubject) })).toHaveCount(0)
+      const send = (count: number) =>
+        page.getByRole('button', { name: `Send editing requests (${count})` })
+      await expect(send(0)).toBeDisabled()
+      await expect(page.getByRole('button', { name: 'Skip for now' })).toBeVisible()
+      await expect(
+        page.getByRole('button', { name: 'Message the Site Administrator' }),
+      ).toBeVisible()
       const more = grid.getByRole('checkbox', { name: `${fx.subject.name}, Grade 10` })
       const main = grid.getByRole('checkbox', { name: `${fx.subject.name}, Grade 12` })
       await more.check()
       await main.check()
+      await expect(send(2)).toBeEnabled()
       await grid.getByRole('checkbox', { name: `${secondSubject}, Grade 12` }).check()
       await grid.getByRole('checkbox', { name: `${thirdSubject}, Grade 10` }).check()
       await grid.getByRole('checkbox', { name: `${fourthSubject}, Grade 10` }).check()
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         width,
       )
-      await page.getByRole('button', { name: 'Send request (5)' }).click()
+      await send(5).click()
       await page.waitForURL(`${BASE}/guide`)
       await expect(page.getByRole('dialog')).toBeVisible()
       await page.keyboard.press('Escape')
@@ -137,6 +151,7 @@ for (const width of [320, 360, 1280]) {
       await row.getByRole('button', { name: /Review requests/ }).click()
 
       const review = row.getByRole('table', { name: 'Editing access requests' })
+      await expect(review.getByRole('row', { name: new RegExp(noGradeSubject) })).toHaveCount(0)
       for (const subject of [secondSubject, thirdSubject, fourthSubject]) {
         const subjectRow = review.getByRole('row', { name: new RegExp(subject) })
         await expect(subjectRow).toBeVisible()
@@ -211,7 +226,7 @@ test('the subject admin sees a teacher’s grid request in the Manage badge and 
     await page.getByRole('button', { name: 'Sign in' }).click()
     const grid = page.getByRole('table', { name: 'What you teach' })
     await grid.getByRole('checkbox', { name: `${fx.subject.name}, Grade 10` }).check()
-    await page.getByRole('button', { name: 'Send request (1)' }).click()
+    await page.getByRole('button', { name: 'Send editing requests (1)' }).click()
     await page.waitForURL(`${BASE}/guide`)
 
     await loginUser(admin, fx, grade10Admin)
@@ -262,7 +277,7 @@ test('the lesson page shows a grid request as Editing access requested until it 
     // fx.plan is the fixture subject's Grade 12 plan, with an Official version.
     const grid = page.getByRole('table', { name: 'What you teach' })
     await grid.getByRole('checkbox', { name: `${fx.subject.name}, Grade 12` }).check()
-    await page.getByRole('button', { name: 'Send request (1)' }).click()
+    await page.getByRole('button', { name: 'Send editing requests (1)' }).click()
     await page.waitForURL(`${BASE}/guide`)
     await expect(page.getByRole('dialog')).toBeVisible()
     await page.keyboard.press('Escape')
@@ -285,4 +300,138 @@ test('the lesson page shows a grid request as Editing access requested until it 
   } finally {
     await adminContext.close()
   }
+})
+
+/** Sign a new teacher in at /login?next=/guide, which opens What do you teach? first. */
+async function firstSignIn(page: Page, label: string) {
+  const teacher = await createUserVerified(fx.payload, {
+    name: `${MARK}${label}`,
+    email: `${MARK.toLowerCase()}${randomUUID()}@example.com`,
+    password: fx.password,
+    teachingGridCompleted: false,
+  })
+  await page.setViewportSize({ width: 1280, height: 820 })
+  await page.goto(`${BASE}/login?next=%2Fguide`)
+  await page.getByLabel('Email', { exact: true }).fill(teacher.email)
+  await page.getByLabel('Password', { exact: true }).fill(fx.password)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('heading', { name: 'What do you teach?' })).toBeVisible()
+  return teacher
+}
+
+test('Skip for now finishes the first-sign-in step and opens the next page (#856)', async ({
+  page,
+}) => {
+  const teacher = await firstSignIn(page, 'Teacher who skips')
+  await expect(page.getByRole('button', { name: 'Send editing requests (0)' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Skip for now' }).click()
+  await page.waitForURL(`${BASE}/guide`)
+  const stored = await fx.payload.findByID({ collection: 'users', id: teacher.id, depth: 0 })
+  expect(stored.teachingGridCompleted).toBe(true)
+})
+
+test('Message the Site Administrator reaches every Site administrator’s inbox, from the teacher (#856)', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(90_000)
+  const teacher = await firstSignIn(page, 'Teacher of Agriculture')
+  const note = `${MARK}I also teach Agriculture, Grade 11. ${randomUUID()}`
+  await page.getByRole('button', { name: 'Message the Site Administrator' }).click()
+  await page.getByLabel('Message to the Site Administrator').fill(note)
+  await page.getByRole('button', { name: 'Send message' }).click()
+  await expect(page.getByText('Your message was sent to the Site Administrator.')).toBeVisible()
+  // Still on the page: sending a message does not finish the first-sign-in step.
+  await expect(page.getByRole('button', { name: 'Skip for now' })).toBeVisible()
+
+  const { docs: siteAdmins } = await fx.payload.find({
+    collection: 'users',
+    where: { roles: { contains: 'siteAdmin' } },
+    depth: 0,
+    pagination: false,
+    overrideAccess: true,
+  })
+  const { docs: sent } = await fx.payload.find({
+    collection: 'messages',
+    where: { body: { equals: note } },
+    depth: 0,
+    pagination: false,
+    overrideAccess: true,
+  })
+  expect(new Set(sent.map(({ recipient }) => recipient))).toEqual(
+    new Set(siteAdmins.map(({ id }) => id)),
+  )
+  for (const message of sent) expect(message.sender).toBe(teacher.id)
+
+  const adminContext = await browser.newContext({ viewport: { width: 1280, height: 820 } })
+  const admin = await adminContext.newPage()
+  try {
+    await loginAs(admin, fx, 'siteAdmin')
+    await admin.goto(`${BASE}/messages`)
+    const message = admin
+      .getByRole('region', { name: 'Inbox' })
+      .getByRole('listitem')
+      .filter({ hasText: note })
+    await expect(message).toHaveCount(1)
+    await expect(message.locator('.msg-meta')).toContainText(`From ${teacher.name}`)
+  } finally {
+    await adminContext.close()
+  }
+})
+
+test('a Site administrator has no What I teach, and the page says so (#856)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 820 })
+  await loginAs(page, fx, 'siteAdmin')
+  await page.goto(`${BASE}/guide`)
+  await page.getByRole('button', { name: 'Account menu' }).click()
+  const menu = page.locator('.user-menu__dropdown')
+  await expect(menu.getByRole('link', { name: 'Messages' })).toBeVisible()
+  await expect(menu.getByRole('link', { name: 'What I teach' })).toHaveCount(0)
+
+  await page.goto(`${BASE}/what-i-teach`)
+  await expect(
+    page.getByText('As Site Administrator you can already edit everything.'),
+  ).toBeVisible()
+  await expect(page.getByRole('table')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Continue' }).click()
+  await page.waitForURL(`${BASE}/`)
+})
+
+test('a Subject-grade administrator keeps What I teach and the grid (#856)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 820 })
+  await loginAs(page, fx, 'subjectAdmin')
+  await page.goto(`${BASE}/guide`)
+  await page.getByRole('button', { name: 'Account menu' }).click()
+  await page.locator('.user-menu__dropdown').getByRole('link', { name: 'What I teach' }).click()
+  await expect(page.getByRole('table', { name: 'What you teach' })).toBeVisible()
+})
+
+test('a teacher who can already edit every open cell gets Continue, which finishes the step (#856)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 820 })
+  const { docs: grades } = await fx.payload.find({
+    collection: 'subject-grades',
+    where: { grade: { in: [10, 11, 12] } },
+    depth: 0,
+    pagination: false,
+    overrideAccess: true,
+  })
+  const teacher = await createUserVerified(fx.payload, {
+    name: `${MARK}Teacher who can edit everything`,
+    email: `${MARK.toLowerCase()}${randomUUID()}@example.com`,
+    password: fx.password,
+    teachingGridCompleted: false,
+    assignments: grades.map(({ id }) => ({ subjectGrade: id, role: 'editor' as const })),
+  })
+  await loginUser(page, fx, teacher)
+  await page.goto(`${BASE}/what-i-teach`)
+  await expect(page.getByRole('table', { name: 'What you teach' })).toBeVisible()
+  await expect(page.getByText('You can already edit everything on this site.')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Send editing requests/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Message the Site Administrator' })).toBeVisible()
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.waitForURL(`${BASE}/`)
+  const stored = await fx.payload.findByID({ collection: 'users', id: teacher.id, depth: 0 })
+  expect(stored.teachingGridCompleted).toBe(true)
 })
