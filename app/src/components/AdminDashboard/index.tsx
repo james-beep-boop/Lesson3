@@ -716,7 +716,7 @@ export default async function AdminDashboard({
         // list can be diffed against the render by eye. It is non-null exactly when `siteAdmin` is.
         !!systemFacts && 'system.deployment',
         !!backupStatus && 'system.backups',
-        updateBrowserEnabled() && 'system.update',
+        !!systemFacts && updateBrowserEnabled() && 'system.update',
         siteAdmin && 'system.features',
       ] satisfies (PanelId | false)[]
     ).filter((id) => id !== false),
