@@ -31,7 +31,9 @@ import type { DeckVersion, LessonBundleVersion } from '../payload-types'
 // 12: Mark's final credits text and links (issue 821). Every cached presentation must rebuild once.
 // 13: ARES presentations @ 00a97790 (issue 844): black-and-white figures for Essential and Core
 // Mathematics too, not only Mathematics. Every cached presentation must rebuild once.
-export const DECK_RENDER_VERSION = 13
+// 14: ARES presentations @ 93656718 (issue 870): 120-minute Specimen Collection lessons, a hidden
+// teacher-only Summary Table slide when the spec asks for one, and renumbered quiz registry paths.
+export const DECK_RENDER_VERSION = 14
 
 /**
  * The builder's lesson data for a plan version: the generator's data object with the plan's unit
