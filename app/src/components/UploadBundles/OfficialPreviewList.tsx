@@ -13,13 +13,20 @@ export default function OfficialPreviewList({ preview }: { preview: OfficialPrev
       title: 'Will become Official',
       items: preview.filter((p) => p.decision === 'new' && p.willMove),
       detail: (p: OfficialPreview) =>
-        `${p.previousSemver ?? 'none'} → ${p.incomingSemver} · ${release(p)}`,
+        [`${p.previousSemver ?? 'none'} → ${p.incomingSemver}`, release(p)]
+          .filter(Boolean)
+          .join(' · '),
     },
     {
       title: 'Waiting for the subject-grade administrator',
       items: preview.filter((p) => p.decision === 'new' && !p.willMove),
       detail: (p: OfficialPreview) =>
-        `New version ${p.incomingSemver}; Official stays ${p.previousSemver ?? 'unset'} · ${release(p)}`,
+        [
+          `New version ${p.incomingSemver}; Official stays ${p.previousSemver ?? 'unset'}`,
+          release(p),
+        ]
+          .filter(Boolean)
+          .join(' · '),
       reason: true,
     },
     {

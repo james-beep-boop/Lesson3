@@ -16,6 +16,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
   A teacher who can already edit every open grade sees **Continue** instead of the request
   buttons. Site Administrators no longer see **What I teach** in the account menu. Subjects with no
   Grade 10–12 subject-grade are no longer listed, in this grid or the review grid in Manage.
+- **Clearer lesson update notice (#852).** When an upload updates the Official lesson plan, the
+  lesson page shows who uploaded it when known and the day it changed. The notice lasts 30 days
+  and points to the earlier version if it is still in Versions & details. Release labels appear
+  when ARES supplied a date.
 - **More room around buttons on phones (#851).** Page headings leave space before the content
   below. Stacked buttons in lesson and presentation menus, the Guide, and Manage are easier to tap
   separately.

@@ -651,7 +651,8 @@ OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # Behind = the NEWEST migrations undone, as one missing tail. ⚑ Update this when a newer migration lands,
 # or the backup has a gap instead of a missing tail and the restore refuses it.
 # This backup predates ARES identity and the migrations that followed it.
-LATEST_MIGRATION='20261213_140000_backup_setup_jobs'
+LATEST_MIGRATION='20261214_012146_official_change_source'
+BACKUP_SETUP_MIGRATION='20261213_140000_backup_setup_jobs'
 BACKUP_JOBS_MIGRATION='20261213_130000_backup_browser_jobs'
 ARES_UPLOAD_MIGRATION='20261213_120000_ares_upload_task'
 SCHOOL_SETUP_STEPS_MIGRATION='20261213_004735_school_setup_steps'
@@ -680,7 +681,7 @@ PENDING_MIGRATIONS=(
   "$DECK_PILOT_CFU_MIGRATION" "$TOUR_SEEN_MIGRATION" "$EMAIL_OUTCOME_MIGRATION"
   "$WARM_LESSON_PLANS_MIGRATION" "$DECK_GOALS_CAPTION_MIGRATION" "$SCHOOL_SETUP_MIGRATION"
   "$SCHOOL_HARDWARE_MIGRATION" "$VERSION_ROUNDS_MIGRATION" "$SCHOOL_SETUP_STEPS_MIGRATION"
-  "$ARES_UPLOAD_MIGRATION" "$BACKUP_JOBS_MIGRATION" "$LATEST_MIGRATION"
+  "$ARES_UPLOAD_MIGRATION" "$BACKUP_JOBS_MIGRATION" "$BACKUP_SETUP_MIGRATION" "$LATEST_MIGRATION"
 )
 # Check that the manually reversed schema still describes the registered migration tail.
 REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT/app/src/migrations/index.ts" |
@@ -690,7 +691,9 @@ REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT
 PENDING_COUNT="$(printf '%s\n' "$REGISTERED_PENDING" | wc -l | tr -d ' ')"
 PENDING_NAMES="$(printf "'%s'," "${PENDING_MIGRATIONS[@]}")"
 JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail'"
-ONE_MIGRATION_BEHIND="DROP TABLE backup_jobs;
+ONE_MIGRATION_BEHIND="ALTER TABLE lesson_plans DROP COLUMN official_change_source;
+DROP TYPE enum_lesson_plans_official_change_source;
+DROP TABLE backup_jobs;
 DROP TYPE enum_backup_jobs_job, enum_backup_jobs_result;
 DELETE FROM payload_jobs_log WHERE task_slug = 'aresUpload';
 DELETE FROM payload_jobs WHERE task_slug = 'aresUpload';
@@ -931,6 +934,7 @@ check "[checked] the run reached the confirmation" eq "$(state)" checked
 check "[checked] the schema check counted the pending migrations" has "; $PENDING_COUNT to apply"
 check "[checked] the in-server check rendered DOCX and PDF" has "rendered PDF through Gotenberg"
 check "[checked] incoming got the migration" eq "$(sql "$INCOMING" "SELECT count(*) FROM payload_migrations WHERE name = '$LATEST_MIGRATION';")" 1
+check "[checked] older plans keep an unknown Official change source" eq "$(sql "$INCOMING" "SELECT count(*) FROM lesson_plans WHERE official_change_source IS NOT NULL;")" 0
 check "[checked] incoming got the version round columns" eq "$(sql "$INCOMING" "$VERSION_ROUNDS_PROBE")" 6
 check "[checked] incoming plans, presentations and versions are all round 1, none replaced" eq "$(sql "$INCOMING" "
   SELECT (SELECT count(*) FROM lesson_plans WHERE round <> 1)

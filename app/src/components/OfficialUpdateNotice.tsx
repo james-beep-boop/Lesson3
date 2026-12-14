@@ -1,21 +1,26 @@
 import React from 'react'
 
-import type { officialUpdateNotice } from '@/lib/aresReleasePresentation'
 import { LocalDay } from './Manage/LocalTime'
 
-/** "Official updated to the ARES release of … on …" — the date in the reader's own time zone. */
 export default function OfficialUpdateNotice({
-  release,
+  uploaderName,
   changedAt,
   previousSemver,
-}: NonNullable<ReturnType<typeof officialUpdateNotice>>) {
+}: {
+  uploaderName: string | null
+  changedAt: string
+  previousSemver: string | null
+}) {
   return (
     <p className="disc-notice lesson-release-notice" role="note">
-      Official updated to{' '}
-      {release ? `the ARES release of ${release}` : 'an ARES release (date not stated)'} on{' '}
+      {uploaderName ? `Updated by ${uploaderName} (from ARES)` : 'Updated from ARES'} on{' '}
       <LocalDay at={changedAt} />.
-      {previousSemver &&
-        ` The previous Official (${previousSemver}) is still in the version history.`}
+      {previousSemver && (
+        <>
+          <br />
+          The earlier v{previousSemver} remains in Versions &amp; details.
+        </>
+      )}
     </p>
   )
 }

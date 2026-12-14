@@ -49,7 +49,7 @@ import {
 import NewerAresPrompt from '@/components/NewerAresPrompt'
 import OfficialUpdateNotice from '@/components/OfficialUpdateNotice'
 import LessonDetails from '@/components/LessonDetails'
-import { readLessonDetails } from '@/lib/lessonDetails'
+import { readLessonDetails, readLessonUserName } from '@/lib/lessonDetails'
 import { deckOnPlanVersion, lessonAttachmentSelect } from '@/lib/derivedLessonEffects'
 import { changedPlanLessonTitles } from '@/decks/planLessonTitle'
 
@@ -147,7 +147,9 @@ export default async function LessonView({
 
   const showVersions = canEdit && versions.length > 1
 
-  const notice = officialUpdateNotice(plan, official, versions)
+  const notice = officialUpdateNotice(plan, official, showVersions ? versions : [])
+  const uploaderName =
+    notice?.uploaderId == null ? null : await readLessonUserName(payload, user, notice.uploaderId)
   // Shown in Standard and Advanced alike (operator decision 2026-10-26): a new ARES release is when
   // teachers most need Combine, so this is the one Combine starting point Standard keeps.
   const combineSuggestion = canEdit
@@ -384,7 +386,13 @@ export default async function LessonView({
         )}
       </PageHeader>
 
-      {notice && <OfficialUpdateNotice {...notice} />}
+      {notice && (
+        <OfficialUpdateNotice
+          changedAt={notice.changedAt}
+          previousSemver={notice.previousSemver}
+          uploaderName={uploaderName}
+        />
+      )}
       {combineSuggestion && (
         <NewerAresPrompt
           key={`${combineSuggestion.ownId}-${combineSuggestion.officialId}`}

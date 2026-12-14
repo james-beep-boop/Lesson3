@@ -4,6 +4,7 @@ import { createLocalReq } from 'payload'
 
 import { storeDeckSpec } from '../../src/decks/storage'
 import { RELEASE_FINGERPRINT_CONTEXT } from '../../src/fields/identity'
+import { OFFICIAL_UPLOAD_CONTEXT } from '../../src/fields/officialChange'
 import type { DeckVersion } from '../../src/payload-types'
 import { drizzleOf } from '../helpers/db'
 import { createTopicAs } from '../helpers/discussions'
@@ -59,11 +60,9 @@ test.beforeAll(async () => {
     collection: 'lesson-plans',
     id: plan.id,
     data: { officialVersion: release.id },
+    context: { [OFFICIAL_UPLOAD_CONTEXT]: null },
   })
-  // Give the fixture a recorded import, so the lesson starts with the actual Official notice.
   const db = drizzleOf(payload)
-  await db.execute(sql`UPDATE lesson_plans SET official_changed_at = now(),
-    official_changed_from_id = ${version.id}, official_changed_by_id = NULL WHERE id = ${plan.id}`)
 
   const save = (semver: string) =>
     createVersionFixture(payload, {

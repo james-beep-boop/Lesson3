@@ -98,7 +98,11 @@ const CLAIMS: { what: string; claim: string }[] = [
     what: 'school name never changes top bar or documents',
     claim: 'It never appears in the top bar or generated documents',
   },
-  { what: 'release date missing from an upload', claim: 'ARES release: not stated' },
+  {
+    what: 'release dates beside version numbers',
+    claim: 'When ARES supplies a release date, it appears beside the version number.',
+  },
+  { what: 'ARES update notice duration', claim: 'a notice shows for 30 days' },
   {
     what: 'long upload summary message is shortened',
     claim: 'See the full list in the upload report',

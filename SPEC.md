@@ -972,15 +972,18 @@ page it opens has the same name.
 ### ARES release presentation (Part 1b, approved 2026-10-26)
 
 - A version with `releaseFingerprint` shows its semver and **ARES release 14 Nov 2026** (full calendar
-  date) in the lesson header, versions list and version details. A missing date says **ARES release:
-  not stated**. Teacher versions have no extra label. Catalogue rows keep their compact version text.
-- A lesson-page **Official updated** notice reads only `officialChangedAt`, `officialChangedFrom` and
-  `officialChangedBy` for change provenance. It appears for a recorded system change to an ARES
-  Official, never for a human change or an unstamped legacy plan. It uses the current Official's ARES
-  release date, separately from the recorded change date (the reader's own day: `LocalDay`, the
-  UTC day only before hydration). It names the true previous
-  Official only if that version is still readable in this plan; it never substitutes `sourceVersion`
-  or a creation date. First ingest can show a notice without a previous-Official sentence.
+  date) in the lesson header, versions list and version details when ARES supplied a date. Otherwise
+  the version number stands alone. Catalogue rows keep their compact version text.
+- For 30 days after an upload or command-line import makes an ARES version Official, the lesson
+  page says **Updated by <name> (from ARES) on <day>**. It uses the Site Administrator's display
+  name when available and says **Updated from ARES on <day>** otherwise. The day comes from
+  `officialChangedAt` in the reader's time zone via `LocalDay`. A second line names the version
+  in `officialChangedFrom` only when it has not been replaced and the reader can see it in
+  **Versions & details**.
+- The audit record stays on the plan. The system records `officialChangeSource` alongside
+  `officialChangedBy`, which holds the uploader or the person who used Make Official and is cleared
+  if that account is deleted. Make Official does not show an upload notice. For older stamped plans
+  with no source, an ARES Official and an empty `officialChangedBy` still identify an import.
 - In either mode, a Teacher with editing access whose own latest saved version has a surviving
   ARES ancestor older than the current ARES Official sees **Combine them?**. A version already based
   on the current Official has no suggestion. Missing/unproven ancestry yields no suggestion. The button

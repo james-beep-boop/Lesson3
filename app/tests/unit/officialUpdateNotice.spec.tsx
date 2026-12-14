@@ -12,7 +12,7 @@ import OfficialUpdateNotice from '../../src/components/OfficialUpdateNotice'
 import { formatDay } from '../../src/lib/formatDate'
 
 const notice = {
-  release: '14 Nov 2026',
+  uploaderName: 'Ann',
   changedAt: '2026-12-03T23:30:00Z',
   previousSemver: '2.0.0',
 }
@@ -24,17 +24,20 @@ describe('OfficialUpdateNotice', () => {
     const html = renderToString(<OfficialUpdateNotice {...notice} />)
     expect(html).toContain('03 Dec 2026')
     const { getByRole } = render(<OfficialUpdateNotice {...notice} />)
-    expect(getByRole('note').textContent).toBe(
-      `Official updated to the ARES release of 14 Nov 2026 on ${formatDay(notice.changedAt)}. The previous Official (2.0.0) is still in the version history.`,
+    const note = getByRole('note')
+    expect(note.querySelectorAll('br')).toHaveLength(1)
+    expect(note.textContent).toBe(
+      `Updated by Ann (from ARES) on ${formatDay(notice.changedAt)}.The earlier v2.0.0 remains in Versions & details.`,
     )
   })
 
-  it('says when the release date and the previous Official are unknown', () => {
+  it('uses one line when the uploader and earlier version are unavailable', () => {
     const { getByRole } = render(
-      <OfficialUpdateNotice release={null} changedAt={notice.changedAt} previousSemver={null} />,
+      <OfficialUpdateNotice {...notice} uploaderName={null} previousSemver={null} />,
     )
     expect(getByRole('note').textContent).toBe(
-      `Official updated to an ARES release (date not stated) on ${formatDay(notice.changedAt)}.`,
+      `Updated from ARES on ${formatDay(notice.changedAt)}.`,
     )
+    expect(getByRole('note').querySelector('br')).toBeNull()
   })
 })
