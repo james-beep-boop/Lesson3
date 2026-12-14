@@ -93,7 +93,7 @@ fi
 started="$(date -u +%FT%TZ)"
 from=; to=; status_phase=checking; finished_ok=0
 write_status() { # result message
-  local finished=null browser_run= tmp
+  local finished=null browser_run='' tmp
   [[ "$1" == running ]] || finished="\"$(date -u +%FT%TZ)\""
   (umask 022; mkdir -p "$status_dir") || return 0
   if [[ "${LESSON3_BROWSER_UPDATE_RUN_ID:-}" =~ ^[a-f0-9-]{36}$ ]]; then

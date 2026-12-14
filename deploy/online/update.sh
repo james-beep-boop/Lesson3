@@ -159,7 +159,7 @@ went_back=0
 # The go-back copy for this update (#848), or empty when the installed version cannot go back.
 go_back_copy=
 save_status() {
-  local result="$1" message finished=null from=null to=null signature=null browser_run= tmp
+  local result="$1" message finished=null from=null to=null signature=null browser_run='' tmp
   message="$(json_escape "$2" 'update message')" || return
   [[ "$result" == running ]] || finished="\"$(date -u +%FT%TZ)\""
   [[ -z "$old_version" ]] || from="\"$(json_escape "$old_version" version)\""
