@@ -31,7 +31,7 @@ stub_key() { local n; n="$(printf '%s' "$1" | cksum | cut -d' ' -f1)"; printf '%
 prepare_case() {
   cleanup
   SANDBOX="$(mktemp -d)"
-  mkdir -p "$SANDBOX/home/bin" "$SANDBOX/repo/out/ops"
+  mkdir -p "$SANDBOX/home/bin" "$SANDBOX/repo/out/ops" "$SANDBOX/tmp"
   printf 'encrypted bytes' >"$SANDBOX/backup.dump.age"
   printf 'encrypted bytes' >"$SANDBOX/lesson3-20261020T030000Z.dump.age"
   printf 'AGE-SECRET-KEY-TEST' >"$SANDBOX/identity"
@@ -203,7 +203,7 @@ EOF
 run() {
   local answer="$1"; shift
   printf '%s\n' "$answer" >"$SANDBOX/answer"
-  env -i HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" PATH="/usr/bin:/bin" CALLS="$SANDBOX/calls" \
+  env -i HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" PATH="/usr/bin:/bin" CALLS="$SANDBOX/calls" TMPDIR="$SANDBOX/tmp" \
     AGE_IDENTITY="${IDENTITY:-$SANDBOX/identity}" TABLES_FIXTURE="${TABLES_FIXTURE:-$ALL_TABLES}" \
     COUNTS_FIXTURE="${COUNTS_FIXTURE:-$FULL_COUNTS}" FAIL_COUNT="${FAIL_COUNT:-0}" \
     BACKUP_MIGRATIONS="${BACKUP_MIGRATIONS:-$INSTALLED}" INSTALLED_FIXTURE="$INSTALLED" DBS="${DBS:-lesson3}" \
@@ -1192,6 +1192,46 @@ prepare_case
 UNSAFE_DBS=lesson3 live ""
 check "a live restore (not a go-back) still refuses an unreadable live files folder" has "could not find the live database's supporting files folder"
 
+# ⚑ R2 (review 2026-12-18): a power cut skips the EXIT trap and leaves the scratch folder with the unpacked
+# dump in TMPDIR. The run that carries on (under the restore lock) removes it before making its own, so
+# there is never a second copy beside it. Cut once the dump is unpacked (no journal yet), and once the
+# copy is staging (the journal says --resume, which reverses it).
+scratch_entries() { find "$SANDBOX/tmp" -mindepth 1 -maxdepth 1 | wc -l; }
+scratch_holds_dump() { compgen -G "$SANDBOX/tmp/lesson3-restore-*/database.dump" >/dev/null; }
+for cut in unpacked staging; do
+  go_back_case go-back
+  RESTORE_TEST_INTERRUPT_AFTER="$cut" DBS="lesson3 lesson3_incoming_*" go_back
+  check "a go-back cut once $cut stops dead" test "$EXIT" -eq 137
+  check "a go-back cut once $cut leaves its dump in one scratch folder" scratch_holds_dump
+  check "a go-back cut once $cut leaves only that folder" test "$(scratch_entries)" -eq 1
+  if [[ "$cut" == staging ]]; then
+    run "" --resume
+    check "--resume after a cut once $cut reverses it" passed
+    check "--resume after a cut once $cut removes the scratch folder" test "$(scratch_entries)" -eq 0
+    # Restore ids are to the second; after a real power cut the next one is always later.
+    sleep 1
+  fi
+  DBS="lesson3 lesson3_incoming_*" go_back
+  check "the same go-back after a cut once $cut succeeds" state_is accepted
+  check "the same go-back after a cut once $cut leaves no scratch folder" test "$(scratch_entries)" -eq 0
+done
+# The fixed name is never followed: a symbolic link put there is removed, not what it points to.
+go_back_case go-back
+mkdir "$SANDBOX/elsewhere"
+printf 'keep\n' >"$SANDBOX/elsewhere/keep"
+ln -s "$SANDBOX/elsewhere" "$SANDBOX/tmp/lesson3-restore-$(cd "$SANDBOX/repo" && pwd -P | sha256sum | cut -c1-16)"
+DBS="lesson3 lesson3_incoming_*" go_back
+check "a go-back with a link at its scratch name succeeds" state_is accepted
+check "it leaves what the link pointed to alone" test "$(ls -A "$SANDBOX/elsewhere")" == keep
+check "it leaves no scratch folder or link" test "$(scratch_entries)" -eq 0
+# A drill restore takes the same lock and reclaims the same way.
+prepare_case
+mkdir "$SANDBOX/tmp/lesson3-restore-$(cd "$SANDBOX/repo" && pwd -P | sha256sum | cut -c1-16)"
+printf 'left by a cut' >"$SANDBOX/tmp/lesson3-restore-$(cd "$SANDBOX/repo" && pwd -P | sha256sum | cut -c1-16)/backup.dump"
+run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "a drill after a cut restore succeeds" passed
+check "a drill after a cut restore leaves no scratch folder" test "$(scratch_entries)" -eq 0
+
 # ⚑ R4 (review 2026-12-17): nobody watches a go-back, so nothing in it waits for ever on a container.
 # After the swap: a start of the app that never returns (Compose waiting on a migration that hangs), and a
 # probe that never answers. Both fail in time, and --resume completes the go-back once they work.
@@ -1250,7 +1290,7 @@ blocked_run() { # kind
     discard) run "" --discard-previous ;;
   esac
 }
-for pending in update-copied update-activating update-going-back update-restoring update-restored go-back-pending; do
+for pending in update-copied update-activating update-publishing update-going-back update-restoring update-restored go-back-pending; do
   for kind in confirm undo live drill discard; do
     prepare_case
     journal provisional

@@ -1899,9 +1899,14 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     `timeout`), `update.sh` goes back,
     writes `status.json` result `went-back` ("Version X did not start, so ARES Lesson Plans went back
     to version Y. Nothing was lost.") and exits 3. If going back fails, it stops with everything kept
-    and says to call ARES. Once the new version answers it gets its port (phase `opening`) and is
+    and says to call ARES. Once the new version answers it is given its port (phase `publishing`).
+    If that start fails before Docker ever ran an app container with a published port (`StartedAt`
+    still zero: another program holds the port, say), nobody could reach it and it still goes back by
+    itself. Once it ran with its port (phase `opening`, also written when that cannot be told) it is
     checked again on it; from then on people may have saved work on it, so a failure stops, keeps the
-    new version and says to call ARES, and never goes back by itself.
+    new version and says to call ARES, and never goes back by itself. Every Compose call on the way to
+    going back is time-limited: the private probe (`docker compose exec`, its time plus 2 seconds) and
+    the log printed after a failure (15 seconds).
   - **An unfinished restore** (a restore journal in any state but `provisional`, `accepted` or
     `undone`, which `restore-db.sh` would not start a go-back over) stops an update and a deliberate
     go-back before anything is stopped or changed. Both hold the restore lock (`out/ops/.restore.lock`)
@@ -1924,17 +1929,23 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     over half-way. An interrupted automatic go-back carries on from what is on disk, before the update
     file is unpacked or space-checked again; the file must still be the same (method and verified
     checksum). So does an update interrupted once its go-back copy was taken (`copied`, `activating`,
-    `opening`): it uses the verified files it kept in `.update-pending/` (`bundle/`,
+    `publishing`, `opening`): it uses the verified files it kept in `.update-pending/` (`bundle/`,
     `activation-compose.yaml`) and loads, pulls and space-checks nothing again. Between the two renames that replace the `scripts/` folder, both commands read their
     helpers from `.go-back-replaced/` without moving anything; only the go-back carrying on, under
-    the lock, finishes the replacement, keeping `.go-back-replaced/` until `scripts/` is complete. A finished deliberate go-back closes its journal with one rename. The school boot
+    the lock, finishes the replacement, keeping `.go-back-replaced/` until `scripts/` is complete. A finished deliberate go-back closes its journal with one rename. An automatic
+    go-back does all its closing work while still pending at `went-back`, then archives the update
+    to `releases/<old>-to-<new>.went-back-<UTC>/` and marks it `closed`; a record left at `went-back`
+    (power cut between the two) is closed by the next `update.sh` run before anything else, which
+    exits 3 and does not try the new version again. The school boot
     service does not start the app while an update is past its go-back copy or a go-back is
     unfinished (until `went-back`); it holds `.update.lock` from that check until the app has started,
     so an update cannot take its copy in between.
   - **Room and time limits.** Before the copy is relied on (and before `go-back.sh` asks), the room the
     previous release's restore needs is checked in the temporary folder, on the database volume and on
     the attached files' volume, added up for places on one filesystem. On the go-back path every step
-    of that restore that waits on a container is time-limited, also on `--resume`; a failed check
+    of that restore that waits on a container is time-limited, also on `--resume`. `restore-db.sh`
+    unpacks into one folder per installation with a fixed name (`$TMPDIR/lesson3-restore-<key>`), which
+    the next run holding the restore lock removes first, so a power cut never leaves a second copy; a failed check
     after the swap names ARES, never `--undo`. If the newer schema records its files folder in a way
     the previous release cannot read, the go-back goes on and keeps those files (folder unknown).
   - **The newer database** is kept as `lesson3_before_restore_<id>` until

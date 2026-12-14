@@ -412,6 +412,11 @@ compose_up_within() {
   timeout -k 15 "$seconds" "${compose[@]}" "$@" up -d --no-build --pull never </dev/null
 }
 
+# The last 100 lines of the log of Compose file $1, for whoever reads the terminal after a failure.
+# ⚑ BOUNDED (review 2026-12-18): printed on the way to going back, so a stalled Compose CLI must not
+# keep the updater from getting there.
+compose_logs() { timeout -k 5 15 "${compose[@]}" -f "$1" logs --tail 100 </dev/null >&2 || true; }
+
 # The private check (wait_until_ready private): /login asked from inside the app's own container,
 # which a new version started without its published port (update.sh, private_compose) can still answer.
 # The same rule as curl -f without -L: any answer below 400.
@@ -439,7 +444,11 @@ wait_until_ready() {
     ((remaining > 0)) || return 1
     step=$((remaining < 5 ? remaining : 5))
     if [[ "$mode" == private ]]; then
-      if "${compose[@]}" -f "$PRIVATE_COMPOSE" exec -T app node -e "$PRIVATE_PROBE_JS" "$step" </dev/null >/dev/null 2>&1; then
+      # ⚑ THE COMPOSE CALL ITSELF IS BOUNDED TOO (review 2026-12-18): the probe's own timer starts only
+      # once Node runs, and a Compose CLI that stalls before that would hold the updater past its
+      # deadline, with both locks, and never reach going back. Two seconds more for Node to start.
+      if timeout -k 2 "$((step + 2))" "${compose[@]}" -f "$PRIVATE_COMPOSE" exec -T app node -e "$PRIVATE_PROBE_JS" "$step" \
+        </dev/null >/dev/null 2>&1; then
         return 0
       fi
     elif "${health_probe[@]}" --max-time "$step" "$url" >/dev/null 2>&1; then

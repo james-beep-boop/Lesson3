@@ -161,6 +161,7 @@ take_lock() {
   mkdir -p "$OPS_DIR"
   if [[ "${RESTORE_LOCK_INHERITED:-}" == 1 ]]; then
     [[ /proc/self/fd/9 -ef "$LOCK" ]] && flock -n 9 || die "missing the restore lock the update holds ($LOCK)"
+    drop_scratch
     return 0
   fi
   exec 9>"$LOCK" || die "cannot open the restore lock at $LOCK"
@@ -185,6 +186,27 @@ take_lock() {
       die "an update of ARES Lesson Plans has not finished, and it may still go back to the version before it ($pending). Finish it first: run the same update command again. Nothing was changed."
     fi
   fi
+  drop_scratch
+}
+
+# ⚑ ONE SCRATCH FOLDER PER INSTALLATION, UNDER A FIXED NAME (review 2026-12-18). The decrypted or unpacked
+# dump is put in a folder under TMPDIR that the EXIT trap removes. A power cut skips the trap; a folder
+# with a random name would then stay for good, holding a whole database (a go-back copy unpacks to its
+# full size), and the run that carries on would ask for that room again beside it, and could be refused
+# on a disk that held one. The name is fixed per installation, so whoever next holds the restore lock
+# (take_lock) removes what an interrupted run left, before anything else. It is made with mkdir, never
+# reused: rm -rf removes a symbolic link put there, not what it points to, and a folder somebody makes
+# in between stops this run (mkdir fails) rather than receiving the dump.
+scratch_dir() {
+  local key
+  key="$(cd "$REPO_DIR" && pwd -P | sha256sum | cut -c1-16)" || key=
+  [[ "$key" =~ ^[0-9a-f]{16}$ ]] || die "cannot name the restore's temporary folder. Nothing was changed."
+  printf '%s/lesson3-restore-%s' "${TMPDIR:-/tmp}" "$key"
+}
+drop_scratch() {
+  local dir
+  dir="$(scratch_dir)"
+  rm -rf -- "$dir" || die "cannot remove $dir, left by a restore that was stopped. Remove it, then try again. Nothing was changed."
 }
 
 # Journal values are identifiers, timestamps, version strings and validated file names only, so this
@@ -908,7 +930,9 @@ if [[ "$INTO" == "$LIVE_DB" ]]; then
   fi
 fi
 
-TMP="$(mktemp -d)"
+# Under the restore lock, which removed what an interrupted run left here (take_lock, scratch_dir).
+TMP="$(scratch_dir)"
+(umask 077 && mkdir -- "$TMP") || die "cannot make the temporary folder $TMP. Nothing was changed."
 ENC="$TMP/backup.dump.age"; PLAIN="$TMP/backup.dump"; ARCHIVE=""; MANIFEST=""
 
 SOURCE_LABEL="${LOCAL_FILE:-$FROM}"
@@ -1000,6 +1024,8 @@ if head -c 13 "$PLAIN" | cmp -s - <(printf database.dump); then
     || die "not enough space to unpack the database dump in $TMP. Set TMPDIR to a larger disk."
   (ulimit -f "$((HAVE_KB - 65536))" && tar -xOf "$ARCHIVE" database.dump >"$PLAIN") \
     || die "could not extract the database dump from the backup. Nothing was changed."
+  # ⚑ TEST-ONLY: a power cut once the dump is unpacked, before any journal (no EXIT trap runs).
+  if [[ "${RESTORE_TEST_INTERRUPT_AFTER:-}" == unpacked ]]; then kill -KILL $$; fi
   if [[ -n "$MANIFEST" ]]; then
     tar -xOf "$ARCHIVE" "$POOL_MANIFEST" >"$MANIFEST" || die 'could not read the backup file list. Nothing was changed.'
     rm -f "$ARCHIVE"

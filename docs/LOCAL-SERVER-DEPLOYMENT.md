@@ -472,8 +472,8 @@ Only successful health verification advances `VERSION`. It refuses activation wi
 backups. Only an empty or disposable installation should use `ALLOW_UNBACKED_UPDATE=1`.
 
 **Retry the same updater command with the same release files after a failure.** `.update-pending/phase` records `staged`,
-`backed-up`, `copied` or `activating`, then `going-back`, `restoring`, `restored` and `went-back` when
-it goes back; the updater resumes that transaction and rejects another version or changed
+`backed-up`, `copied`, `activating`, `publishing` or `opening`, then `going-back`, `restoring`,
+`restored` and `went-back` when it goes back; the updater resumes that transaction and rejects another version or changed
 bundle contents, including changed image digests under the same version. Failed pulls leave the active
 files untouched. Once a backup is recorded, retries never replace it with a potentially post-migration
 backup. The original files in `.update-pending/previous/` are never overwritten by a retry. An installed
@@ -537,9 +537,14 @@ copy and keeps the old rule below.
 Compose file without the app's `ports`) and is asked on `/login` from inside its container, so nobody
 can save work on it yet. Before the app is stopped for the copy, `docker compose config --format json`
 must show that file publishes no port and sets no `network_mode` for any service; otherwise the update
-stops with nothing changed and says to call ARES. Only once it answers is it started with its port (phase `opening`) and
-checked on `127.0.0.1:3001`. A failure after that stops, keeps the new version and says to call ARES:
-work may be saved on it, so it never goes back by itself. The same update command checks it again.
+stops with nothing changed and says to call ARES. The probe's Compose call is time-limited (its time plus
+2 seconds), and so is the log printed after a failure (15 seconds), so a stalled Compose CLI cannot keep
+the update from going back. Only once it answers is it started with its port (phase `publishing`). If
+that start fails and Docker never ran an app container with a published port (`docker inspect`
+`StartedAt` still `0001-01-01T00:00:00Z`; for example another program holds port 3001), nobody could
+reach it and it goes back by itself. Once it ran with its port (phase `opening`, also when Docker cannot
+say) it is checked on `127.0.0.1:3001`. A failure after that stops, keeps the new version and says to
+call ARES: work may be saved on it, so it never goes back by itself. The same update command checks it again.
 An update or a go-back refuses before stopping anything while a restore of a backup is unfinished
 (`scripts/restore-db.sh --status`) or running. From before it reads the restore journal until it exits,
 it holds the restore lock (`out/ops/.restore.lock`), so no browser or terminal restore starts meanwhile;
@@ -558,20 +563,24 @@ previous release's `postgres` service alone; restore the
 go-back copy through the **previous** release's `restore-db.sh --go-back` (the A1 staged restore, so
 the previous release's migrate image checks it; it runs as root, then gives the restore lock, journal
 and log back to the owner of `out/ops`, the backup login on a school server); start the previous
-images; check `/login`. It then
-moves the record to `releases/<old>-to-<new>.went-back-<UTC time>/`, so the same update can be tried
-again later, writes `status.json` with result `went-back`, and exits with status 3. The newer
+images; check `/login`. It then writes `status.json` with result `went-back`, removes what the
+previous version did not have, moves the record to `releases/<old>-to-<new>.went-back-<UTC time>/`, so
+the same update can be tried again later, marks it `closed`, and exits with status 3. A record still at
+`went-back` (power cut right after the move) is closed by the next `update.sh` run, which exits 3 without
+trying the update again. The newer
 database is kept by `restore-db.sh` as `lesson3_before_restore_<id>` (its journal ends `accepted`, with
 `goBack: 1`; `--undo` is refused for it). Remove it with `scripts/restore-db.sh --discard-previous`
 once nobody needs it; a later live restore supersedes its journal and keeps that database. If going
 back also fails, everything stays in place, the message says to call ARES, and running the same update
 command again carries on going back. That re-run uses only what is on disk: it does not unpack or
 space-check the update file again, but it must be the same file. The same holds for an update stopped
-once its go-back copy was taken (`copied`, `activating`, `opening`): it carries on from the files it
+once its go-back copy was taken (`copied`, `activating`, `publishing`, `opening`): it carries on from the files it
 kept in `.update-pending/`, without unpacking, loading, downloading or space-checking again. The room
 check before the copy is used counts the temporary folder, the database volume and the attached
-files' volume, added up where they share a disk. The restore that goes back gives every Compose step a
-time limit; if the previous version's check still fails, it says to call ARES (not to undo). If the
+files' volume, added up where they share a disk. `restore-db.sh` unpacks into
+`$TMPDIR/lesson3-restore-<key>` (one fixed folder per installation), which every run holding the restore
+lock first removes, so a power cut while unpacking never leaves a second copy of the dump. The restore
+that goes back gives every Compose step a time limit; if the previous version's check still fails, it says to call ARES (not to undo). If the
 newer version changed its files-folder record so the previous version cannot read it, going back goes
 on and keeps that database's files. On a school server the boot service leaves the app stopped after a
 reboot while an update is past its go-back copy or a go-back is unfinished, and it holds

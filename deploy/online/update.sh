@@ -175,7 +175,7 @@ cleanup() {
   if [[ "$status" != 0 && -d "$PENDING" ]]; then
     echo "update: pending update retained at $PENDING; run the same update command with the same files to resume." >&2
     case "$(cat "$PENDING/phase" 2>/dev/null)" in
-      activating)
+      activating|publishing)
         if [[ -z "$go_back_copy" ]]; then
           echo "update: a migration may have run. No rollback was attempted; restore the paired pre-migration database before using old images." >&2
         fi ;;
@@ -234,6 +234,17 @@ go_back_after_failure() {
   write_status went-back "Version $new_version did not start, so ARES Lesson Plans went back to version $old_version. Nothing was lost."
   # The go-back copy stays until a later update succeeds (go_back_retire). The newer database is kept
   # by restore-db.sh as lesson3_before_restore_<id>.
+  # ⚑ THE CLOSE IS JOURNALED TOO (review 2026-12-18). Archiving the pending update removes the record a
+  # rerun carries on from, so everything left to do is done BEFORE it, while the update is still pending
+  # at "went-back" (a rerun repeats these steps). Then one rename archives it, and "closed" in the record
+  # says the close is done. A power cut between the two leaves a record at "went-back", which the next
+  # run finishes (below, before anything else), instead of taking it for a new update and trying the
+  # version that did not start once more.
+  # The files the previous version did not have can go now: the command that carries on is update.sh,
+  # which every version has (see go_back_files).
+  rm -f -- "$PRIVATE_COMPOSE"
+  go_back_drop_new_files "$PENDING/previous" \
+    || echo "update: could not remove the files version $old_version did not have; this does not affect it" >&2
   mkdir -p "$TARGET/releases"
   # ⚑ A NAME NOT YET TAKEN, AND -T. The record's name is to the second, like the go-back copy's; two
   # attempts of the same update can go back within one second, and a plain mv onto an existing
@@ -245,10 +256,15 @@ go_back_after_failure() {
     at=$((at + 1))
   done
   mv -T -- "$PENDING" "$record"
-  rm -f -- "$PRIVATE_COMPOSE"
-  # Only now, with nothing left to carry on (see go_back_files).
-  go_back_drop_new_files "$record/previous" \
-    || echo "update: could not remove the files version $old_version did not have; this does not affect it" >&2
+  sync -f "$TARGET/releases"
+  # ⚑ TEST-ONLY: a power cut right after the update is archived, before it is marked closed.
+  if [[ "${UPDATE_TEST_INTERRUPT_AFTER:-}" == archived ]]; then kill -KILL $$; fi
+  went_back_closed "$record"
+}
+# Marks the archived update $1 closed and ends the command: the new version did not start, and the
+# previous one runs again.
+went_back_closed() {
+  set_phase "$1" closed
   echo "update: version $new_version did not start, so ARES Lesson Plans went back to version $old_version. Nothing was lost."
   exit 3
 }
@@ -259,6 +275,21 @@ activation_failed() {
   set_phase "$PENDING" going-back
   go_back_after_failure
 }
+# An update that went back and was archived, but a power cut stopped before it was marked closed
+# (go_back_after_failure): this run only finishes that close, whatever it was asked to install. Everything
+# else was done before the archive; the record says which versions.
+for went_back_record in "$TARGET/releases/"v*-to-v*.went-back-*; do
+  [[ -f "$went_back_record/phase" && "$(<"$went_back_record/phase")" == went-back ]] || continue
+  record_versions="${went_back_record##*/}"
+  record_versions="${record_versions%.went-back-*}"
+  old_version="${record_versions%%-to-*}"
+  new_version="${record_versions#*-to-}"
+  [[ "$old_version" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ && "$new_version" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] \
+    || die "the record $went_back_record has an invalid name; inspect it"
+  went_back=1
+  echo "update: finishing the last update, which went back to $old_version before a power cut stopped it"
+  went_back_closed "$went_back_record"
+done
 # ⚑ CARRYING ON GOING BACK NEEDS ONLY WHAT IS ALREADY ON THIS DISK (#848): the pending update, the
 # previous version's files and the go-back copy. So a go-back interrupted by a power cut carries on
 # before the update file is checked or unpacked again: those checks need free space the first attempt
@@ -273,10 +304,10 @@ activation_failed() {
 on_disk=0
 pending_phase="$(cat "$PENDING/phase" 2>/dev/null || true)"
 case "$pending_phase" in
-  copied|activating|opening|going-back|restoring|restored|went-back)
+  copied|activating|publishing|opening|going-back|restoring|restored|went-back)
     pending_needs=(previous/VERSION bundle/VERSION update-file)
     case "$pending_phase" in
-      copied|activating|opening) pending_needs+=(activation-compose.yaml) ;;
+      copied|activating|publishing|opening) pending_needs+=(activation-compose.yaml) ;;
       *) pending_needs+=(go-back) ;;
     esac
     for file in "${pending_needs[@]}"; do
@@ -300,7 +331,7 @@ case "$pending_phase" in
     signature_status="$(cat "$PENDING/signature" 2>/dev/null || true)"
     case "$signature_status" in verified|override|no-trusted-key) ;; *) signature_status= ;; esac
     on_disk=1
-    case "$pending_phase" in copied|activating|opening) ;; *)
+    case "$pending_phase" in copied|activating|publishing|opening) ;; *)
       previous_version="$(tr -d '[:space:]' <"$PENDING/previous/VERSION")"
       [[ "$old_version" == "$previous_version" ]] || die "installed VERSION conflicts with the pending update"
       new_version="$(tr -d '[:space:]' <"$PENDING/bundle/VERSION")"
@@ -424,7 +455,7 @@ if [[ -e "$PENDING" ]]; then
   [[ "$SOURCE" == "$PENDING/bundle" ]] || same_bundle "$PENDING" \
     || die "conflicting bundle: retry with the same release files and update method"
   phase="$(cat "$PENDING/phase")"
-  case "$phase" in staged|backed-up|copied|activating|opening) ;;
+  case "$phase" in staged|backed-up|copied|activating|publishing|opening) ;;
     *) die "invalid pending phase '$phase'" ;;
   esac
   [[ "$phase" == staged || -f "$PENDING/backup.log" ]] \
@@ -432,7 +463,7 @@ if [[ -e "$PENDING" ]]; then
   previous_version="$(tr -d '[:space:]' <"$PENDING/previous/VERSION")"
   [[ "$previous_version" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] \
     || die "invalid previous VERSION in pending update"
-  [[ "$old_version" == "$previous_version" || ( ( "$phase" == activating || "$phase" == opening ) && "$old_version" == "$new_version" ) ]] \
+  [[ "$old_version" == "$previous_version" || ( ( "$phase" == activating || "$phase" == publishing || "$phase" == opening ) && "$old_version" == "$new_version" ) ]] \
     || die "installed VERSION conflicts with the pending update"
   old_version="$previous_version"
   echo "update: resuming $old_version -> $new_version (phase: $phase)"
@@ -574,6 +605,10 @@ fi
 # while nobody could have saved anything on the new version: a release whose /login fails while
 # other pages work must not take a teacher's changes during the wait, only to lose them when it is
 # taken back. After "opening" a failure stops and waits for ARES; it never goes back by itself.
+# ⚑ ANSWERING PRIVATELY IS NOT YET BEING OPEN (review 2026-12-18). Between the two ("publishing") the app
+# is given its port, and that can fail before anyone reaches it: another program holds the port, so
+# Docker never starts the app with it. Nobody could save anything then, so it still goes back by itself
+# (app_was_opened tells the two apart). "opening" is written only once the app runs with its port.
 # Prints Compose file $1 without the app's published ports (a block list under a two-space service).
 private_compose() {
   awk '
@@ -598,7 +633,7 @@ private_compose_closed() {
 }
 # Prepared and checked before the app is stopped for the go-back copy, so a release that cannot be
 # started privately leaves the running version untouched.
-if [[ "$phase" != opening ]]; then
+if [[ "$phase" != publishing && "$phase" != opening ]]; then
   if ! private_compose "$activation_compose" >"$PRIVATE_COMPOSE.tmp" || ! mv -f "$PRIVATE_COMPOSE.tmp" "$PRIVATE_COMPOSE" ||
     ! private_compose_closed; then
     rm -f "$PRIVATE_COMPOSE.tmp" "$PRIVATE_COMPOSE"
@@ -608,7 +643,7 @@ if [[ "$phase" != opening ]]; then
   fi
 fi
 
-if [[ "$phase" != activating && "$phase" != opening ]]; then
+if [[ "$phase" != activating && "$phase" != publishing && "$phase" != opening ]]; then
   cmp -s "$TARGET/compose.yaml" "$PENDING/previous/compose.yaml" \
     || die "active Compose changed outside the pending update; refusing to take a misleading backup"
 fi
@@ -703,11 +738,32 @@ fi
 
 # A failure once people could use the new version: no going back by itself (see above).
 opening_failed() {
-  "${compose[@]}" -f "$TARGET/compose.yaml" logs --tail 100 >&2 || true
+  compose_logs "$TARGET/compose.yaml"
   die "Version $new_version answered, then $1 once people could use it. It was not taken back by itself, because work may already have been saved on it. Call ARES. Running the same update command again checks it again."
 }
+# True when an app container with a published port has ever been started, or when Docker cannot say:
+# people may then have saved work on it (see "publishing" above). A container only created, never
+# started, had no port anyone could reach: Docker gives it the zero StartedAt. The private one has no
+# published port. ⚑ Unknown counts as used: going back must never drop saved work and say nothing was lost.
+app_was_opened() {
+  local ids id count started_at info
+  ids="$(timeout -k 5 60 "${compose[@]}" -f "$TARGET/compose.yaml" ps -a -q app </dev/null)" || return 0
+  [[ -n "$ids" ]] || return 1
+  local -a list=()
+  while IFS= read -r id; do
+    [[ "$id" =~ ^[0-9a-f]{12,64}$ ]] || return 0
+    list+=("$id")
+  done <<<"$ids"
+  info="$(timeout -k 5 60 docker inspect --format '{{len .HostConfig.PortBindings}} {{.State.StartedAt}}' "${list[@]}" </dev/null)" || return 0
+  [[ "$(wc -l <<<"$info")" == "${#list[@]}" ]] || return 0
+  while read -r count started_at; do
+    [[ "$count" =~ ^[0-9]+$ && "$started_at" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T ]] || return 0
+    if ((count > 0)) && [[ "$started_at" != 0001-01-01T00:00:00Z ]]; then return 0; fi
+  done <<<"$info"
+  return 1
+}
 
-if [[ "$phase" != opening ]]; then
+if [[ "$phase" != publishing && "$phase" != opening ]]; then
   # Mark the conservative migration boundary BEFORE replacing anything. A retry can repair a partial
   # file activation, but must never replace the original snapshot or take a post-migration backup.
   progress activating "Updating the database and starting ARES Lesson Plans."
@@ -738,16 +794,30 @@ if [[ "$phase" != opening ]]; then
   fi
   progress checking-health "Waiting for ARES Lesson Plans to answer."
   if ! wait_until_ready private "$((ready_deadline - SECONDS))"; then
-    "${compose[@]}" -f "$TARGET/compose.yaml" logs --tail 100 >&2 || true
+    compose_logs "$TARGET/compose.yaml"
     activation_failed "the updated app did not become ready within five minutes; do not start the old app without evaluating migrations"
   fi
-  # From here on people can save work on the new version.
-  set_phase "$PENDING" opening
+  set_phase "$PENDING" publishing
+  phase=publishing
 fi
 
 progress opening "Opening ARES Lesson Plans $new_version to everyone."
 ready_deadline=$((SECONDS + $(ready_seconds)))
-compose_up_within "$(ready_seconds)" -f "$TARGET/compose.yaml" || opening_failed "could not be started within five minutes"
+if ! compose_up_within "$(ready_seconds)" -f "$TARGET/compose.yaml"; then
+  if [[ "$phase" == publishing ]]; then
+    # Given its port, it never ran with it: nobody reached it, so going back loses nothing.
+    if ! app_was_opened; then
+      compose_logs "$TARGET/compose.yaml"
+      activation_failed "it answered privately but could not be started with its port (another program may be using the port); nobody could reach it"
+    fi
+    # It did run with its port. Written down now: a retry could replace that container, and with it
+    # the only sign that people may have saved work on it.
+    set_phase "$PENDING" opening
+  fi
+  opening_failed "could not be started within five minutes"
+fi
+# From here on people can save work on the new version.
+[[ "$phase" == opening ]] || set_phase "$PENDING" opening
 wait_until_ready public "$((ready_deadline - SECONDS))" || opening_failed "did not answer within five minutes"
 rm -f -- "$PRIVATE_COMPOSE"
 admin_url="$(grep -E '^ADMIN_URL=' .env | tail -n1 | cut -d= -f2-)"

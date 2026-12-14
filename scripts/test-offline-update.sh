@@ -205,8 +205,8 @@ case "$(basename "$0")" in
               exit 0
             fi
             observe
-            if [[ "$(cat "$TARGET/.update-pending/phase")" == opening ]]; then
-              # Opened to people only after the private check (R2).
+            if [[ "$(cat "$TARGET/.update-pending/phase")" =~ ^(publishing|opening)$ ]]; then
+              # Opened to people only after the private check (R2), from "publishing" (review 2026-12-18).
               [[ "$*" == 'up -d --no-build --pull never' && "$manifest" == "$TARGET/compose.yaml" ]] \
                 || stub_fail "unexpected opening: $*"
               grep -qx health "$STATE/calls" || stub_fail 'opened before the private check'
@@ -651,7 +651,7 @@ echo '  ok: an interrupted offline go-back carries on without the space to unpac
 # ⚑ R1 (review 2026-12-17): a power cut from the go-back copy on (the app is stopped, the images are
 # loaded), then the same USB file with no longer the room to unpack it or to load its images: the same
 # command carries on from the files the first attempt verified and kept, and loads nothing again.
-for phase in copied activating opening; do
+for phase in copied activating publishing opening; do
   prepare "resume-low-space-$phase"
   INTERRUPT="$phase" run_update "$BUNDLE" success
   [[ "$RESULT" == 137 && "$(cat "$TARGET/.update-pending/phase")" == "$phase" ]] || fail "the test did not interrupt after $phase"

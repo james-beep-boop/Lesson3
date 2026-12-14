@@ -18,6 +18,17 @@ case "$(basename "$0")" in
       echo "sha256:$(printf '%064d' 1)"
       exit 0
     fi
+    if [[ "${1:-}" == inspect ]]; then
+      # ⚑ R1 (review 2026-12-18): whether an app container with a published port has ever run.
+      [[ "${2:-}" == --format && "${3:-}" == '{{len .HostConfig.PortBindings}} {{.State.StartedAt}}' && "$#" -ge 4 ]] \
+        || stub_fail "unexpected inspect: $*"
+      [[ "$FAIL_STAGE" != open-start-unknown ]] || exit 1
+      shift 3
+      for id in "$@"; do
+        awk -v id="$id" '$1 == id {print $2, $3; found=1} END {exit !found}' "$STUB_ROOT/containers" || stub_fail "unknown container $id"
+      done
+      exit 0
+    fi
     [[ "${1:-}" == compose ]] || stub_fail "unexpected docker command: $*"
     shift
     # ⚑ R2 (review 2026-12-15): no restore of a backup can start while an update or a go-back runs. Every
@@ -101,7 +112,11 @@ case "$(basename "$0")" in
           [[ "$(cat "$STUB_ROOT/ports")" == closed ]] || stub_fail 'the new version was checked with its port open'
           [[ "$(cat "$TEST_TARGET/.update-pending/phase")" == activating ]] || stub_fail 'private probe outside activation'
           echo health >>"$STUB_ROOT/calls"
-          case "$FAIL_STAGE" in health|space-health|restore*|previous-*) exit 1 ;; esac
+          case "$FAIL_STAGE" in
+            health|space-health|restore*|previous-*) exit 1 ;;
+            # ⚑ R4 (review 2026-12-18): a Compose CLI that stalls before Node runs.
+            probe-stall) exec /bin/sleep 600 ;;
+          esac
           exit 0
         fi
         [[ "$manifest" == "$TEST_TARGET/compose.yaml" && "${1:-}" == -T && "${2:-}" == postgres ]] \
@@ -161,6 +176,14 @@ case "$(basename "$0")" in
         esac
         exit 0
         ;;
+      ps)
+        # ⚑ R1 (review 2026-12-18): the app's containers, asked once giving it its port failed.
+        [[ "$manifest" == "$TEST_TARGET/compose.yaml" && "$*" == '-a -q app' ]] || stub_fail "unexpected ps: $*"
+        [[ "$(cat "$TEST_TARGET/.update-pending/phase")" == publishing ]] || stub_fail 'asked which containers ran outside publishing'
+        echo ps >>"$STUB_ROOT/calls"
+        cut -d' ' -f1 "$STUB_ROOT/containers"
+        exit 0
+        ;;
       run)
         # ⚑ R3 (review 2026-12-17): the disk of the attached files, and its free space, for the room check.
         [[ "$manifest" == "$TEST_TARGET/compose.yaml" && "$*" == '--rm --no-deps -T --entrypoint sh app -ec '*ARTIFACT_CACHE_DIR*'stat -c %d'*'df -Pk'* ]] \
@@ -204,13 +227,24 @@ case "$(basename "$0")" in
     else
       cmp -s "$manifest" "$TEST_NEW/compose.yaml" || stub_fail 'wrong images selected'
     fi
-    # Opening the new version to people (R2): only from "opening", after the private check passed.
-    if [[ "$operation" == up && "$manifest" == "$TEST_TARGET/compose.yaml" \
-      && "$(cat "$TEST_TARGET/.update-pending/phase" 2>/dev/null)" == opening ]]; then
+    # Opening the new version to people (R2): only from "publishing" (or "opening" again on a retry),
+    # after the private check passed. Each app container is "id published-ports StartedAt" in containers.
+    if [[ "$operation" == up && "$manifest" == "$TEST_TARGET/compose.yaml" ]] &&
+      [[ "$(cat "$TEST_TARGET/.update-pending/phase" 2>/dev/null)" =~ ^(publishing|opening)$ ]]; then
       [[ "$*" == '-d --no-build --pull never' ]] || stub_fail "unexpected opening: $*"
       [[ "$(cat "$TEST_TARGET/VERSION")" == "$TEST_RECORDED_VERSION" ]] || stub_fail 'VERSION advanced before opening'
       echo open >>"$STUB_ROOT/calls"
-      [[ "$FAIL_STAGE" != open-start ]] || exit 1
+      case "$FAIL_STAGE" in
+        # ⚑ R1 (review 2026-12-18): the port is taken, so Docker creates the app but never starts it.
+        open-start|open-start-unknown) echo 'bbbbbbbbbbbb 1 0001-01-01T00:00:00Z' >>"$STUB_ROOT/containers"; exit 1 ;;
+        open-start-hang) echo 'bbbbbbbbbbbb 1 0001-01-01T00:00:00Z' >>"$STUB_ROOT/containers"; exec /bin/sleep 600 ;;
+        # It ran with its port, then Compose failed on something else: people may have used it.
+        open-start-ran)
+          echo 'bbbbbbbbbbbb 1 2026-12-18T10:00:05.5Z' >>"$STUB_ROOT/containers"
+          echo open >"$STUB_ROOT/ports"
+          exit 1 ;;
+      esac
+      echo 'bbbbbbbbbbbb 1 2026-12-18T10:00:05.5Z' >>"$STUB_ROOT/containers"
       echo open >"$STUB_ROOT/ports"
       exit 0
     fi
@@ -231,6 +265,8 @@ case "$(basename "$0")" in
         # The private start; or the updater of #847 (fixture), which starts a new version with its port.
         if [[ "$manifest" == "$TEST_TARGET/.update-private-compose.yaml" ]]; then
           echo closed >"$STUB_ROOT/ports"
+          # The private app container: no published port.
+          echo 'aaaaaaaaaaaa 0 2026-12-18T10:00:00.25Z' >"$STUB_ROOT/containers"
         elif [[ "$TEST_LEGACY_UPDATER" == 1 ]]; then
           echo open >"$STUB_ROOT/ports"
         else
@@ -253,7 +289,9 @@ case "$(basename "$0")" in
           exec /bin/sleep 30
         fi
         ;;
-      logs) [[ "$*" == '--tail 100' ]] || stub_fail "unexpected logs: $*" ;;
+      logs)
+        [[ "$*" == '--tail 100' ]] || stub_fail "unexpected logs: $*"
+        [[ "$FAIL_STAGE" != probe-stall ]] || exec /bin/sleep 600 ;;
       *) stub_fail "unexpected Compose operation: $operation" ;;
     esac
     exit 0
@@ -476,6 +514,7 @@ prepare() {
   : >"$CASE/room-calls"
   : >"$CASE/runuser-calls"
   : >"$CASE/backup-as"
+  : >"$CASE/containers"
   echo exited >"$CASE/migrate"
   : >"$TMP/output"
   PENDING="$TARGET/.update-pending"
@@ -993,11 +1032,52 @@ run_update success
 completed
 gcount_is restore 0
 echo "  ok: killed after 'opening', the same command finishes the update and never goes back by itself"
+# ⚑ R1 (review 2026-12-18): killed once it answered privately, before it has its port ("publishing"): the
+# same command gives it its port, or goes back when that fails before anyone could reach it.
+prepare killed-publishing
+INTERRUPT=publishing run_update success
+[[ "$RESULT" == 137 && "$(cat "$PENDING/phase")" == publishing ]] || fail 'the test did not interrupt after publishing'
+run_update success
+completed
+gcount_is restore 0
+prepare killed-publishing-port-taken
+INTERRUPT=publishing run_update open-start
+[[ "$RESULT" == 137 && "$(cat "$PENDING/phase")" == publishing ]] || fail 'the test did not interrupt after publishing'
+run_update open-start
+went_back
+count_is backup 1
+gcount_is dump 1
+echo "  ok: killed after 'publishing', the same command opens it, or goes back if its port cannot be given"
+
+# ⚑ R3 (review 2026-12-18): killed right after the update that went back is archived, before it is marked
+# closed. The same command finishes the close and says it went back; it does not try the version again.
+prepare go-back-killed-archived
+INTERRUPT=archived run_update health
+[[ "$RESULT" == 137 && ! -e "$PENDING" ]] || fail 'the test did not interrupt after archiving'
+record="$(compgen -G "$TARGET/releases/v1.0-to-v1.1.went-back-*")"
+[[ "$(cat "$record/phase")" == went-back ]] || fail 'the archived update is not left at went-back'
+[[ ! -e "$TARGET/.update-private-compose.yaml" ]] || fail 'the close left the private Compose file before archiving'
+cp "$CASE/calls" "$CASE/calls-before"
+cp "$CASE/go-back-calls" "$CASE/go-back-calls-before"
+run_update health
+went_back
+grep -Fq 'finishing the last update, which went back to v1.0' "$TMP/output" || fail 'the rerun does not say it finishes the close'
+grep -Fq 'version v1.1 did not start, so ARES Lesson Plans went back to version v1.0. Nothing was lost.' "$TMP/output" \
+  || fail 'the rerun does not say the update went back'
+[[ "$(cat "$record/phase")" == closed ]] || fail 'the rerun did not close the record'
+if ! cmp -s "$CASE/calls" "$CASE/calls-before" || ! cmp -s "$CASE/go-back-calls" "$CASE/go-back-calls-before"; then
+  fail 'finishing the close touched Docker, the backup or the database'
+fi
+# Closed, the same command is a new attempt again.
+run_update success
+completed
+count_is backup 2
+echo "  ok: killed right after archiving an update that went back, the same command only finishes the close"
 
 # ⚑ R1 (review 2026-12-17): killed from the go-back copy on (the app is stopped), then the same command
 # with too little room left to unpack the update file or pass a space check: it carries on from the files
 # the first attempt kept, without unpacking, downloading or checking space again. Another file is refused.
-for phase in copied activating opening; do
+for phase in copied activating publishing opening; do
   prepare "resume-low-space-$phase"
   INTERRUPT="$phase" run_update success
   [[ "$RESULT" == 137 && "$(cat "$PENDING/phase")" == "$phase" ]] || fail "the test did not interrupt after $phase"
@@ -1027,7 +1107,9 @@ echo "  ok: killed after 'copied' or 'activating', a new version that does not s
 
 # ⚑ ONCE PEOPLE CAN USE THE NEW VERSION IT IS NEVER TAKEN BACK BY ITSELF (R2). It answered while
 # private, then fails once opened: work may be saved on it, so the update stops and names ARES.
-for stage in open-start open-health; do
+# open-start-ran: Compose failed after the app ran with its port; open-start-unknown: Docker cannot say
+# whether it ran (R1, review 2026-12-18: unknown counts as used); open-health: it ran, then did not answer.
+for stage in open-start-ran open-start-unknown open-health; do
   prepare "opened-then-$stage"
   run_update "$stage"
   failed_with 'was not taken back by itself, because work may already have been saved on it. Call ARES.'
@@ -1045,6 +1127,28 @@ for stage in open-start open-health; do
   gcount_is restore 0
   echo "  ok: a new version that fails at $stage once opened is kept and named for ARES, never taken back"
 done
+# ⚑ R1 (review 2026-12-18): it answered privately, but giving it its port fails before Docker ever runs it
+# with the port (another program holds the port), or Compose hangs while trying. Nobody could reach it,
+# so it goes back by itself, with the data from before the update.
+for stage in open-start open-start-hang; do
+  prepare "port-not-given-$stage"
+  READY_SECONDS=2 run_update "$stage"
+  went_back
+  count_is open 1
+  count_is ps 1
+  count_is health-open 0
+  [[ "$(cat "$CASE/database")" == original ]] || fail "$stage: the data from before the update was not put back"
+  echo "  ok: a new version that cannot be given its port ($stage) goes back by itself"
+done
+
+# ⚑ R4 (review 2026-12-18): the Compose CLI stalls before the private probe's own timer starts, and again
+# when the log is printed on the way to going back. Both are bounded: the update still goes back in time.
+prepare probe-stall
+started_at=$SECONDS
+READY_SECONDS=2 run_update probe-stall
+went_back
+(( SECONDS - started_at < 60 )) || fail "a stalled Compose CLI held the update for $((SECONDS - started_at)) seconds"
+echo '  ok: a Compose CLI that stalls during the check or the log does not keep the update from going back'
 # Killed between the two renames of the scripts folder: there is no scripts folder, which both
 # commands read before anything else, yet the same command carries on (review 2026-12-14).
 scripts_cut() {

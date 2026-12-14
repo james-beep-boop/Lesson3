@@ -30,7 +30,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
   from what it already saved, even with a full disk; the server's start waits for a running update;
   the room check counts attached files and disks the steps share; going back never waits for ever and
   says to call ARES (never to undo) if its check fails; and it still works when the new version changed
-  how it records its files.
+  how it records its files. A new version that answers but cannot be given its port (another program
+  uses it) also goes back by itself; a stalled Docker command cannot keep the update from going back;
+  a power cut just as going back finished no longer makes the same command try the update again; and
+  a restore stopped by a power cut no longer leaves a copy of the database in the temporary folder.
 - **Simpler lesson menus (#854).** Share and Presentation group actions under Download, Email and
   Discuss. Choose a format beside each file or group of files. Phones show Word under Email and
   PPTX under both Download and Email. The Share menu no longer offers JSON.

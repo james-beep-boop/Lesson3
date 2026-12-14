@@ -42,6 +42,23 @@ so stopping and waiting for ARES left it without the program.
   by itself is allowed only before that: "Nothing was lost" must stay true for a release whose
   `/login` fails while its other pages still accept work. A failure after opening stops and waits
   for ARES, keeping the new version, because going back then could remove work saved on it.
+- **Opened means Docker ran it with its port (review 2026-12-18).** Answering privately does not prove
+  the app can get its port. Between the two (phase `publishing`) a start that fails before Docker ever
+  ran an app container with a published port (`StartedAt` still zero) still goes back by itself: nobody
+  could reach it. Once one ran, or when Docker cannot say, it is `opening` (written down at once, since
+  a retry could replace that container): unknown counts as used, so "Nothing was lost" stays true.
+- **Every Compose call on the way to going back is time-limited (review 2026-12-18):** the private probe
+  (its time plus 2 seconds) and the log printed after a failure (15 seconds). Its own timer starts only
+  once Node runs, so a stalled CLI would otherwise hold the updater, with both locks, past its deadline.
+- **The automatic go-back's close is journaled (review 2026-12-18).** Its last steps run while the update
+  is still pending at `went-back`; then the record is archived and marked `closed`. A record left at
+  `went-back` is closed by the next `update.sh` run, which exits 3 instead of trying the failed version
+  again. Only a closed record makes the same command a new attempt.
+- **One fixed scratch folder per installation for restores (review 2026-12-18).** `restore-db.sh` used a
+  random `mktemp -d` folder removed only by its EXIT trap; a power cut left the whole unpacked dump
+  there, and the run that carried on asked for the same room again beside it. Now it is
+  `$TMPDIR/lesson3-restore-<key>`, removed by whoever next holds the restore lock and made anew with
+  `mkdir` (a link there is removed, never followed; a folder made in between stops the run).
 - **An unfinished restore is found first.** It would block the restore that goes back, after the
   app was already stopped; so an update or go-back refuses before stopping anything.
 - **One restore lock for all three (review 2026-12-15).** An update and a go-back hold restore-db.sh's
@@ -72,8 +89,8 @@ so stopping and waiting for ARES left it without the program.
   not put back: an update never changes `.env`, and the trusted key must not fall back.
 - **Only from releases that can.** Whether to make a copy is decided once per update, by asking the
   installed `restore-db.sh --can-go-back`. Updating from an older release keeps the old rule.
-- **Journaled, one at a time.** New phases `copied`, `going-back`, `restoring`, `restored`,
-  `went-back`; a deliberate go-back has its own journal. The folder lock `.update-lock` becomes a
+- **Journaled, one at a time.** New phases `copied`, `publishing`, `going-back`, `restoring`, `restored`,
+  `went-back` (and `closed` in the archived record); a deliberate go-back has its own journal. The folder lock `.update-lock` becomes a
   kernel lock (`flock` on `.update.lock`), so a power cut leaves no lock for a person to judge.
 - **The newer database is kept, not dropped.** The staged restore renames it
   `lesson3_before_restore_<id>` and ends its journal `accepted` (`goBack: 1`). `--undo` is refused for
@@ -81,7 +98,7 @@ so stopping and waiting for ARES left it without the program.
 - **A failed going-back stops** with everything kept and says to call ARES; the same command carries
   on, from what is on disk, without unpacking the update file again (it needs no space for it).
 - **From the copy on, a resume needs nothing more than the disk (review 2026-12-17).** The app is
-  stopped then, so an update cut at `copied`, `activating` or `opening` carries on from the verified
+  stopped then, so an update cut at `copied`, `activating`, `publishing` or `opening` carries on from the verified
   files it kept, never from the file again: unpacking, loading or a space check could otherwise stop
   it before it reaches either the new version or going back.
 - **The room check adds up shared disks (review 2026-12-17)** and counts the attached files' volume:
