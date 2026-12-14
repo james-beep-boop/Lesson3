@@ -13,7 +13,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
 - **Simpler lesson menus (#854).** Share and Presentation group actions under Download, Email and
   Discuss. Choose a format beside each file or group of files. Phones show Word under Email and
   PPTX under both Download and Email. The Share menu no longer offers JSON.
-
+- **What do you teach? is clearer (#856).** The buttons now read **Send editing requests (N)** and
+  **Skip for now**. **Message the Site Administrator** sends a short note to every Site
+  Administrator about a subject or grade that isn't listed; the usual daily message limit applies.
+  A teacher who can already edit every open grade sees **Continue** instead of the request
+  buttons. Site Administrators no longer see **What I teach** in the account menu. Subjects with no
+  Grade 10–12 subject-grade are no longer listed, in this grid or the review grid in Manage.
 - **Clearer lesson update notice (#852).** When an upload updates the Official lesson plan, the
   lesson page shows who uploaded it when known and the day it changed. The notice lasts 30 days
   and points to the earlier version if it is still in Versions & details. Release labels appear

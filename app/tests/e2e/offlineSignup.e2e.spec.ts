@@ -204,7 +204,7 @@ for (const width of [360, 1280]) {
 
         await signIn(page, base, email)
         await expect(page.getByRole('heading', { name: 'What do you teach?' })).toBeVisible()
-        await page.getByRole('button', { name: "I don't teach these. Skip" }).click()
+        await page.getByRole('button', { name: 'Skip for now' }).click()
         await page.waitForURL(`${base}/`)
       } finally {
         await adminContext.close()

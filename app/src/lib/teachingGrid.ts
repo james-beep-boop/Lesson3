@@ -7,6 +7,17 @@ export type GridCell = { id: number; state: 'available' | 'pending' | 'granted' 
 export type GridRow = { id: number; name: string; cells: Partial<Record<number, GridCell>> }
 export type GridColumn = { grade: number; comingLater?: boolean }
 
+/** True when no open cell is left to ask for: every cell in a grade that is not "Coming later" is
+ * already Can edit, or there is no such cell (#856). A Pending cell is not Can edit, so
+ * the buttons stay while one waits. */
+export function canEditEveryOpenCell(rows: GridRow[], columns: GridColumn[]): boolean {
+  return columns
+    .filter(({ comingLater }) => !comingLater)
+    .every(({ grade }) =>
+      rows.every(({ cells }) => !cells[grade] || cells[grade].state === 'granted'),
+    )
+}
+
 export type PendingCell = {
   id: number
   subjectGradeId: number

@@ -283,9 +283,10 @@ test('phone spacing on lesson plans, Discussions, Messages and the Guide', async
   await expectHeadingGap(page, '.msg-compose')
   await audit(page, 'Compose a message')
 
+  // A Site administrator's short page (#856); the teacher's grid has its own test below.
   await page.goto(`${BASE}/what-i-teach`)
   await expect(page.getByRole('heading', { name: 'What do you teach?' })).toBeVisible()
-  await audit(page, 'What I teach')
+  await audit(page, 'What I teach for a Site administrator')
 
   await page.goto(`${BASE}/guide`)
   await expectHeadingGap(page, 'p')
@@ -310,6 +311,16 @@ test('phone spacing on lesson plans, Discussions, Messages and the Guide', async
   await expectHeadingGap(page, '.lesson-release-notice')
   await page.goto(`${BASE}/discuss`)
   await expectHeadingGap(page, '.disc-search')
+})
+
+test('phone spacing on a teacher’s What do you teach?', async ({ page }) => {
+  await loginAs(page, fx, 'teacher')
+  await page.goto(`${BASE}/what-i-teach`)
+  await expect(page.getByRole('table', { name: 'What you teach' })).toBeVisible()
+  await audit(page, 'What I teach')
+  await page.getByRole('button', { name: 'Message the Site Administrator' }).click()
+  await expect(page.getByLabel('Message to the Site Administrator')).toBeVisible()
+  await audit(page, 'What I teach with a message to the Site Administrator')
 })
 
 test('phone spacing in every Manage section and Recently deleted', async ({ page }) => {
