@@ -25,10 +25,22 @@ const noSideScroll = async (page: Page, width: number) =>
 const words = 'cactus-hazard-tumble-ninth'
 const folder = '/media/school/SCHOOL BACKUP/lesson3-backups'
 
-async function openSetup(page: Page) {
+const waitForJobResponse = (page: Page, job: 'setup-start' | 'sheet-shown') =>
+  page.waitForResponse(
+    (response) =>
+      response.url() === `${BASE}/api/backup-control/run` &&
+      response.request().method() === 'POST' &&
+      response.request().postDataJSON()?.job === job,
+  )
+
+async function openSetup(page: Page, state: 'new' | 'sheet' = 'new') {
   await page.goto(`${BASE}/admin?open=system,system.backups`)
   const panel = await panelRegion(page, 'Backups')
+  const started = waitForJobResponse(page, 'setup-start')
   await panel.getByRole('button', { name: 'Set up backups' }).click()
+  const response = await started
+  expect(response.status()).toBe(200)
+  expect((await response.json()).setup?.state).toBe(state)
   return panel
 }
 
@@ -81,6 +93,7 @@ for (const width of [360, 1280]) {
     await panel.getByRole('button', { name: 'Set up backups' }).click()
     await expect(panel.getByText(/does not match the password shown before/)).toBeVisible()
     await typed.fill('cactus-hazard-tumble-ninth')
+    const shownOnScreen = waitForJobResponse(page, 'sheet-shown')
     await panel.getByRole('button', { name: 'Set up backups' }).click()
     await expect(
       panel.getByText(
@@ -109,6 +122,8 @@ for (const width of [360, 1280]) {
     await expect(sheet).toContainText(`ln -sfn '${folder}' /tmp/lesson3-backups`)
     await expect(sheet).toContainText('--local-file /tmp/lesson3-backups/daily/')
     await noSideScroll(page, width)
+    // The socket fixture leaves the sheet pending until the browser reports that it was painted.
+    expect(await (await shownOnScreen).json()).toMatchObject({ result: 'set-up' })
 
     // On paper only the sheet appears.
     await page.emulateMedia({ media: 'print' })
@@ -168,7 +183,7 @@ test('a page closed while setup finished shows the sheet after the paper passwor
     )
     .toBe('set-up')
 
-  panel = await openSetup(later)
+  panel = await openSetup(later, 'sheet')
   await expect(panel.getByText(/Backups were set up while this page was closed/)).toBeVisible()
   await expect(later.getByTestId('suggested-password')).toHaveCount(0)
   const typed = panel.getByLabel('Type the backup password from your paper')
@@ -179,11 +194,13 @@ test('a page closed while setup finished shows the sheet after the paper passwor
 
   await panel.getByRole('button', { name: 'Set up backups' }).click()
   await panel.getByLabel('Type the backup password from your paper').fill(words)
+  const shownOnScreen = waitForJobResponse(later, 'sheet-shown')
   await panel.getByRole('button', { name: 'Show recovery sheet' }).click()
   const sheet = later.getByRole('dialog', { name: 'Recovery sheet' }).getByRole('region')
   await expect(sheet).toContainText(words)
   await expect(sheet).toContainText(folder)
   await noSideScroll(later, 360)
+  expect(await (await shownOnScreen).json()).toMatchObject({ result: 'set-up' })
   await closeSheet(later)
   await expect(panel.getByText('Backups are set up.', { exact: true })).toBeVisible()
 })

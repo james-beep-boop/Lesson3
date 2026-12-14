@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
@@ -77,6 +78,16 @@ async function openSheet() {
   fireEvent.click(screen.getByRole('button', { name: 'Show recovery sheet' }))
   await screen.findByRole('dialog', { name: 'Recovery sheet' })
 }
+
+it('enables the setup button after the browser hydrates it', () => {
+  const setup = <BackupSetup school="Test School" installation={null} />
+  const server = document.createElement('div')
+  server.innerHTML = renderToString(setup)
+  expect(server.querySelector('button')).toHaveProperty('disabled', true)
+
+  const { getByRole } = render(setup, { container: server, hydrate: true })
+  expect(getByRole('button', { name: 'Set up backups' })).toHaveProperty('disabled', false)
+})
 
 describe('recovery sheet acknowledgement', () => {
   it('tells the server the sheet is shown only after the browser has painted it', async () => {
