@@ -831,9 +831,11 @@ if [[ "$INTO" == "$LIVE_DB" ]]; then
           SUPERSEDES="$(j_get id)"
           [[ "$SUPERSEDES" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || die 'invalid earlier restore journal id'
           deadline_epoch >/dev/null || die 'the earlier restore has no valid retention deadline'
-        elif [[ "$GO_BACK" == 1 ]]; then
+        elif [[ "$GO_BACK" == 1 || ( "$state" == accepted && "$(j_get goBack)" == 1 ) ]]; then
           # Going back must not be blocked by an earlier restore that already finished (an earlier
-          # go-back, say). Its journal is kept in restore-retained/ and its fenced database with it.
+          # go-back, say), and a finished go-back must not block a later restore of any kind: nobody
+          # confirms a go-back, so nothing else would ever close it. Its journal is kept in
+          # restore-retained/ and its fenced database (the newer version's) with it.
           SUPERSEDES="$(j_get id)"
           [[ "$SUPERSEDES" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || die 'invalid earlier restore journal id'
         fi ;;

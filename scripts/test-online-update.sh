@@ -41,7 +41,12 @@ case "$(basename "$0")" in
       stop|start)
         [[ "$manifest" == "$TEST_TARGET/compose.yaml" && "$*" == app ]] || stub_fail "unexpected $operation: $*"
         printf '%s\n' "$operation" >>"$STUB_ROOT/go-back-calls"
-        if [[ "$operation" == stop ]]; then echo stopped >"$STUB_ROOT/app"; else echo running >"$STUB_ROOT/app"; fi
+        if [[ "$operation" == stop ]]; then
+          echo stopped >"$STUB_ROOT/app"
+          date -u +%Y-%m-%dT%H:%M:%SZ >"$STUB_ROOT/stopped-at"
+        else
+          echo running >"$STUB_ROOT/app"
+        fi
         exit 0
         ;;
       exec)
@@ -75,6 +80,16 @@ case "$(basename "$0")" in
         exit 0
         ;;
       up)
+        if cmp -s "$manifest" "$TEST_ORIGINAL/compose.yaml" && [[ "${*: -1}" == postgres ]]; then
+          # ⚑ Going back brings up the previous version's database service alone: the app stays stopped.
+          [[ "$manifest" == "$TEST_TARGET/compose.yaml" && "$*" == '-d --no-build --pull never --wait --wait-timeout 300 postgres' ]] \
+            || stub_fail "unexpected start of the previous database: $manifest $*"
+          [[ "$(cat "$STUB_ROOT/app")" == stopped ]] || stub_fail 'the app ran while the previous database came up'
+          echo postgres >>"$STUB_ROOT/go-back-calls"
+          [[ "$FAIL_STAGE" != previous-postgres ]] || exit 1
+          echo previous >"$STUB_ROOT/postgres"
+          exit 0
+        fi
         if cmp -s "$manifest" "$TEST_ORIGINAL/compose.yaml"; then
           [[ "$manifest" == "$TEST_TARGET/compose.yaml" && "$*" == '-d --no-build --pull never' ]] \
             || stub_fail "unexpected start of the previous version: $manifest $*"
@@ -97,6 +112,8 @@ case "$(basename "$0")" in
             || stub_fail 'active manifest changed before pull'
         fi
         [[ "$FAIL_STAGE" != pull ]] || exit 1
+        # A download that takes a while: the go-back copy is taken (and timed) only after it.
+        if [[ "$FAIL_STAGE" == slow-pull ]]; then start=$SECONDS; while (( SECONDS - start < 2 )); do :; done; fi
         ;;
       up)
         [[ "$manifest" == "$TEST_TARGET/compose.yaml" && "$*" == '-d --no-build --pull never' ]] \
@@ -108,6 +125,8 @@ case "$(basename "$0")" in
         [[ -f "$TEST_TARGET/.update-pending/backup.log" ]] || stub_fail 'missing backup evidence'
         printf '%s\n' migrated >"$STUB_ROOT/database"
         echo running >"$STUB_ROOT/app"
+        # The new version's database service, which may differ or have stopped (R3).
+        echo new >"$STUB_ROOT/postgres"
         [[ "$FAIL_STAGE" != startup ]] || exit 1
         ;;
       logs) [[ "$*" == '--tail 100' ]] || stub_fail "unexpected logs: $*" ;;
@@ -160,6 +179,7 @@ case "$(basename "$0")" in
         done
         diff -qr "$TEST_TARGET/scripts" "$TEST_ORIGINAL/scripts" >/dev/null || stub_fail 'restored before the scripts were put back'
         [[ "$(cat "$STUB_ROOT/app")" == stopped ]] || stub_fail 'restored while the app was running'
+        [[ "$(cat "$STUB_ROOT/postgres")" == previous ]] || stub_fail "restored through the failed release's database service"
         [[ "$("$TEST_TAR" -tf "$2")" == $'database.dump\nsupporting-files.tar' ]] || stub_fail 'go-back copy has the wrong layout'
         [[ "$("$TEST_TAR" -xOf "$2" database.dump)" == 'dump of original' ]] || stub_fail 'wrong go-back copy'
         [[ "$FAIL_STAGE" != restore ]] || exit 1
@@ -177,6 +197,7 @@ case "$(basename "$0")" in
         ;;
       --resume)
         echo resume >>"$STUB_ROOT/go-back-calls"
+        [[ "$(cat "$STUB_ROOT/postgres")" == previous ]] || stub_fail "resumed through the failed release's database service"
         sed -i 's/"state": "[a-z-]*"/"state": "accepted"/' "$TEST_TARGET/out/ops/restore-journal.json"
         ;;
       *) stub_fail "unexpected restore-db.sh call: $*" ;;
@@ -236,6 +257,8 @@ for version in v1.0 v1.1 v1.2; do
     || fail 'the bundle does not ship deploy/online/update-signers'
   cp "$TMP/keys/trusted.signers" "$TMP/$version/lesson3-deploy/update-signers"
   cmp "$ROOT/deploy/online/go-back.sh" "$TMP/$version/lesson3-deploy/go-back.sh" || fail 'the bundle does not ship go-back.sh'
+  cmp "$ROOT/deploy/online/go-back-steps.sh" "$TMP/$version/lesson3-deploy/scripts/lib/go-back-steps.sh" \
+    || fail 'the bundle does not ship scripts/lib/go-back-steps.sh'
   [[ -x "$TMP/$version/lesson3-deploy/go-back.sh" ]] || fail 'go-back.sh is not executable in the bundle'
   cp "$ROOT/scripts/test-online-update.sh" "$TMP/$version/lesson3-deploy/scripts/backup-db.sh"
   cp "$ROOT/scripts/test-online-update.sh" "$TMP/$version/lesson3-deploy/scripts/restore-db.sh"
@@ -262,6 +285,7 @@ prepare() {
   cp "$TARGET/.env" "$CASE/env"
   echo original >"$CASE/database"
   echo running >"$CASE/app"
+  echo previous >"$CASE/postgres"
   : >"$CASE/calls"
   : >"$CASE/go-back-calls"
   : >"$CASE/tar-calls"
@@ -689,7 +713,11 @@ went_back() {
   jq -e '.result == "went-back" and .phase == "went-back" and
     .message == "Version v1.1 did not start, so ARES Lesson Plans went back to version v1.0. Nothing was lost."' \
     "$TARGET/out/ops/update/status.json" >/dev/null || fail 'status does not say it went back'
-  [[ -z "$(go_back_copies)" ]] || fail 'the go-back copy of a finished go-back was kept'
+  # ⚑ The copy stays after going back; only a later successful update removes it.
+  WENT_BACK_COPY="$(cat "$TARGET"/releases/v1.0-to-v1.1.went-back-*/go-back | tail -n1)"
+  if [[ ! -f "$WENT_BACK_COPY" ]] || ! grep -qxF "$WENT_BACK_COPY" <<<"$(go_back_copies)"; then
+    fail 'the go-back copy was removed before a later update succeeded'
+  fi
   grep -Fq '"state": "accepted"' "$TARGET/out/ops/restore-journal.json" || fail 'restore journal not accepted'
   [[ "$(cat "$CASE/app")" == running ]] || fail 'the previous version was not started'
   gcount_is restore "${1:-1}"
@@ -701,13 +729,15 @@ for stage in health startup; do
   run_update "$stage"
   went_back
   # Order: copy with the app stopped, then stop, put files back, restore, start (§10a; stubs enforce).
-  [[ "$(grep -vx health-previous "$CASE/go-back-calls")" == $'stop\ndump\nstop\nrestore\nup' ]] \
+  [[ "$(grep -vx health-previous "$CASE/go-back-calls")" == $'stop\ndump\nstop\npostgres\nrestore\nup' ]] \
     || fail "wrong go-back order: $(paste -sd' ' "$CASE/go-back-calls")"
   count_is backup 1
-  # Trying the same update again is a fresh attempt.
+  # Trying the same update again is a fresh attempt. Once it succeeds, the copy kept after going back
+  # is retired; only the new update's copy is left.
   run_update success
   completed
   count_is backup 2
+  [[ ! -e "$WENT_BACK_COPY" && "$(go_back_copies | wc -l)" == 1 ]] || fail 'a successful update did not retire the older go-back copy'
   echo "  ok: a new version that fails at $stage goes back by itself, with the data from before the update"
 done
 
@@ -807,14 +837,71 @@ cp -p "$TARGET/install.sh" "$TARGET/update.sh" "$TARGET/go-back.sh" "$TARGET/NOT
 sleep 1
 run_update health "$NEXT"
 [[ "$RESULT" == 3 && "$(cat "$TARGET/VERSION")" == v1.1 ]] || fail 'a failed next update did not go back'
-[[ "$(go_back_copies)" == "$first" ]] || fail 'a failed next update removed the go-back copy of the last success'
+# Both stay: the last success's copy (a deliberate go-back to v1.0 is still possible) and the failed
+# attempt's own copy.
+if [[ "$(go_back_copies | wc -l)" != 2 ]] || ! grep -qxF "$first" <<<"$(go_back_copies)"; then
+  fail 'a failed next update removed a go-back copy'
+fi
+failed_copy="$(go_back_copies | grep -vxF "$first")"
 run_update success "$NEXT"
 [[ "$RESULT" == 0 && "$(cat "$TARGET/VERSION")" == v1.2 ]] || fail 'next update failed'
 second="$(go_back_copies)"
-[[ -n "$second" && "$second" != "$first" && ! -e "$first" ]] || fail 'the next successful update did not replace the go-back copy'
+[[ -n "$second" && "$second" != "$first" && ! -e "$first" && ! -e "$failed_copy" ]] \
+  || fail 'the next successful update did not retire the older go-back copies'
 jq -e --arg copy "$second" '.goBack == $copy and .version == "v1.1"' "$TARGET/out/ops/update/previous.json" >/dev/null \
   || fail 'previous.json does not record the new go-back copy'
 echo '  ok: the go-back copy is 0600 in a 0700 folder, recorded, kept after a failed update, removed after the next success'
+
+# The time a deliberate go-back names is when the app stopped and the copy was taken, not when the
+# update began: a slow download keeps teachers working, and their work is in the copy.
+prepare go-back-copy-time
+run_update slow-pull
+completed
+copy_at="$(jq -r .goBackAt "$TARGET/out/ops/update/previous.json")"
+stamp="$(go_back_copies)"; stamp="${stamp##*-}"; stamp="${stamp%.tar}"
+named_at="${stamp:0:4}-${stamp:4:2}-${stamp:6:2}T${stamp:9:2}:${stamp:11:2}:${stamp:13:2}Z"
+[[ "$copy_at" == "$(cat "$CASE/stopped-at")" ]] || fail "goBackAt ($copy_at) is not when the app stopped ($(cat "$CASE/stopped-at"))"
+[[ "$copy_at" != "$named_at" ]] || fail 'the test download did not take long enough to tell the two times apart'
+stub_run success "$NEW" bash "$TARGET/go-back.sh"
+grep -Fq "was made on $(date -u -d "$copy_at" '+%-d %B %Y at %H:%M UTC')." "$TMP/output" \
+  || fail 'go-back.sh does not name the moment the copy was taken'
+echo '  ok: the go-back time is when the app stopped for the copy, after a slow download'
+
+# Power cut while going back, then the same command with the update file still attached, but too little
+# space left to unpack it again: going back needs nothing from the file, so it carries on (R6).
+for phase in going-back restoring restored; do
+  prepare "go-back-resume-low-space-$phase"
+  INTERRUPT="$phase" run_update health
+  [[ "$RESULT" == 137 ]] || fail "the test did not interrupt after $phase"
+  : >"$CASE/tar-calls"
+  run_update space
+  went_back
+  [[ ! -s "$CASE/tar-calls" ]] || fail "carrying on going back ($phase) unpacked the update again"
+done
+# It must still be the same update: another file, or the same release another way, is refused.
+prepare go-back-resume-other-file
+INTERRUPT=restoring run_update health
+for other in "$NEXT" "$TMP/conflicting"; do
+  run_update health "$other"
+  failed_with 'conflicting bundle'
+  [[ "$(cat "$PENDING/phase")" == restoring ]] || fail 'a conflicting file moved the go-back on'
+done
+run_update health "$NEW" -
+failed_with 'accepts only signed updates'
+run_update health
+went_back
+echo '  ok: an interrupted go-back carries on without unpacking or space checks, only for the same update file'
+
+# The failed release's database service may differ or have stopped. Going back brings up the
+# previous one (app still stopped) before restoring; if it cannot, it stops and says so.
+prepare go-back-previous-postgres
+run_update previous-postgres
+[[ "$RESULT" == 1 && "$(cat "$PENDING/phase")" == restoring ]] || fail 'a previous database that does not start did not stop going back'
+grep -Fq 'the database of version v1.0 did not start' "$TMP/output" || fail 'no plain message for the previous database'
+gcount_is restore 0
+run_update health
+went_back
+echo "  ok: going back brings up the previous version's database service before restoring"
 
 # ─── go-back.sh: going back on purpose ────────────────────────────────────────────────────────────────
 run_go_back() { # stage go-back.sh arguments…
@@ -844,14 +931,15 @@ gone_back() {
   active_unchanged
   for file in install.sh update.sh go-back.sh; do cmp -s "$TARGET/$file" "$CASE/original/$file" || fail "$file not put back"; done
   [[ "$(cat "$CASE/database")" == original ]] || fail 'go-back did not put the data from before the update back'
-  [[ ! -e "$COPY" && ! -e "$TARGET/out/ops/update/previous.json" && ! -e "$TARGET/.go-back-pending" ]] \
-    || fail 'go-back left its copy, receipt or journal'
+  [[ -f "$COPY" && ! -e "$TARGET/out/ops/update/previous.json" && ! -e "$TARGET/.go-back-pending" ]] \
+    || fail 'go-back removed its copy, or left its receipt or journal'
+  [[ -z "$(compgen -G "$TARGET/.go-back-finished.*")" ]] || fail 'go-back left its finished record'
   if [[ -e "$ARCHIVE" ]] || ! compgen -G "$ARCHIVE.went-back-*" >/dev/null; then
     fail 'the undone update record was not set aside'
   fi
   jq -e '.result == "went-back" and .source == "go-back" and .toVersion == "v1.0" and .fromVersion == "v1.1"' \
     "$TARGET/out/ops/update/status.json" >/dev/null || fail 'status does not say it went back'
-  gcount_is restore 1
+  gcount_is restore "${1:-1}"
 }
 
 updated_then_worked go-back-asks
@@ -870,11 +958,29 @@ run_go_back success --confirm GO-BACK
 if [[ "$RESULT" != 1 ]] || ! grep -Fq 'There is no previous version to go back to' "$TMP/output"; then
   fail 'a second go-back was not refused'
 fi
-# The same update can be tried again later.
+# The same update can be tried again later. Its success retires the copy kept after going back.
+# A finished go-back's record that a power cut left half-removed is cleared, never in the way.
+mkdir "$TARGET/.go-back-finished.20261214T000000Z"
+echo restoring >"$TARGET/.go-back-finished.20261214T000000Z/phase"
 : >"$CASE/calls"
 run_update success
 completed
+[[ ! -e "$COPY" && -z "$(compgen -G "$TARGET/.go-back-finished.*")" ]] || fail 'the next success kept the old copy or the finished record'
 echo '  ok: go-back.sh warns with the update time, changes nothing without --confirm GO-BACK, then goes back'
+
+# A confirmed go-back that failed keeps its reason in the status when somebody only looks (no --confirm).
+updated_then_worked deliberate-failed-then-inspected
+run_go_back restore --confirm GO-BACK
+[[ "$RESULT" == 1 ]] || fail 'a failed deliberate restore did not fail'
+jq -e '.result == "failed" and (.message | test("could not be put back"))' "$TARGET/out/ops/update/status.json" >/dev/null \
+  || fail 'the failed go-back did not record why'
+cp "$TARGET/out/ops/update/status.json" "$CASE/failed-status.json"
+run_go_back success
+grep -Fq 'has started but has not finished' "$TMP/output" || fail 'looking did not report the unfinished go-back'
+cmp -s "$CASE/failed-status.json" "$TARGET/out/ops/update/status.json" || fail 'looking at an unfinished go-back replaced its status'
+run_go_back success --confirm GO-BACK
+gone_back 2
+echo '  ok: looking at an unfinished go-back without --confirm leaves its recorded reason in place'
 
 for refusal in no-receipt missing-image no-copy copy-not-recorded update-pending other-login; do
   updated_then_worked "go-back-refused-$refusal"
@@ -917,5 +1023,26 @@ for phase in going-back restoring restored went-back; do
   gone_back
   echo "  ok: go-back.sh killed after '$phase' carries on with the same command"
 done
+
+# ─── From the updater of #847 (before go-back) ───────────────────────────────────────────────────────
+# ⚑ The updater that installs a release is the INSTALLED one. #847's installs the scripts folder and a
+# fixed list of files at the top, without go-back.sh. scripts/lib/fixtures/update-847.sh is that
+# updater, byte for byte (git show 81b0591b:deploy/online/update.sh).
+[[ "$(sha256sum <"$ROOT/scripts/lib/fixtures/update-847.sh")" == f323d61d5236b220567cea0850b5bbeb48976b7fe85c60c597a18ff5b1fa9847* ]] \
+  || fail 'scripts/lib/fixtures/update-847.sh is no longer the #847 updater'
+prepare from-847
+for dir in "$TARGET" "$CASE/original"; do
+  cp "$ROOT/scripts/lib/fixtures/update-847.sh" "$dir/update.sh"
+  rm "$dir/go-back.sh" "$dir/scripts/lib/go-back-steps.sh"
+done
+run_update success
+completed
+[[ -f "$TARGET/scripts/lib/go-back-steps.sh" ]] || fail "#847's updater did not install the go-back steps"
+installed_is_original
+cp -p "$TARGET/install.sh" "$TARGET/update.sh" "$TARGET/NOTICE" "$CASE/original/"
+run_update success "$NEXT"
+[[ "$RESULT" == 0 && "$(cat "$TARGET/VERSION")" == v1.2 ]] || fail 'the first update after one made by the #847 updater failed'
+[[ -x "$TARGET/go-back.sh" && -n "$(go_back_copies)" ]] || fail 'that update did not install go-back.sh or keep a go-back copy'
+echo '  ok: a release installed by the #847 updater updates again with its own updater, and can then go back'
 
 echo 'test-online-update: PASS'

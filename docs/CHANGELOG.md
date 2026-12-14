@@ -16,8 +16,9 @@ Concise record of delivered product changes, newest first. Detailed implementati
   worked, a technician can go back on purpose until the next update with
   `go-back.sh --confirm GO-BACK`, without internet or the backup password. It first says when the
   update was made and that work saved since then will be lost. Just before each update the server
-  keeps a private copy to go back to (`/var/lib/lesson3-update/go-back/`). A power cut during either
-  is finished by running the same command again.
+  keeps a private copy to go back to (`/var/lib/lesson3-update/go-back/`); it stays until a later
+  update succeeds. A power cut during either is finished by running the same command again, and a
+  school server does not reopen the program after a restart until it has been.
 
 - **More room around buttons on phones (#851).** Page headings leave space before the content
   below. Stacked buttons in lesson and presentation menus, the Guide, and Manage are easier to tap

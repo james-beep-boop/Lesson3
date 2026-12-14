@@ -232,7 +232,7 @@ journal() { # state [extra key=value…]
   local f="$SANDBOX/repo/out/ops/restore-journal.json" k v kv
   {
     printf '{\n  "version": "1"'
-    for k in id state backup backupDate backupTime browserId undoUntil incoming previous undone incomingOid previousOid installed checkPlan checkVersion services undoFrom incomingFolder incomingLegacy previousFolder previousLegacy supersedes startedAt updatedAt; do
+    for k in id state backup backupDate backupTime browserId undoUntil incoming previous undone incomingOid previousOid installed checkPlan checkVersion services undoFrom incomingFolder incomingLegacy previousFolder previousLegacy supersedes goBack startedAt updatedAt; do
       case "$k" in
         id) v=20261021T000000Z ;; state) v="$1" ;; incoming) v=lesson3_incoming_20261021T000000Z ;;
         previous) v=lesson3_before_restore_20261021T000000Z ;; services) v=app ;; backupDate) v=2026-10-20 ;;
@@ -1099,6 +1099,29 @@ journal checked
 go_back
 check "going back during an unfinished restore is refused" has 'already in progress'
 check "that refusal changes nothing" not_called 'CREATE DATABASE'
+
+# A finished go-back is never confirmed by anybody, so it must not block a later restore of any kind.
+# The newer version's database it fenced is kept, with its journal, in restore-retained/.
+for kind in terminal browser; do
+  prepare_case
+  journal accepted goBack=1 previousOid=12345
+  cp "$SANDBOX/repo/out/ops/restore-journal.json" "$SANDBOX/go-back-journal"
+  if [[ "$kind" == terminal ]]; then
+    RESTORE_TEST_INTERRUPT_AFTER=staging live ""
+  else
+    RESTORE_TEST_INTERRUPT_AFTER=staging second_restore
+  fi
+  check "a $kind restore after a finished go-back is not refused" lacks 'already in progress'
+  check "it supersedes the go-back's journal" grep -q '"supersedes": "20261021T000000Z"' "$SANDBOX/repo/out/ops/restore-journal.json"
+  check "the go-back's journal is kept, word for word" cmp -s "$SANDBOX/go-back-journal" \
+    "$SANDBOX/repo/out/ops/restore-retained/20261021T000000Z.json"
+  check "the newer version's database stays" not_called 'DROP DATABASE "lesson3_before_restore_20261021T000000Z"'
+done
+# Only a finished go-back: an accepted restore from the terminal still waits for --discard-previous.
+prepare_case
+journal accepted
+live ""
+check "an accepted terminal restore (not a go-back) still blocks a new one" has 'already in progress'
 
 echo "restore-db: $pass passed, $fail failed"
 [[ "$fail" -eq 0 ]]

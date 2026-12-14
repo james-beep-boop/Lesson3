@@ -58,13 +58,15 @@ while (( $# )); do
   shift
 done
 [[ -n "$TARGET" ]] || { usage; exit 2; }
+update_file="$offline_file$bundle_file"
 
 SOURCE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# The go-back steps this updater uses come from the go-back.sh beside it, read now, before an update
-# replaces that file.
-[[ -f "$SOURCE/go-back.sh" ]] || die "this updater is incomplete: missing go-back.sh"
-# shellcheck source=deploy/online/go-back.sh disable=SC1091
-source "$SOURCE/go-back.sh"
+# The go-back steps come from this updater's own scripts folder, read now, before an update replaces
+# them. They are there, not beside update.sh, because an updater from before #848 installs a release's
+# scripts folder but not a new file at the top (see go-back-steps.sh).
+[[ -f "$SOURCE/scripts/lib/go-back-steps.sh" ]] || die "this updater is incomplete: missing scripts/lib/go-back-steps.sh"
+# shellcheck source=deploy/online/go-back-steps.sh disable=SC1091
+source "$SOURCE/scripts/lib/go-back-steps.sh"
 [[ "$TARGET" == /* ]] || die "installation path must be absolute"
 TARGET="$(cd "$TARGET" 2>/dev/null && pwd)" || die "installation directory not found"
 # An installation that trusts a key updates only through its own updater and a signed file. Say so
@@ -103,8 +105,9 @@ exec 8>>"$LOCK" || die "cannot open the update lock at $LOCK"
 flock -n 8 || die "another update or go-back is running (it holds $LOCK); wait for it to finish"
 [[ ! -e "$TARGET/.go-back-pending" ]] \
   || die "Going back to the previous version has not finished. Run $TARGET/go-back.sh --confirm GO-BACK to finish it first. Nothing was changed."
-# Only an updater killed outright leaves these behind; with the lock held, none is in use.
-rm -rf -- "$TARGET"/.update-file.* "$TARGET"/.update-stage.*
+# Only an updater killed outright leaves these behind (and a go-back.sh whose last step a power cut
+# interrupted, the .go-back-finished one); with the lock held, none is in use.
+rm -rf -- "$TARGET"/.update-file.* "$TARGET"/.update-stage.* "$TARGET"/.go-back-finished.*
 STAGE=""
 OFFLINE_STAGE=""
 status_dir="$TARGET/out/ops/update"
@@ -181,13 +184,93 @@ old_version="$(tr -d '[:space:]' <"$TARGET/VERSION")"
 [[ "$old_version" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] \
   || die "installed release has an invalid version"
 
+# The files every release bundle has at the top. A pending update keeps its own copy in bundle/.
+bundle_files=(compose.yaml .env.example VERSION DEPLOYMENT.md OPS.md NOTICE install.sh update.sh go-back.sh update-signers)
+# True when the files being installed are the ones the pending update ($1) recorded.
+same_bundle() {
+  local dir="$1" file
+  for file in "${bundle_files[@]}"; do
+    cmp -s "$SOURCE/$file" "$dir/bundle/$file" || return 1
+  done
+  diff -qr "$SOURCE/scripts" "$dir/bundle/scripts" >/dev/null || return 1
+  if [[ -n "$offline_file" ]]; then
+    cmp -s "$OFFLINE_STAGE/MANIFEST" "$dir/MANIFEST"
+  else
+    [[ ! -e "$dir/MANIFEST" ]]
+  fi
+}
+
+# ─── Going back (#848) ───────────────────────────────────────────────────────────────────────────────
+go_back_failed() {
+  failure_message="Version $new_version did not start, and going back to version $old_version did not finish ($1). Call ARES. Nothing has been deleted. Running the same update command again carries on going back."
+  echo "update: ERROR: $failure_message" >&2
+  exit 1
+}
+# Runs (or carries on) the go-back steps (go-back-steps.sh), then closes the update as went-back.
+go_back_after_failure() {
+  go_back_run "$PENDING" "$PENDING/previous" "$go_back_copy"
+  went_back=1
+  status_phase=went-back
+  publish_status=1
+  write_status went-back "Version $new_version did not start, so ARES Lesson Plans went back to version $old_version. Nothing was lost."
+  # The go-back copy stays until a later update succeeds (go_back_retire). The newer database is kept
+  # by restore-db.sh as lesson3_before_restore_<id>.
+  mkdir -p "$TARGET/releases"
+  mv -- "$PENDING" "$TARGET/releases/$old_version-to-$new_version.went-back-$(date -u +%Y%m%dT%H%M%SZ)"
+  echo "update: version $new_version did not start, so ARES Lesson Plans went back to version $old_version. Nothing was lost."
+  exit 3
+}
+# A new version that does not start: go back when this update has a go-back copy, else stop as before.
+activation_failed() {
+  if [[ -z "$go_back_copy" || ! -f "$go_back_copy" ]]; then die "$1"; fi
+  echo "update: $new_version did not start ($1); going back to $old_version" >&2
+  set_phase "$PENDING" going-back
+  go_back_after_failure
+}
+# ⚑ CARRYING ON GOING BACK NEEDS ONLY WHAT IS ALREADY ON THIS DISK (#848): the pending update, the
+# previous version's files and the go-back copy. So a go-back interrupted by a power cut carries on
+# before the update file is checked or unpacked again: those checks need free space the first attempt
+# may have used up, and the file plays no part in going back. It must still be the same update
+# command: the method and the checksum the first attempt verified, or the same folder.
+pending_phase="$(cat "$PENDING/phase" 2>/dev/null || true)"
+case "$pending_phase" in
+  going-back|restoring|restored|went-back)
+    for file in previous/VERSION bundle/VERSION go-back update-file; do
+      [[ -f "$PENDING/$file" ]] || die "pending update state is incomplete; missing $file"
+    done
+    if [[ -n "$update_file" ]]; then
+      # shellcheck source=deploy/online/offline-update.sh disable=SC1091
+      source "$SOURCE/scripts/lib/offline-update.sh"
+      read_update_checksum
+      identity="$status_source $update_checksum"
+    else
+      identity=folder
+    fi
+    [[ "$identity" == "$(<"$PENDING/update-file")" ]] \
+      || die "conflicting bundle: retry with the same release files and update method"
+    # From a folder (no update file), its files are compared directly, as on any resume.
+    [[ -n "$update_file" ]] || same_bundle "$PENDING" \
+      || die "conflicting bundle: retry with the same release files and update method"
+    previous_version="$(tr -d '[:space:]' <"$PENDING/previous/VERSION")"
+    [[ "$old_version" == "$previous_version" ]] || die "installed VERSION conflicts with the pending update"
+    new_version="$(tr -d '[:space:]' <"$PENDING/bundle/VERSION")"
+    go_back_copy="$(<"$PENDING/go-back")"
+    [[ "$go_back_copy" =~ $GO_BACK_COPY_RE ]] || die "the pending update records an invalid go-back copy; inspect $PENDING"
+    need docker
+    need curl
+    health_probe=(curl -fsS)
+    [[ -z "$offline_file" ]] || health_probe+=(--noproxy '*')
+    publish_status=1
+    echo "update: carrying on going back to $old_version"
+    go_back_after_failure ;;
+esac
+
 # ⚑ Signed updates (#847). An update file must carry a signature made by a key in the INSTALLED
 # update-signers; the incoming file's own copy is never consulted. An installation from before
 # signing has no such file: it checks checksums as before and trusts the new release's key once that
 # update has finished. ALLOW_UNSIGNED_UPDATE=1 is a terminal-only override for ARES staff. The
 # browser update path must never set it.
 signers="$TARGET/update-signers"
-update_file="$offline_file$bundle_file"
 not_from_ares="This update is damaged or not from ARES. Nothing was changed."
 [[ -z "$update_file" || ( -f "$update_file" && -r "$update_file" ) ]] || die "Cannot read the update file."
 if [[ "${ALLOW_UNSIGNED_UPDATE:-}" == 1 ]]; then
@@ -237,9 +320,8 @@ if [[ -n "$offline_file" ]]; then
 elif [[ -n "$bundle_file" ]]; then
   unpack_release_bundle
 fi
-bundle_files=(compose.yaml .env.example VERSION DEPLOYMENT.md OPS.md NOTICE install.sh update.sh go-back.sh update-signers)
 for file in "${bundle_files[@]}" scripts/backup-db.sh scripts/restore-db.sh \
-  scripts/prune-db.sh scripts/heartbeat.sh scripts/lib.sh scripts/lib/offline-update.sh; do
+  scripts/prune-db.sh scripts/heartbeat.sh scripts/lib.sh scripts/lib/offline-update.sh scripts/lib/go-back-steps.sh; do
   [[ -f "$SOURCE/$file" ]] || die "new release bundle is incomplete: missing $file"
 done
 # Derive the backup helpers from the shipped scripts so a partial lib directory cannot pass.
@@ -255,28 +337,12 @@ if [[ "$signature_status" == no-trusted-key ]]; then
   bash "$SOURCE/install.sh" --check-signing >/dev/null \
     || die "This server cannot check signed updates. Install a current OpenSSH client (ssh-keygen), then run the update again. Nothing was changed."
 fi
-same_bundle() {
-  local dir="$1" file
-  for file in "${bundle_files[@]}"; do
-    cmp -s "$SOURCE/$file" "$dir/bundle/$file" || return 1
-  done
-  diff -qr "$SOURCE/scripts" "$dir/bundle/scripts" >/dev/null || return 1
-  if [[ -n "$offline_file" ]]; then
-    cmp -s "$OFFLINE_STAGE/MANIFEST" "$dir/MANIFEST"
-  else
-    [[ ! -e "$dir/MANIFEST" ]]
-  fi
-}
 finish_update() {
-  local record retired
+  local record
   atomic_copy "$recovery_dir/previous.json" "$status_dir/previous.json"
-  # The go-back copy of the update before this one is no longer needed once this one is recorded.
-  if [[ -f "$recovery_dir/retire-go-back" ]]; then
-    retired="$(<"$recovery_dir/retire-go-back")"
-    if [[ "$retired" =~ $GO_BACK_COPY_RE && "$retired" != "$(cat "$recovery_dir/go-back" 2>/dev/null)" ]]; then
-      rm -f -- "$retired"
-    fi
-  fi
+  # Once this update is recorded, every older go-back copy is retired: the last success's, and those
+  # kept after going back. This update's own copy (in its record, also on a resumed finish) stays.
+  go_back_retire "$(cat "$recovery_dir/go-back" 2>/dev/null || true)"
   # Retire the older deployment files once the new previous release is recorded. Keep backup
   # evidence and leave any historical recovery directories created by earlier updaters alone.
   for record in "$TARGET/releases/"v*-to-"$old_version"/previous.json; do
@@ -298,7 +364,7 @@ if [[ -e "$PENDING" ]]; then
   done
   same_bundle "$PENDING" || die "conflicting bundle: retry with the same release files and update method"
   phase="$(cat "$PENDING/phase")"
-  case "$phase" in staged|backed-up|copied|activating|going-back|restoring|restored|went-back) ;;
+  case "$phase" in staged|backed-up|copied|activating) ;;
     *) die "invalid pending phase '$phase'" ;;
   esac
   [[ "$phase" == staged || -f "$PENDING/backup.log" ]] \
@@ -353,44 +419,10 @@ docker compose version >/dev/null 2>&1 || die "Docker Compose v2 is required ('d
 health_probe=(curl -fsS)
 [[ -z "$offline_file" ]] || health_probe+=(--noproxy '*')
 
-# ─── Going back (#848) ───────────────────────────────────────────────────────────────────────────────
-go_back_failed() {
-  failure_message="Version $new_version did not start, and going back to version $old_version did not finish ($1). Call ARES. Nothing has been deleted. Running the same update command again carries on going back."
-  echo "update: ERROR: $failure_message" >&2
-  exit 1
-}
-# Runs (or carries on) the go-back steps in go-back.sh, then closes the update as went-back.
-go_back_after_failure() {
-  go_back_run "$PENDING" "$PENDING/previous" "$go_back_copy"
-  went_back=1
-  status_phase=went-back
-  publish_status=1
-  write_status went-back "Version $new_version did not start, so ARES Lesson Plans went back to version $old_version. Nothing was lost."
-  # Its contents are live again; the newer database is kept by restore-db.sh as lesson3_before_restore_<id>.
-  rm -f -- "$go_back_copy"
-  mkdir -p "$TARGET/releases"
-  mv -- "$PENDING" "$TARGET/releases/$old_version-to-$new_version.went-back-$(date -u +%Y%m%dT%H%M%SZ)"
-  echo "update: version $new_version did not start, so ARES Lesson Plans went back to version $old_version. Nothing was lost."
-  exit 3
-}
-# A new version that does not start: go back when this update has a go-back copy, else stop as before.
-activation_failed() {
-  if [[ -z "$go_back_copy" || ! -f "$go_back_copy" ]]; then die "$1"; fi
-  echo "update: $new_version did not start ($1); going back to $old_version" >&2
-  set_phase "$PENDING" going-back
-  go_back_after_failure
-}
 if [[ -f "$PENDING/go-back" ]]; then
   go_back_copy="$(<"$PENDING/go-back")"
   [[ "$go_back_copy" =~ $GO_BACK_COPY_RE ]] || die "the pending update records an invalid go-back copy; inspect $PENDING"
 fi
-case "$phase" in
-  going-back|restoring|restored|went-back)
-    publish_status=1
-    echo "update: carrying on going back to $old_version"
-    go_back_after_failure ;;
-esac
-
 if [[ -n "$offline_file" ]]; then
   verify_offline_archive_images
 fi
@@ -413,9 +445,13 @@ if [[ ! -d "$PENDING" ]]; then
     [[ ! -f "$TARGET/$file" ]] || cp -p "$TARGET/$file" "$STAGE/previous/"
   done
   [[ -z "$offline_file" ]] || cp "$OFFLINE_STAGE/MANIFEST" "$STAGE/"
-  # The go-back copy of the last successful update; removed once this update succeeds.
-  retired="$(sed -nE 's/.*"goBack":"([^"]*)".*/\1/p' "$status_dir/previous.json" 2>/dev/null || true)"
-  [[ ! "$retired" =~ $GO_BACK_COPY_RE ]] || printf '%s\n' "$retired" >"$STAGE/retire-go-back"
+  # Which update this is, for carrying on going back without unpacking it again: the method and the
+  # checksum just verified, or "folder" (the files themselves are compared then).
+  if [[ -n "$update_file" ]]; then
+    printf '%s %s\n' "$status_source" "$update_checksum" >"$STAGE/update-file"
+  else
+    printf 'folder\n' >"$STAGE/update-file"
+  fi
   printf '%s\n' staged >"$STAGE/phase"
   mv "$STAGE" "$PENDING"
   STAGE=""
@@ -506,6 +542,10 @@ if [[ "$phase" == backed-up ]]; then
     progress copying "Stopping ARES Lesson Plans and keeping a copy to go back to."
     "${compose[@]}" -f "$TARGET/compose.yaml" stop app </dev/null \
       || die "ARES Lesson Plans could not be stopped for the go-back copy. Run the same update command again."
+    # The moment work stopped being saved: what a deliberate go-back later tells people it leaves out.
+    # (Not the copy's name, which was chosen before the download and the backup, maybe an hour earlier.)
+    date -u +%Y-%m-%dT%H:%M:%SZ >"$PENDING/go-back-at.tmp"
+    mv -f "$PENDING/go-back-at.tmp" "$PENDING/go-back-at"
     if ! go_back_make_copy "$go_back_copy"; then
       "${compose[@]}" -f "$TARGET/compose.yaml" start app </dev/null || true
       die "${GO_BACK_ERROR:-The go-back copy could not be made.} ARES Lesson Plans was started again and was not updated. Fix this, then run the same update command again."
@@ -550,10 +590,9 @@ if wait_until_ready; then
       printf '%s"%s"' "$separator" "$(json_escape "$image" 'previous image')"
       separator=,
     done <<<"$images"
-    if [[ -n "$go_back_copy" && -f "$go_back_copy" ]]; then
-      stamp="${go_back_copy##*-}"
-      printf '],"goBack":"%s","goBackAt":"%s-%s-%sT%s:%s:%sZ"}\n' "$go_back_copy" "${stamp:0:4}" "${stamp:4:2}" \
-        "${stamp:6:2}" "${stamp:9:2}" "${stamp:11:2}" "${stamp:13:2}"
+    copy_at="$(cat "$PENDING/go-back-at" 2>/dev/null || true)"
+    if [[ -n "$go_back_copy" && -f "$go_back_copy" && "$copy_at" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]; then
+      printf '],"goBack":"%s","goBackAt":"%s"}\n' "$go_back_copy" "$copy_at"
     else
       printf '],"goBack":null,"goBackAt":null}\n'
     fi

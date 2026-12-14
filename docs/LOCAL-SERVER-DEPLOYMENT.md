@@ -512,21 +512,27 @@ server that updates as another account creates it once with
 `sudo install -d -m 0700 -o "$(id -un)" /var/lib/lesson3-update/go-back`; otherwise the update stops
 before anything changes. `LESSON3_GO_BACK_DIR` moves the folder (a small `/var/lib`, or tests). The copy
 needs the database's size plus 256 MB free there. `out/ops/update/previous.json` records it as `goBack`
-and `goBackAt`. It is deleted when the next update succeeds, or once going back has put it live.
+and `goBackAt` (the moment the app stopped for it). Going back keeps it; the next update that
+succeeds deletes it and any older copy. The steps ship as `scripts/lib/go-back-steps.sh`.
 An installed release from before #848 has no `restore-db.sh --go-back`, so updating from it makes no
 copy and keeps the old rule below.
 
 **If the new version does not start** (Compose `up` fails, or `/login` does not answer within five
 minutes), the updater goes back by itself, in this order, each step journaled in `.update-pending/phase`:
-stop the app; put the previous deployment files back (`.env` and `update-signers` stay); restore the
+stop the app; put the previous deployment files back (`.env` and `update-signers` stay); bring up the
+previous release's `postgres` service alone; restore the
 go-back copy through the **previous** release's `restore-db.sh --go-back` (the A1 staged restore, so
 the previous release's migrate image checks it); start the previous images; check `/login`. It then
 moves the record to `releases/<old>-to-<new>.went-back-<UTC time>/`, so the same update can be tried
 again later, writes `status.json` with result `went-back`, and exits with status 3. The newer
 database is kept by `restore-db.sh` as `lesson3_before_restore_<id>` (its journal ends `accepted`, with
 `goBack: 1`; `--undo` is refused for it). Remove it with `scripts/restore-db.sh --discard-previous`
-once nobody needs it. If going back also fails, everything stays in place, the message says to call
-ARES, and running the same update command again carries on going back.
+once nobody needs it; a later live restore supersedes its journal and keeps that database. If going
+back also fails, everything stays in place, the message says to call ARES, and running the same update
+command again carries on going back. That re-run uses only what is on disk: it does not unpack or
+space-check the update file again, but it must be the same file. On a school server the boot service
+leaves the app stopped after a reboot while an update is past its go-back copy or a go-back is
+unfinished.
 
 **Going back on purpose.** Until the next update, `/srv/lesson3/go-back.sh` shows what going back
 would do: the version it returns to, when the update was made, and that work saved since then will be

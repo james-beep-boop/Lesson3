@@ -187,7 +187,7 @@ jobs:
 
       - name: local-server release bundle (no image pulls)
         run: |
-          shellcheck -x deploy/online/{install,offline-update,update,go-back}.sh \
+          shellcheck -x deploy/online/{install,offline-update,update,go-back,go-back-steps}.sh \
             scripts/{build-local-deploy-bundle,build-offline-update,publish-release-bundle,test-online-update,test-offline-update,test-publish-release-bundle,test-update-go-back}.sh
           ./scripts/test-local-deploy-bundle.sh
           ./scripts/test-offline-update.sh

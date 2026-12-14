@@ -321,7 +321,8 @@ check "the supporting file is back" eq "$(supporting_bytes)" "supporting PDF"
 check "the restore journal is accepted and marked as a go-back" eq "$(journal_key state) $(journal_key goBack)" "accepted 1"
 check "the database the bad release changed is kept for a technician" eq \
   "$(read_kept "$(journal_key previous)" "SELECT count(*) FROM bad_release_probe;")" 1
-check "the go-back copy is removed once its contents are live" eq "$(copies)" ""
+# The copy stays until a later update succeeds: it is still the one copy that needs no password.
+check "the go-back copy is kept after going back" eq "$(copies | wc -l | tr -d ' ')" 1
 check "no update is pending, and the attempt is recorded as went-back" eq \
   "$(in_install 'test ! -e .update-pending && ls -d releases/*.went-back-* | sed "s#.*/##; s#-[0-9TZ]*\$##"')" \
   "$A-to-$BAD.went-back"
@@ -335,7 +336,9 @@ check "the good update succeeds" exit_is 0
 check "release $GOOD is installed and runs" eq "$(installed) $(app_release)" "$GOOD good"
 check "the updater says how to go back on purpose" has "$INSTALL/go-back.sh"
 COPY="$(in_install 'sed -nE "s/.*\"goBack\":\"([^\"]*)\".*/\\1/p" out/ops/update/previous.json')"
-check "the receipt records the go-back copy" eq "$(copies)" "${COPY##*/}"
+check "the receipt records the go-back copy, and the bad attempt's copy is retired" eq "$(copies)" "${COPY##*/}"
+check "the receipt records when the app stopped for the copy" eq \
+  "$(in_install 'sed -nE "s/.*\"goBackAt\":\"([0-9T:Z-]*)\".*/ok/p" out/ops/update/previous.json')" ok
 check "the go-back folder is 0700 and the copy 0600, both root's" eq \
   "$(in_install 'stat -c "%u %a" "$1" "$2" | paste -sd " "' "$GO_BACK_DIR" "$COPY")" "0 700 0 600"
 check "the copy holds a plain dump and the supporting files" eq \
@@ -371,8 +374,8 @@ check "work saved after the update is no longer shown" eq "$(plans)" "Probe plan
 check "the supporting file is back" eq "$(supporting_bytes)" "supporting PDF"
 check "the status says went-back, from go-back.sh" eq \
   "$(status_result) $(in_install 'grep -c "\"source\":\"go-back\"" out/ops/update/status.json')" "went-back 1"
-check "the copy, the receipt and the go-back record are gone" eq \
-  "$(copies)$(in_install 'ls out/ops/update/previous.json .go-back-pending 2>/dev/null')" ""
+check "the receipt and the go-back record are gone; the copy stays until a later update" eq \
+  "$(copies)$(in_install 'ls -d out/ops/update/previous.json .go-back-pending .go-back-finished.* 2>/dev/null')" "${COPY##*/}"
 check "the work saved after the update is kept for a technician" eq \
   "$(read_kept "$(journal_key previous)" "SELECT count(*) FROM lesson_plans WHERE title LIKE 'Probe plan C%';")" 1
 run_go_back --confirm GO-BACK

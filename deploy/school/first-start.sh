@@ -250,6 +250,20 @@ volume="$(key LESSON3_PGDATA_VOLUME .env)"
 [[ "$volume" =~ $volume_pattern ]] || fail "The .env names an unexpected database volume."
 [[ "$(key LESSON3_ARTIFACT_VOLUME .env)" == "$(cache_volume "$volume")" ]] \
   || fail "The .env names an unexpected render cache volume."
+# ⚑ AN UPDATE OR A GO-BACK THAT STOPPED THE APP IS FINISHED BY ITS OWN COMMAND, NEVER BY A REBOOT (#848).
+# From the go-back copy on, the app stays stopped: work saved now would be missing from the copy, and
+# going back would remove it while saying nothing was lost; while going back, it would start the
+# previous version on the newer database. Before the copy (staged, backed-up) the update has not
+# stopped anything for good: it stops the app again and takes the copy then. Once it went back
+# (went-back), the previous version already runs on its own database.
+for journal in .update-pending .go-back-pending; do
+  [[ -e "$journal" ]] || continue
+  case "$(cat "$journal/phase" 2>/dev/null || true)" in
+    staged|backed-up) [[ "$journal" == .update-pending ]] || fail "An update or a go-back was interrupted. Ask your technician to run the same command again; the app starts when it finishes." ;;
+    went-back) ;;
+    *) fail "An update or a go-back was interrupted. Ask your technician to run the same command again; the app starts when it finishes." ;;
+  esac
+done
 prepare_backups
 volumes="$(list_volumes)" || exit 1
 grep -Fxq "$volume" <<<"$volumes" || fail "The database volume in .env is missing."

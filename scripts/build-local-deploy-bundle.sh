@@ -37,7 +37,7 @@ cp "$ROOT/docs/OPS.md" "$BUNDLE/OPS.md"
 cp "$ROOT/scripts/backup-db.sh" "$ROOT/scripts/restore-db.sh" "$ROOT/scripts/prune-db.sh" \
   "$ROOT/scripts/heartbeat.sh" "$ROOT/scripts/lib.sh" "$ROOT/scripts/setup-school-backups.sh" "$BUNDLE/scripts/"
 cp "$ROOT/scripts/lib/"backup-*.sh "$BUNDLE/scripts/lib/"
-cp "$ROOT/deploy/online/offline-update.sh" "$BUNDLE/scripts/lib/"
+cp "$ROOT/deploy/online/offline-update.sh" "$ROOT/deploy/online/go-back-steps.sh" "$BUNDLE/scripts/lib/"
 cp "$ROOT/scripts/vendor/eff_large_wordlist.txt" "$BUNDLE/scripts/vendor/"
 cp "$ROOT/NOTICE" "$BUNDLE/NOTICE"
 printf '%s\n' "$VERSION" >"$BUNDLE/VERSION"

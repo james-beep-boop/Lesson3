@@ -24,9 +24,16 @@ so stopping and waiting for ARES left it without the program.
   internet. Right after the pre-update backup, with the app stopped, the updater keeps a `pg_dump -Fc`
   and the supporting files in `restore-db.sh`'s archive layout, in `/var/lib/lesson3-update/go-back/`
   (`0700`, owned by the account that runs updates; the copy `0600`). It is no more exposed than the
-  live database on the same disk. It is deleted when the next update succeeds or once going back has
-  put it live. Taking it with the app stopped means nothing saved before the new version starts is
-  missing from it.
+  live database on the same disk. Going back keeps it: only a later successful update deletes it
+  (with every older copy), so the password-free copy of the work from before an update outlives a
+  failed attempt. Taking it with the app stopped means nothing saved before the new version starts
+  is missing from it; `goBackAt` records that moment, not the update's start.
+- **Shipped under `scripts/lib/`.** The installed updater installs a release, and #847's installs the
+  `scripts/` folder but no new top-level file, so the shared steps live in
+  `scripts/lib/go-back-steps.sh` (tested with #847's updater, kept byte for byte as a fixture).
+- **A reboot does not reopen the app.** From the go-back copy until going back has finished, the
+  school boot service leaves the app stopped: work saved then would be removed by going back, or
+  the previous version would start on the newer database.
 - **The §10a order, through the previous release's restore.** Stop the app, put the previous
   deployment files back, restore the copy with the **previous** `restore-db.sh --go-back` (the A1
   staged restore, checked by the previous migrate image), start the previous images, check `/login`.
@@ -40,7 +47,10 @@ so stopping and waiting for ARES left it without the program.
 - **The newer database is kept, not dropped.** The staged restore renames it
   `lesson3_before_restore_<id>` and ends its journal `accepted` (`goBack: 1`). `--undo` is refused for
   it: going forward again means updating again. A technician drops it with `--discard-previous`.
-- **A failed going-back stops** with everything kept and says to call ARES; the same command carries on.
+- **A failed going-back stops** with everything kept and says to call ARES; the same command carries
+  on, from what is on disk, without unpacking the update file again (it needs no space for it).
+- **A finished go-back does not block later restores.** Nobody confirms it, so a later live restore
+  supersedes its journal and keeps its database in `restore-retained/`.
 - Exit status 3 means "went back", so a caller (the browser update step) can tell it from success and failure.
 
 ## 2026-12-13 — Program updates are signed by ARES (#847; replaces "Checksums, not signing keys")

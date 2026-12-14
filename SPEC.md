@@ -1849,13 +1849,20 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   - **Go-back copy.** Right after the pre-update backup, with the app stopped, the updater keeps a
     plain copy (`pg_dump -Fc` plus the supporting files, in `restore-db.sh`'s archive layout) in
     `/var/lib/lesson3-update/go-back/` (folder `0700`, owned by the account running the update;
-    copy `0600`). `previous.json` records it as `goBack`/`goBackAt`. It is deleted when the next
-    update succeeds, or once going back has put it live. Updating from a release whose
-    `restore-db.sh` lacks `--go-back` makes no copy and keeps the earlier rule (stop and call ARES).
+    copy `0600`). `previous.json` records it as `goBack`/`goBackAt`; `goBackAt` is the moment the
+    app stopped for the copy, the cutoff a deliberate go-back names. Going back keeps it; it is
+    deleted only when a later update succeeds, which retires every older copy in the folder.
+    Updating from a release whose `restore-db.sh` lacks `--go-back` makes no copy and keeps the
+    earlier rule (stop and call ARES).
+  - **Where the steps live.** In `scripts/lib/go-back-steps.sh`, used by `update.sh` and
+    `go-back.sh`. The installed updater installs a release, and the one from #847 installs the
+    `scripts/` folder but no new file at the top, so steps only beside `update.sh` would be missing.
   - **Order (commissioning design §10a).** Stop the app; put the previous deployment files back
-    (not `.env` or `update-signers`); restore the copy through the **previous** release's staged
-    restore (`restore-db.sh --go-back`, design A1, so its own migrate image checks it); start the
-    previous images; check `/login`. Restoring through the new release would migrate the copy forward.
+    (not `.env` or `update-signers`); bring up the previous release's `postgres` service alone (the
+    failed release's may differ or have stopped); restore the copy through the **previous** release's
+    staged restore (`restore-db.sh --go-back`, design A1, so its own migrate image checks it); start
+    the previous images; check `/login`. Restoring through the new release would migrate the copy
+    forward.
   - **Automatic.** When the new version's start fails or `/login` does not answer within five minutes,
     `update.sh` goes back, writes `status.json` result `went-back` ("Version X did not start, so ARES
     Lesson Plans went back to version Y. Nothing was lost.") and exits 3. If going back fails, it
@@ -1865,8 +1872,14 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     version, its images or files are missing, or there is no copy.
   - **Power cuts.** Both paths are journaled (`.update-pending/phase`, `.go-back-pending/`) under one
     kernel lock (`flock` on `.update.lock`); running the same command again resumes and never starts
-    over half-way. The replaced database is kept as `lesson3_before_restore_<id>` until
-    `restore-db.sh --discard-previous`.
+    over half-way. An interrupted automatic go-back carries on from what is on disk, before the update
+    file is unpacked or space-checked again; the file must still be the same (method and verified
+    checksum). A finished deliberate go-back closes its journal with one rename. The school boot
+    service does not start the app while an update is past its go-back copy or a go-back is
+    unfinished (until `went-back`).
+  - **The newer database** is kept as `lesson3_before_restore_<id>` until
+    `restore-db.sh --discard-previous`. Its journal ends `accepted` with `goBack: 1`; a later live
+    restore of any kind supersedes it and keeps it, with that database, in `restore-retained/`.
 
 - **School name (Part 2, approved 2026-10-26).** The optional `system-settings.schoolName` is trimmed
   single-line plain text, at most 80 characters, with no control characters. Empty clears it; existing

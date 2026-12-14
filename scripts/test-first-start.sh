@@ -414,5 +414,39 @@ no_start_or_stop
 grep -Fxq 'compose up -d --no-build --pull never' mock/calls
 no_secret .env
 
+# A reboot in the middle of an update or a go-back (#848). From the go-back copy on, the boot service
+# must leave the app stopped and say who finishes it; before the copy it starts the app as usual.
+fresh update-reboot
+boot
+for phase in copied activating going-back restoring restored; do
+  mkdir -p .update-pending
+  printf '%s\n' "$phase" >.update-pending/phase
+  rm -f mock/app-running
+  : >mock/calls
+  refused 'An update or a go-back was interrupted' ./scripts/school/first-start.sh
+  no_start_or_stop
+  [[ ! -f mock/app-running ]] || fail "a reboot started the app during an update ($phase)"
+done
+rm -rf .update-pending
+for phase in going-back restoring restored staged; do
+  mkdir -p .go-back-pending
+  printf '%s\n' "$phase" >.go-back-pending/phase
+  refused 'An update or a go-back was interrupted' ./scripts/school/first-start.sh
+  no_start_or_stop
+done
+printf '%s\n' went-back >.go-back-pending/phase
+rm -f mock/app-running
+boot
+[[ -f mock/app-running ]] || fail "a reboot after going back on purpose left the previous version stopped"
+rm -rf .go-back-pending
+for phase in staged backed-up went-back; do
+  mkdir -p .update-pending
+  printf '%s\n' "$phase" >.update-pending/phase
+  rm -f mock/app-running
+  boot
+  [[ -f mock/app-running ]] || fail "a reboot at '$phase' (before the copy, or after going back) left the app stopped"
+done
+rm -rf .update-pending
+
 if grep -Eq '^(compose pull|pull)( |$)' "$tmp"/*/mock/calls; then fail "the offline path attempted a pull"; fi
 echo 'test-first-start: PASS'

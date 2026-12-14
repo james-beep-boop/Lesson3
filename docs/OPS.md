@@ -330,6 +330,10 @@ Going back is possible until the next update, and needs no internet and no backu
 says plainly when it cannot be done (no earlier version, or its program or copy is missing); then
 nothing is changed. If it stops part-way (for example, a power cut), run the same command again.
 
+If the server restarts in the middle of an update or of going back, ARES Lesson Plans stays off and
+the boot log says why, so no work is saved that going back would then lose. Run the same command
+again; the program starts when it finishes.
+
 ## Check a backup
 <a id="check-a-backup"></a>
 
@@ -601,25 +605,33 @@ DEPLOYMENT.md, "Going back to the previous version", describes the steps and fil
   and owned by the account that runs updates (root on a school server), the copy `0600`. A non-root
   test server creates the folder once with `sudo install -d -m 0700 -o "$(id -un)"
   /var/lib/lesson3-update/go-back`. `LESSON3_GO_BACK_DIR` moves it. `out/ops/update/previous.json`
-  records it (`goBack`, `goBackAt`); it is deleted when the next update succeeds or once going back has
-  put it live. Updating **from** a release before #848 makes no copy, and a failed start stops for ARES
-  as before.
+  records it (`goBack`, and `goBackAt`, when the app stopped for it). Going back keeps it; the next
+  update that succeeds deletes it and every older copy. Updating **from** a release before #848 makes
+  no copy, and a failed start stops for ARES as before. The steps are in
+  `scripts/lib/go-back-steps.sh`, because the #847 updater installs `scripts/` but no new top-level file.
 - **Automatic go-back.** When the new version's `up` fails or `/login` does not answer within five
   minutes, `update.sh` stops the app, puts back the previous deployment files (not `.env` or
-  `update-signers`), restores the copy with the **previous** release's `restore-db.sh --go-back`,
-  starts the previous images and checks `/login`. Each step is a phase in `.update-pending/phase`
-  (`going-back`, `restoring`, `restored`, `went-back`); the same command resumes. It ends with exit
+  `update-signers`), brings up the previous `postgres` service alone, restores the copy with the
+  **previous** release's `restore-db.sh --go-back`, starts the previous images and checks `/login`.
+  Each step is a phase in `.update-pending/phase` (`going-back`, `restoring`, `restored`,
+  `went-back`); the same command resumes from that state, without unpacking or space-checking the
+  update file again (it must be the same file: method and verified checksum). It ends with exit
   status 3, `status.json` result `went-back`, and the record moved to
   `releases/<old>-to-<new>.went-back-<UTC>/`, so the same update can be retried.
 - **Deliberate go-back.** `go-back.sh` (without `--confirm GO-BACK`, it only prints what would happen)
   refuses with nothing changed when there is no `previous.json`, the installed version is not the one
   that update installed, the copy is missing, the previous files are missing, or a previous image is
-  no longer on the server. Its journal is `.go-back-pending/`. `status.json` records `"source":"go-back"`.
+  no longer on the server. Its journal is `.go-back-pending/`, closed by one rename to
+  `.go-back-finished.<id>` (removed at the next run). `status.json` records `"source":"go-back"`;
+  running it without `--confirm` while one is unfinished leaves the recorded status as it is.
+- **Reboots.** The school boot service (`scripts/school/first-start.sh`) refuses to start the app while
+  `.update-pending` is past `backed-up` or `.go-back-pending` exists, until either reaches `went-back`.
 - **The newer database is kept.** Both paths use the A1 staged restore, which renames the replaced
   database to `lesson3_before_restore_<id>` and ends its journal `accepted` with `goBack: 1`
   (`--undo` is refused: going forward again means updating again). Drop it with
   `scripts/restore-db.sh --discard-previous` once nobody needs the work in it. Until then, a new
-  restore supersedes the journal as usual.
+  live restore (terminal or browser) supersedes the journal and keeps it, with that database, in
+  `out/ops/restore-retained/`. Nightly retention never drops a go-back's database.
 - **One at a time.** `update.sh` and `go-back.sh` share a kernel lock (`flock` on `.update.lock`) and
   refuse to start while the other has an unfinished journal.
 - **Tests.** `scripts/test-online-update.sh` and `scripts/test-offline-update.sh` cover each phase and

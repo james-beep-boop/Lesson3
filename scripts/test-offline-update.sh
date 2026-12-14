@@ -147,6 +147,15 @@ case "$(basename "$0")" in
             esac
             ;;
           up)
+            # Going back brings up the previous version's database service first, the app still stopped.
+            if [[ "$(cat "$TARGET/.update-pending/phase")" == restoring ]]; then
+              if [[ "$*" != 'up -d --no-build --pull never --wait --wait-timeout 300 postgres' ]] \
+                || ! cmp -s "$manifest" "$STATE/original/compose.yaml"; then
+                stub_fail 'brought up the wrong database service'
+              fi
+              printf 'postgres\n' >>"$STATE/go-back-calls"
+              exit 0
+            fi
             if [[ "$(cat "$TARGET/.update-pending/phase")" == restored ]]; then
               if [[ "$*" != 'up -d --no-build --pull never' || "$manifest" != "$TARGET/compose.yaml" ]] \
                 || ! cmp -s "$manifest" "$STATE/original/compose.yaml"; then
@@ -389,12 +398,14 @@ prepare() {
 run_update() {
   local file="$1" stage="$2"
   RESULT=0
-  env -i HOME="$TMP/school" PATH=/usr/bin:/bin TEST_JQ="$TEST_JQ" TEST_TAR="$TEST_TAR" TARGET="$TARGET" STATE="$STATE" FAIL_STAGE="$stage" \
-    LESSON3_GO_BACK_DIR="$STATE/go-back" TEST_NO_GO_BACK="${TEST_NO_GO_BACK:-}" \
-    bash "$TARGET/update.sh" --from "$file" "$TARGET" >"$TMP/output" 2>&1 || RESULT=$?
+  # The group's stderr also hides bash's "Killed" notice for the interruption tests.
+  { env -i HOME="$TMP/school" PATH=/usr/bin:/bin TEST_JQ="$TEST_JQ" TEST_TAR="$TEST_TAR" TARGET="$TARGET" STATE="$STATE" FAIL_STAGE="$stage" \
+    LESSON3_GO_BACK_DIR="$STATE/go-back" TEST_NO_GO_BACK="${TEST_NO_GO_BACK:-}" UPDATE_TEST_INTERRUPT_AFTER="${INTERRUPT:-}" \
+    bash "$TARGET/update.sh" --from "$file" "$TARGET" >"$TMP/output" 2>&1; } 2>/dev/null || RESULT=$?
   ! grep -q 'STUB FAILURE' "$TMP/output" || fail 'stub contract violated'
   [[ ! -e "$TARGET/.update-lock" ]] || fail 'lock was left behind'
-  ! compgen -G "$TARGET/.update-file.*" >/dev/null || fail 'temporary archive was left behind'
+  # A run killed outright (INTERRUPT) leaves its unpacked file; the next run removes it.
+  [[ -n "${INTERRUPT:-}" ]] || ! compgen -G "$TARGET/.update-file.*" >/dev/null || fail 'temporary archive was left behind'
   ! compgen -G "$TARGET/out/ops/update/.status.*" >/dev/null || fail 'temporary status file was left behind'
   cmp "$TARGET/.env" "$STATE/original/.env" || fail '.env changed'
 }
@@ -546,7 +557,7 @@ prepare went-back
 run_update "$BUNDLE" startup
 [[ "$RESULT" == 3 && "$(cat "$TARGET/VERSION")" == v1.0 && ! -e "$TARGET/.update-pending" ]] || fail 'offline update did not go back'
 cmp "$TARGET/compose.yaml" "$STATE/original/compose.yaml" || fail 'the previous Compose was not put back'
-[[ "$(cat "$STATE/go-back-calls")" == $'stop\nstop\nrestore\nup\nhealth' ]] || fail 'wrong offline go-back order'
+[[ "$(cat "$STATE/go-back-calls")" == $'stop\nstop\npostgres\nrestore\nup\nhealth' ]] || fail 'wrong offline go-back order'
 status_is went-back went-back
 jq -e '.message == "Version v1.1 did not start, so ARES Lesson Plans went back to version v1.0. Nothing was lost."' \
   "$TARGET/out/ops/update/status.json" >/dev/null || fail 'status does not say it went back'
@@ -555,6 +566,21 @@ diff -u <(sort "$STATE/original-images") <(grep -Fxf "$STATE/original-images" "$
 run_update "$BUNDLE" success
 [[ "$RESULT" == 0 && "$(cat "$TARGET/VERSION")" == v1.1 ]] || fail 'the update could not be tried again after going back'
 echo '  ok: an offline update that does not start goes back to the previous offline images'
+
+# A power cut while going back, the same USB file still attached, but no longer the space to unpack it
+# again: going back uses only what is on the disk, so the same command carries on (review R6).
+for phase in going-back restoring; do
+  prepare "went-back-resume-$phase"
+  INTERRUPT="$phase" run_update "$BUNDLE" startup
+  [[ "$RESULT" == 137 && "$(cat "$TARGET/.update-pending/phase")" == "$phase" ]] || fail "the test did not interrupt after $phase"
+  : >"$STATE/tar-calls"
+  run_update "$BUNDLE" space
+  [[ "$RESULT" == 3 && "$(cat "$TARGET/VERSION")" == v1.0 && ! -e "$TARGET/.update-pending" ]] \
+    || fail "an interrupted offline go-back ($phase) did not carry on with too little space to unpack"
+  [[ ! -s "$STATE/tar-calls" ]] || fail "carrying on going back ($phase) unpacked the update file again"
+  status_is went-back went-back
+done
+echo '  ok: an interrupted offline go-back carries on without the space to unpack the update file again'
 
 # BusyBox awk (an Alpine shell, like the stack tests' tools image) ends a /…/ literal at a "/" inside
 # [...], which once made every bundle look invalid. The same update must pass, and a bad one still fail.
