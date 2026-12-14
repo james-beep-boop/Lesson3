@@ -15,6 +15,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
   "Change display name" and "Log Out" line up with Messages and What I teach. The footer reads
   "Version 1.18" (or "Build …") without the product name. The Manage page's access lines are
   unchanged.
+- **What do you teach? is clearer (#856).** The buttons now read **Send editing requests (N)** and
+  **Skip for now**. **Message the Site Administrator** sends a short note to every Site
+  Administrator about a subject or grade that isn't listed; the usual daily message limit applies.
+  A teacher who can already edit every open grade sees **Continue** instead of the request
+  buttons. Site Administrators no longer see **What I teach** in the account menu. Subjects with no
+  Grade 10–12 subject-grade are no longer listed, in this grid or the review grid in Manage.
 - **Clearer lesson update notice (#852).** When an upload updates the Official lesson plan, the
   lesson page shows who uploaded it when known and the day it changed. The notice lasts 30 days
   and points to the earlier version if it is still in Versions & details. Release labels appear

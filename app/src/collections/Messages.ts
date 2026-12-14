@@ -19,6 +19,7 @@ import { isStaffUser, staffUser } from '../access'
 import { MAX_MESSAGE_LENGTH } from '../lib/messageText'
 import { MESSAGE_PING_SLUG, type MessagePingInput } from '../jobs/messagePing'
 import { markMessagesReadEndpoint } from '../endpoints/markMessagesRead'
+import { messageSiteAdminsEndpoint } from '../endpoints/messageSiteAdmins'
 
 /**
  * Internal messaging (SPEC §10) — any user may message any user. Flat, no threads: one row per
@@ -159,6 +160,8 @@ export const Messages: CollectionConfig = {
     // POST /:? — mark-read is a state-changing POST (not the former GET-render write), CSRF-safe by
     // the SameSite=Lax cookie; scoped server-side to the caller's own messages. See markMessagesRead.
     markMessagesReadEndpoint,
+    // What do you teach?'s Message the Site Administrator: the server picks the recipients (#856).
+    messageSiteAdminsEndpoint,
   ],
   fields: [
     // Worldwide identity (2026-10-29, `fields/identity.ts`): what a future cross-school sync names

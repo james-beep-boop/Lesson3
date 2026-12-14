@@ -15,6 +15,7 @@ import { DisplayNameForm } from './DisplayNameForm'
  *          longer a type, so an editor-only user shows just "Teacher".
  *   next:  the login name (email)
  *   then:  "Messages" (with the unread count) — moved here from the top nav
+ *   then:  "What I teach", except for a Site administrator, who can already edit everything (#856)
  *   then:  "Log Out"
  *   foot:  the application version, quiet ("Version 1.14"), from the same source as the sign-in page
  *          and the Guide footer. It is the SOFTWARE's version — a lesson plan's own version ("Version
@@ -34,6 +35,7 @@ export function UserMenu({
   unread,
   userId,
   appVersion,
+  showTeaching = true,
 }: {
   schoolName?: React.ReactNode
   typeLabel: UserTypeLabel
@@ -51,6 +53,8 @@ export function UserMenu({
   /** Finished application-version label (`appVersionLabel`), computed on the server: the release
    *  environment is not readable in this client component. */
   appVersion: string
+  /** Show "What I teach". False for a Site administrator, who has nothing to ask for (#856). */
+  showTeaching?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -128,9 +132,11 @@ export function UserMenu({
             Messages
             {unread > 0 && <span className="user-menu__badge">{unread}</span>}
           </a>
-          <a className="user-menu__item" href={TEACHING_PATH}>
-            What I teach
-          </a>
+          {showTeaching && (
+            <a className="user-menu__item" href={TEACHING_PATH}>
+              What I teach
+            </a>
+          )}
           <button type="button" className="user-menu__logout" onClick={onLogout}>
             Log Out
           </button>
