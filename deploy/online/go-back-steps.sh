@@ -258,9 +258,11 @@ PRIVATE_PROBE_JS='fetch("http://127.0.0.1:3000/login", { redirect: "manual", sig
 
 # True once ARES Lesson Plans answers on /login, within UPDATE_READY_SECONDS (five minutes).
 # UPDATE_HEALTH_URL is for the stack test, whose app has no port the updater can reach.
-# With "private", asks the app inside its container (Compose file $PRIVATE_COMPOSE), not on its port.
+# $1 says where to ask: "public" on its port, "private" inside its container (Compose file
+# $PRIVATE_COMPOSE). Anything else is a mistake in the caller and fails at once.
 wait_until_ready() {
   local mode="${1:-}" limit="${UPDATE_READY_SECONDS:-300}" deadline remaining step url="${UPDATE_HEALTH_URL:-http://127.0.0.1:3001/login}"
+  [[ "$mode" == public || "$mode" == private ]] || { echo "wait_until_ready: unknown mode '$mode'" >&2; return 2; }
   [[ "$limit" =~ ^[1-9][0-9]*$ ]] || limit=300
   deadline=$((SECONDS + limit))
   for _ in $(seq 1 $(((limit + 4) / 5))); do
@@ -313,7 +315,7 @@ go_back_run() {
   progress starting-previous "Starting version $version."
   "${compose[@]}" -f "$TARGET/compose.yaml" up -d --no-build --pull never </dev/null ||
     go_back_failed "version $version did not start"
-  wait_until_ready || go_back_failed "version $version did not answer within five minutes"
+  wait_until_ready public || go_back_failed "version $version did not answer within five minutes"
   set_phase "$journal" went-back
 }
 

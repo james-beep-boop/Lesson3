@@ -651,7 +651,7 @@ fi
 
 progress opening "Opening ARES Lesson Plans $new_version to everyone."
 "${compose[@]}" -f "$TARGET/compose.yaml" up -d --no-build --pull never || opening_failed "could not be started"
-wait_until_ready || opening_failed "did not answer within five minutes"
+wait_until_ready public || opening_failed "did not answer within five minutes"
 rm -f -- "$PRIVATE_COMPOSE"
 admin_url="$(grep -E '^ADMIN_URL=' .env | tail -n1 | cut -d= -f2-)"
 images="$("${compose[@]}" -f "$PENDING/previous/compose.yaml" config --no-env-resolution --images | sort -u)"
