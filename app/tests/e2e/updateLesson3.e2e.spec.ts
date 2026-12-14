@@ -77,8 +77,8 @@ for (const [width, result] of [
       step = 'running'
       return route.fulfill({ status: 202, json: { id: runId } })
     })
-    await page.goto(`${BASE}/admin?open=system`)
-    await page.getByRole('link', { name: 'Update ARES Lesson Plans', exact: true }).click()
+    await page.goto(`${BASE}/admin?open=system.update`)
+    await page.getByRole('link', { name: 'Open update', exact: true }).click()
     await expect(page.getByText('Installed version v1.2', { exact: true })).toBeVisible()
     await expect(page.getByLabel('Update files')).toBeVisible()
     await expectFits()

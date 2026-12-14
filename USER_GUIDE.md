@@ -511,8 +511,8 @@ access. Only a Site administrator can make you an administrator again.
   means a step is not done yet, and a check mark means it is done; finished steps stay in the list.
   Choose **Mark done** after testing the downloads or assigning subject-grade administrators. The
   site checks the other steps for you. When all its steps are done, the panel shows **7 of 7** before
-  setup or **3 of 3** after setup. It stays there until you choose **Hide this**, which removes it for
-  all Site administrators. **Review setup items** brings it back.
+  setup or **3 of 3** after setup. The panel stays visible until you choose **Hide this**, which
+  removes it for all Site administrators. **Review setup items** brings it back.
 - **Install or update the server:** installing ARES Lesson Plans on a new school server is a job for
   the technician. They follow the instructions that come with the program. Before they hand the server
   over, they should:
