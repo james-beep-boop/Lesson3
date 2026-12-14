@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **A tidier account menu (#857).** The menu no longer repeats "Editing access" under your type,
+  since What I teach already says it; "Administrator" still shows for a subject-grade administrator.
+  "Change display name" and "Log Out" line up with Messages and What I teach. The footer reads
+  "Version 1.18" (or "Build …") without the product name. The Manage page's access lines are
+  unchanged.
 - **Clearer lesson update notice (#852).** When an upload updates the Official lesson plan, the
   lesson page shows who uploaded it when known and the day it changed. The notice lasts 30 days
   and points to the earlier version if it is still in Versions & details. Release labels appear

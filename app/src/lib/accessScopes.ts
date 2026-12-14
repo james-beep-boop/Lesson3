@@ -45,6 +45,9 @@ export async function resolveAccessScopes(
   return { adminScopes: toLabels(adminIds), editingScopes: toLabels(editingIds) }
 }
 
+/** The prefix of the administrator line. The account menu keeps only this line (see below). */
+const ADMINISTRATOR_PREFIX = 'Administrator: '
+
 /**
  * The scope lines shown beneath a user's type — admin first — with the "Administrator:" /
  * "Editing access:" wording. Kept next to the resolver so the two surfaces can't drift on the
@@ -52,9 +55,18 @@ export async function resolveAccessScopes(
  * rebuilt in each renderer.
  */
 export const scopeLines = ({ adminScopes, editingScopes }: AccessScopes): string[] => [
-  ...(adminScopes.length > 0 ? [`Administrator: ${adminScopes.join(', ')}`] : []),
+  ...(adminScopes.length > 0 ? [`${ADMINISTRATOR_PREFIX}${adminScopes.join(', ')}`] : []),
   ...(editingScopes.length > 0 ? [`Editing access: ${editingScopes.join(', ')}`] : []),
 ]
+
+/**
+ * The lines the account menu shows: the "Administrator:" line only (issue 857). "Editing access"
+ * is dropped there because it repeats What I teach, which the menu already shows, and it can grow
+ * long. A subject-grade administrator keeps the line, because What I teach does not show what they
+ * administer. The Manage page still shows both lines from `resolveAccessSummary`.
+ */
+export const accountMenuScopeLines = (lines: string[]): string[] =>
+  lines.filter((line) => line.startsWith(ADMINISTRATOR_PREFIX))
 
 /** The complete displayed access model for a user: the type, plus the scope lines beneath it. */
 export interface AccessSummary {

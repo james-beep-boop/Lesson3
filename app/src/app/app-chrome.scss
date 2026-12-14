@@ -136,7 +136,7 @@
   color: var(--app-text);
   font-size: 0.85rem;
 }
-/* Access-scope lines beneath the type (Administrator: … / Editing access: …). */
+/* Access-scope line beneath the type (Administrator: …). */
 .user-menu__scope {
   margin-top: 0.15rem;
   color: var(--app-text-muted);
@@ -164,11 +164,14 @@
 }
 /* `.user-menu__item` was written for the Messages <a>; "Change display name" is a <button> using the
    same class, so it takes the same reset `.user-menu__logout` already carries. Only the side/bottom
-   borders are cleared — the divider above is the item's own border-top. */
+   borders are cleared — the divider above is the item's own border-top. The button's default padding
+   (6px each side) is cleared too: it indented these two rows past Messages and What I teach (issue 857). */
 button.user-menu__item {
   width: 100%;
   border-inline: none;
   border-block-end: none;
+  padding-inline: 0;
+  padding-bottom: 0;
   background: none;
   font: inherit;
   font-size: 0.85rem;
@@ -230,6 +233,9 @@ button.user-menu__item {
 .user-menu__logout {
   margin-top: 0.45rem;
   padding-top: 0.45rem;
+  /* A <button>'s default side padding would indent Log Out past the Messages row (issue 857). */
+  padding-inline: 0;
+  padding-bottom: 0;
   border: none;
   border-top: 1px solid var(--app-border);
   background: none;

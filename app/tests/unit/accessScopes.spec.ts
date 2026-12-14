@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Payload } from 'payload'
 
-import { resolveAccessScopes, resolveAccessSummary, scopeLines } from '../../src/lib/accessScopes'
+import {
+  accountMenuScopeLines,
+  resolveAccessScopes,
+  resolveAccessSummary,
+  scopeLines,
+} from '../../src/lib/accessScopes'
 import type { User } from '../../src/payload-types'
 
 /**
@@ -206,5 +211,36 @@ describe('resolveAccessSummary — type + lines, one source of truth for both su
       typeLabel: 'Subject-grade administrator',
       lines: ['Administrator: Biology · Grade 10', 'Editing access: Chemistry · Grade 11'],
     })
+  })
+})
+
+describe('accountMenuScopeLines — the account menu shows the Administrator line only (issue 857)', () => {
+  it('drops the Editing access line from the menu', () => {
+    expect(
+      accountMenuScopeLines([
+        'Administrator: Biology · Grade 10',
+        'Editing access: Chemistry · Grade 11',
+      ]),
+    ).toEqual(['Administrator: Biology · Grade 10'])
+  })
+
+  it('shows no scope line to a Teacher with editing access (the Manage page keeps its lines)', async () => {
+    const { payload } = stubPayload(CATALOGUE)
+    const summary = await resolveAccessSummary(payload, user([], [{ sg: 10, role: 'editor' }]))
+    expect(summary.lines).toEqual(['Editing access: Biology · Grade 10'])
+    expect(accountMenuScopeLines(summary.lines)).toEqual([])
+  })
+
+  it('keeps the Administrator line for a Subject-grade administrator with editing access elsewhere', async () => {
+    const { payload } = stubPayload(CATALOGUE)
+    const u = user(
+      [],
+      [
+        { sg: 10, role: 'subjectAdmin' },
+        { sg: 11, role: 'editor' },
+      ],
+    )
+    const summary = await resolveAccessSummary(payload, u)
+    expect(accountMenuScopeLines(summary.lines)).toEqual(['Administrator: Biology · Grade 10'])
   })
 })
