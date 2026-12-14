@@ -105,6 +105,7 @@ export const PANEL_IDS = [
   'system.features',
   'system.deployment',
   'system.backups',
+  'system.update',
 ] as const
 
 export type PanelId = (typeof PANEL_IDS)[number]

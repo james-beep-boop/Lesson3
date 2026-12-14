@@ -11,7 +11,7 @@ import {
 } from './gettingStarted'
 import { relId } from './relId'
 
-type Settings = Pick<SystemSetting, 'gettingStarted' | 'schoolName'>
+type Settings = Pick<SystemSetting, 'gettingStarted' | 'schoolName' | 'setupFinishedAt'>
 
 export async function readSiteFacts(
   payload: Payload,
@@ -92,7 +92,7 @@ export async function readAdminWelcome(
       : await payload.findGlobal({
           slug: 'system-settings',
           depth: 0,
-          select: { gettingStarted: true, schoolName: true },
+          select: { gettingStarted: true, schoolName: true, setupFinishedAt: true },
         })
     if (settings && !settings.gettingStarted?.finished) {
       const facts =
@@ -100,8 +100,9 @@ export async function readAdminWelcome(
         (await readSiteFacts(payload, settings, {
           backupAt: collectBackupStatus().then((status) => status.recentRoutineSuccessAt),
         }))
-      if (siteStepsComplete(facts)) return null
-      return { kind: 'site', facts }
+      const setupFinished = Boolean(settings.setupFinishedAt)
+      if (siteStepsComplete(facts, setupFinished)) return null
+      return { kind: 'site', facts, setupFinished }
     }
   }
 

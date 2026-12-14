@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { emailReadAccess } from '@/access'
 import { Users } from '@/collections/Users'
 import { PANEL_IDS, resolveServerPanelState } from '@/components/Manage/panelState'
-import { manageStepHref, SITE_STEPS, siteStepsComplete } from '@/lib/gettingStarted'
+import { manageStepHref, SITE_STEPS, siteSteps, siteStepsComplete } from '@/lib/gettingStarted'
 import { unreadSubjectGrants, welcomeDeferred } from '@/lib/adminWelcome'
 
 const OLD = '2026-12-01T08:00:00.000Z'
@@ -105,14 +105,19 @@ describe('administrator welcome eligibility', () => {
 })
 
 describe('getting-started links', () => {
-  it('lists the seven setup steps in order, without a Discussions step', () => {
-    expect(SITE_STEPS.map(({ label }) => label)).toEqual([
+  it('lists seven steps before setup and three after setup, in order', () => {
+    expect(siteSteps(false).map(({ label }) => label)).toEqual([
       'Create a second Site admin',
       'Check that backups are running',
       'Set the school name',
       'Upload lesson plans, presentations and documents',
       'Test Word and PDF downloads',
       'Add your teachers',
+      'Assign subject-grade admins',
+    ])
+    expect(siteSteps(true).map(({ label }) => label)).toEqual([
+      'Create a second Site admin',
+      'Test Word and PDF downloads',
       'Assign subject-grade admins',
     ])
     expect(SITE_STEPS.map(({ id }) => id)).not.toContain('discussions')
@@ -130,6 +135,19 @@ describe('getting-started links', () => {
         teachers: '1 other account',
         subjectAdmins: 'Marked done',
       }),
+    ).toBe(true)
+    expect(
+      siteStepsComplete({ secondAdmin: '2 Site administrators', download: 'Marked done' }, true),
+    ).toBe(false)
+    expect(
+      siteStepsComplete(
+        {
+          secondAdmin: '2 Site administrators',
+          download: 'Marked done',
+          subjectAdmins: 'Marked done',
+        },
+        true,
+      ),
     ).toBe(true)
   })
 

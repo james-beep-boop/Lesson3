@@ -14,6 +14,15 @@ export const SITE_STEPS = [
   panel: PanelId | 'upload'
 }[]
 
+const POST_SETUP_STEP_IDS = ['secondAdmin', 'download', 'subjectAdmins'] as const
+
+export const siteSteps = (setupFinished: boolean) =>
+  setupFinished
+    ? SITE_STEPS.filter(({ id }) =>
+        POST_SETUP_STEP_IDS.includes(id as (typeof POST_SETUP_STEP_IDS)[number]),
+      )
+    : SITE_STEPS
+
 export type SiteStep = (typeof SITE_STEPS)[number]
 export type SiteFacts = Partial<Record<SiteStep['id'], string | { backupAt: string }>>
 // `discussions` has no row any more. It stays accepted so a tab opened before the Discussions step
@@ -22,7 +31,8 @@ export const MANUAL_SITE_STEPS = ['download', 'subjectAdmins', 'discussions'] as
 export const isManualSiteStep = (id: unknown): id is (typeof MANUAL_SITE_STEPS)[number] =>
   MANUAL_SITE_STEPS.some((step) => step === id)
 
-export const siteStepsComplete = (facts: SiteFacts) => SITE_STEPS.every(({ id }) => facts[id])
+export const siteStepsComplete = (facts: SiteFacts, setupFinished = false) =>
+  siteSteps(setupFinished).every(({ id }) => facts[id])
 
 export function manageStepHref(panel?: PanelId | 'upload') {
   if (!panel) return '/admin'
@@ -36,4 +46,5 @@ export interface SubjectGrant {
 }
 
 export type AdminWelcome =
-  { kind: 'site'; facts: SiteFacts } | { kind: 'subject'; grant: SubjectGrant; title: string }
+  | { kind: 'site'; facts: SiteFacts; setupFinished?: boolean }
+  | { kind: 'subject'; grant: SubjectGrant; title: string }

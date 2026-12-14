@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { isManualSiteStep, manageStepHref, SITE_STEPS, type SiteFacts } from '@/lib/gettingStarted'
+import { isManualSiteStep, manageStepHref, siteSteps, type SiteFacts } from '@/lib/gettingStarted'
 import {
   CHECKLIST_SAVE_FAILED,
   saveGettingStarted,
@@ -18,9 +18,11 @@ const CONTROL = 'btn lp-btn lp-btn--quiet lp-btn--compact'
 export function GettingStartedPanel({
   facts,
   schoolSetup,
+  setupFinished,
 }: {
   facts: SiteFacts
   schoolSetup?: boolean
+  setupFinished?: boolean
 }) {
   const router = useRouter()
   const [saved, setSaved] = useState<SiteFacts>({})
@@ -28,10 +30,11 @@ export function GettingStartedPanel({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const current = { ...facts, ...saved }
-  const doneCount = SITE_STEPS.filter(({ id }) => current[id]).length
+  const steps = siteSteps(setupFinished ?? false)
+  const doneCount = steps.filter(({ id }) => current[id]).length
   if (hidden) return null
 
-  async function save(item?: (typeof SITE_STEPS)[number]['id']) {
+  async function save(item?: (typeof steps)[number]['id']) {
     setSaving(true)
     setError('')
     try {
@@ -54,7 +57,7 @@ export function GettingStartedPanel({
     <section className={styles.panel} aria-labelledby="getting-started-heading">
       <div className={styles.panelHeader}>
         <h2 id="getting-started-heading">
-          Getting started: {doneCount} of {SITE_STEPS.length} done
+          Getting started: {doneCount} of {steps.length} done
         </h2>
         <button type="button" className={CONTROL} disabled={saving} onClick={() => void save()}>
           Hide this
@@ -63,7 +66,7 @@ export function GettingStartedPanel({
       <progress
         className={styles.progress}
         value={doneCount}
-        max={SITE_STEPS.length}
+        max={steps.length}
         aria-labelledby="getting-started-heading"
       />
       {schoolSetup && (
@@ -72,7 +75,7 @@ export function GettingStartedPanel({
         </p>
       )}
       <ul className={styles.panelList}>
-        {SITE_STEPS.map(({ id, label, panel }) => {
+        {steps.map(({ id, label, panel }) => {
           const done = Boolean(current[id])
           return (
             <li key={id}>
