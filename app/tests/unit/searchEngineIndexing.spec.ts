@@ -6,9 +6,9 @@
  * someone wrote `SEARCH_ENGINE_INDEXING=false`. The wire test (`tests/http/
  * searchEngineIndexing.http.spec.ts`) proves the three signals on a running build.
  */
-import { channel } from 'node:diagnostics_channel'
-import type { ServerResponse } from 'node:http'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import robots from '../../src/app/robots'
 import {
@@ -74,25 +74,37 @@ describe('robots meta tag and robots.txt', () => {
 })
 
 describe('installNoindexHeader', () => {
-  const publish = () => {
-    const setHeader = vi.fn()
-    channel('http.server.request.start').publish({
-      response: { setHeader } as unknown as ServerResponse,
+  // One test, in order: the hook is process-wide and installs at most once.
+  it('adds the header to every response only when indexing is off, including held requests', async () => {
+    // Like Next at startup: requests are accepted at once but answered only when the app is ready.
+    let ready!: () => void
+    const appReady = new Promise<void>((resolve) => (ready = resolve))
+    const server = createServer(async (req, res) => {
+      if (req.url === '/held') await appReady
+      if (req.url === '/explicit') res.writeHead(201, { 'Content-Type': 'text/plain' })
+      res.end('ok')
     })
-    return setHeader
-  }
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const { port } = server.address() as AddressInfo
+    const get = async (path: string) =>
+      (await fetch(`http://127.0.0.1:${port}${path}`)).headers.get('x-robots-tag')
+    try {
+      process.env.SEARCH_ENGINE_INDEXING = '1'
+      installNoindexHeader()
+      expect(await get('/implicit')).toBeNull()
 
-  // One test, in order: the subscription is process-wide and installs at most once.
-  it('adds the header to every response only when indexing is off, and installs once', () => {
-    process.env.SEARCH_ENGINE_INDEXING = '1'
-    installNoindexHeader()
-    expect(publish()).not.toHaveBeenCalled()
-
-    delete process.env.SEARCH_ENGINE_INDEXING
-    installNoindexHeader()
-    installNoindexHeader()
-    const setHeader = publish()
-    expect(setHeader).toHaveBeenCalledTimes(1)
-    expect(setHeader).toHaveBeenCalledWith('X-Robots-Tag', 'noindex, nofollow')
+      // This request starts before the hook is installed, as during Next's startup.
+      const held = get('/held')
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      delete process.env.SEARCH_ENGINE_INDEXING
+      installNoindexHeader()
+      installNoindexHeader()
+      ready()
+      expect(await held).toBe('noindex, nofollow')
+      expect(await get('/implicit')).toBe('noindex, nofollow')
+      expect(await get('/explicit')).toBe('noindex, nofollow')
+    } finally {
+      server.close()
+    }
   })
 })

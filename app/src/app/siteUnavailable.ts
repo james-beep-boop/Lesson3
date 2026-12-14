@@ -1,6 +1,7 @@
 import { PRODUCT_NAME } from '@/lib/productName'
 import { publicLibraryBootRefusal } from '@/lib/publicLibrary'
 import { firstUserBootRefusal } from '@/lib/publicPosture'
+import { robotsMetaTag } from '@/lib/searchEngineIndexing'
 import type { Payload } from 'payload'
 
 // Match the full refusal and log only the trusted message from this list. Other errors can
@@ -12,11 +13,12 @@ const bootRefusalMessages = [
 ]
 
 // This document has no dependencies on the app renderer, Payload or the database.
-const unavailablePage = `<!doctype html>
+const unavailablePage = () => `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  ${robotsMetaTag()}
   <title>This site isn't ready yet — ${PRODUCT_NAME}</title>
   <style>
     body { margin: 0; color: #1a1a1a; background: #f6f7f8; font: 1rem/1.55 system-ui, sans-serif; }
@@ -53,7 +55,7 @@ export async function payloadStartupResponse(
     const message = error instanceof Error ? error.message : undefined
     const refusal = bootRefusalMessages.find((knownMessage) => knownMessage === message)
     console.error(refusal ?? 'Payload initialization failed')
-    return new Response(unavailablePage, {
+    return new Response(unavailablePage(), {
       status: 503,
       headers: {
         'Cache-Control': 'no-store',

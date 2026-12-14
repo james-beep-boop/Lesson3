@@ -76,7 +76,7 @@ describe('search engine indexing off (the default)', () => {
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toContain('text/plain')
     const body = await res.text()
-    expect(body).toMatch(/^User-agent: \*$/m)
+    expect(body).toMatch(/^User-agent: \*$/im) // Next writes `User-Agent`
     expect(body).toMatch(/^Disallow: \/$/m)
     expect(body).not.toMatch(/^Allow:/m)
   })
@@ -108,7 +108,7 @@ describe('search engine indexing on (SEARCH_ENGINE_INDEXING=1)', () => {
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toContain('text/plain')
     const body = await res.text()
-    expect(body).toMatch(/^User-agent: \*$/m)
+    expect(body).toMatch(/^User-agent: \*$/im) // Next writes `User-Agent`
     expect(body).toMatch(/^Allow: \/$/m)
     expect(body).not.toMatch(/^Disallow:/m)
   })

@@ -13,6 +13,7 @@ import { annotateSections, docNavItems, docSectionId } from '../lib/lessonAnchor
 import { displayTitle } from '../lib/displayTitle'
 import { validateGeneratable } from '../ingest/validateGeneratable'
 import type { LessonBundleVersion } from '../payload-types'
+import { robotsMetaTag } from '../lib/searchEngineIndexing'
 
 // The unsaved-POST body parse lives in its own generator-free module so it can be unit tested
 // without booting the docx/mammoth chain. Re-exported here so existing import sites are unchanged.
@@ -53,6 +54,7 @@ function previewPage(title: string, sections: PreviewSection[], unsaved: boolean
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+${robotsMetaTag()}
 <title>Preview — ${escapeHtml(title)}</title>
 <style>
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; } /* no iOS landscape text boost (2026-10-22) */

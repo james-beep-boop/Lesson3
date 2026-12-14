@@ -418,6 +418,8 @@ describe('Preview endpoint (SPEC §5)', () => {
     // Standalone page — neither app layout's viewport nor its stylesheet reaches it (2026-10-22).
     expect(html).toContain('<meta name="viewport" content="width=device-width, initial-scale=1">')
     expect(html).toContain('text-size-adjust: 100%')
+    // Search engines stay out unless SEARCH_ENGINE_INDEXING=1 (issue 873); CI leaves it unset.
+    expect(html).toContain('<meta name="robots" content="noindex, nofollow">')
   })
 
   it('Teacher POST unsaved-preview → 404 (EDIT-gated, not just read)', async () => {

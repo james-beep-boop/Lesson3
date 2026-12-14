@@ -1320,10 +1320,19 @@ To allow search engines later:
 3. Check it worked: `curl -sI https://<site>/login | grep -i x-robots-tag` prints nothing, and
    `https://<site>/robots.txt` shows `Allow: /`.
 
-To turn it off again, remove the line (or set it to `0`) and recreate the app the same way. Search
-engines drop pages they already listed only when they next visit, which can take weeks. This setting
-is separate from `PUBLIC_LIBRARY_ENABLED`: switching on the public library does not switch on search
-engines, and the other way round.
+To turn it off again, remove the line (or set it to `0`) and recreate the app the same way. This
+stops search engines from adding pages, but it does **not** remove pages they listed while it was
+on. The reason: `/robots.txt` now tells them not to visit the site, so they never fetch a page again
+and never see its "do not list" signal. An address they already know can stay in search results for
+a long time, often with no description. To remove such pages, ask each search engine directly:
+
+- Google: in Google Search Console, verify the site, then use **Indexing → Removals → New request**.
+- Bing: in Bing Webmaster Tools, use **Configuration → Block URLs**.
+
+A Google removal lasts about six months. If a page shows up again after that, make the request again.
+
+This setting is separate from `PUBLIC_LIBRARY_ENABLED`: switching on the public library does not
+switch on search engines, and the other way round.
 
 ---
 

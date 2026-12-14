@@ -78,3 +78,31 @@ describe('Payload startup response', () => {
     expect(message).toContain(guidance)
   })
 })
+
+describe('the startup page and search engines (issue 873)', () => {
+  const original = process.env.SEARCH_ENGINE_INDEXING
+  afterEach(() => {
+    if (original === undefined) delete process.env.SEARCH_ENGINE_INDEXING
+    else process.env.SEARCH_ENGINE_INDEXING = original
+  })
+
+  const startupPage = async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    getPayload.mockRejectedValueOnce(new Error('database down'))
+    return (await payloadStartupResponse())!.text()
+  }
+
+  it.each([undefined, '', '0', 'false', 'yes'])(
+    'carries the robots meta tag when the setting is %j',
+    async (value) => {
+      if (value === undefined) delete process.env.SEARCH_ENGINE_INDEXING
+      else process.env.SEARCH_ENGINE_INDEXING = value
+      expect(await startupPage()).toContain('<meta name="robots" content="noindex, nofollow">')
+    },
+  )
+
+  it('has no robots meta tag when the setting is 1', async () => {
+    process.env.SEARCH_ENGINE_INDEXING = '1'
+    expect(await startupPage()).not.toContain('name="robots"')
+  })
+})

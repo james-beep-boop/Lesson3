@@ -2012,7 +2012,10 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   HTTP response carries `X-Robots-Tag: noindex, nofollow` (added at server start in
   `instrumentation.ts`, because `next.config.ts` `headers()` is fixed at build time), every HTML page
   has a `noindex, nofollow` robots meta tag, and `/robots.txt` is `User-agent: *` / `Disallow: /`.
-  With `1`, none of these appear and `/robots.txt` says `Allow: /`. No sitemap yet.
+  With `1`, none of these appear and `/robots.txt` says `Allow: /`. No sitemap yet. The header is
+  added in Node's `writeHead`, so requests held while the server starts get it too; `/robots.txt`
+  is outside `src/proxy.ts`, so it answers while the site cannot start or a copied-school decision
+  is pending; the hand-written startup and preview pages carry the meta tag as well.
 
 - **Error tracking / observability** (e.g. Sentry) — **required before PUBLIC exposure; optional on a
   trusted-LAN local installation** (amended 2026-09-01). The original wording said "required before real
