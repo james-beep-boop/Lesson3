@@ -13,10 +13,21 @@ const failed = "Couldn't send your request. Please try again."
 const messageFailed = "Couldn't send the message. Please try again."
 
 /** Message the Site Administrator (#856): a short note for a subject or grade that isn't listed.
- * The server sends it to every Site Administrator; the caller never chooses the recipients. */
-function SiteAdminMessage({ close, sent }: { close: () => void; sent: () => void }) {
+ * The server sends it to every Site Administrator; the caller never chooses the recipients.
+ * `busy` lives in the parent so its toggle stays disabled while a send is pending: closing and
+ * reopening mid-send would let the earlier send's success close a new, unsent draft. */
+function SiteAdminMessage({
+  busy,
+  setBusy,
+  close,
+  sent,
+}: {
+  busy: boolean
+  setBusy: (busy: boolean) => void
+  close: () => void
+  sent: () => void
+}) {
   const [body, setBody] = useState('')
-  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   async function send() {
@@ -35,6 +46,7 @@ function SiteAdminMessage({ close, sent }: { close: () => void; sent: () => void
       sent()
     } catch (cause) {
       setError(caughtErrorMessage(cause, messageFailed))
+    } finally {
       setBusy(false)
     }
   }
@@ -96,6 +108,7 @@ export function TeachingForm({
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
   const [writing, setWriting] = useState(false)
+  const [messageBusy, setMessageBusy] = useState(false)
   const [messageSent, setMessageSent] = useState(false)
   const nothingToAsk = canEditEveryOpenCell(rows, columns)
 
@@ -185,6 +198,7 @@ export function TeachingForm({
               type="button"
               className="teaching-grid__link"
               aria-expanded={writing}
+              disabled={messageBusy}
               onClick={() => {
                 setMessageSent(false)
                 setWriting(!writing)
@@ -199,6 +213,8 @@ export function TeachingForm({
       </form>
       {writing && (
         <SiteAdminMessage
+          busy={messageBusy}
+          setBusy={setMessageBusy}
           close={() => setWriting(false)}
           sent={() => {
             setWriting(false)

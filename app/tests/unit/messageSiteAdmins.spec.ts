@@ -9,8 +9,16 @@ import { describe, expect, it, vi } from 'vitest'
 import { Messages } from '../../src/collections/Messages'
 import { messageSiteAdminsEndpoint } from '../../src/endpoints/messageSiteAdmins'
 
-function fakeReq(body: unknown, user: object | null = { id: 7, collection: 'users' }) {
-  const find = vi.fn().mockResolvedValue({ docs: [{ id: 1 }, { id: 2 }] })
+function fakeReq(
+  body: unknown,
+  user: object | null = { id: 7, collection: 'users' },
+  adminCount = 2,
+) {
+  const admins = Array.from({ length: adminCount }, (_, index) => ({ id: index + 1 }))
+  // Pages as Payload's `find` does: one page of `limit` (default 10) unless `pagination: false`.
+  const find = vi.fn(async (args: { limit?: number; pagination?: boolean }) => ({
+    docs: args.pagination === false ? admins : admins.slice(0, args.limit ?? 10),
+  }))
   const create = vi.fn().mockResolvedValue({})
   const json = vi.fn(async () => body)
   // No `transactionID` support: initTransaction returns false, so no commit is attempted.
@@ -76,4 +84,14 @@ describe('Message the Site Administrator endpoint', () => {
       })),
     )
   })
+
+  it.each([1, 11, 200, 201, 450])(
+    'sends to every one of %i Site Administrators, never a first page only',
+    async (adminCount) => {
+      const { req, create } = fakeReq({ body: 'Agriculture, Grade 11' }, undefined, adminCount)
+      const res = await messageSiteAdminsEndpoint.handler(req as never)
+      expect(await res.json()).toEqual({ sent: adminCount })
+      expect(new Set(create.mock.calls.map(([args]) => args.data.recipient)).size).toBe(adminCount)
+    },
+  )
 })

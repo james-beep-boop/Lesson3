@@ -155,4 +155,51 @@ describe('Message the Site Administrator', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Daily message limit reached.')
     expect(screen.queryByText('Your message was sent to the Site Administrator.')).toBeNull()
   })
+
+  it('cannot be closed or reopened while a send is pending, so a later draft is never lost', async () => {
+    let finish: (response: Response) => void = () => {}
+    fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => (finish = resolve)))
+    render(<TeachingForm rows={rows} columns={columns} next={null} />)
+    const toggle = screen.getByRole('button', {
+      name: 'Message the Site Administrator',
+    }) as HTMLButtonElement
+    fireEvent.click(toggle)
+    fireEvent.change(screen.getByLabelText('Message to the Site Administrator'), {
+      target: { value: 'Agriculture, Grade 11' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await screen.findByRole('button', { name: 'Sending…' })
+    expect(toggle.disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Cancel' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    )
+    fireEvent.click(toggle)
+    expect(screen.getByLabelText('Message to the Site Administrator')).toBeTruthy()
+
+    finish(new Response('{"sent":2}', { status: 200 }))
+    await screen.findByText('Your message was sent to the Site Administrator.')
+    expect(toggle.disabled).toBe(false)
+    fireEvent.click(toggle)
+    const second = screen.getByLabelText('Message to the Site Administrator') as HTMLTextAreaElement
+    expect(second.value).toBe('')
+    expect(second.disabled).toBe(false)
+  })
+
+  it('opens the toggle again after a refused send', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 500 }))
+    render(<TeachingForm rows={rows} columns={columns} next={null} />)
+    const toggle = screen.getByRole('button', {
+      name: 'Message the Site Administrator',
+    }) as HTMLButtonElement
+    fireEvent.click(toggle)
+    fireEvent.change(screen.getByLabelText('Message to the Site Administrator'), {
+      target: { value: 'Agriculture' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }))
+    await screen.findByRole('alert')
+    expect(toggle.disabled).toBe(false)
+    expect(
+      (screen.getByLabelText('Message to the Site Administrator') as HTMLTextAreaElement).value,
+    ).toBe('Agriculture')
+  })
 })

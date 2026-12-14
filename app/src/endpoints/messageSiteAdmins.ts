@@ -43,7 +43,9 @@ export const messageSiteAdminsEndpoint: Endpoint = {
       const { docs: siteAdmins } = await req.payload.find({
         collection: 'users',
         where: { and: [{ roles: { contains: 'siteAdmin' } }, { id: { not_equals: user.id } }] },
-        limit: 200,
+        // Every Site Administrator, however many: a page limit would report success after silently
+        // leaving some out. Each one costs a unit of the daily budget, which bounds the sends anyway.
+        pagination: false,
         depth: 0,
         overrideAccess: true,
         req,

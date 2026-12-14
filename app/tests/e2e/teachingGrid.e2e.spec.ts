@@ -335,6 +335,13 @@ test('Message the Site Administrator reaches every Site administrator’s inbox,
   browser,
 }) => {
   test.setTimeout(90_000)
+  // Two Site administrators at least, so a send that reaches only the first one fails (#856).
+  const secondAdmin = await createUserVerified(fx.payload, {
+    name: `${MARK}Second Site administrator`,
+    email: `${MARK.toLowerCase()}second-admin-${randomUUID()}@example.com`,
+    password: fx.password,
+    roles: ['siteAdmin'],
+  })
   const teacher = await firstSignIn(page, 'Teacher of Agriculture')
   const note = `${MARK}I also teach Agriculture, Grade 11. ${randomUUID()}`
   await page.getByRole('button', { name: 'Message the Site Administrator' }).click()
@@ -363,19 +370,26 @@ test('Message the Site Administrator reaches every Site administrator’s inbox,
   )
   for (const message of sent) expect(message.sender).toBe(teacher.id)
 
-  const adminContext = await browser.newContext({ viewport: { width: 1280, height: 820 } })
-  const admin = await adminContext.newPage()
-  try {
-    await loginAs(admin, fx, 'siteAdmin')
-    await admin.goto(`${BASE}/messages`)
-    const message = admin
-      .getByRole('region', { name: 'Inbox' })
-      .getByRole('listitem')
-      .filter({ hasText: note })
-    await expect(message).toHaveCount(1)
-    await expect(message.locator('.msg-meta')).toContainText(`From ${teacher.name}`)
-  } finally {
-    await adminContext.close()
+  expect(sent.map(({ recipient }) => recipient)).toEqual(
+    expect.arrayContaining([fx.users.siteAdmin.id, secondAdmin.id]),
+  )
+
+  // Each Site administrator sees the note in their own inbox, from the teacher.
+  for (const recipient of [fx.users.siteAdmin, secondAdmin]) {
+    const adminContext = await browser.newContext({ viewport: { width: 1280, height: 820 } })
+    const admin = await adminContext.newPage()
+    try {
+      await loginUser(admin, fx, recipient)
+      await admin.goto(`${BASE}/messages`)
+      const message = admin
+        .getByRole('region', { name: 'Inbox' })
+        .getByRole('listitem')
+        .filter({ hasText: note })
+      await expect(message).toHaveCount(1)
+      await expect(message.locator('.msg-meta')).toContainText(`From ${teacher.name}`)
+    } finally {
+      await adminContext.close()
+    }
   }
 })
 
