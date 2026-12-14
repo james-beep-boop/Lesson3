@@ -505,7 +505,8 @@ Key custody and rotation are in `OPS.md` Part 2, "Signed updates".
 
 **The go-back copy.** Right after the pre-update backup, the updater stops the app and keeps a plain
 copy of the database and its supporting files in `/var/lib/lesson3-update/go-back/`
-(`lesson3-go-back-<UTC time>.tar`: `database.dump` from `pg_dump -Fc` and `supporting-files.tar`).
+(`lesson3-go-back-<key>-<UTC time>.tar`: `database.dump` from `pg_dump -Fc` and `supporting-files.tar`;
+`<key>` is the first 16 hex digits of the SHA-256 of the installation's real path).
 Going back with it needs no backup password. The folder must be a real folder owned by the account
 that runs the update, mode `0700`; the copy is `0600`. The updater creates it when run as root. A test
 server that updates as another account creates it once with
@@ -513,16 +514,26 @@ server that updates as another account creates it once with
 before anything changes. `LESSON3_GO_BACK_DIR` moves the folder (a small `/var/lib`, or tests). The copy
 needs the database's size plus 256 MB free there. `out/ops/update/previous.json` records it as `goBack`
 and `goBackAt` (the moment the app stopped for it). Going back keeps it; the next update that
-succeeds deletes it and any older copy. The steps ship as `scripts/lib/go-back-steps.sh`.
+succeeds deletes it and any older copy of the same installation, never another installation's. The steps ship as `scripts/lib/go-back-steps.sh`.
 An installed release from before #848 has no `restore-db.sh --go-back`, so updating from it makes no
 copy and keeps the old rule below.
 
-**If the new version does not start** (Compose `up` fails, or `/login` does not answer within five
-minutes), the updater goes back by itself, in this order, each step journaled in `.update-pending/phase`:
+**The first start is private.** The new version starts from `.update-private-compose.yaml` (its
+Compose file without the app's `ports`) and is asked on `/login` from inside its container, so nobody
+can save work on it yet. Only once it answers is it started with its port (phase `opening`) and
+checked on `127.0.0.1:3001`. A failure after that stops, keeps the new version and says to call ARES:
+work may be saved on it, so it never goes back by itself. The same update command checks it again.
+An update or a go-back refuses before stopping anything while a restore of a backup is unfinished
+(`scripts/restore-db.sh --status`).
+
+**If the new version does not start** (its private start fails, or `/login` does not answer within
+five minutes), the updater goes back by itself, in this order, each step journaled in `.update-pending/phase`:
 stop the app; put the previous deployment files back (`.env` and `update-signers` stay); bring up the
 previous release's `postgres` service alone; restore the
 go-back copy through the **previous** release's `restore-db.sh --go-back` (the A1 staged restore, so
-the previous release's migrate image checks it); start the previous images; check `/login`. It then
+the previous release's migrate image checks it; it runs as root, then gives the restore lock, journal
+and log back to the owner of `out/ops`, the backup login on a school server); start the previous
+images; check `/login`. It then
 moves the record to `releases/<old>-to-<new>.went-back-<UTC time>/`, so the same update can be tried
 again later, writes `status.json` with result `went-back`, and exits with status 3. The newer
 database is kept by `restore-db.sh` as `lesson3_before_restore_<id>` (its journal ends `accepted`, with

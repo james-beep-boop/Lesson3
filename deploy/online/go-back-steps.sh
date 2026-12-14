@@ -28,16 +28,30 @@
 # the one copy of the work from before that update that needs no password.
 # LESSON3_GO_BACK_DIR moves the folder (tests; a technician whose /var/lib is too small).
 go_back_dir() { printf '%s' "${LESSON3_GO_BACK_DIR:-/var/lib/lesson3-update/go-back}"; }
-GO_BACK_COPY_RE='^/[A-Za-z0-9._/-]+/lesson3-go-back-[0-9]{8}T[0-9]{6}Z\.tar$'
+GO_BACK_COPY_RE='^/[A-Za-z0-9._/-]+/lesson3-go-back-[0-9a-f]{16}-[0-9]{8}T[0-9]{6}Z\.tar$'
 
-# Once an update has succeeded: removes every go-back copy in the folder except $1, the copy of that
-# update (empty: none). The folder itself is the record of which copies are waiting for this.
+# ⚑ ONE FOLDER, MANY INSTALLATIONS (review 2026-12-14). The folder is shared by every installation on
+# this server, but each copy belongs to the installation that made it: its name carries a key of that
+# installation's real path, and retiring copies touches only that key's. Otherwise one installation's
+# successful update would delete another's go-back copy, and that one could no longer go back.
+go_back_key() { (cd "$TARGET" && pwd -P) | sha256sum | cut -c1-16; }
+
+# Once an update has succeeded: removes every go-back copy of THIS installation except $1, the copy of
+# that update (empty: none). The folder itself is the record of which copies are waiting for this.
 go_back_retire() {
-  local keep="$1" file
-  for file in "$(go_back_dir)"/lesson3-go-back-*.tar; do
+  local keep="$1" key file
+  key="$(go_back_key)" && [[ "$key" =~ ^[0-9a-f]{16}$ ]] || return 1
+  for file in "$(go_back_dir)/lesson3-go-back-$key-"*.tar; do
     [[ -f "$file" && "$file" =~ $GO_BACK_COPY_RE && "$file" != "$keep" ]] || continue
     rm -f -- "$file"
   done
+}
+
+# The name of a new go-back copy for this installation.
+go_back_new_copy_name() {
+  local key
+  key="$(go_back_key)" && [[ "$key" =~ ^[0-9a-f]{16}$ ]] || return 1
+  printf '%s/lesson3-go-back-%s-%s.tar' "$(go_back_dir)" "$key" "$(date -u +%Y%m%dT%H%M%SZ)"
 }
 
 # Creates the folder if needed. True only for a real folder owned by this user with mode 0700.
@@ -141,8 +155,9 @@ GO_BACK_TOP_FILES=(.env.example DEPLOYMENT.md OPS.md NOTICE install.sh update.sh
 #   go-back is closed (go_back_drop_new_files). An updater from before #848 installs no go-back.sh, so
 #   removing it now would delete the very command a technician must run again to finish.
 # - The scripts folder is replaced by two renames. Between them there is no scripts folder, and both
-#   commands read their helpers from it before anything else; so each finishes that rename first
-#   (go-back.sh and update.sh, at their start), from the complete, synced copy .go-back-scripts.
+#   commands read their helpers from it before anything else; so each then reads them, without moving
+#   anything, from .go-back-replaced (the complete set that was installed). Only this function, run
+#   again by the command that carries on and under the update lock, finishes the replacement.
 go_back_files() {
   local snapshot="$1" file
   for file in compose.yaml VERSION .env.example install.sh update.sh scripts/restore-db.sh; do
@@ -180,30 +195,83 @@ go_back_journal() {
   sed -n "s/^  \"$1\": \"\\(.*\\)\",\\{0,1\\}\$/\\1/p" "$TARGET/out/ops/restore-journal.json" 2>/dev/null | head -n1
 }
 
+# ⚑ CHECKED BEFORE ANYTHING IS STOPPED (review 2026-12-14): a restore of a backup that has not
+# finished blocks the restore that goes back (restore-db.sh refuses to start one over a journal in any
+# state but provisional, accepted or undone, the rule in its live path). Found only after the app was
+# stopped and the previous files were put back, it would leave the server down until a technician
+# sorted out an unrelated restore. Prints the plain reason and returns 1 when such a restore is there.
+# (Only asked before a go-back starts; one that a power cut interrupted carries on its own journal.)
+go_back_restore_conflict() {
+  local state
+  [[ -f "$TARGET/out/ops/restore-journal.json" ]] || return 0
+  state="$(go_back_journal state)"
+  case "$state" in provisional|accepted|undone) return 0 ;; esac
+  printf "A restore of a backup has not finished (state '%s'). Finish or cancel it first: %s/scripts/restore-db.sh --status says how." \
+    "${state:-unknown}" "$TARGET"
+  return 1
+}
+
+# Runs the installed restore-db.sh with arguments $@.
+# ⚑ THE RESTORE FILES STAY WITH THE ACCOUNT THAT OWNS out/ops (review 2026-12-14). On a school server
+# that is the backup login: its browser jobs open the restore lock for writing and hard-link the
+# journal into restore-retained/, which the kernel refuses for a file another account owns. Going back
+# must run the restore as root, the only account that can read the go-back copy (it stays root's
+# alone), so the lock is made for that login first, and everything the restore wrote under out/ops is
+# given back afterwards, also when it failed. A power cut in between is mended by the run that carries on.
+go_back_restore_db() {
+  local ops="$TARGET/out/ops" owner='' status=0 file
+  if [[ "$(id -u)" == 0 && -d "$ops" && ! -L "$ops" ]]; then
+    owner="$(stat -c '%u:%g' -- "$ops")" || return 1
+    [[ "$owner" != 0:* ]] || owner=''
+  fi
+  if [[ -n "$owner" && ! -e "$ops/.restore.lock" && ! -L "$ops/.restore.lock" ]]; then
+    { (umask 077 && : >>"$ops/.restore.lock") && chown -h -- "$owner" "$ops/.restore.lock"; } || return 1
+  fi
+  BACKUP_REPO_DIR="$TARGET" bash "$TARGET/scripts/restore-db.sh" "$@" </dev/null || status=1
+  if [[ -n "$owner" ]]; then
+    # -h and -R without -L: never through a symbolic link, wherever it points.
+    for file in .restore.lock restore-journal.json restore.log restore-retained restore-history; do
+      if [[ -e "$ops/$file" || -L "$ops/$file" ]]; then chown -hR -- "$owner" "$ops/$file" || status=1; fi
+    done
+  fi
+  return "$status"
+}
+
 # Restores copy $1 through the restore-db.sh now installed, which go_back_files made the previous
 # release's. Its journal says how far an interrupted run got: finished, carry on, or start again.
 go_back_restore() {
   local copy="$1"
   if [[ "$(go_back_journal backup)" == "$copy" && "$(go_back_journal state)" != accepted ]]; then
     # Before the swap --resume reverses it (the live database was not changed); after, it completes it.
-    BACKUP_REPO_DIR="$TARGET" bash "$TARGET/scripts/restore-db.sh" --resume </dev/null || return 1
+    go_back_restore_db --resume || return 1
   fi
   if [[ "$(go_back_journal backup)" != "$copy" ]]; then
-    BACKUP_REPO_DIR="$TARGET" bash "$TARGET/scripts/restore-db.sh" --go-back "$copy" </dev/null || return 1
+    go_back_restore_db --go-back "$copy" || return 1
   fi
   [[ "$(go_back_journal backup)" == "$copy" && "$(go_back_journal state)" == accepted ]]
 }
 
+# The private check (wait_until_ready private): /login asked from inside the app's own container,
+# which a new version started without its published port (update.sh, private_compose) can still answer.
+# The same rule as curl -f without -L: any answer below 400.
+PRIVATE_PROBE_JS='fetch("http://127.0.0.1:3000/login", { redirect: "manual", signal: AbortSignal.timeout(Number(process.argv[1]) * 1000) }).then((r) => process.exit(r.status >= 200 && r.status < 400 ? 0 : 1), () => process.exit(1))'
+
 # True once ARES Lesson Plans answers on /login, within UPDATE_READY_SECONDS (five minutes).
-# UPDATE_HEALTH_URL is for the stack test, whose app has no published port.
+# UPDATE_HEALTH_URL is for the stack test, whose app has no port the updater can reach.
+# With "private", asks the app inside its container (Compose file $PRIVATE_COMPOSE), not on its port.
 wait_until_ready() {
-  local limit="${UPDATE_READY_SECONDS:-300}" deadline remaining url="${UPDATE_HEALTH_URL:-http://127.0.0.1:3001/login}"
+  local mode="${1:-}" limit="${UPDATE_READY_SECONDS:-300}" deadline remaining step url="${UPDATE_HEALTH_URL:-http://127.0.0.1:3001/login}"
   [[ "$limit" =~ ^[1-9][0-9]*$ ]] || limit=300
   deadline=$((SECONDS + limit))
   for _ in $(seq 1 $(((limit + 4) / 5))); do
     remaining=$((deadline - SECONDS))
     ((remaining > 0)) || return 1
-    if "${health_probe[@]}" --max-time "$((remaining < 5 ? remaining : 5))" "$url" >/dev/null 2>&1; then
+    step=$((remaining < 5 ? remaining : 5))
+    if [[ "$mode" == private ]]; then
+      if "${compose[@]}" -f "$PRIVATE_COMPOSE" exec -T app node -e "$PRIVATE_PROBE_JS" "$step" </dev/null >/dev/null 2>&1; then
+        return 0
+      fi
+    elif "${health_probe[@]}" --max-time "$step" "$url" >/dev/null 2>&1; then
       return 0
     fi
     remaining=$((deadline - SECONDS))

@@ -134,6 +134,14 @@ case "$(basename "$0")" in
             printf '%s\n' "$1" >>"$STATE/go-back-calls"
             ;;
           exec)
+            if [[ "$manifest" == "$TARGET/.update-private-compose.yaml" ]]; then
+              # The new version, asked from inside its container while it has no port (R2).
+              [[ "$2 $3 $4 $5" == '-T app node -e' && "$6" == *'127.0.0.1:3000/login'* ]] || stub_fail "unexpected private probe: $*"
+              [[ "$(cat "$TARGET/.update-pending/phase")" == activating ]] || stub_fail 'private probe outside activation'
+              if [[ "$FAIL_STAGE" != health-status ]]; then observe; fi
+              printf 'health\n' >>"$STATE/calls"
+              exit 0
+            fi
             [[ "$2 $3" == '-T postgres' ]] || stub_fail "unexpected exec: $*"
             case "$4" in
               pg_dump) printf 'dump of original\n' ;;
@@ -165,8 +173,19 @@ case "$(basename "$0")" in
               exit 0
             fi
             observe
-            [[ "$*" == 'up -d --no-build --pull never' && "$manifest" == "$TARGET/compose.yaml" ]] \
+            if [[ "$(cat "$TARGET/.update-pending/phase")" == opening ]]; then
+              # Opened to people only after the private check (R2).
+              [[ "$*" == 'up -d --no-build --pull never' && "$manifest" == "$TARGET/compose.yaml" ]] \
+                || stub_fail "unexpected opening: $*"
+              grep -qx health "$STATE/calls" || stub_fail 'opened before the private check'
+              printf 'up\n' >>"$STATE/open-calls"
+              exit 0
+            fi
+            [[ "$*" == 'up -d --no-build --pull never' && "$manifest" == "$TARGET/.update-private-compose.yaml" ]] \
               || stub_fail "unexpected startup: $*"
+            ! grep -q ':3000' "$manifest" || stub_fail 'the first start publishes the port'
+            diff -q <(grep -vE '^    ports:$|^      - "3001:3000"$' "$TARGET/compose.yaml") "$manifest" >/dev/null \
+              || stub_fail 'the private Compose file is not the installed one without its port'
             [[ "$(cat "$TARGET/.update-pending/phase")" == activating ]] || stub_fail 'missing migration boundary'
             [[ -f "$TARGET/.update-pending/backup.log" ]] || stub_fail 'started before the backup'
             if [[ "$FAIL_STAGE" == digest ]]; then
@@ -217,8 +236,9 @@ case "$(basename "$0")" in
       printf 'health\n' >>"$STATE/go-back-calls"
       exit 0
     fi
-    if [[ "$FAIL_STAGE" != health-status ]]; then observe; fi
-    printf 'health\n' >>"$STATE/calls"
+    [[ "$(cat "$TARGET/.update-pending/phase")" == opening ]] || stub_fail 'asked on the port before opening'
+    [[ "$*" == *'--noproxy *'* ]] || stub_fail 'the offline health probe may use a proxy'
+    printf 'health\n' >>"$STATE/open-calls"
     exit 0
     ;;
 esac
@@ -390,7 +410,7 @@ prepare() {
   printf '\nBACKUP_AGE_RECIPIENT=age1test\nBACKUP_RCLONE_REMOTE=remote:backups\n' >>"$TARGET/.env"
   cp "$SELF" "$TARGET/scripts/backup-db.sh"
   cp -R "$TARGET" "$STATE/original"
-  : >"$STATE/calls"; : >"$STATE/phases"; : >"$STATE/tar-calls"; : >"$STATE/go-back-calls"
+  : >"$STATE/calls"; : >"$STATE/phases"; : >"$STATE/tar-calls"; : >"$STATE/go-back-calls"; : >"$STATE/open-calls"
   awk '$1 == "image:" {print $2, "original"}' "$OLD/compose.yaml" >"$STATE/loaded"
   cp "$STATE/loaded" "$STATE/original-images"
 }
@@ -495,8 +515,9 @@ for scenario in digest descriptor containerd-split success; do
   prepare "pass-$scenario"
   run_update "$BUNDLE" "$scenario"
   [[ "$RESULT" == 0 && "$(cat "$TARGET/VERSION")" == v1.1 && ! -e "$TARGET/.update-pending" ]] || fail 'update did not finish'
-  [[ "$(cat "$STATE/phases")" == $'checking\nloading\nstaging\nbackup\nactivating\nchecking-health' ]] || fail 'wrong progress sequence'
+  [[ "$(cat "$STATE/phases")" == $'checking\nloading\nstaging\nbackup\nactivating\nchecking-health\nopening' ]] || fail 'wrong progress sequence'
   [[ "$(cat "$STATE/calls")" == $'load\nbackup\nup\nhealth' ]] || fail 'wrong update order'
+  [[ "$(cat "$STATE/open-calls")" == $'up\nhealth' ]] || fail 'not opened to people after the private check'
   status_is completed success
   jq -e '.toVersion == "v1.1" and .signature == "verified"' "$TARGET/out/ops/update/status.json" >/dev/null \
     || fail 'missing target version or signature check'

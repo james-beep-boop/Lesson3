@@ -11,11 +11,15 @@
 # ─── go-back.sh: a deliberate go-back ────────────────────────────────────────────────────────────────
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# A go-back that a power cut stopped between its two renames of the scripts folder left no scripts
-# folder, and the previous version's complete copy beside it (go_back_files): finish that rename first.
-if [[ ! -e "$here/scripts" && -d "$here/.go-back-scripts" ]]; then mv -T -- "$here/.go-back-scripts" "$here/scripts"; fi
+# ⚑ READ ONLY, NEVER MOVED HERE (review 2026-12-14). A go-back that a power cut stopped between its two
+# renames of the scripts folder (go_back_files) left no scripts folder; the set that was installed is
+# then complete in .go-back-replaced, and the helpers are read from there. The rename is finished by
+# the confirmed go-back carrying on, under the lock; doing it here, before the lock and before the
+# confirmation, could pull the folder from under a go-back that is still running.
+helpers="$here/scripts"
+if [[ ! -e "$helpers" && -d "$here/.go-back-replaced" ]]; then helpers="$here/.go-back-replaced"; fi
 # Read now, before going back replaces the scripts folder with the previous version's.
-steps="$here/scripts/lib/go-back-steps.sh"
+steps="$helpers/lib/go-back-steps.sh"
 [[ -f "$steps" ]] || { echo "go-back: this installation is incomplete (missing scripts/lib/go-back-steps.sh). Call ARES." >&2; exit 1; }
 # shellcheck source=deploy/online/go-back-steps.sh disable=SC1091
 source "$steps"
@@ -149,6 +153,7 @@ else
     docker image inspect --format '{{.Id}}' "$image" </dev/null >/dev/null 2>&1 \
       || die "The program of version $to is no longer on this server, so it cannot go back by itself. Call ARES. $nothing"
   done <<<"$images"
+  conflict="$(go_back_restore_conflict)" || die "$conflict Going back cannot start until then. $nothing"
 
   echo "go-back: Going back puts version $to in place of version $from."
   echo "go-back: The update to version $from was made on $(copy_time "$at")."

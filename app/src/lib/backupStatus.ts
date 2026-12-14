@@ -231,6 +231,8 @@ export interface RestoreJournal {
   updatedAt: string
   browserId?: string
   undoUntil?: string
+  /** `1` when this restore went back to the version from before an update (#848). */
+  goBack?: string
 }
 
 export const isRestoreJournal = (value: unknown): value is RestoreJournal =>
@@ -243,7 +245,8 @@ export const isRestoreJournal = (value: unknown): value is RestoreJournal =>
   (value.browserId === undefined ||
     value.browserId === '' ||
     (typeof value.browserId === 'string' && /^[0-9a-f]{32}$/.test(value.browserId))) &&
-  (value.undoUntil === undefined || value.undoUntil === '' || isIsoUtcSeconds(value.undoUntil))
+  (value.undoUntil === undefined || value.undoUntil === '' || isIsoUtcSeconds(value.undoUntil)) &&
+  (value.goBack === undefined || value.goBack === '' || value.goBack === '1')
 
 // ─── Settings: the school's agreement and who recovers (A3, A4) ──────────────────────────────────────
 
@@ -708,6 +711,21 @@ function restoreStatement(journal: RestoreJournal): BackupStatement {
         ],
       }
     case 'accepted':
+      // A go-back put back the database of the version installed before an update. The database it
+      // replaced belongs to the newer version, so restore-db.sh refuses to undo it (#848).
+      if (journal.goBack === '1') {
+        return {
+          ...base,
+          state: 'ok',
+          value: ['Went back to the version from before the last update'],
+          detail: [
+            'The data from before that update was put back ',
+            { at: journal.updatedAt },
+            ". The newer version's data is kept on the server for a technician. It cannot be " +
+              'put back on this version, so this cannot be undone.',
+          ],
+        }
+      }
       return {
         ...base,
         state: 'ok',

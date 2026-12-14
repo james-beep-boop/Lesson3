@@ -27,7 +27,19 @@ so stopping and waiting for ARES left it without the program.
   live database on the same disk. Going back keeps it: only a later successful update deletes it
   (with every older copy), so the password-free copy of the work from before an update outlives a
   failed attempt. Taking it with the app stopped means nothing saved before the new version starts
-  is missing from it; `goBackAt` records that moment, not the update's start.
+  is missing from it; `goBackAt` records that moment, not the update's start. Each copy's name
+  carries a key of its installation's real path, and a success retires only that installation's
+  copies, so installations sharing the folder never delete each other's (review 2026-12-14).
+- **Nobody uses a new version before it has answered (review 2026-12-14).** It starts without the
+  app's published port and is checked from inside its container; only then is it opened. Going back
+  by itself is allowed only before that: "Nothing was lost" must stay true for a release whose
+  `/login` fails while its other pages still accept work. A failure after opening stops and waits
+  for ARES, keeping the new version, because going back then could remove work saved on it.
+- **An unfinished restore is found first.** It would block the restore that goes back, after the
+  app was already stopped; so an update or go-back refuses before stopping anything.
+- **The restore files stay the backup login's.** Going back restores as root (only root can read the
+  copy) and gives the restore lock, journal and log back to the owner of `out/ops`, so the school's
+  browser backup jobs keep working.
 - **Shipped under `scripts/lib/`.** The installed updater installs a release, and #847's installs the
   `scripts/` folder but no new top-level file, so the shared steps live in
   `scripts/lib/go-back-steps.sh` (tested with #847's updater, kept byte for byte as a fixture).

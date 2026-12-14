@@ -307,9 +307,17 @@ puts the previous version and that copy back. The update ends with:
 *"Version X did not start, so ARES Lesson Plans went back to version Y. Nothing was lost."* Tell ARES,
 and keep using the school's lessons as before. You can try the same update again later.
 
+A new version is opened to teachers only once it answers. So going back by itself never removes
+work: nobody could use the new version before then. If a new version answers and then stops working
+once teachers can use it, the update stops with a message to **call ARES**. It does not go back by
+itself then, because teachers may already have saved work in it.
+
 If going back also stops (for example, a power cut), the message says so and asks you to call ARES.
 Nothing has been deleted. Run **the same update command again**: it carries on going back from where
 it stopped.
+
+An update, and going back, wait while a restore of a backup is unfinished. The message says so, and
+nothing is changed: finish or cancel that restore first (see [Recover lost data](#recover-lost-data)).
 
 **To go back on purpose** after an update that worked (for example, the new version has a problem the
 school cannot work with), run:
@@ -599,20 +607,33 @@ still accepts files signed by the old key.
 
 DEPLOYMENT.md, "Going back to the previous version", describes the steps and files. In short:
 
-- **The go-back copy** is `/var/lib/lesson3-update/go-back/lesson3-go-back-<UTC>.tar`
+- **The go-back copy** is `/var/lib/lesson3-update/go-back/lesson3-go-back-<key>-<UTC>.tar`
   (`database.dump` from `pg_dump -Fc`, plus `supporting-files.tar`), taken with the app stopped right
   after the pre-update backup. It is not encrypted and never leaves the server: the folder is `0700`
   and owned by the account that runs updates (root on a school server), the copy `0600`. A non-root
   test server creates the folder once with `sudo install -d -m 0700 -o "$(id -un)"
   /var/lib/lesson3-update/go-back`. `LESSON3_GO_BACK_DIR` moves it. `out/ops/update/previous.json`
   records it (`goBack`, and `goBackAt`, when the app stopped for it). Going back keeps it; the next
-  update that succeeds deletes it and every older copy. Updating **from** a release before #848 makes
+  update that succeeds deletes it and every older copy of the same installation. `<key>` is the first
+  16 hex digits of the SHA-256 of the installation's real path, so installations sharing the folder
+  never retire each other's copies. Updating **from** a release before #848 makes
   no copy, and a failed start stops for ARES as before. The steps are in
   `scripts/lib/go-back-steps.sh`, because the #847 updater installs `scripts/` but no new top-level file.
-- **Automatic go-back.** When the new version's `up` fails or `/login` does not answer within five
-  minutes, `update.sh` stops the app, puts back the previous deployment files (not `.env` or
+- **First start without a port.** A new version starts from `.update-private-compose.yaml` (its
+  Compose file without the app's `ports`; an update whose app is published any other way is refused
+  before anything changes) and is asked on `/login` from inside its container (`docker compose exec
+  app node`). Only then is it opened with its own Compose file (phase `opening`) and asked on
+  `127.0.0.1:3001` again. A failure after `opening` stops with the new version kept and says to call
+  ARES; the same command checks it again. It never goes back by itself then: work may be saved on it.
+- **An unfinished restore** (journal state other than `provisional`, `accepted`, `undone`) makes
+  `update.sh` and `go-back.sh` refuse before they stop anything. `restore-db.sh --status` shows it.
+- **Automatic go-back.** When the new version's first start fails or `/login` does not answer within
+  five minutes, `update.sh` stops the app, puts back the previous deployment files (not `.env` or
   `update-signers`), brings up the previous `postgres` service alone, restores the copy with the
   **previous** release's `restore-db.sh --go-back`, starts the previous images and checks `/login`.
+  The restore runs as root (only root can read the copy); the restore lock, journal, `restore.log`,
+  `restore-retained/` and `restore-history/` are then given back to the owner of `out/ops` (the
+  backup login on a school server), so browser backup jobs keep working.
   Each step is a phase in `.update-pending/phase` (`going-back`, `restoring`, `restored`,
   `went-back`); the same command resumes from that state, without unpacking or space-checking the
   update file again (it must be the same file: method and verified checksum). It ends with exit
@@ -628,16 +649,20 @@ DEPLOYMENT.md, "Going back to the previous version", describes the steps and fil
   `.update-pending` is past `backed-up` or `.go-back-pending` exists, until either reaches `went-back`.
 - **The newer database is kept.** Both paths use the A1 staged restore, which renames the replaced
   database to `lesson3_before_restore_<id>` and ends its journal `accepted` with `goBack: 1`
-  (`--undo` is refused: going forward again means updating again). Drop it with
+  (`--undo` is refused: going forward again means updating again; the backup status page says it
+  cannot be undone). Drop it with
   `scripts/restore-db.sh --discard-previous` once nobody needs the work in it. Until then, a new
   live restore (terminal or browser) supersedes the journal and keeps it, with that database, in
   `out/ops/restore-retained/`. Nightly retention never drops a go-back's database.
 - **One at a time.** `update.sh` and `go-back.sh` share a kernel lock (`flock` on `.update.lock`) and
-  refuse to start while the other has an unfinished journal.
+  refuse to start while the other has an unfinished journal. Cut between the two renames of
+  `scripts/`, they read their helpers from `.go-back-replaced/` and move nothing before the lock;
+  only the go-back carrying on finishes the swap.
 - **Tests.** `scripts/test-online-update.sh` and `scripts/test-offline-update.sh` cover each phase and
   a kill after each one with stubs. `scripts/test-update-go-back.sh` runs the real stack: a release
-  whose migration changes the database and whose app never answers goes back with the data unchanged
-  (also after a cut inside the restore), and a deliberate go-back after a good update.
+  whose migration changes the database and whose app fails `/login` while other pages answer goes
+  back with the data unchanged (also after a cut inside the restore), never having had a published
+  port; the restore files stay the backup account's; and a deliberate go-back after a good update.
 
 ## Preparing an ARES image
 

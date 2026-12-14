@@ -18,7 +18,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
   update was made and that work saved since then will be lost. Just before each update the server
   keeps a private copy to go back to (`/var/lib/lesson3-update/go-back/`); it stays until a later
   update succeeds. A power cut during either is finished by running the same command again, and a
-  school server does not reopen the program after a restart until it has been.
+  school server does not reopen the program after a restart until it has been. A new version is
+  opened to teachers only once it answers, so going back never removes work saved on it; an update
+  or a go-back waits until an unfinished restore of a backup is finished; and the backup page says
+  plainly that going back cannot be undone.
 - **Simpler lesson menus (#854).** Share and Presentation group actions under Download, Email and
   Discuss. Choose a format beside each file or group of files. Phones show Word under Email and
   PPTX under both Download and Email. The Share menu no longer offers JSON.

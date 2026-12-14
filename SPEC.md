@@ -1864,7 +1864,10 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     `/var/lib/lesson3-update/go-back/` (folder `0700`, owned by the account running the update;
     copy `0600`). `previous.json` records it as `goBack`/`goBackAt`; `goBackAt` is the moment the
     app stopped for the copy, the cutoff a deliberate go-back names. Going back keeps it; it is
-    deleted only when a later update succeeds, which retires every older copy in the folder.
+    deleted only when a later update succeeds. The folder may serve several installations, so each
+    copy is named for its own (`lesson3-go-back-<key>-<UTC>.tar`, `<key>` the first 16 hex digits of
+    the SHA-256 of the installation's real path), and a success retires only that installation's
+    older copies.
     Updating from a release whose `restore-db.sh` lacks `--go-back` makes no copy and keeps the
     earlier rule (stop and call ARES).
   - **Where the steps live.** In `scripts/lib/go-back-steps.sh`, used by `update.sh` and
@@ -1876,10 +1879,23 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     staged restore (`restore-db.sh --go-back`, design A1, so its own migrate image checks it); start
     the previous images; check `/login`. Restoring through the new release would migrate the copy
     forward.
-  - **Automatic.** When the new version's start fails or `/login` does not answer within five minutes,
-    `update.sh` goes back, writes `status.json` result `went-back` ("Version X did not start, so ARES
-    Lesson Plans went back to version Y. Nothing was lost.") and exits 3. If going back fails, it
-    stops with everything kept and says to call ARES.
+  - **Automatic.** A new version first starts WITHOUT the app's published port
+    (`.update-private-compose.yaml`: its Compose file minus the app's `ports`; an update whose file
+    publishes the app any other way is refused) and is asked on `/login` from inside its container.
+    When that start fails or `/login` does not answer within five minutes, `update.sh` goes back,
+    writes `status.json` result `went-back` ("Version X did not start, so ARES Lesson Plans went back
+    to version Y. Nothing was lost.") and exits 3. If going back fails, it stops with everything kept
+    and says to call ARES. Once the new version answers it gets its port (phase `opening`) and is
+    checked again on it; from then on people may have saved work on it, so a failure stops, keeps the
+    new version and says to call ARES, and never goes back by itself.
+  - **An unfinished restore** (a restore journal in any state but `provisional`, `accepted` or
+    `undone`, which `restore-db.sh` would not start a go-back over) stops an update and a deliberate
+    go-back before anything is stopped or changed.
+  - **Restore files.** Going back runs the staged restore as root, the only account that can read the
+    copy. On a school server `out/ops` belongs to the backup login, whose browser jobs open
+    `.restore.lock` and hard-link the journal; so the lock is created for that owner first, and the
+    lock, journal, `restore.log`, `restore-retained/` and `restore-history/` are given back to the owner
+    of `out/ops` after the restore, also after a failure.
   - **Deliberate.** `go-back.sh` prints the update time and that work saved since then will be lost,
     and changes nothing without `--confirm GO-BACK`. It refuses plainly when there is no previous
     version, its images or files are missing, or there is no copy.
@@ -1887,12 +1903,17 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     kernel lock (`flock` on `.update.lock`); running the same command again resumes and never starts
     over half-way. An interrupted automatic go-back carries on from what is on disk, before the update
     file is unpacked or space-checked again; the file must still be the same (method and verified
-    checksum). A finished deliberate go-back closes its journal with one rename. The school boot
+    checksum). Between the two renames that replace the `scripts/` folder, both commands read their
+    helpers from `.go-back-replaced/` without moving anything; only the go-back carrying on, under
+    the lock, finishes the replacement. A finished deliberate go-back closes its journal with one rename. The school boot
     service does not start the app while an update is past its go-back copy or a go-back is
     unfinished (until `went-back`).
   - **The newer database** is kept as `lesson3_before_restore_<id>` until
     `restore-db.sh --discard-previous`. Its journal ends `accepted` with `goBack: 1`; a later live
     restore of any kind supersedes it and keeps it, with that database, in `restore-retained/`.
+    `--undo` is refused for it, and the backup status page says "Went back to the version from before
+    the last update" and that it cannot be undone (not the "can still be undone" of a confirmed
+    restore).
 
 - **School name (Part 2, approved 2026-10-26).** The optional `system-settings.schoolName` is trimmed
   single-line plain text, at most 80 characters, with no control characters. Empty clears it; existing
