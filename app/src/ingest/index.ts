@@ -32,6 +32,7 @@ import { lockRows, takeAdvisoryLock } from '../lib/txDb'
 import type { Payload, PayloadRequest } from 'payload'
 import { formatDay } from '../lib/formatDate'
 import { replaceSeries } from '../lib/replaceSeries'
+import { OFFICIAL_UPLOAD_CONTEXT } from '../fields/officialChange'
 import { planSeries } from '../lib/versionSeries'
 
 import { contractDrift } from './contract'
@@ -1000,6 +1001,7 @@ export async function ingestUploadItems(
   confirmOfficial?: string,
   options?: {
     planUpdate?: PlanUpdate
+    uploaderId?: number
     authorizeReplace?: () => Promise<void>
     reassertReplaceAccess?: () => Promise<void>
   },
@@ -1028,6 +1030,7 @@ export async function ingestUploadItems(
         ? await writePrepared(payload, prepared, {
             confirmOfficial,
             planUpdate,
+            uploaderId: options?.uploaderId,
             reassertReplaceAccess: options?.reassertReplaceAccess,
           })
         : { bundles: [], skipped: [], created: [], alreadyHere: [], olderNotImported: [] }
@@ -1086,6 +1089,7 @@ export async function writePrepared(
   upload?: {
     confirmOfficial?: string
     planUpdate?: PlanUpdate
+    uploaderId?: number
     reassertReplaceAccess?: () => Promise<void>
     deferPrewarm?: (versionId: number) => void
     recordCreatedTaxonomy?: (created: CreatedTaxonomyRecord[]) => void
@@ -1096,9 +1100,11 @@ export async function writePrepared(
 > {
   // Phase 2 — write all bundles in one transaction.
   // Ingest writes system-owned fields, so share the transaction without the authenticated user.
-  const req: IngestReq = transaction
-    ? { payload, transactionID: transaction.transactionID }
-    : { payload }
+  const req: IngestReq = {
+    payload,
+    transactionID: transaction?.transactionID,
+    context: { [OFFICIAL_UPLOAD_CONTEXT]: upload?.uploaderId ?? null },
+  }
   if (!transaction) await initTransaction(req)
   const prewarm = upload?.deferPrewarm ?? ((id: number) => prewarmVersionArtifacts(req, id))
   try {

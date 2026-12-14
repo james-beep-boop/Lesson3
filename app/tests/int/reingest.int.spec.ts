@@ -44,6 +44,7 @@ import { selectedRows } from '../../src/ingest/aresUpload/selection.js'
 import type { UploadChoices } from '../../src/ingest/aresUpload/types.js'
 import { attachedLessonNumber, deckOnPlanVersion } from '../../src/lib/derivedLessonEffects.js'
 import { readRemovedDocuments } from '../../src/lib/readRemovedDocuments.js'
+import { officialUpdateNotice } from '../../src/lib/aresReleasePresentation.js'
 
 let payload: Payload
 let subjectId: number
@@ -440,12 +441,15 @@ describe('re-ingest (SPEC §7)', () => {
     ).toBe(0)
   })
 
-  it('first upload creates a new plan at 1.0.0 Official', async () => {
+  it('first command-line ingest creates a new plan at 1.0.0 Official without an uploader', async () => {
     const [r] = await ingestItems(payload, [item('a.json', rawBundle('97.1', 'First'))])
     expect(r.action).toBe('created')
     expect(r.semver).toBe('1.0.0')
     expect(r.official).toBe(true)
     expect(await officialOf(r.id)).not.toBeNull()
+    expect(
+      await payload.findByID({ collection: 'lesson-plans', id: r.id, depth: 0 }),
+    ).toMatchObject({ officialChangeSource: 'upload', officialChangedBy: null })
   })
 
   it('a NEW plan pre-warms its Official artifacts (docx+pdf jobs enqueued in the ingest transaction)', async () => {
@@ -1153,7 +1157,13 @@ describe('ARES releases with locked confirmation', () => {
         payload.findByID({ collection: 'lesson-bundle-versions', id, depth: 0 })
       const beforeSave = await version(saved.id)
       const files = [releaseItem(key, 'Third plan', 'Third', '2026-12-12')]
-      const options = { planUpdate }
+      const ann = await createUserVerified(payload, {
+        name: 'Ann',
+        email: `${MARK}${planUpdate}-ann@example.com`,
+        password: 'ReleaseAdmin-Str0ng!',
+        roles: ['siteAdmin'],
+      })
+      const options = { planUpdate, uploaderId: ann.id }
       const preview = await ingestUploadItems(payload, files, undefined, undefined, options)
       const semver = replacing ? '1.0.0' : '3.0.0'
       expect(preview.official?.[0]).toMatchObject({
@@ -1177,6 +1187,11 @@ describe('ARES releases with locked confirmation', () => {
       const after = await plan(id)
       const official = await version(relId(after.officialVersion)!)
       expect(after).toMatchObject({ id, uid: old.uid, round: replacing ? 2 : 1 })
+      expect(after).toMatchObject({
+        officialChangeSource: 'upload',
+        officialChangedBy: ann.id,
+        officialChangedFrom: relId(old.officialVersion),
+      })
       expect(official).toMatchObject({ semver, aresReleaseId: 'Third', replacedAt: null })
       expect(relId(official.sourceVersion)).toBe(relId(old.officialVersion))
       expect(await enqueuedKindsFor(payload, official.id)).toEqual(new Set(['docx', 'pdf']))
@@ -1205,6 +1220,14 @@ describe('ARES releases with locked confirmation', () => {
         expect((await version(first!)).replacedAt).toBeNull()
       }
       await deleteUserFixture(payload, teacher.id)
+      await deleteUserFixture(payload, ann.id)
+      const afterDeletion = await plan(id)
+      expect(afterDeletion).toMatchObject({
+        officialChangeSource: 'upload',
+        officialChangedBy: null,
+        officialChangedAt: after.officialChangedAt,
+      })
+      expect(officialUpdateNotice(afterDeletion, official, [])?.uploaderId).toBeNull()
     },
   )
   it('January may restore November content, then an old stick cannot replace it', async () => {
@@ -1295,11 +1318,13 @@ describe('ARES releases with locked confirmation', () => {
     await payload.update({
       collection: 'lesson-plans',
       id,
-      data: { officialVersion: newRelease.id },
+      data: { officialVersion: newRelease.id, officialChangeSource: 'upload' },
       user,
     })
     const stamped = await plan(id)
     expect(relId(stamped.officialChangedBy)).toBe(user.id)
+    expect(stamped.officialChangeSource).toBe('manual')
+    expect(officialUpdateNotice(stamped, newRelease, [])).toBeNull()
     expect(relId(stamped.officialChangedFrom)).toBe(teacher.id)
     expect(Date.parse(stamped.officialChangedAt!)).toBeGreaterThanOrEqual(
       Date.parse(newRelease.createdAt),
@@ -1308,10 +1333,19 @@ describe('ARES releases with locked confirmation', () => {
     await payload.update({
       collection: 'lesson-plans',
       id,
-      data: { officialChangedAt: '2000-01-01T00:00:00Z', officialChangedBy: null },
+      data: {
+        officialChangedAt: '2000-01-01T00:00:00Z',
+        officialChangedBy: null,
+        officialChangeSource: 'upload',
+      },
     })
-    expect((await plan(id)).officialChangedAt).toBe(stamped.officialChangedAt)
+    expect(await plan(id)).toMatchObject({
+      officialChangedAt: stamped.officialChangedAt,
+      officialChangedBy: user.id,
+      officialChangeSource: 'manual',
+    })
     await deleteUserFixture(payload, user.id)
+    expect(officialUpdateNotice(await plan(id), newRelease, [])).toBeNull()
   })
   it('rejects a stale token after an Official change and writes no release', async () => {
     const first = await upload([releaseItem('97.406', 'A', 'Nov', '2026-11-14')])

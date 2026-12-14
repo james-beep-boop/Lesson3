@@ -187,6 +187,7 @@ export interface LessonPlan {
   officialChangedAt?: string | null;
   officialChangedFrom?: (number | null) | LessonBundleVersion;
   officialChangedBy?: (number | null) | User;
+  officialChangeSource?: ('upload' | 'manual') | null;
   round?: number | null;
   title: string;
   subjectGrade: number | SubjectGrade;
@@ -1495,6 +1496,7 @@ export interface LessonPlansSelect<T extends boolean = true> {
   officialChangedAt?: T;
   officialChangedFrom?: T;
   officialChangedBy?: T;
+  officialChangeSource?: T;
   round?: T;
   title?: T;
   subjectGrade?: T;

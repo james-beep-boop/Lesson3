@@ -282,6 +282,16 @@ it('binds each plan update option to its review and confirmation', async () => {
   )
   expect(added.imported).toHaveLength(1)
   expect(added.rows[0].detail).toContain('Official version (2.0.0)')
+  const addedPlan = await fx.payload.findByID({
+    collection: 'lesson-plans',
+    id: initialPlan.id,
+    depth: 0,
+  })
+  expect(addedPlan).toMatchObject({
+    officialChangeSource: 'upload',
+    officialChangedBy: fx.users.siteAdmin.id,
+    officialChangedFrom: relId(initialPlan.officialVersion),
+  })
 
   const fresh = files('Third')
   const freshCheck = await body<UploadReport>(await send('check', fresh, site, replace))
@@ -324,6 +334,11 @@ it('binds each plan update option to its review and confirmation', async () => {
     depth: 0,
   })
   expect(current.round).toBe(2)
+  expect(current).toMatchObject({
+    officialChangeSource: 'upload',
+    officialChangedBy: fx.users.siteAdmin.id,
+    officialChangedFrom: relId(addedPlan.officialVersion),
+  })
   const version = await fx.payload.findByID({
     collection: 'lesson-bundle-versions',
     id: relId(current.officialVersion)!,
