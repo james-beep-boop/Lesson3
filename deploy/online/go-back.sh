@@ -187,7 +187,8 @@ release_dir="$TARGET/${snapshot%/previous}"
 # a later update succeeds (go_back_retire): it is still the work from before that update.
 if [[ "$(json_value goBack "$receipt")" == "$copy" ]]; then rm -f -- "$receipt"; fi
 # Keep that update's record, under a name that lets the same update be tried again.
-if [[ -d "$release_dir" ]]; then mv -- "$release_dir" "$release_dir.went-back-$id"; fi
+# -T: onto a record already there it fails, plainly, rather than moving this one inside it.
+if [[ -d "$release_dir" ]]; then mv -T -- "$release_dir" "$release_dir.went-back-$id"; fi
 status_phase=went-back
 finished_ok=1
 write_status went-back "ARES Lesson Plans went back to version $to. Work saved after $(copy_time "$at") is no longer shown."

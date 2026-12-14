@@ -230,9 +230,16 @@ go_back_after_failure() {
   # The go-back copy stays until a later update succeeds (go_back_retire). The newer database is kept
   # by restore-db.sh as lesson3_before_restore_<id>.
   mkdir -p "$TARGET/releases"
-  local record
-  record="$TARGET/releases/$old_version-to-$new_version.went-back-$(date -u +%Y%m%dT%H%M%SZ)"
-  mv -- "$PENDING" "$record"
+  # ⚑ A NAME NOT YET TAKEN, AND -T. The record's name is to the second, like the go-back copy's; two
+  # attempts of the same update can go back within one second, and a plain mv onto an existing
+  # record would put this one inside it, unseen. A taken second moves to the next free one.
+  local record at
+  at="$(date -u +%s)"
+  while record="$TARGET/releases/$old_version-to-$new_version.went-back-$(date -u -d "@$at" +%Y%m%dT%H%M%SZ)"
+    [[ -e "$record" || -L "$record" ]]; do
+    at=$((at + 1))
+  done
+  mv -T -- "$PENDING" "$record"
   rm -f -- "$PRIVATE_COMPOSE"
   # Only now, with nothing left to carry on (see go_back_files).
   go_back_drop_new_files "$record/previous" \

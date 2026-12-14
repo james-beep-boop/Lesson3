@@ -48,10 +48,21 @@ go_back_retire() {
 }
 
 # The name of a new go-back copy for this installation.
+# ⚑ NEVER THE NAME OF A COPY ALREADY THERE (CI, 2026-12-14). Names are to the second, and the copy kept
+# after going back stays until a later update succeeds; a retry that starts within the same second
+# would otherwise overwrite it (go_back_make_copy replaces its target) and then keep the new one as
+# "this update's", leaving no copy of the attempt before. The time in the name is only a label
+# (goBackAt records when the app stopped), so a taken second moves the name to the next free one.
 go_back_new_copy_name() {
-  local key
+  local key at name
   key="$(go_back_key)" && [[ "$key" =~ ^[0-9a-f]{16}$ ]] || return 1
-  printf '%s/lesson3-go-back-%s-%s.tar' "$(go_back_dir)" "$key" "$(date -u +%Y%m%dT%H%M%SZ)"
+  at="$(date -u +%s)" && [[ "$at" =~ ^[0-9]+$ ]] || return 1
+  while :; do
+    name="$(go_back_dir)/lesson3-go-back-$key-$(date -u -d "@$at" +%Y%m%dT%H%M%SZ).tar" || return 1
+    if [[ ! -e "$name" && ! -L "$name" && ! -e "$name.partial" && ! -e "$name.work" ]]; then break; fi
+    at=$((at + 1))
+  done
+  printf '%s' "$name"
 }
 
 # Creates the folder if needed. True only for a real folder owned by this user with mode 0700.

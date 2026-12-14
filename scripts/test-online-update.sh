@@ -790,6 +790,43 @@ for stage in health startup; do
   echo "  ok: a new version that fails at $stage goes back by itself, with the data from before the update"
 done
 
+# ⚑ A new copy never takes the name of one already kept (names are to the second, and a retry after
+# going back can start within the same second). Copies of this installation fill the next 30 seconds.
+prepare go-back-copy-name-taken
+mkdir -m 0700 "$GO_BACK_DIR"
+key="$(cd "$TARGET" && pwd -P | sha256sum | cut -c1-16)"
+now="$(date -u +%s)"
+for offset in $(seq 0 30); do
+  printf 'kept copy %s\n' "$offset" >"$GO_BACK_DIR/lesson3-go-back-$key-$(date -u -d "@$((now + offset))" +%Y%m%dT%H%M%SZ).tar"
+done
+run_update health
+went_back
+for offset in $(seq 0 30); do
+  name="$GO_BACK_DIR/lesson3-go-back-$key-$(date -u -d "@$((now + offset))" +%Y%m%dT%H%M%SZ).tar"
+  [[ "$(cat "$name")" == "kept copy $offset" ]] || fail "a new go-back copy overwrote a kept one ($name)"
+done
+[[ "$(go_back_copies | wc -l)" == 32 ]] || fail 'the update did not make a copy of its own beside the kept ones'
+echo '  ok: a new go-back copy never takes the name of one already kept'
+
+# The same for the record an update that went back leaves: never moved into one already there.
+prepare went-back-record-name-taken
+mkdir -p "$TARGET/releases"
+now="$(date -u +%s)"
+for offset in $(seq 0 30); do
+  record="$TARGET/releases/v1.0-to-v1.1.went-back-$(date -u -d "@$((now + offset))" +%Y%m%dT%H%M%SZ)"
+  mkdir "$record"
+  printf 'earlier record %s\n' "$offset" >"$record/go-back"
+done
+run_update health
+went_back
+for offset in $(seq 0 30); do
+  record="$TARGET/releases/v1.0-to-v1.1.went-back-$(date -u -d "@$((now + offset))" +%Y%m%dT%H%M%SZ)"
+  [[ "$(ls -A "$record")" == go-back && "$(cat "$record/go-back")" == "earlier record $offset" ]] \
+    || fail "an update that went back wrote into an earlier record ($record)"
+done
+[[ "$(compgen -G "$TARGET/releases/v1.0-to-v1.1.went-back-*" | wc -l)" == 32 ]] || fail 'the update that went back left no record of its own'
+echo '  ok: the record of an update that went back never goes into an earlier one'
+
 # Killed (power cut) once each phase is on disk: the same command carries on and ends the same way.
 for phase in backed-up copied activating going-back restoring restored went-back; do
   prepare "go-back-killed-$phase"
