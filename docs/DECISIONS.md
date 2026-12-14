@@ -18418,3 +18418,4 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-13, #829: Hide 'Back up now' in Manage until backups are set up? — No <!-- agentd #829 q:b624aebe02aedb03 -->
 - 2026-12-13, #847: Please paste the one line from ~/lesson3-update-signing.pub (starts with ssh-ed25519). — ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILP2YzeGt7NxcTjO7mYfqU9j+LSs0TNIbNsySJAGowuh ARES Lesson3 updates <!-- agentd #847 q:8cd97ef05681ec12 -->
 - 2026-12-13, #857: Should the Manage page's access lines also drop the Editing access line? — No <!-- agentd #857 q:8daa47f313de9a92 -->
+- 2026-12-14, #848: An update not run as root (a test server): skip the go-back copy and warn, or refuse the update? — Skip copy and warn <!-- agentd #848 q:ee036380b7e40a9e -->

@@ -1871,8 +1871,13 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     older copies: those in the folder, and those its update records (`releases/*/go-back`) point to,
     so a copy left in a folder `LESSON3_GO_BACK_DIR` named before is retired too.
   - **Room to go back.** Once the copy is written and before any migration, the updater checks that
-    the previous release's staged restore would fit (its own rules, in the temporary folder and on the
-    database volume); if not, it removes the copy, starts the app again and stops unchanged.
+    the previous release's staged restore would fit (its own rules: the whole copy, supporting files
+    included, in the temporary folder; the database on its volume); if not, it removes the copy,
+    starts the app again and stops unchanged. `go-back.sh` checks the same before it asks.
+  - **Run as root, backed up as the backup login.** School updates run with `sudo`. The encrypted
+    pre-update backup then runs as the owner of `out/ops` (`runuser`), whose rclone settings and
+    browser jobs it belongs to. A go-back copy may hold no account (before the first administrator);
+    `restore-db.sh --go-back` accepts that, a drill does not.
     Updating from a release whose `restore-db.sh` lacks `--go-back` makes no copy and keeps the
     earlier rule (stop and call ARES).
   - **Where the steps live.** In `scripts/lib/go-back-steps.sh`, used by `update.sh` and
@@ -1902,7 +1907,9 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     go-back before anything is stopped or changed. Both hold the restore lock (`out/ops/.restore.lock`)
     from before they read the journal until they exit, so no restore starts meanwhile (one could swap
     the database after the copy, and going back would then lose that work); the restore that goes back
-    inherits it (`RESTORE_LOCK_INHERITED=1`, descriptor 9).
+    inherits it (`RESTORE_LOCK_INHERITED=1`, descriptor 9). A power cut leaves no lock, so
+    `restore-db.sh` refuses any other run while `.go-back-pending` exists or `.update-pending` holds a
+    go-back copy before `opening` (or cannot be read).
   - **Restore files.** Going back runs the staged restore as root, the only account that can read the
     copy. On a school server `out/ops` belongs to the backup login, whose browser jobs open
     `.restore.lock` and hard-link the journal; so the lock is created for that owner first, and the

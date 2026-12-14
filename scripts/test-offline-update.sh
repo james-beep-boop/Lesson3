@@ -228,10 +228,18 @@ case "$(basename "$0")" in
     esac
     exit 0
     ;;
+  runuser)
+    # The pre-update backup as the login that owns out/ops (review 2026-12-16). The real one sets HOME too.
+    [[ "$#" -ge 4 && "$1" == -u && "$3" == -- ]] || stub_fail "unexpected runuser: $*"
+    login="$2"
+    shift 3
+    TEST_RAN_AS="$login" exec "$@"
+    ;;
   backup-db.sh)
     observe
     [[ "$PWD" == "$TARGET" && -z "${BACKUP_RCLONE_REMOTE-unset}" ]] || stub_fail 'offline backup tried an online destination'
     printf 'backup\n' >>"$STATE/calls"
+    printf '%s\n' "${TEST_RAN_AS:-same}" >>"$STATE/backup-as"
     [[ "$FAIL_STAGE" != backup ]] || exit 1
     exit 0
     ;;
@@ -281,6 +289,7 @@ ln -s "$SELF" "$TMP/school/bin/mv"
 ln -s "$SELF" "$TMP/school/bin/id"
 ln -s "$SELF" "$TMP/school/bin/stat"
 ln -s "$SELF" "$TMP/school/bin/tar"
+ln -s "$SELF" "$TMP/school/bin/runuser"
 TEST_TAR="$(command -v tar)"
 # Throwaway signing keys: "trusted" is the one every test release ships; "other" and "evil" are not.
 mkdir "$TMP/keys"
@@ -544,6 +553,8 @@ for scenario in digest descriptor containerd-split success; do
   [[ "$(cat "$STATE/phases")" == $'checking\nloading\nstaging\nbackup\nactivating\nchecking-health\nopening' ]] || fail 'wrong progress sequence'
   [[ "$(cat "$STATE/calls")" == $'load\nbackup\nup\nhealth' ]] || fail 'wrong update order'
   [[ "$(cat "$STATE/open-calls")" == $'up\nhealth' ]] || fail 'not opened to people after the private check'
+  # Run as root, the backup runs as the login that owns out/ops (here the test's own login).
+  if [[ "$(id -u)" != 0 && "$(cat "$STATE/backup-as")" != "$(id -un)" ]]; then fail 'the backup did not run as the owner of out/ops'; fi
   status_is completed success
   jq -e '.toVersion == "v1.1" and .signature == "verified"' "$TARGET/out/ops/update/status.json" >/dev/null \
     || fail 'missing target version or signature check'

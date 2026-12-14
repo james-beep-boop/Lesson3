@@ -334,15 +334,18 @@ server is an early test server: see [Older test servers](#older-test-servers-wit
 ### From the internet
 
 Download the new release into a **new temporary folder** (not the installation folder). Then run
-the **installed** updater on the download. The commands stop by themselves if a download or a check
-fails:
+the **installed** updater on the download, **with `sudo`**: only an update run as root keeps the copy
+that lets the server go back to this version by itself if the new one does not start (see
+[Going back to the previous version](#going-back-to-the-previous-version-848)). The backup it takes
+first still runs as the login that owns `/srv/lesson3/out/ops` (the backup login on a school server).
+The commands stop by themselves if a download or a check fails:
 
 ```bash
 workdir="$(mktemp -d)" && cd "$workdir" &&
 base=https://github.com/james-beep-boop/Lesson3/releases/latest/download &&
 curl -fLO "$base/lesson3-online-deploy.tar.gz" -fLO "$base/lesson3-online-deploy.tar.gz.sha256" \
   -fLO "$base/lesson3-online-deploy.tar.gz.sig" &&
-/srv/lesson3/update.sh --bundle "$workdir/lesson3-online-deploy.tar.gz" /srv/lesson3
+sudo /srv/lesson3/update.sh --bundle "$workdir/lesson3-online-deploy.tar.gz" /srv/lesson3
 ```
 
 ### From a USB key or a file
@@ -357,12 +360,13 @@ curl -fLO "$base/lesson3-online-deploy.tar.gz" -fLO "$base/lesson3-online-deploy
    that holds the container images also needs room for the unpacked images. If space runs short,
    the updater shows which folder is on the disk that needs more room.
    Check that the school's disk or USB backup works. An update from a file uses a local backup.
-3. Set `file` below to the full path of your update file, then run the installed updater. It
-   checks the signature and the checksum before it opens the file.
+3. Set `file` below to the full path of your update file, then run the installed updater with
+   `sudo` (as above: so the server can go back by itself). It checks the signature and the checksum
+   before it opens the file.
 
    ```bash
    file=/media/usb/lesson3-offline-update-v1.2.3-amd64.tar
-   /srv/lesson3/update.sh --from "$file" /srv/lesson3
+   sudo /srv/lesson3/update.sh --from "$file" /srv/lesson3
    ```
 
    If a check fails, nothing is changed. Get a fresh copy of all three files.
@@ -514,9 +518,14 @@ stops the update before anything changes. An update run as another login keeps n
 keeps the old rule below; `go-back.sh` also needs root. `LESSON3_GO_BACK_DIR` moves the folder (a small
 `/var/lib`, or tests). The copy needs the database's size plus 256 MB free there. Once it is written,
 and before any migration, the updater also checks that going back would fit (the rules of
-`restore-db.sh`): the dump plus 128 MB in the temporary folder (`TMPDIR`, else `/tmp`), and the larger of
-the live database and 8 times the dump, plus 10 % and 256 MB, on the database volume. If not, it
-removes the copy, starts the app again and stops without updating. `out/ops/update/previous.json`
+`restore-db.sh`): the whole copy, supporting files included, plus 128 MB in the temporary folder
+(`TMPDIR`, else `/tmp`), and the larger of the live database and 8 times the dump, plus 10 % and
+256 MB, on the database volume. If not, it removes the copy, starts the app again and stops without
+updating. `go-back.sh` checks the same before it asks, and refuses with nothing changed when it would
+not fit. Run as root, the updater takes its encrypted pre-update backup as the account that owns
+`out/ops` (`runuser`), the backup login on a school server: its online destination is in that login's
+rclone settings, and its browser jobs use what the backup writes. A copy taken before the first
+administrator was created holds no account; going back accepts that (a restore drill does not). `out/ops/update/previous.json`
 records the copy as `goBack` and `goBackAt` (the moment the app stopped for it). Going back keeps it;
 the next update that succeeds deletes it and any older copy of the same installation, also one in a
 folder `LESSON3_GO_BACK_DIR` named before (the copies are found through the update records in
@@ -534,7 +543,12 @@ work may be saved on it, so it never goes back by itself. The same update comman
 An update or a go-back refuses before stopping anything while a restore of a backup is unfinished
 (`scripts/restore-db.sh --status`) or running. From before it reads the restore journal until it exits,
 it holds the restore lock (`out/ops/.restore.lock`), so no browser or terminal restore starts meanwhile;
-the restore that goes back inherits that lock (`RESTORE_LOCK_INHERITED=1`).
+the restore that goes back inherits that lock (`RESTORE_LOCK_INHERITED=1`). After a power cut nothing
+holds the lock, so `restore-db.sh` itself refuses every restore (and `--confirm`, `--undo`,
+`--discard-previous` and drills) while `.go-back-pending` exists or `.update-pending` holds a go-back
+copy before `opening`, also when it cannot read that folder: going back would later replace whatever
+it put live. Finish the update or the go-back first. An update without a copy, or one already
+`opening`, does not block the restore a technician makes by hand.
 
 **If the new version does not start** (its private start fails, or its migration and its first answer
 on `/login` together take more than five minutes; a migration that hangs is given up on), the updater

@@ -75,8 +75,20 @@ POSTGRES_IMAGE="$(sed -n 's/^    image: \(postgres:.*\)$/\1/p' "$ROOT/deploy/onl
 
 # A real path (macOS /var → /private/var), so the daemon and the tools container agree on it.
 SANDBOX="$(cd "$(mktemp -d)" && pwd -P)"
+# The backup login (below) must reach the installation inside it, as on a server.
+chmod 0755 "$SANDBOX"
 INSTALL="$SANDBOX/lesson3"
 GO_BACK_DIR="$SANDBOX/var/lesson3-update/go-back"
+# ⚑ THE SCHOOL'S BACKUP LOGIN (review 2026-12-16): uid 1000 ("node" in the tools image) owns out/ops, .env
+# and the disk backup folder, and may use Docker, as on a school server (its group gets the socket's
+# group here, through this copy of the image's /etc/group). update.sh, run as root, takes its pre-update
+# backup as that login.
+BACKUP_UID=1000
+socket_gid="$(docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TOOLS_IMAGE" stat -c %g /var/run/docker.sock)" \
+  || die "cannot read the Docker socket's group"
+docker run --rm "$TOOLS_IMAGE" cat /etc/group | awk -F: -v OFS=: -v gid="$socket_gid" '
+  $3 == gid { found = 1; $4 = ($4 == "" ? "node" : $4 ",node") } { print }
+  END { if (!found) print "dockersocket:x:" gid ":node" }' >"$SANDBOX/etc-group" || die "cannot write the probe's /etc/group"
 teardown() {
   T docker compose down -v --remove-orphans >/dev/null 2>&1 || true
   # Files written by containers belong to root; remove them from inside one.
@@ -94,6 +106,7 @@ T() {
   # shellcheck disable=SC2086
   docker run --rm -i --init \
     -v /var/run/docker.sock:/var/run/docker.sock -v "$SANDBOX:$SANDBOX" -v "$ROOT:$ROOT:ro" -w "$INSTALL" \
+    -v "$SANDBOX/etc-group:/etc/group:ro" \
     -e COMPOSE_PROJECT_NAME="$PROJECT" -e LESSON3_GO_BACK_DIR="$GO_BACK_DIR" \
     -e RESTORE_APP_WAIT_SECONDS=240 -e RESTORE_APP_POLL_SECONDS=1 \
     ${T_ENV:+$T_ENV} "$TOOLS_IMAGE" "$@"
@@ -182,8 +195,8 @@ watch_app() { # log
     sleep 1
   done
 }
-# The account that owns out/ops on a school server (the backup login); the restore files must stay its own.
-BACKUP_UID=1000
+# The account that owns out/ops on a school server (the backup login, BACKUP_UID above); the restore
+# files must stay its own.
 restore_files_owned() { # files not owned by the backup account, or nothing
   in_install 'find out/ops/.restore.lock out/ops/restore-journal.json out/ops/restore.log out/ops/restore-retained \
     ! -user "$1" 2>/dev/null; true' "$BACKUP_UID"
@@ -272,6 +285,7 @@ JOBS_AUTORUN_CRON=0 0 1 1 *
 BACKUP_AGE_RECIPIENT=$RECIPIENT
 BACKUP_DISK_DIR=$SANDBOX/disk-backups
 BACKUP_RCLONE_REMOTE=
+SCHOOL_INCOMING_DIR=$SANDBOX/incoming
 EOF
 T bash -ec '
   mkdir -p "$2"
@@ -329,13 +343,24 @@ app_booted || die "release A did not boot"
 check "release A holds plan A and its supporting file" eq "$(plans) / $(supporting_bytes)" "Probe plan A / supporting PDF"
 
 check "release A is open on its port" eq "$(app_port | sed -E 's/:[0-9]+$//')" 127.0.0.1
+# ⚑ R7 (review 2026-12-16): .env.example names the school's real incoming folder (/srv/lesson3/incoming).
+# The probe's app must bind no host folder outside its sandbox: not a school's, and none left behind.
+host_mounts_outside() {
+  docker inspect --format '{{range .Mounts}}{{if eq .Type "bind"}}{{println .Source}}{{end}}{{end}}' \
+    "$(dc ps -q app)" | grep -v -e '^$' -e "^$SANDBOX/" || true
+}
+check "the app binds no host folder outside the sandbox" eq "$(host_mounts_outside)" ""
 
 # ─── 1. A bad release goes back by itself ───────────────────────────────────────────────────────────
 say "update to the bad release $BAD: its migration runs, its app fails /login and answers everything else"
 BEFORE_BAD="$(fingerprint)"
 [[ "$BEFORE_BAD" == *lesson_plans* ]] || die "could not take the data fingerprint: $BEFORE_BAD"
-# On a school server out/ops belongs to the backup login, whose browser jobs use the restore files.
-in_install 'chown -R "$1:$1" out/ops' "$BACKUP_UID" || die "could not give out/ops to the backup account"
+# On a school server out/ops belongs to the backup login, whose browser jobs use the restore files; so do
+# .env and the disk backup folder (deploy/school/first-start.sh).
+in_install 'chown -R "$1:$1" out/ops .env && mkdir -p "$2" && chown "$1:$1" "$2"' "$BACKUP_UID" "$SANDBOX/disk-backups" \
+  || die "could not give out/ops, .env and the disk backup folder to the backup account"
+check "the tools image can switch to the backup login (runuser)" eq \
+  "$(in_install 'command -v runuser >/dev/null && stat -c %U out/ops')" node
 # ⚑ A power cut inside the restore that goes back: restore-db.sh dies right after the swap, so the
 # updater stops and says so. The same command then carries on (restore-db.sh --resume) to the end.
 watch_app "$SANDBOX/watch.log" &
@@ -357,6 +382,11 @@ check "[cut] the restore journal stopped after the swap" eq "$(journal_key state
 check "[cut] the bad release's migration really ran on the database it left" eq \
   "$(read_kept "$(journal_key previous)" 'SELECT count(*) FROM bad_release_probe;')" 1
 check "[cut] the restore files are still the backup account's" eq "$(restore_files_owned)" ""
+# ⚑ R3 (review 2026-12-16): the update ran as root; its encrypted backup ran as the backup login.
+check "[cut] the pre-update backup was taken as the backup login" has "taking encrypted pre-migration backup as node"
+check "[cut] and its files belong to the backup login" eq \
+  "$(in_install 'n="$(find "$1" -type f -name "*premigrate*" | wc -l)"; o="$(find "$1" -type f ! -user "$2" | wc -l)"; echo "$((n > 0)) $o"' \
+    "$SANDBOX/disk-backups" "$BACKUP_UID")" "1 0"
 
 run_update 60 "$BAD"
 check "the same update command carries on going back (exit 3)" exit_is 3

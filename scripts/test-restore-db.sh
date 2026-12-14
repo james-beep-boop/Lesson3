@@ -1152,5 +1152,80 @@ journal accepted
 live ""
 check "an accepted terminal restore (not a go-back) still blocks a new one" has 'already in progress'
 
+# ⚑ R6 (review 2026-12-16): a go-back copy may hold no account at all, a commissioned school server updated
+# before its first administrator was created. It is this server's own database, so going back goes on
+# (a drill of such a backup still fails, above).
+go_back_case go-back
+COUNTS_FIXTURE=$'lesson_bundle_versions 0\nlesson_plans 0\nmessages 0\nsubject_grades 0\nsubjects 0\nusers 0' \
+  DBS="lesson3 lesson3_incoming_*" go_back
+check "going back to a copy with no account yet succeeds" state_is accepted
+check "and says the copy was taken before the first administrator" has 'taken before the first administrator was created'
+check "and does not fail it" lacks 'FAIL  users = 0'
+
+# ⚑ R2 (review 2026-12-16): the restore lock protects only a RUNNING update or go-back. One that a power
+# cut stopped holds nothing, but its go-back copy would later replace whatever a restore puts live now,
+# and the work saved after it. While such a record is open, every restore that takes the lock is refused.
+# pending_update <phase> [go-back]: an unfinished update in that phase, with a go-back copy or without.
+pending_update() {
+  mkdir -p "$SANDBOX/repo/.update-pending"
+  printf '%s\n' "$1" >"$SANDBOX/repo/.update-pending/phase"
+  if [[ "${2:-}" == go-back ]]; then
+    printf '%s\n' "/var/lib/lesson3-update/go-back/$GO_BACK_COPY_NAME" >"$SANDBOX/repo/.update-pending/go-back"
+  fi
+}
+blocked_run() { # kind
+  case "$1" in
+    confirm) run "" --confirm ;;
+    undo) run undo --undo ;;
+    live) live "" ;;
+    drill) run_case "$ALL_TABLES" "$FULL_COUNTS" ;;
+    discard) run "" --discard-previous ;;
+  esac
+}
+for pending in update-copied update-activating update-going-back update-restoring update-restored go-back-pending; do
+  for kind in confirm undo live drill discard; do
+    prepare_case
+    journal provisional
+    case "$pending" in
+      go-back-pending) mkdir "$SANDBOX/repo/.go-back-pending"; echo restoring >"$SANDBOX/repo/.go-back-pending/phase" ;;
+      *) pending_update "${pending#update-}" go-back ;;
+    esac
+    cp "$SANDBOX/repo/out/ops/restore-journal.json" "$SANDBOX/journal-before"
+    blocked_run "$kind"
+    check "$kind during an unfinished $pending is refused" failed
+    check "$kind during an unfinished $pending says to finish it first" has 'has not finished'
+    check "$kind during an unfinished $pending changes nothing" cmp -s "$SANDBOX/journal-before" "$SANDBOX/repo/out/ops/restore-journal.json"
+    check "$kind during an unfinished $pending touches no database" not_called 'RENAME TO'
+    check "$kind during an unfinished $pending creates no database" not_called 'CREATE DATABASE'
+  done
+done
+# Fail closed: an update record this login cannot read (root's alone on a school server) blocks too.
+if [[ "$(id -u)" != 0 ]]; then
+  prepare_case
+  journal provisional
+  pending_update copied go-back
+  chmod 0000 "$SANDBOX/repo/.update-pending"
+  run "" --confirm
+  chmod 0755 "$SANDBOX/repo/.update-pending"
+  check "a restore during an update it cannot read is refused" has 'has not finished'
+  check "and changes nothing" state_is provisional
+fi
+# An update that can no longer go back by itself does not block: without a go-back copy (the restore a
+# technician is told to make by hand), or once it is open to people.
+for pending in activating-without-copy opening-with-copy; do
+  prepare_case
+  journal provisional
+  if [[ "$pending" == activating-without-copy ]]; then pending_update activating; else pending_update opening go-back; fi
+  run "" --confirm
+  check "a restore during an update $pending goes on" state_is accepted
+done
+# The restore an update or a go-back runs itself, under the lock it hands down, goes on.
+go_back_case go-back
+pending_update restoring go-back
+exec 9>>"$SANDBOX/repo/out/ops/.restore.lock"
+RESTORE_LOCK_INHERITED=1 DBS="lesson3 lesson3_incoming_*" go_back
+exec 9>&-
+check "the go-back's own restore, under the inherited lock, goes on" state_is accepted
+
 echo "restore-db: $pass passed, $fail failed"
 [[ "$fail" -eq 0 ]]

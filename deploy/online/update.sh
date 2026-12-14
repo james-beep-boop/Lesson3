@@ -38,6 +38,7 @@ usage() {
   echo "  --bundle FILE  a downloaded lesson3-online-deploy.tar.gz (images come from the internet)"
   echo "If the new version does not start, the updater goes back to the installed one by itself"
   echo "(exit status 3). To go back later on purpose: go-back.sh --confirm GO-BACK."
+  echo "Run it with sudo: only an update run as root keeps the copy it goes back to."
 }
 offline_file=
 bundle_file=
@@ -287,6 +288,10 @@ case "$pending_phase" in
     new_version="$(tr -d '[:space:]' <"$PENDING/bundle/VERSION")"
     go_back_copy="$(<"$PENDING/go-back")"
     [[ "$go_back_copy" =~ $GO_BACK_COPY_RE ]] || die "the pending update records an invalid go-back copy; inspect $PENDING"
+    # The signature outcome of the attempt that staged this update (written when it was staged).
+    # (Missing only if somebody removed it: going back still goes on, the status then says null.)
+    signature_status="$(cat "$PENDING/signature" 2>/dev/null || true)"
+    case "$signature_status" in verified|override|no-trusted-key) ;; *) signature_status= ;; esac
     need docker
     need curl
     health_probe=(curl -fsS)
@@ -488,6 +493,10 @@ if [[ ! -d "$PENDING" ]]; then
   else
     printf 'folder\n' >"$STAGE/update-file"
   fi
+  # ⚑ How this update's signature was judged (verified, override, no-trusted-key), for status.json when
+  # a go-back that a power cut stopped carries on: that run checks no signature (see above), and must not
+  # erase, say, an ARES technician's recorded ALLOW_UNSIGNED_UPDATE=1 (review 2026-12-16).
+  printf '%s\n' "$signature_status" >"$STAGE/signature"
   printf '%s\n' staged >"$STAGE/phase"
   mv "$STAGE" "$PENDING"
   STAGE=""
@@ -582,9 +591,25 @@ if [[ "$phase" == staged ]]; then
     backup_command=(env BACKUP_RCLONE_REMOTE= scripts/backup-db.sh)
   fi
   if [[ -n "$recipient" && ( -n "$disk_destination" || -n "$external_destination" ) ]]; then
-    echo "update: taking encrypted pre-migration backup (record: $PENDING/backup.log)"
+    # ⚑ THE BACKUP RUNS AS THE BACKUP LOGIN, ALSO WHEN THE UPDATE RUNS AS ROOT (review 2026-12-16). A school
+    # updates as root (sudo), the only account that may keep the go-back copy; but its backups belong to
+    # the backup login, which owns out/ops: its online destination is in that login's rclone settings
+    # (in its home folder), and its browser jobs must still be able to use what the backup writes. Run as
+    # root, the backup would look in root's home, find no such destination and stop the update. runuser
+    # sets HOME (and USER, LOGNAME) to the login's and keeps the rest of the environment.
+    backup_as=()
+    backup_login=
+    backup_owner="$(go_back_ops_owner)" || die "The owner of $TARGET/out/ops cannot be read. ARES Lesson Plans was not changed."
+    if [[ -n "$backup_owner" ]]; then
+      backup_login="$(stat -c %U -- "$TARGET/out/ops")" || backup_login=
+      [[ "$backup_login" =~ ^[A-Za-z_][A-Za-z0-9._-]*[$]?$ && "$backup_login" != UNKNOWN ]] ||
+        die "The account that owns $TARGET/out/ops (the backup login) has no valid name. ARES Lesson Plans was not changed."
+      need runuser
+      backup_as=(runuser -u "$backup_login" --)
+    fi
+    echo "update: taking encrypted pre-migration backup${backup_login:+ as $backup_login} (record: $PENDING/backup.log)"
     # Preserve the original backup's filename/destination, even when routine backups later run.
-    if ! "${backup_command[@]}" --label "premigrate-$new_version" >"$PENDING/backup.log" 2>&1; then
+    if ! "${backup_as[@]}" "${backup_command[@]}" --label "premigrate-$new_version" >"$PENDING/backup.log" 2>&1; then
       cat "$PENDING/backup.log" >&2
       die "pre-migration backup failed; no activation attempted"
     fi
@@ -634,7 +659,7 @@ if [[ "$phase" == backed-up ]]; then
     fi
     # The copy is in place and no migration has run: the last moment to find that going back would
     # not fit (go_back_room). The copy is removed again (it is taken anew on the next attempt).
-    if ! room="$(go_back_room)"; then
+    if ! room="$(go_back_room "$go_back_copy")"; then
       rm -f -- "$go_back_copy"
       "${compose[@]}" -f "$TARGET/compose.yaml" start app </dev/null || true
       die "$room ARES Lesson Plans was started again and was not updated. Make room, then run the same update command again."

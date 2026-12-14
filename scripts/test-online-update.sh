@@ -25,6 +25,22 @@ case "$(basename "$0")" in
       stub_fail "the restore lock was free during: docker compose $*"
     fi
     [[ "${1:-}" != version ]] || exit 0
+    if [[ "$FAIL_STAGE" == room-files && ( "${1:-}" == exec || "${1:-}" == run ) ]]; then
+      # ⚑ R1 (review 2026-12-16): a small database with a large attachment. scripts/lib.sh's helpers run
+      # Compose from the installation folder: the folder of the database's files, then a tar of them.
+      [[ "$PWD" == "$TEST_TARGET" && "$(cat "$STUB_ROOT/app")" == stopped ]] || stub_fail "unexpected supporting files call: $*"
+      if [[ "$1" == exec ]]; then
+        [[ "$*" == *' PGDATABASE=lesson3 postgres psql '* ]] || stub_fail "unexpected folder probe: $*"
+        echo 'oid|16384'
+        exit 0
+      fi
+      [[ "$*" == 'run --rm --no-deps -T --entrypoint sh app -ec '*' sh 16384 -' ]] || stub_fail "unexpected files volume call: $*"
+      files="$(mktemp -d)"
+      while IFS= read -r name; do head -c 4194304 /dev/zero >"$files/$name"; done
+      (cd "$files" && "$TEST_TAR" -cf - -- *)
+      rm -rf "$files"
+      exit 0
+    fi
     [[ "${1:-}" == --project-directory && "${2:-}" == "$TEST_TARGET" ]] \
       || stub_fail "wrong Compose project directory: $*"
     shift 2
@@ -88,6 +104,17 @@ case "$(basename "$0")" in
         fi
         [[ "$manifest" == "$TEST_TARGET/compose.yaml" && "${1:-}" == -T && "${2:-}" == postgres ]] \
           || stub_fail "unexpected exec: $*"
+        if [[ ! -e "$TEST_TARGET/.update-pending" && ( "$*" == '-T postgres df -Pk /var/lib/postgresql/data' || "$*" == *pg_database_size* ) ]]; then
+          # ⚑ go-back.sh's room check (review 2026-12-16), before it asks: the copy of the last update.
+          [[ -f "$(jq -r .goBack "$TEST_TARGET/out/ops/update/previous.json")" ]] || stub_fail 'go-back.sh asked for room without a copy'
+          [[ ! -e "$TEST_TARGET/.go-back-pending" ]] || stub_fail 'go-back.sh asked for room once it had started'
+          echo "${3:-}" >>"$STUB_ROOT/room-calls"
+          if [[ "$3" == psql ]]; then echo 1000; exit 0; fi
+          space=9999999
+          [[ "$FAIL_STAGE" != room-db ]] || space=200000
+          printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\nfoo 99999999 0 %s 0%% /var/lib/postgresql/data\n' "$space"
+          exit 0
+        fi
         if [[ "$*" == '-T postgres df -Pk /var/lib/postgresql/data' ]]; then
           # ⚑ R6: the room going back would need on the database volume, asked once the copy is made.
           [[ -f "$(cat "$TEST_TARGET/.update-pending/go-back")" ]] || stub_fail 'room to go back asked before the copy was made'
@@ -112,8 +139,9 @@ case "$(basename "$0")" in
                 # copy-space: a database far bigger than the free space the df stub reports.
                 if [[ "$FAIL_STAGE" == copy-space ]]; then echo 999999999999999; else echo 1000; fi ;;
               *to_regclass*)
-                if [[ "$FAIL_STAGE" == copy-bad-name ]]; then echo 'true false'; else echo 'false false'; fi ;;
+                if [[ "$FAIL_STAGE" == copy-bad-name || "$FAIL_STAGE" == room-files ]]; then echo 'true false'; else echo 'false false'; fi ;;
               *"FROM supporting_files;")
+                if [[ "$FAIL_STAGE" == room-files ]]; then echo worksheet.pdf; exit 0; fi
                 # A file name restore-db.sh would refuse must stop the copy, not the going back.
                 [[ "$FAIL_STAGE" == copy-bad-name ]] || stub_fail "unexpected query: $*"
                 printf '%s\n' worksheet.pdf '../escape.pdf' ;;
@@ -245,7 +273,20 @@ case "$(basename "$0")" in
       printf '%s %s\n' "${TEST_GO_BACK_OWNER:-0}" "$(/usr/bin/stat -c %a -- "$4")"
       exit 0
     fi
+    # R3 (review 2026-12-16): who owns out/ops (TEST_OPS_OWNER uid:gid, TEST_OPS_LOGIN its name).
+    if [[ "$#" == 4 && "$1" == -c && "$3" == -- && "$4" == "$TEST_TARGET/out/ops" ]]; then
+      if [[ "$2" == %u:%g && -n "${TEST_OPS_OWNER:-}" ]]; then echo "$TEST_OPS_OWNER"; exit 0; fi
+      if [[ "$2" == %U && -n "${TEST_OPS_LOGIN:-}" ]]; then echo "$TEST_OPS_LOGIN"; exit 0; fi
+    fi
     exec /usr/bin/stat "$@"
+    ;;
+  runuser)
+    # R3: the pre-update backup as the backup login. The real runuser also sets HOME to the login's.
+    [[ "$#" -ge 4 && "$1" == -u && "$3" == -- ]] || stub_fail "unexpected runuser: $*"
+    printf '%s\n' "$2" >>"$STUB_ROOT/runuser-calls"
+    login="$2"
+    shift 3
+    TEST_RAN_AS="$login" exec "$@"
     ;;
   chown)
     # R5: what was given back to the account that owns out/ops.
@@ -257,6 +298,8 @@ case "$(basename "$0")" in
     [[ "$FAIL_STAGE" != space ]] || space=100
     # R6: too little room in the temporary folder that going back would unpack the copy into.
     [[ "$FAIL_STAGE" != room-tmp || "${*: -1}" != "$TMPDIR" ]] || space=1000
+    # ⚑ R1 (review 2026-12-16): room for the 4 MB attachment's dump alone plus 128 MB, not for the whole copy.
+    [[ "$FAIL_STAGE" != room-files || "${*: -1}" != "$TMPDIR" ]] || space=$((131072 + 2048))
     printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\nfoo 99999999 0 %s 0%% /\n' "$space"
     exit 0
     ;;
@@ -320,6 +363,8 @@ case "$(basename "$0")" in
   backup-db.sh)
     [[ "$PWD" == "$TEST_TARGET" ]] || stub_fail 'backup ran outside installation'
     echo backup >>"$STUB_ROOT/calls"
+    # ⚑ R3 (review 2026-12-16): run as root, the update runs its backup as the login that owns out/ops.
+    printf '%s\n' "${TEST_RAN_AS:-same}" >>"$STUB_ROOT/backup-as"
     [[ "$(cat "$STUB_ROOT/database")" == original ]] || stub_fail 'post-migration backup attempted'
     [[ "$FAIL_STAGE" != backup ]] || exit 1
     for kind in ${TEST_BACKUP_LAYOUT:-legacy}; do
@@ -338,7 +383,7 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 fail() { echo "test-online-update: FAIL: $*" >&2; cat "$TMP/output" >&2; exit 1; }
 mkdir -p "$TMP/bin" "$TMP/home/bin"
-for stub in docker curl sleep tar df ssh-keygen id stat chown; do
+for stub in docker curl sleep tar df ssh-keygen id stat chown runuser; do
   ln -s "$ROOT/scripts/test-online-update.sh" "$TMP/bin/$stub"
   # lib.sh puts the operator's ~/bin first, including when the updater reuses env helpers.
   ln -s "$ROOT/scripts/test-online-update.sh" "$TMP/home/bin/$stub"
@@ -407,6 +452,9 @@ prepare() {
   : >"$CASE/tar-calls"
   : >"$CASE/chown-calls"
   : >"$CASE/config-calls"
+  : >"$CASE/room-calls"
+  : >"$CASE/runuser-calls"
+  : >"$CASE/backup-as"
   echo exited >"$CASE/migrate"
   : >"$TMP/output"
   PENDING="$TARGET/.update-pending"
@@ -435,6 +483,7 @@ stub_run() {
     STUB_ROOT="$CASE" TEST_TARGET="$TARGET" TEST_ORIGINAL="$CASE/original" LESSON3_GO_BACK_DIR="$GO_BACK_DIR" TEST_LEGACY_UPDATER="${TEST_LEGACY_UPDATER:-}" \
     TEST_NO_GO_BACK="${TEST_NO_GO_BACK:-}" UPDATE_TEST_INTERRUPT_AFTER="${INTERRUPT:-}" UPDATE_READY_SECONDS="${READY_SECONDS:-300}" \
     TEST_FAKE_ROOT="${FAKE_ROOT-1}" TEST_GO_BACK_OWNER="${GO_BACK_OWNER:-0}" \
+    TEST_OPS_OWNER="${OPS_OWNER:-}" TEST_OPS_LOGIN="${OPS_LOGIN:-}" \
     TEST_BACKUP_LAYOUT="${TEST_BACKUP_LAYOUT:-legacy}" TEST_NEW="$source" FAIL_STAGE="$mode" TEST_RECORDED_VERSION="$(cat "$TARGET/VERSION")" \
     "$@" >"$TMP/output" 2>&1; } 2>/dev/null; then
     RESULT=0
@@ -1138,6 +1187,18 @@ grep -Fq "was made on $(date -u -d "$copy_at" '+%-d %B %Y at %H:%M UTC')." "$TMP
   || fail 'go-back.sh does not name the moment the copy was taken'
 echo '  ok: the go-back time is when the app stopped for the copy, after a slow download'
 
+# ⚑ R5 (review 2026-12-16): a go-back that a power cut stopped carries on without checking a signature,
+# and must keep how the update's signature was judged, also an ARES technician's override.
+for override in 1 ''; do
+  prepare "go-back-killed-signature-${override:-verified}"
+  ALLOW_UNSIGNED_UPDATE="$override" INTERRUPT=restoring run_update health
+  [[ "$RESULT" == 137 && "$(cat "$PENDING/phase")" == restoring ]] || fail 'the test did not interrupt the go-back'
+  run_update health
+  went_back
+  if [[ -n "$override" ]]; then status_signature override; else status_signature verified; fi
+done
+echo '  ok: an interrupted go-back keeps the signature outcome of the update (verified, or the override)'
+
 # Power cut while going back, then the same command with the update file still attached, but too little
 # space left to unpack it again: going back needs nothing from the file, so it carries on (R6).
 for phase in going-back restoring restored; do
@@ -1269,10 +1330,12 @@ fi
 # ⚑ R6 (review 2026-12-15): once the copy is written, going back must still fit: in the temporary folder
 # the restore unpacks into, and on the database volume beside the live database. Otherwise nothing is
 # updated, the copy is removed again, and the app runs again.
-for stage in room-tmp room-db; do
+# room-files (review 2026-12-16): a small database with a 4 MB attachment, and room in the temporary folder
+# for the dump but not for the whole copy, which restore-db.sh asks for first.
+for stage in room-tmp room-db room-files; do
   prepare "go-back-$stage"
   run_update "$stage"
-  failed_with 'to go back if the new version does not start'
+  failed_with 'to go back to the previous version'
   failed_with 'ARES Lesson Plans was started again and was not updated'
   active_unchanged
   [[ "$(cat "$CASE/app")" == running && "$(cat "$PENDING/phase")" == backed-up ]] || fail "$stage: the app was left stopped"
@@ -1282,7 +1345,7 @@ for stage in room-tmp room-db; do
   completed
   count_is backup 1
 done
-echo '  ok: too little room to go back stops the update after the copy and before any migration'
+echo '  ok: too little room to go back (temporary folder, database disk, large attachments) stops the update after the copy and before any migration'
 
 # ⚑ R7 (review 2026-12-15): the copy is root's alone. An update by another login keeps none and says so;
 # as root, a go-back folder that another account owns is refused.
@@ -1290,6 +1353,7 @@ prepare go-back-not-root
 FAKE_ROOT=0 run_update success
 completed
 grep -Fq 'this update does not run as root, so it keeps no copy to go back to' "$TMP/output" || fail 'no word that no copy was kept'
+[[ ! -s "$CASE/runuser-calls" && "$(cat "$CASE/backup-as")" == same ]] || fail 'an update by another login switched login for its backup'
 [[ -z "$(go_back_copies)" && ! -e "$GO_BACK_DIR" ]] || fail 'an update by another login made a go-back copy'
 jq -e '.goBack == null' "$TARGET/out/ops/update/previous.json" >/dev/null || fail 'previous.json records a copy'
 FAKE_ROOT=0 stub_run success "$NEW" bash "$TARGET/go-back.sh" --confirm GO-BACK
@@ -1321,6 +1385,36 @@ run_update success "$NEXT"
 [[ "$RESULT" == 0 && "$(cat "$TARGET/VERSION")" == v1.2 && -n "$(go_back_copies)" ]] || fail 'the update with the moved folder failed'
 [[ ! -e "$first" && ! -e "$failed_copy" ]] || fail 'copies in the earlier folder were left behind'
 echo '  ok: after the go-back folder moved, the next success retires the copies recorded in the old one'
+
+# ⚑ R3 (review 2026-12-16): run as root (sudo, as a school updates), the update takes its encrypted backup
+# as the login that owns out/ops, the backup login on a school server: its online destination is in that
+# login's rclone settings, and its browser jobs use what the backup writes. Root-owned out/ops: as root.
+if [[ "$(id -u)" == 0 ]]; then
+  echo '  skip: the backup login checks need a non-root test user (it owns out/ops)'
+else
+  prepare backup-as-login
+  run_update success
+  completed
+  [[ "$(cat "$CASE/runuser-calls")" == "$(id -un)" && "$(cat "$CASE/backup-as")" == "$(id -un)" ]] \
+    || fail 'run as root, the backup did not run as the login that owns out/ops'
+  grep -Fq "taking encrypted pre-migration backup as $(id -un)" "$TMP/output" || fail 'the updater does not say which login backs up'
+  # A uid without a name cannot be switched to: stop before the backup, with nothing changed.
+  prepare backup-as-nameless
+  OPS_LOGIN=UNKNOWN run_update success
+  failed_with 'The account that owns .*/out/ops (the backup login) has no valid name. ARES Lesson Plans was not changed.'
+  active_unchanged
+  count_is backup 0
+  count_is up 0
+  [[ "$(cat "$CASE/app")" == running ]] || fail 'a nameless backup login left the app stopped'
+  run_update success
+  completed
+  count_is backup 1
+fi
+prepare backup-as-root
+OPS_OWNER=0:0 run_update success
+completed
+[[ ! -s "$CASE/runuser-calls" && "$(cat "$CASE/backup-as")" == same ]] || fail 'with out/ops owned by root, the backup switched login'
+echo '  ok: run as root, the pre-update backup runs as the login that owns out/ops (root when root owns it)'
 
 # ─── go-back.sh: going back on purpose ────────────────────────────────────────────────────────────────
 run_go_back() { # stage go-back.sh arguments…
@@ -1439,6 +1533,23 @@ for refusal in no-receipt missing-image no-copy copy-not-recorded update-pending
   grep -Fq 'Nothing was changed' "$TMP/output" || fail "$refusal: does not say nothing was changed"
 done
 echo '  ok: go-back.sh refuses plainly with no previous version, missing images, no go-back copy or the wrong login'
+
+# ⚑ go-back.sh checks the room going back needs before it asks (review 2026-12-16), as the update did
+# before its migration: the disk may have filled since, and short of room once the previous files are
+# back, the restore would leave the server stopped.
+for stage in room-tmp room-db; do
+  updated_then_worked "go-back-sh-$stage"
+  run_go_back "$stage" --confirm GO-BACK
+  unchanged_by_go_back "$stage"
+  grep -Fq 'to go back to the previous version' "$TMP/output" || fail "$stage: go-back.sh did not say there is no room"
+  grep -Fq 'Nothing was changed' "$TMP/output" || fail "$stage: does not say nothing was changed"
+  ! grep -Fq 'WORK SAVED SINCE THEN' "$TMP/output" || fail "$stage: go-back.sh asked although going back would not fit"
+done
+updated_then_worked go-back-sh-room-checked
+run_go_back success --confirm GO-BACK
+gone_back
+[[ "$(sort -u "$CASE/room-calls" | paste -sd' ')" == 'df psql' ]] || fail 'go-back.sh did not check the room before going back'
+echo '  ok: go-back.sh refuses before asking when going back would not fit, and checks the room every time'
 
 for phase in going-back restoring restored went-back; do
   updated_then_worked "deliberate-killed-$phase"

@@ -165,6 +165,26 @@ take_lock() {
   fi
   exec 9>"$LOCK" || die "cannot open the restore lock at $LOCK"
   flock -n 9 || die "another restore-db.sh is running (it holds $LOCK); wait for it to finish"
+  # ⚑ NOR WHILE AN UPDATE OR A GO-BACK IS UNFINISHED (review 2026-12-16). The lock above protects only a
+  # RUNNING update or go-back; one that a power cut stopped holds nothing, but its record is still open
+  # and its go-back copy is the work from before it. A restore now (and work saved after it) would be
+  # silently replaced by that older copy when the update carries on and goes back, which would then say
+  # nothing was lost. So, under the lock (no update or go-back can start meanwhile), such a record must
+  # be closed first. Only the restore an update or go-back runs itself (inherited lock, above) goes on.
+  # An update that can no longer go back by itself does not block: one without a go-back copy (that is
+  # the restore a technician is told to make by hand), and one already open to people ("opening").
+  # ⚑ FAIL CLOSED: the update's folder is root's alone on a school server, so the backup login's browser
+  # restore cannot look inside it; a record it cannot read blocks.
+  local pending="$REPO_DIR/.update-pending" phase
+  [[ ! -e "$REPO_DIR/.go-back-pending" && ! -L "$REPO_DIR/.go-back-pending" ]] ||
+    die "going back to the previous version of ARES Lesson Plans has not finished. Finish it first: run go-back.sh --confirm GO-BACK again. Nothing was changed."
+  if [[ -e "$pending" || -L "$pending" ]]; then
+    phase="$(cat "$pending/phase" 2>/dev/null)" || phase=''
+    if [[ "$phase" != opening ]] && ! [[ -d "$pending" && -r "$pending" && -x "$pending" && -n "$phase" &&
+      ! -e "$pending/go-back" && ! -L "$pending/go-back" ]]; then
+      die "an update of ARES Lesson Plans has not finished, and it may still go back to the version before it ($pending). Finish it first: run the same update command again. Nothing was changed."
+    fi
+  fi
 }
 
 # Journal values are identifiers, timestamps, version strings and validated file names only, so this
@@ -1195,8 +1215,14 @@ for t in "${REQUIRED[@]}"; do
   n="$(printf '%s\n' "$COUNTS" | awk -v k="$t" '$1==k {print $2}')"
   if [[ -z "$n" ]]; then
     echo "  FAIL  $t — table absent from the restored database"; FAILED=1
-  elif [[ "$n" -eq 0 && "$t" == users ]]; then
+  elif [[ "$n" -eq 0 && "$t" == users && "$GO_BACK" != 1 ]]; then
     echo "  FAIL  users = 0 — every installation has at least one account"; FAILED=1
+  elif [[ "$n" -eq 0 && "$t" == users ]]; then
+    # ⚑ A GO-BACK COPY MAY HOLD NO ACCOUNT (review 2026-12-16). It is this server's own database, taken
+    # by the updater minutes before with the app stopped, not a backup of unknown origin; a commissioned
+    # school server updated before its first administrator was created really has none. Refusing it
+    # would leave that school with neither version.
+    echo "  NOTE  users = 0 — the go-back copy was taken before the first administrator was created."
   elif [[ "$n" -eq 0 ]]; then
     EMPTY_CONTENT+=("$t")
   fi

@@ -55,6 +55,10 @@ TARGET="$(cd "$TARGET" 2>/dev/null && pwd)" || die "installation folder not foun
 [[ -f "$TARGET/compose.yaml" && -f "$TARGET/.env" && -f "$TARGET/VERSION" ]] \
   || die "$TARGET is not an ARES Lesson Plans installation"
 cd "$TARGET"
+# env_get and free_kb, for the room check (go_back_room). Read from the same folder as the steps.
+[[ -f "$helpers/lib.sh" ]] || die "this installation is incomplete (missing scripts/lib.sh). Call ARES."
+# shellcheck source=scripts/lib.sh disable=SC1091
+BACKUP_REPO_DIR="$TARGET" source "$helpers/lib.sh"
 need docker
 need curl
 need flock
@@ -159,6 +163,9 @@ else
       || die "The program of version $to is no longer on this server, so it cannot go back by itself. Call ARES. $nothing"
   done <<<"$images"
   conflict="$(go_back_restore_conflict)" || die "$conflict Going back cannot start until then. $nothing"
+  # ⚑ The same room check as before an update (go_back_room), now: the disk may have filled since, and
+  # found short only once the previous files are back, the restore would leave the server stopped.
+  room="$(go_back_room "$copy")" || die "$room Make room, then run go-back.sh again. $nothing"
 
   echo "go-back: Going back puts version $to in place of version $from."
   echo "go-back: The update to version $from was made on $(copy_time "$at")."

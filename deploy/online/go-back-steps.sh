@@ -15,9 +15,10 @@
 # software.
 #
 # The caller defines TARGET, compose (the Compose command for TARGET), set_phase, progress and
-# go_back_failed (which must not return). Nothing here is called from this file (ShellCheck: SC2317
-# for this file) and the variables it reads are set there (SC2154); GO_BACK_ERROR is read only by
-# update.sh (SC2034 where it is set), GO_BACK_LOCK_ERROR by both commands.
+# go_back_failed (which must not return), and has sourced scripts/lib.sh (env_get, free_kb). Nothing
+# here is called from this file (ShellCheck: SC2317 for this file) and the variables it reads are set
+# there (SC2154); GO_BACK_ERROR is read only by update.sh (SC2034 where it is set), GO_BACK_LOCK_ERROR
+# by both commands.
 # shellcheck disable=SC2317,SC2154
 
 # ⚑ THE GO-BACK COPY: a plain database dump and the supporting files, taken with the app stopped right
@@ -90,6 +91,12 @@ go_back_prepare_dir() {
   [[ -d "$dir" && ! -L "$dir" && "$(stat -c '%u %a' -- "$dir")" == "0 700" ]]
 }
 
+# The database login the backup uses (BACKUP_DB_USER, default lesson3), for go_back_psql and pg_dump.
+go_back_db_user() {
+  GO_BACK_DB_USER="$(env_get BACKUP_DB_USER)"
+  GO_BACK_DB_USER="${GO_BACK_DB_USER:-lesson3}"
+}
+
 # The live database, through the installation's Compose file.
 go_back_psql() {
   "${compose[@]}" -f "$TARGET/compose.yaml" exec -T postgres \
@@ -141,37 +148,42 @@ go_back_fill() {
   else
     tar -cf "$work/supporting-files.tar" -T /dev/null || return 1
   fi
-  # For go_back_room, once the copy is in place.
-  GO_BACK_LIVE_BYTES="$size"
-  GO_BACK_DUMP_BYTES="$(wc -c <"$work/database.dump" | tr -d '[:space:]')" || return 1
 }
 
-# ⚑ ROOM TO GO BACK, CHECKED ONCE THE COPY IS WRITTEN AND BEFORE ANY MIGRATION (review 2026-12-15).
-# Going back is the previous release's staged restore: it unpacks the copy into a temporary folder and
-# restores it as a second database beside the live one before it swaps them. Found short of room only
-# when the new version has failed, it would leave the school with no working version. The rules are
-# restore-db.sh's own: the temporary folder holds the dump plus 64 MB (the supporting files are streamed
-# from the copy, not unpacked there), and 64 MB more to spare; the database volume holds the larger of the live database and 8 times the dump, plus 10 % and 256 MB.
-# Run right after go_back_make_copy (its sizes). Prints the plain reason and returns 1 when short.
+# ⚑ ROOM TO GO BACK, CHECKED BEFORE GOING BACK CAN BE NEEDED (review 2026-12-15): by update.sh once the
+# copy is written and before any migration, by go-back.sh before it asks. Going back is the previous
+# release's staged restore: it unpacks the copy into a temporary folder and restores it as a second
+# database beside the live one before it swaps them. Found short of room only when the new version has
+# failed, it would leave the school with no working version. The rules are restore-db.sh's own:
+# - the temporary folder: restore-db.sh first asks for the size of the WHOLE copy plus 64 MB, then
+#   unpacks the dump there keeping 64 MB free. ⚑ The whole copy, supporting files included (review
+#   2026-12-16): a small database with many large attachments passed a check on the dump alone and was
+#   then refused by the restore. Asked here: the whole copy plus 64 MB, and 64 MB more to spare.
+# - the database volume: the larger of the live database and 8 times the dump, plus 10 % and 256 MB.
+# $1 is the go-back copy. Prints the plain reason and returns 1 when short.
 go_back_room() {
-  local tmp="${TMPDIR:-/tmp}" have need estimate
-  [[ "${GO_BACK_LIVE_BYTES:-}" =~ ^[0-9]+$ && "${GO_BACK_DUMP_BYTES:-}" =~ ^[0-9]+$ ]] || {
+  local copy="$1" tmp="${TMPDIR:-/tmp}" have need estimate copy_bytes dump_bytes live_bytes
+  go_back_db_user
+  copy_bytes="$(wc -c <"$copy" | tr -d '[:space:]')" || copy_bytes=
+  dump_bytes="$( (unset TAR_OPTIONS; tar -xOf "$copy" database.dump) | wc -c | tr -d '[:space:]')" || dump_bytes=
+  live_bytes="$(go_back_psql "SELECT pg_database_size('lesson3');")" || live_bytes=
+  [[ "$copy_bytes" =~ ^[0-9]+$ && "$dump_bytes" =~ ^[1-9][0-9]*$ && "$live_bytes" =~ ^[0-9]+$ ]] || {
     printf 'The room needed to go back could not be worked out.'
     return 1
   }
   have="$(free_kb "$tmp")"
-  need=$((GO_BACK_DUMP_BYTES / 1024 + 65536 + 65536))
+  need=$((copy_bytes / 1024 + 65536 + 65536))
   if [[ ! "$have" =~ ^[0-9]+$ ]] || ((have < need)); then
-    printf 'There is not enough free disk space in %s to go back if the new version does not start (need %s KB, have %s KB).' \
+    printf 'There is not enough free disk space in %s to go back to the previous version (need %s KB, have %s KB).' \
       "$tmp" "$need" "${have:-unknown}"
     return 1
   fi
-  estimate=$((GO_BACK_DUMP_BYTES * 8))
-  ((GO_BACK_LIVE_BYTES > estimate)) && estimate="$GO_BACK_LIVE_BYTES"
+  estimate=$((dump_bytes * 8))
+  ((live_bytes > estimate)) && estimate="$live_bytes"
   need=$((estimate * 11 / 10240 + 262144))
   have="$("${compose[@]}" -f "$TARGET/compose.yaml" exec -T postgres df -Pk /var/lib/postgresql/data </dev/null | awk 'NR==2 {print $4}')"
   if [[ ! "$have" =~ ^[0-9]+$ ]] || ((have < need)); then
-    printf 'There is not enough free space on the database disk to go back if the new version does not start (need %s KB, have %s KB).' \
+    printf 'There is not enough free space on the database disk to go back to the previous version (need %s KB, have %s KB).' \
       "$need" "${have:-unknown}"
     return 1
   fi
@@ -184,8 +196,7 @@ go_back_make_copy() {
   # shellcheck disable=SC2034
   GO_BACK_ERROR=
   [[ "$final" =~ $GO_BACK_COPY_RE ]] || return 1
-  GO_BACK_DB_USER="$(env_get BACKUP_DB_USER)"
-  GO_BACK_DB_USER="${GO_BACK_DB_USER:-lesson3}"
+  go_back_db_user
   rm -rf -- "$work" "$final.partial" || return 1
   local old_umask status=1
   old_umask="$(umask)"

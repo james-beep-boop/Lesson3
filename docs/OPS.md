@@ -303,8 +303,9 @@ copy single scripts into it.
 
 **If a new version does not start, ARES Lesson Plans goes back by itself.** Just before an update, it
 keeps a copy of everything to go back to. Only root (the server's administrator account) can read
-that copy, so only an update run as root keeps one. An update run without root says so; if its new
-version does not start, it stops and asks you to call ARES. If the new version does not answer within
+that copy, so only an update run as root keeps one: run updates with `sudo`, as the update steps in
+`DEPLOYMENT.md` show. An update run without root says so; if its new version does not start, it stops
+and asks you to call ARES. If the new version does not answer within
 five minutes, it
 puts the previous version and that copy back. If the disk does not have room to go back, the update
 stops before it changes anything and says so. The update ends with:
@@ -322,7 +323,8 @@ it stopped.
 
 An update, and going back, wait while a restore of a backup is unfinished or still running. The
 message says so, and nothing is changed: let that restore finish, or finish or cancel it first (see
-[Recover lost data](#recover-lost-data)). While an update or a go-back runs, a restore cannot start.
+[Recover lost data](#recover-lost-data)). While an update or a go-back runs, a restore cannot start;
+nor while one that a power cut stopped is still unfinished: finish it first with the same command.
 
 **To go back on purpose** after an update that worked (for example, the new version has a problem the
 school cannot work with), run:
@@ -331,7 +333,8 @@ school cannot work with), run:
 cd /srv/lesson3 && sudo ./go-back.sh
 ```
 
-It changes nothing. It shows the version it would go back to, the time of the update, and a warning:
+It changes nothing. It first checks there is room on the disk to go back, and says so if there is not.
+It shows the version it would go back to, the time of the update, and a warning:
 **work saved since the update will be lost** (lesson plans, changes, files and accounts added or
 changed after that time). If that is what you want, run:
 
@@ -624,9 +627,15 @@ DEPLOYMENT.md, "Going back to the previous version", describes the steps and fil
   too. `<key>` is the first 16 hex digits of the SHA-256 of the installation's real path, so
   installations sharing the folder never retire each other's copies.
 - **Room to go back.** Once the copy is written and before any migration, the updater checks the room
-  the previous release's staged restore will need (its own rules): the dump plus 128 MB in `TMPDIR`
-  (else `/tmp`), and on the database volume the larger of the live database and 8 times the dump, plus
-  10 % and 256 MB. If either is short it removes the copy, starts the app again and stops unchanged. Updating **from** a release before #848 makes
+  the previous release's staged restore will need (its own rules): the whole copy, supporting files
+  included, plus 128 MB in `TMPDIR` (else `/tmp`), and on the database volume the larger of the live
+  database and 8 times the dump, plus 10 % and 256 MB. If either is short it removes the copy, starts
+  the app again and stops unchanged. `go-back.sh` checks the same before it asks.
+- **The backup login.** Run as root, the updater takes its encrypted pre-update backup as the owner of
+  `out/ops` (`runuser -u <login>`, which sets that login's `HOME`), so the backup finds that login's
+  rclone remote and writes files its browser jobs can use. A uid without a name stops the update
+  before the backup. A copy taken before the first administrator holds no account; `--go-back`
+  accepts that (a drill still requires one). Updating **from** a release before #848 makes
   no copy, and a failed start stops for ARES as before. The steps are in
   `scripts/lib/go-back-steps.sh`, because the #847 updater installs `scripts/` but no new top-level file.
 - **First start without a port.** A new version starts from `.update-private-compose.yaml` (its
@@ -642,7 +651,9 @@ DEPLOYMENT.md, "Going back to the previous version", describes the steps and fil
   of `out/ops`) before they read the restore journal and hold it until they exit, so a browser or
   terminal restore cannot start in between; one already running makes them refuse. The restore that
   goes back inherits it on descriptor 9 (`RESTORE_LOCK_INHERITED=1`; `restore-db.sh` checks that
-  descriptor is the lock and holds it).
+  descriptor is the lock and holds it). Every other run that takes the lock is refused while
+  `.go-back-pending` exists or `.update-pending` has a go-back copy and is not `opening` (or cannot be
+  read): a power-cut update holds no lock, and its go-back would silently undo that restore.
 - **Automatic go-back.** When the new version's first start fails, or its migration and first answer on
   `/login` together take more than five minutes (Compose is given up on after that, `timeout`),
   `update.sh` stops every service (so a migration still running cannot touch the database), puts back the previous deployment files (not `.env` or
