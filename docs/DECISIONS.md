@@ -11,6 +11,109 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-13 — Updates go back by themselves when the new version does not start (#848; reverses "never rolls back")
+
+David chose option C of the [browser update plan](https://claude.ai/artifact/6HLRCR3m1XcrExoCELiC2A);
+this is its third step. It reverses the commissioning design's rule (2026-10-26, "If an update
+fails") that `update.sh` never rolls back on its own. That rule existed because the old program must
+not start against a database the new one may have migrated. Going back now restores the database
+too, so the rule's reason no longer applies. A school has nobody who can read the updater's output,
+so stopping and waiting for ARES left it without the program.
+
+- **A plain copy, not the encrypted backup.** Going back must not need the backup password or
+  internet. Right after the pre-update backup, with the app stopped, the updater keeps a `pg_dump -Fc`
+  and the supporting files in `restore-db.sh`'s archive layout, in `/var/lib/lesson3-update/go-back/`
+  (`0700`, owned by root; the copy `0600`). It is no more exposed than the live database on the same
+  disk. **Root's alone (review 2026-12-15):** a folder owned by the login that runs the update let that
+  login read the whole school database without root, so only an update run as root keeps a copy, and
+  one run by another login (a test server in its owner's home) keeps none, says so and keeps the old
+  rule. Refusing such updates instead would have stopped every such server from updating at all. Going back keeps it: only a later successful update deletes it
+  (with every older copy), so the password-free copy of the work from before an update outlives a
+  failed attempt. Taking it with the app stopped means nothing saved before the new version starts
+  is missing from it; `goBackAt` records that moment, not the update's start. Each copy's name
+  carries a key of its installation's real path, and a success retires only that installation's
+  copies, so installations sharing the folder never delete each other's (review 2026-12-14). They are
+  found through the update records too, so moving the folder never strands a plain copy (2026-12-15).
+- **Room to go back is checked before any migration (review 2026-12-15).** Found only once the new
+  version has failed, too little room for the staged restore would leave a school with no working
+  version; so the update stops, unchanged, while the old version can still run.
+- **Nobody uses a new version before it has answered (review 2026-12-14).** It starts without the
+  app's published port and is checked from inside its container; only then is it opened. Going back
+  by itself is allowed only before that: "Nothing was lost" must stay true for a release whose
+  `/login` fails while its other pages still accept work. A failure after opening stops and waits
+  for ARES, keeping the new version, because going back then could remove work saved on it.
+- **Opened means Docker ran it with its port (review 2026-12-18).** Answering privately does not prove
+  the app can get its port. Between the two (phase `publishing`) a start that fails before Docker ever
+  ran an app container with a published port (`StartedAt` still zero) still goes back by itself: nobody
+  could reach it. Once one ran, or when Docker cannot say, it is `opening` (written down at once, since
+  a retry could replace that container): unknown counts as used, so "Nothing was lost" stays true.
+- **Every Compose call on the way to going back is time-limited (review 2026-12-18):** the private probe
+  (its time plus 2 seconds) and the log printed after a failure (15 seconds). Its own timer starts only
+  once Node runs, so a stalled CLI would otherwise hold the updater, with both locks, past its deadline.
+- **The automatic go-back's close is journaled (review 2026-12-18).** Its last steps run while the update
+  is still pending at `went-back`; then the record is archived and marked `closed`. A record left at
+  `went-back` is closed by the next `update.sh` run, which exits 3 instead of trying the failed version
+  again. Only a closed record makes the same command a new attempt.
+- **One fixed scratch folder per installation for restores (review 2026-12-18).** `restore-db.sh` used a
+  random `mktemp -d` folder removed only by its EXIT trap; a power cut left the whole unpacked dump
+  there, and the run that carried on asked for the same room again beside it. Now it is
+  `$TMPDIR/lesson3-restore-<key>`, removed by whoever next holds the restore lock and made anew with
+  `mkdir` (a link there is removed, never followed; a folder made in between stops the run).
+- **An unfinished restore is found first.** It would block the restore that goes back, after the
+  app was already stopped; so an update or go-back refuses before stopping anything.
+- **One restore lock for all three (review 2026-12-15).** An update and a go-back hold restore-db.sh's
+  own lock for their whole run and hand it to the restore that goes back. A browser restore that
+  started after the check could otherwise swap the database after the copy, and going back would then
+  remove work while saying nothing was lost. A restore asked for during an update is refused and can
+  be asked for again.
+- **The private start is judged on Compose's own reading (review 2026-12-15),** not on the YAML text,
+  and before the app is stopped; a start (migration included) is bounded by the same five minutes, and
+  going back stops every service, so a migration that hangs neither blocks the update for ever nor
+  touches the restored database.
+- **The restore files stay the backup login's.** Going back restores as root (only root can read the
+  copy) and gives the restore lock, journal and log back to the owner of `out/ops`, so the school's
+  browser backup jobs keep working.
+- **Shipped under `scripts/lib/`.** The installed updater installs a release, and #847's installs the
+  `scripts/` folder but no new top-level file, so the shared steps live in
+  `scripts/lib/go-back-steps.sh` (tested with #847's updater, kept byte for byte as a fixture).
+- **A reboot does not reopen the app.** From the go-back copy until going back has finished, the
+  school boot service leaves the app stopped: work saved then would be removed by going back, or
+  the previous version would start on the newer database The boot service judges that under the updaters' own lock and
+  holds it until the app has started (review 2026-12-17): otherwise an update resumed meanwhile could
+  take its copy between the check and the start, and the old app would then take work going back
+  removes. It waits for a running update rather than refusing it, so a reboot during one ends running.
+- **The §10a order, through the previous release's restore.** Stop the app, put the previous
+  deployment files back, restore the copy with the **previous** `restore-db.sh --go-back` (the A1
+  staged restore, checked by the previous migrate image), start the previous images, check `/login`.
+  Restoring through the new release would migrate the copy forward. `.env` and `update-signers` are
+  not put back: an update never changes `.env`, and the trusted key must not fall back.
+- **Only from releases that can.** Whether to make a copy is decided once per update, by asking the
+  installed `restore-db.sh --can-go-back`. Updating from an older release keeps the old rule.
+- **Journaled, one at a time.** New phases `copied`, `publishing`, `going-back`, `restoring`, `restored`,
+  `went-back` (and `closed` in the archived record); a deliberate go-back has its own journal. The folder lock `.update-lock` becomes a
+  kernel lock (`flock` on `.update.lock`), so a power cut leaves no lock for a person to judge.
+- **The newer database is kept, not dropped.** The staged restore renames it
+  `lesson3_before_restore_<id>` and ends its journal `accepted` (`goBack: 1`). `--undo` is refused for
+  it: going forward again means updating again. A technician drops it with `--discard-previous`.
+- **A failed going-back stops** with everything kept and says to call ARES; the same command carries
+  on, from what is on disk, without unpacking the update file again (it needs no space for it).
+- **From the copy on, a resume needs nothing more than the disk (review 2026-12-17).** The app is
+  stopped then, so an update cut at `copied`, `activating`, `publishing` or `opening` carries on from the verified
+  files it kept, never from the file again: unpacking, loading or a space check could otherwise stop
+  it before it reaches either the new version or going back.
+- **The room check adds up shared disks (review 2026-12-17)** and counts the attached files' volume:
+  the restore has the dump, the second database and the unpacked files at once, usually on one disk.
+- **Going back never waits for ever (review 2026-12-17).** Every step of the go-back restore that waits
+  on a container is time-limited; a failed check after the swap names ARES, never `--undo`, which a
+  go-back refuses.
+- **Going back does not depend on the newer schema (review 2026-12-17).** If the newer version records
+  its files folder in a way the previous release cannot read, the go-back goes on and records that
+  folder as unknown, which the restore's existing rule reads as "keep these files". Refusing instead
+  would leave the school with neither version on every retry.
+- **A finished go-back does not block later restores.** Nobody confirms it, so a later live restore
+  supersedes its journal and keeps its database in `restore-retained/`.
+- Exit status 3 means "went back", so a caller (the browser update step) can tell it from success and failure.
+
 ## 2026-12-13 — Program updates are signed by ARES (#847; replaces "Checksums, not signing keys")
 
 David chose option C of the [browser update plan](https://claude.ai/artifact/6HLRCR3m1XcrExoCELiC2A),
@@ -18348,3 +18451,4 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-13, #829: Hide 'Back up now' in Manage until backups are set up? — No <!-- agentd #829 q:b624aebe02aedb03 -->
 - 2026-12-13, #847: Please paste the one line from ~/lesson3-update-signing.pub (starts with ssh-ed25519). — ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILP2YzeGt7NxcTjO7mYfqU9j+LSs0TNIbNsySJAGowuh ARES Lesson3 updates <!-- agentd #847 q:8cd97ef05681ec12 -->
 - 2026-12-13, #857: Should the Manage page's access lines also drop the Editing access line? — No <!-- agentd #857 q:8daa47f313de9a92 -->
+- 2026-12-14, #848: An update not run as root (a test server): skip the go-back copy and warn, or refuse the update? — Skip copy and warn <!-- agentd #848 q:ee036380b7e40a9e -->

@@ -26,6 +26,16 @@ case "$(basename "$0")" in
     fi
     exec /usr/bin/mv "$@"
     ;;
+  id)
+    # The updater as root, the way a school server runs it.
+    if [[ "$*" == -u ]]; then echo 0; exit 0; fi
+    exec /usr/bin/id "$@"
+    ;;
+  stat)
+    # As root, the go-back folder is root's.
+    if [[ "$*" == "-c %u %a -- $STATE/go-back" ]]; then printf '0 %s\n' "$(/usr/bin/stat -c %a -- "$STATE/go-back")"; exit 0; fi
+    exec /usr/bin/stat "$@"
+    ;;
   df)
     space=9999999
     [[ "${FAIL_STAGE:-}" != space ]] || space=100
@@ -125,13 +135,89 @@ case "$(basename "$0")" in
         manifest="$2"; shift 2
         case "$1" in
           config)
+            if [[ "$manifest" == "${TARGET:-}/.update-private-compose.yaml" ]]; then
+              # What Compose makes of the private file (update.sh checks it publishes nothing).
+              [[ "$*" == 'config --format json' ]] || stub_fail "unexpected private config: $*"
+              printf '{"services":{"app":{%s}}}\n' "$(grep -Eq '^[[:space:]]*ports[[:space:]]*:' "$manifest" && echo '"ports":[]')"
+              exit 0
+            fi
             [[ "$*" == 'config --no-env-resolution --images' ]] || stub_fail "unexpected config: $*"
             awk '$1 == "image:" {print $2}' "$manifest"
             ;;
+          # The disk of the attached files and its free space, for the room to go back (review 2026-12-17).
+          run)
+            [[ "$manifest" == "$TARGET/compose.yaml" && "$*" == 'run --rm --no-deps -T --entrypoint sh app -ec '*ARTIFACT_CACHE_DIR*'stat -c %d'* ]] \
+              || stub_fail "unexpected run: $*"
+            printf '902\n9999999\n'
+            ;;
+          # Going back (#848): the go-back copy with the app stopped, and starting the previous version.
+          stop|start)
+            [[ "$manifest" == "$TARGET/compose.yaml" ]] || stub_fail "unexpected $1: $*"
+            if [[ "$*" == stop ]]; then
+              # Going back stops every service first, also a migration still running.
+              printf 'stop-all\n' >>"$STATE/go-back-calls"
+              exit 0
+            fi
+            [[ "$2" == app ]] || stub_fail "unexpected $1: $*"
+            printf '%s\n' "$1" >>"$STATE/go-back-calls"
+            ;;
+          exec)
+            if [[ "$manifest" == "$TARGET/.update-private-compose.yaml" ]]; then
+              # The new version, asked from inside its container while it has no port (R2).
+              [[ "$2 $3 $4 $5" == '-T app node -e' && "$6" == *'127.0.0.1:3000/login'* ]] || stub_fail "unexpected private probe: $*"
+              [[ "$(cat "$TARGET/.update-pending/phase")" == activating ]] || stub_fail 'private probe outside activation'
+              if [[ "$FAIL_STAGE" != health-status ]]; then observe; fi
+              printf 'health\n' >>"$STATE/calls"
+              exit 0
+            fi
+            [[ "$2 $3" == '-T postgres' ]] || stub_fail "unexpected exec: $*"
+            case "$4" in
+              pg_dump) printf 'dump of original\n' ;;
+              # Room on the database volume to go back, once the copy is made.
+              df) printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\nfoo 99999999 0 9999999 0%% /\n' ;;
+              # And which disk it is (review 2026-12-17: places on one disk are added up).
+              stat) [[ "$*" == 'exec -T postgres stat -c %d /var/lib/postgresql/data' ]] || stub_fail "unexpected stat: $*"; echo 901 ;;
+              psql)
+                case "${*: -1}" in
+                  *pg_database_size*) echo 1000 ;;
+                  *to_regclass*) echo 'false false' ;;
+                  *) stub_fail "unexpected query: $*" ;;
+                esac ;;
+              *) stub_fail "unexpected exec: $*" ;;
+            esac
+            ;;
           up)
+            # Going back brings up the previous version's database service first, the app still stopped.
+            if [[ "$(cat "$TARGET/.update-pending/phase")" == restoring ]]; then
+              if [[ "$*" != 'up -d --no-build --pull never --wait --wait-timeout 300 postgres' ]] \
+                || ! cmp -s "$manifest" "$STATE/original/compose.yaml"; then
+                stub_fail 'brought up the wrong database service'
+              fi
+              printf 'postgres\n' >>"$STATE/go-back-calls"
+              exit 0
+            fi
+            if [[ "$(cat "$TARGET/.update-pending/phase")" == restored ]]; then
+              if [[ "$*" != 'up -d --no-build --pull never' || "$manifest" != "$TARGET/compose.yaml" ]] \
+                || ! cmp -s "$manifest" "$STATE/original/compose.yaml"; then
+                stub_fail 'went back to the wrong images'
+              fi
+              printf 'up\n' >>"$STATE/go-back-calls"
+              exit 0
+            fi
             observe
-            [[ "$*" == 'up -d --no-build --pull never' && "$manifest" == "$TARGET/compose.yaml" ]] \
+            if [[ "$(cat "$TARGET/.update-pending/phase")" =~ ^(publishing|opening)$ ]]; then
+              # Opened to people only after the private check (R2), from "publishing" (review 2026-12-18).
+              [[ "$*" == 'up -d --no-build --pull never' && "$manifest" == "$TARGET/compose.yaml" ]] \
+                || stub_fail "unexpected opening: $*"
+              grep -qx health "$STATE/calls" || stub_fail 'opened before the private check'
+              printf 'up\n' >>"$STATE/open-calls"
+              exit 0
+            fi
+            [[ "$*" == 'up -d --no-build --pull never' && "$manifest" == "$TARGET/.update-private-compose.yaml" ]] \
               || stub_fail "unexpected startup: $*"
+            ! grep -q ':3000' "$manifest" || stub_fail 'the first start publishes the port'
+            diff -q <(grep -vE '^    ports:$|^      - "3001:3000"$' "$TARGET/compose.yaml") "$manifest" >/dev/null \
+              || stub_fail 'the private Compose file is not the installed one without its port'
             [[ "$(cat "$TARGET/.update-pending/phase")" == activating ]] || stub_fail 'missing migration boundary'
             [[ -f "$TARGET/.update-pending/backup.log" ]] || stub_fail 'started before the backup'
             if [[ "$FAIL_STAGE" == digest ]]; then
@@ -150,10 +236,18 @@ case "$(basename "$0")" in
     esac
     exit 0
     ;;
+  runuser)
+    # The pre-update backup as the login that owns out/ops (review 2026-12-16). The real one sets HOME too.
+    [[ "$#" -ge 4 && "$1" == -u && "$3" == -- ]] || stub_fail "unexpected runuser: $*"
+    login="$2"
+    shift 3
+    TEST_RAN_AS="$login" exec "$@"
+    ;;
   backup-db.sh)
     observe
     [[ "$PWD" == "$TARGET" && -z "${BACKUP_RCLONE_REMOTE-unset}" ]] || stub_fail 'offline backup tried an online destination'
     printf 'backup\n' >>"$STATE/calls"
+    printf '%s\n' "${TEST_RAN_AS:-same}" >>"$STATE/backup-as"
     [[ "$FAIL_STAGE" != backup ]] || exit 1
     exit 0
     ;;
@@ -162,9 +256,29 @@ case "$(basename "$0")" in
     printf 'tar\n' >>"$STATE/tar-calls"
     exec "$TEST_TAR" "$@"
     ;;
+  restore-db.sh)
+    case "${1:-}" in
+      --can-go-back) [[ "${TEST_NO_GO_BACK:-}" != 1 ]] || exit 1 ;;
+      --go-back)
+        # ⚑ §10a: the previous release's files, and so its restore, are installed before it runs.
+        cmp -s "$TARGET/compose.yaml" "$STATE/original/compose.yaml" || stub_fail 'restored before the previous files were put back'
+        [[ "$("$TEST_TAR" -xOf "$2" database.dump)" == 'dump of original' ]] || stub_fail 'wrong go-back copy'
+        printf 'restore\n' >>"$STATE/go-back-calls"
+        printf '{\n  "state": "accepted",\n  "backup": "%s"\n}\n' "$2" >"$TARGET/out/ops/restore-journal.json"
+        ;;
+      *) stub_fail "unexpected restore-db.sh call: $*" ;;
+    esac
+    exit 0
+    ;;
   curl)
-    if [[ "$FAIL_STAGE" != health-status ]]; then observe; fi
-    printf 'health\n' >>"$STATE/calls"
+    if [[ -f "$TARGET/.update-pending/phase" && "$(cat "$TARGET/.update-pending/phase")" == restored ]]; then
+      [[ "$*" == *'--noproxy *'* ]] || stub_fail 'the offline health probe may use a proxy'
+      printf 'health\n' >>"$STATE/go-back-calls"
+      exit 0
+    fi
+    [[ "$(cat "$TARGET/.update-pending/phase")" == opening ]] || stub_fail 'asked on the port before opening'
+    [[ "$*" == *'--noproxy *'* ]] || stub_fail 'the offline health probe may use a proxy'
+    printf 'health\n' >>"$STATE/open-calls"
     exit 0
     ;;
 esac
@@ -180,7 +294,10 @@ for stub in docker df curl mktemp containerd; do
   ln -s "$SELF" "$TMP/school/bin/$stub"
 done
 ln -s "$SELF" "$TMP/school/bin/mv"
+ln -s "$SELF" "$TMP/school/bin/id"
+ln -s "$SELF" "$TMP/school/bin/stat"
 ln -s "$SELF" "$TMP/school/bin/tar"
+ln -s "$SELF" "$TMP/school/bin/runuser"
 TEST_TAR="$(command -v tar)"
 # Throwaway signing keys: "trusted" is the one every test release ships; "other" and "evil" are not.
 mkdir "$TMP/keys"
@@ -213,6 +330,7 @@ for version in v1.0 v1.1 v1.2; do
   "$ROOT/scripts/build-local-deploy-bundle.sh" "$version" "$TMP/$version" "$app_digest" "$migrate_digest" >/dev/null
   tar -C "$TMP/$version" -xzf "$TMP/$version/lesson3-online-deploy.tar.gz"
   cp "$SELF" "$TMP/$version/lesson3-deploy/scripts/backup-db.sh"
+  cp "$SELF" "$TMP/$version/lesson3-deploy/scripts/restore-db.sh"
   cp "$TMP/keys/trusted.signers" "$TMP/$version/lesson3-deploy/update-signers"
   tar -C "$TMP/$version" -czf "$TMP/$version/lesson3-online-deploy.tar.gz" lesson3-deploy
   if [[ "$version" != v1.0 ]]; then make_release "$version" "$native"; fi
@@ -335,7 +453,7 @@ prepare() {
   printf '\nBACKUP_AGE_RECIPIENT=age1test\nBACKUP_RCLONE_REMOTE=remote:backups\n' >>"$TARGET/.env"
   cp "$SELF" "$TARGET/scripts/backup-db.sh"
   cp -R "$TARGET" "$STATE/original"
-  : >"$STATE/calls"; : >"$STATE/phases"; : >"$STATE/tar-calls"
+  : >"$STATE/calls"; : >"$STATE/phases"; : >"$STATE/tar-calls"; : >"$STATE/go-back-calls"; : >"$STATE/open-calls"
   awk '$1 == "image:" {print $2, "original"}' "$OLD/compose.yaml" >"$STATE/loaded"
   cp "$STATE/loaded" "$STATE/original-images"
 }
@@ -343,11 +461,14 @@ prepare() {
 run_update() {
   local file="$1" stage="$2"
   RESULT=0
-  env -i HOME="$TMP/school" PATH=/usr/bin:/bin TEST_JQ="$TEST_JQ" TEST_TAR="$TEST_TAR" TARGET="$TARGET" STATE="$STATE" FAIL_STAGE="$stage" \
-    bash "$TARGET/update.sh" --from "$file" "$TARGET" >"$TMP/output" 2>&1 || RESULT=$?
+  # The group's stderr also hides bash's "Killed" notice for the interruption tests.
+  { env -i HOME="$TMP/school" PATH=/usr/bin:/bin TEST_JQ="$TEST_JQ" TEST_TAR="$TEST_TAR" TARGET="$TARGET" STATE="$STATE" FAIL_STAGE="$stage" \
+    LESSON3_GO_BACK_DIR="$STATE/go-back" TEST_NO_GO_BACK="${TEST_NO_GO_BACK:-}" UPDATE_TEST_INTERRUPT_AFTER="${INTERRUPT:-}" \
+    bash "$TARGET/update.sh" --from "$file" "$TARGET" >"$TMP/output" 2>&1; } 2>/dev/null || RESULT=$?
   ! grep -q 'STUB FAILURE' "$TMP/output" || fail 'stub contract violated'
   [[ ! -e "$TARGET/.update-lock" ]] || fail 'lock was left behind'
-  ! compgen -G "$TARGET/.update-file.*" >/dev/null || fail 'temporary archive was left behind'
+  # A run killed outright (INTERRUPT) leaves its unpacked file; the next run removes it.
+  [[ -n "${INTERRUPT:-}" ]] || ! compgen -G "$TARGET/.update-file.*" >/dev/null || fail 'temporary archive was left behind'
   ! compgen -G "$TARGET/out/ops/update/.status.*" >/dev/null || fail 'temporary status file was left behind'
   cmp "$TARGET/.env" "$STATE/original/.env" || fail '.env changed'
 }
@@ -382,7 +503,7 @@ for scenario in sig-changed-byte sig-missing sig-other-key sig-namespace sig-inc
   run_update "$file" "$scenario"
   [[ "$RESULT" != 0 && ! -s "$STATE/calls" && ! -e "$TARGET/.update-pending" ]] || fail "$scenario reached load or backup"
   grep -Fq "$message" "$TMP/output" || fail "missing diagnostic for $scenario"
-  diff -qr --exclude=out "$STATE/original" "$TARGET" >/dev/null || fail "$scenario changed the installation"
+  diff -qr --exclude=out --exclude=.update.lock "$STATE/original" "$TARGET" >/dev/null || fail "$scenario changed the installation"
   cmp "$STATE/original-images" "$STATE/loaded" || fail "$scenario changed Docker images"
   status_is checking failed
   if [[ "$scenario" == sig-* ]]; then
@@ -399,8 +520,10 @@ done
 echo '  ok: a changed byte, a missing signature, another key, another namespace and a key trusted only by the update are refused before unpacking'
 echo '  ok: invalid archives, mismatched versions, wrong processors and low space stop before load or backup'
 
+# Startup here is an installed release that cannot go back (before #848); going back is below.
 for scenario in load id backup startup; do
   prepare "fail-$scenario"
+  [[ "$scenario" != startup ]] || export TEST_NO_GO_BACK=1
   run_update "$BUNDLE" "$scenario"
   [[ "$RESULT" != 0 && "$(cat "$TARGET/VERSION")" == v1.0 && ! -e "$TARGET/out/ops/update/previous.json" ]] \
     || fail "$scenario committed a failed update"
@@ -415,6 +538,7 @@ for scenario in load id backup startup; do
       run_update "$BUNDLE" success
       [[ "$RESULT" == 0 && "$(grep -c '^backup$' "$STATE/calls")" == 1 ]] || fail 'offline retry repeated the backup'
       status_is completed success
+      unset TEST_NO_GO_BACK
       ;;
   esac
 done
@@ -434,8 +558,11 @@ for scenario in digest descriptor containerd-split success; do
   prepare "pass-$scenario"
   run_update "$BUNDLE" "$scenario"
   [[ "$RESULT" == 0 && "$(cat "$TARGET/VERSION")" == v1.1 && ! -e "$TARGET/.update-pending" ]] || fail 'update did not finish'
-  [[ "$(cat "$STATE/phases")" == $'checking\nloading\nstaging\nbackup\nactivating\nchecking-health' ]] || fail 'wrong progress sequence'
+  [[ "$(cat "$STATE/phases")" == $'checking\nloading\nstaging\nbackup\nactivating\nchecking-health\nopening' ]] || fail 'wrong progress sequence'
   [[ "$(cat "$STATE/calls")" == $'load\nbackup\nup\nhealth' ]] || fail 'wrong update order'
+  [[ "$(cat "$STATE/open-calls")" == $'up\nhealth' ]] || fail 'not opened to people after the private check'
+  # Run as root, the backup runs as the login that owns out/ops (here the test's own login).
+  if [[ "$(id -u)" != 0 && "$(cat "$STATE/backup-as")" != "$(id -un)" ]]; then fail 'the backup did not run as the owner of out/ops'; fi
   status_is completed success
   jq -e '.toVersion == "v1.1" and .signature == "verified"' "$TARGET/out/ops/update/status.json" >/dev/null \
     || fail 'missing target version or signature check'
@@ -480,7 +607,7 @@ done
 # retired after the second update succeeds. The Docker stub rejects any image removal command.
 cp "$receipt" "$STATE/previous.json"
 awk '$1 == "image:" {print $2}' "$TARGET/compose.yaml" >"$STATE/previous-image-names"
-run_update "$NEXT" startup
+TEST_NO_GO_BACK=1 run_update "$NEXT" startup
 [[ "$RESULT" != 0 && -d "$previous" ]] || fail 'failed update removed the previous deployment'
 cmp "$STATE/previous.json" "$receipt" || fail 'failed update changed the previous receipt'
 run_update "$NEXT" success
@@ -490,6 +617,79 @@ while IFS= read -r image; do
   awk -v image="$image" '$1 == image {found=1} END {exit !found}' "$STATE/loaded" || fail "previous image was removed: $image"
 done <"$STATE/previous-image-names"
 status_is completed success v1.1
+
+# A new version from a file that does not start: back to the previous offline images, with no internet.
+prepare went-back
+run_update "$BUNDLE" startup
+[[ "$RESULT" == 3 && "$(cat "$TARGET/VERSION")" == v1.0 && ! -e "$TARGET/.update-pending" ]] || fail 'offline update did not go back'
+cmp "$TARGET/compose.yaml" "$STATE/original/compose.yaml" || fail 'the previous Compose was not put back'
+[[ "$(cat "$STATE/go-back-calls")" == $'stop\nstop-all\npostgres\nrestore\nup\nhealth' ]] || fail 'wrong offline go-back order'
+status_is went-back went-back
+jq -e '.message == "Version v1.1 did not start, so ARES Lesson Plans went back to version v1.0. Nothing was lost."' \
+  "$TARGET/out/ops/update/status.json" >/dev/null || fail 'status does not say it went back'
+diff -u <(sort "$STATE/original-images") <(grep -Fxf "$STATE/original-images" "$STATE/loaded" | sort) \
+  || fail 'previous images were removed'
+run_update "$BUNDLE" success
+[[ "$RESULT" == 0 && "$(cat "$TARGET/VERSION")" == v1.1 ]] || fail 'the update could not be tried again after going back'
+echo '  ok: an offline update that does not start goes back to the previous offline images'
+
+# A power cut while going back, the same USB file still attached, but no longer the space to unpack it
+# again: going back uses only what is on the disk, so the same command carries on (review R6).
+for phase in going-back restoring; do
+  prepare "went-back-resume-$phase"
+  INTERRUPT="$phase" run_update "$BUNDLE" startup
+  [[ "$RESULT" == 137 && "$(cat "$TARGET/.update-pending/phase")" == "$phase" ]] || fail "the test did not interrupt after $phase"
+  : >"$STATE/tar-calls"
+  run_update "$BUNDLE" space
+  [[ "$RESULT" == 3 && "$(cat "$TARGET/VERSION")" == v1.0 && ! -e "$TARGET/.update-pending" ]] \
+    || fail "an interrupted offline go-back ($phase) did not carry on with too little space to unpack"
+  [[ ! -s "$STATE/tar-calls" ]] || fail "carrying on going back ($phase) unpacked the update file again"
+  status_is went-back went-back
+done
+echo '  ok: an interrupted offline go-back carries on without the space to unpack the update file again'
+
+# ⚑ R1 (review 2026-12-17): a power cut from the go-back copy on (the app is stopped, the images are
+# loaded), then the same USB file with no longer the room to unpack it or to load its images: the same
+# command carries on from the files the first attempt verified and kept, and loads nothing again.
+for phase in copied activating publishing opening; do
+  prepare "resume-low-space-$phase"
+  INTERRUPT="$phase" run_update "$BUNDLE" success
+  [[ "$RESULT" == 137 && "$(cat "$TARGET/.update-pending/phase")" == "$phase" ]] || fail "the test did not interrupt after $phase"
+  : >"$STATE/tar-calls"
+  INTERRUPT='' run_update "$BUNDLE" space
+  [[ "$RESULT" == 0 && "$(cat "$TARGET/VERSION")" == v1.1 && ! -e "$TARGET/.update-pending" ]] \
+    || fail "an offline update killed after '$phase' did not finish with too little room to unpack"
+  [[ ! -s "$STATE/tar-calls" ]] || fail "resuming at '$phase' unpacked the update file again"
+  [[ "$(grep -c '^load$' "$STATE/calls")" == 1 && "$(grep -c '^backup$' "$STATE/calls")" == 1 ]] \
+    || fail "resuming at '$phase' loaded the images or made the backup again"
+  status_is completed success
+done
+echo '  ok: an offline update killed after the go-back copy finishes from the kept files without the room to unpack again'
+
+# BusyBox awk (an Alpine shell, like the stack tests' tools image) ends a /…/ literal at a "/" inside
+# [...], which once made every bundle look invalid. The same update must pass, and a bad one still fail.
+if BUSYBOX="$(command -v busybox)" && "$BUSYBOX" awk 'BEGIN {exit 0}' 2>/dev/null; then
+  # The school's ~/bin comes first on the updater's PATH (scripts/lib.sh), as on a server.
+  # $STATE and $@ belong to the wrapper and expand when it runs, so they stay in single quotes.
+  # shellcheck disable=SC2016
+  printf '#!/bin/sh\nprintf "%%s\\n" awk >>"$STATE/busybox-calls"\nexec %q awk "$@"\n' "$BUSYBOX" >"$TMP/school/bin/awk"
+  chmod +x "$TMP/school/bin/awk"
+  prepare busybox-awk
+  run_update "$BUNDLE" success
+  [[ "$RESULT" == 0 && "$(cat "$TARGET/VERSION")" == v1.1 ]] || fail 'BusyBox awk refused a good update'
+  [[ -s "$STATE/busybox-calls" ]] || fail 'the updater did not use BusyBox awk'
+  for scenario in traversal outside absolute; do
+    prepare "busybox-$scenario"
+    run_update "$TMP/$scenario.tar" "$scenario"
+    if [[ "$RESULT" == 0 || -s "$STATE/calls" ]] || ! grep -Fq 'invalid deployment bundle' "$TMP/output"; then
+      fail "BusyBox awk let $scenario through"
+    fi
+  done
+  rm "$TMP/school/bin/awk"
+  echo '  ok: with BusyBox awk a good update passes and an invalid bundle is still refused'
+else
+  echo '  skipped: no BusyBox here for the BusyBox awk check (the go-back stack test runs on Alpine)'
+fi
 
 # Older installations may lack the status mount folders. The app runs as a different user.
 prepare restricted-umask

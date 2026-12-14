@@ -31,7 +31,7 @@ stub_key() { local n; n="$(printf '%s' "$1" | cksum | cut -d' ' -f1)"; printf '%
 prepare_case() {
   cleanup
   SANDBOX="$(mktemp -d)"
-  mkdir -p "$SANDBOX/home/bin" "$SANDBOX/repo/out/ops"
+  mkdir -p "$SANDBOX/home/bin" "$SANDBOX/repo/out/ops" "$SANDBOX/tmp"
   printf 'encrypted bytes' >"$SANDBOX/backup.dump.age"
   printf 'encrypted bytes' >"$SANDBOX/lesson3-20261020T030000Z.dump.age"
   printf 'AGE-SECRET-KEY-TEST' >"$SANDBOX/identity"
@@ -126,7 +126,13 @@ case "$args" in
     while [[ "$1" != -c ]]; do shift; done
     sh -c "$2"
     exit $? ;;
+  # A probe of the app that never answers (PROBE_HANGS=1).
+  *"exec -T app node -e"*) [[ "${PROBE_HANGS:-0}" != 1 ]] || exec sleep 60 ;;
+  # A migration that never ends (MIGRATE_HANGS=1).
+  *"migrate npx payload migrate"*) [[ "${MIGRATE_HANGS:-0}" != 1 ]] || exec sleep 60; cat >>"$CALLS" ;;
   *"up -d"*)
+    # A start of service UP_HANGS that never returns (Compose waiting on a migration that hangs, say).
+    [[ -z "${UP_HANGS:-}" || "$args" != *"up -d $UP_HANGS"* ]] || exec sleep 60
     if [[ "${CHECK_CACHE_EMPTY:-0}" == 1 && -e "$ARTIFACT_CACHE_DIR/stale.bin" ]]; then
       echo "app startup attempted before cache invalidation" >&2; exit 1
     fi ;;
@@ -197,7 +203,7 @@ EOF
 run() {
   local answer="$1"; shift
   printf '%s\n' "$answer" >"$SANDBOX/answer"
-  env -i HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" PATH="/usr/bin:/bin" CALLS="$SANDBOX/calls" \
+  env -i HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" PATH="/usr/bin:/bin" CALLS="$SANDBOX/calls" TMPDIR="$SANDBOX/tmp" \
     AGE_IDENTITY="${IDENTITY:-$SANDBOX/identity}" TABLES_FIXTURE="${TABLES_FIXTURE:-$ALL_TABLES}" \
     COUNTS_FIXTURE="${COUNTS_FIXTURE:-$FULL_COUNTS}" FAIL_COUNT="${FAIL_COUNT:-0}" \
     BACKUP_MIGRATIONS="${BACKUP_MIGRATIONS:-$INSTALLED}" INSTALLED_FIXTURE="$INSTALLED" DBS="${DBS:-lesson3}" \
@@ -213,8 +219,10 @@ run() {
     UNSAFE_DBS="${UNSAFE_DBS:-}" EXTRA_DBS="${EXTRA_DBS:-}" RAW_DB_LINES="${RAW_DB_LINES:-}" \
     RAW_DB_NAMES="${RAW_DB_NAMES:-}" TWO_KEY_DBS="${TWO_KEY_DBS:-}" NO_KEY_DBS="${NO_KEY_DBS:-}" \
     PENDING_DBS="${PENDING_DBS:-}" PENDING_FOLDER="${PENDING_FOLDER:-}" BAD_LEGACY_DBS="${BAD_LEGACY_DBS:-}" \
-    REAPPEARED_DBS="${REAPPEARED_DBS:-}" \
-    RESTORE_TEST_INTERRUPT_AFTER="${RESTORE_TEST_INTERRUPT_AFTER:-}" \
+    REAPPEARED_DBS="${REAPPEARED_DBS:-}" UP_HANGS="${UP_HANGS:-}" PROBE_HANGS="${PROBE_HANGS:-0}" \
+    MIGRATE_HANGS="${MIGRATE_HANGS:-0}" \
+    RESTORE_START_SECONDS="${RESTORE_START_SECONDS:-}" \
+    RESTORE_TEST_INTERRUPT_AFTER="${RESTORE_TEST_INTERRUPT_AFTER:-}" RESTORE_LOCK_INHERITED="${RESTORE_LOCK_INHERITED:-}" \
     bash "$RESTORE" "$@" <"$SANDBOX/answer" >"$SANDBOX/output" 2>&1
   EXIT=$?
   OUTPUT="$(cat "$SANDBOX/output")"
@@ -232,7 +240,7 @@ journal() { # state [extra key=value…]
   local f="$SANDBOX/repo/out/ops/restore-journal.json" k v kv
   {
     printf '{\n  "version": "1"'
-    for k in id state backup backupDate backupTime browserId undoUntil incoming previous undone incomingOid previousOid installed checkPlan checkVersion services undoFrom incomingFolder incomingLegacy previousFolder previousLegacy supersedes startedAt updatedAt; do
+    for k in id state backup backupDate backupTime browserId undoUntil incoming previous undone incomingOid previousOid installed checkPlan checkVersion services undoFrom incomingFolder incomingLegacy previousFolder previousLegacy supersedes goBack startedAt updatedAt; do
       case "$k" in
         id) v=20261021T000000Z ;; state) v="$1" ;; incoming) v=lesson3_incoming_20261021T000000Z ;;
         previous) v=lesson3_before_restore_20261021T000000Z ;; services) v=app ;; backupDate) v=2026-10-20 ;;
@@ -1026,7 +1034,306 @@ else
   check "real lock: the first run completes" test "$EA" -eq 0
   check "real lock: a run started meanwhile is refused" test "$EB" -ne 0
   check "real lock: the other is told why" has "another restore-db.sh is running"
+
+  # ⚑ #848 (review 2026-12-15): an update or a go-back holds the lock for its whole run and hands it to the
+  # restore that goes back (RESTORE_LOCK_INHERITED=1, descriptor 9). The restore uses that lock; any other
+  # restore is refused meanwhile; and the variable alone, without the lock on descriptor 9, gets nothing.
+  # inherited_run <file> args…: restore-db.sh with descriptor 9 open on <file> and locked, as update.sh runs it.
+  inherited_run() {
+    local target="$1"; shift
+    exec 9>>"$target"
+    "$REAL_FLOCK" -n 9 || { exec 9>&-; return 1; }
+    RESTORE_LOCK_INHERITED=1 run "" "$@"
+    exec 9>&-
+  }
+  prepare_case
+  rm -f "$SANDBOX/home/bin/flock"; ln -s "$REAL_FLOCK" "$SANDBOX/home/bin/flock"
+  journal provisional
+  inherited_run "$SANDBOX/repo/out/ops/.restore.lock" --confirm
+  check "inherited lock: the restore runs under the lock its caller holds" passed
+  check "inherited lock: and does its work" state_is accepted
+  prepare_case
+  rm -f "$SANDBOX/home/bin/flock"; ln -s "$REAL_FLOCK" "$SANDBOX/home/bin/flock"
+  journal provisional
+  ( exec 9>"$SANDBOX/repo/out/ops/.restore.lock"; "$REAL_FLOCK" 9; exec sleep 30 ) & HOLDER=$!
+  sleep 0.5
+  run "" --confirm
+  check "inherited lock: a restore started while an update holds the lock is refused" has "another restore-db.sh is running"
+  inherited_run "$SANDBOX/not-the-lock" --confirm
+  check "inherited lock: the variable without the lock on descriptor 9 is refused" has "missing the restore lock the update holds"
+  check "inherited lock: and changes nothing" state_is provisional
+  kill -KILL "$HOLDER" 2>/dev/null; wait "$HOLDER" 2>/dev/null
 fi
+
+# ─── Going back (#848): the previous release restores its own plain go-back copy ────────────────────
+GO_BACK_COPY_NAME=lesson3-go-back-20261213T112850Z.tar
+go_back_case() { # layout: go-back | raw | pooled
+  prepare_case
+  # Going back needs neither age nor the recovery key.
+  rm "$SANDBOX/home/bin/age"
+  mkdir -p "$SANDBOX/go-back/parts"
+  printf 'plain dump' >"$SANDBOX/go-back/parts/database.dump"
+  tar -cf "$SANDBOX/go-back/parts/supporting-files.tar" -T /dev/null
+  printf '' >"$SANDBOX/go-back/parts/supporting-files-v1.tsv"
+  COPY="$SANDBOX/go-back/$GO_BACK_COPY_NAME"
+  case "$1" in
+    go-back) tar -cf "$COPY" -C "$SANDBOX/go-back/parts" database.dump supporting-files.tar ;;
+    raw) printf 'plain dump' >"$COPY" ;;
+    pooled) tar -cf "$COPY" -C "$SANDBOX/go-back/parts" database.dump supporting-files-v1.tsv ;;
+  esac
+}
+go_back() { IDENTITY="$SANDBOX/no-such-key" run "" --go-back "$COPY" "$@"; }
+
+go_back_case go-back
+run "" --can-go-back
+check "--can-go-back says this release can go back" passed
+check "--can-go-back touches nothing" test ! -s "$SANDBOX/calls"
+
+for extra in '--into lesson3_restore_check' '--into lesson3' '--check-plan 5' '--resume'; do
+  go_back_case go-back
+  # shellcheck disable=SC2086
+  go_back $extra
+  check "--go-back refuses other options ($extra)" has 'takes only the go-back copy'
+  check "--go-back with other options leaves no journal ($extra)" no_journal
+done
+
+for layout in raw pooled; do
+  go_back_case "$layout"
+  go_back
+  check "a go-back copy in the $layout layout is refused" has 'not in the go-back format'
+  check "the refused $layout copy creates no database" not_called 'CREATE DATABASE'
+  check "the refused $layout copy leaves no journal" no_journal
+done
+
+go_back_case go-back
+DBS="lesson3 lesson3_incoming_*" go_back
+check "going back runs without age or the recovery key" passed
+check "going back asks nobody" lacks "Type the backup's date"
+check "going back checks the copy against the installed migrations" has 'backup has 3 of the installed migrations; 0 to apply'
+check "going back swaps in the copy" called 'RENAME TO "lesson3_before_restore_'
+check "going back is accepted once its check passes" state_is accepted
+check "the journal marks it as a go-back" grep -q '"goBack": "1"' "$SANDBOX/repo/out/ops/restore-journal.json"
+check "the journal names the copy" grep -qF "\"backup\": \"$COPY\"" "$SANDBOX/repo/out/ops/restore-journal.json"
+check "going back keeps the newer database" has "The newer version's database is kept as"
+check "going back leaves the copy itself alone" test -f "$COPY"
+run "undo" --undo
+check "--undo of a go-back is refused" has 'went back to the previous version'
+check "--undo of a go-back renames nothing more" test "$(grep -c 'RENAME TO' "$SANDBOX/calls")" -eq 2
+check "--undo of a go-back keeps the journal" state_is accepted
+run "" --status
+check "--status explains the go-back" has "holds the newer version's database"
+
+# An earlier finished restore (an earlier go-back) does not block going back; it is kept.
+for s in provisional accepted undone; do
+  go_back_case go-back
+  journal "$s" previousOid=12345
+  DBS="lesson3 lesson3_incoming_*" go_back
+  check "going back after a $s restore succeeds" state_is accepted
+  check "the $s restore's journal is kept" test -f "$SANDBOX/repo/out/ops/restore-retained/20261021T000000Z.json"
+done
+go_back_case go-back
+journal checked
+go_back
+check "going back during an unfinished restore is refused" has 'already in progress'
+check "that refusal changes nothing" not_called 'CREATE DATABASE'
+
+# A finished go-back is never confirmed by anybody, so it must not block a later restore of any kind.
+# The newer version's database it fenced is kept, with its journal, in restore-retained/.
+for kind in terminal browser; do
+  prepare_case
+  journal accepted goBack=1 previousOid=12345
+  cp "$SANDBOX/repo/out/ops/restore-journal.json" "$SANDBOX/go-back-journal"
+  if [[ "$kind" == terminal ]]; then
+    RESTORE_TEST_INTERRUPT_AFTER=staging live ""
+  else
+    RESTORE_TEST_INTERRUPT_AFTER=staging second_restore
+  fi
+  check "a $kind restore after a finished go-back is not refused" lacks 'already in progress'
+  check "it supersedes the go-back's journal" grep -q '"supersedes": "20261021T000000Z"' "$SANDBOX/repo/out/ops/restore-journal.json"
+  check "the go-back's journal is kept, word for word" cmp -s "$SANDBOX/go-back-journal" \
+    "$SANDBOX/repo/out/ops/restore-retained/20261021T000000Z.json"
+  check "the newer version's database stays" not_called 'DROP DATABASE "lesson3_before_restore_20261021T000000Z"'
+done
+# Only a finished go-back: an accepted restore from the terminal still waits for --discard-previous.
+prepare_case
+journal accepted
+live ""
+check "an accepted terminal restore (not a go-back) still blocks a new one" has 'already in progress'
+
+# ⚑ R6 (review 2026-12-16): a go-back copy may hold no account at all, a commissioned school server updated
+# before its first administrator was created. It is this server's own database, so going back goes on
+# (a drill of such a backup still fails, above).
+go_back_case go-back
+COUNTS_FIXTURE=$'lesson_bundle_versions 0\nlesson_plans 0\nmessages 0\nsubject_grades 0\nsubjects 0\nusers 0' \
+  DBS="lesson3 lesson3_incoming_*" go_back
+check "going back to a copy with no account yet succeeds" state_is accepted
+check "and says the copy was taken before the first administrator" has 'taken before the first administrator was created'
+check "and does not fail it" lacks 'FAIL  users = 0'
+
+# ⚑ R5 (review 2026-12-17): the newer version may have changed how its database records its files folder
+# (a key table this older release cannot read). Going back must not depend on that schema: it goes on,
+# keeps the newer database, and records its folder as unknown, so no later step deletes those files.
+for layout in UNSAFE_DBS TWO_KEY_DBS NO_KEY_DBS BAD_LEGACY_DBS; do
+  go_back_case go-back
+  printf -v "$layout" '%s' lesson3
+  DBS="lesson3 lesson3_incoming_*" go_back
+  unset "$layout"
+  check "going back from a newer files layout ($layout) succeeds" state_is accepted
+  check "it says the newer files are kept ($layout)" has "its database and files are kept as they are"
+  check "it records the newer folder as unknown ($layout)" grep -q '"previousFolder": ""' "$SANDBOX/repo/out/ops/restore-journal.json"
+  # Later, the newer database (fenced since the swap) is discarded: its files must stay.
+  previous_db="$(sed -n 's/^  "previous": "\(.*\)",$/\1/p' "$SANDBOX/repo/out/ops/restore-journal.json")"
+  DBS="lesson3 $previous_db" BLOCKED_DBS="$previous_db" run "$previous_db" --discard-previous
+  check "discarding the newer database later drops it ($layout)" called "DROP DATABASE \"$previous_db\""
+  check "discarding the newer database later keeps its files ($layout)" has 'kept the supporting files of'
+done
+# Every other live restore still refuses a live database whose folder it cannot read.
+prepare_case
+UNSAFE_DBS=lesson3 live ""
+check "a live restore (not a go-back) still refuses an unreadable live files folder" has "could not find the live database's supporting files folder"
+
+# ⚑ R2 (review 2026-12-18): a power cut skips the EXIT trap and leaves the scratch folder with the unpacked
+# dump in TMPDIR. The run that carries on (under the restore lock) removes it before making its own, so
+# there is never a second copy beside it. Cut once the dump is unpacked (no journal yet), and once the
+# copy is staging (the journal says --resume, which reverses it).
+scratch_entries() { find "$SANDBOX/tmp" -mindepth 1 -maxdepth 1 | wc -l; }
+scratch_holds_dump() { compgen -G "$SANDBOX/tmp/lesson3-restore-*/database.dump" >/dev/null; }
+for cut in unpacked staging; do
+  go_back_case go-back
+  RESTORE_TEST_INTERRUPT_AFTER="$cut" DBS="lesson3 lesson3_incoming_*" go_back
+  check "a go-back cut once $cut stops dead" test "$EXIT" -eq 137
+  check "a go-back cut once $cut leaves its dump in one scratch folder" scratch_holds_dump
+  check "a go-back cut once $cut leaves only that folder" test "$(scratch_entries)" -eq 1
+  if [[ "$cut" == staging ]]; then
+    run "" --resume
+    check "--resume after a cut once $cut reverses it" passed
+    check "--resume after a cut once $cut removes the scratch folder" test "$(scratch_entries)" -eq 0
+    # Restore ids are to the second; after a real power cut the next one is always later.
+    sleep 1
+  fi
+  DBS="lesson3 lesson3_incoming_*" go_back
+  check "the same go-back after a cut once $cut succeeds" state_is accepted
+  check "the same go-back after a cut once $cut leaves no scratch folder" test "$(scratch_entries)" -eq 0
+done
+# The fixed name is never followed: a symbolic link put there is removed, not what it points to.
+go_back_case go-back
+mkdir "$SANDBOX/elsewhere"
+printf 'keep\n' >"$SANDBOX/elsewhere/keep"
+ln -s "$SANDBOX/elsewhere" "$SANDBOX/tmp/lesson3-restore-$(cd "$SANDBOX/repo" && pwd -P | sha256sum | cut -c1-16)"
+DBS="lesson3 lesson3_incoming_*" go_back
+check "a go-back with a link at its scratch name succeeds" state_is accepted
+check "it leaves what the link pointed to alone" test "$(ls -A "$SANDBOX/elsewhere")" == keep
+check "it leaves no scratch folder or link" test "$(scratch_entries)" -eq 0
+# A drill restore takes the same lock and reclaims the same way.
+prepare_case
+mkdir "$SANDBOX/tmp/lesson3-restore-$(cd "$SANDBOX/repo" && pwd -P | sha256sum | cut -c1-16)"
+printf 'left by a cut' >"$SANDBOX/tmp/lesson3-restore-$(cd "$SANDBOX/repo" && pwd -P | sha256sum | cut -c1-16)/backup.dump"
+run_case "$ALL_TABLES" "$FULL_COUNTS"
+check "a drill after a cut restore succeeds" passed
+check "a drill after a cut restore leaves no scratch folder" test "$(scratch_entries)" -eq 0
+
+# ⚑ R4 (review 2026-12-17): nobody watches a go-back, so nothing in it waits for ever on a container.
+# After the swap: a start of the app that never returns (Compose waiting on a migration that hangs), and a
+# probe that never answers. Both fail in time, and --resume completes the go-back once they work.
+for hang in UP_HANGS=app PROBE_HANGS=1; do
+  go_back_case go-back
+  started_at=$SECONDS
+  printf -v "${hang%%=*}" '%s' "${hang#*=}"
+  DBS="lesson3 lesson3_incoming_*" RESTORE_START_SECONDS=2 go_back
+  unset "${hang%%=*}"
+  check "a go-back whose start hangs ($hang) is given up on in time" test $((SECONDS - started_at)) -lt 45
+  check "a go-back whose start hangs ($hang) fails" failed
+  check "a go-back whose start hangs ($hang) has swapped and is not accepted" test "$(jstate)" != accepted
+  if [[ "$hang" == PROBE_HANGS=1 ]]; then
+    # ⚑ R6 (review 2026-12-17): its check failed after the swap. --undo refuses a go-back, so the
+    # message must not offer it: it names ARES.
+    check "a go-back whose check failed after the swap says to call ARES" has 'Call ARES.'
+    check "a go-back whose check failed after the swap does not offer --undo" lacks 'To put it back: scripts/restore-db.sh --undo'
+    run "" --status
+    check "--status of that go-back says to call ARES" has 'Call ARES.'
+    check "--status of that go-back does not offer --undo" lacks 'next: --undo puts the previous database back'
+  fi
+  run "" --resume
+  check "--resume completes it once the start works ($hang)" state_is accepted
+done
+# Before the swap: migrating the staged copy, and starting the PDF converter for its check. Both fail in
+# time, drop the staged copy and leave the live database as it was.
+for hang in MIGRATE_HANGS=1 UP_HANGS=gotenberg; do
+  go_back_case go-back
+  started_at=$SECONDS
+  printf -v "${hang%%=*}" '%s' "${hang#*=}"
+  DBS="lesson3 lesson3_incoming_*" RESTORE_START_SECONDS=2 go_back
+  unset "${hang%%=*}"
+  check "a go-back whose staged step hangs ($hang) is given up on in time" test $((SECONDS - started_at)) -lt 45
+  check "a go-back whose staged step hangs ($hang) fails" failed
+  check "a go-back whose staged step hangs ($hang) swaps nothing" not_called 'RENAME TO'
+  check "a go-back whose staged step hangs ($hang) says the live database was not changed" has 'the live database was not changed'
+done
+
+# ⚑ R2 (review 2026-12-16): the restore lock protects only a RUNNING update or go-back. One that a power
+# cut stopped holds nothing, but its go-back copy would later replace whatever a restore puts live now,
+# and the work saved after it. While such a record is open, every restore that takes the lock is refused.
+# pending_update <phase> [go-back]: an unfinished update in that phase, with a go-back copy or without.
+pending_update() {
+  mkdir -p "$SANDBOX/repo/.update-pending"
+  printf '%s\n' "$1" >"$SANDBOX/repo/.update-pending/phase"
+  if [[ "${2:-}" == go-back ]]; then
+    printf '%s\n' "/var/lib/lesson3-update/go-back/$GO_BACK_COPY_NAME" >"$SANDBOX/repo/.update-pending/go-back"
+  fi
+}
+blocked_run() { # kind
+  case "$1" in
+    confirm) run "" --confirm ;;
+    undo) run undo --undo ;;
+    live) live "" ;;
+    drill) run_case "$ALL_TABLES" "$FULL_COUNTS" ;;
+    discard) run "" --discard-previous ;;
+  esac
+}
+for pending in update-copied update-activating update-publishing update-going-back update-restoring update-restored go-back-pending; do
+  for kind in confirm undo live drill discard; do
+    prepare_case
+    journal provisional
+    case "$pending" in
+      go-back-pending) mkdir "$SANDBOX/repo/.go-back-pending"; echo restoring >"$SANDBOX/repo/.go-back-pending/phase" ;;
+      *) pending_update "${pending#update-}" go-back ;;
+    esac
+    cp "$SANDBOX/repo/out/ops/restore-journal.json" "$SANDBOX/journal-before"
+    blocked_run "$kind"
+    check "$kind during an unfinished $pending is refused" failed
+    check "$kind during an unfinished $pending says to finish it first" has 'has not finished'
+    check "$kind during an unfinished $pending changes nothing" cmp -s "$SANDBOX/journal-before" "$SANDBOX/repo/out/ops/restore-journal.json"
+    check "$kind during an unfinished $pending touches no database" not_called 'RENAME TO'
+    check "$kind during an unfinished $pending creates no database" not_called 'CREATE DATABASE'
+  done
+done
+# Fail closed: an update record this login cannot read (root's alone on a school server) blocks too.
+if [[ "$(id -u)" != 0 ]]; then
+  prepare_case
+  journal provisional
+  pending_update copied go-back
+  chmod 0000 "$SANDBOX/repo/.update-pending"
+  run "" --confirm
+  chmod 0755 "$SANDBOX/repo/.update-pending"
+  check "a restore during an update it cannot read is refused" has 'has not finished'
+  check "and changes nothing" state_is provisional
+fi
+# An update that can no longer go back by itself does not block: without a go-back copy (the restore a
+# technician is told to make by hand), or once it is open to people.
+for pending in activating-without-copy opening-with-copy; do
+  prepare_case
+  journal provisional
+  if [[ "$pending" == activating-without-copy ]]; then pending_update activating; else pending_update opening go-back; fi
+  run "" --confirm
+  check "a restore during an update $pending goes on" state_is accepted
+done
+# The restore an update or a go-back runs itself, under the lock it hands down, goes on.
+go_back_case go-back
+pending_update restoring go-back
+exec 9>>"$SANDBOX/repo/out/ops/.restore.lock"
+RESTORE_LOCK_INHERITED=1 DBS="lesson3 lesson3_incoming_*" go_back
+exec 9>&-
+check "the go-back's own restore, under the inherited lock, goes on" state_is accepted
 
 echo "restore-db: $pass passed, $fail failed"
 [[ "$fail" -eq 0 ]]

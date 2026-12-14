@@ -30,18 +30,19 @@ sed \
   -e "s/__LESSON3_MIGRATE_DIGEST__/$MIGRATE_DIGEST/g" \
   "$ROOT/deploy/online/compose.template.yaml" >"$BUNDLE/compose.yaml"
 cp "$ROOT/.env.example" "$BUNDLE/.env.example"
-cp "$ROOT/deploy/online/install.sh" "$ROOT/deploy/online/update.sh" "$ROOT/deploy/online/update-signers" "$BUNDLE/"
+cp "$ROOT/deploy/online/install.sh" "$ROOT/deploy/online/update.sh" "$ROOT/deploy/online/go-back.sh" \
+  "$ROOT/deploy/online/update-signers" "$BUNDLE/"
 cp "$ROOT/docs/LOCAL-SERVER-DEPLOYMENT.md" "$BUNDLE/DEPLOYMENT.md"
 cp "$ROOT/docs/OPS.md" "$BUNDLE/OPS.md"
 cp "$ROOT/scripts/backup-db.sh" "$ROOT/scripts/restore-db.sh" "$ROOT/scripts/prune-db.sh" \
   "$ROOT/scripts/heartbeat.sh" "$ROOT/scripts/lib.sh" "$ROOT/scripts/setup-school-backups.sh" "$BUNDLE/scripts/"
 cp "$ROOT/scripts/lib/"backup-*.sh "$BUNDLE/scripts/lib/"
-cp "$ROOT/deploy/online/offline-update.sh" "$BUNDLE/scripts/lib/"
+cp "$ROOT/deploy/online/offline-update.sh" "$ROOT/deploy/online/go-back-steps.sh" "$BUNDLE/scripts/lib/"
 cp "$ROOT/scripts/vendor/eff_large_wordlist.txt" "$BUNDLE/scripts/vendor/"
 cp "$ROOT/NOTICE" "$BUNDLE/NOTICE"
 printf '%s\n' "$VERSION" >"$BUNDLE/VERSION"
 touch "$BUNDLE/out/ops/.gitkeep" "$BUNDLE/out/resource-library/.gitkeep"
-chmod 0755 "$BUNDLE/install.sh" "$BUNDLE/update.sh" "$BUNDLE/scripts/"*.sh
+chmod 0755 "$BUNDLE/install.sh" "$BUNDLE/update.sh" "$BUNDLE/go-back.sh" "$BUNDLE/scripts/"*.sh
 chmod 0755 "$BUNDLE/scripts/school/first-start.sh"
 
 archive="$OUTPUT_DIR/lesson3-online-deploy.tar.gz"

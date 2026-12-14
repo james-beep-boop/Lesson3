@@ -23,6 +23,15 @@ fail() { log "$*" >&2 || true; exit 1; }
 trap 'fail "First start stopped at line $LINENO. Check this installation and run the boot service again."' ERR
 exec 9>.first-start.lock
 flock 9
+# ⚑ AND THE UPDATERS' LOCK, UNTIL THE APP HAS STARTED (#848, review 2026-12-17). update.sh and go-back.sh
+# hold .update.lock while they work. Checked under it, an update journal cannot move on between the
+# check below and the start of the app: otherwise an update resumed meanwhile could stop the app and
+# take its go-back copy, and this service would then start the old app again, so work saved before the
+# new version took over would be lost if it went back. An update that runs now is waited for (it starts
+# the app itself, or leaves a journal that is checked here once it is done). Released once the app was
+# started (see the end), so an update can begin while this service waits for the app to answer.
+exec 7>>.update.lock
+flock 7
 
 # Ignore inherited values for settings owned by this installation's .env.
 unset LESSON3_PGDATA_VOLUME LESSON3_ARTIFACT_VOLUME LESSON3_APP_RESTART POSTGRES_PASSWORD PAYLOAD_SECRET DATABASE_URI
@@ -250,6 +259,20 @@ volume="$(key LESSON3_PGDATA_VOLUME .env)"
 [[ "$volume" =~ $volume_pattern ]] || fail "The .env names an unexpected database volume."
 [[ "$(key LESSON3_ARTIFACT_VOLUME .env)" == "$(cache_volume "$volume")" ]] \
   || fail "The .env names an unexpected render cache volume."
+# ⚑ AN UPDATE OR A GO-BACK THAT STOPPED THE APP IS FINISHED BY ITS OWN COMMAND, NEVER BY A REBOOT (#848).
+# From the go-back copy on, the app stays stopped: work saved now would be missing from the copy, and
+# going back would remove it while saying nothing was lost; while going back, it would start the
+# previous version on the newer database. Before the copy (staged, backed-up) the update has not
+# stopped anything for good: it stops the app again and takes the copy then. Once it went back
+# (went-back), the previous version already runs on its own database.
+for journal in .update-pending .go-back-pending; do
+  [[ -e "$journal" ]] || continue
+  case "$(cat "$journal/phase" 2>/dev/null || true)" in
+    staged|backed-up) [[ "$journal" == .update-pending ]] || fail "An update or a go-back was interrupted. Ask your technician to run the same command again; the app starts when it finishes." ;;
+    went-back) ;;
+    *) fail "An update or a go-back was interrupted. Ask your technician to run the same command again; the app starts when it finishes." ;;
+  esac
+done
 prepare_backups
 volumes="$(list_volumes)" || exit 1
 grep -Fxq "$volume" <<<"$volumes" || fail "The database volume in .env is missing."
@@ -309,6 +332,7 @@ if [[ "$running" != app ]]; then
   quiet_compose up -d --no-deps --no-build --pull never gotenberg app || fail "The app did not start."
   log "Started ARES Lesson Plans."
 fi
+exec 7>&-
 deadline=$((SECONDS + 300))
 while (( SECONDS < deadline )); do
   if curl --noproxy '*' -fsS --max-time 5 http://127.0.0.1:3001/login >/dev/null 2>&1; then

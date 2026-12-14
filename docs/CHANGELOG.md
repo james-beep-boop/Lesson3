@@ -10,6 +10,30 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Go back to the previous version (#848).** If a new version does not start, ARES Lesson Plans
+  now goes back to the previous version by itself, with nothing lost, and says so: "Version X did
+  not start, so ARES Lesson Plans went back to version Y. Nothing was lost." After an update that
+  worked, a technician can go back on purpose until the next update with
+  `go-back.sh --confirm GO-BACK`, without internet or the backup password. It first says when the
+  update was made and that work saved since then will be lost. Just before each update the server
+  keeps a private copy to go back to (`/var/lib/lesson3-update/go-back/`); it stays until a later
+  update succeeds; only root can read it, so only an update run as root (`sudo`) keeps one, while its
+  backup still runs as the school's backup login; the update, and a deliberate go-back, first check
+  there is room to go back, attachments included. No restore of a backup can start while an update
+  or a go-back that a power cut stopped is unfinished, and going back works on a server that has no
+  administrator yet. A power cut during either is finished by running the same command again, and a
+  school server does not reopen the program after a restart until it has been. A new version is
+  opened to teachers only once it answers, so going back never removes work saved on it; an update
+  or a go-back waits until an unfinished or running restore of a backup is finished, and no restore
+  can start while one runs; a database update that hangs counts against the five minutes; and the backup page says
+  plainly that going back cannot be undone. An update stopped by a power cut after its copy finishes
+  from what it already saved, even with a full disk; the server's start waits for a running update;
+  the room check counts attached files and disks the steps share; going back never waits for ever and
+  says to call ARES (never to undo) if its check fails; and it still works when the new version changed
+  how it records its files. A new version that answers but cannot be given its port (another program
+  uses it) also goes back by itself; a stalled Docker command cannot keep the update from going back;
+  a power cut just as going back finished no longer makes the same command try the update again; and
+  a restore stopped by a power cut no longer leaves a copy of the database in the temporary folder.
 - **Simpler lesson menus (#854).** Share and Presentation group actions under Download, Email and
   Discuss. Choose a format beside each file or group of files. Phones show Word under Email and
   PPTX under both Download and Email. The Share menu no longer offers JSON.
@@ -31,6 +55,7 @@ Concise record of delivered product changes, newest first. Detailed implementati
 - **More room around buttons on phones (#851).** Page headings leave space before the content
   below. Stacked buttons in lesson and presentation menus, the Guide, and Manage are easier to tap
   separately.
+
 - **Updates are signed by ARES (#847).** Every release file a server can update from now has a
   signature. The server checks it with the key it already trusts before it opens the update. A
   damaged file, or one not made by ARES, is refused with "This update is damaged or not from ARES.
