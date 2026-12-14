@@ -625,7 +625,7 @@ run_update "$BUNDLE" startup
 cmp "$TARGET/compose.yaml" "$STATE/original/compose.yaml" || fail 'the previous Compose was not put back'
 [[ "$(cat "$STATE/go-back-calls")" == $'stop\nstop-all\npostgres\nrestore\nup\nhealth' ]] || fail 'wrong offline go-back order'
 status_is went-back went-back
-jq -e '.message == "Version v1.1 did not start, so ARES Lesson Plans went back to version v1.0. Nothing was lost."' \
+jq -e '.message == "Version v1.1 did not start, so Maandalio went back to version v1.0. Nothing was lost."' \
   "$TARGET/out/ops/update/status.json" >/dev/null || fail 'status does not say it went back'
 diff -u <(sort "$STATE/original-images") <(grep -Fxf "$STATE/original-images" "$STATE/loaded" | sort) \
   || fail 'previous images were removed'

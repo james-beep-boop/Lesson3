@@ -1,10 +1,10 @@
-# ARES Lesson Plans — User Guide
+# Maandalio — User Guide
 
-Use ARES Lesson Plans to find and read ARES lesson plans. When you download a plan, the app makes the Word or
+Use Maandalio to find and read ARES lesson plans. When you download a plan, the app makes the Word or
 PDF file for you.
 
 Use **Lessons** to find plans, a **lesson page** to read and share one plan, **Manage** to edit
-lessons and manage accounts, and **Messages** to contact other people with ARES Lesson Plans accounts. People
+lessons and manage accounts, and **Messages** to contact other people with Maandalio accounts. People
 with editing access also see saved-version and comparison controls. To see how the roles fit
 together, read [How teachers and administrators work together](#role-notes).
 
@@ -98,7 +98,7 @@ library rows, and on a lesson page _Versions & details_ holds the versions list 
 Click the star on a library row — or the _☆ Favorite_ button on a lesson page — to keep that lesson
 in _My favorites_. Choose _My favorites_ above the list on the home page to see them; search and
 filters apply there too. Teachers see the current Official version when one is promoted. With
-editing access, a favorite stays on the exact version you chose; ARES Lesson Plans marks it
+editing access, a favorite stays on the exact version you chose; Maandalio marks it
 `vX (pinned)`. Favorites are private.
 
 ### Request editing access
@@ -202,9 +202,9 @@ and reference figures. Keep the teacher notes for your own use.
 
 Edit lesson plans and presentations, save versions, and make a version Official.
 
-With editing access, you can change most lesson content in ARES Lesson Plans. The subjects and grades you can
+With editing access, you can change most lesson content in Maandalio. The subjects and grades you can
 edit depend on your role. Subject-grade and Site administrators can also edit. Make changes in
-ARES Lesson Plans, not in a Word file.
+Maandalio, not in a Word file.
 
 ### Edit a lesson plan
 
@@ -272,10 +272,10 @@ the files again after the new version is made Official to bring the picture in.
 *Who: Editing access, Subject-grade admin, Site admin*
 
 - **Drafts:** a draft is your private copy of changes you have not saved as a new version. While
-  you edit, ARES Lesson Plans saves a draft automatically, and a note below the buttons shows when. Only you
-  can see your drafts, even if someone else uses the same computer, and ARES Lesson Plans never restores a
+  you edit, Maandalio saves a draft automatically, and a note below the buttons shows when. Only you
+  can see your drafts, even if someone else uses the same computer, and Maandalio never restores a
   draft unless you choose to.
-- **Save as draft:** to stop for now, choose *Save as draft*. ARES Lesson Plans checks that your draft is
+- **Save as draft:** to stop for now, choose *Save as draft*. Maandalio checks that your draft is
   saved, then closes the editor. A draft is kept for 30 days after you last worked on it. The
   **Manage** tab lists your drafts under *Your drafts* in *Lesson plans* or *Presentations*, with
   *Continue editing* and *Discard*. The heading shows how many you have. To
@@ -285,9 +285,9 @@ the files again after the new version is made Official to bring the picture in.
   new version* beside *Continue editing*. If asked to review your draft, choose *Edit my draft*.
   Then choose *Save as new version* again. The new version opens and the draft is removed from
   *Your drafts*.
-- **Continue a draft:** when you have a draft, the *Edit* button says *Continue editing*. ARES Lesson Plans
+- **Continue a draft:** when you have a draft, the *Edit* button says *Continue editing*. Maandalio
   asks whether to restore your draft. Your draft's wording appears in green; saved wording that
-  will be replaced is struck through in red. ARES Lesson Plans normally shows only what your draft changes.
+  will be replaced is struck through in red. Maandalio normally shows only what your draft changes.
   Some changes cannot be shown word by word: *Emptied* means a field will be cleared, *Paragraph
   breaks changed* means only line breaks changed, and *Spacing only* means the words stayed the same.
   Choose *Edit my draft* to work on your draft.
@@ -312,12 +312,12 @@ the files again after the new version is made Official to bring the picture in.
 
 - **Compare two versions:** choose *Compare* in the *N versions* panel, or under *Versions & details*
   on a lesson page. Removals appear in red and
-  additions in green. ARES Lesson Plans lists the parts that changed; choose one to jump to it. Turn off
+  additions in green. Maandalio lists the parts that changed; choose one to jump to it. Turn off
   *Changes only* to read both versions in full. If a part says *Spacing or document structure
   changed*, the words are the same but arranged differently.
 - **Combine versions:** when a plan has at least two versions and you have editing access, open
   a saved version and choose *More → Combine versions*. Choose another version and *Review combination*.
-  ARES Lesson Plans lists automatic changes and fields needing your choice. *Continue in editor* may switch
+  Maandalio lists automatic changes and fields needing your choice. *Continue in editor* may switch
   you to the version whose plan details and answer keys must be preserved. For each remaining field,
   choose a version’s text (for example, *Use 1.0.1’s text*) or *Write my own*. You can change your choices until saving.
   If a comparison fails, choose *Retry combination*; your text stays on screen.
@@ -354,7 +354,7 @@ These rules are also available from *Help* at the top of the editor.
 - Keep web addresses out of the label. Use the Web address box.
 - A label can't start with "- " or "|". Those turn the line into a bullet or a table.
 - Bold, italics, and underlining are not supported.
-- Change the field for the section you want to update. ARES Lesson Plans makes the Word and PDF files from
+- Change the field for the section you want to update. Maandalio makes the Word and PDF files from
   these fields.
 
 ### Discuss your saved changes
@@ -377,7 +377,7 @@ Messages to one person, group discussions, and lesson references.
 *Who: Everyone*
 
 Open _Messages_ from the menu under your avatar (top right) to send a note to anyone
-with an ARES Lesson Plans account — a lesson page's _Share → Message a colleague_ item attaches that lesson
+with a Maandalio account — a lesson page's _Share → Message a colleague_ item attaches that lesson
 to your note. Each message you receive has a _Reply_ button that opens a box to write straight back. Unread
 messages show as a small count on your avatar. If the site can send email, you may also get a short
 email saying a message is waiting, without its content. Emails are limited, so check Messages for
@@ -403,7 +403,7 @@ entry points then disappear, and existing discussions are kept.
   The dot updates on navigation or reload.
 - **Your forum text stays only in the form.** Copy it before leaving, reloading or signing in again.
   If a result is uncertain, keep the form open and choose **Try again**; the fields stay locked until
-  ARES Lesson Plans finds the post or confirms it was posted.
+  Maandalio finds the post or confirms it was posted.
 
 ### Add a lesson reference
 
@@ -513,7 +513,7 @@ access. Only a Site administrator can make you an administrator again.
   site checks the other steps for you. When all its steps are done, the panel shows **7 of 7** before
   setup or **3 of 3** after setup. The panel stays visible until you choose **Hide this**, which
   removes it for all Site administrators. **Review setup items** brings it back.
-- **Install or update the server:** installing ARES Lesson Plans on a new school server is a job for
+- **Install or update the server:** installing Maandalio on a new school server is a job for
   the technician. They follow the instructions that come with the program. Before they hand the server
   over, they should:
   1. create two Site administrator accounts and check that both can sign in;
@@ -739,7 +739,7 @@ choose **View and delete supporting documents**.
 
 *Who: Site admin*
 
-Being a Site administrator in ARES Lesson Plans does not give you a server login or a recovery key.
+Being a Site administrator in Maandalio does not give you a server login or a recovery key.
 If your technician has enabled backup jobs, you can make and check a backup from
 **Manage → System → Backups** on the school network.
 
@@ -802,7 +802,7 @@ Open **Manage → System → Backups**. Each line is one finding:
 
 **If you need to recover data**
 
-Recovering data replaces everything in ARES Lesson Plans with the contents of a backup. It is not a
+Recovering data replaces everything in Maandalio with the contents of a backup. It is not a
 button in the browser: the technician does it. Before you call them, look at **School recovery key**
 on the Backups page:
 

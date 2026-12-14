@@ -29,7 +29,7 @@ describe('UserMenu footer (issue 857)', () => {
     renderMenu('Version 1.18')
     const footer = document.querySelector('.user-menu__version')
     expect(footer?.textContent).toBe('Version 1.18')
-    expect(document.body.textContent).not.toContain('ARES Lesson Plans')
+    expect(document.body.textContent).not.toContain('Maandalio')
   })
 
   it('shows a build label alone too', () => {

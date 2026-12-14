@@ -42,16 +42,14 @@ and breaks a stored enum, a URL and a migration. What must never appear is an **
 | Stating the rule (here, SPEC §8, a design doc's ⚑) | **Allowed** — naming the banned thing is how the ban is legible. |
 | **Dated records: `docs/DECISIONS.md`, `docs/CHANGELOG.md`, superseded handoffs, `docs/archive/`, and the pre-rename design docs** | **Leave them.** ⚑ Do NOT "excise" history: those entries describe what the label WAS, and rewriting them makes the 2026-07-29 rename decision incomprehensible and the record false. `docs/archive/NEXT-SESSION-HISTORY-2026-06-TO-10.md` (the old handoff blocks, moved out of `docs/NEXT-SESSION.md` on 2026-10-18) carries the standing caveat that older blocks say "Editor" because that is what it was called at the time. |
 
-⚑ **The public product name is ARES Lesson Plans** (operator decision 2026-10-27: it superseded
-"Lesson Plan Editor" because most teachers come to find and print, not to edit). The sign-in page's
-wording is the operator's 2026-12-13 wording (DECISIONS 2026-12-13): "Great lessons. Ready to teach."
+⚑ **The public product name is Maandalio**, shown alone (operator decision 2026-12-14).
+`Lesson3` is only the repository name. The sign-in page uses the operator's 2026-12-13 wording
+(DECISIONS 2026-12-13): "Great lessons. Ready to teach."
 and "Find, adapt, and download lesson plans, presentations and quizzes for your classroom." It
 superseded the 2026-11-10 wording, "Good lessons. Ready to teach." and "Find, adapt, and download
 lesson plans for your classroom." (DECISIONS 2026-11-10), which had replaced the 2026-10-27 line "Find,
-edit and print lesson plans."; "adapt" keeps editing named. `Lesson3` is only the repository
-name. With "Editor" gone from the product name, the user-facing surface is clean again and must stay
-that way: `USER_GUIDE.md`, `/guide`, `README.md` and `AGENTS.md` do not use the word as a name or a
-type, and no `Editor` string literal reaches a screen. Treat a new occurrence as a defect.
+edit and print lesson plans."; "adapt" keeps editing named. `USER_GUIDE.md`, `/guide`, `README.md`
+and `AGENTS.md` follow the naming rule above. Treat a new `Editor` label on a screen as a defect.
 
 `Subject` = academic discipline only. `SubjectGrade` = subject + **integer** grade; the unit roles attach to (display "Grade N"). Per-subject-grade scoping lives in Payload access functions. Promoting a Subject Admin auto-demotes the prior one — to a Teacher with editing access for that subject-grade — in one transaction. `class` is reserved — the entity is always `SubjectGrade`. **`draft` has one meaning** (SPEC §5/§13,
 operator decision 2026-10-17, superseding the earlier reservation): a user's private, *unnumbered*

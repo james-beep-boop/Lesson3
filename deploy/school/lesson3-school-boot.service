@@ -1,5 +1,5 @@
 [Unit]
-Description=Check the ARES Lesson Plans database and start the school server
+Description=Check the Maandalio database and start the school server
 Requires=docker.service
 After=docker.service lesson3-first-start.service
 RequiresMountsFor=/srv/lesson3

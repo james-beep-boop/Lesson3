@@ -59,7 +59,7 @@ for (const width of [1280, 390]) {
 
     const footer = menu.locator('.user-menu__version')
     await expect(footer).toHaveText(/^(Version|Build)/)
-    await expect(footer).not.toContainText('ARES Lesson Plans')
+    await expect(footer).not.toContainText('Maandalio')
   })
 }
 

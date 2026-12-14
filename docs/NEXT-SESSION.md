@@ -1,6 +1,6 @@
 # Start here — current state and the next phase
 
-You are picking up **ARES Lesson Plans** (repository `Lesson3`): a versioned lesson-plan repository that
+You are picking up **Maandalio** (repository `Lesson3`): a versioned lesson-plan repository that
 uploads ARES CBE lesson plans as structured data, lets teachers view them and — with **editing
 access** — edit them under field-level permissions, keeps immutable versions with one **Official**
 version per plan, and exports high-fidelity DOCX/PDF through ARES's own generator. Node/TypeScript +

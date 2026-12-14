@@ -1,5 +1,5 @@
 [Unit]
-Description=Prepare ARES Lesson Plans on a fresh server
+Description=Prepare Maandalio on a fresh server
 Requires=docker.service
 After=docker.service
 RequiresMountsFor=/srv/lesson3

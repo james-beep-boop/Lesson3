@@ -95,7 +95,7 @@ for (const [width, result] of [
     await expect(page.getByRole('list', { name: 'Update progress' })).toBeVisible()
     step = 'restarting'
     await expect(
-      page.getByText('ARES Lesson Plans is restarting. This page reloads by itself.'),
+      page.getByText('Maandalio is restarting. This page reloads by itself.'),
     ).toBeVisible()
     const reload = page.waitForEvent('framenavigated', (frame) => frame === page.mainFrame())
     step = 'done'
@@ -103,7 +103,7 @@ for (const [width, result] of [
     const message =
       result === 'updated'
         ? 'Updated to v1.3.'
-        : 'Version v1.3 did not start. ARES Lesson Plans went back to v1.2. Nothing was lost.'
+        : 'Version v1.3 did not start. Maandalio went back to v1.2. Nothing was lost.'
     await expect(page.getByRole('status').filter({ hasText: message })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Past updates' })).toBeVisible()
     await expectFits()
@@ -157,5 +157,5 @@ test('deliberate go back warns about lost work and recognizes an earlier release
   const sent = page.waitForResponse('**/api/update-control/run')
   await page.getByRole('button', { name: 'Go back', exact: true }).click()
   expect((await sent).status()).toBe(202)
-  await expect(page.getByRole('status')).toHaveText('ARES Lesson Plans went back to v1.2.')
+  await expect(page.getByRole('status')).toHaveText('Maandalio went back to v1.2.')
 })

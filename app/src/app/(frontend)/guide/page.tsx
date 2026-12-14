@@ -956,7 +956,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       Open <em>Messages</em> from the menu under your avatar.
                     </li>
                     <li>
-                      Choose a person with an {PRODUCT_NAME} account and write your note. A lesson
+                      Choose a person with a {PRODUCT_NAME} account and write your note. A lesson
                       page’s <em>Share → Message a colleague</em> item attaches that lesson.
                     </li>
                     <li>

@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- Renamed the app to **Maandalio** across screens, emails, guides and technician messages (#875).
+
 - **Search engines stay out by default (#873).** Every installation now asks search engines not to
   list the site: a `noindex, nofollow` header on every response, a robots meta tag on every page and
   a `/robots.txt` that disallows everything. A technician can allow listing later with

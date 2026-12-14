@@ -11,6 +11,8 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-14 (David): public product name is Maandalio, shown alone; replaces ARES Lesson Plans (2026-10-27).
+
 ## 2026-12-14 — Site administrators can update Lesson3 from Manage (#849)
 
 David chose the on-call host pattern in the [browser update plan and phone mock-up](https://claude.ai/artifact/6HLRCR3m1XcrExoCELiC2A).

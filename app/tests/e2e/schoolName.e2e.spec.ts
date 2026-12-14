@@ -31,7 +31,7 @@ test('an unset name leaves the existing sign-in, tab, menu and headings unchange
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     /^Great lessons\.\s*Ready to teach\.$/,
   )
-  await expect(page).toHaveTitle('Sign in — ARES Lesson Plans')
+  await expect(page).toHaveTitle('Sign in — Maandalio')
   await expect(page.locator('.school-name')).toHaveCount(0)
   await loginAs(page, fx, 'siteAdmin')
   for (const route of ['/', '/discuss', '/admin']) {
@@ -111,8 +111,8 @@ for (const width of [1280, 375]) {
     await page.setViewportSize({ width, height: 850 })
     await page.goto(`${BASE}/login`)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(NAME)
-    await expect(page.locator('.login-brandbar .brand')).toHaveText('ARES Lesson Plans')
-    await expect(page).toHaveTitle(`${NAME} — ARES Lesson Plans`)
+    await expect(page.locator('.login-brandbar .brand')).toHaveText('Maandalio')
+    await expect(page).toHaveTitle(`${NAME} — Maandalio`)
     await loginAs(page, fx, 'siteAdmin')
     for (const [route, heading] of [
       ['/', 'Lesson Plans'],
@@ -123,8 +123,8 @@ for (const width of [1280, 375]) {
       await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
       await expect(page.locator('.school-name')).toHaveText(NAME)
       const header = page.getByRole('banner')
-      await expect(header.getByRole('link', { name: 'ARES Lesson Plans', exact: true })).toHaveText(
-        'ARES Lesson Plans',
+      await expect(header.getByRole('link', { name: 'Maandalio', exact: true })).toHaveText(
+        'Maandalio',
       )
       await expect(header).not.toContainText(NAME)
       expect(await header.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
