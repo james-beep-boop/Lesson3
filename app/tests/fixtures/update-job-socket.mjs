@@ -30,12 +30,20 @@ const serve = async (command, socket) => {
   if (busy) return end('busy')
   if (command === 'find') return end('ok', row('candidate', id, 'usb', 'v1.3', at, 800_000_000))
   if (command === 'check-online') return end('ok', row('online', 'v1.3', at, 120_000, 800_000_000))
-  const [job, arg = '-'] = command.split(' ')
+  const [job, arg, extra] = command.split(' ')
+  if (extra !== undefined) return end('refused')
+  if (job === 'update' || job === 'verify') {
+    if (!/^[0-9a-f]{64}$/.test(arg) || arg !== id) return end('refused')
+  } else if (job === 'go-back') {
+    if (arg !== undefined) return end('refused')
+  } else if (job !== 'download' || !/^v[0-9]{1,6}\.[0-9]{1,6}(\.[0-9]{1,6})?$/.test(arg)) {
+    return end('refused')
+  }
   let run = randomUUID()
   let actorId = '-'
   let actor = '-'
   if (job === 'update' || job === 'go-back') {
-    const ticket = join(incoming, `.intent-${job}-${arg}`)
+    const ticket = join(incoming, job === 'update' ? `.intent-update-${id}` : '.intent-go-back--')
     const [ticketRun, user, name, from, target] = (await readFile(ticket, 'utf8')).trim().split(' ')
     await unlink(ticket)
     if (from !== 'v1.2' || target !== (job === 'update' ? 'v1.3' : confirm)) return end('refused')
@@ -46,7 +54,7 @@ const serve = async (command, socket) => {
   busy = true
   const to = job === 'go-back' ? 'v1.1' : 'v1.3'
   const source = job === 'go-back' ? 'go-back' : job === 'download' ? 'internet' : 'usb'
-  activity = [run, job, source, 'v1.2', to, arg, at, actorId, actor, 'checking', 'running']
+  activity = [run, job, source, 'v1.2', to, arg ?? '-', at, actorId, actor, 'checking', 'running']
   if (job === 'update' || job === 'go-back') past.unshift(activity)
   socket.write(row('progress', run))
   setTimeout(

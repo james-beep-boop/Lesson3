@@ -4,7 +4,7 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-export BACKUP_REPO_DIR="$tmp/install" LESSON3_UPDATE_STATE_DIR="$tmp/state" LESSON3_UPDATE_USB_DIR="$tmp/mounts"
+export BACKUP_REPO_DIR="$tmp/install" LESSON3_UPDATE_STATE_DIR="$tmp/state" LESSON3_UPDATE_USB_DIR="$tmp/mounts/usb"
 export TEST_ROOT="$tmp"
 export PATH="$tmp/bin:$PATH"
 state="$LESSON3_UPDATE_STATE_DIR"
@@ -89,7 +89,12 @@ cat >"$tmp/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 set -eu
 case "$*" in
-  *' config --no-env-resolution --images') printf 'registry/app@sha256:%064d\n' 1 ;;
+  *' config --no-env-resolution --images')
+    case "${TEST_IMAGES:-pinned}" in
+      empty) ;;
+      mixed) printf 'registry/app@sha256:%064d\nregistry/migrate:latest\n' 1 ;;
+      pinned) printf 'registry/app@sha256:%064d\nregistry/migrate@sha256:%064d\n' 1 2 ;;
+    esac ;;
   *' pull') printf 'pull\n' >>"$TEST_ROOT/calls" ;;
   'image inspect '*) printf 'inspect\n' >>"$TEST_ROOT/calls" ;;
   *) exit 1 ;;
@@ -157,6 +162,7 @@ image_id="$(candidate image)"
 phone_id="$(candidate phone)"
 [[ "${#usb_id}" == 64 && "${#image_id}" == 64 && "${#phone_id}" == 64 ]]
 [[ "$(cat "$tmp/calls")" == $'mount\nunmount' ]]
+[[ "$(stat -c %a "$tmp/mounts")" == 700 && "$(stat -c %a "$LESSON3_UPDATE_USB_DIR")" == 700 ]]
 [[ -z "$(find "$LESSON3_UPDATE_USB_DIR" -mindepth 1 -print)" ]]
 ticket update "$usb_id" v1.3
 call refused "update $usb_id"
@@ -212,6 +218,12 @@ call ok check-online
 grep -q $'^online\tv1.3\t' "$tmp/out"
 [[ "$(grep -c '^curl' "$tmp/calls")" == 1 ]]
 call refused 'download v1.4'
+TEST_IMAGES=empty call unavailable 'download v1.3'
+TEST_IMAGES=mixed call unsigned 'download v1.3'
+if grep -Fxq pull "$tmp/calls"; then
+  echo 'The download pulled images without a complete list of pinned images.' >&2
+  exit 1
+fi
 call downloaded 'download v1.3'
 grep -Fxq pull "$tmp/calls"
 call ok find

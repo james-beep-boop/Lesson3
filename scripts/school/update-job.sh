@@ -146,7 +146,8 @@ download_asset() {
 }
 
 mount_usb() {
-  mkdir -p -m 0700 "$usb" || return 1
+  # The worker's umask keeps the mount directory and any missing parents private.
+  mkdir -p -- "$usb" || return 1
   mount_dir="$(mktemp -d "$usb/partition.XXXXXX")" || return 1
   local filesystem mounted options=ro,nosuid,nodev,noexec
   # A desktop may already have opened the drive. Read that mount through a read-only bind in
@@ -197,7 +198,9 @@ list_candidates() {
     name="${file##*/}"
     [[ "$name" =~ ^$archive_pattern$ ]] || continue
     version="${BASH_REMATCH[1]}"
-    regular "$file" && regular "$file.sig" && regular "$file.sha256" || continue
+    if ! regular "$file" || ! regular "$file.sig" || ! regular "$file.sha256"; then
+      continue
+    fi
     identity="$(stat -c '%s %Y' -- "$file")" || continue
     read -r bytes modified <<<"$identity"
     at="$(date -u -d "@$modified" +%FT%TZ)" || continue
@@ -381,11 +384,12 @@ if [[ "$job" == download ]]; then
   verify_signature "$stage/$online_archive" || finish_job unsigned
   [[ "$(tar -xOzf "$stage/$online_archive" lesson3-deploy/VERSION)" == "$to" ]] || finish_job unsigned
   tar -xOzf "$stage/$online_archive" lesson3-deploy/compose.yaml >"$stage/compose.yaml" || finish_job unsigned
-  pins="$("${compose[@]}" -f "$stage/compose.yaml" config --no-env-resolution --images)" || finish_job unavailable
-  [[ -n "$pins" ]] || finish_job unavailable
+  download_images="$("${compose[@]}" -f "$stage/compose.yaml" config --no-env-resolution --images)" ||
+    finish_job unavailable
+  [[ -n "$download_images" ]] || finish_job unavailable
   while IFS= read -r pin; do
     [[ "$pin" =~ @sha256:[0-9a-f]{64}$ ]] || finish_job unsigned
-  done <<<"$pins"
+  done <<<"$download_images"
   timeout 90m "${compose[@]}" -f "$stage/compose.yaml" pull >&2 || finish_job network
   target="$(printf '%s\n' internet "$to" "$released" "$bytes" | hash)"
   printf '%s\t%s\t%s\n' "$source" "$to" "$online_archive" >"$stage/$target"
