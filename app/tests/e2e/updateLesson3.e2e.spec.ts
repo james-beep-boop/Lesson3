@@ -27,6 +27,10 @@ for (const [width, result] of [
 ] as const) {
   test(`USB update shows ${result} after restarting at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
+    const expectFits = async () =>
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      )
     await loginAs(page, fx, 'siteAdmin')
     let step: 'ready' | 'verified' | 'running' | 'restarting' | 'done' = 'ready'
     await page.route('**/api/update-control/status', async (route) => {
@@ -75,6 +79,9 @@ for (const [width, result] of [
     })
     await page.goto(`${BASE}/admin?open=system`)
     await page.getByRole('link', { name: 'Update Lesson3', exact: true }).click()
+    await expect(page.getByText('Installed version v1.2', { exact: true })).toBeVisible()
+    await expect(page.getByLabel('Update files')).toBeVisible()
+    await expectFits()
     await page.getByRole('button', { name: 'Look for updates' }).click()
     await page.getByRole('button', { name: 'Update to v1.3…' }).click()
     const heading = page.getByRole('heading', { name: 'Update to v1.3?' })
@@ -82,9 +89,7 @@ for (const [width, result] of [
     await expect(heading).toBeVisible()
     await expect(confirmation.getByText('Ask teachers to save their work first.')).toBeVisible()
     await expect(confirmation.getByText('Signed by ARES.', { exact: true })).toBeVisible()
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      width,
-    )
+    await expectFits()
     await page.getByLabel('Sign-in password').fill(fx.password)
     await page.getByRole('button', { name: 'Start update' }).click()
     await expect(page.getByRole('list', { name: 'Update progress' })).toBeVisible()
@@ -101,9 +106,7 @@ for (const [width, result] of [
         : 'Version v1.3 did not start. Lesson3 went back to v1.2. Nothing was lost.'
     await expect(page.getByRole('status').filter({ hasText: message })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Past updates' })).toBeVisible()
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      width,
-    )
+    await expectFits()
   })
 }
 

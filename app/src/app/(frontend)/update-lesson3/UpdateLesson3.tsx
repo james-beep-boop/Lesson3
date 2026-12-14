@@ -117,7 +117,8 @@ export function UpdateLesson3() {
 
   const activity = status?.activity
   const phase = activity?.phase ?? 'checking'
-  const busy = sending || !!launch || !!status?.busy
+  // Keep the initial controls disabled until the browser knows whether a host job is running.
+  const busy = !status || sending || !!launch || status.busy
   const inProgress = [launch?.job, status?.busy && activity?.job].some(
     (job) => job === 'update' || job === 'go-back',
   )
