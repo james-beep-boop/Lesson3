@@ -17,16 +17,17 @@
 # The caller defines TARGET, compose (the Compose command for TARGET), set_phase, progress and
 # go_back_failed (which must not return). Nothing here is called from this file (ShellCheck: SC2317
 # for this file) and the variables it reads are set there (SC2154); GO_BACK_ERROR is read only by
-# update.sh (SC2034 where it is set).
+# update.sh (SC2034 where it is set), GO_BACK_LOCK_ERROR by both commands.
 # shellcheck disable=SC2317,SC2154
 
 # ⚑ THE GO-BACK COPY: a plain database dump and the supporting files, taken with the app stopped right
 # before the new version starts. No backup password is needed to use it, so going back needs nobody.
 # It stays on this server and is no more exposed than the live database on the same disk: a 0700
-# folder owned by the user who runs updates (root on a school server), the copy itself 0600. It is
-# removed only when a later update succeeds (go_back_retire), also after going back: until then it is
-# the one copy of the work from before that update that needs no password.
-# LESSON3_GO_BACK_DIR moves the folder (tests; a technician whose /var/lib is too small).
+# folder owned by root, the copy itself 0600, so only root can read it (review 2026-12-15: a folder of
+# the login that runs the update let that login read the whole school database without root). Only an
+# update run as root keeps one. It is removed only when a later update succeeds (go_back_retire), also
+# after going back: until then it is the one copy of the work from before that update that needs no
+# password. LESSON3_GO_BACK_DIR moves the folder (tests; a technician whose /var/lib is too small).
 go_back_dir() { printf '%s' "${LESSON3_GO_BACK_DIR:-/var/lib/lesson3-update/go-back}"; }
 GO_BACK_COPY_RE='^/[A-Za-z0-9._/-]+/lesson3-go-back-[0-9a-f]{16}-[0-9]{8}T[0-9]{6}Z\.tar$'
 
@@ -37,13 +38,25 @@ GO_BACK_COPY_RE='^/[A-Za-z0-9._/-]+/lesson3-go-back-[0-9a-f]{16}-[0-9]{8}T[0-9]{
 go_back_key() { (cd "$TARGET" && pwd -P) | sha256sum | cut -c1-16; }
 
 # Once an update has succeeded: removes every go-back copy of THIS installation except $1, the copy of
-# that update (empty: none). The folder itself is the record of which copies are waiting for this.
+# that update (empty: none). Two places say which copies wait for this: the folder, and the record of
+# every earlier update (releases/*/go-back, also those that went back).
+# ⚑ THE RECORDS, NOT ONLY THE FOLDER (review 2026-12-15). LESSON3_GO_BACK_DIR can change between two
+# updates; scanning only the folder set now would leave the earlier plain copy behind in the old one,
+# with nothing pointing to it. A recorded copy must still carry this installation's key: one copied
+# from another installation's records is that installation's to retire.
 go_back_retire() {
-  local keep="$1" key file
+  local keep="$1" key file record
+  local -a found=()
   key="$(go_back_key)" && [[ "$key" =~ ^[0-9a-f]{16}$ ]] || return 1
-  for file in "$(go_back_dir)/lesson3-go-back-$key-"*.tar; do
-    [[ -f "$file" && "$file" =~ $GO_BACK_COPY_RE && "$file" != "$keep" ]] || continue
-    rm -f -- "$file"
+  for file in "$(go_back_dir)/lesson3-go-back-$key-"*.tar; do found+=("$file"); done
+  for record in "$TARGET"/releases/*/go-back; do
+    [[ -f "$record" ]] || continue
+    file="$(head -n1 -- "$record")" || return 1
+    found+=("$file")
+  done
+  for file in "${found[@]}"; do
+    [[ "$file" =~ $GO_BACK_COPY_RE && "${file##*/}" == "lesson3-go-back-$key-"* && "$file" != "$keep" ]] || continue
+    if [[ -f "$file" || -L "$file" ]]; then rm -f -- "$file" || return 1; fi
   done
 }
 
@@ -65,15 +78,16 @@ go_back_new_copy_name() {
   printf '%s' "$name"
 }
 
-# Creates the folder if needed. True only for a real folder owned by this user with mode 0700.
+# Creates the folder if needed. True only when this runs as root and the folder is a real folder owned
+# by root with mode 0700 (see the top: the copy is root's alone).
 go_back_prepare_dir() {
   local dir
   dir="$(go_back_dir)"
-  [[ "$dir" == /* && "$dir/" != *'/../'* ]] || return 1
+  [[ "$(id -u)" == 0 && "$dir" == /* && "$dir/" != *'/../'* ]] || return 1
   if [[ ! -e "$dir" ]]; then
     (umask 077 && mkdir -p -- "$dir") 2>/dev/null || return 1
   fi
-  [[ -d "$dir" && ! -L "$dir" && "$(stat -c '%u %a' -- "$dir")" == "$(id -u) 700" ]]
+  [[ -d "$dir" && ! -L "$dir" && "$(stat -c '%u %a' -- "$dir")" == "0 700" ]]
 }
 
 # The live database, through the installation's Compose file.
@@ -127,6 +141,40 @@ go_back_fill() {
   else
     tar -cf "$work/supporting-files.tar" -T /dev/null || return 1
   fi
+  # For go_back_room, once the copy is in place.
+  GO_BACK_LIVE_BYTES="$size"
+  GO_BACK_DUMP_BYTES="$(wc -c <"$work/database.dump" | tr -d '[:space:]')" || return 1
+}
+
+# ⚑ ROOM TO GO BACK, CHECKED ONCE THE COPY IS WRITTEN AND BEFORE ANY MIGRATION (review 2026-12-15).
+# Going back is the previous release's staged restore: it unpacks the copy into a temporary folder and
+# restores it as a second database beside the live one before it swaps them. Found short of room only
+# when the new version has failed, it would leave the school with no working version. The rules are
+# restore-db.sh's own: the temporary folder holds the dump plus 64 MB (the supporting files are streamed
+# from the copy, not unpacked there), and 64 MB more to spare; the database volume holds the larger of the live database and 8 times the dump, plus 10 % and 256 MB.
+# Run right after go_back_make_copy (its sizes). Prints the plain reason and returns 1 when short.
+go_back_room() {
+  local tmp="${TMPDIR:-/tmp}" have need estimate
+  [[ "${GO_BACK_LIVE_BYTES:-}" =~ ^[0-9]+$ && "${GO_BACK_DUMP_BYTES:-}" =~ ^[0-9]+$ ]] || {
+    printf 'The room needed to go back could not be worked out.'
+    return 1
+  }
+  have="$(free_kb "$tmp")"
+  need=$((GO_BACK_DUMP_BYTES / 1024 + 65536 + 65536))
+  if [[ ! "$have" =~ ^[0-9]+$ ]] || ((have < need)); then
+    printf 'There is not enough free disk space in %s to go back if the new version does not start (need %s KB, have %s KB).' \
+      "$tmp" "$need" "${have:-unknown}"
+    return 1
+  fi
+  estimate=$((GO_BACK_DUMP_BYTES * 8))
+  ((GO_BACK_LIVE_BYTES > estimate)) && estimate="$GO_BACK_LIVE_BYTES"
+  need=$((estimate / 1024 * 11 / 10 + 262144))
+  have="$("${compose[@]}" -f "$TARGET/compose.yaml" exec -T postgres df -Pk /var/lib/postgresql/data </dev/null | awk 'NR==2 {print $4}')"
+  if [[ ! "$have" =~ ^[0-9]+$ ]] || ((have < need)); then
+    printf 'There is not enough free space on the database disk to go back if the new version does not start (need %s KB, have %s KB).' \
+      "$need" "${have:-unknown}"
+    return 1
+  fi
 }
 
 # Makes (or makes again) the go-back copy at path $1, with the app already stopped. A failure leaves
@@ -169,15 +217,24 @@ GO_BACK_TOP_FILES=(.env.example DEPLOYMENT.md OPS.md NOTICE install.sh update.sh
 #   commands read their helpers from it before anything else; so each then reads them, without moving
 #   anything, from .go-back-replaced (the complete set that was installed). Only this function, run
 #   again by the command that carries on and under the update lock, finishes the replacement.
+# - ⚑ .go-back-replaced IS THEN THE ONLY SET EITHER COMMAND CAN LOAD (review 2026-12-15). With no scripts
+#   folder it stays untouched until a complete scripts folder is in place again; removing it first and
+#   then losing power while copying would leave neither, and both commands would stop before reading
+#   their journal. Only once scripts is complete again may it go.
 go_back_files() {
   local snapshot="$1" file
   for file in compose.yaml VERSION .env.example install.sh update.sh scripts/restore-db.sh; do
     [[ -f "$snapshot/$file" ]] || return 1
   done
   if ! diff -qr -- "$snapshot/scripts" "$TARGET/scripts" >/dev/null 2>&1; then
-    rm -rf -- "$TARGET/.go-back-scripts" "$TARGET/.go-back-replaced" &&
+    rm -rf -- "$TARGET/.go-back-scripts" &&
       cp -Rp -- "$snapshot/scripts" "$TARGET/.go-back-scripts" && sync -f "$TARGET/.go-back-scripts" || return 1
-    if [[ -d "$TARGET/scripts" ]]; then mv -T -- "$TARGET/scripts" "$TARGET/.go-back-replaced" || return 1; fi
+    # ⚑ TEST-ONLY: a power cut once the copy is made (no EXIT trap runs).
+    if [[ "${UPDATE_TEST_INTERRUPT_AFTER:-}" == scripts-copied ]]; then kill -KILL $$; fi
+    if [[ -d "$TARGET/scripts" ]]; then
+      # A complete scripts folder is there, so a .go-back-replaced left from earlier is not needed.
+      rm -rf -- "$TARGET/.go-back-replaced" && mv -T -- "$TARGET/scripts" "$TARGET/.go-back-replaced" || return 1
+    fi
     # ⚑ TEST-ONLY: a power cut between the two renames (no EXIT trap runs).
     if [[ "${UPDATE_TEST_INTERRUPT_AFTER:-}" == scripts-set-aside ]]; then kill -KILL $$; fi
     # -T: never into a scripts folder that is (again) there; that fails instead.
@@ -222,29 +279,72 @@ go_back_restore_conflict() {
   return 1
 }
 
-# Runs the installed restore-db.sh with arguments $@.
+# The account that owns out/ops, as uid:gid, when this runs as root and that is another account (the
+# backup login on a school server); otherwise nothing.
+go_back_ops_owner() {
+  local ops="$TARGET/out/ops" owner
+  [[ "$(id -u)" == 0 && -d "$ops" && ! -L "$ops" ]] || return 0
+  owner="$(stat -c '%u:%g' -- "$ops")" || return 1
+  [[ "$owner" == 0:* ]] || printf '%s' "$owner"
+}
+
+# ⚑ ONE RESTORE LOCK FOR UPDATES, GO-BACKS AND RESTORES (review 2026-12-15). An update and a go-back
+# hold restore-db.sh's own lock (out/ops/.restore.lock, a kernel flock on descriptor 9) from before they
+# read the restore journal until they exit, so no browser or terminal restore can start in between: one
+# that did could swap databases and start the app after the go-back copy was taken, and going back
+# would then silently remove the work saved meanwhile. restore-db.sh run by going back inherits the
+# lock (RESTORE_LOCK_INHERITED, go_back_restore_db). Returns 1 with the plain reason in
+# GO_BACK_LOCK_ERROR when it cannot take it. The lock file is made for the owner of out/ops (see
+# go_back_restore_db). ⚑ Call it directly, never in $(…): the lock belongs to the shell that opens it.
+# shellcheck disable=SC2034
+go_back_take_restore_lock() {
+  local ops="$TARGET/out/ops" owner
+  GO_BACK_LOCK_ERROR=
+  owner="$(go_back_ops_owner)" || { GO_BACK_LOCK_ERROR="The restore lock in $ops cannot be checked."; return 1; }
+  if [[ ! -e "$ops/.restore.lock" && ! -L "$ops/.restore.lock" ]]; then
+    if ! { (umask 022 && mkdir -p -- "$ops") && (umask 077 && : >>"$ops/.restore.lock") &&
+      { [[ -z "$owner" ]] || chown -h -- "$owner" "$ops/.restore.lock"; }; } 2>/dev/null; then
+      GO_BACK_LOCK_ERROR="The restore lock $ops/.restore.lock cannot be made."
+      return 1
+    fi
+  fi
+  if ! { exec 9>>"$ops/.restore.lock"; } 2>/dev/null; then
+    GO_BACK_LOCK_ERROR="The restore lock $ops/.restore.lock cannot be opened by this login."
+    return 1
+  fi
+  flock -n 9 || {
+    GO_BACK_LOCK_ERROR='A restore of a backup is running. Wait for it to finish, then try again.'
+    return 1
+  }
+}
+
+# Gives everything a restore writes under out/ops back to the account that owns out/ops, when this runs
+# as root (see go_back_restore_db). Repeating it is harmless.
+go_back_give_back_restore_files() {
+  local ops="$TARGET/out/ops" owner status=0 file
+  owner="$(go_back_ops_owner)" || return 1
+  [[ -n "$owner" ]] || return 0
+  # -h and -R without -L: never through a symbolic link, wherever it points.
+  for file in .restore.lock restore-journal.json restore.log restore-retained restore-history; do
+    if [[ -e "$ops/$file" || -L "$ops/$file" ]]; then chown -hR -- "$owner" "$ops/$file" || status=1; fi
+  done
+  return "$status"
+}
+
+# Runs the installed restore-db.sh with arguments $@, under the restore lock this command holds.
 # ⚑ THE RESTORE FILES STAY WITH THE ACCOUNT THAT OWNS out/ops (review 2026-12-14). On a school server
 # that is the backup login: its browser jobs open the restore lock for writing and hard-link the
 # journal into restore-retained/, which the kernel refuses for a file another account owns. Going back
 # must run the restore as root, the only account that can read the go-back copy (it stays root's
-# alone), so the lock is made for that login first, and everything the restore wrote under out/ops is
-# given back afterwards, also when it failed. A power cut in between is mended by the run that carries on.
+# alone), so everything the restore wrote under out/ops is given back afterwards, also when it failed.
+# ⚑ A power cut before that is mended by the run that carries on (go_back_restore), also when the
+# journal already says the restore finished (review 2026-12-15).
 go_back_restore_db() {
-  local ops="$TARGET/out/ops" owner='' status=0 file
-  if [[ "$(id -u)" == 0 && -d "$ops" && ! -L "$ops" ]]; then
-    owner="$(stat -c '%u:%g' -- "$ops")" || return 1
-    [[ "$owner" != 0:* ]] || owner=''
-  fi
-  if [[ -n "$owner" && ! -e "$ops/.restore.lock" && ! -L "$ops/.restore.lock" ]]; then
-    { (umask 077 && : >>"$ops/.restore.lock") && chown -h -- "$owner" "$ops/.restore.lock"; } || return 1
-  fi
-  BACKUP_REPO_DIR="$TARGET" bash "$TARGET/scripts/restore-db.sh" "$@" </dev/null || status=1
-  if [[ -n "$owner" ]]; then
-    # -h and -R without -L: never through a symbolic link, wherever it points.
-    for file in .restore.lock restore-journal.json restore.log restore-retained restore-history; do
-      if [[ -e "$ops/$file" || -L "$ops/$file" ]]; then chown -hR -- "$owner" "$ops/$file" || status=1; fi
-    done
-  fi
+  local status=0
+  RESTORE_LOCK_INHERITED=1 BACKUP_REPO_DIR="$TARGET" bash "$TARGET/scripts/restore-db.sh" "$@" </dev/null || status=1
+  # ⚑ TEST-ONLY: a power cut once the restore has written its journal, before it is given back.
+  if [[ "${UPDATE_TEST_INTERRUPT_AFTER:-}" == restore-returned ]]; then kill -KILL $$; fi
+  go_back_give_back_restore_files || status=1
   return "$status"
 }
 
@@ -259,7 +359,20 @@ go_back_restore() {
   if [[ "$(go_back_journal backup)" != "$copy" ]]; then
     go_back_restore_db --go-back "$copy" || return 1
   fi
-  [[ "$(go_back_journal backup)" == "$copy" && "$(go_back_journal state)" == accepted ]]
+  [[ "$(go_back_journal backup)" == "$copy" && "$(go_back_journal state)" == accepted ]] || return 1
+  # Also when an earlier run finished the restore and lost power before giving its files back.
+  go_back_give_back_restore_files
+}
+
+# Starts the services of Compose file $2 (and any further -f options), giving up after $1 seconds.
+# ⚑ BOUNDED (review 2026-12-15): Compose waits for the migration service to finish before it starts
+# the app, so a migration that hangs (a lock it never gets) would otherwise hang this command for good,
+# with the app stopped and nothing reported. Killed, Compose leaves that migration running; whoever
+# goes on stops it (go_back_run stops every service before anything is restored).
+compose_up_within() {
+  local seconds="$1"
+  shift
+  timeout -k 15 "$seconds" "${compose[@]}" "$@" up -d --no-build --pull never </dev/null
 }
 
 # The private check (wait_until_ready private): /login asked from inside the app's own container,
@@ -267,14 +380,22 @@ go_back_restore() {
 # The same rule as curl -f without -L: any answer below 400.
 PRIVATE_PROBE_JS='fetch("http://127.0.0.1:3000/login", { redirect: "manual", signal: AbortSignal.timeout(Number(process.argv[1]) * 1000) }).then((r) => process.exit(r.status >= 200 && r.status < 400 ? 0 : 1), () => process.exit(1))'
 
-# True once ARES Lesson Plans answers on /login, within UPDATE_READY_SECONDS (five minutes).
+# The time allowed for a version to start and answer: UPDATE_READY_SECONDS, five minutes by default.
+ready_seconds() {
+  local limit="${UPDATE_READY_SECONDS:-300}"
+  [[ "$limit" =~ ^[1-9][0-9]*$ ]] || limit=300
+  printf '%s' "$limit"
+}
+
+# True once ARES Lesson Plans answers on /login, within $2 seconds (default: ready_seconds).
 # UPDATE_HEALTH_URL is for the stack test, whose app has no port the updater can reach.
 # $1 says where to ask: "public" on its port, "private" inside its container (Compose file
 # $PRIVATE_COMPOSE). Anything else is a mistake in the caller and fails at once.
 wait_until_ready() {
-  local mode="${1:-}" limit="${UPDATE_READY_SECONDS:-300}" deadline remaining step url="${UPDATE_HEALTH_URL:-http://127.0.0.1:3001/login}"
+  local mode="${1:-}" limit="${2:-$(ready_seconds)}" deadline remaining step url="${UPDATE_HEALTH_URL:-http://127.0.0.1:3001/login}"
   [[ "$mode" == public || "$mode" == private ]] || { echo "wait_until_ready: unknown mode '$mode'" >&2; return 2; }
-  [[ "$limit" =~ ^[1-9][0-9]*$ ]] || limit=300
+  [[ "$limit" =~ ^[0-9]+$ ]] || return 2
+  ((limit > 0)) || return 1
   deadline=$((SECONDS + limit))
   for _ in $(seq 1 $(((limit + 4) / 5))); do
     remaining=$((deadline - SECONDS))
@@ -297,13 +418,16 @@ wait_until_ready() {
 # The go-back itself, journaled in "$1/phase": going-back -> restoring -> restored -> went-back.
 # $2 is the previous release's deployment snapshot, $3 the go-back copy.
 go_back_run() {
-  local journal="$1" snapshot="$2" copy="$3" phase version
+  local journal="$1" snapshot="$2" copy="$3" phase version deadline
   phase="$(cat "$journal/phase")"
   [[ "$phase" != went-back ]] || return 0
   version="$(tr -d '[:space:]' <"$snapshot/VERSION")" || go_back_failed "the files of the previous version are missing"
   if [[ "$phase" == going-back ]]; then
     progress going-back "Stopping ARES Lesson Plans to go back to version $version."
-    "${compose[@]}" -f "$TARGET/compose.yaml" stop app </dev/null || go_back_failed "ARES Lesson Plans could not be stopped"
+    # ⚑ EVERY SERVICE, NOT ONLY THE APP (review 2026-12-15): a migration of the version that failed may
+    # still run (compose_up_within gave up on it) and must not touch the database while the previous
+    # version's is put back. The previous version's database service is started again just below.
+    "${compose[@]}" -f "$TARGET/compose.yaml" stop </dev/null || go_back_failed "ARES Lesson Plans could not be stopped"
     go_back_files "$snapshot" || go_back_failed "the files of version $version could not be put back"
     set_phase "$journal" restoring
     phase=restoring
@@ -324,9 +448,8 @@ go_back_run() {
   fi
   [[ "$phase" == restored ]] || go_back_failed "unknown go-back step '$phase'"
   progress starting-previous "Starting version $version."
-  "${compose[@]}" -f "$TARGET/compose.yaml" up -d --no-build --pull never </dev/null ||
-    go_back_failed "version $version did not start"
-  wait_until_ready public || go_back_failed "version $version did not answer within five minutes"
+  deadline=$((SECONDS + $(ready_seconds)))
+  compose_up_within "$(ready_seconds)" -f "$TARGET/compose.yaml" || go_back_failed "version $version did not start"
+  wait_until_ready public "$((deadline - SECONDS))" || go_back_failed "version $version did not answer within five minutes"
   set_phase "$journal" went-back
 }
-

@@ -23,13 +23,20 @@ so stopping and waiting for ARES left it without the program.
 - **A plain copy, not the encrypted backup.** Going back must not need the backup password or
   internet. Right after the pre-update backup, with the app stopped, the updater keeps a `pg_dump -Fc`
   and the supporting files in `restore-db.sh`'s archive layout, in `/var/lib/lesson3-update/go-back/`
-  (`0700`, owned by the account that runs updates; the copy `0600`). It is no more exposed than the
-  live database on the same disk. Going back keeps it: only a later successful update deletes it
+  (`0700`, owned by root; the copy `0600`). It is no more exposed than the live database on the same
+  disk. **Root's alone (review 2026-12-15):** a folder owned by the login that runs the update let that
+  login read the whole school database without root, so only an update run as root keeps a copy, and
+  one run by another login (a test server in its owner's home) keeps none, says so and keeps the old
+  rule. Refusing such updates instead would have stopped every such server from updating at all. Going back keeps it: only a later successful update deletes it
   (with every older copy), so the password-free copy of the work from before an update outlives a
   failed attempt. Taking it with the app stopped means nothing saved before the new version starts
   is missing from it; `goBackAt` records that moment, not the update's start. Each copy's name
   carries a key of its installation's real path, and a success retires only that installation's
-  copies, so installations sharing the folder never delete each other's (review 2026-12-14).
+  copies, so installations sharing the folder never delete each other's (review 2026-12-14). They are
+  found through the update records too, so moving the folder never strands a plain copy (2026-12-15).
+- **Room to go back is checked before any migration (review 2026-12-15).** Found only once the new
+  version has failed, too little room for the staged restore would leave a school with no working
+  version; so the update stops, unchanged, while the old version can still run.
 - **Nobody uses a new version before it has answered (review 2026-12-14).** It starts without the
   app's published port and is checked from inside its container; only then is it opened. Going back
   by itself is allowed only before that: "Nothing was lost" must stay true for a release whose
@@ -37,6 +44,15 @@ so stopping and waiting for ARES left it without the program.
   for ARES, keeping the new version, because going back then could remove work saved on it.
 - **An unfinished restore is found first.** It would block the restore that goes back, after the
   app was already stopped; so an update or go-back refuses before stopping anything.
+- **One restore lock for all three (review 2026-12-15).** An update and a go-back hold restore-db.sh's
+  own lock for their whole run and hand it to the restore that goes back. A browser restore that
+  started after the check could otherwise swap the database after the copy, and going back would then
+  remove work while saying nothing was lost. A restore asked for during an update is refused and can
+  be asked for again.
+- **The private start is judged on Compose's own reading (review 2026-12-15),** not on the YAML text,
+  and before the app is stopped; a start (migration included) is bounded by the same five minutes, and
+  going back stops every service, so a migration that hangs neither blocks the update for ever nor
+  touches the restored database.
 - **The restore files stay the backup login's.** Going back restores as root (only root can read the
   copy) and gives the restore lock, journal and log back to the owner of `out/ops`, so the school's
   browser backup jobs keep working.

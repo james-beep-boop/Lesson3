@@ -14,9 +14,11 @@
 #
 # Scenarios: an update to the bad B goes back by itself and ends on A with the data exactly as before
 # (also after a power cut inside the restore), and nobody could reach the bad B while it was checked
-# (it had no published port); the restore files stay the backup account's; an update to the good B succeeds and keeps its go-back
-# copy private; work added after it; go-back.sh without --confirm changes nothing; with it, A is back
-# with the data from before the update; the same update can then be made again.
+# (it had no published port); the restore files stay the backup account's; a go-back folder root does
+# not own is refused; an update to the good B succeeds and keeps its go-back copy private; work added
+# after it; go-back.sh without --confirm changes nothing; with it (also after a power cut once the
+# restore finished), A is back with the data from before the update; the same update can then be made
+# again.
 #
 # ⚑ NEVER A LIVE INSTALLATION. Everything runs under its own Compose project (lesson3-goback-probe)
 # with its own volumes and only a random port on 127.0.0.1, from a sandbox with its own .env, keys,
@@ -104,8 +106,8 @@ run_update() { # ready-seconds version [extra docker run options]
   OUTPUT="$(T_ENV="$ON_STACK -e UPDATE_READY_SECONDS=$1 ${3:-}" \
     T bash "$INSTALL/update.sh" --bundle "$SANDBOX/updates/$2/lesson3-online-deploy.tar.gz" "$INSTALL" 2>&1)"; EXIT=$?
 }
-run_go_back() { # go-back.sh arguments…
-  OUTPUT="$(T_ENV="$ON_STACK -e UPDATE_READY_SECONDS=240" T bash "$INSTALL/go-back.sh" "$@" 2>&1)"; EXIT=$?
+run_go_back() { # go-back.sh arguments… (GO_BACK_ENV: extra docker run options)
+  OUTPUT="$(T_ENV="$ON_STACK -e UPDATE_READY_SECONDS=240 ${GO_BACK_ENV:-}" T bash "$INSTALL/go-back.sh" "$@" 2>&1)"; EXIT=$?
 }
 in_install() { T sh -c "$1" sh "${@:2}"; }
 installed() { in_install 'tr -d "[:space:]" <VERSION'; }
@@ -383,6 +385,16 @@ check "no update is pending, and the attempt is recorded as went-back" eq \
 check "no receipt offers a deliberate go-back" eq "$(in_install 'test -e out/ops/update/previous.json && echo yes || echo no')" no
 
 # ─── 2. A good release, its private copy, and a deliberate go-back ──────────────────────────────────
+# ⚑ R7 (review 2026-12-15): the copy is root's alone, so a go-back folder another account owns is refused
+# before anything changes (here the backup login's, mode 0700 all the same).
+say "a go-back folder that another account owns"
+in_install 'chown "$2" "$1"' "$GO_BACK_DIR" "$BACKUP_UID" || die "could not give the go-back folder away"
+run_update 240 "$GOOD"
+in_install 'chown 0:0 "$1"' "$GO_BACK_DIR" || die "could not take the go-back folder back"
+check "an update refuses a go-back folder that root does not own" exit_is 1
+check "and says so, and that nothing was changed" has "only root can open (owner root, mode 0700). Nothing was changed."
+check "release A still runs, open on its port" eq "$(installed) $(app_release) $(app_port | sed -E 's/:[0-9]+$//')" "$A none 127.0.0.1"
+
 say "update to the good release $GOOD"
 BEFORE_GOOD="$(fingerprint)"
 run_update 240 "$GOOD"
@@ -418,7 +430,14 @@ check "nothing changed: the work saved after the update" eq "$(plans)" "Probe pl
 run_go_back --confirm yes
 check "a wrong confirmation word also changes nothing" eq "$EXIT $(installed) $(copies)" "1 $GOOD ${COPY##*/}"
 
-say "go-back.sh --confirm GO-BACK"
+say "go-back.sh --confirm GO-BACK, cut off after the restore finished and before its files were given back"
+# ⚑ R5 (review 2026-12-15): the restore ran as root and wrote its journal "accepted"; a power cut then
+# stops go-back.sh before it gives the restore files back to the backup login. The same command must
+# still give them back, although the restore itself needs nothing more.
+GO_BACK_ENV="-e UPDATE_TEST_INTERRUPT_AFTER=restore-returned" run_go_back --confirm GO-BACK
+check "[cut] go-back.sh stopped dead right after the restore" exit_is 137
+check "[cut] the restore had finished" eq "$(journal_key state) $(journal_key goBack)" "accepted 1"
+check "[cut] and its journal was still root's" eq "$(in_install 'stat -c %u out/ops/restore-journal.json')" 0
 run_go_back --confirm GO-BACK
 check "going back succeeds" exit_is 0
 check "and says so" has "ARES Lesson Plans went back to version $A."

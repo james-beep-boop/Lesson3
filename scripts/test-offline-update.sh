@@ -26,6 +26,16 @@ case "$(basename "$0")" in
     fi
     exec /usr/bin/mv "$@"
     ;;
+  id)
+    # The updater as root, the way a school server runs it.
+    if [[ "$*" == -u ]]; then echo 0; exit 0; fi
+    exec /usr/bin/id "$@"
+    ;;
+  stat)
+    # As root, the go-back folder is root's.
+    if [[ "$*" == "-c %u %a -- $STATE/go-back" ]]; then printf '0 %s\n' "$(/usr/bin/stat -c %a -- "$STATE/go-back")"; exit 0; fi
+    exec /usr/bin/stat "$@"
+    ;;
   df)
     space=9999999
     [[ "${FAIL_STAGE:-}" != space ]] || space=100
@@ -125,12 +135,24 @@ case "$(basename "$0")" in
         manifest="$2"; shift 2
         case "$1" in
           config)
+            if [[ "$manifest" == "${TARGET:-}/.update-private-compose.yaml" ]]; then
+              # What Compose makes of the private file (update.sh checks it publishes nothing).
+              [[ "$*" == 'config --format json' ]] || stub_fail "unexpected private config: $*"
+              printf '{"services":{"app":{%s}}}\n' "$(grep -Eq '^[[:space:]]*ports[[:space:]]*:' "$manifest" && echo '"ports":[]')"
+              exit 0
+            fi
             [[ "$*" == 'config --no-env-resolution --images' ]] || stub_fail "unexpected config: $*"
             awk '$1 == "image:" {print $2}' "$manifest"
             ;;
           # Going back (#848): the go-back copy with the app stopped, and starting the previous version.
           stop|start)
-            [[ "$manifest" == "$TARGET/compose.yaml" && "$2" == app ]] || stub_fail "unexpected $1: $*"
+            [[ "$manifest" == "$TARGET/compose.yaml" ]] || stub_fail "unexpected $1: $*"
+            if [[ "$*" == stop ]]; then
+              # Going back stops every service first, also a migration still running.
+              printf 'stop-all\n' >>"$STATE/go-back-calls"
+              exit 0
+            fi
+            [[ "$2" == app ]] || stub_fail "unexpected $1: $*"
             printf '%s\n' "$1" >>"$STATE/go-back-calls"
             ;;
           exec)
@@ -145,6 +167,8 @@ case "$(basename "$0")" in
             [[ "$2 $3" == '-T postgres' ]] || stub_fail "unexpected exec: $*"
             case "$4" in
               pg_dump) printf 'dump of original\n' ;;
+              # Room on the database volume to go back, once the copy is made.
+              df) printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\nfoo 99999999 0 9999999 0%% /\n' ;;
               psql)
                 case "${*: -1}" in
                   *pg_database_size*) echo 1000 ;;
@@ -254,6 +278,8 @@ for stub in docker df curl mktemp containerd; do
   ln -s "$SELF" "$TMP/school/bin/$stub"
 done
 ln -s "$SELF" "$TMP/school/bin/mv"
+ln -s "$SELF" "$TMP/school/bin/id"
+ln -s "$SELF" "$TMP/school/bin/stat"
 ln -s "$SELF" "$TMP/school/bin/tar"
 TEST_TAR="$(command -v tar)"
 # Throwaway signing keys: "trusted" is the one every test release ships; "other" and "evil" are not.
@@ -578,7 +604,7 @@ prepare went-back
 run_update "$BUNDLE" startup
 [[ "$RESULT" == 3 && "$(cat "$TARGET/VERSION")" == v1.0 && ! -e "$TARGET/.update-pending" ]] || fail 'offline update did not go back'
 cmp "$TARGET/compose.yaml" "$STATE/original/compose.yaml" || fail 'the previous Compose was not put back'
-[[ "$(cat "$STATE/go-back-calls")" == $'stop\nstop\npostgres\nrestore\nup\nhealth' ]] || fail 'wrong offline go-back order'
+[[ "$(cat "$STATE/go-back-calls")" == $'stop\nstop-all\npostgres\nrestore\nup\nhealth' ]] || fail 'wrong offline go-back order'
 status_is went-back went-back
 jq -e '.message == "Version v1.1 did not start, so ARES Lesson Plans went back to version v1.0. Nothing was lost."' \
   "$TARGET/out/ops/update/status.json" >/dev/null || fail 'status does not say it went back'

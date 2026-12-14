@@ -111,6 +111,7 @@ PENDING="$TARGET/.update-pending"
 PRIVATE_COMPOSE="$TARGET/.update-private-compose.yaml"
 LOCK="$TARGET/.update.lock"
 need flock
+need timeout
 [[ ! -d "$TARGET/.update-lock" ]] \
   || die "an older updater's lock exists at $TARGET/.update-lock; confirm no updater is running before removing it"
 exec 8>>"$LOCK" || die "cannot open the update lock at $LOCK"
@@ -190,6 +191,9 @@ trap 'exit 143' TERM
 
 # The app needs to traverse every newly created folder under the read-only ops mount.
 (umask 022; mkdir -p "$status_dir")
+# ⚑ No restore of a backup may start while an update runs, nor run when one starts (go-back-steps.sh,
+# go_back_take_restore_lock): taken before the restore journal is read, held until this updater exits.
+go_back_take_restore_lock || die "$GO_BACK_LOCK_ERROR The update did not start; ARES Lesson Plans was not changed."
 # Keep the last success visible until a new attempt passes the read-only checks.
 if grep -Fq ',"result":"success","message":' "$status_dir/status.json" 2>/dev/null; then
   publish_status=0
@@ -493,17 +497,22 @@ fi
 # the copy, and it is the previous release's restore that must do it (go-back.sh). Older releases go on
 # as before: a failed start stops and waits for ARES. The decision is written before the backup, so
 # every later step and every resume reads the same answer.
+# ⚑ ONLY AN UPDATE RUN AS ROOT KEEPS ONE (review 2026-12-15): the copy is the whole school database
+# without a password, and only root may be able to read it. An update run by another login (a test
+# server set up in its owner's home) goes on as releases before #848 did, and says so.
 if [[ ! -f "$PENDING/go-back" && ( "$phase" == staged || "$phase" == backed-up ) ]]; then
-  if BACKUP_REPO_DIR="$PENDING/previous" bash "$PENDING/previous/scripts/restore-db.sh" --can-go-back </dev/null >/dev/null 2>&1; then
+  if ! BACKUP_REPO_DIR="$PENDING/previous" bash "$PENDING/previous/scripts/restore-db.sh" --can-go-back </dev/null >/dev/null 2>&1; then
+    echo "update: the installed version $old_version cannot go back by itself; if $new_version does not start, call ARES" >&2
+  elif [[ "$(id -u)" != 0 ]]; then
+    echo "update: this update does not run as root, so it keeps no copy to go back to (only root may read one); if $new_version does not start, it stops and ARES must be called. School servers run updates as root." >&2
+  else
     go_back_prepare_dir \
-      || die "The folder $(go_back_dir) for the go-back copy cannot be used: it must be a folder that only the account running the update can open (mode 0700). Run the update as root, or create it once with: sudo install -d -m 0700 -o \"\$(id -un)\" $(go_back_dir) . Nothing was changed."
+      || die "The folder $(go_back_dir) for the go-back copy cannot be used: it must be a folder that only root can open (owner root, mode 0700). Nothing was changed."
     go_back_copy="$(go_back_new_copy_name || true)"
     [[ "$go_back_copy" =~ $GO_BACK_COPY_RE ]] \
       || die "The go-back folder $(go_back_dir) has characters this updater does not accept. Nothing was changed."
     printf '%s\n' "$go_back_copy" >"$PENDING/go-back.tmp"
     mv -f "$PENDING/go-back.tmp" "$PENDING/go-back"
-  else
-    echo "update: the installed version $old_version cannot go back by itself; if $new_version does not start, call ARES" >&2
   fi
 fi
 
@@ -514,6 +523,47 @@ else
   progress downloading "Downloading the update images."
   echo "update: downloading $new_version images before activation"
   "${compose[@]}" -f "$activation_compose" pull || die "Downloading the update images failed."
+fi
+
+# ⚑ NOBODY USES A NEW VERSION BEFORE IT HAS ANSWERED (review 2026-12-14). It first starts WITHOUT its
+# published port, from a copy of its Compose file without the app's ports (private_compose), and is
+# asked on /login from inside its own container. Only once it answers does it get its port
+# ("opening"). Going back by itself puts back the work from before the update, so it is allowed only
+# while nobody could have saved anything on the new version: a release whose /login fails while
+# other pages work must not take a teacher's changes during the wait, only to lose them when it is
+# taken back. After "opening" a failure stops and waits for ARES; it never goes back by itself.
+# Prints Compose file $1 without the app's published ports (a block list under a two-space service).
+private_compose() {
+  awk '
+    /^[^ #]/ { service = "" }
+    /^  [A-Za-z0-9_.-]+:[[:space:]]*$/ { service = $1 }
+    service == "app:" && /^    ports:[[:space:]]*$/ { skip = 1; next }
+    skip && /^      - / { next }
+    { skip = 0; print }
+  ' "$1"
+}
+# ⚑ JUDGED ON WHAT COMPOSE MAKES OF THE FILE, NOT ON ITS TEXT (review 2026-12-15). YAML can say the same
+# thing in many ways (another indentation, a flow list, an anchor, extends, a merge key), and a port
+# the text edit above missed would let people use the new version during its check. Compose resolves
+# the file exactly as it will start it; nothing in that may publish a port (a "ports" entry publishes
+# one even without a host port) or share another network ("network_mode", the host's or a container's
+# that has a port). Keys only: an escaped quote inside a value cannot match. When in doubt, refuse.
+private_compose_closed() {
+  local resolved
+  resolved="$("${compose[@]}" -f "$PRIVATE_COMPOSE" config --format json </dev/null)" || return 1
+  [[ "$resolved" == *'"services"'* ]] || return 1
+  ! grep -Eq '(^|[^\\])"(ports|network_mode)"[[:space:]]*:' <<<"$resolved"
+}
+# Prepared and checked before the app is stopped for the go-back copy, so a release that cannot be
+# started privately leaves the running version untouched.
+if [[ "$phase" != opening ]]; then
+  if ! private_compose "$activation_compose" >"$PRIVATE_COMPOSE.tmp" || ! mv -f "$PRIVATE_COMPOSE.tmp" "$PRIVATE_COMPOSE" ||
+    ! private_compose_closed; then
+    rm -f "$PRIVATE_COMPOSE.tmp" "$PRIVATE_COMPOSE"
+    unchanged=
+    [[ "$phase" != staged && "$phase" != backed-up ]] || unchanged=' ARES Lesson Plans was not changed.'
+    die "The Compose file of version $new_version could not be prepared for a first start without its port.$unchanged Call ARES."
+  fi
 fi
 
 if [[ "$phase" != activating && "$phase" != opening ]]; then
@@ -582,36 +632,17 @@ if [[ "$phase" == backed-up ]]; then
       "${compose[@]}" -f "$TARGET/compose.yaml" start app </dev/null || true
       die "${GO_BACK_ERROR:-The go-back copy could not be made.} ARES Lesson Plans was started again and was not updated. Fix this, then run the same update command again."
     fi
+    # The copy is in place and no migration has run: the last moment to find that going back would
+    # not fit (go_back_room). The copy is removed again (it is taken anew on the next attempt).
+    if ! room="$(go_back_room)"; then
+      rm -f -- "$go_back_copy"
+      "${compose[@]}" -f "$TARGET/compose.yaml" start app </dev/null || true
+      die "$room ARES Lesson Plans was started again and was not updated. Make room, then run the same update command again."
+    fi
   fi
   set_phase "$PENDING" copied
 fi
 
-# ⚑ NOBODY USES A NEW VERSION BEFORE IT HAS ANSWERED (review 2026-12-14). It first starts WITHOUT its
-# published port, from a copy of its Compose file without the app's ports (private_compose), and is
-# asked on /login from inside its own container. Only once it answers does it get its port
-# ("opening"). Going back by itself puts back the work from before the update, so it is allowed only
-# while nobody could have saved anything on the new version: a release whose /login fails while
-# other pages work must not take a teacher's changes during the wait, only to lose them when it is
-# taken back. After "opening" a failure stops and waits for ARES; it never goes back by itself.
-# Prints Compose file $1 without the app's published ports; fails when it cannot be sure it did that.
-private_compose() {
-  local out
-  out="$(awk '
-    /^[^ #]/ { service = "" }
-    /^  [A-Za-z0-9_.-]+:[[:space:]]*$/ { service = $1 }
-    service == "app:" && /^    ports:[[:space:]]*$/ { skip = 1; next }
-    skip && /^      - / { next }
-    { skip = 0; print }
-  ' "$1")" || return 1
-  # Ports in any other form, or the host network, would still let people in.
-  awk '
-    /^[^ #]/ { service = "" }
-    /^  [A-Za-z0-9_.-]+:[[:space:]]*$/ { service = $1 }
-    service == "app:" && /^    (ports|network_mode):/ { found = 1 }
-    END { exit found }
-  ' <<<"$out" || return 1
-  printf '%s\n' "$out"
-}
 # A failure once people could use the new version: no going back by itself (see above).
 opening_failed() {
   "${compose[@]}" -f "$TARGET/compose.yaml" logs --tail 100 >&2 || true
@@ -619,10 +650,6 @@ opening_failed() {
 }
 
 if [[ "$phase" != opening ]]; then
-  if ! private_compose "$activation_compose" >"$PRIVATE_COMPOSE.tmp" || ! mv -f "$PRIVATE_COMPOSE.tmp" "$PRIVATE_COMPOSE"; then
-    rm -f "$PRIVATE_COMPOSE.tmp"
-    die "The Compose file of version $new_version could not be prepared for a start without its port. Call ARES."
-  fi
   # Mark the conservative migration boundary BEFORE replacing anything. A retry can repair a partial
   # file activation, but must never replace the original snapshot or take a post-migration backup.
   progress activating "Updating the database and starting ARES Lesson Plans."
@@ -645,10 +672,14 @@ if [[ "$phase" != opening ]]; then
     atomic_copy "$file" "$TARGET/scripts/$(basename "$file")"
   done
   echo "update: applying migrations and starting $new_version, not yet open to anyone"
-  "${compose[@]}" -f "$PRIVATE_COMPOSE" up -d --no-build --pull never \
-    || activation_failed "startup failed; previous deployment files are in $PENDING/previous"
+  # ⚑ ONE DEADLINE FROM HERE (review 2026-12-15): the migration and the first answer share the five
+  # minutes. Compose runs the migration before it starts the app; one that hangs is given up on here.
+  ready_deadline=$((SECONDS + $(ready_seconds)))
+  if ! compose_up_within "$(ready_seconds)" -f "$PRIVATE_COMPOSE"; then
+    activation_failed "startup failed or did not finish within five minutes (the database update may have hung); previous deployment files are in $PENDING/previous"
+  fi
   progress checking-health "Waiting for ARES Lesson Plans to answer."
-  if ! wait_until_ready private; then
+  if ! wait_until_ready private "$((ready_deadline - SECONDS))"; then
     "${compose[@]}" -f "$TARGET/compose.yaml" logs --tail 100 >&2 || true
     activation_failed "the updated app did not become ready within five minutes; do not start the old app without evaluating migrations"
   fi
@@ -657,8 +688,9 @@ if [[ "$phase" != opening ]]; then
 fi
 
 progress opening "Opening ARES Lesson Plans $new_version to everyone."
-"${compose[@]}" -f "$TARGET/compose.yaml" up -d --no-build --pull never || opening_failed "could not be started"
-wait_until_ready public || opening_failed "did not answer within five minutes"
+ready_deadline=$((SECONDS + $(ready_seconds)))
+compose_up_within "$(ready_seconds)" -f "$TARGET/compose.yaml" || opening_failed "could not be started within five minutes"
+wait_until_ready public "$((ready_deadline - SECONDS))" || opening_failed "did not answer within five minutes"
 rm -f -- "$PRIVATE_COMPOSE"
 admin_url="$(grep -E '^ADMIN_URL=' .env | tail -n1 | cut -d= -f2-)"
 images="$("${compose[@]}" -f "$PENDING/previous/compose.yaml" config --no-env-resolution --images | sort -u)"

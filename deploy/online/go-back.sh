@@ -61,14 +61,19 @@ need flock
 compose=(docker compose --project-directory "$TARGET" --env-file "$TARGET/.env")
 health_probe=(curl -fsS --noproxy '*')
 
+# Only root can read the go-back copy (go-back-steps.sh), and only an update run as root keeps one.
+[[ "$(id -u)" == 0 ]] || die "Going back needs root, the only account that can read the go-back copy. Run: sudo $TARGET/go-back.sh. Nothing was changed."
 # One update or go-back at a time, the same lock as update.sh. The kernel drops it when the holder
 # dies, so after a power cut the same command simply runs again.
-# On a school server the lock belongs to root, so a technician who forgot sudo stops here, plainly.
 { exec 8>>"$TARGET/.update.lock"; } 2>/dev/null \
   || die "This login cannot use $TARGET. Run go-back.sh as the login that runs updates (on a school server: sudo ./go-back.sh). Nothing was changed."
 flock -n 8 || die "An update or a go-back is already running. Wait for it to finish."
 [[ ! -e "$TARGET/.update-pending" ]] \
   || die "An update has not finished. Run the same update command again to finish it first. Nothing was changed."
+# And no restore of a backup while going back, nor going back during one (go_back_take_restore_lock):
+# taken before the restore journal is read, held until this command exits.
+need timeout
+go_back_take_restore_lock || die "$GO_BACK_LOCK_ERROR Going back did not start. Nothing was changed."
 # A finished go-back's record whose removal a power cut interrupted (see the end); with the lock held,
 # nothing uses it.
 rm -rf -- "$TARGET"/.go-back-finished.*

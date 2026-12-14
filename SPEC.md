@@ -1861,28 +1861,37 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   go-back stays possible until the next update, without internet or the backup password.
   - **Go-back copy.** Right after the pre-update backup, with the app stopped, the updater keeps a
     plain copy (`pg_dump -Fc` plus the supporting files, in `restore-db.sh`'s archive layout) in
-    `/var/lib/lesson3-update/go-back/` (folder `0700`, owned by the account running the update;
-    copy `0600`). `previous.json` records it as `goBack`/`goBackAt`; `goBackAt` is the moment the
+    `/var/lib/lesson3-update/go-back/` (folder `0700` owned by root, copy `0600`: it is the whole
+    database without a password, so only root may read it, and only an update run as root keeps one;
+    one run as another login keeps none and keeps the earlier rule below). `previous.json` records it as `goBack`/`goBackAt`; `goBackAt` is the moment the
     app stopped for the copy, the cutoff a deliberate go-back names. Going back keeps it; it is
     deleted only when a later update succeeds. The folder may serve several installations, so each
     copy is named for its own (`lesson3-go-back-<key>-<UTC>.tar`, `<key>` the first 16 hex digits of
     the SHA-256 of the installation's real path), and a success retires only that installation's
-    older copies.
+    older copies: those in the folder, and those its update records (`releases/*/go-back`) point to,
+    so a copy left in a folder `LESSON3_GO_BACK_DIR` named before is retired too.
+  - **Room to go back.** Once the copy is written and before any migration, the updater checks that
+    the previous release's staged restore would fit (its own rules, in the temporary folder and on the
+    database volume); if not, it removes the copy, starts the app again and stops unchanged.
     Updating from a release whose `restore-db.sh` lacks `--go-back` makes no copy and keeps the
     earlier rule (stop and call ARES).
   - **Where the steps live.** In `scripts/lib/go-back-steps.sh`, used by `update.sh` and
     `go-back.sh`. The installed updater installs a release, and the one from #847 installs the
     `scripts/` folder but no new file at the top, so steps only beside `update.sh` would be missing.
-  - **Order (commissioning design §10a).** Stop the app; put the previous deployment files back
+  - **Order (commissioning design §10a).** Stop every service (a migration of the failed release
+    may still run); put the previous deployment files back
     (not `.env` or `update-signers`); bring up the previous release's `postgres` service alone (the
     failed release's may differ or have stopped); restore the copy through the **previous** release's
     staged restore (`restore-db.sh --go-back`, design A1, so its own migrate image checks it); start
     the previous images; check `/login`. Restoring through the new release would migrate the copy
     forward.
   - **Automatic.** A new version first starts WITHOUT the app's published port
-    (`.update-private-compose.yaml`: its Compose file minus the app's `ports`; an update whose file
-    publishes the app any other way is refused) and is asked on `/login` from inside its container.
-    When that start fails or `/login` does not answer within five minutes, `update.sh` goes back,
+    (`.update-private-compose.yaml`: its Compose file minus the app's `ports`) and is asked on `/login`
+    from inside its container. Before the app is stopped for the copy, what Compose resolves from that
+    file (`config --format json`) must have no `ports` and no `network_mode` in any service, or the
+    update is refused unchanged. When that start fails, or the migration and the first answer on
+    `/login` together take more than five minutes (Compose waits for the migration, so it is run under
+    `timeout`), `update.sh` goes back,
     writes `status.json` result `went-back` ("Version X did not start, so ARES Lesson Plans went back
     to version Y. Nothing was lost.") and exits 3. If going back fails, it stops with everything kept
     and says to call ARES. Once the new version answers it gets its port (phase `opening`) and is
@@ -1890,12 +1899,16 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     new version and says to call ARES, and never goes back by itself.
   - **An unfinished restore** (a restore journal in any state but `provisional`, `accepted` or
     `undone`, which `restore-db.sh` would not start a go-back over) stops an update and a deliberate
-    go-back before anything is stopped or changed.
+    go-back before anything is stopped or changed. Both hold the restore lock (`out/ops/.restore.lock`)
+    from before they read the journal until they exit, so no restore starts meanwhile (one could swap
+    the database after the copy, and going back would then lose that work); the restore that goes back
+    inherits it (`RESTORE_LOCK_INHERITED=1`, descriptor 9).
   - **Restore files.** Going back runs the staged restore as root, the only account that can read the
     copy. On a school server `out/ops` belongs to the backup login, whose browser jobs open
     `.restore.lock` and hard-link the journal; so the lock is created for that owner first, and the
     lock, journal, `restore.log`, `restore-retained/` and `restore-history/` are given back to the owner
-    of `out/ops` after the restore, also after a failure.
+    of `out/ops` after the restore, also after a failure, and by the run that carries on after a power
+    cut, also when the restore had already finished.
   - **Deliberate.** `go-back.sh` prints the update time and that work saved since then will be lost,
     and changes nothing without `--confirm GO-BACK`. It refuses plainly when there is no previous
     version, its images or files are missing, or there is no copy.
@@ -1905,7 +1918,7 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     file is unpacked or space-checked again; the file must still be the same (method and verified
     checksum). Between the two renames that replace the `scripts/` folder, both commands read their
     helpers from `.go-back-replaced/` without moving anything; only the go-back carrying on, under
-    the lock, finishes the replacement. A finished deliberate go-back closes its journal with one rename. The school boot
+    the lock, finishes the replacement, keeping `.go-back-replaced/` until `scripts/` is complete. A finished deliberate go-back closes its journal with one rename. The school boot
     service does not start the app while an update is past its go-back copy or a go-back is
     unfinished (until `went-back`).
   - **The newer database** is kept as `lesson3_before_restore_<id>` until

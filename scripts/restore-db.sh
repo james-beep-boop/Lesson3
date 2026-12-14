@@ -150,9 +150,19 @@ trap cleanup EXIT
 # run's `mkdir` and its writing the PID, another run saw an empty lock, judged it stale, removed it and
 # took its own — two restores then ran at once and collided over the journal (reproduced). Every
 # repair of that shape (PID liveness, then "not us and still restore-db.sh") left the same window.
+#
+# ⚑ INHERITED FROM AN UPDATE OR A GO-BACK (#848, review 2026-12-15). update.sh and go-back.sh hold this
+# lock on descriptor 9 for their whole run, so no other restore starts while they work, and run this
+# script with RESTORE_LOCK_INHERITED=1 to go back. It then uses that descriptor, which must be the lock
+# file and already hold the lock (flock on the same open file succeeds); opening the file anew would
+# make a second lock that waits on the first for ever. The same pattern as backup-db.sh's scheduler lock.
 take_lock() {
   need flock
   mkdir -p "$OPS_DIR"
+  if [[ "${RESTORE_LOCK_INHERITED:-}" == 1 ]]; then
+    [[ /proc/self/fd/9 -ef "$LOCK" ]] && flock -n 9 || die "missing the restore lock the update holds ($LOCK)"
+    return 0
+  fi
   exec 9>"$LOCK" || die "cannot open the restore lock at $LOCK"
   flock -n 9 || die "another restore-db.sh is running (it holds $LOCK); wait for it to finish"
 }

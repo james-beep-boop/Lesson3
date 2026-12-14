@@ -214,7 +214,7 @@ run() {
     RAW_DB_NAMES="${RAW_DB_NAMES:-}" TWO_KEY_DBS="${TWO_KEY_DBS:-}" NO_KEY_DBS="${NO_KEY_DBS:-}" \
     PENDING_DBS="${PENDING_DBS:-}" PENDING_FOLDER="${PENDING_FOLDER:-}" BAD_LEGACY_DBS="${BAD_LEGACY_DBS:-}" \
     REAPPEARED_DBS="${REAPPEARED_DBS:-}" \
-    RESTORE_TEST_INTERRUPT_AFTER="${RESTORE_TEST_INTERRUPT_AFTER:-}" \
+    RESTORE_TEST_INTERRUPT_AFTER="${RESTORE_TEST_INTERRUPT_AFTER:-}" RESTORE_LOCK_INHERITED="${RESTORE_LOCK_INHERITED:-}" \
     bash "$RESTORE" "$@" <"$SANDBOX/answer" >"$SANDBOX/output" 2>&1
   EXIT=$?
   OUTPUT="$(cat "$SANDBOX/output")"
@@ -1026,6 +1026,35 @@ else
   check "real lock: the first run completes" test "$EA" -eq 0
   check "real lock: a run started meanwhile is refused" test "$EB" -ne 0
   check "real lock: the other is told why" has "another restore-db.sh is running"
+
+  # ⚑ #848 (review 2026-12-15): an update or a go-back holds the lock for its whole run and hands it to the
+  # restore that goes back (RESTORE_LOCK_INHERITED=1, descriptor 9). The restore uses that lock; any other
+  # restore is refused meanwhile; and the variable alone, without the lock on descriptor 9, gets nothing.
+  # inherited_run <file> args…: restore-db.sh with descriptor 9 open on <file> and locked, as update.sh runs it.
+  inherited_run() {
+    local target="$1"; shift
+    exec 9>>"$target"
+    "$REAL_FLOCK" -n 9 || { exec 9>&-; return 1; }
+    RESTORE_LOCK_INHERITED=1 run "" "$@"
+    exec 9>&-
+  }
+  prepare_case
+  rm -f "$SANDBOX/home/bin/flock"; ln -s "$REAL_FLOCK" "$SANDBOX/home/bin/flock"
+  journal provisional
+  inherited_run "$SANDBOX/repo/out/ops/.restore.lock" --confirm
+  check "inherited lock: the restore runs under the lock its caller holds" passed
+  check "inherited lock: and does its work" state_is accepted
+  prepare_case
+  rm -f "$SANDBOX/home/bin/flock"; ln -s "$REAL_FLOCK" "$SANDBOX/home/bin/flock"
+  journal provisional
+  ( exec 9>"$SANDBOX/repo/out/ops/.restore.lock"; "$REAL_FLOCK" 9; exec sleep 30 ) & HOLDER=$!
+  sleep 0.5
+  run "" --confirm
+  check "inherited lock: a restore started while an update holds the lock is refused" has "another restore-db.sh is running"
+  inherited_run "$SANDBOX/not-the-lock" --confirm
+  check "inherited lock: the variable without the lock on descriptor 9 is refused" has "missing the restore lock the update holds"
+  check "inherited lock: and changes nothing" state_is provisional
+  kill -KILL "$HOLDER" 2>/dev/null; wait "$HOLDER" 2>/dev/null
 fi
 
 # ─── Going back (#848): the previous release restores its own plain go-back copy ────────────────────

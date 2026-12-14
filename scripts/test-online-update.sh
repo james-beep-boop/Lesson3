@@ -18,6 +18,12 @@ case "$(basename "$0")" in
     fi
     [[ "${1:-}" == compose ]] || stub_fail "unexpected docker command: $*"
     shift
+    # ⚑ R2 (review 2026-12-15): no restore of a backup can start while an update or a go-back runs. Every
+    # Compose call they make happens with restore-db.sh's lock held (the #847 updater predates it).
+    if [[ "${TEST_LEGACY_UPDATER:-}" != 1 && -e "$TEST_TARGET/out/ops/.restore.lock" ]] &&
+      flock -n "$TEST_TARGET/out/ops/.restore.lock" true; then
+      stub_fail "the restore lock was free during: docker compose $*"
+    fi
     [[ "${1:-}" != version ]] || exit 0
     [[ "${1:-}" == --project-directory && "${2:-}" == "$TEST_TARGET" ]] \
       || stub_fail "wrong Compose project directory: $*"
@@ -28,6 +34,17 @@ case "$(basename "$0")" in
     [[ "${1:-}" == -f ]] || stub_fail 'Compose manifest must be explicit'
     manifest="$2"; shift 2
     operation="${1:-}"; shift
+    if [[ "$operation" == config && "$manifest" == "$TEST_TARGET/.update-private-compose.yaml" ]]; then
+      # ⚑ R3: what Compose makes of the private file. Like Compose, it finds a port or a shared network
+      # however the file is written (indentation, flow lists), and prints it as JSON keys.
+      [[ "$*" == '--format json' ]] || stub_fail "unexpected private config: $*"
+      echo config-private >>"$STUB_ROOT/config-calls"
+      printf '{\n  "name": "lesson3",\n  "services": {\n    "app": {\n'
+      if grep -Eq '^[[:space:]]*ports[[:space:]]*:' "$manifest"; then printf '      "ports": [{"published": "3001", "target": 3000}],\n'; fi
+      if grep -Eq '^[[:space:]]*network_mode[[:space:]]*:' "$manifest"; then printf '      "network_mode": "host",\n'; fi
+      printf '      "environment": {"NOTE": "a value may say \\"ports\\": anything"}\n    }\n  }\n}\n'
+      exit 0
+    fi
     if [[ "$operation" == config ]]; then
       if [[ "$manifest" != */previous/compose.yaml || "$*" != '--no-env-resolution --images' ]] \
         || ! cmp -s "$manifest" "$TEST_ORIGINAL/compose.yaml"; then
@@ -39,7 +56,16 @@ case "$(basename "$0")" in
     # Going back (#848): stop and start the app, the go-back copy, and starting the previous version.
     case "$operation" in
       stop|start)
-        [[ "$manifest" == "$TEST_TARGET/compose.yaml" && "$*" == app ]] || stub_fail "unexpected $operation: $*"
+        [[ "$manifest" == "$TEST_TARGET/compose.yaml" ]] || stub_fail "unexpected $operation: $*"
+        if [[ "$operation" == stop && "$#" == 0 ]]; then
+          # ⚑ R1: going back stops every service, also a migration still running from the failed start.
+          echo stop-all >>"$STUB_ROOT/go-back-calls"
+          echo stopped >"$STUB_ROOT/app"
+          echo stopped >"$STUB_ROOT/postgres"
+          echo stopped >"$STUB_ROOT/migrate"
+          exit 0
+        fi
+        [[ "$*" == app ]] || stub_fail "unexpected $operation: $*"
         printf '%s\n' "$operation" >>"$STUB_ROOT/go-back-calls"
         if [[ "$operation" == stop ]]; then
           echo stopped >"$STUB_ROOT/app"
@@ -62,6 +88,15 @@ case "$(basename "$0")" in
         fi
         [[ "$manifest" == "$TEST_TARGET/compose.yaml" && "${1:-}" == -T && "${2:-}" == postgres ]] \
           || stub_fail "unexpected exec: $*"
+        if [[ "$*" == '-T postgres df -Pk /var/lib/postgresql/data' ]]; then
+          # ⚑ R6: the room going back would need on the database volume, asked once the copy is made.
+          [[ -f "$(cat "$TEST_TARGET/.update-pending/go-back")" ]] || stub_fail 'room to go back asked before the copy was made'
+          echo room >>"$STUB_ROOT/go-back-calls"
+          space=9999999
+          [[ "$FAIL_STAGE" != room-db ]] || space=200000
+          printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\nfoo 99999999 0 %s 0%% /var/lib/postgresql/data\n' "$space"
+          exit 0
+        fi
         [[ "$(cat "$STUB_ROOT/app")" == stopped ]] || stub_fail 'go-back copy taken while the app was running'
         cmp -s "$manifest" "$TEST_ORIGINAL/compose.yaml" || stub_fail 'go-back copy taken after activation'
         case "$3" in
@@ -164,6 +199,11 @@ case "$(basename "$0")" in
         # The new version's database service, which may differ or have stopped (R3).
         echo new >"$STUB_ROOT/postgres"
         [[ "$FAIL_STAGE" != startup ]] || exit 1
+        if [[ "$FAIL_STAGE" == migrate-hang ]]; then
+          # ⚑ R1: Compose waits for a migration that never ends (a lock it never gets).
+          echo running >"$STUB_ROOT/migrate"
+          exec /bin/sleep 30
+        fi
         ;;
       logs) [[ "$*" == '--tail 100' ]] || stub_fail "unexpected logs: $*" ;;
       *) stub_fail "unexpected Compose operation: $operation" ;;
@@ -193,9 +233,30 @@ case "$(basename "$0")" in
     exit 0
     ;;
   sleep) exit 0 ;;
+  id)
+    # The updater and go-back.sh as root (TEST_FAKE_ROOT=1), the way a school server runs them.
+    if [[ "$*" == -u && "${TEST_FAKE_ROOT:-}" == 1 ]]; then echo 0; exit 0; fi
+    exec /usr/bin/id "$@"
+    ;;
+  stat)
+    # As root, the go-back folder is root's (or TEST_GO_BACK_OWNER's, a folder another account owns).
+    if [[ "${TEST_FAKE_ROOT:-}" == 1 && "$#" == 4 && "$1" == -c && "$2" == '%u %a' && "$3" == -- &&
+      ( "$4" == "$LESSON3_GO_BACK_DIR" || "$4" == "$LESSON3_GO_BACK_DIR"/* ) ]]; then
+      printf '%s %s\n' "${TEST_GO_BACK_OWNER:-0}" "$(/usr/bin/stat -c %a -- "$4")"
+      exit 0
+    fi
+    exec /usr/bin/stat "$@"
+    ;;
+  chown)
+    # R5: what was given back to the account that owns out/ops.
+    printf '%s\n' "$*" >>"$STUB_ROOT/chown-calls"
+    exec /bin/chown "$@"
+    ;;
   df)
     space=9999999
     [[ "$FAIL_STAGE" != space ]] || space=100
+    # R6: too little room in the temporary folder that going back would unpack the copy into.
+    [[ "$FAIL_STAGE" != room-tmp || "${*: -1}" != "$TMPDIR" ]] || space=1000
     printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\nfoo 99999999 0 %s 0%% /\n' "$space"
     exit 0
     ;;
@@ -210,6 +271,16 @@ case "$(basename "$0")" in
     exec "$TEST_TAR" "$@"
     ;;
   restore-db.sh)
+    if [[ "${1:-}" != --can-go-back ]]; then
+      # ⚑ R2: run under the lock its caller holds, inherited on descriptor 9 (restore-db.sh, take_lock).
+      lock="$TEST_TARGET/out/ops/.restore.lock"
+      if [[ "${RESTORE_LOCK_INHERITED:-}" != 1 || ! /proc/self/fd/9 -ef "$lock" ]] || ! flock -n 9; then
+        stub_fail 'restore-db.sh did not inherit the restore lock'
+      fi
+      ! flock -n "$lock" true || stub_fail 'the restore lock was free while going back'
+      # ⚑ R1: nothing of the version that failed still runs, not even its migration.
+      [[ "$(cat "$STUB_ROOT/migrate" 2>/dev/null)" != running ]] || stub_fail 'restored while the failed migration still ran'
+    fi
     case "${1:-}" in
       --can-go-back) [[ "${TEST_NO_GO_BACK:-}" != 1 ]] || exit 1 ;;
       --go-back)
@@ -267,7 +338,7 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 fail() { echo "test-online-update: FAIL: $*" >&2; cat "$TMP/output" >&2; exit 1; }
 mkdir -p "$TMP/bin" "$TMP/home/bin"
-for stub in docker curl sleep tar df ssh-keygen; do
+for stub in docker curl sleep tar df ssh-keygen id stat chown; do
   ln -s "$ROOT/scripts/test-online-update.sh" "$TMP/bin/$stub"
   # lib.sh puts the operator's ~/bin first, including when the updater reuses env helpers.
   ln -s "$ROOT/scripts/test-online-update.sh" "$TMP/home/bin/$stub"
@@ -334,6 +405,9 @@ prepare() {
   : >"$CASE/calls"
   : >"$CASE/go-back-calls"
   : >"$CASE/tar-calls"
+  : >"$CASE/chown-calls"
+  : >"$CASE/config-calls"
+  echo exited >"$CASE/migrate"
   : >"$TMP/output"
   PENDING="$TARGET/.update-pending"
   ARCHIVE="$TARGET/releases/v1.0-to-v1.1"
@@ -359,7 +433,8 @@ stub_run() {
   # The group's stderr also hides bash's "Killed" notice for the interruption tests.
   if { env -i HOME="$TMP/home" PATH="$TMP/bin:/usr/bin:/bin" TMPDIR="${TMPDIR:-/tmp}" TEST_TAR="$TEST_TAR" TEST_SSH_KEYGEN="$TEST_SSH_KEYGEN" \
     STUB_ROOT="$CASE" TEST_TARGET="$TARGET" TEST_ORIGINAL="$CASE/original" LESSON3_GO_BACK_DIR="$GO_BACK_DIR" TEST_LEGACY_UPDATER="${TEST_LEGACY_UPDATER:-}" \
-    TEST_NO_GO_BACK="${TEST_NO_GO_BACK:-}" UPDATE_TEST_INTERRUPT_AFTER="${INTERRUPT:-}" \
+    TEST_NO_GO_BACK="${TEST_NO_GO_BACK:-}" UPDATE_TEST_INTERRUPT_AFTER="${INTERRUPT:-}" UPDATE_READY_SECONDS="${READY_SECONDS:-300}" \
+    TEST_FAKE_ROOT="${FAKE_ROOT-1}" TEST_GO_BACK_OWNER="${GO_BACK_OWNER:-0}" \
     TEST_BACKUP_LAYOUT="${TEST_BACKUP_LAYOUT:-legacy}" TEST_NEW="$source" FAIL_STAGE="$mode" TEST_RECORDED_VERSION="$(cat "$TARGET/VERSION")" \
     "$@" >"$TMP/output" 2>&1; } 2>/dev/null; then
     RESULT=0
@@ -774,8 +849,8 @@ for stage in health startup; do
   prepare "go-back-$stage"
   run_update "$stage"
   went_back
-  # Order: copy with the app stopped, then stop, put files back, restore, start (§10a; stubs enforce).
-  [[ "$(grep -vx health-previous "$CASE/go-back-calls")" == $'stop\ndump\nstop\npostgres\nrestore\nup' ]] \
+  # Order: copy with the app stopped, room to go back, then stop everything, put files back, restore, start (§10a; stubs enforce).
+  [[ "$(grep -vx health-previous "$CASE/go-back-calls")" == $'stop\ndump\nroom\nstop-all\npostgres\nrestore\nup' ]] \
     || fail "wrong go-back order: $(paste -sd' ' "$CASE/go-back-calls")"
   count_is backup 1
   # ⚑ Nobody could reach the new version: it never got its port, so nothing saved on it is lost (R2).
@@ -1099,6 +1174,154 @@ run_update health
 went_back
 echo "  ok: going back brings up the previous version's database service before restoring"
 
+# ⚑ R1 (review 2026-12-15): a migration that never ends. Compose waits for it before it starts the app,
+# so the five minutes must count from the start, and going back must stop it before restoring.
+prepare go-back-migrate-hang
+started_at=$SECONDS
+READY_SECONDS=2 run_update migrate-hang
+(( SECONDS - started_at < 25 )) || fail 'a hung migration was waited for beyond the deadline'
+went_back
+grep -Fq 'did not finish within five minutes (the database update may have hung)' "$TMP/output" \
+  || fail 'the terminal does not say the start did not finish'
+[[ "$(grep -n -m1 stop-all "$CASE/go-back-calls" | cut -d: -f1)" -lt "$(grep -n -m1 restore "$CASE/go-back-calls" | cut -d: -f1)" ]] \
+  || fail 'the failed migration was not stopped before the restore'
+[[ "$(cat "$CASE/migrate")" != running ]] || fail 'the failed migration still runs'
+echo '  ok: a migration that hangs is given up on within the deadline and stopped before going back'
+
+# ⚑ R2 (review 2026-12-15): a restore of a backup running when the update starts. The stubs above also
+# check that the restore lock is held during every step of every update and go-back in this file.
+prepare restore-running
+mkdir -p "$TARGET/out/ops"
+(exec 9>>"$TARGET/out/ops/.restore.lock" && flock 9 && exec sleep 300) &
+holder=$!
+until ! flock -n "$TARGET/out/ops/.restore.lock" true; do :; done
+run_update success
+failed_with 'A restore of a backup is running. Wait for it to finish, then try again.'
+failed_with 'ARES Lesson Plans was not changed'
+active_unchanged
+[[ ! -e "$PENDING" && ! -s "$CASE/calls" && ! -s "$CASE/go-back-calls" && "$(cat "$CASE/app")" == running ]] \
+  || fail 'an update started while a restore was running'
+kill "$holder"; wait "$holder" 2>/dev/null || true
+run_update success
+completed
+echo '  ok: an update does not start while a restore of a backup runs, and holds the restore lock throughout'
+
+# ⚑ R3 (review 2026-12-15): the private start is judged on what Compose makes of the new Compose file.
+# The same release written another way, whose app port the text edit cannot remove, is refused before
+# anything is stopped.
+for form in four-spaces flow-list host-network; do
+  prepare "private-compose-$form"
+  release="$TMP/release-$form"
+  rm -rf "$release"
+  cp -R "$NEW" "$release"
+  case "$form" in
+    four-spaces) awk '{ match($0, /^ */); print substr($0, 1, RLENGTH) $0 }' "$NEW/compose.yaml" >"$release/compose.yaml" ;;
+    flow-list)
+      awk '/^    ports:$/ { getline port; sub(/^ *- /, "", port); print "    ports: [" port "]"; next } { print }' \
+        "$NEW/compose.yaml" >"$release/compose.yaml" ;;
+    host-network) sed 's/^  app:$/  app:\n    network_mode: host/' "$NEW/compose.yaml" >"$release/compose.yaml" ;;
+  esac
+  ! cmp -s "$release/compose.yaml" "$NEW/compose.yaml" || fail "the $form release was not rewritten"
+  pack "$release"
+  run_update success "$release"
+  failed_with 'could not be prepared for a first start without its port. ARES Lesson Plans was not changed. Call ARES.'
+  active_unchanged
+  count_is backup 0
+  [[ "$(cat "$CASE/config-calls")" == config-private ]] || fail "the $form release was not judged by Compose"
+  [[ "$(cat "$CASE/app")" == running && ! -s "$CASE/go-back-calls" && -z "$(go_back_copies)" ]] \
+    || fail "the $form release stopped the app or took a copy"
+  [[ ! -e "$TARGET/.update-private-compose.yaml" ]] || fail "the $form release left its private Compose file"
+done
+echo '  ok: a new Compose file whose port survives the private edit (indentation, flow list, host network) is refused first'
+
+# ⚑ R4 (review 2026-12-15): killed between the renames, then killed again while the retry copies the
+# scripts: the only loadable helpers (.go-back-replaced) must survive until a complete set is back.
+prepare go-back-killed-scripts-twice
+INTERRUPT=scripts-set-aside run_update health
+scripts_cut 'going back by itself'
+cp -Rp "$TARGET/.go-back-replaced" "$CASE/replaced-before"
+INTERRUPT=scripts-copied run_update health
+[[ "$RESULT" == 137 && ! -e "$TARGET/scripts" ]] || fail 'the retry was not stopped while copying the scripts'
+diff -qr "$TARGET/.go-back-replaced" "$CASE/replaced-before" >/dev/null || fail 'the retry removed the only loadable scripts'
+run_update health
+went_back
+scripts_whole
+echo '  ok: killed again while the retry copies the scripts, the same update command still finishes going back'
+
+# ⚑ R5 (review 2026-12-15): killed after the restore wrote "accepted" and before the restore files were
+# given back to the account that owns out/ops. The run that carries on gives them back all the same.
+prepare go-back-killed-before-give-back
+INTERRUPT=restore-returned run_update health
+[[ "$RESULT" == 137 && "$(cat "$PENDING/phase")" == restoring ]] || fail 'not stopped right after the restore'
+grep -Fq '"state": "accepted"' "$TARGET/out/ops/restore-journal.json" || fail 'the restore had not finished'
+: >"$CASE/chown-calls"
+run_update health
+went_back
+gcount_is restore 1
+if [[ "$(id -u)" == 0 ]]; then
+  echo '  skip: giving back the restore files needs a non-root test user (out/ops must be another account)'
+else
+  grep -Eq "^-hR -- $(id -u):$(id -g) .*/out/ops/restore-journal.json$" "$CASE/chown-calls" \
+    || fail 'the restore journal was not given back after the cut'
+  echo '  ok: killed after the restore finished, the same command still gives the restore files back'
+fi
+
+# ⚑ R6 (review 2026-12-15): once the copy is written, going back must still fit: in the temporary folder
+# the restore unpacks into, and on the database volume beside the live database. Otherwise nothing is
+# updated, the copy is removed again, and the app runs again.
+for stage in room-tmp room-db; do
+  prepare "go-back-$stage"
+  run_update "$stage"
+  failed_with 'to go back if the new version does not start'
+  failed_with 'ARES Lesson Plans was started again and was not updated'
+  active_unchanged
+  [[ "$(cat "$CASE/app")" == running && "$(cat "$PENDING/phase")" == backed-up ]] || fail "$stage: the app was left stopped"
+  [[ -z "$(go_back_copies)" ]] || fail "$stage: the copy was kept"
+  count_is up 0
+  run_update success
+  completed
+  count_is backup 1
+done
+echo '  ok: too little room to go back stops the update after the copy and before any migration'
+
+# ⚑ R7 (review 2026-12-15): the copy is root's alone. An update by another login keeps none and says so;
+# as root, a go-back folder that another account owns is refused.
+prepare go-back-not-root
+FAKE_ROOT=0 run_update success
+completed
+grep -Fq 'this update does not run as root, so it keeps no copy to go back to' "$TMP/output" || fail 'no word that no copy was kept'
+[[ -z "$(go_back_copies)" && ! -e "$GO_BACK_DIR" ]] || fail 'an update by another login made a go-back copy'
+jq -e '.goBack == null' "$TARGET/out/ops/update/previous.json" >/dev/null || fail 'previous.json records a copy'
+FAKE_ROOT=0 stub_run success "$NEW" bash "$TARGET/go-back.sh" --confirm GO-BACK
+[[ "$RESULT" == 1 && "$(cat "$TARGET/VERSION")" == v1.1 ]] || fail 'go-back.sh ran for another login'
+grep -Fq 'Going back needs root' "$TMP/output" || fail 'go-back.sh did not say it needs root'
+prepare go-back-folder-not-roots
+mkdir -m 0700 "$GO_BACK_DIR"
+GO_BACK_OWNER=1000 run_update success
+failed_with 'only root can open (owner root, mode 0700). Nothing was changed.'
+active_unchanged
+count_is backup 0
+echo '  ok: only root keeps a go-back copy, in a folder root owns'
+
+# ⚑ R8 (review 2026-12-15): the go-back folder moved between two updates. The next success retires the
+# earlier copies where they were recorded: the last success's, and a failed attempt's kept after going back.
+prepare go-back-folder-moved
+run_update success
+completed
+first="$(go_back_copies)"
+installed_is_original
+cp -p "$TARGET/install.sh" "$TARGET/update.sh" "$TARGET/go-back.sh" "$TARGET/NOTICE" "$CASE/original/"
+sleep 1
+run_update health "$NEXT"
+[[ "$RESULT" == 3 && "$(go_back_copies | wc -l)" == 2 ]] || fail 'the failed attempt did not keep its copy'
+failed_copy="$(go_back_copies | grep -vxF "$first")"
+GO_BACK_DIR="$CASE/go-back-elsewhere"
+mkdir -m 0700 "$GO_BACK_DIR"
+run_update success "$NEXT"
+[[ "$RESULT" == 0 && "$(cat "$TARGET/VERSION")" == v1.2 && -n "$(go_back_copies)" ]] || fail 'the update with the moved folder failed'
+[[ ! -e "$first" && ! -e "$failed_copy" ]] || fail 'copies in the earlier folder were left behind'
+echo '  ok: after the go-back folder moved, the next success retires the copies recorded in the old one'
+
 # ─── go-back.sh: going back on purpose ────────────────────────────────────────────────────────────────
 run_go_back() { # stage go-back.sh arguments…
   local mode="$1"
@@ -1178,7 +1401,7 @@ run_go_back success --confirm GO-BACK
 gone_back 2
 echo '  ok: looking at an unfinished go-back without --confirm leaves its recorded reason in place'
 
-for refusal in no-receipt missing-image no-copy copy-not-recorded update-pending other-login restore-checked restore-undoing; do
+for refusal in no-receipt missing-image no-copy copy-not-recorded update-pending other-login restore-checked restore-undoing restore-running; do
   updated_then_worked "go-back-refused-$refusal"
   stage=success
   case "$refusal" in
@@ -1196,6 +1419,12 @@ for refusal in no-receipt missing-image no-copy copy-not-recorded update-pending
       message='A restore of a backup has not finished' ;;
     # The lock belongs to the login that runs updates (root on a school server).
     other-login) chmod 0444 "$TARGET/.update.lock"; message='Run go-back.sh as the login that runs updates' ;;
+    # ⚑ R2: a restore of a backup that is running holds its lock; going back does not start.
+    restore-running)
+      (exec 9>>"$TARGET/out/ops/.restore.lock" && flock 9 && exec sleep 300) &
+      holder=$!
+      until ! flock -n "$TARGET/out/ops/.restore.lock" true; do :; done
+      message='A restore of a backup is running' ;;
   esac
   if [[ "$refusal" == other-login && "$(id -u)" == 0 ]]; then
     echo '  skip: other-login needs a non-root test user (root can open any file)'
@@ -1204,6 +1433,7 @@ for refusal in no-receipt missing-image no-copy copy-not-recorded update-pending
   run_go_back "$stage" --confirm GO-BACK
   [[ "$refusal" != no-copy ]] || mv "$COPY.moved" "$COPY"
   [[ "$refusal" != other-login ]] || chmod 0644 "$TARGET/.update.lock"
+  if [[ "$refusal" == restore-running ]]; then kill "$holder"; wait "$holder" 2>/dev/null || true; fi
   unchanged_by_go_back "$refusal"
   grep -Fq "$message" "$TMP/output" || fail "$refusal: missing message '$message'"
   grep -Fq 'Nothing was changed' "$TMP/output" || fail "$refusal: does not say nothing was changed"
@@ -1253,6 +1483,28 @@ run_go_back success --confirm GO-BACK
 gone_back
 scripts_whole
 echo '  ok: go-back.sh killed between the renames of the scripts folder carries on with the same command'
+# ⚑ R4 and R5 (review 2026-12-15) for going back on purpose: killed again while the retry copies the
+# scripts; killed after the restore finished and before its files were given back.
+updated_then_worked deliberate-killed-scripts-twice
+INTERRUPT=scripts-set-aside run_go_back success --confirm GO-BACK
+scripts_cut 'going back on purpose'
+INTERRUPT=scripts-copied run_go_back success --confirm GO-BACK
+[[ "$RESULT" == 137 && ! -e "$TARGET/scripts" && -d "$TARGET/.go-back-replaced" ]] \
+  || fail 'the retry of go-back.sh removed the only loadable scripts'
+run_go_back success --confirm GO-BACK
+gone_back
+scripts_whole
+updated_then_worked deliberate-killed-before-give-back
+INTERRUPT=restore-returned run_go_back success --confirm GO-BACK
+[[ "$RESULT" == 137 && "$(cat "$TARGET/.go-back-pending/phase")" == restoring ]] || fail 'go-back.sh not stopped after the restore'
+: >"$CASE/chown-calls"
+run_go_back success --confirm GO-BACK
+gone_back
+if [[ "$(id -u)" != 0 ]]; then
+  grep -Eq "^-hR -- $(id -u):$(id -g) .*/out/ops/restore-journal.json$" "$CASE/chown-calls" \
+    || fail 'go-back.sh did not give the restore journal back after the cut'
+fi
+echo '  ok: go-back.sh killed twice in the scripts swap, or before giving the restore files back, still finishes'
 
 # ─── From the updater of #847 (before go-back) ───────────────────────────────────────────────────────
 # ⚑ The updater that installs a release is the INSTALLED one. #847's installs the scripts folder and a

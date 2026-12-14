@@ -17,10 +17,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
   `go-back.sh --confirm GO-BACK`, without internet or the backup password. It first says when the
   update was made and that work saved since then will be lost. Just before each update the server
   keeps a private copy to go back to (`/var/lib/lesson3-update/go-back/`); it stays until a later
-  update succeeds. A power cut during either is finished by running the same command again, and a
+  update succeeds; only root can read it, so only an update run as root keeps one, and the update
+  first checks there is room to go back. A power cut during either is finished by running the same command again, and a
   school server does not reopen the program after a restart until it has been. A new version is
   opened to teachers only once it answers, so going back never removes work saved on it; an update
-  or a go-back waits until an unfinished restore of a backup is finished; and the backup page says
+  or a go-back waits until an unfinished or running restore of a backup is finished, and no restore
+  can start while one runs; a database update that hangs counts against the five minutes; and the backup page says
   plainly that going back cannot be undone.
 - **Simpler lesson menus (#854).** Share and Presentation group actions under Download, Email and
   Discuss. Choose a format beside each file or group of files. Phones show Word under Email and
