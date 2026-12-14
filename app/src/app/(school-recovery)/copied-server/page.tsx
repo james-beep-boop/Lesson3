@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from '@/lib/productName'
 import { sql } from '@payloadcms/db-postgres'
 import { redirect } from 'next/navigation'
 
@@ -31,7 +32,7 @@ export default async function CopiedServerPage() {
   return (
     <>
       <header className="app-header login-brandbar">
-        <span className="brand">ARES Lesson Plans</span>
+        <span className="brand">{PRODUCT_NAME}</span>
       </header>
       <main className={styles.page}>
         <h1>This server was set up before</h1>

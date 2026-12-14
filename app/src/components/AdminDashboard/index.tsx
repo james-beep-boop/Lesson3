@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from '@/lib/productName'
 import AdminWelcomeDialog from '@/components/WelcomeDialog/AdminWelcomeDialog'
 import { GettingStartedPanel } from '@/components/Manage/GettingStartedPanel'
 import { ReviewSetupItemsButton } from '@/components/Manage/ReviewSetupItemsButton'
@@ -980,12 +981,11 @@ export default async function AdminDashboard({
                 status", which is what an administrator would call this. */}
             <AccordionPanel id="system.deployment" title="Installation status">
               <p className="lp-manage__desc">
-                This page shows how this installation of ARES Lesson Plans is set up, and whether
-                the services it depends on are working. It is for information only — changes are
-                made on the server, and most of these take effect only when it restarts. The last
-                two rows are different: they report what is working right now. The smaller technical
-                names are included for whoever maintains the server. Backups have their own box
-                below.
+                This page shows how this installation of {PRODUCT_NAME} is set up, and whether the
+                services it depends on are working. It is for information only — changes are made on
+                the server, and most of these take effect only when it restarts. The last two rows
+                are different: they report what is working right now. The smaller technical names
+                are included for whoever maintains the server. Backups have their own box below.
               </p>
               <SystemFactsPanel facts={systemFacts} />
               {/* ⚑ NOT A FACT ROW. Every row above names the server setting that controls it, so an
@@ -1011,7 +1011,7 @@ export default async function AdminDashboard({
             </AccordionPanel>
             {updateBrowserEnabled() && (
               <p>
-                <Link href="/update-lesson3">Update ARES Lesson Plans</Link>
+                <Link href="/update-lesson3">Update {PRODUCT_NAME}</Link>
               </p>
             )}
             {backupStatus && (

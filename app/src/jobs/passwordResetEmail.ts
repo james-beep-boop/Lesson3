@@ -29,6 +29,7 @@
  * rotated and this job sends the NEWEST link. That is correct — the newest link is the one that
  * works — and both emails then carry the same valid token.
  */
+import { PRODUCT_NAME } from '../lib/productName'
 import type { TaskConfig } from 'payload'
 
 import { emailLinkBase } from '../lib/emailLinkBase'
@@ -80,8 +81,8 @@ export const passwordResetEmailTask: TaskConfig<{
     try {
       await req.payload.sendEmail({
         to: user.email,
-        subject: 'Reset your password — ARES Lesson Plans',
-        html: `<p>You requested a password reset for ARES Lesson Plans.</p>
+        subject: `Reset your password — ${PRODUCT_NAME}`,
+        html: `<p>You requested a password reset for ${PRODUCT_NAME}.</p>
 <p><a href="${url}">Reset your password</a> (or paste this link): ${url}</p>
 <p>If you didn't request this, ignore this email.</p>`,
       })

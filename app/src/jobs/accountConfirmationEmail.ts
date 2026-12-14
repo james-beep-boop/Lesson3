@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from '../lib/productName'
 import type { TaskConfig } from 'payload'
 
 import { canEmailAccountConfirmation } from '../lib/accountConfirmation'
@@ -31,8 +32,8 @@ export const accountConfirmationEmailTask: TaskConfig<{
       if (!canEmailAccountConfirmation()) throw new Error('Email is not set up on this site.')
       await req.payload.sendEmail({
         to: user.email,
-        subject: 'Verify your email — ARES Lesson Plans',
-        html: `<p>Welcome to ARES Lesson Plans.</p>
+        subject: `Verify your email — ${PRODUCT_NAME}`,
+        html: `<p>Welcome to ${PRODUCT_NAME}.</p>
 <p><a href="${url}">Verify your email address</a> (or paste this link): ${url}</p>
 <p>You'll be able to sign in once your address is verified. If you didn't create this account, ignore this email.</p>`,
       })

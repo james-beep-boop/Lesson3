@@ -1,10 +1,11 @@
+import { PRODUCT_NAME } from '@/lib/productName'
 import React from 'react'
 import Link from 'next/link'
 
 import { schoolPageMetadata } from '@/lib/schoolMetadata'
 import { FirstSignInForm } from './FirstSignInForm'
 
-export const generateMetadata = () => schoolPageMetadata('First sign-in — ARES Lesson Plans')
+export const generateMetadata = () => schoolPageMetadata(`First sign-in — ${PRODUCT_NAME}`)
 
 export default function FirstSignInPage() {
   return (

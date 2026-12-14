@@ -1,5 +1,6 @@
 'use client'
 
+import { PRODUCT_NAME } from '@/lib/productName'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -573,7 +574,7 @@ export function SetupSteps({
                   : 'Preparing teaching materials'}
               </h3>
               {status.state === 'importing' && (
-                <p>Importing the chosen files. You can use ARES Lesson Plans while this runs.</p>
+                <p>Importing the chosen files. You can use {PRODUCT_NAME} while this runs.</p>
               )}
               {status.state === 'preparing' && (
                 <>

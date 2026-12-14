@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from '@/lib/productName'
 import { publicLibraryBootRefusal } from '@/lib/publicLibrary'
 import { firstUserBootRefusal } from '@/lib/publicPosture'
 import type { Payload } from 'payload'
@@ -16,7 +17,7 @@ const unavailablePage = `<!doctype html>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>This site isn't ready yet — ARES Lesson Plans</title>
+  <title>This site isn't ready yet — ${PRODUCT_NAME}</title>
   <style>
     body { margin: 0; color: #1a1a1a; background: #f6f7f8; font: 1rem/1.55 system-ui, sans-serif; }
     header { padding: 0.85rem 1.25rem; border-bottom: 1px solid #e2e2e2; background: #fff; }
@@ -26,7 +27,7 @@ const unavailablePage = `<!doctype html>
   </style>
 </head>
 <body>
-  <header><span class="brand">ARES Lesson Plans</span></header>
+  <header><span class="brand">${PRODUCT_NAME}</span></header>
   <main>
     <h1>This site isn't ready yet</h1>
     <p>The server could not start.</p>

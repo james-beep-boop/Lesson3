@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from '@/lib/productName'
 import { schoolPageMetadata } from '@/lib/schoolMetadata'
 import { usesEmailedConfirmation } from '@/lib/accountConfirmation'
 import React from 'react'
@@ -16,7 +17,7 @@ import SchoolName from '@/components/SchoolName'
 import { systemSettingsForRender } from '@/lib/systemFlags'
 import AppVersion from '@/components/AppVersion'
 
-export const generateMetadata = () => schoolPageMetadata('Sign in — ARES Lesson Plans')
+export const generateMetadata = () => schoolPageMetadata(`Sign in — ${PRODUCT_NAME}`)
 
 /**
  * The intro column: who the page belongs to and what the product is for. With a school name the name
@@ -85,7 +86,7 @@ export default async function LoginPage({
         layout.tsx), so a signed-out header in the layout would change the shape it caches.
       */}
       <header className="app-header login-brandbar">
-        <span className="brand">ARES Lesson Plans</span>
+        <span className="brand">{PRODUCT_NAME}</span>
         <span className="login-brandbar__credit">
           <a href="https://areseducation.org" target="_blank" rel="noopener noreferrer">
             ARES Education
