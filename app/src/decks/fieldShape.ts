@@ -62,6 +62,7 @@ const systemFields = new Set([
   'figure_coverage',
   'hero.prompt',
   'slides.blocks.art_prompt',
+  'summary.teacher_only',
 ])
 
 /**

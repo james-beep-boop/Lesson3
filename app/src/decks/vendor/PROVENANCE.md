@@ -1,6 +1,12 @@
 # Vendored ARES deck builder (do not edit)
 
-Source: https://github.com/markknit/cbe-generation-system branch `p2/grade10-run` at `00a97790`, copied 2026-12-13. Mark used `3e77c2b6` for the final Grade 10 package of 404 decks. MIT licence (`LICENSE`). The previous copy was `3e77c2b6` (2026-12-13), before it `010ac349` (2026-12-12). Earlier Grade 10 packages used `f0556b30`; the re-issued pilot package (coordination release `pilot-json-art-2026-12-11`) used `e97ea246` from the same branch. Earlier copies came from branch `p2/pilot-v2-cfu-2026-12-09` at `5ea4959b` (2026-12-10) and branch `presentations` at `cd13c577` (2026-11-30).
+Source: https://github.com/markknit/cbe-generation-system branch `p2/grade10-run` at `93656718`, copied 2026-12-14. Mark builds his 771-lesson Grade 10 package with this code; he used `3e77c2b6` for the earlier package of 404 decks. MIT licence (`LICENSE`). The previous copy was `00a97790` (2026-12-13), before it `3e77c2b6` (2026-12-13), before it `010ac349` (2026-12-12). Earlier Grade 10 packages used `f0556b30`; the re-issued pilot package (coordination release `pilot-json-art-2026-12-11`) used `e97ea246` from the same branch. Earlier copies came from branch `p2/pilot-v2-cfu-2026-12-09` at `5ea4959b` (2026-12-10) and branch `presentations` at `cd13c577` (2026-11-30).
+
+Changes since `00a97790` (issue 870), applied from the supplied upstream diff; only `build_deck.js`, `config/deck_generation.yaml` and `data/quiz_registry.json` changed:
+
+- 120-minute lessons (`c68c2a4`): `deck_generation.yaml` lists `lesson_length_overrides` for the two Specimen Collection lessons (`ARES-L-M0PYXAVZ`, `ARES-L-1GR929NQ`). A lesson listed there whose duration reads "3 x 40 minutes (120 minutes …)" is a 120-minute lesson; any other lesson with that duration is still refused.
+- Hidden teacher-only summary (`ce144e4`): a spec whose `summary.teacher_only` is `true` gets a hidden Summary Table slide with a "Teacher only · hidden" pill, the subtitle "Use after collecting all independent work." and the notes time "teacher review after collection". Upstream's `deck_spec.schema.json` did not change; Lesson3's own schema (`src/decks/spec.ts`) accepts the field.
+- Quiz registry paths (`34db7d9`): `source` paths follow the Biology and Physics KICD renumber (for example `SS1.2_Chemicals_of_Life` → `SS1.4_Chemicals_of_Life`, `SS1.1_Pressure` → `SS1.2_Pressure`). Hashes and quiz IDs are unchanged.
 
 Changes since `3e77c2b6` (issue 844): exact Maths subject list for black-and-white figures (Essential and Core Mathematics too). Only `build_deck.js` changed.
 
@@ -64,7 +70,7 @@ Plan: `docs/PLAN-presentations-and-quizzes-2026-11-27.md`. Issue #516 wires this
 
 ```
 d76dbdde80e78f3255b896b4ace991c9ae9b58996d17d38f6c1fe357f56b9160  ./config/attribution.yaml
-5f4afbd8247af38961270cf6a016459f1a33055f0caa87d91b9b401835e67fc4  ./config/deck_generation.yaml
+f5b940af244da42c37eebdeffdaac48c6bd0283c69c2d4736b62fc602b534ee1  ./config/deck_generation.yaml
 4d14f94d69aaa436462ac97e7d86a009913de7692b04b9ea4fc5d9a8cd233d34  ./config/deck_spec.schema.json
 e6da24ca872459c84f132f17bb87c989a0cccc4bceb71d4bc0882255281e8ad9  ./data/logos/Seavuria_Logo.png
 f0cbb74d6fb3ccdbf6b5b4d647af0888b8baecdd9bfd62ffe05b754c283a505a  ./data/micrographs/final/micro_blood_smear.jpg
@@ -81,7 +87,7 @@ c54add7d13b0f34bba59464a73084153a41d0eaf1a4301e6ddc1f7c3cf5cc513  ./data/microgr
 3a798866741f6a357718a15aabe4af54f49402f218f8ae9d48bdf639653c593a  ./data/micrographs/final/micro_stomata_surface.jpg
 f50c1e2b65fcfa09a8d0a534aaba9263f640a31028ecb4a009cd2e4ddb63d481  ./data/micrographs/final/micro_xylem_vessels.jpg
 ee0050b4a7927e0f8014a591e6fd3590e4d4b33dd84185f9f04948b8607b8999  ./data/micrographs/used.json
-bb8f1d70fc2a2921572965021e48f57c1944eeab897de21c65e4919e50416288  ./data/quiz_registry.json
+107fb5e69bbb30b316a8b34e5c9304a46a16952bc8a945b5e8b4eb858ea16742  ./data/quiz_registry.json
 a2f732ae24898890ecc29a6504b0ae4903e7e84750936da6482620a6ee756c51  ./fixtures/Biology_Cell_Structure_data.json
 587b2906bedf29a3c614203adf0721aca58294a9fb8012399e67a0c2e3d393b9  ./fixtures/L1.manifest.json
 4e466d7295f7fc7bb7489883e61ad673f5090d07d055b8d9f16bca08fa843ab3  ./fixtures/L1.spec.json
@@ -216,7 +222,7 @@ dfc7f3ae6ce81f13370c7c27388ba71ab06003a1ab11288807919aeb8f16feb7  ./generators/p
 ed41973f6368295c3004f7aa4d558291bf8ba9487ecfcaa37b36b2f74fd12b38  ./generators/presentations/assets/icon_web.png
 04992f5ccd7beccbdd6f5471f629fe7b03cb80aa76447d838338be53659739fd  ./generators/presentations/assets/logo_ares_trimmed.png
 6c517f794215e17e60b9286bbc86f678f51980b1761e625136d22bced6833585  ./generators/presentations/build_aids.js
-cd598fb9ef9ad3c3cba5a2fa09157d3ce2af9ed375aaada1d176ef09cc28e800  ./generators/presentations/build_deck.js
+219c365274e39b379eb231e33da30834e2228297d18580121c2cf942d394cd00  ./generators/presentations/build_deck.js
 d1d1433ac5f0b0fb210c262025d793caa03e3f36abde0d80be87f3268f249fbb  ./generators/presentations/lib/art.js
 40d1809255c22f4dc7980fdbf68bb94c17d0c2d11b5bd5866081ab88b7da5199  ./generators/presentations/lib/attr.js
 862859954a5515afe308684ecfbca7c9922761acc18035f9b298e1a1c86defc2  ./generators/presentations/lib/blocks.js

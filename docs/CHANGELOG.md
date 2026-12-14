@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Mark's latest presentation builder (#870).** The two Specimen Collection lessons
+  (3 × 40 minutes, 120 minutes in all) now build. An assessment lesson's presentation can keep its
+  Summary Table slide hidden for the teacher's review after collection. Quiz links follow the new
+  Biology and Physics unit numbers. Every cached presentation rebuilds once.
+
 - **Product name in one place (#865).** The app's name now comes from one code constant (`app/src/lib/productName.ts`), so a future rename is a one-line code change; no wording changed.
 
 - **Update ARES Lesson Plans from Manage (#849).** Site administrators on enabled school servers can update

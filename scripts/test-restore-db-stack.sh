@@ -651,7 +651,8 @@ OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # Behind = the NEWEST migrations undone, as one missing tail. ⚑ Update this when a newer migration lands,
 # or the backup has a gap instead of a missing tail and the restore refuses it.
 # This backup predates ARES identity and the migrations that followed it.
-LATEST_MIGRATION='20261214_012146_official_change_source'
+LATEST_MIGRATION='20261214_200207_deck_summary_teacher_only'
+OFFICIAL_CHANGE_SOURCE_MIGRATION='20261214_012146_official_change_source'
 BACKUP_SETUP_MIGRATION='20261213_140000_backup_setup_jobs'
 BACKUP_JOBS_MIGRATION='20261213_130000_backup_browser_jobs'
 ARES_UPLOAD_MIGRATION='20261213_120000_ares_upload_task'
@@ -681,7 +682,8 @@ PENDING_MIGRATIONS=(
   "$DECK_PILOT_CFU_MIGRATION" "$TOUR_SEEN_MIGRATION" "$EMAIL_OUTCOME_MIGRATION"
   "$WARM_LESSON_PLANS_MIGRATION" "$DECK_GOALS_CAPTION_MIGRATION" "$SCHOOL_SETUP_MIGRATION"
   "$SCHOOL_HARDWARE_MIGRATION" "$VERSION_ROUNDS_MIGRATION" "$SCHOOL_SETUP_STEPS_MIGRATION"
-  "$ARES_UPLOAD_MIGRATION" "$BACKUP_JOBS_MIGRATION" "$BACKUP_SETUP_MIGRATION" "$LATEST_MIGRATION"
+  "$ARES_UPLOAD_MIGRATION" "$BACKUP_JOBS_MIGRATION" "$BACKUP_SETUP_MIGRATION"
+  "$OFFICIAL_CHANGE_SOURCE_MIGRATION" "$LATEST_MIGRATION"
 )
 # Check that the manually reversed schema still describes the registered migration tail.
 REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT/app/src/migrations/index.ts" |
@@ -691,7 +693,8 @@ REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT
 PENDING_COUNT="$(printf '%s\n' "$REGISTERED_PENDING" | wc -l | tr -d ' ')"
 PENDING_NAMES="$(printf "'%s'," "${PENDING_MIGRATIONS[@]}")"
 JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail'"
-ONE_MIGRATION_BEHIND="ALTER TABLE lesson_plans DROP COLUMN official_change_source;
+ONE_MIGRATION_BEHIND="ALTER TABLE deck_versions DROP COLUMN spec_summary_teacher_only;
+ALTER TABLE lesson_plans DROP COLUMN official_change_source;
 DROP TYPE enum_lesson_plans_official_change_source;
 DROP TABLE backup_jobs;
 DROP TYPE enum_backup_jobs_job, enum_backup_jobs_result;

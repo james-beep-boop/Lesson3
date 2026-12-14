@@ -14,6 +14,10 @@ repair_rounds: 2                  # authoring repair attempts after validator/re
 # build log only. Never use UNIT.totalDuration.
 lesson_length_regex: '(\d+)\s*minutes'
 lesson_lengths_allowed: [40, 80]
+# The authorised Specimen Collection project and final assessment each span a double and a single period.
+lesson_length_overrides:
+  ARES-L-M0PYXAVZ: 120
+  ARES-L-1GR929NQ: 120
 
 # Phase colours (Manual section 4). Slides write "Driving Question Board" in full.
 phases:

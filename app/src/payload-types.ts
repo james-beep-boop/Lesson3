@@ -965,6 +965,7 @@ export interface DeckVersion {
           | null;
         science_note?: string | null;
       };
+      teacher_only?: boolean | null;
     };
     goals_caption?: string | null;
     unit_map_notes?: {
@@ -2111,6 +2112,7 @@ export interface DeckVersionsSelect<T extends boolean = true> {
                         };
                     science_note?: T;
                   };
+              teacher_only?: T;
             };
         goals_caption?: T;
         unit_map_notes?:
