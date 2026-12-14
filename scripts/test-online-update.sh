@@ -13,6 +13,10 @@ room_device() { if [[ "$FAIL_STAGE" == room-shared ]]; then /usr/bin/stat -c %d 
 case "$(basename "$0")" in
   docker)
     if [[ "${1:-}" == image && "${2:-}" == inspect ]]; then
+      if [[ -n "${LESSON3_BROWSER_UPDATE_FROM:-}" && "$#" == 3 && "$3" =~ @sha256:[0-9a-f]{64}$ ]]; then
+        [[ "$FAIL_STAGE" != missing-image ]]
+        exit
+      fi
       [[ "${3:-}" == --format && -n "${5:-}" ]] || stub_fail "unexpected image inspect: $*"
       [[ "$FAIL_STAGE" != missing-image ]] || exit 1
       echo "sha256:$(printf '%064d' 1)"
@@ -73,6 +77,12 @@ case "$(basename "$0")" in
       if grep -Eq '^[[:space:]]*network_mode[[:space:]]*:' "$manifest"; then printf '      "network_mode": "host",\n'; fi
       printf '      "environment": {"NOTE": "a value may say \\"ports\\": anything"}\n    }\n  }\n}\n'
       exit 0
+    fi
+    if [[ "$operation" == config && -n "${LESSON3_BROWSER_UPDATE_FROM:-}" &&
+      "$manifest" == */.update-file.*/lesson3-deploy/compose.yaml ]]; then
+      [[ "$*" == '--no-env-resolution --images' ]] || stub_fail 'unexpected browser image list command'
+      awk '$1 == "image:" {print $2}' "$manifest"
+      exit
     fi
     if [[ "$operation" == config ]]; then
       if [[ "$manifest" != */previous/compose.yaml || "$*" != '--no-env-resolution --images' ]] \
@@ -831,6 +841,43 @@ status_signature verified
 jq -e '.source == "internet" and .result == "success"' "$TARGET/out/ops/update/status.json" >/dev/null \
   || fail 'signed internet update did not record success'
 echo '  ok: a correct signature passes and is recorded'
+
+prepare browser-signed-bundle
+mkdir "$CASE/downloaded"
+browser_bundle="$CASE/downloaded/lesson3-online-deploy.tar.gz"
+cp "$NEW.tar.gz" "$browser_bundle"
+cp "$NEW.tar.gz.sha256" "$browser_bundle.sha256"
+cp "$NEW.tar.gz.sig" "$browser_bundle.sig"
+browser_update() {
+  stub_run "$1" "$NEW" LESSON3_BROWSER_UPDATE_FROM=v1.0 \
+    LESSON3_BROWSER_UPDATE_RUN_ID=12345678-1234-1234-1234-123456789abc ALLOW_UNSIGNED_UPDATE=1 \
+    bash "$TARGET/update.sh" --from "$browser_bundle" "$TARGET"
+}
+browser_update missing-image
+failed_with 'A downloaded image is missing'
+[[ ! -e "$PENDING" ]] || fail 'missing images left a pending browser update'
+count_is pull 0
+count_is backup 0
+browser_update backup
+failed_with 'backup'
+[[ "$(<"$PENDING/phase")" == staged && "$(<"$PENDING/signature")" == verified ]] ||
+  fail 'the browser did not keep verified early retry evidence'
+printf 'override\n' >"$PENDING/signature"
+browser_update success
+failed_with 'without a verified signature is unfinished'
+printf 'verified\n' >"$PENDING/signature"
+cp "$PENDING/update-file" "$CASE/approved-update"
+printf 'internet %064d\n' 0 >"$PENDING/update-file"
+browser_update success
+failed_with 'Choose the same update file'
+cp "$CASE/approved-update" "$PENDING/update-file"
+browser_update success
+completed
+count_is pull 0
+status_signature verified
+jq -e '.browserRunId == "12345678-1234-1234-1234-123456789abc"' "$TARGET/out/ops/update/status.json" >/dev/null ||
+  fail 'the browser attempt ID was lost'
+echo '  ok: the browser installs verified cached pins and only retries the same signed update'
 
 # Without a file, both the installed updater and one run from an unpacked download stop before
 # taking the lock, and tell the technician to give the installed updater the signed download.

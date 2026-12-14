@@ -11,6 +11,16 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-14 — Site administrators can update Lesson3 from Manage (#849)
+
+David chose the on-call host pattern in the [browser update plan and phone mock-up](https://claude.ai/artifact/6HLRCR3m1XcrExoCELiC2A).
+This supersedes commissioning design §10a's terminal-only rule and the 2026-10-04 limit on
+operations in Manage, which browser backups already relaxed. The server enables this per
+installation. The browser checks the role and sign-in password, and the host accepts fixed
+commands, stages only signed updates and records each update and go-back outside the database.
+USB discovery mounts read-only. Online checks fetch the version file only on request, and
+downloads need a separate choice. Root work starts through systemd when the socket is used.
+
 ## 2026-12-13 — Updates go back by themselves when the new version does not start (#848; reverses "never rolls back")
 
 David chose option C of the [browser update plan](https://claude.ai/artifact/6HLRCR3m1XcrExoCELiC2A);

@@ -193,6 +193,15 @@ finish_start() {
     sed -i '/^BACKUP_BROWSER_CONTROL=/d' .env
     printf '\nBACKUP_BROWSER_CONTROL=1\n' >>.env
   fi
+  if [[ "$(key UPDATE_BROWSER_CONTROL .env)" != 1 ]]; then
+    sed -i '/^UPDATE_BROWSER_CONTROL=/d' .env
+    printf '\nUPDATE_BROWSER_CONTROL=1\n' >>.env
+  fi
+  if [[ -z "$(key LESSON3_UPDATE_PHONE_DIR .env)" ]]; then
+    printf 'LESSON3_UPDATE_PHONE_DIR=%s\n' "${LESSON3_UPDATE_STATE_DIR:-/var/lib/lesson3-update}/incoming/phone" >>.env
+  fi
+  install -d -m 0755 "${LESSON3_UPDATE_STATE_DIR:-/var/lib/lesson3-update}/incoming"
+  install -d -m 0700 -o 1001 -g 1001 "${LESSON3_UPDATE_STATE_DIR:-/var/lib/lesson3-update}/incoming/phone"
   if [[ -n "${LESSON3_BACKUP_USER:-}" ]]; then
     backup_login_ok "$LESSON3_BACKUP_USER" || fail "The backup login must be an existing non-root user."
     chown -- "$LESSON3_BACKUP_USER" .env "$ops"

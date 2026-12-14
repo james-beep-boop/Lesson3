@@ -17,6 +17,12 @@ for file in "$root/deploy/school/"*; do cmp "$file" "$bundle/scripts/school/${fi
 grep -Fxq 'ConditionPathExists=!/srv/lesson3/.env' "$bundle/scripts/school/lesson3-first-start.service"
 grep -Fxq 'After=docker.service lesson3-first-start.service' "$bundle/scripts/school/lesson3-school-boot.service"
 [[ -x "$bundle/scripts/school/backup-job.sh" ]]
+[[ -x "$bundle/scripts/school/update-job.sh" ]]
+grep -Fxq 'MaxConnections=2' "$bundle/scripts/school/lesson3-update-jobs.socket"
+grep -Fxq 'User=root' "$bundle/scripts/school/lesson3-update-jobs@.service"
+# The preceding release's updater treats every uncommented setting as a required existing key.
+grep -Fxq '# UPDATE_BROWSER_CONTROL=0' "$bundle/.env.example"
+! grep -q '^UPDATE_BROWSER_CONTROL=' "$bundle/.env.example"
 grep -Fxq 'MaxConnections=2' "$bundle/scripts/school/lesson3-backup-jobs.socket"
 grep -Fxq 'OnCalendar=hourly' "$bundle/scripts/school/lesson3-school-backups.timer"
 # The timer makes no backup until setup has written its receipt (the school key exists by then).
@@ -141,12 +147,22 @@ default_volume=lesson3_lesson3_pgdata
 export LESSON3_BACKUP_DISK_DIR="$tmp/backup-disk" LESSON3_ARES_RECIPIENT_FILE="$tmp/ares-recipient"
 fresh() {
   export LESSON3_INSTALL_DIR="$tmp/$1" LESSON3_SYS_DIR="$tmp/$1/sys"
+  export LESSON3_UPDATE_STATE_DIR="$tmp/$1/update-state"
   cp -R "$bundle" "$LESSON3_INSTALL_DIR"
   cd "$LESSON3_INSTALL_DIR"
   mkdir -p mock/volumes "$LESSON3_SYS_DIR/class/dmi/id"
   touch mock/calls
   printf '%s\n' "$old_id" >"$LESSON3_SYS_DIR/class/dmi/id/product_uuid"
 }
+cat >"$tmp/bin/install" <<'STUB'
+#!/usr/bin/env bash
+if [[ "$*" == "-d -m 0700 -o 1001 -g 1001 $LESSON3_UPDATE_STATE_DIR/incoming/phone" ]]; then
+  mkdir -p -m 0700 -- "${@: -1}"
+else
+  /usr/bin/install "$@"
+fi
+STUB
+chmod +x "$tmp/bin/install"
 boot() { ./scripts/school/first-start.sh >mock/output 2>&1 || { cat mock/output >&2; fail "boot failed"; }; }
 refused() {
   local reason="$1"
@@ -216,6 +232,9 @@ done
 [[ "$(cat mock/uid-lookups)" == $'root-alias\nmissing-login\nlookup-failed' ]]
 LESSON3_BACKUP_USER=school-backup boot
 grep -Fxq -- '-- school-backup .env out/ops' mock/ownership
+grep -Fxq 'UPDATE_BROWSER_CONTROL=1' .env
+grep -Fxq "LESSON3_UPDATE_PHONE_DIR=$LESSON3_UPDATE_STATE_DIR/incoming/phone" .env
+[[ -d "$LESSON3_UPDATE_STATE_DIR/incoming/phone" ]]
 [[ "$(stat -c '%a' .env)" == 600 && "$(stat -c '%a' out/ops)" == 755 ]]
 # First start makes the root-owned disk backup folder for the backup login, once. The folder is
 # given away before it appears under its own name.

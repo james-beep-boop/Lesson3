@@ -146,6 +146,14 @@ jobs:
           for arch in amd64 arm64; do
             scripts/build-offline-update.sh "$GITHUB_REF_NAME" "$arch" dist/lesson3-online-deploy.tar.gz
           done
+      - name: Write the small browser update version file
+        run: |
+          set -euo pipefail
+          printf '%s %s %s %s %s\n' "$GITHUB_REF_NAME" "$(date -u +%FT%TZ)" \
+            "$(stat -c %s dist/lesson3-online-deploy.tar.gz)" \
+            "$(stat -c %s "dist/lesson3-offline-update-$GITHUB_REF_NAME-amd64.tar")" \
+            "$(stat -c %s "dist/lesson3-offline-update-$GITHUB_REF_NAME-arm64.tar")" \
+            >dist/lesson3-update-version.txt
       # The release is PUBLISHED WITH ITS BUNDLE ALREADY ATTACHED, by way of a draft.
       #
       # Creating a release first and uploading assets afterwards leaves a window in which GitHub
@@ -163,7 +171,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LESSON3_UPDATE_SIGNING_KEY: ${{ secrets.LESSON3_UPDATE_SIGNING_KEY }}
-        run: bash scripts/publish-release-bundle.sh "$GITHUB_REF_NAME" dist/lesson3-online-deploy.tar.gz
+        run: bash scripts/publish-release-bundle.sh "$GITHUB_REF_NAME" dist/lesson3-online-deploy.tar.gz dist/lesson3-update-version.txt
 
       # A release that is ADVERTISED but not INSTALLABLE is worse than no release: GitHub keeps
       # serving it as "Latest" while `releases/latest/download/...` returns 404, and the first person
@@ -196,7 +204,8 @@ jobs:
           cd "$work"
           # Asset availability can lag the upload by a moment; a few retries, not indefinite patience.
           for attempt in 1 2 3 4 5; do
-            if curl -fsSLO "$base/$asset" && curl -fsSLO "$base/$asset.sha256" && curl -fsSLO "$base/$asset.sig"; then
+            if curl -fsSLO "$base/$asset" && curl -fsSLO "$base/$asset.sha256" && curl -fsSLO "$base/$asset.sig" &&
+              curl --max-filesize 4096 -fsSLO "$base/lesson3-update-version.txt"; then
               break
             fi
             if [[ "$attempt" == 5 ]]; then
@@ -207,6 +216,7 @@ jobs:
           done
 
           sha256sum -c "$asset.sha256"
+          cmp lesson3-update-version.txt "$GITHUB_WORKSPACE/dist/lesson3-update-version.txt"
           # The key servers trust NOW (the previous release's), which a key handoff release differs from.
           ssh-keygen -Y verify -f "$GITHUB_WORKSPACE/dist/trusted-update-signers" -I ares-lesson3 \
             -n lesson3-update -s "$asset.sig" <"$asset"

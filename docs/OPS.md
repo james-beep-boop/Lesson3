@@ -7,7 +7,7 @@ This manual has two parts.
 - **Part 2 is the technical reference for the ARES operator**: how each script works, the developer's
   own server, monitoring, email and going public.
 
-To install the program, update it, or create the first administrator, use **DEPLOYMENT.md** in the
+To install the program or create the first administrator, use **DEPLOYMENT.md** in the
 installation folder ([online copy](https://github.com/james-beep-boop/Lesson3/blob/main/docs/LOCAL-SERVER-DEPLOYMENT.md)).
 Its "Words used in this manual" section explains terms such as *terminal*, *installation folder* and
 *`.env` file*.
@@ -33,6 +33,7 @@ Keep these three things apart:
 | Set up a school's backups for the first time | [Set up backups](#school-setup-password-locked-recovery-key) |
 | Make a backup now, or change the backup time | [Make a backup now](#routine-backup) |
 | Keep the backups working after a program update | [After a program update](#upgrading-an-older-backup-arrangement) |
+| Install a newer version | [Update Lesson3](#update-lesson3) |
 | A program update did not work, or you want the old version back | [Go back to the previous version](#go-back-to-the-previous-version) |
 | Check that a backup can really be restored | [Check a backup](#check-a-backup) |
 | Put back lost or damaged data | [Recover lost data](#recover-lost-data) |
@@ -299,7 +300,37 @@ does not run twice each night.
 If `scripts/setup-school-backups.sh` is missing, the program is older. Update the whole program; do not
 copy single scripts into it.
 
+## Update Lesson3
+
+1. Ask teachers to save their work. Choose a quiet time. Check that the school has a recent backup.
+2. Connect your phone or computer to the school's Wi-Fi. Sign in as a Site administrator.
+3. Open **Manage → System → Update Lesson3**. Check the installed version and free space.
+4. Choose where to get the update.
+   - **USB key**. Keep the ARES update file and its `.sha256` and `.sig` files together in
+     `ARES/lesson3-updates/` on the key. Plug it into the server. Tap **Look for updates**.
+   - **Server image**. Tap **Look for updates** to see updates that ARES left on the server.
+   - **This phone**. Choose the three matching ARES files, then tap **Send files**. If the upload
+     pauses, tap **Resume upload**. The update file can be up to 2 GB.
+   - **Internet**. Tap **Check the internet**. This fetches a small version file. Read the size
+     before you tap **Download version**. The server downloads only the parts of the program it needs.
+5. Tap **Update to…**. Wait for Lesson3 to check the ARES signature. Read the steps, enter your
+   sign-in password and tap **Start update**.
+6. Leave the page open. It reloads after Lesson3 restarts. Read the result on the page or under
+   **Past updates**.
+
+If **Update Lesson3** is missing from Manage, ask your technician to check
+[Enable browser updates](#enable-browser-updates). The terminal instructions in **DEPLOYMENT.md → Update from the terminal** also work without the browser.
+
 ## Go back to the previous version
+
+If the update did not start, check the result in **Update Lesson3**. It tells you if the server
+went back by itself. If it says the job stopped before finishing, ask your technician to check it.
+
+To go back on purpose, tap **Go back to version…** when it is available. Work saved since that
+update will be lost. Read the date, enter your sign-in password, type **GO BACK** and tap **Go back**.
+Keep the page open until Lesson3 answers.
+
+### Go back from the terminal
 
 **If a new version does not start, ARES Lesson Plans goes back by itself.** Just before an update, it
 keeps a copy of everything to go back to. Only root (the server's administrator account) can read
@@ -539,6 +570,58 @@ database.
 The rest of this manual is the operator's reference. New school installations use the release bundle
 described in DEPLOYMENT.md; the **Deploy** section below is specifically for the developer-managed Rock
 source checkout. A Site administrator's browser login does not grant a server login.
+
+## Enable browser updates
+
+The shipped school image enables the update socket beside the backup socket. First start sets
+`UPDATE_BROWSER_CONTROL=1` and makes the phone folder for container UID 1001. Keep the switch
+at `0` on public installations. Only the existing administrator role can use it. The socket
+starts the root worker for one fixed command at a time and allows status alongside it. There is
+no update timer. ARES can place a signed offline update and both sidecars in
+`/var/lib/lesson3-update/image/` before shipping the image.
+
+### Rock test site
+
+Run on the **Rock** as **david**, from the released test installation folder. These commands
+need the release that includes browser updates and a working `update-signers`.
+
+```bash
+(
+  set -euo pipefail
+  read -r -p 'Rock test installation folder: ' rock_test_dir
+  cd "$rock_test_dir"
+  rock_test_dir="$PWD"
+  [[ "$rock_test_dir" =~ ^/[A-Za-z0-9._/-]+$ && -f .env && -s update-signers ]]
+  test -x scripts/school/update-job.sh
+  sudo install -d -m 0755 /var/lib/lesson3-update/incoming
+  sudo install -d -m 0700 -o 1001 -g 1001 /var/lib/lesson3-update/incoming/phone
+  mkdir -p out/ops
+  chmod 0755 out/ops
+  for unit in lesson3-update-jobs.socket lesson3-update-jobs@.service; do
+    sed "s|/srv/lesson3|$rock_test_dir|g" "scripts/school/$unit" |
+      sudo tee "/etc/systemd/system/$unit" >/dev/null
+  done
+  sed -i '/^UPDATE_BROWSER_CONTROL=/d; /^LESSON3_UPDATE_PHONE_DIR=/d' .env
+  printf '\nUPDATE_BROWSER_CONTROL=1\nLESSON3_UPDATE_PHONE_DIR=/var/lib/lesson3-update/incoming/phone\n' >>.env
+  sudo systemctl daemon-reload
+  sudo systemctl enable --now lesson3-update-jobs.socket
+  sudo systemctl restart lesson3-update-jobs.socket
+  docker compose up -d --no-deps --no-build --force-recreate app
+)
+```
+
+Sign in as a Site administrator and open **Manage → System → Update Lesson3**. Check that it
+shows the installed version. To disable the feature, set `UPDATE_BROWSER_CONTROL=0` in `.env`,
+recreate the app and stop the socket after any job finishes.
+
+The host keeps update records in `/var/lib/lesson3-update/browser/audit/`. They survive the
+database going back. They contain the account, source, time, from/to versions and result.
+Use `journalctl -u 'lesson3-update-jobs@*.service'` for errors. If a power cut interrupted an
+update, use the original terminal command with the verified file held in
+`/var/lib/lesson3-update/incoming/verified/` (USB, image or phone) or
+`/var/lib/lesson3-update/browser/verified/` (internet). For an internet bundle, use
+`update.sh --bundle`. Follow [Going back after an update](#going-back-after-an-update-848)
+for the pending journal. Keep the verified files until the job finishes.
 
 ## Building offline updates
 
@@ -846,6 +929,7 @@ for unit in lesson3-copied-school-backup@.service lesson3-backup-jobs@.service l
     sudo tee "/etc/systemd/system/$unit.d/backup-login.conf" >/dev/null
 done
 sudo systemctl link /srv/lesson3/scripts/school/lesson3-backup-jobs@.service \
+  /srv/lesson3/scripts/school/lesson3-update-jobs@.service \
   /srv/lesson3/scripts/school/lesson3-school-backups.service \
   /srv/lesson3/scripts/school/lesson3-restore-retention.service
 for unit in lesson3-first-start.service lesson3-school-boot.service; do
@@ -854,6 +938,7 @@ for unit in lesson3-first-start.service lesson3-school-boot.service; do
     sudo tee "/etc/systemd/system/$unit.d/backup-login.conf" >/dev/null
 done
 sudo systemctl enable /srv/lesson3/scripts/school/lesson3-backup-jobs.socket \
+  /srv/lesson3/scripts/school/lesson3-update-jobs.socket \
   /srv/lesson3/scripts/school/lesson3-school-backups.timer \
   /srv/lesson3/scripts/school/lesson3-restore-retention.timer
 ```
