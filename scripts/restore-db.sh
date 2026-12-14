@@ -178,12 +178,12 @@ take_lock() {
   # restore cannot look inside it; a record it cannot read blocks.
   local pending="$REPO_DIR/.update-pending" phase
   [[ ! -e "$REPO_DIR/.go-back-pending" && ! -L "$REPO_DIR/.go-back-pending" ]] ||
-    die "going back to the previous version of ARES Lesson Plans has not finished. Finish it first: run go-back.sh --confirm GO-BACK again. Nothing was changed."
+    die "going back to the previous version of Maandalio has not finished. Finish it first: run go-back.sh --confirm GO-BACK again. Nothing was changed."
   if [[ -e "$pending" || -L "$pending" ]]; then
     phase="$(cat "$pending/phase" 2>/dev/null)" || phase=''
     if [[ "$phase" != opening ]] && ! [[ -d "$pending" && -r "$pending" && -x "$pending" && -n "$phase" &&
       ! -e "$pending/go-back" && ! -L "$pending/go-back" ]]; then
-      die "an update of ARES Lesson Plans has not finished, and it may still go back to the version before it ($pending). Finish it first: run the same update command again. Nothing was changed."
+      die "an update of Maandalio has not finished, and it may still go back to the version before it ($pending). Finish it first: run the same update command again. Nothing was changed."
     fi
   fi
   drop_scratch
@@ -1132,7 +1132,7 @@ if [[ "$LIVE" -eq 1 ]]; then
   else
     INSTALLED="$(git -C "$REPO_DIR" describe --tags --always --dirty 2>/dev/null || true)"
   fi
-  [[ "$INSTALLED" =~ ^[A-Za-z0-9._+-]+$ ]] || die "cannot tell which ARES Lesson Plans version is installed (no VERSION file, no git)"
+  [[ "$INSTALLED" =~ ^[A-Za-z0-9._+-]+$ ]] || die "cannot tell which Maandalio version is installed (no VERSION file, no git)"
   INSTALLED_MIGRATIONS="$(docker compose run --rm --no-deps -T -e RESTORE_CHECK_MODE=migrations \
     migrate npx payload run scripts/restore-check.ts 2>/dev/null | sed -n 's/^MIGRATION //p')" || true
   [[ -n "$INSTALLED_MIGRATIONS" ]] \
@@ -1362,7 +1362,7 @@ rm -f "$PLAIN"   # restored and counted; the decrypted dump has no further use
 # (`dev` is the marker Payload's development push leaves; it is not a migration.)
 echo "restore-db: schema check —"
 BACKUP_MIGRATIONS="$(psql_q "SELECT name FROM payload_migrations WHERE name <> 'dev' ORDER BY id;")" \
-  || fail_staged "the backup has no payload_migrations table; it is not an ARES Lesson Plans database this software can run."
+  || fail_staged "the backup has no payload_migrations table; it is not a Maandalio database this software can run."
 UNKNOWN=""; COUNT=0
 while IFS= read -r m; do
   [[ -n "$m" ]] || continue

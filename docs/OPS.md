@@ -23,7 +23,7 @@ or update has its own way to carry on, described below.
 
 Keep these three things apart:
 
-- the **ARES Lesson Plans sign-in password** — what people type in the browser;
+- the **Maandalio sign-in password** — what people type in the browser;
 - the **backup password** — on the school's recovery sheet; it unlocks the backups;
 - the **secrets in `.env`** — used by the program itself. Never change them, and never copy them to
   another school.
@@ -33,7 +33,7 @@ Keep these three things apart:
 | Set up a school's backups for the first time | [Set up backups](#school-setup-password-locked-recovery-key) |
 | Make a backup now, or change the backup time | [Make a backup now](#routine-backup) |
 | Keep the backups working after a program update | [After a program update](#upgrading-an-older-backup-arrangement) |
-| Install a newer version | [Update ARES Lesson Plans](#update-ares-lesson-plans) |
+| Install a newer version | [Update Maandalio](#update-maandalio) |
 | A program update did not work, or you want the old version back | [Go back to the previous version](#go-back-to-the-previous-version) |
 | Check that a backup can really be restored | [Check a backup](#check-a-backup) |
 | Put back lost or damaged data | [Recover lost data](#recover-lost-data) |
@@ -300,11 +300,11 @@ does not run twice each night.
 If `scripts/setup-school-backups.sh` is missing, the program is older. Update the whole program; do not
 copy single scripts into it.
 
-## Update ARES Lesson Plans
+## Update Maandalio
 
 1. Ask teachers to save their work. Choose a quiet time. Check that the school has a recent backup.
 2. Connect your phone or computer to the school's Wi-Fi. Sign in as a Site administrator.
-3. Open **Manage → System → Update ARES Lesson Plans**. Check the installed version and free space.
+3. Open **Manage → System → Update Maandalio**. Check the installed version and free space.
 4. Choose where to get the update.
    - **USB key**. Keep the ARES update file and its `.sha256` and `.sig` files together in
      `ARES/lesson3-updates/` on the key. Plug it into the server. Tap **Look for updates**.
@@ -313,26 +313,26 @@ copy single scripts into it.
      pauses, tap **Resume upload**. The update file can be up to 2 GB.
    - **Internet**. Tap **Check the internet**. This fetches a small version file. Read the size
      before you tap **Download version**. The server downloads only the parts of the program it needs.
-5. Tap **Update to…**. Wait for ARES Lesson Plans to check the ARES signature. Read the steps, enter your
+5. Tap **Update to…**. Wait for Maandalio to check the ARES signature. Read the steps, enter your
    sign-in password and tap **Start update**.
-6. Leave the page open. It reloads after ARES Lesson Plans restarts. Read the result on the page or under
+6. Leave the page open. It reloads after Maandalio restarts. Read the result on the page or under
    **Past updates**.
 
-If **Update ARES Lesson Plans** is missing from Manage, ask your technician to check
+If **Update Maandalio** is missing from Manage, ask your technician to check
 [Enable browser updates](#enable-browser-updates). The terminal instructions in **DEPLOYMENT.md → Update from the terminal** also work without the browser.
 
 ## Go back to the previous version
 
-If the update did not start, check the result in **Update ARES Lesson Plans**. It tells you if the server
+If the update did not start, check the result in **Update Maandalio**. It tells you if the server
 went back by itself. If it says the job stopped before finishing, ask your technician to check it.
 
 To go back on purpose, tap **Go back to version…** when it is available. Work saved since that
 update will be lost. Read the date, enter your sign-in password, type **GO BACK** and tap **Go back**.
-Keep the page open until ARES Lesson Plans answers.
+Keep the page open until Maandalio answers.
 
 ### Go back from the terminal
 
-**If a new version does not start, ARES Lesson Plans goes back by itself.** Just before an update, it
+**If a new version does not start, Maandalio goes back by itself.** Just before an update, it
 keeps a copy of everything to go back to. Only root (the server's administrator account) can read
 that copy, so only an update run as root keeps one: run updates with `sudo`, as the update steps in
 `DEPLOYMENT.md` show. An update run without root says so; if its new version does not start, it stops
@@ -340,7 +340,7 @@ and asks you to call ARES. If the new version does not answer within
 five minutes, it
 puts the previous version and that copy back. If the disk does not have room to go back, the update
 stops before it changes anything and says so. The update ends with:
-*"Version X did not start, so ARES Lesson Plans went back to version Y. Nothing was lost."* Tell ARES,
+*"Version X did not start, so Maandalio went back to version Y. Nothing was lost."* Tell ARES,
 and keep using the school's lessons as before. You can try the same update again later.
 
 A new version is opened to teachers only once it answers. So going back by itself never removes
@@ -360,7 +360,7 @@ it stops and says to call ARES. If the backup page then says going back "failed 
 ARES too; that cannot be undone from the page.
 
 If the server restarts while an update is running, it waits for the update to finish before it
-opens ARES Lesson Plans. If you start an update while the server is still starting, the update says
+opens Maandalio. If you start an update while the server is still starting, the update says
 so: wait a few minutes and run it again.
 
 An update, and going back, wait while a restore of a backup is unfinished or still running. The
@@ -389,7 +389,7 @@ Going back is possible until the next update, and needs no internet and no backu
 says plainly when it cannot be done (no earlier version, or its program or copy is missing); then
 nothing is changed. If it stops part-way (for example, a power cut), run the same command again.
 
-If the server restarts in the middle of an update or of going back, ARES Lesson Plans stays off and
+If the server restarts in the middle of an update or of going back, Maandalio stays off and
 the boot log says why, so no work is saved that going back would then lose. Run the same command
 again; the program starts when it finishes.
 
@@ -433,7 +433,7 @@ recovery: Not yet tested**, which needs a whole machine rebuilt from its backups
 ## Recover lost data
 <a id="recover-lost-data"></a>
 
-Recovery **replaces everything** in ARES Lesson Plans with the contents of one backup. Work saved
+Recovery **replaces everything** in Maandalio with the contents of one backup. Work saved
 after that backup is lost. Agree the restore with the school's administrator first.
 
 ### Restore in the browser
@@ -477,7 +477,7 @@ after the restore is lost if you undo it.
   folder and `school-recovery-key.age`, and the password from the recovery sheet. Follow the steps
   below.
 - **School recovery key configured** — you need the backup file and its `files/` folder, plus the
-  matching private key on the machine where the restore will run (not on the ARES Lesson Plans
+  matching private key on the machine where the restore will run (not on the Maandalio
   server), and a temporary copy of the database software running on that machine. That means a local
   Compose stack with `postgres` up, as in the restore drill in Part 2. The school keeps the unlocked
   key somewhere safe, away from the server, and it is not on the drive. The Backups page shows where
@@ -610,7 +610,7 @@ need the release that includes browser updates and a working `update-signers`.
 )
 ```
 
-Sign in as a Site administrator and open **Manage → System → Update ARES Lesson Plans**. Check that it
+Sign in as a Site administrator and open **Manage → System → Update Maandalio**. Check that it
 shows the installed version. To disable the feature, set `UPDATE_BROWSER_CONTROL=0` in `.env`,
 recreate the app and stop the socket after any job finishes.
 
@@ -1263,7 +1263,7 @@ Web upload of the 728-lesson grade (`--web-upload --units 67 --lessons 728`):
 ## Optional PDF link library
 
 Lesson prose can link to internet addresses and to PDFs in one flat directory on the Rock. This is a
-read-only folder, not file management: ARES Lesson Plans never writes, renames, replaces or deletes the
+read-only folder, not file management: Maandalio never writes, renames, replaces or deletes the
 files. The Compose app receives only this mount:
 
 ```text
@@ -1301,7 +1301,7 @@ explicit backup/versioning policy before these files become records of value.
 
 ## Search engines
 
-By default ARES Lesson Plans asks search engines such as Google and Bing **not** to list the site.
+By default Maandalio asks search engines such as Google and Bing **not** to list the site.
 Lesson plans already need sign-in, so without this the only pages a search engine could show are
 the sign-in pages. Keep it this way unless the site goes public (the planned public library).
 
@@ -1501,7 +1501,7 @@ env-overridable in `.env` (`PRUNE_EXPORT_JOB_DAYS` 14, `PRUNE_EMAIL_JOB_DAYS` 18
 pre-prune snapshot always exists:
 
 ```cron
-# ARES Lesson Plans retention prune (completed export jobs 14d / email+ping jobs 180d / failed 90d / rate counters 7d)
+# Maandalio retention prune (completed export jobs 14d / email+ping jobs 180d / failed 90d / rate counters 7d)
 30 3 * * *  /srv/lesson3/scripts/prune-db.sh >> /srv/lesson3/out/prune.log 2>&1
 ```
 
@@ -2130,8 +2130,11 @@ SMTP_PORT=465
 SMTP_USER=notifications@kenyalessons.org
 SMTP_PASS=<mailbox password — .env only, never committed>
 EMAIL_FROM_ADDRESS=notifications@kenyalessons.org   # keep == SMTP_USER (SPF/DKIM alignment)
-EMAIL_FROM_NAME=ARES Lesson Plans                    # display name; this env OVERRIDES the app default
+EMAIL_FROM_NAME=Maandalio                           # display name; overrides the app default
 ```
+
+Before upgrading an existing installation, check `EMAIL_FROM_NAME` in its `.env` file. If it still
+has the previous product name, set it to `Maandalio` so outgoing mail shows the new name.
 
 DreamHost routes outbound through MailChannels and DKIM-signs automatically — nothing to enable.
 `EMAIL_FROM_ADDRESS` must match `SMTP_USER` (a real mailbox; an alias can't authenticate), or
@@ -2154,7 +2157,7 @@ after changing email config and confirm the link is absolute.
   `p=quarantine`/`reject` later once reports confirm legit mail passes).
 
 **Verify after deploy:** trigger a real email (forgot-password on a known account, or a fresh signup's
-verification link) and confirm it lands in the inbox and reads `ARES Lesson Plans
+verification link) and confirm it lands in the inbox and reads `Maandalio
 <notifications@kenyalessons.org>`; in Gmail's "Show original" both `SPF` and `DKIM` show **PASS**. A
 mail-tester.com run scores SPF/DKIM/DMARC in one shot.
 

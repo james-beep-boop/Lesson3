@@ -1,6 +1,6 @@
-# Install and look after ARES Lesson Plans on a school server
+# Install and look after Maandalio on a school server
 
-This manual is for the **technician** who installs ARES Lesson Plans on a school's server, updates
+This manual is for the **technician** who installs Maandalio on a school's server, updates
 it, and sets up its backups. Teachers and school administrators do not need it: they use the Guide
 inside the program.
 
@@ -11,7 +11,7 @@ fix it, send the exact error message to ARES.
 ## Words used in this manual
 
 - **Terminal** — the window on the server where you type commands. You need a login to the server
-  (this is not the same as an ARES Lesson Plans sign-in).
+  (this is not the same as a Maandalio sign-in).
 - **Installation folder** — the folder on the server that holds the program's settings and scripts.
   The examples use `/srv/lesson3`. If you chose another folder, use that instead.
 - **`.env` file** — the settings file in the installation folder. It holds secret passwords that the
@@ -22,7 +22,7 @@ fix it, send the exact error message to ARES.
   different: it holds ARES lesson plans, and a school administrator uploads it in the browser.
 - **Checksum** — a code that proves a download arrived complete and undamaged.
 - **Backup password** and **recovery sheet** — chosen when you set up backups. The password unlocks
-  the school's backups. It is different from anyone's ARES Lesson Plans sign-in password.
+  the school's backups. It is different from anyone's Maandalio sign-in password.
 
 ## What do you need to do?
 
@@ -45,7 +45,7 @@ older installation.**
 
 ## Before you start
 
-For the ARES disk image that starts Lesson3 on first boot, see
+For the ARES disk image that starts Maandalio on first boot, see
 [Preparing an ARES image](OPS.md#preparing-an-ares-image).
 
 The server needs:
@@ -63,7 +63,7 @@ The server needs:
   signature. Install it now (on Ubuntu or Debian: `sudo apt-get install openssh-client`): a school
   server may have no internet when it next updates.
 
-ARES Lesson Plans is for the school's own network. Computers on that network reach it on port
+Maandalio is for the school's own network. Computers on that network reach it on port
 **3001**. **Do not open port 3001 to the internet.** Putting it on the public internet needs extra
 security work; see "Going public" in `OPS.md`.
 
@@ -314,14 +314,14 @@ rules.
 
 1. Ask teachers to save their work. Check that backups are up to date.
 2. Sign in as a Site administrator over the school's Wi-Fi.
-3. Open **Manage → System → Update ARES Lesson Plans**.
+3. Open **Manage → System → Update Maandalio**.
 4. Look for an update on the server or a USB key. You can also send the ARES files from your
    phone or check the internet and choose to download.
 5. Tap **Update to…** and check that the update is signed by ARES. Enter your sign-in password
    and tap **Start update**.
-6. Leave the page open while Lesson3 restarts. It reloads and shows the result.
+6. Leave the page open while Maandalio restarts. It reloads and shows the result.
 
-See **OPS.md → Update ARES Lesson Plans** for where to put the files. Use the terminal steps below
+See **OPS.md → Update Maandalio** for where to put the files. Use the terminal steps below
 if the browser page is missing or a technician needs to finish an interrupted update.
 
 ### Update from the terminal
@@ -370,7 +370,7 @@ sudo /srv/lesson3/update.sh --bundle "$workdir/lesson3-online-deploy.tar.gz" /sr
    `lesson3-offline-update-<version>-amd64.tar` and its matching `.tar.sha256` and `.tar.sig`
    files. Use the `arm64` files for an ARM64 server such as the Rock. On the server, `uname -m`
    prints `x86_64` for the AMD64 file or `aarch64` for the ARM64 file.
-   [ARES Lesson Plans releases](https://github.com/james-beep-boop/Lesson3/releases)
+   [Maandalio releases](https://github.com/james-beep-boop/Lesson3/releases)
 2. Put all three files in the same folder on the USB key or server. Do not rename them.
    The installation disk needs at least twice the update file's size plus 2 GB free. The disk
    that holds the container images also needs room for the unpacked images. If space runs short,
@@ -661,7 +661,7 @@ The images are multi-architecture, so they run natively on Apple Silicon. Two th
 `/srv` cannot be created on macOS, so install under your home directory; and macOS lacks `sha256sum`,
 so verify with `shasum`. Before starting, give Docker Desktop at least 4–5 GB of memory (Settings →
 Resources), and confirm `docker compose ls` shows no existing project named `lesson3` and that nothing
-already listens on port 3001. A Mac that also runs an ARES Lesson Plans development stack under the `lesson3`
+already listens on port 3001. A Mac that also runs a Maandalio development stack under the `lesson3`
 project name must not be used: the removal step below would delete that stack's database.
 
 ```bash
@@ -756,7 +756,7 @@ Follow the current working agreements in `AGENTS.md` and wait for the full CI ga
 ```bash
 git switch main
 git pull --ff-only
-git tag -a v0.84 -m "ARES Lesson Plans v0.84"  # example only: confirm the next unused version first
+git tag -a v0.84 -m "Maandalio v0.84"  # example only: confirm the next unused version first
 git push origin v0.84
 ```
 

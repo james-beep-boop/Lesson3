@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepare and start a new ARES Lesson Plans local-server installation from a release bundle.
+# Prepare and start a new Maandalio local-server installation from a release bundle.
 set -euo pipefail
 
 die() { echo "install: ERROR: $*" >&2; exit 1; }
@@ -221,10 +221,10 @@ for _ in $(seq 1 60); do
   if curl -fsS --max-time "$((remaining < 5 ? remaining : 5))" "$health_url" >/dev/null 2>&1; then
     login_url="${admin_url%/}/login"
     echo
-    echo "install: ARES Lesson Plans is ready."
+    echo "install: Maandalio is ready."
     echo "install: NEXT STEP - create the first Site Administrator at:"
     echo "install:   $login_url"
-    echo "install: There is no default ARES Lesson Plans username or password."
+    echo "install: There is no default Maandalio username or password."
     echo "install: On that page, enter the administrator's name, an email-format sign-in name,"
     echo "install: and a new password of at least 8 characters. The address need not receive email."
     echo "install: Store those credentials securely; they are not written to .env or printed here."

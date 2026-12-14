@@ -506,7 +506,7 @@ describe('PageHeader', () => {
     // The two slots are separate precisely so neither the Guide nor the lesson page has to move its
     // text to share one component. Order is the contract.
     const { container } = render(
-      <PageHeader title="ARES Lesson Plans" kicker={<p className="guide-kicker">User guide</p>}>
+      <PageHeader title="Maandalio" kicker={<p className="guide-kicker">User guide</p>}>
         <p className="lesson-context">Biology · Grade 10</p>
       </PageHeader>,
     )
@@ -519,13 +519,13 @@ describe('PageHeader', () => {
   it('keeps title-side actions beside the title and separate from page actions', () => {
     const { container } = render(
       <PageHeader
-        title="ARES Lesson Plans"
+        title="Maandalio"
         titleActions={<button>Take the Guided Tour Again</button>}
         actions={<a href="#back">Back to lesson plans</a>}
       />,
     )
     const titleRow = container.querySelector('.page-heading__title-row')!
-    expect(titleRow.querySelector('h1')?.textContent).toBe('ARES Lesson Plans')
+    expect(titleRow.querySelector('h1')?.textContent).toBe('Maandalio')
     expect(titleRow.querySelector('button')?.textContent).toBe('Take the Guided Tour Again')
     expect(container.querySelector('.page-heading__actions a')?.textContent).toBe(
       'Back to lesson plans',

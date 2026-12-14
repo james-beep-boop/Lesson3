@@ -284,7 +284,7 @@ it('counts every ID file, used or not, and keeps a technical note behind Show de
         status: 'refused',
         sentence: 'Lesson plan.',
         detail:
-          'These files are newer than this app. Ask your technician to update ARES Lesson Plans, then upload again. Technical details: set format 2, schema 9.0.0.',
+          'These files are newer than this app. Ask your technician to update Maandalio, then upload again. Technical details: set format 2, schema 9.0.0.',
       },
     ],
     plans: [],
@@ -310,7 +310,7 @@ it('counts every ID file, used or not, and keeps a technical note behind Show de
 
   const refused = checked.getByRole('list', { name: 'Needs your attention' })
   within(refused).getByText(
-    'These files are newer than this app. Ask your technician to update ARES Lesson Plans, then upload again.',
+    'These files are newer than this app. Ask your technician to update Maandalio, then upload again.',
   )
   const technical = within(refused).getByText('set format 2, schema 9.0.0.')
   expect(technical.closest('details')!.open).toBe(false)

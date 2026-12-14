@@ -339,7 +339,7 @@ running="$(compose ps --status running --services app 2>/dev/null)" || fail "Can
 if [[ "$running" != app ]]; then
   check_images
   quiet_compose up -d --no-deps --no-build --pull never gotenberg app || fail "The app did not start."
-  log "Started ARES Lesson Plans."
+  log "Started Maandalio."
 fi
 exec 7>&-
 deadline=$((SECONDS + 300))

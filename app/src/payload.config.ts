@@ -171,7 +171,7 @@ export default buildConfig({
     // the editor are pinned light too instead of following the device's dark mode. Payload's default
     // ('all') switched to dark on a dark-mode device, so the site flipped between themes page to page.
     theme: 'light',
-    // Brand the admin as "ARES Lesson Plans": titleSuffix sets the browser tab; the Icon
+    // Use the product name in the admin: titleSuffix sets the browser tab; the Icon
     // graphic replaces the nav mark. `icons` replaces Payload's default light and dark favicons
     // with the same tab icon the App uses (see app/siteIcons.ts). (The login-page Logo graphic is
     // gone — /admin/login now redirects to the single frontend login, so it was never seen.)

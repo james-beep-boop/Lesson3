@@ -42,7 +42,7 @@ describe('SMTP send to a server that never greets', () => {
     const started = Date.now()
     const error = await transport
       .sendMail({
-        from: 'ARES Lesson Plans <no-reply@example.org>',
+        from: 'Maandalio <no-reply@example.org>',
         to: 'teacher@example.org',
         subject: 'Time limit test',
         text: 'Time limit test',

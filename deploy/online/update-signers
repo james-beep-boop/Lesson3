@@ -1,4 +1,4 @@
-# Keys trusted to sign ARES Lesson Plans updates (OpenSSH allowed-signers format).
+# Keys trusted to sign Maandalio updates (OpenSSH allowed-signers format).
 # The INSTALLED copy of this file decides which updates a server accepts. An update's own copy is
 # never used to check that update; it is trusted only after that update has finished.
 # Format of a key line:

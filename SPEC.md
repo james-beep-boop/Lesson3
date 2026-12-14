@@ -1,6 +1,6 @@
-# ARES Lesson Plans — Specification
+# Maandalio — Specification
 
-**Public application name:** ARES Lesson Plans. `Lesson3` is the repository name, not the name shown to teachers.
+**Public application name:** Maandalio, shown alone. `Lesson3` is only the repository name.
 
 > Canonical reference for the build. All architectural decisions and clarifications agreed during design are recorded here. Code must conform to this spec.
 >
@@ -1856,8 +1856,8 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   (`install.sh --check-signing`); an installation without `update-signers` checks it before its
   first signed-era update.
 
-- **Update ARES Lesson Plans in Manage (#849).** A Site administrator can use **Manage → System →
-  Update ARES Lesson Plans** on school Wi-Fi. `UPDATE_BROWSER_CONTROL=1` enables the page and API for the
+- **Update Maandalio in Manage (#849).** A Site administrator can use **Manage → System →
+  Update Maandalio** on school Wi-Fi. `UPDATE_BROWSER_CONTROL=1` enables the page and API for the
   installation. The default is off. The app rechecks the sign-in password and account for
   update and deliberate go-back. Go-back also requires typing `GO BACK` and accepting the loss
   of work saved since the dated copy. The confirmation names the installed and chosen versions.
@@ -1922,7 +1922,7 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     update is refused unchanged. When that start fails, or the migration and the first answer on
     `/login` together take more than five minutes (Compose waits for the migration, so it is run under
     `timeout`), `update.sh` goes back,
-    writes `status.json` result `went-back` ("Version X did not start, so ARES Lesson Plans went back
+    writes `status.json` result `went-back` ("Version X did not start, so Maandalio went back
     to version Y. Nothing was lost.") and exits 3. If going back fails, it stops with everything kept
     and says to call ARES. Once the new version answers it is given its port (phase `publishing`).
     If that start fails before Docker ever ran an app container with a published port (`StartedAt`
@@ -1988,7 +1988,7 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   The trusted `scripts/set-school-name.ts` operator command uses the same validation and lock for
   commissioning. Ordinary global REST writes stay forbidden; reads stay Site-Administrator-only.
   A server-side render-cached projection selects only the name for public display and omits it if the
-  read fails. It appears as the sign-in page's heading (above the headline, with ARES Lesson Plans in the brand strip), in frontend tab titles,
+  read fails. It appears as the sign-in page's heading (above the headline, with Maandalio in the brand strip), in frontend tab titles,
   at the top of the avatar menu, and under Lesson Plans, Discussions and Manage headings. The hub may
   use **Kenya Lessons · all schools**. Never in the top bar, a logo, generated documents, emails or the
   public Explore page. Without a name, existing headings and titles are unchanged.

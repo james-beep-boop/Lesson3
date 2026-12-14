@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Apply this release bundle to an existing bundle-based ARES Lesson Plans installation.
+# Apply this release bundle to an existing bundle-based Maandalio installation.
 set -euo pipefail
 
 die() { failure_message="$*"; echo "update: ERROR: $*" >&2; exit 1; }
@@ -95,7 +95,7 @@ fi
   || die "pass the update file: $TARGET/update.sh --bundle /path/to/lesson3-online-deploy.tar.gz $TARGET"
 [[ -f "$TARGET/compose.yaml" && -f "$TARGET/.env" && -f "$TARGET/.env.example" \
   && -f "$TARGET/VERSION" && -x "$(helpers_of "$TARGET")/backup-db.sh" ]] \
-  || die "target is not a bundle-based ARES Lesson Plans installation"
+  || die "target is not a bundle-based Maandalio installation"
 
 # Resolve relative mounts and env_file against the installation, not the staged bundle directory.
 # Use the same .env precedence and destination defaults as the backup script.
@@ -127,7 +127,7 @@ if [[ -n "$browser_from" ]]; then
   # After the go-back copy, a technician uses the original terminal recovery command.
   unset ALLOW_UNSIGNED_UPDATE ALLOW_UNBACKED_UPDATE
   [[ -s "$TARGET/update-signers" && "$(tr -d '[:space:]' <"$TARGET/VERSION")" == "$browser_from" ]] ||
-    die "The installation changed. Refresh Update ARES Lesson Plans or call ARES."
+    die "The installation changed. Refresh Update Maandalio or call ARES."
   if [[ -e "$PENDING" ]]; then
     case "$(cat "$PENDING/phase" 2>/dev/null)" in
       staged|backed-up) ;;
@@ -217,7 +217,7 @@ trap 'exit 143' TERM
 (umask 022; mkdir -p "$status_dir")
 # ⚑ No restore of a backup may start while an update runs, nor run when one starts (go-back-steps.sh,
 # go_back_take_restore_lock): taken before the restore journal is read, held until this updater exits.
-go_back_take_restore_lock || die "$GO_BACK_LOCK_ERROR The update did not start; ARES Lesson Plans was not changed."
+go_back_take_restore_lock || die "$GO_BACK_LOCK_ERROR The update did not start; Maandalio was not changed."
 # Keep the last success visible until a new attempt passes the read-only checks.
 if grep -Fq ',"result":"success","message":' "$status_dir/status.json" 2>/dev/null; then
   publish_status=0
@@ -254,7 +254,7 @@ go_back_after_failure() {
   went_back=1
   status_phase=went-back
   publish_status=1
-  write_status went-back "Version $new_version did not start, so ARES Lesson Plans went back to version $old_version. Nothing was lost."
+  write_status went-back "Version $new_version did not start, so Maandalio went back to version $old_version. Nothing was lost."
   # The go-back copy stays until a later update succeeds (go_back_retire). The newer database is kept
   # by restore-db.sh as lesson3_before_restore_<id>.
   # ⚑ THE CLOSE IS JOURNALED TOO (review 2026-12-18). Archiving the pending update removes the record a
@@ -288,7 +288,7 @@ go_back_after_failure() {
 # previous one runs again.
 went_back_closed() {
   set_phase "$1" closed
-  echo "update: version $new_version did not start, so ARES Lesson Plans went back to version $old_version. Nothing was lost."
+  echo "update: version $new_version did not start, so Maandalio went back to version $old_version. Nothing was lost."
   exit 3
 }
 # A new version that does not start: go back when this update has a go-back copy, else stop as before.
@@ -466,7 +466,7 @@ finish_update() {
   atomic_copy "$recovery_dir/bundle/update-signers" "$TARGET/update-signers"
   status_phase=completed
   publish_status=1
-  write_status success "ARES Lesson Plans $new_version is ready."
+  write_status success "Maandalio $new_version is ready."
   set_phase "$recovery_dir" completed
 }
 phase=staged
@@ -504,7 +504,7 @@ elif [[ "$new_version" == "$old_version" ]]; then
       ! cmp -s "$recovery_dir/previous.json" "$status_dir/previous.json"; then
       old_version="$(<"$recovery_dir/previous/VERSION")"
       finish_update
-      echo "update: ARES Lesson Plans $new_version is ready."
+      echo "update: Maandalio $new_version is ready."
       exit 0
     fi
   done
@@ -539,7 +539,7 @@ health_probe=(curl -fsS)
 # ⚑ An unfinished restore of a backup would block going back (go_back_restore_conflict). Refuse while
 # the running version is still untouched: before the copy stops it, and before any image is loaded.
 if [[ "$phase" == staged || "$phase" == backed-up ]]; then
-  conflict="$(go_back_restore_conflict)" || die "$conflict The update did not start; ARES Lesson Plans was not changed."
+  conflict="$(go_back_restore_conflict)" || die "$conflict The update did not start; Maandalio was not changed."
 fi
 if [[ -f "$PENDING/go-back" ]]; then
   go_back_copy="$(<"$PENDING/go-back")"
@@ -678,7 +678,7 @@ if [[ "$phase" != publishing && "$phase" != opening ]]; then
     ! private_compose_closed; then
     rm -f "$PRIVATE_COMPOSE.tmp" "$PRIVATE_COMPOSE"
     unchanged=
-    [[ "$phase" != staged && "$phase" != backed-up ]] || unchanged=' ARES Lesson Plans was not changed.'
+    [[ "$phase" != staged && "$phase" != backed-up ]] || unchanged=' Maandalio was not changed.'
     die "The Compose file of version $new_version could not be prepared for a first start without its port.$unchanged Call ARES."
   fi
 fi
@@ -707,11 +707,11 @@ if [[ "$phase" == staged ]]; then
     # sets HOME (and USER, LOGNAME) to the login's and keeps the rest of the environment.
     backup_as=()
     backup_login=
-    backup_owner="$(go_back_ops_owner)" || die "The owner of $TARGET/out/ops cannot be read. ARES Lesson Plans was not changed."
+    backup_owner="$(go_back_ops_owner)" || die "The owner of $TARGET/out/ops cannot be read. Maandalio was not changed."
     if [[ -n "$backup_owner" ]]; then
       backup_login="$(stat -c %U -- "$TARGET/out/ops")" || backup_login=
       [[ "$backup_login" =~ ^[A-Za-z_][A-Za-z0-9._-]*[$]?$ && "$backup_login" != UNKNOWN ]] ||
-        die "The account that owns $TARGET/out/ops (the backup login) has no valid name. ARES Lesson Plans was not changed."
+        die "The account that owns $TARGET/out/ops (the backup login) has no valid name. Maandalio was not changed."
       need runuser
       backup_as=(runuser -u "$backup_login" --)
     fi
@@ -754,23 +754,23 @@ if [[ "$phase" == copied && -n "$go_back_copy" && ! -f "$go_back_copy" ]]; then 
 if [[ "$phase" == backed-up ]]; then
   if [[ -n "$go_back_copy" ]]; then
     # ⚑ The app is stopped FIRST, so nothing saved before the new version starts is missing from the copy.
-    progress copying "Stopping ARES Lesson Plans and keeping a copy to go back to."
+    progress copying "Stopping Maandalio and keeping a copy to go back to."
     "${compose[@]}" -f "$TARGET/compose.yaml" stop app </dev/null \
-      || die "ARES Lesson Plans could not be stopped for the go-back copy. Run the same update command again."
+      || die "Maandalio could not be stopped for the go-back copy. Run the same update command again."
     # The moment work stopped being saved: what a deliberate go-back later tells people it leaves out.
     # (Not the copy's name, which was chosen before the download and the backup, maybe an hour earlier.)
     date -u +%Y-%m-%dT%H:%M:%SZ >"$PENDING/go-back-at.tmp"
     mv -f "$PENDING/go-back-at.tmp" "$PENDING/go-back-at"
     if ! go_back_make_copy "$go_back_copy"; then
       "${compose[@]}" -f "$TARGET/compose.yaml" start app </dev/null || true
-      die "${GO_BACK_ERROR:-The go-back copy could not be made.} ARES Lesson Plans was started again and was not updated. Fix this, then run the same update command again."
+      die "${GO_BACK_ERROR:-The go-back copy could not be made.} Maandalio was started again and was not updated. Fix this, then run the same update command again."
     fi
     # The copy is in place and no migration has run: the last moment to find that going back would
     # not fit (go_back_room). The copy is removed again (it is taken anew on the next attempt).
     if ! room="$(go_back_room "$go_back_copy")"; then
       rm -f -- "$go_back_copy"
       "${compose[@]}" -f "$TARGET/compose.yaml" start app </dev/null || true
-      die "$room ARES Lesson Plans was started again and was not updated. Make room, then run the same update command again."
+      die "$room Maandalio was started again and was not updated. Make room, then run the same update command again."
     fi
   fi
   set_phase "$PENDING" copied
@@ -806,7 +806,7 @@ app_was_opened() {
 if [[ "$phase" != publishing && "$phase" != opening ]]; then
   # Mark the conservative migration boundary BEFORE replacing anything. A retry can repair a partial
   # file activation, but must never replace the original snapshot or take a post-migration backup.
-  progress activating "Updating the database and starting ARES Lesson Plans."
+  progress activating "Updating the database and starting Maandalio."
   set_phase "$PENDING" activating
   atomic_copy "$activation_compose" "$TARGET/compose.yaml"
   for file in .env.example DEPLOYMENT.md OPS.md NOTICE; do
@@ -832,7 +832,7 @@ if [[ "$phase" != publishing && "$phase" != opening ]]; then
   if ! compose_up_within "$(ready_seconds)" -f "$PRIVATE_COMPOSE"; then
     activation_failed "startup failed or did not finish within five minutes (the database update may have hung); previous deployment files are in $PENDING/previous"
   fi
-  progress checking-health "Waiting for ARES Lesson Plans to answer."
+  progress checking-health "Waiting for Maandalio to answer."
   if ! wait_until_ready private "$((ready_deadline - SECONDS))"; then
     compose_logs "$TARGET/compose.yaml"
     activation_failed "the updated app did not become ready within five minutes; do not start the old app without evaluating migrations"
@@ -841,7 +841,7 @@ if [[ "$phase" != publishing && "$phase" != opening ]]; then
   phase=publishing
 fi
 
-progress opening "Opening ARES Lesson Plans $new_version to everyone."
+progress opening "Opening Maandalio $new_version to everyone."
 ready_deadline=$((SECONDS + $(ready_seconds)))
 if ! compose_up_within "$(ready_seconds)" -f "$TARGET/compose.yaml"; then
   if [[ "$phase" == publishing ]]; then
@@ -881,7 +881,7 @@ atomic_copy "$PENDING/bundle/VERSION" "$TARGET/VERSION"
 mkdir -p "$TARGET/releases"
 mv "$PENDING" "$recovery_dir"
 finish_update
-echo "update: ARES Lesson Plans $new_version is ready at ${admin_url%/}/login"
+echo "update: Maandalio $new_version is ready at ${admin_url%/}/login"
 echo "update: original deployment files and backup evidence retained at $recovery_dir"
 if [[ -n "$go_back_copy" ]]; then
   echo "update: to go back to $old_version on purpose until the next update: $TARGET/go-back.sh"

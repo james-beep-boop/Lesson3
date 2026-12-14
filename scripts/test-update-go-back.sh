@@ -397,7 +397,7 @@ check "[cut] and its files belong to the backup login" eq \
 run_update 60 "$BAD"
 check "the same update command carries on going back (exit 3)" exit_is 3
 check "and says version $BAD did not start and it went back to $A" \
-  has "version $BAD did not start, so ARES Lesson Plans went back to version $A. Nothing was lost."
+  has "version $BAD did not start, so Maandalio went back to version $A. Nothing was lost."
 check "release A is installed again (VERSION and compose.yaml)" eq "$(installed) $(same_compose a && echo same)" "$A same"
 check "the status says went-back" eq "$(status_result)" went-back
 check "the app of release A answers" app_booted
@@ -476,7 +476,7 @@ check "[cut] the restore had finished" eq "$(journal_key state) $(journal_key go
 check "[cut] and its journal was still root's" eq "$(in_install 'stat -c %u out/ops/restore-journal.json')" 0
 run_go_back --confirm GO-BACK
 check "going back succeeds" exit_is 0
-check "and says so" has "ARES Lesson Plans went back to version $A."
+check "and says so" has "Maandalio went back to version $A."
 check "release A is installed again (VERSION and compose.yaml)" eq "$(installed) $(same_compose a && echo same)" "$A same"
 check "release A's app answers" app_booted
 check "the app is release A's" eq "$(app_release)" none

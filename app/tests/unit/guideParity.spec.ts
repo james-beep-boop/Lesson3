@@ -316,7 +316,7 @@ const CLAIMS: { what: string; claim: string }[] = [
   {
     what: 'Site Administrator is an application role, not server or private-key access',
     claim:
-      'Being a Site administrator in ARES Lesson Plans does not give you a server login or a recovery key',
+      'Being a Site administrator in Maandalio does not give you a server login or a recovery key',
   },
   {
     what: 'recovery instructions branch by the reported key state',
@@ -488,7 +488,7 @@ const OPS_CLAIMS: { what: string; claim: string }[] = [
   {
     what: 'school-held key recovery needs the backup file, its files/ folder and the private key',
     claim:
-      'you need the backup file and its files/ folder, plus the matching private key on the machine where the restore will run (not on the ARES Lesson Plans server)',
+      'you need the backup file and its files/ folder, plus the matching private key on the machine where the restore will run (not on the Maandalio server)',
   },
   {
     what: 'school-held key recovery needs a temporary copy of the database software on that machine',
@@ -497,7 +497,7 @@ const OPS_CLAIMS: { what: string; claim: string }[] = [
   {
     what: 'recovery replaces all data, and work saved after the backup is lost',
     claim:
-      'Recovery replaces everything in ARES Lesson Plans with the contents of one backup. Work saved after that backup is lost.',
+      'Recovery replaces everything in Maandalio with the contents of one backup. Work saved after that backup is lost.',
   },
   {
     // Design A1 (2026-10-21): a live restore is staged and reversible until the previous database is
@@ -546,7 +546,7 @@ describe('the in-app guide and USER_GUIDE.md preserve shared rules', () => {
   // Proves the fixtures are the files we think they are, so a claim can never pass against an empty
   // string — the way a mis-resolved path would otherwise read as "no contradiction found".
   it('reads both guides', () => {
-    expect(md).toContain('ARES Lesson Plans')
+    expect(md).toContain('Maandalio')
     expect(page).toContain('Subject-grade administrators')
   })
 
