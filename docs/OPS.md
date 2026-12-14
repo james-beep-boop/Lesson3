@@ -1299,6 +1299,41 @@ stay stable.
 the source PDFs elsewhere and be prepared to copy them back. A production resource library needs an
 explicit backup/versioning policy before these files become records of value.
 
+## Search engines
+
+By default ARES Lesson Plans asks search engines such as Google and Bing **not** to list the site.
+Lesson plans already need sign-in, so without this the only pages a search engine could show are
+the sign-in pages. Keep it this way unless the site goes public (the planned public library).
+
+What the app does while the setting is off:
+
+- every answer from the server carries the header `X-Robots-Tag: noindex, nofollow`;
+- every page has a `<meta name="robots" content="noindex, nofollow">` tag;
+- `/robots.txt` says `User-agent: *` and `Disallow: /`.
+
+To allow search engines later:
+
+1. Add `SEARCH_ENGINE_INDEXING=1` to the server's `.env`. Only the exact value `1` turns it on;
+   `0`, `false`, empty or a missing line all keep search engines out.
+2. Recreate the app so it reads the new value:
+   `docker compose up -d --no-deps --force-recreate app`.
+3. Check it worked: `curl -sI https://<site>/login | grep -i x-robots-tag` prints nothing, and
+   `https://<site>/robots.txt` shows `Allow: /`.
+
+To turn it off again, remove the line (or set it to `0`) and recreate the app the same way. This
+stops search engines from adding pages, but it does **not** remove pages they listed while it was
+on. The reason: `/robots.txt` now tells them not to visit the site, so they never fetch a page again
+and never see its "do not list" signal. An address they already know can stay in search results for
+a long time, often with no description. To remove such pages, ask each search engine directly:
+
+- Google: in Google Search Console, verify the site, then use **Indexing → Removals → New request**.
+- Bing: in Bing Webmaster Tools, use **Configuration → Block URLs**.
+
+A Google removal lasts about six months. If a page shows up again after that, make the request again.
+
+This setting is separate from `PUBLIC_LIBRARY_ENABLED`: switching on the public library does not
+switch on search engines, and the other way round.
+
 ---
 
 ## Backups (encrypted, to server disk and USB or cloud)

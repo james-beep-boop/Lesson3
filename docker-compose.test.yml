@@ -40,6 +40,9 @@ services:
       SERVER_URL: ""
       PUBLIC_LIBRARY_ENABLED: "0"
       AUTH_TRUSTED_PROXY_CIDRS: ""
+      # Same image as `app` with search engine indexing on: the wire test proves the setting is read
+      # at runtime, not fixed during the image build (tests/http/searchEngineIndexing.http.spec.ts).
+      SEARCH_ENGINE_INDEXING: "1"
       # Browser tests use this existing second app to exercise the emailed confirmation setting.
       # No SMTP service is needed to verify the setting, sign-up receipt and approval fallback.
       SMTP_HOST: "127.0.0.1"

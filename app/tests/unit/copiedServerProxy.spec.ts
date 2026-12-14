@@ -43,7 +43,15 @@ beforeEach(() => {
 })
 
 it('matches documents and prefetches while keeping REST bodies out of Next’s proxy buffer', () => {
-  for (const url of ['/api', '/api-guide', '/guide', '/admin', '/unknown', '/_next/image']) {
+  for (const url of [
+    '/api',
+    '/api-guide',
+    '/guide',
+    '/admin',
+    '/unknown',
+    '/_next/image',
+    '/robots.txt/x',
+  ]) {
     expect(unstable_doesMiddlewareMatch({ config, url, headers: { purpose: 'prefetch' } })).toBe(
       true,
     )
@@ -59,6 +67,7 @@ it('matches documents and prefetches while keeping REST bodies out of Next’s p
     '/favicon.ico',
     '/icon.svg',
     '/icon-32.png',
+    '/robots.txt',
   ]) {
     expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false)
   }

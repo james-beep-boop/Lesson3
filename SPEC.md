@@ -2007,6 +2007,16 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   stays open, and shows nothing if the check fails. A reading whose round trip took over 30 seconds is
   discarded, so a device that slept mid-request cannot invent a discrepancy (#417 review).
 
+- **Search engines (#873).** Every installation tells search engines not to list it unless
+  `SEARCH_ENGINE_INDEXING` is exactly `1` (independent of `PUBLIC_LIBRARY_ENABLED`). While off, every
+  HTTP response carries `X-Robots-Tag: noindex, nofollow` (added at server start in
+  `instrumentation.ts`, because `next.config.ts` `headers()` is fixed at build time), every HTML page
+  has a `noindex, nofollow` robots meta tag, and `/robots.txt` is `User-agent: *` / `Disallow: /`.
+  With `1`, none of these appear and `/robots.txt` says `Allow: /`. No sitemap yet. The header is
+  added in Node's `writeHead`, so requests held while the server starts get it too; `/robots.txt`
+  is outside `src/proxy.ts`, so it answers while the site cannot start or a copied-school decision
+  is pending; the hand-written startup and preview pages carry the meta tag as well.
+
 - **Error tracking / observability** (e.g. Sentry) — **required before PUBLIC exposure; optional on a
   trusted-LAN local installation** (amended 2026-09-01). The original wording said "required before real
   users", which read as a blanket prerequisite and would have made every school install non-compliant

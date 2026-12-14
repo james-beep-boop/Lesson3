@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Search engines stay out by default (#873).** Every installation now asks search engines not to
+  list the site: a `noindex, nofollow` header on every response, a robots meta tag on every page and
+  a `/robots.txt` that disallows everything. A technician can allow listing later with
+  `SEARCH_ENGINE_INDEXING=1` (see `docs/OPS.md` → "Search engines").
+
 - **Mark's latest presentation builder (#870).** The two Specimen Collection lessons
   (3 × 40 minutes, 120 minutes in all) now build. An assessment lesson's presentation can keep its
   Summary Table slide hidden for the teacher's review after collection, and its teacher aids still
