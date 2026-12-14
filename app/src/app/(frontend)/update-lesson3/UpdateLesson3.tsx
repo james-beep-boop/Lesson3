@@ -1,5 +1,6 @@
 'use client'
 
+import { PRODUCT_NAME } from '@/lib/productName'
 import { type FormEvent, useEffect, useEffectEvent, useState } from 'react'
 import { appVersionLabel } from '@/lib/appVersion'
 import { responseErrorMessage } from '@/lib/wireError'
@@ -27,8 +28,8 @@ const sources: Record<UpdateSource, string> = {
 const resultText: Record<string, (job: UpdateActivity) => string> = {
   updated: ({ to }) => `Updated to ${to}.`,
   'went-back': ({ from, to }) =>
-    `Version ${to} did not start. ARES Lesson Plans went back to ${from}. Nothing was lost.`,
-  reverted: ({ to }) => `ARES Lesson Plans went back to ${to}.`,
+    `Version ${to} did not start. ${PRODUCT_NAME} went back to ${from}. Nothing was lost.`,
+  reverted: ({ to }) => `${PRODUCT_NAME} went back to ${to}.`,
   failed: () => 'The update or go back did not finish. Ask your technician to check it.',
   unsigned: () => 'This update is damaged or could not be checked as signed by ARES.',
   missing: () => 'The file is no longer available. Put it back and look for updates again.',
@@ -43,7 +44,7 @@ const updateSteps = [
   'Check the update.',
   'Get the new program ready.',
   'Back up the school’s work.',
-  'Stop ARES Lesson Plans and keep a copy to go back to.',
+  `Stop ${PRODUCT_NAME} and keep a copy to go back to.`,
   'Start the new version and check it opens.',
 ]
 
@@ -173,8 +174,8 @@ export function UpdateLesson3() {
       const actual = document.querySelector('.app-version')?.textContent?.trim()
       setOlderReleaseResult(
         actual === appVersionLabel(launch.goBackVersion)
-          ? `ARES Lesson Plans went back to ${launch.goBackVersion}.`
-          : 'ARES Lesson Plans is back online. Open Manage to check the installed version.',
+          ? `${PRODUCT_NAME} went back to ${launch.goBackVersion}.`
+          : `${PRODUCT_NAME} is back online. Open Manage to check the installed version.`,
       )
       return false
     }
@@ -311,7 +312,7 @@ export function UpdateLesson3() {
 
       <div role="status" aria-live="polite">
         {notice && <p>{notice}</p>}
-        {restarting && <p>ARES Lesson Plans is restarting. This page reloads by itself.</p>}
+        {restarting && <p>{PRODUCT_NAME} is restarting. This page reloads by itself.</p>}
         {visibleResult && <p>{visibleResult}</p>}
         {busy && activity?.job === 'update' && activity.result === 'running' && (
           <ol aria-label="Update progress">
@@ -350,7 +351,7 @@ export function UpdateLesson3() {
                   <li key={step}>{step}</li>
                 ))}
               </ol>
-              <p>ARES Lesson Plans will be unavailable for a few minutes.</p>
+              <p>{PRODUCT_NAME} will be unavailable for a few minutes.</p>
             </>
           ) : (
             <p>
@@ -435,7 +436,7 @@ export function UpdateLesson3() {
                         {source === 'internet' ||
                         (activity?.target === candidate.id && activity.result === 'verified')
                           ? 'Signed by ARES.'
-                          : 'ARES Lesson Plans checks the ARES signature when you choose the update.'}
+                          : `${PRODUCT_NAME} checks the ARES signature when you choose the update.`}
                       </p>
                       <button
                         className="btn btn--primary"

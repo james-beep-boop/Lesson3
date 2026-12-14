@@ -28,6 +28,7 @@
  * presentation removed before the job runs is named in the email by its lesson number
  * (`deckLessonNumbers`, recorded at enqueue). A lesson plan email is unchanged.
  */
+import { PRODUCT_NAME } from '../lib/productName'
 import type { Readable } from 'node:stream'
 import type { PayloadRequest, TaskConfig } from 'payload'
 
@@ -140,7 +141,7 @@ export const emailVersionArtifactTask: TaskConfig<{
         to,
         subject: `Lesson plan: ${title}`,
         text:
-          `${requestedByName} sent you a lesson plan from ARES Lesson Plans.\n\n` +
+          `${requestedByName} sent you a lesson plan from ${PRODUCT_NAME}.\n\n` +
           `${title}\nVersion ${version.semver ?? ''} (${kind.toUpperCase()})\n\n` +
           `The generated documents are attached as ${filename}.`,
         attachments: [{ filename, content: zip }],
@@ -239,7 +240,7 @@ async function emailPresentations(req: PayloadRequest, input: EmailVersionArtifa
     const label =
       sanitizeEmailHeaderText(target?.label) || `Lesson ${deck.lessonNumber} presentation`
     subject = `Presentation: ${label}`
-    intro = `${requestedByName} sent you a presentation from ARES Lesson Plans.\n\n${label} (${format})`
+    intro = `${requestedByName} sent you a presentation from ${PRODUCT_NAME}.\n\n${label} (${format})`
     filename = `${prefix}_L${deck.lessonNumber}_Slides.${kind}`
     content = bytes.length < EMAIL_ATTACHMENT_LIMIT_BYTES ? bytes : null
     sent = [{ label, path: presentationHref(planId, deck.lessonNumber, deckVersionId, versionId) }]
@@ -283,7 +284,7 @@ async function emailPresentations(req: PayloadRequest, input: EmailVersionArtifa
     const title = sanitizeEmailHeaderText(planVersion.title) || 'Lesson plan'
     subject = `Presentations: ${title}`
     intro =
-      `${requestedByName} sent you the presentations of a lesson plan from ARES Lesson Plans.\n\n` +
+      `${requestedByName} sent you the presentations of a lesson plan from ${PRODUCT_NAME}.\n\n` +
       `${title}\nVersion ${planVersion.semver ?? ''} (${format})`
     filename = zip.filename
     // Rendered here one at a time, in lesson order, stopping as soon as the files alone reach the

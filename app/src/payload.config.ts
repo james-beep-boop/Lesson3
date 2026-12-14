@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from './lib/productName'
 import { postgresAdapter } from '@payloadcms/db-postgres'
 import { sql } from 'drizzle-orm'
 import { bigint, check, integer, pgTable, text } from 'drizzle-orm/pg-core'
@@ -108,7 +109,7 @@ const smtpTransportOptions = buildSmtpTransportOptions({
 const email = process.env.SMTP_HOST
   ? recordingEmailOutcomes(
       await nodemailerAdapter({
-        defaultFromName: process.env.EMAIL_FROM_NAME || 'ARES Lesson Plans',
+        defaultFromName: process.env.EMAIL_FROM_NAME || PRODUCT_NAME,
         defaultFromAddress:
           process.env.EMAIL_FROM_ADDRESS || process.env.SMTP_USER || 'no-reply@localhost',
         skipVerify: true,
@@ -174,7 +175,7 @@ export default buildConfig({
     // with the same tab icon the App uses (see app/siteIcons.ts). (The login-page Logo graphic is
     // gone — /admin/login now redirects to the single frontend login, so it was never seen.)
     meta: {
-      titleSuffix: ' — ARES Lesson Plans',
+      titleSuffix: ` — ${PRODUCT_NAME}`,
       icons: SITE_ICONS,
     },
     components: {

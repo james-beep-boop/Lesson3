@@ -34,6 +34,8 @@ import { join } from 'path'
 
 import { describe, expect, it } from 'vitest'
 
+import { PRODUCT_NAME } from '@/lib/productName'
+
 const APP_DIR = join(__dirname, '..', '..')
 /** Mirrors `envTemplateParity.spec.ts`: the mount point in the container, the parent dir locally. */
 const REPO_DIR = process.env.LESSON3_REPO_ROOT ?? join(APP_DIR, '..')
@@ -76,6 +78,7 @@ function opsPart1(source: string): string {
  */
 function flatten(source: string): string {
   return source
+    .replace(/\{PRODUCT_NAME\}/g, PRODUCT_NAME) // The page shows the name from the constant; before `_` is stripped
     .replace(/\{' '\}/g, ' ') // JSX explicit space
     .replace(/<[^>]+>/g, ' ') // JSX/HTML tags
     .replace(/&amp;/g, '&')

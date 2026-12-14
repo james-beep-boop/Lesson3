@@ -1,5 +1,6 @@
 'use client'
 
+import { PRODUCT_NAME } from '@/lib/productName'
 import React from 'react'
 import { Button } from '@payloadcms/ui'
 import Modal from '../Modal'
@@ -63,7 +64,7 @@ export function TeacherSignInSheet({
         </p>
       )}
       <section className={styles.sheet} aria-label="Sign-in instructions and codes">
-        <h3>{schoolName || 'ARES Lesson Plans'}</h3>
+        <h3>{schoolName || PRODUCT_NAME}</h3>
         <ol>
           <li>Connect to the ARES network.</li>
           <li>

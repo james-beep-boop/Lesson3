@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from '@/lib/productName'
 import { notFound, redirect } from 'next/navigation'
 
 import { isSiteAdmin } from '@/access'
@@ -18,7 +19,7 @@ export default async function UpdateLesson3Page() {
   return (
     <article className={`guide ${styles.page}`}>
       <PageHeader
-        title="Update ARES Lesson Plans"
+        title={`Update ${PRODUCT_NAME}`}
         actions={<PageBackLink href="/admin?open=system" label="Back to Manage" />}
       />
       <UpdateLesson3 />

@@ -1,4 +1,5 @@
 /** Lesson-set envelope. This capability version advances with the supported import format. */
+import { PRODUCT_NAME } from '../lib/productName'
 import { createHash } from 'node:crypto'
 import { releaseTagVersion } from '../lib/appVersion'
 import { compareSemver } from '../lib/semver'
@@ -65,7 +66,7 @@ export function parseLessonManifest(
     compareSemver(v.minProgram, program) > 0
   ) {
     throw new LessonSetRefused(
-      `These files are newer than this app. Ask your technician to update ARES Lesson Plans, then upload again. ${TECHNICAL_DETAILS} set format ${v.format}, schema ${v.schemaVersion}, minimum program ${v.minProgram}; this app: program ${program}, format 1, schema ${SUPPORTED_SCHEMA_VERSIONS.join(' or ')}.`,
+      `These files are newer than this app. Ask your technician to update ${PRODUCT_NAME}, then upload again. ${TECHNICAL_DETAILS} set format ${v.format}, schema ${v.schemaVersion}, minimum program ${v.minProgram}; this app: program ${program}, format 1, schema ${SUPPORTED_SCHEMA_VERSIONS.join(' or ')}.`,
     )
   }
   if (!object(v.files)) return bad('files must map paths to checksums and kinds')

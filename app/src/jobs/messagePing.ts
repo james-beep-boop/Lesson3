@@ -12,6 +12,7 @@
  * with context + retained on the payload-jobs row). The in-app unread badge is the reliable
  * notification path; the ping is best-effort.
  */
+import { PRODUCT_NAME } from '../lib/productName'
 import type { TaskConfig } from 'payload'
 
 import { captureException } from '../lib/errorTracking'
@@ -71,9 +72,9 @@ export const messagePingTask: TaskConfig<{
       const base = emailLinkBase()
       await req.payload.sendEmail({
         to: recipient.email,
-        subject: 'You have a new message — ARES Lesson Plans',
+        subject: `You have a new message — ${PRODUCT_NAME}`,
         text:
-          'You have a message waiting in ARES Lesson Plans.\n\n' +
+          `You have a message waiting in ${PRODUCT_NAME}.\n\n` +
           `Sign in to read it: ${base}/messages`,
       })
       req.payload.logger.info({ messageId, recipientUserId, senderUserId }, 'messagePing sent')

@@ -1,5 +1,6 @@
 'use client'
 
+import { PRODUCT_NAME } from '@/lib/productName'
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import type {
@@ -524,7 +525,7 @@ export function BackupSetup({
             password is not saved anywhere and cannot be shown again.
           </p>
           <section className={styles.sheet} aria-label="Recovery sheet">
-            <h3>ARES Lesson Plans recovery sheet</h3>
+            <h3>{PRODUCT_NAME} recovery sheet</h3>
             <dl>
               <dt>School</dt>
               <dd>{school || 'School not named'}</dd>
@@ -542,8 +543,7 @@ export function BackupSetup({
             <h4>To recover</h4>
             <ol>
               <li>
-                Plug in the backup drive. Open a terminal in the ARES Lesson Plans installation
-                folder.
+                Plug in the backup drive. Open a terminal in the {PRODUCT_NAME} installation folder.
               </li>
               <li>
                 Link the backup folder to a short name, then restore the newest file in its daily

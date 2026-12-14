@@ -3,6 +3,7 @@
  * (`.step-nav__home`) is a fixed 18×18px icon box that clips text (which is why a wordmark showed
  * as "Le"/"LP"), so this is a small document glyph sized to the box. Static server component.
  */
+import { PRODUCT_NAME } from '@/lib/productName'
 import React from 'react'
 
 export default function Icon() {
@@ -17,7 +18,7 @@ export default function Icon() {
       strokeLinecap="round"
       strokeLinejoin="round"
       role="img"
-      aria-label="ARES Lesson Plans"
+      aria-label={PRODUCT_NAME}
     >
       <path d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" />
       <path d="M14 3v5h5" />

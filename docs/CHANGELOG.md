@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Product name in one place (#865).** The app's name now comes from one code constant (`app/src/lib/productName.ts`), so a future rename is a one-line code change; no wording changed.
+
 - **Update ARES Lesson Plans from Manage (#849).** Site administrators on enabled school servers can update
   from a USB key, the server image, a phone or the internet. The page checks each update's ARES
   signature, shows progress through a restart and keeps the last ten results. Going back asks for

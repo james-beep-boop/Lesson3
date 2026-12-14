@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from '@/lib/productName'
 import { schoolPageMetadata } from '@/lib/schoolMetadata'
 import React from 'react'
 import Link from 'next/link'
@@ -119,7 +120,7 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
       {user && (
         <header className="app-header">
           <Link href="/" className="brand">
-            ARES Lesson Plans
+            {PRODUCT_NAME}
           </Link>
           {/* The ONE shared nav (Lessons · [Manage] · Guide · avatar). The admin surface renders the
              same <AppNav> via admin.components.header, so the two match exactly. */}

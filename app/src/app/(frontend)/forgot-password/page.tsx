@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from '@/lib/productName'
 import { schoolPageMetadata } from '@/lib/schoolMetadata'
 import React from 'react'
 import { redirect } from 'next/navigation'
@@ -7,7 +8,7 @@ import { getSession } from '@/lib/session'
 import { ForgotPasswordForm } from './ForgotPasswordForm'
 import { ResetCodeForm } from './ResetCodeForm'
 
-export const generateMetadata = () => schoolPageMetadata('Forgot password — ARES Lesson Plans')
+export const generateMetadata = () => schoolPageMetadata(`Forgot password — ${PRODUCT_NAME}`)
 
 export default async function ForgotPasswordPage() {
   const { user } = await getSession()
@@ -18,7 +19,7 @@ export default async function ForgotPasswordPage() {
       <div className="login-back">
         <PageBackLink href="/login" label="Back to sign in" />
       </div>
-      <h1 className="login-title">ARES Lesson Plans</h1>
+      <h1 className="login-title">{PRODUCT_NAME}</h1>
       <p className="login-subtitle">Reset your password</p>
       {smtpEnabled ? (
         <ForgotPasswordForm />

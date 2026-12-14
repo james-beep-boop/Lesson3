@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from '@/lib/productName'
 import React from 'react'
 
 import { isSiteAdmin } from '../../access'
@@ -39,7 +40,7 @@ export default function AdminHeaderMenu({ user }: { user?: User | null }) {
             previously had the nav links but no product identity). Plain <a>: cross-surface nav. */}
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a href="/" className="brand">
-          ARES Lesson Plans
+          {PRODUCT_NAME}
         </a>
         <AppNav user={user} />
       </header>

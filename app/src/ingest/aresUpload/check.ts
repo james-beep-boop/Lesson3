@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from '../../lib/productName'
 import type { PayloadRequest } from 'payload'
 
 import { isSiteAdmin, isSubjectAdminFor } from '../../access'
@@ -71,8 +72,7 @@ export async function checkAresUpload(
     } else if (result.waiting) {
       addRow(ctx, file, {
         status: 'waiting',
-        sentence:
-          "This app can't read this kind of file yet. Ask your technician to update ARES Lesson Plans, then upload again.",
+        sentence: `This app can't read this kind of file yet. Ask your technician to update ${PRODUCT_NAME}, then upload again.`,
         detail: `${TECHNICAL_DETAILS} file kind ${result.waiting}.`,
       })
     } else {
