@@ -128,7 +128,31 @@ case "$(basename "$0")" in
             [[ "$*" == 'config --no-env-resolution --images' ]] || stub_fail "unexpected config: $*"
             awk '$1 == "image:" {print $2}' "$manifest"
             ;;
+          # Going back (#848): the go-back copy with the app stopped, and starting the previous version.
+          stop|start)
+            [[ "$manifest" == "$TARGET/compose.yaml" && "$2" == app ]] || stub_fail "unexpected $1: $*"
+            printf '%s\n' "$1" >>"$STATE/go-back-calls"
+            ;;
+          exec)
+            [[ "$2 $3" == '-T postgres' ]] || stub_fail "unexpected exec: $*"
+            case "$4" in
+              pg_dump) printf 'dump of original\n' ;;
+              psql)
+                case "${*: -1}" in
+                  *pg_database_size*) echo 1000 ;;
+                  *to_regclass*) echo 'false false' ;;
+                  *) stub_fail "unexpected query: $*" ;;
+                esac ;;
+              *) stub_fail "unexpected exec: $*" ;;
+            esac
+            ;;
           up)
+            if [[ "$(cat "$TARGET/.update-pending/phase")" == restored ]]; then
+              [[ "$*" == 'up -d --no-build --pull never' && "$manifest" == "$TARGET/compose.yaml" ]] \
+                && cmp -s "$manifest" "$STATE/original/compose.yaml" || stub_fail 'went back to the wrong images'
+              printf 'up\n' >>"$STATE/go-back-calls"
+              exit 0
+            fi
             observe
             [[ "$*" == 'up -d --no-build --pull never' && "$manifest" == "$TARGET/compose.yaml" ]] \
               || stub_fail "unexpected startup: $*"
@@ -162,7 +186,26 @@ case "$(basename "$0")" in
     printf 'tar\n' >>"$STATE/tar-calls"
     exec "$TEST_TAR" "$@"
     ;;
+  restore-db.sh)
+    case "${1:-}" in
+      --can-go-back) [[ "${TEST_NO_GO_BACK:-}" != 1 ]] || exit 1 ;;
+      --go-back)
+        # ⚑ §10a: the previous release's files, and so its restore, are installed before it runs.
+        cmp -s "$TARGET/compose.yaml" "$STATE/original/compose.yaml" || stub_fail 'restored before the previous files were put back'
+        [[ "$("$TEST_TAR" -xOf "$2" database.dump)" == 'dump of original' ]] || stub_fail 'wrong go-back copy'
+        printf 'restore\n' >>"$STATE/go-back-calls"
+        printf '{\n  "state": "accepted",\n  "backup": "%s"\n}\n' "$2" >"$TARGET/out/ops/restore-journal.json"
+        ;;
+      *) stub_fail "unexpected restore-db.sh call: $*" ;;
+    esac
+    exit 0
+    ;;
   curl)
+    if [[ -f "$TARGET/.update-pending/phase" && "$(cat "$TARGET/.update-pending/phase")" == restored ]]; then
+      [[ "$*" == *'--noproxy *'* ]] || stub_fail 'the offline health probe may use a proxy'
+      printf 'health\n' >>"$STATE/go-back-calls"
+      exit 0
+    fi
     if [[ "$FAIL_STAGE" != health-status ]]; then observe; fi
     printf 'health\n' >>"$STATE/calls"
     exit 0
@@ -213,6 +256,7 @@ for version in v1.0 v1.1 v1.2; do
   "$ROOT/scripts/build-local-deploy-bundle.sh" "$version" "$TMP/$version" "$app_digest" "$migrate_digest" >/dev/null
   tar -C "$TMP/$version" -xzf "$TMP/$version/lesson3-online-deploy.tar.gz"
   cp "$SELF" "$TMP/$version/lesson3-deploy/scripts/backup-db.sh"
+  cp "$SELF" "$TMP/$version/lesson3-deploy/scripts/restore-db.sh"
   cp "$TMP/keys/trusted.signers" "$TMP/$version/lesson3-deploy/update-signers"
   tar -C "$TMP/$version" -czf "$TMP/$version/lesson3-online-deploy.tar.gz" lesson3-deploy
   if [[ "$version" != v1.0 ]]; then make_release "$version" "$native"; fi
@@ -335,7 +379,7 @@ prepare() {
   printf '\nBACKUP_AGE_RECIPIENT=age1test\nBACKUP_RCLONE_REMOTE=remote:backups\n' >>"$TARGET/.env"
   cp "$SELF" "$TARGET/scripts/backup-db.sh"
   cp -R "$TARGET" "$STATE/original"
-  : >"$STATE/calls"; : >"$STATE/phases"; : >"$STATE/tar-calls"
+  : >"$STATE/calls"; : >"$STATE/phases"; : >"$STATE/tar-calls"; : >"$STATE/go-back-calls"
   awk '$1 == "image:" {print $2, "original"}' "$OLD/compose.yaml" >"$STATE/loaded"
   cp "$STATE/loaded" "$STATE/original-images"
 }
@@ -344,6 +388,7 @@ run_update() {
   local file="$1" stage="$2"
   RESULT=0
   env -i HOME="$TMP/school" PATH=/usr/bin:/bin TEST_JQ="$TEST_JQ" TEST_TAR="$TEST_TAR" TARGET="$TARGET" STATE="$STATE" FAIL_STAGE="$stage" \
+    LESSON3_GO_BACK_DIR="$STATE/go-back" TEST_NO_GO_BACK="${TEST_NO_GO_BACK:-}" \
     bash "$TARGET/update.sh" --from "$file" "$TARGET" >"$TMP/output" 2>&1 || RESULT=$?
   ! grep -q 'STUB FAILURE' "$TMP/output" || fail 'stub contract violated'
   [[ ! -e "$TARGET/.update-lock" ]] || fail 'lock was left behind'
@@ -382,7 +427,7 @@ for scenario in sig-changed-byte sig-missing sig-other-key sig-namespace sig-inc
   run_update "$file" "$scenario"
   [[ "$RESULT" != 0 && ! -s "$STATE/calls" && ! -e "$TARGET/.update-pending" ]] || fail "$scenario reached load or backup"
   grep -Fq "$message" "$TMP/output" || fail "missing diagnostic for $scenario"
-  diff -qr --exclude=out "$STATE/original" "$TARGET" >/dev/null || fail "$scenario changed the installation"
+  diff -qr --exclude=out --exclude=.update.lock "$STATE/original" "$TARGET" >/dev/null || fail "$scenario changed the installation"
   cmp "$STATE/original-images" "$STATE/loaded" || fail "$scenario changed Docker images"
   status_is checking failed
   if [[ "$scenario" == sig-* ]]; then
@@ -399,8 +444,10 @@ done
 echo '  ok: a changed byte, a missing signature, another key, another namespace and a key trusted only by the update are refused before unpacking'
 echo '  ok: invalid archives, mismatched versions, wrong processors and low space stop before load or backup'
 
+# Startup here is an installed release that cannot go back (before #848); going back is below.
 for scenario in load id backup startup; do
   prepare "fail-$scenario"
+  [[ "$scenario" != startup ]] || export TEST_NO_GO_BACK=1
   run_update "$BUNDLE" "$scenario"
   [[ "$RESULT" != 0 && "$(cat "$TARGET/VERSION")" == v1.0 && ! -e "$TARGET/out/ops/update/previous.json" ]] \
     || fail "$scenario committed a failed update"
@@ -415,6 +462,7 @@ for scenario in load id backup startup; do
       run_update "$BUNDLE" success
       [[ "$RESULT" == 0 && "$(grep -c '^backup$' "$STATE/calls")" == 1 ]] || fail 'offline retry repeated the backup'
       status_is completed success
+      unset TEST_NO_GO_BACK
       ;;
   esac
 done
@@ -480,7 +528,7 @@ done
 # retired after the second update succeeds. The Docker stub rejects any image removal command.
 cp "$receipt" "$STATE/previous.json"
 awk '$1 == "image:" {print $2}' "$TARGET/compose.yaml" >"$STATE/previous-image-names"
-run_update "$NEXT" startup
+TEST_NO_GO_BACK=1 run_update "$NEXT" startup
 [[ "$RESULT" != 0 && -d "$previous" ]] || fail 'failed update removed the previous deployment'
 cmp "$STATE/previous.json" "$receipt" || fail 'failed update changed the previous receipt'
 run_update "$NEXT" success
@@ -490,6 +538,21 @@ while IFS= read -r image; do
   awk -v image="$image" '$1 == image {found=1} END {exit !found}' "$STATE/loaded" || fail "previous image was removed: $image"
 done <"$STATE/previous-image-names"
 status_is completed success v1.1
+
+# A new version from a file that does not start: back to the previous offline images, with no internet.
+prepare went-back
+run_update "$BUNDLE" startup
+[[ "$RESULT" == 3 && "$(cat "$TARGET/VERSION")" == v1.0 && ! -e "$TARGET/.update-pending" ]] || fail 'offline update did not go back'
+cmp "$TARGET/compose.yaml" "$STATE/original/compose.yaml" || fail 'the previous Compose was not put back'
+[[ "$(cat "$STATE/go-back-calls")" == $'stop\nstop\nrestore\nup\nhealth' ]] || fail 'wrong offline go-back order'
+status_is went-back went-back
+jq -e '.message == "Version v1.1 did not start, so ARES Lesson Plans went back to version v1.0. Nothing was lost."' \
+  "$TARGET/out/ops/update/status.json" >/dev/null || fail 'status does not say it went back'
+diff -u <(sort "$STATE/original-images") <(grep -Fxf "$STATE/original-images" "$STATE/loaded" | sort) \
+  || fail 'previous images were removed'
+run_update "$BUNDLE" success
+[[ "$RESULT" == 0 && "$(cat "$TARGET/VERSION")" == v1.1 ]] || fail 'the update could not be tried again after going back'
+echo '  ok: an offline update that does not start goes back to the previous offline images'
 
 # Older installations may lack the status mount folders. The app runs as a different user.
 prepare restricted-umask

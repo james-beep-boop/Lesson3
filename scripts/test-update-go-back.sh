@@ -1,0 +1,373 @@
+#!/usr/bin/env bash
+# The single-quoted scripts below run in the tools container, which expands their variables.
+# shellcheck disable=SC2016
+#
+# Going back to the previous version (#848) against a REAL, isolated stack: Postgres 16.16, the migrate
+# and app images built from this checkout, and Gotenberg, installed from signed release bundles in a
+# throwaway directory. update.sh, go-back.sh and restore-db.sh run exactly as on a school server; only
+# the release bundles are fixtures:
+#
+#   v9.0.0  release A, built from this checkout.
+#   v9.1.0  a bad release B: its "migration" really changes the database (a new table and changed
+#           titles), and its app then never answers.
+#   v9.2.0  a good release B: release A's images, with a marker in the app's environment.
+#
+# Scenarios: an update to the bad B goes back by itself and ends on A with the data exactly as before
+# (also after a power cut inside the restore); an update to the good B succeeds and keeps its go-back
+# copy private; work added after it; go-back.sh without --confirm changes nothing; with it, A is back
+# with the data from before the update; the same update can then be made again.
+#
+# ⚑ NEVER A LIVE INSTALLATION. Everything runs under its own Compose project (lesson3-goback-probe)
+# with its own volumes and no published ports, from a sandbox with its own .env, keys, backups and
+# go-back folder. It refuses to start if anything already runs under that name.
+#
+# USAGE (images as for scripts/test-restore-db-stack.sh; CI reuses its own):
+#   docker build --target builder -t lesson3-restore-probe-migrate ./app
+#   docker build -t lesson3-restore-probe-app ./app
+#   scripts/test-update-go-back.sh
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PROJECT="lesson3-goback-probe"
+APP_IMAGE="${RESTORE_PROBE_APP_IMAGE:-lesson3-restore-probe-app}"
+MIGRATE_IMAGE="${RESTORE_PROBE_MIGRATE_IMAGE:-lesson3-restore-probe-migrate}"
+TOOLS_IMAGE="lesson3-restore-probe-tools"
+A=v9.0.0 BAD=v9.1.0 GOOD=v9.2.0
+pass=0 fail=0
+OUTPUT="" EXIT=0
+
+say() { echo "── $*"; }
+die() { echo "test-update-go-back: ERROR: $*" >&2; exit 1; }
+up_or_die() {
+  local message="$1" out; shift
+  out="$("$@" 2>&1)" && return 0
+  printf '%s\n' "$out" | tail -n 40 | sed 's/^/     /' >&2
+  die "$message"
+}
+check() {
+  local name="$1"; shift
+  if "$@"; then pass=$((pass + 1)); echo "ok   $name"
+  else fail=$((fail + 1)); echo "FAIL $name"; printf '%s\n' "$OUTPUT" | tail -n 60 | sed 's/^/     /'; fi
+}
+has() { [[ "$OUTPUT" == *"$1"* ]]; }
+eq() { [[ "$1" == "$2" ]] || { echo "     expected '$2', got '$1'"; return 1; }; }
+exit_is() { eq "$EXIT" "$1"; }
+
+docker image inspect "$APP_IMAGE" >/dev/null 2>&1 || die "image $APP_IMAGE not found (see USAGE)"
+docker image inspect "$MIGRATE_IMAGE" >/dev/null 2>&1 || die "image $MIGRATE_IMAGE not found (see USAGE)"
+[[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=$PROJECT")" ]] \
+  || die "containers already exist under project $PROJECT; remove them first (docker compose -p $PROJECT down -v)"
+docker build -q -t "$TOOLS_IMAGE" -f "$ROOT/scripts/lib/restore-probe-tools.Dockerfile" "$ROOT/scripts/lib" >/dev/null \
+  || die "could not build the tools image"
+POSTGRES_IMAGE="$(sed -n 's/^    image: \(postgres:.*\)$/\1/p' "$ROOT/deploy/online/compose.template.yaml")"
+[[ -n "$POSTGRES_IMAGE" ]] || die "cannot find the Postgres image in the compose template"
+
+# A real path (macOS /var → /private/var), so the daemon and the tools container agree on it.
+SANDBOX="$(cd "$(mktemp -d)" && pwd -P)"
+INSTALL="$SANDBOX/lesson3"
+GO_BACK_DIR="$SANDBOX/var/lesson3-update/go-back"
+teardown() {
+  T docker compose down -v --remove-orphans >/dev/null 2>&1 || true
+  # Files written by containers belong to root; remove them from inside one.
+  docker run --rm -v "$SANDBOX:$SANDBOX" "$TOOLS_IMAGE" rm -rf "$SANDBOX" >/dev/null 2>&1 || true
+  rm -rf "$SANDBOX" 2>/dev/null || true
+}
+trap teardown EXIT
+
+# T <command…>: run in the tools container, in the installation folder, as root, as on a school server.
+# --init so the script is not PID 1 (PID 1 ignores the SIGKILL the interruption test relies on).
+T() {
+  # T_ENV holds extra docker run options, split into words on purpose.
+  # shellcheck disable=SC2086
+  docker run --rm -i --init \
+    -v /var/run/docker.sock:/var/run/docker.sock -v "$SANDBOX:$SANDBOX" -v "$ROOT:$ROOT:ro" -w "$INSTALL" \
+    -e COMPOSE_PROJECT_NAME="$PROJECT" -e LESSON3_GO_BACK_DIR="$GO_BACK_DIR" \
+    -e RESTORE_APP_WAIT_SECONDS=240 -e RESTORE_APP_POLL_SECONDS=1 \
+    ${T_ENV:+$T_ENV} "$TOOLS_IMAGE" "$@"
+}
+dc() { T docker compose "$@"; }
+sql() { dc exec -T postgres psql -U lesson3 -d "$1" -tAc "$2" 2>&1; }
+# The app has no published port: the updater reaches it on the stack's own network.
+ON_STACK="--network ${PROJECT}_default -e UPDATE_HEALTH_URL=http://app:3000/login"
+run_update() { # ready-seconds version [extra docker run options]
+  OUTPUT="$(T_ENV="$ON_STACK -e UPDATE_READY_SECONDS=$1 ${3:-}" \
+    T bash "$INSTALL/update.sh" --bundle "$SANDBOX/updates/$2/lesson3-online-deploy.tar.gz" "$INSTALL" 2>&1)"; EXIT=$?
+}
+run_go_back() { # go-back.sh arguments…
+  OUTPUT="$(T_ENV="$ON_STACK -e UPDATE_READY_SECONDS=240" T bash "$INSTALL/go-back.sh" "$@" 2>&1)"; EXIT=$?
+}
+in_install() { T sh -c "$1" sh "${@:2}"; }
+installed() { in_install 'tr -d "[:space:]" <VERSION'; }
+status_result() { in_install 'sed -nE "s/.*\"result\":\"([^\"]*)\".*/\\1/p" out/ops/update/status.json'; }
+copies() { in_install 'ls -A "$1" 2>/dev/null' "$GO_BACK_DIR"; }
+plans() { sql lesson3 "SELECT string_agg(title, ' | ' ORDER BY title) FROM lesson_plans;"; }
+# Only the good B sets PROBE_RELEASE in the app's environment.
+app_release() { dc exec -T app printenv PROBE_RELEASE 2>/dev/null || echo none; }
+# The bad B's app is a process that only waits; release A's runs the image's own command.
+app_waits() { dc exec -T app sh -c 'tr "\\0" " " </proc/1/cmdline' 2>/dev/null | grep -q setInterval; }
+same_compose() { in_install 'cmp -s compose.yaml "$1"' "$SANDBOX/compose-$1.yaml"; }
+
+# ⚑ "THE DATA IS IDENTICAL": every row of every table, compared as text. Left out, and only these:
+# supporting_files_storage (a restored database always gets a fresh storage key, restore-db.sh says
+# why; the files themselves are compared below), and the app's own bookkeeping it writes when it
+# starts or is asked something: queued background jobs and rate-limit counters.
+FINGERPRINT_SQL="SELECT string_agg(format(
+    'SELECT %L || '' '' || coalesce(md5(string_agg(t::text, ''|'' ORDER BY t::text)), ''empty'') FROM public.%I t',
+    c.relname, c.relname), ' UNION ALL ' ORDER BY c.relname) || ' ORDER BY 1'
+  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+    AND c.relname NOT IN ('supporting_files_storage', 'rate_limit_counters')
+    AND c.relname NOT LIKE 'payload\\_jobs%';"
+fingerprint() { local query; query="$(sql lesson3 "$FINGERPRINT_SQL")" && sql lesson3 "$query"; }
+same_data() { # expected fingerprint
+  local now; now="$(fingerprint)"
+  [[ "$now" == "$1" ]] && return 0
+  echo "     tables that differ:"; diff <(printf '%s\n' "$1") <(printf '%s\n' "$now") | sed 's/^/     /'
+  return 1
+}
+STORAGE_KEY_SQL='SELECT storage_key FROM supporting_files_storage;'
+in_files() { # shell command, args… — run in the supporting-files directory of the app's volume
+  dc run --rm --no-deps -T --entrypoint sh app -ec \
+    'mkdir -p "$ARTIFACT_CACHE_DIR/supporting-files"; cd "$ARTIFACT_CACHE_DIR/supporting-files"; '"$1" sh "${@:2}"
+}
+supporting_bytes() { in_files 'cat "$1/probe.pdf"' "$(sql lesson3 "$STORAGE_KEY_SQL")"; }
+app_booted() {
+  local waited=0
+  until dc exec -T app node -e \
+    "fetch('http://localhost:3000/api/users/me').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))" \
+    >/dev/null 2>&1; do
+    (( waited < 240 )) || return 1
+    sleep 1; waited=$((waited + 1))
+  done
+}
+seed() { # title
+  dc run --rm --no-deps -T -v "$SANDBOX/probe-seed.ts:/app/scripts/probe-seed.ts:ro" \
+    -e PROBE_TITLE="$1" -e NODE_ENV=production migrate npx payload run scripts/probe-seed.ts >/dev/null 2>&1
+}
+# A restore keeps the database it replaced, refusing connections; read it for a moment.
+read_kept() { # database sql
+  sql postgres "ALTER DATABASE \"$1\" ALLOW_CONNECTIONS true;" >/dev/null
+  sql "$1" "$2"
+  sql postgres "ALTER DATABASE \"$1\" ALLOW_CONNECTIONS false;" >/dev/null
+}
+journal_key() { in_install 'sed -n "s/^  \"$1\": \"\\(.*\\)\",\\{0,1\\}\$/\\1/p" out/ops/restore-journal.json' "$1"; }
+
+# ─── Release fixtures ────────────────────────────────────────────────────────────────────────────────
+# compose.yaml for a probe release: this project's name, no published port, the probe images, and
+# pull_policy: missing, so the updater's image download finds them already here.
+probe_compose() { # a | bad | good
+  sed -E \
+    -e "s#^name: lesson3\$#name: $PROJECT#" \
+    -e "s#image: ghcr.io/james-beep-boop/lesson3-migrate:.*#image: $MIGRATE_IMAGE#" \
+    -e "s#image: ghcr.io/james-beep-boop/lesson3-app:.*#image: $APP_IMAGE#" \
+    -e '/^    ports:$/d' -e '/- "[^" ]*:3000"/d' \
+    "$ROOT/deploy/online/compose.template.yaml" |
+    awk -v variant="$1" -v pg="$POSTGRES_IMAGE" '
+      /^  [a-z]+:$/ { service = $1 }
+      variant == "bad" && service == "migrate:" && /^    image: / { print "    image: " pg; print "    pull_policy: missing"; next }
+      variant == "bad" && service == "migrate:" && /^    command: / {
+        print "    command: [\"psql\", \"-v\", \"ON_ERROR_STOP=1\", \"-d\", \"postgresql://lesson3:probe_password@postgres:5432/lesson3\", \"-c\", \"CREATE TABLE bad_release_probe (ran_at timestamptz DEFAULT now()); INSERT INTO bad_release_probe DEFAULT VALUES; UPDATE lesson_plans SET title = title || '"'"' (changed by the bad release)'"'"';\"]"
+        next
+      }
+      { print }
+      /^    image: / { print "    pull_policy: missing" }
+      variant == "bad" && service == "app:" && /^    image: / { print "    entrypoint: [\"node\", \"-e\", \"setInterval(() => {}, 60000)\"]" }
+      variant == "good" && /^      SCHOOL_INCOMING_DIR: / { print "      PROBE_RELEASE: good" }
+    '
+}
+say "sandbox $SANDBOX"
+mkdir -p "$SANDBOX/keys" "$SANDBOX/updates"
+for variant in a bad good; do probe_compose "$variant" >"$SANDBOX/compose-$variant.yaml"; done
+grep -q "^name: $PROJECT\$" "$SANDBOX/compose-a.yaml" || die "probe compose did not take the probe project name"
+if grep -q '3001' "$SANDBOX/compose-a.yaml"; then die "probe compose still publishes a port"; fi
+grep -q 'bad_release_probe' "$SANDBOX/compose-bad.yaml" || die "the bad release fixture has no migration"
+grep -q 'PROBE_RELEASE: good' "$SANDBOX/compose-good.yaml" || die "the good release fixture has no marker"
+
+# A throwaway signing key stands in for ARES's: the installation trusts it and every bundle is signed with it.
+T ssh-keygen -q -t ed25519 -N '' -C 'go-back probe only' -f "$SANDBOX/keys/signer" || die "could not make a signing key"
+printf 'ares-lesson3 namespaces="lesson3-update" %s\n' "$(cut -d' ' -f1,2 "$SANDBOX/keys/signer.pub")" \
+  >"$SANDBOX/keys/update-signers"
+# build_release version variant — the real bundle builder, then the probe compose and signer, signed.
+build_release() {
+  T bash -ec '
+    version="$1" variant="$2" sandbox="$3" root="$4" zero="sha256:$(printf "%064d" 0)"
+    work="$sandbox/build/$version"; out="$sandbox/updates/$version"
+    mkdir -p "$work" "$out"
+    bash "$root/scripts/build-local-deploy-bundle.sh" "$version" "$work" "$zero" "$zero" >/dev/null
+    tar -C "$work" -xzf "$work/lesson3-online-deploy.tar.gz"
+    cp "$sandbox/compose-$variant.yaml" "$work/lesson3-deploy/compose.yaml"
+    cp "$sandbox/keys/update-signers" "$work/lesson3-deploy/update-signers"
+    tar -C "$work" -czf "$out/lesson3-online-deploy.tar.gz" lesson3-deploy
+    (cd "$out" && sha256sum lesson3-online-deploy.tar.gz >lesson3-online-deploy.tar.gz.sha256)
+    ssh-keygen -q -Y sign -f "$sandbox/keys/signer" -n lesson3-update "$out/lesson3-online-deploy.tar.gz"
+  ' bash "$1" "$2" "$SANDBOX" "$ROOT"
+}
+build_release "$A" a || die "could not build release A"
+build_release "$BAD" bad || die "could not build the bad release"
+build_release "$GOOD" good || die "could not build the good release"
+
+# ─── Install release A, with data ────────────────────────────────────────────────────────────────────
+T age-keygen -o "$SANDBOX/keys/identity" 2>/dev/null
+RECIPIENT="$(T age-keygen -y "$SANDBOX/keys/identity")"
+cat >"$SANDBOX/env.overrides" <<EOF
+DATABASE_URI=postgres://lesson3:probe_password@postgres:5432/lesson3
+POSTGRES_PASSWORD=probe_password
+PAYLOAD_SECRET=go_back_probe_only_throwaway_secret
+JOBS_AUTORUN_CRON=0 0 1 1 *
+BACKUP_AGE_RECIPIENT=$RECIPIENT
+BACKUP_DISK_DIR=$SANDBOX/disk-backups
+BACKUP_RCLONE_REMOTE=
+EOF
+T bash -ec '
+  mkdir -p "$2"
+  tar -C "$1/build/v9.0.0" -cf - lesson3-deploy | tar -C "$2" --strip-components=1 -xf -
+  keys="$(sed -nE "s/^([A-Z][A-Z0-9_]*)=.*/\\1/p" "$1/env.overrides" | paste -sd "|")"
+  { grep -vE "^($keys)=" "$2/.env.example"; cat "$1/env.overrides"; } >"$2/.env"
+  chmod 0600 "$2/.env"
+' bash "$SANDBOX" "$INSTALL" || die "could not lay out release A"
+check "release A is installed with the probe compose and the throwaway signer" eq \
+  "$(installed) $(same_compose a && echo same) $(in_install 'cmp -s update-signers "$1" && echo trusted' "$SANDBOX/keys/update-signers")" \
+  "$A same trusted"
+
+cat >"$SANDBOX/probe-seed.ts" <<'EOF'
+// One lesson plan with an Official version, plus (first time only) a Site Administrator.
+import config from '@payload-config'
+import { getPayload } from 'payload'
+import { createUserVerified, minimalBundleContent } from '../tests/helpers/fixtures'
+
+const payload = await getPayload({ config })
+const title = process.env.PROBE_TITLE || 'Probe plan'
+const find = async (collection: 'subjects' | 'subject-grades', where: object, data: object) =>
+  (await payload.find({ collection, where: where as never, limit: 1, overrideAccess: true })).docs[0] ??
+  (await payload.create({ collection, data: data as never, overrideAccess: true }))
+const subject = await find('subjects', { name: { equals: 'Biology' } }, { name: 'Biology' })
+const sg = await find('subject-grades', { subject: { equals: subject.id } }, { subject: subject.id, grade: 10 })
+if ((await payload.count({ collection: 'users' })).totalDocs === 0) {
+  await createUserVerified(payload, {
+    name: 'Probe admin', email: 'probe-admin@go-back.test', password: 'probe-only-1234', roles: ['siteAdmin'],
+  } as never)
+}
+const plan = await payload.create({ collection: 'lesson-plans', data: { title, subjectGrade: sg.id }, overrideAccess: true })
+const content = minimalBundleContent()
+const version = await payload.create({
+  collection: 'lesson-bundle-versions',
+  data: { lessonPlan: plan.id, subjectGrade: sg.id, semver: '1.0.0', title: `${title} v1.0.0`, ...content,
+    meta: { ...content.meta, subject: 'Biology', grade: 10, substrand_name: title } } as never,
+  overrideAccess: true,
+})
+await payload.update({ collection: 'lesson-plans', id: plan.id, data: { officialVersion: version.id }, overrideAccess: true })
+process.exit(0)
+EOF
+
+say "stack up on release $A (postgres, gotenberg, migrate, app)"
+up_or_die "postgres did not start" dc up -d --wait postgres
+up_or_die "gotenberg did not start" dc up -d gotenberg
+dc run --rm --no-deps -T migrate >/dev/null 2>&1 || die "initial migrate failed"
+seed "Probe plan A" || die "seeding plan A failed"
+sql lesson3 "INSERT INTO supporting_files (title, lesson_plan_id, kind, filename, filesize, uid, origin_installation)
+SELECT 'Probe file', id, 'quick-check', 'probe.pdf', 14, gen_random_uuid()::text,
+  (SELECT installation_id FROM system_settings ORDER BY id LIMIT 1) FROM lesson_plans;" >/dev/null
+in_files 'mkdir -p "$1"; printf "%s" "supporting PDF" >"$1/probe.pdf"' "$(sql lesson3 "$STORAGE_KEY_SQL")" >/dev/null \
+  || die "supporting file seed failed"
+up_or_die "app did not start" dc up -d app
+app_booted || die "release A did not boot"
+check "release A holds plan A and its supporting file" eq "$(plans) / $(supporting_bytes)" "Probe plan A / supporting PDF"
+
+# ─── 1. A bad release goes back by itself ───────────────────────────────────────────────────────────
+say "update to the bad release $BAD: its migration runs, its app never answers"
+BEFORE_BAD="$(fingerprint)"
+[[ "$BEFORE_BAD" == *lesson_plans* ]] || die "could not take the data fingerprint: $BEFORE_BAD"
+# ⚑ A power cut inside the restore that goes back: restore-db.sh dies right after the swap, so the
+# updater stops and says so. The same command then carries on (restore-db.sh --resume) to the end.
+run_update 60 "$BAD" "-e RESTORE_TEST_INTERRUPT_AFTER=swapped"
+check "[cut] the updater stops when the restore that goes back is cut off" exit_is 1
+check "[cut] and says going back did not finish, to call ARES, and that the same command carries on" \
+  has "going back to version $A did not finish"
+check "[cut] the update is still pending in a going-back step" eq \
+  "$(in_install 'cat .update-pending/phase')" restoring
+check "[cut] the go-back copy is kept" eq "$(copies | wc -l | tr -d ' ')" 1
+check "[cut] the restore journal stopped after the swap" eq "$(journal_key state)" swapped
+check "[cut] the bad release's migration really ran on the database it left" eq \
+  "$(read_kept "$(journal_key previous)" 'SELECT count(*) FROM bad_release_probe;')" 1
+
+run_update 60 "$BAD"
+check "the same update command carries on going back (exit 3)" exit_is 3
+check "and says version $BAD did not start and it went back to $A" \
+  has "version $BAD did not start, so ARES Lesson Plans went back to version $A. Nothing was lost."
+check "release A is installed again (VERSION and compose.yaml)" eq "$(installed) $(same_compose a && echo same)" "$A same"
+check "the status says went-back" eq "$(status_result)" went-back
+check "the app of release A answers" app_booted
+check "the app is release A's, not the bad release's" eq "$(app_release) $(app_waits && echo waits || echo serves)" "none serves"
+check "the data is identical to before the update" same_data "$BEFORE_BAD"
+check "the bad release's table is not in the database" eq \
+  "$(sql lesson3 "SELECT to_regclass('public.bad_release_probe') IS NULL;")" t
+check "the supporting file is back" eq "$(supporting_bytes)" "supporting PDF"
+check "the restore journal is accepted and marked as a go-back" eq "$(journal_key state) $(journal_key goBack)" "accepted 1"
+check "the database the bad release changed is kept for a technician" eq \
+  "$(read_kept "$(journal_key previous)" "SELECT count(*) FROM bad_release_probe;")" 1
+check "the go-back copy is removed once its contents are live" eq "$(copies)" ""
+check "no update is pending, and the attempt is recorded as went-back" eq \
+  "$(in_install 'test ! -e .update-pending && ls -d releases/*.went-back-* | sed "s#.*/##; s#-[0-9TZ]*\$##"')" \
+  "$A-to-$BAD.went-back"
+check "no receipt offers a deliberate go-back" eq "$(in_install 'test -e out/ops/update/previous.json && echo yes || echo no')" no
+
+# ─── 2. A good release, its private copy, and a deliberate go-back ──────────────────────────────────
+say "update to the good release $GOOD"
+BEFORE_GOOD="$(fingerprint)"
+run_update 240 "$GOOD"
+check "the good update succeeds" exit_is 0
+check "release $GOOD is installed and runs" eq "$(installed) $(app_release)" "$GOOD good"
+check "the updater says how to go back on purpose" has "$INSTALL/go-back.sh"
+COPY="$(in_install 'sed -nE "s/.*\"goBack\":\"([^\"]*)\".*/\\1/p" out/ops/update/previous.json')"
+check "the receipt records the go-back copy" eq "$(copies)" "${COPY##*/}"
+check "the go-back folder is 0700 and the copy 0600, both root's" eq \
+  "$(in_install 'stat -c "%u %a" "$1" "$2" | paste -sd " "' "$GO_BACK_DIR" "$COPY")" "0 700 0 600"
+check "the copy holds a plain dump and the supporting files" eq \
+  "$(in_install 'tar -tf "$1" | paste -sd " "' "$COPY")" "database.dump supporting-files.tar"
+check "the copy holds the supporting file" eq \
+  "$(in_install 'tar -xOf "$1" supporting-files.tar | tar -tf - | grep -c "probe.pdf$"' "$COPY")" 1
+
+seed "Probe plan C (after the update)" || die "could not add work after the update"
+check "work saved after the update is there" eq "$(plans)" "Probe plan A | Probe plan C (after the update)"
+
+say "go-back.sh without the confirmation word"
+run_go_back
+check "without --confirm it stops (exit 1)" exit_is 1
+check "it says when the update was made" has "The update to version $GOOD was made on"
+check "it warns that work saved since then will be lost" has "WORK SAVED SINCE THEN WILL BE LOST"
+check "it says nothing was changed and how to go back" has "Nothing was changed. To go back, run: $INSTALL/go-back.sh --confirm GO-BACK"
+check "nothing changed: version, app, work and copy" eq \
+  "$(installed) $(app_release) $(copies) $(in_install 'test -e .go-back-pending && echo pending || echo none')" \
+  "$GOOD good ${COPY##*/} none"
+check "nothing changed: the work saved after the update" eq "$(plans)" "Probe plan A | Probe plan C (after the update)"
+run_go_back --confirm yes
+check "a wrong confirmation word also changes nothing" eq "$EXIT $(installed) $(copies)" "1 $GOOD ${COPY##*/}"
+
+say "go-back.sh --confirm GO-BACK"
+run_go_back --confirm GO-BACK
+check "going back succeeds" exit_is 0
+check "and says so" has "ARES Lesson Plans went back to version $A."
+check "release A is installed again (VERSION and compose.yaml)" eq "$(installed) $(same_compose a && echo same)" "$A same"
+check "release A's app answers" app_booted
+check "the app is release A's" eq "$(app_release)" none
+check "the data is the data from before the update" same_data "$BEFORE_GOOD"
+check "work saved after the update is no longer shown" eq "$(plans)" "Probe plan A"
+check "the supporting file is back" eq "$(supporting_bytes)" "supporting PDF"
+check "the status says went-back, from go-back.sh" eq \
+  "$(status_result) $(in_install 'grep -c "\"source\":\"go-back\"" out/ops/update/status.json')" "went-back 1"
+check "the copy, the receipt and the go-back record are gone" eq \
+  "$(copies)$(in_install 'ls out/ops/update/previous.json .go-back-pending 2>/dev/null')" ""
+check "the work saved after the update is kept for a technician" eq \
+  "$(read_kept "$(journal_key previous)" "SELECT count(*) FROM lesson_plans WHERE title LIKE 'Probe plan C%';")" 1
+run_go_back --confirm GO-BACK
+check "a second go-back is refused: there is nothing to go back to" eq \
+  "$EXIT $(installed)" "1 $A"
+check "and says so plainly" has "There is no previous version to go back to. Nothing was changed."
+
+say "the same update can be made again"
+run_update 240 "$GOOD"
+check "updating to $GOOD again succeeds" eq "$EXIT $(installed) $(app_release)" "0 $GOOD good"
+check "with a new go-back copy, the only one" eq "$(copies | wc -l | tr -d ' ')" 1
+
+echo "update go-back (stack): $pass passed, $fail failed"
+[[ "$fail" -eq 0 ]]

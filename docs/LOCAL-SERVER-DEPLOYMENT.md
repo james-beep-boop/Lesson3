@@ -468,7 +468,8 @@ Only successful health verification advances `VERSION`. It refuses activation wi
 backups. Only an empty or disposable installation should use `ALLOW_UNBACKED_UPDATE=1`.
 
 **Retry the same updater command with the same release files after a failure.** `.update-pending/phase` records `staged`,
-`backed-up`, or `activating`; the updater resumes that transaction and rejects another version or changed
+`backed-up`, `copied` or `activating`, then `going-back`, `restoring`, `restored` and `went-back` when
+it goes back; the updater resumes that transaction and rejects another version or changed
 bundle contents, including changed image digests under the same version. Failed pulls leave the active
 files untouched. Once a backup is recorded, retries never replace it with a potentially post-migration
 backup. The original files in `.update-pending/previous/` are never overwritten by a retry. An installed
@@ -500,15 +501,51 @@ works, because it accepts only signed updates afterwards. A bundle update also n
 twice the file size plus 2 GB on the installation disk before it copies the file.
 Key custody and rotation are in `OPS.md` Part 2, "Signed updates".
 
-If startup or health fails, **no automatic rollback is attempted**: migrations may already have run.
-Inspect `docker compose logs migrate app` and fix the problem before resuming. To return to old images,
-restore the paired pre-migration database and original deployment files as an explicit recovery operation;
-do not just remove `.update-pending` or restart the old Compose definition against a new schema. Keep the
-database backup and recovery record until login, representative lesson, DOCX, PDF, and backup checks pass.
-After an abrupt process termination, `.update-lock` can remain: remove that empty lock directory only
-after confirming no updater or its Compose child is still running. Any `.update-file.*` folder
-left by that run is temporary. Remove it if it is taking up space, keep `.update-pending`, and
-run the same update command again.
+### Going back to the previous version (#848)
+
+**The go-back copy.** Right after the pre-update backup, the updater stops the app and keeps a plain
+copy of the database and its supporting files in `/var/lib/lesson3-update/go-back/`
+(`lesson3-go-back-<UTC time>.tar`: `database.dump` from `pg_dump -Fc` and `supporting-files.tar`).
+Going back with it needs no backup password. The folder must be a real folder owned by the account
+that runs the update, mode `0700`; the copy is `0600`. The updater creates it when run as root. A test
+server that updates as another account creates it once with
+`sudo install -d -m 0700 -o "$(id -un)" /var/lib/lesson3-update/go-back`; otherwise the update stops
+before anything changes. `LESSON3_GO_BACK_DIR` moves the folder (a small `/var/lib`, or tests). The copy
+needs the database's size plus 256 MB free there. `out/ops/update/previous.json` records it as `goBack`
+and `goBackAt`. It is deleted when the next update succeeds, or once going back has put it live.
+An installed release from before #848 has no `restore-db.sh --go-back`, so updating from it makes no
+copy and keeps the old rule below.
+
+**If the new version does not start** (Compose `up` fails, or `/login` does not answer within five
+minutes), the updater goes back by itself, in this order, each step journaled in `.update-pending/phase`:
+stop the app; put the previous deployment files back (`.env` and `update-signers` stay); restore the
+go-back copy through the **previous** release's `restore-db.sh --go-back` (the A1 staged restore, so
+the previous release's migrate image checks it); start the previous images; check `/login`. It then
+moves the record to `releases/<old>-to-<new>.went-back-<UTC time>/`, so the same update can be tried
+again later, writes `status.json` with result `went-back`, and exits with status 3. The newer
+database is kept by `restore-db.sh` as `lesson3_before_restore_<id>` (its journal ends `accepted`, with
+`goBack: 1`; `--undo` is refused for it). Remove it with `scripts/restore-db.sh --discard-previous`
+once nobody needs it. If going back also fails, everything stays in place, the message says to call
+ARES, and running the same update command again carries on going back.
+
+**Going back on purpose.** Until the next update, `/srv/lesson3/go-back.sh` shows what going back
+would do: the version it returns to, when the update was made, and that work saved since then will be
+lost. It changes nothing unless run as `/srv/lesson3/go-back.sh --confirm GO-BACK`. It refuses with
+nothing changed when there is no previous version, its files or images are missing, or there is no
+go-back copy. Its journal is `.go-back-pending/`; after a power cut, run the same command again.
+
+Without a go-back copy (an installed release from before #848), a failed start is not undone:
+migrations may already have run. Inspect `docker compose logs migrate app` and fix the problem before
+resuming. To return to old images, restore the paired pre-migration database and original deployment
+files as an explicit recovery operation; do not just remove `.update-pending` or restart the old
+Compose definition against a new schema. Keep the database backup and recovery record until login,
+representative lesson, DOCX, PDF, and backup checks pass.
+
+Updates and go-backs hold a kernel lock (`flock` on `.update.lock`), which disappears with the
+process, so a power cut leaves nothing to remove. An `.update-lock` **folder** comes from an updater
+before #848: remove it only after confirming no updater or its Compose child is still running. Any
+`.update-file.*` or `.update-stage.*` folder left by a killed run is temporary; the next run removes
+it. Keep `.update-pending` and run the same update command again.
 
 ### Older test servers without update-signers
 

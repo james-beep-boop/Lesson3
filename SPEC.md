@@ -1843,6 +1843,31 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   (`install.sh --check-signing`); an installation without `update-signers` checks it before its
   first signed-era update.
 
+- **Going back to the previous version (#848).** If a new version does not start, the server goes
+  back to the previous one by itself, with nothing lost; after an update that worked, a deliberate
+  go-back stays possible until the next update, without internet or the backup password.
+  - **Go-back copy.** Right after the pre-update backup, with the app stopped, the updater keeps a
+    plain copy (`pg_dump -Fc` plus the supporting files, in `restore-db.sh`'s archive layout) in
+    `/var/lib/lesson3-update/go-back/` (folder `0700`, owned by the account running the update;
+    copy `0600`). `previous.json` records it as `goBack`/`goBackAt`. It is deleted when the next
+    update succeeds, or once going back has put it live. Updating from a release whose
+    `restore-db.sh` lacks `--go-back` makes no copy and keeps the earlier rule (stop and call ARES).
+  - **Order (commissioning design §10a).** Stop the app; put the previous deployment files back
+    (not `.env` or `update-signers`); restore the copy through the **previous** release's staged
+    restore (`restore-db.sh --go-back`, design A1, so its own migrate image checks it); start the
+    previous images; check `/login`. Restoring through the new release would migrate the copy forward.
+  - **Automatic.** When the new version's start fails or `/login` does not answer within five minutes,
+    `update.sh` goes back, writes `status.json` result `went-back` ("Version X did not start, so ARES
+    Lesson Plans went back to version Y. Nothing was lost.") and exits 3. If going back fails, it
+    stops with everything kept and says to call ARES.
+  - **Deliberate.** `go-back.sh` prints the update time and that work saved since then will be lost,
+    and changes nothing without `--confirm GO-BACK`. It refuses plainly when there is no previous
+    version, its images or files are missing, or there is no copy.
+  - **Power cuts.** Both paths are journaled (`.update-pending/phase`, `.go-back-pending/`) under one
+    kernel lock (`flock` on `.update.lock`); running the same command again resumes and never starts
+    over half-way. The replaced database is kept as `lesson3_before_restore_<id>` until
+    `restore-db.sh --discard-previous`.
+
 - **School name (Part 2, approved 2026-10-26).** The optional `system-settings.schoolName` is trimmed
   single-line plain text, at most 80 characters, with no control characters. Empty clears it; existing
   installations have no name and display no placeholder. A Site Administrator sets it through

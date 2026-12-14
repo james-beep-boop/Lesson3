@@ -10,6 +10,15 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Go back to the previous version (#848).** If a new version does not start, ARES Lesson Plans
+  now goes back to the previous version by itself, with nothing lost, and says so: "Version X did
+  not start, so ARES Lesson Plans went back to version Y. Nothing was lost." After an update that
+  worked, a technician can go back on purpose until the next update with
+  `go-back.sh --confirm GO-BACK`, without internet or the backup password. It first says when the
+  update was made and that work saved since then will be lost. Just before each update the server
+  keeps a private copy to go back to (`/var/lib/lesson3-update/go-back/`). A power cut during either
+  is finished by running the same command again.
+
 - **Updates are signed by ARES (#847).** Every release file a server can update from now has a
   signature. The server checks it with the key it already trusts before it opens the update. A
   damaged file, or one not made by ARES, is refused with "This update is damaged or not from ARES.

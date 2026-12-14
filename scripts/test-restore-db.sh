@@ -1028,5 +1028,77 @@ else
   check "real lock: the other is told why" has "another restore-db.sh is running"
 fi
 
+# ─── Going back (#848): the previous release restores its own plain go-back copy ────────────────────
+GO_BACK_COPY_NAME=lesson3-go-back-20261213T112850Z.tar
+go_back_case() { # layout: go-back | raw | pooled
+  prepare_case
+  # Going back needs neither age nor the recovery key.
+  rm "$SANDBOX/home/bin/age"
+  mkdir -p "$SANDBOX/go-back/parts"
+  printf 'plain dump' >"$SANDBOX/go-back/parts/database.dump"
+  tar -cf "$SANDBOX/go-back/parts/supporting-files.tar" -T /dev/null
+  printf '' >"$SANDBOX/go-back/parts/supporting-files-v1.tsv"
+  COPY="$SANDBOX/go-back/$GO_BACK_COPY_NAME"
+  case "$1" in
+    go-back) tar -cf "$COPY" -C "$SANDBOX/go-back/parts" database.dump supporting-files.tar ;;
+    raw) printf 'plain dump' >"$COPY" ;;
+    pooled) tar -cf "$COPY" -C "$SANDBOX/go-back/parts" database.dump supporting-files-v1.tsv ;;
+  esac
+}
+go_back() { IDENTITY="$SANDBOX/no-such-key" run "" --go-back "$COPY" "$@"; }
+
+go_back_case go-back
+run "" --can-go-back
+check "--can-go-back says this release can go back" passed
+check "--can-go-back touches nothing" test ! -s "$SANDBOX/calls"
+
+for extra in '--into lesson3_restore_check' '--into lesson3' '--check-plan 5' '--resume'; do
+  go_back_case go-back
+  # shellcheck disable=SC2086
+  go_back $extra
+  check "--go-back refuses other options ($extra)" has 'takes only the go-back copy'
+  check "--go-back with other options leaves no journal ($extra)" no_journal
+done
+
+for layout in raw pooled; do
+  go_back_case "$layout"
+  go_back
+  check "a go-back copy in the $layout layout is refused" has 'not in the go-back format'
+  check "the refused $layout copy creates no database" not_called 'CREATE DATABASE'
+  check "the refused $layout copy leaves no journal" no_journal
+done
+
+go_back_case go-back
+DBS="lesson3 lesson3_incoming_*" go_back
+check "going back runs without age or the recovery key" passed
+check "going back asks nobody" lacks "Type the backup's date"
+check "going back checks the copy against the installed migrations" has 'backup has 3 of the installed migrations; 0 to apply'
+check "going back swaps in the copy" called 'RENAME TO "lesson3_before_restore_'
+check "going back is accepted once its check passes" state_is accepted
+check "the journal marks it as a go-back" grep -q '"goBack": "1"' "$SANDBOX/repo/out/ops/restore-journal.json"
+check "the journal names the copy" grep -qF "\"backup\": \"$COPY\"" "$SANDBOX/repo/out/ops/restore-journal.json"
+check "going back keeps the newer database" has "The newer version's database is kept as"
+check "going back leaves the copy itself alone" test -f "$COPY"
+run "undo" --undo
+check "--undo of a go-back is refused" has 'went back to the previous version'
+check "--undo of a go-back renames nothing more" test "$(grep -c 'RENAME TO' "$SANDBOX/calls")" -eq 2
+check "--undo of a go-back keeps the journal" state_is accepted
+run "" --status
+check "--status explains the go-back" has "holds the newer version's database"
+
+# An earlier finished restore (an earlier go-back) does not block going back; it is kept.
+for s in provisional accepted undone; do
+  go_back_case go-back
+  journal "$s" previousOid=12345
+  DBS="lesson3 lesson3_incoming_*" go_back
+  check "going back after a $s restore succeeds" state_is accepted
+  check "the $s restore's journal is kept" test -f "$SANDBOX/repo/out/ops/restore-retained/20261021T000000Z.json"
+done
+go_back_case go-back
+journal checked
+go_back
+check "going back during an unfinished restore is refused" has 'already in progress'
+check "that refusal changes nothing" not_called 'CREATE DATABASE'
+
 echo "restore-db: $pass passed, $fail failed"
 [[ "$fail" -eq 0 ]]

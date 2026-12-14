@@ -11,6 +11,38 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-13 — Updates go back by themselves when the new version does not start (#848; reverses "never rolls back")
+
+David chose option C of the [browser update plan](https://claude.ai/artifact/6HLRCR3m1XcrExoCELiC2A);
+this is its third step. It reverses the commissioning design's rule (2026-10-26, "If an update
+fails") that `update.sh` never rolls back on its own. That rule existed because the old program must
+not start against a database the new one may have migrated. Going back now restores the database
+too, so the rule's reason no longer applies. A school has nobody who can read the updater's output,
+so stopping and waiting for ARES left it without the program.
+
+- **A plain copy, not the encrypted backup.** Going back must not need the backup password or
+  internet. Right after the pre-update backup, with the app stopped, the updater keeps a `pg_dump -Fc`
+  and the supporting files in `restore-db.sh`'s archive layout, in `/var/lib/lesson3-update/go-back/`
+  (`0700`, owned by the account that runs updates; the copy `0600`). It is no more exposed than the
+  live database on the same disk. It is deleted when the next update succeeds or once going back has
+  put it live. Taking it with the app stopped means nothing saved before the new version starts is
+  missing from it.
+- **The §10a order, through the previous release's restore.** Stop the app, put the previous
+  deployment files back, restore the copy with the **previous** `restore-db.sh --go-back` (the A1
+  staged restore, checked by the previous migrate image), start the previous images, check `/login`.
+  Restoring through the new release would migrate the copy forward. `.env` and `update-signers` are
+  not put back: an update never changes `.env`, and the trusted key must not fall back.
+- **Only from releases that can.** Whether to make a copy is decided once per update, by asking the
+  installed `restore-db.sh --can-go-back`. Updating from an older release keeps the old rule.
+- **Journaled, one at a time.** New phases `copied`, `going-back`, `restoring`, `restored`,
+  `went-back`; a deliberate go-back has its own journal. The folder lock `.update-lock` becomes a
+  kernel lock (`flock` on `.update.lock`), so a power cut leaves no lock for a person to judge.
+- **The newer database is kept, not dropped.** The staged restore renames it
+  `lesson3_before_restore_<id>` and ends its journal `accepted` (`goBack: 1`). `--undo` is refused for
+  it: going forward again means updating again. A technician drops it with `--discard-previous`.
+- **A failed going-back stops** with everything kept and says to call ARES; the same command carries on.
+- Exit status 3 means "went back", so a caller (the browser update step) can tell it from success and failure.
+
 ## 2026-12-13 — Program updates are signed by ARES (#847; replaces "Checksums, not signing keys")
 
 David chose option C of the [browser update plan](https://claude.ai/artifact/6HLRCR3m1XcrExoCELiC2A),

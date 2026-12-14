@@ -59,6 +59,8 @@ jobs:
   #
   # Two parts on two runners (RESTORE_PROBE_PART): each repeats the shared setup and its checks, then
   # runs half of the scenarios. Run as one job it was the slowest in CI (11-16 min).
+  # Part go-back is scripts/test-update-go-back.sh (#848): update.sh and go-back.sh going back to the
+  # previous version on the same kind of isolated stack, with the same two images.
   restore_stack:
     name: restore_stack (part ${{ matrix.part }})
     runs-on: ubuntu-24.04
@@ -68,7 +70,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, go-back]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -78,9 +80,13 @@ jobs:
           docker build --target builder -t lesson3-restore-probe-migrate ./app
           docker build --target runner -t lesson3-restore-probe-app ./app
       - name: Live restore against an isolated stack
+        if: ${{ matrix.part != 'go-back' }}
         env:
           RESTORE_PROBE_PART: ${{ matrix.part }}
         run: ./scripts/test-restore-db-stack.sh
+      - name: Going back after an update, against an isolated stack
+        if: ${{ matrix.part == 'go-back' }}
+        run: ./scripts/test-update-go-back.sh
 
   gate:
     needs: [native_arm, quick, suite, restore_stack]
@@ -181,8 +187,8 @@ jobs:
 
       - name: local-server release bundle (no image pulls)
         run: |
-          shellcheck -x deploy/online/{install,offline-update,update}.sh \
-            scripts/{build-local-deploy-bundle,build-offline-update,publish-release-bundle,test-online-update,test-offline-update,test-publish-release-bundle}.sh
+          shellcheck -x deploy/online/{install,offline-update,update,go-back}.sh \
+            scripts/{build-local-deploy-bundle,build-offline-update,publish-release-bundle,test-online-update,test-offline-update,test-publish-release-bundle,test-update-go-back}.sh
           ./scripts/test-local-deploy-bundle.sh
           ./scripts/test-offline-update.sh
 

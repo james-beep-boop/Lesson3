@@ -27,6 +27,13 @@
 #   scripts/restore-db.sh --undo                # put the previous database back (until --discard-previous)
 #   scripts/restore-db.sh --discard-previous    # drop the database that is not live, close the journal
 #
+#   # Go back to the installed (previous) version's own database after an update (#848). The updater and
+#   # go-back.sh run this AFTER putting the previous release's files back; the copy is a plain archive
+#   # (database.dump + supporting-files.tar), so no backup password is needed. Unattended; it ends
+#   # 'accepted', the newer database kept as lesson3_before_restore_<id>. --undo is refused for it.
+#   scripts/restore-db.sh --go-back /var/lib/lesson3-update/go-back/lesson3-go-back-<UTC>.tar
+#   scripts/restore-db.sh --can-go-back         # exits 0: this release can do the above
+#
 # SAFETY: refuses to restore into the live 'lesson3' unless --force-prod is given. Default target is a
 # disposable check DB, so a drill never risks the corpus.
 set -euo pipefail
@@ -42,13 +49,13 @@ need() { command -v "$1" >/dev/null 2>&1 || die "'$1' not found on PATH — see 
 need docker
 
 MODE=""; FROM=""; INTO="lesson3_restore_check"; FORCE_PROD=0; LOCAL_FILE=""; LOCAL_POOL=""; CHECK_PLAN=""
-DISCARD_CHECK=0; OLDER_THAN=""; BROWSER_ID=""; TYPED_DATE=""
+DISCARD_CHECK=0; OLDER_THAN=""; BROWSER_ID=""; TYPED_DATE=""; GO_BACK=0; GO_BACK_MARK=""; INTO_GIVEN=0
 CHECK_CREATED=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --list) MODE="list"; shift; STREAM="${1:-}"; [[ "$STREAM" == -* ]] && STREAM=""; [[ -n "$STREAM" ]] && shift || true ;;
     --from) FROM="${2:?--from needs a path}"; shift 2 ;;
-    --into) INTO="${2:?--into needs a db name}"; shift 2 ;;
+    --into) INTO="${2:?--into needs a db name}"; INTO_GIVEN=1; shift 2 ;;
     --force-prod) FORCE_PROD=1; shift ;;
     --discard-check) DISCARD_CHECK=1; shift ;;
     # ⚑ THE SAFE DRILL PATH, AND IT IS NAMED RATHER THAN IMPROVISED. The private age identity is held
@@ -64,6 +71,10 @@ while [[ $# -gt 0 ]]; do
     --browser-id) BROWSER_ID="${2:?--browser-id needs a request id}"; shift 2 ;;
     --backup-date) TYPED_DATE="${2:?--backup-date needs a date}"; shift 2 ;;
     --status|--resume|--confirm|--undo|--discard-previous) MODE="${1#--}"; shift ;;
+    # ⚑ GO-BACK (#848): the previous release restores its own go-back copy into the live database.
+    # Releases from before #848 reject --can-go-back, so the updater knows not to rely on them.
+    --go-back) GO_BACK=1; LOCAL_FILE="${2:?--go-back needs the go-back copy}"; shift 2 ;;
+    --can-go-back) exit 0 ;;
     *) die "unknown arg: $1" ;;
   esac
 done
@@ -81,6 +92,11 @@ if [[ -n "$BROWSER_ID" ]]; then
   esac
 elif [[ -n "$TYPED_DATE" ]]; then
   die "--backup-date is only for browser restore"
+fi
+if [[ "$GO_BACK" == 1 ]]; then
+  [[ -z "$MODE$FROM$BROWSER_ID$LOCAL_POOL$CHECK_PLAN$OLDER_THAN" && "$INTO_GIVEN" == 0 && "$FORCE_PROD" == 0 \
+    && "$DISCARD_CHECK" == 0 ]] || die "--go-back takes only the go-back copy"
+  INTO=lesson3; FORCE_PROD=1; GO_BACK_MARK=1
 fi
 
 # ⚑ ONLY THE TYPED CONFIRMATIONS READ THE OPERATOR'S INPUT. `docker compose exec` and `run` forward
@@ -111,7 +127,7 @@ RETAINED="$OPS_DIR/restore-retained"
 RESTORE_LOG="$OPS_DIR/restore.log"
 LOCK="$OPS_DIR/.restore.lock"
 TMP=""
-J_KEYS="id state backup backupDate backupTime browserId undoUntil incoming previous undone incomingOid previousOid installed checkPlan checkVersion services undoFrom incomingFolder incomingLegacy previousFolder previousLegacy supersedes startedAt updatedAt"
+J_KEYS="id state backup backupDate backupTime browserId undoUntil incoming previous undone incomingOid previousOid installed checkPlan checkVersion services undoFrom incomingFolder incomingLegacy previousFolder previousLegacy supersedes goBack startedAt updatedAt"
 
 now_utc() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
@@ -464,10 +480,15 @@ print_status() {
       echo "next: --resume completes the restore you confirmed." ;;
     provisional)
       echo "next: sign in, open a known lesson and export it; then --confirm. Or --undo." ;;
+    accepted)
+      if [[ "$(j_get goBack)" == 1 ]]; then
+        echo "next: this went back to the previous version. $(j_get previous) holds the newer version's database;"
+        echo "      it cannot run on this version. --discard-previous drops it when it is no longer needed."
+      else
+        echo "next: --discard-previous drops $(j_get previous). Until then, --undo is still possible."
+      fi ;;
     live-check-failed)
       echo "next: --undo puts the previous database back. --resume repeats the start and the check." ;;
-    accepted)
-      echo "next: --discard-previous drops $(j_get previous). Until then, --undo is still possible." ;;
     undo-approved|undo-services-stopped|undo-backed-up|undo-swapped)
       echo "next: --resume completes the undo you confirmed." ;;
     undone)
@@ -508,6 +529,13 @@ do_swap_and_start() {
 
   start_services "$services"
   if wait_for_app && run_check "$LIVE_DB" "$(j_get checkVersion)"; then
+    # A go-back is unattended and its copy came from this very version: once the check passes there is
+    # nothing for a person to confirm, so it is accepted at once. --undo is refused for it (below).
+    if [[ "$(j_get goBack)" == 1 ]]; then
+      set_state accepted
+      echo "restore-db: went back. The newer version's database is kept as '$previous'."
+      return
+    fi
     if [[ -n "$(j_get browserId)" ]]; then
       deadline="$(undo_deadline)" || die 'could not set the undo deadline; run --resume'
       set_state provisional "undoUntil=$deadline"
@@ -710,6 +738,10 @@ case "$MODE" in
     take_lock
     check_browser_journal
     state="$(j_get state)"
+    # ⚑ The database a go-back replaced belongs to the NEWER version: its migrations are ahead of the
+    # software now installed, so putting it back would hand it to software that cannot run it.
+    [[ "$(j_get goBack)" != 1 ]] ||
+      die "this restore went back to the previous version; its database cannot run on this version. Update again instead."
     case "$state" in
       provisional|live-check-failed|accepted) ;;
       undo-*) die "an undo is already under way (state '$state'); run --resume" ;;
@@ -742,7 +774,9 @@ esac
 
 # ─── Restore (drill, or the first half of a live replacement) ─────────────────────────────────────
 
-need age
+# A go-back copy is not encrypted (it never leaves this server), so going back needs neither age nor
+# the recovery key.
+[[ "$GO_BACK" == 1 ]] || need age
 [[ -z "$LOCAL_POOL" || -n "$LOCAL_FILE" ]] || die "--pool-dir requires --local-file"
 # Only a remote-backed run needs rclone and a destination; --local-file needs neither.
 if [[ -z "$LOCAL_FILE" ]]; then
@@ -758,8 +792,10 @@ fi
 
 [[ -n "$FROM" || -n "$LOCAL_FILE" ]] \
   || die "specify --from <stream/name.dump.age> (see --list), or --local-file <path>"
-[[ -n "${AGE_IDENTITY:-}" ]] || die "AGE_IDENTITY must point to the age private key file (held off-box)"
-[[ -f "$AGE_IDENTITY" ]] || die "AGE_IDENTITY file not found: $AGE_IDENTITY"
+if [[ "$GO_BACK" == 0 ]]; then
+  [[ -n "${AGE_IDENTITY:-}" ]] || die "AGE_IDENTITY must point to the age private key file (held off-box)"
+  [[ -f "$AGE_IDENTITY" ]] || die "AGE_IDENTITY file not found: $AGE_IDENTITY"
+fi
 # Validate the target name as a plain Postgres identifier BEFORE it is interpolated into DROP/CREATE
 # DATABASE (the name is quoted there, but rejecting anything but [A-Za-z_][A-Za-z0-9_]* closes the
 # identifier-injection door entirely — operator-only, but this runs with DB-owner privileges).
@@ -795,6 +831,11 @@ if [[ "$INTO" == "$LIVE_DB" ]]; then
           SUPERSEDES="$(j_get id)"
           [[ "$SUPERSEDES" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || die 'invalid earlier restore journal id'
           deadline_epoch >/dev/null || die 'the earlier restore has no valid retention deadline'
+        elif [[ "$GO_BACK" == 1 ]]; then
+          # Going back must not be blocked by an earlier restore that already finished (an earlier
+          # go-back, say). Its journal is kept in restore-retained/ and its fenced database with it.
+          SUPERSEDES="$(j_get id)"
+          [[ "$SUPERSEDES" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || die 'invalid earlier restore journal id'
         fi ;;
     esac
     [[ -n "$SUPERSEDES" ]] ||
@@ -848,7 +889,7 @@ fi
 # As with the backup's temporary key, never put its contents in a file, environment or trace.
 unset UNLOCKED_IDENTITY
 { RESTORE_XTRACE="${-//[^x]/}"; set +x; } 2>/dev/null
-if head -c 40 "$AGE_IDENTITY" | LC_ALL=C grep -aqE '^(age-encryption\.org/v1|-----BEGIN AGE ENCRYPTED FILE-----)'; then
+if [[ "$GO_BACK" == 0 ]] && head -c 40 "$AGE_IDENTITY" | LC_ALL=C grep -aqE '^(age-encryption\.org/v1|-----BEGIN AGE ENCRYPTED FILE-----)'; then
   UNLOCKED_IDENTITY="$(age -d "$AGE_IDENTITY")" && [[ -n "$UNLOCKED_IDENTITY" ]] \
     || die 'the password did not unlock the recovery key. Nothing was changed.'
   export -n UNLOCKED_IDENTITY
@@ -863,11 +904,17 @@ age_decrypt() (
   fi
 )
 
-echo "restore-db: decrypting"
-if ! age_decrypt -o "$PLAIN" "$ENC"; then
-  [[ "$LIVE" -eq 1 ]] \
-    && die "the private key did not decrypt this backup (wrong key, or a damaged or truncated file). Nothing was changed."
-  exit 1
+if [[ "$GO_BACK" == 1 ]]; then
+  # Read in place, like --local-file; the archive branch below unpacks the dump into $TMP and never
+  # deletes the copy itself.
+  PLAIN="$ENC"
+else
+  echo "restore-db: decrypting"
+  if ! age_decrypt -o "$PLAIN" "$ENC"; then
+    [[ "$LIVE" -eq 1 ]] \
+      && die "the private key did not decrypt this backup (wrong key, or a damaged or truncated file). Nothing was changed."
+    exit 1
+  fi
 fi
 
 # Read the original raw dump, the old two-member tar, or the tar with a versioned manifest.
@@ -882,6 +929,7 @@ if head -c 13 "$PLAIN" | cmp -s - <(printf database.dump); then
     "database.dump"$'\n'"supporting-files.tar") ;;
     *) die "unrecognized backup archive format. Nothing was changed." ;;
   esac
+  [[ "$GO_BACK" == 0 || -z "$MANIFEST" ]] || die 'the go-back copy is not in the go-back format. Nothing was changed.'
   HAVE_KB="$(free_kb "$TMP")"
   [[ "$HAVE_KB" =~ ^[0-9]+$ && "$HAVE_KB" -gt 65536 ]] \
     || die "not enough space to unpack the database dump in $TMP. Set TMPDIR to a larger disk."
@@ -892,6 +940,8 @@ if head -c 13 "$PLAIN" | cmp -s - <(printf database.dump); then
     rm -f "$ARCHIVE"
   fi
 fi
+
+[[ "$GO_BACK" == 0 || -n "$ARCHIVE" ]] || die 'the go-back copy is not in the go-back format. Nothing was changed.'
 
 # Stage and verify all pooled files before creating a target database or journal. A second stored
 # name for the same hash gets a separate copy of the already verified bytes.
@@ -1002,7 +1052,7 @@ if [[ "$LIVE" -eq 1 ]]; then
   PREVIOUS_FOLDER="$(supporting_files_folder "$DB_USER" "$LIVE_DB")" \
     || die "could not find the live database's supporting files folder. Nothing was changed."
   PREVIOUS_OID=""
-  if [[ -n "$BROWSER_ID" ]]; then
+  if [[ -n "$BROWSER_ID" || "$GO_BACK" == 1 ]]; then
     PREVIOUS_OID="$(psql_admin -c "SELECT oid FROM pg_database WHERE datname = '$LIVE_DB';")"
     [[ "$PREVIOUS_OID" =~ ^[1-9][0-9]{0,9}$ ]] || die "cannot identify the live database; nothing was changed"
   fi
@@ -1021,7 +1071,7 @@ if [[ "$LIVE" -eq 1 ]]; then
   INTO="lesson3_incoming_$ID"
   set_state staging "previousFolder=${PREVIOUS_FOLDER%% *}" "previousLegacy=${PREVIOUS_FOLDER#* }" "id=$ID" "backup=$SOURCE_LABEL" "backupDate=$BACKUP_DATE" "backupTime=$BACKUP_TIME" "browserId=$BROWSER_ID" \
     "incoming=$INTO" "previous=lesson3_before_restore_$ID" "previousOid=$PREVIOUS_OID" "installed=$INSTALLED" \
-    "checkPlan=$CHECK_PLAN" "supersedes=$SUPERSEDES" "startedAt=$(now_utc)"
+    "checkPlan=$CHECK_PLAN" "supersedes=$SUPERSEDES" "goBack=${GO_BACK_MARK}" "startedAt=$(now_utc)"
 fi
 
 # A failure from here to the confirmation leaves the live database untouched; on the live path it also
@@ -1239,7 +1289,7 @@ CHECK_VERSION=""
 [[ "$CHECK_RESULT" =~ version=([0-9]+) ]] && CHECK_VERSION="${BASH_REMATCH[1]}"
 SERVICES="$(running_writers)"
 INCOMING_OID=""
-if [[ -n "$BROWSER_ID" ]]; then
+if [[ -n "$BROWSER_ID" || "$GO_BACK" == 1 ]]; then
   INCOMING_OID="$(psql_admin -c "SELECT oid FROM pg_database WHERE datname = '$INTO';")" ||
     fail_staged "cannot identify the backup copy; the live database was not changed."
   [[ "$INCOMING_OID" =~ ^[1-9][0-9]{0,9}$ ]] ||
@@ -1250,6 +1300,12 @@ set_state checked "checkVersion=$CHECK_VERSION" "services=$SERVICES" "incomingOi
 if [[ -n "$BROWSER_ID" ]]; then
   [[ "$(env_get BACKUP_BROWSER_CONTROL)" == 1 ]] ||
     fail_staged "browser restore was disabled while checking; the live database was not changed."
+  set_state approved
+  do_swap_and_start
+  exit 0
+fi
+# The person who asked to go back confirmed it before the updater or go-back.sh called this.
+if [[ "$GO_BACK" == 1 ]]; then
   set_state approved
   do_swap_and_start
   exit 0

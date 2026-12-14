@@ -33,6 +33,7 @@ Keep these three things apart:
 | Set up a school's backups for the first time | [Set up backups](#school-setup-password-locked-recovery-key) |
 | Make a backup now, or change the backup time | [Make a backup now](#routine-backup) |
 | Keep the backups working after a program update | [After a program update](#upgrading-an-older-backup-arrangement) |
+| A program update did not work, or you want the old version back | [Go back to the previous version](#go-back-to-the-previous-version) |
 | Check that a backup can really be restored | [Check a backup](#check-a-backup) |
 | Put back lost or damaged data | [Recover lost data](#recover-lost-data) |
 | Set up another school from a copy of this one | [Prepare a machine for another school](#preparing-a-machine-for-another-school--give-it-its-own-installation-id) |
@@ -298,6 +299,37 @@ does not run twice each night.
 If `scripts/setup-school-backups.sh` is missing, the program is older. Update the whole program; do not
 copy single scripts into it.
 
+## Go back to the previous version
+
+**If a new version does not start, ARES Lesson Plans goes back by itself.** Just before an update, it
+keeps a copy of everything to go back to. If the new version does not answer within five minutes, it
+puts the previous version and that copy back. The update ends with:
+*"Version X did not start, so ARES Lesson Plans went back to version Y. Nothing was lost."* Tell ARES,
+and keep using the school's lessons as before. You can try the same update again later.
+
+If going back also stops (for example, a power cut), the message says so and asks you to call ARES.
+Nothing has been deleted. Run **the same update command again**: it carries on going back from where
+it stopped.
+
+**To go back on purpose** after an update that worked (for example, the new version has a problem the
+school cannot work with), run:
+
+```bash
+cd /srv/lesson3 && sudo ./go-back.sh
+```
+
+It changes nothing. It shows the version it would go back to, the time of the update, and a warning:
+**work saved since the update will be lost** (lesson plans, changes, files and accounts added or
+changed after that time). If that is what you want, run:
+
+```bash
+cd /srv/lesson3 && sudo ./go-back.sh --confirm GO-BACK
+```
+
+Going back is possible until the next update, and needs no internet and no backup password. It
+says plainly when it cannot be done (no earlier version, or its program or copy is missing); then
+nothing is changed. If it stops part-way (for example, a power cut), run the same command again.
+
 ## Check a backup
 <a id="check-a-backup"></a>
 
@@ -558,6 +590,42 @@ or not from ARES": update it with the handoff release first, then the later one.
 forgotten, the next release job fails before publishing, because the old key no longer matches. If
 the old key leaked, do both steps quickly: until the handoff release reaches a server, that server
 still accepts files signed by the old key.
+
+## Going back after an update (#848)
+
+DEPLOYMENT.md, "Going back to the previous version", describes the steps and files. In short:
+
+- **The go-back copy** is `/var/lib/lesson3-update/go-back/lesson3-go-back-<UTC>.tar`
+  (`database.dump` from `pg_dump -Fc`, plus `supporting-files.tar`), taken with the app stopped right
+  after the pre-update backup. It is not encrypted and never leaves the server: the folder is `0700`
+  and owned by the account that runs updates (root on a school server), the copy `0600`. A non-root
+  test server creates the folder once with `sudo install -d -m 0700 -o "$(id -un)"
+  /var/lib/lesson3-update/go-back`. `LESSON3_GO_BACK_DIR` moves it. `out/ops/update/previous.json`
+  records it (`goBack`, `goBackAt`); it is deleted when the next update succeeds or once going back has
+  put it live. Updating **from** a release before #848 makes no copy, and a failed start stops for ARES
+  as before.
+- **Automatic go-back.** When the new version's `up` fails or `/login` does not answer within five
+  minutes, `update.sh` stops the app, puts back the previous deployment files (not `.env` or
+  `update-signers`), restores the copy with the **previous** release's `restore-db.sh --go-back`,
+  starts the previous images and checks `/login`. Each step is a phase in `.update-pending/phase`
+  (`going-back`, `restoring`, `restored`, `went-back`); the same command resumes. It ends with exit
+  status 3, `status.json` result `went-back`, and the record moved to
+  `releases/<old>-to-<new>.went-back-<UTC>/`, so the same update can be retried.
+- **Deliberate go-back.** `go-back.sh` (without `--confirm GO-BACK`, it only prints what would happen)
+  refuses with nothing changed when there is no `previous.json`, the installed version is not the one
+  that update installed, the copy is missing, the previous files are missing, or a previous image is
+  no longer on the server. Its journal is `.go-back-pending/`. `status.json` records `"source":"go-back"`.
+- **The newer database is kept.** Both paths use the A1 staged restore, which renames the replaced
+  database to `lesson3_before_restore_<id>` and ends its journal `accepted` with `goBack: 1`
+  (`--undo` is refused: going forward again means updating again). Drop it with
+  `scripts/restore-db.sh --discard-previous` once nobody needs the work in it. Until then, a new
+  restore supersedes the journal as usual.
+- **One at a time.** `update.sh` and `go-back.sh` share a kernel lock (`flock` on `.update.lock`) and
+  refuse to start while the other has an unfinished journal.
+- **Tests.** `scripts/test-online-update.sh` and `scripts/test-offline-update.sh` cover each phase and
+  a kill after each one with stubs. `scripts/test-update-go-back.sh` runs the real stack: a release
+  whose migration changes the database and whose app never answers goes back with the data unchanged
+  (also after a cut inside the restore), and a deliberate go-back after a good update.
 
 ## Preparing an ARES image
 
