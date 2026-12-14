@@ -445,6 +445,9 @@ test.describe('ZIP upload report', () => {
     await loginAs(page, fx, 'editor')
     await page.goto(`${BASE}/lessons/${plan.id}`)
     await expect(page.locator('.lesson-context')).toContainText('1.0.0')
+    const notice = page.getByRole('note')
+    await expect(notice).toContainText(`Updated by ${fx.users.siteAdmin.name} (from ARES) on`)
+    await expect(notice.locator('br')).toHaveCount(0)
     await page.goto(`${BASE}/lessons/${plan.id}?version=${saved.id}`)
     await expect(page.locator('.lesson-context')).toContainText('1.0.1 · Based on an older plan')
   })
@@ -505,13 +508,34 @@ test.describe('ZIP upload report', () => {
     await page.screenshot({ path: testInfo.outputPath('confirm-taxonomy.png'), fullPage: true })
     await newSubject.check()
     await checkChoices.click()
-    await page.getByRole('checkbox', { name: 'Replace all 1 listed' }).check()
+    await page.getByRole('radio', { name: 'Add as a new version' }).check()
+    await page.getByRole('checkbox', { name: 'Approve all 1 listed' }).check()
     await page.getByLabel('Enter your current password to replace files').fill(fx.password)
     await page.getByRole('button', { name: 'Import 4 files', exact: true }).click()
     await expect(page.getByText('Imported 4 lesson plans.', { exact: true })).toBeVisible()
     await openAllDetails(page)
     await expect(rowStatus(page, 'new.zip/geo-a.json')).toHaveText('Added')
     await expect(rowStatus(page, 'new.zip/bio.json')).toHaveText('Added')
+    const {
+      docs: [plan],
+    } = await fx.payload.find({
+      collection: 'lesson-plans',
+      where: {
+        title: { equals: updating.META.titleDoc },
+        subjectGrade: { equals: fx.subjectGrade.id },
+      },
+      depth: 0,
+    })
+    await page.context().clearCookies()
+    await loginAs(page, fx, 'editor')
+    await page.goto(`${BASE}/lessons/${plan.id}`)
+    await expect(page.locator('.lesson-context')).toHaveText('Lesson version 2.0.0 · Official')
+    const notice = page.getByRole('note')
+    await expect(notice).toContainText(`Updated by ${fx.users.siteAdmin.name} (from ARES) on`)
+    await expect(notice.locator('time')).toHaveAttribute('datetime', plan.officialChangedAt!)
+    await expect(notice.locator('br')).toHaveCount(1)
+    await expect(notice).toContainText('The earlier v1.0.0 remains in Versions & details.')
+    await expect(notice).not.toContainText(fx.users.siteAdmin.email)
   })
 
   test('checks a folder before importing supporting files', async ({ page }, testInfo) => {

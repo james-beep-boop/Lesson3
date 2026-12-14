@@ -72,6 +72,7 @@ import * as migration_20261213_004735_school_setup_steps from './20261213_004735
 import * as migration_20261213_120000_ares_upload_task from './20261213_120000_ares_upload_task'
 import * as migration_20261213_130000_backup_browser_jobs from './20261213_130000_backup_browser_jobs'
 import * as migration_20261213_140000_backup_setup_jobs from './20261213_140000_backup_setup_jobs'
+import * as migration_20261214_012146_official_change_source from './20261214_012146_official_change_source'
 
 export const migrations = [
   {
@@ -443,5 +444,10 @@ export const migrations = [
     up: migration_20261213_140000_backup_setup_jobs.up,
     down: migration_20261213_140000_backup_setup_jobs.down,
     name: '20261213_140000_backup_setup_jobs',
+  },
+  {
+    up: migration_20261214_012146_official_change_source.up,
+    down: migration_20261214_012146_official_change_source.down,
+    name: '20261214_012146_official_change_source',
   },
 ]

@@ -37,11 +37,18 @@ const change = {
   officialChangedFrom: 2,
   officialChangedBy: null,
 }
+const noticeFor = (...args: TakeNoticeArguments) =>
+  officialUpdateNotice(...args, Date.parse('2026-12-05T00:00:00Z'))
+type TakeNoticeArguments = [
+  Parameters<typeof officialUpdateNotice>[0],
+  Parameters<typeof officialUpdateNotice>[1],
+  Parameters<typeof officialUpdateNotice>[2],
+]
 
 describe('ARES release presentation', () => {
   it('labels releases by their calendar date and fingerprint, never a version-number heuristic', () => {
     expect(releaseVersionLabel(official)).toBe('2.0.0 · ARES release 14 Nov 2026')
-    expect(releaseVersionLabel(first)).toBe('1.0.0 · ARES release: not stated')
+    expect(releaseVersionLabel(first)).toBe('1.0.0')
     expect(
       releaseVersionLabel({ ...teacher, semver: '3.0.0', aresReleaseDate: '2026-11-14' }),
     ).toBe('3.0.0')
@@ -52,33 +59,52 @@ describe('ARES release presentation', () => {
   })
 
   it('takes the notice from the Official change record and names its actual previous Official', () => {
-    expect(officialUpdateNotice(change, official, history)).toEqual({
-      release: '14 Nov 2026',
+    const upload = { ...change, officialChangeSource: 'upload' as const, officialChangedBy: 7 }
+    expect(noticeFor(upload, official, history)).toEqual({
+      uploaderId: 7,
       changedAt: '2026-12-03T15:00:00Z',
       previousSemver: '1.0.2',
     })
     // sourceVersion/creation timestamps are deliberately different and cannot supply either claim.
     const unrelated = { ...official, sourceVersion: 1, createdAt: '2026-11-15T00:00:00Z' }
-    expect(officialUpdateNotice(change, unrelated, history)).toEqual(
-      officialUpdateNotice(change, official, history),
-    )
+    expect(noticeFor(upload, unrelated, history)).toEqual(noticeFor(upload, official, history))
   })
 
   it('omits unrecorded and human changes and does not invent deleted predecessors', () => {
-    expect(
-      officialUpdateNotice({ ...change, officialChangedAt: null }, official, history),
-    ).toBeNull()
-    expect(officialUpdateNotice({ ...change, officialChangedBy: 7 }, official, history)).toBeNull()
-    expect(officialUpdateNotice(change, teacher, history)).toBeNull()
-    expect(officialUpdateNotice(change, undefined, history)).toBeNull()
-    expect(
-      officialUpdateNotice({ ...change, officialChangedAt: 'bad' }, official, history),
-    ).toBeNull()
+    expect(noticeFor({ ...change, officialChangedAt: null }, official, history)).toBeNull()
+    expect(noticeFor({ ...change, officialChangedBy: 7 }, official, history)).toBeNull()
+    // The person's account can be deleted after using Make Official.
+    expect(noticeFor({ ...change, officialChangeSource: 'manual' }, official, history)).toBeNull()
+    expect(noticeFor(change, teacher, history)).toBeNull()
+    expect(noticeFor(change, undefined, history)).toBeNull()
+    expect(noticeFor({ ...change, officialChangedAt: 'bad' }, official, history)).toBeNull()
     for (const previous of [null, 99]) {
-      expect(
-        officialUpdateNotice({ ...change, officialChangedFrom: previous }, first, history),
-      ).toEqual({ release: null, changedAt: '2026-12-03T15:00:00Z', previousSemver: null })
+      expect(noticeFor({ ...change, officialChangedFrom: previous }, first, history)).toEqual({
+        uploaderId: null,
+        changedAt: '2026-12-03T15:00:00Z',
+        previousSemver: null,
+      })
     }
+  })
+
+  it('omits the earlier version when it is absent from Versions & details or has been replaced', () => {
+    const upload = { ...change, officialChangeSource: 'upload' as const }
+    for (const versions of [[], [first, official], [{ ...teacher, replacedAt: createdAt }]]) {
+      expect(noticeFor(upload, official, versions)).toEqual({
+        uploaderId: null,
+        changedAt: change.officialChangedAt,
+        previousSemver: null,
+      })
+    }
+  })
+
+  it('stops showing the notice at 30 days', () => {
+    const cutoff = Date.parse('2027-01-02T15:00:00Z')
+    expect(officialUpdateNotice(change, official, history, cutoff - 1)).not.toBeNull()
+    expect(officialUpdateNotice(change, official, history, cutoff)).toBeNull()
+    expect(
+      officialUpdateNotice(change, official, history, Date.parse('2027-01-03T15:00:00Z')),
+    ).toBeNull()
   })
 
   it('suggests the caller’s own latest save, only when its surviving ARES base is older', () => {

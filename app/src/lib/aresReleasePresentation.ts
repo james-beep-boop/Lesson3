@@ -10,33 +10,44 @@ type ListedVersion = Pick<LessonBundleVersion, 'id' | 'semver' | 'createdAt'> &
   Partial<Pick<LessonBundleVersion, 'round'>> &
   Release
 
-/** "ARES release 14 Nov 2026" for a version created from an ARES upload; null for a teacher's save. */
+/** The ARES calendar date, when the upload supplied one. */
 export function aresReleaseLabel(version: Release): string | null {
   if (!version.releaseFingerprint) return null
   const date = formatCalendarDay(version.aresReleaseDate)
-  return date ? `ARES release ${date}` : 'ARES release: not stated'
+  return date ? `ARES release ${date}` : null
 }
 
 export function releaseVersionLabel(version: LabelledVersion): string {
   return [version.semver ?? `v${version.id}`, aresReleaseLabel(version)].filter(Boolean).join(' · ')
 }
 
-/**
- * The parts of "Official updated to the ARES release of … on …". The audit record alone supplies
- * when, from which Official and who made the change; the date is rendered in the reader's own zone.
- */
+const NOTICE_DURATION_MS = 30 * 24 * 60 * 60 * 1000
+
+/** `listedVersions` contains the versions the reader can see under Versions & details. */
 export function officialUpdateNotice(
-  plan: Pick<LessonPlan, 'officialChangedAt' | 'officialChangedFrom' | 'officialChangedBy'>,
-  official: ListedVersion | undefined,
-  versions: readonly ListedVersion[],
-): { release: string | null; changedAt: string; previousSemver: string | null } | null {
-  if (!plan.officialChangedAt || plan.officialChangedBy != null || !official?.releaseFingerprint)
-    return null
-  if (!Number.isFinite(Date.parse(plan.officialChangedAt))) return null
+  plan: Pick<
+    LessonPlan,
+    'officialChangedAt' | 'officialChangedFrom' | 'officialChangedBy' | 'officialChangeSource'
+  >,
+  official: Release | undefined,
+  listedVersions: readonly Pick<LessonBundleVersion, 'id' | 'semver' | 'replacedAt'>[],
+  now = Date.now(),
+): { changedAt: string; uploaderId: number | null; previousSemver: string | null } | null {
+  if (!plan.officialChangedAt || !official?.releaseFingerprint) return null
+  const changedAtMs = Date.parse(plan.officialChangedAt)
+  if (!Number.isFinite(changedAtMs) || now - changedAtMs >= NOTICE_DURATION_MS) return null
+  // Older rows have no source. Keep the original inference for those rows.
+  const fromUpload =
+    plan.officialChangeSource == null
+      ? plan.officialChangedBy == null
+      : plan.officialChangeSource === 'upload'
+  if (!fromUpload) return null
+  const previousId = relId(plan.officialChangedFrom)
   return {
-    release: formatCalendarDay(official.aresReleaseDate),
     changedAt: plan.officialChangedAt,
-    previousSemver: versions.find((v) => v.id === relId(plan.officialChangedFrom))?.semver ?? null,
+    uploaderId: relId(plan.officialChangedBy),
+    previousSemver:
+      listedVersions.find((v) => v.id === previousId && !v.replacedAt)?.semver ?? null,
   }
 }
 

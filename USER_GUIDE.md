@@ -79,11 +79,12 @@ library rows, and on a lesson page _Versions & details_ holds the versions list 
   it. Find it under _Your drafts_ in _Lesson plans_ or _Presentations_ in Manage.
 - **Read on screen:** open a sub-strand to view the Lesson Sequence, Final Explanation, and Summary
   Table when those documents are present.
-- **ARES release dates:** an ARES version shows its release date beside the version number,
-  for example **2.0.0 · ARES release 14 Nov 2026**. **ARES release: not stated** means the upload did
-  not supply a release date. Teacher versions have no ARES release label. An **Official updated**
-  notice shows when an import changed Official and names the previous Official when it is still
-  available. Its change date is separate from the ARES release date.
+- **ARES release dates.** When ARES supplies a release date, it appears beside the version number.
+  For example, **2.0.0 · ARES release 14 Nov 2026**.
+- **Updates from ARES.** When an upload changes the Official version, a notice shows for 30 days.
+  It gives the day of the update and the uploader's name if known. When the upload adds a new
+  version and you can see the earlier Official in *Versions & details*, the notice gives its
+  version number.
 - **Details:** below the version information on a lesson page, open *Details* to see who saved it,
   its source version, and when it was created and last modified. With editing access, and when the
   plan has more than one version, it is called *Versions & details* and also holds the versions list

@@ -234,13 +234,14 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     use.
                   </p>
                   <p>
-                    An ARES version shows its release date beside the version number, for example
-                    <strong> 2.0.0 · ARES release 14 Nov 2026</strong>.{' '}
-                    <strong>ARES release: not stated</strong> means the upload did not supply a
-                    release date. Teacher versions have no ARES release label. An{' '}
-                    <em>Official updated</em> notice shows when an import changed Official and names
-                    the previous Official when it is still available. Its change date is separate
-                    from the ARES release date.
+                    When ARES supplies a release date, it appears beside the version number. For
+                    example, <strong>2.0.0 · ARES release 14 Nov 2026</strong>.
+                  </p>
+                  <p>
+                    When an upload changes the Official version, a notice shows for 30 days. It
+                    gives the day of the update and the uploader’s name if known. When the upload
+                    adds a new version and you can see the earlier Official in{' '}
+                    <em>Versions &amp; details</em>, the notice gives its version number.
                   </p>
                   <p>
                     Below the version information, open <em>Details</em> to see who saved it, its

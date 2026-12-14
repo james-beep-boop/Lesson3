@@ -266,6 +266,7 @@ export const lessonPlans: UploadKind = {
             planUpdate,
           ),
           planUpdate,
+          uploaderId: siteUpload && !ctx.folder ? ctx.req.user?.id : undefined,
           recordCreatedTaxonomy: (created) => tx.createdTaxonomy.push(...created),
           deferPrewarm:
             ctx.folder || ctx.setup

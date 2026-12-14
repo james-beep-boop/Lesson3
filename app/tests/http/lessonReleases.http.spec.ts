@@ -333,7 +333,8 @@ describe('ARES release upload', () => {
     })
     const plan = await fx.payload.findByID({ collection: 'lesson-plans', id, depth: 0 })
     expect(relId(plan.officialChangedFrom)).toBe(versions[0].id)
-    expect(plan.officialChangedBy).toBeNull()
+    expect(plan.officialChangedBy).toBe(fx.users.siteAdmin.id)
+    expect(plan.officialChangeSource).toBe('upload')
     const current = relId(plan.officialVersion)
     const manual = await fetch(
       `${base}/api/lesson-bundle-versions/${versions[0].id}/make-official`,
@@ -345,6 +346,7 @@ describe('ARES release upload', () => {
     expect(manual.status).toBe(200)
     const changed = await fx.payload.findByID({ collection: 'lesson-plans', id, depth: 0 })
     expect(relId(changed.officialChangedBy)).toBe(fx.users.subjectAdmin.id)
+    expect(changed.officialChangeSource).toBe('manual')
     expect(relId(changed.officialChangedFrom)).toBe(current)
   })
   it('combines taxonomy and Official approval in the same read-only round', async () => {
