@@ -1856,6 +1856,31 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
   (`install.sh --check-signing`); an installation without `update-signers` checks it before its
   first signed-era update.
 
+- **Update ARES Lesson Plans in Manage (#849).** A Site administrator can use **Manage → System →
+  Update ARES Lesson Plans** on school Wi-Fi. `UPDATE_BROWSER_CONTROL=1` enables the page and API for the
+  installation. The default is off. The app rechecks the sign-in password and account for
+  update and deliberate go-back. Go-back also requires typing `GO BACK` and accepting the loss
+  of work saved since the dated copy. The confirmation names the installed and chosen versions.
+  - **On demand.** A systemd socket in `out/ops` starts the root host worker. The wire accepts
+    one fixed command: `status`, `find`, `check-online`, `download VERSION`, `verify ID`,
+    `update ID` or `go-back`. It admits one job plus status. The app writes a short-lived
+    audit ticket containing only the authenticated actor and what they confirmed. The host
+    keeps progress and audit records outside Postgres. The page polls through a switch-over and
+    shows the last ten update and go-back results.
+  - **Sources.** Discovery reads the image folder, completed phone uploads and
+    `ARES/lesson3-updates/` on read-only USB mounts. It returns opaque IDs. Choosing a file
+    copies it and both sidecars into a root-only holding folder under `/var/lib/lesson3-update/incoming/`
+    and checks the installed ARES signing key before the app offers confirmation. Phone files use
+    the resumable part transfer with a separate, Site-admin-only upload kind and a 2 GB limit.
+  - **Internet.** An explicit check fetches only `lesson3-update-version.txt` from the latest
+    release. The page shows the signed bundle's size and an estimate for a fresh server based on
+    the release's offline package. A separate download checks the small bundle, then pulls its
+    pinned images. The installed updater receives the verified file via `--from`, checks its
+    signature again and uses those local image pins. A browser job cannot use either terminal
+    override. If a signed update stops in an early step and the previous version still answers,
+    the browser can retry the same verified file. Technicians finish an interruption during the
+    switch-over with the original terminal procedure.
+
 - **Going back to the previous version (#848).** If a new version does not start, the server goes
   back to the previous one by itself, with nothing lost; after an update that worked, a deliberate
   go-back stays possible until the next update, without internet or the backup password.

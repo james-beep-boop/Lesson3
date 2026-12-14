@@ -85,15 +85,23 @@ rm -rf -- "$TARGET"/.go-back-finished.*
 status_dir="$TARGET/out/ops/update"
 receipt="$status_dir/previous.json"
 JOURNAL="$TARGET/.go-back-pending"
+if [[ -n "${LESSON3_BROWSER_GO_BACK_RECEIPT:-}" ]]; then
+  [[ ! -e "$JOURNAL" && -f "$receipt" &&
+    "$(sha256sum <"$receipt" | cut -d' ' -f1)" == "$LESSON3_BROWSER_GO_BACK_RECEIPT" ]] ||
+    die "The version you confirmed is no longer available. Refresh Update ARES Lesson Plans."
+fi
 started="$(date -u +%FT%TZ)"
 from=; to=; status_phase=checking; finished_ok=0
 write_status() { # result message
-  local finished=null tmp
+  local finished=null browser_run='' tmp
   [[ "$1" == running ]] || finished="\"$(date -u +%FT%TZ)\""
   (umask 022; mkdir -p "$status_dir") || return 0
+  if [[ "${LESSON3_BROWSER_UPDATE_RUN_ID:-}" =~ ^[a-f0-9-]{36}$ ]]; then
+    browser_run=',"browserRunId":"'${LESSON3_BROWSER_UPDATE_RUN_ID}'"'
+  fi
   tmp="$(mktemp "$status_dir/.status.XXXXXX")" || return 0
-  if printf '{"phase":"%s","fromVersion":"%s","toVersion":"%s","source":"go-back","started":"%s","finished":%s,"result":"%s","message":"%s","signature":null}\n' \
-    "$status_phase" "$from" "$to" "$started" "$finished" "$1" "$2" >"$tmp" && chmod 0644 "$tmp" &&
+  if printf '{"phase":"%s","fromVersion":"%s","toVersion":"%s","source":"go-back","started":"%s","finished":%s,"result":"%s","message":"%s","signature":null%s}\n' \
+    "$status_phase" "$from" "$to" "$started" "$finished" "$1" "$2" "$browser_run" >"$tmp" && chmod 0644 "$tmp" &&
     mv -fT "$tmp" "$status_dir/status.json"; then
     return 0
   fi

@@ -173,6 +173,11 @@ jobs:
           shellcheck -x scripts/school/backup-job.sh scripts/test-backup-jobs.sh
           ./scripts/test-backup-jobs.sh
 
+      - name: Browser update socket commands and signatures (stubbed)
+        run: |
+          shellcheck -x scripts/school/update-job.sh scripts/test-update-jobs.sh
+          ./scripts/test-update-jobs.sh
+
       # Branch cover for deploy.sh's sidecar decision, with git/docker stubbed. That decision shipped
       # three defects in three days and CI never invoked deploy.sh at all — it runs `up -d --build`
       # above. Pure bash, no daemon, no network: safe to run on the runner in seconds.
@@ -309,17 +314,19 @@ jobs:
         if: matrix.suite == 'e2e'
         run: docker build --target e2e -t lesson3-e2e ./app
 
-      - name: Stub the school backup socket (wire and browser suites)
+      - name: Stub the school backup and update sockets (wire and browser suites)
         if: matrix.suite == 'http' || matrix.suite == 'e2e'
         run: |
           mkdir -p out/ops
           chmod 0755 out/ops
+          sudo install -d -m 0700 -o 1001 -g 1001 out/update-phone
+          node app/tests/fixtures/update-job-socket.mjs "$PWD/out/ops/update-jobs.sock" "$PWD/out/update-phone" > "$RUNNER_TEMP/update-job-socket.log" 2>&1 &
           node app/tests/fixtures/backup-job-socket.mjs "$PWD/out/ops/backup-jobs.sock" > "$RUNNER_TEMP/backup-job-socket.log" 2>&1 &
           for _ in {1..40}; do
-            if [[ -S out/ops/backup-jobs.sock ]]; then exit 0; fi
+            if [[ -S out/ops/backup-jobs.sock && -S out/ops/update-jobs.sock ]]; then exit 0; fi
             sleep 0.25
           done
-          cat "$RUNNER_TEMP/backup-job-socket.log"
+          cat "$RUNNER_TEMP/backup-job-socket.log" "$RUNNER_TEMP/update-job-socket.log"
           exit 1
 
       - name: Stack up (postgres → migrate → app + gotenberg)

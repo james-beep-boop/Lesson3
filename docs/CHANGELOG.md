@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Update ARES Lesson Plans from Manage (#849).** Site administrators on enabled school servers can update
+  from a USB key, the server image, a phone or the internet. The page checks each update's ARES
+  signature, shows progress through a restart and keeps the last ten results. Going back asks for
+  the sign-in password and **GO BACK**, and explains which saved work will be lost.
+
 - **Go back to the previous version (#848).** If a new version does not start, ARES Lesson Plans
   now goes back to the previous version by itself, with nothing lost, and says so: "Version X did
   not start, so ARES Lesson Plans went back to version Y. Nothing was lost." After an update that

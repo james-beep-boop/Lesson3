@@ -310,6 +310,22 @@ rules.
 
 ## Update to a later release
 
+### Update from the browser
+
+1. Ask teachers to save their work. Check that backups are up to date.
+2. Sign in as a Site administrator over the school's Wi-Fi.
+3. Open **Manage → System → Update ARES Lesson Plans**.
+4. Look for an update on the server or a USB key. You can also send the ARES files from your
+   phone or check the internet and choose to download.
+5. Tap **Update to…** and check that the update is signed by ARES. Enter your sign-in password
+   and tap **Start update**.
+6. Leave the page open while Lesson3 restarts. It reloads and shows the result.
+
+See **OPS.md → Update ARES Lesson Plans** for where to put the files. Use the terminal steps below
+if the browser page is missing or a technician needs to finish an interrupted update.
+
+### Update from the terminal
+
 An update replaces the program with a newer version. It keeps the school's accounts, lesson plans,
 settings and `.env`.
 

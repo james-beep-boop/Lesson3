@@ -6,6 +6,7 @@ import {
   MAX_ARES_EXPANDED_BYTES,
   MAX_ARES_ZIP_BYTES,
 } from '@/ingest/aresUpload/limits'
+import { MAX_PHONE_UPDATE_BYTES } from '@/lib/updateProtocol'
 import { responseErrorMessage } from '@/lib/wireError'
 import { zipExpandedBytes } from './zipExpandedBytes'
 
@@ -19,8 +20,11 @@ export function zipPercent(received: number, size: number) {
   return Math.floor((received / size) * 100)
 }
 
-export function postAresUpload(form: FormData) {
-  return fetch('/api/ares-upload', { method: 'POST', body: form })
+type TransferKind = 'ares' | 'update'
+
+export function postAresUpload(form: FormData, kind: TransferKind = 'ares') {
+  const endpoint = kind === 'update' ? '/api/update-control/upload' : '/api/ares-upload'
+  return fetch(endpoint, { method: 'POST', body: form })
 }
 
 export function zipAction(action: string, id?: string) {
@@ -46,26 +50,29 @@ export async function requireZipResponse(response: Response) {
   }
 }
 
-export async function findAresZip(file: File): Promise<ZipProgress | undefined> {
-  const response = await postAresUpload(zipFileAction('zip-status', file))
+export async function findAresZip(
+  file: File,
+  kind: TransferKind = 'ares',
+): Promise<ZipProgress | undefined> {
+  const response = await postAresUpload(zipFileAction('zip-status', file), kind)
   if (response.status === 204 || response.status === 404) return
   await requireZipResponse(response)
   return response.json() as Promise<ZipProgress>
 }
 
-async function sendZipPart(file: File, id: string, offset: number) {
+async function sendZipPart(file: File, id: string, offset: number, kind: TransferKind) {
   const end = Math.min(offset + ARES_PART_BYTES, file.size)
   const part = zipAction('zip-part', id)
   part.set('offset', String(offset))
   part.set('part', file.slice(offset, end))
   for (const delay of partRetryDelays) {
     if (delay) await new Promise<void>((resolve) => setTimeout(resolve, delay))
-    const response = await postAresUpload(part).catch(() => undefined)
+    const response = await postAresUpload(part, kind).catch(() => undefined)
     if (response?.ok) return end
     if (response && [401, 403, 404].includes(response.status)) await requireZipResponse(response)
     if (response?.status === 409) {
       // The write may have finished even if the browser lost its reply.
-      const status = await postAresUpload(zipAction('zip-status', id)).catch(() => undefined)
+      const status = await postAresUpload(zipAction('zip-status', id), kind).catch(() => undefined)
       if (status?.ok) {
         const { received } = (await status.json()) as ZipProgress
         if (received >= end) return received
@@ -78,14 +85,19 @@ export async function stageAresZip(
   file: File,
   progress: (percent: number) => void,
   resume?: ZipProgress,
+  kind: TransferKind = 'ares',
 ): Promise<ZipProgress & { paused: boolean }> {
+  if (kind === 'update' && file.size > MAX_PHONE_UPDATE_BYTES)
+    throw new Error('This update file is larger than 2 GB.')
   if (file.size > MAX_ARES_ZIP_BYTES) throw new Error(aresZipTooLarge)
   const showProgress = (received: number) => progress(zipPercent(received, file.size))
   showProgress(resume?.received ?? 0)
   let id: string
   let offset = 0
   if (resume) {
-    const status = await postAresUpload(zipAction('zip-status', resume.id)).catch(() => undefined)
+    const status = await postAresUpload(zipAction('zip-status', resume.id), kind).catch(
+      () => undefined,
+    )
     if (!status || status.status === 409 || status.status >= 500) return { ...resume, paused: true }
     await requireZipResponse(status)
     const current = (await status.json()) as ZipProgress
@@ -94,18 +106,18 @@ export async function stageAresZip(
     showProgress(offset)
   } else {
     // Refuse what can't fit before sending any part.
-    const expanded = await zipExpandedBytes(file)
+    const expanded = kind === 'ares' ? await zipExpandedBytes(file) : undefined
     if (expanded !== undefined && expanded > MAX_ARES_EXPANDED_BYTES)
       throw new Error(aresExpandedTooLarge)
     const form = zipFileAction('start-zip', file)
     if (expanded !== undefined) form.set('expandedSize', String(expanded))
-    const start = await postAresUpload(form)
+    const start = await postAresUpload(form, kind)
     await requireZipResponse(start)
     const started = (await start.json()) as { id: string }
     id = started.id
   }
   while (offset < file.size) {
-    const received = await sendZipPart(file, id, offset)
+    const received = await sendZipPart(file, id, offset, kind)
     if (received === undefined) return { id, received: offset, paused: true }
     offset = received
     showProgress(offset)

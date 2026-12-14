@@ -597,7 +597,9 @@ const readTemplate = (path: string): Record<string, string> => {
   }
   // Only these documented opt-ins count while commented out. Do not activate unrelated examples
   // such as PUBLIC_LIBRARY_ENABLED=1 when interpreting template defaults.
-  return parseEnvFile(raw.replace(/^# (?=(?:PDF_LIBRARY_DIR|ARTIFACT_CACHE_DIR)=)/gm, ''))
+  return parseEnvFile(
+    raw.replace(/^# (?=(?:PDF_LIBRARY_DIR|ARTIFACT_CACHE_DIR|UPDATE_BROWSER_CONTROL)=)/gm, ''),
+  )
 }
 
 /**
@@ -678,6 +680,12 @@ describe('env template parity', () => {
     const { app, reads } = analysis()
     expect([...app].filter((n) => !reads.has(n)).sort()).toEqual([])
     expect(DEV_CRITICAL.filter((n) => !app.has(n))).toEqual([])
+  })
+
+  it('documents browser updates as an optional setting that defaults to off', () => {
+    const actual = parseEnvFile(readFileSync(ROOT_TEMPLATE, 'utf8'))
+    expect(actual.UPDATE_BROWSER_CONTROL).toBeUndefined()
+    expect(analysis().rootTemplate.UPDATE_BROWSER_CONTROL).toBe('0')
   })
 
   it('commented public-discovery examples do not replace the actual template default', () => {

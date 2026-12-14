@@ -35,6 +35,7 @@ services:
       - lesson3_artifact_cache:/var/cache/lesson3
       - ${SCHOOL_INCOMING_DIR:-/srv/lesson3/incoming}:/srv/lesson3/incoming:ro
       - ./out/ops:/var/run/lesson3-ops:ro
+      - ${LESSON3_UPDATE_PHONE_DIR:-./out/update-phone}:/var/lib/lesson3-update/incoming
       - ./out/resource-library:/var/lib/lesson3-resources:ro
     depends_on:
       postgres:

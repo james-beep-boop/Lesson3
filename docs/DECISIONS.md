@@ -11,6 +11,16 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-14 — Site administrators can update Lesson3 from Manage (#849)
+
+David chose the on-call host pattern in the [browser update plan and phone mock-up](https://claude.ai/artifact/6HLRCR3m1XcrExoCELiC2A).
+This supersedes commissioning design §10a's terminal-only rule and the 2026-10-04 limit on
+operations in Manage, which browser backups already relaxed. The server enables this per
+installation. The browser checks the role and sign-in password, and the host accepts fixed
+commands, stages only signed updates and records each update and go-back outside the database.
+USB discovery mounts read-only. Online checks fetch the version file only on request, and
+downloads need a separate choice. Root work starts through systemd when the socket is used.
+
 ## 2026-12-13 — Updates go back by themselves when the new version does not start (#848; reverses "never rolls back")
 
 David chose option C of the [browser update plan](https://claude.ai/artifact/6HLRCR3m1XcrExoCELiC2A);
@@ -18452,3 +18462,4 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-13, #847: Please paste the one line from ~/lesson3-update-signing.pub (starts with ssh-ed25519). — ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILP2YzeGt7NxcTjO7mYfqU9j+LSs0TNIbNsySJAGowuh ARES Lesson3 updates <!-- agentd #847 q:8cd97ef05681ec12 -->
 - 2026-12-13, #857: Should the Manage page's access lines also drop the Editing access line? — No <!-- agentd #857 q:8daa47f313de9a92 -->
 - 2026-12-14, #848: An update not run as root (a test server): skip the go-back copy and warn, or refuse the update? — Skip copy and warn <!-- agentd #848 q:ee036380b7e40a9e -->
+- 2026-12-14, #849: What message and file does the failed CodeQL check show? — CodeQL (run on 67ad0df) raised 2 high alerts, both "Uncontrolled data used in path expression", at app/tests/fixtures/update-job-socket.mjs:39 (join(incoming, \.intent-${job}-${arg}`)) and :40 (readFile(ticket)/unlink(ticket)). argcomes straight from the socket line. Fix: in the fixture, refuse unlessargmatches/^[0-9a-f]{64}$/(same id format the realupdate-job. <!-- agentd #849 q:8d44cdb308bd9715 -->

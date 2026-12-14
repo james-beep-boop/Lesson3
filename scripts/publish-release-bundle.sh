@@ -5,7 +5,8 @@ set -euo pipefail
 
 die() { echo "::error::$*" >&2; exit 1; }
 tag="${1:?usage: publish-release-bundle.sh TAG BUNDLE}"
-bundle="${2:?usage: publish-release-bundle.sh TAG BUNDLE}"
+bundle="${2:?usage: publish-release-bundle.sh TAG BUNDLE [VERSION_FILE]}"
+version_file="${3:-}"
 signed=("$bundle")
 for arch in amd64 arm64; do
   signed+=("$(dirname "$bundle")/lesson3-offline-update-$tag-$arch.tar")
@@ -17,6 +18,12 @@ for file in "${signed[@]}"; do
     [[ -s "$asset" ]] || die "release asset is missing or empty: $asset"
   done
 done
+
+if [[ -n "$version_file" ]]; then
+  [[ -s "$version_file" && "${version_file##*/}" == lesson3-update-version.txt ]] ||
+    die "the browser version file is missing"
+  assets+=("$version_file")
+fi
 
 # ⚑ Never publish an unsigned update (#847): installed servers refuse it.
 [[ -n "${LESSON3_UPDATE_SIGNING_KEY:-}" ]] \

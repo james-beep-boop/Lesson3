@@ -1,0 +1,37 @@
+.page {
+  max-width: 44rem;
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.section {
+  border-block-start: 1px solid var(--lp-border, #d5ded9);
+  margin-block: 1.25rem;
+  padding-block-start: 0.75rem;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  justify-items: start;
+}
+
+.controls label {
+  max-width: 100%;
+}
+
+.controls :is(button, input) {
+  max-width: 100%;
+  min-height: 44px;
+  font: inherit;
+}
+
+.controls input {
+  display: block;
+}
+
+.controls input:not([type='file']) {
+  width: 100%;
+}

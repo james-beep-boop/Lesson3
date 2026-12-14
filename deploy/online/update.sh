@@ -42,6 +42,7 @@ usage() {
 }
 offline_file=
 bundle_file=
+browser_from="${LESSON3_BROWSER_UPDATE_FROM:-}"
 TARGET=
 while (( $# )); do
   case "$1" in
@@ -50,7 +51,11 @@ while (( $# )); do
       [[ -n "${2:-}" && -z "$offline_file$bundle_file" ]] || die "$1 needs one update file"
       file="$2"
       [[ "$file" == /* ]] || file="$PWD/$file"
-      if [[ "$1" == --from ]]; then offline_file="$file"; else bundle_file="$file"; fi
+      if [[ "$1" == --bundle || ( -n "$browser_from" && "${file##*/}" == lesson3-online-deploy.tar.gz ) ]]; then
+        bundle_file="$file"
+      else
+        offline_file="$file"
+      fi
       shift
       ;;
     -*) die "unknown argument '$1'" ;;
@@ -117,6 +122,21 @@ need timeout
   || die "an older updater's lock exists at $TARGET/.update-lock; confirm no updater is running before removing it"
 exec 8>>"$LOCK" || die "cannot open the update lock at $LOCK"
 flock -n 8 || die "another update or go-back is running, or the server is still starting (it holds $LOCK); wait for it to finish"
+if [[ -n "$browser_from" ]]; then
+  # The browser may retry the same signed update while the installed version still answers.
+  # After the go-back copy, a technician uses the original terminal recovery command.
+  unset ALLOW_UNSIGNED_UPDATE ALLOW_UNBACKED_UPDATE
+  [[ -s "$TARGET/update-signers" && "$(tr -d '[:space:]' <"$TARGET/VERSION")" == "$browser_from" ]] ||
+    die "The installation changed. Refresh Update ARES Lesson Plans or call ARES."
+  if [[ -e "$PENDING" ]]; then
+    case "$(cat "$PENDING/phase" 2>/dev/null)" in
+      staged|backed-up) ;;
+      *) die "An update is unfinished. Call ARES to finish it." ;;
+    esac
+    [[ "$(cat "$PENDING/signature" 2>/dev/null)" == verified ]] ||
+      die "An update without a verified signature is unfinished. Call ARES."
+  fi
+fi
 [[ ! -e "$TARGET/.go-back-pending" ]] \
   || die "Going back to the previous version has not finished. Run $TARGET/go-back.sh --confirm GO-BACK to finish it first. Nothing was changed."
 # Only an updater killed outright leaves these behind (and a go-back.sh whose last step a power cut
@@ -139,15 +159,18 @@ went_back=0
 # The go-back copy for this update (#848), or empty when the installed version cannot go back.
 go_back_copy=
 save_status() {
-  local result="$1" message finished=null from=null to=null signature=null tmp
+  local result="$1" message finished=null from=null to=null signature=null browser_run='' tmp
   message="$(json_escape "$2" 'update message')" || return
   [[ "$result" == running ]] || finished="\"$(date -u +%FT%TZ)\""
   [[ -z "$old_version" ]] || from="\"$(json_escape "$old_version" version)\""
   [[ -z "$new_version" ]] || to="\"$(json_escape "$new_version" version)\""
   [[ -z "$signature_status" ]] || signature="\"$signature_status\""
+  if [[ "${LESSON3_BROWSER_UPDATE_RUN_ID:-}" =~ ^[a-f0-9-]{36}$ ]]; then
+    browser_run=',"browserRunId":"'${LESSON3_BROWSER_UPDATE_RUN_ID}'"'
+  fi
   tmp="$(mktemp "$status_dir/.status.XXXXXX")" || return
-  if printf '{"phase":"%s","fromVersion":%s,"toVersion":%s,"source":"%s","started":"%s","finished":%s,"result":"%s","message":"%s","signature":%s}\n' \
-    "$status_phase" "$from" "$to" "$status_source" "$started" "$finished" "$result" "$message" "$signature" >"$tmp" &&
+  if printf '{"phase":"%s","fromVersion":%s,"toVersion":%s,"source":"%s","started":"%s","finished":%s,"result":"%s","message":"%s","signature":%s%s}\n' \
+    "$status_phase" "$from" "$to" "$status_source" "$started" "$finished" "$result" "$message" "$signature" "$browser_run" >"$tmp" &&
     chmod 0644 "$tmp" && mv -fT "$tmp" "$status_dir/status.json"; then
     return 0
   fi
@@ -448,6 +471,9 @@ finish_update() {
 }
 phase=staged
 if [[ -e "$PENDING" ]]; then
+  if [[ -n "$browser_from" && "$(cat "$PENDING/update-file" 2>/dev/null)" != "$status_source $update_checksum" ]]; then
+    die "An update is unfinished. Choose the same update file to try again."
+  fi
   for file in phase previous/VERSION previous/compose.yaml previous/.env.example; do
     [[ -f "$PENDING/$file" ]] || die "pending update state is incomplete; missing $file"
   done
@@ -527,6 +553,18 @@ if [[ -n "$offline_file" && "$on_disk" == 0 ]]; then
   progress loading "Loading and checking the update images."
   load_offline_images
 fi
+if [[ -n "$browser_from" && -n "$bundle_file" ]]; then
+  # The separate browser download has pulled these pins. Check them before staging, so a
+  # missing image can be downloaded again without opening a pending update.
+  pins="$("${compose[@]}" -f "$SOURCE/compose.yaml" config --no-env-resolution --images)" ||
+    die "Cannot read the downloaded image list."
+  [[ -n "$pins" ]] || die "The downloaded image list is empty."
+  while IFS= read -r pin; do
+    if [[ ! "$pin" =~ @sha256:[0-9a-f]{64}$ ]] || ! docker image inspect "$pin" >/dev/null; then
+      die "A downloaded image is missing. Download the update again."
+    fi
+  done <<<"$pins"
+fi
 if [[ ! -d "$PENDING" ]]; then
   progress staging "Saving the current deployment files."
   STAGE="$(mktemp -d "$TARGET/.update-stage.XXXXXX")"
@@ -586,9 +624,11 @@ if [[ "$on_disk" == 0 ]]; then
     verified_compose="$OFFLINE_STAGE/compose.yaml"
   else
     verified_compose="$PENDING/bundle/compose.yaml"
-    progress downloading "Downloading the update images."
-    echo "update: downloading $new_version images before activation"
-    "${compose[@]}" -f "$verified_compose" pull || die "Downloading the update images failed."
+    if [[ -z "$browser_from" ]]; then
+      progress downloading "Downloading the update images."
+      echo "update: downloading $new_version images before activation"
+      "${compose[@]}" -f "$verified_compose" pull || die "Downloading the update images failed."
+    fi
   fi
   # Kept before the go-back copy, so a resume from it needs nothing more (see on_disk above).
   if ! { cp -p "$verified_compose" "$activation_compose.tmp" \

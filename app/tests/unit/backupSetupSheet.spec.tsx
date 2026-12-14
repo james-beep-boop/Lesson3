@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -18,11 +18,13 @@ const answers: Record<string, unknown> = {}
 let frames = new Map<number, FrameRequestCallback>()
 let nextFrame = 1
 
-function paint(count: number) {
+async function paint(count: number) {
   for (let i = 0; i < count; i++) {
-    const due = [...frames.values()]
-    frames = new Map()
-    for (const callback of due) callback(0)
+    await act(async () => {
+      const due = [...frames.values()]
+      frames = new Map()
+      for (const callback of due) callback(0)
+    })
   }
 }
 
@@ -75,8 +77,11 @@ async function openSheet() {
   fireEvent.click(screen.getByRole('button', { name: 'Set up backups' }))
   const typed = await screen.findByLabelText('Type the backup password from your paper')
   fireEvent.change(typed, { target: { value: words } })
-  fireEvent.click(screen.getByRole('button', { name: 'Show recovery sheet' }))
-  await screen.findByRole('dialog', { name: 'Recovery sheet' })
+  // Seeing the dialog in the DOM does not guarantee its effect has queued the first frame yet.
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Show recovery sheet' }))
+  })
+  expect(screen.getByRole('dialog', { name: 'Recovery sheet' })).toBeTruthy()
 }
 
 it('enables the setup button after the browser hydrates it', () => {
@@ -94,21 +99,24 @@ describe('recovery sheet acknowledgement', () => {
     await openSheet()
     // The sheet is rendered but not painted: the server still keeps it waiting.
     expect(shownRequests()).toBe(0)
-    paint(1)
+    await paint(1)
     expect(shownRequests()).toBe(0)
-    paint(1)
-    await waitFor(() => expect(shownRequests()).toBe(1))
+    await paint(1)
+    expect(shownRequests()).toBe(1)
     expect(jobs.at(-1)).toBe('sheet-shown')
     // Once is enough: painting more frames does not send it again.
-    paint(3)
+    await paint(3)
     expect(shownRequests()).toBe(1)
   })
 
-  it('leaves the sheet waiting when the page closes before the sheet is painted', async () => {
-    await openSheet()
-    cleanup()
-    paint(2)
-    await act(async () => {})
-    expect(shownRequests()).toBe(0)
-  })
+  it.each([0, 1])(
+    'leaves the sheet waiting when the page closes after %i frames',
+    async (framesBeforeClose) => {
+      await openSheet()
+      await paint(framesBeforeClose)
+      cleanup()
+      await paint(2)
+      expect(shownRequests()).toBe(0)
+    },
+  )
 })

@@ -14,6 +14,7 @@ import { setupTeachingMaterialsTask } from './jobs/setupTeachingMaterials'
 import { aresUploadTask } from './jobs/aresUpload'
 import { schoolSetupEndpoint } from './endpoints/schoolSetup'
 import { copiedServerEndpoints } from './endpoints/copiedServer'
+import { updateJobsEndpoints } from './endpoints/updateJobs'
 import { backupJobsEndpoints } from './endpoints/backupJobs'
 import { BackupJobs } from './collections/BackupJobs'
 import { Subject } from './collections/Subject'
@@ -127,6 +128,7 @@ export default buildConfig({
   endpoints: [
     ...copiedServerEndpoints,
     ...backupJobsEndpoints,
+    ...updateJobsEndpoints,
     ...recentlyDeletedEndpoints,
     // Manage → Replaced plans and presentations (issue 770; Site-Admin-only).
     ...replacedItemsEndpoints,

@@ -21,6 +21,7 @@ import { deletableVersionsWhere } from '../../access/versioning'
 import { resolveAccessSummary } from '../../lib/accessScopes'
 import { assignmentCountsBySubjectGrade, NO_ASSIGNMENTS } from '../../lib/assignmentCounts'
 import { collectBackupStatus } from '../../lib/backupStatus'
+import { updateBrowserEnabled } from '../../lib/updateJobs'
 import { backupBrowserEnabled, backupUsbConfigured } from '../../lib/backupJobs'
 import { BackupJobsPanel } from '../Manage/BackupJobsPanel'
 import { BackupSetup } from '../Manage/BackupSetup'
@@ -1008,6 +1009,11 @@ export default async function AdminDashboard({
                 </p>
               )}
             </AccordionPanel>
+            {updateBrowserEnabled() && (
+              <p>
+                <Link href="/update-lesson3">Update ARES Lesson Plans</Link>
+              </p>
+            )}
             {backupStatus && (
               <AccordionPanel id="system.backups" title="Backups">
                 {backupBrowserEnabled() ? (
