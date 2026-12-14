@@ -74,6 +74,17 @@ export function withoutDeckIds({
   return content
 }
 
+const timedSummary = timedWithNotes(b.properties.summary, summaryMinutes)
+/**
+ * Mark's `ce144e4` (issue 870): an assessment lesson's spec may carry `summary.teacher_only: true`,
+ * which hides the Summary Table slide for the teacher's review after collection. Upstream's schema
+ * does not list it. It comes only from ARES (`fieldShape.ts` keeps it as a system field).
+ */
+const summary = {
+  ...timedSummary,
+  properties: { ...timedSummary.properties, teacher_only: { type: 'boolean' } },
+}
+
 export const deckSpecSchema: Schema = {
   type: 'object',
   $defs: a.$defs,
@@ -111,7 +122,7 @@ export const deckSpecSchema: Schema = {
       properties: { ...glance.properties, big_ideas: bigIdeas },
       required: [...glance.required, 'big_ideas'],
     },
-    summary: timedWithNotes(b.properties.summary, summaryMinutes),
+    summary,
     unit_map_notes: notes,
     goals_notes: notes,
   },

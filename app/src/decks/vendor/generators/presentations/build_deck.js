@@ -35,7 +35,10 @@ const LOGO = { seavuria: path.join(ROOT, CFG.logos.seavuria), ares: path.join(AS
 const LOGO_AR = { seavuria: 460 / 92, ares: ARES_AR };
 
 function lessonLength(lesson) {
-  const m = String(lesson.duration).match(new RegExp(CFG.lesson_length_regex));
+  const override = CFG.lesson_length_overrides?.[lesson.lessonId];
+  const duration = String(lesson.duration);
+  if (override && new RegExp(`^3\\s*[x×]\\s*40 minutes\\s*\\(${override} minutes\\b`).test(duration)) return override;
+  const m = duration.match(new RegExp(CFG.lesson_length_regex));
   const n = m && +m[1];
   if (!CFG.lesson_lengths_allowed.includes(n)) throw new Error(`lesson ${lesson.number}: duration '${lesson.duration}' has no leading ${CFG.lesson_lengths_allowed.join('/')} minutes figure`);
   return n;
@@ -584,17 +587,24 @@ function build(dataPath, lessonNo, specPath, outPath) {
 
   // ===================== 8. Summary table =====================
   {
-    const s = startSlide('summary');
+    const sm = spec.summary;
+    // An independent assessment may reserve its summary for the teacher's review after collection.
+    const teacherOnly = sm.teacher_only === true;
+    const s = startSlide('summary', { hidden: teacherOnly });
     decor(s, CFG.phases.model.hex);
     const fb = footer(s, true, false);
-    const y = header(s, { phase: 'model', pillText: 'Summary Table', pillFill: '111111', badge: 'memo', title: `Summary Table: Lesson ${lessonNo}`, subtitle: 'Fill in the Lesson ' + lessonNo + ' row of your Summary Table.' });
-    const sm = spec.summary;
+    const subtitle = teacherOnly ? 'Use after collecting all independent work.' : `Fill in the Lesson ${lessonNo} row of your Summary Table.`;
+    const y = header(s, {
+      phase: 'model', pillText: teacherOnly ? 'Teacher only · hidden' : 'Summary Table', pillFill: '111111',
+      badge: 'memo', title: `Summary Table: Lesson ${lessonNo}`, subtitle,
+    });
     const blocks = [{ type: 'columns', columns: [
       { icon: 'eyes', heading: 'What did I observe?', text: sm.observe_prompt }, { icon: 'books', heading: 'What did I learn?', text: sm.learn_prompt }, { icon: 'lightbulb', heading: 'How does this explain the phenomenon?', text: sm.explain_prompt },
     ] }, { type: 'text', text: `Next lesson: ${String(sm.next_lesson).replace(/^\s*next lesson:\s*/i, '')}`, style: 'emphasis' }];
     render(pptx, s, blocks, { x: T.MX, y, w: T.contentW, h: fb - y }, { phaseHex: '777777', report });
     const ak = [`Observe: ${sm.answer_observe}`, `Learn: ${sm.answer_learn}`, `Explain: ${sm.answer_explain}`];
-    notesOf.push(composeNotes({ ...(sm.notes || {}), answer_key: ak }, { time: sm.minutes, timeNote: 'at the end, or as homework', tail: { label: 'TEACHER REFLECTION', items: sm.reflection } }));
+    const timeNote = teacherOnly ? 'teacher review after collection' : 'at the end, or as homework';
+    notesOf.push(composeNotes({ ...(sm.notes || {}), answer_key: ak }, { time: sm.minutes, timeNote, tail: { label: 'TEACHER REFLECTION', items: sm.reflection } }));
   }
 
   // ---- minutes check (authoring repair loop reads this) ----

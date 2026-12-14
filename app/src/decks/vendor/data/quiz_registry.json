@@ -3,7 +3,7 @@
  "provisional": true,
  "quizzes": {
   "bio-g10-1-2-l01": {
-   "source": "data/outputs/v2/Biology/SS1.2_Chemicals_of_Life/Biology_Chemicals_of_Life_quiz.json",
+   "source": "data/outputs/v2/Biology/SS1.4_Chemicals_of_Life/Biology_Chemicals_of_Life_quiz.json",
    "version": "v1",
    "content_hash": "5cc2fe0620c0",
    "next_q": 8,
@@ -53,7 +53,7 @@
    "lesson_title": "The Blood Glucose Puzzle: Why Does Glucose Rise and Fall After Eating Ugali?"
   },
   "bio-g10-1-2-l02": {
-   "source": "data/outputs/v2/Biology/SS1.2_Chemicals_of_Life/Biology_Chemicals_of_Life_quiz.json",
+   "source": "data/outputs/v2/Biology/SS1.4_Chemicals_of_Life/Biology_Chemicals_of_Life_quiz.json",
    "version": "v1",
    "content_hash": "5dd5bd86f465",
    "next_q": 8,
@@ -103,7 +103,7 @@
    "lesson_title": "Elements and Compounds of Life: What Is Wanjiru's Lunch Made Of?"
   },
   "bio-g10-1-2-l03": {
-   "source": "data/outputs/v2/Biology/SS1.2_Chemicals_of_Life/Biology_Chemicals_of_Life_quiz.json",
+   "source": "data/outputs/v2/Biology/SS1.4_Chemicals_of_Life/Biology_Chemicals_of_Life_quiz.json",
    "version": "v1",
    "content_hash": "5766f938c354",
    "next_q": 8,
@@ -153,7 +153,7 @@
    "lesson_title": "Carbohydrates: Starch and Sugars"
   },
   "bio-g10-1-2-l04": {
-   "source": "data/outputs/v2/Biology/SS1.2_Chemicals_of_Life/Biology_Chemicals_of_Life_quiz.json",
+   "source": "data/outputs/v2/Biology/SS1.4_Chemicals_of_Life/Biology_Chemicals_of_Life_quiz.json",
    "version": "v1",
    "content_hash": "11e8953f70a0",
    "next_q": 8,
@@ -203,7 +203,7 @@
    "lesson_title": "Proteins and Lipids: Do They Cause the Glucose Spike?"
   },
   "bio-g10-1-2-l05": {
-   "source": "data/outputs/v2/Biology/SS1.2_Chemicals_of_Life/Biology_Chemicals_of_Life_quiz.json",
+   "source": "data/outputs/v2/Biology/SS1.4_Chemicals_of_Life/Biology_Chemicals_of_Life_quiz.json",
    "version": "v1",
    "content_hash": "fa09bde859de",
    "next_q": 8,
@@ -253,7 +253,7 @@
    "lesson_title": "Water, Mineral Salts and Enzymes in Digestion"
   },
   "bio-g10-1-2-l06": {
-   "source": "data/outputs/v2/Biology/SS1.2_Chemicals_of_Life/Biology_Chemicals_of_Life_quiz.json",
+   "source": "data/outputs/v2/Biology/SS1.4_Chemicals_of_Life/Biology_Chemicals_of_Life_quiz.json",
    "version": "v1",
    "content_hash": "7589b799579f",
    "next_q": 9,
@@ -1288,7 +1288,7 @@
    "lesson_title": "Tangent and the Sine–Cosine–Tangent Relationship: Solving the Mango-Tree Problem"
   },
   "phys-g10-1-1-l02": {
-   "source": "data/outputs/v2/Physics/SS1.1_Pressure/Physics_Pressure_quiz.json",
+   "source": "data/outputs/v2/Physics/SS1.2_Pressure/Physics_Pressure_quiz.json",
    "version": "v1",
    "content_hash": "b3fdec85a327",
    "next_q": 8,
