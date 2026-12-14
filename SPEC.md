@@ -1821,6 +1821,51 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
 
 ---
 
+### Usage counts (issue 877)
+
+ARES steers its materials by what teachers use, so Maandalio counts, per **week**, how often each
+lesson plan, lesson and file is opened, downloaded or emailed, and how many different people were
+active. The counts hold no names. This issue stores the numbers only; the Usage panel, term dates and
+charts come later.
+
+- **Grain.** One row per week (Monday start, Africa/Nairobi time) × action × scope, with a count.
+  The week is the finest grain anywhere: no count row holds a user id, an IP address, a day or a
+  time (`usage-counts` has no timestamps). Scope is the school, or a lesson plan (its subject-grade
+  and ARES `unitId`) and, where the action is about one lesson, the lesson (its ARES `lessonId`).
+  A plan or lesson without an ARES ID is counted with that ID empty, under its subject-grade.
+- **Actions.** `plan-opened` (the lesson plan page is sent), `lesson-opened` (a lesson is expanded;
+  the page sends one `navigator.sendBeacon` per lesson per page view to
+  `POST /api/lesson-bundle-versions/:id/lesson-opened?lesson=<n>`, 204, no body, counts only),
+  `presentation-viewed` (the editor's *Show real slide* preview, the one presentation preview the
+  server sends), `download-word` / `download-pdf` (a lesson plan document or ZIP),
+  `download-presentation` (one presentation, or one per lesson in the plan's ZIP),
+  `download-quick-check` / `download-answer-key` / `download-other` (a supporting file by its kind,
+  counted where Payload serves it, `upload.handlers`; presentation pictures are not counted;
+  teacher aids count as `download-other`), `emailed` (a plan, a presentation or the presentations
+  ZIP once queued), `edit-saved` (a new version of a plan or one of its presentations), `forum-post`
+  (a topic or reply: its plan when it is about one, else the school), `favourite-added` and
+  `sign-in` (the school only).
+- **Who counts.** Every signed-in staff user (`staffUser`), administrators included. Signed out,
+  a non-staff login and system work (imports, prewarm, jobs, no `req.user`) are never counted.
+- **Failure is silent.** Counts are written on the pool, outside the caller's transaction; a failed
+  count is logged and the action goes on. Collection hooks do not wait for their count.
+- **Atomic.** `INSERT … ON CONFLICT ("key") DO UPDATE SET count = count + 1` (raw SQL: Payload has no
+  atomic increment), so parallel requests never lose a count.
+- **Unique users.** For the school and each subject-grade, per week and per year (terms arrive with
+  the term dates). A person is active in a subject-grade when they did any counted action on a plan
+  or lesson there; signing in alone makes them active in the school only. While a period runs, a
+  seen list (`usage-seen`: period, scope, user id) records who was active. The nightly `usageCounts`
+  job (20:50 UTC = 23:50 Nairobi) writes `unique-users-so-far` rows tagged with the week taken, and
+  for each ended period writes the final `unique-users` row and deletes its seen list in one
+  transaction. A closed period keeps only numbers. After the server was off, Payload runs the job
+  soon after start and it closes every missed period.
+- **No data versus 0.** A single `counting-started` row records the week counting began (written at
+  start-up and by the job); screens show "–" before it and 0 after.
+- **Access.** Site and Subject Administrators read every count row; Teachers read none. Nobody
+  creates, changes or deletes a count through the API. Nobody reads the seen list through the API.
+  Counts are kept for good and go into the normal backups. Clearing a copied school deletes both
+  tables, since they describe the first school.
+
 ## 11. Operations
 
 - **Offline release updates (#846).** The release contains an offline update tar and checksum for

@@ -38,8 +38,20 @@ import {
 import { authorizeVersionExportRequest } from './exportAuth'
 import { parseDeliverableTag } from './parseFormat'
 import { enforceUserRateLimit } from '../lib/rateLimit'
-import type { PayloadJob } from '../payload-types'
+import type { LessonBundleVersion, PayloadJob } from '../payload-types'
 import { isStaffUser } from '../access'
+import { relId } from '../lib/relId'
+import { countUsage } from '../lib/usageCounts'
+
+/** Usage counts (issue 877): one lesson plan Word or PDF download, counted as it is sent. */
+const countPlanDownload = (req: PayloadRequest, version: LessonBundleVersion, kind: string) => {
+  const planId = relId(version.lessonPlan)
+  return planId == null
+    ? undefined
+    : countUsage(req.payload, req.user, kind === 'pdf' ? 'download-pdf' : 'download-word', [
+        { planId },
+      ])
+}
 
 /** GET — serve-only download. Idempotent, side-effect free; never enqueues. */
 export const exportVersionEndpoint: Endpoint = {
@@ -57,6 +69,7 @@ export const exportVersionEndpoint: Endpoint = {
     }
 
     const prefix = safePrefix(version.meta?.filePrefix)
+    await countPlanDownload(req, version, kind)
     return new Response(new Uint8Array(cached), {
       status: 200,
       headers: {
@@ -81,7 +94,7 @@ export const exportVersionDocEndpoint: Endpoint = {
   handler: async (req: PayloadRequest): Promise<Response> => {
     if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
 
-    const { spec } = await authorizeVersionExportRequest(req)
+    const { version, spec } = await authorizeVersionExportRequest(req)
     const tag = parseDeliverableTag(req)
 
     const doc = await loadCachedDeliverable(spec, tag)
@@ -96,6 +109,7 @@ export const exportVersionDocEndpoint: Endpoint = {
     // broader ArrayBufferLike (which can include SharedArrayBuffer), so make one bounded copy at
     // the response boundary rather than weakening the type with a cast.
     const body = new Uint8Array(doc.bytes)
+    await countPlanDownload(req, version, spec.kind)
     return new Response(body, {
       status: 200,
       headers: {

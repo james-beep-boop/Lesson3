@@ -24,6 +24,7 @@ import { insertParticipation, requireJoinedAtSeq, requireSubmissionKey } from '.
 import { consumeRateLimit } from '../lib/rateLimit'
 import { chooseReference, findReferenceTarget } from '../lib/referenceTarget'
 import { relId } from '../lib/relId'
+import { countUsage } from '../lib/usageCounts'
 import { lockRows, lockUserForReference, rowsOf, txDb } from '../lib/txDb'
 import type { User } from '../payload-types'
 
@@ -275,6 +276,32 @@ export const joinReplyAuthor: CollectionAfterChangeHook = async ({ data, doc, op
       lastReadSeq: Number(data.joinedAtSeq),
     })
   }
+  return doc
+}
+
+/**
+ * Usage counts (issue 877): a topic or reply posted by a signed-in staff user, counted against the
+ * lesson plan it is about (a reply: its own reference, else its topic's), else the school. Not
+ * awaited: this runs inside the create's transaction (see `lib/usageCounts.ts`).
+ */
+export const countForumPost: CollectionAfterChangeHook = ({ collection, doc, operation, req }) => {
+  if (operation !== 'create') return doc
+  void countUsage(req.payload, req.user, 'forum-post', async () => {
+    let planId = relId(doc.refPlan)
+    const topicId = collection.slug === 'discussion-replies' ? relId(doc.topic) : null
+    if (planId == null && topicId != null) {
+      const topic = await req.payload.findByID({
+        collection: 'discussion-topics',
+        id: topicId,
+        depth: 0,
+        select: { refPlan: true },
+        overrideAccess: true,
+        disableErrors: true,
+      })
+      planId = relId(topic?.refPlan)
+    }
+    return [planId == null ? 'school' : { planId }]
+  })
   return doc
 }
 

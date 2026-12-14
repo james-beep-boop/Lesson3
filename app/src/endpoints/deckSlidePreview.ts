@@ -33,6 +33,7 @@ import { runWithConversionSlot } from '../lib/conversionLimit'
 import { enforceUserRateLimit } from '../lib/rateLimit'
 import { relId } from '../lib/relId'
 import { allowDraftBaseRead } from '../lib/versionReadAccess'
+import { countUsage, lessonIdAt } from '../lib/usageCounts'
 import { readDeckBuildInputs } from './downloadDeck'
 import { parsePreviewForm } from './previewParse'
 import { json } from './respond'
@@ -136,6 +137,10 @@ export const deckSlidePreviewEndpoint: Endpoint = {
       throw new APIError('Could not build this slide.', 500)
     }
     if (!result) throw new APIError('Downloads are busy. Try again in a moment.', 503)
+    // Usage counts (issue 877): the presentation preview the server sends.
+    await countUsage(payload, user, 'presentation-viewed', [
+      { planId, lessonId: lessonIdAt(planVersion, deck.lessonNumber) },
+    ])
     return json(
       {
         pdf: result.page?.toString('base64') ?? null,

@@ -31,6 +31,7 @@ import {
 import { makeOfficialEndpoint, saveAsNewEndpoint } from '../endpoints/versionEdit'
 import { emailVersionEndpoint } from '../endpoints/emailVersion'
 import { aresExportEndpoint } from '../endpoints/aresExport'
+import { lessonOpenedEndpoint } from '../endpoints/lessonOpened'
 import { cascadeDeleteVersionFavorites } from './Favorites'
 import { cascadeDeleteVersionRecovery } from './EditRecovery'
 import { recoveryEndpoints } from '../endpoints/recovery'
@@ -152,6 +153,8 @@ export const LessonBundleVersions: CollectionConfig = {
     emailVersionEndpoint,
     // GET /:id/ares-export — download the version as ARES-format JSON (same shape as ingest input).
     aresExportEndpoint,
+    // POST /:id/lesson-opened?lesson=<n> — the lesson page's beacon: count one opened lesson (issue 877).
+    lessonOpenedEndpoint,
   ],
   fields: [
     {

@@ -39,6 +39,7 @@ import { relId } from '../lib/relId'
 import { json } from './respond'
 import type { Deck, DeckVersion, LessonBundleVersion } from '../payload-types'
 import { staffUser } from '../access'
+import { countUsage, lessonIdAt } from '../lib/usageCounts'
 
 /**
  * The Official presentations the caller may have for this plan version (`:id`), in lesson order, read
@@ -95,6 +96,14 @@ export async function readablePlanDecks(req: PayloadRequest) {
   return { planVersion, planId, kind, entries }
 }
 
+/** Usage counts (issue 877): one per lesson in the ZIP, for a download or an email of it. */
+export const planDeckUsageTargets = ({
+  planVersion,
+  planId,
+  entries,
+}: Pick<Awaited<ReturnType<typeof readablePlanDecks>>, 'planVersion' | 'planId' | 'entries'>) =>
+  entries.map(({ deck }) => ({ planId, lessonId: lessonIdAt(planVersion, deck.lessonNumber) }))
+
 /**
  * The ZIP of these presentations, in the order given: its renderers and its cache key. Every deck's
  * render scope names its deck version, this plan version, its pictures and DECK_RENDER_VERSION, so
@@ -142,9 +151,10 @@ export async function planDeckZipFor(
   }
 }
 
-/** The ZIP the caller may have for this plan version. */
+/** The ZIP the caller may have for this plan version, and what its download counts. */
 async function planDeckZip(req: PayloadRequest) {
-  return planDeckZipFor(req, await readablePlanDecks(req))
+  const decks = await readablePlanDecks(req)
+  return { ...(await planDeckZipFor(req, decks)), usage: planDeckUsageTargets(decks) }
 }
 
 type PlanDeckZip = Awaited<ReturnType<typeof planDeckZipFor>>
@@ -228,9 +238,10 @@ export const downloadPlanDecksEndpoint: Endpoint = {
   path: '/lesson-plan-presentations/:id',
   method: 'get',
   handler: async (req) => {
-    const { key, filename } = await planDeckZip(req)
+    const { key, filename, usage } = await planDeckZip(req)
     const cached = await openArtifact(key)
     if (!cached) throw new APIError('These presentations are not prepared yet. Try again.', 409)
+    await countUsage(req.payload, req.user, 'download-presentation', usage)
     return new Response(Readable.toWeb(cached.stream) as unknown as ReadableStream<Uint8Array>, {
       headers: {
         'Cache-Control': 'private, no-store',

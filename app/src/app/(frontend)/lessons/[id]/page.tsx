@@ -52,6 +52,7 @@ import LessonDetails from '@/components/LessonDetails'
 import { readLessonDetails, readLessonUserName } from '@/lib/lessonDetails'
 import { deckOnPlanVersion, lessonAttachmentSelect } from '@/lib/derivedLessonEffects'
 import { changedPlanLessonTitles } from '@/decks/planLessonTitle'
+import { countUsage } from '@/lib/usageCounts'
 
 /** The notice said when a presentation link's menu cannot open; the page lands on it. */
 const PRESENTATION_NOTICE_ID = 'presentation-notice'
@@ -126,6 +127,8 @@ export default async function LessonView({
   }
   const selected = requested.kind === 'found' ? requested.version : official
   if (!selected) notFound() // a plan with no Official version + no version asked for
+  // Usage counts (issue 877): the page is being sent. Not awaited, and it never throws.
+  void countUsage(payload, user, 'plan-opened', [{ planId: plan.id }])
 
   // The version list is already access-gated and scoped to this plan, so `selected` proves the user
   // may read its content for rendering. The separate details projection also retains caller access.
@@ -563,6 +566,7 @@ export default async function LessonView({
       <DisclosureLinks
         arrivalNoticeId={presentationUnavailable ? PRESENTATION_NOTICE_ID : null}
         presentationLesson={pageDecks.find((deck) => deck.id === referencedDeckId)?.lessonNumber}
+        versionId={selectedId}
       />
     </article>
   )

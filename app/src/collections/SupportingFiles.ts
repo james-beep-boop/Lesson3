@@ -2,7 +2,14 @@ import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { extname, join } from 'node:path'
 import { sql } from '@payloadcms/db-postgres'
-import { APIError, type Access, type CollectionConfig, type Payload, type Where } from 'payload'
+import {
+  APIError,
+  type Access,
+  type CollectionConfig,
+  type Payload,
+  type PayloadRequest,
+  type Where,
+} from 'payload'
 
 import {
   isSiteAdmin,
@@ -25,7 +32,8 @@ import { SUPPORTING_FILE_KINDS } from '@/lib/supportingFiles'
 import { settleLegacyFolder, storageFromRows } from '@/lib/supportingFileStorage'
 import { lockRows, poolDb, rowsOf } from '@/lib/txDb'
 import { attachmentAtUpload } from '@/hooks/derivedDocumentAttachment'
-import type { User } from '@/payload-types'
+import { countUsage, type UsageAction } from '@/lib/usageCounts'
+import type { SupportingFile, User } from '@/payload-types'
 
 const storageRoot = join(process.env.ARTIFACT_CACHE_DIR || '/var/cache/lesson3', 'supporting-files')
 
@@ -110,6 +118,46 @@ const read: Access = async ({ req, isReadingStaticFile }) => {
   return active
 }
 
+/** Usage counts (issue 877): the action a supporting file's download counts as, by its kind. */
+const DOWNLOAD_ACTION: Partial<Record<SupportingFile['kind'], UsageAction | null>> = {
+  'quick-check': 'download-quick-check',
+  'answer-key': 'download-answer-key',
+  // Presentation pictures are build inputs, not something a teacher downloads.
+  'deck-art': null,
+}
+
+/**
+ * Count a supporting file as Payload serves it (`upload.handlers` run after the read access check
+ * and before the file is streamed). Returns nothing, so Payload goes on to send the file; a failed
+ * count is logged and the file is sent anyway. The file's lesson is its ARES lesson ID when it has
+ * one (`lessonKey` "ares:<id>"), else the count is the plan's.
+ */
+const countSupportingFileDownload = async (
+  req: PayloadRequest,
+  { params }: { params: { filename: string } },
+): Promise<void> => {
+  try {
+    const {
+      docs: [file],
+    } = await req.payload.find({
+      collection: 'supporting-files',
+      where: { filename: { equals: params.filename } },
+      limit: 1,
+      pagination: false,
+      depth: 0,
+      select: { kind: true, lessonPlan: true, lessonKey: true },
+      overrideAccess: true,
+    })
+    const planId = relId(file?.lessonPlan)
+    const action = file ? (DOWNLOAD_ACTION[file.kind] ?? 'download-other') : null
+    if (!file || !action || planId == null) return
+    const lessonId = file.lessonKey?.startsWith('ares:') ? file.lessonKey.slice(5) : null
+    await countUsage(req.payload, req.user, action, [{ planId, lessonId }])
+  } catch (err) {
+    req.payload.logger.error({ err }, 'Could not record a usage count')
+  }
+}
+
 const create: Access = async ({ req, data }) => {
   const user = staffUser(req.user)
   if (!isSiteAdmin(user) && !isSubjectAdminForAny(user)) return false
@@ -167,6 +215,7 @@ export const SupportingFiles: CollectionConfig = {
       'image/png',
       'image/webp',
     ],
+    handlers: [countSupportingFileDownload],
     modifyResponseHeaders: ({ headers }) => {
       headers.set('Cache-Control', 'private, no-store')
       headers.set('Content-Disposition', 'attachment')

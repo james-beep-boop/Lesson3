@@ -1,5 +1,6 @@
 import type {
   Access,
+  CollectionAfterChangeHook,
   CollectionBeforeDeleteHook,
   CollectionBeforeValidateHook,
   CollectionConfig,
@@ -10,6 +11,7 @@ import { APIError } from 'payload'
 import { isSiteAdmin, isStaffUser, staffUser } from '../access'
 import { findReadableVersion } from '../lib/readBundle'
 import { relId } from '../lib/relId'
+import { countUsage } from '../lib/usageCounts'
 import type { User } from '../payload-types'
 
 /**
@@ -84,6 +86,32 @@ const requireReadableFavoriteVersion: CollectionBeforeValidateHook = async ({
 }
 
 /**
+ * Usage counts (issue 877): a plan starred by a signed-in staff user, counted against its plan. Not
+ * awaited: this runs inside the create's transaction (see `lib/usageCounts.ts`). The Official-pointer
+ * retarget only updates rows, so it never counts.
+ */
+const countFavoriteAdded: CollectionAfterChangeHook = ({ doc, operation, req }) => {
+  if (operation !== 'create') return doc
+  void countUsage(req.payload, req.user, 'favourite-added', async () => {
+    const versionId = relId(doc.version)
+    const version =
+      versionId == null
+        ? null
+        : await req.payload.findByID({
+            collection: 'lesson-bundle-versions',
+            id: versionId,
+            depth: 0,
+            select: { lessonPlan: true },
+            overrideAccess: true,
+            disableErrors: true,
+          })
+    const planId = relId(version?.lessonPlan)
+    return planId == null ? [] : [{ planId }]
+  })
+  return doc
+}
+
+/**
  * Cascade: delete favorites rows pointing at a parent BEFORE the parent row goes. Both favorites
  * relationships are required → NOT NULL columns with ON DELETE SET NULL FKs, so leaving rows behind
  * makes Postgres raise 23502 (the same trap `cascadeDeleteLessonPlanVersions` documents). Runs in
@@ -124,6 +152,7 @@ export const Favorites: CollectionConfig = {
   },
   hooks: {
     beforeValidate: [stampFavoriteUser, requireReadableFavoriteVersion],
+    afterChange: [countFavoriteAdded],
   },
   fields: [
     {

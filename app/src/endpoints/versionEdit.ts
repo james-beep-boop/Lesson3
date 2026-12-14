@@ -34,6 +34,7 @@ import { lockRows } from '../lib/txDb'
 import { relId } from '../lib/relId'
 import { isReplacedVersion } from '../lib/replaceSeries'
 import { allowDraftBaseRead } from '../lib/versionReadAccess'
+import { countUsage } from '../lib/usageCounts'
 import { stripIds } from '../lib/stripIds'
 import { findReadableVersion, nullOnNotVisible } from '../lib/readBundle'
 import { deckSeries, planSeries, type VersionSeries } from '../lib/versionSeries'
@@ -529,6 +530,26 @@ export const saveVersionEndpoint = (
           throw new APIError('Not allowed', 403)
 
         if (shouldCommit) await commitTransaction(req)
+        // Usage counts (issue 877): a new version of a lesson plan or of one of its presentations,
+        // counted against the plan. Not awaited, and it never throws.
+        void countUsage(req.payload, caller, 'edit-saved', async () => {
+          const plan =
+            series === planSeries
+              ? planId
+              : relId(
+                  (
+                    await req.payload.findByID({
+                      collection: 'decks',
+                      id: planId,
+                      depth: 0,
+                      select: { lessonPlan: true },
+                      overrideAccess: true,
+                      disableErrors: true,
+                    })
+                  )?.lessonPlan,
+                )
+          return plan == null ? [] : [{ planId: plan }]
+        })
         return json({
           id: created.id,
           adminUrl: `/admin/collections/${series.versions}/${created.id}`,

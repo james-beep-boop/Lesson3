@@ -25,7 +25,7 @@ import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 import { json, readJsonBody, MAX_CONTROL_BODY_BYTES } from './respond'
 import { authorizeVersionExportRequest } from './exportAuth'
 import { authorizeDeckRequest } from './downloadDeck'
-import { readablePlanDecks } from './downloadPlanDecks'
+import { planDeckUsageTargets, readablePlanDecks } from './downloadPlanDecks'
 import { enforceSharedRateLimit, enforceUserRateLimit } from '../lib/rateLimit'
 import { parseRecipientEmail } from '../lib/emailAddress'
 import {
@@ -34,6 +34,8 @@ import {
 } from '../jobs/emailVersionArtifact'
 import type { User } from '../payload-types'
 import { isStaffUser } from '../access'
+import { relId } from '../lib/relId'
+import { countUsage, lessonIdAt, type UsageTarget } from '../lib/usageCounts'
 
 /**
  * Read and validate the recipient, refusing an honestly declared oversized body before it is
@@ -57,13 +59,16 @@ export async function readEmailRecipient(req: PayloadRequest): Promise<string> {
 /** What an email sends: the job input apart from the recipient and the sender. */
 type EmailTarget = Omit<EmailVersionArtifactInput, 'to' | 'requestedByUserId' | 'requestedByName'>
 
+/** What an email sends, and what it counts once queued (usage counts, issue 877). */
+type AuthorizedEmail = { target: EmailTarget; usage: UsageTarget[] }
+
 /**
  * The one email flow, for a lesson plan and for presentations (issue 654): the same order of checks,
  * rate limits, SMTP gate and job. Only `authorize` differs: it reads what is to be sent with the
  * caller's access and throws the request's 400/401/404.
  */
 function emailHandler(
-  authorize: (req: PayloadRequest) => Promise<EmailTarget>,
+  authorize: (req: PayloadRequest) => Promise<AuthorizedEmail>,
 ): (req: PayloadRequest) => Promise<Response> {
   return async (req) => {
     if (!isStaffUser(req.user)) throw new APIError('Unauthorized', 401)
@@ -78,7 +83,7 @@ function emailHandler(
     // caps must not be — otherwise an authenticated user could POST a valid `to` against a version
     // they can't read and burn another recipient's daily quota, or the site-wide ceiling, without
     // any mail ever being queued (Codex audit 2026-07-03).
-    const target = await authorize(req)
+    const { target, usage } = await authorize(req)
 
     // Abuse controls above the per-user cap (Codex audit 2026-07-02): one address may only receive
     // so much from us per day (shared across senders), and the site has a global daily ceiling —
@@ -119,6 +124,7 @@ function emailHandler(
       requestedByName: user.name ?? 'A colleague',
     }
     await req.payload.jobs.queue({ task: EMAIL_VERSION_ARTIFACT_SLUG, input, req })
+    await countUsage(req.payload, user, 'emailed', usage)
 
     return json({ state: 'queued', to }, 202)
   }
@@ -129,7 +135,11 @@ export const emailVersionEndpoint: Endpoint = {
   method: 'post',
   handler: emailHandler(async (req) => {
     const { version, spec } = await authorizeVersionExportRequest(req)
-    return { versionId: Number(version.id), kind: spec.kind }
+    const planId = relId(version.lessonPlan)
+    return {
+      target: { versionId: Number(version.id), kind: spec.kind },
+      usage: planId == null ? [] : [{ planId }],
+    }
   }),
 }
 
@@ -143,8 +153,11 @@ export const emailDeckEndpoint: Endpoint = {
   handler: emailHandler(async (req) => {
     const as = req.query?.as
     if (as !== 'pdf' && as !== 'pptx') throw new APIError('Choose PowerPoint or PDF.', 400)
-    const { version, planVersion } = await authorizeDeckRequest(req)
-    return { versionId: planVersion.id, kind: as, deckVersionId: version.id }
+    const { version, planVersion, planId, deck } = await authorizeDeckRequest(req)
+    return {
+      target: { versionId: planVersion.id, kind: as, deckVersionId: version.id },
+      usage: [{ planId, lessonId: lessonIdAt(planVersion, deck.lessonNumber) }],
+    }
   }),
 }
 
@@ -157,12 +170,16 @@ export const emailPlanDecksEndpoint: Endpoint = {
   path: '/lesson-plan-presentations/:id/email',
   method: 'post',
   handler: emailHandler(async (req) => {
-    const { planVersion, kind, entries } = await readablePlanDecks(req)
+    const decks = await readablePlanDecks(req)
+    const { planVersion, kind, entries } = decks
     return {
-      versionId: planVersion.id,
-      kind,
-      deckVersionIds: entries.map(({ version }) => version.id),
-      deckLessonNumbers: entries.map(({ deck }) => deck.lessonNumber),
+      target: {
+        versionId: planVersion.id,
+        kind,
+        deckVersionIds: entries.map(({ version }) => version.id),
+        deckLessonNumbers: entries.map(({ deck }) => deck.lessonNumber),
+      },
+      usage: planDeckUsageTargets(decks),
     }
   }),
 }
