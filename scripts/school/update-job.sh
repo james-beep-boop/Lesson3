@@ -120,16 +120,15 @@ fi
 from="$(installed)" || fail unavailable
 rm -rf -- "$private"/.check.* "$private"/.download.* "$holding"/.verify.*
 unset mount_dir stage
-cleanup() {
-  local code=$?
+trap '
+  cleanup_status=$?
   if [[ -n "${mount_dir:-}" ]]; then
-    timeout -k 5 20 umount -- "$mount_dir" >&2 || code=1
-    rmdir -- "$mount_dir" 2>/dev/null || code=1
+    timeout -k 5 20 umount -- "$mount_dir" >&2 || cleanup_status=1
+    rmdir -- "$mount_dir" 2>/dev/null || cleanup_status=1
   fi
   if [[ -n "${stage:-}" ]]; then rm -rf -- "$stage"; fi
-  exit "$code"
-}
-trap cleanup EXIT
+  exit "$cleanup_status"
+' EXIT
 trap 'exit 1' HUP INT TERM
 
 case "$(uname -m)" in

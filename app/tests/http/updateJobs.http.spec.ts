@@ -69,6 +69,8 @@ it('lists, checks, downloads, verifies and records authenticated jobs through th
     online: { version: 'v1.3', bundleBytes: 120_000, estimateBytes: 800_000_000 },
   })
   const status = async () => (await request('status', admin)).json()
+  // The socket fixture keeps updates and go-backs running for 1.5 seconds to test the busy reply.
+  const jobPoll = { timeout: 10_000 }
   for (const [body, result] of [
     [{ job: 'download', version: 'v1.3' }, 'downloaded'],
     [{ job: 'verify', id }, 'verified'],
@@ -77,7 +79,7 @@ it('lists, checks, downloads, verifies and records authenticated jobs through th
     expect(response.status).toBe(202)
     const launch = await response.json()
     await expect
-      .poll(async () => (await status()).activity)
+      .poll(async () => (await status()).activity, jobPoll)
       .toMatchObject({ id: launch.id, result })
   }
   const update = { job: 'update', id, from: 'v1.2', version: 'v1.3', password: fx.password }
@@ -98,7 +100,7 @@ it('lists, checks, downloads, verifies and records authenticated jobs through th
     expect(second.status).toBe(409)
     expect(await second.text()).toContain('already running')
     await expect
-      .poll(async () => (await status()).past[0])
+      .poll(async () => (await status()).past[0], jobPoll)
       .toMatchObject({
         id: launch.id,
         actorId: fx.users.siteAdmin.id,

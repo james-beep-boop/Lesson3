@@ -64,7 +64,9 @@ else
   [[ "$*" == "-t ext4 -o ro,nosuid,nodev,noexec,noload -- /dev/sdb2 "* ]]
 fi
 printf 'mount\n' >>"$TEST_ROOT/calls"
-cp -pRT -- "$TEST_ROOT/usb" "${@: -1}"
+if [[ -z "${TEST_EMPTY_USB:-}" ]]; then
+  cp -pRT -- "$TEST_ROOT/usb" "${@: -1}"
+fi
 STUB
 cat >"$tmp/bin/umount" <<'STUB'
 #!/usr/bin/env bash
@@ -171,6 +173,11 @@ if grep -q '^update' "$tmp/calls"; then
   exit 1
 fi
 
+# Leaving early while the USB is mounted still unmounts it and removes the mount directory.
+TEST_EMPTY_USB=1 call missing "verify $usb_id"
+[[ "$(tail -n 2 "$tmp/calls")" == $'mount\nunmount' ]]
+[[ -z "$(find "$LESSON3_UPDATE_USB_DIR" -mindepth 1 -print)" ]]
+
 # Corrupt a signed file without altering discovery metadata: verify must fail and unmount.
 touch -r "$tmp/usb/ARES/lesson3-updates/$name" "$tmp/mtime"
 printf 'broken' | dd of="$tmp/usb/ARES/lesson3-updates/$name" conv=notrunc status=none
@@ -219,7 +226,9 @@ grep -q $'^online\tv1.3\t' "$tmp/out"
 [[ "$(grep -c '^curl' "$tmp/calls")" == 1 ]]
 call refused 'download v1.4'
 TEST_IMAGES=empty call unavailable 'download v1.3'
+[[ -z "$(find "$state/browser" -name '.download.*' -print)" ]]
 TEST_IMAGES=mixed call unsigned 'download v1.3'
+[[ -z "$(find "$state/browser" -name '.download.*' -print)" ]]
 if grep -Fxq pull "$tmp/calls"; then
   echo 'The download pulled images without a complete list of pinned images.' >&2
   exit 1
