@@ -19,6 +19,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
   keeps a private copy to go back to (`/var/lib/lesson3-update/go-back/`). A power cut during either
   is finished by running the same command again.
 
+- **More room around buttons on phones (#851).** Page headings leave space before the content
+  below. Stacked buttons in lesson and presentation menus, the Guide, and Manage are easier to tap
+  separately.
+
 - **Updates are signed by ARES (#847).** Every release file a server can update from now has a
   signature. The server checks it with the key it already trusts before it opens the update. A
   damaged file, or one not made by ARES, is refused with "This update is damaged or not from ARES.

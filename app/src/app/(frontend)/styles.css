@@ -1209,6 +1209,8 @@ summary.strand-head::before,
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
+  /* In normal flow this collapses with the next block's existing top margin. */
+  margin-block-end: var(--app-space-2);
 }
 .page-heading__text {
   min-width: 0; /* let the title column shrink so long titles wrap instead of pushing the actions off */
@@ -2770,7 +2772,7 @@ summary.strand-head::before,
      indents every line; the title link alone reaches back over the number column. */
   .substrand-main {
     flex-wrap: wrap;
-    row-gap: 0.15rem;
+    row-gap: var(--app-space-1);
     padding-left: 2.6rem;
   }
   .substrand-link {
@@ -2829,6 +2831,9 @@ summary.strand-head::before,
   .vp-line-open {
     min-height: 2.75rem;
   }
+  .vp-line + .vp-line {
+    padding-block-start: var(--app-space-1);
+  }
   .vp-author {
     display: none; /* keep semver + date readable on a narrow panel */
   }
@@ -2838,6 +2843,7 @@ summary.strand-head::before,
   .page-heading {
     flex-direction: column;
     gap: 0.25rem;
+    margin-block-end: var(--app-space-3);
   }
   .page-heading__actions {
     align-self: flex-end;
@@ -2877,6 +2883,13 @@ summary.strand-head::before,
     display: inline-flex;
     align-items: center;
     min-height: 2.75rem;
+  }
+
+  /* Give stacked menu items clearance, including a message following a failed action. */
+  :is(.share-menu, .share-menu__group)
+    > :is(a, button, [role='alert'])
+    + :is(a, button, [role='alert']) {
+    margin-block-start: var(--app-space-1);
   }
 
   /* Secondary text links reach the ~44px touch bar on phones too (Codex #5): the catalogue/lesson
