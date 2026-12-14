@@ -1190,6 +1190,12 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     administrator so someone can still manage the site if you forget your password.
                   </p>
                   <p>
+                    After <em>Set up this school</em> is finished, the <em>Getting started</em>{' '}
+                    panel in Manage lists three steps: create a second Site administrator, test Word
+                    and PDF downloads, and assign subject-grade administrators. Before setup is
+                    finished, it lists all seven setup steps.
+                  </p>
+                  <p>
                     Installing {PRODUCT_NAME} on a new school server is a job for the technician.
                     They follow the instructions that come with the program. Before they hand the
                     server over, they should:

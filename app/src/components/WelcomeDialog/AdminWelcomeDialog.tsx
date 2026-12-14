@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Modal from '@/components/Modal'
-import { manageStepHref, SITE_STEPS, type AdminWelcome } from '@/lib/gettingStarted'
+import { manageStepHref, siteSteps, type AdminWelcome } from '@/lib/gettingStarted'
 import { caughtErrorMessage } from '@/lib/wireError'
 import { CHECKLIST_SAVE_FAILED, saveGettingStarted } from './saveGettingStarted'
 import styles from './gettingStarted.module.css'
@@ -47,6 +47,7 @@ export default function AdminWelcomeDialog({
   if (dismissed) return null
 
   const site = welcome.kind === 'site'
+  const steps = site ? siteSteps(welcome.setupFinished ?? false) : []
   const count = SUBJECT_STEPS.filter(({ id }) => checked.includes(id)).length
 
   async function submit(remind: boolean) {
@@ -78,9 +79,12 @@ export default function AdminWelcomeDialog({
     >
       {site ? (
         <>
-          <p>These seven steps get your site ready. Manage shows your progress.</p>
+          <p>
+            These {steps.length} steps {welcome.setupFinished ? 'finish getting' : 'get'} your site
+            ready. Manage shows your progress.
+          </p>
           <ul className={styles.dialogList}>
-            {SITE_STEPS.map(({ id, label }) => (
+            {steps.map(({ id, label }) => (
               <li key={id} className={styles.stepRow}>
                 {label}
               </li>

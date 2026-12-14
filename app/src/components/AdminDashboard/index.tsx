@@ -39,6 +39,7 @@ import { RolesAccessPanel } from '../Manage/RolesAccessPanel'
 import { BackupStatusPanel } from '../Manage/BackupStatusPanel'
 import { SystemFactsPanel } from '../Manage/SystemFactsPanel'
 import { SystemFeaturesPanel } from '../Manage/SystemFeaturesPanel'
+import { SystemUpdatePanel } from '../Manage/SystemUpdatePanel'
 import type { FeatureValues } from '../Manage/systemFeaturesState'
 import { SAVEABLE_FLAGS } from '../../lib/systemFlagNames'
 import { readFeaturesSettings } from '../Manage/readFeaturesSettings'
@@ -715,6 +716,7 @@ export default async function AdminDashboard({
         // list can be diffed against the render by eye. It is non-null exactly when `siteAdmin` is.
         !!systemFacts && 'system.deployment',
         !!backupStatus && 'system.backups',
+        !!systemFacts && updateBrowserEnabled() && 'system.update',
         siteAdmin && 'system.features',
       ] satisfies (PanelId | false)[]
     ).filter((id) => id !== false),
@@ -773,7 +775,11 @@ export default async function AdminDashboard({
       </div>
       <SchoolName name={schoolName} />
       {panelEnabled && siteFacts && (
-        <GettingStartedPanel facts={siteFacts} schoolSetup={!systemSettings.setupFinishedAt} />
+        <GettingStartedPanel
+          facts={siteFacts}
+          schoolSetup={!systemSettings.setupFinishedAt}
+          setupFinished={Boolean(systemSettings.setupFinishedAt)}
+        />
       )}
       {!panelEnabled && siteAdmin && !systemSettings?.setupFinishedAt && (
         <p>
@@ -1009,11 +1015,6 @@ export default async function AdminDashboard({
                 </p>
               )}
             </AccordionPanel>
-            {updateBrowserEnabled() && (
-              <p>
-                <Link href="/update-lesson3">Update {PRODUCT_NAME}</Link>
-              </p>
-            )}
             {backupStatus && (
               <AccordionPanel id="system.backups" title="Backups">
                 {backupBrowserEnabled() ? (
@@ -1036,6 +1037,7 @@ export default async function AdminDashboard({
                 <BackupStatusPanel status={backupStatus} />
               </AccordionPanel>
             )}
+            {updateBrowserEnabled() && <SystemUpdatePanel />}
           </AccordionPanel>
         )}
       </AccordionProvider>

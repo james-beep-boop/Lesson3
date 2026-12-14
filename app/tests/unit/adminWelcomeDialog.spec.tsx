@@ -50,11 +50,31 @@ describe('first Site administrator welcome', () => {
   it('introduces the seven steps as plain labels, with no checkboxes or read count', () => {
     render(<AdminWelcomeDialog name="Amina" welcome={site} />)
     expect(screen.getByRole('dialog', { name: 'Welcome, Amina!' })).toBeTruthy()
+    expect(
+      screen.getByText('These 7 steps get your site ready. Manage shows your progress.'),
+    ).toBeTruthy()
     const items = within(screen.getByRole('list')).getAllByRole('listitem')
     expect(items.map((item) => item.textContent)).toEqual(LABELS)
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
     expect(screen.queryByText(/read or done/)).toBeNull()
     expect(screen.queryByText(/Done:/)).toBeNull()
+  })
+
+  it('introduces only the three remaining steps after school setup', () => {
+    render(<AdminWelcomeDialog name="Amina" welcome={{ ...site, setupFinished: true }} />)
+    expect(
+      screen.getByText('These 3 steps finish getting your site ready. Manage shows your progress.'),
+    ).toBeTruthy()
+    expect(
+      within(screen.getByRole('list'))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'Create a second Site admin',
+      'Test Word and PDF downloads',
+      'Assign subject-grade admins',
+    ])
+    expect(screen.queryByText(/seven/)).toBeNull()
   })
 
   it('makes Go to Manage available at once and opens Manage at the top', async () => {

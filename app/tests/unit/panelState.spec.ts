@@ -52,6 +52,13 @@ describe('parseOpen', () => {
     expect(parseOpen('?open=plans,plans.versions', SITE_ADMIN)).toEqual(['plans', 'plans.versions'])
   })
 
+  it('opens the System update row from its deep link', () => {
+    expect(resolveServerPanelState({ open: 'system.update' }, PANEL_IDS)).toEqual({
+      open: ['system', 'system.update'],
+      at: null,
+    })
+  })
+
   it('drops ids that are not in the closed vocabulary', () => {
     expect(parseOpen('?open=plans,nonsense', SITE_ADMIN)).toEqual(['plans'])
   })

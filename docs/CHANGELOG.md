@@ -16,6 +16,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
   print the right Reference Figures pages. Quiz links follow the new Biology and Physics unit
   numbers. Every cached presentation rebuilds once.
 
+- After school setup, Getting started and the welcome show three remaining steps; Manage → System has the update row.
+
 - **Product name in one place (#865).** The app's name now comes from one code constant (`app/src/lib/productName.ts`), so a future rename is a one-line code change; no wording changed.
 
 - **Update ARES Lesson Plans from Manage (#849).** Site administrators on enabled school servers can update

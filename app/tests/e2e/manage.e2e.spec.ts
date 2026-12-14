@@ -755,7 +755,7 @@ test.describe('Manage page', () => {
     await openPanel(page, 'System')
     await expect(
       (await panelRegion(page, 'System')).locator(':scope > .lp-accordion > h3 button'),
-    ).toHaveText(['Features', 'Installation status', 'Backups'])
+    ).toHaveText(['Features', 'Installation status', 'Backups', 'Update ARES Lesson Plans'])
     await expect(page.locator('.lp-accordion .lp-accordion .lp-accordion')).toHaveCount(0)
     await test.info().attach('manage-headings', {
       body: await page.screenshot({ fullPage: true }),
