@@ -560,8 +560,11 @@ if [[ "$on_disk" == 0 ]]; then
     "${compose[@]}" -f "$verified_compose" pull || die "Downloading the update images failed."
   fi
   # Kept before the go-back copy, so a resume from it needs nothing more (see on_disk above).
-  cp -p "$verified_compose" "$activation_compose.tmp" && mv -f "$activation_compose.tmp" "$activation_compose" \
-    && sync -f "$activation_compose" || die "Cannot keep the verified Compose file of version $new_version."
+  if ! { cp -p "$verified_compose" "$activation_compose.tmp" \
+    && mv -f "$activation_compose.tmp" "$activation_compose" \
+    && sync -f "$activation_compose"; }; then
+    die "Cannot keep the verified Compose file of version $new_version."
+  fi
 fi
 
 # ⚑ NOBODY USES A NEW VERSION BEFORE IT HAS ANSWERED (review 2026-12-14). It first starts WITHOUT its
