@@ -560,6 +560,8 @@ echo '  ok: an offline update that does not start goes back to the previous offl
 # [...], which once made every bundle look invalid. The same update must pass, and a bad one still fail.
 if BUSYBOX="$(command -v busybox)" && "$BUSYBOX" awk 'BEGIN {exit 0}' 2>/dev/null; then
   # The school's ~/bin comes first on the updater's PATH (scripts/lib.sh), as on a server.
+  # $STATE and $@ belong to the wrapper and expand when it runs, so they stay in single quotes.
+  # shellcheck disable=SC2016
   printf '#!/bin/sh\nprintf "%%s\\n" awk >>"$STATE/busybox-calls"\nexec %q awk "$@"\n' "$BUSYBOX" >"$TMP/school/bin/awk"
   chmod +x "$TMP/school/bin/awk"
   prepare busybox-awk

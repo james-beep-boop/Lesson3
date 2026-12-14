@@ -59,6 +59,14 @@ docker image inspect "$MIGRATE_IMAGE" >/dev/null 2>&1 || die "image $MIGRATE_IMA
   || die "containers already exist under project $PROJECT; remove them first (docker compose -p $PROJECT down -v)"
 docker build -q -t "$TOOLS_IMAGE" -f "$ROOT/scripts/lib/restore-probe-tools.Dockerfile" "$ROOT/scripts/lib" >/dev/null \
   || die "could not build the tools image"
+# ⚑ THE RELEASES NAME THE IMAGES WITH A TAG THAT IS NOT "latest". update.sh downloads a release's images
+# with `docker compose pull`, which pulls a :latest image even under pull_policy: missing. The images
+# built above are untagged (:latest) and exist only here, so the download would fail and every update
+# would stop before its backup. Real releases pin a version tag and a digest.
+PROBE_APP_REF="lesson3-goback-probe-app:probe"
+PROBE_MIGRATE_REF="lesson3-goback-probe-migrate:probe"
+docker tag "$APP_IMAGE" "$PROBE_APP_REF" || die "could not tag $APP_IMAGE"
+docker tag "$MIGRATE_IMAGE" "$PROBE_MIGRATE_REF" || die "could not tag $MIGRATE_IMAGE"
 POSTGRES_IMAGE="$(sed -n 's/^    image: \(postgres:.*\)$/\1/p' "$ROOT/deploy/online/compose.template.yaml")"
 [[ -n "$POSTGRES_IMAGE" ]] || die "cannot find the Postgres image in the compose template"
 
@@ -71,6 +79,8 @@ teardown() {
   # Files written by containers belong to root; remove them from inside one.
   docker run --rm -v "$SANDBOX:$SANDBOX" "$TOOLS_IMAGE" rm -rf "$SANDBOX" >/dev/null 2>&1 || true
   rm -rf "$SANDBOX" 2>/dev/null || true
+  # Only the probe tags; the images themselves stay under their own names.
+  docker image rm "$PROBE_APP_REF" "$PROBE_MIGRATE_REF" >/dev/null 2>&1 || true
 }
 trap teardown EXIT
 
@@ -153,13 +163,13 @@ read_kept() { # database sql
 journal_key() { in_install 'sed -n "s/^  \"$1\": \"\\(.*\\)\",\\{0,1\\}\$/\\1/p" out/ops/restore-journal.json' "$1"; }
 
 # ─── Release fixtures ────────────────────────────────────────────────────────────────────────────────
-# compose.yaml for a probe release: this project's name, no published port, the probe images, and
-# pull_policy: missing, so the updater's image download finds them already here.
+# compose.yaml for a probe release: this project's name, no published port, the probe images (tagged,
+# see above), and pull_policy: missing, so the updater's image download finds them already here.
 probe_compose() { # a | bad | good
   sed -E \
     -e "s#^name: lesson3\$#name: $PROJECT#" \
-    -e "s#image: ghcr.io/james-beep-boop/lesson3-migrate:.*#image: $MIGRATE_IMAGE#" \
-    -e "s#image: ghcr.io/james-beep-boop/lesson3-app:.*#image: $APP_IMAGE#" \
+    -e "s#image: ghcr.io/james-beep-boop/lesson3-migrate:.*#image: $PROBE_MIGRATE_REF#" \
+    -e "s#image: ghcr.io/james-beep-boop/lesson3-app:.*#image: $PROBE_APP_REF#" \
     -e '/^    ports:$/d' -e '/- "[^" ]*:3000"/d' \
     "$ROOT/deploy/online/compose.template.yaml" |
     awk -v variant="$1" -v pg="$POSTGRES_IMAGE" '
@@ -182,6 +192,12 @@ grep -q "^name: $PROJECT\$" "$SANDBOX/compose-a.yaml" || die "probe compose did 
 if grep -q '3001' "$SANDBOX/compose-a.yaml"; then die "probe compose still publishes a port"; fi
 grep -q 'bad_release_probe' "$SANDBOX/compose-bad.yaml" || die "the bad release fixture has no migration"
 grep -q 'PROBE_RELEASE: good' "$SANDBOX/compose-good.yaml" || die "the good release fixture has no marker"
+# Every image must carry a tag other than "latest", or the updater's download step tries to pull it.
+while IFS= read -r image; do
+  tag="${image%%@*}"; tag="${tag##*/}"
+  [[ "$tag" == *:* && "${tag##*:}" != latest ]] \
+    || die "probe image '$image' has no version tag; docker compose pull would try to download it"
+done < <(sed -nE 's/^    image: //p' "$SANDBOX"/compose-{a,bad,good}.yaml)
 
 # A throwaway signing key stands in for ARES's: the installation trusts it and every bundle is signed with it.
 T ssh-keygen -q -t ed25519 -N '' -C 'go-back probe only' -f "$SANDBOX/keys/signer" || die "could not make a signing key"
