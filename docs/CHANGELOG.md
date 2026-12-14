@@ -10,6 +10,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **A tidier account menu (#857).** The menu no longer repeats "Editing access" under your type,
+  since What I teach already says it; "Administrator" still shows for a subject-grade administrator.
+  "Change display name" and "Log Out" line up with Messages and What I teach. The footer reads
+  "Version 1.18" (or "Build …") without the product name. The Manage page's access lines are
+  unchanged.
 - **What do you teach? is clearer (#856).** The buttons now read **Send editing requests (N)** and
   **Skip for now**. **Message the Site Administrator** sends a short note to every Site
   Administrator about a subject or grade that isn't listed; the usual daily message limit applies.
