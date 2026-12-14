@@ -11,12 +11,22 @@ import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_
 import { rawToBundle } from '../../src/ingest/toBundle'
 import { clearLoginTargetBudget } from '../helpers/db'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
-import { MARK, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import {
+  MARK,
+  setAdvancedTools,
+  setForumEnabled,
+  setupRoleFixture,
+  type RoleFixture,
+} from '../helpers/fixtures'
 import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
 import { withAresIds } from '../helpers/pilotV2Fixture'
 
-const PDF_ROW = 'Download all presentations — PDF (.zip)'
-const PPTX_ROW = 'Download all presentations — PowerPoint (.zip)'
+const PDF_ROW = 'Download all presentations as PDF'
+const PPTX_ROW = 'Download all presentations as PPTX'
+// Same disposable database, with SMTP configured (as in offlineSignup.e2e.spec.ts).
+const smtpBase =
+  process.env.E2E_SMTP_BASE_URL ??
+  (new URL(BASE).hostname === 'lesson3-e2e' ? 'http://pdf-private:3000' : BASE)
 
 let fx: RoleFixture
 let planId: number
@@ -100,7 +110,7 @@ test('the all-presentations rows appear only with presentations, and the ZIP dow
 
   await page.goto(`${BASE}/lessons/${fx.plan.id}`)
   await page.getByRole('button', { name: /Share/ }).click()
-  await expect(page.getByRole('button', { name: 'Download all — PDF (.zip)' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Download all documents as PDF' })).toBeVisible()
   await expect(page.getByRole('button', { name: PDF_ROW })).toHaveCount(0)
   await expect(page.getByRole('button', { name: PPTX_ROW })).toHaveCount(0)
 
@@ -128,8 +138,8 @@ test('a signed-in teacher downloads slides and teacher aids from the Presentatio
   const menu = page.locator('.presentation-menu .share-menu')
 
   for (const [label, suffix, signature] of [
-    ['Download PDF', '_Slides.pdf', '%PDF'],
-    ['Download PowerPoint', '_Slides.pptx', 'PK'],
+    ['Download this presentation as PDF', '_Slides.pdf', '%PDF'],
+    ['Download this presentation as PPTX', '_Slides.pptx', 'PK'],
     ['Download teacher aids (.zip)', '_TeacherAids.zip', 'PK'],
   ]) {
     const [download] = await Promise.all([
@@ -139,5 +149,103 @@ test('a signed-in teacher downloads slides and teacher aids from the Presentatio
     expect(download.suggestedFilename()).toBe(`Biology_Cell_Structure_L1${suffix}`)
     const bytes = await readFile(await download.path())
     expect(bytes.subarray(0, signature.length).toString('ascii')).toBe(signature)
+  }
+})
+
+test('both menus group formats at 1280px and keep the email formats at 390px', async ({ page }) => {
+  const { features } = await fx.payload.findGlobal({ slug: 'system-settings' })
+  await setForumEnabled(fx.payload, true)
+  await setAdvancedTools(fx.payload, true)
+  try {
+    await loginAs(page, fx, 'editor', { serverURL: smtpBase })
+    await page.goto(`${smtpBase}/lessons/${planId}`)
+    const share = page.locator('.export-bar .share-menu')
+    const presentation = page.locator('.presentation-menu .share-menu')
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 844 })
+      await page.getByRole('button', { name: 'Share ▾', exact: true }).click()
+      const downloads = share.getByRole('group', { name: 'Download' })
+      const email = share.getByRole('group', { name: 'Email' })
+      const rows = downloads.locator('.share-menu__row')
+      await expect(rows.locator('> :first-child')).toHaveText([
+        'All documents',
+        'All presentations',
+        'Final explanation',
+        'Teacher Key',
+        'Summary table',
+        'Compact Teacher Guide',
+        'Student Summary Table',
+      ])
+      for (const [index, row] of (await rows.all()).entries()) {
+        const formats = index === 1 ? ['PDF', 'PPTX'] : width === 1280 ? ['PDF', 'Word'] : ['PDF']
+        await expect(row.getByRole('button')).toHaveText(formats)
+      }
+      const emailRows = email.locator('.share-menu__row')
+      await expect(emailRows.locator('> :first-child')).toHaveText([
+        'All documents',
+        'All presentations',
+      ])
+      await expect(emailRows.nth(0).getByRole('button')).toHaveText(['PDF', 'Word'])
+      await expect(emailRows.nth(1).getByRole('button')).toHaveText(['PDF', 'PPTX'])
+      await expect(share).not.toContainText('Download as JSON')
+      await expect(share.locator('.share-menu__group-label')).toHaveText([
+        'DOWNLOAD',
+        'EMAIL',
+        'DISCUSS',
+      ])
+      await expect(share.getByRole('group', { name: 'Discuss' }).getByRole('link')).toHaveText([
+        'Message a colleague',
+        'Start a forum discussion…',
+      ])
+      const shareBox = (await share.boundingBox())!
+      expect(shareBox.x).toBeGreaterThanOrEqual(0)
+      expect(shareBox.x + shareBox.width).toBeLessThanOrEqual(width)
+      await page.keyboard.press('Escape')
+
+      await page.getByRole('button', { name: 'Lesson 1 presentation' }).click()
+      await expect(presentation.locator('.share-menu__heading + .share-menu__group')).toHaveText(
+        'Edit presentation',
+      )
+      await expect(presentation.locator('.share-menu__group-label')).toHaveText([
+        'DOWNLOAD',
+        'EMAIL',
+        'DISCUSS',
+      ])
+      const presentationDownloads = presentation.getByRole('group', { name: 'Download' })
+      await expect(presentationDownloads.locator('.share-menu__row > :first-child')).toHaveText([
+        'Presentation',
+        'Teacher aids',
+      ])
+      await expect(presentationDownloads.getByRole('button')).toHaveText(['PDF', 'PPTX', '.zip'])
+      await expect(
+        presentation.getByRole('group', { name: 'Email' }).getByRole('button'),
+      ).toHaveText(['PDF', 'PPTX'])
+      await expect(
+        presentation.getByRole('group', { name: 'Discuss' }).getByRole('link'),
+      ).toHaveText(['Message a colleague', 'Start a forum discussion…'])
+      const presentationBox = (await presentation.boundingBox())!
+      expect(presentationBox.x).toBeGreaterThanOrEqual(0)
+      expect(presentationBox.x + presentationBox.width).toBeLessThanOrEqual(width)
+      await page.keyboard.press('Escape')
+    }
+
+    await setAdvancedTools(fx.payload, false)
+    await page.reload()
+    for (const [trigger, menu] of [
+      ['Share ▾', share],
+      ['Lesson 1 presentation', presentation],
+    ] as const) {
+      await page.getByRole('button', { name: trigger, exact: true }).click()
+      await expect(menu.locator('.share-menu__group-label')).toHaveText(['DOWNLOAD', 'DISCUSS'])
+      await expect(menu.locator('.share-menu__group')).toHaveCount(trigger === 'Share ▾' ? 2 : 3)
+      await expect(menu.getByRole('group', { name: 'Discuss' })).toHaveCSS(
+        'border-top-width',
+        '1px',
+      )
+      await page.keyboard.press('Escape')
+    }
+  } finally {
+    await setAdvancedTools(fx.payload, features?.advancedTools === true)
+    await setForumEnabled(fx.payload, features?.forumEnabled !== false)
   }
 })

@@ -1,23 +1,8 @@
 'use client'
 
 /**
- * Presentation ▾ — one lesson's presentation, on that lesson's row of the lesson page (issue 652).
- * Before this, a presentation could only be reached from Manage or from a row inside the Share menu,
- * and the owner did not find it.
- *
- * It is the Share menu again, not a second menu: the same `.share-wrap` / `.share-menu` markup and
- * classes, and the same open/close/placement behaviour (`useAnchoredMenu`). Items: Edit presentation
- * (only for people who can edit this subject-grade), the PDF and PowerPoint downloads, and the
- * teacher aids when this version has them. Its heading names the sub-strand, the lesson and the
- * version (`MenuHeading`, mockup D3), and its items sit in three groups: Edit presentation alone,
- * DOWNLOAD, and SHARE. The menu says nothing about what its items act on: they do not all act on the
- * file (messages and the forum do not).
- *
- * Then, in the Share menu's wording (issue 654): Email PDF… and Email PowerPoint… (under the
- * Share menu's conditions: email set up and Advanced tools), Message a colleague, and Start a forum
- * discussion… while the forum is on. They use the Share menu's own flows: the same compose form
- * (`EmailModal`), and the same messages and discussion pages, given the presentation version
- * (`?deckVersion=`).
+ * One lesson's presentation, on that lesson's row. It shares the lesson plan's menu layout,
+ * disclosure and email form. Messages and discussions carry the presentation version.
  *
  * A presentation reference (a message, a discussion, an email link) lands on the lesson plan page
  * with this menu open, on the referenced version (`initiallyOpen`, `lessons/[id]/page.tsx`).
@@ -47,6 +32,7 @@ import { showsAction, type InterfaceMode } from '@/lib/advancedTools'
 import { EMAIL_ATTACHMENT_LIMIT_TEXT } from '@/lib/emailAddress'
 import EmailModal, { FORMAT_LABEL } from './EmailModal'
 import MenuHeading from './MenuHeading'
+import { MenuFormatButton, MenuFormatRow, MenuGroup } from './MenuLayout'
 import { presentationMenuKey } from './presentationMenuKey'
 
 /**
@@ -120,55 +106,57 @@ export type PresentationSharing = {
   canDiscuss?: boolean
 }
 
-// `label` is what the item shows (mockup D3); `ariaLabel` keeps its full meaning for assistive technology.
-const DOWNLOADS = [
-  { format: 'pdf', label: 'PDF', ariaLabel: 'Download PDF', extension: 'pdf', name: 'PDF' },
-  {
-    format: 'pptx',
-    label: 'PowerPoint',
-    ariaLabel: 'Download PowerPoint',
+const DOWNLOADS = {
+  pdf: {
+    label: 'PDF',
+    ariaLabel: 'Download this presentation as PDF',
+    extension: 'pdf',
+    name: 'PDF',
+  },
+  pptx: {
+    label: 'PPTX',
+    ariaLabel: 'Download this presentation as PPTX',
     extension: 'pptx',
     name: 'PowerPoint',
   },
-  {
-    format: 'aids',
-    label: 'Teacher aids (.zip)',
+  aids: {
+    label: '.zip',
     ariaLabel: 'Download teacher aids (.zip)',
     extension: 'zip',
     name: 'teacher aids',
   },
-] as const
+} as const
 
-type DownloadItem = (typeof DOWNLOADS)[number]
+type DownloadFormat = keyof typeof DOWNLOADS
 
 function PresentationDownload({
-  item,
+  format,
   preparing,
   download,
 }: {
-  item: DownloadItem
+  format: DownloadFormat
   preparing?: boolean
-  download: (item: DownloadItem) => Promise<string | undefined>
+  download: (format: DownloadFormat) => Promise<string | undefined>
 }) {
-  // Each row clears its error when the panel closes or the teacher retries this format.
+  const item = DOWNLOADS[format]
+  // Each button clears its error when the panel closes or the teacher retries this format.
   const [error, setError] = useState<string>()
   const onClick = async () => {
     if (preparing) return
     setError(undefined)
-    setError(await download(item))
+    setError(await download(format))
   }
 
   return (
     <>
-      <button
-        type="button"
+      <MenuFormatButton
         // While it reads "Preparing…", that is the button's name too, so the state is announced.
-        aria-label={preparing ? undefined : item.ariaLabel}
+        label={preparing ? undefined : item.ariaLabel}
         aria-disabled={preparing || undefined}
         onClick={() => void onClick()}
       >
         {preparing ? 'Preparing…' : item.label}
-      </button>
+      </MenuFormatButton>
       {error && (
         <div role="alert" className="inline-error">
           Could not download {item.name}. {error}
@@ -202,7 +190,7 @@ export default function PresentationMenu({
   // Which format the open compose form will send; `null` means the form is closed.
   const [emailFormat, setEmailFormat] = useState<'pdf' | 'pptx' | null>(null)
   // Keep pending downloads busy even if the teacher closes and reopens the panel.
-  const [preparing, setPreparing] = useState<Partial<Record<DownloadItem['format'], boolean>>>({})
+  const [preparing, setPreparing] = useState<Partial<Record<DownloadFormat, boolean>>>({})
   const { id, lessonNumber, madeForTitle, hasAids, semver } = deck
   const { smtpEnabled = false, mode = 'standard', canDiscuss = false } = sharing
   const officialId = relId(deck.officialVersion)
@@ -213,7 +201,8 @@ export default function PresentationMenu({
   const showEmail = smtpEnabled && showsAction(mode, 'emailDocuments')
   const showMessage = officialId != null
   const showForum = showMessage && canDiscuss
-  const download = async ({ format, extension }: DownloadItem) => {
+  const download = async (format: DownloadFormat) => {
+    const { extension } = DOWNLOADS[format]
     setPreparing((current) => ({ ...current, [format]: true }))
     let errorMessage = 'Try again.'
     try {
@@ -254,7 +243,7 @@ export default function PresentationMenu({
             semver={semver}
           />
           {showEdit && (
-            <div className="share-menu__group">
+            <MenuGroup>
               <a
                 href={editVersionHref({
                   collection: deckSeries.versions,
@@ -264,48 +253,55 @@ export default function PresentationMenu({
               >
                 Edit presentation
               </a>
-            </div>
+            </MenuGroup>
           )}
-          <div className="share-menu__group" role="group" aria-label="Download">
-            <p className="share-menu__group-label">DOWNLOAD</p>
-            {DOWNLOADS.filter(({ format }) => format !== 'aids' || hasAids).map((item) => (
-              <PresentationDownload
-                key={item.format}
-                item={item}
-                preparing={preparing[item.format]}
-                download={download}
-              />
-            ))}
+          <MenuGroup label="Download">
+            <MenuFormatRow label="Presentation">
+              <PresentationDownload format="pdf" preparing={preparing.pdf} download={download} />
+              <PresentationDownload format="pptx" preparing={preparing.pptx} download={download} />
+            </MenuFormatRow>
+            {hasAids && (
+              <MenuFormatRow label="Teacher aids">
+                <PresentationDownload
+                  format="aids"
+                  preparing={preparing.aids}
+                  download={download}
+                />
+              </MenuFormatRow>
+            )}
             {madeForTitle && (
               <p className="share-menu__note">
                 This presentation was made for “{madeForTitle}”. The lesson plan has changed since.
               </p>
             )}
-          </div>
-          {/* The Share menu's email, messaging and forum items, for this presentation (issue 654).
-              A SHARE label only when the group has an item. */}
-          {(showEmail || showMessage) && (
-            <div className="share-menu__group" role="group" aria-label="Share">
-              <p className="share-menu__group-label">SHARE</p>
-              {showEmail && (
-                <>
-                  <button type="button" onClick={() => openEmail('pdf')}>
-                    Email PDF…
-                  </button>
-                  <button type="button" onClick={() => openEmail('pptx')}>
-                    Email PowerPoint…
-                  </button>
-                </>
-              )}
-              {showMessage && (
-                <Link href={`/messages?deckVersion=${officialId}`}>Message a colleague</Link>
-              )}
+          </MenuGroup>
+          {showEmail && (
+            <MenuGroup label="Email">
+              <MenuFormatRow label="Presentation">
+                <MenuFormatButton
+                  label="Email this presentation as PDF"
+                  onClick={() => openEmail('pdf')}
+                >
+                  PDF
+                </MenuFormatButton>
+                <MenuFormatButton
+                  label="Email this presentation as PPTX"
+                  onClick={() => openEmail('pptx')}
+                >
+                  PPTX
+                </MenuFormatButton>
+              </MenuFormatRow>
+            </MenuGroup>
+          )}
+          {showMessage && (
+            <MenuGroup label="Discuss">
+              <Link href={`/messages?deckVersion=${officialId}`}>Message a colleague</Link>
               {showForum && (
                 <Link href={`/discuss/new?deckVersion=${officialId}`}>
                   Start a forum discussion…
                 </Link>
               )}
-            </div>
+            </MenuGroup>
           )}
         </div>
       )}

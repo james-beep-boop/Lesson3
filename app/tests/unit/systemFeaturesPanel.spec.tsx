@@ -48,8 +48,7 @@ it('lists every advanced action under the switch, with its menu and email requir
   const expected: Record<AdvancedAction, string> = {
     combineVersions: 'Combine versions (in the editor’s More menu)',
     showDetails: 'Show details (in the editor’s More menu)',
-    downloadJson: 'Download as JSON (in a lesson’s Share menu)',
-    emailDocuments: 'Email all (in a lesson’s Share menu, when email is set up)',
+    emailDocuments: 'Email (in the Share and Presentation menus, when email is set up)',
   }
   render(<SystemFeaturesPanel initial={INITIAL} />)
   const list = screen.getByRole('list', { name: 'Tools shown in Advanced mode' })

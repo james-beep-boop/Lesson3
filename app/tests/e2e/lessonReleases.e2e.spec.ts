@@ -74,9 +74,10 @@ test.beforeAll(async () => {
     data: { officialVersion: officialId },
     overrideAccess: true,
   })
-  // Controlled audit fixture: creation dates are today, the real Official move is 3 December.
+  // Simulate a recent upload made before the audit recorded its source or uploader.
   await drizzleOf(fx.payload).execute(
-    sql`UPDATE lesson_plans SET official_changed_at = '2026-12-03T15:00:00Z', official_changed_from_id = ${firstId}, official_changed_by_id = NULL WHERE id = ${fx.plan.id}`,
+    sql`UPDATE lesson_plans SET official_changed_at = now(), official_changed_from_id = ${firstId},
+      official_changed_by_id = NULL, official_change_source = NULL WHERE id = ${fx.plan.id}`,
   )
 })
 test.afterAll(async () => {
@@ -92,7 +93,8 @@ test('release dates appear in headers, version lists and details without overflo
   await page.goto(`${BASE}/lessons/${fx.plan.id}`)
   await expect(page.locator('.lesson-context')).toContainText('3.0.0 · ARES release 14 Nov 2026')
   await expect(page.getByRole('note')).toHaveText(
-    'Official updated to the ARES release of 14 Nov 2026 on 03 Dec 2026. The previous Official (2.0.0) is still in the version history.',
+    /^Updated from ARES on \d{2} \w+ \d{4}\.\s+The earlier v2\.0\.0 remains in Versions & details\.$/,
+    { useInnerText: true },
   )
   await page.locator('.lesson-details summary').click()
   await expect(page.locator('.lesson-details dl')).toContainText('3.0.0 · ARES release 14 Nov 2026')
@@ -101,7 +103,8 @@ test('release dates appear in headers, version lists and details without overflo
     await page.getByRole('button', { name: '4 versions ▾', exact: true }).click()
     const panel = page.getByRole('dialog')
     await expect(panel).toContainText('3.0.0 · ARES release 14 Nov 2026')
-    await expect(panel).toContainText('2.0.0 · ARES release: not stated')
+    await expect(panel).toContainText('2.0.0')
+    await expect(panel).not.toContainText('ARES release: not stated')
     await expect(panel.locator('.vp-line').filter({ hasText: '2.0.1' })).not.toContainText(
       'ARES release',
     )
@@ -113,7 +116,7 @@ test('release dates appear in headers, version lists and details without overflo
     await panel.getByRole('button', { name: 'Close', exact: true }).click()
   }
   await page.goto(`${BASE}/lessons/${fx.plan.id}?version=${firstId}`)
-  await expect(page.locator('.lesson-context')).toContainText('2.0.0 · ARES release: not stated')
+  await expect(page.locator('.lesson-context')).toHaveText('Lesson version 2.0.0')
   await page.goto(`${BASE}/lessons/${fx.plan.id}?version=${ownId}`)
   await expect(page.locator('.lesson-context')).not.toContainText('ARES release')
   await page.goto(`${BASE}/admin/collections/lesson-bundle-versions/${officialId}`)
@@ -156,6 +159,7 @@ test('a reader without editing access sees the notice and no Combine suggestion,
   await loginAs(page, fx, 'teacher')
   await page.goto(`${BASE}/lessons/${fx.plan.id}`)
   await expect(page.getByRole('note')).toBeVisible()
+  await expect(page.getByRole('note').locator('br')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Combine them?' })).toHaveCount(0)
 })
 
@@ -169,7 +173,8 @@ test('legacy unstamped plans and human Official changes have no import notice', 
   await page.goto(`${BASE}/lessons/${fx.plan.id}`)
   await expect(page.getByRole('note')).toHaveCount(0)
   await drizzleOf(fx.payload).execute(
-    sql`UPDATE lesson_plans SET official_changed_at = '2026-12-03T15:00:00Z', official_changed_by_id = ${fx.users.subjectAdmin.id} WHERE id = ${fx.plan.id}`,
+    sql`UPDATE lesson_plans SET official_changed_at = now(), official_changed_by_id = ${fx.users.subjectAdmin.id},
+      official_change_source = 'manual' WHERE id = ${fx.plan.id}`,
   )
   await page.reload()
   await expect(page.getByRole('note')).toHaveCount(0)

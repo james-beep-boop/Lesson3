@@ -2,8 +2,8 @@ import React from 'react'
 import { getPayload } from 'payload'
 import config from '@payload-config'
 
-import { canUseAdminPanel, userTypeLabel } from '../../access'
-import { resolveAccessSummary } from '../../lib/accessScopes'
+import { canUseAdminPanel, isSiteAdmin, userTypeLabel } from '../../access'
+import { accountMenuScopeLines, resolveAccessSummary } from '../../lib/accessScopes'
 import { appVersionLabel, currentAppVersion } from '../../lib/appVersion'
 import { countWaitingForApproval } from '../../lib/awaitingApproval'
 import { hasUnread } from '../../lib/discussions'
@@ -104,12 +104,13 @@ export async function AppNav({
       <UserMenu
         schoolName={<SchoolName name={schoolName} />}
         typeLabel={summary.typeLabel}
-        scopeLines={summary.lines}
+        scopeLines={accountMenuScopeLines(summary.lines)}
         displayName={user.name ?? user.email}
         loginName={user.email}
         unread={unread}
         userId={user.id}
         appVersion={appVersionLabel(currentAppVersion())}
+        showTeaching={!isSiteAdmin(user)}
       />
     </nav>
   )

@@ -689,7 +689,7 @@ server-side authorization. One list (`lib/advancedTools.ts`) names the advanced 
 resolver (`resolveMode`, today the site switch alone) decides the mode.
 
 - **Advanced adds** the editor's **More ▾** menu, holding **Combine versions** and **Show details**,
-  and, in the lesson page's **Share ▾**, **Download as JSON** and **Email all**.
+  and the **Email** section in the lesson page’s **Share ▾** and **Presentation ▾** menus.
 - **Lesson reading details are everyday** (operator decision 2026-10-23): every signed-in reader,
   including teachers without editing access, can choose **Show details / Hide details** below the
   version information. Closed on arrival, it displays Saved by (display name), Based on version,
@@ -698,7 +698,7 @@ resolver (`resolveMode`, today the site switch alone) decides the mode.
   **Not recorded**; inaccessible related records are **Unavailable**. The editor sidebar's existing
   Advanced toggle is unchanged.
 - **Insert link is everyday**, never advanced.
-- **Advanced never reveals what the person cannot use:** no Email all without email set up, no
+- **Advanced never reveals what the person cannot use:** no Email section without email set up, no
   Combine without editing access and two versions. More ▾ is absent when it would be empty.
 - **The newer ARES release suggestion shows in both modes** (operator decision 2026-10-26, superseding
   the same day's Advanced-only ruling). A new ARES release is when teachers most need Combine, so it is
@@ -972,15 +972,18 @@ page it opens has the same name.
 ### ARES release presentation (Part 1b, approved 2026-10-26)
 
 - A version with `releaseFingerprint` shows its semver and **ARES release 14 Nov 2026** (full calendar
-  date) in the lesson header, versions list and version details. A missing date says **ARES release:
-  not stated**. Teacher versions have no extra label. Catalogue rows keep their compact version text.
-- A lesson-page **Official updated** notice reads only `officialChangedAt`, `officialChangedFrom` and
-  `officialChangedBy` for change provenance. It appears for a recorded system change to an ARES
-  Official, never for a human change or an unstamped legacy plan. It uses the current Official's ARES
-  release date, separately from the recorded change date (the reader's own day: `LocalDay`, the
-  UTC day only before hydration). It names the true previous
-  Official only if that version is still readable in this plan; it never substitutes `sourceVersion`
-  or a creation date. First ingest can show a notice without a previous-Official sentence.
+  date) in the lesson header, versions list and version details when ARES supplied a date. Otherwise
+  the version number stands alone. Catalogue rows keep their compact version text.
+- For 30 days after an upload or command-line import makes an ARES version Official, the lesson
+  page says **Updated by <name> (from ARES) on <day>**. It uses the Site Administrator's display
+  name when available and says **Updated from ARES on <day>** otherwise. The day comes from
+  `officialChangedAt` in the reader's time zone via `LocalDay`. A second line names the version
+  in `officialChangedFrom` only when it has not been replaced and the reader can see it in
+  **Versions & details**.
+- The audit record stays on the plan. The system records `officialChangeSource` alongside
+  `officialChangedBy`, which holds the uploader or the person who used Make Official and is cleared
+  if that account is deleted. Make Official does not show an upload notice. For older stamped plans
+  with no source, an ARES Official and an empty `officialChangedBy` still identify an import.
 - In either mode, a Teacher with editing access whose own latest saved version has a surviving
   ARES ancestor older than the current ARES Official sees **Combine them?**. A version already based
   on the current Official has no suggestion. Missing/unproven ancestry yields no suggestion. The button
@@ -1496,10 +1499,20 @@ or saved versions require the administrator to check the files again.
   and signs the teacher in as one transaction. A disabled or unverified account cannot use its
   code. Every refused claim has the same response and timing floor.
 - **What do you teach? (#699, 2026-12-09).** On first sign-in, a Teacher without editing
-  access sees this page before the tour. Sending the form or choosing **I don't teach these. Skip**
-  finishes this step for the account. **What I teach** in the account menu reopens it. The rows are
-  the current Subjects. The columns are Grades 10, 11 and 12. A grade opens when the first plan
-  for that grade exists anywhere on the site. A missing subject-grade cannot be selected.
+  access sees this page before the tour. **Send editing requests (N)** (N = ticked boxes) or **Skip
+  for now** finishes this step for the account. **What I teach** in the account menu reopens it;
+  a Site Administrator has no such menu item, and at `/what-i-teach` sees "As Site Administrator
+  you can already edit everything." and **Continue** instead of the grid (#856). The rows are the
+  current Subjects that have at least one Grade 10–12 subject-grade (also in the review grid). The
+  columns are Grades 10, 11 and 12. A grade opens when the first plan for that grade exists
+  anywhere on the site. A missing subject-grade cannot be selected. When every open cell is
+  already **Can edit** (or there is none), the buttons give way to "You can already edit
+  everything on this site." and **Continue**, which finishes the step like Skip for now.
+- **Message the Site Administrator** (#856) on the same page sends the teacher's note as one
+  Message to every Site Administrator (`POST /api/messages/to-site-administrators`). The server
+  chooses the recipients and ignores any the caller sends. Each Message is created through the
+  Messages collection, so the sender is the session user and the daily `message` limit and length
+  rule apply, as for the lesson page's Request editing access message.
 - Each selected cell saves one pending editing access request for the signed-in teacher and
   subject-grade. The lesson page’s **Request editing access** saves the same request and still
   sends a Message to administrators. While the signed-in teacher's own request for the plan's

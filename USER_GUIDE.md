@@ -79,11 +79,12 @@ library rows, and on a lesson page _Versions & details_ holds the versions list 
   it. Find it under _Your drafts_ in _Lesson plans_ or _Presentations_ in Manage.
 - **Read on screen:** open a sub-strand to view the Lesson Sequence, Final Explanation, and Summary
   Table when those documents are present.
-- **ARES release dates:** an ARES version shows its release date beside the version number,
-  for example **2.0.0 · ARES release 14 Nov 2026**. **ARES release: not stated** means the upload did
-  not supply a release date. Teacher versions have no ARES release label. An **Official updated**
-  notice shows when an import changed Official and names the previous Official when it is still
-  available. Its change date is separate from the ARES release date.
+- **ARES release dates.** When ARES supplies a release date, it appears beside the version number.
+  For example, **2.0.0 · ARES release 14 Nov 2026**.
+- **Updates from ARES.** When an upload changes the Official version, a notice shows for 30 days.
+  It gives the day of the update and the uploader's name if known. When the upload adds a new
+  version and you can see the earlier Official in *Versions & details*, the notice gives its
+  version number.
 - **Details:** below the version information on a lesson page, open *Details* to see who saved it,
   its source version, and when it was created and last modified. With editing access, and when the
   plan has more than one version, it is called *Versions & details* and also holds the versions list
@@ -105,10 +106,14 @@ editing access, a favorite stays on the exact version you chose; ARES Lesson Pla
 *Who: Everyone*
 
 - On your first sign-in, tick your subjects and grades under _What do you teach?_
-  Choose _Send request_ or _I don't teach these. Skip_. You can return from the account menu under
-  _What I teach_. Grades marked _Coming later_ open when the school adds lesson plans for that grade.
-  You can use the lesson plans while you wait. When an administrator approves your request, you
-  get a Message.
+  Choose _Send editing requests_ to ask for them, or _Skip for now_. You can return from the account
+  menu under _What I teach_. Grades marked _Coming later_ open when the school adds lesson plans for
+  that grade. You can use the lesson plans while you wait. When an administrator approves your
+  request, you get a Message.
+- Is your subject or grade missing from the list? Choose _Message the Site Administrator_, write a
+  short note and choose _Send message_. You see "Your message was sent to the Site Administrator."
+- If you can already edit every subject and grade shown, the page says so. Choose _Continue_.
+  A Site Administrator can already edit everything, so their account menu has no _What I teach_.
 - You can also choose _Request editing access_ on a lesson page. This sends a message to the
   administrators. While your request for that subject and grade is waiting, the lesson page shows
   _Editing access requested_ instead. If an administrator refuses a request, the button comes back
@@ -131,12 +136,12 @@ Each lesson can come with these files. Not every lesson has all of them yet.
 |---|---|---|
 | **Lesson plan** (PDF, Word) | Teacher | _PDF_ and _Word_ on the lesson page |
 | **Presentation** (PowerPoint, PDF) | Projector | The lesson's _Presentation_ button |
-| **Teacher notes**, with answers | Teacher only | _Presentation → Teacher aids (.zip)_ |
-| **Handouts** and student sheets | Students (photocopy) | _Presentation → Teacher aids (.zip)_ |
+| **Teacher notes**, with answers | Teacher only | _Presentation → Download → Teacher aids → .zip_ |
+| **Handouts** and student sheets | Students (photocopy) | _Presentation → Download → Teacher aids → .zip_ |
 | **Quick Check** | Students | _Supporting documents_ on the lesson's row in _Lessons_ |
 | **Answer Key** | Teacher only | _Supporting documents_ on the lesson's row in _Lessons_ |
-| **Student Summary Table** | Students | _Share → Download one document_ |
-| **Compact Teacher Guide** | Teacher | _Share → Download one document_ |
+| **Student Summary Table** | Students | _Share → Download → Student Summary Table_ |
+| **Compact Teacher Guide** | Teacher | _Share → Download → Compact Teacher Guide_ |
 
 Use the Compact Teacher Guide for a unit overview and a quick reference for each lesson. Give
 students the blank Student Summary Table to fill in what they observed, learned and can explain.
@@ -148,13 +153,11 @@ students the blank Student Summary Table to fill in what they observed, learned 
 1. Open the lesson plan and find the lesson in the list.
 2. Choose _Presentation_ on that lesson's row (a small picture of a screen on a phone). Choosing the
    button does not open the lesson.
-3. Choose _PowerPoint_ under _Download_ to present, or _PDF_ to read or print.
+3. Under _Download_, find the _Presentation_ row. Choose _PPTX_ to present in PowerPoint or
+   _PDF_ to read or print.
 
-The in-app guide draws the menu: _Edit presentation_ (only with editing access), then the _Download_
-group: _PDF_, _PowerPoint_ and _Teacher aids (.zip)_, then _Message a colleague_.
-
-_Teacher aids (.zip)_ appears under _Download_ in the same menu when available. It contains teacher notes
-with answer keys, handouts to photocopy and reference figures. Teacher notes are not for the projector.
+If you see a _Teacher aids_ row, choose _.zip_ to get the teacher notes, answer keys, handouts
+and reference figures. Keep the teacher notes for your own use.
 
 **Tips for presenting**
 
@@ -169,30 +172,29 @@ with answer keys, handouts to photocopy and reference figures. Teacher notes are
 
 *Who: Everyone*
 
-- **Open or download a document:** on the home page, each lesson row has a _PDF_ button (opens in a
-  new tab) and a _Word_ button (downloads its `.docx` — on a phone, Word is available by email
-  instead) for the lesson plan, with any Final
-  Explanation or Summary Table behind a _Supporting documents_ line. A lesson page has its own _PDF_
-  and _Word_ buttons for the lesson plan, in the action bar immediately before _Share_; every other
-  download lives in the _Share_ menu: the supporting documents one at a time under _Download one document_, plus
-  _Download all_ as a Word or PDF `.zip`. On a phone the Word downloads are omitted — use
-  _Email all — Word_, or a larger screen.
-- **Student document and Teacher Key:** the _Final explanation_ you download has blank answer space
-  and no answers, so it is the one to give to students. The _Teacher Key_ has the same questions with
-  the exemplar answers and is not for students. It appears beside the Final explanation, wherever one
-  exists, and travels with _Download all_ and _Email all_.
-- **Email:** choose _Share → Email all — Word_ or _Email all — PDF_ on a lesson page to send the
-  generated documents (as a .zip of that format) to any email address — your own, or a colleague's. Sends are limited per
-  day. _Email all_ and _Download as JSON_ appear when Advanced tools is switched on, and Email all only
-  when the site can send email.
-- **Presentations:** a lesson's _Presentation_ menu also has _Message a colleague_ and _Start a
-  forum discussion…_ for that presentation, and _Email PDF…_ or _Email PowerPoint…_ under the same
-  conditions as _Email all_. _Share → Email all presentations — PDF_ sends every presentation as one
-  .zip. A file of 10 MB or more is emailed as a sign-in link instead. A link to a presentation, in a
-  message, a discussion or an email, opens the lesson page with that lesson's _Presentation_ menu
-  open.
-- **Message a colleague:** choose _Share → Message a colleague_ to send another ARES Lesson Plans
-  user a note with the lesson attached.
+- **Open the lesson plan:** the lesson page has its own PDF and Word buttons for the lesson plan.
+  Choose _PDF_ to open it in a new tab or _Word_ to download it. Each lesson row in the library
+  also has these buttons.
+- **Get supporting documents:** on a lesson page, open _Share → Download_ and choose _PDF_ or _Word_
+  beside the document you want. To get them together with the lesson plan, choose a format beside
+  _All documents_. This gives you one .zip file. In the library, use _Supporting documents_
+  to find the individual files.
+- **Get every presentation:** open _Share → Download_ and choose _PDF_ or _PPTX_ beside
+  _All presentations_ when the plan has them. This gives you one .zip file with all the presentations.
+- **Student document and Teacher Key:** give students the _Final explanation_ with blank answer
+  space. The _Teacher Key_ has the answers for the teacher. Both are included
+  when you download or email _All documents_.
+- **Email files:** open _Share → Email_ and choose _PDF_ or _Word_ beside _All documents_.
+  Choose _PDF_ or _PPTX_ beside _All presentations_ to send them together. For a single presentation,
+  open its _Presentation_ menu and choose a format under _Email_. Enter your email address or a
+  colleague’s. Email appears when the site can send email and Advanced tools is on. There is a
+  daily sending limit. For a presentation file or .zip of 10 MB or more, the email sends sign-in
+  links. A presentation link opens the lesson page with that lesson’s menu open.
+- **On a phone:** Word is available under _Email_. Use a larger screen to download Word files.
+  PPTX is available on phones under both _Download_ and _Email_.
+- **Discuss with colleagues:** under _Discuss_, choose _Message a colleague_ to send an ARES
+  Lesson Plans user a note with the plan or presentation attached. If the forum is on, you can
+  choose _Start a forum discussion…_ there too.
 
 ## Adapt a lesson
 
@@ -726,8 +728,8 @@ choose **View and delete supporting documents**.
   Leave School name empty to hide it. Names can have up to 80 characters, on one line.
 - **Show advanced tools:** Advanced tools is off by default. In **Manage → System → Features**, switch
   on **Advanced tools** and choose **Save** to show *Combine versions* and *Show details* in the editor,
-  and *Download as JSON* and *Email all* in a lesson page's *Share* menu. It does not change anyone's
-  permissions.
+  and show *Email* in a lesson page's *Share* and *Presentation* menus when the site can send email.
+  It does not change anyone's permissions.
 
 ### Backups and recovery for server operators
 

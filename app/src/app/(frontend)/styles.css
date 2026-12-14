@@ -1386,11 +1386,7 @@ summary.strand-head::before,
   flex-wrap: wrap;
   margin: 0.75rem 0 1.5rem;
 }
-/* The Documents line + its disclosure de-indent were removed 2026-07-17 (downloads consolidated
-   into the Share menu — see .share-menu__docs below). */
-
-/* ---- Share ▾ menu (declutter L2): the whole-version share/export actions behind one disclosure —
-   an anchored panel, list-styled buttons/links, and a quiet scope footnote. ---- */
+/* ---- Lesson page Share ▾ and Presentation ▾ menus ---- */
 .share-wrap {
   position: relative;
   display: inline-flex;
@@ -1426,7 +1422,6 @@ summary.strand-head::before,
   border-radius: var(--radius);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
 }
-.share-menu button,
 .share-menu a {
   display: block;
   width: 100%;
@@ -1442,31 +1437,16 @@ summary.strand-head::before,
   text-decoration: none;
   cursor: pointer;
 }
-.share-menu button:hover,
-.share-menu button:focus-visible,
 .share-menu a:hover,
 .share-menu a:focus-visible {
   background: var(--bg-soft);
   color: var(--accent);
-}
-.share-menu button:disabled {
-  color: var(--muted);
-  cursor: default;
 }
 .share-menu__note {
   margin: 0.15rem 0 0.2rem;
   padding: 0 0.6rem;
   color: var(--muted);
   font-size: 0.78rem;
-}
-/* Per-document section inside Share (2026-07-17): hairline-bounded group between "Download all"
-   and Email/Message. The generic `.share-menu button` flat-menu-item rule above would flatten the
-   strip's PDF/Word pills (block, full-width, borderless), so the pill look is restated scoped. */
-.share-menu__docs {
-  margin: 0.2rem 0;
-  padding: 0.3rem 0 0.4rem;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
 }
 .share-menu__group-label {
   margin: 0 0 0.3rem;
@@ -1497,8 +1477,7 @@ summary.strand-head::before,
   color: var(--muted);
   font-size: 0.78rem;
 }
-/* A group of items in Presentation ▾ (Edit, Download, Share), each divided from the one above by a
-   hairline. The first group sits under the heading's own line, so it has no line of its own. */
+/* The heading supplies the first divider. Each following group supplies its own. */
 .share-menu__group {
   padding: 0.3rem 0 0.35rem;
   border-top: 1px solid var(--line);
@@ -1506,44 +1485,25 @@ summary.strand-head::before,
 .share-menu__heading + .share-menu__group {
   border-top: 0;
 }
-.share-menu .doc-strip {
-  padding: 0 0.6rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-/* ⚑ A GRID, so the buttons can never drop under the label (issue 621). As a flex row the phone rule
-   `.doc-strip-item { flex-wrap: wrap }` let the buttons wrap onto their own line, where
-   `space-between` put them at the LEFT. Here the label takes the left column and wraps; the buttons
-   take a right column of at most 60% (more only if one button is wider), wrap inside it, and stay
-   right-aligned. */
-.share-menu .doc-strip-item {
+/* Keep format buttons beside the name. Long names and preparation messages wrap in their column. */
+.share-menu__row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) fit-content(60%);
   align-items: center;
-  gap: 0.25rem 0.55rem;
-  width: 100%;
-}
-.share-menu .doc-strip-label {
+  gap: 0.55rem;
+  padding: 0.16rem 0.6rem;
+  font-size: 0.9rem;
   overflow-wrap: anywhere;
 }
-.share-menu .doc-strip-item .doc-buttons {
+.share-menu__formats,
+.share-menu__formats .doc-buttons {
+  display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  justify-self: end;
+  gap: 0.35rem;
 }
-/* Only the flattening is undone — display/width/border-WIDTH (`.share-menu button` sets
-   `border: 0`) and the radius/centering. Padding and border COLOUR stay the button system's
-   `.btn.btn--quiet.btn--compact` (those doubled-class selectors outrank `.share-menu button`'s
-   single class + element, so the base + hover rules keep working and none are restated here — the
-   same specificity contest the former `.btn.btn-doc` won). */
-.share-menu .doc-buttons .btn {
-  display: inline-flex;
-  width: auto;
-  border-width: 1px;
-  border-style: solid;
-  border-radius: var(--radius);
-  text-align: center;
+.share-menu__formats [role='alert'] {
+  flex-basis: 100%;
 }
 /* One global control: with the Resource column or not — drives the view and every download. */
 .resources-toggle {
@@ -2316,7 +2276,7 @@ summary.strand-head::before,
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
   font-size: 0.9rem;
 }
-.guide-diagram__menu span {
+.guide-diagram__menu-link {
   display: block;
   padding: 0.4rem 0.8rem;
   color: var(--accent);
@@ -2324,11 +2284,6 @@ summary.strand-head::before,
 .guide-diagram__menu .guide-diagram__item--hi {
   background: color-mix(in srgb, var(--accent) 10%, var(--app-surface));
   font-weight: 600;
-}
-.guide-diagram__menu hr {
-  margin: 0.3rem 0;
-  border: 0;
-  border-top: 1px solid var(--line);
 }
 .guide-versions {
   display: flex;
@@ -2885,10 +2840,8 @@ summary.strand-head::before,
     min-height: 2.75rem;
   }
 
-  /* Give stacked menu items clearance, including a message following a failed action. */
-  :is(.share-menu, .share-menu__group)
-    > :is(a, button, [role='alert'])
-    + :is(a, button, [role='alert']) {
+  /* Give stacked discussion links clearance. */
+  .share-menu__group > a + a {
     margin-block-start: var(--app-space-1);
   }
 
@@ -2999,7 +2952,7 @@ summary.strand-head::before,
   /* ⚑ NO WORD DOWNLOADS ON A PHONE (operator decision 2026-08-29). Not a size compromise — the
      Word file has no phone use that something else does not do better. Reading and printing are the
      PDF's job and it renders exactly where a phone's Quick Look renders a .docx approximately;
-     sending to a colleague is Share → "Email all — Word", which the server does without the file
+     sending to a colleague is Share → Email → All documents → Word, which the server does without the file
      ever touching the phone. The one remaining reason to want a .docx over a PDF is to EDIT it — and
      doing that in a phone's Word app forks the document away from the system entirely: no version, no
      Official pointer, no provenance, and the next export silently loses the work. That is the
@@ -3021,23 +2974,8 @@ summary.strand-head::before,
      would leave the real thing unexamined.
 
      Email keeps BOTH formats at every width — it is the good path, not the compromised one. */
-  /* ⚑ THE SELECTORS ARE THIS LONG ON PURPOSE — the short ones were measured DOING NOTHING. A bare
-     `.doc-buttons__word` is (0-1-0) and loses to `.share-menu .doc-buttons .btn` (0-3-0), which sets
-     `inline-flex`; a bare `.share-menu__word-zip` is (0-1-0) and loses to `.share-menu button`
-     (0-1-1), which sets `block`. Both rules render the buttons this one is trying to hide, so the
-     first version of this block was inert at every width and looked correct in the diff.
-     Each selector below now WINS OUTRIGHT rather than tying and relying on source order —
-     `buttonSystem.spec.ts` records order being retired as an instrument in this stylesheet after it
-     shipped a defect of exactly this shape, and now PINS this rule too.
-     ⚑ BOTH `doc-buttons__word` SELECTORS ARE REQUIRED; the first is not redundant. The short one is
-     the only match on catalogue rows, where the competitor is a bare `.btn` (0-1-0). The
-     `.share-menu`-scoped one is the only OUTRIGHT win inside the menu, where the short one merely
-     TIES `.share-menu .doc-buttons .btn` at (0-3-0) and would prevail on source order alone. Deleting
-     the first breaks catalogue rows visibly; deleting the second breaks nothing today and fails
-     silently the day these blocks move. */
   .doc-buttons .btn.doc-buttons__word,
-  .share-menu .doc-buttons .btn.doc-buttons__word,
-  .share-menu button.share-menu__word-zip {
+  .share-menu .share-menu__phone-hidden {
     display: none;
   }
 

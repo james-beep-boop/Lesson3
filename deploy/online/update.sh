@@ -61,14 +61,19 @@ done
 update_file="$offline_file$bundle_file"
 
 SOURCE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+[[ "$TARGET" == /* ]] || die "installation path must be absolute"
+TARGET="$(cd "$TARGET" 2>/dev/null && pwd)" || die "installation directory not found"
+# A go-back that a power cut stopped between its two renames of the scripts folder left no scripts
+# folder, and the previous version's complete copy beside it (go_back_files): finish that rename first.
+for dir in "$SOURCE" "$TARGET"; do
+  if [[ ! -e "$dir/scripts" && -d "$dir/.go-back-scripts" ]]; then mv -T -- "$dir/.go-back-scripts" "$dir/scripts"; fi
+done
 # The go-back steps come from this updater's own scripts folder, read now, before an update replaces
 # them. They are there, not beside update.sh, because an updater from before #848 installs a release's
 # scripts folder but not a new file at the top (see go-back-steps.sh).
 [[ -f "$SOURCE/scripts/lib/go-back-steps.sh" ]] || die "this updater is incomplete: missing scripts/lib/go-back-steps.sh"
 # shellcheck source=deploy/online/go-back-steps.sh disable=SC1091
 source "$SOURCE/scripts/lib/go-back-steps.sh"
-[[ "$TARGET" == /* ]] || die "installation path must be absolute"
-TARGET="$(cd "$TARGET" 2>/dev/null && pwd)" || die "installation directory not found"
 # An installation that trusts a key updates only through its own updater and a signed file. Say so
 # before anything else, so nobody is told to unpack and run a download before its signature is checked.
 signed_usage="This installation accepts only signed updates. Download lesson3-online-deploy.tar.gz with its .sha256 and .sig files into a new folder, then run: $TARGET/update.sh --bundle /path/to/lesson3-online-deploy.tar.gz $TARGET"
@@ -216,7 +221,12 @@ go_back_after_failure() {
   # The go-back copy stays until a later update succeeds (go_back_retire). The newer database is kept
   # by restore-db.sh as lesson3_before_restore_<id>.
   mkdir -p "$TARGET/releases"
-  mv -- "$PENDING" "$TARGET/releases/$old_version-to-$new_version.went-back-$(date -u +%Y%m%dT%H%M%SZ)"
+  local record
+  record="$TARGET/releases/$old_version-to-$new_version.went-back-$(date -u +%Y%m%dT%H%M%SZ)"
+  mv -- "$PENDING" "$record"
+  # Only now, with nothing left to carry on (see go_back_files).
+  go_back_drop_new_files "$record/previous" \
+    || echo "update: could not remove the files version $old_version did not have; this does not affect it" >&2
   echo "update: version $new_version did not start, so ARES Lesson Plans went back to version $old_version. Nothing was lost."
   exit 3
 }

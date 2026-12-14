@@ -104,6 +104,7 @@ export const uploadBundlesEndpoint: Endpoint = {
         typeof confirmation === 'string' ? confirmation : undefined,
         {
           planUpdate,
+          uploaderId: req.user.id,
           authorizeReplace: () => reauthenticateUpload(req, form.get('password')),
           reassertReplaceAccess: () => reassertSiteAdmin(req),
         },

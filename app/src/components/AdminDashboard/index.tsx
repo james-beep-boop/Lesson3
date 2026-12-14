@@ -68,7 +68,7 @@ import { captureKeptUntil } from '../../lib/editRecovery/ttl'
 import { formatDay } from '../../lib/formatDate'
 import { listPendingEditingAccess } from '../../lib/editingAccessRequests'
 import { listAwaitingApproval } from '../../lib/awaitingApproval'
-import { awaitingApprovalHeading } from '../../lib/teachingGrid'
+import { awaitingApprovalHeading, TEACHING_GRADES } from '../../lib/teachingGrid'
 import { canEmailAccountConfirmation, usesEmailedConfirmation } from '../../lib/accountConfirmation'
 import { readInstallationId } from '../../lib/identity/installationId'
 
@@ -647,6 +647,15 @@ export default async function AdminDashboard({
     if (subjectId != null)
       gradeCountBySubject.set(subjectId, (gradeCountBySubject.get(subjectId) ?? 0) + 1)
   }
+  // The review grid lists only subjects with a Grade 10-12 subject-grade, like the teacher's (#856).
+  const teachingSubjectIds = new Set(
+    taxonomyGradeDocs.flatMap((doc) =>
+      TEACHING_GRADES.includes(doc.grade) ? [relId(doc.subject)] : [],
+    ),
+  )
+  const approvalSubjects = (taxonomySubjectsRes?.docs ?? []).filter(({ id }) =>
+    teachingSubjectIds.has(id),
+  )
   const taxonomySubjects: SubjectRow[] = (taxonomySubjectsRes?.docs ?? []).map((doc) => ({
     id: doc.id,
     name: doc.name,
@@ -800,7 +809,7 @@ export default async function AdminDashboard({
               <PendingApprovals
                 accounts={pendingAccounts}
                 teachers={pendingTeachers}
-                subjects={siteAdmin ? (taxonomySubjectsRes?.docs ?? []) : null}
+                subjects={siteAdmin ? approvalSubjects : null}
               />
             )}
             {siteAdmin && (

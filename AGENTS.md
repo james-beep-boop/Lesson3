@@ -96,6 +96,8 @@ features beyond the spec, and do not add a second language on the core path.
   ⚑ Always `docker compose -p lesson3-ci-probe …`; a bare `down -v` destroys the seeded dev database.
 - Codegen (`npm run generate:types`, `generate:importmap`) runs in the deps image; commit the output.
 - agentd coders: see the end of "Writing agentd issues" for `.agentd/coder-setup.sh` and `coder-check.sh`.
+- agentd coder sandbox limits and workarounds (Node 24 PATH, unit specs that fail only there,
+  no Docker or GitHub, BusyBox, migration merge conflicts): **`docs/AGENTD-SANDBOX.md`**.
 - UI changes are browser-verified on the local stack before they ship (`docs/TESTING.md` → Local stack).
 
 ## Practices

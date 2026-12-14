@@ -130,9 +130,19 @@ go_back_make_copy() {
 # Copies $1 to $2 so that $2 is always either the old or the new file.
 go_back_install_file() { cp -p -- "$1" "$2.go-back-tmp" && mv -f -- "$2.go-back-tmp" "$2"; }
 
+# The deployment files at the top of an installation that going back puts back.
+GO_BACK_TOP_FILES=(.env.example DEPLOYMENT.md OPS.md NOTICE install.sh update.sh go-back.sh VERSION compose.yaml)
+
 # Puts the previous release's deployment files (snapshot $1) back in place. Repeating it is harmless.
 # .env and update-signers stay as they are: an update never changes .env, and the key the server
 # trusts now must not fall back to an older one.
+# ⚑ THE COMMAND THAT CARRIES ON GOING BACK MUST SURVIVE A POWER CUT HERE (review 2026-12-14):
+# - A file at the top that the previous version did not have is NOT removed here, only once the
+#   go-back is closed (go_back_drop_new_files). An updater from before #848 installs no go-back.sh, so
+#   removing it now would delete the very command a technician must run again to finish.
+# - The scripts folder is replaced by two renames. Between them there is no scripts folder, and both
+#   commands read their helpers from it before anything else; so each finishes that rename first
+#   (go-back.sh and update.sh, at their start), from the complete, synced copy .go-back-scripts.
 go_back_files() {
   local snapshot="$1" file
   for file in compose.yaml VERSION .env.example install.sh update.sh scripts/restore-db.sh; do
@@ -140,16 +150,28 @@ go_back_files() {
   done
   if ! diff -qr -- "$snapshot/scripts" "$TARGET/scripts" >/dev/null 2>&1; then
     rm -rf -- "$TARGET/.go-back-scripts" "$TARGET/.go-back-replaced" &&
-      cp -Rp -- "$snapshot/scripts" "$TARGET/.go-back-scripts" || return 1
-    if [[ -d "$TARGET/scripts" ]]; then mv -- "$TARGET/scripts" "$TARGET/.go-back-replaced" || return 1; fi
-    mv -- "$TARGET/.go-back-scripts" "$TARGET/scripts" && rm -rf -- "$TARGET/.go-back-replaced" || return 1
+      cp -Rp -- "$snapshot/scripts" "$TARGET/.go-back-scripts" && sync -f "$TARGET/.go-back-scripts" || return 1
+    if [[ -d "$TARGET/scripts" ]]; then mv -T -- "$TARGET/scripts" "$TARGET/.go-back-replaced" || return 1; fi
+    # ⚑ TEST-ONLY: a power cut between the two renames (no EXIT trap runs).
+    if [[ "${UPDATE_TEST_INTERRUPT_AFTER:-}" == scripts-set-aside ]]; then kill -KILL $$; fi
+    # -T: never into a scripts folder that is (again) there; that fails instead.
+    mv -T -- "$TARGET/.go-back-scripts" "$TARGET/scripts" || return 1
   fi
-  for file in .env.example DEPLOYMENT.md OPS.md NOTICE install.sh update.sh go-back.sh VERSION compose.yaml; do
+  rm -rf -- "$TARGET/.go-back-replaced" || return 1
+  for file in "${GO_BACK_TOP_FILES[@]}"; do
     if [[ -f "$snapshot/$file" ]]; then
       cmp -s -- "$snapshot/$file" "$TARGET/$file" || go_back_install_file "$snapshot/$file" "$TARGET/$file" || return 1
-    else
-      rm -f -- "$TARGET/$file" || return 1
     fi
+  done
+}
+
+# Once the go-back is closed: removes the files at the top that the previous version (snapshot $1)
+# did not have, which go_back_files left in place while they might be needed to carry on.
+go_back_drop_new_files() {
+  local snapshot="$1" file
+  [[ -f "$snapshot/VERSION" ]] || return 1
+  for file in "${GO_BACK_TOP_FILES[@]}"; do
+    [[ -f "$snapshot/$file" ]] || rm -f -- "$TARGET/$file" || return 1
   done
 }
 

@@ -18389,3 +18389,4 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-12, #772: Should the server folder import start changed presentations again at 1.0.0 by default (instead of adding the next whole version unless --replace-plans is given)? — No <!-- agentd #772 q:36a5706f684fbca5 -->
 - 2026-12-13, #829: Hide 'Back up now' in Manage until backups are set up? — No <!-- agentd #829 q:b624aebe02aedb03 -->
 - 2026-12-13, #847: Please paste the one line from ~/lesson3-update-signing.pub (starts with ssh-ed25519). — ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILP2YzeGt7NxcTjO7mYfqU9j+LSs0TNIbNsySJAGowuh ARES Lesson3 updates <!-- agentd #847 q:8cd97ef05681ec12 -->
+- 2026-12-13, #857: Should the Manage page's access lines also drop the Editing access line? — No <!-- agentd #857 q:8daa47f313de9a92 -->

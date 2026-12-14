@@ -97,6 +97,25 @@ it('refuses unavailable and unknown cells without recording the other ticks or f
   expect((await submit(teacher, [grade10])).ok).toBe(true)
 })
 
+it('lists only subjects that have a Grade 10, 11 or 12 subject-grade (#856)', async () => {
+  const noGrades = await fx.payload.create({
+    collection: 'subjects',
+    data: { name: `${MARK}No grades` },
+  })
+  const grade9Only = await fx.payload.create({
+    collection: 'subjects',
+    data: { name: `${MARK}Grade 9 only` },
+  })
+  await fx.payload.create({
+    collection: 'subject-grades',
+    data: { subject: grade9Only.id, grade: 9 },
+  })
+  const listed = (await loadTeachingGrid(fx.payload, await user())).rows.map(({ id }) => id)
+  expect(listed).not.toContain(noGrades.id)
+  expect(listed).not.toContain(grade9Only.id)
+  expect(listed).toContain(fx.subject.id)
+})
+
 it('stores exactly the selected ticks once and remembers Send and Skip', async () => {
   const teacher = await user()
   const ids = [fx.subjectGrade.id, anotherGrade]

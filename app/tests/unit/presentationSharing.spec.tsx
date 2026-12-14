@@ -58,14 +58,6 @@ function openMenu(sharing: PresentationSharing) {
   return document.querySelector('.share-menu') as HTMLElement
 }
 
-/** The items in the SHARE group (the Email, Message and forum rows), by their text. */
-const rows = (panel: HTMLElement) =>
-  [
-    ...panel.querySelectorAll(
-      '[role="group"][aria-label="Share"] > button, [role="group"][aria-label="Share"] > a',
-    ),
-  ].map((row) => row.textContent)
-
 async function sendTo(address: string) {
   fireEvent.change(screen.getByLabelText(/Recipient email/i), { target: { value: address } })
   await act(async () => {
@@ -76,12 +68,19 @@ async function sendTo(address: string) {
 describe('Presentation menu: email, message and discuss', () => {
   it('offers the Share menu items below the downloads, under the Share menu conditions', () => {
     const panel = openMenu({ smtpEnabled: true, mode: 'advanced', canDiscuss: true })
-    expect(rows(panel)).toEqual([
-      'Email PDF…',
-      'Email PowerPoint…',
-      'Message a colleague',
-      'Start a forum discussion…',
+    const menu = within(panel)
+    expect(menu.getAllByRole('group').map((group) => group.getAttribute('aria-label'))).toEqual([
+      'Download',
+      'Email',
+      'Discuss',
     ])
+    const email = within(menu.getByRole('group', { name: 'Email' }))
+    expect(email.getByRole('button', { name: 'Email this presentation as PDF' }).textContent).toBe(
+      'PDF',
+    )
+    expect(email.getByRole('button', { name: 'Email this presentation as PPTX' }).textContent).toBe(
+      'PPTX',
+    )
     expect(
       within(panel).getByRole('link', { name: 'Start a forum discussion…' }).getAttribute('href'),
     ).toBe('/discuss/new?deckVersion=202')
@@ -98,12 +97,18 @@ describe('Presentation menu: email, message and discuss', () => {
     ['Standard tools', { smtpEnabled: true, mode: 'standard' as const }],
   ])('has no Email items when %s, and no forum item while the forum is off', (_, sharing) => {
     const panel = openMenu(sharing)
-    expect(rows(panel)).toEqual(['Message a colleague'])
+    expect(within(panel).queryByRole('group', { name: 'Email' })).toBeNull()
+    const discuss = within(panel).getByRole('group', { name: 'Discuss' })
+    expect(
+      within(discuss)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Message a colleague'])
   })
 
   it.each([
-    ['Email PDF…', 'pdf', 'PDF'],
-    ['Email PowerPoint…', 'pptx', 'PowerPoint'],
+    ['Email this presentation as PDF', 'pdf', 'PDF'],
+    ['Email this presentation as PPTX', 'pptx', 'PowerPoint'],
   ])('%s sends that presentation version in that format', async (item, as, label) => {
     openMenu({ smtpEnabled: true, mode: 'advanced' })
     fireEvent.click(screen.getByRole('button', { name: item }))
@@ -134,8 +139,8 @@ describe('Presentation menu: email, message and discuss', () => {
     )
     const fetch = vi.mocked(globalThis.fetch)
     for (const [label, format] of [
-      ['Download PDF', 'pdf'],
-      ['Download PowerPoint', 'pptx'],
+      ['Download this presentation as PDF', 'pdf'],
+      ['Download this presentation as PPTX', 'pptx'],
     ]) {
       await act(async () => {
         fireEvent.click(screen.getByRole('button', { name: label }))
@@ -145,7 +150,7 @@ describe('Presentation menu: email, message and discuss', () => {
         { credentials: 'same-origin' },
       )
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Email PDF…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Email this presentation as PDF' }))
     await sendTo('colleague@example.com')
     expect(sent.at(-1)!.url).toBe('/api/decks/101/email?planVersion=11&deckVersion=202&as=pdf')
   })
@@ -268,38 +273,38 @@ describe('Share menu: Email all presentations', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Share ▾' }))
   }
-  const item = () => screen.queryByRole('button', { name: 'Email all presentations — PDF (.zip)…' })
 
-  it('is in the email group when the page shows presentations, and only then', () => {
+  it('only offers to email presentations when the plan has them', () => {
     open(false)
-    expect(item()).toBeNull()
-    cleanup()
-    open(true)
-    const emails = [...document.querySelectorAll('.share-menu > button')]
-      .map((row) => row.textContent)
-      .filter((text) => text?.startsWith('Email'))
-    expect(emails).toEqual([
-      'Email all — Word (.zip)…',
-      'Email all — PDF (.zip)…',
-      'Email all presentations — PDF (.zip)…',
-    ])
-  })
-
-  it('sends every presentation of this version as one PDF .zip', async () => {
-    open(true)
-    fireEvent.click(item()!)
-    await sendTo('colleague@example.com')
-    expect(sent.map(({ url }) => url)).toEqual(['/api/lesson-plan-presentations/2/email?as=pdf'])
-    expect(screen.getByRole('status').textContent).toBe(
-      'Sending the presentations (PDF) to colleague@example.com…',
+    const email = within(screen.getByRole('group', { name: 'Email' }))
+    expect(email.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(
+      ['Email all documents as PDF', 'Email all documents as Word'],
     )
   })
 
-  it('still sends the lesson plan from Email all — PDF', async () => {
+  it.each([
+    ['Email all presentations as PDF', 'pdf', 'PDF'],
+    ['Email all presentations as PPTX', 'pptx', 'PowerPoint'],
+  ])('%s sends every presentation of this version as one ZIP', async (name, as, format) => {
     open(true)
-    fireEvent.click(screen.getByRole('button', { name: 'Email all — PDF (.zip)…' }))
+    const email = within(screen.getByRole('group', { name: 'Email' }))
+    fireEvent.click(email.getByRole('button', { name }))
+    expect(screen.getByRole('dialog').textContent).toContain(`a .zip of ${format} files`)
     await sendTo('colleague@example.com')
-    expect(sent.map(({ url }) => url)).toEqual(['/api/lesson-bundle-versions/2/email?as=pdf'])
+    expect(sent.map(({ url }) => url)).toEqual([`/api/lesson-plan-presentations/2/email?as=${as}`])
+    expect(screen.getByRole('status').textContent).toBe(
+      `Sending the presentations (${format}) to colleague@example.com…`,
+    )
+  })
+
+  it.each([
+    ['Email all documents as PDF', 'pdf'],
+    ['Email all documents as Word', 'docx'],
+  ])('%s emails the lesson plan documents in that format', async (name, as) => {
+    open(true)
+    fireEvent.click(screen.getByRole('button', { name }))
+    await sendTo('colleague@example.com')
+    expect(sent.map(({ url }) => url)).toEqual([`/api/lesson-bundle-versions/2/email?as=${as}`])
   })
 })
 

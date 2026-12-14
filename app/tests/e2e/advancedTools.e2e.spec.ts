@@ -47,7 +47,7 @@ const more = (page: Page) => button(page, 'More ▾')
 async function openShare(page: Page) {
   await page.goto(`${BASE}/lessons/${fx.plan.id}`)
   await button(page, 'Share ▾').click()
-  await expect(button(page, 'Download all — PDF (.zip)')).toBeVisible()
+  await expect(button(page, 'Download all documents as PDF')).toBeVisible()
 }
 
 test('Standard hides the advanced tools and keeps Insert link', async ({ page }) => {
@@ -64,10 +64,10 @@ test('Standard hides the advanced tools and keeps Insert link', async ({ page })
 
   await openShare(page)
   await expect(button(page, 'Download as JSON')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /^Email all/ })).toHaveCount(0)
+  await expect(page.getByRole('group', { name: 'Email' })).toHaveCount(0)
 })
 
-test('Advanced adds More (Combine versions, Show details) and Download as JSON, never Email without email set up', async ({
+test('Advanced adds More (Combine versions, Show details) and omits Email without email set up', async ({
   page,
 }) => {
   await setAdvancedTools(fx.payload, true)
@@ -89,9 +89,9 @@ test('Advanced adds More (Combine versions, Show details) and Download as JSON, 
   }
 
   await openShare(page)
-  await expect(button(page, 'Download as JSON')).toBeVisible()
+  await expect(button(page, 'Download as JSON')).toHaveCount(0)
   // The test stack has no email server: Advanced must not offer what cannot work.
-  await expect(page.getByRole('button', { name: /^Email all/ })).toHaveCount(0)
+  await expect(page.getByRole('group', { name: 'Email' })).toHaveCount(0)
 })
 
 test('an unfinished Combine survives a switch to Standard, and the switch leaves the draft untouched', async ({

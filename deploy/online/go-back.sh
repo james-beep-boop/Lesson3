@@ -10,8 +10,12 @@
 
 # ─── go-back.sh: a deliberate go-back ────────────────────────────────────────────────────────────────
 set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# A go-back that a power cut stopped between its two renames of the scripts folder left no scripts
+# folder, and the previous version's complete copy beside it (go_back_files): finish that rename first.
+if [[ ! -e "$here/scripts" && -d "$here/.go-back-scripts" ]]; then mv -T -- "$here/.go-back-scripts" "$here/scripts"; fi
 # Read now, before going back replaces the scripts folder with the previous version's.
-steps="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/scripts/lib/go-back-steps.sh"
+steps="$here/scripts/lib/go-back-steps.sh"
 [[ -f "$steps" ]] || { echo "go-back: this installation is incomplete (missing scripts/lib/go-back-steps.sh). Call ARES." >&2; exit 1; }
 # shellcheck source=deploy/online/go-back-steps.sh disable=SC1091
 source "$steps"
@@ -186,5 +190,10 @@ write_status went-back "ARES Lesson Plans went back to version $to. Work saved a
 # record that is neither complete nor gone, which would block every later update and go-back.
 mv -T -- "$JOURNAL" "$TARGET/.go-back-finished.$id"
 sync -f "$TARGET"
+# Only now, with nothing left to carry on, the files the previous version did not have (this command
+# itself when an updater from before #848 installed that version). Should a power cut stop this, the
+# leftover command finds no previous version and changes nothing.
+go_back_drop_new_files "$release_dir.went-back-$id/previous" \
+  || echo "go-back: could not remove the files version $to did not have; this does not affect it" >&2
 rm -rf -- "$TARGET/.go-back-finished.$id"
 echo "go-back: ARES Lesson Plans went back to version $to."

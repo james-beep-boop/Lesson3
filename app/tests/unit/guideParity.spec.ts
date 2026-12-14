@@ -98,7 +98,11 @@ const CLAIMS: { what: string; claim: string }[] = [
     what: 'school name never changes top bar or documents',
     claim: 'It never appears in the top bar or generated documents',
   },
-  { what: 'release date missing from an upload', claim: 'ARES release: not stated' },
+  {
+    what: 'release dates beside version numbers',
+    claim: 'When ARES supplies a release date, it appears beside the version number.',
+  },
+  { what: 'ARES update notice duration', claim: 'a notice shows for 30 days' },
   {
     what: 'long upload summary message is shortened',
     claim: 'See the full list in the upload report',
@@ -153,7 +157,7 @@ const CLAIMS: { what: string; claim: string }[] = [
   },
   {
     what: 'teacher notes are for the teacher, not the projector',
-    claim: 'Teacher notes are not for the projector',
+    claim: 'Keep the teacher notes for your own use',
   },
   { what: 'search does not search reply bodies', claim: 'Search covers titles only' },
   {
@@ -227,7 +231,7 @@ const CLAIMS: { what: string; claim: string }[] = [
     // the exemplar answers under a "Student Assessment Document" title — handing it out gave students the
     // answers. The new split only helps if teachers know which document is which.
     what: 'the Teacher Key carries the answers and must not be given to students',
-    claim: 'the exemplar answers and is not for students',
+    claim: 'has the answers for the teacher',
   },
   // Role notes chart (2026-11-10): the worked example's rules, stated identically under both charts.
   {
@@ -275,8 +279,8 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim: 'An unfinished combination can still be restored and saved when Advanced tools is off',
   },
   {
-    what: 'Email all needs both Advanced tools and a site that can send email',
-    claim: 'Email all only when the site can send email',
+    what: 'Email needs both Advanced tools and a site that can send email',
+    claim: 'Email appears when the site can send email and Advanced tools is on',
   },
   {
     what: 'the switch is display only',

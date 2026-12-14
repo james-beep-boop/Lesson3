@@ -19,7 +19,24 @@ Concise record of delivered product changes, newest first. Detailed implementati
   keeps a private copy to go back to (`/var/lib/lesson3-update/go-back/`); it stays until a later
   update succeeds. A power cut during either is finished by running the same command again, and a
   school server does not reopen the program after a restart until it has been.
-
+- **Simpler lesson menus (#854).** Share and Presentation group actions under Download, Email and
+  Discuss. Choose a format beside each file or group of files. Phones show Word under Email and
+  PPTX under both Download and Email. The Share menu no longer offers JSON.
+- **A tidier account menu (#857).** The menu no longer repeats "Editing access" under your type,
+  since What I teach already says it; "Administrator" still shows for a subject-grade administrator.
+  "Change display name" and "Log Out" line up with Messages and What I teach. The footer reads
+  "Version 1.18" (or "Build …") without the product name. The Manage page's access lines are
+  unchanged.
+- **What do you teach? is clearer (#856).** The buttons now read **Send editing requests (N)** and
+  **Skip for now**. **Message the Site Administrator** sends a short note to every Site
+  Administrator about a subject or grade that isn't listed; the usual daily message limit applies.
+  A teacher who can already edit every open grade sees **Continue** instead of the request
+  buttons. Site Administrators no longer see **What I teach** in the account menu. Subjects with no
+  Grade 10–12 subject-grade are no longer listed, in this grid or the review grid in Manage.
+- **Clearer lesson update notice (#852).** When an upload updates the Official lesson plan, the
+  lesson page shows who uploaded it when known and the day it changed. The notice lasts 30 days
+  and points to the earlier version if it is still in Versions & details. Release labels appear
+  when ARES supplied a date.
 - **More room around buttons on phones (#851).** Page headings leave space before the content
   below. Stacked buttons in lesson and presentation menus, the Guide, and Manage are easier to tap
   separately.

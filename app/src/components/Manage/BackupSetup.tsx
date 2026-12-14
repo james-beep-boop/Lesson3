@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import type {
   BackupJobRequest,
@@ -19,6 +19,7 @@ import styles from './backupSetup.module.css'
 
 const button = 'btn lp-btn'
 const primary = 'btn btn--primary lp-btn'
+const NEVER_CHANGES = () => () => {}
 
 const setupSteps: Partial<Record<BackupProgress, string>> = {
   key: 'Making the school recovery key…',
@@ -110,6 +111,12 @@ export function BackupSetup({
   startLabel?: string
 }) {
   const router = useRouter()
+  // A click on the server-rendered button can be lost before the setup handler is attached.
+  const hydrated = useSyncExternalStore(
+    NEVER_CHANGES,
+    () => true,
+    () => false,
+  )
   const driveName = useId()
   const typedId = useId()
   const timeId = useId()
@@ -382,7 +389,7 @@ export function BackupSetup({
   return (
     <div className={styles.setup}>
       {phase.name === 'idle' && (
-        <button type="button" className={primary} onClick={() => void start()}>
+        <button type="button" className={primary} disabled={!hydrated} onClick={() => void start()}>
           {startLabel}
         </button>
       )}

@@ -421,13 +421,13 @@ test.describe('Catalogue (/)', () => {
 
     await page.reload()
     await presentationMenu.click()
-    for (const [label, kind] of [
-      ['PowerPoint', 'pptx'],
+    for (const [format, kind] of [
+      ['PPTX', 'pptx'],
       ['PDF', 'pdf'],
     ]) {
       await expectPresentationDownloadRequest(
         page,
-        page.getByRole('button', { name: `Download ${label}` }),
+        page.getByRole('button', { name: `Download this presentation as ${format}`, exact: true }),
         `/api/decks/${deck.id}/download?planVersion=${fx.version.id}&deckVersion=${version.id}&as=${kind}`,
       )
     }

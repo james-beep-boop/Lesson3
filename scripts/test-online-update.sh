@@ -266,6 +266,8 @@ done
 OLD="$TMP/v1.0/lesson3-deploy"
 NEW="$TMP/v1.1/lesson3-deploy"
 NEXT="$TMP/v1.2/lesson3-deploy"
+# Releases differ in their scripts too, so going back really replaces the scripts folder.
+printf '# release v1.0\n' >>"$OLD/scripts/lib.sh"
 cp -R "$NEW" "$TMP/conflicting"
 sed 's/sha256:aaaaaaaa/sha256:cccccccc/g' "$NEW/compose.yaml" >"$TMP/conflicting/compose.yaml"
 for dir in "$OLD" "$NEW" "$NEXT" "$TMP/conflicting"; do pack "$dir"; done
@@ -753,6 +755,22 @@ for phase in backed-up copied activating going-back restoring restored went-back
   gcount_is dump 1
   echo "  ok: killed after '$phase', the same command resumes and goes back"
 done
+# Killed between the two renames of the scripts folder: there is no scripts folder, which both
+# commands read before anything else, yet the same command carries on (review 2026-12-14).
+scripts_cut() {
+  [[ "$RESULT" == 137 && ! -e "$TARGET/scripts" && -d "$TARGET/.go-back-scripts" && -d "$TARGET/.go-back-replaced" ]] \
+    || fail "$1 was not stopped between the two renames of the scripts folder"
+}
+scripts_whole() {
+  [[ ! -e "$TARGET/.go-back-scripts" && ! -e "$TARGET/.go-back-replaced" ]] || fail 'the scripts folder swap left a folder behind'
+}
+prepare go-back-killed-scripts-renames
+INTERRUPT=scripts-set-aside run_update health
+scripts_cut 'going back by itself'
+run_update health
+went_back
+scripts_whole
+echo '  ok: killed between the renames of the scripts folder, the same update command finishes going back'
 # Killed inside the restore, before and after it finished: its journal decides, never a new restore.
 for stage in restore-killed-swapped restore-killed-accepted; do
   prepare "go-back-$stage"
@@ -1023,6 +1041,13 @@ for phase in going-back restoring restored went-back; do
   gone_back
   echo "  ok: go-back.sh killed after '$phase' carries on with the same command"
 done
+updated_then_worked deliberate-killed-scripts-renames
+INTERRUPT=scripts-set-aside run_go_back success --confirm GO-BACK
+scripts_cut 'going back on purpose'
+run_go_back success --confirm GO-BACK
+gone_back
+scripts_whole
+echo '  ok: go-back.sh killed between the renames of the scripts folder carries on with the same command'
 
 # ─── From the updater of #847 (before go-back) ───────────────────────────────────────────────────────
 # ⚑ The updater that installs a release is the INSTALLED one. #847's installs the scripts folder and a
@@ -1044,5 +1069,36 @@ run_update success "$NEXT"
 [[ "$RESULT" == 0 && "$(cat "$TARGET/VERSION")" == v1.2 ]] || fail 'the first update after one made by the #847 updater failed'
 [[ -x "$TARGET/go-back.sh" && -n "$(go_back_copies)" ]] || fail 'that update did not install go-back.sh or keep a go-back copy'
 echo '  ok: a release installed by the #847 updater updates again with its own updater, and can then go back'
+
+# Going back to that release, which has no go-back.sh, stopped (a power cut) once its files are back:
+# the command that carries on going back must still be there. It goes only when the go-back closes.
+back_on_v11() { # what
+  [[ "$(cat "$TARGET/VERSION")" == v1.1 && "$(cat "$CASE/database")" == original && "$(cat "$CASE/app")" == running ]] \
+    || fail "$1: not back on v1.1 with the data from before the update"
+  [[ ! -e "$TARGET/.go-back-pending" && ! -e "$PENDING" ]] || fail "$1: the go-back was not closed"
+  [[ ! -e "$TARGET/go-back.sh" ]] || fail "$1: kept the go-back.sh that v1.1 did not have"
+  for file in compose.yaml install.sh update.sh NOTICE; do
+    cmp -s "$TARGET/$file" "$CASE/original/$file" || fail "$1: $file was not put back"
+  done
+  diff -qr "$TARGET/scripts" "$CASE/original/scripts" >/dev/null || fail "$1: the scripts were not put back"
+}
+INTERRUPT=restoring stub_run success "$NEXT" bash "$TARGET/go-back.sh" --confirm GO-BACK
+[[ "$RESULT" == 137 && "$(cat "$TARGET/.go-back-pending/phase")" == restoring && "$(cat "$TARGET/VERSION")" == v1.1 ]] \
+  || fail 'going back to v1.1 was not stopped once its files were back'
+[[ -x "$TARGET/go-back.sh" ]] || fail 'going back removed the command that carries it on'
+stub_run success "$NEXT" bash "$TARGET/go-back.sh" --confirm GO-BACK
+[[ "$RESULT" == 0 ]] || fail 'the same go-back command did not carry on'
+back_on_v11 'going back on purpose'
+echo '  ok: going back to a release without go-back.sh, stopped once its files are back, carries on with the same command'
+
+# The same when the new version does not start and the update goes back by itself.
+: >"$CASE/calls"
+INTERRUPT=restoring run_update health "$NEXT"
+[[ "$RESULT" == 137 && "$(cat "$PENDING/phase")" == restoring && -x "$TARGET/go-back.sh" ]] \
+  || fail 'going back by itself was not stopped once the files of v1.1 were back, with go-back.sh still there'
+run_update health "$NEXT"
+[[ "$RESULT" == 3 ]] || fail "the same update command did not finish going back (exit $RESULT)"
+back_on_v11 'going back by itself'
+echo '  ok: the same, going back by itself after a version that does not start'
 
 echo 'test-online-update: PASS'
