@@ -1299,6 +1299,32 @@ stay stable.
 the source PDFs elsewhere and be prepared to copy them back. A production resource library needs an
 explicit backup/versioning policy before these files become records of value.
 
+## Search engines
+
+By default ARES Lesson Plans asks search engines such as Google and Bing **not** to list the site.
+Lesson plans already need sign-in, so without this the only pages a search engine could show are
+the sign-in pages. Keep it this way unless the site goes public (the planned public library).
+
+What the app does while the setting is off:
+
+- every answer from the server carries the header `X-Robots-Tag: noindex, nofollow`;
+- every page has a `<meta name="robots" content="noindex, nofollow">` tag;
+- `/robots.txt` says `User-agent: *` and `Disallow: /`.
+
+To allow search engines later:
+
+1. Add `SEARCH_ENGINE_INDEXING=1` to the server's `.env`. Only the exact value `1` turns it on;
+   `0`, `false`, empty or a missing line all keep search engines out.
+2. Recreate the app so it reads the new value:
+   `docker compose up -d --no-deps --force-recreate app`.
+3. Check it worked: `curl -sI https://<site>/login | grep -i x-robots-tag` prints nothing, and
+   `https://<site>/robots.txt` shows `Allow: /`.
+
+To turn it off again, remove the line (or set it to `0`) and recreate the app the same way. Search
+engines drop pages they already listed only when they next visit, which can take weeks. This setting
+is separate from `PUBLIC_LIBRARY_ENABLED`: switching on the public library does not switch on search
+engines, and the other way round.
+
 ---
 
 ## Backups (encrypted, to server disk and USB or cloud)

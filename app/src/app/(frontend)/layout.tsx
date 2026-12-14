@@ -1,5 +1,6 @@
 import { PRODUCT_NAME } from '@/lib/productName'
 import { schoolPageMetadata } from '@/lib/schoolMetadata'
+import { robotsMetadata } from '@/lib/searchEngineIndexing'
 import React from 'react'
 import Link from 'next/link'
 
@@ -36,6 +37,7 @@ export const generateMetadata = async () => ({
   ...(await schoolPageMetadata()),
   description: 'Find, edit and print lesson plans.',
   icons: SITE_ICONS,
+  ...robotsMetadata(),
 })
 
 // Explicit mobile viewport (was relying on Next's implicit default). The App is reading-first on a

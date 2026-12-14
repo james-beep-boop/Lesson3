@@ -73,6 +73,7 @@ import { uploadAresFilesEndpoint, uploadAresFilesStatusEndpoint } from './endpoi
 import { downloadPlanDecksEndpoint, preparePlanDecksEndpoint } from './endpoints/downloadPlanDecks'
 import { emailPlanDecksEndpoint } from './endpoints/emailVersion'
 import { SITE_ICONS } from './app/siteIcons'
+import { robotsMetadata } from './lib/searchEngineIndexing'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -177,6 +178,9 @@ export default buildConfig({
     meta: {
       titleSuffix: ` — ${PRODUCT_NAME}`,
       icons: SITE_ICONS,
+      // Payload's default is already 'noindex, nofollow'; this lets SEARCH_ENGINE_INDEXING=1 drop it
+      // (issue 873). The config module runs when the server starts, so it reads the runtime env.
+      ...robotsMetadata(),
     },
     components: {
       graphics: {

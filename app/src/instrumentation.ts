@@ -2,7 +2,8 @@
  * Next.js instrumentation module (stable since Next 15; hook shape verified against installed
  * next@16 `server/instrumentation/types.d.ts`). See lib/errorTracking for the tracker.
  *
- *   - `register()` — runs once per server runtime at boot.
+ *   - `register()` — runs once per server runtime at boot, at runtime (not during `next build`), so
+ *     the environment it reads is the running container's.
  *   - `onRequestError()` — Next invokes it for every unhandled error in renders, route
  *     handlers, server actions and proxies; forwards to the tracker with route context only
  *     (the request HEADERS Next passes are deliberately dropped — they carry auth cookies).
@@ -16,6 +17,9 @@ import type { Instrumentation } from 'next'
 
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
+    // First, so the X-Robots-Tag header is on every response from the start (issue 873).
+    const { installNoindexHeader } = await import('./lib/searchEngineIndexing')
+    installNoindexHeader()
     const { installLoginClientTracking } = await import('../scripts/login-client.mjs')
     installLoginClientTracking(process.env.AUTH_TRUSTED_PROXY_CIDRS ?? '')
     const { initErrorTracking } = await import('./lib/errorTracking')
