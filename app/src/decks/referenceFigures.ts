@@ -12,16 +12,20 @@ export function selectReferenceFigureSlides(spec: Record<string, unknown>) {
       ? [position]
       : []
   })
-  return { slideCount: slides.length, positions }
+  // A teacher-only summary is a hidden slide, so the exported PDF has no page for it.
+  const summaryHidden = isObject(spec.summary) && spec.summary.teacher_only === true
+  return { slideCount: slides.length, positions, summaryHidden }
 }
 
 type Selection = ReturnType<typeof selectReferenceFigureSlides>
 
 /** Convert spec positions to zero-based page indexes in the exported PDF. */
 export function referenceFigurePageIndexes(selection: Selection, pageCount: number): number[] {
-  // The spec slides run up to the final summary page. Counting from there accounts for hidden
-  // teacher slides and the optional safety slide before the spec slides.
-  const firstSpecPage = pageCount - selection.slideCount - 1
+  // The spec slides run up to the final summary page, or to the end when the summary is hidden.
+  // Counting from there accounts for hidden teacher slides and the optional safety slide before
+  // the spec slides.
+  const summaryPages = selection.summaryHidden ? 0 : 1
+  const firstSpecPage = pageCount - selection.slideCount - summaryPages
   if (selection.positions.length && (firstSpecPage < 3 || firstSpecPage > 7)) {
     throw new Error('Deck PDF has an unexpected number of pages.')
   }
