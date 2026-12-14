@@ -77,9 +77,11 @@ for (const [width, result] of [
     await page.getByRole('link', { name: 'Update Lesson3', exact: true }).click()
     await page.getByRole('button', { name: 'Look for updates' }).click()
     await page.getByRole('button', { name: 'Update to v1.3…' }).click()
-    await expect(page.getByRole('heading', { name: 'Update to v1.3?' })).toBeVisible()
-    await expect(page.getByText('Ask teachers to save their work first.')).toBeVisible()
-    await expect(page.getByText('Signed by ARES.', { exact: true })).toBeVisible()
+    const heading = page.getByRole('heading', { name: 'Update to v1.3?' })
+    const confirmation = page.locator('section').filter({ has: heading })
+    await expect(heading).toBeVisible()
+    await expect(confirmation.getByText('Ask teachers to save their work first.')).toBeVisible()
+    await expect(confirmation.getByText('Signed by ARES.', { exact: true })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     )
