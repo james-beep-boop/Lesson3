@@ -105,28 +105,28 @@ async function checkShareMenu(page: Page, at: string, width: number) {
     )
   }
 
-  const rows = menu.locator('.doc-strip-item')
+  const rows = menu.locator('.share-menu__row')
   await expect(rows.filter({ hasText: 'Teacher Key' })).toHaveCount(1)
   for (const row of await rows.all()) {
-    const name = `${await row.locator('.doc-strip-label').innerText()}, ${at}`
+    const name = `${await row.locator('> :first-child').innerText()}, ${at}`
     const [r, label, buttons] = await Promise.all([
       row.boundingBox(),
-      row.locator('.doc-strip-label').boundingBox(),
-      row.locator('.doc-buttons').boundingBox(),
+      row.locator('> :first-child').boundingBox(),
+      row.locator('.share-menu__formats').boundingBox(),
     ])
     expect(buttons!.x, `buttons beside the label: ${name}`).toBeGreaterThanOrEqual(
       label!.x + label!.width - 1,
     )
     expect(buttons!.x + buttons!.width, `buttons right-aligned: ${name}`).toBeCloseTo(
-      r!.x + r!.width,
+      r!.x + r!.width - (await row.evaluate((el) => parseFloat(getComputedStyle(el).paddingRight))),
       0,
     )
   }
-  for (const h of await visibleHeights(page, '.share-menu .doc-buttons .btn')) {
+  for (const h of await visibleHeights(page, '.share-menu__formats .btn')) {
     expect(h, `Share compact button, ${at}`).toBeCloseTo(26, 0)
   }
   // Word downloads keep their phone-width rule.
-  await expect(menu.getByRole('button', { name: 'Word', exact: true }).first()).toBeVisible({
+  await expect(menu.locator('button[aria-label$="as Word"]').first()).toBeVisible({
     visible: width > 640,
   })
   await page.keyboard.press('Escape')

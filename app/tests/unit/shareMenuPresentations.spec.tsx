@@ -1,10 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The lesson page's Share ▾ offers every presentation at once (issue 653): two rows directly under
- * Download as JSON, or under Download all — PDF when JSON is hidden, only when the page shows a
- * presentation (the page passes `hasPresentations`, from the decks it shows). A click shows the
- * same "Preparing…" status as the other download-all rows.
- */
 import React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -23,8 +17,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const PDF_ROW = 'Download all presentations — PDF (.zip)'
-const PPTX_ROW = 'Download all presentations — PowerPoint (.zip)'
+const PDF_BUTTON = 'Download all presentations as PDF'
+const PPTX_BUTTON = 'Download all presentations as PPTX'
 
 function open(hasPresentations: boolean, mode: InterfaceMode = 'standard') {
   render(
@@ -40,54 +34,50 @@ function open(hasPresentations: boolean, mode: InterfaceMode = 'standard') {
   fireEvent.click(screen.getByRole('button', { name: 'Share ▾' }))
 }
 
-/** The panel's direct rows, by their text. */
-const rows = () =>
-  [...document.querySelectorAll('.share-menu > button')].map((row) => row.textContent)
-
 describe('ShareMenu — all presentations', () => {
   it('has no presentation rows when the page shows no presentation', () => {
     open(false)
-    expect(screen.queryByRole('button', { name: PDF_ROW })).toBeNull()
-    expect(screen.queryByRole('button', { name: PPTX_ROW })).toBeNull()
+    expect(screen.queryByRole('button', { name: PDF_BUTTON })).toBeNull()
+    expect(screen.queryByRole('button', { name: PPTX_BUTTON })).toBeNull()
   })
 
-  it('puts the two rows under Download all — PDF in Standard, under Download as JSON in Advanced', () => {
-    open(true)
-    expect(rows()).toEqual([
-      'Download all — Word (.zip)',
-      'Download all — PDF (.zip)',
-      PDF_ROW,
-      PPTX_ROW,
-    ])
-    cleanup()
-    open(true, 'advanced')
-    expect(rows().slice(0, 5)).toEqual([
-      'Download all — Word (.zip)',
-      'Download all — PDF (.zip)',
-      'Download as JSON',
-      PDF_ROW,
-      PPTX_ROW,
-    ])
-  })
+  it.each(['standard', 'advanced'] as const)(
+    'puts all presentations below all documents in %s',
+    (mode) => {
+      open(true, mode)
+      const download = screen.getByRole('group', { name: 'Download' })
+      const rows = [...download.querySelectorAll('.share-menu__row')]
+      expect(rows.map((row) => row.firstElementChild?.textContent)).toEqual([
+        'All documents',
+        'All presentations',
+      ])
+      expect([...rows[1]!.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
+        'PDF',
+        'PPTX',
+      ])
+    },
+  )
 
   it.each([
-    [PDF_ROW, 'pdf'],
-    [PPTX_ROW, 'pptx'],
-  ])('%s asks for this version’s ZIP and shows Preparing… meanwhile', async (row, as) => {
+    [PDF_BUTTON, '/api/lesson-plan-presentations/2?as=pdf'],
+    [PPTX_BUTTON, '/api/lesson-plan-presentations/2?as=pptx'],
+    ['Download all documents as PDF', '/api/lesson-bundle-versions/2/export?as=pdf'],
+    ['Download all documents as Word', '/api/lesson-bundle-versions/2/export?as=docx'],
+  ])('%s asks for this version’s ZIP and shows Preparing… meanwhile', async (name, url) => {
     let finish: (response: Response) => void = () => {}
     const fetchMock = vi.fn(() => new Promise<Response>((resolve) => (finish = resolve)))
     vi.stubGlobal('fetch', fetchMock)
     open(true)
-    fireEvent.click(screen.getByRole('button', { name: row }))
+    fireEvent.click(screen.getByRole('button', { name }))
     // The first request prepares the ZIP with a POST (the step that renders).
-    expect(fetchMock).toHaveBeenCalledWith(`/api/lesson-plan-presentations/2?as=${as}`, {
+    expect(fetchMock).toHaveBeenCalledWith(url, {
       method: 'POST',
       credentials: 'same-origin',
     })
     expect((await screen.findByRole('status')).textContent).toBe('Preparing…')
     // The rows are disabled while one download runs, like the other download-all rows.
     fireEvent.click(screen.getByRole('button', { name: 'Share ▾' }))
-    expect(screen.getByRole('button', { name: PDF_ROW }).hasAttribute('disabled')).toBe(true)
+    expect(screen.getByRole('button', { name: PDF_BUTTON }).hasAttribute('disabled')).toBe(true)
     finish(new Response('{"errors":[{"message":"Downloads are busy."}]}', { status: 503 }))
     expect((await screen.findByRole('alert')).textContent).toBe('Downloads are busy.')
   })

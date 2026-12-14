@@ -22,6 +22,8 @@ import {
 } from '@/lib/editingTour'
 import { requireUser } from '@/lib/session'
 import { systemFlagsForRender } from '@/lib/systemFlags'
+import MenuHeading from '../lessons/[id]/MenuHeading'
+import { MenuFormatRow, MenuGroup } from '../lessons/[id]/MenuLayout'
 
 type UserGuidePageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>
@@ -373,7 +375,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         </td>
                         <td className="guide-table__for">Teacher only</td>
                         <td className="guide-hide-phone">
-                          <em>Presentation → Teacher aids (.zip)</em>
+                          <em>Presentation → Download → Teacher aids → .zip</em>
                         </td>
                       </tr>
                       <tr>
@@ -382,7 +384,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         </td>
                         <td className="guide-table__for">Students (photocopy)</td>
                         <td className="guide-hide-phone">
-                          <em>Presentation → Teacher aids (.zip)</em>
+                          <em>Presentation → Download → Teacher aids → .zip</em>
                         </td>
                       </tr>
                       <tr>
@@ -409,7 +411,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         </td>
                         <td className="guide-table__for">Students</td>
                         <td className="guide-hide-phone">
-                          <em>Share → Download one document</em>
+                          <em>Share → Download → Student Summary Table</em>
                         </td>
                       </tr>
                       <tr>
@@ -418,7 +420,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         </td>
                         <td className="guide-table__for">Teacher</td>
                         <td className="guide-hide-phone">
-                          <em>Share → Download one document</em>
+                          <em>Share → Download → Compact Teacher Guide</em>
                         </td>
                       </tr>
                     </tbody>
@@ -444,8 +446,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       on a phone). Choosing the button does not open the lesson.
                     </li>
                     <li>
-                      Choose <em>PowerPoint</em> under <em>Download</em> to present, or <em>PDF</em>{' '}
-                      to read or print.
+                      Under <em>Download</em>, find the <em>Presentation</em> row. Choose{' '}
+                      <em>PPTX</em> to present in PowerPoint or <em>PDF</em> to read or print.
                     </li>
                   </ol>
                   <figure className="guide-diagram">
@@ -454,13 +456,24 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       <span className="btn btn--quiet btn--compact">Presentation ▾</span>
                     </div>
                     <div className="guide-diagram__menu">
-                      <span>Edit presentation</span>
-                      <hr />
-                      <span>PDF</span>
-                      <span className="guide-diagram__item--hi">PowerPoint</span>
-                      <span>Teacher aids (.zip)</span>
-                      <hr />
-                      <span>Message a colleague</span>
+                      <MenuHeading subStrandName="Cell structure" left="Lesson 3" semver="1.0.0" />
+                      <MenuGroup>
+                        <span className="guide-diagram__menu-link">Edit presentation</span>
+                      </MenuGroup>
+                      <MenuGroup label="Download">
+                        <MenuFormatRow label="Presentation">
+                          <span className="btn btn--quiet btn--compact">PDF</span>
+                          <span className="btn btn--quiet btn--compact guide-diagram__item--hi">
+                            PPTX
+                          </span>
+                        </MenuFormatRow>
+                        <MenuFormatRow label="Teacher aids">
+                          <span className="btn btn--quiet btn--compact">.zip</span>
+                        </MenuFormatRow>
+                      </MenuGroup>
+                      <MenuGroup label="Discuss">
+                        <span className="guide-diagram__menu-link">Message a colleague</span>
+                      </MenuGroup>
                     </div>
                     <figcaption>
                       The Presentation menu on a lesson row. <em>Edit presentation</em> appears only
@@ -468,9 +481,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </figcaption>
                   </figure>
                   <p>
-                    <em>Teacher aids (.zip)</em> appears under <em>Download</em> in the same menu
-                    when available. It contains teacher notes with answer keys, handouts to
-                    photocopy and reference figures. Teacher notes are not for the projector.
+                    If you see a <em>Teacher aids</em> row, choose <em>.zip</em> to get the teacher
+                    notes, answer keys, handouts and reference figures. Keep the teacher notes for
+                    your own use.
                   </p>
                   <div className="guide-box">
                     <h4>Tips for presenting</h4>
@@ -508,38 +521,43 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       action bar. PDF opens in a new tab; Word downloads a .docx file.
                     </li>
                     <li>
-                      Choose <em>Share</em> for supporting documents, <em>Download all</em> as a
-                      Word or PDF .zip, or <em>Email all</em> to send the generated documents to an
-                      email address. <em>Email all</em> and <em>Download as JSON</em> appear when
-                      Advanced tools is switched on, and Email all only when the site can send
-                      email.
+                      Open <em>Share → Download</em> for supporting documents. Choose <em>PDF</em>{' '}
+                      or <em>Word</em> beside a document, or choose a format beside{' '}
+                      <em>All documents</em> to get them in one .zip file with the lesson plan.
                     </li>
                     <li>
-                      A lesson’s <em>Presentation</em> menu also has <em>Message a colleague</em>{' '}
-                      and <em>Start a forum discussion…</em> for that presentation, and{' '}
-                      <em>Email PDF…</em> or <em>Email PowerPoint…</em> under the same conditions as{' '}
-                      <em>Email all</em>. <em>Share → Email all presentations — PDF</em> sends every
-                      presentation as one .zip. A file of 10 MB or more is emailed as a sign-in link
-                      instead. A link to a presentation, in a message, a discussion or an email,
-                      opens the lesson page with that lesson’s <em>Presentation</em> menu open.
+                      Under <em>Share → Download</em>, choose <em>PDF</em> or <em>PPTX</em> beside{' '}
+                      <em>All presentations</em> when available. This gives you one .zip file with
+                      all the presentations.
                     </li>
                     <li>
-                      Choose <em>Share → Message a colleague</em> to send another ARES Lesson Plans
-                      user a note with the lesson attached.
+                      Open <em>Share → Email</em> to send all documents or all presentations. Choose
+                      the format beside the name and enter your email address or a colleague’s. To
+                      send a single presentation, choose <em>PDF</em> or <em>PPTX</em> under{' '}
+                      <em>Presentation → Email</em>.
+                    </li>
+                    <li>
+                      Under <em>Discuss</em> in either menu, choose <em>Message a colleague</em> to
+                      send another ARES Lesson Plans user a note with the plan or presentation
+                      attached. If the forum is on, you can also choose{' '}
+                      <em>Start a forum discussion…</em>.
                     </li>
                   </ol>
                   <p>
-                    On the library page, each lesson row has its own PDF and Word buttons;
-                    supporting documents appear behind <em>Supporting documents</em>. On a phone,
-                    Word downloads are omitted — use <em>Email all — Word</em> or a larger screen.
-                    Email sends are limited per day.
+                    On a phone, Word is available under <em>Email</em>. Use a larger screen to
+                    download Word files. PPTX is available on phones under both <em>Download</em>{' '}
+                    and <em>Email</em>.
                   </p>
                   <p>
-                    The <em>Final explanation</em> you download has blank answer space and no
-                    answers, so it is the one to give to students. The <em>Teacher Key</em> has the
-                    same questions with the exemplar answers and is not for students. It appears
-                    beside the Final explanation, wherever one exists, and travels with{' '}
-                    <em>Download all</em> and <em>Email all</em>.
+                    <em>Email</em> appears when the site can send email and Advanced tools is on.
+                    There is a daily sending limit. For a presentation file or .zip of 10 MB or
+                    more, the email sends sign-in links. A presentation link opens the lesson page
+                    with that lesson’s <em>Presentation</em> menu open.
+                  </p>
+                  <p>
+                    Give students the <em>Final explanation</em> with blank answer space. The{' '}
+                    <em>Teacher Key</em> has the answers for the teacher. Both are included when you
+                    download or email <em>All documents</em>.
                   </p>
                 </GuideAccordionPanel>
               )}
@@ -1561,8 +1579,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     Advanced tools is off by default. In <em>Manage → System → Features</em>, switch
                     on <em>Advanced tools</em> and choose <em>Save</em> to show{' '}
                     <em>Combine versions</em> and <em>Show details</em> in the editor, and{' '}
-                    <em>Download as JSON</em> and <em>Email all</em> in a lesson page’s{' '}
-                    <em>Share</em> menu. It does not change anyone’s permissions.
+                    <em>Email</em> in a lesson page’s <em>Share</em> and <em>Presentation</em> menus
+                    when the site can send email. It does not change anyone’s permissions.
                   </p>
                 </GuideAccordionPanel>
               )}

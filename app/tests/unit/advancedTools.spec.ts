@@ -14,7 +14,7 @@ describe('resolveMode', () => {
 describe('the advanced actions', () => {
   it('are exactly the operator’s list — Insert link deliberately stays everyday', () => {
     expect([...ADVANCED_ACTIONS].sort()).toEqual(
-      ['combineVersions', 'downloadJson', 'emailDocuments', 'showDetails'].sort(),
+      ['combineVersions', 'emailDocuments', 'showDetails'].sort(),
     )
     expect(ADVANCED_ACTIONS as readonly string[]).not.toContain('insertLink')
   })

@@ -1,21 +1,7 @@
 /**
- * The per-document strip (teacher-first T2): one quiet line per deliverable — its name and two
- * small buttons, PDF (opens in a browser tab) and Word (downloads). Rendered on catalogue rows
- * and on the lesson page.
- *
- * ⚑ `tags` IS WHAT THE CALLER CHOSE TO SHOW, NOT NECESSARILY THE WHOLE EXPORT. It used to be
- * `versionDeliverables` verbatim on both surfaces; since 2026-08-30 the lesson page's Share menu
- * passes `secondaryDeliverables(...)`, because the primary Lesson plan now has its own PDF/Word on
- * that page's action bar and listing it here too would render the identical pair twice. Render what
- * you are given — the primary/secondary split is the CALLER's to apply (`deliverables.ts`), and both
- * surfaces now apply it.
- *
- * `condensed` (design track D4 → row redesign 2026-07-14): the catalogue row renders the PRIMARY
- * Lesson plan's PDF/Word inline itself, so the disclosure starts with the secondary generated
- * documents and follows them with stored files grouped by kind. The non-condensed strip (one line per tag it
- * is given) is the lesson page's Share-menu "Download one document" section (2026-07-17, when that
- * page's own Documents line was removed; narrowed to the supporting documents 2026-08-30 by the
- * filter above). <details>/<summary> needs no script, so this stays a server component.
+ * One line per deliverable, with its name and PDF and Word buttons. The condensed catalogue
+ * disclosure starts with the secondary generated documents because the catalogue row renders the
+ * primary Lesson plan's buttons inline. Stored files follow, grouped by kind.
  */
 import React from 'react'
 

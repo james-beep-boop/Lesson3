@@ -36,10 +36,14 @@ test('the lesson page offers both companion documents in Word and PDF', async ({
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto(`${BASE}/lessons/${fx.plan.id}?version=${versionId}`)
   await page.getByRole('button', { name: 'Share ▾' }).click()
+  const download = page.getByRole('group', { name: 'Download', exact: true })
   for (const label of ['Compact Teacher Guide', 'Student Summary Table']) {
-    const row = page.getByRole('listitem').filter({ hasText: label })
-    await expect(row.getByRole('button', { name: 'PDF', exact: true })).toBeVisible()
-    await expect(row.getByRole('button', { name: 'Word', exact: true })).toBeVisible()
+    await expect(
+      download.getByRole('button', { name: `Open ${label} as PDF`, exact: true }),
+    ).toBeVisible()
+    await expect(
+      download.getByRole('button', { name: `Download ${label} as Word`, exact: true }),
+    ).toBeVisible()
   }
 })
 

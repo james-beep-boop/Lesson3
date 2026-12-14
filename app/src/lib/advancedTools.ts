@@ -21,7 +21,6 @@ export type InterfaceMode = 'standard' | 'advanced'
 export const ADVANCED_ACTIONS = [
   'combineVersions', // the editor's More ▾: starting a Combine, and the "Combine with…" shortcuts
   'showDetails', // the editor's More ▾
-  'downloadJson', // the lesson page's Share menu
   'emailDocuments', // the lesson page's Share menu (still also needs email to be set up)
 ] as const
 export type AdvancedAction = (typeof ADVANCED_ACTIONS)[number]

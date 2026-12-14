@@ -727,9 +727,8 @@ describe('Export endpoint (SPEC §9) — read-gated, no Official/published gate'
   })
 })
 
-describe('JSON export — GET /:id/ares-export (Download as JSON)', () => {
-  // ⚑ Advanced tools hides the Share menu's Download as JSON in Standard (2026-10-20). That is a
-  // display choice only: the endpoint keeps its own read gate in either mode, and this proves it.
+describe('JSON export — GET /:id/ares-export', () => {
+  // The endpoint keeps its own read gate after the JSON download was removed from the menu.
   const jsonUrl = (id: number | string) => `/api/lesson-bundle-versions/${id}/ares-export`
 
   it('without auth → 401', async () => {
@@ -741,7 +740,7 @@ describe('JSON export — GET /:id/ares-export (Download as JSON)', () => {
     expect(res.status).toBe(404)
   })
 
-  it('a Teacher still downloads it in Standard, where the menu hides it', async () => {
+  it('a Teacher can download JSON through the API in Standard', async () => {
     await setAdvancedTools(fx.payload, false)
     const res = await fetch(url(jsonUrl(fx.version.id)), { headers: auth('teacher') })
     expect(res.status).toBe(200)

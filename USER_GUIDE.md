@@ -136,12 +136,12 @@ Each lesson can come with these files. Not every lesson has all of them yet.
 |---|---|---|
 | **Lesson plan** (PDF, Word) | Teacher | _PDF_ and _Word_ on the lesson page |
 | **Presentation** (PowerPoint, PDF) | Projector | The lesson's _Presentation_ button |
-| **Teacher notes**, with answers | Teacher only | _Presentation → Teacher aids (.zip)_ |
-| **Handouts** and student sheets | Students (photocopy) | _Presentation → Teacher aids (.zip)_ |
+| **Teacher notes**, with answers | Teacher only | _Presentation → Download → Teacher aids → .zip_ |
+| **Handouts** and student sheets | Students (photocopy) | _Presentation → Download → Teacher aids → .zip_ |
 | **Quick Check** | Students | _Supporting documents_ on the lesson's row in _Lessons_ |
 | **Answer Key** | Teacher only | _Supporting documents_ on the lesson's row in _Lessons_ |
-| **Student Summary Table** | Students | _Share → Download one document_ |
-| **Compact Teacher Guide** | Teacher | _Share → Download one document_ |
+| **Student Summary Table** | Students | _Share → Download → Student Summary Table_ |
+| **Compact Teacher Guide** | Teacher | _Share → Download → Compact Teacher Guide_ |
 
 Use the Compact Teacher Guide for a unit overview and a quick reference for each lesson. Give
 students the blank Student Summary Table to fill in what they observed, learned and can explain.
@@ -153,13 +153,11 @@ students the blank Student Summary Table to fill in what they observed, learned 
 1. Open the lesson plan and find the lesson in the list.
 2. Choose _Presentation_ on that lesson's row (a small picture of a screen on a phone). Choosing the
    button does not open the lesson.
-3. Choose _PowerPoint_ under _Download_ to present, or _PDF_ to read or print.
+3. Under _Download_, find the _Presentation_ row. Choose _PPTX_ to present in PowerPoint or
+   _PDF_ to read or print.
 
-The in-app guide draws the menu: _Edit presentation_ (only with editing access), then the _Download_
-group: _PDF_, _PowerPoint_ and _Teacher aids (.zip)_, then _Message a colleague_.
-
-_Teacher aids (.zip)_ appears under _Download_ in the same menu when available. It contains teacher notes
-with answer keys, handouts to photocopy and reference figures. Teacher notes are not for the projector.
+If you see a _Teacher aids_ row, choose _.zip_ to get the teacher notes, answer keys, handouts
+and reference figures. Keep the teacher notes for your own use.
 
 **Tips for presenting**
 
@@ -174,30 +172,29 @@ with answer keys, handouts to photocopy and reference figures. Teacher notes are
 
 *Who: Everyone*
 
-- **Open or download a document:** on the home page, each lesson row has a _PDF_ button (opens in a
-  new tab) and a _Word_ button (downloads its `.docx` — on a phone, Word is available by email
-  instead) for the lesson plan, with any Final
-  Explanation or Summary Table behind a _Supporting documents_ line. A lesson page has its own _PDF_
-  and _Word_ buttons for the lesson plan, in the action bar immediately before _Share_; every other
-  download lives in the _Share_ menu: the supporting documents one at a time under _Download one document_, plus
-  _Download all_ as a Word or PDF `.zip`. On a phone the Word downloads are omitted — use
-  _Email all — Word_, or a larger screen.
-- **Student document and Teacher Key:** the _Final explanation_ you download has blank answer space
-  and no answers, so it is the one to give to students. The _Teacher Key_ has the same questions with
-  the exemplar answers and is not for students. It appears beside the Final explanation, wherever one
-  exists, and travels with _Download all_ and _Email all_.
-- **Email:** choose _Share → Email all — Word_ or _Email all — PDF_ on a lesson page to send the
-  generated documents (as a .zip of that format) to any email address — your own, or a colleague's. Sends are limited per
-  day. _Email all_ and _Download as JSON_ appear when Advanced tools is switched on, and Email all only
-  when the site can send email.
-- **Presentations:** a lesson's _Presentation_ menu also has _Message a colleague_ and _Start a
-  forum discussion…_ for that presentation, and _Email PDF…_ or _Email PowerPoint…_ under the same
-  conditions as _Email all_. _Share → Email all presentations — PDF_ sends every presentation as one
-  .zip. A file of 10 MB or more is emailed as a sign-in link instead. A link to a presentation, in a
-  message, a discussion or an email, opens the lesson page with that lesson's _Presentation_ menu
-  open.
-- **Message a colleague:** choose _Share → Message a colleague_ to send another ARES Lesson Plans
-  user a note with the lesson attached.
+- **Open the lesson plan:** the lesson page has its own PDF and Word buttons for the lesson plan.
+  Choose _PDF_ to open it in a new tab or _Word_ to download it. Each lesson row in the library
+  also has these buttons.
+- **Get supporting documents:** on a lesson page, open _Share → Download_ and choose _PDF_ or _Word_
+  beside the document you want. To get them together with the lesson plan, choose a format beside
+  _All documents_. This gives you one .zip file. In the library, use _Supporting documents_
+  to find the individual files.
+- **Get every presentation:** open _Share → Download_ and choose _PDF_ or _PPTX_ beside
+  _All presentations_ when the plan has them. This gives you one .zip file with all the presentations.
+- **Student document and Teacher Key:** give students the _Final explanation_ with blank answer
+  space. The _Teacher Key_ has the answers for the teacher. Both are included
+  when you download or email _All documents_.
+- **Email files:** open _Share → Email_ and choose _PDF_ or _Word_ beside _All documents_.
+  Choose _PDF_ or _PPTX_ beside _All presentations_ to send them together. For a single presentation,
+  open its _Presentation_ menu and choose a format under _Email_. Enter your email address or a
+  colleague’s. Email appears when the site can send email and Advanced tools is on. There is a
+  daily sending limit. For a presentation file or .zip of 10 MB or more, the email sends sign-in
+  links. A presentation link opens the lesson page with that lesson’s menu open.
+- **On a phone:** Word is available under _Email_. Use a larger screen to download Word files.
+  PPTX is available on phones under both _Download_ and _Email_.
+- **Discuss with colleagues:** under _Discuss_, choose _Message a colleague_ to send an ARES
+  Lesson Plans user a note with the plan or presentation attached. If the forum is on, you can
+  choose _Start a forum discussion…_ there too.
 
 ## Adapt a lesson
 
@@ -731,8 +728,8 @@ choose **View and delete supporting documents**.
   Leave School name empty to hide it. Names can have up to 80 characters, on one line.
 - **Show advanced tools:** Advanced tools is off by default. In **Manage → System → Features**, switch
   on **Advanced tools** and choose **Save** to show *Combine versions* and *Show details* in the editor,
-  and *Download as JSON* and *Email all* in a lesson page's *Share* menu. It does not change anyone's
-  permissions.
+  and show *Email* in a lesson page's *Share* and *Presentation* menus when the site can send email.
+  It does not change anyone's permissions.
 
 ### Backups and recovery for server operators
 

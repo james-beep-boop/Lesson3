@@ -10,6 +10,9 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Simpler lesson menus (#854).** Share and Presentation group actions under Download, Email and
+  Discuss. Choose a format beside each file or group of files. Phones show Word under Email and
+  PPTX under both Download and Email. The Share menu no longer offers JSON.
 - **A tidier account menu (#857).** The menu no longer repeats "Editing access" under your type,
   since What I teach already says it; "Administrator" still shows for a subject-grade administrator.
   "Change display name" and "Log Out" line up with Messages and What I teach. The footer reads

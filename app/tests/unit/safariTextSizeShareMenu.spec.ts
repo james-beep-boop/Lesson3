@@ -80,14 +80,13 @@ describe('lesson Share menu layout (issue 621)', () => {
   })
 
   it('keeps each document label left and its buttons in a right-aligned column', () => {
-    const item = rules['.share-menu .doc-strip-item']
+    const item = rules['.share-menu__row']
     expect(item.display).toBe('grid')
     expect(item['grid-template-columns']).toBe('minmax(0, 1fr) fit-content(60%)')
-    const buttons = rules['.share-menu .doc-strip-item .doc-buttons']
-    expect(buttons['justify-self']).toBe('end')
+    const buttons = rules['.share-menu__formats']
     expect(buttons['justify-content']).toBe('flex-end')
     expect(buttons['flex-wrap']).toBe('wrap')
-    expect(rules['.share-menu .doc-strip-label']['overflow-wrap']).toBe('anywhere')
+    expect(item['overflow-wrap']).toBe('anywhere')
   })
 })
 

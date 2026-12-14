@@ -10,10 +10,8 @@
  *  1. `.btn` must DECLARE `background`. The original bug was that it didn't, so `<button class="btn">`
  *     inherited the UA `buttonface` gray while `<a class="btn">` stayed transparent — one class,
  *     two renderings, which is what made the action bar look unfinished.
- *  2. The modifiers must stay DOUBLED (`.btn.btn--quiet`, specificity 0-2-0). The Share menu
- *     deliberately flattens `.btn` via `.share-menu button` (0-1-1); the download pills keep their
- *     look only by outranking it — exactly the contest the former `.btn.btn-doc` won. Demoting a
- *     modifier to a single class (0-1-0) loses it silently.
+ *  2. The modifiers must stay DOUBLED (`.btn.btn--quiet`, specificity 0-2-0), so they outrank
+ *     the base button rules wherever the stylesheet loads them.
  *  3. Source ORDER decides several equal-specificity contests, all inside the system:
  *     `.btn:disabled` over `.btn.btn--primary` (0-2-0), so a disabled Save is not still filled;
  *     `.btn.is-active` over `.btn.btn--quiet` (0-2-0), so an active toggle actually looks active;
@@ -133,8 +131,7 @@ describe('button system', () => {
     expect(bodyOf('.btn')).toMatch(/(^|[\s;])background:/)
   })
 
-  it('keeps every emphasis/size modifier doubled, to outrank the Share-menu flattening', () => {
-    // `.share-menu button` is 0-1-1. A single-class modifier (0-1-0) loses; `.btn.btn--x` (0-2-0) wins.
+  it('keeps every emphasis/size modifier doubled so it outranks the base button', () => {
     for (const mod of ['primary', 'danger', 'quiet', 'compact']) {
       const single = rules.filter((r) => r.selectors.some((s) => s.startsWith(`.btn--${mod}`)))
       expect(single, `.btn--${mod} must be written as .btn.btn--${mod}`).toEqual([])
@@ -157,8 +154,8 @@ describe('button system', () => {
       'catalogue PDF/Word pill': shape(`<span class="doc-buttons">${pill}</span>`)
         .firstElementChild as Element,
       'Share-menu PDF/Word pill': shape(
-        `<div class="share-menu"><div class="share-menu__docs"><ul class="doc-strip">` +
-          `<li class="doc-strip-item"><span class="doc-buttons">${pill}</span></li></ul></div></div>`,
+        `<div class="share-menu"><div class="share-menu__row"><div class="share-menu__formats">` +
+          `<span class="doc-buttons">${pill}</span></div></div></div>`,
       ).querySelector('.btn') as Element,
       'catalogue versions chip': shape(
         '<span class="substrand-versions"><button class="btn btn--quiet btn--compact"></button></span>',
@@ -180,9 +177,8 @@ describe('button system', () => {
   it('hides the phone Word controls with selectors that WIN, not ones that tie', () => {
     // A REAL defect, caught by measuring on 2026-08-29 before it shipped. The ≤640px rule was first
     // written `.doc-buttons__word, .share-menu__word-zip { display: none }` — and both lost. The pill
-    // is (0-1-0) against `.share-menu .doc-buttons .btn` (0-3-0, `inline-flex`); the menu item is
-    // (0-1-0) against `.share-menu button` (0-1-1, `block`). Both Word controls stayed fully visible
-    // at 375px while the stylesheet claimed to hide them, and the diff looked correct.
+    // and bundle buttons had more specific display rules, so both stayed visible at 375px. The
+    // menu now uses the base `.btn` for display. Each hide selector still needs to outrank it.
     //
     // ⚑ REACHABILITY, NOT ORDER, for the reason the glyph test below records: an order assertion is
     // only as good as its view of the file. What must hold is that the hide rule MATCHES each real
@@ -208,8 +204,8 @@ describe('button system', () => {
         '<button class="btn doc-buttons__word"></button></span></div>',
     ).querySelector('.doc-buttons__word') as Element
     const zipItem = shape(
-      '<div class="share-menu"><button class="share-menu__word-zip"></button></div>',
-    ).querySelector('.share-menu__word-zip') as Element
+      '<div class="share-menu"><button class="btn btn--quiet btn--compact share-menu__phone-hidden">Word</button></div>',
+    ).querySelector('button') as Element
 
     expect(reaches(inRow), 'the catalogue-row Word pill must be hidden at phone width').toBe(true)
     expect(reaches(inMenu), 'the Share-menu Word pill must be hidden at phone width').toBe(true)
@@ -219,19 +215,12 @@ describe('button system', () => {
     ).toBe(true)
     expect(reaches(zipItem), 'the Word .zip menu item must be hidden at phone width').toBe(true)
 
-    // ⚑ AND THE SCOPED PILL SELECTOR MUST EXIST, which reachability alone cannot show: the short
-    // `.doc-buttons .btn.doc-buttons__word` MATCHES inside the menu but only TIES `.share-menu
-    // .doc-buttons .btn` at (0-3-0), so it would win by source order and fail silently the day the
-    // blocks move. Only the `.share-menu`-scoped selector wins outright there.
     const hideSelectors = hideRules.flatMap((r) => r.selectors)
-    expect(
-      hideSelectors,
-      'the Share-menu pill needs a .share-menu-scoped selector to out-rank .share-menu .doc-buttons .btn (0-3-0)',
-    ).toContain('.share-menu .doc-buttons .btn.doc-buttons__word')
+    expect(hideSelectors).toContain('.doc-buttons .btn.doc-buttons__word')
+    expect(hideSelectors).toContain('.share-menu .share-menu__phone-hidden')
 
-    // Email keeps BOTH formats at every width — it is the good path, not the compromised one.
     const emailItem = shape(
-      '<div class="share-menu"><button>Email all — Word (.zip)…</button></div>',
+      '<div class="share-menu"><button class="btn btn--quiet btn--compact">Word</button></div>',
     ).querySelector('button') as Element
     expect(reaches(emailItem), 'emailing Word must NOT be hidden on a phone').toBe(false)
   })
