@@ -334,7 +334,9 @@ else
   [[ -f "$TARGET/$snapshot/VERSION" && "$(tr -d '[:space:]' <"$TARGET/$snapshot/VERSION")" == "$to" &&
     -f "$TARGET/$snapshot/compose.yaml" && -f "$TARGET/$snapshot/scripts/restore-db.sh" ]] \
     || die "The files of version $to are missing, so this server cannot go back by itself. Call ARES. $nothing"
-  images="$("${compose[@]}" -f "$TARGET/$snapshot/compose.yaml" config --no-env-resolution --images </dev/null)" && [[ -n "$images" ]] \
+  images="$("${compose[@]}" -f "$TARGET/$snapshot/compose.yaml" config --no-env-resolution --images </dev/null)" \
+    || images=""
+  [[ -n "$images" ]] \
     || die "The files of version $to cannot be read, so this server cannot go back by itself. Call ARES. $nothing"
   while IFS= read -r image; do
     docker image inspect --format '{{.Id}}' "$image" </dev/null >/dev/null 2>&1 \

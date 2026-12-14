@@ -51,10 +51,12 @@ copy_update_file() {
 }
 
 # The release bundle contains only plain files and directories under lesson3-deploy.
+# The patterns are strings, not /…/ literals: BusyBox awk ends a literal at a "/" inside [...] and
+# then refuses every bundle. Strings read the same in gawk, mawk and BusyBox.
 extract_deploy_bundle() {
   local bundle="$1"
   if ! LC_ALL=C tar -tzf "$bundle" | awk '
-    !/^lesson3-deploy\/[a-zA-Z0-9_.@/-]*$/ || /(^|\/)\.\.(\/|$)/ {bad=1}
+    $0 !~ "^lesson3-deploy/[a-zA-Z0-9_.@/-]*$" || $0 ~ "(^|/)\\.\\.(/|$)" {bad=1}
     END {exit bad}
   ' || ! LC_ALL=C tar -tvzf "$bundle" | awk '
     !/^[-d]/ {bad=1} END {exit bad}

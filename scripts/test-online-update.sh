@@ -29,9 +29,10 @@ case "$(basename "$0")" in
     manifest="$2"; shift 2
     operation="${1:-}"; shift
     if [[ "$operation" == config ]]; then
-      [[ "$manifest" == */previous/compose.yaml && "$*" == '--no-env-resolution --images' ]] \
-        && cmp -s "$manifest" "$TEST_ORIGINAL/compose.yaml" \
-        || stub_fail 'previous image list did not use the original Compose'
+      if [[ "$manifest" != */previous/compose.yaml || "$*" != '--no-env-resolution --images' ]] \
+        || ! cmp -s "$manifest" "$TEST_ORIGINAL/compose.yaml"; then
+        stub_fail 'previous image list did not use the original Compose'
+      fi
       awk '$1 == "image:" {print $2}' "$manifest"
       exit 0
     fi
@@ -845,7 +846,9 @@ gone_back() {
   [[ "$(cat "$CASE/database")" == original ]] || fail 'go-back did not put the data from before the update back'
   [[ ! -e "$COPY" && ! -e "$TARGET/out/ops/update/previous.json" && ! -e "$TARGET/.go-back-pending" ]] \
     || fail 'go-back left its copy, receipt or journal'
-  [[ ! -e "$ARCHIVE" ]] && compgen -G "$ARCHIVE.went-back-*" >/dev/null || fail 'the undone update record was not set aside'
+  if [[ -e "$ARCHIVE" ]] || ! compgen -G "$ARCHIVE.went-back-*" >/dev/null; then
+    fail 'the undone update record was not set aside'
+  fi
   jq -e '.result == "went-back" and .source == "go-back" and .toVersion == "v1.0" and .fromVersion == "v1.1"' \
     "$TARGET/out/ops/update/status.json" >/dev/null || fail 'status does not say it went back'
   gcount_is restore 1
@@ -864,7 +867,9 @@ run_go_back success --confirm GO-BACK
 gone_back
 grep -Fq 'WORK SAVED SINCE THEN WILL BE LOST' "$TMP/output" || fail 'the warning was not printed before going back'
 run_go_back success --confirm GO-BACK
-[[ "$RESULT" == 1 ]] && grep -Fq 'There is no previous version to go back to' "$TMP/output" || fail 'a second go-back was not refused'
+if [[ "$RESULT" != 1 ]] || ! grep -Fq 'There is no previous version to go back to' "$TMP/output"; then
+  fail 'a second go-back was not refused'
+fi
 # The same update can be tried again later.
 : >"$CASE/calls"
 run_update success
@@ -905,7 +910,9 @@ for phase in going-back restoring restored went-back; do
   run_update success
   failed_with 'Going back to the previous version has not finished'
   run_go_back success
-  [[ "$RESULT" == 1 ]] && grep -Fq 'has started but has not finished' "$TMP/output" || fail 'an unfinished go-back was not reported'
+  if [[ "$RESULT" != 1 ]] || ! grep -Fq 'has started but has not finished' "$TMP/output"; then
+    fail 'an unfinished go-back was not reported'
+  fi
   run_go_back success --confirm GO-BACK
   gone_back
   echo "  ok: go-back.sh killed after '$phase' carries on with the same command"

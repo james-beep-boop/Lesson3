@@ -148,8 +148,10 @@ case "$(basename "$0")" in
             ;;
           up)
             if [[ "$(cat "$TARGET/.update-pending/phase")" == restored ]]; then
-              [[ "$*" == 'up -d --no-build --pull never' && "$manifest" == "$TARGET/compose.yaml" ]] \
-                && cmp -s "$manifest" "$STATE/original/compose.yaml" || stub_fail 'went back to the wrong images'
+              if [[ "$*" != 'up -d --no-build --pull never' || "$manifest" != "$TARGET/compose.yaml" ]] \
+                || ! cmp -s "$manifest" "$STATE/original/compose.yaml"; then
+                stub_fail 'went back to the wrong images'
+              fi
               printf 'up\n' >>"$STATE/go-back-calls"
               exit 0
             fi
@@ -553,6 +555,29 @@ diff -u <(sort "$STATE/original-images") <(grep -Fxf "$STATE/original-images" "$
 run_update "$BUNDLE" success
 [[ "$RESULT" == 0 && "$(cat "$TARGET/VERSION")" == v1.1 ]] || fail 'the update could not be tried again after going back'
 echo '  ok: an offline update that does not start goes back to the previous offline images'
+
+# BusyBox awk (an Alpine shell, like the stack tests' tools image) ends a /…/ literal at a "/" inside
+# [...], which once made every bundle look invalid. The same update must pass, and a bad one still fail.
+if BUSYBOX="$(command -v busybox)" && "$BUSYBOX" awk 'BEGIN {exit 0}' 2>/dev/null; then
+  # The school's ~/bin comes first on the updater's PATH (scripts/lib.sh), as on a server.
+  printf '#!/bin/sh\nprintf "%%s\\n" awk >>"$STATE/busybox-calls"\nexec %q awk "$@"\n' "$BUSYBOX" >"$TMP/school/bin/awk"
+  chmod +x "$TMP/school/bin/awk"
+  prepare busybox-awk
+  run_update "$BUNDLE" success
+  [[ "$RESULT" == 0 && "$(cat "$TARGET/VERSION")" == v1.1 ]] || fail 'BusyBox awk refused a good update'
+  [[ -s "$STATE/busybox-calls" ]] || fail 'the updater did not use BusyBox awk'
+  for scenario in traversal outside absolute; do
+    prepare "busybox-$scenario"
+    run_update "$TMP/$scenario.tar" "$scenario"
+    if [[ "$RESULT" == 0 || -s "$STATE/calls" ]] || ! grep -Fq 'invalid deployment bundle' "$TMP/output"; then
+      fail "BusyBox awk let $scenario through"
+    fi
+  done
+  rm "$TMP/school/bin/awk"
+  echo '  ok: with BusyBox awk a good update passes and an invalid bundle is still refused'
+else
+  echo '  skipped: no BusyBox here for the BusyBox awk check (the go-back stack test runs on Alpine)'
+fi
 
 # Older installations may lack the status mount folders. The app runs as a different user.
 prepare restricted-umask
