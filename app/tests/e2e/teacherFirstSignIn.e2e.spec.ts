@@ -108,7 +108,7 @@ for (const width of [360, 1280]) {
     await page.getByRole('button', { name: 'Hide password' }).click()
     await page.getByRole('button', { name: 'Confirm', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'What do you teach?' })).toBeVisible()
-    await page.getByRole('button', { name: "I don't teach these. Skip" }).click()
+    await page.getByRole('button', { name: 'Skip for now' }).click()
     await page.waitForURL(`${BASE}/`)
     await expect(page.locator('.app-header')).toBeVisible()
   })

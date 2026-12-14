@@ -288,12 +288,18 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       <em>What do you teach?</em>
                     </li>
                     <li>
-                      Choose <em>Send request</em> or <em>{"I don't teach these. Skip"}</em>.
+                      Choose <em>Send editing requests</em> to ask for them, or{' '}
+                      <em>Skip for now</em>.
                     </li>
                     <li>
                       Open <em>What I teach</em> from the account menu to send more requests later.
                     </li>
                   </ol>
+                  <p>
+                    Is your subject or grade missing? Choose <em>Message the Site Administrator</em>
+                    , write a short note and choose <em>Send message</em>. If you can already edit
+                    everything shown, choose <em>Continue</em>.
+                  </p>
                   <p>
                     Grades marked <em>Coming later</em> open when the school adds lesson plans for
                     that grade. You can use the plans while you wait. When an administrator approves

@@ -1,5 +1,7 @@
+import Link from 'next/link'
 import { redirect } from 'next/navigation'
 
+import { isSiteAdmin } from '@/access'
 import { loadTeachingGrid, teachingGridDue } from '@/lib/editingAccessRequests'
 import { getSession } from '@/lib/session'
 import { safeReturnPath, signInHref } from '@/lib/signInReturn'
@@ -19,6 +21,18 @@ export default async function TeachingPage({
   const params = await searchParams
   const next = safeReturnPath(params.next) ?? '/'
   if (params.first === '1' && !teachingGridDue(user)) redirect(next)
+  // A Site Administrator can already edit everything, so there is nothing to ask for (#856).
+  if (isSiteAdmin(user)) {
+    return (
+      <section className="teaching-page">
+        <h1>What do you teach?</h1>
+        <p>As Site Administrator you can already edit everything.</p>
+        <Link className="btn btn--primary" href={next}>
+          Continue
+        </Link>
+      </section>
+    )
+  }
   const grid = await loadTeachingGrid(payload, user)
 
   return (
