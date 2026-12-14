@@ -168,7 +168,7 @@ go_back_room() {
   fi
   estimate=$((GO_BACK_DUMP_BYTES * 8))
   ((GO_BACK_LIVE_BYTES > estimate)) && estimate="$GO_BACK_LIVE_BYTES"
-  need=$((estimate / 1024 * 11 / 10 + 262144))
+  need=$((estimate * 11 / 10240 + 262144))
   have="$("${compose[@]}" -f "$TARGET/compose.yaml" exec -T postgres df -Pk /var/lib/postgresql/data </dev/null | awk 'NR==2 {print $4}')"
   if [[ ! "$have" =~ ^[0-9]+$ ]] || ((have < need)); then
     printf 'There is not enough free space on the database disk to go back if the new version does not start (need %s KB, have %s KB).' \
