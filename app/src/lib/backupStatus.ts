@@ -701,6 +701,23 @@ function restoreStatement(journal: RestoreJournal): BackupStatement {
         ],
       }
     case 'live-check-failed':
+      // Not "undo" after a go-back (#848, review 2026-12-17): restore-db.sh refuses to undo one, because
+      // the data it replaced belongs to the newer version, which this version cannot run.
+      if (journal.goBack === '1') {
+        return {
+          ...base,
+          state: 'attention',
+          value: [
+            'Went back to the version from before the last update — its check failed after starting',
+          ],
+          detail: [
+            'The data from before that update was put back ',
+            { at: journal.updatedAt },
+            ", but the check after starting failed. The newer version's data is kept on the server. " +
+              'It cannot be put back on this version, so this cannot be undone. Call ARES.',
+          ],
+        }
+      }
       return {
         ...base,
         state: 'attention',

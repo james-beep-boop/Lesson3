@@ -448,5 +448,33 @@ for phase in staged backed-up went-back; do
 done
 rm -rf .update-pending
 
+# ⚑ The boot service and an update resumed at the same time (review 2026-12-17). The boot service finds an
+# update at "backed-up" (app may start), but the update holds its lock and, meanwhile, stops the app and
+# takes its go-back copy ("copied"). The boot service must wait for the lock and then judge the journal as
+# it is: it must not start the old app after the copy was taken.
+mkdir -p .update-pending
+printf '%s\n' backed-up >.update-pending/phase
+rm -f mock/app-running
+: >mock/calls
+exec {update_lock}>>.update.lock
+flock "$update_lock"
+# (Without the test's own lock descriptor, which would hold the lock for the boot service too.)
+./scripts/school/first-start.sh >mock/output 2>&1 {update_lock}>&- &
+boot_pid=$!
+waited=0
+while kill -0 "$boot_pid" 2>/dev/null && ((waited < 30)); do
+  [[ ! -f mock/app-running ]] || fail "the boot service started the app while an update held its lock"
+  sleep 0.1
+  waited=$((waited + 1))
+done
+kill -0 "$boot_pid" 2>/dev/null || fail "the boot service did not wait for the update's lock"
+printf '%s\n' copied >.update-pending/phase
+exec {update_lock}>&-
+if wait "$boot_pid"; then fail "the boot service started after the update took its go-back copy"; fi
+grep -Fq 'An update or a go-back was interrupted' mock/output || fail "the boot service did not say an update is unfinished"
+[[ ! -f mock/app-running ]] || fail "the boot service started the old app after the go-back copy was taken"
+no_start_or_stop
+rm -rf .update-pending
+
 if grep -Eq '^(compose pull|pull)( |$)' "$tmp"/*/mock/calls; then fail "the offline path attempted a pull"; fi
 echo 'test-first-start: PASS'

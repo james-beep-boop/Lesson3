@@ -71,7 +71,7 @@ health_probe=(curl -fsS --noproxy '*')
 # dies, so after a power cut the same command simply runs again.
 { exec 8>>"$TARGET/.update.lock"; } 2>/dev/null \
   || die "This login cannot use $TARGET. Run go-back.sh as the login that runs updates (on a school server: sudo ./go-back.sh). Nothing was changed."
-flock -n 8 || die "An update or a go-back is already running. Wait for it to finish."
+flock -n 8 || die "An update or a go-back is already running, or the server is still starting. Wait for it to finish."
 [[ ! -e "$TARGET/.update-pending" ]] \
   || die "An update has not finished. Run the same update command again to finish it first. Nothing was changed."
 # And no restore of a backup while going back, nor going back during one (go_back_take_restore_lock):

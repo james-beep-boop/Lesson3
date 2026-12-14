@@ -144,6 +144,12 @@ case "$(basename "$0")" in
             [[ "$*" == 'config --no-env-resolution --images' ]] || stub_fail "unexpected config: $*"
             awk '$1 == "image:" {print $2}' "$manifest"
             ;;
+          # The disk of the attached files and its free space, for the room to go back (review 2026-12-17).
+          run)
+            [[ "$manifest" == "$TARGET/compose.yaml" && "$*" == 'run --rm --no-deps -T --entrypoint sh app -ec '*ARTIFACT_CACHE_DIR*'stat -c %d'* ]] \
+              || stub_fail "unexpected run: $*"
+            printf '902\n9999999\n'
+            ;;
           # Going back (#848): the go-back copy with the app stopped, and starting the previous version.
           stop|start)
             [[ "$manifest" == "$TARGET/compose.yaml" ]] || stub_fail "unexpected $1: $*"
@@ -169,6 +175,8 @@ case "$(basename "$0")" in
               pg_dump) printf 'dump of original\n' ;;
               # Room on the database volume to go back, once the copy is made.
               df) printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\nfoo 99999999 0 9999999 0%% /\n' ;;
+              # And which disk it is (review 2026-12-17: places on one disk are added up).
+              stat) [[ "$*" == 'exec -T postgres stat -c %d /var/lib/postgresql/data' ]] || stub_fail "unexpected stat: $*"; echo 901 ;;
               psql)
                 case "${*: -1}" in
                   *pg_database_size*) echo 1000 ;;
@@ -639,6 +647,24 @@ for phase in going-back restoring; do
   status_is went-back went-back
 done
 echo '  ok: an interrupted offline go-back carries on without the space to unpack the update file again'
+
+# ⚑ R1 (review 2026-12-17): a power cut from the go-back copy on (the app is stopped, the images are
+# loaded), then the same USB file with no longer the room to unpack it or to load its images: the same
+# command carries on from the files the first attempt verified and kept, and loads nothing again.
+for phase in copied activating opening; do
+  prepare "resume-low-space-$phase"
+  INTERRUPT="$phase" run_update "$BUNDLE" success
+  [[ "$RESULT" == 137 && "$(cat "$TARGET/.update-pending/phase")" == "$phase" ]] || fail "the test did not interrupt after $phase"
+  : >"$STATE/tar-calls"
+  INTERRUPT='' run_update "$BUNDLE" space
+  [[ "$RESULT" == 0 && "$(cat "$TARGET/VERSION")" == v1.1 && ! -e "$TARGET/.update-pending" ]] \
+    || fail "an offline update killed after '$phase' did not finish with too little room to unpack"
+  [[ ! -s "$STATE/tar-calls" ]] || fail "resuming at '$phase' unpacked the update file again"
+  [[ "$(grep -c '^load$' "$STATE/calls")" == 1 && "$(grep -c '^backup$' "$STATE/calls")" == 1 ]] \
+    || fail "resuming at '$phase' loaded the images or made the backup again"
+  status_is completed success
+done
+echo '  ok: an offline update killed after the go-back copy finishes from the kept files without the room to unpack again'
 
 # BusyBox awk (an Alpine shell, like the stack tests' tools image) ends a /…/ literal at a "/" inside
 # [...], which once made every bundle look invalid. The same update must pass, and a bad one still fail.

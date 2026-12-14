@@ -319,7 +319,15 @@ itself then, because teachers may already have saved work in it.
 
 If going back also stops (for example, a power cut), the message says so and asks you to call ARES.
 Nothing has been deleted. Run **the same update command again**: it carries on going back from where
-it stopped.
+it stopped. The same is true for a power cut during the update itself: run the same command again.
+It carries on from what it already saved on the server, so it works even if the disk has filled up
+since. Going back never waits for ever: if the previous version does not start within a few minutes,
+it stops and says to call ARES. If the backup page then says going back "failed its check", call
+ARES too; that cannot be undone from the page.
+
+If the server restarts while an update is running, it waits for the update to finish before it
+opens ARES Lesson Plans. If you start an update while the server is still starting, the update says
+so: wait a few minutes and run it again.
 
 An update, and going back, wait while a restore of a backup is unfinished or still running. The
 message says so, and nothing is changed: let that restore finish, or finish or cancel it first (see
@@ -333,7 +341,8 @@ school cannot work with), run:
 cd /srv/lesson3 && sudo ./go-back.sh
 ```
 
-It changes nothing. It first checks there is room on the disk to go back, and says so if there is not.
+It changes nothing. It first checks there is room on the disk to go back (for the lesson plans and
+for the attached files), and says so if there is not.
 It shows the version it would go back to, the time of the update, and a warning:
 **work saved since the update will be lost** (lesson plans, changes, files and accounts added or
 changed after that time). If that is what you want, run:
@@ -629,7 +638,10 @@ DEPLOYMENT.md, "Going back to the previous version", describes the steps and fil
 - **Room to go back.** Once the copy is written and before any migration, the updater checks the room
   the previous release's staged restore will need (its own rules): the whole copy, supporting files
   included, plus 128 MB in `TMPDIR` (else `/tmp`), and on the database volume the larger of the live
-  database and 8 times the dump, plus 10 % and 256 MB. If either is short it removes the copy, starts
+  database and 8 times the dump, plus 10 % and 256 MB, and on the volume of the attached files (where
+  the restore unpacks them into a new folder) their size plus 64 MB. Places on one filesystem (the
+  same device number, as `stat -c %d` shows on the host and in the containers) must hold their
+  needs added up: the restore has all three at once. If any is short it removes the copy, starts
   the app again and stops unchanged. `go-back.sh` checks the same before it asks.
 - **The backup login.** Run as root, the updater takes its encrypted pre-update backup as the owner of
   `out/ops` (`runuser -u <login>`, which sets that login's `HOME`), so the backup finds that login's
@@ -665,7 +677,18 @@ DEPLOYMENT.md, "Going back to the previous version", describes the steps and fil
   power cut gives them back too, also when the restore had already finished.
   Each step is a phase in `.update-pending/phase` (`going-back`, `restoring`, `restored`,
   `went-back`); the same command resumes from that state, without unpacking or space-checking the
-  update file again (it must be the same file: method and verified checksum). It ends with exit
+  update file again (it must be the same file: method and verified checksum). The same holds for an
+  update stopped at `copied`, `activating` or `opening` (the app is stopped then): it carries on from
+  `.update-pending/bundle/` and `.update-pending/activation-compose.yaml` (the Compose file it
+  activates, with the verified local image names of an offline file), and does not unpack, load,
+  pull or space-check again. The restore that goes back bounds every step that waits on a container
+  (migrating its staged copy, starting Gotenberg and the services, the checks: five minutes each,
+  ten for the checks; each probe of the app 15 seconds), also on `--resume`; one that runs out of time
+  fails and the updater says to call ARES. If the newer version changed how its database records its
+  files folder (`supporting_files_storage`) so the previous release cannot read it, going back still
+  goes on: that folder is recorded as unknown, so the newer database's files are kept, also by a later
+  `--discard-previous`. If the previous version's check fails after the swap, the terminal and the
+  backup status page say to call ARES (never to undo: `--undo` refuses a go-back). It ends with exit
   status 3, `status.json` result `went-back`, and the record moved to
   `releases/<old>-to-<new>.went-back-<UTC>/`, so the same update can be retried.
 - **Deliberate go-back.** `go-back.sh` (without `--confirm GO-BACK`, it only prints what would happen)
@@ -676,6 +699,9 @@ DEPLOYMENT.md, "Going back to the previous version", describes the steps and fil
   running it without `--confirm` while one is unfinished leaves the recorded status as it is.
 - **Reboots.** The school boot service (`scripts/school/first-start.sh`) refuses to start the app while
   `.update-pending` is past `backed-up` or `.go-back-pending` exists, until either reaches `went-back`.
+  It holds the updaters' lock (`.update.lock`) from before that check until it has started the app, so
+  an update resumed at the same time cannot take its copy in between; it waits for a running update
+  or go-back, and those refuse to start while it holds the lock ("the server is still starting").
 - **The newer database is kept.** Both paths use the A1 staged restore, which renames the replaced
   database to `lesson3_before_restore_<id>` and ends its journal `accepted` with `goBack: 1`
   (`--undo` is refused: going forward again means updating again; the backup status page says it

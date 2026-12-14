@@ -61,7 +61,10 @@ so stopping and waiting for ARES left it without the program.
   `scripts/lib/go-back-steps.sh` (tested with #847's updater, kept byte for byte as a fixture).
 - **A reboot does not reopen the app.** From the go-back copy until going back has finished, the
   school boot service leaves the app stopped: work saved then would be removed by going back, or
-  the previous version would start on the newer database.
+  the previous version would start on the newer database The boot service judges that under the updaters' own lock and
+  holds it until the app has started (review 2026-12-17): otherwise an update resumed meanwhile could
+  take its copy between the check and the start, and the old app would then take work going back
+  removes. It waits for a running update rather than refusing it, so a reboot during one ends running.
 - **The §10a order, through the previous release's restore.** Stop the app, put the previous
   deployment files back, restore the copy with the **previous** `restore-db.sh --go-back` (the A1
   staged restore, checked by the previous migrate image), start the previous images, check `/login`.
@@ -77,6 +80,19 @@ so stopping and waiting for ARES left it without the program.
   it: going forward again means updating again. A technician drops it with `--discard-previous`.
 - **A failed going-back stops** with everything kept and says to call ARES; the same command carries
   on, from what is on disk, without unpacking the update file again (it needs no space for it).
+- **From the copy on, a resume needs nothing more than the disk (review 2026-12-17).** The app is
+  stopped then, so an update cut at `copied`, `activating` or `opening` carries on from the verified
+  files it kept, never from the file again: unpacking, loading or a space check could otherwise stop
+  it before it reaches either the new version or going back.
+- **The room check adds up shared disks (review 2026-12-17)** and counts the attached files' volume:
+  the restore has the dump, the second database and the unpacked files at once, usually on one disk.
+- **Going back never waits for ever (review 2026-12-17).** Every step of the go-back restore that waits
+  on a container is time-limited; a failed check after the swap names ARES, never `--undo`, which a
+  go-back refuses.
+- **Going back does not depend on the newer schema (review 2026-12-17).** If the newer version records
+  its files folder in a way the previous release cannot read, the go-back goes on and records that
+  folder as unknown, which the restore's existing rule reads as "keep these files". Refusing instead
+  would leave the school with neither version on every retry.
 - **A finished go-back does not block later restores.** Nobody confirms it, so a later live restore
   supersedes its journal and keeps its database in `restore-retained/`.
 - Exit status 3 means "went back", so a caller (the browser update step) can tell it from success and failure.

@@ -8,8 +8,9 @@
 # the release bundles are fixtures:
 #
 #   v9.0.0  release A, built from this checkout.
-#   v9.1.0  a bad release B: its "migration" really changes the database (a new table and changed
-#           titles), and its app then works only in part: /login fails, every other page answers.
+#   v9.1.0  a bad release B: its "migration" really changes the database (a new table, changed titles,
+#           and a files-folder key of another type, which release A cannot read), and its app then works
+#           only in part: /login fails, every other page answers.
 #   v9.2.0  a good release B: release A's images, with a marker in the app's environment.
 #
 # Scenarios: an update to the bad B goes back by itself and ends on A with the data exactly as before
@@ -226,7 +227,7 @@ probe_compose() { # a | bad | good
       /^  [a-z]+:$/ { service = $1 }
       variant == "bad" && service == "migrate:" && /^    image: / { print "    image: " pg; print "    pull_policy: missing"; next }
       variant == "bad" && service == "migrate:" && /^    command: / {
-        print "    command: [\"psql\", \"-v\", \"ON_ERROR_STOP=1\", \"-d\", \"postgresql://lesson3:probe_password@postgres:5432/lesson3\", \"-c\", \"CREATE TABLE bad_release_probe (ran_at timestamptz DEFAULT now()); INSERT INTO bad_release_probe DEFAULT VALUES; UPDATE lesson_plans SET title = title || '"'"' (changed by the bad release)'"'"';\"]"
+        print "    command: [\"psql\", \"-v\", \"ON_ERROR_STOP=1\", \"-d\", \"postgresql://lesson3:probe_password@postgres:5432/lesson3\", \"-c\", \"CREATE TABLE bad_release_probe (ran_at timestamptz DEFAULT now()); INSERT INTO bad_release_probe DEFAULT VALUES; UPDATE lesson_plans SET title = title || '"'"' (changed by the bad release)'"'"'; ALTER TABLE supporting_files_storage ALTER COLUMN storage_key TYPE text;\"]"
         next
       }
       { print }
@@ -382,6 +383,11 @@ check "[cut] the restore journal stopped after the swap" eq "$(journal_key state
 check "[cut] the bad release's migration really ran on the database it left" eq \
   "$(read_kept "$(journal_key previous)" 'SELECT count(*) FROM bad_release_probe;')" 1
 check "[cut] the restore files are still the backup account's" eq "$(restore_files_owned)" ""
+# ⚑ R5 (review 2026-12-17): the bad release also changed how its database records its files folder, in a
+# way release A cannot read. Going back must not depend on that: it goes on, and keeps those files.
+check "[cut] going back did not depend on the bad release's files layout" has "its database and files are kept as they are"
+check "[cut] the bad release's changed files layout is in the database it left" eq \
+  "$(read_kept "$(journal_key previous)" "SELECT data_type FROM information_schema.columns WHERE table_name = 'supporting_files_storage' AND column_name = 'storage_key';")" text
 # ⚑ R3 (review 2026-12-16): the update ran as root; its encrypted backup ran as the backup login.
 check "[cut] the pre-update backup was taken as the backup login" has "taking encrypted pre-migration backup as node"
 check "[cut] and its files belong to the backup login" eq \

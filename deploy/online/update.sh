@@ -116,7 +116,7 @@ need timeout
 [[ ! -d "$TARGET/.update-lock" ]] \
   || die "an older updater's lock exists at $TARGET/.update-lock; confirm no updater is running before removing it"
 exec 8>>"$LOCK" || die "cannot open the update lock at $LOCK"
-flock -n 8 || die "another update or go-back is running (it holds $LOCK); wait for it to finish"
+flock -n 8 || die "another update or go-back is running, or the server is still starting (it holds $LOCK); wait for it to finish"
 [[ ! -e "$TARGET/.go-back-pending" ]] \
   || die "Going back to the previous version has not finished. Run $TARGET/go-back.sh --confirm GO-BACK to finish it first. Nothing was changed."
 # Only an updater killed outright leaves these behind (and a go-back.sh whose last step a power cut
@@ -264,10 +264,22 @@ activation_failed() {
 # before the update file is checked or unpacked again: those checks need free space the first attempt
 # may have used up, and the file plays no part in going back. It must still be the same update
 # command: the method and the checksum the first attempt verified, or the same folder.
+# ⚑ THE SAME FROM THE GO-BACK COPY ON (review 2026-12-17): from "copied" the app is stopped, the new images
+# are loaded (or downloaded) and the copy takes room, so unpacking the file, loading its images, pulling,
+# or checking for room again could stop the resume before it reaches either the new version or going
+# back, and leave the school with no running version. Such a resume uses the files the first attempt
+# verified and kept in the pending update: bundle/ and activation-compose.yaml (the Compose file it
+# activates, for a file update with the verified local image names).
+on_disk=0
 pending_phase="$(cat "$PENDING/phase" 2>/dev/null || true)"
 case "$pending_phase" in
-  going-back|restoring|restored|went-back)
-    for file in previous/VERSION bundle/VERSION go-back update-file; do
+  copied|activating|opening|going-back|restoring|restored|went-back)
+    pending_needs=(previous/VERSION bundle/VERSION update-file)
+    case "$pending_phase" in
+      copied|activating|opening) pending_needs+=(activation-compose.yaml) ;;
+      *) pending_needs+=(go-back) ;;
+    esac
+    for file in "${pending_needs[@]}"; do
       [[ -f "$PENDING/$file" ]] || die "pending update state is incomplete; missing $file"
     done
     if [[ -n "$update_file" ]]; then
@@ -283,22 +295,25 @@ case "$pending_phase" in
     # From a folder (no update file), its files are compared directly, as on any resume.
     [[ -n "$update_file" ]] || same_bundle "$PENDING" \
       || die "conflicting bundle: retry with the same release files and update method"
-    previous_version="$(tr -d '[:space:]' <"$PENDING/previous/VERSION")"
-    [[ "$old_version" == "$previous_version" ]] || die "installed VERSION conflicts with the pending update"
-    new_version="$(tr -d '[:space:]' <"$PENDING/bundle/VERSION")"
-    go_back_copy="$(<"$PENDING/go-back")"
-    [[ "$go_back_copy" =~ $GO_BACK_COPY_RE ]] || die "the pending update records an invalid go-back copy; inspect $PENDING"
     # The signature outcome of the attempt that staged this update (written when it was staged).
-    # (Missing only if somebody removed it: going back still goes on, the status then says null.)
+    # (Missing only if somebody removed it: the update still goes on, the status then says null.)
     signature_status="$(cat "$PENDING/signature" 2>/dev/null || true)"
     case "$signature_status" in verified|override|no-trusted-key) ;; *) signature_status= ;; esac
-    need docker
-    need curl
-    health_probe=(curl -fsS)
-    [[ -z "$offline_file" ]] || health_probe+=(--noproxy '*')
-    publish_status=1
-    echo "update: carrying on going back to $old_version"
-    go_back_after_failure ;;
+    on_disk=1
+    case "$pending_phase" in copied|activating|opening) ;; *)
+      previous_version="$(tr -d '[:space:]' <"$PENDING/previous/VERSION")"
+      [[ "$old_version" == "$previous_version" ]] || die "installed VERSION conflicts with the pending update"
+      new_version="$(tr -d '[:space:]' <"$PENDING/bundle/VERSION")"
+      go_back_copy="$(<"$PENDING/go-back")"
+      [[ "$go_back_copy" =~ $GO_BACK_COPY_RE ]] || die "the pending update records an invalid go-back copy; inspect $PENDING"
+      need docker
+      need curl
+      health_probe=(curl -fsS)
+      [[ -z "$offline_file" ]] || health_probe+=(--noproxy '*')
+      publish_status=1
+      echo "update: carrying on going back to $old_version"
+      go_back_after_failure ;;
+    esac ;;
 esac
 
 # ⚑ Signed updates (#847). An update file must carry a signature made by a key in the INSTALLED
@@ -309,7 +324,11 @@ esac
 signers="$TARGET/update-signers"
 not_from_ares="This update is damaged or not from ARES. Nothing was changed."
 [[ -z "$update_file" || ( -f "$update_file" && -r "$update_file" ) ]] || die "Cannot read the update file."
-if [[ "${ALLOW_UNSIGNED_UPDATE:-}" == 1 ]]; then
+if [[ "$on_disk" == 1 ]]; then
+  # Checked by the attempt that staged this update; its outcome was read above. Its files are used
+  # from the pending update, never from the file again.
+  :
+elif [[ "${ALLOW_UNSIGNED_UPDATE:-}" == 1 ]]; then
   signature_status=override
   echo "update: WARNING: not checking that this update comes from ARES (ALLOW_UNSIGNED_UPDATE=1)" >&2
   # Keep an earlier success visible (see above), but always record that this attempt used the
@@ -350,7 +369,10 @@ if [[ -n "$update_file" ]]; then
   # shellcheck source=deploy/online/offline-update.sh disable=SC1091
   source "$SOURCE/scripts/lib/offline-update.sh"
 fi
-if [[ -n "$offline_file" ]]; then
+if [[ "$on_disk" == 1 && -n "$update_file" ]]; then
+  # (From a folder, SOURCE stays that folder: nothing is unpacked, and same_bundle compares it below.)
+  SOURCE="$PENDING/bundle"
+elif [[ -n "$offline_file" ]]; then
   need docker
   unpack_offline_update
 elif [[ -n "$bundle_file" ]]; then
@@ -398,7 +420,9 @@ if [[ -e "$PENDING" ]]; then
   for file in phase previous/VERSION previous/compose.yaml previous/.env.example; do
     [[ -f "$PENDING/$file" ]] || die "pending update state is incomplete; missing $file"
   done
-  same_bundle "$PENDING" || die "conflicting bundle: retry with the same release files and update method"
+  # (A resume from the files on disk already matched the update file to the one recorded, above.)
+  [[ "$SOURCE" == "$PENDING/bundle" ]] || same_bundle "$PENDING" \
+    || die "conflicting bundle: retry with the same release files and update method"
   phase="$(cat "$PENDING/phase")"
   case "$phase" in staged|backed-up|copied|activating|opening) ;;
     *) die "invalid pending phase '$phase'" ;;
@@ -464,11 +488,11 @@ if [[ -f "$PENDING/go-back" ]]; then
   go_back_copy="$(<"$PENDING/go-back")"
   [[ "$go_back_copy" =~ $GO_BACK_COPY_RE ]] || die "the pending update records an invalid go-back copy; inspect $PENDING"
 fi
-if [[ -n "$offline_file" ]]; then
+if [[ -n "$offline_file" && "$on_disk" == 0 ]]; then
   verify_offline_archive_images
 fi
 publish_status=1
-if [[ -n "$offline_file" ]]; then
+if [[ -n "$offline_file" && "$on_disk" == 0 ]]; then
   progress loading "Loading and checking the update images."
   load_offline_images
 fi
@@ -525,13 +549,19 @@ if [[ ! -f "$PENDING/go-back" && ( "$phase" == staged || "$phase" == backed-up )
   fi
 fi
 
-activation_compose="$PENDING/bundle/compose.yaml"
-if [[ -n "$offline_file" ]]; then
-  activation_compose="$OFFLINE_STAGE/compose.yaml"
-else
-  progress downloading "Downloading the update images."
-  echo "update: downloading $new_version images before activation"
-  "${compose[@]}" -f "$activation_compose" pull || die "Downloading the update images failed."
+activation_compose="$PENDING/activation-compose.yaml"
+if [[ "$on_disk" == 0 ]]; then
+  if [[ -n "$offline_file" ]]; then
+    verified_compose="$OFFLINE_STAGE/compose.yaml"
+  else
+    verified_compose="$PENDING/bundle/compose.yaml"
+    progress downloading "Downloading the update images."
+    echo "update: downloading $new_version images before activation"
+    "${compose[@]}" -f "$verified_compose" pull || die "Downloading the update images failed."
+  fi
+  # Kept before the go-back copy, so a resume from it needs nothing more (see on_disk above).
+  cp -p "$verified_compose" "$activation_compose.tmp" && mv -f "$activation_compose.tmp" "$activation_compose" \
+    && sync -f "$activation_compose" || die "Cannot keep the verified Compose file of version $new_version."
 fi
 
 # ⚑ NOBODY USES A NEW VERSION BEFORE IT HAS ANSWERED (review 2026-12-14). It first starts WITHOUT its

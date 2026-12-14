@@ -26,7 +26,11 @@ Concise record of delivered product changes, newest first. Detailed implementati
   opened to teachers only once it answers, so going back never removes work saved on it; an update
   or a go-back waits until an unfinished or running restore of a backup is finished, and no restore
   can start while one runs; a database update that hangs counts against the five minutes; and the backup page says
-  plainly that going back cannot be undone.
+  plainly that going back cannot be undone. An update stopped by a power cut after its copy finishes
+  from what it already saved, even with a full disk; the server's start waits for a running update;
+  the room check counts attached files and disks the steps share; going back never waits for ever and
+  says to call ARES (never to undo) if its check fails; and it still works when the new version changed
+  how it records its files.
 - **Simpler lesson menus (#854).** Share and Presentation group actions under Download, Email and
   Discuss. Choose a format beside each file or group of files. Phones show Word under Email and
   PPTX under both Download and Email. The Share menu no longer offers JSON.

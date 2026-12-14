@@ -126,7 +126,13 @@ case "$args" in
     while [[ "$1" != -c ]]; do shift; done
     sh -c "$2"
     exit $? ;;
+  # A probe of the app that never answers (PROBE_HANGS=1).
+  *"exec -T app node -e"*) [[ "${PROBE_HANGS:-0}" != 1 ]] || exec sleep 60 ;;
+  # A migration that never ends (MIGRATE_HANGS=1).
+  *"migrate npx payload migrate"*) [[ "${MIGRATE_HANGS:-0}" != 1 ]] || exec sleep 60; cat >>"$CALLS" ;;
   *"up -d"*)
+    # A start of service UP_HANGS that never returns (Compose waiting on a migration that hangs, say).
+    [[ -z "${UP_HANGS:-}" || "$args" != *"up -d $UP_HANGS"* ]] || exec sleep 60
     if [[ "${CHECK_CACHE_EMPTY:-0}" == 1 && -e "$ARTIFACT_CACHE_DIR/stale.bin" ]]; then
       echo "app startup attempted before cache invalidation" >&2; exit 1
     fi ;;
@@ -213,7 +219,9 @@ run() {
     UNSAFE_DBS="${UNSAFE_DBS:-}" EXTRA_DBS="${EXTRA_DBS:-}" RAW_DB_LINES="${RAW_DB_LINES:-}" \
     RAW_DB_NAMES="${RAW_DB_NAMES:-}" TWO_KEY_DBS="${TWO_KEY_DBS:-}" NO_KEY_DBS="${NO_KEY_DBS:-}" \
     PENDING_DBS="${PENDING_DBS:-}" PENDING_FOLDER="${PENDING_FOLDER:-}" BAD_LEGACY_DBS="${BAD_LEGACY_DBS:-}" \
-    REAPPEARED_DBS="${REAPPEARED_DBS:-}" \
+    REAPPEARED_DBS="${REAPPEARED_DBS:-}" UP_HANGS="${UP_HANGS:-}" PROBE_HANGS="${PROBE_HANGS:-0}" \
+    MIGRATE_HANGS="${MIGRATE_HANGS:-0}" \
+    RESTORE_START_SECONDS="${RESTORE_START_SECONDS:-}" \
     RESTORE_TEST_INTERRUPT_AFTER="${RESTORE_TEST_INTERRUPT_AFTER:-}" RESTORE_LOCK_INHERITED="${RESTORE_LOCK_INHERITED:-}" \
     bash "$RESTORE" "$@" <"$SANDBOX/answer" >"$SANDBOX/output" 2>&1
   EXIT=$?
@@ -1161,6 +1169,66 @@ COUNTS_FIXTURE=$'lesson_bundle_versions 0\nlesson_plans 0\nmessages 0\nsubject_g
 check "going back to a copy with no account yet succeeds" state_is accepted
 check "and says the copy was taken before the first administrator" has 'taken before the first administrator was created'
 check "and does not fail it" lacks 'FAIL  users = 0'
+
+# ⚑ R5 (review 2026-12-17): the newer version may have changed how its database records its files folder
+# (a key table this older release cannot read). Going back must not depend on that schema: it goes on,
+# keeps the newer database, and records its folder as unknown, so no later step deletes those files.
+for layout in UNSAFE_DBS TWO_KEY_DBS NO_KEY_DBS BAD_LEGACY_DBS; do
+  go_back_case go-back
+  printf -v "$layout" '%s' lesson3
+  DBS="lesson3 lesson3_incoming_*" go_back
+  unset "$layout"
+  check "going back from a newer files layout ($layout) succeeds" state_is accepted
+  check "it says the newer files are kept ($layout)" has "its database and files are kept as they are"
+  check "it records the newer folder as unknown ($layout)" grep -q '"previousFolder": ""' "$SANDBOX/repo/out/ops/restore-journal.json"
+  # Later, the newer database (fenced since the swap) is discarded: its files must stay.
+  previous_db="$(sed -n 's/^  "previous": "\(.*\)",$/\1/p' "$SANDBOX/repo/out/ops/restore-journal.json")"
+  DBS="lesson3 $previous_db" BLOCKED_DBS="$previous_db" run "$previous_db" --discard-previous
+  check "discarding the newer database later drops it ($layout)" called "DROP DATABASE \"$previous_db\""
+  check "discarding the newer database later keeps its files ($layout)" has 'kept the supporting files of'
+done
+# Every other live restore still refuses a live database whose folder it cannot read.
+prepare_case
+UNSAFE_DBS=lesson3 live ""
+check "a live restore (not a go-back) still refuses an unreadable live files folder" has "could not find the live database's supporting files folder"
+
+# ⚑ R4 (review 2026-12-17): nobody watches a go-back, so nothing in it waits for ever on a container.
+# After the swap: a start of the app that never returns (Compose waiting on a migration that hangs), and a
+# probe that never answers. Both fail in time, and --resume completes the go-back once they work.
+for hang in UP_HANGS=app PROBE_HANGS=1; do
+  go_back_case go-back
+  started_at=$SECONDS
+  printf -v "${hang%%=*}" '%s' "${hang#*=}"
+  DBS="lesson3 lesson3_incoming_*" RESTORE_START_SECONDS=2 go_back
+  unset "${hang%%=*}"
+  check "a go-back whose start hangs ($hang) is given up on in time" test $((SECONDS - started_at)) -lt 45
+  check "a go-back whose start hangs ($hang) fails" failed
+  check "a go-back whose start hangs ($hang) has swapped and is not accepted" test "$(jstate)" != accepted
+  if [[ "$hang" == PROBE_HANGS=1 ]]; then
+    # ⚑ R6 (review 2026-12-17): its check failed after the swap. --undo refuses a go-back, so the
+    # message must not offer it: it names ARES.
+    check "a go-back whose check failed after the swap says to call ARES" has 'Call ARES.'
+    check "a go-back whose check failed after the swap does not offer --undo" lacks 'To put it back: scripts/restore-db.sh --undo'
+    run "" --status
+    check "--status of that go-back says to call ARES" has 'Call ARES.'
+    check "--status of that go-back does not offer --undo" lacks 'next: --undo puts the previous database back'
+  fi
+  run "" --resume
+  check "--resume completes it once the start works ($hang)" state_is accepted
+done
+# Before the swap: migrating the staged copy, and starting the PDF converter for its check. Both fail in
+# time, drop the staged copy and leave the live database as it was.
+for hang in MIGRATE_HANGS=1 UP_HANGS=gotenberg; do
+  go_back_case go-back
+  started_at=$SECONDS
+  printf -v "${hang%%=*}" '%s' "${hang#*=}"
+  DBS="lesson3 lesson3_incoming_*" RESTORE_START_SECONDS=2 go_back
+  unset "${hang%%=*}"
+  check "a go-back whose staged step hangs ($hang) is given up on in time" test $((SECONDS - started_at)) -lt 45
+  check "a go-back whose staged step hangs ($hang) fails" failed
+  check "a go-back whose staged step hangs ($hang) swaps nothing" not_called 'RENAME TO'
+  check "a go-back whose staged step hangs ($hang) says the live database was not changed" has 'the live database was not changed'
+done
 
 # ⚑ R2 (review 2026-12-16): the restore lock protects only a RUNNING update or go-back. One that a power
 # cut stopped holds nothing, but its go-back copy would later replace whatever a restore puts live now,

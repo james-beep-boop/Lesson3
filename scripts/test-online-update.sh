@@ -8,6 +8,8 @@ journal_write() { # state copy
   printf '{\n  "version": "1",\n  "state": "%s",\n  "backup": "%s",\n  "goBack": "1"\n}\n' "$1" "$2" \
     >"$TEST_TARGET/out/ops/restore-journal.json"
 }
+# The device number of a disk the room check asks about ($1). room-shared: all on the temporary folder's.
+room_device() { if [[ "$FAIL_STAGE" == room-shared ]]; then /usr/bin/stat -c %d -- "$TMPDIR"; else echo "$1"; fi; }
 case "$(basename "$0")" in
   docker)
     if [[ "${1:-}" == image && "${2:-}" == inspect ]]; then
@@ -99,11 +101,16 @@ case "$(basename "$0")" in
           [[ "$(cat "$STUB_ROOT/ports")" == closed ]] || stub_fail 'the new version was checked with its port open'
           [[ "$(cat "$TEST_TARGET/.update-pending/phase")" == activating ]] || stub_fail 'private probe outside activation'
           echo health >>"$STUB_ROOT/calls"
-          case "$FAIL_STAGE" in health|restore*|previous-*) exit 1 ;; esac
+          case "$FAIL_STAGE" in health|space-health|restore*|previous-*) exit 1 ;; esac
           exit 0
         fi
         [[ "$manifest" == "$TEST_TARGET/compose.yaml" && "${1:-}" == -T && "${2:-}" == postgres ]] \
           || stub_fail "unexpected exec: $*"
+        if [[ "$*" == '-T postgres stat -c %d /var/lib/postgresql/data' ]]; then
+          # ⚑ R3 (review 2026-12-17): which disk the database is on. room-shared: the temporary folder's.
+          room_device 901
+          exit 0
+        fi
         if [[ ! -e "$TEST_TARGET/.update-pending" && ( "$*" == '-T postgres df -Pk /var/lib/postgresql/data' || "$*" == *pg_database_size* ) ]]; then
           # ⚑ go-back.sh's room check (review 2026-12-16), before it asks: the copy of the last update.
           [[ -f "$(jq -r .goBack "$TEST_TARGET/out/ops/update/previous.json")" ]] || stub_fail 'go-back.sh asked for room without a copy'
@@ -112,6 +119,7 @@ case "$(basename "$0")" in
           if [[ "$3" == psql ]]; then echo 1000; exit 0; fi
           space=9999999
           [[ "$FAIL_STAGE" != room-db ]] || space=200000
+          [[ "$FAIL_STAGE" != room-shared ]] || space=400000
           printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\nfoo 99999999 0 %s 0%% /var/lib/postgresql/data\n' "$space"
           exit 0
         fi
@@ -121,6 +129,7 @@ case "$(basename "$0")" in
           echo room >>"$STUB_ROOT/go-back-calls"
           space=9999999
           [[ "$FAIL_STAGE" != room-db ]] || space=200000
+          [[ "$FAIL_STAGE" != room-shared ]] || space=400000
           printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\nfoo 99999999 0 %s 0%% /var/lib/postgresql/data\n' "$space"
           exit 0
         fi
@@ -150,6 +159,17 @@ case "$(basename "$0")" in
             ;;
           *) stub_fail "unexpected exec: $*" ;;
         esac
+        exit 0
+        ;;
+      run)
+        # ⚑ R3 (review 2026-12-17): the disk of the attached files, and its free space, for the room check.
+        [[ "$manifest" == "$TEST_TARGET/compose.yaml" && "$*" == '--rm --no-deps -T --entrypoint sh app -ec '*ARTIFACT_CACHE_DIR*'stat -c %d'*'df -Pk'* ]] \
+          || stub_fail "unexpected run: $*"
+        room_device 902
+        space=9999999
+        [[ "$FAIL_STAGE" != room-attached ]] || space=1000
+        [[ "$FAIL_STAGE" != room-shared ]] || space=400000
+        echo "$space"
         exit 0
         ;;
       up)
@@ -252,7 +272,7 @@ case "$(basename "$0")" in
       fi
       # The updater of #847 (fixture) asks on the port while activating.
       echo health >>"$STUB_ROOT/calls"
-      case "$FAIL_STAGE" in health|restore*|previous-*) exit 1 ;; esac
+      case "$FAIL_STAGE" in health|space-health|restore*|previous-*) exit 1 ;; esac
       exit 0
     fi
     cmp -s "$TEST_TARGET/compose.yaml" "$TEST_ORIGINAL/compose.yaml" || stub_fail 'health probe of an unknown version'
@@ -295,11 +315,12 @@ case "$(basename "$0")" in
     ;;
   df)
     space=9999999
-    [[ "$FAIL_STAGE" != space ]] || space=100
+    [[ "$FAIL_STAGE" != space && "$FAIL_STAGE" != space-health ]] || space=100
     # R6: too little room in the temporary folder that going back would unpack the copy into.
     [[ "$FAIL_STAGE" != room-tmp || "${*: -1}" != "$TMPDIR" ]] || space=1000
     # ⚑ R1 (review 2026-12-16): room for the 4 MB attachment's dump alone plus 128 MB, not for the whole copy.
     [[ "$FAIL_STAGE" != room-files || "${*: -1}" != "$TMPDIR" ]] || space=$((131072 + 2048))
+    [[ "$FAIL_STAGE" != room-shared || "${*: -1}" != "$TMPDIR" ]] || space=400000
     printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\nfoo 99999999 0 %s 0%% /\n' "$space"
     exit 0
     ;;
@@ -973,6 +994,37 @@ completed
 gcount_is restore 0
 echo "  ok: killed after 'opening', the same command finishes the update and never goes back by itself"
 
+# ⚑ R1 (review 2026-12-17): killed from the go-back copy on (the app is stopped), then the same command
+# with too little room left to unpack the update file or pass a space check: it carries on from the files
+# the first attempt kept, without unpacking, downloading or checking space again. Another file is refused.
+for phase in copied activating opening; do
+  prepare "resume-low-space-$phase"
+  INTERRUPT="$phase" run_update success
+  [[ "$RESULT" == 137 && "$(cat "$PENDING/phase")" == "$phase" ]] || fail "the test did not interrupt after $phase"
+  run_update success "$NEXT"
+  failed_with 'conflicting bundle'
+  [[ "$(cat "$PENDING/phase")" == "$phase" ]] || fail "another update file moved the update on ($phase)"
+  : >"$CASE/tar-calls"
+  run_update space
+  completed
+  count_is pull 1
+  count_is backup 1
+  gcount_is dump 1
+  [[ ! -s "$CASE/tar-calls" ]] || fail "resuming at '$phase' unpacked the update file again"
+  echo "  ok: killed after '$phase', the same command finishes from the kept files with too little room to unpack"
+done
+# The same with a new version that does not start: it goes back, also with too little room to unpack.
+for phase in copied activating; do
+  prepare "resume-low-space-health-$phase"
+  INTERRUPT="$phase" run_update health
+  [[ "$RESULT" == 137 ]] || fail "the test did not interrupt after $phase"
+  : >"$CASE/tar-calls"
+  run_update space-health
+  went_back
+  [[ ! -s "$CASE/tar-calls" ]] || fail "going back after '$phase' unpacked the update file again"
+done
+echo "  ok: killed after 'copied' or 'activating', a new version that does not start still goes back with too little room to unpack"
+
 # ⚑ ONCE PEOPLE CAN USE THE NEW VERSION IT IS NEVER TAKEN BACK BY ITSELF (R2). It answered while
 # private, then fails once opened: work may be saved on it, so the update stops and names ARES.
 for stage in open-start open-health; do
@@ -1332,7 +1384,10 @@ fi
 # updated, the copy is removed again, and the app runs again.
 # room-files (review 2026-12-16): a small database with a 4 MB attachment, and room in the temporary folder
 # for the dump but not for the whole copy, which restore-db.sh asks for first.
-for stage in room-tmp room-db room-files; do
+# ⚑ room-attached and room-shared (review 2026-12-17): the attachments are unpacked on their own volume,
+# and where the temporary folder, the database and the attachments share one disk, that disk must hold
+# all three at once (each alone fits, together they do not).
+for stage in room-tmp room-db room-files room-attached room-shared; do
   prepare "go-back-$stage"
   run_update "$stage"
   failed_with 'to go back to the previous version'
@@ -1345,7 +1400,7 @@ for stage in room-tmp room-db room-files; do
   completed
   count_is backup 1
 done
-echo '  ok: too little room to go back (temporary folder, database disk, large attachments) stops the update after the copy and before any migration'
+echo '  ok: too little room to go back (temporary folder, database disk, large attachments, their disk, one shared disk) stops the update after the copy and before any migration'
 
 # ⚑ R7 (review 2026-12-15): the copy is root's alone. An update by another login keeps none and says so;
 # as root, a go-back folder that another account owns is refused.
@@ -1537,7 +1592,7 @@ echo '  ok: go-back.sh refuses plainly with no previous version, missing images,
 # ⚑ go-back.sh checks the room going back needs before it asks (review 2026-12-16), as the update did
 # before its migration: the disk may have filled since, and short of room once the previous files are
 # back, the restore would leave the server stopped.
-for stage in room-tmp room-db; do
+for stage in room-tmp room-db room-attached room-shared; do
   updated_then_worked "go-back-sh-$stage"
   run_go_back "$stage" --confirm GO-BACK
   unchanged_by_go_back "$stage"

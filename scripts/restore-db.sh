@@ -454,12 +454,32 @@ clear_export_cache() {
     >/dev/null || die "could not empty the export cache; the app remains stopped. Repair the cache filesystem, then run scripts/restore-db.sh --resume."
 }
 
+# ⚑ A GO-BACK WAITS ON NOTHING FOR EVER (#848, review 2026-12-17). Nobody watches it: the updater or
+# go-back.sh runs it with the app stopped, and tells the school to call ARES only once this returns. So
+# each step that waits on a container is bounded: migrating the staged copy, starting the PDF converter
+# and the services (Compose waits for the migrate service before it starts the app, and a migration that
+# never ends would hold it), the checks, and every probe of the app (always, also outside a go-back). A
+# step that runs out of time fails like any other: before the swap the staged copy is dropped and the
+# live database was not changed; after it, --resume repeats it. RESTORE_START_SECONDS (default 300) is
+# for the tests.
+go_back_bounded() { # seconds command…
+  local seconds="$1"
+  shift
+  if [[ "$(j_get goBack)" == 1 ]]; then timeout -k 15 "$seconds" "$@"; else "$@"; fi
+}
+start_seconds() {
+  local limit="${RESTORE_START_SECONDS:-300}"
+  [[ "$limit" =~ ^[1-9][0-9]*$ ]] || limit=300
+  printf '%s' "$limit"
+}
+
 start_services() { # services
   local services="$1"
   [[ " $services " == *" app "* ]] || services="app${services:+ $services}"
   echo "restore-db: starting: $services"
   # shellcheck disable=SC2086
-  docker compose up -d $services
+  go_back_bounded "$(start_seconds)" docker compose up -d $services </dev/null ||
+    die "the services did not start (a go-back gives them $(start_seconds) seconds). Run --resume to start them again."
 }
 
 wait_for_app() {
@@ -467,9 +487,10 @@ wait_for_app() {
   # never needs it, and the default keeps the live restore's behaviour unchanged.
   local waited=0 limit="${RESTORE_APP_WAIT_SECONDS:-180}" poll="${RESTORE_APP_POLL_SECONDS:-5}"
   while (( waited < limit )); do
-    if docker compose exec -T app node -e \
-      "fetch('http://localhost:3000/',{redirect:'manual'}).then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))" \
-      >/dev/null 2>&1; then
+    # Each probe is bounded: an app that takes the connection and never answers must not hold it.
+    if timeout -k 5 "$((poll + 10))" docker compose exec -T app node -e \
+      "fetch('http://localhost:3000/',{redirect:'manual',signal:AbortSignal.timeout(10000)}).then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))" \
+      </dev/null >/dev/null 2>&1; then
       echo "restore-db: the app answers"
       return 0
     fi
@@ -484,7 +505,7 @@ wait_for_app() {
 run_check() { # database version-id-or-empty
   local db="$1" version="$2" out
   out="$(DATABASE_URI="$(db_uri "$db")" RESTORE_CHECK_VERSION="$version" RESTORE_CHECK_PLAN="$(j_get checkPlan)" \
-    docker compose run --rm --no-deps -T -e DATABASE_URI -e RESTORE_CHECK_VERSION -e RESTORE_CHECK_PLAN -e NODE_ENV=production \
+    go_back_bounded "$(( $(start_seconds) * 2 ))" docker compose run --rm --no-deps -T -e DATABASE_URI -e RESTORE_CHECK_VERSION -e RESTORE_CHECK_PLAN -e NODE_ENV=production \
     migrate npx payload run scripts/restore-check.ts 2>&1)" || { printf '%s\n' "$out" | sed 's/^/  /'; return 1; }
   printf '%s\n' "$out" | grep '^restore-check:' | sed 's/^/  /' || true
   CHECK_RESULT="$(printf '%s\n' "$out" | grep -E '^RESTORE_CHECK_(OK|NONE)' | tail -n1)"
@@ -518,7 +539,12 @@ print_status() {
         echo "next: --discard-previous drops $(j_get previous). Until then, --undo is still possible."
       fi ;;
     live-check-failed)
-      echo "next: --undo puts the previous database back. --resume repeats the start and the check." ;;
+      if [[ "$(j_get goBack)" == 1 ]]; then
+        echo "next: this went back to the previous version, and its check failed. Call ARES. --resume repeats the"
+        echo "      start and the check; --undo cannot put the newer version's database back on this version."
+      else
+        echo "next: --undo puts the previous database back. --resume repeats the start and the check."
+      fi ;;
     undo-approved|undo-services-stopped|undo-backed-up|undo-swapped)
       echo "next: --resume completes the undo you confirmed." ;;
     undone)
@@ -579,7 +605,14 @@ do_swap_and_start() {
   else
     set_state live-check-failed
     echo "restore-db: STARTUP CHECK FAILED against the live database. Nothing further was done." >&2
-    echo "restore-db: the previous database is intact as '$previous'. To put it back: scripts/restore-db.sh --undo" >&2
+    # ⚑ Not for a go-back (review 2026-12-17): the database it replaced is the newer version's, which
+    # this version cannot run, so --undo refuses it. Only ARES can judge what went wrong.
+    if [[ "$(j_get goBack)" == 1 ]]; then
+      echo "restore-db: this went back to the previous version. The newer version's database is kept as '$previous'," >&2
+      echo "restore-db: but it cannot be put back on this version. Call ARES." >&2
+    else
+      echo "restore-db: the previous database is intact as '$previous'. To put it back: scripts/restore-db.sh --undo" >&2
+    fi
     echo "restore-db: to repeat the start and the check instead: scripts/restore-db.sh --resume" >&2
     exit 1
   fi
@@ -1081,8 +1114,18 @@ if [[ "$LIVE" -eq 1 ]]; then
   echo "  installed software: $INSTALLED ($(printf '%s\n' "$INSTALLED_MIGRATIONS" | wc -l | tr -d ' ') migrations)"
 
   # The live database's files folder, for when it is the fenced previous database (db_files_folder).
-  PREVIOUS_FOLDER="$(supporting_files_folder "$DB_USER" "$LIVE_DB")" \
-    || die "could not find the live database's supporting files folder. Nothing was changed."
+  # ⚑ A GO-BACK DOES NOT DEPEND ON THE NEWER SCHEMA (#848, review 2026-12-17). Going back, the live
+  # database is the newer version's: its migrations may have changed how it records its files folder
+  # (supporting_files_storage), in a way this older release cannot read. Refusing then would leave the
+  # school with neither version, every retry stopping here. So the folder is recorded as unknown, which
+  # db_files_folder and drop_restored_database already treat as "keep the files": the newer database is
+  # kept (as previous), and its files stay where they are, untouched by this restore and by any later
+  # --discard-previous. Every other restore still refuses: there the live database is this version's.
+  if ! PREVIOUS_FOLDER="$(supporting_files_folder "$DB_USER" "$LIVE_DB")"; then
+    [[ "$GO_BACK" == 1 ]] || die "could not find the live database's supporting files folder. Nothing was changed."
+    echo "restore-db: the newer version's files folder cannot be read by this version; its database and files are kept as they are"
+    PREVIOUS_FOLDER=' '
+  fi
   PREVIOUS_OID=""
   if [[ -n "$BROWSER_ID" || "$GO_BACK" == 1 ]]; then
     PREVIOUS_OID="$(psql_admin -c "SELECT oid FROM pg_database WHERE datname = '$LIVE_DB';")"
@@ -1314,12 +1357,14 @@ echo "  backup has ${COUNT} of the installed migrations; ${PENDING} to apply"
 
 set_state migrating
 echo "restore-db: applying the installed migrations to '$INTO' only"
-DATABASE_URI="$(db_uri "$INTO")" docker compose run --rm --no-deps -T -e DATABASE_URI migrate npx payload migrate \
+DATABASE_URI="$(db_uri "$INTO")" go_back_bounded "$(( $(start_seconds) * 2 ))" \
+  docker compose run --rm --no-deps -T -e DATABASE_URI migrate npx payload migrate </dev/null \
   || fail_staged "migrating '$INTO' failed; the live database was not changed."
 
 set_state checking
 echo "restore-db: in-server check against '$INTO' (Local API read, DOCX, PDF) —"
-docker compose up -d gotenberg >/dev/null
+go_back_bounded "$(start_seconds)" docker compose up -d gotenberg </dev/null >/dev/null \
+  || fail_staged "the PDF converter did not start; the live database was not changed."
 CHECK_RESULT=""
 run_check "$INTO" "" \
   || fail_staged "the in-server check failed against '$INTO'; the live database was not changed."

@@ -160,33 +160,59 @@ go_back_fill() {
 #   2026-12-16): a small database with many large attachments passed a check on the dump alone and was
 #   then refused by the restore. Asked here: the whole copy plus 64 MB, and 64 MB more to spare.
 # - the database volume: the larger of the live database and 8 times the dump, plus 10 % and 256 MB.
+# - ⚑ the attachments' volume (review 2026-12-17): the restore unpacks the copy's supporting files into a
+#   new folder there while the live ones are still in theirs: their size, plus 64 MB.
+# ⚑ AND ALL AT ONCE WHERE THEY SHARE A DISK (review 2026-12-17). When the restore unpacks the attachments,
+# the dump is still in the temporary folder and the second database is on its volume. On a school server
+# all three are usually one disk, so each disk must hold what every place on it needs, added up. Places
+# are told apart by their filesystem's device number, which a container sees as the host does.
 # $1 is the go-back copy. Prints the plain reason and returns 1 when short.
 go_back_room() {
-  local copy="$1" tmp="${TMPDIR:-/tmp}" have need estimate copy_bytes dump_bytes live_bytes
+  local copy="$1" tmp="${TMPDIR:-/tmp}" estimate copy_bytes dump_bytes files_bytes live_bytes out i j total
+  local -a label=() dev=() have=() need=()
   go_back_db_user
   copy_bytes="$(wc -c <"$copy" | tr -d '[:space:]')" || copy_bytes=
   dump_bytes="$( (unset TAR_OPTIONS; tar -xOf "$copy" database.dump) | wc -c | tr -d '[:space:]')" || dump_bytes=
+  files_bytes="$( (unset TAR_OPTIONS; tar -xOf "$copy" supporting-files.tar) | wc -c | tr -d '[:space:]')" || files_bytes=
   live_bytes="$(go_back_psql "SELECT pg_database_size('lesson3');")" || live_bytes=
-  [[ "$copy_bytes" =~ ^[0-9]+$ && "$dump_bytes" =~ ^[1-9][0-9]*$ && "$live_bytes" =~ ^[0-9]+$ ]] || {
+  [[ "$copy_bytes" =~ ^[0-9]+$ && "$dump_bytes" =~ ^[1-9][0-9]*$ && "$files_bytes" =~ ^[0-9]+$ && "$live_bytes" =~ ^[0-9]+$ ]] || {
     printf 'The room needed to go back could not be worked out.'
     return 1
   }
-  have="$(free_kb "$tmp")"
-  need=$((copy_bytes / 1024 + 65536 + 65536))
-  if [[ ! "$have" =~ ^[0-9]+$ ]] || ((have < need)); then
-    printf 'There is not enough free disk space in %s to go back to the previous version (need %s KB, have %s KB).' \
-      "$tmp" "$need" "${have:-unknown}"
-    return 1
-  fi
   estimate=$((dump_bytes * 8))
   ((live_bytes > estimate)) && estimate="$live_bytes"
-  need=$((estimate * 11 / 10240 + 262144))
-  have="$("${compose[@]}" -f "$TARGET/compose.yaml" exec -T postgres df -Pk /var/lib/postgresql/data </dev/null | awk 'NR==2 {print $4}')"
-  if [[ ! "$have" =~ ^[0-9]+$ ]] || ((have < need)); then
-    printf 'There is not enough free space on the database disk to go back to the previous version (need %s KB, have %s KB).' \
-      "$need" "${have:-unknown}"
-    return 1
-  fi
+  label[0]="in $tmp"
+  dev[0]="$(stat -c %d -- "$tmp" 2>/dev/null)" || dev[0]=
+  have[0]="$(free_kb "$tmp" 2>/dev/null)" || have[0]=
+  need[0]=$((copy_bytes / 1024 + 65536 + 65536))
+  label[1]='on the database disk'
+  dev[1]="$("${compose[@]}" -f "$TARGET/compose.yaml" exec -T postgres stat -c %d /var/lib/postgresql/data </dev/null)" || dev[1]=
+  have[1]="$("${compose[@]}" -f "$TARGET/compose.yaml" exec -T postgres df -Pk /var/lib/postgresql/data </dev/null | awk 'NR==2 {print $4}')" || have[1]=
+  need[1]=$((estimate * 11 / 10240 + 262144))
+  label[2]='on the disk of the attached files'
+  # shellcheck disable=SC2016
+  out="$("${compose[@]}" -f "$TARGET/compose.yaml" run --rm --no-deps -T --entrypoint sh app -ec \
+    'd="${ARTIFACT_CACHE_DIR:-/var/cache/lesson3}"; stat -c %d "$d"; df -Pk "$d" | awk "NR==2 {print \$4}"' </dev/null)" || out=
+  dev[2]="$(sed -n 1p <<<"$out")"
+  have[2]="$(sed -n 2p <<<"$out")"
+  need[2]=$((files_bytes / 1024 + 65536))
+  for i in 0 1 2; do
+    if [[ ! "${dev[i]}" =~ ^[0-9]+$ || ! "${have[i]}" =~ ^[0-9]+$ ]]; then
+      printf 'The free disk space %s could not be read, so the room needed to go back could not be worked out.' "${label[i]}"
+      return 1
+    fi
+  done
+  for i in 0 1 2; do
+    total=0
+    for j in 0 1 2; do
+      [[ "${dev[j]}" != "${dev[i]}" ]] || total=$((total + need[j]))
+    done
+    if ((have[i] < total)); then
+      printf 'There is not enough free disk space %s to go back to the previous version (need %s KB, have %s KB).' \
+        "${label[i]}" "$total" "${have[i]}"
+      return 1
+    fi
+  done
 }
 
 # Makes (or makes again) the go-back copy at path $1, with the app already stopped. A failure leaves

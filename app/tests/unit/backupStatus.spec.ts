@@ -464,6 +464,16 @@ describe('a restore in progress', () => {
     expect(flat(s)).not.toMatch(/can still be undone|Restored from/)
   })
 
+  it('tells the operator to call ARES, never to undo, when a go-back fails its check after starting', () => {
+    const s = derive({ journal: { ...journal('live-check-failed'), goBack: '1' } as never })
+      .statements[0] as BackupStatement
+    expect(s).toMatchObject({ key: 'restore', state: 'attention' })
+    expect(flat(s)).toContain('its check failed after starting')
+    expect(flat(s)).toContain('Call ARES.')
+    expect(flat(s)).toContain('this cannot be undone')
+    expect(flat(s)).not.toMatch(/should undo|undoing it|Restored from/)
+  })
+
   it('reads the go-back mark restore-db.sh writes, and refuses any other value', () => {
     expect(isRestoreJournal({ ...journal('accepted'), goBack: '1' })).toBe(true)
     expect(isRestoreJournal({ ...journal('accepted'), goBack: '' })).toBe(true)

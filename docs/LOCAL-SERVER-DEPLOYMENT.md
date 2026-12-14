@@ -566,9 +566,16 @@ database is kept by `restore-db.sh` as `lesson3_before_restore_<id>` (its journa
 once nobody needs it; a later live restore supersedes its journal and keeps that database. If going
 back also fails, everything stays in place, the message says to call ARES, and running the same update
 command again carries on going back. That re-run uses only what is on disk: it does not unpack or
-space-check the update file again, but it must be the same file. On a school server the boot service
-leaves the app stopped after a reboot while an update is past its go-back copy or a go-back is
-unfinished.
+space-check the update file again, but it must be the same file. The same holds for an update stopped
+once its go-back copy was taken (`copied`, `activating`, `opening`): it carries on from the files it
+kept in `.update-pending/`, without unpacking, loading, downloading or space-checking again. The room
+check before the copy is used counts the temporary folder, the database volume and the attached
+files' volume, added up where they share a disk. The restore that goes back gives every Compose step a
+time limit; if the previous version's check still fails, it says to call ARES (not to undo). If the
+newer version changed its files-folder record so the previous version cannot read it, going back goes
+on and keeps that database's files. On a school server the boot service leaves the app stopped after a
+reboot while an update is past its go-back copy or a go-back is unfinished, and it holds
+`.update.lock` from that check until it has started the app, so an update resumed meanwhile waits.
 
 **Going back on purpose.** Until the next update, `/srv/lesson3/go-back.sh` shows what going back
 would do: the version it returns to, when the update was made, and that work saved since then will be

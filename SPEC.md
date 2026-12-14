@@ -1923,11 +1923,20 @@ collections / endpoints / hooks + the Jobs Queue — none affects the generator/
     kernel lock (`flock` on `.update.lock`); running the same command again resumes and never starts
     over half-way. An interrupted automatic go-back carries on from what is on disk, before the update
     file is unpacked or space-checked again; the file must still be the same (method and verified
-    checksum). Between the two renames that replace the `scripts/` folder, both commands read their
+    checksum). So does an update interrupted once its go-back copy was taken (`copied`, `activating`,
+    `opening`): it uses the verified files it kept in `.update-pending/` (`bundle/`,
+    `activation-compose.yaml`) and loads, pulls and space-checks nothing again. Between the two renames that replace the `scripts/` folder, both commands read their
     helpers from `.go-back-replaced/` without moving anything; only the go-back carrying on, under
     the lock, finishes the replacement, keeping `.go-back-replaced/` until `scripts/` is complete. A finished deliberate go-back closes its journal with one rename. The school boot
     service does not start the app while an update is past its go-back copy or a go-back is
-    unfinished (until `went-back`).
+    unfinished (until `went-back`); it holds `.update.lock` from that check until the app has started,
+    so an update cannot take its copy in between.
+  - **Room and time limits.** Before the copy is relied on (and before `go-back.sh` asks), the room the
+    previous release's restore needs is checked in the temporary folder, on the database volume and on
+    the attached files' volume, added up for places on one filesystem. On the go-back path every step
+    of that restore that waits on a container is time-limited, also on `--resume`; a failed check
+    after the swap names ARES, never `--undo`. If the newer schema records its files folder in a way
+    the previous release cannot read, the go-back goes on and keeps those files (folder unknown).
   - **The newer database** is kept as `lesson3_before_restore_<id>` until
     `restore-db.sh --discard-previous`. Its journal ends `accepted` with `goBack: 1`; a later live
     restore of any kind supersedes it and keeps it, with that database, in `restore-retained/`.
