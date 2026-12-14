@@ -33,10 +33,13 @@ export default function DocButtons({
   versionId,
   tag,
   variant = 'quiet',
+  documentName,
 }: {
   versionId: number
   tag: DeliverableTag
   variant?: 'quiet' | 'toolbar'
+  /** Name the document in the lesson menu, where several pairs share the same visible labels. */
+  documentName?: string
 }) {
   const [busy, setBusy] = useState<Kind | null>(null)
   const [status, setStatus] = useState<string>()
@@ -99,6 +102,7 @@ export default function DocButtons({
         type="button"
         className={pdfBtn}
         disabled={busy !== null}
+        aria-label={documentName && busy !== 'pdf' ? `Open ${documentName} as PDF` : undefined}
         aria-busy={busy === 'pdf'}
         onClick={openPdf}
       >
@@ -110,6 +114,9 @@ export default function DocButtons({
         type="button"
         className={`${btn} doc-buttons__word`}
         disabled={busy !== null}
+        aria-label={
+          documentName && busy !== 'docx' ? `Download ${documentName} as Word` : undefined
+        }
         aria-busy={busy === 'docx'}
         onClick={downloadWord}
       >

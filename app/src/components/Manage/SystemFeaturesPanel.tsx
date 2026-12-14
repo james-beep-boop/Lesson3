@@ -41,8 +41,7 @@ const confirmationMethod = (emailed: boolean) => (emailed ? 'Emailed link' : 'Si
 const ADVANCED_TOOL_DESCRIPTIONS: Record<AdvancedAction, string> = {
   combineVersions: 'Combine versions (in the editor’s More menu)',
   showDetails: 'Show details (in the editor’s More menu)',
-  downloadJson: 'Download as JSON (in a lesson’s Share menu)',
-  emailDocuments: 'Email all (in a lesson’s Share menu, when email is set up)',
+  emailDocuments: 'Email (in the Share and Presentation menus, when email is set up)',
 }
 const change = (flag: SaveableFlag, enabled: boolean) =>
   flag === 'emailConfirmation'

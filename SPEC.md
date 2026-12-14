@@ -689,7 +689,7 @@ server-side authorization. One list (`lib/advancedTools.ts`) names the advanced 
 resolver (`resolveMode`, today the site switch alone) decides the mode.
 
 - **Advanced adds** the editor's **More ▾** menu, holding **Combine versions** and **Show details**,
-  and, in the lesson page's **Share ▾**, **Download as JSON** and **Email all**.
+  and the **Email** section in the lesson page’s **Share ▾** and **Presentation ▾** menus.
 - **Lesson reading details are everyday** (operator decision 2026-10-23): every signed-in reader,
   including teachers without editing access, can choose **Show details / Hide details** below the
   version information. Closed on arrival, it displays Saved by (display name), Based on version,
@@ -698,7 +698,7 @@ resolver (`resolveMode`, today the site switch alone) decides the mode.
   **Not recorded**; inaccessible related records are **Unavailable**. The editor sidebar's existing
   Advanced toggle is unchanged.
 - **Insert link is everyday**, never advanced.
-- **Advanced never reveals what the person cannot use:** no Email all without email set up, no
+- **Advanced never reveals what the person cannot use:** no Email section without email set up, no
   Combine without editing access and two versions. More ▾ is absent when it would be empty.
 - **The newer ARES release suggestion shows in both modes** (operator decision 2026-10-26, superseding
   the same day's Advanced-only ruling). A new ARES release is when teachers most need Combine, so it is

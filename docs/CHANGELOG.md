@@ -10,6 +10,10 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Simpler lesson menus (#854).** Share and Presentation group actions under Download, Email and
+  Discuss. Choose a format beside each file or group of files. Phones show Word under Email and
+  PPTX under both Download and Email. The Share menu no longer offers JSON.
+
 - **Clearer lesson update notice (#852).** When an upload updates the Official lesson plan, the
   lesson page shows who uploaded it when known and the day it changed. The notice lasts 30 days
   and points to the earlier version if it is still in Versions & details. Release labels appear

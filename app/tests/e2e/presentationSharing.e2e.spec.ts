@@ -280,7 +280,9 @@ test.describe('Presentation menu: message and discuss a presentation', () => {
     const expectPdfRequest = (planVersion: number) =>
       expectPresentationDownloadRequest(
         page,
-        page.locator('.share-menu').getByRole('button', { name: 'Download PDF' }),
+        page
+          .locator('.share-menu')
+          .getByRole('button', { name: 'Download this presentation as PDF' }),
         `/api/decks/${deckId}/download?planVersion=${planVersion}&deckVersion=${deckVersionId}&as=pdf`,
       )
     const goneNotice = page.getByRole('status').filter({ hasText: 'was sent with' })
