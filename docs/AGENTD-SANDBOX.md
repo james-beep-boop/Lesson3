@@ -1,0 +1,128 @@
+# Working in the agentd coder sandbox
+
+What an agentd coder run on the Spark can and cannot do in a Lesson3 worktree, and the workarounds
+that have worked. Collected 2026-12-14 from the coders' own notes (issues 533–848). Read the section
+you need. If you find a new trap, say so in your summary so the owner can add it here.
+
+## Limits
+
+- **Node:** the shell's default `node` is 22, so `npm` and `npx` fail with `EBADDEVENGINES`.
+  `coder-check.sh` finds Node 24 itself. For anything else, first run
+  `export PATH=$(ls -d $HOME/.nvm/versions/node/v24.*/bin | tail -1):$PATH`.
+- **No Docker and no Postgres.** `test:int`, `test:http`, e2e, `scripts/test-restore-db-stack.sh`
+  and `scripts/test-update-go-back.sh` run only in CI. When a task says "run the e2e test", say it
+  can't run here and give a unit or static check instead (for example
+  `tests/unit/serverClientBoundary.spec.ts` for server-to-client export misuse).
+- **No GitHub access.** `gh` is not signed in and `api.github.com` is blocked, so you can't fetch a
+  full CI log or read comments on the task's own issue. Ask the owner with a `BLOCKED:` question
+  rather than guess a value that was meant to be in a comment.
+- **`/tmp` is read-only.** Use `$TMPDIR`. Keep any scratch harness there, outside the repo.
+- **No shellcheck.** CI's quick job fails on SC2015 (`A && B || C` where C is not exit, return,
+  echo or printf, such as `|| fail`). Write `if A; then B; else C; fi` and grep for `&&.*||` before
+  you finish shell work.
+- **Untracked files at the worktree root** (`.bashrc`, `.gitconfig`, `.mcp.json`, `.claude/hooks`
+  and the like) are `/dev/null` devices the sandbox mounts there. Leave them alone; they are not changes.
+- Only Chromium's headless shell runs. CI e2e uses `channel: 'chromium'` (full Chrome), which aborts
+  here.
+
+## Formatting
+
+Never run `npx prettier --write src`. It rewrites the byte-pristine vendored generators
+(`src/generator/vendor`, `src/decks/vendor`) and every migration `.json` snapshot (it cost a revert
+of 87 files on issue 654). Use `npm run format`. If it happens, restore each file with
+`git show HEAD:<path> > <path>`.
+
+## Unit tests that fail only in the sandbox
+
+`coder-check.sh` passes format, lint and typecheck, then some unit specs always fail here. (Commands
+in this section run from `app/`.)
+
+- every spec that builds a deck (`deck*`, `compareDecks`, `byteCheckDecksScript`): the Carlito font
+  is not in `~/.fonts/carlito`;
+- `corpusCheck`: tsx can't listen on its IPC pipe (`listen EPERM`). `npx tsx` fails the same way;
+  `node --import tsx file.mts` works.
+
+The count grows as deck specs are added (34 in 12 files on 2026-12-13). Confirm every failing file
+is one of these, name them in your summary, and move on:
+
+```sh
+npm run test:unit 2>&1 | grep '^ FAIL' | sed 's/ >.*//' | sort | uniq -c
+```
+
+The deck specs can run with the vendored font and a temporary home (call vitest directly; `npx`
+wants the real `HOME`):
+
+```sh
+mkdir -p "$TMPDIR/fh/.fonts" && cp -r src/decks/vendor/fonts/carlito "$TMPDIR/fh/.fonts/"
+HOME="$TMPDIR/fh" ./node_modules/.bin/vitest run --config ./vitest.unit.config.mts <files>
+```
+
+`npx vitest run` with no config also runs the integration specs, which need Postgres. Always pass
+`--config ./vitest.unit.config.mts`.
+
+## What does work without a server
+
+- `npm run build` in `app/` succeeds (2–3 minutes). Only `npm start` needs Postgres. A route's CSS
+  is listed in `.next/server/app/<group>/<route>/page_client-reference-manifest.js`.
+- `npm run generate:types` works with a dummy `PAYLOAD_SECRET` and `DATABASE_URI`.
+- **Visual checks of a component:** bundle the real component with esbuild (`bundle`, `format:
+  'iife'`, `jsx: 'automatic'`, the app's `tsconfig`, `nodePaths: [app/node_modules]`, `.css` loader
+  `empty`), stub `next/navigation`, `next/link` or `@payloadcms/ui` with an `onResolve` plugin, and
+  mark `payload` and Node built-ins `external`. Compile the real stylesheets with `sass`, open the
+  page in Playwright Chromium and measure. Traps:
+  - Admin pages need Payload's theme variables (`--theme-elevation-*`) and `*{box-sizing:border-box}`
+    on the page, or borders vanish and sizes are wrong.
+  - A `useSearchParams` stub must react to `history.replaceState`, or accordions snap back.
+  - Wait about 400 ms after a keypress before a screenshot (transitions).
+  - Add `<meta charset="utf-8">`, or CSS `content` markers turn to mojibake.
+  - The harness can't see real page timing (hydration, scrolling), so CI may still fail.
+
+## Shell-script tests
+
+- `scripts/test-backup-status.sh` runs as is.
+- `scripts/test-restore-db.sh` drops `TMPDIR` in its `env -i` calls. Run a temporary copy; never
+  edit the real test for this:
+
+  ```sh
+  sed "s#env -i HOME=#env -i TMPDIR=\"$TMPDIR\" HOME=#" scripts/test-restore-db.sh >"$TMPDIR/trd.sh"
+  RESTORE_SH="$PWD/scripts/restore-db.sh" bash "$TMPDIR/trd.sh"
+  ```
+
+- **BusyBox:** the stack tests run the ops scripts in an Alpine image, where awk, find, xargs and
+  gzip are BusyBox. BusyBox awk ends a `/…/` regex at a `/` inside `[...]`; use string regexes
+  (`$0 ~ "…"`). To reproduce without Docker, put wrappers such as `exec busybox awk "$@"` in the
+  stub HOME's `bin` (`scripts/lib.sh` puts `$HOME/bin` first on PATH); a PATH passed through
+  `env -i` is not enough.
+- `docker compose pull` pulls `:latest` even with `pull_policy: missing`, so tests tag local probe
+  images `…:probe`.
+- `ssh-keygen -Y sign` keeps an existing `FILE.sig` without saying so when stdin is `/dev/null`.
+  Always `rm -f FILE.sig` first, pass `</dev/null` (without it, it hangs), and verify afterwards.
+
+## Integration tests that really authenticate
+
+When review wants a real authenticated request rather than a hand-made `req.user`, call
+`handleEndpoints({ config, request })` from `payload` with a `new Request('http://localhost/api/…')`
+(pattern: `tests/int/presentationReferences.int.spec.ts`). For a login from a collection that does
+not exist yet (a future student), add a test-only `AuthStrategy` to `payload.authStrategies` in
+`beforeAll` and remove it in `afterAll` (`tests/int/nonStaffLogin.int.spec.ts`). Payload's
+`beforeOperation` hooks run before collection access, so a hook that throws changes the status a
+test sees. These run only in CI.
+
+## When merging `main` conflicts on a migration
+
+If `main` landed a migration dated after the branch's (precedent: issues 737 and 770):
+
+1. Rename the branch's migration to a later timestamp and register it after main's in
+   `app/src/migrations/index.ts`. Rename references in tests (`grep -rn <old timestamp>`).
+2. Rebuild its `.json` snapshot as a 3-way merge (base = the snapshot both started from, ours,
+   main's). Keep our `id`, set `prevId` to main's `id`, then format the file with prettier.
+3. In `scripts/test-restore-db-stack.sh`: `LATEST_MIGRATION` = ours; add main's as its own
+   `*_MIGRATION` variable in `PENDING_MIGRATIONS` before it; put main's reversal SQL after ours in
+   `ONE_MIGRATION_BEHIND`.
+
+## Review rounds
+
+- If feedback repeats items the last round already fixed (it can, when that round stopped before its
+  summary), check each item against `HEAD` before redoing anything.
+- A CI failure excerpt can start mid code frame, so its first quoted line may be a neighbour of the
+  failing one, and "Failing tests:" can be unrelated noise. Go by `at <spec>.ts:LINE:COL`.
