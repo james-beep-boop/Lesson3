@@ -160,7 +160,10 @@ phone_id="$(candidate phone)"
 [[ -z "$(find "$LESSON3_UPDATE_USB_DIR" -mindepth 1 -print)" ]]
 ticket update "$usb_id" v1.3
 call refused "update $usb_id"
-! grep -q '^update' "$tmp/calls"
+if grep -q '^update' "$tmp/calls"; then
+  echo 'An update ran before the file was verified.' >&2
+  exit 1
+fi
 
 # Corrupt a signed file without altering discovery metadata: verify must fail and unmount.
 touch -r "$tmp/usb/ARES/lesson3-updates/$name" "$tmp/mtime"
@@ -170,7 +173,10 @@ call unsigned "verify $usb_id"
 [[ "$(tail -n 2 "$tmp/calls")" == $'mount\nunmount' ]]
 ticket update "$usb_id" v1.3
 call refused "update $usb_id"
-! grep -q '^update' "$tmp/calls"
+if grep -q '^update' "$tmp/calls"; then
+  echo 'An update ran after signature verification failed.' >&2
+  exit 1
+fi
 
 cp -p "$state/image/$name" "$tmp/usb/ARES/lesson3-updates/$name"
 call ok find

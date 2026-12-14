@@ -22,7 +22,9 @@ grep -Fxq 'MaxConnections=2' "$bundle/scripts/school/lesson3-update-jobs.socket"
 grep -Fxq 'User=root' "$bundle/scripts/school/lesson3-update-jobs@.service"
 # The preceding release's updater treats every uncommented setting as a required existing key.
 grep -Fxq '# UPDATE_BROWSER_CONTROL=0' "$bundle/.env.example"
-! grep -q '^UPDATE_BROWSER_CONTROL=' "$bundle/.env.example"
+if grep -q '^UPDATE_BROWSER_CONTROL=' "$bundle/.env.example"; then
+  fail 'UPDATE_BROWSER_CONTROL must be commented out in the release template'
+fi
 grep -Fxq 'MaxConnections=2' "$bundle/scripts/school/lesson3-backup-jobs.socket"
 grep -Fxq 'OnCalendar=hourly' "$bundle/scripts/school/lesson3-school-backups.timer"
 # The timer makes no backup until setup has written its receipt (the school key exists by then).
