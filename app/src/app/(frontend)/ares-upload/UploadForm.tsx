@@ -2,6 +2,7 @@
 
 import { useRestoreAfterDelete } from '@/components/Manage/DeletedItemsRetention'
 import {
+  useCallback,
   useEffect,
   useEffectEvent,
   useMemo,
@@ -632,117 +633,165 @@ export function UploadForm({
     ? "'Based on an older plan' or 'Based on an older presentation'"
     : `'Based on an older ${noun}'`
 
-  function renderRow(row: UploadRow) {
-    const choice = pendingDestinations[row.id]
-    const plan = report?.plans.find(({ id }) => id === choice?.plan)
-    const skipped =
-      imported && !imported.has(row.id) && (row.status === 'new' || row.status === 'replace')
-    const rowDetail =
-      (!imported && choices.planUpdate && row.planUpdate?.details[choices.planUpdate]) || row.detail
-    const detail: { plain: string; technical?: string } | undefined = skipped
-      ? { plain: skippedReason(row, imported, fileName) }
-      : rowDetail
-        ? splitTechnicalDetails(rowDetail)
-        : undefined
-    return (
-      <li
-        key={row.id}
-        className={row.status === 'replace' && !imported ? 'ares-upload__replace' : undefined}
-      >
-        <strong>{row.sentence}</strong>{' '}
-        <span className="ares-upload__status">
-          {imported?.has(row.id)
-            ? 'Added'
-            : skipped
-              ? 'Not added'
-              : row.olderRelease
-                ? 'Older release, skipped'
-                : labels[row.status]}
-        </span>
-        <span className="ares-upload__file" title={row.file}>
-          {shortFileName(row.file)}
-        </span>
-        {row.format && <p>This lesson plan uses an older format ({row.format}). It still works.</p>}
-        {detail?.plain && <p>{detail.plain}</p>}
-        {detail?.technical && (
-          <details>
-            <summary>Show details</summary>
-            <p>{detail.technical}</p>
-          </details>
-        )}
-        {row.warnings?.map((warning, index) => (
-          <p key={index}>{warning}</p>
-        ))}
-        {!imported && row.requires?.length && row.status !== 'unchanged' ? (
-          <p>Imports with {row.requires.map(fileName).join(' and ')}.</p>
-        ) : null}
-        {!imported && row.individual && (
-          <label className="ares-upload__choice">
-            <input
-              type="checkbox"
-              checked={choices.replace.includes(row.id)}
-              onChange={(event) =>
-                setChoices({
-                  ...choices,
-                  replace: event.target.checked
-                    ? [...choices.replace, row.id]
-                    : choices.replace.filter((id) => id !== row.id),
-                })
-              }
-            />
-            {row.retirement
-              ? `Accept the lesson retirement in ${shortFileName(row.file)}`
-              : `Replace the presentation for ${shortFileName(row.file)}`}
-          </label>
-        )}
-        {!imported && row.picker && (
-          <div className="ares-upload__destination">
-            <label>
-              Sub-strand
-              <select
-                value={choice?.plan || ''}
-                onChange={(event) => {
-                  setPendingDestinations({
-                    ...pendingDestinations,
-                    [row.id]: { plan: Number(event.target.value), lesson: 0 },
+  // Rows are drawn again only when the report or the choices change, not on every render: a
+  // background job's progress and the busy state redraw the page every few seconds (#888).
+  const renderRow = useCallback(
+    (row: UploadRow) => {
+      const choice = pendingDestinations[row.id]
+      const plan = report?.plans.find(({ id }) => id === choice?.plan)
+      const skipped =
+        imported && !imported.has(row.id) && (row.status === 'new' || row.status === 'replace')
+      const rowDetail =
+        (!imported && choices.planUpdate && row.planUpdate?.details[choices.planUpdate]) ||
+        row.detail
+      const detail: { plain: string; technical?: string } | undefined = skipped
+        ? { plain: skippedReason(row, imported, fileName) }
+        : rowDetail
+          ? splitTechnicalDetails(rowDetail)
+          : undefined
+      return (
+        <li
+          key={row.id}
+          className={row.status === 'replace' && !imported ? 'ares-upload__replace' : undefined}
+        >
+          <strong>{row.sentence}</strong>{' '}
+          <span className="ares-upload__status">
+            {imported?.has(row.id)
+              ? 'Added'
+              : skipped
+                ? 'Not added'
+                : row.olderRelease
+                  ? 'Older release, skipped'
+                  : labels[row.status]}
+          </span>
+          <span className="ares-upload__file" title={row.file}>
+            {shortFileName(row.file)}
+          </span>
+          {row.format && (
+            <p>This lesson plan uses an older format ({row.format}). It still works.</p>
+          )}
+          {detail?.plain && <p>{detail.plain}</p>}
+          {detail?.technical && (
+            <details>
+              <summary>Show details</summary>
+              <p>{detail.technical}</p>
+            </details>
+          )}
+          {row.warnings?.map((warning, index) => (
+            <p key={index}>{warning}</p>
+          ))}
+          {!imported && row.requires?.length && row.status !== 'unchanged' ? (
+            <p>Imports with {row.requires.map(fileName).join(' and ')}.</p>
+          ) : null}
+          {!imported && row.individual && (
+            <label className="ares-upload__choice">
+              <input
+                type="checkbox"
+                checked={choices.replace.includes(row.id)}
+                onChange={(event) =>
+                  setChoices({
+                    ...choices,
+                    replace: event.target.checked
+                      ? [...choices.replace, row.id]
+                      : choices.replace.filter((id) => id !== row.id),
                   })
-                  setReviewNeeded(true)
-                }}
-              >
-                <option value="">Choose a sub-strand</option>
-                {report?.plans.map(({ id, label }) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+                }
+              />
+              {row.retirement
+                ? `Accept the lesson retirement in ${shortFileName(row.file)}`
+                : `Replace the presentation for ${shortFileName(row.file)}`}
             </label>
-            <label>
-              Lesson
-              <select
-                value={choice?.lesson || ''}
-                disabled={!plan}
-                onChange={(event) => {
-                  setPendingDestinations({
-                    ...pendingDestinations,
-                    [row.id]: { plan: choice.plan, lesson: Number(event.target.value) },
-                  })
-                  setReviewNeeded(true)
-                }}
-              >
-                <option value="">Choose a lesson</option>
-                {plan?.lessons.map(({ number, title }) => (
-                  <option key={number} value={number}>
-                    {number}. {title}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+          )}
+          {!imported && row.picker && (
+            <div className="ares-upload__destination">
+              <label>
+                Sub-strand
+                <select
+                  value={choice?.plan || ''}
+                  onChange={(event) => {
+                    setPendingDestinations({
+                      ...pendingDestinations,
+                      [row.id]: { plan: Number(event.target.value), lesson: 0 },
+                    })
+                    setReviewNeeded(true)
+                  }}
+                >
+                  <option value="">Choose a sub-strand</option>
+                  {report?.plans.map(({ id, label }) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Lesson
+                <select
+                  value={choice?.lesson || ''}
+                  disabled={!plan}
+                  onChange={(event) => {
+                    setPendingDestinations({
+                      ...pendingDestinations,
+                      [row.id]: { plan: choice.plan, lesson: Number(event.target.value) },
+                    })
+                    setReviewNeeded(true)
+                  }}
+                >
+                  <option value="">Choose a lesson</option>
+                  {plan?.lessons.map(({ number, title }) => (
+                    <option key={number} value={number}>
+                      {number}. {title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+        </li>
+      )
+    },
+    [choices, fileName, imported, pendingDestinations, report],
+  )
+  const reportRows = useMemo(
+    () => (
+      <>
+        {open.length > 0 && (
+          <section>
+            <Heading>Needs your attention</Heading>
+            <ul className="ares-upload__rows" aria-label="Needs your attention">
+              {open.map(renderRow)}
+            </ul>
+          </section>
         )}
-      </li>
-    )
-  }
+        {(folded.length > 0 || idFiles.some((line) => line.length)) && (
+          <ul className="ares-upload__groups" aria-label="Files found">
+            {folded.map(({ heading, rows, line }) => (
+              <li key={heading}>
+                <span>{line}</span>
+                <details>
+                  <summary>Show details</summary>
+                  <ul className="ares-upload__rows">{rows.map(renderRow)}</ul>
+                </details>
+              </li>
+            ))}
+            {idFiles.map(
+              (line, index) =>
+                line.length > 0 && (
+                  <li key={index ? 'unused' : 'used'}>
+                    <span>{idFilesLine(line.length, !index)}</span>
+                    <details>
+                      <summary>Show details</summary>
+                      <ul className="ares-upload__rows">{line.map(renderRow)}</ul>
+                    </details>
+                  </li>
+                ),
+            )}
+          </ul>
+        )}
+      </>
+    ),
+    [folded, Heading, idFiles, open, renderRow],
+  )
   const choicesNeedCheck = report && (!report.taxonomyDecided || reviewNeeded)
   const importBlockedReason = choicesNeedCheck
     ? 'Check these choices first'
@@ -921,39 +970,7 @@ export function UploadForm({
               </div>
             </fieldset>
           )}
-          {open.length > 0 && (
-            <section>
-              <Heading>Needs your attention</Heading>
-              <ul className="ares-upload__rows" aria-label="Needs your attention">
-                {open.map(renderRow)}
-              </ul>
-            </section>
-          )}
-          {(folded.length > 0 || idFiles.some((line) => line.length)) && (
-            <ul className="ares-upload__groups" aria-label="Files found">
-              {folded.map(({ heading, rows, line }) => (
-                <li key={heading}>
-                  <span>{line}</span>
-                  <details>
-                    <summary>Show details</summary>
-                    <ul className="ares-upload__rows">{rows.map(renderRow)}</ul>
-                  </details>
-                </li>
-              ))}
-              {idFiles.map(
-                (line, index) =>
-                  line.length > 0 && (
-                    <li key={index ? 'unused' : 'used'}>
-                      <span>{idFilesLine(line.length, !index)}</span>
-                      <details>
-                        <summary>Show details</summary>
-                        <ul className="ares-upload__rows">{line.map(renderRow)}</ul>
-                      </details>
-                    </li>
-                  ),
-              )}
-            </ul>
-          )}
+          {reportRows}
           {!report.taxonomyDecided && (
             <div>
               <p>Tick the subjects and grades to create with these lesson plans.</p>

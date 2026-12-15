@@ -40,15 +40,25 @@ function bigReport(): UploadReport {
   return { rows, plans: [], missing: [], taxonomyDecided: true, checkToken: 'checked' }
 }
 
-async function reviewBigReport(importReply: () => Response) {
+// `status` answers the page's look at a background import, which has no form body.
+async function reviewBigReport(
+  importReply: () => Response,
+  {
+    report = bigReport(),
+    select = () => Response.json({ confirmToken: 'confirmed' }),
+    status = () => new Response(null, { status: 204 }),
+  } = {},
+) {
   const posted: FormData[] = []
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (_url: string, { body }: { body: FormData }) => {
+    vi.fn(async (_url: string, init?: RequestInit) => {
+      const body = init?.body as FormData | undefined
+      if (!body) return status()
       posted.push(body)
       const action = body.get('action')
-      if (action === 'check') return Response.json(bigReport())
-      if (action === 'select') return Response.json({ confirmToken: 'confirmed' })
+      if (action === 'check') return Response.json(report)
+      if (action === 'select') return select()
       return importReply()
     }),
   )
@@ -114,4 +124,42 @@ it('empties the password box on Cancel', async () => {
   type(screen.getByLabelText<HTMLInputElement>(LABEL), 'secret')
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(screen.queryByLabelText(LABEL)).toBeNull()
+})
+
+// Anything else that redraws the page leaves the rows alone while the report and choices stay the
+// same: pressing Import (busy, keep the page open), an error, and a background import's progress.
+it('pressing Import and a failed step draw none of the 3,000 rows again', async () => {
+  await reviewBigReport(() => Response.json({}), {
+    select: () =>
+      Response.json({ errors: [{ message: 'Something went wrong.' }] }, { status: 500 }),
+  })
+  type(screen.getByLabelText<HTMLInputElement>(LABEL), 'secret')
+  shortFileName.calls = 0
+  fireEvent.click(screen.getByRole('button', { name: /^Import \d+ files$/ }))
+  expect(screen.getByRole('button', { name: 'Importing…' })).toBeTruthy()
+  await screen.findByRole('alert')
+  expect(screen.getByRole('button', { name: 'Enter your password to import' })).toBeTruthy()
+  expect(shortFileName.calls).toBe(0)
+})
+
+it("a background import's progress draws none of the 3,000 rows again", async () => {
+  const running = {
+    uploadId: 'job',
+    action: 'import',
+    state: 'running',
+    phase: 'importing',
+    done: 10,
+    total: 3000,
+    counting: 'files',
+    waiting: false,
+  }
+  await reviewBigReport(() => Response.json({}), {
+    report: { ...bigReport(), uploadId: 'job', background: true },
+    status: () => Response.json(running),
+  })
+  type(screen.getByLabelText<HTMLInputElement>(LABEL), 'secret')
+  shortFileName.calls = 0
+  fireEvent.click(screen.getByRole('button', { name: /^Import \d+ files$/ }))
+  await screen.findByText('Importing… 10 of 3,000 files')
+  expect(shortFileName.calls).toBe(0)
 })

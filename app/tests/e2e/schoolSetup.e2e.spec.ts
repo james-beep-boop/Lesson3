@@ -6,10 +6,11 @@ import type { OnlineCheck } from '../../src/ingest/schoolSetup/onlineRelease'
 import { clearLoginTargetBudget } from '../helpers/db'
 import { E2E_BASE } from '../helpers/e2e'
 import { deleteUserFixture, MARK, MARK_BASE, purgeMarked } from '../helpers/fixtures'
+import { expectGapUnderLabel } from '../helpers/labelGap'
 import { setupReleaseFixture, setupZipFixture } from '../helpers/setupZip'
 
 for (const width of [360, 1280]) {
-  test(`sets up a school from a ${width}px browser`, async ({ page }) => {
+  test(`sets up a school from a ${width}px browser`, async ({ page }, testInfo) => {
     test.setTimeout(120_000)
     const payload = await getPayload({ config })
     // Match the shared fixture's crash recovery before testing the actual empty installation.
@@ -104,8 +105,28 @@ for (const width of [360, 1280]) {
         page.getByRole('checkbox', { name: 'school-teaching-materials.zip' }),
       ).toBeChecked()
       await noOverflow()
+      // #888: replacing materials asks for the password. This new school replaces nothing, so the
+      // review is told it does, to check the gap under the password's label at both widths. The
+      // server decides for itself when it sends the files, so the extra password changes nothing.
+      await page.route('**/api/setup', async (route) => {
+        const sent = route.request().method() === 'POST' && route.request().postDataJSON()
+        if (sent?.action !== 'preview' || !sent.selected) return route.fallback()
+        const response = await route.fetch()
+        await route.fulfill({
+          response,
+          json: { ...(await response.json()), requiresPassword: true },
+        })
+      })
       await page.getByRole('button', { name: 'See what this school will get' }).click()
       await expect(page.getByRole('heading', { name: 'What this school will get' })).toBeVisible()
+      const currentPassword = page.getByLabel('Enter your current password to replace files.', {
+        exact: true,
+      })
+      await expectGapUnderLabel(currentPassword, testInfo, 'setup', [
+        ...[360, 1280].filter((other) => other !== width),
+        width,
+      ])
+      await currentPassword.fill(password)
       await expect(page.getByText('1 from school-teaching-materials.zip')).toBeVisible()
       await expect(
         page.getByRole('heading', { name: 'Lesson plans without presentations' }),

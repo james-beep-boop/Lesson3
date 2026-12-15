@@ -12,6 +12,7 @@ import { rawToBundle } from '../../src/ingest/toBundle'
 import { relId } from '../../src/lib/relId'
 import { stripIds } from '../../src/lib/stripIds'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
+import { expectGapUnderLabel } from '../helpers/labelGap'
 import { MARK, minimalResourceLinks, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { pilotV2Release, stubArt } from '../helpers/pilotV2Fixture'
 
@@ -422,21 +423,8 @@ test.describe('ZIP upload report', () => {
       'Enter your password to import',
     ])
     await expect(passwordNeeded).toBeDisabled()
-    // #888: the box sits under its label text with a gap, on a phone and on a computer (the
-    // default 1280px width, restored last).
-    for (const width of [360, 1280]) {
-      await page.setViewportSize({ width, height: 720 })
-      const { textBottom, boxTop } = await password.evaluate((input) => {
-        const text = document.createRange()
-        text.selectNodeContents(input.parentElement!.firstChild!)
-        return {
-          textBottom: text.getBoundingClientRect().bottom,
-          boxTop: input.getBoundingClientRect().top,
-        }
-      })
-      expect(boxTop - textBottom).toBeGreaterThanOrEqual(4)
-      await page.screenshot({ path: testInfo.outputPath(`password-gap-${width}.png`) })
-    }
+    // #888: the default 1280px width comes last, so the rest of the test runs as before.
+    await expectGapUnderLabel(password, testInfo, 'upload', [360, 1280])
     await password.fill('wrong password')
     await importButton.click()
     await expect(page.getByRole('main').getByRole('alert')).toHaveText(
