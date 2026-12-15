@@ -153,7 +153,7 @@ describe('editing-access tour', () => {
     localStorage.clear()
     const first = show([biology])
     // Someone with editing access has no "Want to adapt a lesson?" step: seven teacher steps.
-    expect(line()).toBe('Welcome, Brian Otieno! · Step 1 of 7')
+    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 1 of 7')
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }))
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -251,9 +251,9 @@ describe('Guide tour replay', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
     // Discussions off and no "Want to adapt a lesson?" step: six teacher steps, then four editing ones.
-    expect(line()).toBe('Welcome, Brian Otieno! · Step 1 of 10')
+    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 1 of 10')
     for (let i = 0; i < 5; i++) next()
-    expect(line()).toBe('Welcome, Brian Otieno! · Step 6 of 10')
+    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 6 of 10')
     expect(heading()).toBe('Message someone directly')
     expect(screen.getByRole('button', { name: 'Next' })).toBeTruthy()
     next()
@@ -273,7 +273,7 @@ describe('Guide tour replay', () => {
       <TakeTourAgain name={user.name} {...nav} forumEnabled editingGrants={[]} canEdit={false} />,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
-    expect(line()).toBe('Welcome, Brian Otieno! · Step 1 of 8')
+    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 1 of 8')
     for (let i = 0; i < 7; i++) next()
     expect(screen.getByRole('button', { name: 'Start browsing' })).toBeTruthy()
   })
@@ -281,10 +281,10 @@ describe('Guide tour replay', () => {
   it('replays the teacher tour for an administrator without the adapt step, and no editing tour', () => {
     render(<TakeTourAgain name={user.name} {...nav} forumEnabled editingGrants={[]} canEdit />)
     fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
-    expect(line()).toBe('Welcome, Brian Otieno! · Step 1 of 7')
+    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 1 of 7')
     for (let i = 0; i < 6; i++) next()
     expect(heading()).toBe('Message someone directly')
-    expect(line()).toBe('Welcome, Brian Otieno! · Step 7 of 7')
+    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 7 of 7')
     fireEvent.click(screen.getByRole('button', { name: 'Start browsing' }))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
@@ -382,7 +382,7 @@ describe('when the steps change under an open tour', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
     for (let i = 0; i < 7; i++) next()
-    expect(line()).toBe('Welcome, Brian Otieno! · Step 8 of 8')
+    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 8 of 8')
     rerender(
       <TakeTourAgain
         name={user.name}
@@ -392,10 +392,10 @@ describe('when the steps change under an open tour', () => {
         canEdit={false}
       />,
     )
-    expect(line()).toBe('Welcome, Brian Otieno! · Step 7 of 7')
+    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 7 of 7')
     expect(heading()).toBe('Want to adapt a lesson?')
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    expect(line()).toBe('Welcome, Brian Otieno! · Step 6 of 7')
+    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 6 of 7')
   })
 })
 

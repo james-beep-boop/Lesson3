@@ -79,6 +79,7 @@ for (const [width, result] of [
     })
     await page.goto(`${BASE}/admin?open=system.update`)
     await page.getByRole('link', { name: 'Open update', exact: true }).click()
+    await expect(page).toHaveURL(`${BASE}/update`)
     await expect(page.getByText('Installed version v1.2', { exact: true })).toBeVisible()
     await expect(page.getByLabel('Update files')).toBeVisible()
     await expectFits()
@@ -97,9 +98,13 @@ for (const [width, result] of [
     await expect(
       page.getByText('Maandalio is restarting. This page reloads by itself.'),
     ).toBeVisible()
+    // Through the old address, which a build restored by Go back still serves (issue 885).
+    const reconnect = page.waitForRequest(`${BASE}/update-lesson3`)
     const reload = page.waitForEvent('framenavigated', (frame) => frame === page.mainFrame())
     step = 'done'
+    await reconnect
     await reload
+    await expect(page).toHaveURL(`${BASE}/update`)
     const message =
       result === 'updated'
         ? 'Updated to v1.3.'
@@ -149,7 +154,9 @@ test('deliberate go back warns about lost work and recognizes an earlier release
     await route.fulfill({ status: 202, json: { id: runId } })
     rolledBack = true
   })
+  // The old address still works: old links and bookmarks land on /update (issue 885).
   await page.goto(`${BASE}/update-lesson3`)
+  await expect(page).toHaveURL(`${BASE}/update`)
   await page.getByRole('button', { name: 'Go back to version v1.2' }).click()
   await expect(page.getByText(/work saved since the update.*will be lost/i)).toBeVisible()
   await page.getByLabel('Sign-in password').fill(fx.password)

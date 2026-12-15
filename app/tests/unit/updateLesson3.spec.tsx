@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
 import { afterEach, expect, it, vi } from 'vitest'
-import { UpdateLesson3 } from '@/app/(frontend)/update-lesson3/UpdateLesson3'
+import { UpdateLesson3 } from '@/app/(frontend)/update/UpdateLesson3'
 
 afterEach(() => {
   cleanup()

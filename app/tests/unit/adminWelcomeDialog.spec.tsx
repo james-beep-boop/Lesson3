@@ -49,7 +49,7 @@ afterEach(() => {
 describe('first Site administrator welcome', () => {
   it('introduces the seven steps as plain labels, with no checkboxes or read count', () => {
     render(<AdminWelcomeDialog name="Amina" welcome={site} />)
-    expect(screen.getByRole('dialog', { name: 'Welcome, Amina!' })).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: 'Welcome to Maandalio, Amina!' })).toBeTruthy()
     expect(
       screen.getByText('These 7 steps get your site ready. Manage shows your progress.'),
     ).toBeTruthy()
@@ -130,10 +130,24 @@ describe('subject-grade administrator welcome', () => {
           text: 'Teachers will ask you for editing access by messaging you. A blue number at the top right of the page next to your profile icon notifies you of a new message. Be sure to check them.',
         },
       ],
+      [
+        {
+          tag: 'SMALL',
+          text: 'Open Manage → Usage to see what teachers open and download, and which lessons nobody downloaded or emailed in the period you choose.',
+        },
+      ],
     ])
+    expect(screen.getAllByRole('checkbox').map((box) => box.closest('label')!.textContent)).toEqual(
+      [
+        expect.stringMatching(/^Give editing access to teachers who will adapt lessons/),
+        expect.stringMatching(/^Choose which version of each lesson is Official/),
+        expect.stringMatching(/^Watch your messages/),
+        expect.stringMatching(/^See how your lessons are used/),
+      ],
+    )
   })
 
-  it('keeps its three checkboxes, and Go to Roles & Access waits until all are ticked', async () => {
+  it('keeps its four checkboxes, and Go to Roles & Access waits until all are ticked', async () => {
     render(<AdminWelcomeDialog name="Amina" welcome={subject} />)
     expect(
       screen.getByRole('dialog', { name: 'You now look after Mathematics, Grade 10' }),
@@ -142,11 +156,12 @@ describe('subject-grade administrator welcome', () => {
     expect(go.disabled).toBe(true)
 
     const boxes = screen.getAllByRole('checkbox')
-    expect(boxes).toHaveLength(3)
+    expect(boxes).toHaveLength(4)
     fireEvent.click(boxes[0])
     fireEvent.click(boxes[1])
-    expect(go.disabled).toBe(true)
     fireEvent.click(boxes[2])
+    expect(go.disabled).toBe(true)
+    fireEvent.click(boxes[3])
     expect(go.disabled).toBe(false)
 
     fireEvent.click(go)

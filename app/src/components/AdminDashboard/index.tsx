@@ -901,7 +901,7 @@ export default async function AdminDashboard({
         )}
 
         {showUsage && (
-          <AccordionPanel id="usage" title="Usage">
+          <AccordionPanel id="usage" title="Usage" help="manage.usage">
             <UsagePanel />
           </AccordionPanel>
         )}
@@ -946,7 +946,11 @@ export default async function AdminDashboard({
             `hidden` panel), so a picked file, a check in progress and the receipt all survive a
             collapse and reopen. */}
         {canUpload && (
-          <AccordionPanel id="upload" title="Upload lesson plans, presentations and documents">
+          <AccordionPanel
+            id="upload"
+            title="Upload lesson plans, presentations and documents"
+            help="manage.upload"
+          >
             <p className="lp-manage__desc">One ZIP file. The site works out what each file is.</p>
             <UploadIntro siteAdmin={siteAdmin} />
             <UploadForm
@@ -1007,7 +1011,7 @@ export default async function AdminDashboard({
               </AccordionPanel>
             )}
             {siteAdmin && (
-              <AccordionPanel id="system.term-dates" title="Term dates">
+              <AccordionPanel id="system.term-dates" title="Term dates" help="manage.system">
                 {typeof systemSettings?.updatedAt === 'string' ? (
                   <TermDatesPanel
                     corrections={termCorrectionsOf(systemSettings.termCorrections)}
@@ -1053,7 +1057,7 @@ export default async function AdminDashboard({
               )}
             </AccordionPanel>
             {backupStatus && (
-              <AccordionPanel id="system.backups" title="Backups">
+              <AccordionPanel id="system.backups" title="Backups" help="manage.backups">
                 {backupBrowserEnabled() ? (
                   <>
                     <BackupSetup school={schoolName} installation={installationId} />

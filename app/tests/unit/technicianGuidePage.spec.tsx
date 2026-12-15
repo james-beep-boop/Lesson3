@@ -25,12 +25,12 @@ vi.mock('next/navigation', () => ({
   },
 }))
 vi.mock('../../src/lib/updateJobs', () => ({ updateBrowserEnabled: () => true }))
-vi.mock('../../src/app/(frontend)/update-lesson3/UpdateLesson3', () => ({
+vi.mock('../../src/app/(frontend)/update/UpdateLesson3', () => ({
   UpdateLesson3: () => <span>Update controls</span>,
 }))
 
 import TechnicianGuidePage from '../../src/app/(frontend)/guide/technician/page'
-import UpdateLesson3Page from '../../src/app/(frontend)/update-lesson3/page'
+import UpdateLesson3Page from '../../src/app/(frontend)/update/page'
 import { BackupStatusPanel } from '../../src/components/Manage/BackupStatusPanel'
 import { deriveBackupStatus } from '../../src/lib/backupStatus'
 
@@ -114,7 +114,7 @@ describe('links to the Technician guide', () => {
     expect(linking).toEqual([
       'app/(frontend)/guide/page.tsx',
       'app/(frontend)/setup/SetupSteps.tsx',
-      'app/(frontend)/update-lesson3/page.tsx',
+      'app/(frontend)/update/page.tsx',
       'components/AdminDashboard/index.tsx',
       'components/Guide/TechnicianGuideLink.tsx',
       'components/Manage/BackupStatusPanel.tsx',

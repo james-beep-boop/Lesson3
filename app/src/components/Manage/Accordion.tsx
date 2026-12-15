@@ -25,6 +25,8 @@
  */
 import React, { createContext, useContext, useEffect, useId, useRef } from 'react'
 
+import { GuideHelpLink } from '../Guide/GuideHelpLink'
+import type { GuidePanelId } from '../Guide/panelState'
 import { useOpenPanels, type OpenPanels } from './useOpenPanels'
 import { managePanelAnchor, parentOf, type PanelId } from './panelState'
 
@@ -100,10 +102,13 @@ export function AccordionPanel({
   id,
   title,
   count,
+  help,
   children,
 }: {
   id: PanelId
   title: string
+  /** The Guide section about this panel: a small Help link at the top of its body (issue 885). */
+  help?: GuidePanelId
   /** Shown after the title as " (n)" when non-zero, so a closed panel still says how much it holds
    *  (Proposal B: a person's own versions and drafts). Part of the button's accessible name. */
   count?: number
@@ -156,6 +161,11 @@ export function AccordionPanel({
       </Heading>
       {/* `hidden` rather than conditional rendering — see the ⚑ in this file's header. */}
       <div className="lp-accordion__panel" id={panelId} hidden={!open}>
+        {help && (
+          <p className="lp-manage__desc">
+            <GuideHelpLink section={help} topic={title} />
+          </p>
+        )}
         {children}
       </div>
     </section>

@@ -7,6 +7,7 @@ import PageHeader from '@/components/PageHeader'
 import AppVersion from '@/components/AppVersion'
 import { GuideAccordion, GuideAccordionPanel, GuideRevealLink } from '@/components/Guide/Accordion'
 import RolesChart from '@/components/Guide/RolesChart'
+import { OpenInManage } from '@/components/Guide/OpenInManage'
 import { TechnicianGuideLink } from '@/components/Guide/TechnicianGuideLink'
 import { RoleChip } from '@/components/Guide/RoleChips'
 import { computeGuideAvailablePanels } from '@/components/Guide/availability'
@@ -23,7 +24,9 @@ import {
   replayTourScopeIds,
 } from '@/lib/editingTour'
 import { requireUser } from '@/lib/session'
+import { hasRolesAccessGroups } from '@/lib/editorGroups'
 import { systemFlagsForRender } from '@/lib/systemFlags'
+import { updateBrowserEnabled } from '@/lib/updateJobs'
 import MenuHeading from '../lessons/[id]/MenuHeading'
 import { MenuFormatRow, MenuGroup } from '../lessons/[id]/MenuLayout'
 
@@ -54,10 +57,12 @@ const ADMINS = ['sga', 'site'] as const
 
 export default async function UserGuidePage({ searchParams }: UserGuidePageProps) {
   const [{ payload, user }, params] = await Promise.all([requireUser(), searchParams])
-  const [flags, tourGrants] = await Promise.all([
+  const [flags, tourGrants, rolesAccess] = await Promise.all([
     systemFlagsForRender(payload),
     // Best effort: a failed read replays the teacher tour alone rather than losing the Guide.
     loadEditingTourGrantsOrNone(payload, replayTourScopeIds(user)),
+    // Manage shows Roles & Access only when there is a subject-grade to show in it.
+    hasRolesAccessGroups(payload, user),
   ])
   const available = computeGuideAvailablePanels(user, flags)
   const { open, focusTarget } = resolveGuidePanelState(params, available)
@@ -1187,6 +1192,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="Review a saved version and make it Official"
                   who={ADMINS}
                 >
+                  <OpenInManage panel="presentations" />
                   <ol className="guide-steps">
                     <li>
                       Open the lesson page and review the saved versions in the <em>N versions</em>{' '}
@@ -1219,6 +1225,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="Review saved versions"
                   who={ADMINS}
                 >
+                  <OpenInManage panel="plans.versions" />
                   <p>
                     <em>Manage → Lesson plans → Delete individual versions</em> lists saved versions
                     that are not Official for your subjects and grades. Open one to review it, or
@@ -1257,6 +1264,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="Grant or remove editing access"
                   who={ADMINS}
                 >
+                  {rolesAccess && <OpenInManage panel="users.access" />}
                   <p>
                     The number by <em>Manage</em> shows how many editing requests for your subjects
                     and grades are waiting. In <em>Manage → Users → Pending approvals</em>, you see
@@ -1286,6 +1294,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="Hand administration to another person"
                   who={['sga']}
                 >
+                  {rolesAccess && <OpenInManage panel="users.access" />}
                   <ol className="guide-steps">
                     <li>
                       In <em>Roles &amp; Access</em>, choose someone who already has editing access
@@ -1372,6 +1381,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="Approve or create an account"
                   who={['site']}
                 >
+                  <OpenInManage panel="users.accounts" />
                   <p>
                     New accounts need Site Administrator approval by default. The number by{' '}
                     <em>Manage</em> shows how many accounts and editing requests are waiting for
@@ -1410,6 +1420,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="Add teachers from a file"
                   who={['site']}
                 >
+                  <OpenInManage panel="users.import-teachers" />
                   <ol className="guide-steps">
                     <li>
                       Open Manage at the school address. Teachers will see this address on the
@@ -1453,6 +1464,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="Reset a password when email is unavailable"
                   who={['site']}
                 >
+                  <OpenInManage panel="users.accounts" />
                   <p>
                     If email is not available, create a password-reset link and give it to the
                     person. They use the link to choose a new password. You will not see their
@@ -1471,6 +1483,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
 
               {can('manage.roles') && (
                 <GuideAccordionPanel id="manage.roles" title="Manage user roles" who={['site']}>
+                  {rolesAccess && <OpenInManage panel="users.access" />}
                   <ol className="guide-steps">
                     <li>
                       Open <em>Manage → Users → Roles &amp; Access</em>.
@@ -1498,6 +1511,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="Set up subjects and grades"
                   who={['site']}
                 >
+                  <OpenInManage panel="curriculum" />
                   <p>
                     Open <em>Manage → Subjects and grades</em>. Add the subject first, then tick its
                     grade. Use <em>+ Grade</em> to add a grade column from 1–12. The subject name
@@ -1513,6 +1527,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="Upload lesson plans, presentations and documents"
                   who={ADMINS}
                 >
+                  <OpenInManage panel="upload" />
                   <p>One ZIP file. The site works out what each file is.</p>
                   <p>
                     Upload lesson plans, presentations, teacher aids, pictures and other files
@@ -1653,6 +1668,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="Set an Official version for a plan"
                   who={['site']}
                 >
+                  <OpenInManage panel="plans.repair" />
                   <p>
                     Open <em>Manage → Lesson plans → Set an Official version</em>. This section
                     appears only when a plan has no Official version selected. Open the plan and
@@ -1663,6 +1679,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
 
               {can('manage.delete') && (
                 <GuideAccordionPanel id="manage.delete" title="Delete a lesson plan" who={['site']}>
+                  <OpenInManage panel="plans.delete" />
                   <p>
                     Open <em>Manage → Lesson plans → Delete a plan (all versions)</em>. Only
                     selected plans are removed, together with their versions, presentations and
@@ -1687,6 +1704,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="Restore from Recently deleted"
                   who={ADMINS}
                 >
+                  <OpenInManage panel="recently-deleted" />
                   <p>
                     Open <em>Manage → Recently deleted</em>, find the item and choose{' '}
                     <em>Restore</em>. Subject-grade administrators can also restore other saved
@@ -1705,6 +1723,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="See how lessons are used"
                   who={ADMINS}
                 >
+                  <OpenInManage panel="usage" />
                   <p>
                     Open <em>Manage → Usage</em> to see what people opened, downloaded or emailed
                     across the school and for each subject and grade. Choose Week, Term, Year or All
@@ -1723,6 +1742,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="Check site and backup status"
                   who={['site']}
                 >
+                  <OpenInManage panel="system.deployment" />
                   <p>
                     <em>Manage → System → Installation status</em> shows the site address, the
                     address used in emailed links (marked in red if email is set up and people
@@ -1776,6 +1796,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="Backups and recovery"
                   who={['site']}
                 >
+                  <OpenInManage panel="system.backups" />
                   <p>
                     Being a Site administrator in {PRODUCT_NAME} does not give you a server login or
                     a recovery key. On the school Wi-Fi, open{' '}
@@ -1887,6 +1908,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title={`Update ${PRODUCT_NAME}`}
                   who={['site']}
                 >
+                  {updateBrowserEnabled() && <OpenInManage panel="system.update" />}
                   <p>
                     When browser updates are enabled, open{' '}
                     <strong>Manage → System → Update {PRODUCT_NAME}</strong>. Choose{' '}
@@ -1918,6 +1940,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="Switch and moderate Discussions"
                   who={['site']}
                 >
+                  <OpenInManage panel="system.features" />
                   <p>
                     Discussions are on by default. In <em>Manage → System → Features</em>, change{' '}
                     <em>Discussions enabled</em> and choose <em>Save</em>. Review the change and

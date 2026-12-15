@@ -34,7 +34,7 @@ it('shows the update row after Backups with its purpose and update link', () => 
     'Install a newer version of Maandalio from a phone, a USB key, the internet or the server image.',
   )
   const link = screen.getByRole('link', { name: 'Open update' })
-  expect(link.getAttribute('href')).toBe('/update-lesson3')
+  expect(link.getAttribute('href')).toBe('/update')
   expect(link.className).toContain('btn')
   expect(row.compareDocumentPosition(screen.getByRole('heading', { name: 'Backups' }))).toBe(
     Node.DOCUMENT_POSITION_PRECEDING,

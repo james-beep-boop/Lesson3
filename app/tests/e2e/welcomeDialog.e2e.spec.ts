@@ -61,7 +61,7 @@ test.afterAll(async () => {
   await fx?.teardown()
 })
 
-const welcome = (page: Page) => page.getByRole('dialog', { name: /^Welcome, / })
+const welcome = (page: Page) => page.getByRole('dialog', { name: /^Welcome to Maandalio, / })
 
 const STEP_LABELS = [
   'Create a second Site admin',
@@ -672,7 +672,7 @@ test('a subject-grade administrator reads each new grant once', async ({ page })
     const go = dialog.getByRole('button', { name: 'Go to Roles & Access' })
     await expect(go).toBeDisabled()
     const boxes = await dialog.getByRole('checkbox').all()
-    expect(boxes).toHaveLength(3)
+    expect(boxes).toHaveLength(4)
     for (const box of boxes) await box.check()
     await expect(go).toBeEnabled()
     await go.click()

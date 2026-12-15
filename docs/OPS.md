@@ -342,8 +342,9 @@ copy single scripts into it.
 
 1. Ask teachers to save their work. Choose a quiet time. Check that the school has a recent backup.
 2. Connect your phone or computer to the school's Wi-Fi. Sign in as a Site administrator.
-3. Open **Manage → System → Update Maandalio** and choose **Open update**. Check the installed
-   version and free space.
+3. Open **Manage → System → Update Maandalio** and choose **Open update**. You can also add
+   `/update` to the end of the school's Maandalio address. Check the installed version and free
+   space.
 4. Choose where to get the update.
    - **USB key**. Keep the ARES update file and its `.sha256` and `.sig` files together in
      `ARES/lesson3-updates/` on the key. Plug it into the server. Tap **Look for updates**.

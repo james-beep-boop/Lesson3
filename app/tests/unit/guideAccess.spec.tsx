@@ -288,7 +288,9 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
     // Someone who can edit has no "Want to adapt a lesson?" step: seven teacher steps, then four editing ones.
-    expect(screen.getByRole('dialog', { name: 'Welcome, Amina! · Step 1 of 11' })).not.toBeNull()
+    expect(
+      screen.getByRole('dialog', { name: 'Welcome to Maandalio, Amina! · Step 1 of 11' }),
+    ).not.toBeNull()
     expect(find).toHaveBeenCalledWith(
       expect.objectContaining({ collection: 'subject-grades', where: { id: { in: [10] } } }),
     )
