@@ -11,6 +11,16 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-15 — R2 uploads match unbound plans by their current Official name (#910)
+
+A saved version's old sub-strand number is part of its history. Upstream can reuse the number
+for a new unit. The unit ID still takes priority. For a new ID, use the unbound plan's current
+Official name to find the same plan across a renumbering. If no name matches, a current unbound
+occupant still blocks its number until it is bound. Another file in the same upload can do that.
+The new plan depends on that file being saved, and the confirmation covers both decisions.
+Large ZIP and folder imports group the related files so the match works in either file order
+without loading the whole upload. Files without IDs retain their historical number lookup.
+
 ## 2026-12-15 — The Rock will store off-site copies for Online schools (#898)
 
 David chose the Rock at Kenya Lessons. It had about 387 GB free, and shared supporting files

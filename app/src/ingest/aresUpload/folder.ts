@@ -96,6 +96,10 @@ function legacyKey(plan: PlanDestination) {
   return JSON.stringify([plan.subject.trim(), plan.grade, plan.substrandId])
 }
 
+function nameKey(plan: PlanDestination) {
+  return JSON.stringify([plan.subject.trim(), plan.grade, plan.title.trim()])
+}
+
 function unitLabel(plan: PlanDestination) {
   return plan.unitId ? `${plan.unitId} (${plan.title})` : plan.title
 }
@@ -255,13 +259,43 @@ export async function indexAresFiles(
 
   const official = await loadOfficialPlans(req)
   const plans = [...incoming, ...official]
-  const incomingByLegacy = new Map(incoming.map((plan) => [legacyKey(plan), plan]))
   const officialByLegacy = new Map(official.map((plan) => [legacyKey(plan), plan]))
+  const boundIds = new Set(official.map((plan) => plan.boundUnitId ?? plan.unitId))
+  const unbound = official.filter((plan) => !plan.boundUnitId && !plan.unitId)
+  const named = new Map<string, PlanDestination[]>()
+  const numbered = new Map<string, PlanDestination[]>()
+  for (const saved of unbound) {
+    const name = nameKey(saved)
+    const number = legacyKey(saved)
+    named.set(name, [...(named.get(name) ?? []), saved])
+    if (saved.substrandId) numbered.set(number, [...(numbered.get(number) ?? []), saved])
+  }
+  const claimants = new Map<number, string[]>()
+  const touching = new Map<number, string[]>()
+  const incomingNumbers = new Map<string, string[]>()
+  for (const file of files) {
+    const plan = file.plan
+    if (file.kind !== 'lesson-plan' || file.error || !plan?.unitId || boundIds.has(plan.unitId))
+      continue
+    const number = legacyKey(plan)
+    if (plan.substrandId)
+      incomingNumbers.set(number, [...(incomingNumbers.get(number) ?? []), plan.unitId])
+    const matches = named.get(nameKey(plan)) ?? []
+    const candidates = matches.length ? matches : (numbered.get(number) ?? [])
+    for (const saved of candidates) {
+      touching.set(saved.id, [...(touching.get(saved.id) ?? []), plan.unitId])
+      if (matches.length === 1)
+        claimants.set(saved.id, [...(claimants.get(saved.id) ?? []), plan.unitId])
+    }
+  }
   function keyOf(plan: PlanDestination) {
-    if (plan.unitId) return plan.unitId
+    const unitId = plan.boundUnitId || plan.unitId
+    if (unitId) return unitId
+    const claims = claimants.get(plan.id)
+    if (claims?.length === 1) return claims[0]
     if (!plan.substrandId) return `plan ${plan.id}`
     const legacy = legacyKey(plan)
-    const counterpart = (plan.id > 0 ? incomingByLegacy : officialByLegacy).get(legacy)
+    const counterpart = plan.id > 0 ? undefined : officialByLegacy.get(legacy)
     return counterpart?.unitId || legacy
   }
   const incomingKeys = new Set(incoming.map(keyOf))
@@ -444,18 +478,26 @@ export async function indexAresFiles(
       while (parents.has(key)) key = parents.get(key)!
       return key
     }
+    function join(fromKey: string, toKey: string) {
+      const from = group(fromKey)
+      const to = group(toKey)
+      if (from !== to) parents.set(from, to)
+    }
+    // Check and save a reused number with the upload that claims its previous plan by name.
+    // Keep other units independent so a large ZIP still fits in memory.
+    for (const keys of [...touching.values(), ...incomingNumbers.values()]) {
+      for (const key of keys.slice(1)) join(key, keys[0])
+    }
     for (const [key, unit] of units) {
       for (const file of unit.files) {
         const choice = file.deck && destinations[file.id]
         const plan = choice && byId.get(choice.plan)
         if (!plan) continue
-        const from = group(key)
-        const to = group(keyOf(plan))
-        if (from !== to) parents.set(from, to)
+        join(key, keyOf(plan))
       }
     }
     if (!parents.size) return [...units.values()]
-    // Keep the destination plan and its chosen presentation in the same check and transaction.
+    // Keep related plans and their chosen presentations in the same check and transaction.
     const grouped = new Map<string, IndexedUnit>()
     for (const [key, unit] of units) {
       const target = group(key)
@@ -471,7 +513,7 @@ export async function indexAresFiles(
   }
 
   return {
-    units: [...units.values()],
+    units: unitsFor({}),
     unitsFor,
     ...(systemJunkSkipped ? { systemJunkSkipped } : {}),
     manifest: manifest && display(MANIFEST_NAME),

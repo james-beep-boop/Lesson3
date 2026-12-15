@@ -14,7 +14,13 @@ import { createLocalReq, getPayload, type Payload } from 'payload'
 import { readFile } from 'node:fs/promises'
 
 import config from '../../src/payload.config.js'
-import { ingestItems, ingestUploadItems, type IngestItem } from '../../src/ingest/index.js'
+import {
+  checkPlanUpload,
+  ingestItems,
+  ingestUploadItems,
+  writePrepared,
+  type IngestItem,
+} from '../../src/ingest/index.js'
 import { rawToBundle } from '../../src/ingest/toBundle.js'
 import {
   MARK,
@@ -98,6 +104,22 @@ const item = (name: string, raw: Record<string, unknown>): IngestItem => ({
   name,
   extract: () => raw,
 })
+
+function namedPlan(number: string, name: string, serial?: string) {
+  const raw = rawBundle(number, name)
+  const meta = { ...(raw.META as object), substrand_name: ` ${MARK}${name} ` }
+  return serial
+    ? {
+        ...raw,
+        schemaVersion: '1.2.0',
+        META: { ...meta, unitId: `ARES-U-${serial}` },
+        LESSONS: (raw.LESSONS as object[]).map((row) => ({
+          ...row,
+          lessonId: `ARES-L-${serial}`,
+        })),
+      }
+    : { ...raw, META: meta }
+}
 
 beforeAll(async () => {
   payload = await getPayload({ config })
@@ -1468,6 +1490,294 @@ describe('ARES releases with locked confirmation', () => {
     ])
     expect([...left.bundles, ...right.bundles]).toHaveLength(1)
     expect([...(left.setRefused ?? []), ...(right.setRefused ?? [])]).toHaveLength(1)
+  })
+})
+
+describe('R2 sub-strand renumbering', () => {
+  const plan = (id: number) => payload.findByID({ collection: 'lesson-plans', id, depth: 0 })
+  const version = (id: number) =>
+    payload.findByID({ collection: 'lesson-bundle-versions', id, depth: 0 })
+  const official = async (id: number) => version((await officialOf(id))!)
+
+  async function confirmed(files: IngestItem[]) {
+    const preview = await ingestUploadItems(payload, files)
+    expect(preview.rejected).toEqual([])
+    expect(preview.needsConfirmation).toBe(true)
+    expect(preview.bundles).toEqual([])
+    const result = await ingestUploadItems(payload, files, undefined, preview.previewToken)
+    expect(result.rejected).toEqual([])
+    expect(result.needsConfirmation).toBe(false)
+    return result
+  }
+
+  it.each([
+    { mode: 'a later upload', number: '9101', serial: '0009101' },
+    { mode: 'the same upload', number: '9102', serial: '0009102' },
+  ])('reuses a bound plan’s former number in $mode', async ({ mode, number, serial }) => {
+    const old = item('original.json', namedPlan(`${number}.1`, 'Bound pressure', `${serial}1`))
+    const { id } = (await ingestUploadItems(payload, [old])).bundles[0]
+    const original = await officialOf(id)
+    const moved = item('moved.json', namedPlan(`${number}.2`, 'Bound pressure', `${serial}1`))
+    const added = item('new.json', namedPlan(`${number}.1`, 'New unit', `${serial}2`))
+    const together = mode === 'the same upload'
+    const result = await confirmed(together ? [added, moved] : [moved])
+    const { bundles, rejected } = together ? result : await ingestUploadItems(payload, [added])
+    expect(rejected).toEqual([])
+    expect(bundles.find((row) => row.file === 'new.json')).toMatchObject({
+      action: 'created',
+      official: true,
+      semver: '1.0.0',
+    })
+    const newId = bundles.find((row) => row.file === 'new.json')!.id
+    expect(newId).not.toBe(id)
+    expect((await official(newId)).meta).toMatchObject({
+      substrand_id: `${number}.1`,
+      unitId: `ARES-U-${serial}2`,
+    })
+    expect(await official(id)).toMatchObject({
+      meta: { substrand_id: `${number}.2`, unitId: `ARES-U-${serial}1` },
+      sourceVersion: original,
+    })
+    expect((await version(original!)).meta?.substrand_id).toBe(`${number}.1`)
+  })
+
+  it.each([
+    { planUpdate: 'add-version' as const, number: '9103', serial: '0009103' },
+    { planUpdate: 'replace' as const, number: '9104', serial: '0009104' },
+  ])(
+    'adopts unbound plans by name with $planUpdate and keeps saved work',
+    async ({ planUpdate, number, serial }) => {
+      const pressure = namedPlan(`${number}.1`, 'Pressure ' + number)
+      const mechanical = namedPlan(`${number}.2`, 'Mechanical Properties of Materials ' + number)
+      const [a, b] = await ingestItems(payload, [
+        item('pressure.json', pressure),
+        item('mechanical.json', mechanical),
+      ])
+      const aOld = (await officialOf(a.id))!
+      const bOld = (await officialOf(b.id))!
+      const saved = await payload.create({
+        collection: 'lesson-bundle-versions',
+        data: {
+          ...rawToBundle(pressure),
+          lessonPlan: a.id,
+          subjectGrade: a.subjectGrade,
+          semver: '1.0.1',
+          sourceVersion: aOld,
+        } as never,
+      })
+      const deck = await payload.create({
+        collection: 'decks',
+        data: {
+          lessonPlan: a.id,
+          subjectGrade: a.subjectGrade,
+          substrandId: `${number}.1`,
+          lessonNumber: 1,
+          title: `${MARK}Pressure presentation`,
+          importFingerprint: `pressure-presentation-${number}`,
+        },
+      })
+      const incoming = [
+        ['intro.json', namedPlan(`${number}.1`, 'Introduction to Physics ' + number, `${serial}2`)],
+        ['pressure.json', namedPlan(`${number}.2`, 'Pressure ' + number, `${serial}1`)],
+        [
+          'mechanical.json',
+          namedPlan(`${number}.3`, 'Mechanical Properties of Materials ' + number, `${serial}3`),
+        ],
+      ] as const
+      const upload = await readAresUpload(
+        incoming.map(([file, raw]) => new File([JSON.stringify(raw)], file)),
+      )
+      const req = await createLocalReq({}, payload)
+      const choices: UploadChoices = {
+        destinations: {},
+        replace: [],
+        replaceAll: false,
+        planUpdate,
+      }
+      const check = () =>
+        checkAresUpload(req, upload.inputs, upload.digest, choices, { folder: true })
+      const checked = await check()
+      const rows = checked.report.rows
+      expect(rows.map(({ status }) => status)).toEqual(['new', 'replace', 'replace'])
+      expect(rows[0].requires).toEqual([rows[1].id])
+      expect(selectedRows(rows, choices)).toEqual(new Set())
+      choices.replaceAll = true
+      const tx = await commitAresUpload(checked, selectedRows(rows, choices), check)
+      expect(tx.messages.bundles).toMatchObject([
+        { action: 'created', official: true, semver: '1.0.0' },
+        { id: a.id, action: 'revised', official: true },
+        { id: b.id, action: 'revised', official: true },
+      ])
+      const intro = tx.messages.bundles[0].id
+      expect([a.id, b.id]).not.toContain(intro)
+      expect((await official(intro)).meta).toMatchObject({
+        substrand_id: `${number}.1`,
+        unitId: `ARES-U-${serial}2`,
+      })
+      for (const [id, old, sub, suffix] of [
+        [a.id, aOld, 2, 1],
+        [b.id, bOld, 3, 3],
+      ]) {
+        const unitId = `ARES-U-${serial}${suffix}`
+        const lessonId = `ARES-L-${serial}${suffix}`
+        expect(await plan(id)).toMatchObject({ aresUnitId: unitId, aresLessons: [{ lessonId }] })
+        expect(await official(id)).toMatchObject({
+          meta: { substrand_id: `${number}.${sub}`, unitId },
+          lessons: [{ lessonId }],
+          sourceVersion: old,
+          semver: planUpdate === 'replace' ? '1.0.0' : '2.0.0',
+        })
+        expect((await version(old)).meta?.unitId).toBeFalsy()
+      }
+      expect(await version(saved.id)).toMatchObject({
+        semver: '1.0.1',
+        lessonPlan: a.id,
+        sourceVersion: aOld,
+      })
+      const keptDeck = await payload.findByID({ collection: 'decks', id: deck.id, depth: 0 })
+      expect(relId(keptDeck.lessonPlan)).toBe(a.id)
+      for (const layout of [await official(a.id), await version(saved.id), await version(aOld)])
+        expect(deckOnPlanVersion(keptDeck, layout)?.lessonNumber).toBe(1)
+      expect(
+        await payload.count({
+          collection: 'lesson-plans',
+          where: {
+            title: { in: incoming.map(([, raw]) => (raw.META as { titleDoc?: string }).titleDoc!) },
+          },
+        }),
+      ).toMatchObject({ totalDocs: 3 })
+    },
+  )
+
+  it('refuses two current plans with the same name without writing', async () => {
+    const originals = await ingestItems(payload, [
+      item('one.json', namedPlan('9105.1', 'Duplicate pressure')),
+      item('two.json', namedPlan('9105.2', 'Duplicate pressure')),
+    ])
+    const report = await ingestUploadItems(payload, [
+      item('incoming.json', namedPlan('9105.3', 'Duplicate pressure', '00091051')),
+    ])
+    expect(report.bundles).toEqual([])
+    expect(report.rejected[0].error).toContain('matches 2 existing lesson plans')
+    for (const { id } of originals) {
+      expect((await plan(id)).aresUnitId).toBeFalsy()
+      expect(await versionsOf(id)).toEqual(['1.0.0'])
+    }
+  })
+
+  it.each(['missing', 'duplicate', 'older'] as const)(
+    'refuses a reused number when the claim is %s',
+    async (condition) => {
+      const number = { missing: '9106', duplicate: '9107', older: '9108' }[condition]
+      const unit = '000' + number + '1'
+      const original = {
+        ...item('original.json', namedPlan(`${number}.1`, 'Pressure ' + number)),
+        release: { id: 'recent', date: '2026-12-08' },
+      }
+      const { id } = (await ingestUploadItems(payload, [original])).bundles[0]
+      const move = {
+        ...item('move.json', namedPlan(`${number}.2`, 'Pressure ' + number, unit)),
+        release: { id: 'older', date: '2026-12-01' },
+      }
+      const report = await ingestUploadItems(payload, [
+        item('new.json', namedPlan(`${number}.1`, 'New unit ' + number, '000' + number + '2')),
+        ...(condition === 'duplicate'
+          ? [move, { ...move, name: 'copy.json' }]
+          : condition === 'older'
+            ? [move]
+            : []),
+      ])
+      expect(report.bundles).toEqual([])
+      expect(report.rejected).toContainEqual({
+        file: 'new.json',
+        error: `The saved plan at sub-strand ${number}.1 has a different name. Check which plan belongs to this ARES unit ID before uploading again.`,
+      })
+      expect((await plan(id)).aresUnitId).toBeFalsy()
+      expect(await versionsOf(id)).toEqual(['1.0.0'])
+    },
+  )
+
+  it('ignores a number and a matching name that appear only on non-Official versions', async () => {
+    const { id } = (
+      await ingestItems(payload, [item('original.json', namedPlan('9109.1', 'Current pressure'))])
+    )[0]
+    await ingestItems(payload, [item('other.json', namedPlan('9109.1', 'Former pressure'))])
+    // Put the current Official at a new number without binding the plan.
+    const other = await payload.create({
+      collection: 'lesson-bundle-versions',
+      data: {
+        ...rawToBundle(namedPlan('9109.2', 'Current pressure')),
+        lessonPlan: id,
+        subjectGrade: (await plan(id)).subjectGrade,
+        semver: '2.0.1',
+      } as never,
+    })
+    await payload.update({ collection: 'lesson-plans', id, data: { officialVersion: other.id } })
+    const result = await ingestUploadItems(payload, [
+      item('new.json', namedPlan('9109.1', 'Former pressure', '00091091')),
+    ])
+    expect(result.rejected).toEqual([])
+    expect(result.bundles).toMatchObject([{ action: 'created' }])
+    expect(result.bundles[0].id).not.toBe(id)
+    expect(await officialOf(id)).toBe(other.id)
+  })
+
+  it('asks again when a confirmed batch changes which new plan will be created', async () => {
+    const { id } = (
+      await ingestItems(payload, [item('pressure.json', namedPlan('9110.1', 'Token pressure'))])
+    )[0]
+    const original = await officialOf(id)
+    const move = item('move.json', namedPlan('9110.2', 'Token pressure', '00091101'))
+    const intro = (serial: string) => item('intro.json', namedPlan('9110.1', 'Token intro', serial))
+    const preview = await ingestUploadItems(payload, [intro('00091102'), move])
+    expect(preview.needsConfirmation).toBe(true)
+    const stale = await ingestUploadItems(
+      payload,
+      [move, intro('00091103')],
+      undefined,
+      preview.previewToken,
+    )
+    expect(stale).toMatchObject({
+      needsConfirmation: true,
+      confirmationChanged: true,
+      bundles: [],
+      rejected: [],
+    })
+    expect(stale.previewToken).not.toBe(preview.previewToken)
+    expect(await officialOf(id)).toBe(original)
+    expect(await versionsOf(id)).toEqual(['1.0.0'])
+  })
+
+  it('refuses a changed target even when the upload needs no Official approval', async () => {
+    const { id, subjectGrade } = (
+      await ingestItems(payload, [item('pressure.json', namedPlan('9111.1', 'Racing pressure'))])
+    )[0]
+    const save = async (name: string, semver: string) => {
+      const saved = await payload.create({
+        collection: 'lesson-bundle-versions',
+        data: {
+          ...rawToBundle(namedPlan('9111.1', name)),
+          lessonPlan: id,
+          subjectGrade,
+          semver,
+          sourceVersion: await officialOf(id),
+        } as never,
+      })
+      await payload.update({ collection: 'lesson-plans', id, data: { officialVersion: saved.id } })
+      return saved.id
+    }
+    await save('Racing pressure', '1.0.1')
+    const checked = await checkPlanUpload({ payload }, [
+      item('move.json', namedPlan('9111.2', 'Racing pressure', '00091111')),
+    ])
+    expect(checked.official).toMatchObject([{ plan: id, willMove: false }])
+    const latest = await save('Renamed pressure', '1.0.2')
+    await expect(writePrepared(payload, checked.prepared, {})).rejects.toThrow(
+      'The plan for move.json changed',
+    )
+    expect(await officialOf(id)).toBe(latest)
+    expect((await plan(id)).aresUnitId).toBeFalsy()
+    expect(await versionsOf(id)).toEqual(['1.0.0', '1.0.1', '1.0.2'])
   })
 })
 

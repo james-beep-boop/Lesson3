@@ -62,7 +62,9 @@ import { withReleaseFingerprint } from './releaseFingerprintContext'
 import {
   adoptVersionIdentity,
   checkIdentityAdoption,
+  currentUnboundPlans,
   incomingIdentity,
+  legacyPlanBinding,
   newLessonBindings,
   refuseRetiredLesson,
   resolvePlanBinding,
@@ -71,6 +73,7 @@ import {
   type PlanBinding,
 } from './planIdentity'
 import { previewLessonRetirements, retirementMessage } from './lessonRetirements'
+import { previewRenumberedAttachments } from './renumberAttachments'
 import {
   classifyMissingTaxonomy,
   MAX_SUBJECT_NAME_LENGTH,
@@ -148,7 +151,6 @@ async function findExistingPlan(
   subjectGrade: number,
   substrandId: string,
   req: IngestReq,
-  initialName?: string,
 ): Promise<number | null> {
   if (!substrandId) return null
   const { docs } = await payload.find({
@@ -166,7 +168,7 @@ async function findExistingPlan(
     },
     depth: 0,
     pagination: false,
-    select: { lessonPlan: true, meta: { substrand_id: true, substrand_name: true } },
+    select: { lessonPlan: true, meta: { substrand_id: true } },
     req,
   })
   const matching = docs.filter((d) => d.meta?.substrand_id?.trim() === substrandId)
@@ -177,15 +179,6 @@ async function findExistingPlan(
     throw new IngestError(
       `sub-strand ${JSON.stringify(substrandId)} matches ${planIds.length} existing lesson plans ` +
         `(#${planIds.join(', #')}) in this subject-grade — resolve the duplicate before re-ingesting.`,
-    )
-  }
-  if (
-    planIds.length &&
-    initialName !== undefined &&
-    (!initialName || !matching.some((d) => d.meta?.substrand_name?.trim() === initialName))
-  ) {
-    throw new IngestError(
-      `The saved plan at sub-strand ${substrandId} has a different name. Check which plan belongs to this ARES unit ID before uploading again.`,
     )
   }
   return planIds[0] ?? null
@@ -388,27 +381,87 @@ type Prepared = {
   /** Existing plan to attach to as the next major (SPEC §7 re-ingest), or null to create a new one. */
   existingPlanId: number | null
   binding: PlanBinding | null
+  /** Occupants of this number when a file with IDs has no match by ID or name. */
+  numberMatches?: number[]
+  requires?: string[]
   identity: AresPlanIdentity | null
   warnings: string[]
   /** `releaseFingerprint(data)`, computed once: the release decision and the create both use it. */
   fingerprint: string
 }
 
-async function resolvePreparedBinding(
-  req: IngestReq,
-  p: Pick<Prepared, 'subjectGrade' | 'substrandId' | 'data' | 'identity'>,
-) {
-  return resolvePlanBinding(req, p.identity, p.subjectGrade, async () => {
-    if (p.subjectGrade == null) return null
-    const name = (p.data.meta as { substrand_name?: string }).substrand_name?.trim()
-    return findExistingPlan(
-      req.payload,
-      p.subjectGrade,
-      p.substrandId,
-      req,
-      p.identity ? (name ?? '') : undefined,
-    )
-  })
+function planResolver(req: IngestReq) {
+  const byGrade = new Map<number, Awaited<ReturnType<typeof currentUnboundPlans>>>()
+  return {
+    async resolve({
+      subjectGrade,
+      substrandId,
+      data,
+      identity,
+    }: Pick<Prepared, 'subjectGrade' | 'substrandId' | 'data' | 'identity'>) {
+      let binding: PlanBinding | null = null
+      let numberMatches: number[] | undefined
+      if (identity) {
+        binding = await resolvePlanBinding(req, identity, subjectGrade)
+        if (!binding && subjectGrade !== null) {
+          let current = byGrade.get(subjectGrade)
+          if (!current) {
+            current = await currentUnboundPlans(req, subjectGrade)
+            byGrade.set(subjectGrade, current)
+          }
+          const name = (data.meta as { substrand_name?: string }).substrand_name?.trim()
+          const named = name ? current.filter((entry) => entry.name === name) : []
+          if (named.length > 1)
+            throw new IngestError(
+              `Sub-strand name ${JSON.stringify(name)} matches ${named.length} existing lesson plans in this subject-grade. Resolve the duplicate before uploading again.`,
+            )
+          binding = named[0]?.plan ?? null
+          // A same-name plan at this number would already have matched above.
+          if (!binding && substrandId)
+            numberMatches = current
+              .filter((entry) => entry.number === substrandId)
+              .map(({ plan }) => plan.id)
+        }
+      } else if (subjectGrade !== null) {
+        binding = await legacyPlanBinding(
+          req,
+          await findExistingPlan(req.payload, subjectGrade, substrandId, req),
+        )
+      }
+      return { binding, existingPlanId: binding?.id ?? null, numberMatches }
+    },
+    lockIds: () => [...byGrade.values()].flatMap((entries) => entries.map(({ plan }) => plan.id)),
+  }
+}
+
+/** Before checking duplicates, drop files with no possible claim. After release checks, only
+ * files that will actually bind the saved plan can free its number. */
+function checkNumberClaims(prepared: Prepared[], official?: OfficialPreview[]) {
+  const decisions = new Map(official?.map((entry) => [entry.plan, entry]))
+  const claims = new Map<number, string>()
+  for (const p of prepared) {
+    if (!p.identity || p.existingPlanId == null || p.binding?.aresUnitId) continue
+    const decision = decisions.get(p.existingPlanId)
+    if (!official || decision?.decision === 'new' || decision?.adoption)
+      claims.set(p.existingPlanId, p.name)
+  }
+  const rejected: { item: Prepared; error: string }[] = []
+  for (const p of prepared) {
+    const matches = p.numberMatches ?? []
+    const occupied = matches.filter((id) => !claims.has(id))
+    if (occupied.length) {
+      const error =
+        occupied.length === 1
+          ? `The saved plan at sub-strand ${p.substrandId} has a different name. Check which plan belongs to this ARES unit ID before uploading again.`
+          : `sub-strand ${JSON.stringify(p.substrandId)} matches ${occupied.length} existing lesson plans (#${occupied.join(', #')}) in this subject-grade — resolve the duplicate before re-ingesting.`
+      rejected.push({ item: p, error })
+    } else {
+      p.requires = matches.length
+        ? [...new Set(matches.map((id) => claims.get(id)!))].sort()
+        : undefined
+    }
+  }
+  return rejected
 }
 
 /** The two plan content gates shared by both upload flows and the CLI. */
@@ -581,6 +634,16 @@ async function releasePreview(
           move.willMove,
         )
       : undefined
+    const renumbering =
+      p.identity && official && decision.action === 'new'
+        ? await previewRenumberedAttachments(
+            req,
+            planId,
+            official,
+            p.substrandId,
+            p.data.lessons as LessonForDocuments[],
+          )
+        : undefined
     entries.push({
       setId: p.setId,
       entry: {
@@ -612,6 +675,7 @@ async function releasePreview(
         olderContent: decision.olderContent?.semver ?? null,
         ...(p.identity ? { identity: p.identity, adoption } : {}),
         ...(retirement ? { retirement } : {}),
+        ...(renumbering ? { renumbering } : {}),
       },
     })
   }
@@ -702,9 +766,28 @@ async function previewIdentity(
 
 /** The decisions changed under the write locks; nothing was written, ask again with these. */
 class ConfirmOfficial extends IngestError {
-  constructor(readonly official: OfficialPreview[]) {
+  constructor(
+    readonly official: OfficialPreview[],
+    readonly token: string,
+  ) {
     super('The Official preview changed before writing.')
   }
+}
+
+/** New identified plans also contribute to confirmation, including any claims they rely on. */
+export function newPlanDecisions(prepared: Prepared[]) {
+  return prepared
+    .flatMap(({ name, fingerprint, identity, release, requires, existingPlanId }) =>
+      identity && existingPlanId === null
+        ? [{ name, fingerprint, identity, release, requires }]
+        : [],
+    )
+    .sort(
+      (a, b) =>
+        a.name.localeCompare(b.name) ||
+        a.fingerprint.localeCompare(b.fingerprint) ||
+        a.identity.unitId.localeCompare(b.identity.unitId),
+    )
 }
 
 const refusalOf = (e: LessonSetRefused): IngestRejection => ({
@@ -739,11 +822,13 @@ async function prepareItems(
   prepared: Prepared[]
   rejected: IngestRejection[]
   subjectGradeOf: Map<string, number>
+  planLocks: number[]
   missing: MissingTaxonomy[]
   needsConfirmation: boolean
 }> {
   // Phase 1 — pre-flight (read-only).
   const prepared: Prepared[] = []
+  const resolver = planResolver(preflightReq)
   const rejected: IngestRejection[] = []
   const subjectGradeOf = new Map<string, number>()
   /** Web upload: validated files whose taxonomy is missing, held until classification below. */
@@ -793,12 +878,12 @@ async function prepareItems(
         fingerprint,
         identity: incomingIdentity(data),
       }
-      const binding = await resolvePreparedBinding(preflightReq, { ...candidate, subjectGrade })
+      const resolvedPlan = await resolver.resolve({ ...candidate, subjectGrade })
       const ownGrade = createdHere.get(taxonomyKey(taxonomy))
       // A background import may have created this exact grade in an earlier unit. Keep the
       // original taxonomy decision, while using the saved grade for locks and checking bindings.
       const createdGrade =
-        !binding &&
+        !resolvedPlan.binding &&
         ownGrade?.subjectGradeId === subjectGrade &&
         ownGrade?.subjectId === resolved.subjectId
           ? ownGrade.subjectGradeId
@@ -809,6 +894,7 @@ async function prepareItems(
         }
         pending.push({
           ...candidate,
+          numberMatches: resolvedPlan.numberMatches,
           subjectExists: resolved.subjectId != null && !newSubjects.has(resolved.subjectId),
           createdGrade,
         })
@@ -817,8 +903,7 @@ async function prepareItems(
       prepared.push({
         ...candidate,
         subjectGrade,
-        binding,
-        existingPlanId: binding?.id ?? null,
+        ...resolvedPlan,
       })
     } catch (e) {
       // Missing taxonomy and ambiguous identities are input rejections. An unexpected database
@@ -859,8 +944,7 @@ async function prepareItems(
         const { subjectExists: _, ...rest } = p
         const candidate = { ...rest, subjectGrade: again.subjectGradeId }
         subjectGradeOf.set(p.name, again.subjectGradeId)
-        const binding = await resolvePreparedBinding(preflightReq, candidate)
-        prepared.push({ ...candidate, binding, existingPlanId: binding?.id ?? null })
+        prepared.push({ ...candidate, ...(await resolver.resolve(candidate)) })
       } catch (e) {
         if (!(e instanceof IngestError)) throw e
         rejected.push({ file: p.name, error: e.message })
@@ -909,13 +993,18 @@ async function prepareItems(
   // Reject every member of an ambiguous group on web uploads; never choose an arbitrary winner.
   // Keyed by the exact (subject, grade) names, which map 1:1 to a subject-grade, so files awaiting
   // new taxonomy are checked too.
-  const duplicates = rejectDuplicates(prepared, rejected, partial)
-  const kept = prepared.filter((p) => !duplicates.has(p))
+  const occupied = checkNumberClaims(prepared)
+  rejected.push(...occupied.map(({ item, error }) => ({ file: item.name, error })))
+  const blocked = new Set(occupied.map(({ item }) => item))
+  const candidates = prepared.filter((p) => !blocked.has(p))
+  const duplicates = rejectDuplicates(candidates, rejected, partial)
+  const kept = candidates.filter((p) => !duplicates.has(p))
   if (needsConfirmation) missing = narrowMissing(missing, kept)
   return {
     prepared: kept,
     rejected,
     subjectGradeOf,
+    planLocks: resolver.lockIds(),
     missing,
     needsConfirmation: needsConfirmation && missing.length > 0,
   }
@@ -967,6 +1056,10 @@ export async function ingestItems(payload: Payload, items: IngestItem[]): Promis
   rejected.push(
     ...identityPreview.rejected.map(({ item, error }) => ({ file: item.name, error })),
     ...identityPreview.refused.map(refusalOf),
+    ...checkNumberClaims(prepared, identityPreview.preview).map(({ item, error }) => ({
+      file: item.name,
+      error,
+    })),
     ...identityPreview.preview.flatMap(({ file, retirement }) =>
       retirement
         ? [
@@ -1008,19 +1101,30 @@ export async function ingestUploadItems(
 ): Promise<IngestReport> {
   const planUpdate = options?.planUpdate
   const { base, prepared, official } = await checkPlanUpload({ payload }, items, approvals)
-  const awaitConfirmation = (preview: OfficialPreview[], changed: boolean): IngestReport => ({
+  const newPlans = newPlanDecisions(prepared)
+  const token = previewToken(official, planUpdate, newPlans)
+  const awaitConfirmation = (
+    preview: OfficialPreview[],
+    expectedToken: string,
+    changed: boolean,
+  ): IngestReport => ({
     ...base,
     needsConfirmation: true,
     official: preview.map((entry) =>
       planUpdate === 'replace' && entry.willMove ? { ...entry, incomingSemver: '1.0.0' } : entry,
     ),
-    previewToken: previewToken(preview, planUpdate),
+    previewToken: expectedToken,
     confirmationChanged: changed,
   })
-  if (base.needsConfirmation || confirmationRequired(official, confirmOfficial, planUpdate)) {
-    const changed =
-      confirmOfficial !== undefined && confirmOfficial !== previewToken(official, planUpdate)
-    return awaitConfirmation(official, changed)
+  if (
+    base.needsConfirmation ||
+    confirmationRequired(official, confirmOfficial, planUpdate, newPlans)
+  ) {
+    return awaitConfirmation(
+      official,
+      token,
+      confirmOfficial !== undefined && confirmOfficial !== token,
+    )
   }
   if (planUpdate === 'replace' && official.some((entry) => entry.willMove))
     await options?.authorizeReplace?.()
@@ -1036,7 +1140,7 @@ export async function ingestUploadItems(
         : { bundles: [], skipped: [], created: [], alreadyHere: [], olderNotImported: [] }
     return { ...base, ...written, missing: [], needsConfirmation: false }
   } catch (e) {
-    if (e instanceof ConfirmOfficial) return awaitConfirmation(e.official, true)
+    if (e instanceof ConfirmOfficial) return awaitConfirmation(e.official, e.token, true)
     if (e instanceof LessonSetRefused)
       return { ...base, setRefused: [...base.setRefused, refusalOf(e)] }
     throw e
@@ -1062,9 +1166,15 @@ export async function checkPlanUpload(
   rejected.push(...identityRejected.map(({ item, error }) => ({ file: item.name, error })))
   const refusedSets = new Set(refused.map((e) => e.setId))
   const rejectedItems = new Set(identityRejected.map((e) => e.item))
-  const prepared = preflight.prepared.filter(
+  const eligible = preflight.prepared.filter(
     (p) => !refusedSets.has(p.setId) && !rejectedItems.has(p),
   )
+  const numberRejected = checkNumberClaims(eligible, official)
+  for (const { item, error } of numberRejected) {
+    rejectedItems.add(item)
+    rejected.push({ file: item.name, error })
+  }
+  const prepared = eligible.filter((p) => !rejectedItems.has(p))
   const missing = narrowMissing(preflight.missing, prepared)
   const base: IngestReport = {
     bundles: [],
@@ -1075,7 +1185,14 @@ export async function checkPlanUpload(
     needsConfirmation: preflight.needsConfirmation && missing.length > 0,
     setRefused: refused.map(refusalOf),
   }
-  return { base, prepared, official, refused, subjectGradeOf: preflight.subjectGradeOf }
+  return {
+    base,
+    prepared,
+    official,
+    refused,
+    subjectGradeOf: preflight.subjectGradeOf,
+    planLocks: preflight.planLocks,
+  }
 }
 
 /**
@@ -1137,19 +1254,18 @@ export async function writePrepared(
     )
     // LOCK ORDER: R2 identity → taxonomy advisory → sorted subject-grades → sorted plans. Re-resolve even
     // known plans after the subject-grade lock; no preview or id survives as a write authority.
+    const resolver = planResolver(req)
+    for (const p of prepared) Object.assign(p, await resolver.resolve(p))
+    await lockRows(req, 'lesson_plans', [
+      ...resolver.lockIds(),
+      ...prepared.flatMap(({ existingPlanId }) => (existingPlanId == null ? [] : [existingPlanId])),
+    ])
+    const locked = planResolver(req)
     for (const p of prepared) {
-      p.binding = await resolvePreparedBinding(req, p)
-      p.existingPlanId = p.binding?.id ?? null
-    }
-    await lockRows(
-      req,
-      'lesson_plans',
-      prepared.flatMap((p) => (p.existingPlanId == null ? [] : [p.existingPlanId])),
-    )
-    for (const p of prepared) {
-      p.binding = await resolvePreparedBinding(req, p)
-      if ((p.binding?.id ?? null) !== p.existingPlanId)
+      const target = await locked.resolve(p)
+      if (target.existingPlanId !== p.existingPlanId)
         throw new IngestError(`The plan for ${p.label ?? p.name} changed. Check the upload again.`)
+      Object.assign(p, target)
     }
     const duplicates: IngestRejection[] = []
     rejectDuplicates(prepared, duplicates, false)
@@ -1161,8 +1277,23 @@ export async function writePrepared(
     } = await releasePreview(payload, upload ? prepared : prepared.filter((p) => p.identity), req)
     if (rejected[0]) throw new IngestError(rejected[0].error)
     if (refused[0]) throw refused[0]
-    if (upload && confirmationRequired(official, upload.confirmOfficial, upload.planUpdate))
-      throw new ConfirmOfficial(official)
+    const [occupied] = checkNumberClaims(prepared, official)
+    if (occupied) throw new IngestError(occupied.error)
+    const newPlans = newPlanDecisions(prepared)
+    if (
+      upload &&
+      confirmationRequired(official, upload.confirmOfficial, upload.planUpdate, newPlans)
+    )
+      throw new ConfirmOfficial(official, previewToken(official, upload.planUpdate, newPlans))
+    // Some identified uploads need no Official confirmation, including a release waiting on a
+    // teacher's Official. A changed name match must still never write into a different plan.
+    const changedTarget = prepared.find(
+      (p, i) => p.identity && p.existingPlanId !== preparedIn[i].existingPlanId,
+    )
+    if (changedTarget)
+      throw new IngestError(
+        `The plan for ${changedTarget.label ?? changedTarget.name} changed. Check the upload again.`,
+      )
     const reassertReplaceAccess =
       upload?.planUpdate === 'replace' && official.some((entry) => entry.willMove)
         ? upload.reassertReplaceAccess
@@ -1288,6 +1419,10 @@ export async function writePrepared(
       }
       if (existingPlanId != null) {
         const movesOfficial = Boolean(upload && decision?.willMove)
+        const versionData = decision?.renumbering
+          ? { ...data, lessonKeys: decision.renumbering.lessonKeys }
+          : data
+        if (decision?.renumbering) await updateDerivedAttachments(req, decision.renumbering.updates)
         let semver: string
         let versionId: number
         if (movesOfficial && upload?.planUpdate === 'replace') {
@@ -1298,7 +1433,7 @@ export async function writePrepared(
             fingerprint,
             () =>
               replaceSeries(localReq, planSeries, existingPlanId, {
-                data,
+                data: versionData,
                 parentData: { title: data.title },
               }),
             release,
@@ -1310,7 +1445,7 @@ export async function writePrepared(
             decision?.incomingSemver ?? (await nextMajorForPlan(payload, existingPlanId, req))
           const predecessor = latestRelease(
             ancestryByPlan.get(existingPlanId) ?? [],
-            binding?.aresUnitId ? null : substrandId,
+            identity ? null : substrandId,
           )
           const version = await withReleaseFingerprint(
             req,
@@ -1319,7 +1454,7 @@ export async function writePrepared(
               payload.create({
                 collection: LESSON_BUNDLE_VERSIONS,
                 data: {
-                  ...data,
+                  ...versionData,
                   lessonPlan: existingPlanId,
                   subjectGrade,
                   semver,

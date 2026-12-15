@@ -2,7 +2,7 @@ import type { PayloadRequest } from 'payload'
 import { isSiteAdmin, isSubjectAdminFor } from '../../access'
 import { canonicalJson } from '../../lib/canonicalJson'
 import { distinctIds, relId } from '../../lib/relId'
-import { checkPlanUpload, validatePlanContent, writePrepared } from '../index'
+import { checkPlanUpload, newPlanDecisions, validatePlanContent, writePrepared } from '../index'
 import { previewToken } from '../releaseDecision'
 import { retirementMessage } from '../lessonRetirements'
 import type { LessonBundleVersion } from '../../payload-types'
@@ -40,7 +40,7 @@ export async function loadOfficialPlans(req: PayloadRequest) {
   const { docs: plans } = await payload.find({
     collection: 'lesson-plans',
     where: { officialVersion: { exists: true } },
-    select: { officialVersion: true, subjectGrade: true, title: true },
+    select: { officialVersion: true, subjectGrade: true, title: true, aresUnitId: true },
     sort: 'id',
     pagination: false,
     depth: 0,
@@ -73,14 +73,15 @@ export async function loadOfficialPlans(req: PayloadRequest) {
     const official = relId(plan.officialVersion)
     const version = official == null ? undefined : versions.get(official)
     if (!version) continue
-    destinations.push(
-      planDestination(version, {
+    destinations.push({
+      ...planDestination(version, {
         id: plan.id,
         official,
         title: plan.title,
         subjectGrade: relId(plan.subjectGrade),
       }),
-    )
+      boundUnitId: plan.aresUnitId || undefined,
+    })
   }
   return destinations
 }
@@ -112,7 +113,7 @@ export const lessonPlans: UploadKind = {
       setId: file.set,
       extract: () => file.json!,
     }))
-    const { base, prepared, official, refused, subjectGradeOf } = await checkPlanUpload(
+    const { base, prepared, official, refused, subjectGradeOf, planLocks } = await checkPlanUpload(
       ctx.req,
       items,
       siteUpload ? ctx.choices.taxonomy : undefined,
@@ -126,7 +127,10 @@ export const lessonPlans: UploadKind = {
         if (setId) ctx.refusedSets.set(setId, error)
       }
     }
+    if (siteUpload) ctx.locks.plans.push(...planLocks)
     ctx.signatures.push(official)
+    const newPlans = newPlanDecisions(prepared)
+    if (newPlans.length) ctx.signatures.push(newPlans)
     for (const { file } of files) {
       const error = errors.get(file.id) ?? refusedSets.get(file.set)
       if (error && (siteUpload || isSubjectAdminFor(ctx.req.user, subjectGradeOf.get(file.id))))
@@ -151,8 +155,9 @@ export const lessonPlans: UploadKind = {
           title: plan.data.title,
         },
       )
-      if (decision?.retirement && decision.willMove)
-        destination.previousNumbers = decision.retirement.previousNumbers
+      const previousNumbers =
+        decision?.retirement?.previousNumbers ?? decision?.renumbering?.previousNumbers
+      if (decision?.willMove && previousNumbers) destination.previousNumbers = previousNumbers
       ctx.setup?.matches(file.id, { kind: 'plan', plan: destination })
       trackPlan(ctx, destination)
       ctx.signatures.push([
@@ -202,6 +207,7 @@ export const lessonPlans: UploadKind = {
         status: decision?.willMove || decision?.retirement ? 'replace' : 'new',
         sentence: description,
         detail: notes(detail, true),
+        ...(plan.requires ? { requires: plan.requires } : {}),
         ...(siteUpload && decision?.willMove
           ? {
               planUpdate: {
@@ -264,6 +270,7 @@ export const lessonPlans: UploadKind = {
           confirmOfficial: previewToken(
             official.filter(({ file }) => selected.has(file)),
             planUpdate,
+            newPlanDecisions(writing),
           ),
           planUpdate,
           uploaderId: siteUpload && !ctx.folder ? ctx.req.user?.id : undefined,

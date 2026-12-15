@@ -10,6 +10,7 @@ import type { IngestBundleData } from './toBundle'
 
 export type AresPlanIdentity = { unitId: string; lessonIds: string[] }
 export type PlanBinding = Pick<LessonPlan, 'id' | 'aresUnitId' | 'aresLessons'>
+const bindingSelect = { aresUnitId: true, aresLessons: true } as const
 
 /** Read IDs only after the file has passed its own contract. Legacy revisions have neither key. */
 export function incomingIdentity(data: IngestBundleData): AresPlanIdentity | null {
@@ -26,60 +27,99 @@ const conflict = (detail: string): never => {
 }
 
 /**
- * Resolve permanent identity globally before consulting legacy coordinates. A lesson ID belongs
+ * Resolve permanent identity globally before consulting legacy plans. A lesson ID belongs
  * to one unit for the life of the plan, even if a version holding that lesson has been deleted.
  */
 export async function resolvePlanBinding(
   req: IngestReq,
-  identity: AresPlanIdentity | null,
+  identity: AresPlanIdentity,
   subjectGrade: number | null,
-  findLegacy: () => Promise<number | null>,
 ): Promise<PlanBinding | null> {
-  const select = { aresUnitId: true, aresLessons: true } as const
-  if (identity) {
-    const { docs } = await req.payload.find({
-      collection: 'lesson-plans',
-      where: {
-        or: [
-          { aresUnitId: { equals: identity.unitId } },
-          { 'aresLessons.lessonId': { in: identity.lessonIds } },
-        ],
-      },
-      select: { ...select, subjectGrade: true },
-      depth: 0,
-      pagination: false,
-      req,
-    })
-    const known = docs.find((plan) => plan.aresUnitId === identity.unitId)
-    const reused = docs.find((plan) => plan.id !== known?.id)
-    if (reused) {
-      const id = reused.aresLessons?.find((l) => identity.lessonIds.includes(l.lessonId))?.lessonId
-      conflict(`${id ?? 'A lesson ID in this file'} already belongs to unit ${reused.aresUnitId}.`)
-    }
-    if (known) {
-      if (relId(known.subjectGrade) !== subjectGrade)
-        conflict(`Unit ${identity.unitId} is already saved under a different subject or grade.`)
-      return known
-    }
+  const { docs } = await req.payload.find({
+    collection: 'lesson-plans',
+    where: {
+      or: [
+        { aresUnitId: { equals: identity.unitId } },
+        { 'aresLessons.lessonId': { in: identity.lessonIds } },
+      ],
+    },
+    select: { ...bindingSelect, subjectGrade: true },
+    depth: 0,
+    pagination: false,
+    req,
+  })
+  const known = docs.find((plan) => plan.aresUnitId === identity.unitId)
+  const reused = docs.find((plan) => plan.id !== known?.id)
+  if (reused) {
+    const id = reused.aresLessons?.find((l) => identity.lessonIds.includes(l.lessonId))?.lessonId
+    conflict(`${id ?? 'A lesson ID in this file'} already belongs to unit ${reused.aresUnitId}.`)
   }
-  const legacyId = await findLegacy()
-  if (legacyId == null) return null
+  if (known) {
+    if (relId(known.subjectGrade) !== subjectGrade)
+      conflict(`Unit ${identity.unitId} is already saved under a different subject or grade.`)
+  }
+  return known ?? null
+}
+
+export async function legacyPlanBinding(req: IngestReq, legacyId: number | null) {
+  if (legacyId === null) return null
   const plan = await req.payload.findByID({
     collection: 'lesson-plans',
     id: legacyId,
-    select,
+    select: bindingSelect,
     depth: 0,
     disableErrors: true,
     req,
   })
   if (plan?.aresUnitId) {
     conflict(
-      identity
-        ? `This sub-strand already has unit ID ${plan.aresUnitId}, but the file gives ${identity.unitId}.`
-        : `This sub-strand already has unit ID ${plan.aresUnitId}. Upload the 1.2.0 file with its unit and lesson IDs.`,
+      `This sub-strand already has unit ID ${plan.aresUnitId}. Upload the 1.2.0 file with its unit and lesson IDs.`,
     )
   }
   return plan
+}
+
+/** Keep the plan rows as well as their current coordinates so the writer can lock them even
+ * when there is no Official yet. Payload versions do not carry their parent's Official status. */
+export async function currentUnboundPlans(req: IngestReq, subjectGrade: number) {
+  const { docs: plans } = await req.payload.find({
+    collection: 'lesson-plans',
+    where: {
+      subjectGrade: { equals: subjectGrade },
+      or: [{ aresUnitId: { exists: false } }, { aresUnitId: { equals: '' } }],
+    },
+    select: { ...bindingSelect, officialVersion: true },
+    sort: 'id',
+    depth: 0,
+    pagination: false,
+    req,
+  })
+  const ids = plans.flatMap((plan) => {
+    const id = relId(plan.officialVersion)
+    return id == null ? [] : [id]
+  })
+  const { docs: versions } = ids.length
+    ? await req.payload.find({
+        collection: 'lesson-bundle-versions',
+        where: { id: { in: ids } },
+        select: { lessonPlan: true, meta: { substrand_id: true, substrand_name: true } },
+        depth: 0,
+        pagination: false,
+        req,
+      })
+    : { docs: [] }
+  const byId = new Map(versions.map((version) => [version.id, version]))
+  return plans
+    .filter((plan) => !plan.aresUnitId)
+    .map((plan) => {
+      const version = byId.get(relId(plan.officialVersion) ?? 0)
+      const meta = relId(version?.lessonPlan) === plan.id ? version?.meta : undefined
+      return {
+        plan,
+        name: meta?.substrand_name?.trim() ?? '',
+        number: meta?.substrand_id?.trim() ?? '',
+      }
+    })
 }
 
 export const sameLessonIds = (
