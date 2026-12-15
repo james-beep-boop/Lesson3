@@ -691,7 +691,8 @@ installations (any with an account) to Online, so they keep what they showed; a 
 Offline until setup chooses. It is **display only**: no permission or endpoint changes, and email is
 not affected.
 
-- **Offline hides** Check online for teaching materials on `/setup`; the internet source on the Update
+- **Offline hides** Check online for teaching materials on `/setup` (the Kenya Lessons link for
+  downloading the ZIP on a phone with mobile data stays, David); the internet source on the Update
   page (phone, USB key and server image stay); the two Donate buttons in the Guide footer; the GitHub
   link in the Technician guide (the sentence already names the manual and section). The ARES Education
   and Seavuria credits on the sign-in page and in the Guide footer are plain text.

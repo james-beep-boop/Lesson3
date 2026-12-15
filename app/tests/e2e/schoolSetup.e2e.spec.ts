@@ -90,6 +90,10 @@ for (const width of [360, 1280]) {
       await page.reload()
       await expect(page.getByRole('heading', { name: 'Add more', exact: true })).toBeVisible()
       await expect(page.getByRole('button', { name: 'Check online' })).toHaveCount(0)
+      // David: an Offline school still gets the ZIP on a phone with mobile data.
+      await expect(
+        page.getByRole('link', { name: 'See the ZIP size and download on Kenya Lessons' }),
+      ).toHaveAttribute('href', 'https://kenyalessons.org/teaching-materials/')
       await noOverflow()
       await setOnlineSchool(true)
       await page.reload()

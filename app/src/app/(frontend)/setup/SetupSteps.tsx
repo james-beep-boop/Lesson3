@@ -330,6 +330,20 @@ export function SetupSteps({
                 Check online
               </button>
             )}
+            {/* An Offline school still gets the ZIP on a phone with mobile data (issue 897, David). */}
+            {!onlineSchool && (
+              <>
+                <p>
+                  Open the link on a phone with mobile data. Save the ZIP, then choose it below.
+                </p>
+                <p>
+                  <a href={TEACHING_MATERIALS_URL} target="_blank" rel="noreferrer">
+                    See the ZIP size and download on Kenya Lessons
+                  </a>{' '}
+                  <span>(uses your data)</span>
+                </p>
+              </>
+            )}
             {checkingOnline && <p role="status">Checking online…</p>}
             {online?.state === 'available' && (
               <>

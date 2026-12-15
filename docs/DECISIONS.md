@@ -17,7 +17,8 @@ David (thread "Simplify the tech's first-time setup"): most ARES schools have no
 now and then. One choice, made first at setup as two large buttons and changeable in Manage → System,
 decides which internet features appear. It is a display setting (`features.onlineSchool`), not a
 permission; email is not affected. Existing installations became Online so nothing they show changed;
-a new database is Offline until setup chooses. Offline hides Check online, the internet update source,
+a new database is Offline until setup chooses. Offline hides Check online (the Kenya Lessons link for a
+phone with mobile data stays on the setup page), the internet update source,
 the Donate buttons and the GitHub link, shows the ARES Education and Seavuria credits as plain text,
 and labels outside links in lessons and discussions "needs internet" in the web view only. Two rules
 for Online: never download a big file by itself, and a lost connection is normal, not an error.

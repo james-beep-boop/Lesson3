@@ -28,7 +28,7 @@ const release = {
   url: `https://kenyalessons.org/teaching-materials/ares-2026-12-12-${sha256}.zip`,
 }
 
-function renderSetup(answers: Record<string, unknown>) {
+function renderSetup(answers: Record<string, unknown>, onlineSchool = true) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
@@ -49,7 +49,7 @@ function renderSetup(answers: Record<string, unknown>) {
       setupAt={null}
       backups={null}
       backupSummary=""
-      onlineSchool
+      onlineSchool={onlineSchool}
     />,
   )
 }
@@ -81,4 +81,20 @@ it('shows a paused download as a status when the connection drops during it', as
   expect((await screen.findByText(message)).getAttribute('role')).toBe('status')
   expect(screen.queryByRole('alert')).toBeNull()
   expect(screen.getByRole('button', { name: 'Download and add as a source' })).toBeTruthy()
+})
+
+// David (issue 897): an Offline school does not check online, but it can still fetch the ZIP on a
+// phone with mobile data.
+it('offers an Offline school the Kenya Lessons link for a phone instead of Check online', () => {
+  renderSetup({}, false)
+  expect(screen.queryByRole('button', { name: 'Check online' })).toBeNull()
+  const link = screen.getByRole('link', { name: 'See the ZIP size and download on Kenya Lessons' })
+  expect(link.getAttribute('href')).toBe('https://kenyalessons.org/teaching-materials/')
+  expect(screen.getByText(/Open the link on a phone with mobile data/)).toBeTruthy()
+})
+
+it('gives an Online school the link only after Check online, with what it found', () => {
+  renderSetup({})
+  expect(screen.getByRole('button', { name: 'Check online' })).toBeTruthy()
+  expect(screen.queryByRole('link', { name: /Kenya Lessons/ })).toBeNull()
 })
