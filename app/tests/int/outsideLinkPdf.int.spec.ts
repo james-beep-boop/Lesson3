@@ -53,9 +53,10 @@ it('the real converter keeps every outside link of each document', async () => {
     const pdf = pdfs[name.replace(/\.docx$/, '.pdf')]!
     expect(await pdfLinks(pdf), name).toEqual(await docxLinks(docxByName[name]!))
   }
-  // Not vacuous: Mark's two outside links are in the lesson sequence PDF.
+  // Not vacuous: Mark's two outside links are in the lesson sequence PDF. It also carries the
+  // credit and search links of the plan itself, so only these two are required to be present.
   const lessonSequence = names.find((name) => name.endsWith('_CBE_LessonSequence.docx'))!
   expect(await pdfLinks(pdfs[lessonSequence.replace(/\.docx$/, '.pdf')]!)).toEqual(
-    [PHET, YOUTUBE].sort(),
+    expect.arrayContaining([PHET, YOUTUBE]),
   )
 }, 300_000)
