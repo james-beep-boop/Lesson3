@@ -247,6 +247,7 @@ export const uploadAresFilesEndpoint: Endpoint = {
     const check = async (upload: Awaited<ReturnType<typeof readAresUpload>>, uploadId: string) => {
       const result = await checkAresUpload(req, upload.inputs, upload.digest, choices)
       const { report } = result
+      if (upload.systemJunkSkipped) report.systemJunkSkipped = upload.systemJunkSkipped
       report.checkToken = checkedToken(req, uploadId, report.checkToken, choices.planUpdate)
       const tokens = report.planUpdateCheckTokens
       if (tokens) {

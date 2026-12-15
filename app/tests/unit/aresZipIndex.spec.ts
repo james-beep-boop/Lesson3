@@ -66,6 +66,30 @@ const summary = (index: Awaited<ReturnType<typeof indexAresFolder>>) =>
   }))
 
 describe('indexAresFiles over a ZIP on disk', () => {
+  it('skips system junk before indexing and counts it once', async () => {
+    const ordinary = zipSource(zip, 'grade.zip')
+    const junkNames = [
+      'unit/__MACOSX/._hidden.json',
+      'unit/._L01.spec.json',
+      'art/._picture.png',
+      '.DS_Store',
+      'Thumbs.db',
+      'desktop.ini',
+    ]
+    const junkSource = {
+      ...ordinary,
+      names: [...ordinary.names, ...junkNames],
+      read: (name: string, max: number) => {
+        if (junkNames.includes(name)) throw new Error(`Junk file was read: ${name}`)
+        return ordinary.read(name, max)
+      },
+    }
+    const clean = await indexAresFiles(req, ordinary)
+    const withJunk = await indexAresFiles(req, junkSource)
+    expect(summary(withJunk)).toEqual(summary(clean))
+    expect(withJunk.systemJunkSkipped).toBe(junkNames.length)
+  })
+
   it('forms the same units from the same bytes as the folder import', async () => {
     const folder = await indexAresFolder(req, join(root, 'grade'))
     const fromZip = await indexAresFiles(req, zipSource(zip, 'grade.zip'))

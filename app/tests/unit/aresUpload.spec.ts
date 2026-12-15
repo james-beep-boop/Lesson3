@@ -76,6 +76,31 @@ const plan: PlanDestination = {
 }
 
 describe('combined ARES upload recognition', () => {
+  it('skips hidden system files inside a ZIP before reading or indexing them', async () => {
+    const zip = new JSZip().file('plan.json', JSON.stringify(bundle))
+    zip.file('._plan.json', 'not json')
+    zip.file('__MACOSX/plan.json', 'not json')
+    zip.file('art/._picture.png', 'not an image')
+    zip.file('.DS_Store', 'metadata')
+    const clean = await readAresUpload([
+      new File(
+        [
+          await new JSZip()
+            .file('plan.json', JSON.stringify(bundle))
+            .generateAsync({ type: 'arraybuffer' }),
+        ],
+        'clean.zip',
+      ),
+    ])
+    const withJunk = await readAresUpload([
+      new File([await zip.generateAsync({ type: 'arraybuffer' })], 'with-junk.zip'),
+    ])
+    expect(withJunk.inputs.map(({ path, bytes }) => [path, bytes])).toEqual(
+      clean.inputs.map(({ path, bytes }) => [path, bytes]),
+    )
+    expect(withJunk.systemJunkSkipped).toBe(4)
+  })
+
   it('accepts the counts of a mixed release beyond the old ZIP and JSON limits', async () => {
     const zip = new JSZip().file('plan.json', JSON.stringify(bundle))
     for (let i = 0; i < 2_100; i++) zip.file(`quizzes/${i}.json`, '{}')

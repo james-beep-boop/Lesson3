@@ -10,6 +10,7 @@ import { pipeline } from 'node:stream/promises'
 import { crc32, createInflateRaw } from 'node:zlib'
 
 import { IngestError } from '../errors'
+import { isSystemJunkFile } from '../../lib/systemJunkFile'
 
 export type ZipFileEntry = {
   name: string
@@ -59,6 +60,7 @@ function readEntries(directory: Buffer, dataEnd: number, limits: ZipFileLimits) 
   const names = new Set<string>()
   const decoder = new TextDecoder()
   let records = 0
+  let fileCount = 0
   let expanded = 0
   for (let at = 0; at < directory.length;) {
     if (at + 46 > directory.length || directory.readUInt32LE(at) !== CENTRAL) throw unreadableZip()
@@ -104,9 +106,11 @@ function readEntries(directory: Buffer, dataEnd: number, limits: ZipFileLimits) 
     if (flags & 1 || (method !== 0 && method !== 8) || names.has(name)) throw unreadableZip()
     if (!Number.isSafeInteger(size) || offset + 30 + compressedSize > dataEnd) throw unreadableZip()
     names.add(name)
-    if (names.size > limits.maxFiles) throw new IngestError(limits.tooManyFiles)
-    expanded += size
-    if (expanded > limits.maxExpandedBytes) throw new IngestError(limits.expandedTooLarge)
+    if (!isSystemJunkFile(name)) {
+      if (++fileCount > limits.maxFiles) throw new IngestError(limits.tooManyFiles)
+      expanded += size
+      if (expanded > limits.maxExpandedBytes) throw new IngestError(limits.expandedTooLarge)
+    }
     const year = 1980 + (dosDate >> 9)
     const month = (dosDate >> 5) & 15
     const day = dosDate & 31

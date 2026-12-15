@@ -3,6 +3,7 @@ import { lstat, open, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import type { PayloadRequest } from 'payload'
 
+import { isSystemJunkFile } from '../../lib/systemJunkFile'
 import { deckArtIds } from '../../decks/spec'
 import type { LessonBundleVersion } from '../../payload-types'
 import { IngestError } from '../errors'
@@ -135,7 +136,8 @@ export async function indexAresFiles(
     maxJsonFiles?: number
   } = {},
 ) {
-  const names = [...source.names].sort()
+  const names = source.names.filter((name) => !isSystemJunkFile(name)).sort()
+  const systemJunkSkipped = source.names.length - names.length
   const display = source.display ?? ((name: string) => name)
   let manifest: LessonManifest | undefined
   let manifestHash: string | undefined
@@ -471,6 +473,7 @@ export async function indexAresFiles(
   return {
     units: [...units.values()],
     unitsFor,
+    ...(systemJunkSkipped ? { systemJunkSkipped } : {}),
     manifest: manifest && display(MANIFEST_NAME),
     warnings: missingFromManifest(manifest, new Set(names)).map(
       (name) => `${name}. ${MISSING_FROM_SET}`,

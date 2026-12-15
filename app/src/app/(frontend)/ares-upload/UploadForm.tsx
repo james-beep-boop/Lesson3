@@ -926,6 +926,12 @@ export function UploadForm({
           {report.messageWarnings?.map((warning) => (
             <p key={warning}>{warning}</p>
           ))}
+          {report.systemJunkSkipped ? (
+            <p>
+              Skipped {report.systemJunkSkipped} hidden Mac system files. This is normal when a
+              folder is zipped on a Mac.
+            </p>
+          ) : null}
           {!imported && (
             <p>
               Found {report.rows.length} {report.rows.length === 1 ? 'file' : 'files'}.

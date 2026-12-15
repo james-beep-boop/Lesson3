@@ -3,6 +3,7 @@ import { PRODUCT_NAME } from '../lib/productName'
 import { createHash } from 'node:crypto'
 import { releaseTagVersion } from '../lib/appVersion'
 import { compareSemver } from '../lib/semver'
+import { isSystemJunkFile } from '../lib/systemJunkFile'
 import { IngestError } from './errors'
 import { SUPPORTED_SCHEMA_VERSIONS } from './contract'
 import { isObject as object } from './resourceLinks'
@@ -112,7 +113,7 @@ export function classifyLessonSetEntry(
   // A declared kind this program does not import is never parsed; only its checksum is checked.
   if (declared?.kind && declared.kind !== 'lesson-plan')
     return { as: 'waiting', declared: { ...declared, kind: declared.kind }, warnings }
-  if (!name.toLowerCase().endsWith('.json') || name.startsWith('__MACOSX/'))
+  if (!name.toLowerCase().endsWith('.json') || isSystemJunkFile(name))
     return { as: 'notLessonPlan', warnings }
   return { as: 'lessonPlan', declared, warnings }
 }
@@ -121,7 +122,8 @@ export function classifyLessonSetEntry(
 export const missingFromManifest = (
   manifest: LessonManifest | undefined,
   names: ReadonlySet<string>,
-): string[] => Object.keys(manifest?.files ?? {}).filter((name) => !names.has(name))
+): string[] =>
+  Object.keys(manifest?.files ?? {}).filter((name) => !isSystemJunkFile(name) && !names.has(name))
 
 export const waitingMessage = (kind: string) =>
   `Needs a newer version of this app (file kind: ${kind}).`

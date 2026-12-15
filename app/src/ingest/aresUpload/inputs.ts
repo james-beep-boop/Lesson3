@@ -3,6 +3,7 @@ import { basename } from 'node:path'
 
 import { IngestError } from '../errors'
 import { assertNoProtoKeys } from '../extract'
+import { isSystemJunkFile } from '../../lib/systemJunkFile'
 import {
   MANIFEST_NAME,
   MISSING_FROM_SET,
@@ -115,6 +116,13 @@ export async function readAresFile(
 
 /** Reads a direct upload, or a ZIP checked in one request, into memory. */
 export async function readAresUpload(files: AresUploadFile[], paths?: string[]) {
+  const kept = files.flatMap((file, index) => {
+    const path = paths?.[index] ?? file.name
+    return isSystemJunkFile(path) ? [] : [{ file, path }]
+  })
+  let systemJunkSkipped = files.length - kept.length
+  files = kept.map(({ file }) => file)
+  paths = paths ? kept.map(({ path }) => path) : undefined
   if (!files.length || files.length > MAX_ARES_FILES)
     throw new IngestError(`Choose between 1 and ${MAX_ARES_FILES} files.`)
   if (files.reduce((total, file) => total + file.size, 0) > MAX_ARES_MEMORY_EXPANDED_BYTES)
@@ -223,8 +231,12 @@ export async function readAresUpload(files: AresUploadFile[], paths?: string[]) 
         add(set, path, path, { error: error.message })
         continue
       }
-      const entries = Object.values(zip.files)
-        .filter((entry) => !entry.dir)
+      const zipFiles = Object.values(zip.files).filter((entry) => !entry.dir)
+      systemJunkSkipped += zipFiles.filter((entry) =>
+        isSystemJunkFile(entry.unsafeOriginalName ?? entry.name),
+      ).length
+      const entries = zipFiles
+        .filter((entry) => !isSystemJunkFile(entry.unsafeOriginalName ?? entry.name))
         .map((entry) => ({
           path: entry.unsafeOriginalName ?? entry.name,
           date: Number.isFinite(entry.date.getTime())
@@ -259,6 +271,7 @@ export async function readAresUpload(files: AresUploadFile[], paths?: string[]) 
 
   return {
     inputs,
+    systemJunkSkipped,
     digest: sha256(JSON.stringify([paths ?? files.map((file) => file.name), digest])),
   }
 }
