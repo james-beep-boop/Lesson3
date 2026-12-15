@@ -54,7 +54,8 @@ fi
 auth_a=$(jq -er '.username + ":" + .password' <<< "$login_a")
 auth_b=$(jq -er '.username + ":" + .password' <<< "$login_b")
 [[ ${auth_a%%:*} != "${auth_b%%:*}" && ${auth_a#*:} != "${auth_b#*:}" ]] || fail 'credentials were reused'
-grep -Fq ':{SHA}' "$BACKUP_STORE_DIR/.state/accounts/$id_a/htpasswd" || fail 'htpasswd hash missing'
+grep -Eq '^[a-f0-9]{32}:\$6\$[a-f0-9]{16}\$[A-Za-z0-9./]{86}$' \
+  "$BACKUP_STORE_DIR/.state/accounts/$id_a/htpasswd" || fail 'salted htpasswd hash missing'
 if grep -rFq -- "${auth_a#*:}" "$BACKUP_STORE_DIR/.state"; then fail 'plaintext credential persisted'; fi
 url_a="$base$(jq -er .path <<< "$login_a")"
 url_b="$base$(jq -er .path <<< "$login_b")"
@@ -86,10 +87,10 @@ cmp "$scratch/hill.age" "$scratch/response"
 expect 204 -u "$auth_b" -X DELETE "${url_b}chunked.age"
 expect 207 -u "$auth_a" -X PROPFIND -H 'Depth: 1' "$url_a"
 grep -Fq 'lake.age' "$scratch/response" || fail 'school A cannot list its upload'
-if grep -Fq 'hill.age' "$scratch/response"; then fail 'school A saw school B’s upload'; fi
+if grep -Fq 'hill.age' "$scratch/response"; then fail 'school A saw an upload from school B'; fi
 expect 207 -u "$auth_b" -X PROPFIND -H 'Depth: 1' "$url_b"
 grep -Fq 'hill.age' "$scratch/response" || fail 'school B cannot list its upload'
-if grep -Fq 'lake.age' "$scratch/response"; then fail 'school B saw school A’s upload'; fi
+if grep -Fq 'lake.age' "$scratch/response"; then fail 'school B saw an upload from school A'; fi
 
 expect 403 -u "$auth_a" -X MOVE -H "Destination: ${url_b}hill.age" "${url_a}lake.age"
 expect 400 -u "$auth_a" -X MOVE -H "Destination: ${url_a}%2E%2E/$id_b/hill.age" "${url_a}lake.age"

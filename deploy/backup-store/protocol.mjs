@@ -1,4 +1,5 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
+import { execFile } from 'node:child_process'
+import { randomBytes, timingSafeEqual } from 'node:crypto'
 
 export const maxUpload = 100_000_000
 export const idPattern = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
@@ -63,20 +64,32 @@ export function moveDestination(header, host, id) {
   return destination
 }
 
-// Apache htpasswd {SHA}. Only generated 256-bit random passwords enter this file.
-export function passwordHash(password) {
-  return createHash('sha1').update(password).digest('base64')
+// SHA-512 crypt is an Apache htpasswd format. Pass the password via stdin, outside argv.
+export function passwordHash(password, salt = randomBytes(8).toString('hex')) {
+  return new Promise((resolve, reject) => {
+    const child = execFile('openssl', ['passwd', '-6', '-salt', salt, '-stdin'],
+      { maxBuffer: 1024 }, (error, stdout) => {
+        if (error) reject(error)
+        else resolve(stdout.trim())
+      })
+    child.stdin.on('error', reject)
+    child.stdin.end(`${password}\n`)
+  })
 }
 
-export function validLogin(auth, line) {
+export async function validLogin(auth, line) {
   const basic = /^Basic ([A-Za-z0-9+/]+=*)$/i.exec(auth ?? '')
   if (!basic || !line) return false
-  const [username, hash] = line.trimEnd().split(':{SHA}')
+  const record = /^([a-f0-9]{32}):(\$6\$([a-f0-9]{16})\$[A-Za-z0-9./]{86})$/.exec(line.trimEnd())
+  if (!record) return false
+  const [, username, hash, salt] = record
   const credentials = Buffer.from(basic[1], 'base64').toString('utf8')
   const separator = credentials.indexOf(':')
-  if (separator < 0 || credentials.slice(0, separator) !== username) return false
-  const expected = Buffer.from(hash ?? '')
-  const supplied = Buffer.from(passwordHash(credentials.slice(separator + 1)))
+  const password = credentials.slice(separator + 1)
+  if (separator < 0 || credentials.slice(0, separator) !== username ||
+      !/^[A-Za-z0-9_-]{43}$/.test(password)) return false
+  const expected = Buffer.from(hash)
+  const supplied = Buffer.from(await passwordHash(password, salt))
   return expected.length === supplied.length && timingSafeEqual(expected, supplied)
 }
 

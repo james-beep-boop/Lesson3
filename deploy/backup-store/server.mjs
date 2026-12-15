@@ -177,7 +177,7 @@ async function enrol(value) {
       const username = randomBytes(16).toString('hex')
       const password = randomBytes(32).toString('base64url')
       await writeFile(join(temporary, 'school.json'), JSON.stringify(school), { flush: true })
-      await writeFile(join(temporary, 'htpasswd'), `${username}:{SHA}${passwordHash(password)}\n`, { flush: true })
+      await writeFile(join(temporary, 'htpasswd'), `${username}:${await passwordHash(password)}\n`, { flush: true })
       await syncPath(temporary)
       // Publishing the directory commits the school record and login together.
       await rename(temporary, join(accounts, id))
@@ -367,7 +367,7 @@ async function webdav(req, res) {
     const login = await readFile(join(accounts, id, 'htpasswd'), 'utf8').catch(error => {
       if (error.code !== 'ENOENT') throw error
     })
-    if (!validLogin(req.headers.authorization, login)) {
+    if (!await validLogin(req.headers.authorization, login)) {
       res.setHeader('WWW-Authenticate', 'Basic realm="School backups"')
       throw new Refusal(401, 'Backup store login is incorrect.')
     }

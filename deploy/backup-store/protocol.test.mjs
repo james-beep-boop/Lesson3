@@ -34,13 +34,21 @@ test('MOVE destination must be inside the same school and on the same host', () 
   assert.throws(() => moveDestination(`https://${host}${url}%2E%2E/${other}/file`, host, id), { status: 400 })
 })
 
-test('the generated htpasswd entry validates only its own credential', () => {
-  const line = `school:{SHA}${passwordHash('test credential')}\n`
+test('the generated htpasswd entry uses a salted hash and validates only its own credential', async () => {
+  const user = 'ab'.repeat(16)
+  const password = Buffer.alloc(32, 1).toString('base64url')
+  const wrongPassword = Buffer.alloc(32, 2).toString('base64url')
+  const hash = await passwordHash(password)
+  assert.match(hash, /^\$6\$[a-f0-9]{16}\$[A-Za-z0-9./]{86}$/)
+  assert.notEqual(await passwordHash(password), hash)
+  const line = `${user}:${hash}\n`
   const auth = (user, password) => 'Basic ' + Buffer.from(user + ':' + password).toString('base64')
-  assert.equal(validLogin(auth('school', 'test credential'), line), true)
-  assert.equal(validLogin(auth('school', 'wrong credential'), line), false)
-  assert.equal(validLogin(auth('other', 'test credential'), line), false)
-  assert.equal(validLogin(auth('school', 'test credential'), undefined), false)
+  assert.equal(await validLogin(auth(user, password), line), true)
+  assert.equal(await validLogin(auth(user, wrongPassword), line), false)
+  assert.equal(await validLogin(auth('cd'.repeat(16), password), line), false)
+  assert.equal(await validLogin(auth(user, password + '\n'), line), false)
+  assert.equal(await validLogin(auth(user, password), undefined), false)
+  assert.equal(await validLogin(auth(user, password), `${user}:{SHA}${'A'.repeat(27)}=`), false)
 })
 
 test('quota includes existing pieces and permits a replacement within the cap', () => {
