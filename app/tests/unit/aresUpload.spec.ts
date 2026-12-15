@@ -669,6 +669,91 @@ describe('plain-language report rows', () => {
     expect(groups.following.size).toBe(0)
   })
 
+  it('groups all problem types from one mixed upload, including dependencies of a changed presentation', async () => {
+    const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#000' } })
+      .png()
+      .toBuffer()
+    const changed = release()
+    const waiting = release()
+    const unreadable = release()
+    const [changedArtId] = deckArtIds(changed[1].spec)
+    const waitingSpec = {
+      ...waiting[1].spec,
+      hero: { ...waiting[1].spec.hero, art_id: 'waiting_picture' },
+    }
+    const [waitingArtId] = deckArtIds(waitingSpec)
+    const changedFolder = 'pkg/Biology/Grade_10/SS1.1_Cell_Structure'
+    const plantNutrition = 'pkg/Biology/Grade_10/SS2.1_Plant_Nutrition'
+    const physics = 'pkg/Physics/Grade_10/SS1.1_Measurement'
+    const cellDivision = 'pkg/Biology/Grade_10/SS1.2_Cell_Division'
+    const { report, row } = await checkZip({
+      [`${changedFolder}/L01.spec.json`]: json(changed[1].spec),
+      [`${changedFolder}/L01.aids.json`]: json(changed[1].aids),
+      [`${changedFolder}/art/${changedArtId}.png`]: png,
+      [`${plantNutrition}/L01.spec.json`]: json(waitingSpec),
+      [`${plantNutrition}/L01.aids.json`]: json(waiting[1].aids),
+      [`${plantNutrition}/art/${waitingArtId}.png`]: png,
+      [`${plantNutrition}/L09.spec.json`]: json(waiting[9].spec),
+      [`${plantNutrition}/L09.aids.json`]: json(waiting[9].aids),
+      [`${plantNutrition}/L01.buildlog.json`]: json({ steps: [] }),
+      [`${plantNutrition}/L09.buildlog.json`]: 'not JSON at all',
+      [`${physics}/L01.spec.json`]: json(release()[1].spec),
+      [`${cellDivision}/L09.spec.json`]: '{ "slides": [',
+      [`${cellDivision}/L9.aids.json`]: json(unreadable[9].aids),
+      [`${cellDivision}/art/lonely_pic.png`]: png,
+      '.DS_Store': 'metadata',
+      '__MACOSX/._metadata': 'metadata',
+    })
+
+    // The checker has already attached both files to this presentation. Marking the trio changed
+    // here isolates the grouping contract without needing a database-backed Official.
+    const changedSpec = row(`${changedFolder}/L01.spec.json`)
+    changedSpec.status = 'replace'
+    delete changedSpec.waitingForPlan
+    for (const path of [
+      `${changedFolder}/L01.aids.json`,
+      `${changedFolder}/art/${changedArtId}.png`,
+    ]) {
+      const companion = row(path)
+      companion.status = 'replace'
+      companion.requires = [changedSpec.id]
+    }
+    expect(row(`${changedFolder}/L01.aids.json`).follows).toBe(
+      row(`${changedFolder}/L01.spec.json`).id,
+    )
+    expect(row(`${changedFolder}/art/${changedArtId}.png`).follows).toBe(
+      row(`${changedFolder}/L01.spec.json`).id,
+    )
+    const groups = reviewGroups(report.rows)
+    const files = (rows: UploadRow[]) => rows.map(({ file }) => file.replace('pkg.zip/', '')).sort()
+
+    expect(files(groups.changed!.rows)).toEqual([`${changedFolder}/L01.spec.json`])
+    expect(files(groups.changed!.followers)).toEqual([
+      `${changedFolder}/L01.aids.json`,
+      `${changedFolder}/art/${changedArtId}.png`,
+    ])
+    expect(groups.waiting!.substrands).toEqual([
+      { name: 'Biology 2.1 Plant Nutrition', count: 2 },
+      { name: 'Physics 1.1 Measurement', count: 1 },
+    ])
+    expect(files(groups.waiting!.followers)).toEqual([
+      `${plantNutrition}/L01.aids.json`,
+      `${plantNutrition}/L09.aids.json`,
+      `${plantNutrition}/art/${waitingArtId}.png`,
+    ])
+    expect(files(groups.unreadable!.rows)).toEqual([`${cellDivision}/L09.spec.json`])
+    expect(files(groups.unreadable!.followers)).toEqual([
+      `${cellDivision}/L9.aids.json`,
+      `${cellDivision}/art/lonely_pic.png`,
+    ])
+    expect(files(groups.skipped)).toEqual([
+      `${plantNutrition}/L01.buildlog.json`,
+      `${plantNutrition}/L09.buildlog.json`,
+    ])
+    expect(groups.others).toEqual([])
+    expect(groups.following.size).toBe(0)
+  })
+
   it('keeps separate advice for handouts missing a spec in their own folder and lesson', async () => {
     const biology = 'Biology/SS1.2_Cell_Division'
     const physics = 'Physics/SS1.1_Measurement'
