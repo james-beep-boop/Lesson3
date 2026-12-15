@@ -65,6 +65,9 @@ export const isEditorFor = (
 export const isSubjectAdminForAny = (user: User | null | undefined): boolean =>
   Boolean(user?.assignments?.some((a) => a.role === 'subjectAdmin'))
 
+export const canReadUsageCounts = (user: User | null | undefined): boolean =>
+  isSiteAdmin(user) || isSubjectAdminForAny(user)
+
 /** Distinct subject-grade ids where the user holds any of the given roles. */
 export const subjectGradeIdsByRole = (
   user: User | null | undefined,

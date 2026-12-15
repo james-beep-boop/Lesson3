@@ -709,6 +709,16 @@ choose **View and delete supporting documents**.
   same unit or a different version now uses the same number, the page explains why it cannot put the
   item back.
 
+### See how lessons are used
+
+*Who: Subject-grade admin, Site admin*
+
+Open **Manage → Usage** to see what people opened, downloaded or emailed across the school and for
+each subject and grade. Choose Week, Term, Year or All time to change every table. While a term or
+year is still going, the comparison uses the same number of weeks where possible. Choose **Show the
+list** under **Not used** to see which lessons were never downloaded or emailed, even if someone
+opened them. Use **Download weekly counts (.csv)** to save all the weekly records.
+
 ### Check site and backup status
 
 *Who: Site admin*

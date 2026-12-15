@@ -59,6 +59,11 @@ describe('parseOpen', () => {
     })
   })
 
+  it('opens Usage from a deep link only when Usage is available', () => {
+    expect(parseOpen('?open=usage', SITE_ADMIN)).toEqual(['usage'])
+    expect(parseOpen('?open=usage', ['plans', 'plans.mine'])).toEqual([])
+  })
+
   it('drops ids that are not in the closed vocabulary', () => {
     expect(parseOpen('?open=plans,nonsense', SITE_ADMIN)).toEqual(['plans'])
   })

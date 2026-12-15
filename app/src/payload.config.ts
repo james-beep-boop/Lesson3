@@ -71,6 +71,7 @@ import {
 import { recentlyDeletedEndpoints } from './endpoints/recentlyDeleted'
 import { replacedItemsEndpoints } from './endpoints/replacedItems'
 import { serverTimeEndpoint } from './endpoints/serverTime'
+import { usageCsvEndpoint, usageReportEndpoint } from './endpoints/usageReport'
 import { gettingStartedEndpoint } from './endpoints/gettingStarted'
 import { uploadAresFilesEndpoint, uploadAresFilesStatusEndpoint } from './endpoints/uploadAresFiles'
 import { downloadPlanDecksEndpoint, preparePlanDecksEndpoint } from './endpoints/downloadPlanDecks'
@@ -140,6 +141,8 @@ export default buildConfig({
     resourceLibraryListEndpoint,
     resourceLibraryFileEndpoint,
     serverTimeEndpoint,
+    usageReportEndpoint,
+    usageCsvEndpoint,
     gettingStartedEndpoint,
     uploadAresFilesEndpoint,
     uploadAresFilesStatusEndpoint,

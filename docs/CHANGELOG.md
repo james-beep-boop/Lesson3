@@ -10,6 +10,9 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Usage in Manage (#879).** Site and Subject Administrators can compare activity across the school
+  and by subject and grade, see which lessons went unused, and download the weekly counts as CSV.
+
 - **Term dates (#878).** Maandalio now knows the Kenyan secondary-school terms for 2026 and 2027, from the Ministry of Education circulars, with no internet needed. Site Administrators can correct a term for their school in **Manage → System → Term dates** (for example an early closing): a term’s first day can change only before it starts, and an ended term’s dates are locked. Usage counts now also count different people per term. One migration (`20261215_014527_term_dates`).
 
 - **Usage counts (#877).** Maandalio now counts, per week and with no names, how often each lesson plan, lesson and file is opened, downloaded or emailed (an email once it is sent), and how many different people were active, week by week (nightly job `usageCounts`). Nothing is shown yet. One migration (`20261214_234709_usage_counts`).

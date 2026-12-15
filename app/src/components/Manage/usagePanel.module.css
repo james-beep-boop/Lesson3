@@ -1,0 +1,170 @@
+.usage {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.periodBar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 0.5rem 0;
+  background: var(--app-surface);
+  border-bottom: 1px solid var(--app-border);
+}
+
+.switch {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-width: 24rem;
+}
+
+.switch button {
+  min-height: var(--app-btn-touch-min-height);
+  padding: 0.25rem;
+  border: 1px solid var(--app-border);
+  background: var(--app-surface);
+  color: var(--app-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.switch button + button {
+  border-inline-start: 0;
+}
+
+.switch button:first-child {
+  border-radius: var(--app-btn-radius) 0 0 var(--app-btn-radius);
+}
+
+.switch button:last-child {
+  border-radius: 0 var(--app-btn-radius) var(--app-btn-radius) 0;
+}
+
+.switch button[aria-pressed='true'] {
+  background: var(--app-accent);
+  color: var(--app-on-accent);
+}
+
+.switch button:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: var(--app-btn-focus-ring) solid var(--app-accent);
+  outline-offset: var(--app-btn-focus-ring-offset);
+}
+
+.periodText,
+.note {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+}
+
+.block,
+.otherSubjects {
+  border-bottom: 1px solid var(--app-border);
+}
+
+.block > summary,
+.otherSubjects > summary {
+  align-content: center;
+  min-height: var(--app-btn-touch-min-height);
+  padding-block: 0.45rem;
+  color: var(--app-accent);
+  cursor: pointer;
+}
+
+.otherSubjects {
+  margin-top: 0.5rem;
+}
+
+.otherSubjects > .block {
+  margin-inline-start: 0.5rem;
+}
+
+.yours {
+  margin-inline-start: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--app-text);
+}
+
+.summaryCount {
+  color: var(--app-text);
+  font-size: 0.875rem;
+}
+
+.block[open] > summary > .summaryCount {
+  display: none;
+}
+
+.subjectsHeading {
+  margin: 1rem 0 0;
+  font-size: var(--app-list-heading-size);
+}
+
+.table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric {
+  width: 42%;
+}
+
+.table th,
+.table td {
+  padding: 0.3rem 0.25rem;
+  border-bottom: 1px solid var(--app-border);
+  text-align: right;
+}
+
+.table th[scope='row'],
+.table th[scope='rowgroup'] {
+  text-align: left;
+}
+
+.table th[scope='row'] {
+  font-weight: inherit;
+}
+
+.table thead th {
+  padding-inline: 0.15rem;
+  font-size: 0.8125rem;
+}
+
+.table thead span {
+  display: block;
+  font-weight: normal;
+}
+
+.table th[scope='rowgroup'],
+.table thead {
+  background: var(--app-surface-soft);
+}
+
+.notUsed {
+  padding-bottom: 0.5rem;
+}
+
+.notUsed p {
+  margin: 0.75rem 0 0.25rem;
+}
+
+.listToggle {
+  color: var(--app-accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.unusedPlans,
+.unusedPlans ul {
+  padding-inline-start: 1.25rem;
+}
+
+.download {
+  display: flex;
+  justify-content: center;
+  margin-top: 1rem;
+}

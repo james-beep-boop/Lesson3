@@ -17,7 +17,13 @@ import { listReplacedItems } from '../../lib/replacedItems'
 import { canUseRecentlyDeleted, listDeletedItems } from '../../lib/deletedItems'
 import RemovedDocuments from '../Manage/RemovedDocuments'
 import { readRemovedDocuments } from '../../lib/readRemovedDocuments'
-import { canImportDecks, isSiteAdmin, subjectGradeIdsByRole } from '../../access'
+import {
+  canImportDecks,
+  canReadUsageCounts,
+  isSiteAdmin,
+  staffUser,
+  subjectGradeIdsByRole,
+} from '../../access'
 import { deletableVersionsWhere } from '../../access/versioning'
 import { resolveAccessSummary } from '../../lib/accessScopes'
 import { assignmentCountsBySubjectGrade, NO_ASSIGNMENTS } from '../../lib/assignmentCounts'
@@ -40,6 +46,7 @@ import { BackupStatusPanel } from '../Manage/BackupStatusPanel'
 import { SystemFactsPanel } from '../Manage/SystemFactsPanel'
 import { SystemFeaturesPanel } from '../Manage/SystemFeaturesPanel'
 import { TermDatesPanel } from '../Manage/TermDatesPanel'
+import { UsagePanel } from '../Manage/UsagePanel'
 import { SystemUpdatePanel } from '../Manage/SystemUpdatePanel'
 import type { FeatureValues } from '../Manage/systemFeaturesState'
 import { SAVEABLE_FLAGS } from '../../lib/systemFlagNames'
@@ -142,6 +149,7 @@ export default async function AdminDashboard({
     siteAdmin || subjectGradeIdsByRole(user, ['editor', 'subjectAdmin']).length > 0
   const canUpload = canImportDecks(user)
   const showRecentlyDeleted = canUseRecentlyDeleted(user)
+  const showUsage = canReadUsageCounts(staffUser(req.user))
 
   // The deletable-candidates scope comes from the SAME where-builder the delete access uses
   // (`deletableVersionsWhere`) — single source, so this list can never drift from what the server
@@ -710,6 +718,7 @@ export default async function AdminDashboard({
         siteAdmin && 'users.import-teachers',
         canSeeRolesAccess && 'users.access',
         siteAdmin && 'curriculum',
+        showUsage && 'usage',
         ...seriesPanels.flatMap(({ panels }) => panels.map(({ id }) => id)),
         isAdmin && 'other-files',
         canUpload && 'upload',
@@ -887,6 +896,12 @@ export default async function AdminDashboard({
         {siteAdmin && (
           <AccordionPanel id="curriculum" title="Subjects and grades">
             <SubjectsAndGradesPanel subjects={taxonomySubjects} grades={taxonomyGrades} />
+          </AccordionPanel>
+        )}
+
+        {showUsage && (
+          <AccordionPanel id="usage" title="Usage">
+            <UsagePanel />
           </AccordionPanel>
         )}
 

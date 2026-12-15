@@ -1,13 +1,13 @@
 import type { CollectionConfig } from 'payload'
 
-import { isSiteAdmin, isSubjectAdminForAny, staffUser } from '../access'
+import { canReadUsageCounts, staffUser } from '../access'
 import { USAGE_ACTIONS, USAGE_NUMBERS, USAGE_PERIODS } from '../lib/usageCounts'
 
 /**
  * Usage counts (SPEC "Usage counts", issue 877): one row per week × action × scope. Written only by
  * server code (`lib/usageCounts.ts`, raw SQL for the atomic increment); nobody creates, changes or
- * deletes a row through the API. Site and Subject Administrators may read every row (the screen,
- * a later issue, decides what to show); Teachers read none.
+ * deletes a row through the API. Site and Subject Administrators may read every row; Teachers
+ * read none.
  *
  * ⚑ NO USER, DAY OR TIME. `timestamps: false` drops Payload's createdAt/updatedAt, and no field names
  * a person. The week (its Monday, Africa/Nairobi) is the finest grain anywhere.
@@ -22,10 +22,7 @@ export const UsageCounts: CollectionConfig = {
   lockDocuments: false,
   timestamps: false,
   access: {
-    read: ({ req }) => {
-      const user = staffUser(req.user)
-      return isSiteAdmin(user) || isSubjectAdminForAny(user)
-    },
+    read: ({ req }) => canReadUsageCounts(staffUser(req.user)),
     create: () => false,
     update: () => false,
     delete: () => false,
