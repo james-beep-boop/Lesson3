@@ -1,0 +1,27 @@
+name: lesson3-backup-store
+services:
+  store:
+    build: .
+    init: true
+    user: "${BACKUP_STORE_UID:-1000}:${BACKUP_STORE_GID:-1000}"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      BACKUP_STORE_QUOTA_BYTES: "${BACKUP_STORE_QUOTA_BYTES:-10000000000}"
+      BACKUP_STORE_MIN_FREE_BYTES: "${BACKUP_STORE_MIN_FREE_BYTES:-5000000000}"
+    ports:
+      - "127.0.0.1:${BACKUP_STORE_PORT:-3081}:8080"
+    tmpfs:
+      - /tmp:mode=1777
+    volumes:
+      - type: bind
+        source: "${BACKUP_STORE_DIR:?Set BACKUP_STORE_DIR to the private backup folder}"
+        target: /data
+        bind:
+          create_host_path: false
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"

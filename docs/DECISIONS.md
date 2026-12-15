@@ -11,6 +11,13 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-15 — The Rock will store off-site copies for Online schools (#898)
+
+David chose the Rock at Kenya Lessons. It had about 387 GB free, and shared supporting files
+keep one school's expected total near 3–4 GB. Each school's store has its own login and a
+10 GB default quota. Schools encrypt backups before sending them. Use WebDAV through the
+Cloudflare Tunnel with 90 MB pieces to stay within its 100 MB request limit.
+
 ## 2026-12-15 — Offline or Online school: one setting decides which internet features show (#897)
 
 David (thread "Simplify the tech's first-time setup"): most ARES schools have no internet, some have it
