@@ -33,6 +33,16 @@ const waitForJobResponse = (page: Page, job: 'setup-start' | 'sheet-shown') =>
       response.request().postDataJSON()?.job === job,
   )
 
+/**
+ * The host stub keeps one recovery sheet pending for the whole run. A test that failed after setup
+ * finished (before its sheet was shown) would leave it pending, and every later test would then find
+ * "sheet" where it expects "new". So each test first reports any pending sheet as shown; with none
+ * pending the host answers "refused", which is harmless.
+ */
+async function clearPendingSheet(page: Page) {
+  await page.request.post(`${BASE}/api/backup-control/run`, { data: { job: 'sheet-shown' } })
+}
+
 async function openSetup(page: Page, state: 'new' | 'sheet' = 'new') {
   await page.goto(`${BASE}/admin?open=system,system.backups`)
   const panel = await panelRegion(page, 'Backups')
@@ -73,6 +83,7 @@ for (const width of [360, 1280]) {
   test(`set up backups from Manage at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await loginAs(page, fx, 'siteAdmin')
+    await clearPendingSheet(page)
     const panel = await openSetup(page)
 
     const usb = panel.getByRole('radio', { name: /USB drive SCHOOL BACKUP · 31\.5 GB free/ })
@@ -161,6 +172,7 @@ test('a page closed while setup finished shows the sheet after the paper passwor
 }) => {
   await page.setViewportSize({ width: 360, height: 900 })
   await loginAs(page, fx, 'siteAdmin')
+  await clearPendingSheet(page)
   let panel = await openSetup(page)
   await panel.getByRole('button', { name: 'Continue' }).click()
   await panel.getByRole('button', { name: 'I have written it down' }).click()

@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- The sign-in page's lead line no longer says "and quizzes", because Maandalio does not offer quizzes yet: it now reads "Find, adapt, and download lesson plans and presentations for your classroom."
+
 - The tab icon now shows M for Maandalio.
 
 - **Help links (#885).** Backups, Update Maandalio, Usage, Term dates, Upload and Set up this school have a **Help** link to their Guide section, and the Guide's Manage sections have **Open in Manage**; the welcome now says "Welcome to Maandalio, <name>!", Subject-grade administrators' welcome adds Usage, and the Update page moved to `/update` (`/update-lesson3` redirects).

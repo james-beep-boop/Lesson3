@@ -46,7 +46,7 @@ function LoginIntro({
         Ready to teach.
       </Headline>
       <p className="login-lead">
-        Find, adapt, and download lesson plans, presentations and quizzes for your classroom.
+        Find, adapt, and download lesson plans and presentations for your classroom.
       </p>
       {children}
     </div>

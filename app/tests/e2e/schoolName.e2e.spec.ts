@@ -79,7 +79,7 @@ for (const width of [1280, 390]) {
       /^Great lessons\.\s*Ready to teach\.$/,
     )
     await expect(page.locator('.login-lead')).toHaveText(
-      'Find, adapt, and download lesson plans, presentations and quizzes for your classroom.',
+      'Find, adapt, and download lesson plans and presentations for your classroom.',
     )
     const credit = page.locator('.login-brandbar__credit')
     await expect(credit).toHaveText('ARES Education & Seavuria')

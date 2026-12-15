@@ -43,10 +43,12 @@ and breaks a stored enum, a URL and a migration. What must never appear is an **
 | **Dated records: `docs/DECISIONS.md`, `docs/CHANGELOG.md`, superseded handoffs, `docs/archive/`, and the pre-rename design docs** | **Leave them.** ⚑ Do NOT "excise" history: those entries describe what the label WAS, and rewriting them makes the 2026-07-29 rename decision incomprehensible and the record false. `docs/archive/NEXT-SESSION-HISTORY-2026-06-TO-10.md` (the old handoff blocks, moved out of `docs/NEXT-SESSION.md` on 2026-10-18) carries the standing caveat that older blocks say "Editor" because that is what it was called at the time. |
 
 ⚑ **The public product name is Maandalio**, shown alone (operator decision 2026-12-14).
-`Lesson3` is only the repository name. The sign-in page uses the operator's 2026-12-13 wording
-(DECISIONS 2026-12-13): "Great lessons. Ready to teach."
-and "Find, adapt, and download lesson plans, presentations and quizzes for your classroom." It
-superseded the 2026-11-10 wording, "Good lessons. Ready to teach." and "Find, adapt, and download
+`Lesson3` is only the repository name. The sign-in page uses the operator's wording:
+"Great lessons. Ready to teach." (DECISIONS 2026-12-13) and, since 2026-12-15, the lead line
+"Find, adapt, and download lesson plans and presentations for your classroom." That lead line
+replaced the 2026-12-13 line, "Find, adapt, and download lesson plans, presentations and quizzes for
+your classroom.", because Maandalio does not offer quizzes yet. The 2026-12-13 wording had superseded
+the 2026-11-10 wording, "Good lessons. Ready to teach." and "Find, adapt, and download
 lesson plans for your classroom." (DECISIONS 2026-11-10), which had replaced the 2026-10-27 line "Find,
 edit and print lesson plans."; "adapt" keeps editing named. `USER_GUIDE.md`, `/guide`, `README.md`
 and `AGENTS.md` follow the naming rule above. Treat a new `Editor` label on a screen as a defect.
