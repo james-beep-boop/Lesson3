@@ -2,19 +2,22 @@
 
 This manual has two parts.
 
-- **Part 1 is for the school technician**: backups, checking a backup, recovering lost data, and
-  preparing a machine for another school. It is written in plain steps.
+- **Part 1 is for the school technician**. It covers school setup, updates, backups and recovery.
 - **Part 2 is the technical reference for the ARES operator**: how each script works, the developer's
   own server, monitoring, email and going public.
 
-To install the program or create the first administrator, use **DEPLOYMENT.md** in the
+To install the program, use **DEPLOYMENT.md** in the
 installation folder ([online copy](https://github.com/james-beep-boop/Lesson3/blob/main/docs/LOCAL-SERVER-DEPLOYMENT.md)).
 Its "Words used in this manual" section explains terms such as *terminal*, *installation folder* and
-*`.env` file*.
+*`.env` file*. After installation, follow [Set up a new school](#set-up-a-new-school).
 
 ---
 
 # Part 1 — For the school technician
+
+You can do most jobs in a browser on a phone or computer connected to the school Wi-Fi.
+Use the school's Maandalio address. Sign in as a Site administrator for jobs in Manage.
+Use the terminal if the browser controls are unavailable.
 
 Run every command in a terminal on the server, from the installation folder (normally
 `/srv/lesson3`), with the same server login you used to install. **If a command shows an error, stop
@@ -30,15 +33,50 @@ Keep these three things apart:
 
 | What you need to do | Go to |
 | --- | --- |
-| Set up a school's backups for the first time | [Set up backups](#school-setup-password-locked-recovery-key) |
-| Make a backup now, or change the backup time | [Make a backup now](#routine-backup) |
-| Keep the backups working after a program update | [After a program update](#upgrading-an-older-backup-arrangement) |
+| Set up a school | [Set up a new school](#set-up-a-new-school) |
 | Install a newer version | [Update Maandalio](#update-maandalio) |
-| A program update did not work, or you want the old version back | [Go back to the previous version](#go-back-to-the-previous-version) |
-| Check that a backup can really be restored | [Check a backup](#check-a-backup) |
+| Back up the school | [Set up backups](#school-setup-password-locked-recovery-key) or [Make a backup now](#routine-backup) |
+| Check that a backup can be restored | [Check a backup](#check-a-backup) |
 | Put back lost or damaged data | [Recover lost data](#recover-lost-data) |
-| Set up another school from a copy of this one | [Prepare a machine for another school](#preparing-a-machine-for-another-school--give-it-its-own-installation-id) |
-| Nobody can sign in as an administrator | "Recover an administrator without email" in DEPLOYMENT.md |
+| Return to the previous version after an update | [Go back to the previous version](#go-back-to-the-previous-version) |
+| Prepare a disk backup folder on an older server | [After a program update](#upgrading-an-older-backup-arrangement) |
+| Recover when nobody can sign in as an administrator | "Recover an administrator without email" in DEPLOYMENT.md |
+
+## Set up a new school
+
+Bring the school's **ARES school code** and the newest teaching materials ZIP on a USB stick or
+phone. If you need the code or ZIP, contact ARES at MarkK@AresEducation.org. If you have a list of
+teachers to add, bring it as a CSV file. You can also add teachers later.
+
+Connect to the school Wi-Fi and open Maandalio. Follow these five steps.
+
+1. **School**. On the first visit, **Set up this school** asks for the school name and ARES school
+   code. Enter your name and email address for the first Site administrator. Enter the same password
+   twice. Choose **Set up this school**. The **Teaching materials** step opens.
+2. **Teaching materials**. Tick the sources you want. The screen lists teaching materials already
+   on the server and any ZIPs placed there for setup. To use a USB stick, plug it into the computer
+   you are using for setup. Use **Choose a ZIP on this phone or computer** to pick the file from the
+   phone, computer or stick. Keep the page open while it sends the ZIP. Choose **See what this school
+   will get**. Check the list, then choose **Use these**. Enter your password if asked.
+3. **Teachers**. Add teachers from the CSV file and print their sign-in sheet. Choose **Continue to
+   backups** or **Skip teachers**.
+4. **Backups**. Check where the server keeps its copies. If you see **Set up a USB backup**,
+   follow [Set up backups](#school-setup-password-locked-recovery-key) from here.
+   Choose **Finish setup** when you are ready.
+5. **Done**. Check the school name, code, installation ID and backup status. Choose **Go to
+   Manage** to finish the remaining **Getting started** steps.
+
+Teaching materials may take one to three hours to prepare. You can use Maandalio while it works.
+The setup screen says **Teaching materials ready** when the preparation is done.
+
+To add more later, open **Manage → Upload lesson plans, presentations and documents**. On a phone,
+connect to the school Wi-Fi and choose the ZIP saved on the phone. To load a whole grade, choose
+one ZIP up to 4 GB. Choose **Upload and review**. Keep the page open while it sends the file.
+Review the list and choose **Import**. The report shows what was saved.
+
+**This server was set up before** means these records belong to a school set up on another
+machine. If this is that school, sign in as its Site administrator and choose **Keep everything**.
+If it is a different school, follow [Prepare a machine for another school](#preparing-a-machine-for-another-school--give-it-its-own-installation-id).
 
 ## How backups work
 
@@ -115,7 +153,7 @@ switches the school timer on is saved.
 
 | You see | What to do |
 | --- | --- |
-| The ARES recovery key is missing. Contact ARES. | The image has no `/etc/ares/lesson3-backup-recipient`. Nothing was made. |
+| The ARES recovery key is missing. | Contact ARES at MarkK@AresEducation.org. The image has no `/etc/ares/lesson3-backup-recipient`. Nothing was made. |
 | The disk backup folder is missing. | Make it once (below) and try again. |
 | The server cannot write to this USB drive. | Check the drive (below), or use another drive. Drives formatted by Windows (FAT, exFAT, NTFS) work. |
 | This USB drive holds the backups of another server. | Its `lesson3-backups` folder belongs to another installation. Use another drive. No key was made. |
@@ -234,9 +272,9 @@ On a server that has only the status display, use the terminal steps below.
 | --- | --- | --- |
 | `backup-db: OK` | Every connected place was backed up. | Nothing. |
 | "USB backup drive is not connected" | The drive is away. The disk copy can still be made. | Nothing now, but bring the drive back before it is overdue (30 days unless your school set another limit). |
-| "backup drive nearly full" or "disk nearly full" | There is not enough free space. The other place may still have been backed up. | Ask ARES before deleting anything from the drive. |
+| "backup drive nearly full" or "disk nearly full" | There is not enough free space. The other place may still have been backed up. | Ask ARES at MarkK@AresEducation.org before deleting anything from the drive. |
 | "belongs to another installation" | This drive or folder holds another installation's backups. Nothing was written to it. | Use this school's own drive or a new folder. See [a reused backup folder](#backup-folder-another-installation). **Do not delete the marker file** to make the message go away. |
-| Any other error | One place failed, even if the other worked. | Send the exact message to ARES. Do not change keys or reinstall. |
+| Any other error | One place failed, even if the other worked. | Contact ARES at MarkK@AresEducation.org. Send the exact message. Do not change keys or reinstall. |
 
 ### A reused backup folder (after a database wipe or new install)
 <a id="backup-folder-another-installation"></a>
@@ -294,8 +332,8 @@ Then run `cd /srv/lesson3 && scripts/backup-db.sh` and check each line in **Mana
 Backups**. The first backup moves old backup records into the new layout by itself. Until that first
 backup, an old record can show as unknown. The backups themselves and their keys are not changed.
 
-If the school later runs the new setup command, ask ARES to check the old schedule, so the same backup
-does not run twice each night.
+If the school later runs the new setup command, ask ARES at MarkK@AresEducation.org to check the
+old schedule, so the same backup does not run twice each night.
 
 If `scripts/setup-school-backups.sh` is missing, the program is older. Update the whole program; do not
 copy single scripts into it.
@@ -304,7 +342,8 @@ copy single scripts into it.
 
 1. Ask teachers to save their work. Choose a quiet time. Check that the school has a recent backup.
 2. Connect your phone or computer to the school's Wi-Fi. Sign in as a Site administrator.
-3. Open **Manage → System → Update Maandalio**. Check the installed version and free space.
+3. Open **Manage → System → Update Maandalio** and choose **Open update**. Check the installed
+   version and free space.
 4. Choose where to get the update.
    - **USB key**. Keep the ARES update file and its `.sha256` and `.sig` files together in
      `ARES/lesson3-updates/` on the key. Plug it into the server. Tap **Look for updates**.
@@ -315,16 +354,21 @@ copy single scripts into it.
      before you tap **Download version**. The server downloads only the parts of the program it needs.
 5. Tap **Update to…**. Wait for Maandalio to check the ARES signature. Read the steps, enter your
    sign-in password and tap **Start update**.
-6. Leave the page open. It reloads after Maandalio restarts. Read the result on the page or under
-   **Past updates**.
+6. Leave the page open. Maandalio will be unavailable for a few minutes. Read the result on the page
+   or under **Past updates**.
 
-If **Update Maandalio** is missing from Manage, ask your technician to check
-[Enable browser updates](#enable-browser-updates). The terminal instructions in **DEPLOYMENT.md → Update from the terminal** also work without the browser.
+An update changes the program. To add new lessons, upload the teaching materials ZIP separately.
+
+If **Update Maandalio** is missing from Manage, follow **Update from the terminal** in
+**DEPLOYMENT.md** in the installation folder
+([online copy](https://github.com/james-beep-boop/Lesson3/blob/main/docs/LOCAL-SERVER-DEPLOYMENT.md#update-from-the-terminal)).
+For help getting browser updates to work, contact ARES at MarkK@AresEducation.org.
 
 ## Go back to the previous version
 
 If the update did not start, check the result in **Update Maandalio**. It tells you if the server
-went back by itself. If it says the job stopped before finishing, ask your technician to check it.
+went back by itself. If the job stopped before finishing, contact ARES at MarkK@AresEducation.org
+with the message on the screen.
 
 To go back on purpose, tap **Go back to version…** when it is available. Work saved since that
 update will be lost. Read the date, enter your sign-in password, type **GO BACK** and tap **Go back**.
@@ -336,28 +380,29 @@ Keep the page open until Maandalio answers.
 keeps a copy of everything to go back to. Only root (the server's administrator account) can read
 that copy, so only an update run as root keeps one: run updates with `sudo`, as the update steps in
 `DEPLOYMENT.md` show. An update run without root says so; if its new version does not start, it stops
-and asks you to call ARES. If the new version does not answer within
-five minutes, it
-puts the previous version and that copy back. If the disk does not have room to go back, the update
-stops before it changes anything and says so. The update ends with:
-*"Version X did not start, so Maandalio went back to version Y. Nothing was lost."* Tell ARES,
-and keep using the school's lessons as before. You can try the same update again later.
+and asks you to contact ARES at MarkK@AresEducation.org. If the new version does not answer within
+five minutes, it puts the previous version and that copy back. If the disk does not have room to go
+back, the update stops before making changes. When the server goes back, look for this message.
+*"Version X did not start, so Maandalio went back to version Y. Nothing was lost."*
+Tell ARES at MarkK@AresEducation.org. You can keep using the school's lessons. You can try the
+same update again later.
 
 A new version is opened to teachers only once it answers. So going back by itself never removes
 work: nobody could use the new version before then. That includes a new version that answers but
 cannot be opened to teachers (for example, another program already uses its address): it goes back
-by itself too. If a new version answers and then stops working
-once teachers can use it, the update stops with a message to **call ARES**. It does not go back by
-itself then, because teachers may already have saved work in it.
+by itself too. If the new version stops working after teachers can use it, contact ARES at
+MarkK@AresEducation.org. The update stops without going back, because teachers may already have
+saved work in it.
 
-If going back also stops (for example, a power cut), the message says so and asks you to call ARES.
+If going back also stops, for example after a power cut, the message asks you to contact ARES at
+MarkK@AresEducation.org.
 Nothing has been deleted. Run **the same update command again**: it carries on going back from where
 it stopped. The same is true for a power cut during the update itself: run the same command again.
 It carries on from what it already saved on the server, so it works even if the disk has filled up
 since. If the power cut came just as it finished going back, running it again only says the update
-went back; run it once more to try the update again. Going back never waits for ever: if the previous version does not start within a few minutes,
-it stops and says to call ARES. If the backup page then says going back "failed its check", call
-ARES too; that cannot be undone from the page.
+went back. Run it once more to try the update again. If the previous version does not start within
+a few minutes, the update stops. Contact ARES at MarkK@AresEducation.org. If the backup page says going back
+"failed its check", contact ARES at MarkK@AresEducation.org. The page cannot undo that change.
 
 If the server restarts while an update is running, it waits for the update to finish before it
 opens Maandalio. If you start an update while the server is still starting, the update says
@@ -462,8 +507,8 @@ Earlier copies stay on the server until their own 30 days are up.
 After a power cut, turn the server back on and open **Backups**. If the page offers **Finish the
 restore**, select it and wait for the result. If the power went off before the backup was ready,
 this clears the unfinished copy so you can try again. If the program was stopped for a swap, the
-school server finishes that step as it starts. If the page stays unavailable, ask your technician
-to check the restore from the terminal.
+school server finishes that step as it starts. If the page stays unavailable, use the status and
+resume steps under [Restore from the terminal](#restore-from-the-terminal).
 
 ### Restore from the terminal
 
@@ -482,8 +527,8 @@ after the restore is lost if you undo it.
   Compose stack with `postgres` up, as in the restore drill in Part 2. The school keeps the unlocked
   key somewhere safe, away from the server, and it is not on the drive. The Backups page shows where
   it is kept, if that was recorded. The steps are under "Restore into the live database" in Part 2;
-  ask ARES for help if you need it.
-- **Recovery needs ARES** — only ARES can open the backups. Contact ARES.
+  ask ARES at MarkK@AresEducation.org for help if you need it.
+- **Recovery needs ARES** — only ARES can open the backups. Contact ARES at MarkK@AresEducation.org.
 
 **Steps** (from the installation folder, with the program left running; the script stops it at the
 right moment):
@@ -531,37 +576,24 @@ run at a time.
 ## Prepare a machine for another school
 <a id="preparing-a-machine-for-another-school--give-it-its-own-installation-id"></a>
 
-Every installation has its own **installation ID** (shown in **Manage → System**). It is stored in the
-database.
+Start at **This server was set up before**. The page shows the school name and code in the copy.
+Use them to decide which school this server is for.
 
-- **Putting a school's own backup onto a replacement machine:** this keeps the school's ID, which is
-  correct. Do nothing.
-- **Copying a prepared database to set up a different school** (for example, one with the lesson plans
-  already uploaded): the new school would have the same ID as the first, and the same people, saved
-  versions, messages and forum posts. The reset gives all of them new IDs, so everything on the copy
-  becomes this school's own. On the new machine, after copying, stop the program first (the reset
-  refuses while it is running):
+- **This is the same school.** Sign in as that school's Site administrator and choose **Keep
+  everything**. The school keeps its records and installation ID.
+- **This is a different school.** Choose **Start fresh**. Type the school code shown on the page,
+  then choose **Back up and start fresh**. This is the code of the school in the copy. The server
+  takes a backup first. It removes the old school's accounts, changes to teaching materials,
+  drafts, discussions and messages. It keeps the ARES teaching materials.
 
-  ```bash
-  cd /srv/lesson3 && docker compose stop app
-  ```
+When **Set up this school** opens, follow [Set up a new school](#set-up-a-new-school) with the new
+school's name and code. In **Manage → System → Installation status**, check that the school code
+is correct and the installation ID is different from the old school's.
 
-  Look at what would change (this changes nothing):
-
-  ```bash
-  cd /srv/lesson3 && docker compose run --rm migrate npx payload run scripts/reset-installation-id.ts
-  ```
-
-  then make the change and start the program again:
-
-  ```bash
-  cd /srv/lesson3 && docker compose run --rm -e APPLY=1 migrate npx payload run scripts/reset-installation-id.ts
-  cd /srv/lesson3 && docker compose up -d
-  ```
-
-  If it says other connections are open, a nightly backup may be running: wait a few minutes and run
-  it again. Check that **Manage → System** shows the new ID. **Never do this after restoring a
-  school's own backup.**
+If the copied-server screen is missing or **Start fresh** cannot finish, keep the copy off the
+school network. Contact ARES at MarkK@AresEducation.org and share any error message.
+For a different school, use a fresh installation on a new disk or another server.
+Follow [Set up a new school](#set-up-a-new-school) and load the teaching materials ZIP.
 
 ---
 
@@ -570,6 +602,46 @@ database.
 The rest of this manual is the operator's reference. New school installations use the release bundle
 described in DEPLOYMENT.md; the **Deploy** section below is specifically for the developer-managed Rock
 source checkout. A Site administrator's browser login does not grant a server login.
+
+## Reset the installation ID from the terminal
+
+Use [Start fresh](#preparing-a-machine-for-another-school--give-it-its-own-installation-id) on a copied
+school image when available. If that route is unavailable or cannot complete, keep the copy off the
+school network and choose the case below.
+
+- **The copy contains another school's records, or you are unsure.** Keep the old copy offline.
+  Follow **Install on a new server** in **DEPLOYMENT.md** with a fresh disk or a separate server
+  and a new database. Open Maandalio and follow [Set up a new school](#set-up-a-new-school).
+  Import the ARES teaching materials ZIP during setup. In **Manage → System → Installation
+  status**, check the new school code and a different installation ID.
+- **The copy is from a database prepared with only ARES teaching materials.** Use the reset below
+  on the new school's copy. Use a clean template prepared separately from any school in use, with
+  no school accounts or other private records. The script assigns new IDs to the installation and
+  its shared records. It leaves all record contents in place. Never run it on a school's own backup.
+
+Stop the app first. The reset refuses while other database connections are open.
+
+```bash
+cd /srv/lesson3 && docker compose stop app
+```
+
+Preview the proposed changes.
+
+```bash
+cd /srv/lesson3 && docker compose run --rm migrate npx payload run scripts/reset-installation-id.ts
+```
+
+Then make the change and start the program again.
+
+```bash
+cd /srv/lesson3 &&
+  docker compose run --rm -e APPLY=1 migrate npx payload run scripts/reset-installation-id.ts &&
+  docker compose up -d
+```
+
+If it says other connections are open, a nightly backup may be running: wait a few minutes and run
+it again. Open Maandalio and follow [Set up a new school](#set-up-a-new-school) with the new school's
+details. In **Manage → System → Installation status**, check the school code and the new ID.
 
 ## Enable browser updates
 
@@ -1747,9 +1819,9 @@ Supporting files and deck pictures are not in the database dump. They live in
   - **the same school's replacement server** (its own backup): it keeps the school's installation ID.
     Restore as below, then start it.
   - **a different school** seeded from a prepared database: restore as below, then, before anyone uses
-    it, give it its own installation ID and record IDs with the steps in
-    [Prepare a machine for another school](#prepare-a-machine-for-another-school). Otherwise both schools
-    share one installation ID and the same IDs for every person, version, message and post.
+    it, follow [Prepare a machine for another school](#preparing-a-machine-for-another-school--give-it-its-own-installation-id)
+    if the copied-server screen opens. Otherwise follow [Reset the installation ID from the terminal](#reset-the-installation-id-from-the-terminal)
+    to choose the right route for the copy.
 
   For a backup with a shared file pool, bring the backup file and its `files/` folder. Run the
   [staged live restore](#restore-into-the-live-database-staged-design-a1-2026-10-21). It checks every

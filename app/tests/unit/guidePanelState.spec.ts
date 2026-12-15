@@ -54,6 +54,9 @@ describe('the ids from before the guide was arranged by task', () => {
   it.each([
     ['editing.writing', 'adapt.writing', ['adapt', 'adapt.writing']],
     ['site-admins.backups', 'manage.backups', ['manage', 'manage.backups']],
+    ['site-admins.first-admin', 'manage.setup', ['manage', 'manage.setup']],
+    ['manage.first-admin', 'manage.setup', ['manage', 'manage.setup']],
+    ['manage.update', 'manage.update', ['manage', 'manage.update']],
     ['role-notes', 'role-notes', ['role-notes']],
     ['teachers.discussions', 'talk.discussions', ['talk', 'talk.discussions']],
     ['subject-admins.promote', 'manage.make-official', ['manage', 'manage.make-official']],
