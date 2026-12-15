@@ -1211,7 +1211,9 @@ loopback address. Its public HTTPS connection comes through the existing Cloudfl
 sudo apt-get update
 sudo apt-get install -y jq zip unzip
 if ! command -v nginx >/dev/null; then sudo apt-get install -y nginx-light; fi
-sudo install -d -o david -g "$(id -gn david)" -m 0755 /srv/lesson3/published/teaching-materials
+# david writes both folders: versions.json lives in the parent, the ZIPs in teaching-materials.
+sudo install -d -o david -g "$(id -gn david)" -m 0755 \
+  /srv/lesson3/published /srv/lesson3/published/teaching-materials
 sudo tee /etc/nginx/conf.d/lesson3-teaching-materials.conf >/dev/null <<'NGINX'
 server {
     listen 127.0.0.1:3080;
@@ -1259,9 +1261,10 @@ For a tunnel managed in the dashboard, add that host, path and service under Pub
   service: http://127.0.0.1:3080
 ```
 
-If `/etc/nginx/conf.d/lesson3-teaching-materials.conf` was made before `versions.json` existed,
-add its `location = /versions.json` block by hand, then run
-`sudo nginx -t && sudo systemctl reload nginx`.
+If the Rock was set up before `versions.json` existed, do two things once. Give `david` the parent
+folder too, with `sudo chown david:"$(id -gn david)" /srv/lesson3/published`. Add the
+`location = /versions.json` block above to `/etc/nginx/conf.d/lesson3-teaching-materials.conf`, then
+run `sudo nginx -t && sudo systemctl reload nginx`.
 
 ### Publish a ZIP
 

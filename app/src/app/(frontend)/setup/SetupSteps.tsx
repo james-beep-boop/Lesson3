@@ -21,7 +21,6 @@ import { INSTALLED, MATERIAL_TYPES } from '@/ingest/schoolSetup/plan'
 import type { TeachingMaterialsReview } from '@/ingest/schoolSetup/review'
 import type { SetupStatus } from '@/ingest/schoolSetup/status'
 import { formatCalendarDay } from '@/lib/formatDate'
-import type { ServerVersions } from '@/lib/publishedVersions'
 import { holdScreenOn } from '@/lib/screenWakeLock'
 import { caughtErrorMessage, responseErrorMessage } from '@/lib/wireError'
 import { findAresZip, postAresUpload, stageAresZip, zipAction } from '../ares-upload/sendZip'
@@ -64,7 +63,7 @@ export function SetupSteps({
   backupSummary,
   backupSetup,
   onlineSchool = true,
-  versions,
+  appVersion,
 }: {
   status: SetupStatus
   school: string | null
@@ -79,8 +78,8 @@ export function SetupSteps({
   backupSetup?: boolean
   /** An Online school (issue 897) may check online for teaching materials; an Offline one is not offered it. */
   onlineSchool?: boolean
-  /** What this server has, for an Offline school's phone check (issue 900). */
-  versions?: ServerVersions
+  /** This server's release version (`1.20`), for an Offline school's phone check (issue 900). */
+  appVersion?: string
 }) {
   const router = useRouter()
   const [status, setStatus] = useState(initialStatus)
@@ -690,10 +689,11 @@ export function SetupSteps({
         </>
       )}
       {/* Every step, so the technician can check whenever they have a signal (issue 900). */}
-      {!onlineSchool && versions && (
+      {!onlineSchool && (
         <section className={styles.card}>
           <h2>Newer versions</h2>
-          <PhoneVersionCheck {...versions} />
+          {/* The date comes with each status, so it is current after an import here. */}
+          <PhoneVersionCheck materialsDate={status.materialsDate ?? null} appVersion={appVersion} />
         </section>
       )}
     </article>

@@ -3,7 +3,7 @@
  * "Check for newer versions from this phone" (issue 900) appears on Offline schools only, in
  * Manage → System → Update and on the setup page, and fetches nothing until it is tapped.
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import type { SetupStatus } from '@/ingest/schoolSetup/status'
@@ -58,7 +58,7 @@ function renderPanel(online: boolean) {
 function renderSetup(onlineSchool: boolean) {
   render(
     <SetupSteps
-      status={{ state: 'empty' } as SetupStatus}
+      status={{ state: 'empty', materialsDate: versions.materialsDate } as SetupStatus}
       school="Test School"
       code="SCHOOL-CODE"
       installation="installation-id"
@@ -68,7 +68,7 @@ function renderSetup(onlineSchool: boolean) {
       backups={null}
       backupSummary=""
       onlineSchool={onlineSchool}
-      versions={versions}
+      appVersion={versions.appVersion}
     />,
   )
 }
@@ -120,4 +120,42 @@ it('says a lost connection is fine, as a status rather than an alert', async () 
   )
   expect(message.getAttribute('role')).toBe('status')
   expect(screen.queryByRole('alert')).toBeNull()
+})
+
+it('compares with the materials just imported on the setup page, not the date it opened with', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  try {
+    const outside = stubFetch()
+    const fetchMock = vi.mocked(fetch)
+    const pageFetch = fetchMock.getMockImplementation()!
+    // The import finishes: the next status says the December release is now on this server.
+    fetchMock.mockImplementation(async (url, init) =>
+      url === '/api/setup' && init?.method !== 'POST'
+        ? Response.json({ state: 'ready', materialsDate: '2026-12-10', planCount: 1, deckCount: 1 })
+        : pageFetch(url, init),
+    )
+    render(
+      <SetupSteps
+        status={{ state: 'importing', materialsDate: null } as unknown as SetupStatus}
+        school="Test School"
+        code={null}
+        installation={null}
+        version="Version 1.21"
+        creator={null}
+        setupAt={null}
+        backups={null}
+        backupSummary=""
+        onlineSchool={false}
+        appVersion="1.21"
+      />,
+    )
+    await act(async () => {
+      vi.advanceTimersByTime(3000)
+    })
+    fireEvent.click(screen.getByRole('button', { name: BUTTON }))
+    expect(await screen.findByText('This server is up to date.')).toBeTruthy()
+    expect(outside).toHaveBeenCalledTimes(1)
+  } finally {
+    vi.useRealTimers()
+  }
 })

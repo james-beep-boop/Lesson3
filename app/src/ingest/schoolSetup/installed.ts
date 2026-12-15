@@ -116,17 +116,22 @@ export async function installedMaterials(req: PayloadRequest) {
 }
 
 /**
- * The newest ARES release date recorded on this server's lesson plans and presentations, for
- * "Check for newer versions from this phone" (issue 900). Null when none has a release date.
+ * The newest ARES release date among what {@link installedMaterials} counts as on this server: the
+ * current (not replaced) lesson plan and presentation versions, and the supporting documents and
+ * presentation pictures. For "Check for newer versions from this phone" (issue 900). Null when none
+ * has a release date.
  */
 export async function newestMaterialsDate(payload: Payload): Promise<string | null> {
   const newest = async (
-    collection: 'lesson-bundle-versions' | 'deck-versions',
+    collection: 'lesson-bundle-versions' | 'deck-versions' | 'supporting-files',
     field: 'aresReleaseDate' | 'aresIdentityReleaseDate',
   ) => {
     const { docs } = await payload.find({
       collection,
-      where: { [field]: { exists: true } },
+      where: {
+        [field]: { exists: true },
+        ...(collection === 'supporting-files' ? {} : { replacedAt: { exists: false } }),
+      },
       sort: `-${field}`,
       limit: 1,
       depth: 0,
@@ -139,6 +144,7 @@ export async function newestMaterialsDate(payload: Payload): Promise<string | nu
     newest('lesson-bundle-versions', 'aresReleaseDate'),
     newest('lesson-bundle-versions', 'aresIdentityReleaseDate'),
     newest('deck-versions', 'aresReleaseDate'),
+    newest('supporting-files', 'aresReleaseDate'),
   ])
   return dates.sort().at(-1) || null
 }

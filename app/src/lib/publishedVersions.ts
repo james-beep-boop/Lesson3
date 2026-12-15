@@ -21,6 +21,8 @@ export const PUBLISHED_VERSIONS_REQUEST: RequestInit = {
   credentials: 'omit',
   cache: 'no-store',
   referrerPolicy: 'no-referrer',
+  // Kenya Lessons serves the file itself; never follow a redirect to something else.
+  redirect: 'error',
 }
 
 export const UNREACHABLE =
@@ -99,22 +101,68 @@ export function sizeLabel(bytes: number): string {
 /** The plain-words answer for the technician. */
 export function versionCheckMessage(published: PublishedVersions, server: ServerVersions): string {
   const { materials, app } = published
-  const newerMaterials =
-    materials && (!server.materialsDate || materials.date > server.materialsDate)
-  const newerApp =
-    app && server.appVersion !== undefined && compareVersions(app.version, server.appVersion) > 0
-  if (!newerMaterials && !newerApp) return UP_TO_DATE
-  const lines: string[] = []
-  if (newerMaterials)
-    lines.push(
+  const newer: string[] = []
+  // A part the list leaves out, or a build with no version number, is never called up to date.
+  const unknown: string[] = []
+  let newerMaterials = false
+  if (!materials) unknown.push("The version list doesn't show the newest teaching materials yet.")
+  else if (!server.materialsDate || materials.date > server.materialsDate) {
+    newerMaterials = true
+    newer.push(
       `Newer teaching materials exist (${formatCalendarDay(materials.date)}, ${sizeLabel(materials.size)}).`,
     )
-  if (newerApp) lines.push(`A newer app version exists (${app.version}, ${sizeLabel(app.size)}).`)
-  const them = newerMaterials ? 'them' : 'it'
-  lines.push(
-    `Download ${them} where you have WiFi, then bring ${them} on your phone or a USB stick.`,
-  )
-  return lines.join(' ')
+  }
+  if (!app) unknown.push("The version list doesn't show the newest app version yet.")
+  else if (server.appVersion === undefined)
+    unknown.push(
+      `The newest app version is ${app.version} (${sizeLabel(app.size)}). This server's version has no number to compare.`,
+    )
+  else if (compareVersions(app.version, server.appVersion) > 0)
+    newer.push(`A newer app version exists (${app.version}, ${sizeLabel(app.size)}).`)
+
+  if (newer.length) {
+    const them = newerMaterials ? 'them' : 'it'
+    return [
+      ...newer,
+      `Download ${them} where you have WiFi, then bring ${them} on your phone or a USB stick.`,
+      ...unknown,
+    ].join(' ')
+  }
+  if (!unknown.length) return UP_TO_DATE
+  const current = [
+    materials && 'The teaching materials on this server are up to date.',
+    app && server.appVersion !== undefined && "This server's app is up to date.",
+  ].filter((line): line is string => Boolean(line))
+  return [...current, ...unknown].join(' ')
+}
+
+/**
+ * The list is a few hundred bytes. Anything bigger is a mistake on Kenya Lessons, so stop reading
+ * rather than spend the phone's data on it.
+ */
+export const MAX_VERSION_LIST_BYTES = 8_000
+
+/** The body as text, or null when it is bigger than the limit. Throws when the connection drops. */
+async function readSmallBody(response: Response): Promise<string | null> {
+  const tooBig = () => {
+    response.body?.cancel().catch(() => undefined)
+    return null
+  }
+  if (Number(response.headers.get('content-length')) > MAX_VERSION_LIST_BYTES) return tooBig()
+  const reader = response.body?.getReader()
+  if (!reader) return ''
+  const decoder = new TextDecoder()
+  let text = ''
+  let total = 0
+  for (let part = await reader.read(); !part.done; part = await reader.read()) {
+    total += part.value.byteLength
+    if (total > MAX_VERSION_LIST_BYTES) {
+      reader.cancel().catch(() => undefined)
+      return null
+    }
+    text += decoder.decode(part.value, { stream: true })
+  }
+  return text + decoder.decode()
 }
 
 /** Reads `versions.json` from Kenya Lessons in this browser and answers in plain words. */
@@ -122,17 +170,26 @@ export async function checkPublishedVersions(
   server: ServerVersions,
   fetcher: typeof fetch = fetch,
 ): Promise<string> {
-  let response: Response
+  let text: string | null
   try {
-    response = await fetcher(PUBLISHED_VERSIONS_URL, {
+    const response = await fetcher(PUBLISHED_VERSIONS_URL, {
       ...PUBLISHED_VERSIONS_REQUEST,
       signal: AbortSignal.timeout(15_000),
     })
+    if (!response.ok) return UNREADABLE
+    text = await readSmallBody(response)
   } catch {
-    // No internet, a timeout or a CORS refusal: normal for an Offline school, not an error.
+    // No internet, a timeout, a dropped connection or a CORS refusal, before or during the
+    // download: normal for an Offline school, not an error.
     return UNREACHABLE
   }
-  if (!response.ok) return UNREADABLE
-  const published = parsePublishedVersions(await response.json().catch(() => null))
+  if (text === null) return UNREADABLE
+  let body: unknown
+  try {
+    body = JSON.parse(text)
+  } catch {
+    return UNREADABLE
+  }
+  const published = parsePublishedVersions(body)
   return published ? versionCheckMessage(published, server) : UNREADABLE
 }

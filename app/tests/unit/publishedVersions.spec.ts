@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   checkPublishedVersions,
+  MAX_VERSION_LIST_BYTES,
   parsePublishedVersions,
   PUBLISHED_VERSIONS_URL,
   sizeLabel,
@@ -60,7 +61,7 @@ describe('versionCheckMessage', () => {
   })
 
   it('compares versions by number, not by text', () => {
-    const app = (version: string) => ({ app: { ...published.app, version } })
+    const app = (version: string) => ({ ...published, app: { ...published.app, version } })
     expect(versionCheckMessage(app('1.10'), { ...current, appVersion: '1.9' })).toContain(
       'A newer app version exists (1.10,',
     )
@@ -73,8 +74,33 @@ describe('versionCheckMessage', () => {
     expect(versionCheckMessage(published, { ...current, materialsDate: null })).toContain(MATERIALS)
   })
 
-  it('does not compare the app on a build without a release version', () => {
-    expect(versionCheckMessage(published, { ...current, appVersion: undefined })).toBe(UP_TO_DATE)
+  it('never says "up to date" for a part it could not compare', () => {
+    // A build with no version number.
+    expect(versionCheckMessage(published, { ...current, appVersion: undefined })).toBe(
+      "The teaching materials on this server are up to date. The newest app version is 1.21 (1 GB). This server's version has no number to compare.",
+    )
+    // A list with only the app part (the first release step before any ZIP is published).
+    expect(versionCheckMessage({ app: published.app }, current)).toBe(
+      "This server's app is up to date. The version list doesn't show the newest teaching materials yet.",
+    )
+    // A list with only the materials part (the first ZIP before any release step).
+    expect(versionCheckMessage({ materials: published.materials }, current)).toBe(
+      "The teaching materials on this server are up to date. The version list doesn't show the newest app version yet.",
+    )
+    expect(versionCheckMessage({ app: published.app }, { ...current, appVersion: undefined })).toBe(
+      "The version list doesn't show the newest teaching materials yet. The newest app version is 1.21 (1 GB). This server's version has no number to compare.",
+    )
+  })
+
+  it('still names what is newer when the other part is missing', () => {
+    expect(versionCheckMessage({ app: published.app }, { ...current, appVersion: '1.20' })).toBe(
+      `${APP} Download it where you have WiFi, then bring it on your phone or a USB stick. The version list doesn't show the newest teaching materials yet.`,
+    )
+    expect(
+      versionCheckMessage({ materials: published.materials }, { ...current, materialsDate: null }),
+    ).toBe(
+      `${MATERIALS} Download them where you have WiFi, then bring them on your phone or a USB stick. The version list doesn't show the newest app version yet.`,
+    )
   })
 })
 
@@ -121,6 +147,45 @@ describe('checkPublishedVersions', () => {
     )
   })
 
+  it('says "try again another time" when the connection drops while the list arrives', async () => {
+    for (const failure of [
+      new TypeError('network error'),
+      new DOMException('The operation timed out.', 'TimeoutError'),
+    ]) {
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"materials":'))
+          controller.error(failure)
+        },
+      })
+      expect(await checkPublishedVersions(current, answering(new Response(body)))).toBe(UNREACHABLE)
+    }
+  })
+
+  it('stops reading a list bigger than a few KB, whatever its headers say', async () => {
+    const big = JSON.stringify({ ...published, padding: 'x'.repeat(MAX_VERSION_LIST_BYTES) })
+    // Content-Length says so up front.
+    expect(await checkPublishedVersions(current, answering(new Response(big)))).toBe(UNREADABLE)
+    // No Content-Length: the reader stops at the limit and cancels the rest of the download.
+    let sent = 0
+    let cancelled = false
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent += 1000
+        controller.enqueue(new Uint8Array(1000).fill(32))
+      },
+      cancel() {
+        cancelled = true
+      },
+    })
+    expect(await checkPublishedVersions(current, answering(new Response(endless)))).toBe(UNREADABLE)
+    expect(cancelled).toBe(true)
+    expect(sent).toBeLessThanOrEqual(MAX_VERSION_LIST_BYTES + 2000)
+    // A list just under the limit is still read.
+    const padded = JSON.stringify({ ...published, padding: 'x'.repeat(7_000) })
+    expect(await checkPublishedVersions(current, answering(new Response(padded)))).toBe(UP_TO_DATE)
+  })
+
   it.each([
     ['a malformed file', new Response('<html>Not JSON</html>')],
     ['a file of the wrong shape', Response.json({ materials: { id: 'x' } })],
@@ -146,6 +211,7 @@ describe('checkPublishedVersions', () => {
     expect(request.credentials).toBe('omit')
     expect(request.referrerPolicy).toBe('no-referrer')
     expect(request.mode).toBe('cors')
+    expect(request.redirect).toBe('error')
     expect(init?.headers).toBeUndefined()
     expect(init?.body).toBeUndefined()
     expect([...request.headers]).toEqual([])
