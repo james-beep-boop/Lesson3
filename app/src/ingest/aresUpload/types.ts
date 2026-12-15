@@ -11,7 +11,13 @@ import type { FileOnDisk } from '../supportingFileInputs'
 export type UploadChoices = {
   taxonomy?: TaxonomyKey[]
   destinations: Record<string, { plan: number; lesson: number }>
-  replaceAll: boolean
+  /**
+   * The one answer for every changed lesson plan, presentation or picture that is not ticked on
+   * its own: true imports them (as `planUpdate` says), false keeps the copies already here and
+   * skips them and the files that go with them. Undefined is no answer yet, and an import that
+   * needs one is refused.
+   */
+  replaceAll?: boolean
   replace: string[]
   planUpdate?: PlanUpdate
 }
@@ -37,10 +43,35 @@ export type UploadRow = {
   review?: true
   /** An ID file, and whether a presentation in the upload went with it. */
   idFile?: 'used' | 'unused'
+  /** Only goes with the presentation row with this ID, so the review counts it with that row. */
+  follows?: string
+  /** A presentation whose lesson plan isn't here yet: its sub-strand, named from its folder. */
+  waitingForPlan?: string
+  /** A presentation that couldn't be read: its subject, sub-strand and lesson. */
+  unreadable?: string
+  /** Links an unreadable spec and an unpaired handout by upload set, folder and lesson. */
+  companionKey?: string
+  /** A picture with no presentation in this upload or in the app. */
+  orphan?: true
+  /** A file ARES makes that Maandalio never keeps, such as a build log. */
+  skipped?: 'build-log'
 }
 
-type CheckedRow = Omit<UploadRow, 'kind' | 'format' | 'olderRelease' | 'review' | 'idFile'> & {
-  display?: Pick<UploadRow, 'detail' | 'olderRelease' | 'review' | 'idFile'>
+// Wording and grouping hints stay out of the confirmation data.
+type DisplayFields =
+  | 'detail'
+  | 'olderRelease'
+  | 'review'
+  | 'idFile'
+  | 'follows'
+  | 'waitingForPlan'
+  | 'unreadable'
+  | 'companionKey'
+  | 'orphan'
+  | 'skipped'
+
+type CheckedRow = Omit<UploadRow, 'kind' | 'format' | Exclude<DisplayFields, 'detail'>> & {
+  display?: Pick<UploadRow, DisplayFields>
 }
 
 /** The last two folders and the file name, for a report row: `…/Chemistry/SS2.1/L08.spec.json`. */

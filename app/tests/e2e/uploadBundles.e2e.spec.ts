@@ -250,11 +250,12 @@ test.describe('ZIP upload report', () => {
     const importButton = checkReport.getByRole('button', { name: 'Import 2 files', exact: true })
     await expect(checkReport.getByText('Found 5 files.', { exact: true })).toBeVisible()
     await expect(importButton).toHaveCount(1)
-    // The files that need attention come first, then the folded lines, then the import button.
+    // The import button comes first, in the box at the top, then the files that need
+    // attention, then the folded lines under Everything else.
     await expect(attention.locator(':scope > li')).toHaveCount(3)
     await expect(attention.or(summary).or(importButton)).toHaveCount(3)
     const tops = await Promise.all(
-      [attention, summary, importButton].map(async (item) => (await item.boundingBox())!.y),
+      [importButton, attention, summary].map(async (item) => (await item.boundingBox())!.y),
     )
     expect(tops).toEqual([...tops].sort((a, b) => a - b))
     for (const file of ['broken.json', 'invalid.json', 'readme.txt'])
@@ -283,8 +284,9 @@ test.describe('ZIP upload report', () => {
     await page.getByRole('button', { name: 'Upload and review', exact: true }).click()
     await importButton.click()
     await expect(page.getByText('Imported 2 lesson plans.', { exact: true })).toBeVisible()
+    await expect(page.getByText('Added new: 2 lesson plans.', { exact: true })).toBeVisible()
     await expect(
-      page.getByText('Lesson plans: 2 added, 2 already here (no change)', { exact: true }),
+      page.getByText('Already here with no change: 2 lesson plans.', { exact: true }),
     ).toBeVisible()
     await openAllDetails(page)
     await expect(rowStatus(page, 'lessons.zip/first.json')).toHaveText('Already here (no change)')
@@ -381,44 +383,49 @@ test.describe('ZIP upload report', () => {
     content.LESSONS[0].slo.purpose = 'New ARES release purpose'
     await page.getByLabel('Files', { exact: true }).setInputFiles(file())
     await page.getByRole('button', { name: 'Upload and review', exact: true }).click()
+    // One question for the changed plan, at the top, with the plan behind its disclosure.
+    const question = page.getByRole('group', { name: '1 lesson plan has changed' })
+    await question.getByText('Show the 1 lesson plan', { exact: true }).click()
     const releaseRow = reportRow(page, 'release.json')
     await expect(rowStatus(page, 'release.json')).toHaveText('Updates the current copy')
-    const replaceMode = page.getByRole('radio', { name: 'Replace (start again at 1.0.0)' })
-    const addMode = page.getByRole('radio', { name: 'Add as a new version' })
+    const replaceMode = question.getByRole('radio', { name: 'Replace (start again at 1.0.0)' })
+    const addMode = question.getByRole('radio', { name: 'Add as a new version' })
+    const keepMode = question.getByRole('radio', { name: "Don't update these" })
     const replacedDetail =
       "Replaces the Official (version 1.0.0) with a new version 1.0.0. 1 saved version stays, marked 'Based on an older plan'."
-    await expect(replaceMode).toBeChecked()
-    await expect(addMode).not.toBeChecked()
-    await expect(releaseRow.getByText(replacedDetail, { exact: true })).toBeVisible()
-    await addMode.check()
+    const addedDetail = 'This becomes the new Official version (2.0.0). Earlier versions are kept.'
+    // Nothing is picked at the start, and Import stays blocked until an answer is picked.
+    for (const mode of [replaceMode, addMode, keepMode]) await expect(mode).not.toBeChecked()
     await expect(
-      releaseRow.getByText(
-        'This becomes the new Official version (2.0.0). Earlier versions are kept.',
-        { exact: true },
-      ),
+      page.getByText('Choose what to do with the 1 changed lesson plan to continue.', {
+        exact: true,
+      }),
     ).toBeVisible()
-    await replaceMode.check()
-    await expect(releaseRow.getByText(replacedDetail, { exact: true })).toBeVisible()
-    const replace = page.getByRole('checkbox', { name: 'Replace all 1 listed' })
-    await expect(replace).not.toBeChecked()
+    await expect(
+      page.getByRole('button', { name: 'Choose what to do first', exact: true }),
+    ).toBeDisabled()
+    await addMode.check()
+    await expect(releaseRow.getByText(addedDetail, { exact: true })).toBeVisible()
+    await keepMode.check()
     await expect(
       page.getByRole('button', { name: 'Nothing to import', exact: true }),
     ).toBeDisabled()
     await page.screenshot({ path: testInfo.outputPath('release-confirmation.png'), fullPage: true })
-    await replace.check()
+    await replaceMode.check()
+    await expect(releaseRow.getByText(replacedDetail, { exact: true })).toBeVisible()
+    await expect(page.getByText(/to continue\.$/)).toHaveCount(0)
     const password = page.getByLabel('Enter your current password to replace files')
     const passwordNeeded = page.getByRole('button', { name: 'Enter your password to import' })
     const importButton = page.getByRole('button', { name: 'Import 1 file', exact: true })
-    // The replacement stays open, in red, above the choices it needs.
+    // The replacement is red, and the question comes before the password and Import.
     await expect(releaseRow).toHaveClass('ares-upload__replace')
     await expect(
-      rowStatus(page, 'release.json')
-        .or(page.getByText('Replace all 1 listed', { exact: true }))
+      question
+        .locator('legend')
         .or(page.getByText('Enter your current password to replace files', { exact: true }))
         .or(passwordNeeded),
     ).toHaveText([
-      'Updates the current copy',
-      'Replace all 1 listed',
+      '1 lesson plan has changed',
       'Enter your current password to replace files',
       'Enter your password to import',
     ])
@@ -431,13 +438,21 @@ test.describe('ZIP upload report', () => {
       'That password is not correct.',
     )
     // A failed import keeps the selection, so the same import can be retried.
-    await expect(replace).toBeChecked()
+    await expect(replaceMode).toBeChecked()
     await expect(page.getByText('1 file selected.', { exact: true })).toBeVisible()
     await expect(passwordNeeded).toBeDisabled()
     await password.fill(fx.password)
     await importButton.click()
     await expect(page.getByText('Imported 1 lesson plan.', { exact: true })).toBeVisible()
-    await expect(page.getByText('Lesson plans: 1 added', { exact: true })).toBeVisible()
+    // The import report gives the group one line, with its files behind Show details.
+    await expect(
+      page
+        .getByRole('list', { name: 'Import report' })
+        .getByText(
+          'Replaced 1 lesson plan. It starts again at version 1.0.0. The old Official is in Manage → Replaced plans and presentations.',
+          { exact: true },
+        ),
+    ).toBeVisible()
     await openAllDetails(page)
     await expect(rowStatus(page, 'release.json')).toHaveText('Added')
     await page.screenshot({ path: testInfo.outputPath('release-imported.png'), fullPage: true })
@@ -488,9 +503,15 @@ test.describe('ZIP upload report', () => {
 
     const confirm = page.getByRole('group', { name: 'Check the files' })
     await expect(confirm).toBeVisible()
+    const question = confirm.getByRole('group', { name: '1 lesson plan has changed' })
+    await question.getByText('Show the 1 lesson plan', { exact: true }).click()
+    // Nothing is picked yet, so the row shows what the server does by default: Add.
+    await expect(question.getByRole('radio')).toHaveCount(3)
+    for (const radio of await question.getByRole('radio').all())
+      await expect(radio).not.toBeChecked()
     await expect(
       reportRow(page, 'new.zip/updated.json').getByText(
-        'Replaces the Official (version 1.0.0) with a new version 1.0.0.',
+        'This becomes the new Official version (2.0.0). Earlier versions are kept.',
         { exact: true },
       ),
     ).toBeVisible()
@@ -505,14 +526,24 @@ test.describe('ZIP upload report', () => {
     await expect(newSubject).not.toBeChecked()
     await expect(newGrade).toBeChecked()
     await expect(importButton).toBeDisabled()
+    // Every decision and the Import button come before the lists; nothing to decide comes after.
+    const everythingElse = confirm.getByRole('heading', { name: 'Everything else' })
     await expect(
-      checkChoices.or(confirm.getByText('Replace all 1 listed', { exact: true })).or(importButton),
-    ).toHaveText(['Check these choices', 'Replace all 1 listed', 'Check these choices first'])
+      question.locator('legend').or(checkChoices).or(importButton).or(everythingElse),
+    ).toHaveText([
+      '1 lesson plan has changed',
+      'Check these choices',
+      'Check these choices first',
+      'Everything else',
+    ])
+    const rest = confirm.getByRole('list', { name: 'Everything else' })
+    await expect(rest.getByText('Lesson plans: 3 new', { exact: true })).toBeVisible()
+    for (const role of ['button', 'radio', 'checkbox', 'combobox'] as const)
+      await expect(rest.getByRole(role)).toHaveCount(0)
     await page.screenshot({ path: testInfo.outputPath('confirm-taxonomy.png'), fullPage: true })
     await newSubject.check()
     await checkChoices.click()
     await page.getByRole('radio', { name: 'Add as a new version' }).check()
-    await page.getByRole('checkbox', { name: 'Approve all 1 listed' }).check()
     await page.getByLabel('Enter your current password to replace files').fill(fx.password)
     await page.getByRole('button', { name: 'Import 4 files', exact: true }).click()
     await expect(page.getByText('Imported 4 lesson plans.', { exact: true })).toBeVisible()
@@ -628,10 +659,14 @@ test.describe('ZIP upload report', () => {
 
     await expect(receiptHeading).toBeVisible()
     await expect(page.getByText('Imported 1 lesson plan.', { exact: true })).toBeVisible()
-    // Files that were not imported stay visible without opening the details.
+    // One line per group, each with its files behind Show details.
     await expect(rowStatus(page, 'notes.txt')).toHaveText('Not a known file type')
-    await expect(page.getByText('Lesson plans: 1 added', { exact: true })).toBeVisible()
-    const details = page.locator('.ares-upload__groups details')
+    await expect(page.getByText('Not imported: 1 other file.', { exact: true })).toBeVisible()
+    await expect(page.getByText('Added new: 1 lesson plan.', { exact: true })).toBeVisible()
+    const details = page
+      .locator('.ares-upload__groups > li')
+      .filter({ hasText: 'Added new: 1 lesson plan.' })
+      .locator('details')
     await expect(details).toHaveJSProperty('open', false)
     await expect(reportRow(page, 'receipt.json')).toBeHidden()
     await details.getByText('Show details', { exact: true }).click()
@@ -704,7 +739,7 @@ test.describe('ZIP upload report', () => {
       'Updates the current copy',
     )
     expect(await sideScroll(page)).toBe(false)
-    await page.getByRole('checkbox', { name: 'Replace all 1 listed' }).check()
+    await page.getByRole('radio', { name: 'Replace (start again at 1.0.0)' }).check()
     const password = page.getByLabel('Enter your current password to replace files')
     await password.fill(fx.password)
     const importButton = page.getByRole('button', { name: 'Import 1 file', exact: true })
@@ -797,16 +832,10 @@ test.describe('ZIP upload report', () => {
     ).toBeVisible({ timeout: 30_000 })
     const full = (name: string) => `package.zip/${folder}/${name}`
     const lesson = `${fx.subject.name} Grade ${fx.subjectGrade.grade} · ${substrand} ${plan.META.substrand_name} · Lesson 1, ${plan.LESSONS[0]!.title}`
-    // The ID file and the added files fold into one line each; the details start closed.
-    const idLine = page.getByText(
-      '1 ID file was used to match the presentations to their lesson plans. The ID file is not kept.',
-      { exact: true },
-    )
-    await expect(idLine).toBeVisible()
+    // The added files and the ID file fold into one line each; the details start closed.
     for (const line of [
-      'Presentations: 1 added',
-      'Teacher aids: 1 added',
-      `Presentation pictures: ${pictures.size} added`,
+      `Added new: 1 lesson plan, 1 presentation, ${pictures.size} ${pictures.size === 1 ? 'picture' : 'pictures'} and 1 handout.`,
+      "Skipped 1 ID file. Maandalio doesn't keep them.",
     ])
       await expect(page.getByText(line, { exact: true })).toBeVisible()
     const deckRow = reportRow(page, full('L01.spec.json'))
@@ -919,12 +948,14 @@ test.describe('ZIP upload report', () => {
       .setInputFiles(await pack({ ...spec, lesson_oneliner: 'A revised presentation.' }))
     await page.getByRole('button', { name: 'Upload and review', exact: true }).click()
     const deckRow = reportRow(page, `package.zip/${folder}/L01.spec.json`)
-    const choice = page.getByRole('group', { name: 'How should changed presentations be added?' })
+    const choice = page.getByRole('group', { name: '1 presentation has changed' })
+    await choice.getByText('Show the 1 presentation', { exact: true }).click()
     const replaceMode = choice.getByRole('radio', { name: 'Replace (start again at 1.0.0)' })
     const addMode = choice.getByRole('radio', { name: 'Add as a new version' })
     const replacedDetail =
       "Replaces the Official (version 1.0.0) with a new version 1.0.0. 1 saved version stays, marked 'Based on an older presentation'."
-    await expect(replaceMode).toBeChecked()
+    await expect(replaceMode).not.toBeChecked()
+    await replaceMode.check()
     await expect(
       choice.getByText(
         "The new presentation becomes version 1.0.0. The old Official is kept out of sight for a year. Saved versions stay, marked 'Based on an older presentation'.",
@@ -945,7 +976,6 @@ test.describe('ZIP upload report', () => {
     await replaceMode.check()
     await expect(deckRow.getByText(replacedDetail, { exact: true })).toBeVisible()
     await page.screenshot({ path: testInfo.outputPath('presentation-choice.png'), fullPage: true })
-    await page.getByRole('checkbox', { name: 'Replace all 1 listed' }).check()
     await page.getByLabel('Enter your current password to replace files').fill(fx.password)
     await page.getByRole('button', { name: /^Import \d+ files?$/ }).click()
     await expect(page.getByRole('heading', { name: 'Import report:' })).toBeVisible({

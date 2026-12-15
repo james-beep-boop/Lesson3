@@ -35,7 +35,10 @@ export function planDestination(
   }
 }
 
-export async function loadOfficialPlans(req: PayloadRequest) {
+/** What a read needs: the Payload instance, and the request only when there is one (a transaction). */
+export type ReadRequest = Pick<PayloadRequest, 'payload'> & Partial<PayloadRequest>
+
+export async function loadOfficialPlans(req: ReadRequest) {
   const { payload } = req
   const { docs: plans } = await payload.find({
     collection: 'lesson-plans',

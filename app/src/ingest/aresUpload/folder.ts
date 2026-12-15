@@ -33,7 +33,7 @@ import {
   fileLesson,
   matchingAidSpec,
 } from './deckMatching'
-import { fileStem, readAresFile, safePath, inspectJson } from './inputs'
+import { fileStem, inspectJson, isBuildLogFile, readAresFile, safePath } from './inputs'
 import { JSON_MEMORY_FACTOR, MAX_ARES_UNIT_BYTES } from './limits'
 import { loadOfficialPlans, planDestination } from './plans'
 import { indexQuizStems, officialQuizFilePrefix, parseQuizList, type QuizList } from './quizLists'
@@ -181,7 +181,8 @@ export async function indexAresFiles(
 
   async function index(name: string, id: string): Promise<IndexedFile> {
     const file = await load(name, id, true)
-    const result = file.error ? undefined : await recogniseFile(file)
+    const buildLog = isBuildLogFile(name)
+    const result = file.error || buildLog ? undefined : await recogniseFile(file)
     const { bytes, json, picture, ...rest } = file
     const hash = sha256(bytes)
     const kind = result?.match?.kind
@@ -243,7 +244,12 @@ export async function indexAresFiles(
       const { lessonId, unitId } = json
       entry.aid = { references: aidReferences(json), ids: { lessonId, unitId } }
     }
-    if (!kind && !result?.waiting && (entry.plan || entry.deck || /\.json$/i.test(name)))
+    if (
+      !kind &&
+      !buildLog &&
+      !result?.waiting &&
+      (entry.plan || entry.deck || /\.json$/i.test(name))
+    )
       entry.error ??= result?.reason ?? 'This file does not match a known kind of ARES file.'
     return entry
   }

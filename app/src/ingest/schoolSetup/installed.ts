@@ -1,4 +1,4 @@
-import type { Payload, PayloadRequest } from 'payload'
+import type { Payload } from 'payload'
 
 import { deckArtIds } from '../../decks/spec'
 import { readDeckSpec } from '../../decks/storage'
@@ -8,7 +8,7 @@ import {
   lessonAttachmentSelect,
 } from '../../lib/derivedLessonEffects'
 import { relId } from '../../lib/relId'
-import { loadOfficialPlans } from '../aresUpload/plans'
+import { loadOfficialPlans, type ReadRequest } from '../aresUpload/plans'
 import { isObject } from '../resourceLinks'
 import { parseSupportingFileName } from '../supportingFileNames'
 import { documentKey, INSTALLED, type Material, type MaterialDate } from './plan'
@@ -22,7 +22,7 @@ export function recordedDate(record?: {
   return { date: null }
 }
 
-export async function installedMaterials(req: PayloadRequest) {
+export async function installedMaterials(req: ReadRequest) {
   const plans = await loadOfficialPlans(req)
   const read = { pagination: false, depth: 0, req } as const
   const [planHistory, decks, versions, documents] = await Promise.all([
@@ -116,35 +116,13 @@ export async function installedMaterials(req: PayloadRequest) {
 }
 
 /**
- * The newest ARES release date among what {@link installedMaterials} counts as on this server: the
- * current (not replaced) lesson plan and presentation versions, and the supporting documents and
- * presentation pictures. For "Check for newer versions from this phone" (issue 900). Null when none
- * has a release date.
+ * The newest ARES release date among what {@link installedMaterials} counts as on this server, so
+ * items that setup's inventory leaves out (a presentation or document for a lesson no longer on the
+ * Official plan) do not count. For "Check for newer versions from this phone" (issue 900). Null when
+ * none has a release date. A date guessed from a file's date is not a release date, so it is left out.
  */
 export async function newestMaterialsDate(payload: Payload): Promise<string | null> {
-  const newest = async (
-    collection: 'lesson-bundle-versions' | 'deck-versions' | 'supporting-files',
-    field: 'aresReleaseDate' | 'aresIdentityReleaseDate',
-  ) => {
-    const { docs } = await payload.find({
-      collection,
-      where: {
-        [field]: { exists: true },
-        ...(collection === 'supporting-files' ? {} : { replacedAt: { exists: false } }),
-      },
-      sort: `-${field}`,
-      limit: 1,
-      depth: 0,
-      select: { [field]: true },
-    })
-    const date = (docs[0] as unknown as Record<string, unknown> | undefined)?.[field]
-    return typeof date === 'string' ? date : ''
-  }
-  const dates = await Promise.all([
-    newest('lesson-bundle-versions', 'aresReleaseDate'),
-    newest('lesson-bundle-versions', 'aresIdentityReleaseDate'),
-    newest('deck-versions', 'aresReleaseDate'),
-    newest('supporting-files', 'aresReleaseDate'),
-  ])
+  const { materials } = await installedMaterials({ payload })
+  const dates = materials.filter(({ guessed }) => !guessed).map(({ date }) => date ?? '')
   return dates.sort().at(-1) || null
 }
