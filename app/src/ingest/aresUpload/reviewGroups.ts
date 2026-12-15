@@ -5,7 +5,7 @@
  * presentation counted with it instead of listed on their own. The page and the tests share it.
  */
 import { changedTogether, selectedRows } from './selection'
-import type { UploadRow } from './types'
+import { shortFileName, type UploadRow } from './types'
 
 /** Every ID file counts in the ID-file lines, wherever a warning would otherwise put it. */
 export const isIdFile = (row: UploadRow) => row.kind === 'presentation-ids' && row.status === 'info'
@@ -109,10 +109,21 @@ export function reviewGroups(rows: UploadRow[]): ReviewGroups {
     return rows.filter(({ follows }) => follows !== undefined && leadIds.has(follows))
   }
   const waitingFollowers = followersOf(waiting)
-  // A handout or picture with no presentation most likely belongs to one that couldn't be read.
-  const unreadableFollowers = unreadable.length
-    ? [...followersOf(unreadable), ...rows.filter((row) => row.orphan)]
-    : []
+  const unreadableFollowers = followersOf(unreadable)
+  if (unreadable.length) {
+    // The background checker may process the spec and handout separately. Pair them once the
+    // full report is available, using their upload set, folder and lesson number.
+    const specs = new Map(unreadable.map((row) => [row.companionKey, row]))
+    for (const row of rows) {
+      if (row.kind === 'deck-art' && row.orphan) unreadableFollowers.push(row)
+      const spec = row.kind === 'teacher-aids' && row.companionKey && specs.get(row.companionKey)
+      if (spec)
+        unreadableFollowers.push({
+          ...row,
+          detail: `Its presentation (${shortFileName(spec.file)}) couldn't be read.`,
+        })
+    }
+  }
   const grouped = new Set(
     [
       ...(changed ? [...changed.rows, ...changed.followers] : []),

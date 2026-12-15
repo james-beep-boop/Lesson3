@@ -49,7 +49,9 @@ export type UploadRow = {
   waitingForPlan?: string
   /** A presentation that couldn't be read: its subject, sub-strand and lesson. */
   unreadable?: string
-  /** A handout or picture with no presentation in this upload or in the app. */
+  /** Links an unreadable spec and an unpaired handout by upload set, folder and lesson. */
+  companionKey?: string
+  /** A picture with no presentation in this upload or in the app. */
   orphan?: true
   /** A file ARES makes that Maandalio never keeps, such as a build log. */
   skipped?: 'build-log'
@@ -64,6 +66,7 @@ type DisplayFields =
   | 'follows'
   | 'waitingForPlan'
   | 'unreadable'
+  | 'companionKey'
   | 'orphan'
   | 'skipped'
 

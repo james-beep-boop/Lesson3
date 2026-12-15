@@ -257,7 +257,7 @@ function pairAids(ctx: UploadContext, aids: UploadInput[], specs: Attempt[]) {
       detail: elsewhere
         ? `Its presentation is in another folder (${shortFileName(elsewhere.spec.file.file)}). Put the two files in the same folder and upload again.`
         : "Its presentation isn't in this upload. Upload the two files together, in the same folder.",
-      ...(elsewhere ? {} : { display: { orphan: true } }),
+      display: { companionKey: deckFileKey(file) },
     })
   }
   for (const [spec, files] of pairs) {

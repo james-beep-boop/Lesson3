@@ -1560,15 +1560,17 @@ describe('a package with every kind of problem', () => {
       status: 'refused',
       sentence: "This file couldn't be read.",
       unreadable: 'Biology 1.2 Cell Division, Lesson 9',
+      companionKey: 'u1',
     }),
     deck('u2', {
       kind: undefined,
       status: 'refused',
       sentence: "This file couldn't be read.",
       unreadable: 'Essential Mathematics 2.3 Fractions, Lesson 5',
+      companionKey: 'u2',
     }),
-    handout('u1-h', { status: 'check', orphan: true }),
-    handout('u2-h', { status: 'check', orphan: true }),
+    handout('u1-h', { status: 'check', companionKey: 'u1' }),
+    handout('u2-h', { status: 'check', companionKey: 'u2' }),
     picture('lonely', { status: 'check', orphan: true }),
   ]
   const quiet: UploadRow[] = [

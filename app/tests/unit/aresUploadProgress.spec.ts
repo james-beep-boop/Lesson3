@@ -18,6 +18,7 @@ import {
   type BackgroundUpload,
 } from '../../src/ingest/aresUpload/background'
 import { disks } from '../../src/ingest/aresUpload/freeSpace'
+import { reviewGroups } from '../../src/ingest/aresUpload/reviewGroups'
 import type { Upload } from '../../src/ingest/aresUpload/stagedZip'
 
 // No database: the server holds no lesson plans yet.
@@ -129,6 +130,24 @@ it('counts the files the review finds, without folders or Mac system files', asy
     }),
   ])
   expect(rows.filter(({ sentence }) => sentence === "This file couldn't be read.")).toHaveLength(1)
+})
+
+it('pairs an unreadable presentation with its handout in a ZIP checked in the background', async () => {
+  const biology = 'pkg/Biology/SS1.2_Cell_Division'
+  const physics = 'pkg/Physics/SS1.1_Measurement'
+  const { 9: ninth } = pilotV2Release()
+  const aids = JSON.stringify(ninth.aids)
+  const zip = new JSZip()
+    .file(`${biology}/L09.spec.json`, '{ "slides": [')
+    .file(`${biology}/L09.aids.json`, aids)
+    .file(`${physics}/L09.aids.json`, aids)
+
+  const { job } = await check(zip)
+  const groups = reviewGroups(job.report!.rows)
+  expect(groups.unreadable?.followers.map(({ file }) => file)).toEqual([
+    `pkg.zip/${biology}/L09.aids.json`,
+  ])
+  expect(groups.others.map(({ file }) => file)).toEqual([`pkg.zip/${physics}/L09.aids.json`])
 })
 
 it('counts a file that several units check once', () => {

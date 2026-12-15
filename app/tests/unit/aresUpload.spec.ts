@@ -615,7 +615,7 @@ describe('plain-language report rows', () => {
       [`${plantNutrition}/L09.buildlog.json`]: 'not JSON at all',
       'pkg/Physics/SS1.1_Measurement/L01.spec.json': json(physics[1].spec),
       [`${cellDivision}/L09.spec.json`]: '{ "slides": [',
-      [`${cellDivision}/L09.aids.json`]: json(other[9].aids),
+      [`${cellDivision}/L9.aids.json`]: json(other[9].aids),
       [`${cellDivision}/art/lonely_pic.png`]: png,
     })
     expect(row(`${plantNutrition}/L01.spec.json`)).toMatchObject({
@@ -632,7 +632,6 @@ describe('plain-language report rows', () => {
     expect(row(`${cellDivision}/L09.spec.json`).unreadable).toBe(
       'Biology 1.2 Cell Division, Lesson 9',
     )
-    expect(row(`${cellDivision}/L09.aids.json`)).toMatchObject({ status: 'check', orphan: true })
     expect(row(`${cellDivision}/art/lonely_pic.png`)).toMatchObject({ orphan: true })
     for (const log of ['L01', 'L09'])
       expect(row(`${plantNutrition}/${log}.buildlog.json`)).toMatchObject({
@@ -655,9 +654,12 @@ describe('plain-language report rows', () => {
     ])
     expect(files(groups.unreadable!.rows)).toEqual([`${cellDivision}/L09.spec.json`])
     expect(files(groups.unreadable!.followers)).toEqual([
-      `${cellDivision}/L09.aids.json`,
+      `${cellDivision}/L9.aids.json`,
       `${cellDivision}/art/lonely_pic.png`,
     ])
+    expect(groups.unreadable!.followers.find(({ kind }) => kind === 'teacher-aids')?.detail).toBe(
+      "Its presentation (…/Grade_10/SS1.2_Cell_Division/L09.spec.json) couldn't be read.",
+    )
     expect(files(groups.skipped)).toEqual([
       `${plantNutrition}/L01.buildlog.json`,
       `${plantNutrition}/L09.buildlog.json`,
@@ -665,6 +667,26 @@ describe('plain-language report rows', () => {
     // Nothing is left to list on its own.
     expect(groups.others).toEqual([])
     expect(groups.following.size).toBe(0)
+  })
+
+  it('keeps separate advice for handouts missing a spec in their own folder and lesson', async () => {
+    const biology = 'Biology/SS1.2_Cell_Division'
+    const physics = 'Physics/SS1.1_Measurement'
+    const { 1: first, 9: ninth } = release()
+    const unpaired = [`${biology}/L01.aids.json`, `${physics}/L09.aids.json`]
+    const { report, row } = await checkZip({
+      [`${biology}/L09.spec.json`]: '{ "slides": [',
+      [unpaired[0]]: json(first.aids),
+      [unpaired[1]]: json(ninth.aids),
+    })
+
+    const groups = reviewGroups(report.rows)
+    expect(groups.others).toEqual(unpaired.map(row))
+    expect(groups.unreadable?.followers).toEqual([])
+    for (const path of unpaired)
+      expect(row(path).detail).toBe(
+        "Its presentation isn't in this upload. Upload the two files together, in the same folder.",
+      )
   })
 
   it('says a presentation waits for its lesson plan only when no plan here knows it', async () => {

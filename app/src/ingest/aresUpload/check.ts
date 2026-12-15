@@ -7,7 +7,7 @@ import { PRODUCT_NAME } from '../../lib/productName'
 import { TECHNICAL_DETAILS } from '../../lib/technicalDetails'
 import { sha256 } from '../lessonManifest'
 import type { PlanUpdate } from '../releaseDecision'
-import { presentationName } from './deckMatching'
+import { deckFileKey, presentationName } from './deckMatching'
 import { isBuildLogFile } from './inputs'
 import { loadOfficialPlans } from './plans'
 import { recogniseFile, uploadKinds } from './registry'
@@ -25,7 +25,7 @@ import {
 // A presentation's own file (`L09.spec.json`) that couldn't be read: the review groups these.
 function unreadableDeck(file: UploadInput) {
   return /^L\d+\.spec\.json$/i.test(basename(file.path))
-    ? { display: { unreadable: presentationName(file.path) } }
+    ? { display: { unreadable: presentationName(file.path), companionKey: deckFileKey(file) } }
     : {}
 }
 

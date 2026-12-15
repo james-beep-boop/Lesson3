@@ -1444,12 +1444,13 @@ gives each group one recommended action:
 - **Needs your attention** lists presentations whose lesson plan isn't on the site as one group, by
   sub-strand with a count each ("upload the lesson plans for these sub-strands, then upload this ZIP
   again"), and presentation specs that couldn't be read as one group, named by subject, sub-strand
-  and lesson ("ask Mark for corrected files"). A handout or picture with no presentation counts with
-  the unreadable group when there is one. Other problems are listed one by one.
+  and lesson ("ask Mark for corrected files"). A handout counts with the unreadable presentation
+  in its own folder for the same lesson. Unused pictures count with the unreadable group when there
+  is one. Other problems are listed one by one.
 - A picture or handout that only follows a presentation (waiting for its presentation's decision, or
   imported only with a changed one) is counted with that presentation's group or row, never listed as
   its own problem. The check marks these with display-only fields (`follows`, `waitingForPlan`,
-  `unreadable`, `orphan`) that stay out of the confirmation token.
+  `unreadable`, `companionKey`, `orphan`) that stay out of the confirmation token.
 - `L<n>.buildlog.json` files are a known kind that is never kept or read. With unused ID files they
   are counted on one folded line under **Everything else** ("Skipped N build logs and N unused ID
   files."), after the per-kind lines and the ID-file line, and before the Mac-files line.
