@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Off-site backup store (#898).** The Rock can hold encrypted Online school backups in separate, quota-limited folders. Operators can enrol, list and remove schools. The store accepts 90 MB rclone chunker pieces through the Cloudflare Tunnel.
+
 - The sign-in page's lead line no longer says "and quizzes", because Maandalio does not offer quizzes yet: it now reads "Find, adapt, and download lesson plans and presentations for your classroom."
 
 - The tab icon now shows M for Maandalio.

@@ -1409,6 +1409,163 @@ switch on search engines, and the other way round.
 
 ---
 
+## Off-site backup store for Online schools
+
+The Rock holds encrypted copies in a separate service at
+`https://backups.kenyalessons.org`. The service has its own Docker project and data folder.
+It does not use Maandalio's database or its sign-in. A school uses the login for its own
+Installation ID. The store receives encrypted files and the small backup lists and checksums.
+Keep the backup password and all recovery keys at their existing custody locations.
+
+### Install on Rock5b as david
+
+Run from the merged Lesson3 checkout at `/srv/lesson3`. Docker Compose and the existing
+Cloudflare Tunnel are needed. The folder must be on the drive with the backup space.
+Keep one store container for this folder. The store uses one process to coordinate writes and
+quota checks.
+
+```bash
+cd /srv/lesson3/deploy/backup-store
+sudo install -d -o david -g "$(id -gn david)" -m 0700 /srv/lesson3-backup-store
+if [ ! -e .env ]; then
+  (umask 077; cat > .env <<EOF
+BACKUP_STORE_DIR=/srv/lesson3-backup-store
+BACKUP_STORE_UID=$(id -u)
+BACKUP_STORE_GID=$(id -g)
+BACKUP_STORE_PORT=3081
+BACKUP_STORE_QUOTA_BYTES=10000000000
+BACKUP_STORE_MIN_FREE_BYTES=5000000000
+EOF
+  )
+fi
+docker compose up --build -d
+curl -fsS -o /dev/null http://127.0.0.1:3081/health
+```
+
+Add **backups.kenyalessons.org** to the Rock tunnel's Published application routes. Set the service
+to `http://127.0.0.1:3081` and keep the public Host header. For a tunnel managed by a local file,
+add this rule before its final catch-all. Route the DNS name to that tunnel, validate the rules
+and restart cloudflared.
+
+```yaml
+- hostname: backups.kenyalessons.org
+  service: http://127.0.0.1:3081
+```
+
+```bash
+cloudflared tunnel ingress validate
+sudo systemctl restart cloudflared
+curl -fsS -o /dev/null https://backups.kenyalessons.org/health
+```
+
+Set Cloudflare to bypass caching and redirect HTTP to HTTPS for this hostname. Keep the port
+behind the tunnel. The health check succeeds with an empty response. Enrolment and the operator
+commands use a private socket inside the container.
+
+### Enrol a school
+
+Get the Installation ID, school name and ARES school code from the school. On the Rock, in
+`/srv/lesson3/deploy/backup-store`, replace the example values and run:
+
+```bash
+docker compose exec -T store node admin.mjs enrol <<'JSON'
+{"installationId":"3fa85f64-5717-4562-b3fc-2c963f66afa6","schoolName":"Example School","schoolCode":"ARES-S0131"}
+JSON
+```
+
+This sends `POST /enrol` over the private socket and prints the new login once. Send the username,
+password and path securely to the school's technician. The store keeps one htpasswd hash per school.
+A repeat for the same Installation ID returns HTTP 409. If the reply or login is lost, contact the
+operator. Removal deletes that school's copies, so secure a complete copy before removing it to
+enrol it again.
+
+### Set up the school upload
+
+Use these steps for manual transfers. The current **Set up backups** command copies the locked
+school recovery key to its USB or cloud destination. Keep that destination separate from this
+store. The store refuses files named like the school recovery key.
+
+On the school server, use `rclone config` to make a WebDAV remote named `rockdav`. Set the vendor
+to `rclone`. Set the URL to the hostname plus the path in the enrolment reply, including its final
+slash. Enter the store username and password. Keep the rclone configuration readable by the
+backup login alone.
+
+Create a second remote named `rockbackup` with these settings:
+
+```ini
+[rockbackup]
+type = chunker
+remote = rockdav:
+chunk_size = 90000000B
+fail_hard = true
+```
+
+This keeps each upload request at or below 90 MB. Use one transfer at a time for a school.
+Choose a new name for each stock rclone upload. After a failed write, rclone's WebDAV client
+can send a delete for the destination name.
+For example, `rclone copyto --transfers 1 ENCRYPTED_FILE rockbackup:daily/ENCRYPTED_FILE` writes
+an encrypted file and `rclone ls rockbackup:daily` lists it. Normal rclone chunker can retry a failed
+request while it is running. A fresh stock chunker command starts the interrupted file again.
+
+For a resumable upload of a single encrypted file to a **new folder**, use the supplied upload
+command on the source server. It needs local scratch space for one more copy of that file.
+
+```bash
+deploy/backup-store/upload.sh ENCRYPTED_FILE rockdav:verify-2026-12-15
+rclone copyto rockbackup:verify-2026-12-15/ENCRYPTED_FILE ./verification.age
+cmp ENCRYPTED_FILE ./verification.age
+```
+
+If it stops, run the same command with the same file and destination. Completed pieces in its
+`.resume-…` folder are reused. The chosen folder appears when all pieces are in place. Use
+`rockbackup` when reading it so rclone joins the pieces. For a full Maandalio restore, keep the
+backup's lists, checksums and supporting-file pool in the layout described below. This store
+does not change the school's backup schedule or configure that layout.
+
+### List, remove and check space
+
+From `/srv/lesson3` on the Rock, run:
+
+```bash
+scripts/backup-store-list.sh
+df -h /srv/lesson3-backup-store
+```
+
+The list shows the Installation ID, school, code, last upload in UTC and bytes stored, including
+upload pieces. If a school is busy, retry after its current requests finish. To delete a school's
+store and revoke its login, run `scripts/backup-store-list.sh --remove INSTALLATION_ID` and type the
+school code when asked. Confirm that the school has a usable copy elsewhere first. If a removal
+fails halfway, the list shows **removal pending**. Repeat the same removal to finish it.
+
+The default space limit is 10 GB per school. A refused request reports HTTP 507 and says whether
+the school reached its limit or the drive is nearly full. The store keeps 5 GB free on the drive
+by default. To change either number, edit `BACKUP_STORE_QUOTA_BYTES` or
+`BACKUP_STORE_MIN_FREE_BYTES` in `deploy/backup-store/.env` and run `docker compose up -d` in that
+folder. Changing a limit does not delete files.
+
+When the drive is filling, use the list to find the largest stores. Ask the school technician to
+confirm which copy they can restore. A technician can use `rclone deletefile` through the chunker
+remote to remove an obsolete archive, its matching `.files` list and its `.files.sha256` checksum.
+Keep the shared `files/` pool for the school's backup retention to check. If a resumable upload
+has been abandoned, confirm that no transfer is using it, then purge only that specific
+`.resume-…` folder through its WebDAV login. Move the store to a larger drive if needed. Stop
+the store before copying and copy the whole private folder, including `.state`. Point
+`BACKUP_STORE_DIR` at the new copy, start the store and test a download before retiring the
+old drive.
+
+### Review checklist
+
+- The enrolment request carries the school name, code and Installation ID. Its reply is a WebDAV
+  login. Neither that form nor the upload instructions request a backup password or recovery key.
+- The school encrypts the backup and each supporting file before upload. The store holds ciphertext
+  and the lists and checksums used for retention and verification. No age key, passphrase or
+  decryption command is configured in the container.
+- The origin port binds to Rock loopback. The public route uses HTTPS with caching bypassed. The
+  operator socket stays inside the container. The access log records accepted upload sizes and
+  Installation IDs, with no credentials or file contents.
+- Run `scripts/test-backup-store.sh` on a machine with Docker Compose. It uses a disposable folder
+  and loopback port, with no Cloudflare or Maandalio dependency.
+
 ## Backups (encrypted, to server disk and USB or cloud)
 
 Recently deleted keeps deletions for 30 days by default. Set `DELETED_ITEMS_RETENTION_DAYS` in the
