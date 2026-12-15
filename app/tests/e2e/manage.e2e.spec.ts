@@ -721,6 +721,7 @@ test.describe('Manage page', () => {
     await expect(page.locator('.lp-manage .lp-accordion > h2')).toHaveText([
       'Users',
       'Subjects and grades',
+      'Usage',
       'Lesson plans',
       'Presentations',
       'Supporting documents',
