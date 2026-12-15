@@ -8,26 +8,54 @@
  *
  * Raw HTML in the Markdown stays escaped (micromark's default). The one exception is the
  * `<a id="…"></a>` anchor OPS.md puts under a heading so its links keep working: the heading takes that
- * id. Other headings get GitHub-style ids. A link to an id that is not on the page (Part 2 is not shown)
- * becomes plain text, so no link on the page goes nowhere.
+ * id. Other headings get GitHub-style ids. A link to a section of Part 2 (not shown) becomes plain text,
+ * so no link on the page goes nowhere; a link to a section that is in neither part is a mistake in
+ * OPS.md and stops the script.
  */
+import { createHash } from 'node:crypto'
+
 import { micromark } from 'micromark'
 import { gfmTable, gfmTableHtml } from 'micromark-extension-gfm-table'
 
 const PART_1 = '# Part 1 — For the school technician'
 const PART_2 = '# Part 2 —'
 
-/** The text between the Part 1 heading and the Part 2 heading. The page title replaces the heading. */
+/**
+ * The text between the Part 1 heading and the Part 2 heading. The page title replaces the heading.
+ * Each must be a whole line outside a code block, so a command or comment that mentions either part
+ * cannot cut the guide short.
+ */
 export function opsPart1(source: string): string {
-  const start = source.indexOf(PART_1)
-  const end = source.indexOf(PART_2)
-  if (start < 0 || end <= start) {
+  const lines = source.split('\n')
+  let fenced = false
+  let start = -1
+  let end = -1
+  for (const [i, line] of lines.entries()) {
+    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced
+    else if (!fenced && start < 0 && line === PART_1) start = i
+    else if (!fenced && start >= 0 && line.startsWith(PART_2)) {
+      end = i
+      break
+    }
+  }
+  if (start < 0 || end < 0) {
     throw new Error(
-      `technicianGuide: docs/OPS.md has no "${PART_1}" section ending before "${PART_2}".`,
+      `technicianGuide: docs/OPS.md has no "${PART_1}" heading followed by a "${PART_2}" heading.`,
     )
   }
   // The `---` rule that closes Part 1 separates the two parts; on the page it would end nothing.
-  return source.slice(start + PART_1.length, end).replace(/\n---\s*$/, '\n')
+  return lines
+    .slice(start + 1, end)
+    .join('\n')
+    .replace(/\n---\s*$/, '\n')
+}
+
+/**
+ * A fingerprint of OPS.md Part 1, kept in the generated module. Some edits leave the HTML as it was
+ * (a link into Part 2 changing its target), so the freshness test compares this as well.
+ */
+export function opsPart1Fingerprint(source: string): string {
+  return createHash('sha256').update(opsPart1(source)).digest('hex')
 }
 
 /** micromark's escaped form of an OPS.md anchor paragraph: `<a id="…"></a>` alone on its line. */
@@ -60,9 +88,10 @@ function slug(innerHtml: string): string {
     .replace(/ /g, '-')
 }
 
-export function renderTechnicianGuide(opsSource: string): string {
+/** Markdown to HTML with escaped raw HTML, anchors turned into ids, and an id on every heading. */
+function toHtml(markdown: string): { html: string; ids: Set<string> } {
   const ids = new Set<string>()
-  let html = micromark(opsPart1(opsSource), {
+  let html = micromark(markdown, {
     extensions: [gfmTable()],
     htmlExtensions: [gfmTableHtml()],
   })
@@ -85,7 +114,21 @@ export function renderTechnicianGuide(opsSource: string): string {
     ids.add(id)
     return `<h${level} id="${id}">${inner}</h${level}>`
   })
-  return html.replace(/<a href="#([^"]*)">([\s\S]*?)<\/a>/g, (link, id: string, text: string) =>
-    ids.has(decodeURIComponent(id)) ? link : text,
+  return { html, ids }
+}
+
+export function renderTechnicianGuide(opsSource: string): string {
+  const { html, ids } = toHtml(opsPart1(opsSource))
+  const wholeManual = toHtml(opsSource).ids
+  return html.replace(
+    /<a href="#([^"]*)">([\s\S]*?)<\/a>/g,
+    (link, target: string, text: string) => {
+      const id = decodeURIComponent(target)
+      if (ids.has(id)) return link
+      if (wholeManual.has(id)) return text
+      throw new Error(
+        `technicianGuide: docs/OPS.md Part 1 links to "#${id}", which is no section of OPS.md. Fix the link.`,
+      )
+    },
   )
 }

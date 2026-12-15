@@ -10,8 +10,15 @@ import { join } from 'path'
 
 import { describe, expect, it } from 'vitest'
 
-import { TECHNICIAN_GUIDE_HTML } from '@/app/(frontend)/guide/technician/content.generated'
-import { opsPart1, renderTechnicianGuide } from '@/app/(frontend)/guide/technician/render'
+import {
+  TECHNICIAN_GUIDE_HTML,
+  TECHNICIAN_GUIDE_SOURCE_SHA256,
+} from '@/app/(frontend)/guide/technician/content.generated'
+import {
+  opsPart1,
+  opsPart1Fingerprint,
+  renderTechnicianGuide,
+} from '@/app/(frontend)/guide/technician/render'
 
 const APP_DIR = join(__dirname, '..', '..')
 const REPO_DIR = process.env.LESSON3_REPO_ROOT ?? join(APP_DIR, '..')
@@ -27,9 +34,9 @@ function readOps(): string {
   }
 }
 
-/** A minimal OPS.md around the given Part 1 body. */
+/** A minimal OPS.md around the given Part 1 body. Part 2 has two sections Part 1 may link to. */
 const ops = (part1: string) =>
-  `# Operations manual\n\nIntro.\n\n# Part 1 — For the school technician\n\n${part1}\n\n---\n\n# Part 2 — Technical reference (ARES operator)\n\nOperator only text.\n`
+  `# Operations manual\n\nIntro.\n\n# Part 1 — For the school technician\n\n${part1}\n\n---\n\n# Part 2 — Technical reference (ARES operator)\n\nOperator only text.\n\n## Operator steps\n\n## Enable updates\n`
 
 /** Every `id="…"` on the page. */
 const ids = (html: string) => new Set([...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]))
@@ -38,7 +45,10 @@ describe('the generated Technician guide matches docs/OPS.md Part 1', () => {
   const source = readOps()
 
   it('is up to date (otherwise run `npm run generate:technician-guide` in app/ and commit)', () => {
-    const fresh = renderTechnicianGuide(source) === TECHNICIAN_GUIDE_HTML
+    // Both: some Part 1 edits leave the HTML as it was (a link into Part 2 changing its target).
+    const fresh =
+      opsPart1Fingerprint(source) === TECHNICIAN_GUIDE_SOURCE_SHA256 &&
+      renderTechnicianGuide(source) === TECHNICIAN_GUIDE_HTML
     expect(
       fresh,
       'content.generated.ts is out of date with docs/OPS.md Part 1. Run `npm run generate:technician-guide` in app/ and commit the result.',
@@ -57,6 +67,10 @@ describe('the generated Technician guide matches docs/OPS.md Part 1', () => {
     const table = TECHNICIAN_GUIDE_HTML.match(/<table>[\s\S]*?<\/table>/)?.[0] ?? ''
     expect(table).toContain('What you need to do')
     const targets = [...table.matchAll(/href="#([^"]+)"/g)].map((m) => m[1])
+    // Every link the Markdown table has, none turned into plain text on the way.
+    const sourceTable = opsPart1(source).match(/^\|.*\|$(\n^\|.*\|$)*/m)?.[0] ?? ''
+    expect(sourceTable).toContain('What you need to do')
+    expect(targets).toEqual([...sourceTable.matchAll(/\]\(#([^)]+)\)/g)].map((m) => m[1]))
     expect(targets.length).toBeGreaterThanOrEqual(8)
     const onPage = ids(TECHNICIAN_GUIDE_HTML)
     for (const target of targets) expect(onPage, `#${target}`).toContain(target)
@@ -80,6 +94,39 @@ describe('renderTechnicianGuide', () => {
     )
     expect(base).not.toContain('Operator only text')
     expect(base).not.toContain('<hr')
+  })
+
+  it('fingerprints Part 1 alone, including edits the HTML does not show', () => {
+    const before = ops('See [the steps](#operator-steps).')
+    const after = ops('See [the steps](#enable-updates).')
+    expect(renderTechnicianGuide(after)).toBe(renderTechnicianGuide(before))
+    expect(opsPart1Fingerprint(after)).not.toBe(opsPart1Fingerprint(before))
+    expect(opsPart1Fingerprint(before.replace('Operator only text.', 'Changed.'))).toBe(
+      opsPart1Fingerprint(before),
+    )
+  })
+
+  it('ends Part 1 only at the Part 2 heading, not at a mention of it', () => {
+    for (const mention of [
+      '```bash\n# Part 2 — Technical reference\necho hi\n```',
+      '~~~\n# Part 2 — Technical reference\n~~~',
+      '1. Run this:\n\n   ```bash\n# Part 2 — Technical reference\n   ```',
+      'Part 2 is for ARES: # Part 2 — Technical reference',
+      '## Part 2 — notes for the technician',
+    ]) {
+      const html = renderTechnicianGuide(ops(`Before.\n\n${mention}\n\nAfter the mention.`))
+      expect(html, mention).toContain('After the mention.')
+      expect(html, mention).not.toContain('Operator only text')
+    }
+  })
+
+  it('starts Part 1 only at its heading, not at a mention of it in a code block', () => {
+    const source = ops('Body.').replace(
+      'Intro.',
+      'Intro.\n\n```\n# Part 1 — For the school technician\n```\n\nIntro only.',
+    )
+    expect(renderTechnicianGuide(source)).not.toContain('Intro only.')
+    expect(renderTechnicianGuide(source)).toContain('Body.')
   })
 
   it('fails loudly when OPS.md has no Part 1 or Part 2 heading', () => {
@@ -133,10 +180,19 @@ describe('renderTechnicianGuide', () => {
     }
   })
 
-  it('turns a link to a section that is not on the page into plain text', () => {
-    const html = renderTechnicianGuide(ops('See [the operator steps](#only-in-part-2).'))
+  it('turns a link to a section of Part 2 into plain text', () => {
+    const html = renderTechnicianGuide(ops('See [the operator steps](#operator-steps).'))
     expect(html).toContain('See the operator steps.')
-    expect(html).not.toContain('only-in-part-2')
+    expect(html).not.toContain('operator-steps')
+  })
+
+  it('fails loudly on a link to a section that is in neither part', () => {
+    for (const typo of ['#recover-lost-dat', '#operator-step', '#Operator-steps', '#']) {
+      expect(
+        () => renderTechnicianGuide(ops(`| Task | Go to |\n| --- | --- |\n| X | [X](${typo}) |`)),
+        typo,
+      ).toThrow(/no section of OPS\.md/)
+    }
   })
 
   it('keeps raw HTML escaped, whatever its shape', () => {

@@ -52,8 +52,12 @@ describe('/guide/technician', () => {
     )
   })
 
-  for (const role of ['subjectAdmin', 'teacherWithEditing', 'teacher']) {
-    it(`is not found for a ${role}`, async () => {
+  for (const [role, label] of [
+    ['subjectAdmin', 'Subject-grade administrator'],
+    ['teacherWithEditing', 'Teacher with editing access'],
+    ['teacher', 'Teacher'],
+  ]) {
+    it(`is not found for a ${label}`, async () => {
       state.user = users[role]
       await expect(TechnicianGuidePage()).rejects.toThrow('not found')
     })

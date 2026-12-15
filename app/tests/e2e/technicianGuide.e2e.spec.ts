@@ -23,8 +23,12 @@ test('a signed-out visitor is sent to sign in', async ({ page }) => {
   await expect(page).toHaveURL(/\/login\?next=%2Fguide%2Ftechnician$/)
 })
 
-for (const role of ['teacher', 'editor', 'subjectAdmin'] as const) {
-  test(`a ${role} gets 404`, async ({ page }) => {
+for (const [role, label] of [
+  ['teacher', 'Teacher'],
+  ['editor', 'Teacher with editing access'],
+  ['subjectAdmin', 'Subject-grade administrator'],
+] as const) {
+  test(`a ${label} gets 404`, async ({ page }) => {
     await loginAs(page, fx, role)
     expect((await page.goto(`${BASE}${PATH}`))?.status()).toBe(404)
     await expect(page.getByText('Technician guide')).toHaveCount(0)
