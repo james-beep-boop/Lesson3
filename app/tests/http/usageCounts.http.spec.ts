@@ -282,7 +282,7 @@ describe('actions counted by the running app', () => {
           await db().execute(sql`
             SELECT SUM("count") AS "n" FROM "usage_counts"
             WHERE "week" = ${usageWeek(new Date())} AND "period_kind" IS NULL
-              AND "action" LIKE 'download-%' AND "plan_key" = ${planKey}
+              AND "action"::text LIKE 'download-%' AND "plan_key" = ${planKey}
           `),
         )[0]?.n ?? 0,
       )
