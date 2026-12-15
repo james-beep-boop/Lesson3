@@ -14,6 +14,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { describe, it, expect } from 'vitest'
+import sharp from 'sharp'
 
 import { SITE_ICONS } from '../../src/app/siteIcons'
 
@@ -68,9 +69,27 @@ describe('SITE_ICONS', () => {
 
   it('is a self-contained SVG: blue rounded tile, white glyph, no text, fonts or remote links', () => {
     const svg = readText('public/icon.svg')
+    expect(svg).toBe(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#1f5fa8"/><path fill="#fff" d="M6 25.5V6.5H11.4L16 14.6L20.6 6.5H26V25.5H21V14.8L17.7 20.6H14.3L11 14.8V25.5Z"/></svg>\n',
+    )
     expect(svg).toContain('fill="#1f5fa8"')
     expect(svg).toMatch(/<rect[^>]*rx="7"/)
     expect(svg).toContain('fill="#fff"')
     expect(svg).not.toMatch(/<text|font-family|@import|href=|url\(/)
+  })
+
+  it('renders the Maandalio M on the PNG icon', async () => {
+    const png = read('public/icon-32.png')
+    const { data, info } = await sharp(png)
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true })
+    const pixel = (x: number, y: number) => [
+      ...data.subarray((y * info.width + x) * 3, (y * info.width + x + 1) * 3),
+    ]
+
+    // The old A had its apex here; the M leaves this tile blue.
+    expect(pixel(16, 7)).toEqual([31, 95, 168])
+    expect(pixel(8, 8)).toEqual([255, 255, 255])
   })
 })
