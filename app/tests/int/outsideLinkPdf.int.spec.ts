@@ -4,6 +4,13 @@
  * from. The unit test `tests/unit/outsideLinkExport.spec.ts` checks the Word bytes and the hand-off
  * to the converter with a stub; this one checks what the converter actually writes.
  *
+ * It also checks that each PDF is byte for byte the one the real converter made from `origin/main`,
+ * recorded in `tests/fixtures/offline-links/pdf-export-golden.json` (SHA-256 per PDF file name).
+ * The fixture is recorded against the CI stack with the PDF code as it is on `main` (this branch
+ * does not change that code): run this file, copy the four actual hashes from the failure message
+ * into the fixture, then run it again and check the hashes do not change. If they change between
+ * runs, stop: the converter stamps something per run and the byte check needs a decision first.
+ *
  * Runs in the CI stack, where `GOTENBERG_URL` points at the Gotenberg sidecar.
  */
 import JSZip from 'jszip'
@@ -11,7 +18,14 @@ import { PDFDocument, PDFHexString, PDFDict, PDFName, PDFString } from 'pdf-lib'
 import { expect, it } from 'vitest'
 
 import { docxToPdf } from '../../src/generator/docxToPdf'
-import { exportFiles, PHET, isolateArtifactCache, YOUTUBE } from '../helpers/offlineLinkExport'
+import {
+  exportFiles,
+  isolateArtifactCache,
+  PHET,
+  pdfGolden,
+  sha256,
+  YOUTUBE,
+} from '../helpers/offlineLinkExport'
 
 isolateArtifactCache()
 
@@ -49,6 +63,11 @@ it('the real converter keeps every outside link of each document', async () => {
   })
   const names = Object.keys(docxByName)
   expect(names.length).toBeGreaterThan(0)
+  // Byte for byte: every PDF is the one recorded from main. Links alone would not catch a layout
+  // change that keeps the links.
+  expect(
+    Object.fromEntries(Object.entries(pdfs).map(([name, pdf]) => [name, sha256(pdf)])),
+  ).toEqual(pdfGolden)
   for (const name of names) {
     const pdf = pdfs[name.replace(/\.docx$/, '.pdf')]!
     expect(await pdfLinks(pdf), name).toEqual(await docxLinks(docxByName[name]!))

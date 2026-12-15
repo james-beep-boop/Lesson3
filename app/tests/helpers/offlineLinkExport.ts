@@ -41,6 +41,14 @@ export const golden = JSON.parse(
   readFileSync(join(__dirname, '../fixtures/offline-links/export-golden.json'), 'utf8'),
 ) as Record<string, string>
 
+/**
+ * The PDF export's file name → SHA-256, recorded from `origin/main` by running the PDF test
+ * against the real converter (see the header of `tests/int/outsideLinkPdf.int.spec.ts`).
+ */
+export const pdfGolden = JSON.parse(
+  readFileSync(join(__dirname, '../fixtures/offline-links/pdf-export-golden.json'), 'utf8'),
+) as Record<string, string>
+
 export const sha256 = (bytes: Buffer | Uint8Array) =>
   createHash('sha256').update(bytes).digest('hex')
 
