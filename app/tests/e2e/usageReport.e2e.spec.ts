@@ -73,6 +73,19 @@ for (const width of [1280, 360]) {
     ])
     expect(requests).toEqual(['term', 'year'])
 
+    const choices = switcher.getByRole('button')
+    await expect(choices).toHaveCount(4)
+    const choiceBounds = await choices.evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const { left, right, height } = button.getBoundingClientRect()
+        return { left, right, height }
+      }),
+    )
+    for (const [index, { left, height }] of choiceBounds.entries()) {
+      expect(height).toBeGreaterThanOrEqual(44)
+      if (index > 0) expect(left - choiceBounds[index - 1]!.right).toBeGreaterThanOrEqual(4)
+    }
+
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     )

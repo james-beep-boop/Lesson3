@@ -15,6 +15,7 @@
 .switch {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--app-space-1);
   max-width: 24rem;
 }
 
@@ -22,22 +23,11 @@
   min-height: var(--app-btn-touch-min-height);
   padding: 0.25rem;
   border: 1px solid var(--app-border);
+  border-radius: var(--app-btn-radius);
   background: var(--app-surface);
   color: var(--app-text);
   font: inherit;
   cursor: pointer;
-}
-
-.switch button + button {
-  border-inline-start: 0;
-}
-
-.switch button:first-child {
-  border-radius: var(--app-btn-radius) 0 0 var(--app-btn-radius);
-}
-
-.switch button:last-child {
-  border-radius: 0 var(--app-btn-radius) var(--app-btn-radius) 0;
 }
 
 .switch button[aria-pressed='true'] {
@@ -56,6 +46,10 @@
 .note {
   margin: 0.25rem 0 0;
   font-size: 0.875rem;
+}
+
+.periodText {
+  margin-top: var(--app-space-1);
 }
 
 .block,
