@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState, type ReactNode } from 'react'
 
+import { TechnicianGuideLink } from '@/components/Guide/TechnicianGuideLink'
 import { BackupSetup } from '@/components/Manage/BackupSetup'
 import { TeacherCsvImport } from '@/components/Manage/TeacherImportPanel'
 import PasswordInput from '@/components/PasswordInput'
@@ -236,6 +237,9 @@ export function SetupSteps({
   return (
     <article className={styles.setup}>
       <h1>Set up this school</h1>
+      <p>
+        Steps for the technician, such as backups and updates, are in the <TechnicianGuideLink />.
+      </p>
       <ol className={styles.progress} aria-label="Setup progress">
         {stepLabels.map((label, index) => (
           <li

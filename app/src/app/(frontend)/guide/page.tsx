@@ -7,6 +7,7 @@ import PageHeader from '@/components/PageHeader'
 import AppVersion from '@/components/AppVersion'
 import { GuideAccordion, GuideAccordionPanel, GuideRevealLink } from '@/components/Guide/Accordion'
 import RolesChart from '@/components/Guide/RolesChart'
+import { TechnicianGuideLink } from '@/components/Guide/TechnicianGuideLink'
 import { RoleChip } from '@/components/Guide/RoleChips'
 import { computeGuideAvailablePanels } from '@/components/Guide/availability'
 import {
@@ -1758,9 +1759,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                   </ul>
                   <p>
-                    The technician’s steps for setting up backups and recovering data are in the
-                    Operations manual, <code>docs/OPS.md</code> Part 1, which comes with the
-                    program.
+                    The technician’s steps for setting up backups, updating the program and
+                    recovering data are in the <TechnicianGuideLink />.
                   </p>
                 </GuideAccordionPanel>
               )}

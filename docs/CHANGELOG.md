@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Technician guide (#867).** Site Administrators can read `docs/OPS.md` Part 1 in the app as the **Technician guide** (`/guide/technician`), linked from the Guide, Manage → System, Backups, Update and Set up this school; after changing Part 1, run `npm run generate:technician-guide` in `app/`.
+
 - **Usage charts (#880).** Under the usage tables, a **Charts** area shows, for a chosen subject and
   grade or the whole school: each week of this period against the one compared (lessons opened,
   downloads, unique users; weeks before counting began are left empty), the ten lessons most
