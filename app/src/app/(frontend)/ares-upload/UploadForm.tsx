@@ -4,6 +4,7 @@ import { useRestoreAfterDelete } from '@/components/Manage/DeletedItemsRetention
 import {
   useEffect,
   useEffectEvent,
+  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -186,7 +187,6 @@ export function UploadForm({
   const [paths, setPaths] = useState<string[]>()
   const [choices, setChoices] = useState<UploadChoices>(initialChoices)
   const [report, setReport] = useState<UploadReport>()
-  const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [importing, setImporting] = useState(false)
@@ -233,7 +233,6 @@ export function UploadForm({
     setPaths(nextPaths)
     // An import's receipt stays until the next check starts.
     if (!report?.imported) setReport(undefined)
-    setPassword('')
     setError('')
     setPausedZip(undefined)
     const [file] = next
@@ -310,6 +309,7 @@ export function UploadForm({
     options: UploadChoices,
     token?: string,
     stagedZip?: string,
+    password?: string,
   ) {
     const form = new FormData()
     form.set('action', action)
@@ -320,7 +320,7 @@ export function UploadForm({
       form.set('checkToken', checked ?? report.checkToken)
     }
     if (token) form.set('confirmToken', token)
-    if (action === 'import' && needsPassword) form.set('password', password)
+    if (action === 'import' && password !== undefined) form.set('password', password)
     if (action === 'check') {
       if (stagedZip) form.set('stagedZip', stagedZip)
       else {
@@ -438,7 +438,6 @@ export function UploadForm({
     const letScreenSleep = keepOpen()
     setError('')
     setReport(undefined)
-    setPassword('')
     setPausedZip(undefined)
     const next: UploadChoices = resume?.choices ?? {
       destinations: Object.fromEntries(
@@ -533,14 +532,15 @@ export function UploadForm({
     }
   }
 
-  async function importFiles() {
+  // The password comes from the box only when the import is sent, and is not kept.
+  async function importFiles(password?: string) {
     setBusy(true)
     setImporting(true)
     const letScreenSleep = keepOpen()
     setError('')
     try {
       const { confirmToken } = await send('select', choices)
-      const result = await send('import', choices, confirmToken)
+      const result = await send('import', choices, confirmToken, undefined, password)
       if (report?.background) {
         letScreenSleep()
         await waitForJob(report.uploadId!)
@@ -556,32 +556,70 @@ export function UploadForm({
     } finally {
       letScreenSleep()
       setJob(undefined)
-      setPassword('')
       setBusy(false)
       setImporting(false)
     }
   }
 
-  const bulk =
-    report?.rows.filter(({ status, individual }) => status === 'replace' && !individual).length ?? 0
-  const selected = report ? selectedRows(report.rows, choices) : new Set<string>()
-  const needsPassword = report && includesReplacement(report.rows, selected)
-  // Replacing a plan or presentation deletes nothing (issue 772); an older picture still goes.
-  const deletesItems = report?.rows.some(
-    (row) =>
-      selected.has(row.id) &&
-      row.status === 'replace' &&
-      row.kind !== 'lesson-plan' &&
-      !row.planUpdate,
+  // Everything worked out from the whole report is computed once per report, or once per change
+  // of choices, not again on every render (#888: a report can list about 1,000 files).
+  const { bulk, imported, importedRows, nextVersion, updated, open, folded, idFiles, fileName } =
+    useMemo(() => {
+      const allRows = report?.rows ?? []
+      const imported = report?.imported ? new Set(report.imported) : undefined
+      const rows = allRows.filter((row) => !isIdFile(row))
+      const nextVersions = new Set(rows.flatMap((row) => row.planUpdate?.nextVersion ?? []))
+      // The one choice covers changed lesson plans and presentations alike; say which are listed.
+      const updated = new Set(
+        rows.flatMap((row) =>
+          row.planUpdate ? [row.kind === 'lesson-plan' ? 'plan' : 'deck'] : [],
+        ),
+      )
+      const files = new Map(allRows.map((row) => [row.id, row.file]))
+      return {
+        bulk: allRows.filter(({ status, individual }) => status === 'replace' && !individual)
+          .length,
+        imported,
+        importedRows: imported ? allRows.filter(({ id }) => imported.has(id)) : [],
+        nextVersion: nextVersions.size === 1 ? [...nextVersions][0] : undefined,
+        updated,
+        open: rows.filter((row) => !needsNothing(row, imported)),
+        folded: foldedGroups(
+          rows.filter((row) => needsNothing(row, imported)),
+          imported,
+        ),
+        idFiles: allRows.filter(isIdFile).reduce(
+          (lines, row) => {
+            lines[row.idFile === 'unused' ? 1 : 0].push(row)
+            return lines
+          },
+          [[], []] as UploadRow[][],
+        ),
+        fileName: (id: string) => {
+          const file = files.get(id)
+          return file === undefined ? id : shortFileName(file)
+        },
+      }
+    }, [report])
+  const selected = useMemo(
+    () => (report ? selectedRows(report.rows, choices) : new Set<string>()),
+    [report, choices],
   )
-  const imported = report?.imported ? new Set(report.imported) : undefined
-  const importedRows = report && imported ? report.rows.filter(({ id }) => imported.has(id)) : []
-  const rows = report?.rows.filter((row) => !isIdFile(row)) ?? []
-  const nextVersions = new Set(rows.flatMap((row) => row.planUpdate?.nextVersion ?? []))
-  const nextVersion = nextVersions.size === 1 ? [...nextVersions][0] : undefined
-  // The one choice covers changed lesson plans and presentations alike; say which are listed.
-  const updated = new Set(
-    rows.flatMap((row) => (row.planUpdate ? [row.kind === 'lesson-plan' ? 'plan' : 'deck'] : [])),
+  const needsPassword = useMemo(
+    () => Boolean(report && includesReplacement(report.rows, selected)),
+    [report, selected],
+  )
+  // Replacing a plan or presentation deletes nothing (issue 772); an older picture still goes.
+  const deletesItems = useMemo(
+    () =>
+      report?.rows.some(
+        (row) =>
+          selected.has(row.id) &&
+          row.status === 'replace' &&
+          row.kind !== 'lesson-plan' &&
+          !row.planUpdate,
+      ),
+    [report, selected],
   )
   const both = updated.size > 1
   const noun = both ? 'plan or presentation' : updated.has('deck') ? 'presentation' : 'plan'
@@ -593,22 +631,6 @@ export function UploadForm({
   const olderLabel = both
     ? "'Based on an older plan' or 'Based on an older presentation'"
     : `'Based on an older ${noun}'`
-  const open = rows.filter((row) => !needsNothing(row, imported))
-  const folded = foldedGroups(
-    rows.filter((row) => needsNothing(row, imported)),
-    imported,
-  )
-  const idFiles = (report?.rows.filter(isIdFile) ?? []).reduce(
-    (lines, row) => {
-      lines[row.idFile === 'unused' ? 1 : 0].push(row)
-      return lines
-    },
-    [[], []] as UploadRow[][],
-  )
-  const fileName = (id: string) => {
-    const file = report?.rows.find((other) => other.id === id)?.file
-    return file === undefined ? id : shortFileName(file)
-  }
 
   function renderRow(row: UploadRow) {
     const choice = pendingDestinations[row.id]
@@ -722,13 +744,11 @@ export function UploadForm({
     )
   }
   const choicesNeedCheck = report && (!report.taxonomyDecided || reviewNeeded)
-  const importDisabledReason = choicesNeedCheck
+  const importBlockedReason = choicesNeedCheck
     ? 'Check these choices first'
     : !selected.size
       ? 'Nothing to import'
-      : needsPassword && !password.trim()
-        ? 'Enter your password to import'
-        : undefined
+      : undefined
   return (
     <div className="ares-upload__form">
       <fieldset disabled={busy || lookingUpZip} className="ares-upload__fields">
@@ -987,28 +1007,13 @@ export function UploadForm({
                 </label>
               )}
               {deletesItems && <p>{restoreAfterDelete}</p>}
-              {needsPassword && (
-                <label>
-                  Enter your current password to replace files
-                  <input
-                    type="password"
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                  />
-                </label>
-              )}
-              <button
-                type="button"
-                className="btn btn--primary lp-btn btn--style-primary"
-                onClick={importFiles}
-                disabled={importing || Boolean(importDisabledReason)}
-              >
-                {importing
-                  ? 'Importing…'
-                  : (importDisabledReason ??
-                    `Import ${selected.size} ${selected.size === 1 ? 'file' : 'files'}`)}
-              </button>
+              <PasswordAndImport
+                needsPassword={needsPassword}
+                blockedReason={importBlockedReason}
+                importing={importing}
+                count={selected.size}
+                onImport={importFiles}
+              />
               <button type="button" className="btn lp-btn" onClick={() => choose([])}>
                 Cancel
               </button>
@@ -1017,5 +1022,54 @@ export function UploadForm({
         </fieldset>
       )}
     </div>
+  )
+}
+
+// The password box keeps its own state, so typing in it re-renders only the box and the Import
+// button, never the report above them (#888: one letter every few seconds on a big upload). The
+// password goes to `onImport` when the button is pressed, and the box empties once that finishes.
+function PasswordAndImport({
+  needsPassword,
+  blockedReason,
+  importing,
+  count,
+  onImport,
+}: {
+  needsPassword: boolean
+  blockedReason?: string
+  importing: boolean
+  count: number
+  onImport: (password?: string) => Promise<void>
+}) {
+  const [password, setPassword] = useState('')
+  const disabledReason =
+    blockedReason ??
+    (needsPassword && !password.trim() ? 'Enter your password to import' : undefined)
+  return (
+    <>
+      {needsPassword && (
+        <label>
+          Enter your current password to replace files
+          <input
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </label>
+      )}
+      <button
+        type="button"
+        className="btn btn--primary lp-btn btn--style-primary"
+        onClick={() =>
+          void onImport(needsPassword ? password : undefined).finally(() => setPassword(''))
+        }
+        disabled={importing || Boolean(disabledReason)}
+      >
+        {importing
+          ? 'Importing…'
+          : (disabledReason ?? `Import ${count} ${count === 1 ? 'file' : 'files'}`)}
+      </button>
+    </>
   )
 }

@@ -58,6 +58,12 @@
   max-width: 100%;
 }
 
+/* A label above its box, with the small gap the site's other forms leave (#888). */
+.fieldLabel {
+  display: block;
+  margin-block-end: 0.35rem;
+}
+
 .setup button,
 .setup a {
   max-width: 100%;
