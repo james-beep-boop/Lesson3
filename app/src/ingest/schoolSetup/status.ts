@@ -5,13 +5,17 @@ import { teachingMaterialsProgress } from '../../lib/setupProgress'
 import { poolDb, rowsOf } from '../../lib/txDb'
 import type { SystemSetting } from '../../payload-types'
 import { isObject } from '../resourceLinks'
+import { newestMaterialsDate } from './installed'
 
 export async function setupStatus(payload: Payload, settings: SystemSetting) {
-  const [plans, decks] = await Promise.all([
+  const [plans, decks, materialsDate] = await Promise.all([
     payload.count({ collection: 'lesson-plans', where: { officialVersion: { exists: true } } }),
     payload.count({ collection: 'decks', where: { officialVersion: { exists: true } } }),
+    newestMaterialsDate(payload),
   ])
   const base = {
+    // Read with each status, so the phone check (issue 900) sees an import that just finished.
+    materialsDate,
     planCount: plans.totalDocs,
     deckCount: decks.totalDocs,
     finished: Boolean(settings.setupFinishedAt),

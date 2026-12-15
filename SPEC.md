@@ -688,7 +688,8 @@ school setup**), and saves it in the same transaction as the school details and 
 first-register refuses a missing or non-boolean value with 400. A Site Administrator can change it in
 Manage → System → Features (the password-confirmed Save, with provenance). The migration set existing
 installations (any with an account) to Online, so they keep what they showed; a new database reads
-Offline until setup chooses. It is **display only**: no permission or endpoint changes, and email is
+Offline until setup chooses. A server set up on an earlier release that has no account yet also
+reads Offline until setup chooses: the migration cannot tell it from a new database. It is **display only**: no permission or endpoint changes, and email is
 not affected.
 
 - **Offline hides** Check online for teaching materials on `/setup` (the Kenya Lessons link for

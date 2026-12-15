@@ -1,7 +1,7 @@
 /**
- * Issue 897: the online-school migration's real `up` on the disposable integration DB. A server that
- * existed before the upgrade (an account, or a settings row older than an hour) becomes Online; a
- * new database, whose row an earlier migration of the same run has just made, stays Offline.
+ * Issue 897: the online-school migration's real `up` on the disposable integration DB. A server with
+ * an account becomes Online; without one it stays Offline, whatever the age of its settings row (a
+ * new database and one set up on an earlier release look the same to the migration).
  *
  * Each case runs in a transaction that is rolled back, so the schema and data are left as they were.
  * The accounts are a stand-in users table made inside that transaction.
@@ -55,8 +55,8 @@ it('makes a server Online when it already has an account', async () => {
 })
 
 it.each(['2 hours', '3 days', '200 days'])(
-  'makes a server set up on an earlier release Online even before anyone registered (row %s old)',
+  'keeps a server with no account Offline, even when its settings row is old (row %s old)',
   async (age) => {
-    expect(await onlineAfterUp(age, false)).toEqual([true])
+    expect(await onlineAfterUp(age, false)).toEqual([false])
   },
 )
