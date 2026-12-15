@@ -1,0 +1,130 @@
+/**
+ * Who sees the Technician guide, and where it is linked from (issue 867). The page decides on the
+ * server: signed out → sign in, signed in but not a Site administrator → 404. The real page is also
+ * requested as each user in `tests/e2e/technicianGuide.e2e.spec.ts`.
+ */
+import { readdirSync, readFileSync, statSync } from 'fs'
+import { join, relative } from 'path'
+
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { User } from '@/payload-types'
+
+const state = vi.hoisted(() => ({ user: null as unknown }))
+vi.mock('../../src/lib/session', () => ({
+  getSession: async () => ({ payload: {}, user: state.user }),
+}))
+vi.mock('next/navigation', () => ({
+  redirect: (to: string) => {
+    throw new Error(`redirect ${to}`)
+  },
+  notFound: () => {
+    throw new Error('not found')
+  },
+}))
+vi.mock('../../src/lib/updateJobs', () => ({ updateBrowserEnabled: () => true }))
+vi.mock('../../src/app/(frontend)/update-lesson3/UpdateLesson3', () => ({
+  UpdateLesson3: () => <span>Update controls</span>,
+}))
+
+import TechnicianGuidePage from '../../src/app/(frontend)/guide/technician/page'
+import UpdateLesson3Page from '../../src/app/(frontend)/update-lesson3/page'
+import { BackupStatusPanel } from '../../src/components/Manage/BackupStatusPanel'
+import { deriveBackupStatus } from '../../src/lib/backupStatus'
+
+const users: Record<string, Partial<User>> = {
+  siteAdmin: { id: 1, roles: ['siteAdmin'], assignments: [] },
+  subjectAdmin: { id: 2, roles: [], assignments: [{ subjectGrade: 7, role: 'subjectAdmin' }] },
+  teacherWithEditing: { id: 3, roles: [], assignments: [{ subjectGrade: 7, role: 'editor' }] },
+  teacher: { id: 4, roles: [], assignments: [] },
+}
+
+beforeEach(() => {
+  state.user = null
+})
+
+describe('/guide/technician', () => {
+  it('sends a signed-out visitor to sign in, and back here afterwards', async () => {
+    await expect(TechnicianGuidePage()).rejects.toThrow(
+      'redirect /login?next=%2Fguide%2Ftechnician',
+    )
+  })
+
+  for (const role of ['subjectAdmin', 'teacherWithEditing', 'teacher']) {
+    it(`is not found for a ${role}`, async () => {
+      state.user = users[role]
+      await expect(TechnicianGuidePage()).rejects.toThrow('not found')
+    })
+  }
+
+  it('shows a Site administrator OPS.md Part 1 with a way back to the Guide', async () => {
+    state.user = users.siteAdmin
+    const html = renderToStaticMarkup(await TechnicianGuidePage())
+    expect(html).toContain('<h1>Technician guide</h1>')
+    expect(html).toContain('href="/guide"')
+    expect(html).toContain('Prepare a machine for another school')
+    expect(html).toContain('<div class="guide-manual">')
+  })
+})
+
+describe('links to the Technician guide', () => {
+  it('the Update page links to its update steps', async () => {
+    state.user = users.siteAdmin
+    const html = renderToStaticMarkup(await UpdateLesson3Page())
+    expect(html).toContain('href="/guide/technician#update-maandalio"')
+  })
+
+  it('the Backups box links to the recovery steps', () => {
+    const status = deriveBackupStatus({
+      records: [],
+      legacy: null,
+      journal: null,
+      settings: {},
+      now: new Date('2026-12-14T08:00:00Z'),
+    })
+    const html = renderToStaticMarkup(<BackupStatusPanel status={status} />)
+    expect(html).toContain('href="/guide/technician#recover-lost-data"')
+  })
+
+  /**
+   * Each of these places is shown only to Site administrators: the Guide's backups panel
+   * (`can('manage.backups')`), Manage → System and its Backups box, the Update page and Set up this
+   * school. A link anywhere else could show a Teacher a link to a page they cannot open.
+   */
+  it('appears only in the five Site-administrator places', () => {
+    const src = join(__dirname, '..', '..', 'src')
+    const files = (dir: string): string[] =>
+      readdirSync(dir).flatMap((name) => {
+        const path = join(dir, name)
+        return statSync(path).isDirectory() ? files(path) : [path]
+      })
+    const linking = files(src)
+      .filter((path) => /\.tsx?$/.test(path))
+      .filter((path) =>
+        /<TechnicianGuideLink\b|['"`]\/guide\/technician/.test(readFileSync(path, 'utf8')),
+      )
+      .map((path) => relative(src, path))
+      .sort()
+    expect(linking).toEqual([
+      'app/(frontend)/guide/page.tsx',
+      'app/(frontend)/setup/SetupSteps.tsx',
+      'app/(frontend)/update-lesson3/page.tsx',
+      'components/AdminDashboard/index.tsx',
+      'components/Guide/TechnicianGuideLink.tsx',
+      'components/Manage/BackupStatusPanel.tsx',
+    ])
+  })
+
+  it('in the Guide, sits inside the Site-administrator backups panel', () => {
+    const page = readFileSync(
+      join(__dirname, '..', '..', 'src', 'app', '(frontend)', 'guide', 'page.tsx'),
+      'utf8',
+    )
+    const at = page.indexOf('<TechnicianGuideLink')
+    expect(page.indexOf('<TechnicianGuideLink', at + 1)).toBe(-1)
+    const panelStart = page.lastIndexOf('{can(', at)
+    expect(page.slice(panelStart).startsWith("{can('manage.backups') && (")).toBe(true)
+  })
+})

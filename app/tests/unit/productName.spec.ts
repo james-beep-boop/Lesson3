@@ -15,6 +15,11 @@ import { PRODUCT_NAME } from '@/lib/productName'
 const here = dirname(fileURLToPath(import.meta.url))
 const srcRoot = resolve(here, '../../src')
 const constantModule = resolve(srcRoot, 'lib/productName.ts')
+/**
+ * docs/OPS.md Part 1 copied into the app by `npm run generate:technician-guide` (issue 867). The name
+ * there is the manual's own text: a rename changes OPS.md and regenerates this file.
+ */
+const technicianGuide = resolve(srcRoot, 'app/(frontend)/guide/technician/content.generated.ts')
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -62,7 +67,7 @@ describe('product name lives in one place', () => {
 
   it('does not type the name out anywhere except lib/productName.ts', () => {
     const offenders = files
-      .filter((file) => file !== constantModule)
+      .filter((file) => file !== constantModule && file !== technicianGuide)
       .flatMap((file) =>
         linesTypingOutName(file).map((line) => `${relative(srcRoot, file)}:${line}`),
       )

@@ -1,6 +1,7 @@
 import { PRODUCT_NAME } from '@/lib/productName'
 import AdminWelcomeDialog from '@/components/WelcomeDialog/AdminWelcomeDialog'
 import { GettingStartedPanel } from '@/components/Manage/GettingStartedPanel'
+import { TechnicianGuideLink } from '@/components/Guide/TechnicianGuideLink'
 import { ReviewSetupItemsButton } from '@/components/Manage/ReviewSetupItemsButton'
 import titleStyles from '@/components/Manage/manageTitle.module.css'
 import { readAdminWelcome, readSiteFacts, welcomeDeferred } from '@/lib/adminWelcome'
@@ -974,6 +975,10 @@ export default async function AdminDashboard({
             Features offers only switches with an enforcement point and a Save endpoint. */}
         {siteAdmin && systemFacts && (
           <AccordionPanel id="system" title="System">
+            <p className="lp-manage__desc">
+              Steps for the technician who looks after the server, such as backups, updates and
+              recovery, are in the <TechnicianGuideLink />.
+            </p>
             {siteAdmin && (
               <AccordionPanel id="system.features" title="Features">
                 {typeof systemSettings?.updatedAt === 'string' &&

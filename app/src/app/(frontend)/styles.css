@@ -2186,8 +2186,9 @@ summary.strand-head::before,
   margin: 0;
 }
 
-/* Tables: the lesson kit and what a presentation editor may change. */
-.guide-table {
+/* Tables: the lesson kit and what a presentation editor may change, and the Technician guide's. */
+.guide-table,
+.guide-manual table {
   width: 100%;
   margin: var(--app-space-1) 0 var(--app-space-2);
   border-collapse: collapse;
@@ -2195,21 +2196,63 @@ summary.strand-head::before,
   font-size: 0.9rem;
 }
 .guide-table th,
-.guide-table td {
+.guide-table td,
+.guide-manual th,
+.guide-manual td {
   padding: 0.5rem 0.65rem;
   border-bottom: 1px solid var(--line);
   text-align: left;
   vertical-align: top;
 }
-.guide-table th {
+.guide-table th,
+.guide-manual th {
   background: var(--bg-soft);
   font-weight: 600;
 }
-.guide-table tr:last-child td {
+.guide-table tr:last-child td,
+.guide-manual tr:last-child td {
   border-bottom: 0;
 }
 .guide-table__for {
   white-space: nowrap;
+}
+
+/* The Technician guide (/guide/technician): OPS.md Part 1 rendered as HTML. Its headings use the
+   Guide's section and subsection title sizes (`.guide-accordion__heading`). */
+.guide-manual h2 {
+  margin: var(--app-space-4) 0 var(--app-space-2);
+  font-size: var(--app-section-title-size);
+  font-weight: 600;
+}
+.guide-manual h3 {
+  margin: var(--app-space-3) 0 var(--app-space-1);
+  font-size: var(--app-subsection-title-size, 1.05rem);
+  font-weight: 600;
+}
+.guide-manual [id] {
+  scroll-margin-top: var(--app-space-3);
+}
+.guide-manual ul,
+.guide-manual ol {
+  margin: 0 0 var(--app-space-2);
+  padding-left: 1.4rem;
+}
+.guide-manual li + li {
+  margin-top: 0.3rem;
+}
+/* A long command wraps on a phone. Scrolling it sideways was tried: 13 of the 14 commands were cut
+   off at 360px with nothing to show there was more, so someone could type half a command. */
+.guide-manual pre {
+  margin: 0 0 var(--app-space-2);
+  padding: var(--app-space-2);
+  border-radius: 6px;
+  background: var(--bg-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.guide-manual pre code {
+  padding: 0;
+  background: none;
 }
 
 /* Boxes: tips, and the red-edged warning. */

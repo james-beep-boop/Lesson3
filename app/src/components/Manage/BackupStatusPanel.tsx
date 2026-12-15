@@ -2,6 +2,7 @@ import Link from 'next/link'
 import React from 'react'
 
 import type { BackupStatus } from '../../lib/backupStatus'
+import { TechnicianGuideLink } from '../Guide/TechnicianGuideLink'
 import { TimedText } from './LocalTime'
 
 /**
@@ -48,7 +49,8 @@ export function BackupStatusPanel({ status }: { status: BackupStatus }) {
         <p>
           Recovery is done on the server by the person recorded above, with the private key — never
           from this page. Instructions:{' '}
-          <Link href="/guide?open=manage&at=manage.backups">Guide → Backups and recovery</Link>.
+          <Link href="/guide?open=manage&at=manage.backups">Guide → Backups and recovery</Link>, and
+          for the technician, <TechnicianGuideLink section="recover-lost-data" />.
         </p>
       </div>
       <details className="lp-manage__technical">
