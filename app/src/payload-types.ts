@@ -1301,7 +1301,7 @@ export interface UsageCount {
     | 'unique-users'
     | 'unique-users-so-far'
     | 'counting-started';
-  periodKind?: ('week' | 'year') | null;
+  periodKind?: ('week' | 'year' | 'term') | null;
   periodStart?: string | null;
   subjectGrade?: number | null;
   planKey?: string | null;
@@ -1315,7 +1315,7 @@ export interface UsageCount {
 export interface UsageSeen {
   id: number;
   key: string;
-  periodKind: 'week' | 'year';
+  periodKind: 'week' | 'year' | 'term';
   periodStart: string;
   subjectGrade?: number | null;
   user: number;
@@ -2656,6 +2656,15 @@ export interface SystemSetting {
     advancedTools?: boolean | null;
     emailConfirmation?: boolean | null;
   };
+  termCorrections?:
+    | {
+        year: number;
+        term: number;
+        start: string;
+        end: string;
+        id?: string | null;
+      }[]
+    | null;
   /**
    * System-written. The last change to each flag.
    */
@@ -2722,6 +2731,15 @@ export interface SystemSettingsSelect<T extends boolean = true> {
         forumEnabled?: T;
         advancedTools?: T;
         emailConfirmation?: T;
+      };
+  termCorrections?:
+    | T
+    | {
+        year?: T;
+        term?: T;
+        start?: T;
+        end?: T;
+        id?: T;
       };
   flagChanges?:
     | T

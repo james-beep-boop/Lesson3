@@ -103,6 +103,7 @@ export const PANEL_IDS = [
   'replaced',
   'system',
   'system.features',
+  'system.term-dates',
   'system.deployment',
   'system.backups',
   'system.update',

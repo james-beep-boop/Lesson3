@@ -39,6 +39,7 @@ import { RolesAccessPanel } from '../Manage/RolesAccessPanel'
 import { BackupStatusPanel } from '../Manage/BackupStatusPanel'
 import { SystemFactsPanel } from '../Manage/SystemFactsPanel'
 import { SystemFeaturesPanel } from '../Manage/SystemFeaturesPanel'
+import { TermDatesPanel } from '../Manage/TermDatesPanel'
 import { SystemUpdatePanel } from '../Manage/SystemUpdatePanel'
 import type { FeatureValues } from '../Manage/systemFeaturesState'
 import { SAVEABLE_FLAGS } from '../../lib/systemFlagNames'
@@ -74,6 +75,8 @@ import { listAwaitingApproval } from '../../lib/awaitingApproval'
 import { awaitingApprovalHeading, TEACHING_GRADES } from '../../lib/teachingGrid'
 import { canEmailAccountConfirmation, usesEmailedConfirmation } from '../../lib/accountConfirmation'
 import { readInstallationId } from '../../lib/identity/installationId'
+import { termCorrectionsOf } from '../../lib/termDates'
+import { termDatesToday } from '../../lib/termDatesToday'
 
 /**
  * Manage — THE role-scoped functions page (IA redesign, DECISIONS 2026-07-01 "late"), replacing the
@@ -718,6 +721,7 @@ export default async function AdminDashboard({
         !!backupStatus && 'system.backups',
         !!systemFacts && updateBrowserEnabled() && 'system.update',
         siteAdmin && 'system.features',
+        siteAdmin && 'system.term-dates',
       ] satisfies (PanelId | false)[]
     ).filter((id) => id !== false),
   )
@@ -976,6 +980,19 @@ export default async function AdminDashboard({
                       aresSchoolCode: systemSettings.aresSchoolCode ?? '',
                       updatedAt: systemSettings.updatedAt,
                     }}
+                  />
+                ) : (
+                  <p role="alert">Settings are unavailable. Reload before changing them.</p>
+                )}
+              </AccordionPanel>
+            )}
+            {siteAdmin && (
+              <AccordionPanel id="system.term-dates" title="Term dates">
+                {typeof systemSettings?.updatedAt === 'string' ? (
+                  <TermDatesPanel
+                    corrections={termCorrectionsOf(systemSettings.termCorrections)}
+                    updatedAt={systemSettings.updatedAt}
+                    today={termDatesToday()}
                   />
                 ) : (
                   <p role="alert">Settings are unavailable. Reload before changing them.</p>

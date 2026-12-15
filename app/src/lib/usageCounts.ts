@@ -29,6 +29,7 @@ import type { CollectionAfterLoginHook, Payload, PayloadRequest } from 'payload'
 import { staffUser } from '../access'
 import { lessonKeysAt, type DocumentSnapshot } from './derivedLessonEffects'
 import { relId } from './relId'
+import { mondayOf, nairobiDay, readTermsInUse, termAt, type Term } from './termDates'
 import { ADVISORY_LOCKS, onCommit, poolDb, rowsOf, type DrizzleHandle } from './txDb'
 
 /** What is counted (the issue's table). */
@@ -53,8 +54,11 @@ export type UsageAction = (typeof USAGE_ACTIONS)[number]
 /** Rows the nightly job writes, and the one row that says when counting began. */
 export const USAGE_NUMBERS = ['unique-users', 'unique-users-so-far', 'counting-started'] as const
 
-/** Periods unique users are counted over. Terms come with the term dates (issue U2). */
-export const USAGE_PERIODS = ['week', 'year'] as const
+/**
+ * Periods unique users are counted over. A term's `periodStart` is its key (`2026-T3`, `termKey`),
+ * not its first day, so a school's correction to a running term never splits its numbers.
+ */
+export const USAGE_PERIODS = ['week', 'year', 'term'] as const
 export type UsagePeriod = (typeof USAGE_PERIODS)[number]
 
 /**
@@ -102,33 +106,50 @@ export function supportingFileAction(kind: string): UsageAction | null {
 
 // ─── Weeks and periods ─────────────────────────────────────────────────────────────────────────────
 
-/** Africa/Nairobi is UTC+3 all year (no daylight saving), so a fixed offset is exact. */
-const NAIROBI_OFFSET_MS = 3 * 60 * 60 * 1000
 const DAY_MS = 24 * 60 * 60 * 1000
 
-const nairobi = (at: Date) => new Date(at.getTime() + NAIROBI_OFFSET_MS)
-
 /** The Monday (Africa/Nairobi) of the week holding `at`, as `YYYY-MM-DD`. */
-export function usageWeek(at: Date): string {
-  const local = nairobi(at)
-  const sinceMonday = (local.getUTCDay() + 6) % 7
-  return new Date(local.getTime() - sinceMonday * DAY_MS).toISOString().slice(0, 10)
-}
+export const usageWeek = (at: Date): string => mondayOf(nairobiDay(at))
 
 /** The week after `week` (both `YYYY-MM-DD` Mondays). */
 const nextWeek = (week: string) =>
   new Date(Date.parse(`${week}T00:00:00Z`) + 7 * DAY_MS).toISOString().slice(0, 10)
 
-/** The first day of the period holding `at`, as `YYYY-MM-DD`. */
-export function periodStart(period: UsagePeriod, at: Date): string {
-  return period === 'week' ? usageWeek(at) : `${nairobi(at).getUTCFullYear()}-01-01`
+/**
+ * The periods running at `at`, each with its `periodStart`: the week's Monday, the year's 1 January,
+ * and the running term's key (none during a holiday or where term dates are not set).
+ */
+export function runningPeriods(at: Date, terms: readonly Term[]) {
+  const day = nairobiDay(at)
+  const term = termAt(terms, day)
+  return [
+    { period: 'week' as const, start: mondayOf(day) },
+    { period: 'year' as const, start: `${day.slice(0, 4)}-01-01` },
+    ...(term.status === 'running' ? [{ period: 'term' as const, start: term.term.key }] : []),
+  ]
 }
 
-/** The last week of a period: the week its final unique-users number describes. */
-export function lastWeekOf(period: UsagePeriod, start: string): string {
+/**
+ * The last week of a period: the week its final unique-users number describes. A term's comes from
+ * its dates in use (null for a term the dates no longer list).
+ */
+export function lastWeekOf(
+  period: UsagePeriod,
+  start: string,
+  terms: readonly Term[],
+): string | null {
   if (period === 'week') return start
-  // Midday on 31 December, Nairobi time, is safely inside the year's last day.
-  return usageWeek(new Date(`${start.slice(0, 4)}-12-31T09:00:00.000Z`))
+  if (period === 'year') return mondayOf(`${start.slice(0, 4)}-12-31`)
+  const term = terms.find((row) => row.key === start)
+  return term ? mondayOf(term.end) : null
+}
+
+/** Whether a period has ended by `day` (`YYYY-MM-DD`, Nairobi). */
+function periodEnded(period: UsagePeriod, start: string, day: string, terms: readonly Term[]) {
+  if (period === 'week') return start < mondayOf(day)
+  if (period === 'year') return start.slice(0, 4) < day.slice(0, 4)
+  const term = terms.find((row) => row.key === start)
+  return Boolean(term && term.end < day)
 }
 
 // ─── Keys ──────────────────────────────────────────────────────────────────────────────────────────
@@ -145,6 +166,17 @@ export function countKey(row: {
 }): string {
   // "Counting started" is one row for the installation, whichever week it was written in.
   if (row.action === 'counting-started') return JSON.stringify(['counting-started'])
+  // ⚑ A term's final number leaves its week out of the key. A school's correction can move a term's
+  // last week, and the key must not: it is how a late action finds the term closed
+  // ({@link closedKey}), whichever dates that action read.
+  if (row.action === 'unique-users' && row.periodKind === 'term') {
+    return JSON.stringify([
+      row.action,
+      row.periodKind,
+      row.periodStart ?? null,
+      row.subjectGrade ?? null,
+    ])
+  }
   return JSON.stringify([
     row.action,
     row.week,
@@ -158,12 +190,14 @@ export function countKey(row: {
 
 /**
  * The key of a period's final school-wide unique-users row. Closing a period always writes it (every
- * seen user is seen in the school), so its presence means "this period is closed".
+ * seen user is seen in the school), so its presence means "this period is closed". It needs no term
+ * dates: a week's and a year's last week are fixed, and a term's key has no week (see
+ * {@link countKey}).
  */
-const closedKey = (period: UsagePeriod, start: string) =>
+export const closedKey = (period: UsagePeriod, start: string) =>
   countKey({
     action: 'unique-users',
-    week: lastWeekOf(period, start),
+    week: period === 'term' ? '' : lastWeekOf(period, start, [])!,
     periodKind: period,
     periodStart: start,
     subjectGrade: null,
@@ -266,14 +300,15 @@ async function addCounts(db: DrizzleHandle, rows: CountRow[]) {
  */
 async function markSeen(payload: Payload, userId: number, subjectGrades: number[], at: Date) {
   const week = usageWeek(at)
-  const rows = USAGE_PERIODS.flatMap((period) => {
-    const start = periodStart(period, at)
+  const terms = await readTermsInUse(payload)
+  const rows = runningPeriods(at, terms).flatMap(({ period, start }) => {
+    const closed = closedKey(period, start)
     return [null, ...new Set(subjectGrades)].map((subjectGrade) => ({
       key: seenKey(period, start, subjectGrade, userId),
       period,
       start,
       subjectGrade,
-      closed: closedKey(period, start),
+      closed,
     }))
   })
   await poolTransaction(payload, async (tx) => {
@@ -518,9 +553,9 @@ export type UsagePeriodReport = { closed: string[]; soFar: string[] }
 
 /**
  * The nightly pass. For every period in the seen list:
- *   - ended (it started before the running period of its kind): write its final numbers (the
- *     weekly "so far" numbers up to its last week, and the final unique-users number) and delete its
- *     seen rows, in one transaction holding the seen-list lock alone. A server that was off closes
+ *   - ended (a week or year once the next one started; a term after its last day, by the term
+ *     dates in use): write its final numbers (the weekly "so far" numbers up to its last week, and
+ *     the final unique-users number) and delete its seen rows, in one transaction holding the seen-list lock alone. A server that was off closes
  *     every period it missed on its first run.
  *   - running: write "unique users so far" for each of its weeks up to this one.
  *
@@ -540,11 +575,19 @@ export async function closeUsagePeriods(
     `),
   ).map((row) => ({ period: row.period_kind as UsagePeriod, start: String(row.period_start) }))
   const thisWeek = usageWeek(now)
+  const today = nairobiDay(now)
+  const terms = await readTermsInUse(payload)
 
   for (const { period, start } of periods) {
     const label = `${period} ${start}`
-    const lastWeek = lastWeekOf(period, start)
-    if (start < periodStart(period, now)) {
+    const lastWeek = lastWeekOf(period, start, terms)
+    if (!lastWeek) {
+      // A term the dates no longer list (shipped dates only grow, so this should not happen): keep
+      // its seen list and say so, rather than guess when it ended.
+      payload.logger.error({ period, start }, 'Usage counts: no dates for this term; not closed')
+      continue
+    }
+    if (periodEnded(period, start, today, terms)) {
       await poolTransaction(payload, async (tx) => {
         await lockPeriods(tx, 'alone')
         const seen = seenRowsOf(

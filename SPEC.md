@@ -1866,8 +1866,8 @@ charts come later.
   back is never counted.
 - **Atomic.** `INSERT … ON CONFLICT ("key") DO UPDATE SET count = count + 1` (raw SQL: Payload has no
   atomic increment), so parallel requests never lose a count.
-- **Unique users.** For the school and each subject-grade, per week and per year (terms arrive with
-  the term dates). A person is active in a subject-grade when they did any counted action on a plan
+- **Unique users.** For the school and each subject-grade, per week, per term and per year (terms:
+  see "Term dates" below). A person is active in a subject-grade when they did any counted action on a plan
   or lesson there; signing in alone makes them active in the school only. While a period runs, a
   seen list (`usage-seen`: period, scope, user id, first active week; of two writes the earlier week
   stays, whichever finishes first) records who was active. The
@@ -1887,6 +1887,24 @@ charts come later.
   creates, changes or deletes a count through the API. Nobody reads the seen list through the API.
   Counts are kept for good and go into the normal backups. Clearing a copied school deletes both
   tables, since they describe the first school.
+- **Term dates (issue 878).** The Kenyan secondary-school terms ship with the app
+  (`app/src/data/term-dates.json`, each year with its Ministry of Education circular), so a school
+  server that is never online has them. A Site Administrator may correct a listed term for this school
+  in Manage → System → Term dates (for example an early closing), through the password-confirmed
+  settings Save; a correction is stored in `system-settings.termCorrections` and wins over the shipped
+  date. No change moves a day that has come into or out of a term (the seen list already holds who
+  was active then): a term that has started keeps its first day, a new first day must be after today,
+  a term that has ended keeps its dates, and a changed term cannot end before today. A term's final
+  number is keyed without its week, so a late action finds the term closed whichever dates it read.
+  These rules' today is the real day in Nairobi; only the test stack fixes it (`TERM_DATES_TODAY` in
+  `docker-compose.test.yml`, `lib/termDatesToday.ts`), so the wire and browser tests can change a
+  term whatever the date. No installation template offers it. `lib/termDates.ts` is the one helper: for a date (Nairobi), the
+  running term, or the last finished term during a holiday, else "Term dates not set" (before the
+  first known term, or in a year the dates do not cover); a term's label ("Term 3, 2026"), its
+  Monday-start weeks, the same term last year and the term before. Term unique users are counted like
+  weeks and years, keyed by the term (`periodStart` = `2026-T3`, stable when its dates are corrected);
+  an action in a holiday is in no term. The nightly job closes a term the night after its last day.
+  Fetching newer dates online comes later. Clearing a copied school deletes its corrections.
 
 ## 11. Operations
 

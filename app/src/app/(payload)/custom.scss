@@ -3361,3 +3361,60 @@ body:has(.lesson-controls-wrap--editing) .collection-edit--deck-versions {
     transform: rotate(360deg);
   }
 }
+
+// Manage → System → Term dates (issue 878). One term per row; its dates, note and Change button
+// wrap, and the change form stacks, so the box fits a 360px phone.
+.lp-term-dates {
+  display: grid;
+  gap: var(--app-space-2);
+
+  &__year {
+    display: grid;
+    gap: var(--app-space-1);
+  }
+
+  &__heading {
+    margin: 0;
+    font-size: inherit;
+    font-weight: 600;
+  }
+
+  &__list {
+    display: grid;
+    gap: var(--app-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__term {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--app-space-1) var(--app-space-2);
+  }
+
+  &__form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--app-space-2);
+    flex-basis: 100%;
+
+    label {
+      display: grid;
+      gap: var(--app-space-1);
+      min-width: 0;
+    }
+
+    input {
+      max-width: 100%;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--app-space-2);
+  }
+}

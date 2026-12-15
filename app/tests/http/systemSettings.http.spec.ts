@@ -29,6 +29,8 @@ import { sql } from '@payloadcms/db-postgres'
 import { clearLoginTargetBudget, drizzleOf, rowsOf } from '../helpers/db.js'
 import { stillPendingAfterWindow, whileLockHeld } from '../helpers/rowLocks.js'
 import { ADVISORY_LOCKS } from '../../src/lib/txDb.js'
+import { termCorrectionsOf, termsInUse } from '../../src/lib/termDates.js'
+import { TEST_SERVER_TODAY } from '../helpers/termDatesToday.js'
 import {
   createUserVerified,
   deleteUserFixture,
@@ -610,6 +612,76 @@ describe('ARES school code corrections', () => {
       await fx.payload.updateGlobal({
         slug: 'system-settings',
         data: { aresSchoolCode: before.document.aresSchoolCode },
+      })
+    }
+  })
+})
+
+describe('Term dates (issue 878): only a Site Administrator changes them, through the Save', () => {
+  // ⚑ The test server's today for these rules is fixed (`TEST_SERVER_TODAY`, Mon 15 Feb 2027), so
+  // these saves mean the same whatever the real date. Term 3, 2027 is still to come: it may close a
+  // week early.
+  const target = termsInUse().find((term) => term.key === '2027-T3')!
+  const correction = { year: 2027, term: 3, start: '2027-08-30', end: '2027-10-29' }
+  const change = { changes: { termCorrections: [correction] } }
+
+  // Each Save below re-authenticates; start from a fresh login budget rather than the rest of the file's.
+  beforeAll(() => clearLoginTargetBudget(fx.payload, fx.users.siteAdmin.email.toLowerCase()))
+
+  it('refuses signed out (401), every other user type (403), and a wrong password (401)', async () => {
+    await expectRefused(undefined, 401, change)
+    for (const role of ['subjectAdmin', 'editor', 'teacher'] as const) {
+      await expectRefused(token[role], 403, change)
+    }
+    await expectRefused(token.siteAdmin, 401, { ...change, password: 'not-the-password' })
+  })
+
+  it('refuses, with 400, a term that has ended, a first day that has come, and dates out of order', async () => {
+    // The server's today is fixed: Term 1, 2027 opened on 4 January, before it.
+    const started = await expectRefused(token.siteAdmin, 400, {
+      changes: {
+        termCorrections: [{ year: 2027, term: 1, start: '2027-01-11', end: '2027-04-02' }],
+      },
+    })
+    expect(messageOf(started), `the test server's today must be ${TEST_SERVER_TODAY}`).toBe(
+      'Term 1, 2027 has started, so its first day can no longer be changed.',
+    )
+    const ended = { year: 2026, term: 1, start: '2026-01-05', end: '2026-03-27' }
+    const res = await expectRefused(token.siteAdmin, 400, {
+      changes: { termCorrections: [ended] },
+    })
+    expect(messageOf(res)).toBe('Term 1, 2026 has ended, so its dates can no longer be changed.')
+    await expectRefused(token.siteAdmin, 400, {
+      changes: {
+        termCorrections: [{ ...correction, start: correction.end, end: correction.start }],
+      },
+    })
+  })
+
+  it('a Site Administrator saves a correction, which wins over the shipped date, and removes it', async () => {
+    const before = await stored()
+    try {
+      const res = await save(token.siteAdmin, bodyFor(before, change))
+      expect(res.status, messageOf(res)).toBe(200)
+      const after = (await stored()).document
+      expect(termCorrectionsOf(after.termCorrections)).toEqual([correction])
+      expect(after.features).toEqual(before.document.features)
+      const inUse = termsInUse(after.termCorrections).find((term) => term.key === target.key)!
+      expect(inUse).toMatchObject({ end: correction.end, corrected: true })
+      expect(inUse.ministry.end).toBe(target.end)
+
+      // Back to the Ministry dates, through the same door.
+      const back = await save(
+        token.siteAdmin,
+        bodyFor(await stored(), { changes: { termCorrections: [] } }),
+      )
+      expect(back.status, messageOf(back)).toBe(200)
+      expect((await stored()).document.termCorrections).toEqual([])
+    } finally {
+      await fx.payload.updateGlobal({
+        slug: 'system-settings',
+        data: { termCorrections: before.document.termCorrections ?? [] },
+        overrideAccess: true,
       })
     }
   })

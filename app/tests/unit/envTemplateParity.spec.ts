@@ -146,6 +146,10 @@ const COMPOSE_ONLY = new Set(['POSTGRES_PASSWORD', 'GOTENBERG_TREE', 'NODE_ENV',
  * `ARES_ID_LEDGER` came with the deck builder re-pin to upstream e97ea246 (issue 749): it names P1's ID
  * ledger, and `none` skips the ledger lookup. Lesson3 ships no ledger, so `decks/index.ts` sets it to
  * `none` before every build; a value in a template would be overwritten, so it is not an operator setting.
+ *
+ * `TERM_DATES_TODAY` (issue 878) fixes the term-date rules' today for the wire and browser tests; only
+ * `docker-compose.test.yml` sets it (`lib/termDatesToday.ts`). On an installation it would let ended
+ * terms change, so no template may offer it.
  */
 const NEVER_IN_TEMPLATE = new Set([
   'ALLOW_FIRST_USER_BOOTSTRAP',
@@ -157,6 +161,7 @@ const NEVER_IN_TEMPLATE = new Set([
   'DECK_ALLOW_MISSING_ART',
   'DECK_ART_DIR',
   'DECK_ICONS',
+  'TERM_DATES_TODAY',
 ])
 
 /** Without these four, a host-local `next dev` run is misconfigured rather than merely untuned. */

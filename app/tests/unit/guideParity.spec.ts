@@ -290,6 +290,11 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim: 'Advanced tools is off by default',
   },
   {
+    what: 'term dates ship with the program (issue 878), so a school server with no internet has them',
+    claim:
+      'from the Ministry of Education circular for each year, so the server does not need the internet for them',
+  },
+  {
     what: 'the backup status distinguishes successful transport from demonstrated recovery',
     claim: 'does not prove the backup can be restored',
   },

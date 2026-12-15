@@ -66,6 +66,25 @@ describe('parseSaveBody', () => {
     expect(refusal({ ...valid, expectedUpdatedAt: 'yesterday' })).toMatch(/expectedUpdatedAt/)
   })
 
+  it('accepts term-date corrections, checked before the password is tried', () => {
+    const term3 = { year: 2027, term: 3, start: '2027-08-30', end: '2027-10-29' }
+    // Ministry dates drop out: that is how a correction is removed.
+    const ministry = { year: 2027, term: 2, start: '2027-05-03', end: '2027-07-30' }
+    expect(
+      parseSaveBody({ ...valid, changes: { termCorrections: [ministry, term3] } }).changes,
+    ).toEqual({ termCorrections: [term3] })
+    expect(parseSaveBody({ ...valid, changes: { termCorrections: [] } }).changes).toEqual({
+      termCorrections: [],
+    })
+    expect(refusal({ ...valid, changes: { termCorrections: 'Term 3' } })).toMatch(/list/)
+    expect(
+      refusal({ ...valid, changes: { termCorrections: [{ ...term3, end: '2027-13-01' }] } }),
+    ).toMatch(/first and last day/)
+    expect(refusal({ ...valid, changes: { termCorrections: [{ ...term3, year: 2031 }] } })).toMatch(
+      /Only the terms listed/,
+    )
+  })
+
   it('refuses anything that is not a JSON object', () => {
     for (const body of [null, undefined, 'x', 3, [valid]]) {
       expect(refusal(body), JSON.stringify(body)).not.toBeNull()
