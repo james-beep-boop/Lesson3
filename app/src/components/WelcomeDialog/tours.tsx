@@ -5,6 +5,7 @@ import type { EditingTourGrant } from '@/lib/editingTour'
 import type { UserTypeLabel } from '@/access'
 import { DownloadIcon } from '@/components/DocButtons'
 import { initials } from '@/lib/initials'
+import { PRODUCT_NAME } from '@/lib/productName'
 import { subjectGradeLabel } from '@/lib/substrand'
 import type { TourStep } from './Tour'
 
@@ -194,7 +195,7 @@ function Toolbar({ lead, hi, caption }: { lead?: string; hi: 'lead' | 'PDF'; cap
   )
 }
 
-export const teacherTourTitle = (name: string) => `Welcome, ${name}!`
+export const teacherTourTitle = (name: string) => `Welcome to ${PRODUCT_NAME}, ${name}!`
 
 /**
  * The teacher tour's steps. `canEdit` (an administrator, or a Teacher with editing access) leaves out

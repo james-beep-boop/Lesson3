@@ -6,12 +6,12 @@ import { AccordionPanel } from './Accordion'
 
 export function SystemUpdatePanel() {
   return (
-    <AccordionPanel id="system.update" title={`Update ${PRODUCT_NAME}`}>
+    <AccordionPanel id="system.update" title={`Update ${PRODUCT_NAME}`} help="manage.update">
       <p className="lp-manage__desc">
         Install a newer version of {PRODUCT_NAME} from a phone, a USB key, the internet or the
         server image.
       </p>
-      <Link className="btn lp-btn" href="/update-lesson3">
+      <Link className="btn lp-btn" href="/update">
         Open update
       </Link>
     </AccordionPanel>

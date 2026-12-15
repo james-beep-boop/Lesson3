@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Modal from '@/components/Modal'
+import { PRODUCT_NAME } from '@/lib/productName'
 import { manageStepHref, siteSteps, type AdminWelcome } from '@/lib/gettingStarted'
 import { caughtErrorMessage } from '@/lib/wireError'
 import { CHECKLIST_SAVE_FAILED, saveGettingStarted } from './saveGettingStarted'
@@ -29,6 +30,13 @@ const SUBJECT_STEPS = [
     label: 'Watch your messages',
     notes: [
       'Teachers will ask you for editing access by messaging you. A blue number at the top right of the page next to your profile icon notifies you of a new message. Be sure to check them.',
+    ],
+  },
+  {
+    id: 'usage',
+    label: 'See how your lessons are used',
+    notes: [
+      'Open Manage → Usage to see what teachers open and download, and which lessons nobody has used yet.',
     ],
   },
 ] as const
@@ -73,7 +81,7 @@ export default function AdminWelcomeDialog({
 
   return (
     <Modal
-      title={site ? `Welcome, ${name}!` : `You now look after ${welcome.title}`}
+      title={site ? `Welcome to ${PRODUCT_NAME}, ${name}!` : `You now look after ${welcome.title}`}
       onClose={() => {}}
       className={styles.dialog}
     >

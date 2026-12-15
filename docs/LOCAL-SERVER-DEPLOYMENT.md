@@ -314,7 +314,8 @@ rules.
 
 1. Ask teachers to save their work. Check that backups are up to date.
 2. Sign in as a Site administrator over the school's Wi-Fi.
-3. Open **Manage → System → Update Maandalio**.
+3. Open **Manage → System → Update Maandalio** and choose **Open update**. You can also add
+   `/update` to the end of the school's Maandalio address.
 4. Look for an update on the server or a USB key. You can also send the ARES files from your
    phone or check the internet and choose to download.
 5. Tap **Update to…** and check that the update is signed by ARES. Enter your sign-in password
