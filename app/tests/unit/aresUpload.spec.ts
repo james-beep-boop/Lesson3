@@ -27,6 +27,7 @@ import {
   MAX_ARES_ZIP_ENTRIES,
 } from '../../src/ingest/aresUpload/limits'
 import { recogniseFile } from '../../src/ingest/aresUpload/registry'
+import { reviewGroups } from '../../src/ingest/aresUpload/reviewGroups'
 import { selectedRows } from '../../src/ingest/aresUpload/selection'
 import {
   appendStagedPart,
@@ -586,6 +587,79 @@ describe('plain-language report rows', () => {
       status: 'check',
       detail: 'Decide on its presentation (pkg.zip/SS2.1/L01.spec.json) first.',
     })
+  })
+
+  // Issue 908: the review groups these by type, so every follow-only file is counted with its group.
+  it('marks presentations waiting for plans, unreadable ones, the files that follow them and build logs', async () => {
+    const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#000' } })
+      .png()
+      .toBuffer()
+    const biology = release()
+    const physics = release()
+    const other = release()
+    const [artId] = deckArtIds(biology[1].spec)
+    const plantNutrition = 'pkg/Biology/Grade_10/SS2.1_Plant_Nutrition'
+    const cellDivision = 'pkg/Biology/Grade_10/SS1.2_Cell_Division'
+    const { report, row } = await checkZip({
+      [`${plantNutrition}/L01.spec.json`]: json(biology[1].spec),
+      [`${plantNutrition}/L01.aids.json`]: json(biology[1].aids),
+      [`${plantNutrition}/L09.spec.json`]: json(biology[9].spec),
+      [`${plantNutrition}/L09.aids.json`]: json(biology[9].aids),
+      [`${plantNutrition}/art/${artId}.png`]: png,
+      [`${plantNutrition}/L01.buildlog.json`]: json({ steps: [] }),
+      [`${plantNutrition}/L09.buildlog.json`]: 'not JSON at all',
+      'pkg/Physics/SS1.1_Measurement/L01.spec.json': json(physics[1].spec),
+      [`${cellDivision}/L09.spec.json`]: '{ "slides": [',
+      [`${cellDivision}/L09.aids.json`]: json(other[9].aids),
+      [`${cellDivision}/art/lonely_pic.png`]: png,
+    })
+    expect(row(`${plantNutrition}/L01.spec.json`)).toMatchObject({
+      status: 'check',
+      waitingForPlan: 'Biology 2.1 Plant Nutrition',
+    })
+    expect(row('pkg/Physics/SS1.1_Measurement/L01.spec.json').waitingForPlan).toBe(
+      'Physics 1.1 Measurement',
+    )
+    expect(row(`${plantNutrition}/L01.aids.json`).follows).toBe(
+      row(`${plantNutrition}/L01.spec.json`).id,
+    )
+    expect(row(`${plantNutrition}/art/${artId}.png`).follows).toBeDefined()
+    expect(row(`${cellDivision}/L09.spec.json`).unreadable).toBe(
+      'Biology 1.2 Cell Division, Lesson 9',
+    )
+    expect(row(`${cellDivision}/L09.aids.json`)).toMatchObject({ status: 'check', orphan: true })
+    expect(row(`${cellDivision}/art/lonely_pic.png`)).toMatchObject({ orphan: true })
+    for (const log of ['L01', 'L09'])
+      expect(row(`${plantNutrition}/${log}.buildlog.json`)).toMatchObject({
+        status: 'info',
+        skipped: 'build-log',
+        warnings: [],
+      })
+
+    const groups = reviewGroups(report.rows)
+    const files = (rows: UploadRow[]) => rows.map(({ file }) => file.replace('pkg.zip/', '')).sort()
+    expect(groups.changed).toBeUndefined()
+    expect(groups.waiting!.substrands).toEqual([
+      { name: 'Biology 2.1 Plant Nutrition', count: 2 },
+      { name: 'Physics 1.1 Measurement', count: 1 },
+    ])
+    expect(files(groups.waiting!.followers)).toEqual([
+      `${plantNutrition}/L01.aids.json`,
+      `${plantNutrition}/L09.aids.json`,
+      `${plantNutrition}/art/${artId}.png`,
+    ])
+    expect(files(groups.unreadable!.rows)).toEqual([`${cellDivision}/L09.spec.json`])
+    expect(files(groups.unreadable!.followers)).toEqual([
+      `${cellDivision}/L09.aids.json`,
+      `${cellDivision}/art/lonely_pic.png`,
+    ])
+    expect(files(groups.skipped)).toEqual([
+      `${plantNutrition}/L01.buildlog.json`,
+      `${plantNutrition}/L09.buildlog.json`,
+    ])
+    // Nothing is left to list on its own.
+    expect(groups.others).toEqual([])
+    expect(groups.following.size).toBe(0)
   })
 
   it('tells used ID files from ones with no presentation', async () => {

@@ -1558,8 +1558,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                     <li>
                       Choose <strong>Upload and review</strong>. Keep the page open while the ZIP is
-                      sent. Files that need something from you come first. The rest fold into one
-                      line per kind; choose <strong>Show details</strong> to see them.
+                      sent. Every question for you is in the{' '}
+                      <strong>Decide before importing</strong> box at the top, with the{' '}
+                      <strong>Import</strong> button. Nothing below it needs an answer.
                     </li>
                     <li>
                       After a large ZIP is sent, the site checks and imports it on its own and shows
@@ -1567,8 +1568,17 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       progress or the result.
                     </li>
                     <li>
+                      If lesson plans or presentations have changed, answer the one question for all
+                      of them. Nothing is picked at first. Choose{' '}
+                      <strong>Replace (start again at 1.0.0)</strong>,{' '}
+                      <strong>Add as a new version</strong> or{' '}
+                      <strong>{"Don't update these"}</strong> (keep the ones already on the site;
+                      their pictures and handouts are not imported either). Replacing a lesson plan
+                      or presentation deletes nothing a person saved.
+                    </li>
+                    <li>
                       Where a presentation says <strong>Needs your decision</strong>, choose its
-                      sub-strand and lesson.
+                      sub-strand and lesson. Tick any lesson retirement you accept.
                     </li>
                     <li>
                       Tick any new subjects and grades to create. If a subject name looks familiar,
@@ -1579,16 +1589,10 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       subjects and grades.
                     </li>
                     <li>
-                      For changed lesson plans and presentations, choose{' '}
-                      <strong>Replace (start again at 1.0.0)</strong> or{' '}
-                      <strong>Add as a new version</strong>. The choice applies to all listed
-                      changes to an ARES Official lesson plan or presentation. Replace is selected
-                      first.
-                    </li>
-                    <li>
-                      Read the red warnings. Tick <strong>Replace all N listed</strong> or{' '}
-                      <strong>Approve all N listed</strong>. Replacing a lesson plan or presentation
-                      deletes nothing a person saved.
+                      Read <strong>Needs your attention</strong>. Each kind of problem is one line
+                      that says what to do, such as uploading the missing lesson plans and then the
+                      same ZIP again. <strong>Everything else</strong> folds the rest into one line
+                      per kind; choose <strong>Show details</strong> to see them.
                     </li>
                     <li>
                       If the upload asks for your current password, enter it to confirm the changes.

@@ -6,7 +6,8 @@ export function selectedRows(rows: UploadRow[], choices: UploadChoices) {
     rows.flatMap((row) => {
       if (
         row.status === 'new' ||
-        (row.status === 'replace' && (row.individual ? individual.has(row.id) : choices.replaceAll))
+        (row.status === 'replace' &&
+          (row.individual ? individual.has(row.id) : choices.replaceAll === true))
       )
         return [row.id]
       return []
@@ -29,3 +30,11 @@ export function selectedRows(rows: UploadRow[], choices: UploadChoices) {
 export function includesReplacement(rows: UploadRow[], selected: ReadonlySet<string>) {
   return rows.some(({ id, status }) => status === 'replace' && selected.has(id))
 }
+
+/** Changed files that one answer covers: every replacement not ticked on its own. */
+export const changedTogether = (rows: UploadRow[]) =>
+  rows.filter(({ status, individual }) => status === 'replace' && !individual)
+
+/** The check found changed files, and the choices don't say whether to update them. */
+export const changedUnanswered = (rows: UploadRow[], choices: UploadChoices) =>
+  choices.replaceAll === undefined && changedTogether(rows).length > 0

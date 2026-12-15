@@ -10,7 +10,11 @@ import {
 } from '../ingest/aresUpload/background'
 import { checkAresUpload } from '../ingest/aresUpload/check'
 import { commitAresUpload, staleUpload as stale } from '../ingest/aresUpload/commit'
-import { includesReplacement, selectedRows } from '../ingest/aresUpload/selection'
+import {
+  changedUnanswered,
+  includesReplacement,
+  selectedRows,
+} from '../ingest/aresUpload/selection'
 import type { readAresUpload } from '../ingest/aresUpload/inputs'
 import {
   aresDirectTooLarge,
@@ -87,7 +91,7 @@ function logRejectedSignIn(req: PayloadRequest) {
 
 function readChoices(field: FormDataEntryValue | null): UploadChoices {
   const invalid = () => new APIError('Check the choices for these files.', 400)
-  if (field === null) return { destinations: {}, replace: [], replaceAll: false }
+  if (field === null) return { destinations: {}, replace: [] }
   if (typeof field !== 'string' || field.length > 1_000_000) throw invalid()
   const raw: unknown = JSON.parse(field)
   if (!isObject(raw)) throw invalid()
@@ -95,7 +99,7 @@ function readChoices(field: FormDataEntryValue | null): UploadChoices {
   if (
     !isObject(destinations) ||
     !Array.isArray(replace) ||
-    typeof replaceAll !== 'boolean' ||
+    (replaceAll !== undefined && typeof replaceAll !== 'boolean') ||
     (planUpdate !== undefined && !isPlanUpdate(planUpdate)) ||
     Object.keys(destinations).length > MAX_ARES_FILES ||
     replace.length > MAX_ARES_FILES
@@ -156,6 +160,9 @@ function assertImportable(report: UploadReport, choices: UploadChoices) {
     report.rows.some((row) => row.denied && choices.replace.includes(row.id))
   )
     throw new APIError('You do not have permission to import that file.', 403)
+  // Changed files need an answer (update them, or keep the copies here); no answer writes nothing.
+  if (changedUnanswered(report.rows, choices))
+    throw new APIError('Choose what to do with the changed files, then import.', 400)
 }
 
 const signInRejected =

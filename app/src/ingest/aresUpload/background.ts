@@ -21,6 +21,7 @@ import { checkAresUpload } from './check'
 import { commitAresUpload, staleUpload, type CheckSummary } from './commit'
 import { indexAresFiles, indexedReleaseRefusal, releaseRefusalMessage } from './folder'
 import { assertFreeSpace } from './freeSpace'
+import { isBuildLogFile } from './inputs'
 import {
   aresExpandedTooLarge,
   MAX_ARES_EXPANDED_BYTES,
@@ -166,8 +167,9 @@ export async function queueBackgroundImport(
     state: 'queued',
     queuedAt: Date.now(),
     phase: 'importing',
-    done: 0,
-    total: job.units!.reduce((total, { weight }) => total + weight, 0),
+    // The check's total: the units' weights and, when counting files, the list of files.
+    done: job.total - job.units!.reduce((total, { weight }) => total + weight, 0),
+    total: job.total,
     choices,
     selected: [...selected],
     error: undefined,
@@ -311,6 +313,23 @@ async function checkUnit(
   )
 }
 
+/**
+ * Each unit's share of the files, counting each file once: a picture several presentations use is
+ * checked with each of their units, but the report lists it once.
+ */
+export function fileWeights(units: Pick<Unit, 'files'>[]) {
+  const seen = new Set<string>()
+  return units.map(({ files }) => {
+    let weight = 0
+    for (const { id } of files) {
+      if (seen.has(id)) continue
+      seen.add(id)
+      weight++
+    }
+    return weight
+  })
+}
+
 const writable = (row: UploadRow) => row.status === 'new' || row.status === 'replace'
 
 function mergeRow(rows: Map<string, UploadRow>, row: UploadRow) {
@@ -329,16 +348,18 @@ function mergeRow(rows: Map<string, UploadRow>, row: UploadRow) {
   }
 }
 
-async function checkLarge(req: PayloadRequest, upload: Upload, job: BackgroundUpload) {
+export async function checkLarge(req: PayloadRequest, upload: Upload, job: BackgroundUpload) {
   const zip = await openZip(upload, job.zip)
   // Refuse early by name. Indexing also counts JSON objects under other names.
   if (
-    zip.entries.filter(({ name }) => !isSystemJunkFile(name) && /\.json$/i.test(name)).length >
-    MAX_ARES_JSON_FILES
+    zip.entries.filter(
+      ({ name }) => !isSystemJunkFile(name) && !isBuildLogFile(name) && /\.json$/i.test(name),
+    ).length > MAX_ARES_JSON_FILES
   )
     throw new IngestError(`Choose up to ${MAX_ARES_JSON_FILES} JSON files at a time.`)
   await assertFreeSpace(0, zip.expandedBytes)
-  job.total = zip.entries.length
+  // Folders are not entries. Mac system files are, but the report doesn't count them as files.
+  job.total = zip.entries.filter(({ name }) => !isSystemJunkFile(name)).length
   job.index ??= await indexAresFiles(
     req,
     {
@@ -363,12 +384,14 @@ async function checkLarge(req: PayloadRequest, upload: Upload, job: BackgroundUp
     )
   const lessons = grouped.map(lessonsIn)
   const byLesson = lessons.some(Boolean)
-  const weights = grouped.map((unit, i) => (byLesson ? lessons[i] : unit.files.length))
+  const weights = byLesson ? lessons : fileWeights(grouped)
+  // The list of files is a row of the report too, so a count of files includes it from the start.
+  const listed = !byLesson && index.manifest ? 1 : 0
   Object.assign(job, {
     phase: 'checking',
     counting: byLesson ? 'lessons' : 'files',
-    done: 0,
-    total: weights.reduce((total, weight) => total + weight, 0),
+    done: listed,
+    total: listed + weights.reduce((total, weight) => total + weight, 0),
   })
 
   const rows = new Map<string, UploadRow>()

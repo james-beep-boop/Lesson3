@@ -1228,12 +1228,15 @@ version remains a later phase, alongside stable row identity and support for str
   are refused. A legacy file with an empty sub-strand ID has no legacy match.
 - **Official on import.** A new plan starts at 1.0.0 Official. On the combined upload review, a
   Site administrator chooses once for all incoming plans that would take over from an ARES Official.
-  **Replace (start again at 1.0.0)** is selected first. It keeps the plan and its permanent IDs and
+  The question has three answers and none is selected at first; Import stays blocked until one is
+  chosen (issue 908). **Replace (start again at 1.0.0)** keeps the plan and its permanent IDs and
   creates Official 1.0.0 in a new round through the shared replacement writer. Old ARES versions
   stay in the replacement archive for a year, and people's saved versions show **Based on an older
   plan**. **Add as a new version** makes the next whole major in the current round Official and
   keeps the full history. Either choice moves attached presentations and supporting files with their
-  lessons and pre-warms the new Official's artifacts. The same one choice covers changed
+  lessons and pre-warms the new Official's artifacts. **Don't update these** keeps the plans and
+  presentations already here and imports none of the changed items, nor the files that are imported
+  only with them (their pictures, handouts and the presentations of a changed plan). The same one choice covers changed
   presentations in the upload (issue 772, see the presentation upload rules in §7); it is shown when
   at least one plan or presentation would take over from an imported Official. The upload asks for the current password when
   approving these changes. The new release uses the next whole major and waits for the subject-grade
@@ -1371,7 +1374,10 @@ the incoming plan chosen for it. A picture shared across units has one report ro
 with each lesson that uses it. Both import routes check a named release across the whole set
 before writing any unit. The job can use a subject or grade it created for an earlier unit and
 still checks for other changes before writing. The page
-shows "Reading the ZIP… X of Y files", "Checking… X of Y lessons" and "Importing… X of Y lessons".
+shows "Reading the ZIP… X of Y files", then "Checking… X of Y lessons" and "Importing… X of Y
+lessons" when the ZIP holds lesson plans, or "… X of Y files" when it doesn't. A count of files counts
+the same files as the review's "Found N files": no folders, no Mac system files, and a picture
+checked with several units once.
 The job carries on if the page closes. `GET /api/ares-upload` returns the administrator's latest
 background upload: its state and progress, and its report or receipt once it ends. With
 `?uploadId=` it returns that upload, or 404 if it belongs to someone else. Reopening the upload
@@ -1415,15 +1421,42 @@ Matching picture bytes are unchanged. The report warns about older pictures that
 moves to Recently deleted after the new copy commits.
 
 The check labels each file **New**, **Unchanged**, **Replaces existing** or gives a reason it
-cannot be imported. Replacement warnings are red and start unticked. New plan versions follow
-the release rules above. A plan's previous Official stays in its history.
+cannot be imported. Replacements are red and nothing approves them at first. New plan versions
+follow the release rules above. A plan's previous Official stays in its history.
+
+**Review layout (issue 908, operator decisions 2026-12-15).** The review groups problems by type and
+gives each group one recommended action:
+
+- Under "Found N files", one **Decide before importing** box holds every question: the one question
+  for changed lesson plans, presentations and pictures (heading "N presentations have changed", or
+  "lesson plans", or "lesson plans and presentations"; answers Replace, Add as a new version, and
+  Don't update these, with a "Show the N presentations" disclosure), each row with its own choice
+  (a lesson retirement or a replacement that touches people's work keeps its own tick; a
+  presentation that needs a destination keeps its pickers), new subjects and grades, then the
+  password box and Import and Cancel. Nothing below the box asks for a decision. Without an answer
+  the server refuses the import (400) and writes nothing; the answer is part of the signed choices.
+- **Needs your attention** lists presentations whose lesson plan isn't on the site as one group, by
+  sub-strand with a count each ("upload the lesson plans for these sub-strands, then upload this ZIP
+  again"), and presentation specs that couldn't be read as one group, named by subject, sub-strand
+  and lesson ("ask Mark for corrected files"). A handout or picture with no presentation counts with
+  the unreadable group when there is one. Other problems are listed one by one.
+- A picture or handout that only follows a presentation (waiting for its presentation's decision, or
+  imported only with a changed one) is counted with that presentation's group or row, never listed as
+  its own problem. The check marks these with display-only fields (`follows`, `waitingForPlan`,
+  `unreadable`, `orphan`) that stay out of the confirmation token.
+- `L<n>.buildlog.json` files are a known kind that is never kept or read. With unused ID files they
+  are counted on one folded line under **Everything else** ("Skipped N build logs and N unused ID
+  files."), after the per-kind lines and the ID-file line, and before the Mac-files line.
+- The import report uses the same groups, one line each with Show details: replaced (or added as new
+  versions, or not updated), added new, not imported because the lesson plans are missing, not
+  imported because they couldn't be read, other files not imported, already here, and skipped.
 
 A changed presentation or aids file never deletes the presentation, its versions or anyone's
 drafts (issue 772, operator decision 2026-12-12). The presentation row is kept, so its id, uid and
 lesson attachment stay; the `importFingerprint` on it is updated to the new files. The review's one
 choice for lesson plans applies (**Official on import** above):
 
-- **Replace (start again at 1.0.0)**, the first choice, writes through `replaceSeries`: the new
+- **Replace (start again at 1.0.0)** writes through `replaceSeries`: the new
   presentation is Official 1.0.0 in a new round. The imported versions go to **Replaced plans and
   presentations** for a year. People's versions and drafts stay, marked **Based on an older
   presentation**. Row text: "Replaces the Official (version 1.0.0) with a new version 1.0.0.
@@ -1442,7 +1475,7 @@ choice for lesson plans applies (**Official on import** above):
 
 Only a Site administrator can approve a changed presentation on the website (decision 2026-12-10);
 the server folder import uses the operator's approval. Nothing a person saved is at stake, so all
-these rows use **Replace all N listed** (or **Approve all N listed** for Add). The teacher aids and
+these rows are covered by the review's one question for changed files. The teacher aids and
 pictures go with the new version as before, with one exception: pictures belong to the lesson, not
 to a version, so while the newest import waits behind a person's Official (that Official was not
 saved from it), new bytes under a picture name already stored are **not** written. They would change

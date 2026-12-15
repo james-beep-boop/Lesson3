@@ -648,31 +648,49 @@ One ZIP file. The site works out what each file is.
 1. Open **Manage** and choose **Upload lesson plans, presentations and documents** to expand it.
 2. Choose a ZIP, a folder or individual files. On a phone, connect to the school Wi-Fi and choose a
    ZIP saved on the phone. To load a whole grade from the browser, choose one ZIP up to 4 GB.
-3. Choose **Upload and review**. Keep the page open while the ZIP is sent. Files that need something
-   from you are listed first, each with what it is in bold and its file name in grey. The other files
-   fold into one line per kind, such as "Presentations: 25 new". Choose **Show details** under a
-   line to see its files.
-4. Where a presentation says **Needs your decision**, choose its sub-strand and lesson. Choose
-   **Check these choices** to see what would be saved.
-5. If new subjects or grades are listed, tick the ones to create. If a subject name looks like
-   one you already use, tick it only if it is a separate subject. Then choose **Check these choices**.
-6. For changed lesson plans and presentations, choose **Replace (start again at 1.0.0)** or **Add
-   as a new version**. The choice applies to all listed changes to an ARES Official lesson plan or
-   presentation. Replace is selected first. The new plan or presentation becomes Official 1.0.0.
-   The old ARES versions are kept out of sight for a year. Versions saved by people stay in the
-   history, marked **Based on an older plan** or **Based on an older presentation**. Add as a new
-   version uses the next whole version and keeps the full history.
-7. Read any red warnings. Tick **Replace all N listed** or **Approve all N listed**. Replacing a
-   lesson plan or presentation deletes nothing a person saved.
-   If a release retires a lesson, read which lesson and files are affected. Tick **Accept the
-   lesson retirement** for that file to import it. The files stay available while the Official
-   version still includes the lesson. When the Official version leaves it out, find the files
-   under **Lesson removed** in **Manage**.
-8. If the upload asks for your current password, enter it to confirm the changes.
-9. Choose **Import**. The site uses the files it already received. The report says how many lesson
-   plans, presentations, teacher aids, pictures and supporting documents were saved. Files that
-   were not saved, and any warnings, stay listed under the report. The saved files fold into one
-   line per kind. Choose **Show details** to see them.
+3. Choose **Upload and review**. Keep the page open while the ZIP is sent. The review says how
+   many files it found. Under that, the **Decide before importing** box holds every question for
+   you, then the password box when one is needed, then **Import** and **Cancel**. Nothing below the
+   box needs an answer.
+4. If lesson plans or presentations have changed, the box asks one question, such as "369
+   presentations have changed". Nothing is picked at first, and **Import** waits until you choose:
+   - **Replace (start again at 1.0.0)**: the new plan or presentation becomes Official 1.0.0. The
+     old ARES versions are kept out of sight for a year. Versions saved by people stay in the
+     history, marked **Based on an older plan** or **Based on an older presentation**.
+   - **Add as a new version**: it becomes the next whole version, and the full history stays.
+   - **Don't update these**: the ones already on the site stay as they are. Their pictures and
+     handouts are not imported either.
+
+   The answer covers every changed plan and presentation. Choose **Show the N presentations** to see
+   them. Replacing a lesson plan or presentation deletes nothing a person saved.
+5. Some files have their own question in the box. Where a presentation says **Needs your
+   decision**, choose its sub-strand and lesson. If a release retires a lesson, read which lesson and
+   files are affected, and tick **Accept the lesson retirement** for that file to import it. The
+   files stay available while the Official version still includes the lesson. When the Official
+   version leaves it out, find the files under **Lesson removed** in **Manage**.
+6. If new subjects or grades are listed, tick the ones to create. If a subject name looks like
+   one you already use, tick it only if it is a separate subject. After choosing a lesson or a
+   subject, choose **Check these choices** to see what would be saved.
+7. Read **Needs your attention**, under the box. Each kind of problem is one line with what to do:
+   - "N presentations are waiting for their lesson plans" names the sub-strands. Upload the lesson
+     plans for those sub-strands, then upload the same ZIP again. Only those presentations are
+     added; everything else shows as already here.
+   - "N presentations couldn't be read" names each one. Their pictures and handouts are not
+     imported either. Ask Mark for corrected files.
+
+   A picture or handout that only goes with a presentation is counted with it, not listed on its
+   own. Other problems are listed one by one, each with what it is in bold and its file name in
+   grey.
+8. **Everything else** folds the files that need nothing into one line per kind, such as
+   "Presentations: 25 new". Build logs and unused ID files are skipped; Maandalio doesn't need
+   them. Choose **Show details** under a line to see its files.
+9. If the upload asks for your current password, enter it to confirm the changes.
+10. Choose **Import**. The site uses the files it already received. The report says how many lesson
+    plans, presentations, teacher aids, pictures and supporting documents were saved. Then it gives
+    one line per group: what was replaced (the old Officials are in **Manage → Replaced plans and
+    presentations**), added as new versions or not updated, what was added new, what was not
+    imported and why, what was already here, and what was skipped. Choose **Show details** under a
+    line to see its files.
 
 If a large ZIP upload pauses, check the WiFi and choose **Resume**. The upload carries on from where
 it stopped. If you closed or reloaded the page, choose the same ZIP and then choose **Resume**.
@@ -680,7 +698,8 @@ The site keeps the parts it received for an hour without activity. Choose **Canc
 stop and remove those parts.
 
 Once a large ZIP has been sent, the site checks it, and later imports it, on its own. The page shows
-how far it has got, such as "Checking… 300 of 728 lessons" or "Importing… 120 of 728 lessons". You
+how far it has got, such as "Checking… 300 of 728 lessons" or "Importing… 1,200 of 5,126 files".
+It counts the same files as the review: no folders and no hidden Mac files. You
 can close the page. When you open this section again, it shows the progress, the report or the
 import receipt. Only one large upload runs at a time. If someone else's is running, the page says
 "Waiting for another upload to finish…" and starts yours after it. If an import stops partway, the

@@ -70,7 +70,8 @@ async function reviewBigReport(
   fireEvent.change(files)
   fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))
   await screen.findByRole('group', { name: 'Check the files' })
-  fireEvent.click(screen.getByRole('checkbox', { name: /^Replace all \d+ listed$/ }))
+  // The one answer for the changed lesson plans.
+  fireEvent.click(screen.getByRole('radio', { name: 'Update them' }))
   return posted
 }
 

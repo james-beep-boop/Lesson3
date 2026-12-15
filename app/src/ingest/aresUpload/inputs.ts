@@ -76,6 +76,9 @@ async function fileHash(file: AresUploadFile) {
   }
 }
 
+/** ARES writes a build log beside each presentation. It is never kept, so it is never read. */
+export const isBuildLogFile = (path: string) => /\.buildlog\.json$/i.test(basename(path))
+
 export async function readAresFile(
   path: string,
   relative: string,
@@ -83,6 +86,7 @@ export async function readAresFile(
   manifest?: LessonManifest,
   countJson?: () => void,
 ): Promise<Partial<UploadInput>> {
+  if (isBuildLogFile(path)) return { bytes: Buffer.alloc(0), warnings: [] }
   const entry =
     manifest && Object.hasOwn(manifest.files, relative) ? manifest.files[relative] : undefined
   const declared = entry ? (entry.kind ?? 'lesson-plan') : undefined

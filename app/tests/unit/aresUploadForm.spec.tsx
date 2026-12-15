@@ -112,7 +112,7 @@ function rowTexts(list: HTMLElement) {
 // A fold line's own text, without the rows behind its Show details.
 const lineText = (item: Element) => item.firstChild?.textContent
 
-it('keeps rows that need a decision open at the top, folds the rest by kind, and clears the report on a new choice', async () => {
+it('puts every decision in one box at the top, problems below it, folds the rest by kind, and clears the report on a new choice', async () => {
   const report: UploadReport = {
     rows: [
       {
@@ -189,20 +189,37 @@ it('keeps rows that need a decision open at the top, folds the rest by kind, and
   fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))
 
   const checked = within(await screen.findByRole('group', { name: 'Check the files' }))
-  const checkChoices = checked.getByRole('button', { name: 'Check these choices' })
-  const replaceAll = checked.getByRole('checkbox', { name: 'Replace all 1 listed' })
-  fireEvent.click(replaceAll)
-  const password = checked.getByLabelText('Enter your current password to replace files')
-  const importButton = checked.getByRole<HTMLButtonElement>('button', {
+  const found = checked.getByText('Found 13 files.')
+  const box = within(checked.getByRole('region', { name: 'Decide before importing' }))
+  const question = box.getByRole('group', { name: '1 lesson plan has changed' })
+  const update = within(question).getByRole('radio', { name: 'Update them' })
+  // Nothing is picked at the start.
+  expect(
+    within(question)
+      .getAllByRole<HTMLInputElement>('radio')
+      .map(({ checked }) => checked),
+  ).toEqual([false, false])
+  const checkChoices = box.getByRole('button', { name: 'Check these choices' })
+  fireEvent.click(update)
+  const password = box.getByLabelText('Enter your current password to replace files')
+  const importButton = box.getByRole<HTMLButtonElement>('button', {
     name: 'Check these choices first',
   })
   expect(importButton.disabled).toBe(true)
-  expect(checked.getByText('Found 13 files.')).toBeTruthy()
+  expect(checked.queryByRole('checkbox', { name: /Replace all/ })).toBeNull()
+  // The changed plan is behind the question's disclosure; the individual one has its own tick.
+  expect(
+    rowTexts(
+      within(question).getByText('Show the 1 lesson plan').nextElementSibling as HTMLElement,
+    ),
+  ).toEqual([['Update the saved plan.', 'Updates the current copy', 'update.json']])
+  const own = box.getByRole('list', { name: 'Choose for these files' })
+  expect(rowTexts(own)).toEqual([
+    ['Replace the presentation.', 'Updates the current copy', 'slides.json'],
+  ])
 
   const open = checked.getByRole('list', { name: 'Needs your attention' })
   expect(rowTexts(open)).toEqual([
-    ['Replace the presentation.', 'Updates the current copy', 'slides.json'],
-    ['Update the saved plan.', 'Updates the current copy', 'update.json'],
     ['', 'Not a known file type', 'notes.txt'],
     ['', "Can't be uploaded", 'refused.pdf'],
     [
@@ -216,7 +233,7 @@ it('keeps rows that need a decision open at the top, folds the rest by kind, and
     'pkg.zip/pkg/presentations/Chemistry/SS2.1/L08.spec.json',
   )
 
-  const summary = checked.getByRole('list', { name: 'Files found' })
+  const summary = checked.getByRole('list', { name: 'Everything else' })
   expect(Array.from(summary.children).map(lineText)).toEqual([
     'Lesson plans: 1 new, 1 already here (no change), 1 older release, skipped',
     'Presentations: 1 new',
@@ -242,11 +259,19 @@ it('keeps rows that need a decision open at the top, folds the rest by kind, and
     ['ID file.', 'Read only (not kept)', '…/Chemistry/SS2.1/L08.ids.json'],
   ])
 
-  const ordered = [open, summary, checkChoices, replaceAll, password, importButton]
+  // Found, then every decision and the Import button, then the problems, then the rest.
+  const ordered = [found, question, own, checkChoices, password, importButton, open, summary]
   for (const [index, next] of ordered.slice(1).entries()) {
     expect(ordered[index].compareDocumentPosition(next)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   }
-  const slideRow = within(open).getByText('slides.json').closest('li')!
+  // Nothing to decide, and no button but Show details, below the box.
+  for (const list of [open, summary]) {
+    expect(within(list).queryAllByRole('button')).toEqual([])
+    expect(within(list).queryAllByRole('checkbox')).toEqual([])
+    expect(within(list).queryAllByRole('radio')).toEqual([])
+    expect(within(list).queryAllByRole('combobox')).toEqual([])
+  }
+  const slideRow = within(own).getByText('slides.json').closest('li')!
   expect(slideRow.className).toBe('ares-upload__replace')
   within(slideRow).getByRole('checkbox', { name: 'Replace the presentation for slides.json' })
 
@@ -298,10 +323,10 @@ it('counts every ID file, used or not, and keeps a technical note behind Show de
   fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))
 
   const checked = within(await screen.findByRole('group', { name: 'Check the files' }))
-  const summary = checked.getByRole('list', { name: 'Files found' })
+  const summary = checked.getByRole('list', { name: 'Everything else' })
   expect(Array.from(summary.children).map(lineText)).toEqual([
     '35 ID files were used to match the presentations to their lesson plans. The ID files are not kept.',
-    '2 ID files had no presentation in this upload, so they were not used. They are not kept.',
+    "Skipped 2 unused ID files. Maandalio doesn't need them.",
   ])
   expect(summary.children[0].querySelectorAll('details li')).toHaveLength(35)
   expect(summary.children[1].querySelectorAll('details li')).toHaveLength(2)
@@ -341,10 +366,16 @@ it('explains why import is disabled and counts eligible files when enabled', asy
   choose(screen.getByLabelText<HTMLInputElement>('Files'), 'slides.json')
   fireEvent.click(screen.getByRole('button', { name: 'Upload and review' }))
   const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name })
-  await screen.findByRole('button', { name: 'Nothing to import' })
+  await screen.findByRole('button', { name: 'Choose what to do first' })
+  expect(button('Choose what to do first').disabled).toBe(true)
+  expect(
+    screen.getByText('Choose what to do with the 1 changed presentation to continue.').className,
+  ).toBe('ares-upload__replace')
+  fireEvent.click(screen.getByRole('radio', { name: "Don't update these" }))
   expect(button('Nothing to import').disabled).toBe(true)
+  expect(screen.queryByText(/to continue\.$/)).toBeNull()
 
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Replace all 1 listed' }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Update them' }))
   const password = screen.getByLabelText('Enter your current password to replace files')
   fireEvent.change(password, { target: { value: ' ' } })
   expect(button('Enter your password to import').disabled).toBe(true)
@@ -634,7 +665,7 @@ it('resets the picker after an import and keeps the receipt with its file detail
     screen.getByRole<HTMLButtonElement>('button', { name: 'Upload and review' }).disabled,
   ).toBe(true)
 
-  const line = screen.getByText('Lesson plans: 1 added')
+  const line = screen.getByText('Added new: 1 lesson plan.')
   const details = line.parentElement!.querySelector('details')!
   expect(details.hasAttribute('open')).toBe(false)
   expect(within(details).getByText('Show details')).toBeTruthy()
@@ -698,7 +729,7 @@ it('keeps the screen on while checking and importing, and lets it sleep after ea
   }
 })
 
-it('keeps problems open in a mixed result, folds the added files and counts them by kind', async () => {
+it('gives the receipt one line per group, each with its files behind Show details', async () => {
   const mixed: UploadReport = {
     rows: [
       {
@@ -752,28 +783,25 @@ it('keeps problems open in a mixed result, folds the added files and counts them
   expect(
     screen.getByText('Imported 1 lesson plan, 1 teacher aid and 1 presentation picture.'),
   ).toBeTruthy()
-  const open = screen.getByRole('list', { name: 'Needs your attention' })
-  expect(rowTexts(open)).toEqual([
+  const receipt = screen.getByRole('list', { name: 'Import report' })
+  expect(Array.from(receipt.children).map(lineText)).toEqual([
+    'Added new: 1 lesson plan, 1 picture and 1 handout.',
+    'Not imported: 1 presentation and 1 other file.',
+    "Skipped 1 other file. Maandalio doesn't keep them.",
+  ])
+  const [added, missed] = Array.from(receipt.children).map((item) => item.querySelector('details')!)
+  expect(added.open).toBe(false)
+  expect(rowTexts(added.querySelector('ul')!)).toEqual([
     ['Add a lesson plan.', 'Added', 'plan.json'],
+    ['Add teacher aids.', 'Added', 'aid.json'],
+    ['Add a picture.', 'Added', 'picture.png'],
+  ])
+  within(added).getByText('plan.json has no teacher aids.')
+  expect(rowTexts(missed.querySelector('ul')!)).toEqual([
     ['Check which lesson this presentation is for.', 'Needs your decision', 'slides.json'],
     ['Not a known ARES file.', 'Not a known file type', 'notes.txt'],
   ])
-  within(open).getByText('plan.json has no teacher aids.')
-  const summary = screen.getByRole('list', { name: 'Files found' })
-  expect(Array.from(summary.children).map(lineText)).toEqual([
-    'Teacher aids: 1 added',
-    'Presentation pictures: 1 added, 1 read only (not kept)',
-  ])
-  const pictures = summary.children[1].querySelector('details')!
-  expect(pictures.open).toBe(false)
-  expect(rowTexts(pictures.querySelector('ul')!)).toEqual([
-    ['Add a picture.', 'Added', 'picture.png'],
-    [
-      'Same picture as picture.png; uploaded once.',
-      'Read only (not kept)',
-      'other-sub-strand/art/picture.png',
-    ],
-  ])
+  expect(screen.queryByRole('list', { name: 'Needs your attention' })).toBeNull()
   expect(screen.queryByText(/^Found/)).toBeNull()
 })
 
@@ -934,14 +962,20 @@ it('updates the review immediately and sends the selected plan update token', as
   )
   render(<UploadForm />)
   await checkFiles('plan.json')
+  // Nothing is picked at the start, and Import waits for an answer.
+  expect(screen.getAllByRole<HTMLInputElement>('radio').map(({ checked }) => checked)).toEqual([
+    false,
+    false,
+    false,
+  ])
   expect(
-    screen.getByRole<HTMLInputElement>('radio', { name: 'Replace (start again at 1.0.0)' }).checked,
+    screen.getByRole<HTMLButtonElement>('button', { name: 'Choose what to do first' }).disabled,
   ).toBe(true)
+  fireEvent.click(screen.getByRole('radio', { name: 'Replace (start again at 1.0.0)' }))
   expect(screen.getByText(details.replace)).toBeTruthy()
   fireEvent.click(screen.getByRole('radio', { name: 'Add as a new version' }))
   expect(screen.getByText(details['add-version'])).toBeTruthy()
   expect(posted).toHaveLength(1)
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Approve all 1 listed' }))
   fireEvent.change(screen.getByLabelText('Enter your current password to replace files'), {
     target: { value: 'current password' },
   })
@@ -950,21 +984,97 @@ it('updates the review immediately and sends the selected plan update token', as
   expect(posted.map((form) => form.get('action'))).toEqual(['check', 'select', 'import'])
   for (const form of posted.slice(1)) {
     expect(form.get('checkToken')).toBe('add-checked')
-    expect(JSON.parse(String(form.get('choices'))).planUpdate).toBe('add-version')
+    expect(JSON.parse(String(form.get('choices')))).toMatchObject({
+      planUpdate: 'add-version',
+      replaceAll: true,
+    })
   }
   expect(posted[2].get('confirmToken')).toBe('confirmed')
+  // The receipt says what the answer did.
+  expect(screen.getByText('Added 1 lesson plan as a new version.')).toBeTruthy()
+})
+
+it("sends Don't update these as no replacement, with the Add check token", async () => {
+  const details = {
+    replace: 'Replaces the Official with a new version 1.0.0.',
+    'add-version': 'This becomes the new Official version (3.0.0). Earlier versions are kept.',
+  }
+  const report: UploadReport = {
+    ...checkedPlan,
+    rows: [
+      {
+        id: '1',
+        file: 'slides/L01.spec.json',
+        kind: 'lesson-deck',
+        status: 'replace',
+        sentence: 'Changed presentation.',
+        detail: details['add-version'],
+        planUpdate: { nextVersion: '3.0.0', details },
+      },
+      {
+        id: '2',
+        file: 'slides/L01.aids.json',
+        kind: 'teacher-aids',
+        status: 'new',
+        sentence: 'Its handouts.',
+        requires: ['1'],
+      },
+      {
+        id: '3',
+        file: 'slides/new.json',
+        kind: 'lesson-plan',
+        status: 'new',
+        sentence: 'A new plan.',
+      },
+    ],
+    checkToken: 'add-checked',
+    planUpdateCheckTokens: { replace: 'replace-checked', 'add-version': 'add-checked' },
+  }
+  const posted: FormData[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, { body }: { body: FormData }) => {
+      posted.push(body)
+      if (body.get('action') === 'check') return Response.json(report)
+      if (body.get('action') === 'select') return Response.json({ confirmToken: 'confirmed' })
+      return Response.json({ ...report, imported: ['3'] })
+    }),
+  )
+  render(<UploadForm />)
+  await checkFiles('pkg.zip')
+  const keep = screen.getByRole('radio', { name: "Don't update these" })
+  expect(document.getElementById(keep.getAttribute('aria-describedby')!)!.textContent).toBe(
+    'Keep the ones already on the site. Their 1 handout is not imported either.',
+  )
+  // The handout follows its presentation, so it is counted with it and not listed on its own.
+  expect(screen.queryByRole('list', { name: 'Needs your attention' })).toBeNull()
+  expect(screen.queryByText('Teacher aids: 1 new')).toBeNull()
+  fireEvent.click(keep)
+  expect(screen.queryByLabelText('Enter your current password to replace files')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }))
+  await screen.findByRole('heading', { name: 'Import report:' })
+  for (const form of posted.slice(1)) {
+    expect(form.get('checkToken')).toBe('add-checked')
+    expect(JSON.parse(String(form.get('choices'))).replaceAll).toBe(false)
+  }
+  expect(posted[2].get('password')).toBeNull()
+  const receipt = screen.getByRole('list', { name: 'Import report' })
+  expect(Array.from(receipt.children).map(lineText)).toEqual([
+    'Not updated: 1 presentation. The ones already on the site were kept. Their 1 handout was not imported either.',
+    'Added new: 1 lesson plan.',
+  ])
 })
 
 it.each([
   {
     kinds: ['lesson-deck'] as const,
-    legend: 'How should changed presentations be added?',
+    legend: '1 presentation has changed',
     replace:
       "The new presentation becomes version 1.0.0. The old Official is kept out of sight for a year. Saved versions stay, marked 'Based on an older presentation'.",
   },
   {
     kinds: ['lesson-plan', 'lesson-deck'] as const,
-    legend: 'How should changed lesson plans and presentations be added?',
+    legend: '2 lesson plans and presentations have changed',
     replace:
       "The new plan or presentation becomes version 1.0.0. The old Official is kept out of sight for a year. Saved versions stay, marked 'Based on an older plan' or 'Based on an older presentation'.",
   },
@@ -993,7 +1103,10 @@ it.each([
   const group = screen.getByRole('group', { name: legend })
   expect(group.textContent).toContain(replace)
   expect(group.textContent).toContain('The new ')
-  fireEvent.click(screen.getByRole('checkbox', { name: `Replace all ${kinds.length} listed` }))
+  screen.getByText(
+    `Choose what to do with the ${kinds.length} changed ${kinds.length === 1 ? 'presentation' : 'lesson plans and presentations'} to continue.`,
+  )
+  fireEvent.click(within(group).getByRole('radio', { name: 'Replace (start again at 1.0.0)' }))
   // A replaced plan or presentation is kept out of sight, not deleted: no Recently deleted note.
   expect(screen.queryByText(/Recently deleted/)).toBeNull()
   expect(screen.getByLabelText('Enter your current password to replace files')).toBeTruthy()
@@ -1017,7 +1130,8 @@ it('still notes Recently deleted for an older presentation picture an upload rep
   render(<UploadForm />)
   await checkFiles('upload.zip')
   expect(screen.queryByRole('radio', { name: 'Replace (start again at 1.0.0)' })).toBeNull()
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Replace all 1 listed' }))
+  screen.getByRole('group', { name: '1 picture has changed' })
+  fireEvent.click(screen.getByRole('radio', { name: 'Update them' }))
   expect(screen.getByText(/Recently deleted/)).toBeTruthy()
 })
 
@@ -1069,27 +1183,41 @@ it('says why a file was not added, and starts the receipt with closed details', 
   const checking = screen.getByText('Lesson plans: 1 new').parentElement!.querySelector('details')!
   fireEvent.click(within(checking).getByText('Show details'))
   checking.open = true
+  fireEvent.click(screen.getByRole('radio', { name: "Don't update these" }))
   fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }))
 
   await screen.findByRole('heading', { name: 'Import report:' })
-  const receipt = screen.getByText('Lesson plans: 1 added').parentElement!.querySelector('details')!
-  expect(receipt.open).toBe(false)
-  const open = screen.getByRole('list', { name: 'Needs your attention' })
-  expect(rowTexts(open)).toEqual([
+  const receipt = screen.getByRole('list', { name: 'Import report' })
+  expect(Array.from(receipt.children).map(lineText)).toEqual([
+    'Not updated: 1 lesson plan. The ones already on the site were kept. Their 1 presentation was not imported either.',
+    'Added new: 1 lesson plan.',
+    'Not imported: 1 lesson plan.',
+  ])
+  for (const details of Array.from(receipt.querySelectorAll('details')))
+    expect(details.open).toBe(false)
+  const notAdded = Array.from(receipt.querySelectorAll('details li')).filter((item) =>
+    item.textContent?.includes('Not added'),
+  )
+  expect(
+    notAdded.map((item) => [
+      item.querySelector('strong')?.textContent,
+      item.querySelector('.ares-upload__status')?.textContent,
+      item.querySelector('.ares-upload__file')?.textContent,
+    ]),
+  ).toEqual([
     ['Updated plan.', 'Not added', 'update.json'],
     ['Presentation.', 'Not added', '…/a/b/L1.spec.json'],
     ['Retiring plan.', 'Not added', 'retire.json'],
   ])
-  const texts = Array.from(open.children).map((item) =>
-    Array.from(item.querySelectorAll('p')).map((p) => p.textContent),
-  )
-  expect(texts).toEqual([
-    ['Not added, because it was not ticked to replace the current copy.'],
+  expect(
+    notAdded.map((item) => Array.from(item.querySelectorAll('p')).map((p) => p.textContent)),
+  ).toEqual([
+    ['Not added, because you chose to keep the copy already here.'],
     ['Not added, because it goes with update.json, which was not added.'],
     ['Not added, because the lesson retirement was not accepted.'],
   ])
   expect(screen.queryByText(/becomes the new Official|Added as the Official/)).toBeNull()
-  for (const item of Array.from(open.children)) expect(item.className).toBe('')
+  for (const item of notAdded) expect(item.className).toBe('')
 })
 
 it('shows a background import after the page reopens, then its receipt', async () => {
@@ -1162,4 +1290,313 @@ it('waits for another upload, then checks new choices on the server without the 
   expect(
     await screen.findByRole('button', { name: 'Import 1 file' }, { timeout: 5_000 }),
   ).toBeTruthy()
+})
+
+// Issue 908: a whole-grade package with every kind of problem. Each kind is one group with one
+// recommended action, every decision sits in one box at the top, and a file that only follows a
+// presentation is counted with it, never listed on its own.
+describe('a package with every kind of problem', () => {
+  const deck = (id: string, extra: Partial<UploadRow>): UploadRow => ({
+    id,
+    file: `pkg.zip/${id}.spec.json`,
+    kind: 'lesson-deck',
+    status: 'new',
+    sentence: `Presentation ${id}.`,
+    ...extra,
+  })
+  const picture = (id: string, extra: Partial<UploadRow>): UploadRow => ({
+    id,
+    file: `pkg.zip/art/${id}.png`,
+    kind: 'deck-art',
+    status: 'new',
+    sentence: `Picture ${id}.`,
+    ...extra,
+  })
+  const handout = (id: string, extra: Partial<UploadRow>): UploadRow => ({
+    id,
+    file: `pkg.zip/${id}.aids.json`,
+    kind: 'teacher-aids',
+    status: 'new',
+    sentence: `Handout ${id}.`,
+    ...extra,
+  })
+  const details = {
+    replace: 'Replaces the Official (version 1.0.0) with a new version 1.0.0.',
+    'add-version': 'This becomes the new Official version (2.0.0). Earlier versions are kept.',
+  }
+  const changed = ['d1', 'd2', 'd3'].flatMap((id) => [
+    deck(id, {
+      status: 'replace',
+      detail: details['add-version'],
+      planUpdate: { nextVersion: '2.0.0', details },
+    }),
+    picture(`${id}-a`, { requires: [id] }),
+    picture(`${id}-b`, { requires: [id] }),
+    handout(`${id}-h`, { requires: [id] }),
+  ])
+  const waitFor = (substrand: string) => ({
+    status: 'check' as const,
+    detail: "Its lesson isn't in this app yet.",
+    waitingForPlan: substrand,
+  })
+  const waiting = [
+    deck('w1', waitFor('Biology 1.1 Introduction to Biology')),
+    deck('w2', waitFor('Biology 1.1 Introduction to Biology')),
+    deck('w3', waitFor('Physics 1.1 Measurement')),
+    handout('w1-h', {
+      status: 'check',
+      detail: 'Decide on its presentation first.',
+      follows: 'w1',
+    }),
+    picture('w1-a', {
+      status: 'check',
+      detail: 'Decide on its presentation first.',
+      follows: 'w1',
+    }),
+    picture('w1-b', {
+      status: 'check',
+      detail: 'Decide on its presentation first.',
+      follows: 'w1',
+    }),
+    picture('w3-a', {
+      status: 'check',
+      detail: 'Decide on its presentation first.',
+      follows: 'w3',
+    }),
+  ]
+  const unreadable: UploadRow[] = [
+    deck('u1', {
+      kind: undefined,
+      status: 'refused',
+      sentence: "This file couldn't be read.",
+      unreadable: 'Biology 1.2 Cell Division, Lesson 9',
+    }),
+    deck('u2', {
+      kind: undefined,
+      status: 'refused',
+      sentence: "This file couldn't be read.",
+      unreadable: 'Essential Mathematics 2.3 Fractions, Lesson 5',
+    }),
+    handout('u1-h', { status: 'check', orphan: true }),
+    handout('u2-h', { status: 'check', orphan: true }),
+    picture('lonely', { status: 'check', orphan: true }),
+  ]
+  const quiet: UploadRow[] = [
+    ...['1', '2', '3', '4'].map((n): UploadRow => ({
+      id: `log-${n}`,
+      file: `pkg.zip/L0${n}.buildlog.json`,
+      status: 'info',
+      sentence: 'Build log.',
+      skipped: 'build-log',
+    })),
+    ...(['used', 'used', 'unused'] as const).map((idFile, n): UploadRow => ({
+      id: `ids-${n}`,
+      file: `pkg.zip/L0${n}.ids.json`,
+      kind: 'presentation-ids',
+      status: 'info',
+      sentence: 'ID file.',
+      idFile,
+    })),
+    deck('n1', {}),
+    {
+      id: 'p1',
+      file: 'pkg.zip/plan.json',
+      kind: 'lesson-plan',
+      status: 'unchanged',
+      sentence: 'Plan.',
+    },
+  ]
+  const report: UploadReport = {
+    rows: [...changed, ...waiting, ...unreadable, ...quiet],
+    plans: [],
+    missing: [],
+    taxonomyDecided: true,
+    checkToken: 'add-checked',
+    planUpdateCheckTokens: { replace: 'replace-checked', 'add-version': 'add-checked' },
+    systemJunkSkipped: 5,
+  }
+  const followers = [
+    ...changed.filter(({ kind }) => kind !== 'lesson-deck'),
+    ...waiting.slice(3),
+    ...unreadable.slice(2),
+  ].map(({ file }) => file)
+
+  it('groups the review and puts every decision above the lists', async () => {
+    serve({ check: () => Response.json(report) })
+    render(<UploadForm />)
+    await checkFiles('pkg.zip')
+    const checked = within(screen.getByRole('group', { name: 'Check the files' }))
+    checked.getByText(`Found ${report.rows.length} files.`)
+
+    const box = within(checked.getByRole('region', { name: 'Decide before importing' }))
+    const question = within(box.getByRole('group', { name: '3 presentations have changed' }))
+    expect(
+      question
+        .getAllByRole<HTMLInputElement>('radio')
+        .map(({ checked, labels }) => [labels![0].textContent, checked]),
+    ).toEqual([
+      ['Replace (start again at 1.0.0)', false],
+      ['Add as a new version', false],
+      ["Don't update these", false],
+    ])
+    question.getByText(
+      'Keep the ones already on the site. Their 6 pictures and 3 handouts are not imported either.',
+    )
+    expect(
+      rowTexts(question.getByText('Show the 3 presentations').nextElementSibling as HTMLElement),
+    ).toEqual(
+      ['d1', 'd2', 'd3'].map((id) => [
+        `Presentation ${id}.`,
+        'Updates the current copy',
+        `pkg.zip/${id}.spec.json`,
+      ]),
+    )
+    box.getByText('Choose what to do with the 3 changed presentations to continue.')
+    const importButton = box.getByRole<HTMLButtonElement>('button', {
+      name: 'Choose what to do first',
+    })
+    expect(importButton.disabled).toBe(true)
+
+    const problems = checked.getByRole('list', { name: 'Not imported' })
+    const [waitingLine, unreadableLine] = Array.from(problems.children) as HTMLElement[]
+    expect(
+      Array.from(waitingLine.children)
+        .filter((child) => child.tagName === 'P')
+        .map((p) => p.textContent),
+    ).toEqual([
+      '3 presentations are waiting for their lesson plans',
+      'Biology 1.1 Introduction to Biology (2), Physics 1.1 Measurement (1).',
+      'Their 3 pictures and 1 handout wait with them.',
+      'What to do: upload the lesson plans for these 2 sub-strands, then upload this ZIP again. Only these will be added; everything else shows as already here.',
+    ])
+    expect(
+      Array.from(unreadableLine.children)
+        .filter((child) => child.tagName === 'P')
+        .map((p) => p.textContent),
+    ).toEqual([
+      "2 presentations couldn't be read: Biology 1.2 Cell Division, Lesson 9; Essential Mathematics 2.3 Fractions, Lesson 5.",
+      'Their 1 picture and 2 handouts are not imported either.',
+      'What to do: ask Mark for corrected files.',
+    ])
+    expect(
+      within(unreadableLine).getByText('Show the 5 files').parentElement!.querySelectorAll('li'),
+    ).toHaveLength(5)
+    // Nothing else needs attention, so there is no list of single problems.
+    expect(checked.queryByRole('list', { name: 'Needs your attention' })).toBeNull()
+
+    const rest = checked.getByRole('list', { name: 'Everything else' })
+    expect(Array.from(rest.children).map(lineText)).toEqual([
+      'Lesson plans: 1 already here (no change)',
+      'Presentations: 1 new',
+      '2 ID files were used to match the presentations to their lesson plans. The ID files are not kept.',
+      "Skipped 4 build logs and 1 unused ID file. Maandalio doesn't need them.",
+      'Skipped 5 hidden Mac system files. This is normal when a folder is zipped on a Mac.',
+    ])
+    // A follow-only file is never listed on its own: only inside its group's disclosure.
+    for (const file of followers) {
+      const items = checked.queryAllByTitle(file).map((item) => item.closest('details'))
+      expect(items.every(Boolean), file).toBe(true)
+      expect(within(rest).queryByTitle(file)).toBeNull()
+    }
+    // Every decision and the Import button come before the lists; none come after.
+    expect(importButton.compareDocumentPosition(problems)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    for (const list of [problems, rest]) {
+      expect(within(list).queryAllByRole('button')).toEqual([])
+      expect(within(list).queryAllByRole('radio')).toEqual([])
+      expect(within(list).queryAllByRole('checkbox')).toEqual([])
+    }
+
+    // An answer opens the import.
+    fireEvent.click(question.getByRole('radio', { name: 'Replace (start again at 1.0.0)' }))
+    expect(checked.queryByText(/to continue\.$/)).toBeNull()
+    fireEvent.change(box.getByLabelText('Enter your current password to replace files'), {
+      target: { value: 'current password' },
+    })
+    // Three presentations, their nine files and the new presentation.
+    expect(box.getByRole<HTMLButtonElement>('button', { name: 'Import 13 files' }).disabled).toBe(
+      false,
+    )
+  })
+
+  it('gives the import report the same groups', async () => {
+    const imported = [...changed.map(({ id }) => id), 'n1']
+    serve({
+      check: () => Response.json(report),
+      select: () => Response.json({ confirmToken: 'confirmed' }),
+      import: () => Response.json({ ...report, imported }),
+    })
+    render(<UploadForm />)
+    await checkFiles('pkg.zip')
+    fireEvent.click(screen.getByRole('radio', { name: 'Replace (start again at 1.0.0)' }))
+    fireEvent.change(screen.getByLabelText('Enter your current password to replace files'), {
+      target: { value: 'current password' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Import 13 files' }))
+    const receipt = await screen.findByRole('list', { name: 'Import report' })
+    expect(Array.from(receipt.children).map(lineText)).toEqual([
+      'Replaced 3 presentations. They start again at version 1.0.0. The old Officials are in Manage → Replaced plans and presentations. Their 6 pictures and 3 handouts came with them.',
+      'Added new: 1 presentation.',
+      'Not imported: 3 presentations are waiting for their lesson plans (Biology 1.1 Introduction to Biology (2), Physics 1.1 Measurement (1)). Their 3 pictures and 1 handout were not imported either. Upload the lesson plans, then upload the same files again.',
+      "Not imported: 2 presentations couldn't be read (Biology 1.2 Cell Division, Lesson 9; Essential Mathematics 2.3 Fractions, Lesson 5). Their 1 picture and 2 handouts were not imported either. Ask Mark for corrected files.",
+      'Already here with no change: 1 lesson plan.',
+      "Skipped 4 build logs, 1 unused ID file, 2 ID files and 5 hidden Mac system files. Maandalio doesn't keep them.",
+    ])
+    for (const line of Array.from(receipt.children)) {
+      const details = line.querySelector('details')
+      if (line.textContent?.includes('Mac') && !line.textContent.includes('build logs')) continue
+      expect(details?.open).toBe(false)
+      expect(within(details!).getByText('Show details').tagName).toBe('SUMMARY')
+    }
+  })
+})
+
+it('counts the files that follow a presentation listed on its own on its row', async () => {
+  const report: UploadReport = {
+    rows: [
+      {
+        id: '1',
+        file: 'pkg/L01.spec.json',
+        kind: 'lesson-deck',
+        status: 'check',
+        sentence: 'Presentation.',
+        detail: 'Two presentations in this upload have the same lesson ID. Keep one.',
+      },
+      {
+        id: '2',
+        file: 'pkg/art/one.png',
+        kind: 'deck-art',
+        status: 'check',
+        sentence: 'Presentation picture.',
+        follows: '1',
+      },
+      {
+        id: '3',
+        file: 'pkg/art/two.png',
+        kind: 'deck-art',
+        status: 'check',
+        sentence: 'Presentation picture.',
+        follows: '1',
+      },
+      {
+        id: '4',
+        file: 'pkg/L01.aids.json',
+        kind: 'teacher-aids',
+        status: 'check',
+        sentence: 'Teacher handouts and notes.',
+        follows: '1',
+      },
+    ],
+    plans: [],
+    missing: [],
+    taxonomyDecided: true,
+    checkToken: 'checked',
+  }
+  serve({ check: () => Response.json(report) })
+  render(<UploadForm />)
+  await checkFiles('pkg.zip')
+  const open = screen.getByRole('list', { name: 'Needs your attention' })
+  expect(rowTexts(open)).toEqual([['Presentation.', 'Needs your decision', 'pkg/L01.spec.json']])
+  within(open).getByText('2 pictures and 1 handout go with this presentation.')
+  expect(screen.queryByTitle('pkg/art/one.png')).toBeNull()
+  expect(screen.queryByRole('list', { name: 'Everything else' })).toBeNull()
 })
