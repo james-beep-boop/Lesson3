@@ -226,6 +226,9 @@ export const ADVISORY_LOCKS = {
   jobScheduleStats: { classifier: 1246975059, key: 1 }, // ASCII "JSTS"
   /** Shared by boot and a live lesson page warm. Postgres releases it when the worker dies. */
   warmLessonPlans: { classifier: 1246975059, key: 2 },
+  /** Usage counts' seen list: every action holds it shared while it marks a user seen, and the
+   *  nightly job holds it alone while it closes a period (`lib/usageCounts.ts`). ASCII "USAG". */
+  usagePeriods: { classifier: 1431519559, key: 1 },
 } as const
 export type AdvisoryLockName = keyof typeof ADVISORY_LOCKS
 

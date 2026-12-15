@@ -2,12 +2,14 @@
  * Usage counts over the wire (issue 877): the lesson page's `lesson-opened` beacon (401 signed out,
  * 404 for an unknown lesson, 204 with no body, and it writes nothing but a count), who may read the
  * counts through REST (Site and Subject Administrators) and that nobody writes them there, and the
- * page, a file download and a save counted by the running app. A count that fails (its table renamed
- * away) never breaks the page, the beacon or the download.
+ * page, a file download and a save counted by the running app. A download Payload does not send whole
+ * (a file missing on disk, a byte range) and a presentation picture are not counted. A count that
+ * fails (its table renamed away) never breaks the page, the beacon or the download.
  *
- * A non-staff login is signed out everywhere (issue 834), so the beacon answers it 401 like a
- * signed-out request; no such login exists over the wire, so `tests/int/usageCounts.int.spec.ts`
- * proves it with a test-only sign-in.
+ * The beacon answers a non-staff login 403. No such login can be made over the wire (Payload signs
+ * tokens only for the `users` collection), so `tests/int/usageCounts.int.spec.ts` proves the 403
+ * through Payload's REST router with a test-only sign-in, and the unit sweep
+ * `nonStaffLoginSignedOut.spec.ts` pins it for the handler.
  */
 import { readFile } from 'node:fs/promises'
 import { sql } from '@payloadcms/db-postgres'
@@ -30,6 +32,9 @@ let version: LessonBundleVersion
 const tokens: Partial<Record<RoleKey, string>> = {}
 const unitId = `${MARK}http-unit`
 const lessonId = `${MARK}http-lesson-1`
+/** The plan's and the lesson's keys in the counts (`planKeyOf`, `lessonKeyAt`). */
+const planKey = `ares:${unitId}`
+const lessonKey = `ares:${lessonId}`
 const pdf = new Uint8Array(
   await readFile(new URL('../fixtures/pdf-library/public-wire.pdf', import.meta.url)),
 )
@@ -53,8 +58,8 @@ async function count(action: string, lesson: string | null = null): Promise<numb
     await db().execute(sql`
       SELECT "count" FROM "usage_counts"
       WHERE "action" = ${action} AND "week" = ${usageWeek(new Date())}
-        AND "subject_grade" = ${fx.subjectGrade.id} AND "unit_id" = ${unitId}
-        AND "lesson_id" IS NOT DISTINCT FROM ${lesson} AND "period_kind" IS NULL
+        AND "subject_grade" = ${fx.subjectGrade.id} AND "plan_key" = ${planKey}
+        AND "lesson_key" IS NOT DISTINCT FROM ${lesson} AND "period_kind" IS NULL
     `),
   )
   return Number(row?.count ?? 0)
@@ -116,22 +121,22 @@ afterAll(async () => {
 
 describe('the lesson-opened beacon', () => {
   it('returns 401 signed out and counts nothing', async () => {
-    const before = await count('lesson-opened', lessonId)
+    const before = await count('lesson-opened', lessonKey)
     expect((await beacon(undefined, '1')).status).toBe(401)
-    expect(await count('lesson-opened', lessonId)).toBe(before)
+    expect(await count('lesson-opened', lessonKey)).toBe(before)
   })
 
   it('returns 404 for an unknown lesson or version', async () => {
-    const before = await count('lesson-opened', lessonId)
+    const before = await count('lesson-opened', lessonKey)
     for (const lesson of ['2', '0', 'abc']) {
       expect((await beacon('teacher', lesson)).status, lesson).toBe(404)
     }
     expect((await beacon('teacher', '1', 999_999_999)).status).toBe(404)
-    expect(await count('lesson-opened', lessonId)).toBe(before)
+    expect(await count('lesson-opened', lessonKey)).toBe(before)
   })
 
   it('counts the lesson, answers 204 with no body, and changes nothing else', async () => {
-    const before = await count('lesson-opened', lessonId)
+    const before = await count('lesson-opened', lessonKey)
     const stored = await fx.payload.findByID({
       collection: 'lesson-bundle-versions',
       id: version.id,
@@ -140,7 +145,7 @@ describe('the lesson-opened beacon', () => {
     const res = await beacon('teacher', '1')
     expect(res.status).toBe(204)
     expect(await res.text()).toBe('')
-    expect(await count('lesson-opened', lessonId)).toBe(before + 1)
+    expect(await count('lesson-opened', lessonKey)).toBe(before + 1)
     const after = await fx.payload.findByID({
       collection: 'lesson-bundle-versions',
       id: version.id,
@@ -149,7 +154,7 @@ describe('the lesson-opened beacon', () => {
     expect(after.updatedAt).toBe(stored.updatedAt)
     // A second open (another page view) is another count on the same row.
     expect((await beacon('editor', '1')).status).toBe(204)
-    expect(await count('lesson-opened', lessonId)).toBe(before + 2)
+    expect(await count('lesson-opened', lessonKey)).toBe(before + 2)
   })
 })
 
@@ -235,11 +240,17 @@ describe('actions counted by the running app', () => {
     const file = ((await uploaded.json()) as { doc: SupportingFile }).doc
     const download = `/api/supporting-files/file/${file.filename}`
 
-    const before = await count('download-quick-check', lessonId)
+    const before = await count('download-quick-check', lessonKey)
     const res = await wire(download, 'teacher')
     expect(res.status).toBe(200)
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(pdf)
-    expect(await count('download-quick-check', lessonId)).toBe(before + 1)
+    expect(await count('download-quick-check', lessonKey)).toBe(before + 1)
+
+    // A byte range (a resumed download, a viewer reading parts) is not a new download.
+    const part = await wire(download, 'teacher', { headers: { Range: 'bytes=0-9' } })
+    expect(part.status).toBe(206)
+    await part.arrayBuffer()
+    expect(await count('download-quick-check', lessonKey)).toBe(before + 1)
 
     // The file, the page and the beacon still work when every count fails.
     await withCountsBroken(async () => {
@@ -251,6 +262,57 @@ describe('actions counted by the running app', () => {
       // Let the page's count (not awaited) fail while the table is still away.
       await new Promise((resolve) => setTimeout(resolve, 500))
     })
+  })
+
+  it('counts no presentation picture, and no file Payload cannot send', async () => {
+    const upload = async (title: string) => {
+      const body = new FormData()
+      body.append(
+        '_payload',
+        JSON.stringify({ lessonPlan: fx.plan.id, lessonNumber: 1, kind: 'quick-check', title }),
+      )
+      body.append('file', new File([pdf], 'not-counted.pdf', { type: 'application/pdf' }))
+      const res = await wire('/api/supporting-files', 'subjectAdmin', { method: 'POST', body })
+      expect(res.status).toBe(201)
+      return ((await res.json()) as { doc: SupportingFile }).doc
+    }
+    const total = async () =>
+      Number(
+        rowsOf<{ n: string | null }>(
+          await db().execute(sql`
+            SELECT SUM("count") AS "n" FROM "usage_counts"
+            WHERE "week" = ${usageWeek(new Date())} AND "period_kind" IS NULL
+              AND "action" LIKE 'download-%' AND "plan_key" = ${planKey}
+          `),
+        )[0]?.n ?? 0,
+      )
+
+    // A presentation picture is served, and never counted (not even as download-other).
+    const picture = await upload(`${MARK}Picture`)
+    await db().execute(
+      sql`UPDATE "supporting_files" SET "kind" = 'deck-art' WHERE "id" = ${picture.id}`,
+    )
+    const before = await total()
+    const served = await wire(`/api/supporting-files/file/${picture.filename}`, 'teacher')
+    expect(served.status).toBe(200)
+    await served.arrayBuffer()
+    expect(await total()).toBe(before)
+
+    // A row whose file is gone from the disk: Payload answers 500 and nothing is counted.
+    const gone = await upload(`${MARK}Gone`)
+    const missing = `${MARK}missing.pdf`
+    await db().execute(
+      sql`UPDATE "supporting_files" SET "filename" = ${missing} WHERE "id" = ${gone.id}`,
+    )
+    try {
+      expect((await wire(`/api/supporting-files/file/${missing}`, 'teacher')).status).toBe(500)
+      expect(await total()).toBe(before)
+    } finally {
+      // Point the row back at its file, so teardown removes both.
+      await db().execute(
+        sql`UPDATE "supporting_files" SET "filename" = ${gone.filename} WHERE "id" = ${gone.id}`,
+      )
+    }
   })
 
   it('counts a saved version against its plan', async () => {

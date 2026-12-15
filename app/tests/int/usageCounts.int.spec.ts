@@ -15,9 +15,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import config from '../../src/payload.config.js'
 import { lessonOpenedEndpoint } from '../../src/endpoints/lessonOpened'
-import { inOwnTransaction } from '../../src/jobs/usageCounts'
+import { reauthenticate } from '../../src/endpoints/reauthenticate'
 import {
   closeUsagePeriods,
+  countKey,
   markCountingStarted,
   recordUsage,
   usageCountsSettled,
@@ -26,8 +27,11 @@ import {
 } from '../../src/lib/usageCounts'
 import type { LessonBundleVersion, SubjectGrade, User } from '../../src/payload-types'
 import { drizzleOf, rowsOf } from '../helpers/db'
+import { ADVISORY_LOCKS } from '../../src/lib/txDb'
 import { createTopicAs } from '../helpers/discussions'
 import {
+  createUserVerified,
+  deleteUserFixture,
   MARK,
   minimalBundleContent,
   setForumEnabled,
@@ -39,8 +43,15 @@ let fx: RoleFixture
 let version: LessonBundleVersion
 let sg2: SubjectGrade
 let plan2Id: number
+/** Two plans in the fixture's subject-grade with no ARES IDs, the first with a version whose two
+ *  lessons have none either. */
+let plainPlanIds: number[]
+let plainVersion: LessonBundleVersion
 const unitId = `${MARK}unit`
 const lessonIds = [`${MARK}lesson-1`, `${MARK}lesson-2`]
+/** The fixture plan's and lessons' keys in the counts (`planKeyOf`, `lessonKeyAt`). */
+const planKey = `ares:${unitId}`
+const lessonKeys = lessonIds.map((id) => `ares:${id}`)
 
 const db = () => drizzleOf(fx.payload)
 
@@ -50,8 +61,8 @@ type CountRow = {
   period_kind: string | null
   period_start: string | null
   subject_grade: string | null
-  unit_id: string | null
-  lesson_id: string | null
+  plan_key: string | null
+  lesson_key: string | null
   count: string
 }
 
@@ -59,24 +70,24 @@ type CountRow = {
 async function countRows(action: string, week: string): Promise<CountRow[]> {
   return rowsOf<CountRow>(
     await db().execute(sql`
-      SELECT "week", "action", "period_kind", "period_start", "subject_grade", "unit_id",
-             "lesson_id", "count"
+      SELECT "week", "action", "period_kind", "period_start", "subject_grade", "plan_key",
+             "lesson_key", "count"
       FROM "usage_counts"
       WHERE "action" = ${action} AND "week" = ${week}
         AND ("subject_grade" IS NULL OR "subject_grade" IN (${fx.subjectGrade.id}, ${sg2.id}))
-      ORDER BY "period_kind", "subject_grade" NULLS FIRST, "unit_id", "lesson_id"
+      ORDER BY "period_kind", "subject_grade" NULLS FIRST, "plan_key", "lesson_key"
     `),
   )
 }
 
 /** The count on one plan-scoped (or lesson-scoped) row; 0 when there is none. */
-async function planCount(action: UsageAction, lessonId: string | null = null, at = new Date()) {
+async function planCount(action: UsageAction, lessonKey: string | null = null, at = new Date()) {
   const row = (await countRows(action, usageWeek(at))).find(
     (r) =>
       r.period_kind === null &&
       Number(r.subject_grade) === fx.subjectGrade.id &&
-      r.unit_id === unitId &&
-      r.lesson_id === lessonId,
+      r.plan_key === planKey &&
+      r.lesson_key === lessonKey,
   )
   return Number(row?.count ?? 0)
 }
@@ -115,7 +126,7 @@ async function seenRows(period: string, start: string) {
   )
 }
 
-const close = (now: Date) => closeUsagePeriods(fx.payload, inOwnTransaction(fx.payload), now)
+const close = (now: Date) => closeUsagePeriods(fx.payload, now)
 
 beforeAll(async () => {
   fx = await setupRoleFixture()
@@ -156,6 +167,31 @@ beforeAll(async () => {
       overrideAccess: true,
     })
   ).id
+  plainPlanIds = []
+  for (const title of ['Plain plan A', 'Plain plan B']) {
+    const plan = await fx.payload.create({
+      collection: 'lesson-plans',
+      data: { title: `${MARK}${title}`, subjectGrade: fx.subjectGrade.id },
+      overrideAccess: true,
+    })
+    plainPlanIds.push(plan.id)
+  }
+  plainVersion = (await fx.payload.create({
+    collection: 'lesson-bundle-versions',
+    data: {
+      ...content,
+      lessons: ['Cells', 'Tissues'].map((title, i) => ({
+        ...content.lessons[0],
+        number: i + 1,
+        title,
+      })),
+      lessonPlan: plainPlanIds[0],
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.0',
+      title: `${MARK}No ARES IDs`,
+    } as never,
+    overrideAccess: true,
+  })) as LessonBundleVersion
 }, 120_000)
 
 afterAll(async () => {
@@ -166,21 +202,21 @@ afterAll(async () => {
 describe('weekly counts', () => {
   it('adds one to the weekly row, and a second action in the same week to the same row', async () => {
     const at = new Date('2031-03-05T10:00:00Z')
-    const target = { planId: fx.plan.id, lessonId: lessonIds[0] }
+    const target = { planId: fx.plan.id, lessonKey: lessonKeys[0] }
     const args = { action: 'download-pdf' as const, targets: [target], userId: fx.users.teacher.id }
     await recordUsage(fx.payload, { ...args, at })
-    expect(await planCount('download-pdf', lessonIds[0], at)).toBe(1)
+    expect(await planCount('download-pdf', lessonKeys[0], at)).toBe(1)
     // Later the same week (Sunday evening in Nairobi) is the same row.
     await recordUsage(fx.payload, { ...args, at: new Date('2031-03-09T18:00:00Z') })
-    expect(await planCount('download-pdf', lessonIds[0], at)).toBe(2)
+    expect(await planCount('download-pdf', lessonKeys[0], at)).toBe(2)
     const week = await countRows('download-pdf', usageWeek(at))
-    expect(week.filter((r) => r.lesson_id === lessonIds[0])).toHaveLength(1)
+    expect(week.filter((r) => r.lesson_key === lessonKeys[0])).toHaveLength(1)
     // Monday 00:30 in Nairobi is Sunday 21:30 UTC: already the next week.
     const nextWeek = new Date('2031-03-09T21:30:00Z')
     expect(usageWeek(nextWeek)).not.toBe(usageWeek(at))
     await recordUsage(fx.payload, { ...args, at: nextWeek })
-    expect(await planCount('download-pdf', lessonIds[0], at)).toBe(2)
-    expect(await planCount('download-pdf', lessonIds[0], nextWeek)).toBe(1)
+    expect(await planCount('download-pdf', lessonKeys[0], at)).toBe(2)
+    expect(await planCount('download-pdf', lessonKeys[0], nextWeek)).toBe(1)
   })
 
   it('loses no count when many requests arrive at once', async () => {
@@ -198,6 +234,28 @@ describe('weekly counts', () => {
     expect(await planCount('plan-opened', null, at)).toBe(25)
   })
 
+  it('keeps plans and lessons without ARES IDs on rows of their own', async () => {
+    const at = new Date('2031-05-07T08:00:00Z')
+    const plainRows = async (action: string) =>
+      (await countRows(action, usageWeek(at))).filter(
+        (r) =>
+          r.period_kind === null &&
+          Number(r.subject_grade) === fx.subjectGrade.id &&
+          r.plan_key !== planKey,
+      )
+    for (const planId of plainPlanIds) {
+      await recordUsage(fx.payload, {
+        action: 'plan-opened',
+        targets: [{ planId }],
+        userId: fx.users.teacher.id,
+        at,
+      })
+    }
+    expect((await plainRows('plan-opened')).map((r) => [r.plan_key, r.count])).toEqual(
+      plainPlanIds.map((id) => [`plan:${id}`, '1']),
+    )
+  })
+
   it('stores no user, day or time with a count', async () => {
     const columns = rowsOf<{ column_name: string; data_type: string }>(
       await db().execute(sql`
@@ -211,11 +269,11 @@ describe('weekly counts', () => {
         'count',
         'id',
         'key',
-        'lesson_id',
+        'lesson_key',
         'period_kind',
         'period_start',
+        'plan_key',
         'subject_grade',
-        'unit_id',
         'week',
       ].sort(),
     )
@@ -251,7 +309,7 @@ describe('unique users', () => {
       recordUsage(fx.payload, { action, targets, userId, at: week1 })
     await act(a, 'plan-opened', [plan1(), plan2()] as never[])
     await act(a, 'download-word', [plan1()] as never[])
-    await act(b, 'lesson-opened', [{ ...plan1(), lessonId: lessonIds[1] }] as never[])
+    await act(b, 'lesson-opened', [{ ...plan1(), lessonKey: lessonKeys[1] }] as never[])
     // Signing in alone makes a person active in the school only.
     await act(c, 'sign-in', ['school'] as never[])
 
@@ -292,6 +350,69 @@ describe('unique users', () => {
     })
     // The closed week's earlier "so far" numbers are kept, so the first weeks can be compared later.
     expect((await uniqueUsers('unique-users-so-far', 'week', w1, w1)).school).toBe(3)
+    // The year's week-one number counts each person from the week they were first seen.
+    expect(await uniqueUsers('unique-users-so-far', 'year', '2032-01-01', w1)).toEqual({
+      school: 3,
+      sg1: 2,
+      sg2: 1,
+    })
+  })
+
+  it('never puts a late action into a closed period, nor counts it twice', async () => {
+    // A request that started in week one (its `at`) reaches the seen list after week one closed.
+    await recordUsage(fx.payload, {
+      action: 'plan-opened',
+      targets: [plan1()],
+      userId: fx.users.siteAdmin.id,
+      at: week1,
+    })
+    expect(await seenRows('week', w1)).toEqual([])
+    await close(new Date('2032-02-18T09:00:00Z'))
+    expect(await uniqueUsers('unique-users', 'week', w1, w1)).toEqual({ school: 3, sg1: 2, sg2: 1 })
+    // The year is still running, so the person counts there, from week one.
+    expect((await uniqueUsers('unique-users-so-far', 'year', '2032-01-01', w1)).school).toBe(4)
+  })
+
+  it('makes an action racing the close wait, then stay out of the closed period', async () => {
+    const at = new Date('2032-03-03T09:00:00Z')
+    const w = usageWeek(at)
+    const final = countKey({
+      action: 'unique-users',
+      week: w,
+      periodKind: 'week',
+      periodStart: w,
+      subjectGrade: null,
+    })
+    const { classifier, key } = ADVISORY_LOCKS.usagePeriods
+    const pool = fx.payload.db.drizzle as unknown as {
+      transaction: (work: (tx: typeof pool) => Promise<void>) => Promise<void>
+      execute: (query: unknown) => Promise<unknown>
+    }
+    let late: Promise<void> | undefined
+    let lateDone = false
+    // The close, by hand: hold the lock alone, delete the seen list and write the final number.
+    await pool.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(${classifier}, ${key})`)
+      late = recordUsage(fx.payload, {
+        action: 'plan-opened',
+        targets: [plan1()],
+        userId: fx.users.teacher.id,
+        at,
+      }).then(() => {
+        lateDone = true
+      })
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      expect(lateDone).toBe(false) // waiting for the lock
+      await tx.execute(
+        sql`DELETE FROM "usage_seen" WHERE "period_kind" = 'week' AND "period_start" = ${w}`,
+      )
+      await tx.execute(sql`
+        INSERT INTO "usage_counts" ("key", "week", "action", "period_kind", "period_start", "count")
+        VALUES (${final}, ${w}, 'unique-users', 'week', ${w}, 0)
+      `)
+    })
+    await late
+    expect(await seenRows('week', w)).toEqual([])
   })
 
   it('closes every period missed while the server was off, once', async () => {
@@ -314,20 +435,28 @@ describe('unique users', () => {
       expect(await seenRows('week', w)).toEqual([])
     }
     const lastWeek2032 = usageWeek(new Date('2032-12-31T09:00:00Z'))
+    // Three from February, and the Site Administrator whose late action counted in the year only.
     expect(await uniqueUsers('unique-users', 'year', '2032-01-01', lastWeek2032)).toEqual({
-      school: 3,
-      sg1: 2,
+      school: 4,
+      sg1: 3,
       sg2: 2,
     })
     expect(await seenRows('year', '2032-01-01')).toEqual([])
+    // The weekly "so far" numbers of the weeks missed while the server was off are written too.
+    expect(
+      (await uniqueUsers('unique-users-so-far', 'year', '2032-01-01', usageWeek(weekB))).school,
+    ).toBe(4)
+    expect(
+      (await uniqueUsers('unique-users-so-far', 'year', '2032-01-01', lastWeek2032)).school,
+    ).toBe(4)
     // Running again changes nothing: a closed period keeps only its numbers.
     await close(new Date('2033-01-05T09:00:00Z'))
-    expect((await uniqueUsers('unique-users', 'year', '2032-01-01', lastWeek2032)).school).toBe(3)
+    expect((await uniqueUsers('unique-users', 'year', '2032-01-01', lastWeek2032)).school).toBe(4)
   })
 })
 
 describe('the actions, counted where they happen', () => {
-  it('counts an opened lesson, by its ARES lesson ID, and refuses unknown lessons', async () => {
+  it('counts an opened lesson by its lesson key, and refuses unknown lessons', async () => {
     const call = async (user: unknown, lesson: string, id = version.id) => {
       const req = await createLocalReq({ user: user as User }, fx.payload)
       req.routeParams = { id: String(id) }
@@ -339,19 +468,29 @@ describe('the actions, counted where they happen', () => {
         return { status: (error as { status?: number }).status }
       }
     }
-    const before = await planCount('lesson-opened', lessonIds[1])
+    const before = await planCount('lesson-opened', lessonKeys[1])
     expect(await call(fx.users.teacher, '2')).toEqual({ status: 204, body: '' })
-    expect(await planCount('lesson-opened', lessonIds[1])).toBe(before + 1)
+    expect(await planCount('lesson-opened', lessonKeys[1])).toBe(before + 1)
 
     for (const lesson of ['3', '0', 'x', '']) {
       expect((await call(fx.users.teacher, lesson)).status, lesson).toBe(404)
     }
     expect((await call(fx.users.teacher, '1', 999_999_999)).status).toBe(404)
     expect((await call(null, '1')).status).toBe(401)
-    expect(await planCount('lesson-opened', lessonIds[1])).toBe(before + 1)
+    expect(await planCount('lesson-opened', lessonKeys[1])).toBe(before + 1)
+
+    // Two lessons without ARES IDs, in a plan without one: two rows, each under the plan's own key.
+    for (const lesson of ['1', '2', '2']) {
+      expect((await call(fx.users.teacher, lesson, plainVersion.id)).status).toBe(204)
+    }
+    const rows = (await countRows('lesson-opened', usageWeek(new Date()))).filter(
+      (r) => r.plan_key === `plan:${plainPlanIds[0]}`,
+    )
+    expect(rows.map((r) => r.count).sort()).toEqual(['1', '2'])
+    expect(new Set(rows.map((r) => r.lesson_key)).size).toBe(2)
   })
 
-  it('treats a non-staff login as signed out at the lesson beacon (401, nothing counted)', async () => {
+  it('refuses a non-staff login at the lesson beacon (403, nothing counted)', async () => {
     const secret = randomUUID()
     const student = { ...fx.users.teacher, collection: 'students' } as unknown as User
     const strategy: AuthStrategy = {
@@ -363,7 +502,7 @@ describe('the actions, counted where they happen', () => {
     }
     fx.payload.authStrategies.unshift(strategy)
     try {
-      const before = await planCount('lesson-opened', lessonIds[0])
+      const before = await planCount('lesson-opened', lessonKeys[0])
       const res = await handleEndpoints({
         config,
         request: new Request(
@@ -371,8 +510,8 @@ describe('the actions, counted where they happen', () => {
           { method: 'POST', headers: { Authorization: `TestStudent ${secret}` } },
         ),
       })
-      expect(res.status).toBe(401)
-      expect(await planCount('lesson-opened', lessonIds[0])).toBe(before)
+      expect(res.status).toBe(403)
+      expect(await planCount('lesson-opened', lessonKeys[0])).toBe(before)
     } finally {
       fx.payload.authStrategies.splice(fx.payload.authStrategies.indexOf(strategy), 1)
     }
@@ -425,7 +564,44 @@ describe('the actions, counted where they happen', () => {
     ).toEqual([])
   })
 
-  it('counts an emailed plan once it is queued', async () => {
+  it('counts the session a password reset opens, and not a password re-check', async () => {
+    const email = `${MARK.toLowerCase()}reset@example.com`
+    const person = await createUserVerified(fx.payload, {
+      email,
+      name: `${MARK}Reset`,
+      password: fx.password,
+    })
+    try {
+      const token = await fx.payload.forgotPassword({
+        collection: 'users',
+        data: { email },
+        disableEmail: true,
+      })
+      await usageCountsSettled()
+      const before = await schoolCount('sign-in')
+      const res = await handleEndpoints({
+        config,
+        request: new Request('http://localhost/api/users/reset-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, password: 'a-brand-new-Password1!' }),
+        }),
+      })
+      expect(res.status, await res.clone().text()).toBe(200)
+      await usageCountsSettled()
+      expect(await schoolCount('sign-in')).toBe(before + 1)
+
+      // Confirming a password before a Save uses Payload's login too, but signs nobody in.
+      const req = await createLocalReq({ user: { ...person, collection: 'users' } }, fx.payload)
+      await reauthenticate(req, 'a-brand-new-Password1!')
+      await usageCountsSettled()
+      expect(await schoolCount('sign-in')).toBe(before + 1)
+    } finally {
+      await deleteUserFixture(fx.payload, person.id)
+    }
+  })
+
+  it('does not count an email that is only queued (the job counts it once sent)', async () => {
     const { token } = await fx.payload.login({
       collection: 'users',
       data: { email: fx.users.teacher.email, password: fx.password },
@@ -456,7 +632,7 @@ describe('the actions, counted where they happen', () => {
         overrideAccess: true,
       })
     }
-    expect(await planCount('emailed')).toBe(before + 1)
+    expect(await planCount('emailed')).toBe(before)
   })
 
   it('does not count system work with no user', async () => {

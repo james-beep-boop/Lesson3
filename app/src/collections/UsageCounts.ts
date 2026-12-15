@@ -45,18 +45,21 @@ export const UsageCounts: CollectionConfig = {
     // Unique users only: the period the number is for.
     { name: 'periodKind', type: 'select', options: [...USAGE_PERIODS] },
     { name: 'periodStart', type: 'text' },
-    // The scope. School-wide rows leave all three empty.
+    // The scope. School-wide rows leave all three empty. A plan is `ares:<unitId>`, else
+    // `plan:<id>`; a lesson is its lesson key (`ares:<lessonId>`, else its local key): `planKeyOf`
+    // and `lessonKeyAt` in lib/usageCounts.ts.
     { name: 'subjectGrade', type: 'number' },
-    { name: 'unitId', type: 'text' },
-    { name: 'lessonId', type: 'text' },
+    { name: 'planKey', type: 'text' },
+    { name: 'lessonKey', type: 'text' },
     { name: 'count', type: 'number', required: true },
   ],
 }
 
 /**
- * Who was active in a period that is still running (issue 877): the seen list behind unique users.
- * It holds user ids, so nobody reads, writes or deletes it through the API. The nightly job deletes a
- * period's rows when it writes the period's final number, so a closed period keeps only numbers.
+ * Who was active in a period that is still running, and from which week (issue 877): the seen list
+ * behind unique users. It holds user ids, so nobody reads, writes or deletes it through the API. The
+ * nightly job deletes a period's rows when it writes the period's final numbers, so a closed period
+ * keeps only numbers.
  */
 export const UsageSeen: CollectionConfig = {
   slug: 'usage-seen',
@@ -77,6 +80,9 @@ export const UsageSeen: CollectionConfig = {
     { name: 'subjectGrade', type: 'number' },
     // A plain number for the same reasons as `subjectGrade` above.
     { name: 'user', type: 'number', required: true },
+    // The week (its Monday) the user was first active in the period, so every weekly "so far"
+    // number can be worked out exactly, however late the nightly job runs.
+    { name: 'firstWeek', type: 'text', required: true },
   ],
   indexes: [{ fields: ['periodKind', 'periodStart'] }],
 }

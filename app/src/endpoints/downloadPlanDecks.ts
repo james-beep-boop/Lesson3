@@ -34,12 +34,12 @@ import { safePrefix } from '../generator/exportArtifacts'
 import { runWithConversionSlot } from '../lib/conversionLimit'
 import { enforceUserRateLimit } from '../lib/rateLimit'
 import { findReadablePlan, findReadableVersion } from '../lib/readBundle'
-import { deckOnPlanVersion } from '../lib/derivedLessonEffects'
+import { deckOnPlanVersion, type DocumentSnapshot } from '../lib/derivedLessonEffects'
 import { relId } from '../lib/relId'
 import { json } from './respond'
 import type { Deck, DeckVersion, LessonBundleVersion } from '../payload-types'
 import { staffUser } from '../access'
-import { countUsage, lessonIdAt } from '../lib/usageCounts'
+import { countUsage, lessonKeyAt } from '../lib/usageCounts'
 
 /**
  * The Official presentations the caller may have for this plan version (`:id`), in lesson order, read
@@ -101,8 +101,12 @@ export const planDeckUsageTargets = ({
   planVersion,
   planId,
   entries,
-}: Pick<Awaited<ReturnType<typeof readablePlanDecks>>, 'planVersion' | 'planId' | 'entries'>) =>
-  entries.map(({ deck }) => ({ planId, lessonId: lessonIdAt(planVersion, deck.lessonNumber) }))
+}: {
+  planVersion: DocumentSnapshot
+  planId: number
+  entries: { deck: { lessonNumber: number } }[]
+}) =>
+  entries.map(({ deck }) => ({ planId, lessonKey: lessonKeyAt(planVersion, deck.lessonNumber) }))
 
 /**
  * The ZIP of these presentations, in the order given: its renderers and its cache key. Every deck's

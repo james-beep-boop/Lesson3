@@ -1304,8 +1304,8 @@ export interface UsageCount {
   periodKind?: ('week' | 'year') | null;
   periodStart?: string | null;
   subjectGrade?: number | null;
-  unitId?: string | null;
-  lessonId?: string | null;
+  planKey?: string | null;
+  lessonKey?: string | null;
   count: number;
 }
 /**
@@ -1319,6 +1319,7 @@ export interface UsageSeen {
   periodStart: string;
   subjectGrade?: number | null;
   user: number;
+  firstWeek: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2516,8 +2517,8 @@ export interface UsageCountsSelect<T extends boolean = true> {
   periodKind?: T;
   periodStart?: T;
   subjectGrade?: T;
-  unitId?: T;
-  lessonId?: T;
+  planKey?: T;
+  lessonKey?: T;
   count?: T;
 }
 /**
@@ -2530,6 +2531,7 @@ export interface UsageSeenSelect<T extends boolean = true> {
   periodStart?: T;
   subjectGrade?: T;
   user?: T;
+  firstWeek?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

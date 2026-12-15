@@ -2,7 +2,6 @@ import { APIError, headersWithCors, loginOperation, type Endpoint } from 'payloa
 import { generatePayloadCookie } from 'payload/shared'
 import { assertDeclaredBodyWithin, readJsonBody, json } from './respond'
 import { withLoginCapacity } from '../lib/loginProtection'
-import { countUsage } from '../lib/usageCounts'
 
 /** Shadows only the HTTP handler; Payload still verifies passwords, sessions, fields and cookies. */
 export const protectedLoginEndpoint: Endpoint = {
@@ -41,8 +40,6 @@ export const protectedLoginEndpoint: Endpoint = {
         depth: rawDepth && /^\d+$/.test(rawDepth) ? Math.min(Number(rawDepth), 10) : undefined,
       })
       if (!result.token) throw new Error('Payload login returned no session token')
-      // Usage counts (issue 877): a sign-in, counted for the school only. Not awaited.
-      void countUsage(req.payload, result.user, 'sign-in', ['school'])
       const cookie = generatePayloadCookie({
         collectionAuthConfig: collection.config.auth,
         cookiePrefix: req.payload.config.cookiePrefix ?? 'payload',

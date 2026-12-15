@@ -1831,8 +1831,11 @@ charts come later.
 - **Grain.** One row per week (Monday start, Africa/Nairobi time) × action × scope, with a count.
   The week is the finest grain anywhere: no count row holds a user id, an IP address, a day or a
   time (`usage-counts` has no timestamps). Scope is the school, or a lesson plan (its subject-grade
-  and ARES `unitId`) and, where the action is about one lesson, the lesson (its ARES `lessonId`).
-  A plan or lesson without an ARES ID is counted with that ID empty, under its subject-grade.
+  and plan key) and, where the action is about one lesson, the lesson (its lesson key). A plan's key
+  is `ares:<unitId>`, else `plan:<id>`; a lesson's is `ares:<lessonId>`, else the local key the
+  repository already tracks it by across versions (`lessonKeysAt`), so plans and lessons without ARES
+  IDs never share a row. A supporting file counts against its lesson's key in the plan's Official
+  version.
 - **Actions.** `plan-opened` (the lesson plan page is sent), `lesson-opened` (a lesson is expanded;
   the page sends one `navigator.sendBeacon` per lesson per page view to
   `POST /api/lesson-bundle-versions/:id/lesson-opened?lesson=<n>`, 204, no body, counts only),
@@ -1840,11 +1843,19 @@ charts come later.
   server sends), `download-word` / `download-pdf` (a lesson plan document or ZIP),
   `download-presentation` (one presentation, or one per lesson in the plan's ZIP),
   `download-quick-check` / `download-answer-key` / `download-other` (a supporting file by its kind,
-  counted where Payload serves it, `upload.handlers`; presentation pictures are not counted;
-  teacher aids count as `download-other`), `emailed` (a plan, a presentation or the presentations
-  ZIP once queued), `edit-saved` (a new version of a plan or one of its presentations), `forum-post`
+  counted where Payload serves it, `upload.handlers`, only when Payload sends the whole file: not a
+  file missing on disk nor a byte-range request; presentation pictures are never counted; teacher
+  aids count as `download-other`), `emailed` (a plan, a presentation or each lesson of the
+  presentations ZIP, counted by the email job once the mail server took it, for the person who asked),
+  `edit-saved` (a new version of a plan or one of its presentations), `forum-post`
   (a topic or reply: its plan when it is about one, else the school), `favourite-added` and
-  `sign-in` (the school only).
+  `sign-in` (the school only: every session Payload issues, through the users collection's
+  `afterLogin` hook, so sign-in, password reset and the school's first registration; and the
+  teacher first sign-in, which issues its own session. The password re-check before a Save is not a
+  sign-in).
+- **The lesson beacon** answers 401 signed out, 403 for a non-staff login (the one exception to
+  "a non-staff login is signed out", named in the unit sweep), 404 for a lesson the caller cannot
+  see, else 204.
 - **Who counts.** Every signed-in staff user (`staffUser`), administrators included. Signed out,
   a non-staff login and system work (imports, prewarm, jobs, no `req.user`) are never counted.
 - **Failure is silent.** Counts are written on the pool, outside the caller's transaction; a failed
@@ -1854,11 +1865,16 @@ charts come later.
 - **Unique users.** For the school and each subject-grade, per week and per year (terms arrive with
   the term dates). A person is active in a subject-grade when they did any counted action on a plan
   or lesson there; signing in alone makes them active in the school only. While a period runs, a
-  seen list (`usage-seen`: period, scope, user id) records who was active. The nightly `usageCounts`
-  job (20:50 UTC = 23:50 Nairobi) writes `unique-users-so-far` rows tagged with the week taken, and
-  for each ended period writes the final `unique-users` row and deletes its seen list in one
-  transaction. A closed period keeps only numbers. After the server was off, Payload runs the job
-  soon after start and it closes every missed period.
+  seen list (`usage-seen`: period, scope, user id, first active week) records who was active. The
+  nightly `usageCounts` job (20:50 UTC = 23:50 Nairobi) writes, for every week of a running period up
+  to the current one, a `unique-users-so-far` row: the people active from the period's start to the
+  end of that week, each counted from their first active week. So every weekly number is exact
+  however late it is written, and "the first 5 weeks of Term 2" compares exactly. For each ended
+  period it writes those weekly numbers and the final `unique-users` row and deletes its seen list,
+  in one transaction holding an advisory lock (`usagePeriods`) alone; marking a user seen holds it
+  shared and skips a closed period, so a late action cannot recreate a closed seen list or be
+  counted twice. A closed period keeps only numbers. After the server was off, Payload runs the job
+  soon after start and it closes every missed period with its weekly numbers.
 - **No data versus 0.** A single `counting-started` row records the week counting began (written at
   start-up and by the job); screens show "–" before it and 0 after.
 - **Access.** Site and Subject Administrators read every count row; Teachers read none. Nobody

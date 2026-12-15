@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream } from 'node:fs'
-import { extname, join } from 'node:path'
+import { stat } from 'node:fs/promises'
+import { extname, join, resolve } from 'node:path'
 import { sql } from '@payloadcms/db-postgres'
 import {
   APIError,
@@ -32,7 +33,8 @@ import { SUPPORTING_FILE_KINDS } from '@/lib/supportingFiles'
 import { settleLegacyFolder, storageFromRows } from '@/lib/supportingFileStorage'
 import { lockRows, poolDb, rowsOf } from '@/lib/txDb'
 import { attachmentAtUpload } from '@/hooks/derivedDocumentAttachment'
-import { countUsage, type UsageAction } from '@/lib/usageCounts'
+import { countUsage, lessonKeyAt, supportingFileAction } from '@/lib/usageCounts'
+import { attachedLessonNumber, lessonAttachmentSelect } from '@/lib/derivedLessonEffects'
 import type { SupportingFile, User } from '@/payload-types'
 
 const storageRoot = join(process.env.ARTIFACT_CACHE_DIR || '/var/cache/lesson3', 'supporting-files')
@@ -118,25 +120,65 @@ const read: Access = async ({ req, isReadingStaticFile }) => {
   return active
 }
 
-/** Usage counts (issue 877): the action a supporting file's download counts as, by its kind. */
-const DOWNLOAD_ACTION: Partial<Record<SupportingFile['kind'], UsageAction | null>> = {
-  'quick-check': 'download-quick-check',
-  'answer-key': 'download-answer-key',
-  // Presentation pictures are build inputs, not something a teacher downloads.
-  'deck-art': null,
+/**
+ * The lesson a supporting file's download counts against: the lesson's key in the plan's Official
+ * version (`lessonKeyAt`), found from the file's stored lesson key or, for an older file with none,
+ * its lesson number; else the file's own stored key; else none (the plan's count).
+ */
+async function supportingFileLessonKey(
+  req: PayloadRequest,
+  file: Pick<SupportingFile, 'lessonNumber' | 'lessonKey'>,
+  planId: number,
+): Promise<string | null> {
+  const stored = file.lessonKey && !file.lessonKey.startsWith('missing:') ? file.lessonKey : null
+  if (file.lessonNumber == null) return stored
+  const plan = await req.payload.findByID({
+    collection: 'lesson-plans',
+    id: planId,
+    depth: 0,
+    select: { officialVersion: true },
+    overrideAccess: true,
+    disableErrors: true,
+  })
+  const officialId = relId(plan?.officialVersion)
+  const official =
+    officialId == null
+      ? null
+      : await req.payload.findByID({
+          collection: 'lesson-bundle-versions',
+          id: officialId,
+          depth: 0,
+          select: lessonAttachmentSelect,
+          overrideAccess: true,
+          disableErrors: true,
+        })
+  const number = official ? attachedLessonNumber(file, official) : null
+  return (official && lessonKeyAt(official, number)) || stored
 }
 
 /**
- * Count a supporting file as Payload serves it (`upload.handlers` run after the read access check
- * and before the file is streamed). Returns nothing, so Payload goes on to send the file; a failed
- * count is logged and the file is sent anyway. The file's lesson is its ARES lesson ID when it has
- * one (`lessonKey` "ares:<id>"), else the count is the plan's.
+ * Usage counts (issue 877): count a supporting file as Payload serves it. `upload.handlers` run after
+ * the read access check; this one returns nothing, so Payload goes on to send the file. A failed count
+ * is logged and the file is sent anyway. Presentation pictures are never counted
+ * (`supportingFileAction`).
+ *
+ * ⚑ PAYLOAD GAP: there is no hook after Payload has sent a file, and its file handler is not exported
+ * to wrap. So this counts only a request Payload will answer with the whole file: it skips a file
+ * missing on disk (Payload answers 500) and any byte-range request (206 or 416: a resumed download or
+ * a viewer reading parts, not a new download).
  */
 const countSupportingFileDownload = async (
   req: PayloadRequest,
   { params }: { params: { filename: string } },
 ): Promise<void> => {
+  if (!isStaffUser(req.user) || req.headers.get('range')) return
   try {
+    const dir = req.payload.collections['supporting-files'].config.upload.staticDir
+    const onDisk = await stat(resolve(dir || 'supporting-files', params.filename)).then(
+      (found) => found.isFile(),
+      () => false,
+    )
+    if (!onDisk) return
     const {
       docs: [file],
     } = await req.payload.find({
@@ -145,14 +187,15 @@ const countSupportingFileDownload = async (
       limit: 1,
       pagination: false,
       depth: 0,
-      select: { kind: true, lessonPlan: true, lessonKey: true },
+      select: { kind: true, lessonPlan: true, lessonNumber: true, lessonKey: true },
       overrideAccess: true,
     })
     const planId = relId(file?.lessonPlan)
-    const action = file ? (DOWNLOAD_ACTION[file.kind] ?? 'download-other') : null
+    const action = file ? supportingFileAction(file.kind) : null
     if (!file || !action || planId == null) return
-    const lessonId = file.lessonKey?.startsWith('ares:') ? file.lessonKey.slice(5) : null
-    await countUsage(req.payload, req.user, action, [{ planId, lessonId }])
+    await countUsage(req.payload, req.user, action, async () => [
+      { planId, lessonKey: await supportingFileLessonKey(req, file, planId) },
+    ])
   } catch (err) {
     req.payload.logger.error({ err }, 'Could not record a usage count')
   }

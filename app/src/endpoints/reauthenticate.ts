@@ -7,6 +7,7 @@ import {
 } from 'payload'
 import { withLoginCapacity } from '../lib/loginProtection'
 import { WRONG_PASSWORD_MESSAGE } from '../lib/wireError'
+import { NOT_A_SIGN_IN } from '../lib/usageCounts'
 import type { User } from '../payload-types'
 
 /** The session id a freshly minted Payload JWT carries — the token never leaves this module. */
@@ -50,6 +51,8 @@ export async function reauthenticate(req: PayloadRequest, password: string): Pro
         data: { email, password },
         depth: 0,
         req: loginReq,
+        // Checks a password; nobody signs in (usage counts, issue 877).
+        context: { [NOT_A_SIGN_IN]: true },
       }),
     )
   } catch (err) {

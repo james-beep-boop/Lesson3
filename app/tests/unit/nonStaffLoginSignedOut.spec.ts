@@ -31,6 +31,16 @@ const EXEMPT_FIELDS: Record<string, string> = {
   'users.sessions field read': 'Payload base field behind the users read gate',
 }
 
+/**
+ * Endpoints whose issue asks a non-staff login to be refused with 403 rather than answered as signed
+ * out (401). Still refused before anything is read or written: the sweep checks exactly these two
+ * answers. Each needs its reason.
+ */
+const FORBIDDEN_NOT_SIGNED_OUT: Record<string, string> = {
+  // Issue 877's acceptance: "401 signed out, 403 for a non-staff user".
+  'post lesson-bundle-versions/:id/lesson-opened': 'issue 877: the lesson beacon answers 403',
+}
+
 const STAFF_ID = 7
 
 /** A student login carrying every staff authority there is, so any `req.user as User` would grant. */
@@ -197,7 +207,16 @@ describe('a non-staff login gets the signed-out answer', () => {
       }
     }
 
+    const forbidden: string[] = []
     for (const [path, endpoint] of endpoints) {
+      const label = `${endpoint.method} ${path}`
+      if (Object.hasOwn(FORBIDDEN_NOT_SIGNED_OUT, label)) {
+        const run = (user: unknown) => outcomeOf(() => endpoint.handler(makeReq(user)))
+        expect(await run(null), label).toEqual({ threw: 'APIError:401:Unauthorized' })
+        expect(await run(student), label).toEqual({ threw: 'APIError:403:Forbidden' })
+        forbidden.push(label)
+        continue
+      }
       await compare(
         `${endpoint.method} ${path}`,
         (req) => endpoint.handler(req as never),
@@ -207,6 +226,8 @@ describe('a non-staff login gets the signed-out answer', () => {
     }
 
     expect(diffs, 'These endpoints let a non-staff login through; use isStaffUser').toEqual([])
+    // No stale exception: each one names an endpoint that exists.
+    expect(forbidden.sort()).toEqual(Object.keys(FORBIDDEN_NOT_SIGNED_OUT).sort())
     expect(endpoints.length).toBeGreaterThan(50)
   })
 })

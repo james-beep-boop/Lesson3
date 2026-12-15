@@ -10,13 +10,19 @@ import type { Payload, PayloadRequest } from 'payload'
 import { describe, expect, it, vi } from 'vitest'
 
 import { UsageCounts, UsageSeen } from '../../src/collections/UsageCounts'
+import { SUPPORTING_FILE_KINDS } from '../../src/lib/supportingFiles'
 import {
   countKey,
+  countSignIn,
   countUsage,
   lastWeekOf,
-  lessonIdAt,
+  lessonKeyAt,
+  NOT_A_SIGN_IN,
+  periodNumbers,
   periodStart,
+  planKeyOf,
   recordUsage,
+  supportingFileAction,
   usageWeek,
 } from '../../src/lib/usageCounts'
 
@@ -24,16 +30,16 @@ const dialect = new PgDialect()
 
 function stubPayload(plans: { id: number; aresUnitId?: string | null; subjectGrade: number }[]) {
   const statements: { sql: string; params: unknown[] }[] = []
+  const drizzle = {
+    execute: vi.fn(async (query: never) => {
+      statements.push(dialect.sqlToQuery(query))
+      return { rows: [] }
+    }),
+    transaction: vi.fn(async (work: (tx: unknown) => Promise<unknown>) => work(drizzle)),
+  }
   const payload = {
     find: vi.fn(async () => ({ docs: plans })),
-    db: {
-      drizzle: {
-        execute: vi.fn(async (query: never) => {
-          statements.push(dialect.sqlToQuery(query))
-          return { rows: [] }
-        }),
-      },
-    },
+    db: { drizzle },
     logger: { error: vi.fn() },
   }
   return { payload: payload as unknown as Payload & typeof payload, statements }
@@ -44,6 +50,9 @@ const staff = (id: number, extra: Record<string, unknown> = {}) => ({
   collection: 'users',
   ...extra,
 })
+
+/** The seen rows one statement inserts: [key, period, start, subject-grade, user, first week, closed]. */
+const SEEN_COLUMNS = 7
 
 describe('weeks and periods', () => {
   it('starts the week on Monday in Africa/Nairobi (UTC+3)', () => {
@@ -74,9 +83,9 @@ describe('count keys', () => {
     const keys = [
       countKey(base),
       countKey({ ...base, subjectGrade: 1 }),
-      countKey({ ...base, subjectGrade: 1, unitId: 'U' }),
-      countKey({ ...base, subjectGrade: 1, unitId: 'U', lessonId: 'L' }),
-      countKey({ ...base, subjectGrade: 1, unitId: 'U|L' }),
+      countKey({ ...base, subjectGrade: 1, planKey: 'U' }),
+      countKey({ ...base, subjectGrade: 1, planKey: 'U', lessonKey: 'L' }),
+      countKey({ ...base, subjectGrade: 1, planKey: 'U|L' }),
       countKey({ ...base, week: '2026-12-21' }),
       countKey({ ...base, action: 'unique-users', periodKind: 'week', periodStart: '2026-12-14' }),
       countKey({ ...base, action: 'unique-users', periodKind: 'year', periodStart: '2026-01-01' }),
@@ -88,6 +97,70 @@ describe('count keys', () => {
   })
 })
 
+describe('plan and lesson keys: nothing without an ARES ID shares a row', () => {
+  it('keys a plan by its ARES unit ID, else by its own id', () => {
+    expect(planKeyOf({ id: 5, aresUnitId: 'UNIT' })).toBe('ares:UNIT')
+    expect(planKeyOf({ id: 5, aresUnitId: null })).toBe('plan:5')
+    expect(planKeyOf({ id: 6 })).toBe('plan:6')
+    expect(planKeyOf({ id: 5 })).not.toBe(planKeyOf({ id: 6 }))
+  })
+
+  it('keys a lesson by its ARES lesson ID, else by the key the repository tracks it by', () => {
+    const version = {
+      lessons: [
+        { number: 1, lessonId: 'A', title: 'Cells' },
+        { number: 2, title: 'Tissues' },
+        { number: 3, title: 'Organs' },
+        { number: 4, title: 'Organs' },
+      ],
+      lessonKeys: ['', 'local:abc', '', ''],
+    }
+    expect(lessonKeyAt(version, 1)).toBe('ares:A')
+    expect(lessonKeyAt(version, 2)).toBe('local:abc')
+    const legacy = [lessonKeyAt(version, 3), lessonKeyAt(version, 4)]
+    expect(legacy[0]).toMatch(/^legacy:/)
+    expect(new Set([...legacy, 'ares:A', 'local:abc']).size).toBe(4)
+    expect(lessonKeyAt(version, 5)).toBeNull()
+    expect(lessonKeyAt(version, null)).toBeNull()
+    expect(lessonKeyAt({}, 1)).toBeNull()
+  })
+
+  it('counts two plans without ARES IDs on two rows', async () => {
+    const { payload, statements } = stubPayload([
+      { id: 5, aresUnitId: null, subjectGrade: 7 },
+      { id: 6, aresUnitId: null, subjectGrade: 7 },
+    ])
+    await recordUsage(payload, {
+      action: 'plan-opened',
+      targets: [{ planId: 5 }, { planId: 6 }],
+      userId: 1,
+      at: new Date('2026-12-16T12:00:00Z'),
+    })
+    const rows = chunk(statements[0]!.params, 7)
+    expect(rows.map((row) => [row[4], row[6]])).toEqual([
+      ['plan:5', 1],
+      ['plan:6', 1],
+    ])
+  })
+})
+
+describe('supporting file downloads, by kind', () => {
+  it('counts every kind but presentation pictures, with its own action or download-other', () => {
+    const actions = Object.fromEntries(
+      SUPPORTING_FILE_KINDS.map(({ value }) => [value, supportingFileAction(value)]),
+    )
+    expect(actions).toEqual({
+      'quick-check': 'download-quick-check',
+      'answer-key': 'download-answer-key',
+      'student-materials': 'download-other',
+      'materials-teacher-key': 'download-other',
+      'assessment-materials': 'download-other',
+      'deck-art': null,
+      other: 'download-other',
+    })
+  })
+})
+
 describe('recording one action', () => {
   const at = new Date('2026-12-16T12:00:00Z')
 
@@ -95,11 +168,11 @@ describe('recording one action', () => {
     const { payload, statements } = stubPayload([{ id: 5, aresUnitId: 'UNIT', subjectGrade: 7 }])
     await recordUsage(payload, {
       action: 'download-presentation',
-      targets: [{ planId: 5, lessonId: 'L1' }],
+      targets: [{ planId: 5, lessonKey: 'ares:L1' }],
       userId: 4242,
       at,
     })
-    const [counts, seen] = statements
+    const [counts, lock, seen] = statements
     expect(counts!.sql).toContain('INSERT INTO "usage_counts"')
     expect(counts!.sql).toContain('"count" = "usage_counts"."count" + EXCLUDED."count"')
     expect(counts!.params).toEqual([
@@ -107,26 +180,60 @@ describe('recording one action', () => {
         action: 'download-presentation',
         week: '2026-12-14',
         subjectGrade: 7,
-        unitId: 'UNIT',
-        lessonId: 'L1',
+        planKey: 'ares:UNIT',
+        lessonKey: 'ares:L1',
       }),
       '2026-12-14',
       'download-presentation',
       7,
-      'UNIT',
-      'L1',
+      'ares:UNIT',
+      'ares:L1',
       1,
     ])
     expect(counts!.params).not.toContain(4242)
+    // The seen list is written under the shared lock, in its own transaction, and never into a
+    // period already closed.
+    expect(payload.db.drizzle.transaction).toHaveBeenCalledTimes(1)
+    expect(lock!.sql).toContain('pg_advisory_xact_lock_shared')
     expect(seen!.sql).toContain('INSERT INTO "usage_seen"')
+    expect(seen!.sql).toContain('WHERE NOT EXISTS')
     expect(seen!.sql).toContain('DO NOTHING')
-    // School and subject-grade, for the week and the year.
-    const seenRows = chunk(seen!.params, 5)
-    expect(seenRows.map(([, period, start, sg, user]) => [period, start, sg, user])).toEqual([
-      ['week', '2026-12-14', null, 4242],
-      ['week', '2026-12-14', 7, 4242],
-      ['year', '2026-01-01', null, 4242],
-      ['year', '2026-01-01', 7, 4242],
+    // School and subject-grade, for the week and the year, each with the week first seen.
+    const seenRows = chunk(seen!.params, SEEN_COLUMNS)
+    expect(
+      seenRows.map(([, period, start, sg, user, week]) => [period, start, sg, user, week]),
+    ).toEqual([
+      ['week', '2026-12-14', null, 4242, '2026-12-14'],
+      ['week', '2026-12-14', 7, 4242, '2026-12-14'],
+      ['year', '2026-01-01', null, 4242, '2026-12-14'],
+      ['year', '2026-01-01', 7, 4242, '2026-12-14'],
+    ])
+    // "Closed" is the period's final school-wide number.
+    expect(seenRows.map((row) => row[6])).toEqual([
+      countKey({
+        action: 'unique-users',
+        week: '2026-12-14',
+        periodKind: 'week',
+        periodStart: '2026-12-14',
+      }),
+      countKey({
+        action: 'unique-users',
+        week: '2026-12-14',
+        periodKind: 'week',
+        periodStart: '2026-12-14',
+      }),
+      countKey({
+        action: 'unique-users',
+        week: '2026-12-28',
+        periodKind: 'year',
+        periodStart: '2026-01-01',
+      }),
+      countKey({
+        action: 'unique-users',
+        week: '2026-12-28',
+        periodKind: 'year',
+        periodStart: '2026-01-01',
+      }),
     ])
   })
 
@@ -134,16 +241,16 @@ describe('recording one action', () => {
     const { payload, statements } = stubPayload([])
     await recordUsage(payload, { action: 'sign-in', targets: ['school'], userId: 9, at })
     expect(payload.find).not.toHaveBeenCalled()
-    const [counts, seen] = statements
+    const [counts, , seen] = statements
     expect(counts!.params.slice(1)).toEqual(['2026-12-14', 'sign-in', null, null, null, 1])
-    expect(chunk(seen!.params, 5).map(([, , , sg]) => sg)).toEqual([null, null])
+    expect(chunk(seen!.params, SEEN_COLUMNS).map(([, , , sg]) => sg)).toEqual([null, null])
   })
 
-  it('merges repeated scopes into one row before writing (a ZIP of lessons without IDs)', async () => {
+  it('merges repeated scopes into one row before writing', async () => {
     const { payload, statements } = stubPayload([{ id: 5, aresUnitId: null, subjectGrade: 7 }])
     await recordUsage(payload, {
       action: 'download-presentation',
-      targets: [{ planId: 5 }, { planId: 5, lessonId: null }, { planId: 5, lessonId: 'L2' }],
+      targets: [{ planId: 5 }, { planId: 5, lessonKey: null }, { planId: 5, lessonKey: 'L2' }],
       userId: 1,
       at,
     })
@@ -157,8 +264,55 @@ describe('recording one action', () => {
   it('skips a plan deleted since the action', async () => {
     const { payload, statements } = stubPayload([])
     await recordUsage(payload, { action: 'plan-opened', targets: [{ planId: 5 }], userId: 1, at })
-    expect(statements[0]!.sql).not.toContain('usage_counts')
-    expect(chunk(statements[0]!.params, 5).map(([, , , sg]) => sg)).toEqual([null, null])
+    expect(statements.some((s) => s.sql.includes('INSERT INTO "usage_counts"'))).toBe(false)
+    const seen = statements.find((s) => s.sql.includes('INSERT INTO "usage_seen"'))!
+    expect(chunk(seen.params, SEEN_COLUMNS).map(([, , , sg]) => sg)).toEqual([null, null])
+  })
+})
+
+describe('the nightly numbers', () => {
+  // 2032: week 1 starts Monday 29 December 2031; week 5 starts Monday 26 January 2032.
+  const weeks = ['2031-12-29', '2032-01-05', '2032-01-12', '2032-01-19', '2032-01-26', '2032-02-02']
+  const soFar = (rows: ReturnType<typeof periodNumbers>, subjectGrade: number | null) =>
+    Object.fromEntries(
+      rows
+        .filter((r) => r.action === 'unique-users-so-far' && r.subjectGrade === subjectGrade)
+        .map((r) => [r.week, r.count]),
+    )
+
+  it('counts each person from the week they were first seen, for every week up to the run', () => {
+    const seen = [
+      { subjectGrade: null, firstWeek: weeks[0]! },
+      { subjectGrade: 7, firstWeek: weeks[0]! },
+      // First active at 23:55 on Sunday of week five: in week five's number, whenever it is written.
+      { subjectGrade: null, firstWeek: usageWeek(new Date('2032-02-01T20:55:00Z')) },
+    ]
+    expect(seen[2]!.firstWeek).toBe(weeks[4])
+    // Monday's run (week six) rewrites every week, week five with the late person in it.
+    const rows = periodNumbers('year', '2032-01-01', seen, weeks[5]!, false)
+    expect(soFar(rows, null)).toEqual({
+      [weeks[0]!]: 1,
+      [weeks[1]!]: 1,
+      [weeks[2]!]: 1,
+      [weeks[3]!]: 1,
+      [weeks[4]!]: 2,
+      [weeks[5]!]: 2,
+    })
+    expect(soFar(rows, 7)[weeks[4]!]).toBe(1)
+    expect(rows.some((r) => r.action === 'unique-users')).toBe(false)
+  })
+
+  it('writes the final number only when the period closes, on its last week', () => {
+    const seen = [
+      { subjectGrade: null, firstWeek: weeks[1]! },
+      { subjectGrade: null, firstWeek: weeks[2]! },
+    ]
+    const rows = periodNumbers('week', weeks[2]!, seen, weeks[2]!, true)
+    expect(rows.filter((r) => r.action === 'unique-users')).toMatchObject([
+      { week: weeks[2], subjectGrade: null, count: 2, period: 'week', start: weeks[2] },
+    ])
+    // Nothing is written for a scope before its first active week (the screen tells "no data" from 0).
+    expect(Object.keys(soFar(rows, null))).toEqual([weeks[1], weeks[2]])
   })
 })
 
@@ -176,7 +330,8 @@ describe('who is counted, and failure', () => {
     }
     const { payload } = stubPayload([{ id: 5, subjectGrade: 7 }])
     await countUsage(payload, staff(3, { roles: ['siteAdmin'] }), 'plan-opened', [{ planId: 5 }])
-    expect(payload.db.drizzle.execute).toHaveBeenCalledTimes(2)
+    // The count, then the lock and the seen list.
+    expect(payload.db.drizzle.execute).toHaveBeenCalledTimes(3)
   })
 
   it('never rejects: a failed write or a failed lookup is logged and the action goes on', async () => {
@@ -194,14 +349,24 @@ describe('who is counted, and failure', () => {
   })
 })
 
-describe('lessonIdAt', () => {
-  it('finds the ARES lesson ID by lesson number, or null', () => {
-    const version = { lessons: [{ number: 1, lessonId: 'A' }, { number: 2 }] }
-    expect(lessonIdAt(version, 1)).toBe('A')
-    expect(lessonIdAt(version, 2)).toBeNull()
-    expect(lessonIdAt(version, 3)).toBeNull()
-    expect(lessonIdAt(version, null)).toBeNull()
-    expect(lessonIdAt({}, 1)).toBeNull()
+describe('sign-in, after every session Payload issues', () => {
+  const login = (payload: Payload, context: Record<string, unknown>) =>
+    (countSignIn as (args: never) => unknown)({
+      collection: { slug: 'users' },
+      context,
+      req: { payload },
+      user: { id: 9, email: 'a@example.com' },
+    } as never)
+
+  it('counts the user for the school, and not a password re-check', async () => {
+    const { payload, statements } = stubPayload([])
+    expect(login(payload, {})).toMatchObject({ id: 9 })
+    await vi.waitFor(() => expect(statements.length).toBe(3))
+    expect(statements[0]!.params.slice(2)).toEqual(['sign-in', null, null, null, 1])
+    const quiet = stubPayload([])
+    login(quiet.payload, { [NOT_A_SIGN_IN]: true })
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(quiet.payload.db.drizzle.execute).not.toHaveBeenCalled()
   })
 })
 
@@ -241,8 +406,8 @@ describe('API access', () => {
       'periodKind',
       'periodStart',
       'subjectGrade',
-      'unitId',
-      'lessonId',
+      'planKey',
+      'lessonKey',
       'count',
     ])
   })

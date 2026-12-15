@@ -22,7 +22,7 @@ import { findReadablePlan, findReadableVersion } from '../lib/readBundle'
 import { deckOnPlanVersion } from '../lib/derivedLessonEffects'
 import { relId } from '../lib/relId'
 import { isStaffUser, staffUser } from '../access'
-import { countUsage, lessonIdAt } from '../lib/usageCounts'
+import { countUsage, lessonKeyAt } from '../lib/usageCounts'
 
 /**
  * The presentation version a request names, with the lesson plan version it is shown with: the
@@ -224,7 +224,7 @@ export const downloadDeckEndpoint: Endpoint = {
     const filename = `${prefix}_L${deck.lessonNumber}_${kind === 'aids' ? 'TeacherAids.zip' : `Slides.${kind}`}`
     // Usage counts (issue 877). Teacher aids are counted with the other lesson files.
     await countUsage(payload, user, kind === 'aids' ? 'download-other' : 'download-presentation', [
-      { planId, lessonId: lessonIdAt(planVersion, deck.lessonNumber) },
+      { planId, lessonKey: lessonKeyAt(planVersion, deck.lessonNumber) },
     ])
     return new Response(new Uint8Array(bytes), {
       headers: {

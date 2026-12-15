@@ -16,8 +16,8 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
       "period_kind" "enum_usage_counts_period_kind",
       "period_start" varchar,
       "subject_grade" numeric,
-      "unit_id" varchar,
-      "lesson_id" varchar,
+      "plan_key" varchar,
+      "lesson_key" varchar,
       "count" numeric NOT NULL
     );
     CREATE TABLE "usage_seen" (
@@ -26,7 +26,8 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
       "period_kind" "enum_usage_seen_period_kind" NOT NULL,
       "period_start" varchar NOT NULL,
       "subject_grade" numeric,
-      "user" numeric NOT NULL
+      "user" numeric NOT NULL,
+      "first_week" varchar NOT NULL
     );
     CREATE UNIQUE INDEX "usage_counts_key_idx" ON "usage_counts" USING btree ("key");
     CREATE INDEX "usage_counts_week_idx" ON "usage_counts" USING btree ("week");

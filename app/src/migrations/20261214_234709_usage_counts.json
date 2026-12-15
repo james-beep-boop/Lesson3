@@ -11594,14 +11594,14 @@
           "primaryKey": false,
           "notNull": false
         },
-        "unit_id": {
-          "name": "unit_id",
+        "plan_key": {
+          "name": "plan_key",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
         },
-        "lesson_id": {
-          "name": "lesson_id",
+        "lesson_key": {
+          "name": "lesson_key",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
@@ -11690,6 +11690,12 @@
         "user": {
           "name": "user",
           "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "first_week": {
+          "name": "first_week",
+          "type": "varchar",
           "primaryKey": false,
           "notNull": true
         }
