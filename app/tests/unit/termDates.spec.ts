@@ -179,9 +179,54 @@ describe('saving a school’s corrections', () => {
       stored: [fix(2, '2026-04-27', '2026-07-24')] as never,
       today: '2026-09-01',
     })
-    // A running term can end today, and its start (already past) can move.
-    expect(checkTermCorrections([fix(3, '2026-08-31', '2026-09-01')], now)).toHaveLength(1)
+    // A running term can end today.
+    expect(checkTermCorrections([fix(3, '2026-08-24', '2026-09-01')], now)).toHaveLength(1)
     // Without today, only the shape and order are checked (the endpoint's first pass).
     expect(checkTermCorrections([fix(2, '2026-04-27', '2026-07-24')])).toHaveLength(1)
+  })
+
+  // A day that has come keeps its term: the usage counts already noted who was active in it.
+  it('never moves a first day that has come, later or earlier', () => {
+    // Term 3, 2026 started on 24 August: its first day stays, later or earlier, also on its first day.
+    fails([fix(3, '2026-08-31', '2026-10-23')], /Term 3, 2026 has started/)
+    fails([fix(3, '2026-08-17', '2026-10-23')], /Term 3, 2026 has started/)
+    fails([fix(3, '2026-08-25', '2026-10-23')], /has started/, { stored: [], today: '2026-08-24' })
+    // Nor can a correction to it be removed once it has started.
+    fails([], /Term 3, 2026 has started/, {
+      stored: [fix(3, '2026-08-31', '2026-10-23')] as never,
+      today: '2026-09-01',
+    })
+    // A term still to come can move its first day, but only to a day after today.
+    const before2027 = { stored: [], today: '2026-12-14' }
+    expect(
+      checkTermCorrections([fix(1, '2027-01-11', '2027-04-02', 2027)], before2027),
+    ).toHaveLength(1)
+    expect(
+      checkTermCorrections([fix(1, '2027-01-05', '2027-04-02', 2027)], {
+        stored: [],
+        today: '2027-01-03',
+      }),
+    ).toHaveLength(1)
+    fails([fix(1, '2027-01-03', '2027-04-02', 2027)], /must be after today/, {
+      stored: [],
+      today: '2027-01-03',
+    })
+    fails([fix(1, '2027-01-04', '2027-04-02', 2027)], /after today/, {
+      stored: [fix(1, '2027-01-11', '2027-04-02', 2027)] as never,
+      today: '2027-01-04',
+    })
+    fails(
+      [fix(1, '2027-01-08', '2027-04-02', 2027)],
+      /first day of Term 1, 2027 must be after today/,
+      {
+        stored: [fix(1, '2027-01-11', '2027-04-02', 2027)] as never,
+        today: '2027-01-08',
+      },
+    )
+    // The task's case: on 8 January the school says term opens on 11 January, after it opened.
+    fails([fix(1, '2027-01-11', '2027-04-02', 2027)], /Term 1, 2027 has started/, {
+      stored: [],
+      today: '2027-01-08',
+    })
   })
 })

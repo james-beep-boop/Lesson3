@@ -14,6 +14,7 @@ import { SUPPORTING_FILE_KINDS } from '../../src/lib/supportingFiles'
 import { termsInUse, type TermCorrection } from '../../src/lib/termDates'
 import { onCommit } from '../../src/lib/txDb'
 import {
+  closedKey,
   countKey,
   countSignIn,
   countUsage,
@@ -291,13 +292,30 @@ describe('recording one action', () => {
       [expect.any(String), 'term', '2026-T3', null, 3, '2026-09-07', expect.any(String)],
       [expect.any(String), 'term', '2026-T3', 7, 3, '2026-09-07', expect.any(String)],
     ])
-    // "Closed" is the final number in the corrected last week (Monday 12 October).
-    expect(seenRows.find((row) => row[1] === 'term')![6]).toBe(
+    // "Closed" is the term's final number, whichever week it was written in: a correction can move
+    // the last week between this read and the close, so the key must not hold it.
+    const closed = seenRows.find((row) => row[1] === 'term')![6]
+    for (const week of ['2026-10-12', '2026-10-19', '2026-10-26']) {
+      expect(closed).toBe(
+        countKey({ action: 'unique-users', week, periodKind: 'term', periodStart: '2026-T3' }),
+      )
+    }
+    expect(closed).toBe(closedKey('term', '2026-T3'))
+    // A week's and a year's final numbers keep their last week in the key.
+    expect(closedKey('week', '2026-09-07')).toBe(
       countKey({
         action: 'unique-users',
-        week: '2026-10-12',
-        periodKind: 'term',
-        periodStart: '2026-T3',
+        week: '2026-09-07',
+        periodKind: 'week',
+        periodStart: '2026-09-07',
+      }),
+    )
+    expect(closedKey('year', '2026-01-01')).toBe(
+      countKey({
+        action: 'unique-users',
+        week: '2026-12-28',
+        periodKind: 'year',
+        periodStart: '2026-01-01',
       }),
     )
 

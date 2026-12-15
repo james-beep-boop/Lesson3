@@ -617,20 +617,25 @@ describe('ARES school code corrections', () => {
 })
 
 describe('Term dates (issue 878): only a Site Administrator changes them, through the Save', () => {
-  // The latest shipped term, ending a week early: still in the future when this runs. ⚑ If this
-  // fails because the term has passed, the shipped dates need the next year's circular.
-  const latest = termsInUse().at(-1)!
-  const early = new Date(Date.parse(`${latest.end}T00:00:00Z`) - 7 * 24 * 60 * 60 * 1000)
+  // ⚑ The server checks a change against its own today, so this picks, from the real date, the first
+  // shipped term still open (its last day is today or later) and moves its last day one day later:
+  // a change the server accepts on every day up to the last shipped term's last day, whatever the
+  // date. Only after that can no shipped term change, and the first test says the app needs the next
+  // circular (`data/term-dates.json`).
+  const today = nairobiDay(new Date())
+  const open = termsInUse().find((term) => term.end >= today)
+  const target = open ?? termsInUse().at(-1)!
+  const later = new Date(Date.parse(`${target.end}T00:00:00Z`) + 24 * 60 * 60 * 1000)
     .toISOString()
     .slice(0, 10)
-  const correction = { year: latest.year, term: latest.term, start: latest.start, end: early }
+  const correction = { year: target.year, term: target.term, start: target.start, end: later }
   const change = { changes: { termCorrections: [correction] } }
 
   // Each Save below re-authenticates; start from a fresh login budget rather than the rest of the file's.
   beforeAll(() => clearLoginTargetBudget(fx.payload, fx.users.siteAdmin.email.toLowerCase()))
 
-  it('the latest shipped term has not ended yet (else ship the next circular)', () => {
-    expect(early >= nairobiDay(new Date())).toBe(true)
+  it('a shipped term is still open (else ship the next circular)', () => {
+    expect(open, `every shipped term ended by ${today}: add the next circular`).toBeDefined()
   })
 
   it('refuses signed out (401), every other user type (403), and a wrong password (401)', async () => {
@@ -648,7 +653,7 @@ describe('Term dates (issue 878): only a Site Administrator changes them, throug
     })
     expect(messageOf(res)).toBe('Term 1, 2026 has ended, so its dates can no longer be changed.')
     await expectRefused(token.siteAdmin, 400, {
-      changes: { termCorrections: [{ ...correction, start: early, end: latest.start }] },
+      changes: { termCorrections: [{ ...correction, start: later, end: target.start }] },
     })
   })
 
@@ -660,9 +665,9 @@ describe('Term dates (issue 878): only a Site Administrator changes them, throug
       const after = (await stored()).document
       expect(termCorrectionsOf(after.termCorrections)).toEqual([correction])
       expect(after.features).toEqual(before.document.features)
-      const inUse = termsInUse(after.termCorrections).find((term) => term.key === latest.key)!
-      expect(inUse).toMatchObject({ end: early, corrected: true })
-      expect(inUse.ministry.end).toBe(latest.end)
+      const inUse = termsInUse(after.termCorrections).find((term) => term.key === target.key)!
+      expect(inUse).toMatchObject({ end: later, corrected: true })
+      expect(inUse.ministry.end).toBe(target.end)
 
       // Back to the Ministry dates, through the same door.
       const back = await save(

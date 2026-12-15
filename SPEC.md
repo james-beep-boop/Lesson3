@@ -1892,8 +1892,10 @@ charts come later.
   server that is never online has them. A Site Administrator may correct a listed term for this school
   in Manage → System → Term dates (for example an early closing), through the password-confirmed
   settings Save; a correction is stored in `system-settings.termCorrections` and wins over the shipped
-  date. A term that has ended keeps its dates, and a changed term cannot end before today, so a term's
-  numbers are never split or reopened. `lib/termDates.ts` is the one helper: for a date (Nairobi), the
+  date. No change moves a day that has come into or out of a term (the seen list already holds who
+  was active then): a term that has started keeps its first day, a new first day must be after today,
+  a term that has ended keeps its dates, and a changed term cannot end before today. A term's final
+  number is keyed without its week, so a late action finds the term closed whichever dates it read. `lib/termDates.ts` is the one helper: for a date (Nairobi), the
   running term, or the last finished term during a holiday, else "Term dates not set" (before the
   first known term, or in a year the dates do not cover); a term's label ("Term 3, 2026"), its
   Monday-start weeks, the same term last year and the term before. Term unique users are counted like

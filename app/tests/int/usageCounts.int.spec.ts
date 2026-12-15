@@ -5,8 +5,9 @@
  * off, and the actions counted through their real paths (`lib/usageCounts.ts`).
  *
  * The unique-users cases use weeks in 2031 and 2032, which no other spec writes, so the school-wide
- * numbers there are this file's alone; the term cases use Terms 1 and 2 of 2026, already past. `closeUsagePeriods` also closes whatever earlier specs left in
- * the seen list; the assertions read only this file's rows.
+ * numbers there are this file's alone; the term cases use the three terms of 2026, already past.
+ * `closeUsagePeriods` also closes whatever earlier specs left in the seen list; the assertions read
+ * only this file's rows.
  */
 import { randomUUID } from 'node:crypto'
 import { sql } from '@payloadcms/db-postgres'
@@ -610,6 +611,44 @@ describe('unique users per term', () => {
       sg2: 1,
     })
     expect(await seenRows('term', '2026-T2')).toEqual([])
+  })
+
+  // Term 3, 2026 (Mon 24 Aug to Fri 23 Oct), closed early by this school. A late action that read the
+  // term dates before the correction (here: after it is removed again) still finds the term closed,
+  // whichever last week each read gave, so it can never recreate the seen list and overwrite the
+  // final number.
+  it('keeps a closed term closed whichever dates a late action read', async () => {
+    const setTerm3End = (end: string | null) =>
+      fx.payload.updateGlobal({
+        slug: 'system-settings',
+        data: {
+          termCorrections: end ? [{ year: 2026, term: 3, start: '2026-08-24', end }] : [],
+        },
+        overrideAccess: true,
+      })
+    const [a, b] = [fx.users.editor.id, fx.users.teacher.id]
+    try {
+      await setTerm3End('2026-10-09')
+      await act(a, [plan1()] as never[], '2026-09-02')
+      await act(b, [plan2()] as never[], '2026-10-07')
+      await close(new Date('2026-10-13T09:00:00Z'))
+      const final = { school: 2, sg1: 1, sg2: 1 }
+      // Closed in the corrected last week (Monday 5 October).
+      expect(await uniqueUsers('unique-users', 'term', '2026-T3', '2026-10-05')).toEqual(final)
+      expect(await seenRows('term', '2026-T3')).toEqual([])
+
+      for (const end of [null, '2026-10-16']) {
+        await setTerm3End(end)
+        // A running day of Term 3 by these dates, after the close.
+        await act(a, [plan1()] as never[], '2026-10-14')
+        expect(await seenRows('term', '2026-T3'), String(end)).toEqual([])
+      }
+      await close(new Date('2026-12-01T09:00:00Z'))
+      expect(await uniqueUsers('unique-users', 'term', '2026-T3', '2026-10-05')).toEqual(final)
+      expect(await uniqueUsers('unique-users', 'term', '2026-T3', '2026-10-19')).toEqual({})
+    } finally {
+      await setTerm3End(null)
+    }
   })
 })
 

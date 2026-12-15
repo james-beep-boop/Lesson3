@@ -166,6 +166,17 @@ export function countKey(row: {
 }): string {
   // "Counting started" is one row for the installation, whichever week it was written in.
   if (row.action === 'counting-started') return JSON.stringify(['counting-started'])
+  // ⚑ A term's final number leaves its week out of the key. A school's correction can move a term's
+  // last week, and the key must not: it is how a late action finds the term closed
+  // ({@link closedKey}), whichever dates that action read.
+  if (row.action === 'unique-users' && row.periodKind === 'term') {
+    return JSON.stringify([
+      row.action,
+      row.periodKind,
+      row.periodStart ?? null,
+      row.subjectGrade ?? null,
+    ])
+  }
   return JSON.stringify([
     row.action,
     row.week,
@@ -179,12 +190,14 @@ export function countKey(row: {
 
 /**
  * The key of a period's final school-wide unique-users row. Closing a period always writes it (every
- * seen user is seen in the school), so its presence means "this period is closed".
+ * seen user is seen in the school), so its presence means "this period is closed". It needs no term
+ * dates: a week's and a year's last week are fixed, and a term's key has no week (see
+ * {@link countKey}).
  */
-const closedKey = (period: UsagePeriod, start: string, lastWeek: string) =>
+export const closedKey = (period: UsagePeriod, start: string) =>
   countKey({
     action: 'unique-users',
-    week: lastWeek,
+    week: period === 'term' ? '' : lastWeekOf(period, start, [])!,
     periodKind: period,
     periodStart: start,
     subjectGrade: null,
@@ -289,8 +302,7 @@ async function markSeen(payload: Payload, userId: number, subjectGrades: number[
   const week = usageWeek(at)
   const terms = await readTermsInUse(payload)
   const rows = runningPeriods(at, terms).flatMap(({ period, start }) => {
-    // A running period always has a last week (a running term is in the dates in use).
-    const closed = closedKey(period, start, lastWeekOf(period, start, terms)!)
+    const closed = closedKey(period, start)
     return [null, ...new Set(subjectGrades)].map((subjectGrade) => ({
       key: seenKey(period, start, subjectGrade, userId),
       period,

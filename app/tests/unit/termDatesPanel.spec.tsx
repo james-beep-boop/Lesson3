@@ -51,6 +51,21 @@ describe('Manage → Term dates', () => {
     expect(within(y2027).getAllByRole('button', { name: /^Change Term/ })).toHaveLength(3)
   })
 
+  it('keeps the first day of a term that has started, and lets a term to come move it', () => {
+    render(<TermDatesPanel corrections={[]} updatedAt={UPDATED} today="2027-01-08" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Change Term 1, 2027' }))
+    const running = screen.getByRole('form', { name: 'Change Term 1, 2027' })
+    expect((within(running).getByLabelText('First day') as HTMLInputElement).disabled).toBe(true)
+    expect((within(running).getByLabelText('Last day') as HTMLInputElement).disabled).toBe(false)
+    expect(within(running).getByText(/only its last day can change/)).toBeTruthy()
+    fireEvent.click(within(running).getByRole('button', { name: 'Cancel' }))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change Term 2, 2027' }))
+    const toCome = screen.getByRole('form', { name: 'Change Term 2, 2027' })
+    expect((within(toCome).getByLabelText('First day') as HTMLInputElement).disabled).toBe(false)
+    expect(within(toCome).queryByText(/only its last day can change/)).toBeNull()
+  })
+
   it('says when no dates cover today', () => {
     render(<TermDatesPanel corrections={[]} updatedAt={UPDATED} today="2028-02-01" />)
     expect(screen.getByText('Term dates not set for today.')).toBeTruthy()

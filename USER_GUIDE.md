@@ -738,6 +738,7 @@ choose **View and delete supporting documents**.
   for each year, so the server does not need the internet for them. If your school opens or closes on
   a different day, open **Manage → System → Term dates**, choose **Change** next to that term, set the
   first and last day, choose **Save** and enter your password. Only a Site administrator can change them.
+  Once a term has started, only its last day can change. Once it has ended, its dates stay as they are.
 
 ### Backups and recovery for server operators
 

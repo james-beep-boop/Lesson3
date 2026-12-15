@@ -164,9 +164,13 @@ export function termBefore(terms: readonly Term[], term: Term): Term | null {
  * Check a whole new list of corrections from Manage → Term dates, and return it as it will be stored.
  * Throws an Error with a message for the Site Administrator when it can't be saved.
  *
- * A correction that matches the circular is dropped (that is "use the Ministry dates"). A term that
- * has already ended keeps its dates: its usage numbers are final, and moving it would split them. A
- * changed term must end today or later for the same reason. Those two rules need the stored list
+ * A correction that matches the circular is dropped (that is "use the Ministry dates").
+ *
+ * ⚑ NO CHANGE MAY MOVE A DAY THAT HAS COME. The usage counts note who was active in a term as it
+ * happens (`usage-seen`), so a day that has come keeps the term it had. Moving a first day changes
+ * every day between the old and new first day, so both must be after today (a term that has started
+ * keeps its first day). Moving a last day changes the days after the earlier of the two, so both
+ * must be today or later (a term that has ended keeps its dates). These rules need the stored list
  * and today's date (`now`); without `now` only the shape and order are checked.
  */
 export function checkTermCorrections(
@@ -203,17 +207,6 @@ export function checkTermCorrections(
   }
 
   const after = termsInUse(corrections)
-  const before = now ? termsInUse(now.stored) : after
-  for (const term of after) {
-    const was = before.find((row) => row.key === term.key)!
-    if (!now || (was.start === term.start && was.end === term.end)) continue
-    if (was.end < now.today) {
-      throw new Error(`${term.label} has ended, so its dates can no longer be changed.`)
-    }
-    if (term.end < now.today) {
-      throw new Error(`The last day of ${term.label} can't be before today.`)
-    }
-  }
   // `after` is sorted by first day, so a term out of order or overlapping the next shows here.
   after.forEach((term, index) => {
     const next = after[index + 1]
@@ -225,5 +218,24 @@ export function checkTermCorrections(
       throw new Error(`${term.label} must end before ${next.label} starts.`)
     }
   })
+  const before = now ? termsInUse(now.stored) : after
+  for (const term of after) {
+    const was = before.find((row) => row.key === term.key)!
+    if (!now || (was.start === term.start && was.end === term.end)) continue
+    if (was.end < now.today) {
+      throw new Error(`${term.label} has ended, so its dates can no longer be changed.`)
+    }
+    if (term.end < now.today) {
+      throw new Error(`The last day of ${term.label} can't be before today.`)
+    }
+    if (was.start !== term.start) {
+      if (was.start <= now.today) {
+        throw new Error(`${term.label} has started, so its first day can no longer be changed.`)
+      }
+      if (term.start <= now.today) {
+        throw new Error(`The first day of ${term.label} must be after today.`)
+      }
+    }
+  }
   return corrections.sort((a, b) => a.year - b.year || a.term - b.term)
 }

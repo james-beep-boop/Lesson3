@@ -1594,7 +1594,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     your school opens or closes on a different day, open{' '}
                     <em>Manage → System → Term dates</em>, choose <em>Change</em> next to that term,
                     set the first and last day, choose <em>Save</em> and enter your password. Only a
-                    Site administrator can change them.
+                    Site administrator can change them. Once a term has started, only its last day
+                    can change. Once it has ended, its dates stay as they are.
                   </p>
                 </GuideAccordionPanel>
               )}

@@ -178,6 +178,8 @@ export function TermDatesPanel({
             <ul className="lp-term-dates__list">
               {yearTerms.map((term) => {
                 const ended = term.end < today
+                // A day that has come keeps its term (`checkTermCorrections`).
+                const started = term.start <= today
                 const draft = editing?.key === term.key ? editing : null
                 return (
                   <li key={term.key} className="lp-term-dates__term">
@@ -221,6 +223,7 @@ export function TermDatesPanel({
                             type="date"
                             className="lp-users__input"
                             required
+                            disabled={started}
                             min={`${year}-01-01`}
                             max={`${year}-12-31`}
                             value={draft.start}
@@ -229,6 +232,11 @@ export function TermDatesPanel({
                             }
                           />
                         </label>
+                        {started && (
+                          <p className="lp-manage__fact-description">
+                            This term has started, so only its last day can change.
+                          </p>
+                        )}
                         <label>
                           Last day
                           <input
