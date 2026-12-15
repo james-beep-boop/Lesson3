@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 
 import { renderToStaticMarkup } from 'react-dom/server'
 import postcss from 'postcss'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import LoginPage from '../../src/app/(frontend)/login/page'
 import { stylesheetSelectors } from '../helpers/cssSelectors.js'
@@ -26,10 +26,11 @@ vi.mock('../../src/lib/editingAccessRequests', () => ({ teachingGridDue: () => f
 vi.mock('../../src/lib/signInReturn', () => ({ safeReturnPath: () => null }))
 vi.mock('../../src/lib/firstUserBootstrap', () => ({ hasRegisteredUsers: async () => true }))
 vi.mock('../../src/lib/publicLibrary', () => ({ isPublicLibraryEnabled: () => false }))
+const school = vi.hoisted(() => ({ online: true }))
 vi.mock('../../src/lib/systemFlags', () => ({
   systemSettingsForRender: async () => ({
     schoolName: null,
-    flags: { forumEnabled: true, emailConfirmation: false },
+    flags: { forumEnabled: true, emailConfirmation: false, onlineSchool: school.online },
   }),
 }))
 vi.mock('../../src/app/(frontend)/login/AuthPanel', () => ({ AuthPanel: () => null }))
@@ -59,6 +60,10 @@ function links(html: string) {
 }
 
 describe('sign-in page wording and top bar', () => {
+  afterEach(() => {
+    school.online = true
+  })
+
   it('reads "Great lessons. Ready to teach." and the lead line about lesson plans and presentations', async () => {
     const html = renderToStaticMarkup(await LoginPage({ searchParams: Promise.resolve({}) }))
     const headline = inner(html, /<h1 class="login-headline">/, 'h1').replace(/<br\/>/g, ' ')
@@ -87,6 +92,15 @@ describe('sign-in page wording and top bar', () => {
     ])
     // The "&" between the two stays plain text, not a link.
     expect(credit).toContain(' &amp; ')
+  })
+
+  it('shows the credit as plain text, without links, on an Offline school (issue 897)', async () => {
+    school.online = false
+    const html = renderToStaticMarkup(await LoginPage({ searchParams: Promise.resolve({}) }))
+    const credit = inner(html, /<span class="login-brandbar__credit">/, 'span')
+    expect(links(credit)).toEqual([])
+    expect(credit).not.toContain('<a')
+    expect(credit.replace(/<!-- -->/g, '')).toBe('ARES Education &amp; Seavuria')
   })
 
   it('keeps the version in the footer and drops the "By ARES Education and Seavuria" line', async () => {

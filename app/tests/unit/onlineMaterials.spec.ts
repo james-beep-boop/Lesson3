@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, open, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, open, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promises'
 import { createServer, type RequestListener } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -115,7 +115,8 @@ it.each(['{bad json', ' '.repeat(4097) + JSON.stringify(release)])(
 )
 
 it('answers plainly when the school server is offline or times out', async () => {
-  const offline = { state: 'offline', message: 'No internet right now.' }
+  // A lost connection is normal, not an error (issue 897).
+  const offline = { state: 'offline', message: "Couldn't reach the internet today." }
   await expect(
     fetchLatest(async () => {
       throw new TypeError('No network')
@@ -140,8 +141,22 @@ it('keeps the last release size and phone link across offline checks', async () 
   expect(await checkOnline()).toEqual({ state: 'available', release })
   expect(await checkOnline()).toEqual({
     state: 'offline',
-    message: 'No internet right now.',
+    message: "Last checked less than an hour ago. Couldn't reach the internet today.",
     release,
+  })
+})
+
+it('says when the server last reached the internet (issue 897)', async () => {
+  vi.stubEnv('ARTIFACT_CACHE_DIR', await workspace())
+  const get = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(release))
+  get.mockRejectedValueOnce(new TypeError('Offline'))
+  vi.stubGlobal('fetch', get)
+  await checkOnline()
+  const threeDaysAgo = new Date(Date.now() - 3 * 24 * 3_600_000 - 60_000)
+  await utimes(join(onlineIncoming(), 'latest.json'), threeDaysAgo, threeDaysAgo)
+  expect(await checkOnline()).toMatchObject({
+    state: 'offline',
+    message: "Last checked 3 days ago. Couldn't reach the internet today.",
   })
 })
 

@@ -40,6 +40,8 @@ import VersionsChip from '@/components/VersionsChip'
 import { versionDeliverables } from '@/generator/adapter'
 import { findPersonalFavorites } from '@/lib/personalFavorites'
 import { systemFlagsForRender } from '@/lib/systemFlags'
+import { labelOutsideLinks } from '@/lib/outsideLink'
+import { thisServerAddresses } from '@/lib/thisServer'
 import { resolveMode } from '@/lib/advancedTools'
 import {
   releaseVersionLabel,
@@ -96,11 +98,12 @@ export default async function LessonView({
   const canMakeOfficial = isSubjectAdminFor(user, sgId)
   // A teacher who already asked for this subject-grade (on What I teach or here) sees that, not the
   // button again (issue 729). Only the signed-in user's own pending request counts.
-  const [versions, { forumEnabled, advancedTools }, editingRequested] = await Promise.all([
-    findReadableVersions(payload, { planId: plan.id, user }, { withAncestry: canEdit }),
-    systemFlagsForRender(payload),
-    !canEdit && sgId != null ? hasPendingEditingRequest(payload, user, sgId) : false,
-  ])
+  const [versions, { forumEnabled, advancedTools, onlineSchool }, editingRequested] =
+    await Promise.all([
+      findReadableVersions(payload, { planId: plan.id, user }, { withAncestry: canEdit }),
+      systemFlagsForRender(payload),
+      !canEdit && sgId != null ? hasPendingEditingRequest(payload, user, sgId) : false,
+    ])
   const mode = resolveMode({ advancedTools })
 
   const officialId = relId(plan.officialVersion)
@@ -222,7 +225,13 @@ export default async function LessonView({
   // Table, each a closed `<details>` around its slice of the generated document. A per-request split
   // of the cached HTML, on THIS page only: Quick preview and Compare keep their own layouts, and the
   // cache entry is untouched. The jump nav is built from the same split, so every chip has a target.
-  const { disclosures, nav: navItems } = readingDisclosures(sections)
+  const { disclosures: generated, nav: navItems } = readingDisclosures(sections)
+  // An Offline school (issue 897): each link away from this server says it needs the internet. Only
+  // this page's copy of the HTML changes; the cache and the Word and PDF documents do not.
+  const ownAddresses = onlineSchool ? [] : await thisServerAddresses(payload)
+  const disclosures = onlineSchool
+    ? generated
+    : generated.map((d) => ({ ...d, html: labelOutsideLinks(d.html, ownAddresses) }))
   const lessonNumbers = new Set(disclosures.map(({ lessonNumber }) => lessonNumber))
   const selectedVersion = decks.length
     ? await findReadableVersion(payload, {

@@ -651,7 +651,8 @@ OLD="lesson3-20261001T000000Z-older-schema.dump.age"
 # Behind = the NEWEST migrations undone, as one missing tail. ⚑ Update this when a newer migration lands,
 # or the backup has a gap instead of a missing tail and the restore refuses it.
 # This backup predates ARES identity and the migrations that followed it.
-LATEST_MIGRATION='20261215_014527_term_dates'
+LATEST_MIGRATION='20261215_120000_online_school'
+TERM_DATES_MIGRATION='20261215_014527_term_dates'
 USAGE_COUNTS_MIGRATION='20261214_234709_usage_counts'
 DECK_SUMMARY_MIGRATION='20261214_200207_deck_summary_teacher_only'
 OFFICIAL_CHANGE_SOURCE_MIGRATION='20261214_012146_official_change_source'
@@ -686,7 +687,7 @@ PENDING_MIGRATIONS=(
   "$SCHOOL_HARDWARE_MIGRATION" "$VERSION_ROUNDS_MIGRATION" "$SCHOOL_SETUP_STEPS_MIGRATION"
   "$ARES_UPLOAD_MIGRATION" "$BACKUP_JOBS_MIGRATION" "$BACKUP_SETUP_MIGRATION"
   "$OFFICIAL_CHANGE_SOURCE_MIGRATION" "$DECK_SUMMARY_MIGRATION" "$USAGE_COUNTS_MIGRATION"
-  "$LATEST_MIGRATION"
+  "$TERM_DATES_MIGRATION" "$LATEST_MIGRATION"
 )
 # Check that the manually reversed schema still describes the registered migration tail.
 REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT/app/src/migrations/index.ts" |
@@ -696,7 +697,8 @@ REGISTERED_PENDING="$(sed -n "s/^    name: '\([0-9][a-z0-9_]*\)',\$/\1/p" "$ROOT
 PENDING_COUNT="$(printf '%s\n' "$REGISTERED_PENDING" | wc -l | tr -d ' ')"
 PENDING_NAMES="$(printf "'%s'," "${PENDING_MIGRATIONS[@]}")"
 JOB_TASKS="'inline', 'generateVersionArtifact', 'emailVersionArtifact', 'expireEditRecovery', 'messagePing', 'passwordResetEmail'"
-ONE_MIGRATION_BEHIND="DROP TABLE system_settings_term_corrections;
+ONE_MIGRATION_BEHIND="ALTER TABLE system_settings DROP COLUMN features_online_school;
+DROP TABLE system_settings_term_corrections;
 DROP TABLE usage_counts, usage_seen;
 DROP TYPE enum_usage_counts_action, enum_usage_counts_period_kind, enum_usage_seen_period_kind;
 DELETE FROM payload_jobs_log WHERE task_slug = 'usageCounts';

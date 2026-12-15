@@ -41,7 +41,7 @@ const resultText: Record<string, (job: UpdateActivity) => string> = {
   unsigned: () => 'This update is damaged or could not be checked as signed by ARES.',
   missing: () => 'The file is no longer available. Put it back and look for updates again.',
   space: () => 'There is not enough free space for this update.',
-  network: () => 'The download did not finish. Check the internet connection and try again.',
+  network: () => 'The internet connection dropped before the download finished. Try again later.',
   unavailable: () => 'The server could not finish this step. Ask your technician to check it.',
   verified: () => 'Signed by ARES.',
   downloaded: () => 'The update is ready. You can now update without downloading it again.',
@@ -102,11 +102,15 @@ type Confirming =
   | { job: 'update'; candidate: UpdateCandidate; from: string }
   | { job: 'go-back'; previous: PreviousUpdate; from: string }
 
-export function UpdateLesson3() {
+/**
+ * `online` is false on an Offline school (issue 897): the internet source is not offered, and the
+ * phone, USB key and server image sources stay.
+ */
+export function UpdateLesson3({ online = true }: { online?: boolean }) {
   const [status, setStatus] = useState<UpdateStatus>()
   const [candidates, setCandidates] = useState<UpdateCandidate[]>([])
   const [searched, setSearched] = useState(false)
-  const [online, setOnline] = useState<OnlineUpdate>()
+  const [onlineUpdate, setOnlineUpdate] = useState<OnlineUpdate>()
   const [confirming, setConfirming] = useState<Confirming>()
   const [sending, setSending] = useState(false)
   const [launch, setLaunch] = useState<{
@@ -155,7 +159,7 @@ export function UpdateLesson3() {
       setConfirming({ job: 'update', candidate: launch.candidate, from: latest.from })
     }
     if (latest.result === 'downloaded') {
-      setOnline(undefined)
+      setOnlineUpdate(undefined)
       void findUpdates().catch(() => setNotice('Look for updates to see the download.'))
     }
   })
@@ -401,66 +405,79 @@ export function UpdateLesson3() {
             >
               Look for updates
             </button>
-            <button
-              className="btn btn--quiet"
-              disabled={busy}
-              onClick={() =>
-                void run(async () =>
-                  setOnline((await post<{ online: OnlineUpdate }>('check-online')).online),
-                )
-              }
-            >
-              Check the internet
-            </button>
+            {online && (
+              <button
+                className="btn btn--quiet"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    const checked = await post<{ online?: OnlineUpdate; message?: string }>(
+                      'check-online',
+                    )
+                    setOnlineUpdate(checked.online)
+                    // No internet today is a normal answer, said plainly (issue 897).
+                    if (checked.message) setNotice(checked.message)
+                  })
+                }
+              >
+                Check the internet
+              </button>
+            )}
           </div>
-          {online && (
+          {online && onlineUpdate && (
             <div className={styles.controls}>
               <p>
-                Version {online.version} · {day(online.at)}. The update file is{' '}
-                {size(online.bundleBytes)}. Allow about {size(online.estimateBytes)} for the program
-                on a fresh server. This server only downloads parts it needs.
+                Version {onlineUpdate.version} · {day(onlineUpdate.at)}. The update file is{' '}
+                {size(onlineUpdate.bundleBytes)}. Allow about {size(onlineUpdate.estimateBytes)} for
+                the program on a fresh server. This server only downloads parts it needs.
               </p>
               <button
                 className="btn btn--quiet"
-                disabled={busy || (!!status?.installed && !newer(online.version, status.installed))}
-                onClick={() => void run(() => start('download', { version: online.version }))}
+                disabled={
+                  busy || (!!status?.installed && !newer(onlineUpdate.version, status.installed))
+                }
+                onClick={() => void run(() => start('download', { version: onlineUpdate.version }))}
               >
-                Download version {online.version}
+                Download version {onlineUpdate.version}
               </button>
             </div>
           )}
           {searched &&
-            (Object.keys(sources) as UpdateSource[]).map((source) => {
-              const matches = candidates.filter((candidate) => candidate.source === source)
-              return (
-                <section className={styles.section} key={source}>
-                  <h3>{sources[source]}</h3>
-                  {matches.length === 0 && <p>No update found.</p>}
-                  {matches.map((candidate) => (
-                    <div className={styles.controls} key={candidate.id}>
-                      <p>
-                        {candidate.version} · {day(candidate.at)} · {size(candidate.bytes)}.{' '}
-                        {source === 'internet' ||
-                        (activity?.target === candidate.id && activity.result === 'verified')
-                          ? 'Signed by ARES.'
-                          : `${PRODUCT_NAME} checks the ARES signature when you choose the update.`}
-                      </p>
-                      <button
-                        className="btn btn--primary"
-                        disabled={
-                          busy || !status?.installed || !newer(candidate.version, status.installed)
-                        }
-                        onClick={() =>
-                          void run(() => start('verify', { id: candidate.id }, candidate))
-                        }
-                      >
-                        Update to {candidate.version}…
-                      </button>
-                    </div>
-                  ))}
-                </section>
-              )
-            })}
+            (Object.keys(sources) as UpdateSource[])
+              .filter((source) => online || source !== 'internet')
+              .map((source) => {
+                const matches = candidates.filter((candidate) => candidate.source === source)
+                return (
+                  <section className={styles.section} key={source}>
+                    <h3>{sources[source]}</h3>
+                    {matches.length === 0 && <p>No update found.</p>}
+                    {matches.map((candidate) => (
+                      <div className={styles.controls} key={candidate.id}>
+                        <p>
+                          {candidate.version} · {day(candidate.at)} · {size(candidate.bytes)}.{' '}
+                          {source === 'internet' ||
+                          (activity?.target === candidate.id && activity.result === 'verified')
+                            ? 'Signed by ARES.'
+                            : `${PRODUCT_NAME} checks the ARES signature when you choose the update.`}
+                        </p>
+                        <button
+                          className="btn btn--primary"
+                          disabled={
+                            busy ||
+                            !status?.installed ||
+                            !newer(candidate.version, status.installed)
+                          }
+                          onClick={() =>
+                            void run(() => start('verify', { id: candidate.id }, candidate))
+                          }
+                        >
+                          Update to {candidate.version}…
+                        </button>
+                      </div>
+                    ))}
+                  </section>
+                )
+              })}
           <section className={styles.section}>
             <h3>Send update files from this phone</h3>
             <p>

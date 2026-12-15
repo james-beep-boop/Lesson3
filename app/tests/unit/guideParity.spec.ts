@@ -190,6 +190,14 @@ const CLAIMS: { what: string; claim: string }[] = [
     claim: 'This view has no search, posting, pinning or unread tracking',
   },
   {
+    what: 'the Offline or Online school setting (issue 897) and its outside-link label',
+    claim: 'a link to a website outside the school then shows needs internet',
+  },
+  {
+    what: 'the first setup question, Offline or Online (issue 897)',
+    claim: 'This decides which internet features appear',
+  },
+  {
     what: 'the shared ARES Education and Seavuria credit',
     claim: 'Lesson Plans by ARES Education and Seavuria',
   },
@@ -614,14 +622,22 @@ describe('the in-app guide and USER_GUIDE.md preserve shared rules', () => {
     expect(page).toContain('Subject-grade administrators')
   })
 
-  it('keeps the five school setup steps in screen order', () => {
+  it('keeps the six school setup steps in screen order', () => {
     const manual = read(GUIDE_MD, 'USER_GUIDE.md missing')
       .split('### Set up this school')[1]
       ?.split('\n### ')[0]
     const setup = read(GUIDE_PAGE, 'The /guide page moved?')
       .split('id="manage.setup"')[1]
       ?.split('</GuideAccordionPanel>')[0]
-    const steps = ['School', 'Teaching materials', 'Teachers', 'Backups', 'Done']
+    // Offline or Online comes first (issue 897).
+    const steps = [
+      'Offline or Online',
+      'School',
+      'Teaching materials',
+      'Teachers',
+      'Backups',
+      'Done',
+    ]
     expect([...manual!.matchAll(/^\d+\. \*\*([^*]+)\.\*\*/gm)].map((m) => m[1])).toEqual(steps)
     expect([...setup!.matchAll(/<li>\s*<strong>([^<]+)\.<\/strong>/g)].map((m) => m[1])).toEqual(
       steps,

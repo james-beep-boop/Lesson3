@@ -158,3 +158,53 @@ it('lets a Site administrator check online and finish a download after closing t
     await rm(directory, { recursive: true, force: true })
   }
 })
+
+it('answers a download started after the internet went away with the check, not an error (issue 897)', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'setup-steps-http-'))
+  const sha256 = 'c'.repeat(64)
+  const release = {
+    id: 'December fixtures',
+    date: '2026-12-12',
+    size: 1_000,
+    sha256,
+    url: TEACHING_MATERIALS_URL + `ares-2026-12-12-${sha256}.zip`,
+  }
+  let internet = true
+  const outbound = vi.fn<typeof fetch>(async (url) => {
+    if (!internet) throw new TypeError('fetch failed')
+    if (url === TEACHING_MATERIALS_URL + 'latest.json') return Response.json(release)
+    throw new Error(`Unexpected URL: ${String(url)}`)
+  })
+  const dispatch = (body: object) =>
+    handleEndpoints({
+      config,
+      request: new Request(`${base}/api/setup`, {
+        method: 'POST',
+        headers: {
+          Authorization: `JWT ${tokens.siteAdmin}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      }),
+    })
+  vi.stubEnv('ARTIFACT_CACHE_DIR', directory)
+  vi.stubGlobal('fetch', outbound)
+  try {
+    expect(await (await dispatch({ action: 'online-check' })).json()).toEqual({
+      state: 'available',
+      release,
+    })
+    internet = false
+    const started = await dispatch({ action: 'online-download', sha256 })
+    expect(started.status).toBe(200)
+    expect(await started.json()).toEqual({
+      state: 'offline',
+      message: "Last checked less than an hour ago. Couldn't reach the internet today.",
+      release,
+    })
+  } finally {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+    await rm(directory, { recursive: true, force: true })
+  }
+})

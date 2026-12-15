@@ -306,6 +306,17 @@ export const SystemSettings: GlobalConfig = {
           defaultValue: false,
           label: 'Confirm new accounts by emailed link',
         },
+        {
+          // Offline or Online school (issue 897). Display only: Online shows the internet features
+          // (online checks for materials and updates, donate buttons, links to outside sites); Offline
+          // hides them and labels outside links in lessons "needs internet". Email is not affected.
+          // ⚑ DEFAULTS FALSE: a new server chooses at setup (the first-register form requires it).
+          // The `online_school` migration set existing servers to true so they keep what they show.
+          name: 'onlineSchool',
+          type: 'checkbox',
+          defaultValue: false,
+          label: 'Online school',
+        },
       ],
     },
     {

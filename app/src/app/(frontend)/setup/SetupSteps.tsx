@@ -61,6 +61,7 @@ export function SetupSteps({
   backups,
   backupSummary,
   backupSetup,
+  onlineSchool = true,
 }: {
   status: SetupStatus
   school: string | null
@@ -73,6 +74,8 @@ export function SetupSteps({
   backupSummary: string
   /** The server runs browser backup jobs, so the USB backup can be set up here. */
   backupSetup?: boolean
+  /** An Online school (issue 897) may check online for teaching materials; an Offline one is not offered it. */
+  onlineSchool?: boolean
 }) {
   const router = useRouter()
   const [status, setStatus] = useState(initialStatus)
@@ -93,6 +96,7 @@ export function SetupSteps({
   const [online, setOnline] = useState<OnlineCheck>()
   const [checkingOnline, setCheckingOnline] = useState(false)
   const [downloadPercent, setDownloadPercent] = useState<number>()
+  const [downloadNote, setDownloadNote] = useState('')
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -211,14 +215,25 @@ export function SetupSteps({
     void run(async () => {
       setDownloadPercent(0)
       const releaseScreen = holdScreenOn()
+      setDownloadNote('')
       try {
-        let transfer = await post<OnlineDownload>('online-download', { sha256 })
+        const started = await post<OnlineDownload | OnlineCheck>('online-download', { sha256 })
+        // The internet went away after the check (issue 897): show it as Check online would.
+        if (started.state === 'offline' || started.state === 'unavailable') {
+          setOnline(started)
+          return
+        }
+        let transfer: OnlineDownload | OnlineCheck = started
         while (transfer.state === 'downloading') {
           setDownloadPercent(transfer.percent)
           await new Promise((resolve) => window.setTimeout(resolve, 2000))
           transfer = await post<OnlineDownload>('online-download-status', { sha256 })
         }
-        if (transfer.state === 'paused') throw new Error(transfer.message)
+        // A dropped connection pauses the download; that is normal, not an error (issue 897).
+        if (transfer.state === 'paused') {
+          setDownloadNote(transfer.message)
+          return
+        }
         const result = await post<Review>('preview', { phone })
         const previous = new Set(review?.sources.map(({ id }) => id))
         setReview(result)
@@ -310,9 +325,25 @@ export function SetupSteps({
           ) : null}
           <div className={styles.card}>
             <h3>Add more</h3>
-            <button className={plain} type="button" disabled={busy} onClick={checkOnline}>
-              Check online
-            </button>
+            {onlineSchool && (
+              <button className={plain} type="button" disabled={busy} onClick={checkOnline}>
+                Check online
+              </button>
+            )}
+            {/* An Offline school still gets the ZIP on a phone with mobile data (issue 897, David). */}
+            {!onlineSchool && (
+              <>
+                <p>
+                  Open the link on a phone with mobile data. Save the ZIP, then choose it below.
+                </p>
+                <p>
+                  <a href={TEACHING_MATERIALS_URL} target="_blank" rel="noreferrer">
+                    See the ZIP size and download on Kenya Lessons
+                  </a>{' '}
+                  <span>(uses your data)</span>
+                </p>
+              </>
+            )}
             {checkingOnline && <p role="status">Checking online…</p>}
             {online?.state === 'available' && (
               <>
@@ -336,6 +367,7 @@ export function SetupSteps({
                     {downloadPercent !== undefined && (
                       <p role="status">Downloading to this server… {downloadPercent}%</p>
                     )}
+                    {downloadNote && <p role="status">{downloadNote}</p>}
                   </>
                 ) : (
                   <p>This ZIP is larger than 4 GB. Ask for smaller ZIP files.</p>

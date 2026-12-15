@@ -18,6 +18,18 @@ keep one school's expected total near 3–4 GB. Each school's store has its own 
 10 GB default quota. Schools encrypt backups before sending them. Use WebDAV through the
 Cloudflare Tunnel with 90 MB pieces to stay within its 100 MB request limit.
 
+## 2026-12-15 — Offline or Online school: one setting decides which internet features show (#897)
+
+David (thread "Simplify the tech's first-time setup"): most ARES schools have no internet, some have it
+now and then. One choice, made first at setup as two large buttons and changeable in Manage → System,
+decides which internet features appear. It is a display setting (`features.onlineSchool`), not a
+permission; email is not affected. Existing installations became Online so nothing they show changed;
+a new database is Offline until setup chooses. Offline hides Check online (the Kenya Lessons link for a
+phone with mobile data stays on the setup page), the internet update source,
+the Donate buttons and the GitHub link, shows the ARES Education and Seavuria credits as plain text,
+and labels outside links in lessons and discussions "needs internet" in the web view only. Two rules
+for Online: never download a big file by itself, and a lost connection is normal, not an error.
+
 ## 2026-12-14 (David): public product name is Maandalio, shown alone; replaces ARES Lesson Plans (2026-10-27).
 
 ## 2026-12-14 — Site administrators can update Lesson3 from Manage (#849)
@@ -18477,3 +18489,4 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-14, #878: Should changing term dates ask for the Site Administrator's password, like other settings? — Yes <!-- agentd #878 q:e3dcfefe71d9d300 -->
 - 2026-12-14, #878: Once a term has ended, should its dates be locked so they can't be changed? — Yes <!-- agentd #878 q:7f5c23b0ffb99378 -->
 - 2026-12-14, #880: Should a whole-plan Word or PDF download count for every lesson in the 'Most used lessons' chart? — No <!-- agentd #880 q:b4439d78387908b3 -->
+- 2026-12-15, #897: On an Offline school, should the setup page still show the Kenya Lessons link for downloading the ZIP on a phone with mobile data? — Yes <!-- agentd #897 q:5c9ef3fd0e510d66 -->

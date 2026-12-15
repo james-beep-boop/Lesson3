@@ -1,10 +1,11 @@
 import { test, expect } from '@playwright/test'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
-import { setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import { setOnlineSchool, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { setSchoolName } from '../../src/lib/setSchoolName'
 
 let fx: RoleFixture
 let original: string
+let originalOnline = false
 const NAME = 'Kisumu Boys High School'
 test.beforeAll(async () => {
   fx = await setupRoleFixture()
@@ -17,8 +18,11 @@ test.beforeAll(async () => {
     data: { features: { forumEnabled: true } },
     overrideAccess: true,
   })
+  // The credit links below are an Online school's (issue 897); `onlineSchool.e2e` covers Offline.
+  originalOnline = await setOnlineSchool(fx.payload, true)
 })
 test.afterAll(async () => {
+  if (fx) await setOnlineSchool(fx.payload, originalOnline)
   if (fx) await setSchoolName(fx.payload, original)
   await fx?.teardown()
 })

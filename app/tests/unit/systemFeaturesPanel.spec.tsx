@@ -34,7 +34,12 @@ afterEach(() => {
 const INITIAL = {
   schoolName: '',
   aresSchoolCode: '',
-  features: { forumEnabled: true, advancedTools: false, emailConfirmation: false },
+  features: {
+    forumEnabled: true,
+    advancedTools: false,
+    emailConfirmation: false,
+    onlineSchool: true,
+  },
   updatedAt: '2026-10-11T01:00:00.000Z',
 }
 
@@ -86,7 +91,12 @@ describe('System Features Save', () => {
         updatedAt: '2026-10-11T02:00:00.000Z',
         schoolName: '',
         aresSchoolCode: '',
-        features: { forumEnabled: false, advancedTools: false, emailConfirmation: false },
+        features: {
+          forumEnabled: false,
+          advancedTools: false,
+          emailConfirmation: false,
+          onlineSchool: true,
+        },
       }),
     )
     vi.stubGlobal('fetch', fetch)
@@ -112,7 +122,12 @@ describe('System Features Save', () => {
         updatedAt: '2026-10-11T02:00:00.000Z',
         schoolName: '',
         aresSchoolCode: '',
-        features: { forumEnabled: true, advancedTools: true, emailConfirmation: false },
+        features: {
+          forumEnabled: true,
+          advancedTools: true,
+          emailConfirmation: false,
+          onlineSchool: true,
+        },
       }),
     )
     vi.stubGlobal('fetch', fetch)
@@ -124,6 +139,43 @@ describe('System Features Save', () => {
     const [, request] = fetch.mock.calls[0] as unknown as [string, RequestInit]
     expect(JSON.parse(request.body as string).changes).toEqual({ advancedTools: true })
     expect((screen.getByLabelText('Discussions enabled') as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('changes Offline or Online school with one line saying what it changes (issue 897)', async () => {
+    const fetch = vi.fn(async () =>
+      Response.json({
+        updatedAt: '2026-10-11T02:00:00.000Z',
+        schoolName: '',
+        aresSchoolCode: '',
+        features: {
+          forumEnabled: true,
+          advancedTools: false,
+          emailConfirmation: false,
+          onlineSchool: false,
+        },
+      }),
+    )
+    vi.stubGlobal('fetch', fetch)
+    render(<SystemFeaturesPanel initial={INITIAL} />)
+    const kind = screen.getByLabelText('This school is') as HTMLSelectElement
+    expect(kind.value).toBe('online')
+    expect(kind.getAttribute('aria-describedby')).toBeTruthy()
+    expect(document.getElementById(kind.getAttribute('aria-describedby')!)?.textContent).toBe(
+      'Online shows the internet features, such as checking online for teaching materials and updates. Offline hides them and marks links to outside websites “needs internet”.',
+    )
+    fireEvent.change(kind, { target: { value: 'offline' } })
+    expect(screen.getByText('Unsaved change: make this school an Offline school.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByText('Make this school an Offline school.')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Your password'), { target: { value: 'secret' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
+    await waitFor(() =>
+      expect(screen.getByText('This school is now an Offline school.')).toBeTruthy(),
+    )
+    const [, request] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect(JSON.parse(request.body as string).changes).toEqual({ onlineSchool: false })
+    // Drawn as a choice of two, never as a checkbox.
+    expect(screen.queryByRole('checkbox', { name: /online/i })).toBeNull()
   })
 
   // A wrong password is the one 401 that keeps the server's words; a signed-out 401 says so plainly.

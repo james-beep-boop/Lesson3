@@ -110,7 +110,9 @@ const steps: Endpoint = {
       const running = replyIfRunning()
       if (running) return running
       const checked = await checkOnline()
-      if (checked.state !== 'available') throw new APIError(checked.message, 503)
+      // No internet now is a normal answer (issue 897): the page shows the check, with the last
+      // size and the phone link, as Check online does.
+      if (checked.state !== 'available') return json(checked, 200, noStore)
       if (checked.release.sha256 !== sha256)
         throw new APIError('The online release has changed. Check online again.', 409)
       if (checked.release.size > MAX_ARES_ZIP_BYTES) throw new APIError(aresZipTooLarge, 413)

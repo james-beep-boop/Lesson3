@@ -11,6 +11,7 @@ Concise record of delivered product changes, newest first. Detailed implementati
 ## Unreleased
 
 - **Off-site backup store (#898).** The Rock can hold encrypted Online school backups in separate, quota-limited folders. Operators can enrol, list and remove schools. The store accepts 90 MB rclone chunker pieces through the Cloudflare Tunnel.
+- **Offline or Online school (#897).** Set up this school now asks first, with two large buttons, whether the school is **Offline** (no internet, or only now and then) or **Online**; a Site administrator can change it in **Manage → System → Features**. An Offline school hides Check online (the setup page still links to Kenya Lessons for downloading the ZIP on a phone with mobile data), the internet update source, the Donate buttons and the Technician guide's GitHub link, shows the ARES Education and Seavuria credits as plain text, and marks links to outside websites in lessons and discussions **needs internet** (Word and PDF files are unchanged). Existing servers are set to Online by the migration, so nothing changes for them. When the internet can't be reached, the setup page says "Last checked 3 days ago. Couldn't reach the internet today." and the Update page says "Couldn't reach the internet today." as a normal answer.
 
 - The sign-in page's lead line no longer says "and quizzes", because Maandalio does not offer quizzes yet: it now reads "Find, adapt, and download lesson plans and presentations for your classroom."
 

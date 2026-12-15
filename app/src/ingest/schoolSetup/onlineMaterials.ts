@@ -6,6 +6,7 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { ReadableStream } from 'node:stream/web'
 
+import { ago } from '../../lib/backupStatus'
 import { formatCalendarDay } from '../../lib/formatDate'
 import { isObject } from '../resourceLinks'
 import {
@@ -16,7 +17,8 @@ import {
 } from './onlineRelease'
 
 const latestUrl = new URL('latest.json', TEACHING_MATERIALS_URL).href
-const offline = 'No internet right now.'
+/** A lost connection is normal at a school, not a fault (issue 897). */
+export const NO_INTERNET_TODAY = "Couldn't reach the internet today."
 const unavailable = 'Could not find the release online. Try again.'
 const maxMetadataBytes = 4096
 const damaged = 'The download is damaged. Try again.'
@@ -78,7 +80,7 @@ export async function fetchLatest(
     } else await response.body?.cancel()
     return { state: 'unavailable', message: unavailable }
   } catch {
-    return { state: 'offline', message: offline }
+    return { state: 'offline', message: NO_INTERNET_TODAY }
   }
 }
 
@@ -88,7 +90,15 @@ export async function checkOnline() {
   const latest = join(directory, 'latest.json')
   if (result.state !== 'available') {
     const saved = await readFile(latest, 'utf8').catch(() => '')
-    return { ...result, release: parseMetadata(saved) }
+    const release = parseMetadata(saved)
+    // The saved answer is rewritten by each check that reached the internet, so its time is when
+    // the server last did: "Last checked 3 days ago. Couldn't reach the internet today."
+    const checkedAt = release ? (await stat(latest).catch(() => undefined))?.mtime : undefined
+    const message =
+      result.state === 'offline' && checkedAt
+        ? `Last checked ${ago(checkedAt.toISOString(), new Date())}. ${result.message}`
+        : result.message
+    return { ...result, message, release }
   }
   // The last size and phone link are useful even if the next check is offline.
   const tmp = join(directory, `.${randomUUID()}.json`)

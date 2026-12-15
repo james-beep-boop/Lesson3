@@ -679,6 +679,30 @@ other failure (an exhausted budget, a timeout) offers *Retry combination* and ke
 permanently dropped the second parent). Authentication, source authorization and capture fencing are unchanged. Deleting the editing
 source still cascades its draft away; no draft is retained after source deletion.
 
+### Offline or Online school (David, 2026-12-15, issue 897)
+
+One setting, `features.onlineSchool` on System Settings, decides which internet features appear. Most
+schools have no internet or have it only now and then (**Offline**); some have their own connection
+(**Online**). The setup form asks it first, as two large buttons (**Offline school setup**, **Online
+school setup**), and saves it in the same transaction as the school details and first administrator;
+first-register refuses a missing or non-boolean value with 400. A Site Administrator can change it in
+Manage → System → Features (the password-confirmed Save, with provenance). The migration set existing
+installations (any with an account) to Online, so they keep what they showed; a new database reads
+Offline until setup chooses. It is **display only**: no permission or endpoint changes, and email is
+not affected.
+
+- **Offline hides** Check online for teaching materials on `/setup` (the Kenya Lessons link for
+  downloading the ZIP on a phone with mobile data stays, David); the internet source on the Update
+  page (phone, USB key and server image stay); the two Donate buttons in the Guide footer; the GitHub
+  link in the Technician guide (the sentence already names the manual and section). The ARES Education
+  and Seavuria credits on the sign-in page and in the Guide footer are plain text.
+- **Outside links.** On an Offline school, a link in a lesson's web view or a discussion post whose
+  address is not this server (the Host the reader used, or `SERVER_URL`) and not `ares.local` (any
+  port) gets a small **needs internet** label (`lib/outsideLink.ts`). Relative links are inside. Word
+  and PDF output never change.
+- **Online rules.** Never download a big file by itself: check, show the size, wait for a tap. A lost
+  connection is normal, not an error: "Last checked 3 days ago. Couldn't reach the internet today."
+
 ### Standard and Advanced tools (operator decision 2026-10-20)
 
 A site-wide **Advanced tools** switch (Manage → System → Features, the same password-confirmed Save
@@ -1536,7 +1560,8 @@ or saved versions require the administrator to check the files again.
   together. A grant made from Roles & Access also closes the matching request.
 - **First-user bootstrap (amended 2026-12-12).** An installation with no accounts shows
   **Set up this school** at `/login`. A technician can complete the form in a phone or computer
-  browser. It requires the school name, the ARES school code, the first Site Administrator's name
+  browser. It first asks Offline or Online school (see "Offline or Online school"), then requires
+  the school name, the ARES school code, the first Site Administrator's name
   and email address, and a password entered twice. The code starts with `ARES-S` and has four to
   six digits, for example `ARES-S0035`. It is trimmed and saved in upper case.
   School details, the administrator's account and session, and the setup user ID and time

@@ -432,6 +432,54 @@ describe('Save endpoint — Advanced tools (2026-10-20)', () => {
   })
 })
 
+describe('Save endpoint — Offline or Online school (issue 897)', () => {
+  const online = async () => {
+    const doc = await fx.payload.findGlobal({
+      slug: 'system-settings',
+      depth: 0,
+      overrideAccess: true,
+    })
+    return {
+      value: doc.features?.onlineSchool === true,
+      change: doc.flagChanges?.find((r) => r.flag === 'onlineSchool'),
+    }
+  }
+
+  it('refuses everyone but a Site Administrator, and writes nothing', async () => {
+    await expectRefused(undefined, 401, { changes: { onlineSchool: true } })
+    for (const role of ['subjectAdmin', 'editor', 'teacher'] as const) {
+      await expectRefused(token[role], 403, { changes: { onlineSchool: true } })
+    }
+    await expectRefused(token.siteAdmin, 400, { changes: { onlineSchool: 'online' } })
+  })
+
+  it('a Site Administrator changes it, with provenance, leaving the other switches as they were', async () => {
+    const before = await stored()
+    const was = await online()
+    const res = await save(token.siteAdmin, {
+      changes: { onlineSchool: !was.value },
+      password: fx.password,
+      expectedUpdatedAt: before.updatedAt,
+    })
+    expect(res.status, messageOf(res)).toBe(200)
+    const now = await online()
+    expect(now.value).toBe(!was.value)
+    expect(now.change?.changedBy).toBe(fx.users.siteAdmin.id)
+    const after = await stored()
+    expect(after.forumEnabled).toBe(before.forumEnabled)
+    expect(after.document.features?.advancedTools).toBe(before.document.features?.advancedTools)
+    expect(
+      (
+        await save(token.siteAdmin, {
+          changes: { onlineSchool: was.value },
+          password: fx.password,
+          expectedUpdatedAt: after.updatedAt,
+        })
+      ).status,
+    ).toBe(200)
+  })
+})
+
 describe('Save endpoint — permissions changed while waiting', () => {
   for (const change of ['demoted', 'disabled', 'deleted'] as const) {
     it(`refuses an administrator ${change} while the Save waits, and writes nothing`, async () => {

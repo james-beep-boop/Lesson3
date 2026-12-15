@@ -13,6 +13,8 @@ import { markRangeFor, postAnchor, postedIdParam } from '@/lib/discussionPaging'
 import { loadThread, requireForum, type PostView } from '@/lib/discussionPages'
 import { relId } from '@/lib/relId'
 import { requireUserOrNotFound } from '@/lib/session'
+import { systemFlagsForRender } from '@/lib/systemFlags'
+import { thisServerAddresses } from '@/lib/thisServer'
 
 /**
  * One discussion: the opening post, then replies oldest to newest, 50 a page (§16.5, 4a).
@@ -42,6 +44,10 @@ export default async function ThreadPage({
   const range = thread.lastReadSeq == null ? null : markRangeFor(thread.page, thread.lastSeq)
   const markRange = range && thread.lastReadSeq! < range.throughSeq ? range : null
   const pageHref = (p: number) => `/discuss/${thread.id}?page=${p}`
+  // An Offline school (issue 897) labels links away from this server "needs internet".
+  const offlineAddresses = (await systemFlagsForRender(payload)).onlineSchool
+    ? undefined
+    : await thisServerAddresses(payload)
 
   return (
     <article className="disc disc-thread">
@@ -68,7 +74,7 @@ export default async function ThreadPage({
           bodyRemoved={thread.opening.body === null}
         />
       )}
-      <Post post={thread.opening} opening />
+      <Post post={thread.opening} opening offlineAddresses={offlineAddresses} />
       <Pager
         page={thread.page}
         totalPages={thread.totalPages}
@@ -79,7 +85,7 @@ export default async function ThreadPage({
         <ol className="disc-replies" aria-label="Replies">
           {thread.replies.map((reply) => (
             <li key={reply.seq}>
-              <Post post={reply} />
+              <Post post={reply} offlineAddresses={offlineAddresses} />
               {moderator && (
                 <ModerationControls
                   key={`reply-${reply.id}-${reply.body === null}`}
@@ -109,7 +115,15 @@ export default async function ThreadPage({
   )
 }
 
-function Post({ post, opening = false }: { post: PostView; opening?: boolean }) {
+function Post({
+  post,
+  opening = false,
+  offlineAddresses,
+}: {
+  post: PostView
+  opening?: boolean
+  offlineAddresses?: string[]
+}) {
   return (
     <section
       id={postAnchor(post.seq)}
@@ -122,7 +136,7 @@ function Post({ post, opening = false }: { post: PostView; opening?: boolean }) 
       {post.body == null ? (
         <p className="disc-post__removed">Removed by the administrator</p>
       ) : (
-        <PostText text={post.body} />
+        <PostText text={post.body} offlineAddresses={offlineAddresses} />
       )}
       {post.reference && <PostReference reference={post.reference} />}
     </section>

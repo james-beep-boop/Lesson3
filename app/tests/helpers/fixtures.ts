@@ -561,6 +561,25 @@ export async function setAdvancedTools(payload: Payload, advancedTools: boolean)
   })
 }
 
+/**
+ * Make this an Offline or Online school through the trusted path (issue 897), keeping the other
+ * switches. Returns the value it replaced, so a spec can put it back in `afterAll`. A fresh test
+ * database starts Offline, as a new server does.
+ */
+export async function setOnlineSchool(payload: Payload, onlineSchool: boolean): Promise<boolean> {
+  const current = await payload.findGlobal({
+    slug: 'system-settings',
+    depth: 0,
+    overrideAccess: true,
+  })
+  await payload.updateGlobal({
+    slug: 'system-settings',
+    data: { features: { ...(current.features ?? {}), onlineSchool } } as never,
+    overrideAccess: true,
+  })
+  return current.features?.onlineSchool === true
+}
+
 /** Run `fn` with the forum switched OFF, and switch it back ON afterwards, whatever `fn` does. */
 export async function withForumOff<T>(payload: Payload, fn: () => Promise<T>): Promise<T> {
   await setForumEnabled(payload, false)
