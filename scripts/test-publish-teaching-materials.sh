@@ -51,6 +51,11 @@ if unzip -Z -1 "$work/unlabelled.zip" | grep -Fx LESSONS.json; then
   exit 1
 fi
 grep -Fq "$(basename "$zip")" "$TEACHING_MATERIALS_PUBLISH_DIR/index.html"
+# versions.json (issue 900) sits beside the folder, with the materials part only at first.
+versions="$work/versions.json"
+jq -e --argjson size "$(stat -c %s "$zip")" '
+  . == {materials: {id: "December release", date: "2026-12-12", size: $size}}
+' "$versions" >/dev/null
 cp "$latest" "$work/first-publish.json"
 bash "$here/publish-teaching-materials.sh" "$work/unlabelled.zip" 'December release' 2026-12-12
 cmp "$work/first-publish.json" "$latest"
@@ -61,13 +66,21 @@ jq '.release = {id:"Labelled release", date:"2026-12-13"}' \
   cd "$work/contents"
   zip -qr "$work/labelled.zip" 'Grade 10' LESSONS.json
 )
+# The release step (docs/RELEASING.md) adds the app part; publishing must leave it unchanged.
+app='{"version":"1.21","date":"2026-12-12","size":1000000000}'
+jq --argjson app "$app" '.app = $app' "$versions" > "$work/versions.next"
+mv -- "$work/versions.next" "$versions"
 bash "$here/publish-teaching-materials.sh" "$work/labelled.zip"
 labelled="$TEACHING_MATERIALS_PUBLISH_DIR/$(jq -er '.url | split("/")[-1]' "$latest")"
 cmp "$work/labelled.zip" "$labelled"
 jq -e '.id == "Labelled release" and .date == "2026-12-13"' "$latest" >/dev/null
+jq -e --argjson app "$app" --argjson size "$(stat -c %s "$labelled")" '
+  . == {materials: {id: "Labelled release", date: "2026-12-13", size: $size}, app: $app}
+' "$versions" >/dev/null
 if bash "$here/publish-teaching-materials.sh" "$work/unlabelled.zip" older 2026-12-01; then
   echo 'An older ZIP replaced latest.json.' >&2
   exit 1
 fi
 jq -e '.id == "Labelled release"' "$latest" >/dev/null
+jq -e '.materials.id == "Labelled release" and .app.version == "1.21"' "$versions" >/dev/null
 echo 'Teaching materials publisher passed.'

@@ -173,6 +173,17 @@ it('dispatches a normal upload with its original unread request body', async () 
   expect(handleRest).toHaveBeenCalledWith(req, args)
 })
 
+it('lets pages fetch only this server and the Kenya Lessons version list (issue 900)', async () => {
+  isCopiedServer.mockResolvedValue(false)
+  for (const path of ['/setup', '/admin']) {
+    const policy = (await proxy(request(path))).headers.get('content-security-policy') ?? ''
+    const connect = policy.split('; ').find((part) => part.startsWith('connect-src '))
+    expect(connect?.replace(/ ws: wss:$/, '')).toBe(
+      "connect-src 'self' https://kenyalessons.org/versions.json",
+    )
+  }
+})
+
 it('keeps the normal CSP policy for documents', async () => {
   const page = await proxy(request('/copied-server'))
   expect(page.headers.get('content-security-policy')).toContain("'strict-dynamic'")

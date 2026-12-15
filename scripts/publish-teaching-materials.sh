@@ -125,9 +125,18 @@ cat > "$work/index.html" <<EOF
 </body>
 </html>
 EOF
-chmod 644 "$staged" "$work/index.html" "$work/latest.json"
+# versions.json beside the teaching-materials folder, served as https://kenyalessons.org/versions.json.
+# Offline schools' "Check for newer versions from this phone" reads it. This script owns its
+# materials part; the release step in docs/RELEASING.md owns the app part, kept here as it is.
+# Both read and replace the file while holding .publish.lock (taken above), so neither undoes the other.
+versions="$(dirname -- "$root")/versions.json"
+if [[ -f $versions ]]; then cp -- "$versions" "$work/versions.in"; else printf '{}\n' > "$work/versions.in"; fi
+jq --arg id "$id" --arg date "$released" --argjson size "$size" \
+  '.materials = {id: $id, date: $date, size: $size}' "$work/versions.in" > "$work/versions.json"
+chmod 644 "$staged" "$work/index.html" "$work/latest.json" "$work/versions.json"
 # Each file becomes visible in one rename. The pointers appear only after the ZIP is in place.
 mv -fT -- "$staged" "$root/$name"
 mv -fT -- "$work/index.html" "$root/index.html"
 mv -fT -- "$work/latest.json" "$root/latest.json"
+mv -fT -- "$work/versions.json" "$versions"
 printf '%s\n' "$base$name"

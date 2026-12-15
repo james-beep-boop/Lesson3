@@ -1,4 +1,4 @@
-import type { PayloadRequest } from 'payload'
+import type { Payload, PayloadRequest } from 'payload'
 
 import { deckArtIds } from '../../decks/spec'
 import { readDeckSpec } from '../../decks/storage'
@@ -113,4 +113,38 @@ export async function installedMaterials(req: PayloadRequest) {
     attachments.push({ item, id: doc.id })
   }
   return { materials, plans, arts, attachments }
+}
+
+/**
+ * The newest ARES release date among what {@link installedMaterials} counts as on this server: the
+ * current (not replaced) lesson plan and presentation versions, and the supporting documents and
+ * presentation pictures. For "Check for newer versions from this phone" (issue 900). Null when none
+ * has a release date.
+ */
+export async function newestMaterialsDate(payload: Payload): Promise<string | null> {
+  const newest = async (
+    collection: 'lesson-bundle-versions' | 'deck-versions' | 'supporting-files',
+    field: 'aresReleaseDate' | 'aresIdentityReleaseDate',
+  ) => {
+    const { docs } = await payload.find({
+      collection,
+      where: {
+        [field]: { exists: true },
+        ...(collection === 'supporting-files' ? {} : { replacedAt: { exists: false } }),
+      },
+      sort: `-${field}`,
+      limit: 1,
+      depth: 0,
+      select: { [field]: true },
+    })
+    const date = (docs[0] as unknown as Record<string, unknown> | undefined)?.[field]
+    return typeof date === 'string' ? date : ''
+  }
+  const dates = await Promise.all([
+    newest('lesson-bundle-versions', 'aresReleaseDate'),
+    newest('lesson-bundle-versions', 'aresIdentityReleaseDate'),
+    newest('deck-versions', 'aresReleaseDate'),
+    newest('supporting-files', 'aresReleaseDate'),
+  ])
+  return dates.sort().at(-1) || null
 }

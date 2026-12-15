@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { isSiteAdmin } from '@/access'
 import { TimedText } from '@/components/Manage/LocalTime'
 import { setupStatus } from '@/ingest/schoolSetup/status'
-import { appVersionLabel, currentAppVersion } from '@/lib/appVersion'
+import { appVersionLabel, currentAppVersion, releaseTagVersion } from '@/lib/appVersion'
 import { collectBackupStatus } from '@/lib/backupStatus'
 import { backupBrowserEnabled } from '@/lib/backupJobs'
 import { requireUser } from '@/lib/session'
@@ -42,6 +42,7 @@ export default async function SetupPage() {
       setupAt={settings.setupAt ?? null}
       backupSetup={backupBrowserEnabled()}
       onlineSchool={settings.features?.onlineSchool === true}
+      appVersion={releaseTagVersion(currentAppVersion())}
       backups={
         <dl>
           {destinations.map(({ key, label, value }) => (
