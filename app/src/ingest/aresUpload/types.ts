@@ -107,6 +107,8 @@ export type PlanDestination = {
   official: number | null
   from?: string
   unitId?: string
+  /** Binding on the saved plan, which can predate IDs on its current Official version. */
+  boundUnitId?: string
   /** For source comparison only. Legacy plans can share the unique ID of their newer copy. */
   setupUnitId?: string
   lessonIds?: (string | null | undefined)[]

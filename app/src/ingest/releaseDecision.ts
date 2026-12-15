@@ -3,6 +3,7 @@ import { compareVersionOrder } from '../lib/semver'
 import { sha256, type AresRelease } from './lessonManifest'
 import type { AresPlanIdentity } from './planIdentity'
 import type { previewLessonRetirements } from './lessonRetirements'
+import type { previewRenumberedAttachments } from './renumberAttachments'
 
 export type PlanUpdate = 'replace' | 'add-version'
 
@@ -84,6 +85,7 @@ export type OfficialPreview = {
   identity?: AresPlanIdentity
   adoption?: { id: number; semver: string; release?: AresRelease }
   retirement?: Awaited<ReturnType<typeof previewLessonRetirements>>
+  renumbering?: Awaited<ReturnType<typeof previewRenumberedAttachments>>
 }
 export const officialDecision = (
   official: ReleaseVersion | undefined,
@@ -100,11 +102,13 @@ export const officialDecision = (
 export function previewToken(
   preview: OfficialPreview[],
   planUpdate: PlanUpdate = 'add-version',
+  newPlans: readonly unknown[] = [],
 ): string {
   return sha256(
     canonicalJson([
       planUpdate,
       [...preview].sort((a, b) => a.file.localeCompare(b.file) || a.plan - b.plan),
+      ...(newPlans.length ? [newPlans] : []),
     ]),
   )
 }
@@ -117,6 +121,7 @@ export const confirmationRequired = (
   preview: OfficialPreview[],
   confirmOfficial?: string,
   planUpdate?: PlanUpdate,
+  newPlans?: readonly unknown[],
 ) =>
-  confirmOfficial !== previewToken(preview, planUpdate) &&
+  confirmOfficial !== previewToken(preview, planUpdate, newPlans) &&
   (confirmOfficial !== undefined || preview.some((p) => p.willMove || p.retirement))

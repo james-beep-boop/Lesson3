@@ -141,6 +141,8 @@ export function attachmentSubstrandMatches(
   return (
     doc.substrandId === undefined ||
     doc.lessonKey?.startsWith('ares:') ||
+    // A renumbered release explicitly carries forward the source lesson's attachment key.
+    (doc.lessonKey != null && snapshot?.lessonKeys?.includes(doc.lessonKey)) ||
     doc.substrandId === snapshot?.meta?.substrand_id?.trim()
   )
 }

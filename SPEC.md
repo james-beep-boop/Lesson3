@@ -1167,10 +1167,17 @@ version remains a later phase, alongside stable row identity and support for str
   `LESSONS[].resourceLinks` fails pre-flight. Any later contract change after this baseline is live must
   receive a new schema version. The optional `LESSONS.json` manifest can name any revision accepted in §3.
 - **Plan and lesson IDs.** R2 resolves a known unit ID first, so moving a sub-strand number within its
-  subject-grade keeps the same plan. The subject-grade is fixed. An initial R2 binding can use the legacy
-  match `(subjectGrade, META.substrand_id)` when it identifies one plan and the sub-strand name agrees.
-  Legacy files can still update plans awaiting their first IDs. An identified plan requires its unit
-  ID, and each previously bound lesson keeps its own ID across renumbering or reordering. A lesson ID
+  subject-grade keeps the same plan. The subject-grade is fixed. For an unknown unit ID, look only at
+  the current Official versions of plans in the same subject-grade that have no unit ID. A single
+  matching sub-strand name (with surrounding spaces trimmed) identifies the plan even if its number
+  changed. More than one matching name is ambiguous. If no name matches, a saved plan at the
+  incoming number blocks a new plan unless another file being saved in the same upload binds that
+  plan by name. The new plan then depends on the file that binds it. Folder and large ZIP imports
+  check and save those files together. Earlier versions of a plan are kept when it is renumbered,
+  and existing presentation and document links follow lessons that can be matched in the new
+  release. Files without IDs still look up the number across saved versions and can update plans
+  awaiting their first IDs. An identified plan requires its unit ID, and each previously bound
+  lesson keeps its own ID across renumbering or reordering. A lesson ID
   belongs to one plan, and the plan retains that ownership after individual versions are deleted.
   A new release that leaves out an active lesson ID retires that lesson after individual approval.
   Its ID stays reserved to the plan. A later release that includes the retired ID is refused.
@@ -1244,7 +1251,8 @@ version remains a later phase, alongside stable row identity and support for str
   administrators keep their existing permission to approve releases that retire lessons.
   All release and Official decisions run in read-only pre-flight and again inside the write
   transaction after the sorted subject-grade and plan locks, before any release is written. A
-  conflict found under the locks rolls back the whole request.
+  conflict found under the locks rolls back the whole request. Confirmation also covers new R2
+  plans and any files they depend on to reuse a number.
 - **Bound confirmation on the original lesson-plan endpoint.** An upload to
   `POST /api/lesson-plans/upload` that would replace any existing Official or retire a lesson returns 409 with
   `needsConfirmation`, the `official` preview and `previewToken`, writing nothing. Missing taxonomy
