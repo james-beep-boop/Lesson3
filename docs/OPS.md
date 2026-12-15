@@ -1535,10 +1535,13 @@ df -h /srv/lesson3-backup-store
 ```
 
 The list shows the Installation ID, school, code, last upload in UTC and bytes stored, including
-upload pieces. If a school is busy, retry after its current requests finish. To delete a school's
-store and revoke its login, run `scripts/backup-store-list.sh --remove INSTALLATION_ID` and type the
-school code when asked. Confirm that the school has a usable copy elsewhere first. If a removal
-fails halfway, the list shows **removal pending**. Repeat the same removal to finish it.
+completed upload pieces. You can list schools during backups. The byte totals are estimates while
+schools are uploading or clearing old copies.
+
+To delete a school's store and revoke its login, run
+`scripts/backup-store-list.sh --remove INSTALLATION_ID` and type the school code when asked.
+Confirm that the school has a usable copy elsewhere first. If a removal fails halfway, the list
+shows **removal pending**. Repeat the same removal to finish it.
 
 The default space limit is 10 GB per school. A refused request reports HTTP 507 and says whether
 the school reached its limit or the drive is nearly full. The store keeps 5 GB free on the drive

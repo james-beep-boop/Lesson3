@@ -92,6 +92,8 @@ expect 207 -u "$auth_b" -X PROPFIND -H 'Depth: 1' "$url_b"
 grep -Fq 'hill.age' "$scratch/response" || fail 'school B cannot list its upload'
 if grep -Fq 'lake.age' "$scratch/response"; then fail 'school B saw an upload from school A'; fi
 
+node "$root/deploy/backup-store/list.test.mjs" "$url_a" "$auth_a" "$url_b" "$auth_b"
+
 expect 403 -u "$auth_a" -X MOVE -H "Destination: ${url_b}hill.age" "${url_a}lake.age"
 expect 400 -u "$auth_a" -X MOVE -H "Destination: ${url_a}%2E%2E/$id_b/hill.age" "${url_a}lake.age"
 expect 405 -u "$auth_a" -X COPY -H "Destination: ${url_b}hill.age" "${url_a}lake.age"

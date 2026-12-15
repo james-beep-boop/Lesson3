@@ -115,19 +115,26 @@ async function json(req, res) {
   }
 }
 
-async function inspectTree(folder) {
+function ignoreVanishedEntry(error) {
+  if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error
+}
+
+async function inspectTree(folder, live = false) {
+  const onMissing = live ? ignoreVanishedEntry : undefined
   let bytes = 0
   let lastChange = 0
-  for (const entry of await readdir(folder, { withFileTypes: true })) {
-    const path = join(folder, entry.name)
+  const names = await readdir(folder).catch(onMissing)
+  for (const name of names ?? []) {
+    const path = join(folder, name)
+    const entry = await lstat(path).catch(onMissing)
+    if (!entry) continue
     if (entry.isDirectory()) {
-      const nested = await inspectTree(path)
+      const nested = await inspectTree(path, live)
       bytes += nested.bytes
       lastChange = Math.max(lastChange, nested.lastChange)
     } else if (entry.isFile()) {
-      const file = await lstat(path)
-      bytes += file.size
-      lastChange = Math.max(lastChange, file.ctimeMs)
+      bytes += entry.size
+      lastChange = Math.max(lastChange, entry.ctimeMs)
     } else {
       throw new Error('Unexpected entry in school folder')
     }
@@ -219,27 +226,24 @@ async function remove(value) {
 }
 
 async function schools() {
-  const rows = []
+  const rows = new Map()
   for (const folder of [accounts, removing]) {
     for (const id of (await readdir(folder)).sort()) {
-      await maintain(id, async () => {
-        const record = join(folder, id)
-        if (!await stat(record)) return
-        const school = JSON.parse(await readFile(join(record, 'school.json'), 'utf8'))
-        const schoolFolder = join(root, id)
-        const { bytes, lastChange } = await stat(schoolFolder)
-          ? await inspectTree(schoolFolder)
-          : { bytes: 0, lastChange: 0 }
-        const recorded = await readFile(join(record, 'last-upload'), 'utf8').catch(error => {
-          if (error.code !== 'ENOENT') throw error
-          return '0'
-        })
-        const last = Number(recorded) || lastChange
-        rows.push({ ...school, bytes, lastUpload: last ? new Date(last).toISOString() : null, removing: folder === removing })
-      })
+      const record = join(folder, id)
+      const before = await stat(record)
+      if (!before) continue
+      const school = await readFile(join(record, 'school.json'), 'utf8').catch(ignoreVanishedEntry)
+      // WebDAV requests keep running while the report walks the files.
+      const { bytes, lastChange } = await inspectTree(join(root, id), true)
+      const recorded = await readFile(join(record, 'last-upload'), 'utf8').catch(ignoreVanishedEntry)
+      const after = await stat(record)
+      // Removal can move the record to the next folder while we read it.
+      if (!after || after.ino !== before.ino || after.birthtimeMs !== before.birthtimeMs) continue
+      const last = Number(recorded) || lastChange
+      rows.set(id, { ...JSON.parse(school), bytes, lastUpload: last ? new Date(last).toISOString() : null, removing: folder === removing })
     }
   }
-  return rows
+  return [...rows.values()]
 }
 
 async function existingPath(target, missingParentStatus = 409) {
