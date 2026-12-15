@@ -27,12 +27,19 @@ export type UsedLesson = {
   emailed: number
 }
 type UnusedCounts = { total: number; unused: number; opened: number }
-/** A column's numbers week by week (`UsageReport.weeks`), for the charts. */
+/**
+ * A column's numbers week by week (`UsageReport.weeks`), for the charts. Null for a week before
+ * counting began (no data, unlike a counted 0), as the table's dash.
+ */
 export type WeekSeries = {
-  opened: number[]
-  /** Downloaded or emailed: every action in the table's "Downloaded or emailed" group. */
-  used: number[]
-  /** Unique users so far in the period at the end of each week; null where no number is stored. */
+  /** Lessons opened. */
+  opened: (number | null)[]
+  /** Every `download-*` action (the table's download rows; emails are not downloads). */
+  downloads: (number | null)[]
+  /**
+   * Unique users so far in the period at the end of each week: the newest number stored up to that
+   * week, else 0, read as the table reads its column.
+   */
   unique: (number | null)[]
 }
 export type UsageBlock = {
@@ -240,11 +247,11 @@ export async function readUsageReport(
     title,
     yours: !siteAdmin && id != null && yours.has(id),
     counts: available.map((counted) => (counted ? {} : null)),
-    weekly: weeks.map((list, i) =>
-      available[i]
-        ? { opened: list.map(() => 0), used: list.map(() => 0), unique: list.map(() => null) }
-        : null,
-    ),
+    weekly: weeks.map((list, i) => {
+      if (!available[i]) return null
+      const zero = () => list.map((week) => (started && week >= started ? 0 : null))
+      return { opened: zero(), downloads: zero(), unique: list.map(() => null) }
+    }),
     notUsed: available[0] ? { total: 0, unused: 0, opened: 0 } : null,
   })
   const school = block(null, 'Whole school')
@@ -290,10 +297,19 @@ export async function readUsageReport(
         if (counts) counts[action] = (counts[action] ?? 0) + row.count
         const series = w == null ? undefined : owner?.weekly[i]
         if (series && action === 'lesson-opened') series.opened[w!]! += row.count
-        if (series && isUse(action)) series.used[w!]! += row.count
+        if (series && action.startsWith('download-')) series.downloads[w!]! += row.count
       }
       if (i === 0) addLessonActivity(activity, row)
     })
+  }
+  // A counted week with no number of its own shows the newest one before it, else 0, as the
+  // table's column does. A week before counting began stays empty; all time has no number (a dash).
+  for (const owner of period === 'all' ? [] : [school, ...subjects]) {
+    for (const series of owner.weekly) {
+      series?.unique.forEach((count, w, unique) => {
+        if (count == null && series.opened[w] != null) unique[w] = unique[w - 1] ?? 0
+      })
+    }
   }
   const lessons = available[0]
     ? await unusedLessons(req, activity, school, byGrade)

@@ -27,7 +27,9 @@ import {
   openedNotUsed,
   shorten,
   weeklyChart,
+  weekOf,
   type BarChart,
+  type WeeklyLine,
 } from './usageChartData'
 import styles from './usagePanel.module.css'
 
@@ -37,7 +39,7 @@ ChartJS.register(CategoryScale, LinearScale, LineElement, PointElement, BarEleme
 // Okabe-Ito colours: told apart with every common kind of colour blindness.
 const colours = {
   opened: '#0072B2',
-  used: '#D55E00',
+  downloads: '#D55E00',
   unique: '#009E73',
   emailed: '#56B4E9',
 }
@@ -68,8 +70,11 @@ function WeeklyLines({
 }) {
   const chart = weeklyChart(report, block, period)
   if (!chart) return <p>No counts are available for this period.</p>
+  // The line each dataset belongs to, so its tooltip names that line's own week.
+  const datasetLines: WeeklyLine[] = []
   const datasets: ChartDataset<'line', (number | null)[]>[] = chart.lines.flatMap(
-    ({ column, series }, i) => {
+    (weeklyLine, i) => {
+      const { column, series } = weeklyLine
       const style = {
         borderDash: i === 0 ? [] : [6, 4],
         pointStyle: i === 0 ? 'circle' : 'triangle',
@@ -77,19 +82,20 @@ function WeeklyLines({
         borderWidth: 2,
         spanGaps: false,
       } as const
-      const line = (name: string, data: (number | null)[], colour: string) => ({
-        ...style,
-        label: `${name}, ${column}`,
-        data,
-        borderColor: colour,
-        backgroundColor: colour,
-      })
+      const line = (name: string, data: (number | null)[], colour: string) => {
+        datasetLines.push(weeklyLine)
+        return {
+          ...style,
+          label: `${name}, ${column}`,
+          data,
+          borderColor: colour,
+          backgroundColor: colour,
+        }
+      }
       return [
         line('Lessons opened', series.opened, colours.opened),
-        line('Downloaded or emailed', series.used, colours.used),
-        ...(chart.unique && series.unique.some((value) => value != null)
-          ? [line('Unique users so far', series.unique, colours.unique)]
-          : []),
+        line('Downloads', series.downloads, colours.downloads),
+        ...(chart.unique ? [line('Unique users so far', series.unique, colours.unique)] : []),
       ]
     },
   )
@@ -98,6 +104,14 @@ function WeeklyLines({
     interaction: { mode: 'index', intersect: false },
     plugins: {
       legend: { position: 'bottom', labels: { color: text, usePointStyle: true, boxHeight: 8 } },
+      tooltip: {
+        callbacks: {
+          label: ({ datasetIndex, dataIndex, dataset, formattedValue }) => {
+            const week = weekOf(datasetLines[datasetIndex]!, dataIndex)
+            return `${dataset.label}${week ? ` (${week})` : ''}: ${formattedValue}`
+          },
+        },
+      },
     },
     scales: {
       x: { offset: true, ticks: { color: text, maxRotation: 0 }, grid: { color: grid } },
@@ -208,7 +222,7 @@ export default function UsageCharts({
         title="Most used lessons"
         chart={mostUsedLessons(report, block)}
         units={['downloads', 'emails']}
-        colours={[colours.used, colours.emailed]}
+        colours={[colours.downloads, colours.emailed]}
         empty="No lesson was downloaded or emailed in this period."
       />
       <h4>Opened but not used</h4>

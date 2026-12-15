@@ -141,8 +141,8 @@ it('uses Official lessons and the selected weeks for the activity totals and unu
   ])
   expect(report.weeks).toEqual([[week], [lastWeek]])
   expect(subject?.weekly).toEqual([
-    { opened: [1], used: [4], unique: [3] },
-    { opened: [0], used: [1], unique: [2] },
+    { opened: [1], downloads: [3], unique: [3] },
+    { opened: [0], downloads: [1], unique: [2] },
   ])
 
   const all = await readUsageReport(req, users.subjectAdmin, 'all', today)

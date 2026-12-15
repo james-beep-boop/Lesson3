@@ -17,7 +17,8 @@ export function chartBlocks(report: UsageReport): UsageBlock[] {
 
 export const blockKey = (block: UsageBlock) => (block.id == null ? 'school' : String(block.id))
 
-export type WeeklyLine = { column: string; series: WeekSeries }
+/** One column's weeks: `weeks` are the Mondays, so a tooltip can name each line's own week. */
+export type WeeklyLine = { column: string; weeks: string[]; series: WeekSeries }
 export type WeeklyChart = {
   labels: string[]
   /** This period first, then the one compared when it has counts. */
@@ -41,18 +42,33 @@ export function weeklyChart(
 ): WeeklyChart | null {
   const lines = block.weekly
     .slice(0, 2)
-    .flatMap((series, i) => (series ? [{ column: report.columns[i]!.label, series }] : []))
+    .flatMap((series, i) =>
+      series ? [{ column: report.columns[i]!.label, weeks: report.weeks[i]!, series }] : [],
+    )
   if (!block.weekly[0]) return null
-  const length = Math.max(...lines.map(({ series }) => series.opened.length))
-  // One week, or every week since counting began: the dates say more than "Week 1".
+  const length = Math.max(...lines.map(({ weeks }) => weeks.length))
+  // All time has one line, so its dates label the axis. Lines compared share "Week n"; each
+  // tooltip names its own line's week (`weekOf`).
   const labels =
-    period === 'all' || period === 'week'
-      ? report.weeks[0]!.map((week) => shortDate.format(new Date(week)))
-      : Array.from({ length }, (_, w) => `Week ${w + 1}`)
+    period === 'all'
+      ? report.weeks[0]!.map(weekDate)
+      : period === 'week'
+        ? ['This week and last week']
+        : Array.from({ length }, (_, w) => `Week ${w + 1}`)
   return { labels, lines, unique: period !== 'all' }
 }
 
-const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0)
+const weekDate = (week: string) => shortDate.format(new Date(week))
+
+/** "week of 7 Dec 2026" for a line's point, or null past the line's last week. */
+export function weekOf(line: WeeklyLine, index: number): string | null {
+  const week = line.weeks[index]
+  return week ? `week of ${weekDate(week)}` : null
+}
+
+/** A total over the weeks; a week before counting began adds nothing. */
+const sum = (values: readonly (number | null)[]) =>
+  values.reduce<number>((total, value) => total + (value ?? 0), 0)
 
 /** The last unique-users number stored, as the table shows it. */
 export const lastNumber = (values: readonly (number | null)[]) =>
@@ -79,8 +95,8 @@ export function mostUsedLessons(report: UsageReport, block: UsageBlock, limit = 
   return { rows: lessons.slice(0, limit), total: lessons.length }
 }
 
-/** Lessons opened this period but never downloaded or emailed: values are [times opened]. */
-export function openedNotUsed(report: UsageReport, block: UsageBlock, limit = 10): BarChart {
+/** Every lesson opened this period but never downloaded or emailed: values are [times opened]. */
+export function openedNotUsed(report: UsageReport, block: UsageBlock): BarChart {
   const lessons = report.unusedPlans.filter(inBlock(block)).flatMap((plan) =>
     plan.lessons
       .filter((lesson) => lesson.timesOpened > 0)
@@ -90,7 +106,7 @@ export function openedNotUsed(report: UsageReport, block: UsageBlock, limit = 10
       })),
   )
   lessons.sort((a, b) => b.values[0]! - a.values[0]!)
-  return { rows: lessons.slice(0, limit), total: lessons.length }
+  return { rows: lessons, total: lessons.length }
 }
 
 /** A label cut to `max` characters with an ellipsis, for narrow screens. */
@@ -107,9 +123,9 @@ export function describeWeekly(chart: WeeklyChart): string {
     const unique = lastNumber(series.unique)
     return (
       `${column}: ${plural(sum(series.opened), 'lesson')} opened, ` +
-      `${sum(series.used)} downloaded or emailed` +
+      `${plural(sum(series.downloads), 'download')}` +
       (chart.unique && unique != null ? `, ${plural(unique, 'unique user')}` : '') +
-      ` over ${plural(series.opened.length, 'week')}.`
+      ` over ${plural(series.opened.filter((value) => value != null).length, 'counted week')}.`
     )
   })
   return `Line chart of each week. ${parts.join(' ')}`

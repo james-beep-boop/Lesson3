@@ -18469,3 +18469,4 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-14, #877: Is 'presentation viewed' = the editor's 'Show real slide' preview OK? Teachers have no other presentation viewer. — Yes <!-- agentd #877 q:238abec8cb0de5e8 -->
 - 2026-12-14, #878: Should changing term dates ask for the Site Administrator's password, like other settings? — Yes <!-- agentd #878 q:e3dcfefe71d9d300 -->
 - 2026-12-14, #878: Once a term has ended, should its dates be locked so they can't be changed? — Yes <!-- agentd #878 q:7f5c23b0ffb99378 -->
+- 2026-12-14, #880: Should a whole-plan Word or PDF download count for every lesson in the 'Most used lessons' chart? — No <!-- agentd #880 q:b4439d78387908b3 -->

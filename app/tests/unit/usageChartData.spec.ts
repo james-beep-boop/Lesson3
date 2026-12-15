@@ -8,12 +8,21 @@ import {
   mostUsedLessons,
   openedNotUsed,
   shorten,
+  weekOf,
   weeklyChart,
 } from '../../src/components/Manage/usageChartData'
 import type { User, UsageCount } from '../../src/payload-types'
 import { USAGE_ACTIONS } from '../../src/lib/usageCounts'
-import { readUsageReport, type UsageBlock } from '../../src/lib/usageReport'
+import { readUsageReport, type UsageBlock, type UsageReport } from '../../src/lib/usageReport'
 import type { ReportPeriod } from '../../src/lib/usageReportPeriods'
+
+const dateText = (week: string) =>
+  new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(week))
 
 // The Usage panel's charts (issue 880) must show the same numbers as its tables. These tests run
 // the real report over a fixed set of count rows (a stand-in for Payload's find) and compare.
@@ -99,12 +108,25 @@ const docs: Record<string, unknown[]> = {
   ],
 }
 
-const req = {
-  payload: {
-    find: async ({ collection }: { collection: string }) => ({ docs: docs[collection] ?? [] }),
-    findGlobal: async () => ({ termCorrections: [] }),
-  },
-} as unknown as PayloadRequest
+/** Payload's find over the rows above, with counting started in the week given. */
+const requestWith = (countingStarted: string) =>
+  ({
+    payload: {
+      find: async ({ collection }: { collection: string }) => ({
+        docs:
+          collection === 'usage-counts'
+            ? rows.map((entry) =>
+                entry.action === 'counting-started' ? { ...entry, week: countingStarted } : entry,
+              )
+            : (docs[collection] ?? []),
+      }),
+      findGlobal: async () => ({ termCorrections: [] }),
+    },
+  }) as unknown as PayloadRequest
+const started = { early: '2026-01-05', late: '2027-09-13' }
+const req = requestWith(started.early)
+// Counting began in week 3 of Term 3, 2027, after the Term 2 weeks compared.
+const lateReq = requestWith(started.late)
 const subjectAdmin = {
   id: 5,
   roles: [],
@@ -113,32 +135,72 @@ const subjectAdmin = {
 const siteAdmin = { id: 1, roles: ['siteAdmin'] } as unknown as User
 const today = new Date('2027-09-29T09:00:00Z')
 
-const usedActions = USAGE_ACTIONS.filter((a) => a.startsWith('download-') || a === 'emailed')
-const total = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0)
+const downloadActions = USAGE_ACTIONS.filter((action) => action.startsWith('download-'))
+const total = (values: readonly (number | null | undefined)[]) =>
+  values.reduce<number>((sum, value) => sum + (value ?? 0), 0)
 
-function expectChartsMatchTables(block: UsageBlock, period: ReportPeriod) {
+function expectChartsMatchTables(
+  block: UsageBlock,
+  report: UsageReport,
+  period: ReportPeriod,
+  started: string,
+) {
   block.counts.forEach((counts, i) => {
     const series = block.weekly[i]
     if (!counts) return expect(series).toBeNull()
     expect(total(series!.opened)).toBe(counts['lesson-opened'] ?? 0)
-    expect(total(series!.used)).toBe(total(usedActions.map((action) => counts[action] ?? 0)))
-    if (period !== 'all') expect(lastNumber(series!.unique)).toBe(counts['unique-users'] ?? null)
+    expect(total(series!.downloads)).toBe(total(downloadActions.map((action) => counts[action])))
+    // The table shows 0 for a counted column with no number stored yet; so does the chart.
+    if (period === 'all') expect(series!.unique.every((value) => value == null)).toBe(true)
+    else expect(lastNumber(series!.unique)).toBe(counts['unique-users'] ?? 0)
+    // Weeks before counting began are gaps, never zeroes; every counted week has all three numbers.
+    const counted = report.weeks[i]!.map((week) => week >= started)
+    for (const values of [series!.opened, series!.downloads]) {
+      expect(values.map((value) => value != null)).toEqual(counted)
+    }
   })
 }
 
 describe('Usage charts', () => {
-  it.each(['term', 'year', 'week', 'all'] as const)(
-    'match the tables for every block (%s)',
-    async (period) => {
-      const report = await readUsageReport(req, subjectAdmin, period, today)
-      for (const block of chartBlocks(report)) {
-        expectChartsMatchTables(block, period)
-        const unusedOpened = openedNotUsed(report, block, Infinity)
-        expect(unusedOpened.total).toBe(block.notUsed?.opened ?? 0)
-        expect(unusedOpened.rows).toHaveLength(unusedOpened.total)
-      }
-    },
-  )
+  it.each(
+    (['term', 'year', 'week', 'all'] as const).flatMap(
+      (period) =>
+        [
+          [period, 'early'],
+          [period, 'late'],
+        ] as const,
+    ),
+  )('match the tables for every block (%s, counting started %s)', async (period, since) => {
+    const report = await readUsageReport(
+      since === 'late' ? lateReq : req,
+      subjectAdmin,
+      period,
+      today,
+    )
+    for (const block of chartBlocks(report)) {
+      expectChartsMatchTables(block, report, period, started[since])
+      const unusedOpened = openedNotUsed(report, block)
+      expect(unusedOpened.total).toBe(block.notUsed?.opened ?? 0)
+      expect(unusedOpened.rows).toHaveLength(unusedOpened.total)
+    }
+  })
+
+  it('leaves the weeks before counting began empty', async () => {
+    const report = await readUsageReport(lateReq, subjectAdmin, 'term', today)
+    const biology = report.subjects.find((block) => block.id === 1)!
+    expect(biology.weekly[0]).toEqual({
+      opened: [null, null, 2, 1, 0],
+      downloads: [null, null, 0, 0, 0],
+      unique: [null, null, 3, 4, 4],
+    })
+    // Term 2 ended before counting began: no line at all.
+    expect(biology.weekly[1]).toBeNull()
+    expect(weeklyChart(report, biology, 'term')!.lines).toHaveLength(1)
+    const year = await readUsageReport(lateReq, siteAdmin, 'year', today)
+    const opened = year.school.weekly[0]!.opened
+    expect(opened.slice(-5)).toEqual([null, null, 2, 1, 1])
+    expect(opened.slice(0, -3).every((value) => value == null)).toBe(true)
+  })
 
   it('draws this term and the first weeks of the term compared, week by week', async () => {
     const report = await readUsageReport(req, subjectAdmin, 'term', today)
@@ -148,22 +210,38 @@ describe('Usage charts', () => {
     expect(chart.lines).toEqual([
       {
         column: 'T3 2027',
-        series: { opened: [3, 4, 2, 1, 0], used: [0, 2, 0, 1, 0], unique: [2, 3, 3, 4, null] },
+        weeks: ['2027-08-30', '2027-09-06', '2027-09-13', '2027-09-20', '2027-09-27'],
+        // Emails are not downloads. Week 5 has no number yet: last week's stands, as in the table.
+        series: { opened: [3, 4, 2, 1, 0], downloads: [0, 2, 0, 0, 0], unique: [2, 3, 3, 4, 4] },
       },
       {
         column: 'T2 2027',
+        weeks: ['2027-05-03', '2027-05-10', '2027-05-17', '2027-05-24', '2027-05-31'],
         // The final number wins over the so-far number of the same week; 7 June is week 6.
         series: {
           opened: [0, 6, 0, 0, 0],
-          used: [0, 0, 1, 0, 0],
-          unique: [null, null, null, null, 6],
+          downloads: [0, 0, 1, 0, 0],
+          unique: [0, 0, 0, 0, 6],
         },
       },
     ])
     expect(describeWeekly(chart)).toBe(
-      'Line chart of each week. T3 2027: 10 lessons opened, 3 downloaded or emailed, 4 unique users' +
-        ' over 5 weeks. T2 2027: 6 lessons opened, 1 downloaded or emailed, 6 unique users over 5 weeks.',
+      'Line chart of each week. T3 2027: 10 lessons opened, 2 downloads, 4 unique users over 5' +
+        ' counted weeks. T2 2027: 6 lessons opened, 1 download, 6 unique users over 5 counted weeks.',
     )
+    // Each line's tooltip names its own week, not the other line's.
+    expect(weekOf(chart.lines[0]!, 1)).toBe(`week of ${dateText('2027-09-06')}`)
+    expect(weekOf(chart.lines[1]!, 1)).toBe(`week of ${dateText('2027-05-10')}`)
+  })
+
+  it('gives each line of the Week chart its own week', async () => {
+    const report = await readUsageReport(req, siteAdmin, 'week', today)
+    const chart = weeklyChart(report, report.school, 'week')!
+    expect(chart.labels).toEqual(['This week and last week'])
+    expect(chart.lines.map((line) => weekOf(line, 0))).toEqual([
+      `week of ${dateText('2027-09-27')}`,
+      `week of ${dateText('2027-09-20')}`,
+    ])
   })
 
   it('ranks lessons by downloads and emails, and lists those only opened by times opened', async () => {
@@ -183,13 +261,26 @@ describe('Usage charts', () => {
         { label: 'Lesson 3: Osmosis (Plan 100)', values: [1] },
       ],
     })
-    expect(openedNotUsed(report, report.school, 1)).toMatchObject({
-      total: 2,
-      rows: [{ values: [4] }],
-    })
     const physics = report.subjects.find((block) => block.id === 2)!
     expect(mostUsedLessons(report, physics).rows.map(({ values }) => values)).toEqual([[4, 0]])
     expect(openedNotUsed(report, physics).rows).toEqual([])
+  })
+
+  it('lists every lesson opened but not used, not only ten', () => {
+    const lessons = Array.from({ length: 14 }, (_, n) => ({
+      number: n + 1,
+      title: `Lesson ${n + 1}`,
+      opened: true,
+      timesOpened: n + 1,
+    }))
+    const report = {
+      unusedPlans: [{ id: 10, title: 'Cells', subjectGrade: 1, lessons }],
+    } as unknown as UsageReport
+    const chart = openedNotUsed(report, { id: 1 } as UsageBlock)
+    expect(chart.total).toBe(14)
+    expect(chart.rows.map(({ values }) => values[0])).toEqual(
+      Array.from({ length: 14 }, (_, n) => 14 - n),
+    )
   })
 
   it('offers the Subject Administrator their own subject-grade first, the Site Administrator the school', async () => {
