@@ -3,6 +3,7 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { APIError } from 'payload'
 
+import { isSystemJunkFile } from '../../lib/systemJunkFile'
 import { readAresFile, safePath } from '../aresUpload/inputs'
 import {
   aresExpandedTooLarge,
@@ -32,7 +33,7 @@ import { onlineIncoming, onlineZipName } from './onlineMaterials'
 export type SetupSource = {
   id: string
   label: string
-  read: () => Promise<{ inputs: UploadInput[]; digest: string }>
+  read: () => Promise<{ inputs: UploadInput[]; digest: string; systemJunkSkipped?: number }>
 }
 
 export async function readSetupZip(path: string, name: string) {
@@ -46,15 +47,17 @@ export async function readSetupZip(path: string, name: string) {
     expandedTooLarge: aresExpandedTooLarge,
   })
   try {
-    if (!zip.entries.length) throw new IngestError('This ZIP contains no files.')
-    const envelope = zip.entries.find((entry) => entry.name === MANIFEST_NAME)
+    const entries = zip.entries.filter((entry) => !isSystemJunkFile(entry.name))
+    const systemJunkSkipped = zip.entries.length - entries.length
+    if (!entries.length) throw new IngestError('This ZIP contains no files.')
+    const envelope = entries.find((entry) => entry.name === MANIFEST_NAME)
     const manifest =
       envelope && parseLessonManifest((await zip.read(envelope, MAX_FILE_BYTES)).toString('utf8'))
     const inputs: UploadInput[] = []
     const empty = Buffer.alloc(0)
     let jsonCount = 0
     let jsonBytes = 0
-    for (const entry of zip.entries) {
+    for (const entry of entries) {
       const file: UploadInput = {
         id: String(inputs.length + 1),
         set: 'zip-0',
@@ -67,10 +70,9 @@ export async function readSetupZip(path: string, name: string) {
       if (entry === envelope) {
         file.manifest = true
         file.release = manifest?.release
-        file.warnings = missingFromManifest(
-          manifest,
-          new Set(zip.entries.map(({ name }) => name)),
-        ).map((name) => `${name}. ${MISSING_FROM_SET}`)
+        file.warnings = missingFromManifest(manifest, new Set(entries.map(({ name }) => name))).map(
+          (name) => `${name}. ${MISSING_FROM_SET}`,
+        )
         continue
       }
       if (!safePath(entry.name)) {
@@ -110,7 +112,11 @@ export async function readSetupZip(path: string, name: string) {
       }
       file.bytes = empty
     }
-    return { inputs, digest: sha256(JSON.stringify([[name], [await zip.digest()]])) }
+    return {
+      inputs,
+      digest: sha256(JSON.stringify([[name], [await zip.digest()]])),
+      systemJunkSkipped,
+    }
   } finally {
     await zip.close()
   }

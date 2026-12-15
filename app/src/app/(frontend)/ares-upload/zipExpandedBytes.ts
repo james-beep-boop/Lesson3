@@ -1,3 +1,5 @@
+import { isSystemJunkFile } from '@/lib/systemJunkFile'
+
 /**
  * What a ZIP's files add up to once expanded, read in the browser from the ZIP's directory at
  * the end of the file. The server checks free space with it before any part is sent. Returns
@@ -48,10 +50,13 @@ export async function zipExpandedBytes(file: Blob): Promise<number | undefined> 
     if (directorySize > MAX_DIRECTORY_BYTES) return
     const directory = await readAt(file, directoryStart, directorySize)
     let expanded = 0
+    const decoder = new TextDecoder()
     for (let at = 0; at < directorySize;) {
       if (directory.getUint32(at, true) !== CENTRAL) return
       let size = directory.getUint32(at + 24, true)
-      const extraStart = at + 46 + directory.getUint16(at + 28, true)
+      const nameLength = directory.getUint16(at + 28, true)
+      const nameStart = at + 46
+      const extraStart = nameStart + nameLength
       const extraEnd = extraStart + directory.getUint16(at + 30, true)
       // A saturated size is the first value of the ZIP64 extra field.
       if (size === 0xffffffff) {
@@ -63,7 +68,10 @@ export async function zipExpandedBytes(file: Blob): Promise<number | undefined> 
           field += 4 + directory.getUint16(field + 2, true)
         }
       }
-      expanded += size
+      const name = decoder.decode(
+        new Uint8Array(directory.buffer, directory.byteOffset + nameStart, nameLength),
+      )
+      if (!isSystemJunkFile(name)) expanded += size
       at = extraEnd + directory.getUint16(at + 32, true)
     }
     return expanded

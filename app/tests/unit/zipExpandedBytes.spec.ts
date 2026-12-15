@@ -50,6 +50,16 @@ describe('zipExpandedBytes', () => {
     expect(await zipExpandedBytes(blob(storedZip(files)))).toBe(3_007)
   })
 
+  it('does not count system junk towards the expanded-size limit', async () => {
+    const files = [
+      { name: 'plan.json', data: Buffer.from('y') },
+      { name: '._plan.json', data: Buffer.from('x') },
+      { name: '__MACOSX/art/._picture.png', data: Buffer.from('x') },
+      { name: '.DS_Store', data: Buffer.from('x') },
+    ]
+    expect(await zipExpandedBytes(blob(storedZip(files)))).toBe(1)
+  })
+
   it('gives up on a file that is not a ZIP or is cut short', async () => {
     const whole = storedZip([{ name: 'a.json', data: Buffer.from('{}') }])
     expect(await zipExpandedBytes(blob(new Uint8Array(100)))).toBeUndefined()
