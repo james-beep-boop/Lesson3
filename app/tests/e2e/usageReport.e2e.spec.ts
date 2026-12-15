@@ -1,13 +1,70 @@
 import { expect, test } from '@playwright/test'
 
-import type { SubjectGrade } from '../../src/payload-types'
+import { countKey, lessonKeyAt, planKeyOf, usageWeek } from '../../src/lib/usageCounts'
+import type { SubjectGrade, UsageCount } from '../../src/payload-types'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
-import { setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import { MARK, minimalBundleContent, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { openPanel, panelRegion, panelTrigger } from '../helpers/manageUi'
 
 let fx: RoleFixture
 let second: SubjectGrade
 let other: SubjectGrade
+// Long enough to be shortened on a phone.
+const usedTitle = 'Downloaded lesson about the structure of the cell membrane'
+const openedTitle = 'Opened lesson about using a light microscope safely'
+
+/** This week's lesson use, so all three charts have something to draw. */
+async function addLessonUse() {
+  const { payload, subjectGrade } = fx
+  const plan = await payload.create({
+    collection: 'lesson-plans',
+    data: { title: `${MARK}Usage charts`, subjectGrade: subjectGrade.id },
+    overrideAccess: true,
+  })
+  const content = minimalBundleContent()
+  const version = await payload.create({
+    collection: 'lesson-bundle-versions',
+    data: {
+      ...content,
+      lessons: [usedTitle, openedTitle].map((title, index) => ({
+        ...content.lessons[0],
+        number: index + 1,
+        title,
+      })),
+      lessonPlan: plan.id,
+      subjectGrade: subjectGrade.id,
+      semver: '1.0.0',
+      title: `${MARK}Usage charts v1.0.0`,
+    } as never,
+    overrideAccess: true,
+  })
+  await payload.update({
+    collection: 'lesson-plans',
+    id: plan.id,
+    data: { officialVersion: version.id },
+    overrideAccess: true,
+  })
+  const uses: [UsageCount['action'], number, number][] = [
+    ['lesson-opened', 1, 3],
+    ['download-presentation', 1, 2],
+    ['lesson-opened', 2, 4],
+  ]
+  for (const [action, lesson, count] of uses) {
+    const row = {
+      action,
+      week: usageWeek(new Date()),
+      subjectGrade: subjectGrade.id,
+      planKey: planKeyOf(plan),
+      lessonKey: lessonKeyAt(version, lesson),
+      count,
+    }
+    await payload.create({
+      collection: 'usage-counts',
+      data: { ...row, key: countKey(row) },
+      overrideAccess: true,
+    })
+  }
+}
 
 test.beforeAll(async () => {
   fx = await setupRoleFixture()
@@ -30,10 +87,17 @@ test.beforeAll(async () => {
     },
     overrideAccess: true,
   })
+  await addLessonUse()
 })
 
 test.afterAll(async () => {
-  await fx?.teardown()
+  if (!fx) return
+  await fx.payload.delete({
+    collection: 'usage-counts',
+    where: { subjectGrade: { equals: fx.subjectGrade.id } },
+    overrideAccess: true,
+  })
+  await fx.teardown()
 })
 
 for (const width of [1280, 360]) {
@@ -98,6 +162,33 @@ for (const width of [1280, 360]) {
     expect(tableFits.right).toBeLessThanOrEqual(tableFits.viewport)
     expect(tableFits.contentWidth).toBeLessThanOrEqual(tableFits.width)
 
+    const charts = panel.getByRole('region', { name: 'Charts' })
+    const chooser = charts.getByLabel('Show charts for')
+    await expect(chooser.locator('option').first()).toHaveText('Whole school')
+    await expect(charts.getByRole('img', { name: /^Line chart of each week\./ })).toBeVisible()
+    // This test's own subject-grade, so other tests' lessons stay out of its bars. All three
+    // charts draw, each with its words for screen readers.
+    await chooser.selectOption({ label: fx.subjectGrade.displayName! })
+    await expect(
+      charts.getByRole('img', { name: /^Most used lessons, bar chart\./ }),
+    ).toHaveAccessibleName(new RegExp(`Lesson 1: ${usedTitle} \\(.+\\), 2 downloads and 0 emails`))
+    await expect(
+      charts.getByRole('img', {
+        name: /^Lessons opened but never downloaded or emailed, bar chart\./,
+      }),
+    ).toHaveAccessibleName(new RegExp(`Lesson 2: ${openedTitle} \\(.+\\), 4 times opened`))
+    await expect(charts.locator('canvas')).toHaveCount(3)
+    const chartsFit = await charts.evaluate((section) => ({
+      right: section.getBoundingClientRect().right,
+      viewport: document.documentElement.clientWidth,
+    }))
+    expect(chartsFit.right).toBeLessThanOrEqual(chartsFit.viewport)
+    await charts.scrollIntoViewIfNeeded()
+    await testInfo.attach(`usage-charts-${width}px`, {
+      body: await charts.screenshot(),
+      contentType: 'image/png',
+    })
+
     await panelTrigger(page, 'Usage').evaluate((trigger) =>
       trigger.scrollIntoView({ block: 'start' }),
     )
@@ -142,6 +233,9 @@ test('Subject Administrator sees both of their grades before Whole school and ot
     'Other subjects and grades',
   ])
   await expect(panel.getByRole('table', { name: 'Whole school usage' })).toHaveCount(0)
+  await expect(panel.getByLabel('Show charts for').locator('option').first()).toHaveText(
+    second.displayName!,
+  )
   const others = panel.locator('summary').filter({ hasText: 'Other subjects and grades' })
   await expect(others.locator('..')).not.toHaveAttribute('open', '')
   await others.click()

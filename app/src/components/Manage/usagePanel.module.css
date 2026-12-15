@@ -162,3 +162,40 @@
   justify-content: center;
   margin-top: 1rem;
 }
+
+.charts {
+  padding-bottom: 0.5rem;
+}
+
+.charts h4 {
+  margin: 1.25rem 0 0.25rem;
+  font-size: 1rem;
+}
+
+.chartChoice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--app-space-1);
+  margin-top: 0.5rem;
+}
+
+.chartChoice select {
+  min-height: var(--app-btn-touch-min-height);
+  max-width: 100%;
+  font: inherit;
+}
+
+.chartNote {
+  margin: 0 0 0.25rem;
+  font-size: 0.875rem;
+}
+
+.chartLine {
+  position: relative;
+  height: 20rem;
+}
+
+.chartBars {
+  position: relative;
+}
