@@ -1137,8 +1137,11 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </tr>
                   <tr>
                     <th scope="row">Recently deleted</th>
-                    <td>See and restore deleted items you manage.</td>
-                    <td>Both</td>
+                    <td>
+                      See and restore deleted items you manage. Teachers can restore versions they
+                      wrote for subjects and grades they can edit.
+                    </td>
+                    <td>Both, and Teachers with editing access</td>
                   </tr>
                   <tr>
                     <th scope="row">Replaced plans and presentations</th>
@@ -1829,8 +1832,10 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                     <li>
                       <strong>None set up</strong> means there is no copy set up in that place. The
-                      other backups still run. Ask the technician to add the disk copy. Ask them
-                      about a USB copy too, so a backup can be kept away from the server.
+                      other backups still run. If the <strong>Disk backup</strong> line says this,
+                      ask the technician to set up the disk backup. If the{' '}
+                      <strong>USB backup</strong> line says this, ask about adding a USB drive for a
+                      copy you can keep away from the server.
                     </li>
                     <li>
                       <strong>Routine backups</strong> shows how many days a backup ran in the past
@@ -1891,6 +1896,10 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     You can get an update from a phone, a USB key, the internet or the server image.
                     Ask teachers to save their work first. The site will be unavailable for a few
                     minutes.
+                  </p>
+                  <p>
+                    An update changes the program. To add new lessons, upload the teaching materials
+                    ZIP separately.
                   </p>
                   <p>
                     If <strong>Go back to version…</strong> is available, you can choose it and

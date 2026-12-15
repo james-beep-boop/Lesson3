@@ -73,7 +73,6 @@ describe('the generated Technician guide matches docs/OPS.md Part 1', () => {
     expect(targets).toEqual([...sourceTable.matchAll(/\]\(#([^)]+)\)/g)].map((m) => m[1]))
     expect(targets).toEqual([
       'set-up-a-new-school',
-      'preparing-a-machine-for-another-school--give-it-its-own-installation-id',
       'update-maandalio',
       'school-setup-password-locked-recovery-key',
       'routine-backup',
@@ -84,6 +83,13 @@ describe('the generated Technician guide matches docs/OPS.md Part 1', () => {
     ])
     const onPage = ids(TECHNICIAN_GUIDE_HTML)
     for (const target of targets) expect(onPage, `#${target}`).toContain(target)
+  })
+
+  it('gives technicians a reachable fallback when the browser update is missing', () => {
+    const update = TECHNICIAN_GUIDE_HTML.split('<h2 id="update-maandalio">')[1]?.split('<h2 ')[0]
+    expect(update).toContain('If <strong>Update Maandalio</strong> is missing from Manage')
+    expect(update).toContain('LOCAL-SERVER-DEPLOYMENT.md#update-from-the-terminal"')
+    expect(update).not.toContain('in Part 2')
   })
 
   it('has no in-page link that goes nowhere, and no id twice', () => {

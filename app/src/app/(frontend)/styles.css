@@ -2219,6 +2219,10 @@ summary.strand-head::before,
 
 /* The Technician guide (/guide/technician): OPS.md Part 1 rendered as HTML. Its headings use the
    Guide's section and subsection title sizes (`.guide-accordion__heading`). */
+.guide-manual {
+  /* Let long words and addresses break when they would force a table wider than the phone. */
+  overflow-wrap: anywhere;
+}
 .guide-manual h2 {
   margin: var(--app-space-4) 0 var(--app-space-2);
   font-size: var(--app-section-title-size);

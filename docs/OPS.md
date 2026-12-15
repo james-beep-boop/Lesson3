@@ -34,10 +34,8 @@ Keep these three things apart:
 | What you need to do | Go to |
 | --- | --- |
 | Set up a school | [Set up a new school](#set-up-a-new-school) |
-| Set up a different school from a copy | [Prepare a machine for another school](#preparing-a-machine-for-another-school--give-it-its-own-installation-id) |
 | Install a newer version | [Update Maandalio](#update-maandalio) |
-| Set up backups or change where they go | [Set up backups](#school-setup-password-locked-recovery-key) |
-| Make a backup now or change the backup time | [Make a backup now](#routine-backup) |
+| Back up the school | [Set up backups](#school-setup-password-locked-recovery-key) or [Make a backup now](#routine-backup) |
 | Check that a backup can be restored | [Check a backup](#check-a-backup) |
 | Put back lost or damaged data | [Recover lost data](#recover-lost-data) |
 | Return to the previous version after an update | [Go back to the previous version](#go-back-to-the-previous-version) |
@@ -276,7 +274,7 @@ On a server that has only the status display, use the terminal steps below.
 | "USB backup drive is not connected" | The drive is away. The disk copy can still be made. | Nothing now, but bring the drive back before it is overdue (30 days unless your school set another limit). |
 | "backup drive nearly full" or "disk nearly full" | There is not enough free space. The other place may still have been backed up. | Ask ARES at MarkK@AresEducation.org before deleting anything from the drive. |
 | "belongs to another installation" | This drive or folder holds another installation's backups. Nothing was written to it. | Use this school's own drive or a new folder. See [a reused backup folder](#backup-folder-another-installation). **Do not delete the marker file** to make the message go away. |
-| Any other error | One place failed, even if the other worked. | Send the exact message to MarkK@AresEducation.org at ARES. Do not change keys or reinstall. |
+| Any other error | One place failed, even if the other worked. | Contact ARES at MarkK@AresEducation.org. Send the exact message. Do not change keys or reinstall. |
 
 ### A reused backup folder (after a database wipe or new install)
 <a id="backup-folder-another-installation"></a>
@@ -359,8 +357,12 @@ copy single scripts into it.
 6. Leave the page open. Maandalio will be unavailable for a few minutes. Read the result on the page
    or under **Past updates**.
 
-If **Update Maandalio** is missing from Manage, see [Enable browser updates](#enable-browser-updates)
-in Part 2. You can also follow **Update from the terminal** in **DEPLOYMENT.md**.
+An update changes the program. To add new lessons, upload the teaching materials ZIP separately.
+
+If **Update Maandalio** is missing from Manage, follow **Update from the terminal** in
+**DEPLOYMENT.md** in the installation folder
+([online copy](https://github.com/james-beep-boop/Lesson3/blob/main/docs/LOCAL-SERVER-DEPLOYMENT.md#update-from-the-terminal)).
+For help getting browser updates to work, contact ARES at MarkK@AresEducation.org.
 
 ## Go back to the previous version
 
@@ -588,8 +590,10 @@ When **Set up this school** opens, follow [Set up a new school](#set-up-a-new-sc
 school's name and code. In **Manage → System → Installation status**, check that the school code
 is correct and the installation ID is different from the old school's.
 
-If **Start fresh** is unavailable or the backup keeps failing, contact ARES at
-MarkK@AresEducation.org with the message on the screen.
+If the copied-server screen is missing or **Start fresh** cannot finish, keep the copy off the
+school network. Contact ARES at MarkK@AresEducation.org and share any error message.
+For a different school, use a fresh installation on a new disk or another server.
+Follow [Set up a new school](#set-up-a-new-school) and load the teaching materials ZIP.
 
 ---
 
@@ -601,10 +605,19 @@ source checkout. A Site administrator's browser login does not grant a server lo
 
 ## Reset the installation ID from the terminal
 
-This is an ARES fallback for a prepared database copied to another school when the browser route
-cannot be used. Use it only on a copy already cleared of the previous school's private records.
-The script assigns new IDs to the installation and its shared records. It leaves the contents of
-those records in place. Never run this after restoring a school's own backup.
+Use [Start fresh](#preparing-a-machine-for-another-school--give-it-its-own-installation-id) on a copied
+school image when available. If that route is unavailable or cannot complete, keep the copy off the
+school network and choose the case below.
+
+- **The copy contains another school's records, or you are unsure.** Keep the old copy offline.
+  Follow **Install on a new server** in **DEPLOYMENT.md** with a fresh disk or a separate server
+  and a new database. Open Maandalio and follow [Set up a new school](#set-up-a-new-school).
+  Import the ARES teaching materials ZIP during setup. In **Manage → System → Installation
+  status**, check the new school code and a different installation ID.
+- **The copy is from a database prepared with only ARES teaching materials.** Use the reset below
+  on the new school's copy. Use a clean template prepared separately from any school in use, with
+  no school accounts or other private records. The script assigns new IDs to the installation and
+  its shared records. It leaves all record contents in place. Never run it on a school's own backup.
 
 Stop the app first. The reset refuses while other database connections are open.
 
@@ -621,12 +634,14 @@ cd /srv/lesson3 && docker compose run --rm migrate npx payload run scripts/reset
 Then make the change and start the program again.
 
 ```bash
-cd /srv/lesson3 && docker compose run --rm -e APPLY=1 migrate npx payload run scripts/reset-installation-id.ts
-cd /srv/lesson3 && docker compose up -d
+cd /srv/lesson3 &&
+  docker compose run --rm -e APPLY=1 migrate npx payload run scripts/reset-installation-id.ts &&
+  docker compose up -d
 ```
 
 If it says other connections are open, a nightly backup may be running: wait a few minutes and run
-it again. Check the new ID in **Manage → System → Installation status**.
+it again. Open Maandalio and follow [Set up a new school](#set-up-a-new-school) with the new school's
+details. In **Manage → System → Installation status**, check the school code and the new ID.
 
 ## Enable browser updates
 
@@ -1804,9 +1819,9 @@ Supporting files and deck pictures are not in the database dump. They live in
   - **the same school's replacement server** (its own backup): it keeps the school's installation ID.
     Restore as below, then start it.
   - **a different school** seeded from a prepared database: restore as below, then, before anyone uses
-    it, give it its own installation ID and record IDs with the steps in
-    [Prepare a machine for another school](#prepare-a-machine-for-another-school). Otherwise both schools
-    share one installation ID and the same IDs for every person, version, message and post.
+    it, follow [Prepare a machine for another school](#preparing-a-machine-for-another-school--give-it-its-own-installation-id)
+    if the copied-server screen opens. Otherwise follow [Reset the installation ID from the terminal](#reset-the-installation-id-from-the-terminal)
+    to choose the right route for the copy.
 
   For a backup with a shared file pool, bring the backup file and its `files/` folder. Run the
   [staged live restore](#restore-into-the-live-database-staged-design-a1-2026-10-21). It checks every

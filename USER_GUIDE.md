@@ -10,9 +10,9 @@ lessons and manage accounts, and **Messages** to contact other people with Maand
 with editing access also see saved-version and comparison controls. To see how the roles fit
 together, read [How teachers and administrators work together](#role-notes).
 
-This is the complete offline reference. The in-app Guide shows an overview of each area
-and gives detailed steps only for tasks available to the signed-in user. Keep the facts in both guides
-in step when either changes.
+This is the offline reference for using and managing Maandalio. Keep the Technician guide with it
+for setup, update and recovery steps. The in-app Guide gives detailed steps for tasks available to
+the signed-in user.
 
 The installed app version appears below the sign-in form and at the bottom of the in-app Guide.
 
@@ -446,7 +446,7 @@ drafts and saved versions under Lesson plans and Presentations.
 | Presentations | Find drafts and saved versions. Administrators can delete versions they manage. | Both |
 | Supporting documents | Find files such as Quick Checks and answer keys. | Both |
 | Upload lesson plans, presentations and documents | Load teaching materials. Subject-grade admins can upload presentations and their files for their own subjects and grades. | Both |
-| Recently deleted | See and restore deleted items you manage. | Both |
+| Recently deleted | See and restore deleted items you manage. Teachers can restore versions they wrote for subjects and grades they can edit. | Both, and Teachers with editing access |
 | Replaced plans and presentations | See earlier ARES releases when there are replacements. | Site admin |
 | System → Features | Change the school name, ARES school code and site settings. | Site admin |
 | System → Term dates | Set the dates your school uses for each term. | Site admin |
@@ -564,7 +564,8 @@ site checks the other steps for you. When all its steps are done, the panel show
 setup or **3 of 3** after setup. The panel stays visible until you choose **Hide this**, which
 removes it for all Site administrators. **Review setup items** brings it back.
 
-For setup details, see the [Technician guide](/guide/technician#set-up-a-new-school).
+For setup details, see **Set up a new school** in the
+[Technician guide](docs/OPS.md#set-up-a-new-school).
 
 ### Approve or create an account
 
@@ -826,9 +827,10 @@ it is on.
 - **Overdue** means the copy is too old. The USB limit is 30 days unless the technician changes it.
   Plug the drive back in so the next backup can use it. **Not connected** can be normal while the
   drive is away.
-- **None set up** means there is no copy set up in that place. The other backups still run. Ask the
-  technician to add the disk copy. Ask them about a USB copy too, so a backup can be kept away from
-  the server.
+- **None set up** means there is no copy set up in that place. The other backups still run.
+  If the **Disk backup** line says this, ask the technician to set up the disk backup.
+  If the **USB backup** line says this, ask about adding a USB drive for a copy you can keep away
+  from the server.
 - **Routine backups** shows how many days a backup ran in the past week. **Last attempt** shows
   whether the last try worked, failed or missed a disconnected drive. Tell the technician if a copy
   fails.
@@ -851,7 +853,8 @@ backup will be lost. **Undo restore** is available for 30 days after a browser r
 Undo puts back the data you had before the restore. Work saved since the restore will be lost from
 the live site.
 
-See the [Technician guide](/guide/technician) for backup setup and restore steps.
+See **Set up backups** and **Recover lost data** in the
+[Technician guide](docs/OPS.md#part-1--for-the-school-technician).
 
 ### Update Maandalio
 
@@ -863,11 +866,13 @@ Choose **Open update**.
 You can get an update from a phone, a USB key, the internet or the server image. Ask teachers to
 save their work first. The site will be unavailable for a few minutes.
 
+An update changes the program. To add new lessons, upload the teaching materials ZIP separately.
+
 If **Go back to version…** is available, you can choose it and confirm with **Go back**. This puts
 back the previous version and the data from before the update. Work saved since the update will be
 lost.
 
-For the steps, see the [Technician guide](/guide/technician#update-maandalio).
+For the steps, see **Update Maandalio** in the [Technician guide](docs/OPS.md#update-maandalio).
 
 ### Switch and moderate Discussions
 

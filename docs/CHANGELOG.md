@@ -10,7 +10,7 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
-- **School guides (#868).** The Guide, User Guide and Technician guide explain school setup, browser updates and backups, and uploads from a phone or for a whole grade.
+- **School guides (#868).** The Guide, User Guide and Technician guide explain school setup, browser updates and backups, and uploads from a phone or for a whole grade. The Technician guide fits phone screens, and the User Guide links to the offline manual.
 
 - **Technician guide (#867).** Site Administrators can read `docs/OPS.md` Part 1 in the app as the **Technician guide** (`/guide/technician`), linked from the Guide, Manage → System, Backups, Update and Set up this school; after changing Part 1, run `npm run generate:technician-guide` in `app/`.
 

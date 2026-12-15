@@ -302,6 +302,10 @@ const CLAIMS: { what: string; claim: string }[] = [
   },
   { what: 'the button that confirms going back', claim: 'confirm with Go back' },
   {
+    what: 'new teaching materials are uploaded separately from program updates',
+    claim: 'To add new lessons, upload the teaching materials ZIP separately.',
+  },
+  {
     what: 'restore is available in the browser',
     claim: 'Choose a backup and select Restore this backup',
   },
@@ -394,8 +398,14 @@ const CLAIMS: { what: string; claim: string }[] = [
   },
   {
     // 2026-10-27: a missing default disk folder is skipped, not a failure (the Rock's deploy).
-    what: 'a server without a disk backup folder keeps its other backups',
-    claim: 'The other backups still run. Ask the technician to add the disk copy.',
+    what: 'a missing disk backup has its own next step',
+    claim:
+      'The other backups still run. If the Disk backup line says this, ask the technician to set up the disk backup.',
+  },
+  {
+    what: 'a missing USB backup has its own next step',
+    claim:
+      'If the USB backup line says this, ask about adding a USB drive for a copy you can keep away from the server.',
   },
   // ⚑ Edit recovery had NO guide coverage at all until 2026-08-25 — a teacher met that dialog with no
   // prior explanation, and it is the one place outside version-compare showing red/green diff
@@ -637,6 +647,11 @@ describe('the in-app guide and USER_GUIDE.md preserve shared rules', () => {
     ].map(([, ...cells]) => cells.map((cell) => flatten(cell).trim()))
     expect(guideRows).toHaveLength(17)
     expect(manualRows).toEqual(guideRows)
+    expect(guideRows.find(([section]) => section === 'Recently deleted')).toEqual([
+      'Recently deleted',
+      'See and restore deleted items you manage. Teachers can restore versions they wrote for subjects and grades they can edit.',
+      'Both, and Teachers with editing access',
+    ])
   })
 
   /**
@@ -672,7 +687,7 @@ describe('the in-app guide and USER_GUIDE.md preserve shared rules', () => {
     })
   }
 
-  it('hands restore steps off to the Technician guide without publishing a file path or incomplete command', () => {
+  it('links the manual to the local Technician guide and the app to its own page', () => {
     const md = read(GUIDE_MD, 'USER_GUIDE.md missing')
     const page = read(GUIDE_PAGE, 'The /guide page moved?')
     const incomplete = /AGE_IDENTITY=.*restore-db\.sh/
@@ -680,9 +695,26 @@ describe('the in-app guide and USER_GUIDE.md preserve shared rules', () => {
       incomplete,
     )
     expect(page, '/guide must not contain an incomplete restore command').not.toMatch(incomplete)
-    expect(md).not.toContain('docs/OPS.md')
     expect(page).not.toContain('docs/OPS.md')
-    expect(md).toContain('[Technician guide](/guide/technician) for backup setup and restore steps')
+    const technicianLinks = [...md.matchAll(/\[Technician guide\]\(([^)]+)\)/g)].map(
+      ([, target]) => target,
+    )
+    expect(technicianLinks).toEqual([
+      'docs/OPS.md#set-up-a-new-school',
+      'docs/OPS.md#part-1--for-the-school-technician',
+      'docs/OPS.md#update-maandalio',
+    ])
+    const technicianHeadings = [
+      ...opsPart1(read(OPS_MD, 'docs/OPS.md missing')).matchAll(/^#{1,6} (.+)$/gm),
+    ].map(([, heading]) =>
+      heading
+        .toLowerCase()
+        .replace(/[^a-z0-9 -]/g, '')
+        .replace(/ /g, '-'),
+    )
+    for (const target of technicianLinks) {
+      expect(technicianHeadings).toContain(target.split('#')[1])
+    }
     expect(page).toMatch(/<TechnicianGuideLink \/> for backup setup and restore steps/)
   })
 
