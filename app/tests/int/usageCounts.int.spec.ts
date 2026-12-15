@@ -674,18 +674,17 @@ describe('the actions, counted where they happen', () => {
     expect(await plainCount()).toBe(plainBefore)
   })
 
+  // Payload's own login runs the users collection's `afterLogin` hook, where sign-ins are counted.
+  // The REST sign-in endpoint needs the running server's client-address tracker, so it is counted
+  // over the wire in `tests/http/usageCounts.http.spec.ts`.
   it('counts a sign-in for the school only', async () => {
     await usageCountsSettled()
     const before = await schoolCount('sign-in')
-    const res = await handleEndpoints({
-      config,
-      request: new Request('http://localhost/api/users/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: fx.users.subjectAdmin.email, password: fx.password }),
-      }),
+    const { token } = await fx.payload.login({
+      collection: 'users',
+      data: { email: fx.users.subjectAdmin.email, password: fx.password },
     })
-    expect(res.status).toBe(200)
+    expect(token).toBeTruthy()
     await usageCountsSettled()
     expect(await schoolCount('sign-in')).toBe(before + 1)
     expect(

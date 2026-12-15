@@ -212,6 +212,23 @@ describe('reading and writing counts through the API', () => {
 })
 
 describe('actions counted by the running app', () => {
+  it('counts a sign-in through the sign-in endpoint, for the school only', async () => {
+    const schoolSignIns = async () =>
+      Number(
+        rowsOf<{ count: string }>(
+          await db().execute(sql`
+            SELECT "count" FROM "usage_counts"
+            WHERE "action" = 'sign-in' AND "week" = ${usageWeek(new Date())}
+              AND "period_kind" IS NULL AND "subject_grade" IS NULL
+          `),
+        )[0]?.count ?? 0,
+      )
+    const before = await schoolSignIns()
+    await login(fx.users.teacher.email, fx.password)
+    // Counted once the sign-in commits, just after the answer is sent.
+    expect(await eventually(schoolSignIns, before + 1)).toBe(before + 1)
+  })
+
   const lessonPage = () =>
     fetch(url(`/lessons/${fx.plan.id}`), {
       headers: { Cookie: `payload-token=${tokens.teacher}` },
