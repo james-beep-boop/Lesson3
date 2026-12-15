@@ -33,6 +33,36 @@ export function fileLesson(path: string) {
   return match ? Number(match[1]) : null
 }
 
+const gradeFolder = (part: string) => /^grade[ _-]?\d+$/i.test(part)
+const words = (part: string) => part.replaceAll('_', ' ').trim()
+
+/**
+ * The sub-strand a file sits in, named from its folders as ARES writes them:
+ * `Biology/SS1.1_Introduction_to_Biology/L01.spec.json` is "Biology 1.1 Introduction to Biology".
+ * Without an `SS` folder it is the file's own folder.
+ */
+export function folderSubstrand(path: string) {
+  const folders = dirname(path)
+    .split('/')
+    .filter((part) => part && part !== '.')
+  const index = folders.map((part) => /^SS\d/i.test(part)).lastIndexOf(true)
+  if (index < 0) return words(folders.at(-1) ?? '') || 'the top folder'
+  const [, id, name] = /^SS(\d+(?:\.\d+)*)[ _-]*(.*)$/i.exec(folders[index])!
+  const subject = folders
+    .slice(0, index)
+    .filter((part) => !gradeFolder(part))
+    .pop()
+  return [subject, id, name].flatMap((part) => (part ? [words(part)] : [])).join(' ')
+}
+
+/** "Biology 1.2 Cell Division, Lesson 9", or the file name when it names no lesson. */
+export function presentationName(path: string) {
+  const lesson = fileLesson(path)
+  return lesson === null
+    ? `${folderSubstrand(path)}, ${basename(path)}`
+    : `${folderSubstrand(path)}, Lesson ${lesson}`
+}
+
 export function deckFileKey({ set, path }: { set: string; path: string }) {
   const lesson = fileLesson(path)
   return lesson === null ? undefined : JSON.stringify([set, dirname(path), lesson])
@@ -49,7 +79,6 @@ function folderAgrees(path: string, plan: PlanDestination) {
     .split('/')
     .filter((part) => part !== '.')
   const expected = plan.outputDir.split(/[/\\]/).filter(Boolean)
-  const gradeFolder = (part: string) => /^grade[ _-]?\d+$/i.test(part)
   const gradeHint = folders.find(gradeFolder)
   if (gradeHint && Number(gradeHint.replace(/\D/g, '')) !== plan.grade) return false
 

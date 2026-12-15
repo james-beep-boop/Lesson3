@@ -35,6 +35,7 @@ import {
   deckPlacementWarnings,
   deckTitles,
   fileLesson,
+  folderSubstrand,
   hintsAgree,
   matchingAidSpec,
 } from './deckMatching'
@@ -61,6 +62,10 @@ const missingLesson = (lessonId: string) =>
 // Names the presentation, since the report keeps the order of the files in the upload.
 const presentationFirst = (presentation: UploadInput) =>
   `Decide on its presentation (${shortFileName(presentation.file)}) first.`
+// The review groups presentations waiting for their lesson plans by sub-strand.
+const waitingForPlan = (file: UploadInput) => ({
+  display: { waitingForPlan: folderSubstrand(file.path) },
+})
 const otherSubstrand = (unitId: unknown, lessonId: unknown) =>
   `This presentation belongs to a different sub-strand from its lesson plan here. Ask whoever made the files. ${TECHNICAL_DETAILS} unit ID ${unitId}${lessonId ? `, lesson ID ${lessonId}` : ''}.`
 
@@ -162,6 +167,8 @@ function matchDeck(ctx: UploadContext, file: UploadInput): Match | undefined {
       status: 'check',
       sentence: deckDescription(file),
       detail: missingLesson(lessonId),
+      // No lesson plan here knows this presentation yet; a chosen plan that lacks it is not one.
+      ...(choice ? {} : waitingForPlan(file)),
     })
     return
   }
@@ -250,6 +257,7 @@ function pairAids(ctx: UploadContext, aids: UploadInput[], specs: Attempt[]) {
       detail: elsewhere
         ? `Its presentation is in another folder (${shortFileName(elsewhere.spec.file.file)}). Put the two files in the same folder and upload again.`
         : "Its presentation isn't in this upload. Upload the two files together, in the same folder.",
+      display: { companionKey: deckFileKey(file) },
     })
   }
   for (const [spec, files] of pairs) {
@@ -273,6 +281,7 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
         status: row?.status === 'refused' ? 'refused' : 'check',
         sentence: aidsDescription,
         detail: presentationFirst(file),
+        display: { follows: file.id },
       })
     }
     return
@@ -334,6 +343,7 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
         status: 'check',
         sentence: aidsDescription,
         detail: presentationFirst(file),
+        display: { follows: file.id },
       })
     return
   }
@@ -357,6 +367,7 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
         denied: true,
         sentence: aidsDescription,
         detail: `Goes with the presentation ${shortFileName(file.file)}, which only a Site administrator can replace.`,
+        display: { follows: file.id },
       })
     return
   }
@@ -387,6 +398,7 @@ async function checkDeck(ctx: UploadContext, attempt: Attempt, loadLayout: LoadL
           status: 'refused',
           sentence: aidsDescription,
           detail: `Goes with the presentation ${shortFileName(file.file)}, which was not imported.`,
+          display: { follows: file.id },
         })
       return
     }
@@ -519,6 +531,7 @@ async function checkPictures(
           })
         ).docs.length > 0
       ctx.signatures.push([artId, stored])
+      const presentation = refused ?? attached[0]
       for (const copy of copies)
         addRow(ctx, copy, {
           status: refused ? 'refused' : 'check',
@@ -530,6 +543,11 @@ async function checkPictures(
               : stored
                 ? 'A presentation already in the app uses this picture. A picture is added only with its presentation, so upload the two together.'
                 : 'No presentation in this upload or in the app uses this picture.',
+          display: presentation
+            ? { follows: presentation.file.id }
+            : stored
+              ? undefined
+              : { orphan: true },
         })
       continue
     }

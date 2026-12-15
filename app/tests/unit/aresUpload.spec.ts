@@ -27,6 +27,7 @@ import {
   MAX_ARES_ZIP_ENTRIES,
 } from '../../src/ingest/aresUpload/limits'
 import { recogniseFile } from '../../src/ingest/aresUpload/registry'
+import { reviewGroups } from '../../src/ingest/aresUpload/reviewGroups'
 import { selectedRows } from '../../src/ingest/aresUpload/selection'
 import {
   appendStagedPart,
@@ -39,6 +40,7 @@ import {
 import {
   shortFileName,
   type PlanDestination,
+  type UploadChoices,
   type UploadInput,
   type UploadRow,
 } from '../../src/ingest/aresUpload/types'
@@ -455,7 +457,11 @@ it.each([
 describe('plain-language report rows', () => {
   // Checks a ZIP of these files as a Site administrator. `stored` lists the picture names a
   // presentation already in the app uses.
-  async function checkZip(files: Record<string, string | Buffer>, stored: string[] = []) {
+  async function checkZip(
+    files: Record<string, string | Buffer>,
+    stored: string[] = [],
+    destinations: UploadChoices['destinations'] = {},
+  ) {
     const zip = new JSZip()
     for (const [name, content] of Object.entries(files)) zip.file(name, content)
     const { inputs, digest } = await readAresUpload([
@@ -474,7 +480,7 @@ describe('plain-language report rows', () => {
         }),
       },
     } as unknown as PayloadRequest
-    const choices = { destinations: {}, replaceAll: false, replace: [] }
+    const choices = { destinations, replaceAll: false, replace: [] }
     const { report } = await checkAresUpload(req, inputs, digest, choices)
     const row = (path: string) => report.rows.find(({ file }) => file === `pkg.zip/${path}`)!
     return { report, row }
@@ -586,6 +592,136 @@ describe('plain-language report rows', () => {
       status: 'check',
       detail: 'Decide on its presentation (pkg.zip/SS2.1/L01.spec.json) first.',
     })
+  })
+
+  // Issue 908: the review groups these by type, so every follow-only file is counted with its group.
+  it('marks presentations waiting for plans, unreadable ones, the files that follow them and build logs', async () => {
+    const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#000' } })
+      .png()
+      .toBuffer()
+    const biology = release()
+    const physics = release()
+    const other = release()
+    const [artId] = deckArtIds(biology[1].spec)
+    const plantNutrition = 'pkg/Biology/Grade_10/SS2.1_Plant_Nutrition'
+    const cellDivision = 'pkg/Biology/Grade_10/SS1.2_Cell_Division'
+    const { report, row } = await checkZip({
+      [`${plantNutrition}/L01.spec.json`]: json(biology[1].spec),
+      [`${plantNutrition}/L01.aids.json`]: json(biology[1].aids),
+      [`${plantNutrition}/L09.spec.json`]: json(biology[9].spec),
+      [`${plantNutrition}/L09.aids.json`]: json(biology[9].aids),
+      [`${plantNutrition}/art/${artId}.png`]: png,
+      [`${plantNutrition}/L01.buildlog.json`]: json({ steps: [] }),
+      [`${plantNutrition}/L09.buildlog.json`]: 'not JSON at all',
+      'pkg/Physics/SS1.1_Measurement/L01.spec.json': json(physics[1].spec),
+      [`${cellDivision}/L09.spec.json`]: '{ "slides": [',
+      [`${cellDivision}/L9.aids.json`]: json(other[9].aids),
+      [`${cellDivision}/art/lonely_pic.png`]: png,
+    })
+    expect(row(`${plantNutrition}/L01.spec.json`)).toMatchObject({
+      status: 'check',
+      waitingForPlan: 'Biology 2.1 Plant Nutrition',
+    })
+    expect(row('pkg/Physics/SS1.1_Measurement/L01.spec.json').waitingForPlan).toBe(
+      'Physics 1.1 Measurement',
+    )
+    expect(row(`${plantNutrition}/L01.aids.json`).follows).toBe(
+      row(`${plantNutrition}/L01.spec.json`).id,
+    )
+    expect(row(`${plantNutrition}/art/${artId}.png`).follows).toBeDefined()
+    expect(row(`${cellDivision}/L09.spec.json`).unreadable).toBe(
+      'Biology 1.2 Cell Division, Lesson 9',
+    )
+    expect(row(`${cellDivision}/art/lonely_pic.png`)).toMatchObject({ orphan: true })
+    for (const log of ['L01', 'L09'])
+      expect(row(`${plantNutrition}/${log}.buildlog.json`)).toMatchObject({
+        status: 'info',
+        skipped: 'build-log',
+        warnings: [],
+      })
+
+    const groups = reviewGroups(report.rows)
+    const files = (rows: UploadRow[]) => rows.map(({ file }) => file.replace('pkg.zip/', '')).sort()
+    expect(groups.changed).toBeUndefined()
+    expect(groups.waiting!.substrands).toEqual([
+      { name: 'Biology 2.1 Plant Nutrition', count: 2 },
+      { name: 'Physics 1.1 Measurement', count: 1 },
+    ])
+    expect(files(groups.waiting!.followers)).toEqual([
+      `${plantNutrition}/L01.aids.json`,
+      `${plantNutrition}/L09.aids.json`,
+      `${plantNutrition}/art/${artId}.png`,
+    ])
+    expect(files(groups.unreadable!.rows)).toEqual([`${cellDivision}/L09.spec.json`])
+    expect(files(groups.unreadable!.followers)).toEqual([
+      `${cellDivision}/L9.aids.json`,
+      `${cellDivision}/art/lonely_pic.png`,
+    ])
+    expect(groups.unreadable!.followers.find(({ kind }) => kind === 'teacher-aids')?.detail).toBe(
+      "Its presentation (…/Grade_10/SS1.2_Cell_Division/L09.spec.json) couldn't be read.",
+    )
+    expect(files(groups.skipped)).toEqual([
+      `${plantNutrition}/L01.buildlog.json`,
+      `${plantNutrition}/L09.buildlog.json`,
+    ])
+    // Nothing is left to list on its own.
+    expect(groups.others).toEqual([])
+    expect(groups.following.size).toBe(0)
+  })
+
+  it('keeps separate advice for handouts missing a spec in their own folder and lesson', async () => {
+    const biology = 'Biology/SS1.2_Cell_Division'
+    const physics = 'Physics/SS1.1_Measurement'
+    const { 1: first, 9: ninth } = release()
+    const unpaired = [`${biology}/L01.aids.json`, `${physics}/L09.aids.json`]
+    const { report, row } = await checkZip({
+      [`${biology}/L09.spec.json`]: '{ "slides": [',
+      [unpaired[0]]: json(first.aids),
+      [unpaired[1]]: json(ninth.aids),
+    })
+
+    const groups = reviewGroups(report.rows)
+    expect(groups.others).toEqual(unpaired.map(row))
+    expect(groups.unreadable?.followers).toEqual([])
+    for (const path of unpaired)
+      expect(row(path).detail).toBe(
+        "Its presentation isn't in this upload. Upload the two files together, in the same folder.",
+      )
+  })
+
+  it('says a presentation waits for its lesson plan only when no plan here knows it', async () => {
+    const { plan, 9: ninth } = release()
+    const folder = 'pkg/Biology/Grade_10/SS1.1_Cell_Structure'
+    const unknownLesson = json({ ...ninth.spec, lessonId: `ARES-L-${'Q'.repeat(8)}` })
+    const otherUnit = json({ ...ninth.spec, unitId: `ARES-U-${'Q'.repeat(8)}` })
+    const files = {
+      [`${folder}/plan.json`]: json({ ...plan, FINAL_EXPLANATION: null }),
+      // The plan here is for this unit, but its lessons don't include this one.
+      [`${folder}/L09.spec.json`]: unknownLesson,
+      // The plan here has this lesson, under a different unit.
+      [`${folder}/L10.spec.json`]: otherUnit,
+      // Nothing here knows this one: it waits for its plan.
+      'pkg/Physics/SS1.1_Measurement/L01.spec.json': json(pilotV2Release()[1].spec),
+    }
+    const { report, row } = await checkZip(files)
+    for (const path of [`${folder}/L09.spec.json`, `${folder}/L10.spec.json`]) {
+      expect(row(path).status, path).toBe('check')
+      expect(row(path).waitingForPlan, path).toBeUndefined()
+    }
+    expect(row('pkg/Physics/SS1.1_Measurement/L01.spec.json').waitingForPlan).toBe(
+      'Physics 1.1 Measurement',
+    )
+    expect(reviewGroups(report.rows).waiting!.rows).toHaveLength(1)
+
+    // A lesson chosen by hand in a plan that lacks the presentation's lesson is not waiting.
+    const physics = row('pkg/Physics/SS1.1_Measurement/L01.spec.json')
+    // A plan in the upload is offered under the negative of its file's id.
+    const planId = -Number(row(`${folder}/plan.json`).id)
+    const chosen = await checkZip(files, [], { [physics.id]: { plan: planId, lesson: 1 } })
+    const chosenRow = chosen.row('pkg/Physics/SS1.1_Measurement/L01.spec.json')
+    expect(chosenRow.status).toBe('check')
+    expect(chosenRow.waitingForPlan).toBeUndefined()
+    expect(reviewGroups(chosen.report.rows).waiting).toBeUndefined()
   })
 
   it('tells used ID files from ones with no presentation', async () => {

@@ -1,11 +1,14 @@
-import { PRODUCT_NAME } from '../../lib/productName'
+import { basename } from 'node:path'
 import type { PayloadRequest } from 'payload'
 
 import { isSiteAdmin, isSubjectAdminFor } from '../../access'
 import { canonicalJson } from '../../lib/canonicalJson'
+import { PRODUCT_NAME } from '../../lib/productName'
 import { TECHNICAL_DETAILS } from '../../lib/technicalDetails'
 import { sha256 } from '../lessonManifest'
 import type { PlanUpdate } from '../releaseDecision'
+import { deckFileKey, presentationName } from './deckMatching'
+import { isBuildLogFile } from './inputs'
 import { loadOfficialPlans } from './plans'
 import { recogniseFile, uploadKinds } from './registry'
 import {
@@ -18,6 +21,13 @@ import {
   type UploadReport,
   type UploadRow,
 } from './types'
+
+// A presentation's own file (`L09.spec.json`) that couldn't be read: the review groups these.
+function unreadableDeck(file: UploadInput) {
+  return /^L\d+\.spec\.json$/i.test(basename(file.path))
+    ? { display: { unreadable: presentationName(file.path), companionKey: deckFileKey(file) } }
+    : {}
+}
 
 export async function checkAresUpload(
   req: PayloadRequest,
@@ -42,6 +52,14 @@ export async function checkAresUpload(
   const matched = new Map<(typeof uploadKinds)[number], { file: UploadInput; kind: string }[]>()
   const recognised = new Map<string, Pick<UploadRow, 'kind' | 'format'>>()
   for (const file of inputs) {
+    if (isBuildLogFile(file.path)) {
+      addRow(ctx, file, {
+        status: 'info',
+        sentence: 'Build log. ARES writes it while it makes a presentation. It is not kept.',
+        display: { skipped: 'build-log' },
+      })
+      continue
+    }
     // The list of files carries the reason a lesson set was refused; its other files point to it.
     if (file.refusedSet) {
       addRow(ctx, file, {
@@ -59,6 +77,7 @@ export async function checkAresUpload(
           : "This file couldn't be read.",
         status: file.error ? 'refused' : 'info',
         detail: file.error,
+        ...(!file.manifest && unreadableDeck(file)),
       })
       continue
     }
@@ -82,6 +101,7 @@ export async function checkAresUpload(
           ? 'This file looks like more than one kind of ARES file, so it is not uploaded.'
           : "This isn't a known kind of ARES file, so it is not uploaded.",
         detail: result.reason?.slice(0, 1000),
+        ...unreadableDeck(file),
       })
     }
   }

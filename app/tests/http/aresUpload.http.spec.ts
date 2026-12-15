@@ -1208,6 +1208,101 @@ it('replaces or adds a changed presentation under either choice and deletes noth
   ).toBe(5)
 }, 90_000)
 
+// Issue 908: one answer covers every changed presentation and the files that go with it.
+it("keeps changed presentations and their files under Don't update these, and refuses an import with no answer", async () => {
+  const deck = await seedDeck()
+  const versions = async () =>
+    (await fx.payload.count({ collection: 'deck-versions', where: { deck: { equals: deck.id } } }))
+      .totalDocs
+  const before = await versions()
+  const files = () => [
+    makeFile('L9.spec.json', { ...specFixture, lesson_oneliner: 'A revised deck.' }),
+    makeFile('L9.aids.json', { aids: [{ ...aids.aids[0], intro: 'Compare the revised cells.' }] }),
+  ]
+  const unanswered: UploadChoices = { destinations: {}, replace: [] }
+  const keep: UploadChoices = { ...unanswered, replaceAll: false }
+  const add: UploadChoices = { ...unanswered, replaceAll: true, planUpdate: 'add-version' }
+
+  expect((await send('check', files(), undefined, keep)).status).toBe(401)
+  expect((await send('check', files(), 'teacher', keep)).status).toBe(403)
+
+  const report = await body<UploadReport>(await send('check', files(), 'siteAdmin', unanswered))
+  const [spec, handout] = report.rows
+  expect(spec).toMatchObject({ status: 'replace', planUpdate: expect.any(Object) })
+  expect(spec.individual).toBeFalsy()
+  expect(handout).toMatchObject({ kind: 'teacher-aids', status: 'new', requires: [spec.id] })
+  const addCheck = report.planUpdateCheckTokens!['add-version']
+
+  // With no answer the import is refused and writes nothing, even with the password.
+  const noAnswer = await send(
+    'import',
+    report.uploadId,
+    'siteAdmin',
+    unanswered,
+    report.checkToken,
+    await confirm(report, 'siteAdmin', unanswered),
+    fx.password,
+  )
+  expect(noAnswer.status).toBe(400)
+  expect((await noAnswer.json()).errors[0].message).toBe(
+    'Choose what to do with the changed files, then import.',
+  )
+  // Updating them without Replace or Add is refused too: the server never picks one.
+  const noMode: UploadChoices = { ...unanswered, replaceAll: true }
+  const noModeReply = await send(
+    'import',
+    report.uploadId,
+    'siteAdmin',
+    noMode,
+    report.checkToken,
+    await confirm(report, 'siteAdmin', noMode),
+    fx.password,
+  )
+  expect(noModeReply.status).toBe(400)
+  expect((await noModeReply.json()).errors[0].message).toBe(
+    'Choose Replace or Add as a new version, then import.',
+  )
+  // The answer is bound to the confirmation: one signed for keeping can't import an update.
+  const keepToken = await confirm(report, 'siteAdmin', keep)
+  expect(
+    (await send('import', report.uploadId, 'siteAdmin', add, addCheck, keepToken, fx.password))
+      .status,
+  ).toBe(409)
+  expect(await versions()).toBe(before)
+
+  // Don't update these: neither the presentation nor its handout is imported.
+  const kept = await body<UploadReport>(
+    await send('import', report.uploadId, 'siteAdmin', keep, report.checkToken, keepToken),
+  )
+  expect(kept.imported).toEqual([])
+  expect(await versions()).toBe(before)
+  const same = await fx.payload.findByID({ collection: 'decks', id: deck.id, depth: 0 })
+  expect(relId(same.officialVersion)).toBe(relId(deck.officialVersion))
+  const official = await storedDeckVersion(relId(same.officialVersion)!)
+  expect(official.spec?.lesson_oneliner).toBe(specFixture.lesson_oneliner)
+
+  // Add as a new version still brings both in, as before.
+  const again = await body<UploadReport>(await send('check', files(), 'siteAdmin', unanswered))
+  const againCheck = again.planUpdateCheckTokens!['add-version']
+  const added = await body<UploadReport>(
+    await send(
+      'import',
+      again.uploadId,
+      'siteAdmin',
+      add,
+      againCheck,
+      await confirm({ ...again, checkToken: againCheck }, 'siteAdmin', add),
+      fx.password,
+    ),
+  )
+  expect(added.imported?.sort()).toEqual(again.rows.map(({ id }) => id).sort())
+  expect(await versions()).toBe(before + 1)
+  const updated = await fx.payload.findByID({ collection: 'decks', id: deck.id, depth: 0 })
+  expect((await storedDeckVersion(relId(updated.officialVersion)!)).spec?.lesson_oneliner).toBe(
+    'A revised deck.',
+  )
+}, 90_000)
+
 it('only resumes the owner’s ZIP and rejects offsets that skip or repeat bytes', async () => {
   const owner = 'siteAdmin'
   const file = await archive(

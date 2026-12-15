@@ -11,6 +11,7 @@ import {
   type ChangeEvent,
   type DragEvent,
   type MouseEvent,
+  type ReactNode,
   type SyntheticEvent,
 } from 'react'
 
@@ -26,7 +27,20 @@ import {
   type UploadRow,
 } from '@/ingest/aresUpload/types'
 import type { TaxonomyKey } from '@/ingest/taxonomy'
-import { includesReplacement, selectedRows } from '@/ingest/aresUpload/selection'
+import {
+  count as countOf,
+  filesPhrase,
+  reviewGroups,
+  skippedPhrase,
+  type ProblemGroup,
+} from '@/ingest/aresUpload/reviewGroups'
+import {
+  changedUnanswered,
+  includesReplacement,
+  selectedRows,
+  versionUnanswered,
+} from '@/ingest/aresUpload/selection'
+import { PRODUCT_NAME } from '@/lib/productName'
 import { holdScreenOn } from '@/lib/screenWakeLock'
 import { splitTechnicalDetails } from '@/lib/technicalDetails'
 import { caughtErrorMessage, passwordFailureMessage, responseErrorMessage } from '@/lib/wireError'
@@ -45,7 +59,8 @@ import {
   type ZipProgress,
 } from './sendZip'
 
-const initialChoices: UploadChoices = { destinations: {}, replaceAll: false, replace: [] }
+// The changed-files question starts unanswered (`replaceAll` undefined).
+const initialChoices: UploadChoices = { destinations: {}, replace: [] }
 
 type PausedZip = ZipProgress & { offer?: boolean; choices?: UploadChoices }
 
@@ -62,7 +77,6 @@ const labels: Record<UploadRow['status'], string> = {
 
 // How a folded group counts its rows, in this order: [key, plural, singular].
 const countLabels = [
-  ['added', 'added'],
   ['new', 'new'],
   ['unchanged', 'already here (no change)'],
   ['older', 'older releases, skipped', 'older release, skipped'],
@@ -109,11 +123,10 @@ function importSummary(rows: UploadRow[]) {
   return `Imported ${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}.`
 }
 
-// A row that needs nothing from the reader folds into its group's line. Rows that need a decision,
-// or carry a warning, stay open at the top. After an import, the added files fold too.
-function needsNothing(row: UploadRow, imported?: Set<string>) {
+// A row that needs nothing from the reader folds into its kind's line under Everything else. Rows
+// that carry a warning or need checking stay under Needs your attention.
+function needsNothing(row: UploadRow) {
   if (row.warnings?.length) return false
-  if (imported) return imported.has(row.id) || row.status === 'unchanged' || row.status === 'info'
   return (
     !row.review &&
     !row.picker &&
@@ -121,10 +134,7 @@ function needsNothing(row: UploadRow, imported?: Set<string>) {
   )
 }
 
-// Every ID file counts in the ID-file lines, wherever a warning would otherwise put it.
-const isIdFile = (row: UploadRow) => row.kind === 'presentation-ids' && row.status === 'info'
-
-function foldedGroups(rows: UploadRow[], imported?: Set<string>) {
+function foldedGroups(rows: UploadRow[]) {
   const groups = new Map<string, UploadRow[]>(groupLabels.map(([kind]) => [kind, []]))
   const other: UploadRow[] = []
   for (const row of rows) (groups.get(groupKey(row)) ?? other).push(row)
@@ -136,7 +146,7 @@ function foldedGroups(rows: UploadRow[], imported?: Set<string>) {
     .map(({ heading, rows }) => {
       const counts = new Map<string, number>()
       for (const row of rows) {
-        const key = imported?.has(row.id) ? 'added' : row.olderRelease ? 'older' : row.status
+        const key = row.olderRelease ? 'older' : row.status
         counts.set(key, (counts.get(key) ?? 0) + 1)
       }
       const parts = countLabels.flatMap(([key, label, singular = label]) => {
@@ -147,15 +157,19 @@ function foldedGroups(rows: UploadRow[], imported?: Set<string>) {
     })
 }
 
-function idFilesLine(count: number, used: boolean) {
-  if (used)
-    return count === 1
-      ? '1 ID file was used to match the presentations to their lesson plans. The ID file is not kept.'
-      : `${count} ID files were used to match the presentations to their lesson plans. The ID files are not kept.`
+function idFilesLine(count: number) {
   return count === 1
-    ? '1 ID file had no presentation in this upload, so it was not used. It is not kept.'
-    : `${count} ID files had no presentation in this upload, so they were not used. They are not kept.`
+    ? '1 ID file was used to match the presentations to their lesson plans. The ID file is not kept.'
+    : `${count.toLocaleString('en')} ID files were used to match the presentations to their lesson plans. The ID files are not kept.`
 }
+
+// " Their 3 pictures and 1 handout are not imported either." Empty without such files.
+function theirs(rows: UploadRow[], singular: string, plural: string) {
+  return rows.length ? ` Their ${filesPhrase(rows)} ${rows.length === 1 ? singular : plural}` : ''
+}
+
+const notImportedEither = ['is not imported either.', 'are not imported either.'] as const
+const notImportedPast = ['was not imported either.', 'were not imported either.'] as const
 
 // On the receipt, a file that could have been added but was not says which choice or file kept it out.
 function skippedReason(row: UploadRow, imported: Set<string>, fileName: (id: string) => string) {
@@ -165,7 +179,9 @@ function skippedReason(row: UploadRow, imported: Set<string>, fileName: (id: str
   if (row.status === 'replace')
     return row.retirement
       ? 'Not added, because the lesson retirement was not accepted.'
-      : 'Not added, because it was not ticked to replace the current copy.'
+      : row.individual
+        ? 'Not added, because it was not ticked to replace the current copy.'
+        : 'Not added, because you chose to keep the copy already here.'
   return 'Not added.'
 }
 
@@ -202,6 +218,8 @@ export function UploadForm({
   const [reviewNeeded, setReviewNeeded] = useState(false)
   // A ZIP sent in parts is checked and imported on the server, which carries on if the page closes.
   const [job, setJob] = useState<BackgroundStatus>()
+  // The choices an import used, for the receipt's wording.
+  const [importedWith, setImportedWith] = useState<UploadChoices>()
   const unmounted = useRef(false)
 
   // Empties both pickers and forgets the choices made for the files they held.
@@ -317,7 +335,8 @@ export function UploadForm({
     form.set('choices', JSON.stringify(options))
     if (action !== 'check' && report) {
       if (report.uploadId) form.set('uploadId', report.uploadId)
-      const checked = options.planUpdate && report.planUpdateCheckTokens?.[options.planUpdate]
+      // Without an answer to Replace or Add, the server checks as for Add.
+      const checked = report.planUpdateCheckTokens?.[options.planUpdate ?? 'add-version']
       form.set('checkToken', checked ?? report.checkToken)
     }
     if (token) form.set('confirmToken', token)
@@ -371,18 +390,15 @@ export function UploadForm({
     if (!result) return
     setReport(result)
     if (result.imported) {
+      setImportedWith(status.choices)
       clearPicker()
       setFiles([])
       setPaths(undefined)
       return
     }
     const used = status.choices ?? initialChoices
-    setChoices({
-      ...used,
-      replaceAll: false,
-      replace: [],
-      planUpdate: result.planUpdateCheckTokens ? (used.planUpdate ?? 'replace') : undefined,
-    })
+    // Nothing is picked for the changed files until the reader answers.
+    setChoices({ ...used, replaceAll: undefined, replace: [], planUpdate: undefined })
     setPendingDestinations(used.destinations)
     setTaxonomy(
       result.taxonomyDecided
@@ -445,7 +461,6 @@ export function UploadForm({
         Object.entries(pendingDestinations).filter(([, value]) => value.plan && value.lesson),
       ),
       taxonomy: report && !report.taxonomyDecided ? taxonomy : choices.taxonomy,
-      replaceAll: false,
       replace: [],
     }
     try {
@@ -483,10 +498,7 @@ export function UploadForm({
       }
       const result = await send('check', next, undefined, stagedZip)
       setReport(result)
-      setChoices({
-        ...next,
-        planUpdate: result.planUpdateCheckTokens ? (choices.planUpdate ?? 'replace') : undefined,
-      })
+      setChoices(next)
       if (!result.taxonomyDecided)
         setTaxonomy(
           result.missing
@@ -547,6 +559,7 @@ export function UploadForm({
         await waitForJob(report.uploadId!)
         return
       }
+      setImportedWith(choices)
       setReport(result)
       // The import happened, so the selection is spent. A failed import keeps it for a retry.
       clearPicker()
@@ -562,46 +575,46 @@ export function UploadForm({
     }
   }
 
-  // Everything worked out from the whole report is computed once per report, or once per change
-  // of choices, not again on every render (#888: a report can list about 1,000 files).
-  const { bulk, imported, importedRows, nextVersion, updated, open, folded, idFiles, fileName } =
-    useMemo(() => {
-      const allRows = report?.rows ?? []
-      const imported = report?.imported ? new Set(report.imported) : undefined
-      const rows = allRows.filter((row) => !isIdFile(row))
-      const nextVersions = new Set(rows.flatMap((row) => row.planUpdate?.nextVersion ?? []))
-      // The one choice covers changed lesson plans and presentations alike; say which are listed.
-      const updated = new Set(
-        rows.flatMap((row) =>
-          row.planUpdate ? [row.kind === 'lesson-plan' ? 'plan' : 'deck'] : [],
-        ),
-      )
-      const files = new Map(allRows.map((row) => [row.id, row.file]))
-      return {
-        bulk: allRows.filter(({ status, individual }) => status === 'replace' && !individual)
-          .length,
-        imported,
-        importedRows: imported ? allRows.filter(({ id }) => imported.has(id)) : [],
-        nextVersion: nextVersions.size === 1 ? [...nextVersions][0] : undefined,
-        updated,
-        open: rows.filter((row) => !needsNothing(row, imported)),
-        folded: foldedGroups(
-          rows.filter((row) => needsNothing(row, imported)),
-          imported,
-        ),
-        idFiles: allRows.filter(isIdFile).reduce(
-          (lines, row) => {
-            lines[row.idFile === 'unused' ? 1 : 0].push(row)
-            return lines
-          },
-          [[], []] as UploadRow[][],
-        ),
-        fileName: (id: string) => {
-          const file = files.get(id)
-          return file === undefined ? id : shortFileName(file)
-        },
-      }
-    }, [report])
+  // Everything worked out from the whole report is computed once per report, not again on every
+  // render (#888: a report can list about 1,000 files; issue 908: 5,126).
+  const {
+    groups,
+    imported,
+    importedRows,
+    versionRows,
+    nextVersion,
+    fileName,
+    decisions,
+    attention,
+    folded,
+  } = useMemo(() => {
+    const allRows = report?.rows ?? []
+    const imported = report?.imported ? new Set(report.imported) : undefined
+    const groups = reviewGroups(allRows)
+    // Lesson plans and presentations that take over an Official ask Replace or Add.
+    const versionRows = allRows.filter(({ planUpdate }) => planUpdate)
+    const nextVersions = new Set(versionRows.map((row) => row.planUpdate!.nextVersion))
+    const files = new Map(allRows.map((row) => [row.id, row.file]))
+    // Before an import, a row with its own choice goes in the box at the top, a problem under
+    // Needs your attention, and a file that needs nothing folds by kind under Everything else.
+    const question = (row: UploadRow) => Boolean(row.individual || row.picker)
+    const rest = imported ? [] : groups.others.filter((row) => !question(row))
+    return {
+      groups,
+      imported,
+      importedRows: imported ? allRows.filter(({ id }) => imported.has(id)) : [],
+      versionRows,
+      nextVersion: nextVersions.size === 1 ? [...nextVersions][0] : undefined,
+      fileName: (id: string) => {
+        const file = files.get(id)
+        return file === undefined ? id : shortFileName(file)
+      },
+      decisions: imported ? [] : groups.others.filter(question),
+      attention: rest.filter((row) => !needsNothing(row)),
+      folded: foldedGroups(rest.filter(needsNothing)),
+    }
+  }, [report])
+  const changed = groups.changed
   const selected = useMemo(
     () => (report ? selectedRows(report.rows, choices) : new Set<string>()),
     [report, choices],
@@ -622,16 +635,17 @@ export function UploadForm({
       ),
     [report, selected],
   )
+  const updated = new Set(versionRows.map((row) => (row.kind === 'lesson-plan' ? 'plan' : 'deck')))
   const both = updated.size > 1
   const noun = both ? 'plan or presentation' : updated.has('deck') ? 'presentation' : 'plan'
-  const changedKinds = both
-    ? 'lesson plans and presentations'
-    : updated.has('deck')
-      ? 'presentations'
-      : 'lesson plans'
   const olderLabel = both
     ? "'Based on an older plan' or 'Based on an older presentation'"
     : `'Based on an older ${noun}'`
+  // What to send again once the missing lesson plans are here.
+  const sameUpload =
+    report?.background || (files.length === 1 && !paths && /\.zip$/i.test(files[0].name))
+      ? 'this ZIP'
+      : 'these files'
 
   // Rows are drawn again only when the report or the choices change, not on every render: a
   // background job's progress and the busy state redraw the page every few seconds (#888).
@@ -649,6 +663,8 @@ export function UploadForm({
         : rowDetail
           ? splitTechnicalDetails(rowDetail)
           : undefined
+      // Pictures and handouts that wait for this presentation are counted here, not listed.
+      const followers = groups.following.get(row.id)
       return (
         <li
           key={row.id}
@@ -680,6 +696,12 @@ export function UploadForm({
           {row.warnings?.map((warning, index) => (
             <p key={index}>{warning}</p>
           ))}
+          {followers && (
+            <p>
+              {filesPhrase(followers)} {followers.length === 1 ? 'goes' : 'go'} with this
+              presentation.
+            </p>
+          )}
           {!imported && row.requires?.length && row.status !== 'unchanged' ? (
             <p>Imports with {row.requires.map(fileName).join(' and ')}.</p>
           ) : null}
@@ -750,54 +772,305 @@ export function UploadForm({
         </li>
       )
     },
-    [choices, fileName, imported, pendingDestinations, report],
+    [choices, fileName, groups, imported, pendingDestinations, report],
   )
-  const reportRows = useMemo(
-    () => (
+
+  // The lists are drawn again only when the report or the choices change (#888).
+  const lists = useMemo(() => {
+    const rowList = (rows: UploadRow[]) => (
+      <ul className="ares-upload__rows">{rows.map(renderRow)}</ul>
+    )
+    // One line, with its files behind a disclosure.
+    const line = (key: string, text: ReactNode, rows: UploadRow[], summary = 'Show details') => (
+      <li key={key}>
+        <span>{text}</span>
+        {rows.length > 0 && (
+          <details>
+            <summary>{summary}</summary>
+            {rowList(rows)}
+          </details>
+        )}
+      </li>
+    )
+    const { waiting, unreadable } = groups
+    const waitingHeading = (group: NonNullable<typeof waiting>) =>
+      group.rows.length === 1
+        ? '1 presentation is waiting for its lesson plan'
+        : `${group.rows.length.toLocaleString('en')} presentations are waiting for their lesson plans`
+    const places = (group: NonNullable<typeof waiting>) =>
+      group.substrands.map(({ name, count }) => `${name} (${count})`).join(', ')
+    const unreadableHeading = (group: ProblemGroup) =>
+      countOf(group.rows.length, "presentation couldn't be read", "presentations couldn't be read")
+    const unreadableNames = (group: ProblemGroup) =>
+      group.rows.map(({ unreadable }) => unreadable).join('; ')
+    const skippedLine = (rows: UploadRow[], verb: string, macFiles = 0) =>
+      (rows.length > 0 || macFiles > 0) &&
+      line('skipped', `${skippedPhrase(rows, macFiles)} ${PRODUCT_NAME} ${verb}`, rows)
+
+    if (imported) {
+      // The import report: one line per group, each with its files behind Show details.
+      const lines: ReactNode[] = []
+      // Changed files that were updated, whether by the one answer or ticked on their own.
+      const done = [
+        ...(changed?.rows ?? []),
+        ...groups.others.filter(({ status }) => status === 'replace'),
+      ].filter(({ id }) => imported.has(id))
+      const came = changed?.followers.filter(({ id }) => imported.has(id)) ?? []
+      // Only a lesson plan or presentation that takes over an Official has a version choice; a
+      // changed picture or handout is simply updated.
+      const versioned = done.filter(({ planUpdate }) => planUpdate)
+      const plain = done.filter(({ planUpdate }) => !planUpdate)
+      if (versioned.length) {
+        const what = filesPhrase(versioned)
+        const one = versioned.length === 1
+        const how =
+          importedWith?.planUpdate === 'replace'
+            ? `Replaced ${what}. ${one ? 'It starts' : 'They start'} again at version 1.0.0. The old ${one ? 'Official is' : 'Officials are'} in Manage → Replaced plans and presentations.`
+            : `Added ${what} as ${one ? 'a new version' : 'new versions'}.`
+        lines.push(
+          line('updated', how + theirs(came, 'came with them.', 'came with them.'), [
+            ...versioned,
+            ...came,
+          ]),
+        )
+      }
+      if (plain.length) {
+        const followers = versioned.length ? [] : came
+        lines.push(
+          line(
+            'updated-files',
+            `Updated ${filesPhrase(plain)}.${theirs(followers, 'came with them.', 'came with them.')}`,
+            [...plain, ...followers],
+          ),
+        )
+      }
+      if (changed) {
+        const kept = changed.rows.filter(({ id }) => !imported.has(id))
+        const left = changed.followers.filter(({ id }) => !imported.has(id))
+        if (kept.length)
+          lines.push(
+            line(
+              'kept',
+              `Not updated: ${filesPhrase(kept)}. The ones already on the site were kept.${theirs(left, ...notImportedPast)}`,
+              [...kept, ...left],
+            ),
+          )
+      }
+      const added = groups.others.filter(
+        ({ id, status }) => imported.has(id) && status !== 'replace',
+      )
+      if (added.length) lines.push(line('added', `Added new: ${filesPhrase(added)}.`, added))
+      if (waiting)
+        lines.push(
+          line(
+            'waiting',
+            `Not imported: ${waitingHeading(waiting)} (${places(waiting)}).${theirs(waiting.followers, ...notImportedPast)} Upload the lesson plans, then upload the same files again.`,
+            [...waiting.rows, ...waiting.followers],
+          ),
+        )
+      if (unreadable)
+        lines.push(
+          line(
+            'unreadable',
+            `Not imported: ${unreadableHeading(unreadable)} (${unreadableNames(unreadable)}).${theirs(unreadable.followers, ...notImportedPast)} Ask Mark for corrected files.`,
+            [...unreadable.rows, ...unreadable.followers],
+          ),
+        )
+      const missed = groups.others.filter(
+        ({ id, status }) => !imported.has(id) && status !== 'unchanged' && status !== 'info',
+      )
+      const notImported = [...missed, ...missed.flatMap(({ id }) => groups.following.get(id) ?? [])]
+      if (notImported.length)
+        lines.push(line('not-imported', `Not imported: ${filesPhrase(notImported)}.`, notImported))
+      const same = groups.others.filter(
+        ({ status, olderRelease }) => status === 'unchanged' && !olderRelease,
+      )
+      if (same.length)
+        lines.push(line('unchanged', `Already here with no change: ${filesPhrase(same)}.`, same))
+      // An older release than the one here is neither imported nor the same as the site's copy.
+      const older = groups.others.filter(({ olderRelease }) => olderRelease)
+      if (older.length)
+        lines.push(
+          line(
+            'older',
+            `Not imported, because the site already has a newer release: ${filesPhrase(older)}.`,
+            older,
+          ),
+        )
+      lines.push(
+        skippedLine(
+          [
+            ...groups.skipped,
+            ...groups.usedIds,
+            ...groups.others.filter(({ status }) => status === 'info'),
+          ],
+          "doesn't keep them.",
+          report?.systemJunkSkipped,
+        ),
+      )
+      return (
+        <ul className="ares-upload__groups" aria-label="Import report">
+          {lines}
+        </ul>
+      )
+    }
+
+    const problems = (waiting || unreadable) && (
+      <ul className="ares-upload__groups" aria-label="Not imported">
+        {waiting && (
+          <li key="waiting">
+            <p>
+              <strong>{waitingHeading(waiting)}</strong>
+            </p>
+            <p>{places(waiting)}.</p>
+            {waiting.followers.length > 0 && (
+              <p>
+                {`Their ${filesPhrase(waiting.followers)} ${waiting.followers.length === 1 ? 'waits' : 'wait'} with them.`}
+              </p>
+            )}
+            <p>
+              <strong>What to do:</strong> upload the lesson plans for{' '}
+              {waiting.substrands.length === 1
+                ? 'this sub-strand'
+                : `these ${waiting.substrands.length} sub-strands`}
+              , then upload {sameUpload} again. Only these will be added; everything else shows as
+              already here.
+            </p>
+            <details>
+              <summary>Show details</summary>
+              {rowList([...waiting.rows, ...waiting.followers])}
+            </details>
+          </li>
+        )}
+        {unreadable && (
+          <li key="unreadable">
+            <p>
+              <strong>{unreadableHeading(unreadable)}</strong>: {unreadableNames(unreadable)}.
+            </p>
+            {unreadable.followers.length > 0 && (
+              <p>{theirs(unreadable.followers, ...notImportedEither).trim()}</p>
+            )}
+            <p>
+              <strong>What to do:</strong> ask Mark for corrected files.
+            </p>
+            <details>
+              <summary>
+                Show the {unreadable.rows.length + unreadable.followers.length} files
+              </summary>
+              {rowList([...unreadable.rows, ...unreadable.followers])}
+            </details>
+          </li>
+        )}
+      </ul>
+    )
+    const everything = [
+      ...folded.map(({ heading, rows, line: text }) => line(heading, text, rows)),
+      groups.usedIds.length > 0 && line('ids', idFilesLine(groups.usedIds.length), groups.usedIds),
+      skippedLine(groups.skipped, "doesn't need them."),
+      report?.systemJunkSkipped ? (
+        <li key="mac">
+          <span>
+            Skipped {report.systemJunkSkipped.toLocaleString('en')} hidden Mac system files. This is
+            normal when a folder is zipped on a Mac.
+          </span>
+        </li>
+      ) : null,
+    ].filter(Boolean)
+    return (
       <>
-        {open.length > 0 && (
+        {(problems || attention.length > 0) && (
           <section>
             <Heading>Needs your attention</Heading>
-            <ul className="ares-upload__rows" aria-label="Needs your attention">
-              {open.map(renderRow)}
+            {problems}
+            {attention.length > 0 && (
+              <ul className="ares-upload__rows" aria-label="Needs your attention">
+                {attention.map(renderRow)}
+              </ul>
+            )}
+          </section>
+        )}
+        {everything.length > 0 && (
+          <section>
+            <Heading>Everything else</Heading>
+            <ul className="ares-upload__groups" aria-label="Everything else">
+              {everything}
             </ul>
           </section>
         )}
-        {(folded.length > 0 || idFiles.some((line) => line.length)) && (
-          <ul className="ares-upload__groups" aria-label="Files found">
-            {folded.map(({ heading, rows, line }) => (
-              <li key={heading}>
-                <span>{line}</span>
-                <details>
-                  <summary>Show details</summary>
-                  <ul className="ares-upload__rows">{rows.map(renderRow)}</ul>
-                </details>
-              </li>
-            ))}
-            {idFiles.map(
-              (line, index) =>
-                line.length > 0 && (
-                  <li key={index ? 'unused' : 'used'}>
-                    <span>{idFilesLine(line.length, !index)}</span>
-                    <details>
-                      <summary>Show details</summary>
-                      <ul className="ares-upload__rows">{line.map(renderRow)}</ul>
-                    </details>
-                  </li>
-                ),
-            )}
-          </ul>
-        )}
       </>
-    ),
-    [folded, Heading, idFiles, open, renderRow],
+    )
+  }, [
+    attention,
+    changed,
+    folded,
+    groups,
+    Heading,
+    imported,
+    importedWith,
+    renderRow,
+    report,
+    sameUpload,
+  ])
+  // The rows behind the question and the rows with their own choice, drawn once per change (#888).
+  const changedList = useMemo(
+    () => changed && <ul className="ares-upload__rows">{changed.rows.map(renderRow)}</ul>,
+    [changed, renderRow],
   )
+  const decisionList = useMemo(
+    () =>
+      decisions.length > 0 && (
+        <ul className="ares-upload__rows" aria-label="Choose for these files">
+          {decisions.map(renderRow)}
+        </ul>
+      ),
+    [decisions, renderRow],
+  )
+
   const choicesNeedCheck = report && (!report.taxonomyDecided || reviewNeeded)
+  const unanswered = Boolean(report && !imported && changedUnanswered(report.rows, choices))
+  // Replace or Add for a ticked plan or presentation that takes over an Official.
+  const versionOpen = Boolean(report && !imported && versionUnanswered(report.rows, choices))
+  const changedHasVersion = Boolean(
+    report?.planUpdateCheckTokens && changed?.rows.some(({ planUpdate }) => planUpdate),
+  )
+  // Rows ticked on their own that take over an Official ask Replace or Add in their own question,
+  // unless the changed files' answer already says which.
+  const askVersion =
+    Boolean(report?.planUpdateCheckTokens) &&
+    versionRows.some(({ individual }) => individual) &&
+    !(changedHasVersion && choices.replaceAll === true)
   const importBlockedReason = choicesNeedCheck
     ? 'Check these choices first'
-    : !selected.size
-      ? 'Nothing to import'
-      : undefined
+    : unanswered || versionOpen
+      ? 'Choose what to do first'
+      : !selected.size
+        ? 'Nothing to import'
+        : undefined
+  const changedCount = changed?.rows.length ?? 0
+  // One answer for the changed files. Replace and Add apply to plans and presentations that take
+  // over from an ARES Official; other changed files are updated or kept.
+  const answer = (
+    id: string,
+    label: string,
+    picked: boolean,
+    next: Pick<UploadChoices, 'replaceAll' | 'planUpdate'>,
+    description: string,
+    name = 'changedFiles',
+  ) => (
+    <div>
+      <label className="ares-upload__choice">
+        <input
+          type="radio"
+          name={name}
+          checked={picked}
+          onChange={() => setChoices({ ...choices, ...next })}
+          aria-describedby={id}
+        />
+        {label}
+      </label>
+      <p id={id}>{description}</p>
+    </div>
+  )
   return (
     <div className="ares-upload__form">
       <fieldset disabled={busy || lookingUpZip} className="ares-upload__fields">
@@ -926,86 +1199,122 @@ export function UploadForm({
           {report.messageWarnings?.map((warning) => (
             <p key={warning}>{warning}</p>
           ))}
-          {report.systemJunkSkipped ? (
-            <p>
-              Skipped {report.systemJunkSkipped} hidden Mac system files. This is normal when a
-              folder is zipped on a Mac.
-            </p>
-          ) : null}
           {!imported && (
             <p>
-              Found {report.rows.length} {report.rows.length === 1 ? 'file' : 'files'}.
+              Found {report.rows.length.toLocaleString('en')}{' '}
+              {report.rows.length === 1 ? 'file' : 'files'}.
             </p>
           )}
-          {!imported && report.planUpdateCheckTokens && (
-            <fieldset className="ares-upload__fields">
-              <legend>How should changed {changedKinds} be added?</legend>
-              <div>
-                <label className="ares-upload__choice">
-                  <input
-                    type="radio"
-                    name="planUpdate"
-                    checked={choices.planUpdate === 'replace'}
-                    onChange={() => setChoices({ ...choices, planUpdate: 'replace' })}
-                    aria-describedby="plan-update-replace"
-                  />
-                  Replace (start again at 1.0.0)
-                </label>
-                <p id="plan-update-replace">
-                  The new {noun} becomes version 1.0.0. The old Official is kept out of sight for a
-                  year. Saved versions stay, marked {olderLabel}.
-                </p>
-              </div>
-              <div>
-                <label className="ares-upload__choice">
-                  <input
-                    type="radio"
-                    name="planUpdate"
-                    checked={choices.planUpdate === 'add-version'}
-                    onChange={() => setChoices({ ...choices, planUpdate: 'add-version' })}
-                    aria-describedby="plan-update-add"
-                  />
-                  Add as a new version
-                </label>
-                <p id="plan-update-add">
-                  {nextVersion
-                    ? `The new ${noun} becomes version ${nextVersion}.`
-                    : `Each new ${noun} gets the next whole version shown below.`}{' '}
-                  Everything stays in the history.
-                </p>
-              </div>
-            </fieldset>
-          )}
-          {reportRows}
-          {!report.taxonomyDecided && (
-            <div>
-              <p>Tick the subjects and grades to create with these lesson plans.</p>
-              {report.missing.map(({ subject, grade, similarTo }) => (
-                <label className="ares-upload__choice" key={JSON.stringify([subject, grade])}>
-                  <input
-                    type="checkbox"
-                    checked={taxonomy.some(
-                      (item) => item.subject === subject && item.grade === grade,
-                    )}
-                    onChange={(event) =>
-                      setTaxonomy(
-                        event.target.checked
-                          ? [...taxonomy, { subject, grade }]
-                          : taxonomy.filter(
-                              (item) => item.subject !== subject || item.grade !== grade,
-                            ),
-                      )
-                    }
-                  />
-                  Create {subject} Grade {grade}
-                  {similarTo.length > 0 &&
-                    ` only if it is different from ${similarTo.join(' or ')}`}
-                </label>
-              ))}
-            </div>
-          )}
           {!imported && (
-            <>
+            // Every question, then the password and the Import button: nothing to decide is below.
+            <section className="ares-upload__decide" aria-label="Decide before importing">
+              <Heading>Decide before importing</Heading>
+              {changed && (
+                <fieldset className="ares-upload__fields">
+                  <legend>
+                    {countOf(changedCount, changed.noun, changed.noun)}{' '}
+                    {changedCount === 1 ? 'has' : 'have'} changed
+                  </legend>
+                  {changedHasVersion ? (
+                    <>
+                      {answer(
+                        'changed-replace',
+                        'Replace (start again at 1.0.0)',
+                        choices.replaceAll === true && choices.planUpdate === 'replace',
+                        { replaceAll: true, planUpdate: 'replace' },
+                        `The new ${noun} becomes version 1.0.0. The old Official is kept out of sight for a year. Saved versions stay, marked ${olderLabel}.`,
+                      )}
+                      {answer(
+                        'changed-add',
+                        'Add as a new version',
+                        choices.replaceAll === true && choices.planUpdate === 'add-version',
+                        { replaceAll: true, planUpdate: 'add-version' },
+                        `${
+                          nextVersion
+                            ? `The new ${noun} becomes version ${nextVersion}.`
+                            : `Each new ${noun} gets the next whole version.`
+                        } Everything stays in the history.`,
+                      )}
+                    </>
+                  ) : (
+                    answer(
+                      'changed-update',
+                      'Update them',
+                      choices.replaceAll === true,
+                      { replaceAll: true },
+                      'Each one takes the place of the copy already here.',
+                    )
+                  )}
+                  {answer(
+                    'changed-keep',
+                    "Don't update these",
+                    choices.replaceAll === false,
+                    changedHasVersion
+                      ? { replaceAll: false, planUpdate: undefined }
+                      : { replaceAll: false },
+                    `Keep the ones already on the site.${theirs(changed.followers, ...notImportedEither)}`,
+                  )}
+                  <details>
+                    <summary>
+                      Show the {changedCount.toLocaleString('en')} {changed.noun}
+                    </summary>
+                    {changedList}
+                  </details>
+                </fieldset>
+              )}
+              {askVersion && (
+                <fieldset className="ares-upload__fields">
+                  <legend>For each {noun} you tick below</legend>
+                  {answer(
+                    'version-replace',
+                    'Replace (start again at 1.0.0)',
+                    choices.planUpdate === 'replace',
+                    { planUpdate: 'replace' },
+                    `The new ${noun} becomes version 1.0.0. The old Official is kept out of sight for a year. Saved versions stay, marked ${olderLabel}.`,
+                    'versionMode',
+                  )}
+                  {answer(
+                    'version-add',
+                    'Add as a new version',
+                    choices.planUpdate === 'add-version',
+                    { planUpdate: 'add-version' },
+                    `${
+                      nextVersion
+                        ? `The new ${noun} becomes version ${nextVersion}.`
+                        : `Each new ${noun} gets the next whole version.`
+                    } Everything stays in the history.`,
+                    'versionMode',
+                  )}
+                </fieldset>
+              )}
+              {decisionList}
+              {!report.taxonomyDecided && (
+                <div>
+                  <p>Tick the subjects and grades to create with these lesson plans.</p>
+                  {report.missing.map(({ subject, grade, similarTo }) => (
+                    <label className="ares-upload__choice" key={JSON.stringify([subject, grade])}>
+                      <input
+                        type="checkbox"
+                        checked={taxonomy.some(
+                          (item) => item.subject === subject && item.grade === grade,
+                        )}
+                        onChange={(event) =>
+                          setTaxonomy(
+                            event.target.checked
+                              ? [...taxonomy, { subject, grade }]
+                              : taxonomy.filter(
+                                  (item) => item.subject !== subject || item.grade !== grade,
+                                ),
+                          )
+                        }
+                      />
+                      Create {subject} Grade {grade}
+                      {similarTo.length > 0 &&
+                        ` only if it is different from ${similarTo.join(' or ')}`}
+                    </label>
+                  ))}
+                </div>
+              )}
               {choicesNeedCheck && (
                 <button
                   type="button"
@@ -1017,17 +1326,16 @@ export function UploadForm({
                   Check these choices
                 </button>
               )}
-              {bulk > 0 && (
-                <label className="ares-upload__choice ares-upload__replace">
-                  <input
-                    type="checkbox"
-                    checked={choices.replaceAll}
-                    onChange={(event) =>
-                      setChoices({ ...choices, replaceAll: event.target.checked })
-                    }
-                  />
-                  {choices.planUpdate === 'add-version' ? 'Approve' : 'Replace'} all {bulk} listed
-                </label>
+              {unanswered && changed && (
+                <p className="ares-upload__replace">
+                  Choose what to do with the {countOf(changedCount, 'changed', 'changed')}{' '}
+                  {changed.noun} to continue.
+                </p>
+              )}
+              {!unanswered && versionOpen && (
+                <p className="ares-upload__replace">
+                  Choose Replace or Add as a new version to continue.
+                </p>
               )}
               {deletesItems && <p>{restoreAfterDelete}</p>}
               <PasswordAndImport
@@ -1040,8 +1348,9 @@ export function UploadForm({
               <button type="button" className="btn lp-btn" onClick={() => choose([])}>
                 Cancel
               </button>
-            </>
+            </section>
           )}
+          {lists}
         </fieldset>
       )}
     </div>
