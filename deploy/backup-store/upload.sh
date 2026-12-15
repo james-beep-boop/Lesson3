@@ -49,7 +49,13 @@ else
   if [[ $status != 3 && $status != 4 ]]; then exit "$status"; fi
 fi
 
-# Resetting metadata is unnecessary. The same chunker files have the same lengths on every retry.
+# Reuse completed pieces. Check the full staging folder before making it visible as a backup.
 rclone copy --transfers 1 --size-only --immutable "$work" "$staging"
+if ! rclone check --download "$work" "$staging"; then
+  echo "Staged backup failed verification at $staging. Check the errors before retrying." >&2
+  exit 1
+fi
 # Same-WebDAV directory move. The store publishes the entire directory in one filesystem rename.
-rclone moveto --transfers 1 --immutable "$staging" "$destination"
+# If another writer claims the destination, fail even for equal-sized, same-time files in rclone's
+# file-by-file fallback. A retry checks the existing directory byte for byte.
+rclone moveto --transfers 1 --ignore-times --immutable "$staging" "$destination"

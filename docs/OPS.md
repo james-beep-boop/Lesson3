@@ -1439,7 +1439,8 @@ EOF
   )
 fi
 docker compose up --build -d
-curl -fsS -o /dev/null http://127.0.0.1:3081/health
+curl -fsS --retry 15 --retry-connrefused --retry-delay 1 --max-time 5 \
+  -o /dev/null http://127.0.0.1:3081/health
 ```
 
 Add **backups.kenyalessons.org** to the Rock tunnel's Published application routes. Set the service
@@ -1517,10 +1518,12 @@ cmp ENCRYPTED_FILE ./verification.age
 ```
 
 If it stops, run the same command with the same file and destination. Completed pieces in its
-`.resume-…` folder are reused. The chosen folder appears when all pieces are in place. Use
-`rockbackup` when reading it so rclone joins the pieces. For a full Maandalio restore, keep the
-backup's lists, checksums and supporting-file pool in the layout described below. This store
-does not change the school's backup schedule or configure that layout.
+`.resume-…` folder are reused. The command reads back and checks every piece before it publishes the
+chosen folder. If verification reports damaged or extra files, confirm that no transfer is using
+that staging folder. Follow the cleanup steps below for that folder, then retry. Use `rockbackup`
+when reading the published copy so rclone joins the pieces. For a full Maandalio restore, keep the
+backup's lists, checksums and supporting-file pool in the layout described below. This store does
+not change the school's backup schedule or configure that layout.
 
 ### List, remove and check space
 

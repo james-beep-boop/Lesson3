@@ -98,7 +98,7 @@ jobs:
       - name: Backup store protocol and ShellCheck
         run: |
           node deploy/backup-store/protocol.test.mjs
-          shellcheck deploy/backup-store/upload.sh scripts/backup-store-list.sh scripts/test-backup-store.sh
+          shellcheck deploy/backup-store/upload{,.test}.sh scripts/backup-store-list.sh scripts/test-backup-store.sh
       - name: Upload and restore through an isolated WebDAV container
         run: ./scripts/test-backup-store.sh
 

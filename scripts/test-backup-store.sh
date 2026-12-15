@@ -36,6 +36,7 @@ curl -fsS --max-time 2 "$base/health" >/dev/null
 "${compose[@]}" cp store:/usr/local/bin/rclone "$scratch/rclone"
 export PATH="$scratch:$PATH"
 export RCLONE_CONFIG="$scratch/rclone.conf"
+bash "$root/deploy/backup-store/upload.test.sh"
 
 id_a=3fa85f64-5717-4562-b3fc-2c963f66afa6
 id_b=3fa85f64-5717-4562-b3fc-2c963f66afa7
