@@ -484,7 +484,7 @@ export function SetupSteps({
           >
             {review.requiresPassword && (
               <div className={styles.card}>
-                <label htmlFor="setup-current-password">
+                <label htmlFor="setup-current-password" className={styles.fieldLabel}>
                   Enter your current password to replace files.
                 </label>
                 <PasswordInput
