@@ -20,6 +20,8 @@
  *   - `style-src 'unsafe-inline'`: React style attributes + the app's few inline <style>
  *     elements (e.g. AdminHeaderMenu's role-scoped CSS). Style injection is not the XSS class
  *     this policy is containing; scripts stay nonce-only.
+ *   - `connect-src` adds exactly `https://kenyalessons.org/versions.json` (issue 900); nothing else
+ *     outside this server.
  *   - dev adds `'unsafe-eval'` + ws: (HMR/react-refresh); production never includes them.
  *   - object-src/base-uri/frame-ancestors/form-action carry over from the old baseline CSP.
  *
@@ -41,6 +43,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { payloadStartupResponse } from './app/siteUnavailable'
 import { COPIED_SERVER_PATH, isCopiedServer } from './lib/copiedServer'
+import { PUBLISHED_VERSIONS_URL } from './lib/publishedVersions'
 
 export async function proxy(request: NextRequest): Promise<Response> {
   const path = request.nextUrl.pathname.replace(/\/$/, '') || '/'
@@ -85,7 +88,9 @@ export async function proxy(request: NextRequest): Promise<Response> {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
-    `connect-src 'self'${dev ? ' ws: wss:' : ''}`,
+    // One outside address: Kenya Lessons' small version list, which an Offline school's phone
+    // check reads in the browser (issue 900). The exact file, not the whole site.
+    `connect-src 'self' ${PUBLISHED_VERSIONS_URL}${dev ? ' ws: wss:' : ''}`,
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
