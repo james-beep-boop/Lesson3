@@ -8,6 +8,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { GuideHelpLink } from '@/components/Guide/GuideHelpLink'
 import { TechnicianGuideLink } from '@/components/Guide/TechnicianGuideLink'
 import { BackupSetup } from '@/components/Manage/BackupSetup'
+import { PhoneVersionCheck } from '@/components/Manage/PhoneVersionCheck'
 import { TeacherCsvImport } from '@/components/Manage/TeacherImportPanel'
 import PasswordInput from '@/components/PasswordInput'
 import { MAX_ARES_DIRECT_BYTES, MAX_ARES_ZIP_BYTES } from '@/ingest/aresUpload/limits'
@@ -20,6 +21,7 @@ import { INSTALLED, MATERIAL_TYPES } from '@/ingest/schoolSetup/plan'
 import type { TeachingMaterialsReview } from '@/ingest/schoolSetup/review'
 import type { SetupStatus } from '@/ingest/schoolSetup/status'
 import { formatCalendarDay } from '@/lib/formatDate'
+import type { ServerVersions } from '@/lib/publishedVersions'
 import { holdScreenOn } from '@/lib/screenWakeLock'
 import { caughtErrorMessage, responseErrorMessage } from '@/lib/wireError'
 import { findAresZip, postAresUpload, stageAresZip, zipAction } from '../ares-upload/sendZip'
@@ -62,6 +64,7 @@ export function SetupSteps({
   backupSummary,
   backupSetup,
   onlineSchool = true,
+  versions,
 }: {
   status: SetupStatus
   school: string | null
@@ -76,6 +79,8 @@ export function SetupSteps({
   backupSetup?: boolean
   /** An Online school (issue 897) may check online for teaching materials; an Offline one is not offered it. */
   onlineSchool?: boolean
+  /** What this server has, for an Offline school's phone check (issue 900). */
+  versions?: ServerVersions
 }) {
   const router = useRouter()
   const [status, setStatus] = useState(initialStatus)
@@ -683,6 +688,13 @@ export function SetupSteps({
             </Link>
           </div>
         </>
+      )}
+      {/* Every step, so the technician can check whenever they have a signal (issue 900). */}
+      {!onlineSchool && versions && (
+        <section className={styles.card}>
+          <h2>Newer versions</h2>
+          <PhoneVersionCheck {...versions} />
+        </section>
       )}
     </article>
   )

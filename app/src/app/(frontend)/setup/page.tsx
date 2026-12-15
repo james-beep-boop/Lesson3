@@ -3,7 +3,8 @@ import { notFound } from 'next/navigation'
 import { isSiteAdmin } from '@/access'
 import { TimedText } from '@/components/Manage/LocalTime'
 import { setupStatus } from '@/ingest/schoolSetup/status'
-import { appVersionLabel, currentAppVersion } from '@/lib/appVersion'
+import { newestMaterialsDate } from '@/ingest/schoolSetup/installed'
+import { appVersionLabel, currentAppVersion, releaseTagVersion } from '@/lib/appVersion'
 import { collectBackupStatus } from '@/lib/backupStatus'
 import { backupBrowserEnabled } from '@/lib/backupJobs'
 import { requireUser } from '@/lib/session'
@@ -16,7 +17,8 @@ export default async function SetupPage() {
     payload.findGlobal({ slug: 'system-settings', depth: 0 }),
     collectBackupStatus(),
   ])
-  const [status, creator] = await Promise.all([
+  const onlineSchool = settings.features?.onlineSchool === true
+  const [status, creator, materialsDate] = await Promise.all([
     setupStatus(payload, settings),
     settings.setupBy
       ? payload.findByID({
@@ -27,6 +29,7 @@ export default async function SetupPage() {
           select: { name: true },
         })
       : null,
+    onlineSchool ? null : newestMaterialsDate(payload),
   ])
   const destinations = backups.statements.filter(
     ({ key }) => key === 'disk:freshness' || key === 'usb:freshness',
@@ -41,7 +44,8 @@ export default async function SetupPage() {
       creator={creator?.name ?? null}
       setupAt={settings.setupAt ?? null}
       backupSetup={backupBrowserEnabled()}
-      onlineSchool={settings.features?.onlineSchool === true}
+      onlineSchool={onlineSchool}
+      versions={{ materialsDate, appVersion: releaseTagVersion(currentAppVersion()) }}
       backups={
         <dl>
           {destinations.map(({ key, label, value }) => (

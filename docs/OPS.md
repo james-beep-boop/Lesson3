@@ -1193,6 +1193,15 @@ Run these steps on the Rock 5B as `david`. The public address for school setup i
 <https://kenyalessons.org/teaching-materials/>. School servers use its `latest.json`. Phones can open
 the same page to see the size before downloading.
 
+The Rock also serves <https://kenyalessons.org/versions.json>, a file of a few hundred bytes with
+the newest teaching-materials release (`materials`: id, date, size) and the newest app version
+(`app`: version, date, size). On an Offline school, **Check for newer versions from this phone**
+reads it in the technician's browser over the phone's own data, from the setup page or Manage →
+System → Update. The browser fetches it from a page on `http://ares.local`, so it is served with
+`Access-Control-Allow-Origin: *`. The browser sends no cookies and nothing about the school, and the
+Rock sets none. The publisher below writes the `materials` part. The release step in
+`docs/RELEASING.md` writes the `app` part.
+
 ### One-time setup on the Rock
 
 Create the folder and set up a local web server for the releases. The new listener is on the Rock's
@@ -1217,6 +1226,11 @@ server {
         add_header Cache-Control "no-store" always;
         try_files $uri =404;
     }
+    location = /versions.json {
+        add_header Cache-Control "no-store" always;
+        add_header Access-Control-Allow-Origin "*" always;
+        try_files $uri =404;
+    }
     location ~ "^/teaching-materials/ares-[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-f0-9]{64}\.zip$" {
         add_header Content-Disposition attachment;
         try_files $uri =404;
@@ -1229,9 +1243,9 @@ NGINX
 sudo nginx -t && sudo systemctl enable --now nginx && sudo systemctl reload nginx
 ```
 
-In the Cloudflare Tunnel, put a rule for host `kenyalessons.org` and path
-`^/teaching-materials/` ahead of its existing rule for the app. Point the new rule to
-`http://127.0.0.1:3080`. For a tunnel configured on the Rock, add this entry to its `ingress`
+In the Cloudflare Tunnel, put two rules for host `kenyalessons.org`, with paths
+`^/teaching-materials/` and `^/versions\.json$`, ahead of its existing rule for the app. Point both
+to `http://127.0.0.1:3080`. For a tunnel configured on the Rock, add this entry to its `ingress`
 list, run `cloudflared tunnel ingress validate`, then run `sudo systemctl restart cloudflared`.
 For a tunnel managed in the dashboard, add that host, path and service under Published application routes.
 [Cloudflare Tunnel configuration](https://developers.cloudflare.com/tunnel/features/locally-managed-tunnels/configuration-file/)
@@ -1240,7 +1254,14 @@ For a tunnel managed in the dashboard, add that host, path and service under Pub
 - hostname: kenyalessons.org
   path: ^/teaching-materials/
   service: http://127.0.0.1:3080
+- hostname: kenyalessons.org
+  path: ^/versions\.json$
+  service: http://127.0.0.1:3080
 ```
+
+If `/etc/nginx/conf.d/lesson3-teaching-materials.conf` was made before `versions.json` existed,
+add its `location = /versions.json` block by hand, then run
+`sudo nginx -t && sudo systemctl reload nginx`.
 
 ### Publish a ZIP
 
@@ -1267,6 +1288,15 @@ latest=$(curl -fsS https://kenyalessons.org/teaching-materials/latest.json)
 printf '%s\n' "$latest" | jq .
 zip_url=$(jq -er .url <<<"$latest")
 curl -fsS -D - -o /dev/null -H 'Range: bytes=0-0' "$zip_url"
+```
+
+The publisher also writes the `materials` part of `/srv/lesson3/published/versions.json` and keeps
+its `app` part. Check that `versions.json` shows the new release and has the CORS header and no
+`set-cookie`:
+
+```bash
+curl -fsS -D - https://kenyalessons.org/versions.json -H 'Origin: http://ares.local' |
+  grep -iE '^(access-control-allow-origin|set-cookie):|"materials"'
 ```
 
 At the school, sign in as a Site administrator and open **Set up this school → Teaching materials**.

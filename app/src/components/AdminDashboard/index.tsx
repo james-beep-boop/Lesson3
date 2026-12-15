@@ -30,6 +30,8 @@ import { resolveAccessSummary } from '../../lib/accessScopes'
 import { assignmentCountsBySubjectGrade, NO_ASSIGNMENTS } from '../../lib/assignmentCounts'
 import { collectBackupStatus } from '../../lib/backupStatus'
 import { updateBrowserEnabled } from '../../lib/updateJobs'
+import { currentAppVersion, releaseTagVersion } from '../../lib/appVersion'
+import { newestMaterialsDate } from '../../ingest/schoolSetup/installed'
 import { backupBrowserEnabled, backupUsbConfigured } from '../../lib/backupJobs'
 import { BackupJobsPanel } from '../Manage/BackupJobsPanel'
 import { BackupSetup } from '../Manage/BackupSetup'
@@ -312,6 +314,7 @@ export default async function AdminDashboard({
     awaitingApproval,
     pendingTeachers.reduce((sum, teacher) => sum + teacher.requests.length, 0),
   )
+  const onlineSchool = systemSettings?.features?.onlineSchool === true
   const emailEnabled = usesEmailedConfirmation(systemSettings?.features?.emailConfirmation)
   // Hoisted beside the other unwraps because `sgById` below reads it for a Site Admin — see wave 2.
   const taxonomyGradeDocs = taxonomyGradesRes?.docs ?? []
@@ -1079,7 +1082,17 @@ export default async function AdminDashboard({
               </AccordionPanel>
             )}
             {updateBrowserEnabled() && (
-              <SystemUpdatePanel online={systemSettings?.features?.onlineSchool === true} />
+              <SystemUpdatePanel
+                online={onlineSchool}
+                versions={
+                  onlineSchool
+                    ? undefined
+                    : {
+                        materialsDate: await newestMaterialsDate(payload),
+                        appVersion: releaseTagVersion(currentAppVersion()),
+                      }
+                }
+              />
             )}
           </AccordionPanel>
         )}
