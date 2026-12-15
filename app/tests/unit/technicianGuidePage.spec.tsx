@@ -12,7 +12,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { User } from '@/payload-types'
 
-const state = vi.hoisted(() => ({ user: null as unknown }))
+const state = vi.hoisted(() => ({ user: null as unknown, online: true }))
 vi.mock('../../src/lib/session', () => ({
   getSession: async () => ({ payload: {}, user: state.user }),
 }))
@@ -24,9 +24,14 @@ vi.mock('next/navigation', () => ({
     throw new Error('not found')
   },
 }))
+vi.mock('../../src/lib/systemFlags', () => ({
+  systemFlagsForRender: async () => ({ onlineSchool: state.online }),
+}))
 vi.mock('../../src/lib/updateJobs', () => ({ updateBrowserEnabled: () => true }))
 vi.mock('../../src/app/(frontend)/update/UpdateLesson3', () => ({
-  UpdateLesson3: () => <span>Update controls</span>,
+  UpdateLesson3: ({ online }: { online: boolean }) => (
+    <span>{online ? 'Update controls with the internet' : 'Update controls'}</span>
+  ),
 }))
 
 import TechnicianGuidePage from '../../src/app/(frontend)/guide/technician/page'
@@ -43,6 +48,7 @@ const users: Record<string, Partial<User>> = {
 
 beforeEach(() => {
   state.user = null
+  state.online = true
 })
 
 describe('/guide/technician', () => {
@@ -71,6 +77,20 @@ describe('/guide/technician', () => {
     expect(html).toContain('Prepare a machine for another school')
     expect(html).toContain('<div class="guide-manual">')
   })
+
+  // Issue 897: the manual on GitHub needs the internet. The sentence already names the section.
+  it('links to the manual online only on an Online school', async () => {
+    state.user = users.siteAdmin
+    const online = renderToStaticMarkup(await TechnicianGuidePage())
+    expect(online).toContain('href="https://github.com/')
+    state.online = false
+    const offline = renderToStaticMarkup(await TechnicianGuidePage())
+    expect(offline).not.toContain('github.com')
+    expect(offline).not.toContain('online copy</a>')
+    expect(offline).toMatch(
+      /follow <strong>Update from the terminal<\/strong> in\s+<strong>DEPLOYMENT\.md<\/strong> in the installation folder\./,
+    )
+  })
 })
 
 describe('links to the Technician guide', () => {
@@ -78,6 +98,15 @@ describe('links to the Technician guide', () => {
     state.user = users.siteAdmin
     const html = renderToStaticMarkup(await UpdateLesson3Page())
     expect(html).toContain('href="/guide/technician#update-maandalio"')
+  })
+
+  it('the Update page offers the internet only on an Online school (issue 897)', async () => {
+    state.user = users.siteAdmin
+    expect(renderToStaticMarkup(await UpdateLesson3Page())).toContain(
+      'Update controls with the internet',
+    )
+    state.online = false
+    expect(renderToStaticMarkup(await UpdateLesson3Page())).not.toContain('with the internet')
   })
 
   it('the Backups box links to the recovery steps', () => {

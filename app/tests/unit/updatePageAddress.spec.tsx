@@ -21,6 +21,9 @@ vi.mock('next/navigation', () => ({
     throw new Error('not found')
   },
 }))
+vi.mock('../../src/lib/systemFlags', () => ({
+  systemFlagsForRender: async () => ({ onlineSchool: true }),
+}))
 vi.mock('../../src/lib/updateJobs', () => ({ updateBrowserEnabled: () => state.enabled }))
 vi.mock('../../src/app/(frontend)/update/UpdateLesson3', () => ({
   UpdateLesson3: () => <span>Update controls</span>,

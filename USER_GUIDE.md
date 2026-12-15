@@ -515,17 +515,21 @@ access. Only a Site administrator can make you an administrator again.
 Connect your phone or computer to the school Wi-Fi. On your first visit to a new school server, the
 sign-in page shows **Set up this school**.
 
-1. **School.** Enter the school name and ARES school code. Enter your name and email address for the
+1. **Offline or Online.** Choose **Offline school setup** if the school has no internet, or has it
+   only now and then. Choose **Online school setup** if the school has its own internet connection.
+   This decides which internet features appear. You can change it later in **Manage → System →
+   Features**.
+2. **School.** Enter the school name and ARES school code. Enter your name and email address for the
    first Site administrator. Enter the same password twice. Choose **Set up this school**. There is
    no default username or password.
-2. **Teaching materials.** Choose the sources to use, such as files already on the server or a ZIP
+3. **Teaching materials.** Choose the sources to use, such as files already on the server or a ZIP
    you choose on your phone or computer. Choose **See what this school will get**, review the list
    and choose **Use these**. Enter your password if asked.
-3. **Teachers.** Add teachers from a file and print their sign-in sheet, or choose **Skip
+4. **Teachers.** Add teachers from a file and print their sign-in sheet, or choose **Skip
    teachers**.
-4. **Backups.** Check where the server keeps its backups. Set up the school’s USB backup if the
+5. **Backups.** Check where the server keeps its backups. Set up the school’s USB backup if the
    option is available. Choose **Finish setup**.
-5. **Done.** Check the school details and choose **Go to Manage**. If the server is preparing files,
+6. **Done.** Check the school details and choose **Go to Manage**. If the server is preparing files,
    look for **Teaching materials ready** when they are done.
 
 Teaching materials may take one to three hours to prepare. You can use the site while the server
@@ -786,6 +790,12 @@ opened them. Use **Download weekly counts (.csv)** to save all the weekly record
   on **Advanced tools** and choose **Save** to show *Combine versions* and *Show details* in the editor,
   and show *Email* in a lesson page's *Share* and *Presentation* menus when the site can send email.
   It does not change anyone's permissions.
+- **Offline or Online school:** in **Manage → System → Features**, choose **An Offline school** or
+  **An Online school** next to **This school is**, then choose **Save** and enter your password. An
+  Online school shows the internet features, such as checking online for teaching materials and
+  updates, and the Donate buttons. An Offline school hides them. In lessons and discussions, a link
+  to a website outside the school then shows **needs internet**, so you know before class that it
+  will not open at school. Downloaded Word and PDF files do not change.
 - **Term dates:** the school term dates come with Maandalio, from the Ministry of Education circular
   for each year, so the server does not need the internet for them. If your school opens or closes on
   a different day, open **Manage → System → Term dates**, choose **Change** next to that term, set the

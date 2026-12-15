@@ -14,6 +14,7 @@ const candidates = ['first', 'second'].map((name, index) => ({
   passwordAgain: 'School setup password!',
   schoolName: `Kisumu School ${index + 1}`,
   aresSchoolCode: `ares-s003${index + 5}`,
+  onlineSchool: index === 0,
 }))
 
 let payload: Payload
@@ -97,13 +98,15 @@ describe('the school setup transaction', () => {
         aresSchoolCode: candidate.aresSchoolCode.toUpperCase(),
         setupBy: account.id,
         installationId: before.installationId,
+        features: { onlineSchool: candidate.onlineSchool },
       })
       expect(Date.parse(saved.setupAt ?? '')).toBeGreaterThan(0)
     } finally {
-      const { schoolName, aresSchoolCode, setupBy, setupAt } = before
+      const { schoolName, aresSchoolCode, setupBy, setupAt, features } = before
       await payload.updateGlobal({
         slug: 'system-settings',
         data: {
+          features,
           schoolName: schoolName ?? null,
           aresSchoolCode: aresSchoolCode ?? null,
           setupBy: setupBy ?? null,

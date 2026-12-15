@@ -26,6 +26,7 @@ describe('readSystemFlags', () => {
         publicLibraryLive: false,
         advancedTools: false,
         emailConfirmation: false,
+        onlineSchool: true,
       },
     }))
     expect(await readSystemFlags(payload)).toEqual({
@@ -33,6 +34,7 @@ describe('readSystemFlags', () => {
       publicLibraryLive: false,
       advancedTools: false,
       emailConfirmation: false,
+      onlineSchool: true,
     })
     expect(error).not.toHaveBeenCalled()
   })
@@ -62,6 +64,7 @@ describe('readSystemFlags', () => {
         publicLibraryLive: 'false',
         advancedTools: true,
         emailConfirmation: false,
+        onlineSchool: true,
       },
     }))
     expect(await readSystemFlags(payload)).toEqual({
@@ -69,6 +72,7 @@ describe('readSystemFlags', () => {
       publicLibraryLive: false,
       advancedTools: true,
       emailConfirmation: false,
+      onlineSchool: true,
     })
     expect(error).toHaveBeenCalledTimes(1)
     expect(error.mock.calls[0][0]).toEqual({
@@ -86,6 +90,8 @@ describe('readSystemFlags', () => {
       publicLibraryLive: false,
       advancedTools: false,
       emailConfirmation: false,
+      // Offline, the restrictive display, when the settings cannot be read.
+      onlineSchool: false,
     })
     expect(error).toHaveBeenCalledTimes(1)
     expect(error.mock.calls[0][0]).toMatchObject({ event: 'system_settings_read_failed' })

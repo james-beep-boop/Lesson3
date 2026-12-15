@@ -21,6 +21,18 @@ import { isSiteAdmin } from '../access'
 const noStore = { 'Cache-Control': 'no-store' }
 const alreadyRunning = 'An update job is already running.'
 const unavailable = 'The update service is not available. Ask your technician to check it.'
+/**
+ * A lost connection is normal at a school, not a fault (issue 897): said plainly, never as a failure.
+ * Exported for `tests/unit/updateOnlineCheck.spec.ts`.
+ */
+export const NO_INTERNET_TODAY =
+  "Couldn't reach the internet today. You can still update from this phone, a USB key or the server image."
+
+/** What Check the internet answers. No internet is a normal answer with that message. */
+export function onlineCheckAnswer(reply: Awaited<ReturnType<typeof runHostUpdateJob>>) {
+  if (reply.result === 'network') return { candidates: [], message: NO_INTERNET_TODAY }
+  return { candidates: reply.candidates, online: reply.online }
+}
 
 function authorize(req: PayloadRequest) {
   if (!updateBrowserEnabled()) throw new APIError('Not found', 404)
@@ -83,11 +95,11 @@ async function host(command: Parameters<typeof runHostUpdateJob>[0]) {
   if (reply.result === 'busy') throw new APIError(alreadyRunning, 409)
   if (reply.result === 'refused')
     throw new APIError(`Refresh Update ${PRODUCT_NAME} and choose the update again.`, 409)
-  if (reply.result === 'network')
-    throw new APIError(
-      'Could not check for updates. Check the internet connection and try again.',
-      502,
-    )
+  if (reply.result === 'network') {
+    // Check the internet answers this itself (`onlineCheckAnswer`); any other step needed it.
+    if (command === 'check-online') return reply
+    throw new APIError(NO_INTERNET_TODAY, 502)
+  }
   if (!reply.id && reply.result !== 'ok') throw new APIError(unavailable, 503)
   return reply
 }
@@ -105,8 +117,7 @@ async function runJob(req: PayloadRequest) {
     if (!isSiteAdmin(await refreshCaller(req))) throw new APIError('Forbidden', 403)
   }
   if ((job === 'find' || job === 'check-online') && exact(body, ['job'])) {
-    const { candidates, online } = await host(job)
-    return Response.json({ candidates, online }, { headers: noStore })
+    return Response.json(onlineCheckAnswer(await host(job)), { headers: noStore })
   }
   if (
     job === 'verify' &&

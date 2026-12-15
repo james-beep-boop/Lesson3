@@ -5,6 +5,7 @@ import { LINKABLE_FIELD_LIST } from '@/lib/frameworkProse'
 import PageBackLink from '@/components/PageBackLink'
 import PageHeader from '@/components/PageHeader'
 import AppVersion from '@/components/AppVersion'
+import OutsideSiteLink from '@/components/OutsideSiteLink'
 import { GuideAccordion, GuideAccordionPanel, GuideRevealLink } from '@/components/Guide/Accordion'
 import RolesChart from '@/components/Guide/RolesChart'
 import { OpenInManage } from '@/components/Guide/OpenInManage'
@@ -1326,6 +1327,13 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   </p>
                   <ol className="guide-steps">
                     <li>
+                      <strong>Offline or Online.</strong> Choose{' '}
+                      <strong>Offline school setup</strong> if the school has no internet, or has it
+                      only now and then. Choose <strong>Online school setup</strong> if the school
+                      has its own internet connection. This decides which internet features appear.
+                      You can change it later in <em>Manage → System → Features</em>.
+                    </li>
+                    <li>
                       <strong>School.</strong> Enter the school name and ARES school code. Enter
                       your name and email address for the first Site administrator. Enter the same
                       password twice. Choose <strong>Set up this school</strong>. There is no
@@ -1779,6 +1787,17 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     when the site can send email. It does not change anyone’s permissions.
                   </p>
                   <p>
+                    To make this an Offline or Online school, open{' '}
+                    <em>Manage → System → Features</em>, choose <em>An Offline school</em> or{' '}
+                    <em>An Online school</em> next to <em>This school is</em>, then choose{' '}
+                    <em>Save</em> and enter your password. An Online school shows the internet
+                    features, such as checking online for teaching materials and updates, and the
+                    Donate buttons. An Offline school hides them. In lessons and discussions, a link
+                    to a website outside the school then shows <em>needs internet</em>, so you know
+                    before class that it will not open at school. Downloaded Word and PDF files do
+                    not change.
+                  </p>
+                  <p>
                     The school term dates come with {PRODUCT_NAME}, from the Ministry of Education
                     circular for each year, so the server does not need the internet for them. If
                     your school opens or closes on a different day, open{' '}
@@ -2017,33 +2036,40 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
         <div className="guide-footer__credit">
           <span>
             Lesson Plans by{' '}
-            <a href="https://areseducation.org" target="_blank" rel="noopener noreferrer">
+            <OutsideSiteLink href="https://areseducation.org" online={flags.onlineSchool}>
               ARES Education
-            </a>{' '}
+            </OutsideSiteLink>{' '}
             and{' '}
-            <a href="https://www.seavuria.org" target="_blank" rel="noopener noreferrer">
+            <OutsideSiteLink href="https://www.seavuria.org" online={flags.onlineSchool}>
               Seavuria
-            </a>
+            </OutsideSiteLink>
           </span>
-          <span className="guide-footer__support">Help both organizations continue this work.</span>
-          <div className="guide-footer__actions">
-            <a
-              className="btn guide-footer__donate"
-              href="https://areseducation.org/donate.html"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Donate to ARES Education
-            </a>
-            <a
-              className="btn guide-footer__donate"
-              href="https://www.seavuria.org/donate"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Donate to Seavuria
-            </a>
-          </div>
+          {/* Donating needs the internet, so an Offline school (issue 897) does not offer it. */}
+          {flags.onlineSchool && (
+            <>
+              <span className="guide-footer__support">
+                Help both organizations continue this work.
+              </span>
+              <div className="guide-footer__actions">
+                <a
+                  className="btn guide-footer__donate"
+                  href="https://areseducation.org/donate.html"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Donate to ARES Education
+                </a>
+                <a
+                  className="btn guide-footer__donate"
+                  href="https://www.seavuria.org/donate"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Donate to Seavuria
+                </a>
+              </div>
+            </>
+          )}
         </div>
         <AppVersion />
       </footer>

@@ -41,6 +41,7 @@ export default async function SetupPage() {
       creator={creator?.name ?? null}
       setupAt={settings.setupAt ?? null}
       backupSetup={backupBrowserEnabled()}
+      onlineSchool={settings.features?.onlineSchool === true}
       backups={
         <dl>
           {destinations.map(({ key, label, value }) => (

@@ -61,6 +61,7 @@ export function SetupSteps({
   backups,
   backupSummary,
   backupSetup,
+  onlineSchool = true,
 }: {
   status: SetupStatus
   school: string | null
@@ -73,6 +74,8 @@ export function SetupSteps({
   backupSummary: string
   /** The server runs browser backup jobs, so the USB backup can be set up here. */
   backupSetup?: boolean
+  /** An Online school (issue 897) may check online for teaching materials; an Offline one is not offered it. */
+  onlineSchool?: boolean
 }) {
   const router = useRouter()
   const [status, setStatus] = useState(initialStatus)
@@ -310,9 +313,11 @@ export function SetupSteps({
           ) : null}
           <div className={styles.card}>
             <h3>Add more</h3>
-            <button className={plain} type="button" disabled={busy} onClick={checkOnline}>
-              Check online
-            </button>
+            {onlineSchool && (
+              <button className={plain} type="button" disabled={busy} onClick={checkOnline}>
+                Check online
+              </button>
+            )}
             {checkingOnline && <p role="status">Checking online…</p>}
             {online?.state === 'available' && (
               <>

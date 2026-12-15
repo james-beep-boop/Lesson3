@@ -14,6 +14,7 @@ export const SYSTEM_FLAGS = [
   'forumEnabled',
   'advancedTools',
   'emailConfirmation',
+  'onlineSchool',
 ] as const
 export type SystemFlag = (typeof SYSTEM_FLAGS)[number]
 
@@ -29,5 +30,6 @@ export const SAVEABLE_FLAGS = [
   'forumEnabled',
   'advancedTools',
   'emailConfirmation',
+  'onlineSchool',
 ] as const satisfies readonly SystemFlag[]
 export type SaveableFlag = (typeof SAVEABLE_FLAGS)[number]

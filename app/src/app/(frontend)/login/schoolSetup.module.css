@@ -47,3 +47,53 @@
   color: var(--muted);
   font-size: 0.85rem;
 }
+
+/* Offline or Online school (issue 897): two large buttons, side by side when there is room. */
+.kinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.875rem;
+}
+
+.kind {
+  display: grid;
+  gap: 0.4rem;
+  min-height: 132px;
+  padding: 1.25rem;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kind:hover,
+.kind:focus-visible {
+  border-color: var(--accent);
+}
+
+.kind strong {
+  font-size: 1.2rem;
+}
+
+.kind span {
+  color: var(--muted);
+}
+
+.chosen {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.change {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

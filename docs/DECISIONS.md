@@ -11,6 +11,17 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-15 — Offline or Online school: one setting decides which internet features show (#897)
+
+David (thread "Simplify the tech's first-time setup"): most ARES schools have no internet, some have it
+now and then. One choice, made first at setup as two large buttons and changeable in Manage → System,
+decides which internet features appear. It is a display setting (`features.onlineSchool`), not a
+permission; email is not affected. Existing installations became Online so nothing they show changed;
+a new database is Offline until setup chooses. Offline hides Check online, the internet update source,
+the Donate buttons and the GitHub link, shows the ARES Education and Seavuria credits as plain text,
+and labels outside links in lessons and discussions "needs internet" in the web view only. Two rules
+for Online: never download a big file by itself, and a lost connection is normal, not an error.
+
 ## 2026-12-14 (David): public product name is Maandalio, shown alone; replaces ARES Lesson Plans (2026-10-27).
 
 ## 2026-12-14 — Site administrators can update Lesson3 from Manage (#849)
