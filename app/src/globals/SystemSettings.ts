@@ -26,7 +26,8 @@ import type { User } from '../payload-types'
  *     already means an unofficial saved version, and the Guide tells users their drafts live in
  *     Manage → Your saved versions.
  *
- * The Save endpoint accepts `SAVEABLE_FLAGS` plus the school name and ARES school code. First-run
+ * The Save endpoint accepts `SAVEABLE_FLAGS` plus the school name, ARES school code and term-date
+ * corrections. First-run
  * setup also writes the school details and setup record. The commissioning command
  * `scripts/set-school-name.ts` sets the name under the same lock. The reader for enforcement is
  * `lib/systemFlags.ts` (fail-closed,
@@ -305,6 +306,20 @@ export const SystemSettings: GlobalConfig = {
           defaultValue: false,
           label: 'Confirm new accounts by emailed link',
         },
+      ],
+    },
+    {
+      // This school's changes to the shipped term dates (issue 878, `lib/termDates.ts`), one row per
+      // changed term. Written only by the Save endpoint, which checks the whole list
+      // (`checkTermCorrections`).
+      name: 'termCorrections',
+      type: 'array',
+      fields: [
+        { name: 'year', type: 'number', required: true },
+        { name: 'term', type: 'number', required: true },
+        // First and last school day, YYYY-MM-DD (Africa/Nairobi).
+        { name: 'start', type: 'text', required: true },
+        { name: 'end', type: 'text', required: true },
       ],
     },
     {

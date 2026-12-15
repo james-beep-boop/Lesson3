@@ -29,6 +29,7 @@ import { sql } from '@payloadcms/db-postgres'
 import { clearLoginTargetBudget, drizzleOf, rowsOf } from '../helpers/db.js'
 import { stillPendingAfterWindow, whileLockHeld } from '../helpers/rowLocks.js'
 import { ADVISORY_LOCKS } from '../../src/lib/txDb.js'
+import { nairobiDay, termCorrectionsOf, termsInUse } from '../../src/lib/termDates.js'
 import {
   createUserVerified,
   deleteUserFixture,
@@ -610,6 +611,71 @@ describe('ARES school code corrections', () => {
       await fx.payload.updateGlobal({
         slug: 'system-settings',
         data: { aresSchoolCode: before.document.aresSchoolCode },
+      })
+    }
+  })
+})
+
+describe('Term dates (issue 878): only a Site Administrator changes them, through the Save', () => {
+  // The latest shipped term, ending a week early: still in the future when this runs. ⚑ If this
+  // fails because the term has passed, the shipped dates need the next year's circular.
+  const latest = termsInUse().at(-1)!
+  const early = new Date(Date.parse(`${latest.end}T00:00:00Z`) - 7 * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10)
+  const correction = { year: latest.year, term: latest.term, start: latest.start, end: early }
+  const change = { changes: { termCorrections: [correction] } }
+
+  // Each Save below re-authenticates; start from a fresh login budget rather than the rest of the file's.
+  beforeAll(() => clearLoginTargetBudget(fx.payload, fx.users.siteAdmin.email.toLowerCase()))
+
+  it('the latest shipped term has not ended yet (else ship the next circular)', () => {
+    expect(early >= nairobiDay(new Date())).toBe(true)
+  })
+
+  it('refuses signed out (401), every other user type (403), and a wrong password (401)', async () => {
+    await expectRefused(undefined, 401, change)
+    for (const role of ['subjectAdmin', 'editor', 'teacher'] as const) {
+      await expectRefused(token[role], 403, change)
+    }
+    await expectRefused(token.siteAdmin, 401, { ...change, password: 'not-the-password' })
+  })
+
+  it('refuses a term that has ended, and dates out of order, with 400', async () => {
+    const ended = { year: 2026, term: 1, start: '2026-01-05', end: '2026-03-27' }
+    const res = await expectRefused(token.siteAdmin, 400, {
+      changes: { termCorrections: [ended] },
+    })
+    expect(messageOf(res)).toBe('Term 1, 2026 has ended, so its dates can no longer be changed.')
+    await expectRefused(token.siteAdmin, 400, {
+      changes: { termCorrections: [{ ...correction, start: early, end: latest.start }] },
+    })
+  })
+
+  it('a Site Administrator saves a correction, which wins over the shipped date, and removes it', async () => {
+    const before = await stored()
+    try {
+      const res = await save(token.siteAdmin, bodyFor(before, change))
+      expect(res.status, messageOf(res)).toBe(200)
+      const after = (await stored()).document
+      expect(termCorrectionsOf(after.termCorrections)).toEqual([correction])
+      expect(after.features).toEqual(before.document.features)
+      const inUse = termsInUse(after.termCorrections).find((term) => term.key === latest.key)!
+      expect(inUse).toMatchObject({ end: early, corrected: true })
+      expect(inUse.ministry.end).toBe(latest.end)
+
+      // Back to the Ministry dates, through the same door.
+      const back = await save(
+        token.siteAdmin,
+        bodyFor(await stored(), { changes: { termCorrections: [] } }),
+      )
+      expect(back.status, messageOf(back)).toBe(200)
+      expect((await stored()).document.termCorrections).toEqual([])
+    } finally {
+      await fx.payload.updateGlobal({
+        slug: 'system-settings',
+        data: { termCorrections: before.document.termCorrections ?? [] },
+        overrideAccess: true,
       })
     }
   })

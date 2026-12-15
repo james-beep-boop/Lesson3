@@ -4,6 +4,8 @@
  *
  *   POST /api/globals/system-settings/save
  *   body: { changes: { forumEnabled: boolean }, password: string, expectedUpdatedAt: string }
+ *   `changes` may also hold `schoolName`, `aresSchoolCode` and `termCorrections` (the whole list of
+ *   this school's term-date changes, `lib/termDates.ts`).
  *
  * The global's `access.update` is `() => false` for everyone, Site Administrators included, so this is
  * the only way a flag changes. In order:
@@ -37,6 +39,12 @@ import { canEmailAccountConfirmation } from '../lib/accountConfirmation'
 import { parseSchoolName } from '../lib/schoolName'
 import { ARES_SCHOOL_CODE_HINT, normalizeAresSchoolCode } from '../lib/aresSchoolCode'
 import { assertFresh, takeAdvisoryLock } from '../lib/txDb'
+import {
+  checkTermCorrections,
+  nairobiDay,
+  termCorrectionsOf,
+  type TermCorrection,
+} from '../lib/termDates'
 import { SAVEABLE_FLAGS, type SaveableFlag } from '../lib/systemFlagNames'
 import {
   assertSiteAdmin,
@@ -51,7 +59,11 @@ const MAX_PASSWORD_LENGTH = 1024
 const STALE_MESSAGE = 'Settings changed since you loaded them — reload before saving.'
 
 export interface SaveBody {
-  changes: Partial<Record<SaveableFlag, boolean>> & { schoolName?: string; aresSchoolCode?: string }
+  changes: Partial<Record<SaveableFlag, boolean>> & {
+    schoolName?: string
+    aresSchoolCode?: string
+    termCorrections?: TermCorrection[]
+  }
   password: string
   expectedUpdatedAt: string
 }
@@ -97,6 +109,16 @@ export function parseSaveBody(raw: unknown): SaveBody {
       const code = normalizeAresSchoolCode(value)
       if (!code) throw new APIError(ARES_SCHOOL_CODE_HINT, 400)
       changes.aresSchoolCode = code
+      continue
+    }
+    if (flag === 'termCorrections') {
+      // Shape and order here, before the password; the rules that need the stored dates and today
+      // run again under the settings lock.
+      try {
+        changes.termCorrections = checkTermCorrections(value)
+      } catch (e) {
+        throw new APIError((e as Error).message, 400)
+      }
       continue
     }
     if (!(SAVEABLE_FLAGS as readonly string[]).includes(flag)) {
@@ -145,13 +167,25 @@ export const saveSystemSettingsEndpoint: Endpoint = {
       })
       assertFresh(current.updatedAt, body.expectedUpdatedAt, STALE_MESSAGE)
 
-      const { schoolName, aresSchoolCode, ...features } = body.changes
+      const { schoolName, aresSchoolCode, termCorrections: newTerms, ...features } = body.changes
+      let termCorrections: TermCorrection[] | undefined
+      if (newTerms) {
+        try {
+          termCorrections = checkTermCorrections(newTerms, {
+            stored: current.termCorrections,
+            today: nairobiDay(new Date()),
+          })
+        } catch (e) {
+          throw new APIError((e as Error).message, 400)
+        }
+      }
       const updated = await req.payload.updateGlobal({
         slug: 'system-settings',
         data: {
           features: { ...current.features, ...features },
           ...(schoolName !== undefined ? { schoolName } : {}),
           ...(aresSchoolCode !== undefined ? { aresSchoolCode } : {}),
+          ...(termCorrections ? { termCorrections } : {}),
         },
         depth: 0,
         overrideAccess: true,
@@ -165,6 +199,7 @@ export const saveSystemSettingsEndpoint: Endpoint = {
         features: updated.features,
         schoolName: updated.schoolName ?? '',
         aresSchoolCode: updated.aresSchoolCode ?? '',
+        termCorrections: termCorrectionsOf(updated.termCorrections),
       })
     } catch (e) {
       await killTransaction(req)

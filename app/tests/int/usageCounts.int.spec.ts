@@ -5,7 +5,7 @@
  * off, and the actions counted through their real paths (`lib/usageCounts.ts`).
  *
  * The unique-users cases use weeks in 2031 and 2032, which no other spec writes, so the school-wide
- * numbers there are this file's alone. `closeUsagePeriods` also closes whatever earlier specs left in
+ * numbers there are this file's alone; the term cases use Terms 1 and 2 of 2026, already past. `closeUsagePeriods` also closes whatever earlier specs left in
  * the seen list; the assertions read only this file's rows.
  */
 import { randomUUID } from 'node:crypto'
@@ -520,6 +520,96 @@ describe('unique users', () => {
     // Running again changes nothing: a closed period keeps only its numbers.
     await close(new Date('2033-01-05T09:00:00Z'))
     expect((await uniqueUsers('unique-users', 'year', '2032-01-01', lastWeek2032)).school).toBe(4)
+  })
+})
+
+/**
+ * Unique users per term (issue 878), across the boundary from Term 1 to Term 2 of 2026 with the
+ * shipped dates (Term 1: Mon 5 Jan to Thu 2 Apr; Term 2: Mon 27 Apr to Fri 31 Jul). Both are in the
+ * past whenever this runs, so no other action lands in them and the school-wide numbers are this
+ * file's alone.
+ */
+describe('unique users per term', () => {
+  const plan1 = () => ({ planId: fx.plan.id })
+  const plan2 = () => ({ planId: plan2Id })
+  const act = (userId: number, targets: never[], day: string) =>
+    recordUsage(fx.payload, {
+      action: 'plan-opened',
+      targets,
+      userId,
+      at: new Date(`${day}T09:00:00Z`),
+    })
+
+  beforeAll(() =>
+    fx.payload.updateGlobal({
+      slug: 'system-settings',
+      data: { termCorrections: [] },
+      overrideAccess: true,
+    }),
+  )
+
+  it('keeps each term apart, closes Term 1 at its end, and leaves the holiday out', async () => {
+    const [a, b, c, d] = [
+      fx.users.editor.id,
+      fx.users.teacher.id,
+      fx.users.subjectAdmin.id,
+      fx.users.siteAdmin.id,
+    ]
+    await act(a, [plan1()] as never[], '2026-01-14')
+    await act(b, [plan2()] as never[], '2026-03-04')
+    // The Easter holiday belongs to no term.
+    await act(c, [plan1()] as never[], '2026-04-15')
+
+    // During Term 1: a running number for each week so far, each person from their first week.
+    await close(new Date('2026-03-05T09:00:00Z'))
+    expect(await uniqueUsers('unique-users-so-far', 'term', '2026-T1', '2026-01-12')).toEqual({
+      school: 1,
+      sg1: 1,
+    })
+    expect(await uniqueUsers('unique-users-so-far', 'term', '2026-T1', '2026-03-02')).toEqual({
+      school: 2,
+      sg1: 1,
+      sg2: 1,
+    })
+    expect(await seenRows('term', '2026-T1')).toHaveLength(4)
+
+    // Term 2: one person from Term 1 again, and one new.
+    await act(a, [plan1()] as never[], '2026-05-06')
+    await act(d, [plan1()] as never[], '2026-05-06')
+
+    // The first night in Term 2 closes Term 1: its final number in its last week, seen list gone.
+    const report = await close(new Date('2026-05-07T09:00:00Z'))
+    expect(report.closed).toContain('term 2026-T1')
+    expect(report.soFar).toContain('term 2026-T2')
+    expect(await uniqueUsers('unique-users', 'term', '2026-T1', '2026-03-30')).toEqual({
+      school: 2,
+      sg1: 1,
+      sg2: 1,
+    })
+    expect(await seenRows('term', '2026-T1')).toEqual([])
+    expect(await uniqueUsers('unique-users-so-far', 'term', '2026-T2', '2026-05-04')).toEqual({
+      school: 2,
+      sg1: 2,
+    })
+    // The holiday user is in neither term.
+    expect((await seenRows('term', '2026-T2')).map((row) => Number(row.user))).not.toContain(c)
+
+    // A late Term 1 action after the close stays out of the closed term.
+    await act(c, [plan1()] as never[], '2026-03-20')
+    expect(await seenRows('term', '2026-T1')).toEqual([])
+
+    // After Term 2 ends, it closes too; Term 1's final number is unchanged.
+    await close(new Date('2026-08-03T09:00:00Z'))
+    expect(await uniqueUsers('unique-users', 'term', '2026-T2', '2026-07-27')).toEqual({
+      school: 2,
+      sg1: 2,
+    })
+    expect(await uniqueUsers('unique-users', 'term', '2026-T1', '2026-03-30')).toEqual({
+      school: 2,
+      sg1: 1,
+      sg2: 1,
+    })
+    expect(await seenRows('term', '2026-T2')).toEqual([])
   })
 })
 

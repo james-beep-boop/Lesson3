@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { UsageCounts, UsageSeen } from '../../src/collections/UsageCounts'
 import { SUPPORTING_FILE_KINDS } from '../../src/lib/supportingFiles'
+import { termsInUse, type TermCorrection } from '../../src/lib/termDates'
 import { onCommit } from '../../src/lib/txDb'
 import {
   countKey,
@@ -20,9 +21,9 @@ import {
   lessonKeyAt,
   NOT_A_SIGN_IN,
   periodNumbers,
-  periodStart,
   planKeyOf,
   recordUsage,
+  runningPeriods,
   supportingFileAction,
   usageWeek,
 } from '../../src/lib/usageCounts'
@@ -40,6 +41,8 @@ function stubPayload(plans: { id: number; aresUnitId?: string | null; subjectGra
   }
   const payload = {
     find: vi.fn(async () => ({ docs: plans })),
+    // The term dates in use: the shipped ones, no school corrections.
+    findGlobal: vi.fn(async () => ({ termCorrections: [] as TermCorrection[] })),
     db: { drizzle },
     logger: { error: vi.fn() },
   }
@@ -72,16 +75,28 @@ describe('weeks and periods', () => {
     expect(usageWeek(new Date('2027-01-01T09:00:00Z'))).toBe('2026-12-28')
   })
 
-  it('starts each period on its first day, in Nairobi', () => {
-    expect(periodStart('week', new Date('2026-12-16T12:00:00Z'))).toBe('2026-12-14')
-    expect(periodStart('year', new Date('2026-12-31T20:59:00Z'))).toBe('2026-01-01')
-    expect(periodStart('year', new Date('2026-12-31T21:00:00Z'))).toBe('2027-01-01')
+  const terms = termsInUse()
+  const starts = (at: string) =>
+    Object.fromEntries(runningPeriods(new Date(at), terms).map((row) => [row.period, row.start]))
+
+  it('starts each period on its first day, in Nairobi; a term by its key, only while it runs', () => {
+    expect(starts('2026-12-16T12:00:00Z')).toEqual({ week: '2026-12-14', year: '2026-01-01' })
+    expect(starts('2026-12-31T20:59:00Z').year).toBe('2026-01-01')
+    expect(starts('2026-12-31T21:00:00Z').year).toBe('2027-01-01')
+    // Term 3, 2026 runs Mon 24 Aug to Fri 23 Oct (Nairobi days).
+    expect(starts('2026-08-23T20:59:59Z').term).toBeUndefined()
+    expect(starts('2026-08-23T21:00:00Z').term).toBe('2026-T3')
+    expect(starts('2026-10-23T20:59:59Z').term).toBe('2026-T3')
+    expect(starts('2026-10-23T21:00:00Z').term).toBeUndefined()
   })
 
   it('names the last week a period covers', () => {
-    expect(lastWeekOf('week', '2026-12-14')).toBe('2026-12-14')
-    expect(lastWeekOf('year', '2026-01-01')).toBe('2026-12-28')
-    expect(lastWeekOf('year', '2028-01-01')).toBe('2028-12-25')
+    expect(lastWeekOf('week', '2026-12-14', terms)).toBe('2026-12-14')
+    expect(lastWeekOf('year', '2026-01-01', terms)).toBe('2026-12-28')
+    expect(lastWeekOf('year', '2028-01-01', terms)).toBe('2028-12-25')
+    // Term 1, 2026 ends Thursday 2 April: its last week starts Monday 30 March.
+    expect(lastWeekOf('term', '2026-T1', terms)).toBe('2026-03-30')
+    expect(lastWeekOf('term', '2031-T1', terms)).toBeNull()
   })
 })
 
@@ -256,6 +271,47 @@ describe('recording one action', () => {
         periodStart: '2026-01-01',
       }),
     ])
+  })
+
+  it("marks the user seen in the running term too, by its key, using the school's dates", async () => {
+    const { payload, statements } = stubPayload([{ id: 5, aresUnitId: 'UNIT', subjectGrade: 7 }])
+    // This school closed Term 3, 2026 a week early.
+    payload.findGlobal.mockResolvedValue({
+      termCorrections: [{ year: 2026, term: 3, start: '2026-08-24', end: '2026-10-16' }],
+    })
+    const inTerm = new Date('2026-09-09T09:00:00Z')
+    await recordUsage(payload, {
+      action: 'plan-opened',
+      targets: [{ planId: 5 }],
+      userId: 3,
+      at: inTerm,
+    })
+    const seenRows = chunk(statements.at(-1)!.params, SEEN_COLUMNS)
+    expect(seenRows.filter((row) => row[1] === 'term')).toEqual([
+      [expect.any(String), 'term', '2026-T3', null, 3, '2026-09-07', expect.any(String)],
+      [expect.any(String), 'term', '2026-T3', 7, 3, '2026-09-07', expect.any(String)],
+    ])
+    // "Closed" is the final number in the corrected last week (Monday 12 October).
+    expect(seenRows.find((row) => row[1] === 'term')![6]).toBe(
+      countKey({
+        action: 'unique-users',
+        week: '2026-10-12',
+        periodKind: 'term',
+        periodStart: '2026-T3',
+      }),
+    )
+
+    // After the school's early closing, the same day of the Ministry's last week is a holiday.
+    statements.length = 0
+    await recordUsage(payload, {
+      action: 'plan-opened',
+      targets: [{ planId: 5 }],
+      userId: 3,
+      at: new Date('2026-10-20T09:00:00Z'),
+    })
+    expect(chunk(statements.at(-1)!.params, SEEN_COLUMNS).map((row) => row[1])).not.toContain(
+      'term',
+    )
   })
 
   it('counts a sign-in for the school only', async () => {

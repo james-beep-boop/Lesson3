@@ -1588,6 +1588,14 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     <em>Email</em> in a lesson page’s <em>Share</em> and <em>Presentation</em> menus
                     when the site can send email. It does not change anyone’s permissions.
                   </p>
+                  <p>
+                    The school term dates come with {PRODUCT_NAME}, from the Ministry of Education
+                    circular for each year, so the server does not need the internet for them. If
+                    your school opens or closes on a different day, open{' '}
+                    <em>Manage → System → Term dates</em>, choose <em>Change</em> next to that term,
+                    set the first and last day, choose <em>Save</em> and enter your password. Only a
+                    Site administrator can change them.
+                  </p>
                 </GuideAccordionPanel>
               )}
 
