@@ -107,7 +107,7 @@ for (const width of [1280, 390, 320]) {
 test('an old deep link lands on the new panel', async ({ page }) => {
   await loginAs(page, fx, 'siteAdmin')
   await page.goto(`${BASE}/guide?open=site-admins&at=site-admins.backups`)
-  const trigger = page.getByRole('button', { name: 'Backups and recovery for server operators' })
+  const trigger = page.getByRole('button', { name: 'Backups and recovery' })
   await expect(trigger).toHaveAttribute('aria-expanded', 'true')
   await expect(trigger).toBeFocused()
 })

@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { PRODUCT_NAME } from '@/lib/productName'
 import type { User } from '@/payload-types'
 
 const session = vi.hoisted(() => ({ requireUser: vi.fn() }))
@@ -163,9 +164,8 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     expect(screen.queryByRole('img')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Edit a lesson plan' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Approve or create an account' })).toBeNull()
-    expect(
-      screen.queryByRole('button', { name: 'Backups and recovery for server operators' }),
-    ).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Backups and recovery' })).toBeNull()
+    expect(screen.queryByRole('button', { name: `Update ${PRODUCT_NAME}` })).toBeNull()
   })
 
   it('opens Who can do what on arrival, with the four role labels', async () => {
@@ -227,9 +227,7 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
       screen.getByRole('button', { name: 'Upload lesson plans, presentations and documents' }),
     ).not.toBeNull()
     expect(screen.queryByRole('button', { name: 'Approve or create an account' })).toBeNull()
-    expect(
-      screen.queryByRole('button', { name: 'Backups and recovery for server operators' }),
-    ).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Backups and recovery' })).toBeNull()
   })
 
   // Links published before issue 742 point at the role sections' fragments (review R2).
@@ -238,6 +236,8 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     ['editors', 'adapt'],
     ['subject-admins', 'manage'],
     ['site-admins', 'manage'],
+    ['site-admins.first-admin', 'manage.setup'],
+    ['manage.first-admin', 'manage.setup'],
     ['writing', 'writing'],
   ])('keeps the old #%s fragment, inside the %s section', async (fragment, section) => {
     const { container } = await renderGuide(user({ roles: ['siteAdmin'] }))
@@ -271,12 +271,9 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     ).toBeNull()
     expect(screen.getByRole('button', { name: 'Manage user roles' })).not.toBeNull()
     expect(screen.getByRole('button', { name: 'Approve or create an account' })).not.toBeNull()
-    expect(
-      screen.getByRole('button', { name: 'Set up the first Site administrator' }),
-    ).not.toBeNull()
-    expect(
-      screen.getByRole('button', { name: 'Backups and recovery for server operators' }),
-    ).not.toBeNull()
+    expect(screen.getByRole('button', { name: 'Set up this school' })).not.toBeNull()
+    expect(screen.getByRole('button', { name: 'Backups and recovery' })).not.toBeNull()
+    expect(screen.getByRole('button', { name: `Update ${PRODUCT_NAME}` })).not.toBeNull()
   })
 
   it('offers the guided tour again, adding the editing-access steps where the user may edit', async () => {

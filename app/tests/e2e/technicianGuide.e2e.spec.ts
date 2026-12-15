@@ -51,6 +51,9 @@ test('a Site administrator reads Part 1 at 360px, and each task link lands on it
   ).toBeVisible()
   await expect(page.getByText('Technical reference (ARES operator)')).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+  await page.setViewportSize({ width: 320, height: 800 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  await page.setViewportSize({ width: 360, height: 800 })
 
   const links = page.locator('.guide-manual table').first().locator('a[href^="#"]')
   const count = await links.count()
