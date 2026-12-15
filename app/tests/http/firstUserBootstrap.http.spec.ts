@@ -45,6 +45,9 @@ const details = (index: number) => ({
   aresSchoolCode: index === 0 ? ' ares-s0035 ' : 'ares-s000036',
   name: `Offline Site Administrator ${index + 1}`,
   passwordAgain: candidates[index]!.password,
+  // Offline or Online school (issue 897): the two candidates choose differently, so the saved
+  // value proves which submission won.
+  onlineSchool: index === 1,
 })
 
 let payload: Payload
@@ -62,10 +65,10 @@ afterAll(async () => {
   try {
     for (const id of userIds.reverse()) await deleteUserFixture(payload, id)
     if (userIds.length > 0) {
-      const { schoolName, aresSchoolCode, setupBy, setupAt } = original
+      const { schoolName, aresSchoolCode, setupBy, setupAt, features } = original
       await payload.updateGlobal({
         slug: 'system-settings',
-        data: { schoolName, aresSchoolCode, setupBy, setupAt },
+        data: { schoolName, aresSchoolCode, setupBy, setupAt, features },
         overrideAccess: true,
       })
     }
@@ -145,6 +148,9 @@ describe('offline first-user bootstrap', () => {
     { schoolName: '   ' },
     { name: undefined },
     { passwordAgain: 'A different password' },
+    { onlineSchool: undefined },
+    { onlineSchool: 'online' },
+    { onlineSchool: 1 },
   ])('rejects invalid setup details (%j)', async (invalid) => {
     const response = await postJson('/api/users/first-register', { ...details(0), ...invalid })
     expect(response.status).toBe(400)
@@ -155,6 +161,7 @@ describe('offline first-user bootstrap', () => {
       aresSchoolCode: original.aresSchoolCode,
       setupBy: original.setupBy,
       setupAt: original.setupAt,
+      features: { onlineSchool: original.features?.onlineSchool ?? false },
     })
   })
 
@@ -227,6 +234,8 @@ describe('offline first-user bootstrap', () => {
       aresSchoolCode: winnerIndex === 0 ? 'ARES-S0035' : 'ARES-S000036',
       setupBy: stored.id,
       installationId,
+      // Saved in the same transaction as the name, code and administrator (issue 897).
+      features: { onlineSchool: winnerIndex === 1 },
     })
     expect(settings.setupAt).toBeTruthy()
     const session = await fetch(url('/api/users/me'), { headers: { Cookie: cookie } })

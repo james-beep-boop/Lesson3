@@ -16,6 +16,7 @@ import { AuthPanel } from './AuthPanel'
 import SchoolName from '@/components/SchoolName'
 import { systemSettingsForRender } from '@/lib/systemFlags'
 import AppVersion from '@/components/AppVersion'
+import OutsideSiteLink from '@/components/OutsideSiteLink'
 
 export const generateMetadata = () => schoolPageMetadata(`Sign in — ${PRODUCT_NAME}`)
 
@@ -88,13 +89,14 @@ export default async function LoginPage({
       <header className="app-header login-brandbar">
         <span className="brand">{PRODUCT_NAME}</span>
         <span className="login-brandbar__credit">
-          <a href="https://areseducation.org" target="_blank" rel="noopener noreferrer">
+          {/* Plain text on an Offline school (issue 897). */}
+          <OutsideSiteLink href="https://areseducation.org" online={flags.onlineSchool}>
             ARES Education
-          </a>
+          </OutsideSiteLink>
           {' & '}
-          <a href="https://www.seavuria.org" target="_blank" rel="noopener noreferrer">
+          <OutsideSiteLink href="https://www.seavuria.org" online={flags.onlineSchool}>
             Seavuria
-          </a>
+          </OutsideSiteLink>
         </span>
       </header>
       {/*

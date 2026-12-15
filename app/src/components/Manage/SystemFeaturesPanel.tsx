@@ -36,8 +36,17 @@ const SWITCHES: Record<SaveableFlag, { name: string; label: string; description?
       'Shows additional editing and sharing tools. It does not change anyone’s permissions.',
   },
   emailConfirmation: { name: 'New account confirmation', label: 'New accounts are confirmed by' },
+  onlineSchool: {
+    name: 'Internet',
+    label: 'This school is',
+    description:
+      'Online shows the internet features, such as checking online for teaching materials and updates. Offline hides them and marks links to outside websites “needs internet”.',
+  },
 }
 const confirmationMethod = (emailed: boolean) => (emailed ? 'Emailed link' : 'Site Administrator')
+const schoolKind = (online: boolean) => (online ? 'an Online school' : 'an Offline school')
+/** The switches drawn as a choice of two, not as a checkbox. */
+const CHOICES: readonly SaveableFlag[] = ['emailConfirmation', 'onlineSchool']
 const ADVANCED_TOOL_DESCRIPTIONS: Record<AdvancedAction, string> = {
   combineVersions: 'Combine versions (in the editor’s More menu)',
   showDetails: 'Show details (in the editor’s More menu)',
@@ -46,7 +55,9 @@ const ADVANCED_TOOL_DESCRIPTIONS: Record<AdvancedAction, string> = {
 const change = (flag: SaveableFlag, enabled: boolean) =>
   flag === 'emailConfirmation'
     ? `set new account confirmation to ${confirmationMethod(enabled)}`
-    : `switch ${SWITCHES[flag].name} ${enabled ? 'on' : 'off'}`
+    : flag === 'onlineSchool'
+      ? `make this school ${schoolKind(enabled)}`
+      : `switch ${SWITCHES[flag].name} ${enabled ? 'on' : 'off'}`
 const sentence = (text: string) => `${text[0].toUpperCase()}${text.slice(1)}.`
 const describe = (changes: SettingsChanges) =>
   Object.entries(changes).map(([key, value]) => {
@@ -79,6 +90,7 @@ export function SystemFeaturesPanel({
   const schoolNameId = useId()
   const schoolCodeId = useId()
   const confirmationId = useId()
+  const onlineId = useId()
   const inFlight = useRef(false)
   const [state, dispatch] = useReducer(featuresReducer, {
     saved: initial.features,
@@ -172,6 +184,8 @@ export function SystemFeaturesPanel({
             if (flag === 'aresSchoolCode') return 'ARES school code saved.'
             if (flag === 'emailConfirmation')
               return `New accounts are confirmed by ${confirmationMethod(saved.emailConfirmation)}.`
+            if (flag === 'onlineSchool')
+              return `This school is now ${schoolKind(saved.onlineSchool)}.`
             return `${SWITCHES[flag as SaveableFlag].name} switched ${saved[flag as SaveableFlag] ? 'on' : 'off'}.`
           })
           .join(' '),
@@ -238,7 +252,31 @@ export function SystemFeaturesPanel({
           {ARES_SCHOOL_CODE_HINT}
         </span>
       </div>
-      {SAVEABLE_FLAGS.filter((flag) => flag !== 'emailConfirmation').map((flag) => (
+      <div className="lp-manage__row lp-manage__row--tight">
+        <label htmlFor={onlineId}>{SWITCHES.onlineSchool.label}</label>
+        <select
+          id={onlineId}
+          className="lp-manage__select"
+          value={state.pending.onlineSchool ? 'online' : 'offline'}
+          disabled={busy || needsReload}
+          aria-describedby={`${onlineId}-help`}
+          onChange={(event) => {
+            dispatch({
+              type: 'toggle',
+              flag: 'onlineSchool',
+              enabled: event.target.value === 'online',
+            })
+            setMessage(null)
+          }}
+        >
+          <option value="offline">An Offline school</option>
+          <option value="online">An Online school</option>
+        </select>
+        <span id={`${onlineId}-help`} className="lp-manage__fact-description">
+          {SWITCHES.onlineSchool.description}
+        </span>
+      </div>
+      {SAVEABLE_FLAGS.filter((flag) => !CHOICES.includes(flag)).map((flag) => (
         <div key={flag} className="lp-manage__row lp-manage__row--tight">
           <label>
             <input

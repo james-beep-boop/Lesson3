@@ -8,7 +8,23 @@ import { MAX_SCHOOL_NAME_LENGTH } from '@/lib/schoolName'
 
 import styles from './schoolSetup.module.css'
 
+/** The two kinds of school (issue 897). The choice decides which internet features appear. */
+const SCHOOL_KINDS = [
+  {
+    online: false,
+    title: 'Offline school setup',
+    detail: 'No internet at the school, or only now and then',
+  },
+  {
+    online: true,
+    title: 'Online school setup',
+    detail: 'The school has its own internet connection',
+  },
+] as const
+
 export function SchoolSetupForm() {
+  // Asked first, before anything else; null until the technician taps one of the two buttons.
+  const [online, setOnline] = useState<boolean | null>(null)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -18,6 +34,7 @@ export function SchoolSetupForm() {
     event.preventDefault()
     setError(null)
     const details = Object.fromEntries(new FormData(event.currentTarget))
+    if (online === null) return
     if (!validCode) {
       setError(ARES_SCHOOL_CODE_HINT)
       return
@@ -33,7 +50,7 @@ export function SchoolSetupForm() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify(details),
+        body: JSON.stringify({ ...details, onlineSchool: online }),
       })
       if (response.ok) {
         window.location.replace('/setup')
@@ -60,7 +77,36 @@ export function SchoolSetupForm() {
         final form, the server needs one to three hours to produce them. The server can be used
         during this background process.
       </p>
-      <form className="login-form" method="post" onSubmit={onSubmit}>
+      {online === null && (
+        <div className={styles.kinds}>
+          {SCHOOL_KINDS.map((kind) => (
+            <button
+              key={kind.title}
+              type="button"
+              className={styles.kind}
+              onClick={() => setOnline(kind.online)}
+            >
+              <strong>{kind.title}</strong>
+              <span>{kind.detail}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {/* Hidden, not removed, while the two choices show: Change keeps what was typed. */}
+      <form className="login-form" method="post" onSubmit={onSubmit} hidden={online === null}>
+        {online !== null && (
+          <p className={styles.chosen}>
+            {SCHOOL_KINDS.find((kind) => kind.online === online)?.title} ·{' '}
+            <button
+              type="button"
+              className={styles.change}
+              disabled={busy}
+              onClick={() => setOnline(null)}
+            >
+              Change
+            </button>
+          </p>
+        )}
         <section className={styles.card} aria-labelledby="school-details-heading">
           <h2 id="school-details-heading">The school</h2>
           <div>

@@ -3,8 +3,18 @@ import { featuresReducer, pendingChanges } from '../../src/components/Manage/sys
 
 describe('pending System settings', () => {
   const initial = {
-    saved: { forumEnabled: true, advancedTools: false, emailConfirmation: false },
-    pending: { forumEnabled: true, advancedTools: false, emailConfirmation: false },
+    saved: {
+      forumEnabled: true,
+      advancedTools: false,
+      emailConfirmation: false,
+      onlineSchool: true,
+    },
+    pending: {
+      forumEnabled: true,
+      advancedTools: false,
+      emailConfirmation: false,
+      onlineSchool: true,
+    },
     savedName: 'Kisumu',
     pendingName: 'Kisumu',
     savedCode: 'ARES-S0035',
@@ -33,14 +43,29 @@ describe('pending System settings', () => {
   it('only a confirmed Save adopts the persisted values and new freshness token', () => {
     const state = featuresReducer(initial, {
       type: 'saved',
-      features: { forumEnabled: false, advancedTools: true, emailConfirmation: false },
+      features: {
+        forumEnabled: false,
+        advancedTools: true,
+        emailConfirmation: false,
+        onlineSchool: true,
+      },
       schoolName: 'Kisumu Boys',
       aresSchoolCode: 'ARES-S0036',
       updatedAt: 'after-save',
     })
     expect(state).toEqual({
-      saved: { forumEnabled: false, advancedTools: true, emailConfirmation: false },
-      pending: { forumEnabled: false, advancedTools: true, emailConfirmation: false },
+      saved: {
+        forumEnabled: false,
+        advancedTools: true,
+        emailConfirmation: false,
+        onlineSchool: true,
+      },
+      pending: {
+        forumEnabled: false,
+        advancedTools: true,
+        emailConfirmation: false,
+        onlineSchool: true,
+      },
       savedName: 'Kisumu Boys',
       pendingName: 'Kisumu Boys',
       savedCode: 'ARES-S0036',

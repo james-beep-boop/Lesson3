@@ -3563,3 +3563,17 @@ summary.strand-head::before,
 .teaching-page h1 {
   margin-block: 0 0.5rem;
 }
+
+/* Offline school (issue 897): the small label beside a link to a site outside the school, in a lesson
+   or a discussion. nowrap keeps "needs internet" on one line; the space before it may still break. */
+.needs-internet {
+  display: inline-block;
+  padding: 0 0.4em;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.8em;
+  font-weight: normal;
+  line-height: 1.4;
+  white-space: nowrap;
+}

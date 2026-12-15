@@ -1078,7 +1078,9 @@ export default async function AdminDashboard({
                 <BackupStatusPanel status={backupStatus} />
               </AccordionPanel>
             )}
-            {updateBrowserEnabled() && <SystemUpdatePanel />}
+            {updateBrowserEnabled() && (
+              <SystemUpdatePanel online={systemSettings?.features?.onlineSchool === true} />
+            )}
           </AccordionPanel>
         )}
       </AccordionProvider>

@@ -33,6 +33,28 @@ for (const width of [360, 1280]) {
       await page.goto(`${E2E_BASE}/login`)
       const heading = page.getByRole('heading', { name: 'Set up this school', exact: true })
       await expect(heading).toBeVisible()
+
+      // Offline or Online school comes first (issue 897): two large buttons and nothing else,
+      // side by side on a computer and stacked on a phone.
+      const offline = page.getByRole('button', { name: /^Offline school setup/ })
+      const online = page.getByRole('button', { name: /^Online school setup/ })
+      await expect(offline).toContainText('No internet at the school, or only now and then')
+      await expect(online).toContainText('The school has its own internet connection')
+      await expect(page.getByLabel('School name', { exact: true })).toBeHidden()
+      const [first, second] = [(await offline.boundingBox())!, (await online.boundingBox())!]
+      if (width === 360) expect(second.y).toBeGreaterThanOrEqual(first.y + first.height)
+      else expect(second.y).toBeCloseTo(first.y, 0)
+      await noOverflow()
+      await offline.click()
+      await expect(page.getByText('Offline school setup ·')).toBeVisible()
+      // Change keeps what was already typed.
+      await page.getByLabel('School name', { exact: true }).fill('Kisumu School')
+      await page.getByRole('button', { name: 'Change', exact: true }).click()
+      await expect(page.getByLabel('School name', { exact: true })).toBeHidden()
+      await online.click()
+      await expect(page.getByText('Online school setup ·')).toBeVisible()
+      await expect(page.getByLabel('School name', { exact: true })).toHaveValue('Kisumu School')
+
       const form = page.getByRole('region', { name: 'Set up this school' }).locator('form')
       const box = (await form.boundingBox())!
       const viewportWidth = await page.evaluate(() => document.documentElement.clientWidth)
@@ -53,15 +75,39 @@ for (const width of [360, 1280]) {
         page.getByRole('heading', { name: 'Teaching materials', exact: true }),
       ).toBeVisible()
       await expect(page.getByRole('checkbox', { name: 'Already on this server' })).toBeChecked()
-      let online: OnlineCheck = { state: 'offline', message: 'No internet right now.' }
+      expect(
+        (await payload.findGlobal({ slug: 'system-settings', depth: 0 })).features?.onlineSchool,
+      ).toBe(true)
+      // An Offline school is not offered the online check (issue 897).
+      const setOnlineSchool = async (onlineSchool: boolean) => {
+        const { features } = await payload.findGlobal({ slug: 'system-settings', depth: 0 })
+        await payload.updateGlobal({
+          slug: 'system-settings',
+          data: { features: { ...features, onlineSchool } },
+        })
+      }
+      await setOnlineSchool(false)
+      await page.reload()
+      await expect(page.getByRole('heading', { name: 'Add more', exact: true })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Check online' })).toHaveCount(0)
+      // David: an Offline school still gets the ZIP on a phone with mobile data.
+      await expect(
+        page.getByRole('link', { name: 'See the ZIP size and download on Kenya Lessons' }),
+      ).toHaveAttribute('href', 'https://kenyalessons.org/teaching-materials/')
+      await noOverflow()
+      await setOnlineSchool(true)
+      await page.reload()
+      await expect(page.getByRole('button', { name: 'Check online' })).toBeVisible()
+      const noInternet = "Couldn't reach the internet today."
+      let onlineCheck: OnlineCheck = { state: 'offline', message: noInternet }
       await page.route('**/api/setup', (route) =>
         route.request().method() === 'POST' &&
         route.request().postDataJSON().action === 'online-check'
-          ? route.fulfill({ json: online })
+          ? route.fulfill({ json: onlineCheck })
           : route.continue(),
       )
       await page.getByRole('button', { name: 'Check online' }).click()
-      await expect(page.getByText('No internet right now.')).toBeVisible()
+      await expect(page.getByText(noInternet)).toBeVisible()
       await expect(page.getByRole('link', { name: /download on Kenya Lessons/ })).toHaveAttribute(
         'href',
         'https://kenyalessons.org/teaching-materials/',
@@ -76,7 +122,11 @@ for (const width of [360, 1280]) {
         sha256,
         url: `https://kenyalessons.org/teaching-materials/ares-2026-12-12-${sha256}.zip`,
       }
-      online = { state: 'offline', message: 'No internet right now.', release: onlineRelease }
+      onlineCheck = {
+        state: 'offline',
+        message: `Last checked 3 days ago. ${noInternet}`,
+        release: onlineRelease,
+      }
       await page.getByRole('button', { name: 'Check online' }).click()
       await expect(page.getByRole('link', { name: 'Download from Kenya Lessons' })).toHaveAttribute(
         'href',
@@ -85,7 +135,7 @@ for (const width of [360, 1280]) {
       await expect(
         page.getByText('(1700 MB when last checked, uses your data)', { exact: true }),
       ).toBeVisible()
-      online = { state: 'available', release: onlineRelease }
+      onlineCheck = { state: 'available', release: onlineRelease }
       await page.getByRole('button', { name: 'Check online' }).click()
       await expect(page.getByRole('button', { name: 'Download and add as a source' })).toBeEnabled()
       await noOverflow()
@@ -181,10 +231,12 @@ for (const width of [360, 1280]) {
           setupMaterialsSkipped,
           setupPreparation,
           setupTeachersAdded,
+          features,
         } = original
         await payload.updateGlobal({
           slug: 'system-settings',
           data: {
+            features,
             schoolName: schoolName ?? null,
             aresSchoolCode: aresSchoolCode ?? null,
             setupBy: setupBy ?? null,

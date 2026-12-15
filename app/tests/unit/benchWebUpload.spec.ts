@@ -4,6 +4,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { parseSetupBody } from '../../src/endpoints/schoolSetup'
+
 // Runs scripts/bench-web-upload.mjs against a fresh database, as a stub of the server. The stub
 // refuses import while the subject and grade are unapproved, as ingest does, and it needs select and
 // import to send the choices that the check was made with.
@@ -51,6 +53,8 @@ it('approves the subject and grade the grade needs before it checks, selects and
     const fetch = vi.fn(async (url: string, init?: { method?: string; body?: FormData }) => {
       const { pathname, searchParams } = new URL(url)
       if (pathname === '/api/users/first-register') {
+        // The server's own check, so a field the setup form now requires (issue 897) is sent.
+        parseSetupBody(JSON.parse(String(init?.body)))
         calls.push({ action: 'first-register', status: 200 })
         return Response.json(
           { user: { roles: ['siteAdmin'] } },

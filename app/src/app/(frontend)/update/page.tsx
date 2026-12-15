@@ -6,6 +6,7 @@ import { TechnicianGuideLink } from '@/components/Guide/TechnicianGuideLink'
 import PageBackLink from '@/components/PageBackLink'
 import PageHeader from '@/components/PageHeader'
 import { getSession } from '@/lib/session'
+import { systemFlagsForRender } from '@/lib/systemFlags'
 import { updateBrowserEnabled } from '@/lib/updateJobs'
 
 import { UpdateLesson3 } from './UpdateLesson3'
@@ -13,9 +14,10 @@ import styles from './update.module.css'
 
 export default async function UpdateLesson3Page() {
   if (!updateBrowserEnabled()) notFound()
-  const { user } = await getSession()
+  const { payload, user } = await getSession()
   if (!user) redirect('/login?next=%2Fupdate')
   if (!isSiteAdmin(user)) notFound()
+  const { onlineSchool } = await systemFlagsForRender(payload)
 
   return (
     <article className={`guide ${styles.page}`}>
@@ -27,7 +29,7 @@ export default async function UpdateLesson3Page() {
         The steps, and what to do if an update goes wrong, are in the{' '}
         <TechnicianGuideLink section="update-maandalio" />.
       </p>
-      <UpdateLesson3 />
+      <UpdateLesson3 online={onlineSchool} />
     </article>
   )
 }

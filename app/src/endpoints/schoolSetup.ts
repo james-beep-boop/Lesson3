@@ -15,7 +15,8 @@ import { parseSchoolName } from '../lib/schoolName'
 import { takeAdvisoryLock } from '../lib/txDb'
 import { hasJsonContentType, json, MAX_CONTROL_BODY_BYTES, readJsonBody } from './respond'
 
-function parseSetupBody(raw: unknown) {
+/** Exported for `tests/unit/schoolSetupBody.spec.ts`. */
+export function parseSetupBody(raw: unknown) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     throw new APIError('Fill in the school and administrator details.', 400)
   }
@@ -29,6 +30,10 @@ function parseSetupBody(raw: unknown) {
   if (!schoolName) throw new APIError('Enter the school name.', 400)
   const aresSchoolCode = normalizeAresSchoolCode(body.aresSchoolCode)
   if (!aresSchoolCode) throw new APIError(ARES_SCHOOL_CODE_HINT, 400)
+  // Offline or Online school (issue 897): the form's first question, so it is always sent.
+  const { onlineSchool } = body
+  if (typeof onlineSchool !== 'boolean')
+    throw new APIError('Choose Offline school setup or Online school setup.', 400)
 
   const { name, email, password, passwordAgain } = body
   if (typeof name !== 'string' || !name.trim()) throw new APIError('Enter your name.', 400)
@@ -44,6 +49,7 @@ function parseSetupBody(raw: unknown) {
   return {
     schoolName,
     aresSchoolCode,
+    onlineSchool,
     userData: { name: name.trim(), email: email.trim(), password },
   }
 }
@@ -56,7 +62,7 @@ export const schoolSetupEndpoint: Endpoint = {
     if (await hasRegisteredUsers(req.payload, req)) throw new Forbidden(req.t)
     // Cross-origin HTML forms cannot send JSON or open a session through this route.
     if (!hasJsonContentType(req.headers)) throw new APIError('Expected a JSON request.', 400)
-    const { schoolName, aresSchoolCode, userData } = parseSetupBody(
+    const { schoolName, aresSchoolCode, onlineSchool, userData } = parseSetupBody(
       await readJsonBody(req, MAX_CONTROL_BODY_BYTES),
     )
     if (!(await initTransaction(req))) throw new Error('School setup requires its own transaction')
@@ -72,9 +78,22 @@ export const schoolSetupEndpoint: Endpoint = {
       if (!user || !token) throw new Error('Payload first-register returned no signed-in user')
 
       await takeAdvisoryLock(req, 'systemSettings')
+      // The other switches keep their stored values; only Offline or Online is chosen here.
+      const { features } = await req.payload.findGlobal({
+        slug: 'system-settings',
+        depth: 0,
+        overrideAccess: true,
+        req,
+      })
       await req.payload.updateGlobal({
         slug: 'system-settings',
-        data: { schoolName, aresSchoolCode, setupBy: user.id, setupAt: new Date().toISOString() },
+        data: {
+          schoolName,
+          aresSchoolCode,
+          features: { ...features, onlineSchool },
+          setupBy: user.id,
+          setupAt: new Date().toISOString(),
+        },
         overrideAccess: true,
         req,
       })
