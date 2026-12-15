@@ -77,7 +77,7 @@ export function SchoolSetupForm() {
         final form, the server needs one to three hours to produce them. The server can be used
         during this background process.
       </p>
-      {online === null ? (
+      {online === null && (
         <div className={styles.kinds}>
           {SCHOOL_KINDS.map((kind) => (
             <button
@@ -91,8 +91,10 @@ export function SchoolSetupForm() {
             </button>
           ))}
         </div>
-      ) : (
-        <form className="login-form" method="post" onSubmit={onSubmit}>
+      )}
+      {/* Hidden, not removed, while the two choices show: Change keeps what was typed. */}
+      <form className="login-form" method="post" onSubmit={onSubmit} hidden={online === null}>
+        {online !== null && (
           <p className={styles.chosen}>
             {SCHOOL_KINDS.find((kind) => kind.online === online)?.title} ·{' '}
             <button
@@ -104,102 +106,96 @@ export function SchoolSetupForm() {
               Change
             </button>
           </p>
-          <section className={styles.card} aria-labelledby="school-details-heading">
-            <h2 id="school-details-heading">The school</h2>
-            <div>
-              <label htmlFor="setup-school-name">School name</label>
-              <input
-                id="setup-school-name"
-                name="schoolName"
-                autoComplete="organization"
-                aria-describedby="setup-school-name-help"
-                maxLength={MAX_SCHOOL_NAME_LENGTH}
-                required
-                disabled={busy}
-              />
-              <span id="setup-school-name-help">Shown at the top of every page.</span>
-            </div>
-            <div>
-              <label htmlFor="setup-school-code">ARES school code</label>
-              <input
-                id="setup-school-code"
-                name="aresSchoolCode"
-                placeholder="ARES-S0035"
-                autoCapitalize="characters"
-                spellCheck={false}
-                aria-describedby="setup-code-help"
-                value={code}
-                onChange={(event) => setCode(event.target.value)}
-                required
-                disabled={busy}
-              />
-              <span id="setup-code-help" role="status">
-                {validCode
-                  ? `✓ Looks right (ARES-S and ${validCode.length - 6} numbers)`
-                  : ARES_SCHOOL_CODE_HINT}
-              </span>
-            </div>
-          </section>
-          <section className={styles.card} aria-labelledby="setup-admin-heading">
-            <h2 id="setup-admin-heading">You, the first Site administrator</h2>
-            <div>
-              <label htmlFor="setup-admin-name">Your name</label>
-              <input
-                id="setup-admin-name"
-                name="name"
-                autoComplete="name"
-                required
-                disabled={busy}
-              />
-            </div>
-            <div>
-              <label htmlFor="setup-admin-email">Email address</label>
-              <input
-                id="setup-admin-email"
-                name="email"
-                type="email"
-                autoComplete="username"
-                aria-describedby="setup-email-help"
-                required
-                disabled={busy}
-              />
-              <span id="setup-email-help">This is your sign-in name. No email is sent.</span>
-            </div>
-            <div>
-              <label htmlFor="setup-password">Password</label>
-              <PasswordInput
-                id="setup-password"
-                name="password"
-                required
-                minLength={8}
-                maxLength={1024}
-                autoComplete="new-password"
-                disabled={busy}
-              />
-            </div>
-            <div>
-              <label htmlFor="setup-password-again">Password again</label>
-              <PasswordInput
-                id="setup-password-again"
-                name="passwordAgain"
-                required
-                minLength={8}
-                maxLength={1024}
-                autoComplete="new-password"
-                disabled={busy}
-              />
-            </div>
-          </section>
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
-          <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy}>
-            {busy ? 'Setting up this school…' : 'Set up this school'}
-          </button>
-        </form>
-      )}
+        )}
+        <section className={styles.card} aria-labelledby="school-details-heading">
+          <h2 id="school-details-heading">The school</h2>
+          <div>
+            <label htmlFor="setup-school-name">School name</label>
+            <input
+              id="setup-school-name"
+              name="schoolName"
+              autoComplete="organization"
+              aria-describedby="setup-school-name-help"
+              maxLength={MAX_SCHOOL_NAME_LENGTH}
+              required
+              disabled={busy}
+            />
+            <span id="setup-school-name-help">Shown at the top of every page.</span>
+          </div>
+          <div>
+            <label htmlFor="setup-school-code">ARES school code</label>
+            <input
+              id="setup-school-code"
+              name="aresSchoolCode"
+              placeholder="ARES-S0035"
+              autoCapitalize="characters"
+              spellCheck={false}
+              aria-describedby="setup-code-help"
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              required
+              disabled={busy}
+            />
+            <span id="setup-code-help" role="status">
+              {validCode
+                ? `✓ Looks right (ARES-S and ${validCode.length - 6} numbers)`
+                : ARES_SCHOOL_CODE_HINT}
+            </span>
+          </div>
+        </section>
+        <section className={styles.card} aria-labelledby="setup-admin-heading">
+          <h2 id="setup-admin-heading">You, the first Site administrator</h2>
+          <div>
+            <label htmlFor="setup-admin-name">Your name</label>
+            <input id="setup-admin-name" name="name" autoComplete="name" required disabled={busy} />
+          </div>
+          <div>
+            <label htmlFor="setup-admin-email">Email address</label>
+            <input
+              id="setup-admin-email"
+              name="email"
+              type="email"
+              autoComplete="username"
+              aria-describedby="setup-email-help"
+              required
+              disabled={busy}
+            />
+            <span id="setup-email-help">This is your sign-in name. No email is sent.</span>
+          </div>
+          <div>
+            <label htmlFor="setup-password">Password</label>
+            <PasswordInput
+              id="setup-password"
+              name="password"
+              required
+              minLength={8}
+              maxLength={1024}
+              autoComplete="new-password"
+              disabled={busy}
+            />
+          </div>
+          <div>
+            <label htmlFor="setup-password-again">Password again</label>
+            <PasswordInput
+              id="setup-password-again"
+              name="passwordAgain"
+              required
+              minLength={8}
+              maxLength={1024}
+              autoComplete="new-password"
+              disabled={busy}
+            />
+          </div>
+        </section>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="btn btn--primary" disabled={busy} aria-busy={busy}>
+          {busy ? 'Setting up this school…' : 'Set up this school'}
+        </button>
+      </form>
     </section>
   )
 }

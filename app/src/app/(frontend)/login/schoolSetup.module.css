@@ -97,3 +97,8 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* The form waits, hidden, while the two choices show; `.login-form`'s display would otherwise win. */
+.setup form[hidden] {
+  display: none;
+}

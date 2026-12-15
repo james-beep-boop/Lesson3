@@ -28,9 +28,10 @@ it('shows only the two choices before anything is asked', () => {
     'Offline school setupNo internet at the school, or only now and then',
   )
   expect(online.textContent).toBe('Online school setupThe school has its own internet connection')
-  expect(screen.queryByLabelText('School name')).toBeNull()
+  // The form waits hidden, so nothing is asked yet and no field or button can be reached.
+  expect(document.querySelector('form')?.hidden).toBe(true)
+  expect(screen.queryByRole('textbox')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Set up this school' })).toBeNull()
-  expect(document.querySelector('form')).toBeNull()
 })
 
 it.each([
@@ -61,12 +62,24 @@ it.each([
   },
 )
 
-it('Change goes back to the two choices', () => {
+it('Change goes back to the two choices and keeps everything already typed', () => {
   render(<SchoolSetupForm />)
   fireEvent.click(screen.getByRole('button', { name: /^Offline school setup/ }))
+  const typed = {
+    'School name': 'Kisumu School',
+    'ARES school code': 'ares-s0035',
+    'Your name': 'Technician',
+    'Email address': 'tech@example.test',
+    Password: 'School setup password!',
+    'Password again': 'School setup password!',
+  }
+  for (const [label, value] of Object.entries(typed)) fill(label, value)
   fireEvent.click(screen.getByRole('button', { name: 'Change' }))
-  expect(screen.getByRole('button', { name: /^Online school setup/ })).toBeTruthy()
-  expect(screen.queryByLabelText('School name')).toBeNull()
+  expect(document.querySelector('form')?.hidden).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: /^Online school setup/ }))
+  expect(screen.getByText('Online school setup ·', { exact: false })).toBeTruthy()
+  for (const [label, value] of Object.entries(typed))
+    expect((screen.getByLabelText(label, { exact: true }) as HTMLInputElement).value).toBe(value)
 })
 
 it('lays the two buttons side by side when there is room and stacks them on a phone', () => {

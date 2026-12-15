@@ -1,12 +1,12 @@
 import { PRODUCT_NAME } from '../lib/productName'
 import { randomUUID } from 'node:crypto'
-import { lstat, unlink, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { lstat, mkdir, stat, unlink, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 
 import { ARES_PART_BYTES } from '../ingest/aresUpload/limits'
 import { appendStagedPart, stagedZipStatus, startStagedZip } from '../ingest/aresUpload/stagedZip'
-import { collectBackupStatus } from '../lib/backupStatus'
+import { ago, collectBackupStatus } from '../lib/backupStatus'
 import { runHostUpdateJob, updateBrowserEnabled } from '../lib/updateJobs'
 import { UPDATE_PHONE_DIR, updateId, updateVersion } from '../lib/updateProtocol'
 import { reauthenticate } from './reauthenticate'
@@ -28,9 +28,30 @@ const unavailable = 'The update service is not available. Ask your technician to
 export const NO_INTERNET_TODAY =
   "Couldn't reach the internet today. You can still update from this phone, a USB key or the server image."
 
-/** What Check the internet answers. No internet is a normal answer with that message. */
-export function onlineCheckAnswer(reply: Awaited<ReturnType<typeof runHostUpdateJob>>) {
-  if (reply.result === 'network') return { candidates: [], message: NO_INTERNET_TODAY }
+/**
+ * When Check the internet last reached the internet: an empty file on the app's data volume, whose
+ * time is the answer (the setup page keeps its last answer the same way, `onlineMaterials.ts`).
+ */
+const lastOnlineCheck = () =>
+  join(process.env.ARTIFACT_CACHE_DIR ?? '/var/cache/lesson3', 'update', 'last-online-check')
+
+/**
+ * What Check the internet answers. No internet is a normal answer with that message, after "Last
+ * checked 3 days ago." when an earlier check got through.
+ */
+export async function onlineCheckAnswer(reply: Awaited<ReturnType<typeof runHostUpdateJob>>) {
+  const file = lastOnlineCheck()
+  if (reply.result === 'network') {
+    const checkedAt = (await stat(file).catch(() => undefined))?.mtime
+    const message = checkedAt
+      ? `Last checked ${ago(checkedAt.toISOString(), new Date())}. ${NO_INTERNET_TODAY}`
+      : NO_INTERNET_TODAY
+    return { candidates: [], message }
+  }
+  // Losing this note only loses the "Last checked" words next time, so the check still answers.
+  await mkdir(dirname(file), { recursive: true })
+    .then(() => writeFile(file, ''))
+    .catch(() => {})
   return { candidates: reply.candidates, online: reply.online }
 }
 
@@ -116,8 +137,11 @@ async function runJob(req: PayloadRequest) {
   if (job === 'find' || job === 'check-online' || job === 'verify' || job === 'download') {
     if (!isSiteAdmin(await refreshCaller(req))) throw new APIError('Forbidden', 403)
   }
-  if ((job === 'find' || job === 'check-online') && exact(body, ['job'])) {
-    return Response.json(onlineCheckAnswer(await host(job)), { headers: noStore })
+  if (job === 'check-online' && exact(body, ['job']))
+    return Response.json(await onlineCheckAnswer(await host(job)), { headers: noStore })
+  if (job === 'find' && exact(body, ['job'])) {
+    const { candidates, online } = await host(job)
+    return Response.json({ candidates, online }, { headers: noStore })
   }
   if (
     job === 'verify' &&

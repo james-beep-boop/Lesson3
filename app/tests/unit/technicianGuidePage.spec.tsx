@@ -91,6 +91,22 @@ describe('/guide/technician', () => {
       /follow <strong>Update from the terminal<\/strong> in\s+<strong>DEPLOYMENT\.md<\/strong> in the installation folder\./,
     )
   })
+
+  // Issue 897: the Offline Update page has no Internet source, so the guide does not send the
+  // technician there. The phone and USB key steps stay.
+  it('describes the Internet update source only on an Online school', async () => {
+    state.user = users.siteAdmin
+    const online = renderToStaticMarkup(await TechnicianGuidePage())
+    expect(online).toContain('<li><strong>Internet</strong>')
+    expect(online).toContain('Check the internet')
+    state.online = false
+    const offline = renderToStaticMarkup(await TechnicianGuidePage())
+    expect(offline).not.toContain('<strong>Internet</strong>')
+    expect(offline).not.toContain('Check the internet')
+    expect(offline).not.toContain('Download version')
+    expect(offline).toContain('<strong>USB key</strong>')
+    expect(offline).toContain('Send files')
+  })
 })
 
 describe('links to the Technician guide', () => {

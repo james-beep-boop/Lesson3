@@ -2,7 +2,10 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, vi } from 'vitest'
+
+import { parseSetupBody } from '../../src/endpoints/schoolSetup'
 
 // Runs scripts/bench-web-upload.mjs against a fresh database, as a stub of the server. The stub
 // refuses import while the subject and grade are unapproved, as ingest does, and it needs select and
@@ -51,6 +54,8 @@ it('approves the subject and grade the grade needs before it checks, selects and
     const fetch = vi.fn(async (url: string, init?: { method?: string; body?: FormData }) => {
       const { pathname, searchParams } = new URL(url)
       if (pathname === '/api/users/first-register') {
+        // The server's own check, so a field the setup form now requires (issue 897) is sent.
+        parseSetupBody(JSON.parse(String(init?.body)))
         calls.push({ action: 'first-register', status: 200 })
         return Response.json(
           { user: { roles: ['siteAdmin'] } },
@@ -136,3 +141,30 @@ it('approves the subject and grade the grade needs before it checks, selects and
     await rm(dir, { recursive: true, force: true })
   }
 }, 30_000)
+
+// scripts/bench-full-grade.sh sets up the administrator itself when it skips the web upload. Its
+// request must carry everything the setup form requires, Offline or Online included (issue 897).
+it('bench-full-grade.sh sends a complete setup request', () => {
+  const script = readFileSync(
+    path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../scripts/bench-full-grade.sh'),
+    'utf8',
+  )
+  const body = script
+    .split("/api/users/first-register'")[1]
+    ?.split('body: JSON.stringify(')[1]
+    ?.split('}),')[0]
+  expect(body).toBeDefined()
+  // `key: 'text'`, `key: false`, or a variable (`email,` or `passwordAgain: password,`), which
+  // the script fills at run time; a stand-in password takes its place here.
+  const value = (raw = ''): unknown =>
+    /^'.*'$/.test(raw)
+      ? raw.slice(1, -1)
+      : raw === 'false' || raw === 'true'
+        ? raw === 'true'
+        : 'School setup password!'
+  const fields = Object.fromEntries(
+    [...body!.matchAll(/^\s*(\w+)(?::\s*([^,]+))?,$/gm)].map(([, key, raw]) => [key, value(raw)]),
+  )
+  expect(() => parseSetupBody({ ...fields, email: 'benchmark@local.test' })).not.toThrow()
+  expect(fields.onlineSchool).toBe(false)
+})

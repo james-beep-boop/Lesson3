@@ -40,16 +40,20 @@ for (const width of [360, 1280]) {
       const online = page.getByRole('button', { name: /^Online school setup/ })
       await expect(offline).toContainText('No internet at the school, or only now and then')
       await expect(online).toContainText('The school has its own internet connection')
-      await expect(page.getByLabel('School name', { exact: true })).toHaveCount(0)
+      await expect(page.getByLabel('School name', { exact: true })).toBeHidden()
       const [first, second] = [(await offline.boundingBox())!, (await online.boundingBox())!]
       if (width === 360) expect(second.y).toBeGreaterThanOrEqual(first.y + first.height)
       else expect(second.y).toBeCloseTo(first.y, 0)
       await noOverflow()
       await offline.click()
       await expect(page.getByText('Offline school setup ·')).toBeVisible()
+      // Change keeps what was already typed.
+      await page.getByLabel('School name', { exact: true }).fill('Kisumu School')
       await page.getByRole('button', { name: 'Change', exact: true }).click()
+      await expect(page.getByLabel('School name', { exact: true })).toBeHidden()
       await online.click()
       await expect(page.getByText('Online school setup ·')).toBeVisible()
+      await expect(page.getByLabel('School name', { exact: true })).toHaveValue('Kisumu School')
 
       const form = page.getByRole('region', { name: 'Set up this school' }).locator('form')
       const box = (await form.boundingBox())!

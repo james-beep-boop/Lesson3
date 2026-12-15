@@ -17,6 +17,8 @@ const registered = await fetch(`${base}/api/users/first-register`, {
   body: JSON.stringify({
     schoolName: 'Benchmark School',
     aresSchoolCode: 'ARES-S0000',
+    // Offline school setup (issue 897): the benchmark server has no internet.
+    onlineSchool: false,
     name: 'Benchmark Site Administrator',
     email: 'benchmark@local.test',
     password,
