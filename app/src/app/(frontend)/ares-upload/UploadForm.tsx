@@ -34,7 +34,12 @@ import {
   skippedPhrase,
   type ProblemGroup,
 } from '@/ingest/aresUpload/reviewGroups'
-import { changedUnanswered, includesReplacement, selectedRows } from '@/ingest/aresUpload/selection'
+import {
+  changedUnanswered,
+  includesReplacement,
+  selectedRows,
+  versionUnanswered,
+} from '@/ingest/aresUpload/selection'
 import { PRODUCT_NAME } from '@/lib/productName'
 import { holdScreenOn } from '@/lib/screenWakeLock'
 import { splitTechnicalDetails } from '@/lib/technicalDetails'
@@ -572,33 +577,43 @@ export function UploadForm({
 
   // Everything worked out from the whole report is computed once per report, not again on every
   // render (#888: a report can list about 1,000 files; issue 908: 5,126).
-  const { groups, imported, importedRows, nextVersion, fileName, decisions, attention, folded } =
-    useMemo(() => {
-      const allRows = report?.rows ?? []
-      const imported = report?.imported ? new Set(report.imported) : undefined
-      const groups = reviewGroups(allRows)
-      const nextVersions = new Set(
-        groups.changed?.rows.flatMap((row) => row.planUpdate?.nextVersion ?? []) ?? [],
-      )
-      const files = new Map(allRows.map((row) => [row.id, row.file]))
-      // Before an import, a row with its own choice goes in the box at the top, a problem under
-      // Needs your attention, and a file that needs nothing folds by kind under Everything else.
-      const question = (row: UploadRow) => Boolean(row.individual || row.picker)
-      const rest = imported ? [] : groups.others.filter((row) => !question(row))
-      return {
-        groups,
-        imported,
-        importedRows: imported ? allRows.filter(({ id }) => imported.has(id)) : [],
-        nextVersion: nextVersions.size === 1 ? [...nextVersions][0] : undefined,
-        fileName: (id: string) => {
-          const file = files.get(id)
-          return file === undefined ? id : shortFileName(file)
-        },
-        decisions: imported ? [] : groups.others.filter(question),
-        attention: rest.filter((row) => !needsNothing(row)),
-        folded: foldedGroups(rest.filter(needsNothing)),
-      }
-    }, [report])
+  const {
+    groups,
+    imported,
+    importedRows,
+    versionRows,
+    nextVersion,
+    fileName,
+    decisions,
+    attention,
+    folded,
+  } = useMemo(() => {
+    const allRows = report?.rows ?? []
+    const imported = report?.imported ? new Set(report.imported) : undefined
+    const groups = reviewGroups(allRows)
+    // Lesson plans and presentations that take over an Official ask Replace or Add.
+    const versionRows = allRows.filter(({ planUpdate }) => planUpdate)
+    const nextVersions = new Set(versionRows.map((row) => row.planUpdate!.nextVersion))
+    const files = new Map(allRows.map((row) => [row.id, row.file]))
+    // Before an import, a row with its own choice goes in the box at the top, a problem under
+    // Needs your attention, and a file that needs nothing folds by kind under Everything else.
+    const question = (row: UploadRow) => Boolean(row.individual || row.picker)
+    const rest = imported ? [] : groups.others.filter((row) => !question(row))
+    return {
+      groups,
+      imported,
+      importedRows: imported ? allRows.filter(({ id }) => imported.has(id)) : [],
+      versionRows,
+      nextVersion: nextVersions.size === 1 ? [...nextVersions][0] : undefined,
+      fileName: (id: string) => {
+        const file = files.get(id)
+        return file === undefined ? id : shortFileName(file)
+      },
+      decisions: imported ? [] : groups.others.filter(question),
+      attention: rest.filter((row) => !needsNothing(row)),
+      folded: foldedGroups(rest.filter(needsNothing)),
+    }
+  }, [report])
   const changed = groups.changed
   const selected = useMemo(
     () => (report ? selectedRows(report.rows, choices) : new Set<string>()),
@@ -620,9 +635,7 @@ export function UploadForm({
       ),
     [report, selected],
   )
-  const updated = new Set(
-    changed?.rows.map((row) => (row.kind === 'lesson-plan' ? 'plan' : 'deck')) ?? [],
-  )
+  const updated = new Set(versionRows.map((row) => (row.kind === 'lesson-plan' ? 'plan' : 'deck')))
   const both = updated.size > 1
   const noun = both ? 'plan or presentation' : updated.has('deck') ? 'presentation' : 'plan'
   const olderLabel = both
@@ -797,27 +810,43 @@ export function UploadForm({
     if (imported) {
       // The import report: one line per group, each with its files behind Show details.
       const lines: ReactNode[] = []
+      // Changed files that were updated, whether by the one answer or ticked on their own.
+      const done = [
+        ...(changed?.rows ?? []),
+        ...groups.others.filter(({ status }) => status === 'replace'),
+      ].filter(({ id }) => imported.has(id))
+      const came = changed?.followers.filter(({ id }) => imported.has(id)) ?? []
+      // Only a lesson plan or presentation that takes over an Official has a version choice; a
+      // changed picture or handout is simply updated.
+      const versioned = done.filter(({ planUpdate }) => planUpdate)
+      const plain = done.filter(({ planUpdate }) => !planUpdate)
+      if (versioned.length) {
+        const what = filesPhrase(versioned)
+        const one = versioned.length === 1
+        const how =
+          importedWith?.planUpdate === 'replace'
+            ? `Replaced ${what}. ${one ? 'It starts' : 'They start'} again at version 1.0.0. The old ${one ? 'Official is' : 'Officials are'} in Manage → Replaced plans and presentations.`
+            : `Added ${what} as ${one ? 'a new version' : 'new versions'}.`
+        lines.push(
+          line('updated', how + theirs(came, 'came with them.', 'came with them.'), [
+            ...versioned,
+            ...came,
+          ]),
+        )
+      }
+      if (plain.length) {
+        const followers = versioned.length ? [] : came
+        lines.push(
+          line(
+            'updated-files',
+            `Updated ${filesPhrase(plain)}.${theirs(followers, 'came with them.', 'came with them.')}`,
+            [...plain, ...followers],
+          ),
+        )
+      }
       if (changed) {
-        const done = changed.rows.filter(({ id }) => imported.has(id))
         const kept = changed.rows.filter(({ id }) => !imported.has(id))
-        const came = changed.followers.filter(({ id }) => imported.has(id))
         const left = changed.followers.filter(({ id }) => !imported.has(id))
-        if (done.length) {
-          const what = filesPhrase(done)
-          const one = done.length === 1
-          const how =
-            importedWith?.planUpdate === 'replace'
-              ? `Replaced ${what}. ${one ? 'It starts' : 'They start'} again at version 1.0.0. The old ${one ? 'Official is' : 'Officials are'} in Manage → Replaced plans and presentations.`
-              : importedWith?.planUpdate === 'add-version'
-                ? `Added ${what} as ${one ? 'a new version' : 'new versions'}.`
-                : `Updated ${what}.`
-          lines.push(
-            line('updated', how + theirs(came, 'came with them.', 'came with them.'), [
-              ...done,
-              ...came,
-            ]),
-          )
-        }
         if (kept.length)
           lines.push(
             line(
@@ -827,7 +856,9 @@ export function UploadForm({
             ),
           )
       }
-      const added = groups.others.filter(({ id }) => imported.has(id))
+      const added = groups.others.filter(
+        ({ id, status }) => imported.has(id) && status !== 'replace',
+      )
       if (added.length) lines.push(line('added', `Added new: ${filesPhrase(added)}.`, added))
       if (waiting)
         lines.push(
@@ -851,9 +882,21 @@ export function UploadForm({
       const notImported = [...missed, ...missed.flatMap(({ id }) => groups.following.get(id) ?? [])]
       if (notImported.length)
         lines.push(line('not-imported', `Not imported: ${filesPhrase(notImported)}.`, notImported))
-      const same = groups.others.filter(({ status }) => status === 'unchanged')
+      const same = groups.others.filter(
+        ({ status, olderRelease }) => status === 'unchanged' && !olderRelease,
+      )
       if (same.length)
         lines.push(line('unchanged', `Already here with no change: ${filesPhrase(same)}.`, same))
+      // An older release than the one here is neither imported nor the same as the site's copy.
+      const older = groups.others.filter(({ olderRelease }) => olderRelease)
+      if (older.length)
+        lines.push(
+          line(
+            'older',
+            `Not imported, because the site already has a newer release: ${filesPhrase(older)}.`,
+            older,
+          ),
+        )
       lines.push(
         skippedLine(
           [
@@ -985,9 +1028,20 @@ export function UploadForm({
 
   const choicesNeedCheck = report && (!report.taxonomyDecided || reviewNeeded)
   const unanswered = Boolean(report && !imported && changedUnanswered(report.rows, choices))
+  // Replace or Add for a ticked plan or presentation that takes over an Official.
+  const versionOpen = Boolean(report && !imported && versionUnanswered(report.rows, choices))
+  const changedHasVersion = Boolean(
+    report?.planUpdateCheckTokens && changed?.rows.some(({ planUpdate }) => planUpdate),
+  )
+  // Rows ticked on their own that take over an Official ask Replace or Add in their own question,
+  // unless the changed files' answer already says which.
+  const askVersion =
+    Boolean(report?.planUpdateCheckTokens) &&
+    versionRows.some(({ individual }) => individual) &&
+    !(changedHasVersion && choices.replaceAll === true)
   const importBlockedReason = choicesNeedCheck
     ? 'Check these choices first'
-    : unanswered
+    : unanswered || versionOpen
       ? 'Choose what to do first'
       : !selected.size
         ? 'Nothing to import'
@@ -1001,12 +1055,13 @@ export function UploadForm({
     picked: boolean,
     next: Pick<UploadChoices, 'replaceAll' | 'planUpdate'>,
     description: string,
+    name = 'changedFiles',
   ) => (
     <div>
       <label className="ares-upload__choice">
         <input
           type="radio"
-          name="changedFiles"
+          name={name}
           checked={picked}
           onChange={() => setChoices({ ...choices, ...next })}
           aria-describedby={id}
@@ -1160,7 +1215,7 @@ export function UploadForm({
                     {countOf(changedCount, changed.noun, changed.noun)}{' '}
                     {changedCount === 1 ? 'has' : 'have'} changed
                   </legend>
-                  {report.planUpdateCheckTokens ? (
+                  {changedHasVersion ? (
                     <>
                       {answer(
                         'changed-replace',
@@ -1186,7 +1241,7 @@ export function UploadForm({
                       'changed-update',
                       'Update them',
                       choices.replaceAll === true,
-                      { replaceAll: true, planUpdate: undefined },
+                      { replaceAll: true },
                       'Each one takes the place of the copy already here.',
                     )
                   )}
@@ -1194,7 +1249,9 @@ export function UploadForm({
                     'changed-keep',
                     "Don't update these",
                     choices.replaceAll === false,
-                    { replaceAll: false, planUpdate: undefined },
+                    changedHasVersion
+                      ? { replaceAll: false, planUpdate: undefined }
+                      : { replaceAll: false },
                     `Keep the ones already on the site.${theirs(changed.followers, ...notImportedEither)}`,
                   )}
                   <details>
@@ -1203,6 +1260,31 @@ export function UploadForm({
                     </summary>
                     {changedList}
                   </details>
+                </fieldset>
+              )}
+              {askVersion && (
+                <fieldset className="ares-upload__fields">
+                  <legend>For each {noun} you tick below</legend>
+                  {answer(
+                    'version-replace',
+                    'Replace (start again at 1.0.0)',
+                    choices.planUpdate === 'replace',
+                    { planUpdate: 'replace' },
+                    `The new ${noun} becomes version 1.0.0. The old Official is kept out of sight for a year. Saved versions stay, marked ${olderLabel}.`,
+                    'versionMode',
+                  )}
+                  {answer(
+                    'version-add',
+                    'Add as a new version',
+                    choices.planUpdate === 'add-version',
+                    { planUpdate: 'add-version' },
+                    `${
+                      nextVersion
+                        ? `The new ${noun} becomes version ${nextVersion}.`
+                        : `Each new ${noun} gets the next whole version.`
+                    } Everything stays in the history.`,
+                    'versionMode',
+                  )}
                 </fieldset>
               )}
               {decisionList}
@@ -1248,6 +1330,11 @@ export function UploadForm({
                 <p className="ares-upload__replace">
                   Choose what to do with the {countOf(changedCount, 'changed', 'changed')}{' '}
                   {changed.noun} to continue.
+                </p>
+              )}
+              {!unanswered && versionOpen && (
+                <p className="ares-upload__replace">
+                  Choose Replace or Add as a new version to continue.
                 </p>
               )}
               {deletesItems && <p>{restoreAfterDelete}</p>}

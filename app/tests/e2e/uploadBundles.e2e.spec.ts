@@ -505,9 +505,13 @@ test.describe('ZIP upload report', () => {
     await expect(confirm).toBeVisible()
     const question = confirm.getByRole('group', { name: '1 lesson plan has changed' })
     await question.getByText('Show the 1 lesson plan', { exact: true }).click()
+    // Nothing is picked yet, so the row shows what the server does by default: Add.
+    await expect(question.getByRole('radio')).toHaveCount(3)
+    for (const radio of await question.getByRole('radio').all())
+      await expect(radio).not.toBeChecked()
     await expect(
       reportRow(page, 'new.zip/updated.json').getByText(
-        'Replaces the Official (version 1.0.0) with a new version 1.0.0.',
+        'This becomes the new Official version (2.0.0). Earlier versions are kept.',
         { exact: true },
       ),
     ).toBeVisible()

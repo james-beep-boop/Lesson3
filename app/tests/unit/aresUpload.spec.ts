@@ -40,6 +40,7 @@ import {
 import {
   shortFileName,
   type PlanDestination,
+  type UploadChoices,
   type UploadInput,
   type UploadRow,
 } from '../../src/ingest/aresUpload/types'
@@ -456,7 +457,11 @@ it.each([
 describe('plain-language report rows', () => {
   // Checks a ZIP of these files as a Site administrator. `stored` lists the picture names a
   // presentation already in the app uses.
-  async function checkZip(files: Record<string, string | Buffer>, stored: string[] = []) {
+  async function checkZip(
+    files: Record<string, string | Buffer>,
+    stored: string[] = [],
+    destinations: UploadChoices['destinations'] = {},
+  ) {
     const zip = new JSZip()
     for (const [name, content] of Object.entries(files)) zip.file(name, content)
     const { inputs, digest } = await readAresUpload([
@@ -475,7 +480,7 @@ describe('plain-language report rows', () => {
         }),
       },
     } as unknown as PayloadRequest
-    const choices = { destinations: {}, replaceAll: false, replace: [] }
+    const choices = { destinations, replaceAll: false, replace: [] }
     const { report } = await checkAresUpload(req, inputs, digest, choices)
     const row = (path: string) => report.rows.find(({ file }) => file === `pkg.zip/${path}`)!
     return { report, row }
@@ -660,6 +665,41 @@ describe('plain-language report rows', () => {
     // Nothing is left to list on its own.
     expect(groups.others).toEqual([])
     expect(groups.following.size).toBe(0)
+  })
+
+  it('says a presentation waits for its lesson plan only when no plan here knows it', async () => {
+    const { plan, 9: ninth } = release()
+    const folder = 'pkg/Biology/Grade_10/SS1.1_Cell_Structure'
+    const unknownLesson = json({ ...ninth.spec, lessonId: `ARES-L-${'Q'.repeat(8)}` })
+    const otherUnit = json({ ...ninth.spec, unitId: `ARES-U-${'Q'.repeat(8)}` })
+    const files = {
+      [`${folder}/plan.json`]: json({ ...plan, FINAL_EXPLANATION: null }),
+      // The plan here is for this unit, but its lessons don't include this one.
+      [`${folder}/L09.spec.json`]: unknownLesson,
+      // The plan here has this lesson, under a different unit.
+      [`${folder}/L10.spec.json`]: otherUnit,
+      // Nothing here knows this one: it waits for its plan.
+      'pkg/Physics/SS1.1_Measurement/L01.spec.json': json(pilotV2Release()[1].spec),
+    }
+    const { report, row } = await checkZip(files)
+    for (const path of [`${folder}/L09.spec.json`, `${folder}/L10.spec.json`]) {
+      expect(row(path).status, path).toBe('check')
+      expect(row(path).waitingForPlan, path).toBeUndefined()
+    }
+    expect(row('pkg/Physics/SS1.1_Measurement/L01.spec.json').waitingForPlan).toBe(
+      'Physics 1.1 Measurement',
+    )
+    expect(reviewGroups(report.rows).waiting!.rows).toHaveLength(1)
+
+    // A lesson chosen by hand in a plan that lacks the presentation's lesson is not waiting.
+    const physics = row('pkg/Physics/SS1.1_Measurement/L01.spec.json')
+    // A plan in the upload is offered under the negative of its file's id.
+    const planId = -Number(row(`${folder}/plan.json`).id)
+    const chosen = await checkZip(files, [], { [physics.id]: { plan: planId, lesson: 1 } })
+    const chosenRow = chosen.row('pkg/Physics/SS1.1_Measurement/L01.spec.json')
+    expect(chosenRow.status).toBe('check')
+    expect(chosenRow.waitingForPlan).toBeUndefined()
+    expect(reviewGroups(chosen.report.rows).waiting).toBeUndefined()
   })
 
   it('tells used ID files from ones with no presentation', async () => {

@@ -1065,6 +1065,196 @@ it("sends Don't update these as no replacement, with the Add check token", async
   ])
 })
 
+// Review finding R2: a plan or presentation ticked on its own that takes over an Official still
+// needs Replace or Add, whether or not other changed files have their own answer.
+describe.each([
+  {
+    name: 'a lesson retirement',
+    row: { kind: 'lesson-plan', retirement: true, file: 'retiring.json' } as const,
+    legend: 'For each plan you tick below',
+    tick: 'Accept the lesson retirement in retiring.json',
+    receipt: 'Replaced 1 lesson plan.',
+    together: false,
+  },
+  {
+    name: 'a presentation placed by hand',
+    row: { kind: 'lesson-deck', file: 'slides.json' } as const,
+    legend: 'For each presentation you tick below',
+    tick: 'Replace the presentation for slides.json',
+    receipt: 'Replaced 1 presentation.',
+    together: false,
+  },
+  {
+    name: 'a lesson retirement beside changed presentations kept as they are',
+    row: { kind: 'lesson-plan', retirement: true, file: 'retiring.json' } as const,
+    legend: 'For each plan or presentation you tick below',
+    tick: 'Accept the lesson retirement in retiring.json',
+    receipt: 'Replaced 1 lesson plan.',
+    together: true,
+  },
+])('Replace or Add for $name ticked on its own', ({ row, legend, tick, receipt, together }) => {
+  const details = {
+    replace: 'Replaces the Official (version 1.0.0) with a new version 1.0.0.',
+    'add-version': 'This becomes the new Official version (2.0.0). Earlier versions are kept.',
+  }
+  const planUpdate = { nextVersion: '2.0.0', details }
+  const report: UploadReport = {
+    ...checkedPlan,
+    rows: [
+      {
+        id: '1',
+        status: 'replace',
+        sentence: 'Changed on its own.',
+        detail: details['add-version'],
+        individual: true,
+        planUpdate,
+        ...row,
+      },
+      ...(together
+        ? [
+            {
+              id: '2',
+              file: 'L02.spec.json',
+              kind: 'lesson-deck',
+              status: 'replace',
+              sentence: 'Changed presentation.',
+              detail: details['add-version'],
+              planUpdate,
+            } as const,
+          ]
+        : []),
+    ],
+    checkToken: 'add-checked',
+    planUpdateCheckTokens: { replace: 'replace-checked', 'add-version': 'add-checked' },
+  }
+
+  it('asks once a row is ticked, blocks Import until answered and sends the answer', async () => {
+    const posted: FormData[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, { body }: { body: FormData }) => {
+        posted.push(body)
+        if (body.get('action') === 'check') return Response.json(report)
+        if (body.get('action') === 'select') return Response.json({ confirmToken: 'confirmed' })
+        return Response.json({ ...report, imported: ['1'] })
+      }),
+    )
+    render(<UploadForm />)
+    await checkFiles('pkg.zip')
+    if (together) fireEvent.click(screen.getByRole('radio', { name: "Don't update these" }))
+    const question = screen.getByRole('group', { name: legend })
+    const radios = within(question).getAllByRole<HTMLInputElement>('radio')
+    expect(radios.map(({ checked }) => checked)).toEqual([false, false])
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Nothing to import' }).disabled,
+    ).toBe(true)
+    fireEvent.click(screen.getByRole('checkbox', { name: tick }))
+    const blocked = screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Choose what to do first',
+    })
+    expect(blocked.disabled).toBe(true)
+    expect(screen.getByText('Choose Replace or Add as a new version to continue.')).toBeTruthy()
+    fireEvent.click(within(question).getByRole('radio', { name: 'Replace (start again at 1.0.0)' }))
+    expect(screen.queryByText('Choose Replace or Add as a new version to continue.')).toBeNull()
+    expect(screen.getAllByText(details.replace).length).toBeGreaterThan(0)
+    fireEvent.change(screen.getByLabelText('Enter your current password to replace files'), {
+      target: { value: 'current password' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Import 1 file' }))
+    await screen.findByRole('heading', { name: 'Import report:' })
+    for (const form of posted.slice(1)) {
+      expect(form.get('checkToken')).toBe('replace-checked')
+      expect(JSON.parse(String(form.get('choices')))).toMatchObject({
+        planUpdate: 'replace',
+        replace: ['1'],
+      })
+    }
+    const lines = screen.getByRole('list', { name: 'Import report' })
+    expect(lineText(lines.children[0])?.startsWith(`${receipt} `)).toBe(true)
+  })
+})
+
+// Review findings R4 and R7: a changed picture is updated, not replaced as a new version, and an
+// older release is not counted as already here.
+it('tells version changes, plain updates and older releases apart on the receipt', async () => {
+  const details = {
+    replace: 'Replaces the Official (version 1.0.0) with a new version 1.0.0.',
+    'add-version': 'This becomes the new Official version (2.0.0). Earlier versions are kept.',
+  }
+  const report: UploadReport = {
+    ...checkedPlan,
+    rows: [
+      {
+        id: 'd1',
+        file: 'L01.spec.json',
+        kind: 'lesson-deck',
+        status: 'replace',
+        sentence: 'Changed presentation.',
+        detail: details['add-version'],
+        planUpdate: { nextVersion: '2.0.0', details },
+      },
+      {
+        id: 'd2',
+        file: 'L02.spec.json',
+        kind: 'lesson-deck',
+        status: 'replace',
+        sentence: 'Changed presentation.',
+        detail: details['add-version'],
+        planUpdate: { nextVersion: '2.0.0', details },
+      },
+      { id: 'p1', file: 'a.png', kind: 'deck-art', status: 'replace', sentence: 'Picture.' },
+      { id: 'p2', file: 'b.png', kind: 'deck-art', status: 'replace', sentence: 'Picture.' },
+      {
+        id: 'h1',
+        file: 'L03.aids.json',
+        kind: 'teacher-aids',
+        status: 'replace',
+        sentence: 'Aids.',
+      },
+      { id: 's1', file: 'same.json', kind: 'lesson-plan', status: 'unchanged', sentence: 'Same.' },
+      {
+        id: 'o1',
+        file: 'older.json',
+        kind: 'lesson-plan',
+        status: 'unchanged',
+        olderRelease: true,
+        sentence: 'Older.',
+      },
+      {
+        id: 'o2',
+        file: 'older-too.json',
+        kind: 'lesson-plan',
+        status: 'unchanged',
+        olderRelease: true,
+        sentence: 'Older.',
+      },
+    ],
+    checkToken: 'add-checked',
+    planUpdateCheckTokens: { replace: 'replace-checked', 'add-version': 'add-checked' },
+  }
+  const imported = ['d1', 'd2', 'p1', 'p2', 'h1']
+  serve({
+    check: () => Response.json(report),
+    select: () => Response.json({ confirmToken: 'confirmed' }),
+    import: () => Response.json({ ...report, imported }),
+  })
+  render(<UploadForm />)
+  await checkFiles('pkg.zip')
+  fireEvent.click(screen.getByRole('radio', { name: 'Replace (start again at 1.0.0)' }))
+  fireEvent.change(screen.getByLabelText('Enter your current password to replace files'), {
+    target: { value: 'current password' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Import 5 files' }))
+  await screen.findByRole('heading', { name: 'Import report:' })
+  const receipt = screen.getByRole('list', { name: 'Import report' })
+  expect(Array.from(receipt.children).map(lineText)).toEqual([
+    'Replaced 2 presentations. They start again at version 1.0.0. The old Officials are in Manage → Replaced plans and presentations.',
+    'Updated 2 pictures and 1 handout.',
+    'Already here with no change: 1 lesson plan.',
+    'Not imported, because the site already has a newer release: 2 lesson plans.',
+  ])
+})
+
 it.each([
   {
     kinds: ['lesson-deck'] as const,

@@ -665,7 +665,9 @@ One ZIP file. The site works out what each file is.
    them. Replacing a lesson plan or presentation deletes nothing a person saved.
 5. Some files have their own question in the box. Where a presentation says **Needs your
    decision**, choose its sub-strand and lesson. If a release retires a lesson, read which lesson and
-   files are affected, and tick **Accept the lesson retirement** for that file to import it. The
+   files are affected, and tick **Accept the lesson retirement** for that file to import it. If a
+   ticked lesson plan or presentation would take over from an ARES Official, the box also asks
+   **Replace (start again at 1.0.0)** or **Add as a new version** for it. The
    files stay available while the Official version still includes the lesson. When the Official
    version leaves it out, find the files under **Lesson removed** in **Manage**.
 6. If new subjects or grades are listed, tick the ones to create. If a subject name looks like

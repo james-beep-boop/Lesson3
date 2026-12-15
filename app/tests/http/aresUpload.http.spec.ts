@@ -1247,6 +1247,21 @@ it("keeps changed presentations and their files under Don't update these, and re
   expect((await noAnswer.json()).errors[0].message).toBe(
     'Choose what to do with the changed files, then import.',
   )
+  // Updating them without Replace or Add is refused too: the server never picks one.
+  const noMode: UploadChoices = { ...unanswered, replaceAll: true }
+  const noModeReply = await send(
+    'import',
+    report.uploadId,
+    'siteAdmin',
+    noMode,
+    report.checkToken,
+    await confirm(report, 'siteAdmin', noMode),
+    fx.password,
+  )
+  expect(noModeReply.status).toBe(400)
+  expect((await noModeReply.json()).errors[0].message).toBe(
+    'Choose Replace or Add as a new version, then import.',
+  )
   // The answer is bound to the confirmation: one signed for keeping can't import an update.
   const keepToken = await confirm(report, 'siteAdmin', keep)
   expect(

@@ -1435,6 +1435,12 @@ gives each group one recommended action:
   presentation that needs a destination keeps its pickers), new subjects and grades, then the
   password box and Import and Cancel. Nothing below the box asks for a decision. Without an answer
   the server refuses the import (400) and writes nothing; the answer is part of the signed choices.
+  Replace and Add are offered only when a changed lesson plan or presentation takes over an ARES
+  Official; changed pictures and handouts alone get "Update them" and "Don't update these". A plan
+  or presentation with its own tick that takes over an Official (a lesson retirement, for example)
+  gets its own Replace or Add question ("For each plan you tick below") unless the changed files'
+  answer already chose one. The server refuses (400) any import that selects such a row without
+  Replace or Add, so it never picks one by default.
 - **Needs your attention** lists presentations whose lesson plan isn't on the site as one group, by
   sub-strand with a count each ("upload the lesson plans for these sub-strands, then upload this ZIP
   again"), and presentation specs that couldn't be read as one group, named by subject, sub-strand
@@ -1447,9 +1453,11 @@ gives each group one recommended action:
 - `L<n>.buildlog.json` files are a known kind that is never kept or read. With unused ID files they
   are counted on one folded line under **Everything else** ("Skipped N build logs and N unused ID
   files."), after the per-kind lines and the ID-file line, and before the Mac-files line.
-- The import report uses the same groups, one line each with Show details: replaced (or added as new
-  versions, or not updated), added new, not imported because the lesson plans are missing, not
-  imported because they couldn't be read, other files not imported, already here, and skipped.
+- The import report uses the same groups, one line each with Show details: lesson plans and
+  presentations replaced (or added as new versions), other changed files updated, changed files not
+  updated, added new, not imported because the lesson plans are missing, not imported because they
+  couldn't be read, other files not imported, already here, older releases not imported because the
+  site has a newer one, and skipped.
 
 A changed presentation or aids file never deletes the presentation, its versions or anyone's
 drafts (issue 772, operator decision 2026-12-12). The presentation row is kept, so its id, uid and

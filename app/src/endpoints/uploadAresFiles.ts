@@ -14,6 +14,7 @@ import {
   changedUnanswered,
   includesReplacement,
   selectedRows,
+  versionUnanswered,
 } from '../ingest/aresUpload/selection'
 import type { readAresUpload } from '../ingest/aresUpload/inputs'
 import {
@@ -163,6 +164,8 @@ function assertImportable(report: UploadReport, choices: UploadChoices) {
   // Changed files need an answer (update them, or keep the copies here); no answer writes nothing.
   if (changedUnanswered(report.rows, choices))
     throw new APIError('Choose what to do with the changed files, then import.', 400)
+  if (versionUnanswered(report.rows, choices))
+    throw new APIError('Choose Replace or Add as a new version, then import.', 400)
 }
 
 const signInRejected =

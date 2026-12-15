@@ -1578,7 +1578,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                     <li>
                       Where a presentation says <strong>Needs your decision</strong>, choose its
-                      sub-strand and lesson. Tick any lesson retirement you accept.
+                      sub-strand and lesson. Tick any lesson retirement you accept. If a ticked
+                      lesson plan or presentation would take over from an ARES Official, choose{' '}
+                      <strong>Replace</strong> or <strong>Add as a new version</strong> for it too.
                     </li>
                     <li>
                       Tick any new subjects and grades to create. If a subject name looks familiar,

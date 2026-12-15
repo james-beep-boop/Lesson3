@@ -156,7 +156,6 @@ function matchDeck(ctx: UploadContext, file: UploadInput): Match | undefined {
           : unitId && otherUnit
             ? otherSubstrand(unitId, lessonId)
             : missingLesson(lessonId),
-      ...(matches.length > 1 || (unitId && otherUnit) ? {} : waitingForPlan(file)),
     })
     return
   }
@@ -168,7 +167,8 @@ function matchDeck(ctx: UploadContext, file: UploadInput): Match | undefined {
       status: 'check',
       sentence: deckDescription(file),
       detail: missingLesson(lessonId),
-      ...waitingForPlan(file),
+      // No lesson plan here knows this presentation yet; a chosen plan that lacks it is not one.
+      ...(choice ? {} : waitingForPlan(file)),
     })
     return
   }
