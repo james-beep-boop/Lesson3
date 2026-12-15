@@ -71,7 +71,17 @@ describe('the generated Technician guide matches docs/OPS.md Part 1', () => {
     const sourceTable = opsPart1(source).match(/^\|.*\|$(\n^\|.*\|$)*/m)?.[0] ?? ''
     expect(sourceTable).toContain('What you need to do')
     expect(targets).toEqual([...sourceTable.matchAll(/\]\(#([^)]+)\)/g)].map((m) => m[1]))
-    expect(targets.length).toBeGreaterThanOrEqual(8)
+    expect(targets).toEqual([
+      'set-up-a-new-school',
+      'preparing-a-machine-for-another-school--give-it-its-own-installation-id',
+      'update-maandalio',
+      'school-setup-password-locked-recovery-key',
+      'routine-backup',
+      'check-a-backup',
+      'recover-lost-data',
+      'go-back-to-the-previous-version',
+      'upgrading-an-older-backup-arrangement',
+    ])
     const onPage = ids(TECHNICIAN_GUIDE_HTML)
     for (const target of targets) expect(onPage, `#${target}`).toContain(target)
   })

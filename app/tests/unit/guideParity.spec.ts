@@ -269,6 +269,51 @@ const CLAIMS: { what: string; claim: string }[] = [
     what: 'a fresh installation has no factory account or password',
     claim: 'There is no default username or password',
   },
+  { what: 'the name in Swahili', claim: 'Maandalio means preparations in Swahili' },
+  {
+    what: 'the first setup form takes both school fields',
+    claim: 'Enter the school name and ARES school code',
+  },
+  {
+    what: 'the materials step previews the chosen sources',
+    claim: 'See what this school will get',
+  },
+  { what: 'teachers can be added later', claim: 'Skip teachers' },
+  { what: 'backups is the last step before Done', claim: 'Finish setup' },
+  { what: 'Done leads to Manage', claim: 'Done. Check the school details and choose Go to Manage' },
+  {
+    what: 'the copied-server screen explains which records are there',
+    claim:
+      'This server was set up before means the server has records from a school set up on a different machine',
+  },
+  {
+    what: 'teachers can use the site before files are ready',
+    claim:
+      'Teaching materials may take one to three hours to prepare. You can use the site while the server works.',
+  },
+  { what: 'the update is in System', claim: 'Manage → System → Update Maandalio' },
+  {
+    what: 'the four update sources',
+    claim: 'an update from a phone, a USB key, the internet or the server image',
+  },
+  {
+    what: 'the site restarts during an update',
+    claim: 'The site will be unavailable for a few minutes',
+  },
+  { what: 'the button that confirms going back', claim: 'confirm with Go back' },
+  {
+    what: 'restore is available in the browser',
+    claim: 'Choose a backup and select Restore this backup',
+  },
+  {
+    what: 'browser restore gives 30 days to undo',
+    claim: 'Undo restore is available for 30 days after a browser restore',
+  },
+  { what: 'uploading on a phone', claim: 'choose a ZIP saved on the phone' },
+  {
+    what: 'a whole grade can be uploaded in one ZIP',
+    claim: 'To load a whole grade from the browser, choose one ZIP up to 4 GB',
+  },
   {
     what: 'Site Administrator approval is the default for new accounts on every site',
     claim: 'New accounts need Site Administrator approval by default.',
@@ -542,7 +587,11 @@ const OPS_CLAIMS: { what: string; claim: string }[] = [
   },
 ]
 
-const RETIRED = ['Manage → Editing access']
+const RETIRED = [
+  'Manage → Editing access',
+  'Create the first Site administrator',
+  'It is not a button in the browser',
+]
 
 describe('the in-app guide and USER_GUIDE.md preserve shared rules', () => {
   const md = flatten(read(GUIDE_MD, 'The repo-root bind mount from scripts/in-deps.sh is missing.'))
@@ -553,6 +602,41 @@ describe('the in-app guide and USER_GUIDE.md preserve shared rules', () => {
   it('reads both guides', () => {
     expect(md).toContain('Maandalio')
     expect(page).toContain('Subject-grade administrators')
+  })
+
+  it('keeps the five school setup steps in screen order', () => {
+    const manual = read(GUIDE_MD, 'USER_GUIDE.md missing')
+      .split('### Set up this school')[1]
+      ?.split('\n### ')[0]
+    const setup = read(GUIDE_PAGE, 'The /guide page moved?')
+      .split('id="manage.setup"')[1]
+      ?.split('</GuideAccordionPanel>')[0]
+    const steps = ['School', 'Teaching materials', 'Teachers', 'Backups', 'Done']
+    expect([...manual!.matchAll(/^\d+\. \*\*([^*]+)\.\*\*/gm)].map((m) => m[1])).toEqual(steps)
+    expect([...setup!.matchAll(/<li>\s*<strong>([^<]+)\.<\/strong>/g)].map((m) => m[1])).toEqual(
+      steps,
+    )
+  })
+
+  it('lists the same Manage sections, purposes and roles in both guides', () => {
+    const manual = read(GUIDE_MD, 'USER_GUIDE.md missing')
+      .split('### What’s in Manage')[1]
+      ?.split('\n### ')[0]
+    const overview = read(GUIDE_PAGE, 'The /guide page moved?')
+      .split('aria-labelledby="manage.overview"')[1]
+      ?.split('</table>')[0]
+    expect(manual).toBeDefined()
+    expect(overview).toBeDefined()
+    const manualRows = [...manual!.matchAll(/^\| ([^|]+) \| ([^|]+) \| ([^|]+) \|$/gm)]
+      .slice(2)
+      .map(([, ...cells]) => cells.map((cell) => cell.trim()))
+    const guideRows = [
+      ...overview!.matchAll(
+        /<tr>\s*<th scope="row">([\s\S]*?)<\/th>\s*<td>([\s\S]*?)<\/td>\s*<td>([\s\S]*?)<\/td>\s*<\/tr>/g,
+      ),
+    ].map(([, ...cells]) => cells.map((cell) => flatten(cell).trim()))
+    expect(guideRows).toHaveLength(17)
+    expect(manualRows).toEqual(guideRows)
   })
 
   /**
@@ -588,7 +672,7 @@ describe('the in-app guide and USER_GUIDE.md preserve shared rules', () => {
     })
   }
 
-  it('does not publish an incomplete restore command — recovery is handed off to docs/OPS.md', () => {
+  it('hands restore steps off to the Technician guide without publishing a file path or incomplete command', () => {
     const md = read(GUIDE_MD, 'USER_GUIDE.md missing')
     const page = read(GUIDE_PAGE, 'The /guide page moved?')
     const incomplete = /AGE_IDENTITY=.*restore-db\.sh/
@@ -596,8 +680,10 @@ describe('the in-app guide and USER_GUIDE.md preserve shared rules', () => {
       incomplete,
     )
     expect(page, '/guide must not contain an incomplete restore command').not.toMatch(incomplete)
-    expect(md).toContain('docs/OPS.md')
-    expect(page).toContain('docs/OPS.md')
+    expect(md).not.toContain('docs/OPS.md')
+    expect(page).not.toContain('docs/OPS.md')
+    expect(md).toContain('[Technician guide](/guide/technician) for backup setup and restore steps')
+    expect(page).toMatch(/<TechnicianGuideLink \/> for backup setup and restore steps/)
   })
 
   /**
@@ -675,4 +761,25 @@ describe('docs/OPS.md Part 1 keeps the technician steps the Guide points to', ()
       expect(ops, `docs/OPS.md Part 1 is missing: "${claim}"`).toContain(flatten(claim))
     })
   }
+})
+
+it('gives the ARES email address with each contact instruction and makes it clickable in the Guide', () => {
+  const address = 'MarkK@AresEducation.org'
+  const rawPage = read(GUIDE_PAGE, 'The /guide page moved?')
+  for (const source of [
+    rawPage,
+    read(GUIDE_MD, 'USER_GUIDE.md missing'),
+    opsPart1(read(OPS_MD, 'docs/OPS.md missing')),
+  ]) {
+    const contact = /\b(?:contact|call|ask|tell) ARES\b/gi
+    const prose = flatten(source)
+    const directions = [...prose.matchAll(contact)]
+    expect(directions.length).toBeGreaterThan(0)
+    for (const match of directions) {
+      expect(prose.slice(match.index + match[0].length)).toMatch(/^ at MarkK@AresEducation\.org\b/)
+    }
+  }
+  const addresses = [...rawPage.matchAll(/<a href="mailto:([^"]+)">\s*([^<\s]+)\s*<\/a>/g)]
+  expect(addresses.length).toBeGreaterThanOrEqual(2)
+  for (const [, href, label] of addresses) expect([href, label]).toEqual([address, address])
 })

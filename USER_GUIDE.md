@@ -1,5 +1,7 @@
 # Maandalio — User Guide
 
+Maandalio means *preparations* in Swahili.
+
 Use Maandalio to find and read ARES lesson plans. When you download a plan, the app makes the Word or
 PDF file for you.
 
@@ -8,7 +10,7 @@ lessons and manage accounts, and **Messages** to contact other people with Maand
 with editing access also see saved-version and comparison controls. To see how the roles fit
 together, read [How teachers and administrators work together](#role-notes).
 
-This is the complete offline reference. The in-app guide at `/guide` shows an overview of each area
+This is the complete offline reference. The in-app Guide shows an overview of each area
 and gives detailed steps only for tasks available to the signed-in user. Keep the facts in both guides
 in step when either changes.
 
@@ -427,6 +429,31 @@ structure, and choose which version is Official for their subjects and grades. S
 can manage all accounts, subjects, grades, and lesson plans: open, edit, download, mark Official, or
 delete plans across all subjects and grades.
 
+### What’s in Manage
+
+Both means Site admin and Subject-grade admin. Teachers with editing access can also see their own
+drafts and saved versions under Lesson plans and Presentations.
+
+| Section | What it is for | Who sees it |
+| --- | --- | --- |
+| Users → Pending approvals | Approve new accounts or review editing requests. Subject-grade admins see requests for their own subjects and grades. The panel appears when there is something to review. | Both |
+| Users → Accounts | Find, create and manage user accounts. | Site admin |
+| Users → Add teachers from a file | Add several teachers at once and print their sign-in sheet. | Site admin |
+| Users → Roles & Access | Manage who can edit or administer a subject and grade. | Both, when there are subject-grade groups to show |
+| Subjects and grades | Add or change subjects and grades. | Site admin |
+| Usage | See how people use the teaching materials. | Both |
+| Lesson plans | Find drafts and saved versions. Administrators can delete versions they manage. | Both |
+| Presentations | Find drafts and saved versions. Administrators can delete versions they manage. | Both |
+| Supporting documents | Find files such as Quick Checks and answer keys. | Both |
+| Upload lesson plans, presentations and documents | Load teaching materials. Subject-grade admins can upload presentations and their files for their own subjects and grades. | Both |
+| Recently deleted | See and restore deleted items you manage. | Both |
+| Replaced plans and presentations | See earlier ARES releases when there are replacements. | Site admin |
+| System → Features | Change the school name, ARES school code and site settings. | Site admin |
+| System → Term dates | Set the dates your school uses for each term. | Site admin |
+| System → Installation status | See how the site is set up and which services are working. | Site admin |
+| System → Backups | See backup status. Make, check or restore a copy if browser backup jobs are enabled. | Site admin |
+| System → Update Maandalio | Install an update or go back after an update, if browser updates are enabled. | Site admin |
+
 ### Review a saved version and make it Official
 
 *Who: Subject-grade admin, Site admin*
@@ -479,51 +506,65 @@ In *Manage → Users → Roles & Access*, choose someone who already has editing
 and grade. Confirm to make them the administrator. You keep editing access but lose administrator
 access. Only a Site administrator can make you an administrator again.
 
-### Set up the first Site administrator
+### Set up this school
+
+<a id="set-up-the-first-site-administrator"></a>
 
 *Who: Site admin*
 
-- **Get your site ready:** if no account exists yet, the sign-in page shows a one-time
-  _Create the first Site administrator_ form. There is no default username or password.
+Connect your phone or computer to the school Wi-Fi. On your first visit to a new school server, the
+sign-in page shows **Set up this school**.
 
-  After you create the account, the short tour of the lesson plan pages opens first. It stays open
-  until you choose **Skip tour** or **Start browsing** (or press Escape), so tapping outside it does
-  nothing. Once you finish or skip it, it does not open again on any computer or phone you sign in
-  on. Then a short welcome lists the steps that get your site ready. Before **Set up this school**
-  is finished, it lists all seven setup steps. After setup, it lists three: create a second Site
-  administrator, test Word and PDF downloads, and assign subject-grade administrators.
-  Choose **Go to Manage** to open Manage at the top, with the **Getting started** panel visible. You
-  do not need to finish any step first. Choose **Remind me next time** to see the welcome again the
-  next time you sign in.
-  1. Create a second Site administrator in **Manage → Users → Accounts**. Sign in with it once in a
-     private window. If one password is lost, the other account gets you back in.
-  2. Check **Manage → System → Backups** to see if backups are running.
-  3. Set the **School name** in **Manage → System → Features**.
-  4. Upload lesson plans, presentations and documents.
-  5. Test Word and PDF downloads: download one lesson as Word and PDF. The first download after a big
-     upload can take a few minutes.
-  6. Add your teachers in **Accounts**, or let them sign up and approve them there.
-  7. Assign subject-grade administrators: choose one per subject and grade in **Roles & Access**. They
-     give teachers editing access.
+1. **School.** Enter the school name and ARES school code. Enter your name and email address for the
+   first Site administrator. Enter the same password twice. Choose **Set up this school**. There is
+   no default username or password.
+2. **Teaching materials.** Choose the sources to use, such as files already on the server or a ZIP
+   you choose on your phone or computer. Choose **See what this school will get**, review the list
+   and choose **Use these**. Enter your password if asked.
+3. **Teachers.** Add teachers from a file and print their sign-in sheet, or choose **Skip
+   teachers**.
+4. **Backups.** Check where the server keeps its backups. Set up the school’s USB backup if the
+   option is available. Choose **Finish setup**.
+5. **Done.** Check the school details and choose **Go to Manage**. If the server is preparing files,
+   look for **Teaching materials ready** when they are done.
 
-  The **Getting started** panel at the top of **Manage** lists the same steps. Before setup is
-  finished, it lists all seven; after setup, it lists the three remaining steps above. An open circle
-  means a step is not done yet, and a check mark means it is done; finished steps stay in the list.
-  Choose **Mark done** after testing the downloads or assigning subject-grade administrators. The
-  site checks the other steps for you. When all its steps are done, the panel shows **7 of 7** before
-  setup or **3 of 3** after setup. The panel stays visible until you choose **Hide this**, which
-  removes it for all Site administrators. **Review setup items** brings it back.
-- **Install or update the server:** installing Maandalio on a new school server is a job for
-  the technician. They follow the instructions that come with the program. Before they hand the server
-  over, they should:
-  1. create two Site administrator accounts and check that both can sign in;
-  2. set the **School name**;
-  3. set up backups;
-  4. upload the files;
-  5. open a lesson and check that it downloads as Word and PDF.
+Teaching materials may take one to three hours to prepare. You can use the site while the server
+works.
 
-  Updating the program later is also a job for the technician. Updating the program does not add new
-  lesson plans: you upload those yourself (see **Upload lesson plans, presentations and documents** below).
+**This server was set up before** means the server has records from a school set up on a different
+machine. For the same school, sign in as its Site administrator and choose **Keep everything**. For
+a different school, ask the technician to follow the **Start fresh** steps.
+
+After you create the account, the short tour of the lesson plan pages opens first. It stays open
+until you choose **Skip tour** or **Start browsing** (or press Escape), so tapping outside it does
+nothing. Once you finish or skip it, it does not open again on any computer or phone you sign in
+on. Then a short welcome lists the steps that get your site ready. Before **Set up this school**
+is finished, it lists all seven setup steps. After setup, it lists three: create a second Site
+administrator, test Word and PDF downloads, and assign subject-grade administrators.
+Choose **Go to Manage** to open Manage at the top, with the **Getting started** panel visible. You
+do not need to finish any step first. Choose **Remind me next time** to see the welcome again the
+next time you sign in.
+
+1. Create a second Site administrator in **Manage → Users → Accounts**. Sign in with it once in a
+   private window. If one password is lost, the other account gets you back in.
+2. Check **Manage → System → Backups** to see if backups are running.
+3. Set the **School name** in **Manage → System → Features**.
+4. Upload lesson plans, presentations and documents.
+5. Test Word and PDF downloads: download one lesson as Word and PDF. The first download after a big
+   upload can take a few minutes.
+6. Add your teachers in **Accounts**, or let them sign up and approve them there.
+7. Assign subject-grade administrators: choose one per subject and grade in **Roles & Access**. They
+   give teachers editing access.
+
+The **Getting started** panel at the top of **Manage** lists the same steps. Before setup is
+finished, it lists all seven; after setup, it lists the three remaining steps above. An open circle
+means a step is not done yet, and a check mark means it is done; finished steps stay in the list.
+Choose **Mark done** after testing the downloads or assigning subject-grade administrators. The
+site checks the other steps for you. When all its steps are done, the panel shows **7 of 7** before
+setup or **3 of 3** after setup. The panel stays visible until you choose **Hide this**, which
+removes it for all Site administrators. **Review setup items** brings it back.
+
+For setup details, see the [Technician guide](/guide/technician#set-up-a-new-school).
 
 ### Approve or create an account
 
@@ -599,10 +640,10 @@ Answer Keys.
 One ZIP file. The site works out what each file is.
 
 1. Open **Manage** and choose **Upload lesson plans, presentations and documents** to expand it.
-2. Choose a ZIP, a folder or individual files. For a whole release or a whole grade, use one ZIP
-   up to 4 GB.
-3. Choose **Upload and review**. Keep the page open while the ZIP is sent. Files that need something from
-   you are listed first, each with what it is in bold and its file name in grey. The other files
+2. Choose a ZIP, a folder or individual files. On a phone, connect to the school Wi-Fi and choose a
+   ZIP saved on the phone. To load a whole grade from the browser, choose one ZIP up to 4 GB.
+3. Choose **Upload and review**. Keep the page open while the ZIP is sent. Files that need something
+   from you are listed first, each with what it is in bold and its file name in grey. The other files
    fold into one line per kind, such as "Presentations: 25 new". Choose **Show details** under a
    line to see its files.
 4. Where a presentation says **Needs your decision**, choose its sub-strand and lesson. Choose
@@ -675,7 +716,7 @@ Good to know:
   If the files or choices change, check them again before importing.
 - If the program asks for an update, ask the technician to update it and try the same ZIP again.
   If a file looks damaged, get a fresh copy. If a set is refused because its release name was
-  reused, ask ARES for a corrected set.
+  reused, ask ARES at MarkK@AresEducation.org for a corrected set.
 
 Find supporting files under **Supporting documents** in the lesson catalogue.
 
@@ -750,85 +791,83 @@ opened them. Use **Download weekly counts (.csv)** to save all the weekly record
   first and last day, choose **Save** and enter your password. Only a Site administrator can change them.
   Once a term has started, only its last day can change. Once it has ended, its dates stay as they are.
 
-### Backups and recovery for server operators
+### Backups and recovery
+
+<a id="backups-and-recovery-for-server-operators"></a>
 
 *Who: Site admin*
 
-Being a Site administrator in Maandalio does not give you a server login or a recovery key.
-If your technician has enabled backup jobs, you can make and check a backup from
-**Manage → System → Backups** on the school network.
+Being a Site administrator in Maandalio does not give you a server login or a recovery key. On the
+school Wi-Fi, open **Manage → System → Backups**. If the technician has enabled backup jobs, you can
+make and check a backup here.
 
 **Make a backup**
 
 1. Plug in the school’s USB backup drive.
-2. Press **Back up to USB**.
+2. Choose **Back up to USB**.
 3. Wait for **Backup done. You can remove the drive now.**
 
-If there is no USB drive set up, press **Back up now** to make a copy on the server disk.
+If no USB backup is set up, choose **Back up now**. Wait for **Backup done.**
 
 **Check that a backup works**
 
 1. Press **Choose a backup** and pick a copy.
-2. Press **Check a backup**.
-3. Enter the backup password from the recovery sheet and press **Start check**.
+2. Choose **Check a backup**.
+3. Enter the backup password from the recovery sheet and choose **Start check**.
 4. Wait for **This backup restores correctly**. The server has restored and removed a test copy.
 
-**How backups work**
+**Read the status lines**
 
-Once the technician has set them up, backups happen automatically. You do not need to
-do anything to start each backup. Copies can be saved on the server’s own disk and on a USB drive
-(or online). Your school may have only one of these set up. Check each backup line to see which
-copies succeeded:
+Once backups are set up, the school server checks what is due soon after startup and each hour while
+it is on.
 
-- **On the server’s own disk.** This copy helps after a mistake, such as a bad update or a deleted
-  lesson. It is lost if the disk breaks, the server is stolen or burned, or the server is wiped and
-  reinstalled.
-- **On the school’s USB backup drive.** Leave the drive plugged into the server so the next backup
-  reaches it. When someone can, take it to another building, and plug it back in when it returns.
-  A copy kept away from the server can survive if the server is stolen or damaged.
+- **Disk backup**, **USB backup** and **Remote backup** report each copy separately. Backup up to
+  date is judged by when the backup’s data was taken, not by when it was copied.
+- **Overdue** means the copy is too old. The USB limit is 30 days unless the technician changes it.
+  Plug the drive back in so the next backup can use it. **Not connected** can be normal while the
+  drive is away.
+- **None set up** means there is no copy set up in that place. The other backups still run. Ask the
+  technician to add the disk copy. Ask them about a USB copy too, so a backup can be kept away from
+  the server.
+- **Routine backups** shows how many days a backup ran in the past week. **Last attempt** shows
+  whether the last try worked, failed or missed a disconnected drive. Tell the technician if a copy
+  fails.
+- **Agreed recovery time** says how soon the school should be working again. If there is no
+  agreement, it says “Not agreed”. The school also agrees how much work it could lose. A limit of
+  one week means accepting the loss of up to a week’s work.
+- **Full recovery** reads “Not yet tested” until rebuilding the installation on another machine has
+  been shown to work. **Who recovers** shows whom to call, if recorded.
+- **School recovery key** shows who can open the copies. **Password-locked (set up …)** means you
+  need the locked key and the password from the recovery sheet. **School recovery key configured**
+  means the school keeps the key separately. If it says **Recovery needs ARES**, contact ARES at
+  MarkK@AresEducation.org.
+- **Restore** shows the result of a restore or a return to an earlier version when one has run.
 
-On a school server the backup schedule checks what is due soon after startup and each hour
-while the server is on.
+**Restore a backup**
 
-**Check your backups**
+With backup jobs enabled, open **Manage → System → Backups**. Choose a backup and select **Restore
+this backup**. Restoring puts the data from that backup back on the site. Work saved since that
+backup will be lost. **Undo restore** is available for 30 days after a browser restore of a backup.
+Undo puts back the data you had before the restore. Work saved since the restore will be lost from
+the live site.
 
-Open **Manage → System → Backups**. Each line is one finding:
+See the [Technician guide](/guide/technician) for backup setup and restore steps.
 
-- **Disk backup** and **USB backup** say “Up to date” when there is a recent copy. Backup up to date
-  is judged by when the backup’s data was taken, not by when it was copied. A school that keeps its
-  copy online instead of on a USB drive sees **Remote backup**.
-- **USB backup: Overdue** means the newest copy is older than the school’s USB backup limit. This
-  is 30 days unless the technician has set a different limit. Plug the drive back in so the next
-  backup can use it. A fresh disk copy never hides an overdue USB copy.
-- **Not connected** is fine while the drive is away, but the drive still needs to come back.
-- **USB backup: None set up** means no USB backup has been configured. Ask the technician to add one, so that a
-  copy can leave the building.
-- **Disk backup: None set up** means the server has no folder for the disk copy yet (usual after
-  updating an older server). The other backups still run. Ask the technician to add the disk copy.
-- A line saying the **last attempt** failed: tell the technician. One copy failing needs attention
-  even if the other copy worked.
-- **Agreed recovery time** shows how quickly the school should be working again. The school agrees
-  this with the technician; until then the page says “Not agreed”. How much recent work the school
-  accepts it could lose is a separate agreement, used to judge the age of disk and online backups.
-  A limit of one week means accepting the loss of up to a week’s work.
-- **Full recovery** reads “Not yet tested” until rebuilding the installation on another machine from
-  its backups has been shown to work. This is normal for now.
-- **School recovery key** shows who can open the backups. See below.
+### Update Maandalio
 
-**If you need to recover data**
+*Who: Site admin*
 
-Recovering data replaces everything in Maandalio with the contents of a backup. It is not a
-button in the browser: the technician does it. Before you call them, look at **School recovery key**
-on the Backups page:
+When browser updates are enabled, open **Manage → System → Update Maandalio**.
+Choose **Open update**.
 
-- **Password-locked (set up …)** — the technician needs the backup drive and the password from the
-  recovery sheet. ARES can also open these backups.
-- **School recovery key configured** — the school keeps its own key for these backups. The
-  technician needs that key.
-- **Recovery needs ARES** — contact ARES. Do not try to recover data without them.
+You can get an update from a phone, a USB key, the internet or the server image. Ask teachers to
+save their work first. The site will be unavailable for a few minutes.
 
-The technician’s steps for setting up backups and recovering data are in the Operations manual,
-`docs/OPS.md` Part 1, which comes with the program.
+If **Go back to version…** is available, you can choose it and confirm with **Go back**. This puts
+back the previous version and the data from before the update. Work saved since the update will be
+lost.
+
+For the steps, see the [Technician guide](/guide/technician#update-maandalio).
 
 ### Switch and moderate Discussions
 
@@ -877,9 +916,6 @@ Also good to know:
 - Only the account owner and Site administrators can see an email address. In *Manage → Users → Roles
   & Access*, Subject-grade administrators can see addresses only for people listed under the subjects
   and grades they manage.
-
-Setting up the server, backups and recovery are jobs for the technician: see the Operations manual,
-`docs/OPS.md` Part 1, which comes with the program.
 
 ---
 

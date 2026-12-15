@@ -49,7 +49,7 @@ export function computeGuideAvailablePanels(
     // Site Admins use the full appoint/replace/remove controls, not the self-demotion handover flow.
     subjectAdmin && !siteAdmin && 'manage.handover',
     subjectOrSiteAdmin && 'manage.candidates',
-    siteAdmin && 'manage.first-admin',
+    siteAdmin && 'manage.setup',
     siteAdmin && 'manage.accounts',
     siteAdmin && 'manage.import-teachers',
     siteAdmin && 'manage.passwords',
@@ -63,6 +63,7 @@ export function computeGuideAvailablePanels(
     subjectOrSiteAdmin && 'manage.usage',
     siteAdmin && 'manage.system',
     siteAdmin && 'manage.backups',
+    siteAdmin && 'manage.update',
     siteAdmin && 'manage.discussions',
   ]
 

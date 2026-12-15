@@ -82,6 +82,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
           actions={<PageBackLink href="/" label="Back to lesson plans" />}
         />
         <p>
+          {PRODUCT_NAME} means <em>preparations</em> in Swahili.
+        </p>
+        <p>
           Choose what you want to do. Each task shows who can do it. You only see steps for tasks
           you can do. Some editing and administrator tasks are limited to particular subjects and
           grades.
@@ -1055,6 +1058,126 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 plans.
               </p>
 
+              <h3 id="manage.overview">What’s in Manage</h3>
+              <p>
+                Both means Site admin and Subject-grade admin. Teachers with editing access can also
+                see their own drafts and saved versions under Lesson plans and Presentations.
+              </p>
+              <table className="guide-table" aria-labelledby="manage.overview">
+                <thead>
+                  <tr>
+                    <th scope="col">Section</th>
+                    <th scope="col">What it is for</th>
+                    <th scope="col">Who sees it</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th scope="row">Users → Pending approvals</th>
+                    <td>
+                      Approve new accounts or review editing requests. Subject-grade admins see
+                      requests for their own subjects and grades. The panel appears when there is
+                      something to review.
+                    </td>
+                    <td>Both</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Users → Accounts</th>
+                    <td>Find, create and manage user accounts.</td>
+                    <td>Site admin</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Users → Add teachers from a file</th>
+                    <td>Add several teachers at once and print their sign-in sheet.</td>
+                    <td>Site admin</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Users → Roles &amp; Access</th>
+                    <td>Manage who can edit or administer a subject and grade.</td>
+                    <td>Both, when there are subject-grade groups to show</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Subjects and grades</th>
+                    <td>Add or change subjects and grades.</td>
+                    <td>Site admin</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Usage</th>
+                    <td>See how people use the teaching materials.</td>
+                    <td>Both</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Lesson plans</th>
+                    <td>
+                      Find drafts and saved versions. Administrators can delete versions they
+                      manage.
+                    </td>
+                    <td>Both</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Presentations</th>
+                    <td>
+                      Find drafts and saved versions. Administrators can delete versions they
+                      manage.
+                    </td>
+                    <td>Both</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Supporting documents</th>
+                    <td>Find files such as Quick Checks and answer keys.</td>
+                    <td>Both</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Upload lesson plans, presentations and documents</th>
+                    <td>
+                      Load teaching materials. Subject-grade admins can upload presentations and
+                      their files for their own subjects and grades.
+                    </td>
+                    <td>Both</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Recently deleted</th>
+                    <td>See and restore deleted items you manage.</td>
+                    <td>Both</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Replaced plans and presentations</th>
+                    <td>See earlier ARES releases when there are replacements.</td>
+                    <td>Site admin</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">System → Features</th>
+                    <td>Change the school name, ARES school code and site settings.</td>
+                    <td>Site admin</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">System → Term dates</th>
+                    <td>Set the dates your school uses for each term.</td>
+                    <td>Site admin</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">System → Installation status</th>
+                    <td>See how the site is set up and which services are working.</td>
+                    <td>Site admin</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">System → Backups</th>
+                    <td>
+                      See backup status. Make, check or restore a copy if browser backup jobs are
+                      enabled.
+                    </td>
+                    <td>Site admin</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">System → Update {PRODUCT_NAME}</th>
+                    <td>
+                      Install an update or go back after an update, if browser updates are enabled.
+                    </td>
+                    <td>Site admin</td>
+                  </tr>
+                </tbody>
+              </table>
+
               {can('manage.make-official') && (
                 <GuideAccordionPanel
                   id="manage.make-official"
@@ -1178,17 +1301,54 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                 </GuideAccordionPanel>
               )}
 
-              {can('manage.first-admin') && (
+              {can('manage.setup') && (
                 <GuideAccordionPanel
-                  id="manage.first-admin"
-                  title="Set up the first Site administrator"
+                  id="manage.setup"
+                  title="Set up this school"
+                  legacyAnchors={['manage.first-admin', 'site-admins.first-admin']}
                   who={['site']}
                 >
                   <p>
-                    If no account exists yet, the sign-in page shows a one-time{' '}
-                    <em>Create the first Site administrator</em> form. There is no default username
-                    or password. After creating the first account, create and test a second Site
-                    administrator so someone can still manage the site if you forget your password.
+                    Connect your phone or computer to the school Wi-Fi. On your first visit to a new
+                    school server, the sign-in page shows <strong>Set up this school</strong>.
+                  </p>
+                  <ol className="guide-steps">
+                    <li>
+                      <strong>School.</strong> Enter the school name and ARES school code. Enter
+                      your name and email address for the first Site administrator. Enter the same
+                      password twice. Choose <strong>Set up this school</strong>. There is no
+                      default username or password.
+                    </li>
+                    <li>
+                      <strong>Teaching materials.</strong> Choose the sources to use, such as files
+                      already on the server or a ZIP you choose on your phone or computer. Choose{' '}
+                      <strong>See what this school will get</strong>, review the list and choose{' '}
+                      <strong>Use these</strong>. Enter your password if asked.
+                    </li>
+                    <li>
+                      <strong>Teachers.</strong> Add teachers from a file and print their sign-in
+                      sheet, or choose <strong>Skip teachers</strong>.
+                    </li>
+                    <li>
+                      <strong>Backups.</strong> Check where the server keeps its backups. Set up the
+                      school’s USB backup if the option is available. Choose{' '}
+                      <strong>Finish setup</strong>.
+                    </li>
+                    <li>
+                      <strong>Done.</strong> Check the school details and choose{' '}
+                      <strong>Go to Manage</strong>. If the server is preparing files, look for{' '}
+                      <strong>Teaching materials ready</strong> when they are done.
+                    </li>
+                  </ol>
+                  <p>
+                    Teaching materials may take one to three hours to prepare. You can use the site
+                    while the server works.
+                  </p>
+                  <p>
+                    <strong>This server was set up before</strong> means the server has records from
+                    a school set up on a different machine. For the same school, sign in as its Site
+                    administrator and choose <strong>Keep everything</strong>. For a different
+                    school, ask the technician to follow the <strong>Start fresh</strong> steps.
                   </p>
                   <p>
                     After <em>Set up this school</em> is finished, the <em>Getting started</em>{' '}
@@ -1197,23 +1357,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     finished, it lists all seven setup steps.
                   </p>
                   <p>
-                    Installing {PRODUCT_NAME} on a new school server is a job for the technician.
-                    They follow the instructions that come with the program. Before they hand the
-                    server over, they should:
-                  </p>
-                  <ol className="guide-steps">
-                    <li>create two Site administrator accounts and check that both can sign in;</li>
-                    <li>
-                      set the <em>School name</em>;
-                    </li>
-                    <li>set up backups;</li>
-                    <li>upload lesson plans, presentations and documents;</li>
-                    <li>open a lesson and check that it downloads as Word and PDF.</li>
-                  </ol>
-                  <p>
-                    Updating the program later is also a job for the technician. Updating the
-                    program does not add new lesson plans: you upload those yourself (see{' '}
-                    <em>Upload lesson plans, presentations and documents</em>).
+                    For setup details, see the <TechnicianGuideLink section="set-up-a-new-school" />
+                    .
                   </p>
                 </GuideAccordionPanel>
               )}
@@ -1376,8 +1521,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       <em>Upload lesson plans, presentations and documents</em> to expand it.
                     </li>
                     <li>
-                      Choose a ZIP, a folder or individual files. For a whole release or a whole
-                      grade, use one ZIP up to 4 GB.
+                      Choose a ZIP, a folder or individual files. On a phone, connect to the school
+                      Wi-Fi and choose a ZIP saved on the phone. To load a whole grade from the
+                      browser, choose one ZIP up to 4 GB.
                     </li>
                     <li>
                       When uploading Quick Checks or Answer Keys, choose Word or PDF copies. Include
@@ -1481,7 +1627,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     </li>
                     <li>
                       <strong>The whole set is refused</strong> because an ARES release name was
-                      reused for different lessons. Ask ARES for a corrected set.
+                      reused for different lessons. Ask ARES at{' '}
+                      <a href="mailto:MarkK@AresEducation.org">MarkK@AresEducation.org</a> for a
+                      corrected set.
                     </li>
                     <li>
                       <strong>A lesson matches an older ARES release.</strong> The list marks it
@@ -1622,38 +1770,39 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
               {can('manage.backups') && (
                 <GuideAccordionPanel
                   id="manage.backups"
-                  title="Backups and recovery for server operators"
+                  title="Backups and recovery"
                   who={['site']}
                 >
                   <p>
                     Being a Site administrator in {PRODUCT_NAME} does not give you a server login or
-                    a recovery key. If your technician has enabled backup jobs, you can make and
-                    check a backup from <em>Manage → System → Backups</em> on the school network.
+                    a recovery key. On the school Wi-Fi, open{' '}
+                    <strong>Manage → System → Backups</strong>. If the technician has enabled backup
+                    jobs, you can make and check a backup here.
                   </p>
                   <h4>Make a backup</h4>
-                  <ol>
+                  <ol className="guide-steps">
                     <li>Plug in the school’s USB backup drive.</li>
                     <li>
-                      Press <strong>Back up to USB</strong>.
+                      Choose <strong>Back up to USB</strong>.
                     </li>
                     <li>
                       Wait for <strong>Backup done. You can remove the drive now.</strong>
                     </li>
                   </ol>
                   <p>
-                    If there is no USB drive set up, press <strong>Back up now</strong> to make a
-                    copy on the server disk.
+                    If no USB backup is set up, choose <strong>Back up now</strong>. Wait for{' '}
+                    <strong>Backup done.</strong>
                   </p>
                   <h4>Check that a backup works</h4>
-                  <ol>
+                  <ol className="guide-steps">
                     <li>
                       Press <strong>Choose a backup</strong> and pick a copy.
                     </li>
                     <li>
-                      Press <strong>Check a backup</strong>.
+                      Choose <strong>Check a backup</strong>.
                     </li>
                     <li>
-                      Enter the backup password from the recovery sheet and press{' '}
+                      Enter the backup password from the recovery sheet and choose{' '}
                       <strong>Start check</strong>.
                     </li>
                     <li>
@@ -1661,106 +1810,95 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       restored and removed a test copy.
                     </li>
                   </ol>
-                  <h4>How backups work</h4>
+                  <h4>Read the status lines</h4>
                   <p>
-                    Once the technician has set them up, backups happen automatically. You do not
-                    need to do anything to start each backup. Copies can be saved on the server’s
-                    own disk and on a USB drive (or online). Your school may have only one of these
-                    set up. Check each backup line to see which copies succeeded:
+                    Once backups are set up, the school server checks what is due soon after startup
+                    and each hour while it is on.
                   </p>
-                  <ul>
+                  <ul className="guide-steps">
                     <li>
-                      <strong>On the server’s own disk.</strong> This copy helps after a mistake,
-                      such as a bad update or a deleted lesson. It is lost if the disk breaks, the
-                      server is stolen or burned, or the server is wiped and reinstalled.
+                      <strong>Disk backup</strong>, <strong>USB backup</strong> and{' '}
+                      <strong>Remote backup</strong> report each copy separately. Backup up to date
+                      is judged by when the backup’s data was taken, not by when it was copied.
                     </li>
                     <li>
-                      <strong>On the school’s USB backup drive.</strong> Leave the drive plugged
-                      into the server so the next backup reaches it. When someone can, take it to
-                      another building, and plug it back in when it returns. A copy kept away from
-                      the server can survive if the server is stolen or damaged.
-                    </li>
-                  </ul>
-                  <p>
-                    On a school server the backup schedule checks what is due soon after startup and
-                    each hour while the server is on.
-                  </p>
-                  <h4>Check your backups</h4>
-                  <p>
-                    Open <em>Manage → System → Backups</em>. Each line is one finding:
-                  </p>
-                  <ul>
-                    <li>
-                      <strong>Disk backup</strong> and <strong>USB backup</strong> say “Up to date”
-                      when there is a recent copy. Backup up to date is judged by when the backup’s
-                      data was taken, not by when it was copied. A school that keeps its copy online
-                      instead of on a USB drive sees <strong>Remote backup</strong>.
+                      <strong>Overdue</strong> means the copy is too old. The USB limit is 30 days
+                      unless the technician changes it. Plug the drive back in so the next backup
+                      can use it. <strong>Not connected</strong> can be normal while the drive is
+                      away.
                     </li>
                     <li>
-                      <strong>USB backup: Overdue</strong> means the newest copy is older than the
-                      school’s USB backup limit. This is 30 days unless the technician has set a
-                      different limit. Plug the drive back in so the next backup can use it. A fresh
-                      disk copy never hides an overdue USB copy.
+                      <strong>None set up</strong> means there is no copy set up in that place. The
+                      other backups still run. Ask the technician to add the disk copy. Ask them
+                      about a USB copy too, so a backup can be kept away from the server.
                     </li>
                     <li>
-                      <strong>Not connected</strong> is fine while the drive is away, but the drive
-                      still needs to come back.
+                      <strong>Routine backups</strong> shows how many days a backup ran in the past
+                      week. <strong>Last attempt</strong> shows whether the last try worked, failed
+                      or missed a disconnected drive. Tell the technician if a copy fails.
                     </li>
                     <li>
-                      <strong>USB backup: None set up</strong> means no USB backup has been
-                      configured. Ask the technician to add one, so that a copy can leave the
-                      building.
-                    </li>
-                    <li>
-                      <strong>Disk backup: None set up</strong> means the server has no folder for
-                      the disk copy yet (usual after updating an older server). The other backups
-                      still run. Ask the technician to add the disk copy.
-                    </li>
-                    <li>
-                      A line saying the <strong>last attempt</strong> failed: tell the technician.
-                      One copy failing needs attention even if the other copy worked.
-                    </li>
-                    <li>
-                      <strong>Agreed recovery time</strong> shows how quickly the school should be
-                      working again. The school agrees this with the technician; until then the page
-                      says “Not agreed”. How much recent work the school accepts it could lose is a
-                      separate agreement, used to judge the age of disk and online backups. A limit
-                      of one week means accepting the loss of up to a week’s work.
+                      <strong>Agreed recovery time</strong> says how soon the school should be
+                      working again. If there is no agreement, it says “Not agreed”. The school also
+                      agrees how much work it could lose. A limit of one week means accepting the
+                      loss of up to a week’s work.
                     </li>
                     <li>
                       <strong>Full recovery</strong> reads “Not yet tested” until rebuilding the
-                      installation on another machine from its backups has been shown to work. This
-                      is normal for now.
+                      installation on another machine has been shown to work.{' '}
+                      <strong>Who recovers</strong> shows whom to call, if recorded.
                     </li>
                     <li>
-                      <strong>School recovery key</strong> shows who can open the backups. See
-                      below.
+                      <strong>School recovery key</strong> shows who can open the copies.{' '}
+                      <strong>Password-locked (set up …)</strong> means you need the locked key and
+                      the password from the recovery sheet.{' '}
+                      <strong>School recovery key configured</strong> means the school keeps the key
+                      separately. If it says <strong>Recovery needs ARES</strong>, contact ARES at{' '}
+                      <a href="mailto:MarkK@AresEducation.org">MarkK@AresEducation.org</a>.
+                    </li>
+                    <li>
+                      <strong>Restore</strong> shows the result of a restore or a return to an
+                      earlier version when one has run.
                     </li>
                   </ul>
-                  <h4>If you need to recover data</h4>
+                  <h4>Restore a backup</h4>
                   <p>
-                    Recovering data replaces everything in {PRODUCT_NAME} with the contents of a
-                    backup. It is not a button in the browser: the technician does it. Before you
-                    call them, look at <strong>School recovery key</strong> on the Backups page:
+                    With backup jobs enabled, open <strong>Manage → System → Backups</strong>.
+                    Choose a backup and select <strong>Restore this backup</strong>. Restoring puts
+                    the data from that backup back on the site. Work saved since that backup will be
+                    lost. <strong>Undo restore</strong> is available for 30 days after a browser
+                    restore of a backup. Undo puts back the data you had before the restore. Work
+                    saved since the restore will be lost from the live site.
                   </p>
-                  <ul>
-                    <li>
-                      <strong>Password-locked (set up …)</strong> — the technician needs the backup
-                      drive and the password from the recovery sheet. ARES can also open these
-                      backups.
-                    </li>
-                    <li>
-                      <strong>School recovery key configured</strong> — the school keeps its own key
-                      for these backups. The technician needs that key.
-                    </li>
-                    <li>
-                      <strong>Recovery needs ARES</strong> — contact ARES. Do not try to recover
-                      data without them.
-                    </li>
-                  </ul>
                   <p>
-                    The technician’s steps for setting up backups, updating the program and
-                    recovering data are in the <TechnicianGuideLink />.
+                    See the <TechnicianGuideLink /> for backup setup and restore steps.
+                  </p>
+                </GuideAccordionPanel>
+              )}
+
+              {can('manage.update') && (
+                <GuideAccordionPanel
+                  id="manage.update"
+                  title={`Update ${PRODUCT_NAME}`}
+                  who={['site']}
+                >
+                  <p>
+                    When browser updates are enabled, open{' '}
+                    <strong>Manage → System → Update {PRODUCT_NAME}</strong>. Choose{' '}
+                    <strong>Open update</strong>.
+                  </p>
+                  <p>
+                    You can get an update from a phone, a USB key, the internet or the server image.
+                    Ask teachers to save their work first. The site will be unavailable for a few
+                    minutes.
+                  </p>
+                  <p>
+                    If <strong>Go back to version…</strong> is available, you can choose it and
+                    confirm with <strong>Go back</strong>. This puts back the previous version and
+                    the data from before the update. Work saved since the update will be lost.
+                  </p>
+                  <p>
+                    For the steps, see the <TechnicianGuideLink section="update-maandalio" />.
                   </p>
                 </GuideAccordionPanel>
               )}
@@ -1842,11 +1980,6 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
           </GuideAccordionPanel>
         </div>
       </GuideAccordion>
-
-      <p className="guide-more guide-technician">
-        Setting up the server, backups and recovery are jobs for the technician: see the Operations
-        manual, <code>docs/OPS.md</code> Part 1, which comes with the program.
-      </p>
 
       <footer className="guide-footer">
         <div className="guide-footer__credit">
