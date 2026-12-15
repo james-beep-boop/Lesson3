@@ -11,6 +11,13 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-15 — The Rock will store off-site copies for Online schools (#898)
+
+David chose the Rock at Kenya Lessons. It had about 387 GB free, and shared supporting files
+keep one school's expected total near 3–4 GB. Each school's store has its own login and a
+10 GB default quota. Schools encrypt backups before sending them. Use WebDAV through the
+Cloudflare Tunnel with 90 MB pieces to stay within its 100 MB request limit.
+
 ## 2026-12-15 — Offline or Online school: one setting decides which internet features show (#897)
 
 David (thread "Simplify the tech's first-time setup"): most ARES schools have no internet, some have it
@@ -18483,3 +18490,4 @@ independent: USB defaults to 30 days, disk uses the school’s agreed maximum da
 - 2026-12-14, #878: Once a term has ended, should its dates be locked so they can't be changed? — Yes <!-- agentd #878 q:7f5c23b0ffb99378 -->
 - 2026-12-14, #880: Should a whole-plan Word or PDF download count for every lesson in the 'Most used lessons' chart? — No <!-- agentd #880 q:b4439d78387908b3 -->
 - 2026-12-15, #897: On an Offline school, should the setup page still show the Kenya Lessons link for downloading the ZIP on a phone with mobile data? — Yes <!-- agentd #897 q:5c9ef3fd0e510d66 -->
+- 2026-12-15, #903: A school set up on an older version that has no account yet now reads Offline until setup. Should it read Online instead? — No <!-- agentd #903 q:01b0e1ec5876bf64 -->
