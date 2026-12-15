@@ -123,6 +123,16 @@ describe('renderTechnicianGuide', () => {
     expect(html).not.toContain('&lt;a id=')
   })
 
+  it('makes a heading id from its visible text only, as GitHub does', () => {
+    for (const [heading, id] of [
+      ['## Keep `.env` & the *keys* safe', 'keep-env--the-keys-safe'],
+      ['## The <b>raw</b> part', 'the-brawb-part'],
+      ['### A **bold** `code` heading', 'a-bold-code-heading'],
+    ]) {
+      expect(renderTechnicianGuide(ops(heading)), heading).toContain(` id="${id}">`)
+    }
+  })
+
   it('turns a link to a section that is not on the page into plain text', () => {
     const html = renderTechnicianGuide(ops('See [the operator steps](#only-in-part-2).'))
     expect(html).toContain('See the operator steps.')
@@ -132,16 +142,20 @@ describe('renderTechnicianGuide', () => {
   it('keeps raw HTML escaped, whatever its shape', () => {
     for (const raw of [
       '<script>alert(1)</script>',
+      '<SCRIPT>alert(1)</SCRIPT >',
       '<img src=x onerror="alert(1)">',
       '<a id="x" onclick="alert(1)"></a>',
       '<a id="x"></a><script>alert(1)</script>',
       '<a id="X Y"></a>',
+      '<A ID="x"></A>',
       '<div>block</div>',
+      '<!-- comment -->',
       'Inline <b onmouseover="alert(1)">bold</b> text.',
     ]) {
       const html = renderTechnicianGuide(ops(raw))
-      expect(html, raw).not.toMatch(/<(script|img|div|b)\b/)
-      expect(html, raw).not.toMatch(/<a [^>]*on\w+=/)
+      // Every tag left is one micromark writes itself: a paragraph around the escaped text.
+      const tags = [...html.matchAll(/<\/?([^\s/>]*)/g)].map((m) => m[1])
+      expect(tags, raw).toEqual(tags.filter((tag) => tag === 'p'))
       expect(html, raw).toContain('&lt;')
     }
   })

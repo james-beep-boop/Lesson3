@@ -33,11 +33,28 @@ export function opsPart1(source: string): string {
 /** micromark's escaped form of an OPS.md anchor paragraph: `<a id="…"></a>` alone on its line. */
 const ESCAPED_ANCHOR = '<p>&lt;a id=&quot;([a-z0-9-]+)&quot;&gt;&lt;/a&gt;</p>'
 
+/**
+ * The visible text of a heading's HTML: tags and character references left out. A walk over the
+ * characters, not a `replace` of `<…>`: one pass of such a pattern can leave a new tag behind (CodeQL's
+ * "incomplete multi-character sanitization"). The slug keeps only letters, digits, `_`, spaces and
+ * hyphens in any case, so an id can never hold markup.
+ */
+function visibleText(html: string): string {
+  let text = ''
+  let skipUntil = ''
+  for (const ch of html) {
+    if (skipUntil) {
+      if (ch === skipUntil) skipUntil = ''
+    } else if (ch === '<') skipUntil = '>'
+    else if (ch === '&') skipUntil = ';'
+    else text += ch
+  }
+  return text
+}
+
 /** GitHub's heading slug: lower case, punctuation dropped, each space a hyphen. */
 function slug(innerHtml: string): string {
-  return innerHtml
-    .replace(/<[^>]*>/g, '')
-    .replace(/&(amp|lt|gt|quot);/g, '')
+  return visibleText(innerHtml)
     .toLowerCase()
     .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '')
     .replace(/ /g, '-')
