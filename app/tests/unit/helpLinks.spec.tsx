@@ -32,6 +32,8 @@ import { resolveGuidePanelState, type GuidePanelId } from '@/components/Guide/pa
 import { AccordionPanel, AccordionProvider } from '@/components/Manage/Accordion'
 import { SystemUpdatePanel } from '@/components/Manage/SystemUpdatePanel'
 import { manageStepHref } from '@/lib/gettingStarted'
+import { openInManageHref } from '@/components/Guide/OpenInManage'
+import { resolveServerPanelState, type PanelId } from '@/components/Manage/panelState'
 
 const user = (overrides: Partial<User> = {}): User =>
   ({ id: 1, roles: [], assignments: [], ...overrides }) as User
@@ -128,12 +130,21 @@ describe('Open in Manage links in the Guide', { timeout: 15000 }, () => {
     vi.stubEnv('UPDATE_BROWSER_CONTROL', '1')
   })
 
-  /** Each Guide section that has an Open in Manage link, and where it goes. */
-  async function openInManageLinks(reader: User): Promise<Record<string, string>> {
-    session.requireUser.mockResolvedValue({
-      payload: { find: async () => ({ docs: [] }) },
-      user: reader,
-    })
+  /**
+   * Each Guide section that has an Open in Manage link, and where it goes. `subjectGrades` is how
+   * many subject-grades the reader's Roles & Access would show.
+   */
+  async function openInManageLinks(
+    reader: User,
+    { subjectGrades = 1 } = {},
+  ): Promise<Record<string, string>> {
+    const find = vi.fn(async ({ collection }: { collection: string }) => ({
+      docs:
+        collection === 'subject-grades'
+          ? Array.from({ length: subjectGrades }, (_, id) => ({ id }))
+          : [],
+    }))
+    session.requireUser.mockResolvedValue({ payload: { find }, user: reader })
     render(await UserGuidePage({ searchParams: Promise.resolve({}) }))
     const links = [...document.querySelectorAll('a')].filter(
       (a) => a.textContent === 'Open in Manage',
@@ -142,29 +153,31 @@ describe('Open in Manage links in the Guide', { timeout: 15000 }, () => {
   }
 
   const SITE_ADMIN_LINKS = {
-    'manage.candidates': manageStepHref('plans'),
-    'manage.access': manageStepHref('users.access'),
-    'manage.accounts': manageStepHref('users.accounts'),
-    'manage.import-teachers': manageStepHref('users.import-teachers'),
-    'manage.passwords': manageStepHref('users.accounts'),
-    'manage.roles': manageStepHref('users.access'),
-    'manage.curriculum': manageStepHref('curriculum'),
-    'manage.upload': manageStepHref('upload'),
-    'manage.repair': manageStepHref('plans'),
-    'manage.delete': manageStepHref('plans.delete'),
-    'manage.recently-deleted': manageStepHref('recently-deleted'),
-    'manage.usage': manageStepHref('usage'),
-    'manage.system': manageStepHref('system'),
-    'manage.backups': manageStepHref('system.backups'),
-    'manage.update': manageStepHref('system.update'),
-    'manage.discussions': manageStepHref('system.features'),
+    'manage.make-official': openInManageHref('presentations'),
+    'manage.candidates': openInManageHref('plans.versions'),
+    'manage.access': openInManageHref('users.access'),
+    'manage.accounts': openInManageHref('users.accounts'),
+    'manage.import-teachers': openInManageHref('users.import-teachers'),
+    'manage.passwords': openInManageHref('users.accounts'),
+    'manage.roles': openInManageHref('users.access'),
+    'manage.curriculum': openInManageHref('curriculum'),
+    'manage.upload': openInManageHref('upload'),
+    'manage.repair': openInManageHref('plans.repair'),
+    'manage.delete': openInManageHref('plans.delete'),
+    'manage.recently-deleted': openInManageHref('recently-deleted'),
+    'manage.usage': openInManageHref('usage'),
+    'manage.system': openInManageHref('system.deployment'),
+    'manage.backups': openInManageHref('system.backups'),
+    'manage.update': openInManageHref('system.update'),
+    'manage.discussions': openInManageHref('system.features'),
   }
 
   it('gives a Site administrator a link from each Manage section to its panel', async () => {
     expect(await openInManageLinks(siteAdmin)).toEqual(SITE_ADMIN_LINKS)
     expect(SITE_ADMIN_LINKS['manage.backups']).toBe(
-      '/admin?open=system.backups&at=panel-system-backups',
+      '/admin?open=system,system.backups&at=panel-system-backups',
     )
+    expect(SITE_ADMIN_LINKS['manage.usage']).toBe(manageStepHref('usage'))
   })
 
   it('leaves out the Update link while browser updates are off, as Manage leaves out the panel', async () => {
@@ -174,13 +187,26 @@ describe('Open in Manage links in the Guide', { timeout: 15000 }, () => {
     expect(links).toHaveProperty('manage.backups')
   })
 
+  it.each([
+    ['Site administrator', siteAdmin, ['manage.access', 'manage.roles']],
+    ['Subject-grade administrator', subjectAdmin, ['manage.access', 'manage.handover']],
+  ])(
+    'leaves out the Roles & Access links for a %s with no subject-grade, as Manage leaves out the panel',
+    async (_label, reader, sections) => {
+      const links = await openInManageLinks(reader, { subjectGrades: 0 })
+      for (const section of sections) expect(links).not.toHaveProperty(section)
+      expect(links).toHaveProperty('manage.usage')
+    },
+  )
+
   it('gives a Subject-grade administrator only the panels Manage shows them', async () => {
     expect(await openInManageLinks(subjectAdmin)).toEqual({
-      'manage.candidates': manageStepHref('plans'),
-      'manage.access': manageStepHref('users.access'),
-      'manage.handover': manageStepHref('users.access'),
-      'manage.upload': manageStepHref('upload'),
-      'manage.recently-deleted': manageStepHref('recently-deleted'),
+      'manage.make-official': openInManageHref('presentations'),
+      'manage.candidates': openInManageHref('plans.versions'),
+      'manage.access': openInManageHref('users.access'),
+      'manage.handover': openInManageHref('users.access'),
+      'manage.upload': openInManageHref('upload'),
+      'manage.recently-deleted': openInManageHref('recently-deleted'),
       'manage.usage': '/admin?open=usage&at=panel-usage',
     })
   })
@@ -191,4 +217,28 @@ describe('Open in Manage links in the Guide', { timeout: 15000 }, () => {
   ])('gives a %s no Open in Manage link', async (_label, reader) => {
     expect(await openInManageLinks(reader)).toEqual({})
   })
+
+  /** What Manage opens for a link, given the panels it renders for this caller. */
+  function manageOpens(href: string, available: PanelId[]) {
+    const query = Object.fromEntries(new URL(href, 'http://school').searchParams)
+    return resolveServerPanelState(query, available).open
+  }
+
+  it.each([
+    ['plans.versions', 'plans', ['plans.mine', 'plans.delete']],
+    ['plans.repair', 'plans', ['plans.mine', 'plans.delete']],
+    ['system.deployment', 'system', ['system.features', 'system.backups']],
+    ['users.access', 'users', ['users.accounts']],
+  ] as const)(
+    'opens %s inside %s when Manage shows it, and the box alone when it does not',
+    (panel, box, siblings) => {
+      const href = openInManageHref(panel)
+      expect(manageOpens(href, [box, ...siblings, panel])).toEqual(
+        expect.arrayContaining([box, panel]),
+      )
+      const without = manageOpens(href, [box, ...siblings])
+      expect(without).toContain(box)
+      expect(without).not.toContain(panel)
+    },
+  )
 })

@@ -12,6 +12,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 - **Help links (#885).** Backups, Update Maandalio, Usage, Term dates, Upload and Set up this school have a **Help** link to their Guide section, and the Guide's Manage sections have **Open in Manage**; the welcome now says "Welcome to Maandalio, <name>!", Subject-grade administrators' welcome adds Usage, and the Update page moved to `/update` (`/update-lesson3` redirects).
 
+- **Upload password box (#888).** On a big upload, typing in **Enter your current password to replace files** is instant again: the box no longer redraws the whole report on each letter, and the report's lists are worked out once per check. The label now has a gap before its box on the upload page, in Manage and on Set up this school.
+
 - **School guides (#868).** The Guide, User Guide and Technician guide explain school setup, browser updates and backups, and uploads from a phone or for a whole grade. The Technician guide fits phone screens, and the User Guide links to the offline manual.
 
 - **Technician guide (#867).** Site Administrators can read `docs/OPS.md` Part 1 in the app as the **Technician guide** (`/guide/technician`), linked from the Guide, Manage → System, Backups, Update and Set up this school; after changing Part 1, run `npm run generate:technician-guide` in `app/`.

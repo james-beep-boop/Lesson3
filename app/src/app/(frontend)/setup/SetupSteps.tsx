@@ -302,6 +302,12 @@ export function SetupSteps({
               )}
             </section>
           ))}
+          {review?.systemJunkSkipped ? (
+            <p>
+              Skipped {review.systemJunkSkipped} hidden Mac system files. This is normal when a
+              folder is zipped on a Mac.
+            </p>
+          ) : null}
           <div className={styles.card}>
             <h3>Add more</h3>
             <button className={plain} type="button" disabled={busy} onClick={checkOnline}>
@@ -488,7 +494,7 @@ export function SetupSteps({
           >
             {review.requiresPassword && (
               <div className={styles.card}>
-                <label htmlFor="setup-current-password">
+                <label htmlFor="setup-current-password" className={styles.fieldLabel}>
                   Enter your current password to replace files.
                 </label>
                 <PasswordInput

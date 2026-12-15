@@ -18,6 +18,13 @@ import { findAresZip, stageAresZip } from '../ares-upload/sendZip'
 import styles from './update.module.css'
 
 const api = '/api/update-control'
+
+/**
+ * Where the page goes once the server answers again after a restart (issue 885). Not `/update`: Go
+ * back can restore a build from before that address, which serves this page only at
+ * `/update-lesson3`. Every build answers there; newer ones redirect it to `/update`.
+ */
+export const RECONNECT_ADDRESS = '/update-lesson3'
 const sources: Record<UpdateSource, string> = {
   usb: 'USB key',
   image: 'Server image',
@@ -126,7 +133,7 @@ export function UpdateLesson3() {
 
   const showStatus = useEffectEvent((next: UpdateStatus) => {
     if (restarting) {
-      window.location.reload()
+      window.location.replace(RECONNECT_ADDRESS)
       return
     }
     setStatus(next)
@@ -155,7 +162,7 @@ export function UpdateLesson3() {
 
   const connectionLost = useEffectEvent(async (code?: number) => {
     if (code === 401 || code === 403) {
-      window.location.reload()
+      window.location.replace(RECONNECT_ADDRESS)
       return false
     }
     if (code === 404 && launch?.goBackVersion) {

@@ -112,6 +112,7 @@ export type UploadReport = {
   confirmToken?: string
   imported?: string[]
   messageWarnings?: string[]
+  systemJunkSkipped?: number
   created?: CreatedTaxonomy[]
   error?: string
   /** Checked and imported by a background job (a ZIP sent in parts). */

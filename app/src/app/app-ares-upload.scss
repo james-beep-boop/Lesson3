@@ -15,8 +15,10 @@
   margin-block: 1rem;
 }
 
+/* A box sits under its label text, with a small gap, as on the site's other forms (#888). */
 .ares-upload__fields label,
 .ares-upload__fields label > input[type='file'],
+.ares-upload__fields label > input[type='password'],
 .ares-upload__destination select {
   display: block;
   max-width: 100%;

@@ -98,9 +98,13 @@ for (const [width, result] of [
     await expect(
       page.getByText('Maandalio is restarting. This page reloads by itself.'),
     ).toBeVisible()
+    // Through the old address, which a build restored by Go back still serves (issue 885).
+    const reconnect = page.waitForRequest(`${BASE}/update-lesson3`)
     const reload = page.waitForEvent('framenavigated', (frame) => frame === page.mainFrame())
     step = 'done'
+    await reconnect
     await reload
+    await expect(page).toHaveURL(`${BASE}/update`)
     const message =
       result === 'updated'
         ? 'Updated to v1.3.'

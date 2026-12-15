@@ -1,4 +1,4 @@
-import type { Payload } from 'payload'
+import type { Payload, Where } from 'payload'
 
 import { isSiteAdmin, mayIdentifyGrantCandidates, subjectGradeIdsByRole, toId } from '../access'
 import type { User } from '../payload-types'
@@ -100,6 +100,36 @@ export interface RolesAccess {
  * `emailReadAccess` on the `users` collection is UNCHANGED (Site-Admin-or-self), so every other
  * surface — REST, Local API, the messaging roster — still withholds addresses.
  */
+/**
+ * The subject-grades whose Roles & Access groups a caller sees (rule 2 below), or null for a caller
+ * who sees none at all (rule 1). Manage shows the panel only when this finds at least one.
+ */
+function rolesAccessSubjectGrades(user: User | null): Where | null {
+  const siteAdmin = isSiteAdmin(user)
+  const adminSgIds = subjectGradeIdsByRole(user, ['subjectAdmin'])
+  if (!siteAdmin && adminSgIds.length === 0) return null
+  return siteAdmin ? {} : { id: { in: adminSgIds } }
+}
+
+/**
+ * Whether Manage shows this caller Roles & Access, without building the roster: the Guide's
+ * Open in Manage link to it (issue 885) shows on the same condition.
+ */
+export async function hasRolesAccessGroups(payload: Payload, user: User | null): Promise<boolean> {
+  const where = rolesAccessSubjectGrades(user)
+  if (!where) return false
+  const { docs } = await payload.find({
+    collection: 'subject-grades',
+    overrideAccess: false,
+    user,
+    depth: 0,
+    limit: 1,
+    where,
+    select: { displayName: true },
+  })
+  return docs.length > 0
+}
+
 export async function buildRolesAccess({
   payload,
   user,
@@ -107,11 +137,10 @@ export async function buildRolesAccess({
   payload: Payload
   user: User | null
 }): Promise<RolesAccess> {
-  const siteAdmin = isSiteAdmin(user)
-  const adminSgIds = subjectGradeIdsByRole(user, ['subjectAdmin'])
   // Rule 1. Returning before either query is what makes "no address reaches a non-admin" a property
   // of this function rather than of the caller's markup.
-  if (!siteAdmin && adminSgIds.length === 0) {
+  const sgWhere = rolesAccessSubjectGrades(user)
+  if (!sgWhere) {
     return { roster: [], grantableIds: [], groups: [] }
   }
 
@@ -126,7 +155,7 @@ export async function buildRolesAccess({
       pagination: false,
       sort: 'displayName',
       // Rule 2.
-      where: siteAdmin ? {} : { id: { in: adminSgIds } },
+      where: sgWhere,
       select: { displayName: true },
     }),
     payload.find({

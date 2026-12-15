@@ -10,6 +10,7 @@ import { APIError, createLocalReq, type Payload, type PayloadRequest } from 'pay
 import { canImportDecks, isSiteAdmin, isSubjectAdminFor } from '../../access'
 import { refreshCaller } from '../../endpoints/respond'
 import { canonicalJson } from '../../lib/canonicalJson'
+import { isSystemJunkFile } from '../../lib/systemJunkFile'
 import { IngestError } from '../errors'
 import type { CreatedTaxonomyRecord } from '../index'
 import { sha256 } from '../lessonManifest'
@@ -331,7 +332,10 @@ function mergeRow(rows: Map<string, UploadRow>, row: UploadRow) {
 async function checkLarge(req: PayloadRequest, upload: Upload, job: BackgroundUpload) {
   const zip = await openZip(upload, job.zip)
   // Refuse early by name. Indexing also counts JSON objects under other names.
-  if (zip.entries.filter(({ name }) => /\.json$/i.test(name)).length > MAX_ARES_JSON_FILES)
+  if (
+    zip.entries.filter(({ name }) => !isSystemJunkFile(name) && /\.json$/i.test(name)).length >
+    MAX_ARES_JSON_FILES
+  )
     throw new IngestError(`Choose up to ${MAX_ARES_JSON_FILES} JSON files at a time.`)
   await assertFreeSpace(0, zip.expandedBytes)
   job.total = zip.entries.length
@@ -453,6 +457,7 @@ async function checkLarge(req: PayloadRequest, upload: Upload, job: BackgroundUp
     ...(planUpdate ? { planUpdateCheckTokens: tokens } : {}),
     uploadId: upload.id,
     background: true,
+    ...(index.systemJunkSkipped ? { systemJunkSkipped: index.systemJunkSkipped } : {}),
   }
   upload.checked = true
 }

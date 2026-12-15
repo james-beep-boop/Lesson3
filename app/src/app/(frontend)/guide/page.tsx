@@ -24,6 +24,7 @@ import {
   replayTourScopeIds,
 } from '@/lib/editingTour'
 import { requireUser } from '@/lib/session'
+import { hasRolesAccessGroups } from '@/lib/editorGroups'
 import { systemFlagsForRender } from '@/lib/systemFlags'
 import { updateBrowserEnabled } from '@/lib/updateJobs'
 import MenuHeading from '../lessons/[id]/MenuHeading'
@@ -56,10 +57,12 @@ const ADMINS = ['sga', 'site'] as const
 
 export default async function UserGuidePage({ searchParams }: UserGuidePageProps) {
   const [{ payload, user }, params] = await Promise.all([requireUser(), searchParams])
-  const [flags, tourGrants] = await Promise.all([
+  const [flags, tourGrants, rolesAccess] = await Promise.all([
     systemFlagsForRender(payload),
     // Best effort: a failed read replays the teacher tour alone rather than losing the Guide.
     loadEditingTourGrantsOrNone(payload, replayTourScopeIds(user)),
+    // Manage shows Roles & Access only when there is a subject-grade to show in it.
+    hasRolesAccessGroups(payload, user),
   ])
   const available = computeGuideAvailablePanels(user, flags)
   const { open, focusTarget } = resolveGuidePanelState(params, available)
@@ -1189,6 +1192,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="Review a saved version and make it Official"
                   who={ADMINS}
                 >
+                  <OpenInManage panel="presentations" />
                   <ol className="guide-steps">
                     <li>
                       Open the lesson page and review the saved versions in the <em>N versions</em>{' '}
@@ -1221,7 +1225,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="Review saved versions"
                   who={ADMINS}
                 >
-                  <OpenInManage panel="plans" />
+                  <OpenInManage panel="plans.versions" />
                   <p>
                     <em>Manage → Lesson plans → Delete individual versions</em> lists saved versions
                     that are not Official for your subjects and grades. Open one to review it, or
@@ -1260,7 +1264,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="Grant or remove editing access"
                   who={ADMINS}
                 >
-                  <OpenInManage panel="users.access" />
+                  {rolesAccess && <OpenInManage panel="users.access" />}
                   <p>
                     The number by <em>Manage</em> shows how many editing requests for your subjects
                     and grades are waiting. In <em>Manage → Users → Pending approvals</em>, you see
@@ -1290,7 +1294,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="Hand administration to another person"
                   who={['sga']}
                 >
-                  <OpenInManage panel="users.access" />
+                  {rolesAccess && <OpenInManage panel="users.access" />}
                   <ol className="guide-steps">
                     <li>
                       In <em>Roles &amp; Access</em>, choose someone who already has editing access
@@ -1479,7 +1483,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
 
               {can('manage.roles') && (
                 <GuideAccordionPanel id="manage.roles" title="Manage user roles" who={['site']}>
-                  <OpenInManage panel="users.access" />
+                  {rolesAccess && <OpenInManage panel="users.access" />}
                   <ol className="guide-steps">
                     <li>
                       Open <em>Manage → Users → Roles &amp; Access</em>.
@@ -1664,7 +1668,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="Set an Official version for a plan"
                   who={['site']}
                 >
-                  <OpenInManage panel="plans" />
+                  <OpenInManage panel="plans.repair" />
                   <p>
                     Open <em>Manage → Lesson plans → Set an Official version</em>. This section
                     appears only when a plan has no Official version selected. Open the plan and
@@ -1738,7 +1742,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="Check site and backup status"
                   who={['site']}
                 >
-                  <OpenInManage panel="system" />
+                  <OpenInManage panel="system.deployment" />
                   <p>
                     <em>Manage → System → Installation status</em> shows the site address, the
                     address used in emailed links (marked in red if email is set up and people

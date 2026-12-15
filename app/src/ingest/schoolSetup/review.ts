@@ -347,6 +347,10 @@ export async function reviewTeachingMaterials(
     grouped.set(key, group)
   }
   const summary = {
+    systemJunkSkipped: batches.reduce(
+      (total, batch) => total + (batch.upload?.systemJunkSkipped ?? 0),
+      0,
+    ),
     sources: [
       {
         id: INSTALLED,

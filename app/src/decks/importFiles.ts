@@ -11,6 +11,7 @@ import {
   readBoundedZipEntry,
 } from '../ingest/uploadFiles'
 import { canonicalJson } from '../lib/canonicalJson'
+import { isSystemJunkFile } from '../lib/systemJunkFile'
 import { deckAidsErrors, deckAidsWarnings } from './aids'
 import { artIdPattern, deckArtIds, deckSpecErrors, withoutDeckIds } from './spec'
 
@@ -190,7 +191,7 @@ export async function readDeckUpload(
   const zip = await openUploadZip(file)
   const entries = Object.values(zip.files).filter((entry) => {
     const name = entry.unsafeOriginalName ?? entry.name
-    return !entry.dir && !name.startsWith('__MACOSX/') && !basename(name).startsWith('._')
+    return !entry.dir && !isSystemJunkFile(name)
   })
   const budget = { limit: MAX_EXPANDED_BYTES, remaining: MAX_EXPANDED_BYTES }
   const specs: ParsedSpec[] = []
