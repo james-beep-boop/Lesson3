@@ -3,6 +3,7 @@ import { originInstallationField, worldwideIdField } from '../fields/identity'
 
 import { redactReplyEndpoint } from '../endpoints/discussionActions'
 import {
+  countForumPost,
   joinReplyAuthor,
   orderReply,
   rejectContentEdits,
@@ -41,7 +42,7 @@ export const DiscussionReplies: CollectionConfig = {
   hooks: {
     beforeValidate: [stampReplyCreate],
     beforeChange: [rejectContentEdits(REPLY_CONTENT_FIELDS), orderReply],
-    afterChange: [joinReplyAuthor],
+    afterChange: [joinReplyAuthor, countForumPost],
   },
   endpoints: [redactReplyEndpoint],
   indexes: [

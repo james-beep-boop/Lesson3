@@ -8,8 +8,9 @@
  * access checks, scheduling would silently stop and 30-day draft expiry with it. Nothing else would
  * notice.
  *
- * A pass starting with empty statistics must record both nightly tasks. A second pass must keep
- * those entries and leave one pending job per task.
+ * A pass starting with empty statistics must record every nightly task (draft expiry, purging
+ * deleted items and, since issue 877, the usage counts). A second pass must keep those entries and
+ * leave one pending job per task.
  */
 import { beforeAll, describe, it, expect } from 'vitest'
 import { createLocalReq, getPayload, initTransaction, killTransaction, type Payload } from 'payload'
@@ -18,8 +19,9 @@ import config from '../../src/payload.config.js'
 import { JOB_STATS_GLOBAL_SLUG } from '../../src/access/generatedSurfaces.js'
 import { EXPIRE_EDIT_RECOVERY_SLUG } from '../../src/jobs/expireEditRecovery.js'
 import { PURGE_DELETED_ITEMS_SLUG } from '../../src/jobs/purgeDeletedItems.js'
+import { USAGE_COUNTS_SLUG } from '../../src/jobs/usageCounts.js'
 
-const nightlyTasks = [EXPIRE_EDIT_RECOVERY_SLUG, PURGE_DELETED_ITEMS_SLUG]
+const nightlyTasks = [EXPIRE_EDIT_RECOVERY_SLUG, PURGE_DELETED_ITEMS_SLUG, USAGE_COUNTS_SLUG]
 
 type Stats = {
   stats?: {
@@ -38,7 +40,7 @@ describe('job-statistics global stays writable by the scheduler', () => {
     payload = await getPayload({ config, cron: false })
   }, 60_000)
 
-  it('records both nightly tasks on the first pass and keeps one pending job per task', async () => {
+  it('records every nightly task on the first pass and keeps one pending job per task', async () => {
     const req = await createLocalReq({}, payload)
     expect(await initTransaction(req)).toBe(true)
     try {

@@ -74,6 +74,7 @@ import * as migration_20261213_130000_backup_browser_jobs from './20261213_13000
 import * as migration_20261213_140000_backup_setup_jobs from './20261213_140000_backup_setup_jobs'
 import * as migration_20261214_012146_official_change_source from './20261214_012146_official_change_source'
 import * as migration_20261214_200207_deck_summary_teacher_only from './20261214_200207_deck_summary_teacher_only'
+import * as migration_20261214_234709_usage_counts from './20261214_234709_usage_counts'
 
 export const migrations = [
   {
@@ -455,5 +456,10 @@ export const migrations = [
     up: migration_20261214_200207_deck_summary_teacher_only.up,
     down: migration_20261214_200207_deck_summary_teacher_only.down,
     name: '20261214_200207_deck_summary_teacher_only',
+  },
+  {
+    up: migration_20261214_234709_usage_counts.up,
+    down: migration_20261214_234709_usage_counts.down,
+    name: '20261214_234709_usage_counts',
   },
 ]

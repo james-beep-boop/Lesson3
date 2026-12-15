@@ -19,15 +19,20 @@ import { useEffect } from 'react'
  *    notice that says so, not on the lesson its `#lesson-n` names: that row would scroll the notice,
  *    and its recovery link, out of view. The lesson is still opened. Rendered also when the preview
  *    failed, where the fallback presentation list carries the `lesson-n` anchors.
+ * 4. Opening a lesson is counted (usage counts, issue 877): one beacon per lesson per page view to
+ *    `lesson-opened`, with no body and no answer read. A lost beacon loses only a count.
  */
 export default function DisclosureLinks({
   arrivalNoticeId = null,
   presentationLesson = null,
+  versionId = null,
 }: {
   /** The id of a notice to land on instead of the link's lesson. */
   arrivalNoticeId?: string | null
   /** The presentation's position in the displayed version. An older link may carry its old number. */
   presentationLesson?: number | null
+  /** The lesson plan version shown, whose opened lessons are counted. */
+  versionId?: number | null
 } = {}) {
   useEffect(() => {
     const openTarget = (hash: string, scroll: boolean) => {
@@ -72,10 +77,17 @@ export default function DisclosureLinks({
       const a = (e.target as Element | null)?.closest?.('a[href^="#"]')
       if (a) openTarget(a.getAttribute('href') ?? '', false) // the browser's own jump follows
     }
+    const counted = new Set<string>()
     const onToggle = (e: Event) => {
       const el = e.target
       if (!(el instanceof HTMLDetailsElement) || !el.open) return
       const n = el.dataset.lesson
+      if (n && versionId != null && !counted.has(n)) {
+        counted.add(n)
+        navigator.sendBeacon?.(
+          `/api/lesson-bundle-versions/${versionId}/lesson-opened?lesson=${encodeURIComponent(n)}`,
+        )
+      }
       if (n && window.location.hash !== `#lesson-${n}`)
         window.history.replaceState(
           window.history.state,
@@ -95,6 +107,6 @@ export default function DisclosureLinks({
       observer?.disconnect()
       root.style.removeProperty('--lesson-toolbar-h')
     }
-  }, [arrivalNoticeId, presentationLesson])
+  }, [arrivalNoticeId, presentationLesson, versionId])
   return null
 }

@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Usage counts (#877).** Maandalio now counts, per week and with no names, how often each lesson plan, lesson and file is opened, downloaded or emailed (an email once it is sent), and how many different people were active, week by week (nightly job `usageCounts`). Nothing is shown yet. One migration (`20261214_234709_usage_counts`).
+
 - Renamed the app to **Maandalio** across screens, emails, guides and technician messages (#875).
 
 - **Search engines stay out by default (#873).** Every installation now asks search engines not to

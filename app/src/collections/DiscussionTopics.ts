@@ -6,6 +6,7 @@ import { navStateEndpoint } from '../endpoints/discussionNavState'
 import { deleteThreadEndpoint } from '../endpoints/discussionThreadDelete'
 import {
   cascadeDeleteThread,
+  countForumPost,
   joinTopicParticipants,
   rejectContentEdits,
   stampTopicCreate,
@@ -51,7 +52,7 @@ export const DiscussionTopics: CollectionConfig = {
   hooks: {
     beforeValidate: [stampTopicCreate],
     beforeChange: [rejectContentEdits(TOPIC_CONTENT_FIELDS)],
-    afterChange: [joinTopicParticipants],
+    afterChange: [joinTopicParticipants, countForumPost],
     beforeDelete: [cascadeDeleteThread],
   },
   endpoints: [

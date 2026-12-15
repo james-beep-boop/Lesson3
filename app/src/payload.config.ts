@@ -33,6 +33,7 @@ import { EditingAccessRequests } from './collections/EditingAccessRequests'
 import { DiscussionTopics } from './collections/DiscussionTopics'
 import { DiscussionReplies } from './collections/DiscussionReplies'
 import { DiscussionParticipation } from './collections/DiscussionParticipation'
+import { UsageCounts, UsageSeen } from './collections/UsageCounts'
 import {
   generateVersionArtifactTask,
   JOB_QUEUE_PROCESSING_ORDER,
@@ -45,6 +46,8 @@ import { passwordResetEmailTask } from './jobs/passwordResetEmail'
 import { accountConfirmationEmailTask } from './jobs/accountConfirmationEmail'
 import { prewarmDeckArtifactsTask } from './jobs/prewarmDeckArtifacts'
 import { enqueueWarmLessonPlans, warmLessonPlansTask } from './jobs/warmLessonPlans'
+import { usageCountsTask } from './jobs/usageCounts'
+import { markCountingStarted } from './lib/usageCounts'
 import { isSiteAdmin, staffUser } from './access'
 import { applyGeneratedSurfacePolicy } from './access/generatedSurfaces'
 import { isPublicLibraryEnabled, publicLibraryBootRefusal } from './lib/publicLibrary'
@@ -235,6 +238,9 @@ export default buildConfig({
     DiscussionTopics,
     DiscussionReplies,
     DiscussionParticipation,
+    // Usage counts by week, with no names (issue 877; `lib/usageCounts.ts`).
+    UsageCounts,
+    UsageSeen,
   ],
   // The project's FIRST global (Manage → System, 2026-08-21): this installation's runtime capability
   // flags, Site-Admin-only, sitting inside the deploy-time env ceilings rather than replacing them.
@@ -263,6 +269,7 @@ export default buildConfig({
       warmLessonPlansTask,
       setupTeachingMaterialsTask,
       aresUploadTask,
+      usageCountsTask,
     ],
     // LOCK DOWN the job surface (Payload's defaults are permissive). Without this, the
     // `run` endpoint defaults to `() => true` (callable UNAUTHENTICATED), and `queue`/`cancel`
@@ -354,6 +361,11 @@ export default buildConfig({
     // Every new record is stamped with this installation's id (`fields/identity.ts`). A push-built
     // dev/test database has no settings row until something writes one; production never needs this.
     await ensureInstallationIdForPush(payload)
+    // The week usage counting began (issue 877): screens show "no data" before it. Only the first
+    // write stays; a failure is logged and the nightly job tries again.
+    await markCountingStarted(payload).catch((err) =>
+      payload.logger.error({ err }, 'Could not record when usage counting started'),
+    )
     if (!(await isCopiedServer(payload))) void enqueueWarmLessonPlans(payload)
   },
   typescript: {

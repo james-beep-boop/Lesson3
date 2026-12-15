@@ -36,7 +36,21 @@ vi.mock('../../src/generator/artifactCache', () => ({
   ArtifactTooLargeError: class extends Error {},
 }))
 
+/** Usage counts (issue 877): what the job counts, read here instead of written to a database. */
+const countUsage = vi.fn(async (..._args: unknown[]) => {})
+vi.mock('../../src/lib/usageCounts', async (original) => ({
+  ...(await original<typeof import('../../src/lib/usageCounts')>()),
+  countUsage: (...args: unknown[]) => countUsage(...args),
+}))
+
+/** A lesson plan email reads its ZIP from the cache; here it is always there. */
+vi.mock('../../src/generator/exportArtifacts', async (original) => ({
+  ...(await original<typeof import('../../src/generator/exportArtifacts')>()),
+  loadCachedExportZip: vi.fn(async () => Buffer.from('zip')),
+}))
+
 import { emailVersionArtifactTask } from '../../src/jobs/emailVersionArtifact'
+import { lessonKeyAt } from '../../src/lib/usageCounts'
 const LIMIT = 10 * 1024 * 1024
 const plan = {
   'lesson-bundle-versions': {
@@ -82,6 +96,8 @@ function fakePayload() {
       return { docs: rows.filter((row) => ids.includes(row.id)) }
     }),
     sendEmail: vi.fn(async (_message: Record<string, unknown>) => {}),
+    // The SMTP adapter the app uses when SMTP is configured (Payload's fallback is 'console').
+    email: { name: 'nodemailer' },
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
   }
 }
@@ -117,6 +133,7 @@ afterEach(() => {
   slides.clear()
   rendered.length = 0
   putArtifactStream.mockClear()
+  countUsage.mockClear()
 })
 
 /** The page that opens presentation version `id` of lesson `n`, its files made with plan version 11,
@@ -327,5 +344,76 @@ describe('too large to attach, on a site whose address a recipient cannot open',
     process.env.ADMIN_URL = 'http://localhost:3001'
     const mail = await run({ deckVersionId: 7 })
     expect(mail.attachments).toHaveLength(1)
+  })
+})
+
+describe('usage counts (issue 877): an email counts once the mail server has taken it', () => {
+  const requester = { id: 1, collection: 'users' }
+  const lesson = (n: number) => ({
+    planId: 5,
+    lessonKey: lessonKeyAt(plan['lesson-bundle-versions'], n),
+  })
+
+  it('counts a lesson plan, a presentation and each lesson of a ZIP for the person who asked', async () => {
+    await run({ kind: 'docx' })
+    expect(countUsage).toHaveBeenLastCalledWith(expect.anything(), requester, 'emailed', [
+      { planId: 5 },
+    ])
+    await run({ deckVersionId: 7 })
+    expect(countUsage).toHaveBeenLastCalledWith(expect.anything(), requester, 'emailed', [
+      lesson(2),
+    ])
+    await run({ deckVersionIds: [7, 8, 9] })
+    expect(countUsage).toHaveBeenLastCalledWith(expect.anything(), requester, 'emailed', [
+      lesson(2),
+      lesson(3),
+      lesson(4),
+    ])
+    expect(lesson(2).lessonKey).not.toBe(lesson(3).lessonKey)
+  })
+
+  it.each([
+    ['a lesson plan', { kind: 'docx' }],
+    ['a presentation', { deckVersionId: 7 }],
+    ['a ZIP of presentations', { deckVersionIds: [7, 8] }],
+  ])('counts nothing when only the console adapter logs %s (no SMTP)', async (_, input) => {
+    const payload = fakePayload()
+    payload.email.name = 'console'
+    await (emailVersionArtifactTask.handler as (args: never) => Promise<unknown>)({
+      input: {
+        versionId: 11,
+        kind: 'pdf',
+        to: 'a@example.com',
+        requestedByUserId: 1,
+        requestedByName: 'Ann',
+        ...input,
+      },
+      req: { payload },
+    } as never)
+    expect(payload.sendEmail).toHaveBeenCalledTimes(1)
+    expect(countUsage).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a lesson plan', { kind: 'docx' }],
+    ['a presentation', { deckVersionId: 7 }],
+    ['a ZIP of presentations', { deckVersionIds: [7, 8] }],
+  ])('counts nothing when the mail server refuses %s', async (_, input) => {
+    const payload = fakePayload()
+    payload.sendEmail.mockRejectedValue(new Error('550 refused'))
+    await expect(
+      (emailVersionArtifactTask.handler as (args: never) => Promise<unknown>)({
+        input: {
+          versionId: 11,
+          kind: 'pdf',
+          to: 'a@example.com',
+          requestedByUserId: 1,
+          requestedByName: 'Ann',
+          ...input,
+        },
+        req: { payload },
+      } as never),
+    ).rejects.toThrow('550 refused')
+    expect(countUsage).not.toHaveBeenCalled()
   })
 })

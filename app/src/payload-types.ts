@@ -83,6 +83,8 @@ export interface Config {
     'discussion-topics': DiscussionTopic;
     'discussion-replies': DiscussionReply;
     'discussion-participation': DiscussionParticipation;
+    'usage-counts': UsageCount;
+    'usage-seen': UsageSeen;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
     'payload-locked-documents': PayloadLockedDocument;
@@ -107,6 +109,8 @@ export interface Config {
     'discussion-topics': DiscussionTopicsSelect<false> | DiscussionTopicsSelect<true>;
     'discussion-replies': DiscussionRepliesSelect<false> | DiscussionRepliesSelect<true>;
     'discussion-participation': DiscussionParticipationSelect<false> | DiscussionParticipationSelect<true>;
+    'usage-counts': UsageCountsSelect<false> | UsageCountsSelect<true>;
+    'usage-seen': UsageSeenSelect<false> | UsageSeenSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -143,6 +147,7 @@ export interface Config {
       warmLessonPlans: TaskWarmLessonPlans;
       setupTeachingMaterials: TaskSetupTeachingMaterials;
       aresUpload: TaskAresUpload;
+      usageCounts: TaskUsageCounts;
       inline: {
         input: unknown;
         output: unknown;
@@ -1272,6 +1277,52 @@ export interface DiscussionParticipation {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "usage-counts".
+ */
+export interface UsageCount {
+  id: number;
+  key: string;
+  week: string;
+  action:
+    | 'plan-opened'
+    | 'lesson-opened'
+    | 'presentation-viewed'
+    | 'download-word'
+    | 'download-pdf'
+    | 'download-presentation'
+    | 'download-quick-check'
+    | 'download-answer-key'
+    | 'download-other'
+    | 'emailed'
+    | 'edit-saved'
+    | 'forum-post'
+    | 'favourite-added'
+    | 'sign-in'
+    | 'unique-users'
+    | 'unique-users-so-far'
+    | 'counting-started';
+  periodKind?: ('week' | 'year') | null;
+  periodStart?: string | null;
+  subjectGrade?: number | null;
+  planKey?: string | null;
+  lessonKey?: string | null;
+  count: number;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "usage-seen".
+ */
+export interface UsageSeen {
+  id: number;
+  key: string;
+  periodKind: 'week' | 'year';
+  periodStart: string;
+  subjectGrade?: number | null;
+  user: number;
+  firstWeek: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -1351,7 +1402,8 @@ export interface PayloadJob {
           | 'prewarmDeckArtifacts'
           | 'warmLessonPlans'
           | 'setupTeachingMaterials'
-          | 'aresUpload';
+          | 'aresUpload'
+          | 'usageCounts';
         taskID: string;
         input?:
           | {
@@ -1398,6 +1450,7 @@ export interface PayloadJob {
         | 'warmLessonPlans'
         | 'setupTeachingMaterials'
         | 'aresUpload'
+        | 'usageCounts'
       )
     | null;
   queue?: string | null;
@@ -2455,6 +2508,33 @@ export interface DiscussionParticipationSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "usage-counts_select".
+ */
+export interface UsageCountsSelect<T extends boolean = true> {
+  key?: T;
+  week?: T;
+  action?: T;
+  periodKind?: T;
+  periodStart?: T;
+  subjectGrade?: T;
+  planKey?: T;
+  lessonKey?: T;
+  count?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "usage-seen_select".
+ */
+export interface UsageSeenSelect<T extends boolean = true> {
+  key?: T;
+  periodKind?: T;
+  periodStart?: T;
+  subjectGrade?: T;
+  user?: T;
+  firstWeek?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv_select".
  */
 export interface PayloadKvSelect<T extends boolean = true> {
@@ -2820,6 +2900,14 @@ export interface TaskAresUpload {
     uploadId: string;
     signature: string;
   };
+  output?: unknown;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskUsageCounts".
+ */
+export interface TaskUsageCounts {
+  input?: unknown;
   output?: unknown;
 }
 /**

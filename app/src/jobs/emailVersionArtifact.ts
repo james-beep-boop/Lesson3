@@ -50,7 +50,7 @@ import {
 } from '../lib/emailAddress'
 import { captureException } from '../lib/errorTracking'
 import { deckVersionRenderer } from '../decks/renderVersion'
-import { planDeckZipFor, zipStream } from '../endpoints/downloadPlanDecks'
+import { planDeckUsageTargets, planDeckZipFor, zipStream } from '../endpoints/downloadPlanDecks'
 import { reachableEmailLinkBase } from '../lib/emailLinkBase'
 import { presentationHref } from '../lib/lessonReference'
 import { findReferenceTarget } from '../lib/referenceTarget'
@@ -58,6 +58,28 @@ import { signInHref } from '../lib/signInReturn'
 import { deckOnPlanVersion } from '../lib/derivedLessonEffects'
 import { relId } from '../lib/relId'
 import type { LessonBundleVersion } from '../payload-types'
+import { STAFF_COLLECTION } from '../access'
+import { countUsage, lessonKeyAt, type UsageTarget } from '../lib/usageCounts'
+
+/**
+ * Usage counts (issue 877): an email counts once the mail server has taken it, not when it was
+ * queued, so a refused or failed send is never counted. Payload's console adapter (no SMTP when the
+ * app started) only logs the message, so nothing it "sends" counts. It is counted for the person who
+ * asked for it (the endpoint checked they were a signed-in staff user); never throws.
+ */
+const countEmailed = async (
+  req: PayloadRequest,
+  requestedByUserId: number,
+  targets: UsageTarget[],
+) => {
+  if (req.payload.email?.name === 'console') return
+  await countUsage(
+    req.payload,
+    { id: requestedByUserId, collection: STAFF_COLLECTION },
+    'emailed',
+    targets,
+  )
+}
 
 export interface EmailVersionArtifactInput {
   /** The lesson plan version: the one emailed, or the one a presentation is shown with. */
@@ -150,6 +172,8 @@ export const emailVersionArtifactTask: TaskConfig<{
         { versionId, to, kind, requestedByUserId },
         'emailVersionArtifact sent',
       )
+      const planId = relId(version.lessonPlan)
+      await countEmailed(req, requestedByUserId, planId == null ? [] : [{ planId }])
       return { output: {} }
     } catch (err) {
       // Same posture as generateVersionArtifact: structured log WITH context, rethrow so the job is
@@ -210,6 +234,8 @@ async function emailPresentations(req: PayloadRequest, input: EmailVersionArtifa
   let sent: { label: string; path: string }[]
   /** Said in the email when some of the requested presentations no longer exist. */
   let missingNote = ''
+  /** What the email counts once sent: each presentation's lesson. */
+  let usage: UsageTarget[]
   if (input.deckVersionId != null) {
     const deckVersionId = input.deckVersionId
     const version = await payload.findByID({
@@ -244,6 +270,7 @@ async function emailPresentations(req: PayloadRequest, input: EmailVersionArtifa
     filename = `${prefix}_L${deck.lessonNumber}_Slides.${kind}`
     content = bytes.length < EMAIL_ATTACHMENT_LIMIT_BYTES ? bytes : null
     sent = [{ label, path: presentationHref(planId, deck.lessonNumber, deckVersionId, versionId) }]
+    usage = [{ planId, lessonKey: lessonKeyAt(planVersion, deck.lessonNumber) }]
   } else {
     // The versions the endpoint checked the caller could read, in lesson order, as it listed them.
     const ids = input.deckVersionIds ?? []
@@ -281,6 +308,7 @@ async function emailPresentations(req: PayloadRequest, input: EmailVersionArtifa
         `${missing.join(', ')}.`
     }
     const zip = await planDeckZipFor(req, { planVersion, planId, kind, entries })
+    usage = planDeckUsageTargets({ planVersion, planId, entries })
     const title = sanitizeEmailHeaderText(planVersion.title) || 'Lesson plan'
     subject = `Presentations: ${title}`
     intro =
@@ -348,6 +376,7 @@ async function emailPresentations(req: PayloadRequest, input: EmailVersionArtifa
     },
     'emailVersionArtifact sent',
   )
+  await countEmailed(req, requestedByUserId, usage)
 }
 
 /**

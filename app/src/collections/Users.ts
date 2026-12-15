@@ -41,6 +41,7 @@ import {
   suppressInlineConfirmationEmail,
 } from '../hooks/accountConfirmation'
 import { isHttpsServerUrl } from '../lib/publicPosture'
+import { countSignIn } from '../lib/usageCounts'
 import {
   assignEditorEndpoint,
   assignSubjectAdminEndpoint,
@@ -171,6 +172,8 @@ export const Users: CollectionConfig = {
         return user
       },
     ],
+    // Usage counts (issue 877): every session Payload issues counts as a sign-in (lib/usageCounts).
+    afterLogin: [countSignIn],
     // ⚑ `guardLastSiteAdmin` runs LAST of the beforeChange hooks, so the other three do their work
     // before the shared advisory key is taken. That is ordering hygiene, NOT a hold-duration
     // optimisation — `pg_advisory_xact_lock` releases at commit, so the key is held across the
