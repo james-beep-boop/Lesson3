@@ -11,7 +11,7 @@ import { APIError } from 'payload'
 import { isSiteAdmin, isStaffUser, staffUser } from '../access'
 import { findReadableVersion } from '../lib/readBundle'
 import { relId } from '../lib/relId'
-import { countUsage } from '../lib/usageCounts'
+import { countUsageOnCommit } from '../lib/usageCounts'
 import type { User } from '../payload-types'
 
 /**
@@ -86,13 +86,13 @@ const requireReadableFavoriteVersion: CollectionBeforeValidateHook = async ({
 }
 
 /**
- * Usage counts (issue 877): a plan starred by a signed-in staff user, counted against its plan. Not
- * awaited: this runs inside the create's transaction (see `lib/usageCounts.ts`). The Official-pointer
- * retarget only updates rows, so it never counts.
+ * Usage counts (issue 877): a plan starred by a signed-in staff user, counted against its plan once
+ * the create commits (`countUsageOnCommit`). The Official-pointer retarget only updates rows, so it
+ * never counts.
  */
 const countFavoriteAdded: CollectionAfterChangeHook = ({ doc, operation, req }) => {
   if (operation !== 'create') return doc
-  void countUsage(req.payload, req.user, 'favourite-added', async () => {
+  countUsageOnCommit(req, req.user, 'favourite-added', async () => {
     const versionId = relId(doc.version)
     const version =
       versionId == null

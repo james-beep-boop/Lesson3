@@ -10,7 +10,14 @@
  */
 import { randomUUID } from 'node:crypto'
 import { sql } from '@payloadcms/db-postgres'
-import { createLocalReq, handleEndpoints, type AuthStrategy } from 'payload'
+import {
+  commitTransaction,
+  createLocalReq,
+  handleEndpoints,
+  initTransaction,
+  killTransaction,
+  type AuthStrategy,
+} from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import config from '../../src/payload.config.js'
@@ -28,7 +35,7 @@ import {
 import type { LessonBundleVersion, SubjectGrade, User } from '../../src/payload-types'
 import { drizzleOf, rowsOf } from '../helpers/db'
 import { ADVISORY_LOCKS } from '../../src/lib/txDb'
-import { createTopicAs } from '../helpers/discussions'
+import { createTopicAs, testSubmissionKey } from '../helpers/discussions'
 import {
   createUserVerified,
   deleteUserFixture,
@@ -295,6 +302,45 @@ describe('weekly counts', () => {
     expect(rows).toHaveLength(1)
     expect(rows[0]!.week < '2040-01-01').toBe(true)
   })
+
+  it('writes "counting started" with the first action after it was cleared (Start fresh)', async () => {
+    const marker = sql`"action" = 'counting-started'`
+    const [kept] = rowsOf<{ week: string }>(
+      await db().execute(sql`SELECT "week" FROM "usage_counts" WHERE ${marker}`),
+    )
+    // As `clearCopiedSchool` does, once no count is still being written.
+    await usageCountsSettled()
+    await db().execute(sql`DELETE FROM "usage_counts" WHERE ${marker}`)
+    try {
+      const at = new Date('2031-06-04T08:00:00Z')
+      await recordUsage(fx.payload, {
+        action: 'plan-opened',
+        targets: [{ planId: fx.plan.id }],
+        userId: fx.users.teacher.id,
+        at,
+      })
+      const rows = rowsOf<{ week: string; count: string }>(
+        await db().execute(sql`SELECT "week", "count" FROM "usage_counts" WHERE ${marker}`),
+      )
+      expect(rows).toEqual([{ week: usageWeek(at), count: '0' }])
+      // A later action never moves it.
+      await recordUsage(fx.payload, {
+        action: 'plan-opened',
+        targets: [{ planId: fx.plan.id }],
+        userId: fx.users.teacher.id,
+        at: new Date('2031-07-02T08:00:00Z'),
+      })
+      expect(
+        rowsOf<{ week: string }>(
+          await db().execute(sql`SELECT "week" FROM "usage_counts" WHERE ${marker}`),
+        ).map((r) => r.week),
+      ).toEqual([usageWeek(at)])
+    } finally {
+      if (kept) {
+        await db().execute(sql`UPDATE "usage_counts" SET "week" = ${kept.week} WHERE ${marker}`)
+      }
+    }
+  })
 })
 
 describe('unique users', () => {
@@ -413,6 +459,28 @@ describe('unique users', () => {
     })
     await late
     expect(await seenRows('week', w)).toEqual([])
+  })
+
+  it('keeps the earliest first week when a later action reaches the seen list first', async () => {
+    // A first action of 2034 started late on Sunday of week five, a Monday one finished first.
+    const sunday = new Date('2034-02-05T20:55:00Z')
+    const monday = new Date('2034-02-06T06:00:00Z')
+    expect(usageWeek(monday)).not.toBe(usageWeek(sunday))
+    for (const at of [monday, sunday]) {
+      await recordUsage(fx.payload, {
+        action: 'plan-opened',
+        targets: [plan1()],
+        userId: fx.users.editor.id,
+        at,
+      })
+    }
+    const weeks = rowsOf<{ first_week: string }>(
+      await db().execute(sql`
+        SELECT DISTINCT "first_week" FROM "usage_seen"
+        WHERE "period_kind" = 'year' AND "period_start" = '2034-01-01' AND "user" = ${fx.users.editor.id}
+      `),
+    )
+    expect(weeks).toEqual([{ first_week: usageWeek(sunday) }])
   })
 
   it('closes every period missed while the server was off, once', async () => {
@@ -534,6 +602,40 @@ describe('the actions, counted where they happen', () => {
     expect(await planCount('favourite-added')).toBe(before + 1)
   })
 
+  it('counts a starred plan only once its transaction commits, never after a rollback', async () => {
+    const plainCount = async () =>
+      Number(
+        (await countRows('favourite-added', usageWeek(new Date()))).find(
+          (r) => r.period_kind === null && r.plan_key === `plan:${plainPlanIds[0]}`,
+        )?.count ?? 0,
+      )
+    const star = async (end: 'commit' | 'rollback') => {
+      const req = await createLocalReq({ user: fx.users.siteAdmin }, fx.payload)
+      expect(await initTransaction(req)).toBe(true)
+      try {
+        await fx.payload.create({
+          collection: 'favorites',
+          data: { version: plainVersion.id } as never,
+          user: fx.users.siteAdmin,
+          overrideAccess: false,
+          req,
+        })
+        // Inside the transaction nothing is counted yet.
+        await usageCountsSettled()
+        expect(await plainCount()).toBe(before)
+      } finally {
+        if (end === 'commit') await commitTransaction(req)
+        else await killTransaction(req)
+      }
+      await usageCountsSettled()
+    }
+    const before = await plainCount()
+    await star('rollback')
+    expect(await plainCount()).toBe(before)
+    await star('commit')
+    expect(await plainCount()).toBe(before + 1)
+  })
+
   it('counts a forum post against its plan, else the school', async () => {
     await setForumEnabled(fx.payload, true)
     const planBefore = await planCount('forum-post')
@@ -543,6 +645,33 @@ describe('the actions, counted where they happen', () => {
     await usageCountsSettled()
     expect(await planCount('forum-post')).toBe(planBefore + 1)
     expect(await schoolCount('forum-post')).toBe(schoolBefore + 1)
+  })
+
+  it("counts a reply against its topic's plan, not a plan the reply attaches", async () => {
+    await setForumEnabled(fx.payload, true)
+    const plainCount = async () =>
+      (await countRows('forum-post', usageWeek(new Date()))).filter(
+        (r) => r.period_kind === null && r.plan_key === `plan:${plainPlanIds[0]}`,
+      ).length
+    const topic = await createTopicAs(fx.payload, fx.users.siteAdmin, { refVersion: version.id })
+    await usageCountsSettled()
+    const planBefore = await planCount('forum-post')
+    const plainBefore = await plainCount()
+    await fx.payload.create({
+      collection: 'discussion-replies',
+      data: {
+        topic: topic.id,
+        body: 'Compare with this one',
+        submissionKey: testSubmissionKey(),
+        joinedAtSeq: 0,
+        refVersion: plainVersion.id,
+      } as never,
+      overrideAccess: false,
+      user: fx.users.siteAdmin,
+    })
+    await usageCountsSettled()
+    expect(await planCount('forum-post')).toBe(planBefore + 1)
+    expect(await plainCount()).toBe(plainBefore)
   })
 
   it('counts a sign-in for the school only', async () => {

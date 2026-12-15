@@ -96,6 +96,8 @@ function fakePayload() {
       return { docs: rows.filter((row) => ids.includes(row.id)) }
     }),
     sendEmail: vi.fn(async (_message: Record<string, unknown>) => {}),
+    // The SMTP adapter the app uses when SMTP is configured (Payload's fallback is 'console').
+    email: { name: 'nodemailer' },
     logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
   }
 }
@@ -368,6 +370,28 @@ describe('usage counts (issue 877): an email counts once the mail server has tak
       lesson(4),
     ])
     expect(lesson(2).lessonKey).not.toBe(lesson(3).lessonKey)
+  })
+
+  it.each([
+    ['a lesson plan', { kind: 'docx' }],
+    ['a presentation', { deckVersionId: 7 }],
+    ['a ZIP of presentations', { deckVersionIds: [7, 8] }],
+  ])('counts nothing when only the console adapter logs %s (no SMTP)', async (_, input) => {
+    const payload = fakePayload()
+    payload.email.name = 'console'
+    await (emailVersionArtifactTask.handler as (args: never) => Promise<unknown>)({
+      input: {
+        versionId: 11,
+        kind: 'pdf',
+        to: 'a@example.com',
+        requestedByUserId: 1,
+        requestedByName: 'Ann',
+        ...input,
+      },
+      req: { payload },
+    } as never)
+    expect(payload.sendEmail).toHaveBeenCalledTimes(1)
+    expect(countUsage).not.toHaveBeenCalled()
   })
 
   it.each([

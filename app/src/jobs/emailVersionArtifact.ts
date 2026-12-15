@@ -63,16 +63,23 @@ import { countUsage, lessonKeyAt, type UsageTarget } from '../lib/usageCounts'
 
 /**
  * Usage counts (issue 877): an email counts once the mail server has taken it, not when it was
- * queued, so a refused or failed send is never counted. It is counted for the person who asked for
- * it (the endpoint checked they were a signed-in staff user); never throws.
+ * queued, so a refused or failed send is never counted. Payload's console adapter (no SMTP when the
+ * app started) only logs the message, so nothing it "sends" counts. It is counted for the person who
+ * asked for it (the endpoint checked they were a signed-in staff user); never throws.
  */
-const countEmailed = (req: PayloadRequest, requestedByUserId: number, targets: UsageTarget[]) =>
-  countUsage(
+const countEmailed = async (
+  req: PayloadRequest,
+  requestedByUserId: number,
+  targets: UsageTarget[],
+) => {
+  if (req.payload.email?.name === 'console') return
+  await countUsage(
     req.payload,
     { id: requestedByUserId, collection: STAFF_COLLECTION },
     'emailed',
     targets,
   )
+}
 
 export interface EmailVersionArtifactInput {
   /** The lesson plan version: the one emailed, or the one a presentation is shown with. */

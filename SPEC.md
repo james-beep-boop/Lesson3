@@ -1840,15 +1840,16 @@ charts come later.
   the page sends one `navigator.sendBeacon` per lesson per page view to
   `POST /api/lesson-bundle-versions/:id/lesson-opened?lesson=<n>`, 204, no body, counts only),
   `presentation-viewed` (the editor's *Show real slide* preview, the one presentation preview the
-  server sends), `download-word` / `download-pdf` (a lesson plan document or ZIP),
+  server sends; only when it sends a slide, not the builder's notes alone), `download-word` / `download-pdf` (a lesson plan document or ZIP),
   `download-presentation` (one presentation, or one per lesson in the plan's ZIP),
   `download-quick-check` / `download-answer-key` / `download-other` (a supporting file by its kind,
   counted where Payload serves it, `upload.handlers`, only when Payload sends the whole file: not a
-  file missing on disk nor a byte-range request; presentation pictures are never counted; teacher
+  file the app cannot open for reading nor a byte-range request; presentation pictures are never counted; teacher
   aids count as `download-other`), `emailed` (a plan, a presentation or each lesson of the
-  presentations ZIP, counted by the email job once the mail server took it, for the person who asked),
+  presentations ZIP, counted by the email job once the mail server took it, for the person who asked;
+  never through Payload's console adapter, which only logs when the app started without SMTP),
   `edit-saved` (a new version of a plan or one of its presentations), `forum-post`
-  (a topic or reply: its plan when it is about one, else the school), `favourite-added` and
+  (a topic or reply: the plan its topic is about, whatever a reply attaches, else the school), `favourite-added` and
   `sign-in` (the school only: every session Payload issues, through the users collection's
   `afterLogin` hook, so sign-in, password reset and the school's first registration; and the
   teacher first sign-in, which issues its own session. The password re-check before a Save is not a
@@ -1859,13 +1860,17 @@ charts come later.
 - **Who counts.** Every signed-in staff user (`staffUser`), administrators included. Signed out,
   a non-staff login and system work (imports, prewarm, jobs, no `req.user`) are never counted.
 - **Failure is silent.** Counts are written on the pool, outside the caller's transaction; a failed
-  count is logged and the action goes on. Collection hooks do not wait for their count.
+  count is logged and the action goes on. Code inside the caller's transaction (collection hooks,
+  sign-ins) starts its count only once that transaction commits (`onCommit` in `lib/txDb.ts`,
+  wrapping the drizzle session's commit: Payload has no after-commit hook), so an action that rolls
+  back is never counted.
 - **Atomic.** `INSERT … ON CONFLICT ("key") DO UPDATE SET count = count + 1` (raw SQL: Payload has no
   atomic increment), so parallel requests never lose a count.
 - **Unique users.** For the school and each subject-grade, per week and per year (terms arrive with
   the term dates). A person is active in a subject-grade when they did any counted action on a plan
   or lesson there; signing in alone makes them active in the school only. While a period runs, a
-  seen list (`usage-seen`: period, scope, user id, first active week) records who was active. The
+  seen list (`usage-seen`: period, scope, user id, first active week; of two writes the earlier week
+  stays, whichever finishes first) records who was active. The
   nightly `usageCounts` job (20:50 UTC = 23:50 Nairobi) writes, for every week of a running period up
   to the current one, a `unique-users-so-far` row: the people active from the period's start to the
   end of that week, each counted from their first active week. So every weekly number is exact
@@ -1876,7 +1881,8 @@ charts come later.
   counted twice. A closed period keeps only numbers. After the server was off, Payload runs the job
   soon after start and it closes every missed period with its weekly numbers.
 - **No data versus 0.** A single `counting-started` row records the week counting began (written at
-  start-up and by the job); screens show "–" before it and 0 after.
+  start-up, by the job and with every counted action, only when missing, so it is never later than
+  the first count, even after a copied school starts fresh); screens show "–" before it and 0 after.
 - **Access.** Site and Subject Administrators read every count row; Teachers read none. Nobody
   creates, changes or deletes a count through the API. Nobody reads the seen list through the API.
   Counts are kept for good and go into the normal backups. Clearing a copied school deletes both

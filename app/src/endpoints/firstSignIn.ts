@@ -18,7 +18,7 @@ import { normalizeResetCode, RESET_CODE_MAX_ATTEMPTS, resetCodeMatches } from '.
 import { teacherCodeBinding, teacherSignInTransaction } from '../lib/teacherSignIn'
 import { FIRST_SIGN_IN_FAILURE, MAX_TEACHER_NAME_LENGTH } from '../lib/teacherSignInContract'
 import { rowsOf, txDb } from '../lib/txDb'
-import { countUsage } from '../lib/usageCounts'
+import { countUsageOnCommit } from '../lib/usageCounts'
 import { STAFF_COLLECTION } from '../access'
 import { padResetCodeResponse } from './resetCode'
 import { hasJsonContentType, json, MAX_CONTROL_BODY_BYTES, readJsonBody } from './respond'
@@ -164,9 +164,8 @@ function redeem(
     await db.execute(sql`
       UPDATE users SET reset_password_token = NULL, reset_password_expiration = NULL WHERE id = ${id}
     `)
-    // Usage counts (issue 877): a sign-in, counted for the school only. Not awaited: this runs
-    // inside the redemption's transaction.
-    void countUsage(req.payload, { id, collection: STAFF_COLLECTION }, 'sign-in', ['school'])
+    // Usage counts (issue 877): a sign-in, counted for the school only once the redemption commits.
+    countUsageOnCommit(req, { id, collection: STAFF_COLLECTION }, 'sign-in', ['school'])
     return token
   })
 }

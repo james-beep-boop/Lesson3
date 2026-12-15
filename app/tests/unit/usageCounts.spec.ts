@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { UsageCounts, UsageSeen } from '../../src/collections/UsageCounts'
 import { SUPPORTING_FILE_KINDS } from '../../src/lib/supportingFiles'
+import { onCommit } from '../../src/lib/txDb'
 import {
   countKey,
   countSignIn,
@@ -50,6 +51,13 @@ const staff = (id: number, extra: Record<string, unknown> = {}) => ({
   collection: 'users',
   ...extra,
 })
+
+/** The count rows a statement adds: [key, week, action, subject-grade, plan, lesson, count]. */
+const COUNT_COLUMNS = 7
+
+/** The action rows of a counts statement, without the "counting started" row each one carries. */
+const actionRows = (params: unknown[]) =>
+  chunk(params, COUNT_COLUMNS).filter((row) => row[2] !== 'counting-started')
 
 /** The seen rows one statement inserts: [key, period, start, subject-grade, user, first week, closed]. */
 const SEEN_COLUMNS = 7
@@ -136,7 +144,7 @@ describe('plan and lesson keys: nothing without an ARES ID shares a row', () => 
       userId: 1,
       at: new Date('2026-12-16T12:00:00Z'),
     })
-    const rows = chunk(statements[0]!.params, 7)
+    const rows = actionRows(statements[0]!.params)
     expect(rows.map((row) => [row[4], row[6]])).toEqual([
       ['plan:5', 1],
       ['plan:6', 1],
@@ -175,29 +183,42 @@ describe('recording one action', () => {
     const [counts, lock, seen] = statements
     expect(counts!.sql).toContain('INSERT INTO "usage_counts"')
     expect(counts!.sql).toContain('"count" = "usage_counts"."count" + EXCLUDED."count"')
-    expect(counts!.params).toEqual([
-      countKey({
-        action: 'download-presentation',
-        week: '2026-12-14',
-        subjectGrade: 7,
-        planKey: 'ares:UNIT',
-        lessonKey: 'ares:L1',
-      }),
-      '2026-12-14',
-      'download-presentation',
-      7,
-      'ares:UNIT',
-      'ares:L1',
-      1,
+    expect(actionRows(counts!.params)).toEqual([
+      [
+        countKey({
+          action: 'download-presentation',
+          week: '2026-12-14',
+          subjectGrade: 7,
+          planKey: 'ares:UNIT',
+          lessonKey: 'ares:L1',
+        }),
+        '2026-12-14',
+        'download-presentation',
+        7,
+        'ares:UNIT',
+        'ares:L1',
+        1,
+      ],
     ])
     expect(counts!.params).not.toContain(4242)
+    // And the "counting started" row, adding 0: written only if missing, never moved.
+    expect(chunk(counts!.params, COUNT_COLUMNS)[1]).toEqual([
+      countKey({ action: 'counting-started', week: '2026-12-14' }),
+      '2026-12-14',
+      'counting-started',
+      null,
+      null,
+      null,
+      0,
+    ])
     // The seen list is written under the shared lock, in its own transaction, and never into a
     // period already closed.
     expect(payload.db.drizzle.transaction).toHaveBeenCalledTimes(1)
     expect(lock!.sql).toContain('pg_advisory_xact_lock_shared')
     expect(seen!.sql).toContain('INSERT INTO "usage_seen"')
     expect(seen!.sql).toContain('WHERE NOT EXISTS')
-    expect(seen!.sql).toContain('DO NOTHING')
+    // Of two writes for one person, the earlier first week stays, whichever finishes first.
+    expect(seen!.sql).toContain('LEAST("usage_seen"."first_week", EXCLUDED."first_week")')
     // School and subject-grade, for the week and the year, each with the week first seen.
     const seenRows = chunk(seen!.params, SEEN_COLUMNS)
     expect(
@@ -242,7 +263,9 @@ describe('recording one action', () => {
     await recordUsage(payload, { action: 'sign-in', targets: ['school'], userId: 9, at })
     expect(payload.find).not.toHaveBeenCalled()
     const [counts, , seen] = statements
-    expect(counts!.params.slice(1)).toEqual(['2026-12-14', 'sign-in', null, null, null, 1])
+    expect(actionRows(counts!.params).map((row) => row.slice(1))).toEqual([
+      ['2026-12-14', 'sign-in', null, null, null, 1],
+    ])
     expect(chunk(seen!.params, SEEN_COLUMNS).map(([, , , sg]) => sg)).toEqual([null, null])
   })
 
@@ -254,7 +277,7 @@ describe('recording one action', () => {
       userId: 1,
       at,
     })
-    const rows = chunk(statements[0]!.params, 7)
+    const rows = actionRows(statements[0]!.params)
     expect(rows.map((row) => [row[5], row[6]])).toEqual([
       [null, 2],
       ['L2', 1],
@@ -264,7 +287,8 @@ describe('recording one action', () => {
   it('skips a plan deleted since the action', async () => {
     const { payload, statements } = stubPayload([])
     await recordUsage(payload, { action: 'plan-opened', targets: [{ planId: 5 }], userId: 1, at })
-    expect(statements.some((s) => s.sql.includes('INSERT INTO "usage_counts"'))).toBe(false)
+    const counts = statements.find((s) => s.sql.includes('INSERT INTO "usage_counts"'))!
+    expect(actionRows(counts.params)).toEqual([])
     const seen = statements.find((s) => s.sql.includes('INSERT INTO "usage_seen"'))!
     expect(chunk(seen.params, SEEN_COLUMNS).map(([, , , sg]) => sg)).toEqual([null, null])
   })
@@ -362,7 +386,9 @@ describe('sign-in, after every session Payload issues', () => {
     const { payload, statements } = stubPayload([])
     expect(login(payload, {})).toMatchObject({ id: 9 })
     await vi.waitFor(() => expect(statements.length).toBe(3))
-    expect(statements[0]!.params.slice(2)).toEqual(['sign-in', null, null, null, 1])
+    expect(actionRows(statements[0]!.params).map((row) => row.slice(2))).toEqual([
+      ['sign-in', null, null, null, 1],
+    ])
     const quiet = stubPayload([])
     login(quiet.payload, { [NOT_A_SIGN_IN]: true })
     await new Promise((resolve) => setTimeout(resolve, 10))
@@ -416,3 +442,40 @@ describe('API access', () => {
 function chunk<T>(list: T[], size: number): T[][] {
   return Array.from({ length: list.length / size }, (_, i) => list.slice(i * size, i * size + size))
 }
+
+describe('onCommit: a count waits for the caller to commit', () => {
+  /** A drizzle session as `@payloadcms/drizzle` keeps it: `resolve` commits, `reject` rolls back. */
+  const session = (commit: Promise<void>) => ({ resolve: () => commit, reject: () => commit })
+  const source = (sessions: Record<string, unknown>, transactionID?: unknown) =>
+    ({ payload: { db: { sessions } }, transactionID }) as never
+
+  it('runs at once with no transaction', () => {
+    const work = vi.fn()
+    onCommit(source({}), work)
+    expect(work).toHaveBeenCalledTimes(1)
+  })
+
+  it('runs only after the commit, and never after a rollback or a failed commit', async () => {
+    const committed = session(Promise.resolve())
+    const rolledBack = session(Promise.resolve())
+    const failed = {
+      resolve: () => Promise.reject(new Error('commit failed')),
+      reject: () => Promise.resolve(),
+    }
+    const sessions = { a: committed, b: rolledBack, c: failed }
+    const work = { a: vi.fn(), b: vi.fn(), c: vi.fn() }
+    for (const id of ['a', 'b', 'c'] as const) onCommit(source(sessions, id), work[id])
+    expect(work.a).not.toHaveBeenCalled()
+    await committed.resolve()
+    await rolledBack.reject()
+    await failed.resolve().catch(() => {})
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(work.a).toHaveBeenCalledTimes(1)
+    expect(work.b).not.toHaveBeenCalled()
+    expect(work.c).not.toHaveBeenCalled()
+  })
+
+  it('refuses a transaction id with no session, as txDb does', () => {
+    expect(() => onCommit(source({}, 'gone'), vi.fn())).toThrow(/no drizzle session/)
+  })
+})

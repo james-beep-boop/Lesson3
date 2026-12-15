@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { createReadStream } from 'node:fs'
-import { stat } from 'node:fs/promises'
+import { open } from 'node:fs/promises'
 import { extname, join, resolve } from 'node:path'
 import { sql } from '@payloadcms/db-postgres'
 import {
@@ -164,8 +164,9 @@ async function supportingFileLessonKey(
  *
  * ⚑ PAYLOAD GAP: there is no hook after Payload has sent a file, and its file handler is not exported
  * to wrap. So this counts only a request Payload will answer with the whole file: it skips a file
- * missing on disk (Payload answers 500) and any byte-range request (206 or 416: a resumed download or
- * a viewer reading parts, not a new download).
+ * that cannot be opened for reading (missing or unreadable: Payload answers 500) and any byte-range
+ * request (206 or 416: a resumed download or a viewer reading parts, not a new download). A failure
+ * after the file opens (the connection dropping mid-download) still counts.
  */
 const countSupportingFileDownload = async (
   req: PayloadRequest,
@@ -174,11 +175,19 @@ const countSupportingFileDownload = async (
   if (!isStaffUser(req.user) || req.headers.get('range')) return
   try {
     const dir = req.payload.collections['supporting-files'].config.upload.staticDir
-    const onDisk = await stat(resolve(dir || 'supporting-files', params.filename)).then(
-      (found) => found.isFile(),
+    // Opened for reading as Payload will open it: a file that is missing, not a file, or that the
+    // app may not read (a restore with the wrong owner) is not counted.
+    const readable = await open(resolve(dir || 'supporting-files', params.filename), 'r').then(
+      async (handle) => {
+        try {
+          return (await handle.stat()).isFile()
+        } finally {
+          await handle.close()
+        }
+      },
       () => false,
     )
-    if (!onDisk) return
+    if (!readable) return
     const {
       docs: [file],
     } = await req.payload.find({

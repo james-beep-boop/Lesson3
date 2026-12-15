@@ -19,16 +19,17 @@
  *
  * ⚑ A COUNT NEVER BREAKS THE ACTION. Every write runs on the pool, outside the caller's transaction
  * (a failed statement inside it would abort the caller's work), and every failure is logged and
- * swallowed. Callers inside a transaction (collection hooks) must not await the count: it waits for
- * a second pool connection while theirs is held, which under load could exhaust the pool.
+ * swallowed. Callers inside a transaction (collection hooks, sign-ins) use `countUsageOnCommit`:
+ * the count starts only after that transaction commits, so a rolled-back action is never counted and
+ * no count waits for a second pool connection while the caller's is held.
  */
 import { sql } from '@payloadcms/db-postgres'
-import type { CollectionAfterLoginHook, Payload } from 'payload'
+import type { CollectionAfterLoginHook, Payload, PayloadRequest } from 'payload'
 
 import { staffUser } from '../access'
 import { lessonKeysAt, type DocumentSnapshot } from './derivedLessonEffects'
 import { relId } from './relId'
-import { ADVISORY_LOCKS, poolDb, rowsOf, type DrizzleHandle } from './txDb'
+import { ADVISORY_LOCKS, onCommit, poolDb, rowsOf, type DrizzleHandle } from './txDb'
 
 /** What is counted (the issue's table). */
 export const USAGE_ACTIONS = [
@@ -259,8 +260,9 @@ async function addCounts(db: DrizzleHandle, rows: CountRow[]) {
 
 /**
  * Note the user as active in the school, and in each subject-grade, for every running period, with
- * the week they were first seen in it (a later action keeps the first week). Skips a period already
- * closed (see {@link lockPeriods}).
+ * the week they were first seen in it: of two writes for one person, the earlier week stays, whichever
+ * finishes first (a Sunday-night action can land after Monday's). Skips a period already closed (see
+ * {@link lockPeriods}).
  */
 async function markSeen(payload: Payload, userId: number, subjectGrades: number[], at: Date) {
   const week = usageWeek(at)
@@ -291,7 +293,8 @@ async function markSeen(payload: Payload, userId: number, subjectGrades: number[
         sql`, `,
       )}) AS "v"("key", "period", "start", "sg", "user", "week", "closed")
       WHERE NOT EXISTS (SELECT 1 FROM "usage_counts" WHERE "usage_counts"."key" = "v"."closed")
-      ON CONFLICT ("key") DO NOTHING
+      ON CONFLICT ("key") DO UPDATE
+        SET "first_week" = LEAST("usage_seen"."first_week", EXCLUDED."first_week")
     `)
   })
 }
@@ -308,16 +311,26 @@ export async function recordUsage(
   const at = args.at ?? new Date()
   const week = usageWeek(at)
   const scopes = await scopesOf(payload, args.targets)
-  await addCounts(
-    poolDb(payload),
-    scopes.map((scope) => ({
+  await addCounts(poolDb(payload), [
+    ...scopes.map((scope) => ({
       ...scope,
       key: countKey({ action: args.action, week, ...scope }),
       week,
       action: args.action,
       count: 1,
     })),
-  )
+    // "Counting started" exists before any count it covers: adding 0 writes it only when it is
+    // missing (a new installation, or a copied school just started fresh), and never moves it.
+    {
+      key: countKey({ action: 'counting-started', week }),
+      week,
+      action: 'counting-started',
+      subjectGrade: null,
+      planKey: null,
+      lessonKey: null,
+      count: 0,
+    },
+  ])
   const subjectGrades =
     args.action === 'sign-in'
       ? []
@@ -335,8 +348,8 @@ const pending = new Set<Promise<void>>()
  * `targets` may be a function when finding them needs a read; it runs inside the same guard, so a
  * failed read is a lost count too, never a failed action.
  *
- * Endpoints outside a transaction may await it; collection hooks (inside the caller's transaction)
- * must not (see the file header).
+ * Endpoints outside a transaction may await it; code inside the caller's transaction uses
+ * {@link countUsageOnCommit} instead.
  */
 export function countUsage(
   payload: Payload,
@@ -368,11 +381,28 @@ export const NOT_A_SIGN_IN = 'usageNotASignIn'
  */
 export const countSignIn: CollectionAfterLoginHook = ({ collection, context, req, user }) => {
   if (!context?.[NOT_A_SIGN_IN]) {
-    void countUsage(req.payload, { id: user.id, collection: collection.slug }, 'sign-in', [
-      'school',
-    ])
+    countUsageOnCommit(req, { id: user.id, collection: collection.slug }, 'sign-in', ['school'])
   }
   return user
+}
+
+/**
+ * {@link countUsage} for code inside the caller's transaction (collection hooks, a sign-in): the count
+ * starts only once that transaction commits (`onCommit`), so an action that rolls back is never
+ * counted. Returns at once and never throws.
+ */
+export function countUsageOnCommit(
+  req: PayloadRequest,
+  user: unknown,
+  action: UsageAction,
+  targets: UsageTarget[] | (() => Promise<UsageTarget[]>),
+): void {
+  if (!staffUser(user)) return
+  try {
+    onCommit(req, () => void countUsage(req.payload, user, action, targets))
+  } catch (err) {
+    req.payload.logger.error({ err, action }, 'Could not record a usage count')
+  }
 }
 
 /** Resolves when every count started so far has been written (or has failed). For tests. */

@@ -137,10 +137,12 @@ export const deckSlidePreviewEndpoint: Endpoint = {
       throw new APIError('Could not build this slide.', 500)
     }
     if (!result) throw new APIError('Downloads are busy. Try again in a moment.', 503)
-    // Usage counts (issue 877): the presentation preview the server sends.
-    await countUsage(payload, user, 'presentation-viewed', [
-      { planId, lessonKey: lessonKeyAt(planVersion, deck.lessonNumber) },
-    ])
+    // Usage counts (issue 877): a presentation preview sent. Builder notes with no slide are not one.
+    if (result.page) {
+      await countUsage(payload, user, 'presentation-viewed', [
+        { planId, lessonKey: lessonKeyAt(planVersion, deck.lessonNumber) },
+      ])
+    }
     return json(
       {
         pdf: result.page?.toString('base64') ?? null,

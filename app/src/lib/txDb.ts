@@ -74,6 +74,34 @@ export const txDb = async (
 }
 
 /**
+ * Run `work` once the caller's transaction has COMMITTED; never if it rolls back or its commit fails.
+ * With no transaction (the operation already committed, or never had one) it runs at once.
+ *
+ * ⚑ PAYLOAD GAP: Payload has no after-commit hook (`afterChange` and `afterOperation` both run before
+ * the commit). This wraps the drizzle session's `resolve`, which `commitTransaction` calls to end the
+ * transaction and whose returned promise settles when the COMMIT does (verified in installed
+ * `@payloadcms/drizzle` `beginTransaction.js` / `commitTransaction.js`). A rollback calls `reject`
+ * instead, so `work` never runs. Like {@link txDb}, an id with no session fails closed: it throws.
+ */
+export function onCommit(source: TxSource, work: () => void): void {
+  const id = source.transactionID
+  if (id == null) return work()
+  if (id instanceof Promise) throw new Error('onCommit: the transaction is still starting')
+  const sessions = (source.payload.db as unknown as { sessions?: Record<string, CommitSession> })
+    .sessions
+  const session = sessions?.[String(id)]
+  if (!session) throw new Error(`onCommit: transactionID ${id} has no drizzle session`)
+  const resolve = session.resolve
+  session.resolve = () => {
+    const done = resolve()
+    void Promise.resolve(done).then(work, () => {})
+    return done
+  }
+}
+
+type CommitSession = { resolve: () => unknown }
+
+/**
  * The POOL drizzle handle, for work deliberately independent of a caller's transaction.
  * Read-only aggregates use it, as do rate-limit charges that must survive a caller rollback.
  *
