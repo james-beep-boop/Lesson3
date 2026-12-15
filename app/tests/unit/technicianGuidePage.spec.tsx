@@ -93,8 +93,8 @@ describe('links to the Technician guide', () => {
   })
 
   /**
-   * Each of these places is shown only to Site administrators: the Guide's backups panel
-   * (`can('manage.backups')`), Manage → System and its Backups box, the Update page and Set up this
+   * Each of these places is shown only to Site administrators: the Guide's setup, update and
+   * backups panels, Manage → System and its Backups box, the Update page and Set up this
    * school. A link anywhere else could show a Teacher a link to a page they cannot open.
    */
   it('appears only in the five Site-administrator places', () => {
@@ -121,14 +121,17 @@ describe('links to the Technician guide', () => {
     ])
   })
 
-  it('in the Guide, sits inside the Site-administrator backups panel', () => {
+  it('in the Guide, sits inside the Site-administrator setup, backups and update panels', () => {
     const page = readFileSync(
       join(__dirname, '..', '..', 'src', 'app', '(frontend)', 'guide', 'page.tsx'),
       'utf8',
     )
-    const at = page.indexOf('<TechnicianGuideLink')
-    expect(page.indexOf('<TechnicianGuideLink', at + 1)).toBe(-1)
-    const panelStart = page.lastIndexOf('{can(', at)
-    expect(page.slice(panelStart).startsWith("{can('manage.backups') && (")).toBe(true)
+    const links = [...page.matchAll(/<TechnicianGuideLink\b/g)]
+    expect(
+      links.map(({ index }) => {
+        const panelStart = page.lastIndexOf('{can(', index)
+        return page.slice(panelStart).match(/^\{can\('([^']+)'\)/)?.[1]
+      }),
+    ).toEqual(['manage.setup', 'manage.backups', 'manage.update'])
   })
 })
