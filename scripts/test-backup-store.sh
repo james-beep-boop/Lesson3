@@ -54,7 +54,7 @@ fi
 auth_a=$(jq -er '.username + ":" + .password' <<< "$login_a")
 auth_b=$(jq -er '.username + ":" + .password' <<< "$login_b")
 [[ ${auth_a%%:*} != "${auth_b%%:*}" && ${auth_a#*:} != "${auth_b#*:}" ]] || fail 'credentials were reused'
-grep -Eq '^[a-f0-9]{32}:\$6\$[a-f0-9]{16}\$[A-Za-z0-9./]{86}$' \
+grep -Eq '^[a-f0-9]{32}:[$]6[$][a-f0-9]{16}[$][A-Za-z0-9./]{86}$' \
   "$BACKUP_STORE_DIR/.state/accounts/$id_a/htpasswd" || fail 'salted htpasswd hash missing'
 if grep -rFq -- "${auth_a#*:}" "$BACKUP_STORE_DIR/.state"; then fail 'plaintext credential persisted'; fi
 url_a="$base$(jq -er .path <<< "$login_a")"

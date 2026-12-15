@@ -47,14 +47,6 @@ for target in damaged-piece extra-piece; do
   [[ ! -e $scratch/store/$target && -d $stage ]] || fail "$target changed the published path"
 done
 
-stage=$(stage_for resumed)
-mkdir "$stage"
-truncate -s 90000000 "$stage/sample.age.rclone_chunk.001"
-bash "$upload" "$source_file" test_store:resumed
-command rclone cat test_chunker:resumed/sample.age | cmp "$source_file" -
-[[ ! -e $stage ]] || fail 'the verified staging directory was left behind'
-bash "$upload" "$source_file" test_store:resumed
-
 # Make a second writer claim the target after the uploader checks it and before MOVE.
 # Its same-size files have matching timestamps, plus a piece from a different transfer.
 rclone() {
@@ -64,6 +56,15 @@ rclone() {
   fi
   command rclone "$@"
 }
+
+stage=$(stage_for resumed)
+mkdir "$stage"
+truncate -s 90000000 "$stage/sample.age.rclone_chunk.001"
+bash "$upload" "$source_file" test_store:resumed
+command rclone cat test_chunker:resumed/sample.age | cmp "$source_file" -
+[[ ! -e $stage ]] || fail 'the verified staging directory was left behind'
+bash "$upload" "$source_file" test_store:resumed
+
 export -f rclone
 race_stage=$(stage_for concurrent)
 race_target="$scratch/store/concurrent"

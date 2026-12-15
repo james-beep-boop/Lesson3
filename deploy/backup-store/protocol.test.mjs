@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { checkQuota, davPath, enrolment, moveDestination, passwordHash, validLogin } from './protocol.mjs'
+import { checkQuota, davPath, enrolment, moveDestination, passwordHash, pathInside, validLogin } from './protocol.mjs'
 
 const id = 'de4f5610-6c61-4835-9d30-411e506e4026'
 const other = 'dcff1ec6-163a-43a2-b00b-055c33f6aa4f'
@@ -32,6 +32,14 @@ test('MOVE destination must be inside the same school and on the same host', () 
   assert.throws(() => moveDestination(url, host, id), { status: 403 })
   assert.throws(() => moveDestination('https://elsewhere.test' + url + 'file', host, id), { status: 403 })
   assert.throws(() => moveDestination(`https://${host}${url}%2E%2E/${other}/file`, host, id), { status: 400 })
+})
+
+test('filesystem paths must stay below their assigned directory after normalization', () => {
+  const directory = `/data/${id}`
+  assert.equal(pathInside(directory, 'backup 1.age'), `${directory}/backup 1.age`)
+  for (const outside of ['..', '../.state/accounts', `../${other}/backup.age`, `${directory}-other/backup.age`, '/tmp/backup.age']) {
+    assert.throws(() => pathInside(directory, outside), { status: 400 })
+  }
 })
 
 test('the generated htpasswd entry uses a salted hash and validates only its own credential', async () => {

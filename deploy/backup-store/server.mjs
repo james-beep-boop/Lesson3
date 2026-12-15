@@ -5,7 +5,7 @@ import { createServer, request } from 'node:http'
 import { dirname, join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { setTimeout as delay } from 'node:timers/promises'
-import { checkQuota, davPath, enrolment, idPattern, maxUpload, moveDestination, passwordHash, Refusal, validLogin } from './protocol.mjs'
+import { checkQuota, davPath, enrolment, idPattern, maxUpload, moveDestination, passwordHash, pathInside, Refusal, validLogin } from './protocol.mjs'
 
 process.umask(0o077)
 const root = '/data'
@@ -159,11 +159,12 @@ async function enrol(value) {
   const school = enrolment(value)
   const id = school.installationId
   return maintain(id, async () => {
-    if (await stat(join(accounts, id)) || await stat(join(removing, id))) {
+    const account = pathInside(accounts, id)
+    if (await stat(account) || await stat(pathInside(removing, id))) {
       throw new Refusal(409, 'This Installation ID is already enrolled or awaiting removal.')
     }
     await diskSpace(4096, 5)
-    const schoolFolder = join(root, id)
+    const schoolFolder = pathInside(root, id)
     if (await stat(schoolFolder)) {
       if ((await readdir(schoolFolder)).length !== 0) {
         throw new Refusal(409, 'This Installation ID already has files. Contact ARES.')
@@ -180,7 +181,7 @@ async function enrol(value) {
       await writeFile(join(temporary, 'htpasswd'), `${username}:${await passwordHash(password)}\n`, { flush: true })
       await syncPath(temporary)
       // Publishing the directory commits the school record and login together.
-      await rename(temporary, join(accounts, id))
+      await rename(temporary, account)
       await syncPath(accounts)
       return { username, password, path: `/dav/${id}/` }
     } finally {
@@ -193,8 +194,8 @@ async function remove(value) {
   const { installationId: id, schoolCode } = value ?? {}
   if (typeof id !== 'string' || !idPattern.test(id)) throw new Refusal(400, 'Supply the Installation ID.')
   return maintain(id, async () => {
-    const active = join(accounts, id)
-    const revoked = join(removing, id)
+    const active = pathInside(accounts, id)
+    const revoked = pathInside(removing, id)
     const pending = await stat(revoked)
     const source = pending ? revoked : active
     if (!await stat(source)) throw new Refusal(404, 'School not found.')
@@ -207,7 +208,7 @@ async function remove(value) {
     // Make revocation durable before deleting data. Keep the confirmation record if deletion fails.
     await syncPath(removing)
     await syncPath(accounts)
-    await rm(join(root, id), { recursive: true, force: true })
+    await rm(pathInside(root, id), { recursive: true, force: true })
     await syncPath(root)
     // Remove the marker as one step. A crash during cleanup then leaves only private scratch.
     const garbage = join(incoming, randomBytes(16).toString('hex'))
@@ -242,12 +243,12 @@ async function schools() {
 }
 
 async function existingPath(target, missingParentStatus = 409) {
-  let path = join(root, target.id)
+  let path = pathInside(root, target.id)
   let entry = await stat(path)
   if (!entry?.isDirectory()) throw new Refusal(404, 'School folder is unavailable.')
   for (const segment of target.segments) {
     if (!entry?.isDirectory()) throw new Refusal(missingParentStatus, 'The parent folder does not exist.')
-    path = join(path, segment)
+    path = pathInside(path, segment)
     entry = await stat(path)
     if (entry && !entry.isFile() && !entry.isDirectory()) throw new Refusal(403, 'Unsupported file type.')
   }
@@ -265,7 +266,7 @@ async function upload(req, res, id, path, entry) {
   }
   checkSize(declared ?? 0)
   if (entry?.isDirectory()) throw new Refusal(409, 'A folder already has that name.')
-  const { bytes: used } = await inspectTree(join(root, id))
+  const { bytes: used } = await inspectTree(pathInside(root, id))
   const previous = entry?.size ?? 0
   checkQuota(used, previous, declared ?? 0, quota)
   // Cloudflared may send a chunked body without a Content-Length.
@@ -299,7 +300,7 @@ async function upload(req, res, id, path, entry) {
     // upload with rename so a lost connection cannot replace a usable file with a partial one.
     await rename(temporary, path)
     await syncPath(dirname(path))
-    await atomicText(join(accounts, id, 'last-upload'), String(Date.now()))
+    await atomicText(join(pathInside(accounts, id), 'last-upload'), String(Date.now()))
     const status = entry ? 204 : 201
     if (hasMtime) res.setHeader('X-OC-Mtime', 'accepted')
     console.log(JSON.stringify({ event: 'upload', installationId: id, bytes, status }))
@@ -364,7 +365,7 @@ async function webdav(req, res) {
   active.add(tracked)
   requests.set(id, active)
   try {
-    const login = await readFile(join(accounts, id, 'htpasswd'), 'utf8').catch(error => {
+    const login = await readFile(join(pathInside(accounts, id), 'htpasswd'), 'utf8').catch(error => {
       if (error.code !== 'ENOENT') throw error
     })
     if (!await validLogin(req.headers.authorization, login)) {

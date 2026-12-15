@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import { randomBytes, timingSafeEqual } from 'node:crypto'
+import { resolve, sep } from 'node:path'
 
 export const maxUpload = 100_000_000
 export const idPattern = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/
@@ -9,6 +10,14 @@ export class Refusal extends Error {
     super(message)
     this.status = status
   }
+}
+
+// Check the normalized filesystem path at the point where request data becomes a filename.
+// The separator keeps a sibling with the same name prefix outside the directory.
+export function pathInside(directory, name) {
+  const path = resolve(directory, name)
+  if (!path.startsWith(directory + sep)) throw new Refusal(400, 'Path is outside the backup folder.')
+  return path
 }
 
 export function enrolment(value) {
