@@ -1,6 +1,7 @@
 'use client'
 
 import { useConfig } from '@payloadcms/ui'
+import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
 
 import { apiBaseFrom } from '@/lib/apiBase'
@@ -48,6 +49,12 @@ const groups = [
     ],
   },
 ] as const
+
+// Chart.js loads only once the Usage panel shows a report, so no other page grows (issue 880).
+const UsageCharts = dynamic(() => import('./UsageCharts'), {
+  ssr: false,
+  loading: () => <p>Loading charts…</p>,
+})
 
 const dash = '–'
 const displayCount = (count: number | null) => count ?? dash
@@ -299,6 +306,7 @@ function OpenUsagePanel() {
                   : 'Unique users are counted each night. A dash means no counts are available.'}
               </p>
               <UsageSections report={result.report} period={result.period} />
+              <UsageCharts report={result.report} period={result.period} />
             </>
           )}
           <div className={styles.download}>

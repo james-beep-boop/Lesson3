@@ -125,10 +125,24 @@ it('uses Official lessons and the selected weeks for the activity totals and unu
       subjectGrade: subjectGrade.id,
       title: expect.any(String),
       lessons: [
-        { number: 1, title: 'Opened', opened: true },
-        { number: 2, title: 'Never opened', opened: false },
+        { number: 1, title: 'Opened', opened: true, timesOpened: 1 },
+        { number: 2, title: 'Never opened', opened: false, timesOpened: 0 },
       ],
     },
+  ])
+  expect(
+    report.usedLessons
+      .filter((entry) => entry.plan === plan.id)
+      .map(({ number, downloaded, emailed }) => ({ number, downloaded, emailed })),
+  ).toEqual([
+    { number: 3, downloaded: 1, emailed: 0 },
+    { number: 4, downloaded: 1, emailed: 0 },
+    { number: 5, downloaded: 0, emailed: 1 },
+  ])
+  expect(report.weeks).toEqual([[week], [lastWeek]])
+  expect(subject?.weekly).toEqual([
+    { opened: [1], used: [4], unique: [3] },
+    { opened: [0], used: [1], unique: [2] },
   ])
 
   const all = await readUsageReport(req, users.subjectAdmin, 'all', today)

@@ -144,6 +144,18 @@ The local `package.json` marks the vendored JavaScript as CommonJS.
   deck PDF and combines them as `ReferenceFigures.pdf` in the teacher-aids ZIP. It does not render
   slides or call another PDF service route.
 
+## Usage charts
+
+The Usage panel in Manage draws its charts with two packages, pinned and bundled with the app (no
+CDN, so the charts work offline). Agreed with the owner from mockups on 2026-12-14 (issue 880).
+
+- [`chart.js`](https://www.chartjs.org/) `4.6.3` (MIT), with its one dependency `@kurkle/color`
+  `0.6.6` (MIT). Only the parts the charts use are registered: line and bar, category and linear
+  scales, legend and tooltip (`app/src/components/Manage/UsageCharts.tsx`).
+- [`react-chartjs-2`](https://react-chartjs-2.js.org/) `6.0.0` (MIT), the React wrapper.
+- The panel loads them with `next/dynamic` only when it shows a report, so they are a separate
+  chunk that no other page loads.
+
 ## Prior implementation (reference only)
 
 The previous build lived in the **`Lesson2`** repository (Laravel 13 / Filament 5 / DreamHost). That repository was deleted on 2026-11-26 as fully superseded; no code was ported from it.

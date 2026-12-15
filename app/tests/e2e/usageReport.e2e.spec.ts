@@ -98,6 +98,21 @@ for (const width of [1280, 360]) {
     expect(tableFits.right).toBeLessThanOrEqual(tableFits.viewport)
     expect(tableFits.contentWidth).toBeLessThanOrEqual(tableFits.width)
 
+    const charts = panel.getByRole('region', { name: 'Charts' })
+    const chooser = charts.getByLabel('Show charts for')
+    await expect(chooser.locator('option').first()).toHaveText('Whole school')
+    await expect(charts.getByRole('img', { name: /^Line chart of each week\./ })).toBeVisible()
+    const chartsFit = await charts.evaluate((section) => ({
+      right: section.getBoundingClientRect().right,
+      viewport: document.documentElement.clientWidth,
+    }))
+    expect(chartsFit.right).toBeLessThanOrEqual(chartsFit.viewport)
+    await charts.scrollIntoViewIfNeeded()
+    await testInfo.attach(`usage-charts-${width}px`, {
+      body: await charts.screenshot(),
+      contentType: 'image/png',
+    })
+
     await panelTrigger(page, 'Usage').evaluate((trigger) =>
       trigger.scrollIntoView({ block: 'start' }),
     )
@@ -142,6 +157,9 @@ test('Subject Administrator sees both of their grades before Whole school and ot
     'Other subjects and grades',
   ])
   await expect(panel.getByRole('table', { name: 'Whole school usage' })).toHaveCount(0)
+  await expect(panel.getByLabel('Show charts for').locator('option').first()).toHaveText(
+    second.displayName!,
+  )
   const others = panel.locator('summary').filter({ hasText: 'Other subjects and grades' })
   await expect(others.locator('..')).not.toHaveAttribute('open', '')
   await others.click()

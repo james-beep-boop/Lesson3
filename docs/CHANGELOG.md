@@ -10,6 +10,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Usage charts (#880).** Under the usage tables, a **Charts** area shows, for a chosen subject and
+  grade or the whole school: each week of this period against the one compared (lessons opened,
+  downloaded or emailed, unique users), the ten most used lessons, and the lessons opened but never
+  downloaded or emailed. Drawn with Chart.js `4.6.3` and react-chartjs-2 `6.0.0`, bundled with the
+  app and loaded only when the Usage panel opens.
+
 - **Usage in Manage (#879).** Site and Subject Administrators can compare activity across the school
   and by subject and grade, see which lessons went unused, and download the weekly counts as CSV.
 
