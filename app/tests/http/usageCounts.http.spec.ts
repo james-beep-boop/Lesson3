@@ -15,7 +15,8 @@ import { readFile } from 'node:fs/promises'
 import { sql } from '@payloadcms/db-postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { usageWeek } from '../../src/lib/usageCounts'
+import { countKey, usageWeek } from '../../src/lib/usageCounts'
+import type { UsageReport } from '../../src/lib/usageReport'
 import type { LessonBundleVersion, SupportingFile } from '../../src/payload-types'
 import { drizzleOf, rowsOf } from '../helpers/db'
 import {
@@ -159,6 +160,89 @@ describe('the lesson-opened beacon', () => {
 })
 
 describe('reading and writing counts through the API', () => {
+  it('protects Usage and its CSV and serves both administrator roles', async () => {
+    for (const path of ['/api/usage-report?period=week', '/api/usage-counts.csv']) {
+      expect((await wire(path)).status).toBe(401)
+      expect((await wire(path, 'teacher')).status).toBe(403)
+      expect((await wire(path, 'editor')).status).toBe(403)
+    }
+    expect((await wire('/api/usage-report?period=day', 'siteAdmin')).status).toBe(404)
+
+    const historic = {
+      week: '2024-01-01',
+      action: 'download-word',
+      subjectGrade: fx.subjectGrade.id,
+      planKey: 'ares:A plan, with "quotes"',
+      count: 7,
+    } as const
+    const row = await fx.payload.create({
+      collection: 'usage-counts',
+      data: { ...historic, key: countKey(historic) },
+      overrideAccess: true,
+    })
+    const otherGrade = { ...historic, subjectGrade: 2_147_483_647, planKey: `ares:${MARK}retired` }
+    const otherRow = await fx.payload.create({
+      collection: 'usage-counts',
+      data: { ...otherGrade, key: countKey(otherGrade) },
+      overrideAccess: true,
+    })
+    try {
+      for (const role of ['siteAdmin', 'subjectAdmin'] as const) {
+        const response = await wire('/api/usage-report?period=week', role)
+        expect(response.status, role).toBe(200)
+        const report = (await response.json()) as UsageReport
+        expect(report.columns.map(({ label }) => label)).toEqual(['This week', 'Last week'])
+        expect(report.subjects.find(({ id }) => id === fx.subjectGrade.id)?.yours).toBe(
+          role === 'subjectAdmin',
+        )
+        expect(report.subjects.find(({ id }) => id === fx.subjectGrade.id)?.counts[0]).toEqual(
+          expect.any(Object),
+        )
+
+        const csv = await wire('/api/usage-counts.csv', role)
+        expect(csv.status, role).toBe(200)
+        expect(csv.headers.get('content-disposition')).toContain('attachment')
+        const text = await csv.text()
+        expect(text.split('\r\n')[0]).toBe(
+          'week,action,periodKind,periodStart,subjectGrade,planKey,lessonKey,count',
+        )
+        expect(text).toContain(
+          `2024-01-01,download-word,,,${historic.subjectGrade},"ares:A plan, with ""quotes""",,7\r\n`,
+        )
+        expect(text).toContain(
+          `2024-01-01,download-word,,,${otherGrade.subjectGrade},${otherGrade.planKey},,7\r\n`,
+        )
+        const { docs } = await fx.payload.find({
+          collection: 'usage-counts',
+          where: { subjectGrade: { equals: fx.subjectGrade.id }, id: { not_equals: row.id } },
+          pagination: false,
+          overrideAccess: false,
+          user: fx.users[role],
+        })
+        for (const stored of docs) {
+          expect(text.split('\r\n')).toContain(
+            [
+              stored.week,
+              stored.action,
+              stored.periodKind,
+              stored.periodStart,
+              stored.subjectGrade,
+              stored.planKey,
+              stored.lessonKey,
+              stored.count,
+            ].join(','),
+          )
+        }
+      }
+    } finally {
+      await fx.payload.delete({
+        collection: 'usage-counts',
+        where: { id: { in: [row.id, otherRow.id] } },
+        overrideAccess: true,
+      })
+    }
+  })
+
   it('lets Site and Subject Administrators read, and refuses Teachers and the signed out', async () => {
     for (const role of ['siteAdmin', 'subjectAdmin'] as const) {
       const res = await wire('/api/usage-counts?limit=5', role)

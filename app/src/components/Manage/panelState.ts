@@ -80,6 +80,7 @@ export const PANEL_IDS = [
   // was replaced by the unified SubjectsAndGradesPanel matrix. Old links carrying those ids are
   // silently dropped by `parseOpen` — they were valid as of 2026-08-18, retired 2026-10-16.
   'curriculum',
+  'usage',
   'plans',
   // The caller's own work, first in the box for every role (Proposal B, 2026-10-22). `plans.mine` is
   // first on purpose: it is the child `initialOpen`'s first-child rule opens for a teacher.
