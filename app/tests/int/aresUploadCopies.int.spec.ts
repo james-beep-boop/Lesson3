@@ -67,16 +67,25 @@ it('keeps Mac system files out of the ZIP report without changing its real rows'
     .file('__MACOSX/._plan.json', 'AppleDouble metadata')
     .file('.DS_Store', 'Finder metadata')
     .generateAsync({ type: 'arraybuffer' })
-  const cleanResponse = await call('check', {
-    files: new File([cleanZip], 'grade.zip'),
-  })
-  const clean: UploadReport = await cleanResponse.json()
-  const junkResponse = await call('check', {
-    files: new File([withJunkZip], 'grade.zip'),
-  })
-  const withJunk: UploadReport = await junkResponse.json()
+  let cleanUploadId: string | undefined
+  let junkUploadId: string | undefined
   try {
+    const cleanResponse = await call('check', {
+      files: new File([cleanZip], 'grade.zip'),
+    })
+    const clean: UploadReport = await cleanResponse.json()
+    cleanUploadId = clean.uploadId
     expect(cleanResponse.status).toBe(200)
+
+    // Starting a new check replaces this owner's previous temporary upload.
+    if (cleanUploadId) await call('cancel', { uploadId: cleanUploadId })
+    cleanUploadId = undefined
+
+    const junkResponse = await call('check', {
+      files: new File([withJunkZip], 'grade.zip'),
+    })
+    const withJunk: UploadReport = await junkResponse.json()
+    junkUploadId = withJunk.uploadId
     expect(junkResponse.status).toBe(200)
     expect(withJunk.rows).toEqual(clean.rows)
     expect(withJunk.rows.some(({ file }) => /(?:^|\/)\._|__MACOSX|\.DS_Store/i.test(file))).toBe(
@@ -85,8 +94,8 @@ it('keeps Mac system files out of the ZIP report without changing its real rows'
     expect(clean.systemJunkSkipped).toBeUndefined()
     expect(withJunk.systemJunkSkipped).toBe(3)
   } finally {
-    if (clean.uploadId) await call('cancel', { uploadId: clean.uploadId })
-    if (withJunk.uploadId) await call('cancel', { uploadId: withJunk.uploadId })
+    if (cleanUploadId) await call('cancel', { uploadId: cleanUploadId })
+    if (junkUploadId) await call('cancel', { uploadId: junkUploadId })
   }
 })
 
