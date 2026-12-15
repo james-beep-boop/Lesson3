@@ -29,7 +29,8 @@ import { sql } from '@payloadcms/db-postgres'
 import { clearLoginTargetBudget, drizzleOf, rowsOf } from '../helpers/db.js'
 import { stillPendingAfterWindow, whileLockHeld } from '../helpers/rowLocks.js'
 import { ADVISORY_LOCKS } from '../../src/lib/txDb.js'
-import { nairobiDay, termCorrectionsOf, termsInUse } from '../../src/lib/termDates.js'
+import { termCorrectionsOf, termsInUse } from '../../src/lib/termDates.js'
+import { TEST_SERVER_TODAY } from '../helpers/termDatesToday.js'
 import {
   createUserVerified,
   deleteUserFixture,
@@ -617,26 +618,15 @@ describe('ARES school code corrections', () => {
 })
 
 describe('Term dates (issue 878): only a Site Administrator changes them, through the Save', () => {
-  // ⚑ The server checks a change against its own today, so this picks, from the real date, the first
-  // shipped term still open (its last day is today or later) and moves its last day one day later:
-  // a change the server accepts on every day up to the last shipped term's last day, whatever the
-  // date. Only after that can no shipped term change, and the first test says the app needs the next
-  // circular (`data/term-dates.json`).
-  const today = nairobiDay(new Date())
-  const open = termsInUse().find((term) => term.end >= today)
-  const target = open ?? termsInUse().at(-1)!
-  const later = new Date(Date.parse(`${target.end}T00:00:00Z`) + 24 * 60 * 60 * 1000)
-    .toISOString()
-    .slice(0, 10)
-  const correction = { year: target.year, term: target.term, start: target.start, end: later }
+  // ⚑ The test server's today for these rules is fixed (`TEST_SERVER_TODAY`, Mon 15 Feb 2027), so
+  // these saves mean the same whatever the real date. Term 3, 2027 is still to come: it may close a
+  // week early.
+  const target = termsInUse().find((term) => term.key === '2027-T3')!
+  const correction = { year: 2027, term: 3, start: '2027-08-30', end: '2027-10-29' }
   const change = { changes: { termCorrections: [correction] } }
 
   // Each Save below re-authenticates; start from a fresh login budget rather than the rest of the file's.
   beforeAll(() => clearLoginTargetBudget(fx.payload, fx.users.siteAdmin.email.toLowerCase()))
-
-  it('a shipped term is still open (else ship the next circular)', () => {
-    expect(open, `every shipped term ended by ${today}: add the next circular`).toBeDefined()
-  })
 
   it('refuses signed out (401), every other user type (403), and a wrong password (401)', async () => {
     await expectRefused(undefined, 401, change)
@@ -646,14 +636,25 @@ describe('Term dates (issue 878): only a Site Administrator changes them, throug
     await expectRefused(token.siteAdmin, 401, { ...change, password: 'not-the-password' })
   })
 
-  it('refuses a term that has ended, and dates out of order, with 400', async () => {
+  it('refuses, with 400, a term that has ended, a first day that has come, and dates out of order', async () => {
+    // The server's today is fixed: Term 1, 2027 opened on 4 January, before it.
+    const started = await expectRefused(token.siteAdmin, 400, {
+      changes: {
+        termCorrections: [{ year: 2027, term: 1, start: '2027-01-11', end: '2027-04-02' }],
+      },
+    })
+    expect(messageOf(started), `the test server's today must be ${TEST_SERVER_TODAY}`).toBe(
+      'Term 1, 2027 has started, so its first day can no longer be changed.',
+    )
     const ended = { year: 2026, term: 1, start: '2026-01-05', end: '2026-03-27' }
     const res = await expectRefused(token.siteAdmin, 400, {
       changes: { termCorrections: [ended] },
     })
     expect(messageOf(res)).toBe('Term 1, 2026 has ended, so its dates can no longer be changed.')
     await expectRefused(token.siteAdmin, 400, {
-      changes: { termCorrections: [{ ...correction, start: later, end: target.start }] },
+      changes: {
+        termCorrections: [{ ...correction, start: correction.end, end: correction.start }],
+      },
     })
   })
 
@@ -666,7 +667,7 @@ describe('Term dates (issue 878): only a Site Administrator changes them, throug
       expect(termCorrectionsOf(after.termCorrections)).toEqual([correction])
       expect(after.features).toEqual(before.document.features)
       const inUse = termsInUse(after.termCorrections).find((term) => term.key === target.key)!
-      expect(inUse).toMatchObject({ end: later, corrected: true })
+      expect(inUse).toMatchObject({ end: correction.end, corrected: true })
       expect(inUse.ministry.end).toBe(target.end)
 
       // Back to the Ministry dates, through the same door.

@@ -39,12 +39,8 @@ import { canEmailAccountConfirmation } from '../lib/accountConfirmation'
 import { parseSchoolName } from '../lib/schoolName'
 import { ARES_SCHOOL_CODE_HINT, normalizeAresSchoolCode } from '../lib/aresSchoolCode'
 import { assertFresh, takeAdvisoryLock } from '../lib/txDb'
-import {
-  checkTermCorrections,
-  nairobiDay,
-  termCorrectionsOf,
-  type TermCorrection,
-} from '../lib/termDates'
+import { checkTermCorrections, termCorrectionsOf, type TermCorrection } from '../lib/termDates'
+import { termDatesToday } from '../lib/termDatesToday'
 import { SAVEABLE_FLAGS, type SaveableFlag } from '../lib/systemFlagNames'
 import {
   assertSiteAdmin,
@@ -173,7 +169,7 @@ export const saveSystemSettingsEndpoint: Endpoint = {
         try {
           termCorrections = checkTermCorrections(newTerms, {
             stored: current.termCorrections,
-            today: nairobiDay(new Date()),
+            today: termDatesToday(),
           })
         } catch (e) {
           throw new APIError((e as Error).message, 400)

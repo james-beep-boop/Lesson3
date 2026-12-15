@@ -1895,7 +1895,10 @@ charts come later.
   date. No change moves a day that has come into or out of a term (the seen list already holds who
   was active then): a term that has started keeps its first day, a new first day must be after today,
   a term that has ended keeps its dates, and a changed term cannot end before today. A term's final
-  number is keyed without its week, so a late action finds the term closed whichever dates it read. `lib/termDates.ts` is the one helper: for a date (Nairobi), the
+  number is keyed without its week, so a late action finds the term closed whichever dates it read.
+  These rules' today is the real day in Nairobi; only the test stack fixes it (`TERM_DATES_TODAY` in
+  `docker-compose.test.yml`, `lib/termDatesToday.ts`), so the wire and browser tests can change a
+  term whatever the date. No installation template offers it. `lib/termDates.ts` is the one helper: for a date (Nairobi), the
   running term, or the last finished term during a holiday, else "Term dates not set" (before the
   first known term, or in a year the dates do not cover); a term's label ("Term 3, 2026"), its
   Monday-start weeks, the same term last year and the term before. Term unique users are counted like

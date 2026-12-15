@@ -2,7 +2,8 @@ import { test, expect } from '@playwright/test'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { panelRegion } from '../helpers/manageUi'
 import { setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
-import { nairobiDay, termsInUse } from '../../src/lib/termDates'
+import { termsInUse } from '../../src/lib/termDates'
+import { TEST_SERVER_TODAY } from '../helpers/termDatesToday'
 
 // Manage → System → Term dates (issue 878) on a 360px phone: the dates in use, where they came from,
 // and a Site Administrator's password-confirmed change to one term.
@@ -24,20 +25,14 @@ test.afterAll(async () => {
   }
 })
 
-// ⚑ The server checks a change against its own today: from the real date, the first shipped term
-// still open (last day today or later) closes one day later, a change it accepts on every day up to
-// the last shipped term's last day. After that the app needs the next circular, and this says so.
-const today = nairobiDay(new Date())
-const target = termsInUse().find((term) => term.end >= today)
-const later = target
-  ? new Date(Date.parse(`${target.end}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
-  : ''
+// ⚑ The test server's today for these rules is fixed (`TEST_SERVER_TODAY`, Mon 15 Feb 2027), so this
+// change means the same whatever the real date: Term 3, 2027 is still to come and closes a week early.
+const term = termsInUse().find((row) => row.key === '2027-T3')!
+const later = '2027-10-29'
 
 test('a Site Administrator changes a term at 360px, and can put the Ministry dates back', async ({
   page,
 }) => {
-  expect(target, `every shipped term ended by ${today}: add the next circular`).toBeDefined()
-  const term = target!
   const width = 360
   await page.setViewportSize({ width, height: 800 })
   await loginAs(page, fx, 'siteAdmin')
@@ -46,7 +41,19 @@ test('a Site Administrator changes a term at 360px, and can put the Ministry dat
   await expect(
     panel.getByText(/Ministry of Education circular MOE\.HQS\/3\/13\/3\/VOL I of 9 October 2025/),
   ).toBeVisible()
+  await expect(
+    panel.getByText('Today is in Term 1, 2027.'),
+    `the test server's today must be ${TEST_SERVER_TODAY}`,
+  ).toBeVisible()
   await expect(panel.getByRole('heading', { name: String(term.year) })).toBeVisible()
+
+  // Term 1, 2027 has started: only its last day can change.
+  await panel.getByRole('button', { name: 'Change Term 1, 2027' }).click()
+  const running = panel.getByRole('form', { name: 'Change Term 1, 2027' })
+  await expect(running.getByLabel('First day')).toBeDisabled()
+  await expect(running.getByText(/only its last day can change/)).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  await running.getByRole('button', { name: 'Cancel' }).click()
 
   await panel.getByRole('button', { name: `Change ${term.label}` }).click()
   const form = panel.getByRole('form', { name: `Change ${term.label}` })

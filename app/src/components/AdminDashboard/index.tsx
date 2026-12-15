@@ -75,7 +75,8 @@ import { listAwaitingApproval } from '../../lib/awaitingApproval'
 import { awaitingApprovalHeading, TEACHING_GRADES } from '../../lib/teachingGrid'
 import { canEmailAccountConfirmation, usesEmailedConfirmation } from '../../lib/accountConfirmation'
 import { readInstallationId } from '../../lib/identity/installationId'
-import { nairobiDay, termCorrectionsOf } from '../../lib/termDates'
+import { termCorrectionsOf } from '../../lib/termDates'
+import { termDatesToday } from '../../lib/termDatesToday'
 
 /**
  * Manage — THE role-scoped functions page (IA redesign, DECISIONS 2026-07-01 "late"), replacing the
@@ -991,7 +992,7 @@ export default async function AdminDashboard({
                   <TermDatesPanel
                     corrections={termCorrectionsOf(systemSettings.termCorrections)}
                     updatedAt={systemSettings.updatedAt}
-                    today={nairobiDay(new Date())}
+                    today={termDatesToday()}
                   />
                 ) : (
                   <p role="alert">Settings are unavailable. Reload before changing them.</p>
