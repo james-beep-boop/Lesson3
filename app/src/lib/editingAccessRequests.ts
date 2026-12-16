@@ -17,24 +17,27 @@ import { rowsOf, txDb, type TxSource } from './txDb'
 export const teachingGridDue = (user: User): boolean =>
   !user.teachingGridCompleted && !canUseAdminPanel(user)
 
-export async function availableTeachingGrades(source: TxSource): Promise<Set<number>> {
+async function teachingGradesWithPlans(source: TxSource) {
   const db = await txDb(source)
   const rows = rowsOf(
     await db.execute(sql`
-    SELECT DISTINCT sg.grade
+    SELECT DISTINCT sg.id, sg.grade
     FROM subject_grades sg
     JOIN lesson_plans lp ON lp.subject_grade_id = sg.id
     WHERE sg.grade IN (10, 11, 12)
   `),
   )
-  return new Set(rows.map(({ grade }) => Number(grade)))
+  return rows.map(({ id, grade }) => ({ id: Number(id), grade: Number(grade) }))
+}
+
+export async function availableTeachingGrades(source: TxSource): Promise<Set<number>> {
+  return new Set((await teachingGradesWithPlans(source)).map(({ grade }) => grade))
 }
 
 export async function loadTeachingGrid(
   payload: Payload,
-  user: User,
 ): Promise<{ rows: GridRow[]; columns: GridColumn[] }> {
-  const [{ docs: subjects }, { docs: grades }, available, { docs: pending }] = await Promise.all([
+  const [{ docs: subjects }, { docs: grades }, withPlans] = await Promise.all([
     payload.find({ collection: 'subjects', depth: 0, pagination: false, sort: 'name' }),
     payload.find({
       collection: 'subject-grades',
@@ -42,30 +45,25 @@ export async function loadTeachingGrid(
       depth: 0,
       pagination: false,
     }),
-    availableTeachingGrades({ payload }),
-    payload.find({
-      collection: 'editing-access-requests',
-      where: { requester: { equals: user.id }, status: { equals: 'pending' } },
-      depth: 0,
-      pagination: false,
-    }),
+    teachingGradesWithPlans({ payload }),
   ])
-  const pendingIds = new Set(pending.map((request) => relId(request.subjectGrade)))
-  const rows = new Map<number, GridRow>(
-    subjects.map(({ id, name }) => [id, { id, name, cells: {} }]),
-  )
+  const subjectGradesWithPlans = new Set(withPlans.map(({ id }) => id))
+  const availableGrades = new Set(withPlans.map(({ grade }) => grade))
+  const bySubject = new Map<number, GridRow['cells']>()
   for (const sg of grades) {
-    const subject = rows.get(relId(sg.subject) ?? 0)
-    if (!subject) continue
-    subject.cells[sg.grade] = {
-      id: sg.id,
-      state: isEditorFor(user, sg.id) ? 'granted' : pendingIds.has(sg.id) ? 'pending' : 'available',
-    }
+    const subjectId = relId(sg.subject)
+    if (subjectId == null) continue
+    const cells = bySubject.get(subjectId) ?? {}
+    if (subjectGradesWithPlans.has(sg.id)) cells[sg.grade] = { id: sg.id }
+    bySubject.set(subjectId, cells)
   }
   return {
     // A subject with no Grade 10-12 subject-grade would be a row of dashes, so it is left out (#856).
-    rows: [...rows.values()].filter(({ cells }) => Object.keys(cells).length > 0),
-    columns: TEACHING_GRADES.map((grade) => ({ grade, comingLater: !available.has(grade) })),
+    rows: subjects.flatMap(({ id, name }) => {
+      const cells = bySubject.get(id)
+      return cells ? [{ id, name, cells }] : []
+    }),
+    columns: TEACHING_GRADES.map((grade) => ({ grade, comingLater: !availableGrades.has(grade) })),
   }
 }
 
