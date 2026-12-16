@@ -565,15 +565,27 @@ test.describe('Catalogue (/)', () => {
   test('teachers find supporting downloads on the lesson page and teachers with editing access keep the disclosure', async ({
     page,
   }) => {
+    // Three sign-ins and two page loads.
+    test.slow()
     const title = `${MARK}Quick Check`
     const pdf = await readFile(new URL('../fixtures/pdf-library/public-wire.pdf', import.meta.url))
-    const file = await fx.payload.create({
-      collection: 'supporting-files',
-      data: { lessonPlan: fx.plan.id, lessonNumber: 1, title, kind: 'quick-check' },
-      file: { name: 'quick-check.pdf', mimetype: 'application/pdf', data: pdf, size: pdf.length },
-      user: fx.users.subjectAdmin,
-      overrideAccess: false,
+    // Uploaded through the app, so the file lands on the app's disk (a local `payload.create` here
+    // would write it to the test runner's disk, where the app cannot serve it).
+    await loginAs(page, fx, 'subjectAdmin')
+    const uploaded = await page.request.post(`${BASE}/api/supporting-files`, {
+      multipart: {
+        _payload: JSON.stringify({
+          lessonPlan: fx.plan.id,
+          lessonNumber: 1,
+          title,
+          kind: 'quick-check',
+        }),
+        file: { name: 'quick-check.pdf', mimeType: 'application/pdf', buffer: pdf },
+      },
     })
+    expect(uploaded.status(), await uploaded.text()).toBe(201)
+    const file = ((await uploaded.json()) as { doc: { filename: string } }).doc
+    await page.context().clearCookies()
     await page.setViewportSize({ width: 1280, height: 800 })
     await loginAs(page, fx, 'teacher')
     await page.getByRole('button', { name: 'All subjects' }).click()
@@ -584,7 +596,7 @@ test.describe('Catalogue (/)', () => {
     await expect(row.getByRole('button', { name: 'Word', exact: true })).toBeVisible()
     await row.locator('a.substrand-link').click()
     await page.getByRole('button', { name: /^(More|Share) ▾$/ }).click()
-    const href = `/api/supporting-files/file/${encodeURIComponent(file.filename!)}`
+    const href = `/api/supporting-files/file/${encodeURIComponent(file.filename)}`
     await expect(page.getByRole('link', { name: title, exact: true })).toHaveAttribute('href', href)
     expect((await page.request.get(`${BASE}${href}`)).ok()).toBe(true)
 
