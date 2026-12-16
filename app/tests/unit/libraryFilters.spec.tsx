@@ -284,6 +284,44 @@ describe('My subjects', () => {
     expect(screen.getByRole('combobox', { name: 'Subject' })).toBeTruthy()
   })
 
+  it('starts on All when the saved subjects have no plans, even when My subjects was remembered', () => {
+    const unrelatedRows = teachingRows.map((row) => ({ ...row, subjectGradeId: 2 }))
+    render(
+      <LibraryBrowser
+        rows={unrelatedRows}
+        pinnedRows={[]}
+        favPairs={[]}
+        initial={{ q: '', subject: '', grade: '' }}
+        teaching={teaching}
+      />,
+    )
+    expect(screen.getByRole('button', { name: 'All subjects' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    )
+    expect(screen.getByText('Cells')).toBeTruthy()
+  })
+
+  it.each(['', 'zzz'])('links from empty My subjects to All and preserves query %s', (query) => {
+    browseSubjects([{ id: 99, label: 'Biology Grade 11' }], { q: query, subject: '', grade: '' })
+    fireEvent.click(screen.getByRole('button', { name: 'My subjects' }))
+    expect(
+      screen.getByText(
+        query
+          ? 'No lesson plans match “zzz” in your subjects.'
+          : 'No lesson plans in your subjects yet.',
+      ),
+    ).toBeTruthy()
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: query ? 'Search all lesson plans' : 'See all lesson plans',
+      }),
+    )
+    expect(screen.getByRole('button', { name: 'All subjects' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    )
+    if (query) expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe(query)
+  })
+
   it('stores each chosen view in the browser and honors shared filter URLs', () => {
     const first = browseSubjects()
     const cookie = catalogueViewCookieName(teaching.userId)

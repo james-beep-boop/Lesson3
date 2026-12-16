@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Lesson Plans (#933).** Teachers whose subjects have no plans open on All subjects, with a link from the empty My subjects message.
+
 - **Security updates (#931).** Next.js 16.5.2 and nodemailer 10.6.7, the December security releases. Nothing is meant to look or work differently.
 
 - **Guide and guided tours (#925).** Teachers without editing access see three Guide tasks. The teacher tour shows the simpler screens, and the editing tour explains saved versions, private drafts, and what teachers download.

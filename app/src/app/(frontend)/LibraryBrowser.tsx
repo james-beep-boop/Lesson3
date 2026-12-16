@@ -96,14 +96,18 @@ export default function LibraryBrowser({
 }) {
   const hasTeachingTab = teaching != null
   const hasTeachingSubjects = !!teaching?.subjects.length
-  const defaultView = hasTeachingSubjects ? 'subjects' : 'all'
+  const taughtIds = new Set(teaching?.subjects.map(({ id }) => id))
+  const hasTeachingPlans = rows.some(
+    (row) => row.subjectGradeId != null && taughtIds.has(row.subjectGradeId),
+  )
+  const defaultView = hasTeachingSubjects && hasTeachingPlans ? 'subjects' : 'all'
   const [criteria, setCriteria] = useState<Criteria>({
     ...initial,
     view: explicitView(initial, hasTeachingTab),
   })
   const [chosenView, setChosenView] = useState<CatalogueView>()
   const rememberedView = chosenView ?? teaching?.savedView
-  const savedView = rememberedView === 'subjects' && !hasTeachingSubjects ? 'all' : rememberedView
+  const savedView = rememberedView === 'subjects' && !hasTeachingPlans ? 'all' : rememberedView
   const view = criteria.view ?? savedView ?? defaultView
   const urlTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const favByVersion = useMemo<FavByVersion>(() => new Map(favPairs), [favPairs])
@@ -167,7 +171,6 @@ export default function LibraryBrowser({
   const grades = useMemo(() => gradeChoices([...rows, ...pinnedRows]), [rows, pinnedRows])
   const selectedGrades = parseGradeParam(criteria.grade, grades)
 
-  const taughtIds = new Set(teaching?.subjects.map(({ id }) => id))
   const inTeachingList = (row: LessonRow) =>
     row.subjectGradeId != null && taughtIds.has(row.subjectGradeId)
   const filters = mySubjects ? { q } : { q, subject, grade: selectedGrades }
@@ -225,11 +228,18 @@ export default function LibraryBrowser({
       )
     else if (mySubjects)
       empty = (
-        <p className="muted">
-          {q
-            ? `No lesson plans match “${q}” in your subjects.`
-            : 'No lesson plans in your subjects yet.'}
-        </p>
+        <div className="lp-empty">
+          <p className="muted">
+            {q
+              ? `No lesson plans match “${q}” in your subjects.`
+              : 'No lesson plans in your subjects yet.'}
+          </p>
+          <p className="muted">
+            <button type="button" className="link-button" onClick={() => chooseView('all')}>
+              {q ? 'Search all lesson plans' : 'See all lesson plans'}
+            </button>
+          </p>
+        </div>
       )
     else if (q) empty = <p className="muted">No lesson plans match “{q}” with these filters.</p>
     else empty = <p className="muted">No lesson plans match these filters.</p>
