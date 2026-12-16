@@ -8,7 +8,7 @@ import { requireUser } from '@/lib/session'
 import { startRenderTimings } from '@/lib/renderTimings'
 import { relId, distinctIds } from '@/lib/relId'
 import { versionDeliverables } from '@/generator/adapter'
-import { isEditorFor, isSiteAdmin } from '@/access'
+import { isEditorFor, isSiteAdmin, subjectGradeIdsByRole } from '@/access'
 import LibraryBrowser from './LibraryBrowser'
 import { catalogueViewCookieName, parseCatalogueView } from './catalogueView'
 import { lessonDisplayName, presentationCounter, type LessonRow } from '@/lib/substrand'
@@ -37,6 +37,7 @@ export default async function BrowsePage({
   const { payload, user } = await t.time('auth', () => requireUser())
   const siteAdmin = isSiteAdmin(user)
   const taughtIds = siteAdmin ? [] : distinctIds((user.teaches ?? []).map(relId))
+  const editableSgIds = siteAdmin ? [] : subjectGradeIdsByRole(user, ['editor', 'subjectAdmin'])
   // The request carries the browser's preference so the first render can use it.
   const savedView = siteAdmin
     ? undefined
@@ -74,7 +75,7 @@ export default async function BrowsePage({
     { docs: favorites },
     versionCountByPlan,
     unsavedWork,
-    { docs: supportingFiles },
+    supportingFiles,
     { docs: officialDecks },
   ] = await Promise.all([
     t.time('plans', () =>
@@ -92,17 +93,25 @@ export default async function BrowsePage({
     t.time('unsavedWork', async () =>
       listUnsavedWork(await createLocalReq({ user }, payload), user),
     ),
-    t.time('supportingFiles', () =>
-      payload.find({
-        collection: 'supporting-files',
-        where: { kind: { not_equals: 'deck-art' } },
-        overrideAccess: false,
-        user,
-        depth: 0,
-        pagination: false,
-        sort: 'title',
-        select: { lessonPlan: true, ...supportingFileLinkSelect },
-      }),
+    // Only rows the caller can edit show supporting documents, so fetch just those plans' files.
+    t.time('supportingFiles', async () =>
+      siteAdmin || editableSgIds.length
+        ? (
+            await payload.find({
+              collection: 'supporting-files',
+              where: {
+                kind: { not_equals: 'deck-art' },
+                ...(siteAdmin ? {} : { 'lessonPlan.subjectGrade': { in: editableSgIds } }),
+              },
+              overrideAccess: false,
+              user,
+              depth: 0,
+              pagination: false,
+              sort: 'title',
+              select: { lessonPlan: true, ...supportingFileLinkSelect },
+            })
+          ).docs
+        : [],
     ),
     t.time('presentations', () =>
       payload.find({

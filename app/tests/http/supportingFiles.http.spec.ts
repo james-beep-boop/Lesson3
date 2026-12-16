@@ -149,11 +149,20 @@ describe('supporting files', () => {
       expect(new Uint8Array(await response.arrayBuffer())).toEqual(pdf)
     }
 
-    const response = await wire('/', undefined, {
-      headers: { Cookie: `payload-token=${tokens.teacher}` },
-    })
-    expect(response.status).toBe(200)
-    const html = await response.text()
+    const catalogue = async (role: RoleKey) => {
+      const page = await wire('/', undefined, {
+        headers: { Cookie: `payload-token=${tokens[role]}` },
+      })
+      expect(page.status).toBe(200)
+      return page.text()
+    }
+    // A plain teacher's row has no Supporting documents list: those are on the lesson page's More menu.
+    const teacherHtml = await catalogue('teacher')
+    expect(teacherHtml).toContain(`href="/lessons/${fx.plan.id}"`)
+    expect(teacherHtml).not.toContain(`${collection}/file/`)
+    expect(teacherHtml).not.toContain('Supporting documents (')
+    // A Teacher with editing access for this subject-grade keeps the list on the row.
+    const html = await catalogue('editor')
     const linkIndex = html.indexOf(`href="${download}"`)
     expect(linkIndex).toBeGreaterThanOrEqual(0)
     const start = html.lastIndexOf('<details', linkIndex)
