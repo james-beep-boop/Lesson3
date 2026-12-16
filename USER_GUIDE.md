@@ -785,7 +785,8 @@ Open **Manage → Usage** to see what people opened, downloaded or emailed acros
 each subject and grade. Choose Week, Term, Year or All time to change every table. While a term or
 year is still going, the comparison uses the same number of weeks where possible. Choose **Show the
 list** under **Not used** to see which lessons were never downloaded or emailed, even if someone
-opened them. Use **Download weekly counts (.csv)** to save all the weekly records.
+opened them. Use the download button below the charts to save the counts and the list of unused
+lessons for the period you chose.
 
 ### Check site and backup status
 

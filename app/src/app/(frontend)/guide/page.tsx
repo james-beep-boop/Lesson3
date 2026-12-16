@@ -1744,8 +1744,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     time to change every table. While a term or year is still going, the comparison
                     uses the same number of weeks where possible. Choose <em>Show the list</em>{' '}
                     under <em>Not used</em> to see which lessons were never downloaded or emailed,
-                    even if someone opened them. Use <em>Download weekly counts (.csv)</em> to save
-                    all the weekly records.
+                    even if someone opened them. Use the download button below the charts to save
+                    the counts and the list of unused lessons for the period you chose.
                   </p>
                 </GuideAccordionPanel>
               )}

@@ -15,7 +15,7 @@ import { readFile } from 'node:fs/promises'
 import { sql } from '@payloadcms/db-postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { countKey, usageWeek } from '../../src/lib/usageCounts'
+import { usageWeek } from '../../src/lib/usageCounts'
 import type { UsageReport } from '../../src/lib/usageReport'
 import type { LessonBundleVersion, SupportingFile } from '../../src/payload-types'
 import { drizzleOf, rowsOf } from '../helpers/db'
@@ -31,6 +31,7 @@ import { login, url } from '../helpers/httpWire'
 let fx: RoleFixture
 let version: LessonBundleVersion
 const tokens: Partial<Record<RoleKey, string>> = {}
+const sessionCookies: Partial<Record<RoleKey, string>> = {}
 const unitId = `${MARK}http-unit`
 const lessonId = `${MARK}http-lesson-1`
 /** The plan's and the lesson's keys in the counts (`planKeyOf`, `lessonKeyAt`). */
@@ -112,7 +113,18 @@ beforeAll(async () => {
     overrideAccess: true,
   })
   for (const role of ['siteAdmin', 'subjectAdmin', 'editor', 'teacher'] as const) {
-    tokens[role] = await login(fx.users[role].email, fx.password)
+    const response = await wire('/api/users/login', undefined, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: fx.users[role].email, password: fx.password }),
+    })
+    expect(response.status, role).toBe(200)
+    const { token } = (await response.json()) as { token: string }
+    expect(token, role).toBeTruthy()
+    tokens[role] = token
+    const cookie = response.headers.get('set-cookie')?.split(';')[0]
+    expect(cookie, role).toMatch(/^payload-token=.+/)
+    sessionCookies[role] = cookie
   }
 }, 120_000)
 
@@ -160,88 +172,104 @@ describe('the lesson-opened beacon', () => {
 })
 
 describe('reading and writing counts through the API', () => {
-  it('protects Usage and its CSV and serves both administrator roles', async () => {
-    for (const path of ['/api/usage-report?period=week', '/api/usage-counts.csv']) {
-      expect((await wire(path)).status).toBe(401)
-      expect((await wire(path, 'teacher')).status).toBe(403)
-      expect((await wire(path, 'editor')).status).toBe(403)
-    }
-    expect((await wire('/api/usage-report?period=day', 'siteAdmin')).status).toBe(404)
-
-    const historic = {
-      week: '2024-01-01',
-      action: 'download-word',
-      subjectGrade: fx.subjectGrade.id,
-      planKey: 'ares:A plan, with "quotes"',
-      count: 7,
-    } as const
-    const row = await fx.payload.create({
-      collection: 'usage-counts',
-      data: { ...historic, key: countKey(historic) },
-      overrideAccess: true,
-    })
-    const otherGrade = { ...historic, subjectGrade: 2_147_483_647, planKey: `ares:${MARK}retired` }
-    const otherRow = await fx.payload.create({
-      collection: 'usage-counts',
-      data: { ...otherGrade, key: countKey(otherGrade) },
-      overrideAccess: true,
-    })
-    try {
-      for (const role of ['siteAdmin', 'subjectAdmin'] as const) {
-        const response = await wire('/api/usage-report?period=week', role)
-        expect(response.status, role).toBe(200)
-        const report = (await response.json()) as UsageReport
-        expect(report.columns.map(({ label }) => label)).toEqual(['This week', 'Last week'])
-        expect(report.subjects.find(({ id }) => id === fx.subjectGrade.id)?.yours).toBe(
-          role === 'subjectAdmin',
-        )
-        expect(report.subjects.find(({ id }) => id === fx.subjectGrade.id)?.counts[0]).toEqual(
-          expect.any(Object),
-        )
-
-        const csv = await wire('/api/usage-counts.csv', role)
-        expect(csv.status, role).toBe(200)
-        expect(csv.headers.get('content-disposition')).toContain('attachment')
-        const text = await csv.text()
-        expect(text.split('\r\n')[0]).toBe(
-          'week,action,periodKind,periodStart,subjectGrade,planKey,lessonKey,count',
-        )
-        expect(text).toContain(
-          `2024-01-01,download-word,,,${historic.subjectGrade},"ares:A plan, with ""quotes""",,7\r\n`,
-        )
-        expect(text).toContain(
-          `2024-01-01,download-word,,,${otherGrade.subjectGrade},${otherGrade.planKey},,7\r\n`,
-        )
-        const { docs } = await fx.payload.find({
-          collection: 'usage-counts',
-          where: { subjectGrade: { equals: fx.subjectGrade.id }, id: { not_equals: row.id } },
-          pagination: false,
-          overrideAccess: false,
-          user: fx.users[role],
-        })
-        for (const stored of docs) {
-          expect(text.split('\r\n')).toContain(
-            [
-              stored.week,
-              stored.action,
-              stored.periodKind,
-              stored.periodStart,
-              stored.subjectGrade,
-              stored.planKey,
-              stored.lessonKey,
-              stored.count,
-            ].join(','),
-          )
-        }
-      }
-    } finally {
-      await fx.payload.delete({
-        collection: 'usage-counts',
-        where: { id: { in: [row.id, otherRow.id] } },
-        overrideAccess: true,
-      })
+  it('protects Usage and its CSV and rejects unknown periods', async () => {
+    for (const path of ['/api/usage-report', '/api/usage-counts.csv']) {
+      const week = `${path}?period=week`
+      expect((await wire(week)).status).toBe(401)
+      expect((await wire(week, 'teacher')).status).toBe(403)
+      expect((await wire(week, 'editor')).status).toBe(403)
+      expect((await wire(`${path}?period=day`, 'siteAdmin')).status).toBe(404)
     }
   })
+
+  it.each(['week', 'term', 'year', 'all'] as const)(
+    'downloads the %s tables in panel order for administrators using their session cookies',
+    async (period) => {
+      const metrics = [
+        ['unique-users', 'Unique users'],
+        ['plan-opened', 'Lesson plans opened'],
+        ['lesson-opened', 'Lessons opened'],
+        ['presentation-viewed', 'Presentations viewed'],
+        ['download-word', 'Word'],
+        ['download-pdf', 'PDF'],
+        ['download-presentation', 'Presentation'],
+        ['download-quick-check', 'Quick Checks'],
+        ['download-answer-key', 'Answer keys'],
+        ['download-other', 'Other files'],
+        ['emailed', 'Emailed'],
+        ['edit-saved', 'Edits saved'],
+        ['forum-post', 'Forum posts'],
+        ['favourite-added', 'Favourites added'],
+        ['sign-in', 'Sign-ins'],
+      ] as const
+      const csvLine = (...cells: (string | number)[]) =>
+        cells
+          .map((cell) => {
+            const value = String(cell)
+            return /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value
+          })
+          .join(',')
+      for (const role of ['siteAdmin', 'subjectAdmin'] as const) {
+        const init = { headers: { Cookie: sessionCookies[role]!, 'Sec-Fetch-Site': 'same-origin' } }
+        const response = await wire(`/api/usage-report?period=${period}`, undefined, init)
+        expect(response.status, role).toBe(200)
+        const report = (await response.json()) as UsageReport
+        const own = report.subjects.find(({ id }) => id === fx.subjectGrade.id)!
+        expect(own.yours).toBe(role === 'subjectAdmin')
+        const blocks = [report.school, ...report.subjects]
+        if (role === 'subjectAdmin') {
+          blocks.splice(blocks.indexOf(own), 1)
+          blocks.unshift(own)
+        }
+
+        const csv = await wire(`/api/usage-counts.csv?period=${period}`, undefined, init)
+        expect(csv.status, role).toBe(200)
+        expect(csv.headers.get('content-type')).toMatch(/^text\/csv/)
+        expect(csv.headers.get('content-disposition')).toMatch(
+          new RegExp(
+            `^attachment; filename="maandalio-usage-${period}-\\d{4}-\\d{2}-\\d{2}\\.csv"$`,
+          ),
+        )
+        const lines = [
+          csvLine(
+            'Block',
+            'Count',
+            ...report.columns.map(({ label, coverage }) => `${label} (${coverage})`),
+          ),
+        ]
+        if (report.columns.length) {
+          for (const block of blocks) {
+            for (const [action, label] of metrics) {
+              if (action === 'sign-in' && block.id != null) continue
+              const values = block.counts.map((counts) =>
+                counts == null || (period === 'all' && action === 'unique-users')
+                  ? ''
+                  : (counts[action] ?? 0),
+              )
+              lines.push(csvLine(block.title, label, ...values))
+            }
+          }
+        }
+        lines.push('', 'Not used', 'Block,Plan,Lesson,Opened but not used')
+        for (const block of blocks) {
+          for (const plan of report.unusedPlans) {
+            if (block.id != null && plan.subjectGrade !== block.id) continue
+            for (const lesson of plan.lessons) {
+              lines.push(
+                csvLine(
+                  block.title,
+                  plan.title,
+                  `Lesson ${lesson.number}: ${lesson.title}`,
+                  lesson.opened ? 'Yes' : 'No',
+                ),
+              )
+            }
+          }
+        }
+        expect(await csv.text(), role).toBe([...lines, ''].join('\r\n'))
+      }
+    },
+  )
 
   it('lets Site and Subject Administrators read, and refuses Teachers and the signed out', async () => {
     for (const role of ['siteAdmin', 'subjectAdmin'] as const) {

@@ -8,6 +8,13 @@ import { lessonDisplayName } from './substrand'
 import { nairobiDay, readTermsInUse, termWeeks } from './termDates'
 import { planKeyOf, USAGE_ACTIONS, type UsageAction } from './usageCounts'
 import { hasUsageData, usageReportPeriods, type ReportPeriod } from './usageReportPeriods'
+import {
+  unusedLessonLabel,
+  unusedPlansFor,
+  usageBlockGroups,
+  usageTableCount,
+  usageTableGroups,
+} from './usageReportTable'
 
 type Counts = Partial<Record<UsageAction, number>> & { 'unique-users'?: number }
 type UnusedPlan = {
@@ -317,22 +324,45 @@ export async function readUsageReport(
   return { ...view, siteAdmin, weeks, school, subjects, ...lessons }
 }
 
-export async function readWeeklyCountsCsv(req: PayloadRequest): Promise<string> {
-  const { docs } = await req.payload.find({
-    ...allRows,
-    req,
-    collection: 'usage-counts',
-    select: countSelect,
-    sort: ['week', 'id'],
-  })
-  const cell = (value: string | number | null | undefined) => {
-    if (value == null) return ''
-    if (typeof value === 'number') return String(value)
-    // Quote CSV metacharacters and keep a spreadsheet from evaluating a stored string as a formula.
-    const safe = /^[\s]*[=+@-]/.test(value) ? `'${value}` : value
-    return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
+function csvCell(value: string | number | null): string {
+  if (value == null) return ''
+  if (typeof value === 'number') return String(value)
+  // Quote CSV metacharacters and keep a spreadsheet from evaluating a stored string as a formula.
+  const safe = /^\s*[=+@-]/.test(value) ? `'${value}` : value
+  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
+}
+
+export function usageReportCsv(report: UsageReport, period: ReportPeriod): string {
+  const { primary, otherSubjects } = usageBlockGroups(report)
+  const blocks = [...primary, ...otherSubjects]
+  const rows: (string | number | null)[][] = [
+    ['Block', 'Count', ...report.columns.map(({ label, coverage }) => `${label} (${coverage})`)],
+  ]
+  if (report.columns.length) {
+    for (const block of blocks) {
+      for (const { rows: metrics } of usageTableGroups(block)) {
+        for (const [action, label] of metrics) {
+          rows.push([
+            block.title,
+            label,
+            ...block.counts.map((counts) => usageTableCount(counts, action, period)),
+          ])
+        }
+      }
+    }
   }
-  const headers = Object.keys(countSelect) as (keyof typeof countSelect)[]
-  const rows = docs.map((row) => headers.map((key) => cell(row[key])).join(','))
-  return [headers.join(','), ...rows, ''].join('\r\n')
+  rows.push([], ['Not used'], ['Block', 'Plan', 'Lesson', 'Opened but not used'])
+  for (const block of blocks) {
+    for (const plan of unusedPlansFor(report, block)) {
+      for (const lesson of plan.lessons) {
+        rows.push([
+          block.title,
+          plan.title,
+          unusedLessonLabel(lesson),
+          lesson.opened ? 'Yes' : 'No',
+        ])
+      }
+    }
+  }
+  return [...rows.map((row) => row.map(csvCell).join(',')), ''].join('\r\n')
 }

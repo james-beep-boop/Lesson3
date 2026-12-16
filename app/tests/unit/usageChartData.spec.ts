@@ -1,5 +1,5 @@
 import type { PayloadRequest } from 'payload'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import {
   chartBlocks,
@@ -11,9 +11,15 @@ import {
   weekOf,
   weeklyChart,
 } from '../../src/components/Manage/usageChartData'
+import { usageCsvEndpoint } from '../../src/endpoints/usageReport'
 import type { User, UsageCount } from '../../src/payload-types'
 import { USAGE_ACTIONS } from '../../src/lib/usageCounts'
-import { readUsageReport, type UsageBlock, type UsageReport } from '../../src/lib/usageReport'
+import {
+  readUsageReport,
+  usageReportCsv,
+  type UsageBlock,
+  type UsageReport,
+} from '../../src/lib/usageReport'
 import type { ReportPeriod } from '../../src/lib/usageReportPeriods'
 
 const dateText = (week: string) =>
@@ -160,6 +166,49 @@ function expectChartsMatchTables(
     }
   })
 }
+
+describe('Usage CSV', () => {
+  it('exports the chosen term with owned grades first, blanks before counting began, and unused lessons', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(today)
+    try {
+      const response = await usageCsvEndpoint.handler({
+        ...lateReq,
+        user: { ...subjectAdmin, collection: 'users' },
+        url: 'http://localhost/api/usage-counts.csv?period=term',
+      })
+      const lines = (await response.text()).split('\r\n')
+      expect(lines[0]).toBe('Block,Count,T3 2027 (first 5),T2 2027 (first 5),T3 2026 (first 5)')
+      expect(lines.filter((line) => line.includes(',Unique users,'))).toEqual([
+        'Biology Grade 10,Unique users,4,,',
+        'Whole school,Unique users,0,,',
+        'Physics Grade 11,Unique users,0,,',
+      ])
+      expect(lines.filter((line) => line.includes(',Sign-ins,'))).toEqual([
+        'Whole school,Sign-ins,0,,',
+      ])
+      expect(lines.slice(lines.indexOf('Not used'))).toEqual([
+        'Not used',
+        'Block,Plan,Lesson,Opened but not used',
+        'Biology Grade 10,Plan 100,Lesson 2: Microscopes,No',
+        'Biology Grade 10,Plan 100,Lesson 3: Osmosis,Yes',
+        'Whole school,Plan 100,Lesson 2: Microscopes,No',
+        'Whole school,Plan 100,Lesson 3: Osmosis,Yes',
+        '',
+      ])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('leaves all-time unique users blank and makes stored titles safe for spreadsheets', async () => {
+    const report = await readUsageReport(req, subjectAdmin, 'all', today)
+    report.subjects[0]!.title = '=Cells, "Microscopes"'
+    const lines = usageReportCsv(report, 'all').split('\r\n')
+    expect(lines).toContain(`"'=Cells, ""Microscopes""",Unique users,`)
+    expect(lines).toContain(`"'=Cells, ""Microscopes""",Word,0`)
+  })
+})
 
 describe('Usage charts', () => {
   it.each(

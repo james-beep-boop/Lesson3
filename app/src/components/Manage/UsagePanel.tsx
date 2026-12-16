@@ -4,51 +4,27 @@ import { useConfig } from '@payloadcms/ui'
 import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
 
+import { filenameFrom, saveBlob } from '@/components/exportClient'
+import SignInLink from '@/components/SignInLink'
 import { apiBaseFrom } from '@/lib/apiBase'
-import type { UsageAction } from '@/lib/usageCounts'
 import type { UsageBlock, UsageReport } from '@/lib/usageReport'
 import { REPORT_PERIODS, type ReportPeriod } from '@/lib/usageReportPeriods'
+import {
+  unusedLessonLabel,
+  unusedPlansFor,
+  usageBlockGroups,
+  usageTableCount,
+  usageTableGroups,
+} from '@/lib/usageReportTable'
 import { usePanelOpen } from './Accordion'
 import styles from './usagePanel.module.css'
 
 const periods = {
-  week: { label: 'Week', name: 'this week' },
-  term: { label: 'Term', name: 'this term' },
-  year: { label: 'Year', name: 'this year' },
-  all: { label: 'All time', name: 'since counting began' },
-} satisfies Record<ReportPeriod, { label: string; name: string }>
-
-const groups = [
-  {
-    title: 'Opened',
-    rows: [
-      ['plan-opened', 'Lesson plans opened'],
-      ['lesson-opened', 'Lessons opened'],
-      ['presentation-viewed', 'Presentations viewed'],
-    ],
-  },
-  {
-    title: 'Downloaded or emailed',
-    rows: [
-      ['download-word', 'Word'],
-      ['download-pdf', 'PDF'],
-      ['download-presentation', 'Presentation'],
-      ['download-quick-check', 'Quick Checks'],
-      ['download-answer-key', 'Answer keys'],
-      ['download-other', 'Other files'],
-      ['emailed', 'Emailed'],
-    ],
-  },
-  {
-    title: 'Other',
-    rows: [
-      ['edit-saved', 'Edits saved'],
-      ['forum-post', 'Forum posts'],
-      ['favourite-added', 'Favourites added'],
-      ['sign-in', 'Sign-ins'],
-    ],
-  },
-] as const
+  week: { label: 'Week', name: 'this week', download: 'week' },
+  term: { label: 'Term', name: 'this term', download: 'term' },
+  year: { label: 'Year', name: 'this year', download: 'year' },
+  all: { label: 'All time', name: 'since counting began', download: 'all-time' },
+} satisfies Record<ReportPeriod, { label: string; name: string; download: string }>
 
 // Chart.js loads only once the Usage panel shows a report, so no other page grows (issue 880).
 const UsageCharts = dynamic(() => import('./UsageCharts'), {
@@ -68,23 +44,6 @@ function UsageTable({
   columns: UsageReport['columns']
   period: ReportPeriod
 }) {
-  function row(action: UsageAction | 'unique-users', label: string) {
-    return (
-      <tr key={action}>
-        <th scope="row">{label}</th>
-        {block.counts.map((counts, i) => (
-          <td key={columns[i]!.label}>
-            {displayCount(
-              counts && !(period === 'all' && action === 'unique-users')
-                ? (counts[action] ?? 0)
-                : null,
-            )}
-          </td>
-        ))}
-      </tr>
-    )
-  }
-
   return (
     <table className={styles.table} aria-label={`${block.title} usage`}>
       <colgroup>
@@ -104,17 +63,25 @@ function UsageTable({
           ))}
         </tr>
       </thead>
-      <tbody>{row('unique-users', 'Unique users')}</tbody>
-      {groups.map(({ title, rows }) => (
-        <tbody key={title}>
-          <tr>
-            <th scope="rowgroup" colSpan={columns.length + 1}>
-              {title}
-            </th>
-          </tr>
-          {rows.map(([action, label]) =>
-            action !== 'sign-in' || block.id == null ? row(action, label) : null,
+      {usageTableGroups(block).map(({ title, rows }) => (
+        <tbody key={title ?? 'unique-users'}>
+          {title && (
+            <tr>
+              <th scope="rowgroup" colSpan={columns.length + 1}>
+                {title}
+              </th>
+            </tr>
           )}
+          {rows.map(([action, label]) => (
+            <tr key={action}>
+              <th scope="row">{label}</th>
+              {block.counts.map((counts, i) => (
+                <td key={columns[i]!.label}>
+                  {displayCount(usageTableCount(counts, action, period))}
+                </td>
+              ))}
+            </tr>
+          ))}
         </tbody>
       ))}
     </table>
@@ -150,10 +117,10 @@ function NotUsed({
                 <li key={plan.id}>
                   <a href={`/lessons/${plan.id}`}>{plan.title}</a>
                   <ul>
-                    {plan.lessons.map(({ number, title, opened }, index) => (
+                    {plan.lessons.map((lesson, index) => (
                       <li key={index}>
-                        Lesson {number}: {title}
-                        {opened && ' (opened only)'}
+                        {unusedLessonLabel(lesson)}
+                        {lesson.opened && ' (opened only)'}
                       </li>
                     ))}
                   </ul>
@@ -177,8 +144,7 @@ function UsageSection({
   period: ReportPeriod
 }) {
   const [open, setOpen] = useState(block.id == null ? report.siteAdmin : block.yours)
-  const counts = block.counts[0]
-  const unique = counts && period !== 'all' ? (counts['unique-users'] ?? 0) : null
+  const unique = usageTableCount(block.counts[0], 'unique-users', period)
   return (
     <details
       className={styles.block}
@@ -196,15 +162,7 @@ function UsageSection({
       {open && (
         <>
           <UsageTable block={block} columns={report.columns} period={period} />
-          <NotUsed
-            block={block}
-            plans={
-              block.id == null
-                ? report.unusedPlans
-                : report.unusedPlans.filter((plan) => plan.subjectGrade === block.id)
-            }
-            period={period}
-          />
+          <NotUsed block={block} plans={unusedPlansFor(report, block)} period={period} />
         </>
       )}
     </details>
@@ -215,11 +173,10 @@ function UsageSections({ report, period }: { report: UsageReport; period: Report
   const section = (block: UsageBlock) => (
     <UsageSection key={block.id ?? 'school'} block={block} report={report} period={period} />
   )
-  const otherSubjects = report.subjects.filter((block) => !block.yours)
+  const { primary, otherSubjects } = usageBlockGroups(report)
   return (
     <>
-      {report.subjects.filter((block) => block.yours).map(section)}
-      {section(report.school)}
+      {primary.map(section)}
       {otherSubjects.length > 0 &&
         (report.siteAdmin ? (
           <>
@@ -247,6 +204,7 @@ function OpenUsagePanel() {
     attempt: number
     success: boolean
   }>()
+  const [download, setDownload] = useState<'idle' | 'preparing' | 'signed-out' | 'failed'>('idle')
   const loading = finished?.period !== period || finished.attempt !== attempt
 
   useEffect(() => {
@@ -254,6 +212,7 @@ function OpenUsagePanel() {
     const load = async () => {
       try {
         const response = await fetch(`${api}/usage-report?period=${period}`, {
+          credentials: 'same-origin',
           signal: controller.signal,
         })
         if (!response.ok) throw new Error()
@@ -268,6 +227,25 @@ function OpenUsagePanel() {
     void load()
     return () => controller.abort()
   }, [api, period, attempt])
+
+  async function downloadCounts() {
+    setDownload('preparing')
+    try {
+      const response = await fetch(`${api}/usage-counts.csv?period=${period}`, {
+        credentials: 'same-origin',
+      })
+      if (response.status === 401) {
+        setDownload('signed-out')
+        return
+      }
+      const contentType = response.headers.get('content-type')?.split(';')[0]?.trim()
+      if (response.status !== 200 || contentType !== 'text/csv') throw new Error()
+      saveBlob(await response.blob(), filenameFrom(response, `maandalio-usage-${period}.csv`))
+      setDownload('idle')
+    } catch {
+      setDownload('failed')
+    }
+  }
 
   return (
     <div className={styles.usage}>
@@ -310,9 +288,24 @@ function OpenUsagePanel() {
             </>
           )}
           <div className={styles.download}>
-            <a className="btn btn--primary lp-btn" href={`${api}/usage-counts.csv`} download>
-              Download weekly counts (.csv)
-            </a>
+            <button
+              type="button"
+              className="btn btn--primary lp-btn"
+              disabled={loading || !finished?.success || download === 'preparing'}
+              onClick={() => void downloadCounts()}
+            >
+              {download === 'preparing'
+                ? 'Preparing…'
+                : `Download ${periods[period].download} counts (.csv)`}
+            </button>
+            {download === 'signed-out' && (
+              <p role="alert">
+                Your sign-in has ended. <SignInLink>Sign in again</SignInLink>, then try once more.
+              </p>
+            )}
+            {download === 'failed' && (
+              <p role="alert">The numbers could not be downloaded. Try again.</p>
+            )}
           </div>
         </div>
       )}

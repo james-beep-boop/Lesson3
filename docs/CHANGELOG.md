@@ -10,6 +10,8 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Usage downloads (#917).** Save the counts and unused lessons for the period you chose. If your sign-in has ended, Usage asks you to sign in again.
+
 - **Upload renumbered sub-strands (#910).** When ARES moves a sub-strand to a new number, you can
   upload it with a new sub-strand that uses its old number. An older plan still waiting for its
   ARES ID can be matched by name. It keeps its saved versions and presentations.
