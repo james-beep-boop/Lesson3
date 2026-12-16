@@ -34,6 +34,11 @@ test.beforeAll(async () => {
     } as never,
   })
   versionId = version.id
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: fx.plan.id,
+    data: { officialVersion: versionId },
+  })
 })
 test.afterAll(async () => {
   await fx?.teardown()

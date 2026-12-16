@@ -7,8 +7,8 @@
  *   - GraphQL is gone (backlog #7 regression): `POST /api/graphql` + `GET /api/graphql-playground` 404.
  *   - The preview/export endpoints enforce auth (401), READ gating, and the harder EDIT gate on the
  *     unsaved-preview POST (SPEC §5/§9).
- *   - Export is read-gated with NO published/Official gate — a Teacher can export any retained version
- *     end-to-end (POST prepare → poll status → GET zip), for DOCX and PDF (Gotenberg).
+ *   - Export follows version read access end-to-end (POST prepare → poll status → GET zip),
+ *     for DOCX and PDF (Gotenberg).
  *   - The Bucket-A server invariants reject over HTTP too (create-with-pointer ⓪, clear-pointer #2).
  *
  * HOW IT RUNS (Rock only — needs the running app + a DB; see DECISIONS 2026-06-28):
@@ -32,6 +32,7 @@ import { sql } from '@payloadcms/db-postgres'
 
 import {
   MARK,
+  createUserVerified,
   enqueuedKindsFor,
   minimalBundleContent,
   minimalResourceLinks,
@@ -564,7 +565,7 @@ describe('Preview-as-PDF endpoint (SPEC §5/§9) — same gate as unsaved previe
   })
 })
 
-describe('Export endpoint (SPEC §9) — read-gated, no Official/published gate', () => {
+describe('Export endpoint (SPEC §9) — version read access', () => {
   const exportUrl = () => `/api/lesson-bundle-versions/${fx.version.id}/export?as=docx`
   const statusUrl = (id: number, jobId: number) =>
     `/api/lesson-bundle-versions/${id}/export/status?jobId=${jobId}&as=docx`
@@ -604,7 +605,7 @@ describe('Export endpoint (SPEC §9) — read-gated, no Official/published gate'
       fx.payload.findByID({ collection: 'payload-jobs', id, depth: 0 })
     const setProcessing = (id: number) =>
       drizzle().execute(sql`UPDATE "payload_jobs" SET "processing" = true WHERE "id" = ${id}`)
-    const headers = auth('teacher')
+    const headers = auth('editor')
     const prepare = async (kind: 'pdf' | 'docx') => {
       const res = await fetch(url(`/api/lesson-bundle-versions/${cold.id}/export?as=${kind}`), {
         method: 'POST',
@@ -652,14 +653,14 @@ describe('Export endpoint (SPEC §9) — read-gated, no Official/published gate'
   })
 
   it.each([
-    ['a Teacher (read-only role) can export DOCX end-to-end → zip', 'docx', '8.6.0'],
-    ['a Teacher can export PDF end-to-end → zip (Gotenberg)', 'pdf', '8.7.0'],
+    ['a Teacher with editing access can export a working version as DOCX → zip', 'docx', '8.6.0'],
+    ['a Teacher with editing access can export a working version as PDF → zip', 'pdf', '8.7.0'],
   ] as const)('%s', async (_name, kind, semver) => {
     // Boot warming can prepare the shared Official fixture before these tests run. A new
     // non-Official version lets each test still prove the cold GET and the whole handshake.
     const cold = await makeColdVersion(`export-cold-${kind}`, semver)
     try {
-      const zip = await exportZip(cold.id, 'teacher', kind)
+      const zip = await exportZip(cold.id, 'editor', kind)
       expect(zip.length).toBeGreaterThan(0)
     } finally {
       await fx.payload.delete({ collection: 'lesson-bundle-versions', id: cold.id })
@@ -673,7 +674,7 @@ describe('Export endpoint (SPEC §9) — read-gated, no Official/published gate'
     const cold = await makeColdVersion('cold-status', '8.0.0')
     const res = await fetch(
       url(`/api/lesson-bundle-versions/${cold.id}/export/status?jobId=999999999&as=docx`),
-      { headers: auth('teacher') },
+      { headers: auth('editor') },
     )
     expect(res.status).toBe(404)
     await fx.payload.delete({
@@ -690,13 +691,13 @@ describe('Export endpoint (SPEC §9) — read-gated, no Official/published gate'
     const cold = await makeColdVersion('kind-bind', '8.4.0')
     const prep = await fetch(url(`/api/lesson-bundle-versions/${cold.id}/export?as=docx`), {
       method: 'POST',
-      headers: auth('teacher'),
+      headers: auth('editor'),
     })
     expect(prep.status).toBe(202)
     const { jobId } = (await prep.json()) as { jobId: string | number }
     const res = await fetch(
       url(`/api/lesson-bundle-versions/${cold.id}/export/status?jobId=${jobId}&as=pdf`),
-      { headers: auth('teacher') },
+      { headers: auth('editor') },
     )
     expect(res.status).toBe(404)
     await fx.payload.delete({
@@ -714,7 +715,7 @@ describe('Export endpoint (SPEC §9) — read-gated, no Official/published gate'
     const prepare = () =>
       fetch(url(`/api/lesson-bundle-versions/${cold.id}/export?as=docx`), {
         method: 'POST',
-        headers: auth('teacher'),
+        headers: auth('editor'),
       }).then((r) => r.json() as Promise<{ state: string; jobId?: string | number }>)
     const a = await prepare()
     const b = await prepare()
@@ -728,6 +729,55 @@ describe('Export endpoint (SPEC §9) — read-gated, no Official/published gate'
     })
   })
 })
+
+it('serves working lesson versions only within editing scope, including warm exports', async () => {
+  const outsideGrade = await fx.payload.create({
+    collection: 'subject-grades',
+    data: { subject: fx.subject.id, grade: 10 },
+  })
+  const outside = await createUserVerified(fx.payload, {
+    email: `${MARK.toLowerCase()}outside@example.test`,
+    name: `${MARK}Teacher outside this grade`,
+    password: fx.password,
+    assignments: [{ subjectGrade: outsideGrade.id, role: 'editor' }],
+  })
+  const outsideHeaders = { Authorization: `JWT ${await login(outside.email, fx.password)}` }
+  const working = await makeColdVersion('version-read-access', '8.8.0')
+
+  await prepareExport(working.id, 'editor', 'docx')
+  await prepareExport(fx.version.id, 'siteAdmin', 'docx')
+
+  const paths = (id: number) => [
+    `/api/lesson-bundle-versions/${id}?depth=0`,
+    `/api/lesson-bundle-versions/${id}/export?as=docx`,
+    `/api/lesson-bundle-versions/${id}/export/doc?doc=lessonSequence&as=docx`,
+    `/api/lesson-bundle-versions/${id}/preview`,
+  ]
+  for (const [label, headers, status] of [
+    ['Teacher', auth('teacher'), 404],
+    ['Teacher with editing access in another grade', outsideHeaders, 404],
+    ['Teacher with editing access here', auth('editor'), 200],
+    ['Subject Administrator', auth('subjectAdmin'), 200],
+    ['Site Administrator', auth('siteAdmin'), 200],
+    ['Signed out', {}, 401],
+  ] as const) {
+    for (const path of paths(working.id)) {
+      expect((await fetch(url(path), { headers })).status, `${label} ${path}`).toBe(status)
+    }
+    for (const path of paths(fx.version.id)) {
+      expect((await fetch(url(path), { headers })).status, `${label} ${path}`).toBe(
+        status === 401 ? 401 : 200,
+      )
+    }
+  }
+
+  const list = await fetch(
+    url(`/api/lesson-bundle-versions?where[lessonPlan][equals]=${fx.plan.id}&depth=0`),
+    { headers: auth('teacher') },
+  )
+  expect(list.status).toBe(200)
+  expect((await list.json()).docs.map(({ id }: { id: number }) => id)).toEqual([fx.version.id])
+}, 180_000)
 
 describe('JSON export — GET /:id/ares-export', () => {
   // The endpoint keeps its own read gate after the JSON download was removed from the menu.

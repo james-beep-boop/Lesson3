@@ -150,7 +150,7 @@ describe('unread', () => {
       } as never,
       overrideAccess: true,
     })) as LessonBundleVersion
-    const topic = await createTopic(fx.users.teacher, { refVersion: version.id })
+    const topic = await createTopic(fx.users.subjectAdmin, { refVersion: version.id })
     expect(await unreadTopicIds(fx.payload, fx.users.editor.id, [topic.id])).toEqual([topic.id])
     await call(markReadEndpoint, fx.users.editor, topic.id, { fromSeq: 0, throughSeq: 0 })
     expect(await lastReadSeq(fx.users.editor.id, topic.id)).toBe(0)

@@ -26,6 +26,11 @@ test.beforeAll(async () => {
     } as never,
   })
   versionId = version.id
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: fx.plan.id,
+    data: { officialVersion: versionId },
+  })
 })
 test.afterAll(async () => {
   await fx?.teardown()
@@ -71,7 +76,8 @@ for (const role of ['teacher', 'editor'] as const) {
       )
       await expect(disclosure).toHaveAttribute('open', '')
       await expect(fields).toContainText(fx.users.editor.name)
-      await expect(fields).toContainText(fx.version.semver)
+      const basedOn = fields.locator('dt:text-is("Based on version") + dd')
+      await expect(basedOn).toHaveText(role === 'teacher' ? 'Unavailable' : fx.version.semver!)
       await expect(fields.locator('time')).toHaveCount(2)
       await expect(fields).not.toContainText(fx.users.editor.email)
       await expect(page).toHaveURL(`${BASE}/lessons/${fx.plan.id}?version=${versionId}`)
@@ -82,11 +88,16 @@ for (const role of ['teacher', 'editor'] as const) {
       await expect(fields).toBeHidden()
     }
 
-    // Following another version starts closed and displays that version's own provenance.
-    await page.goto(`${BASE}/lessons/${fx.plan.id}`)
+    // A second visit starts closed. For someone with editing access, the base is still readable.
+    const nextId = role === 'teacher' ? versionId : fx.version.id
+    await page.goto(`${BASE}/lessons/${fx.plan.id}?version=${nextId}`)
     await expect(disclosure).not.toHaveAttribute('open')
     await toggle.click()
-    await expect(fields).toContainText('Not recorded')
-    await expect(fields).not.toContainText(fx.users.editor.name)
+    if (role === 'teacher') {
+      await expect(fields).toContainText(fx.users.editor.name)
+    } else {
+      await expect(fields).toContainText('Not recorded')
+      await expect(fields).not.toContainText(fx.users.editor.name)
+    }
   })
 }

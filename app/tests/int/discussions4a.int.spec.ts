@@ -187,14 +187,20 @@ describe('references', () => {
       overrideAccess: true,
     })) as LessonBundleVersion
 
-    const aboutSaved = await createTopic(fx.users.teacher, { refVersion: saved.id })
+    const aboutSaved = await createTopic(fx.users.editor, { refVersion: saved.id })
     const aboutOfficial = await createTopic(fx.users.teacher, { refVersion: fx.version.id })
 
-    const savedThread = await loadThread(fx.payload, fx.users.teacher, aboutSaved.id, undefined)
+    const savedThread = await loadThread(fx.payload, fx.users.editor, aboutSaved.id, undefined)
     expect(savedThread.opening.reference).toEqual({
       label: aboutSaved.refLabel,
       lessonHref: `/lessons/${fx.plan.id}?version=${saved.id}`,
       compareHref: `/lessons/${fx.plan.id}/compare?from=${fx.version.id}&to=${saved.id}`,
+    })
+    const teacherThread = await loadThread(fx.payload, fx.users.teacher, aboutSaved.id, undefined)
+    expect(teacherThread.opening.reference).toEqual({
+      label: aboutSaved.refLabel,
+      lessonHref: `/lessons/${fx.plan.id}?version=${saved.id}`,
+      compareHref: null,
     })
     const officialThread = await loadThread(
       fx.payload,

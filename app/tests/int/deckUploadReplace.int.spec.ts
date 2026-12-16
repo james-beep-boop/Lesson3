@@ -339,7 +339,7 @@ describe.each([
       for (const role of ['teacher', 'editor', 'subjectAdmin'] as const)
         expect(await reads(role, seeded.imported.id)).toBe(false)
       expect(await reads('siteAdmin', seeded.imported.id)).toBe(true)
-      expect(await reads('teacher', seeded.saved.id)).toBe(true)
+      expect(await reads('editor', seeded.saved.id)).toBe(true)
       const deck = await storedDeck(seeded.deck.id)
       expect(versionRoundNote(deckSeries, seeded.saved, deck.round)).toBe(OLDER)
     })

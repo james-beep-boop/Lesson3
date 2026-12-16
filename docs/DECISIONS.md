@@ -11,6 +11,14 @@ from corrections. Committed to git (unlike the assistant's private cross-session
 
 ---
 
+## 2026-12-16 — Teachers without editing access read only Official versions (#921)
+
+David decided that the server allows teachers to read only Official lesson plans and presentations
+in subject-grades where they have no editing access. This completes the 2026-07-08 teacher-first
+lock §4, which hid other versions on screen only. A link to a retained working copy lands on the
+current Official with a notice. Messages and Discuss keep those links. Missing and replaced
+versions keep the existing unavailable behavior. Teachers' stars still follow the Official.
+
 ## 2026-12-15 — R2 uploads match unbound plans by their current Official name (#910)
 
 A saved version's old sub-strand number is part of its history. Upstream can reuse the number

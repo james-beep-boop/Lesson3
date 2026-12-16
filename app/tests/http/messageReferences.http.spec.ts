@@ -123,6 +123,30 @@ describe('message reference authority', () => {
     expect(relId(replyDoc.lessonPlan)).toBe(fx.plan.id)
   })
 
+  it('keeps the inherited link when a Teacher replies to a message about a retained working copy', async () => {
+    const working = await fx.payload.create({
+      collection: 'lesson-bundle-versions',
+      data: {
+        lessonPlan: fx.plan.id,
+        subjectGrade: fx.subjectGrade.id,
+        semver: '1.0.2',
+        title: `${MARK}Working reference`,
+        ...minimalBundleContent(),
+      } as never,
+    })
+    const about = { lessonPlan: fx.plan.id, version: working.id }
+    expect((await post('teacher', { ...about, recipient: fx.users.editor.id })).status).toBe(400)
+    const sent = await post('editor', about)
+    expect(sent.status).toBe(201)
+    const { doc: original } = await sent.json()
+    const reply = await post('teacher', { replyTo: original.id, version: fx.version.id })
+    expect(reply.status).toBe(201)
+    const { doc } = await reply.json()
+    expect(doc.versionLabel).toBe(original.versionLabel)
+    expect(doc.version).toBe(working.id)
+    expect(relId(doc.recipient)).toBe(fx.users.editor.id)
+  })
+
   it('the recipient replies with the original deleted-version label and server-chosen recipient', async () => {
     const response = await post('editor', {
       replyTo: originalId,

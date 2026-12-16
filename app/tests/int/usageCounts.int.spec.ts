@@ -769,7 +769,7 @@ describe('the actions, counted where they happen', () => {
     await setForumEnabled(fx.payload, true)
     const planBefore = await planCount('forum-post')
     const schoolBefore = await schoolCount('forum-post')
-    await createTopicAs(fx.payload, fx.users.teacher, { refVersion: version.id })
+    await createTopicAs(fx.payload, fx.users.teacher, { refVersion: fx.version.id })
     await createTopicAs(fx.payload, fx.users.teacher)
     await usageCountsSettled()
     expect(await planCount('forum-post')).toBe(planBefore + 1)

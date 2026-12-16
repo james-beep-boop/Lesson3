@@ -1156,7 +1156,7 @@ it('replaces or adds a changed presentation under either choice and deletes noth
   expect(await readVersion('teacher', original.id)).toBe(404)
   expect(await readVersion('subjectAdmin', original.id)).toBe(404)
   expect(await readVersion('siteAdmin', original.id)).toBe(200)
-  expect(await readVersion('teacher', saved.id)).toBe(200)
+  expect(await readVersion('editor', saved.id)).toBe(200)
   // Nothing went to Recently deleted.
   expect((await recentlyDeleted()).filter(({ id }) => !heldBefore.has(id))).toEqual([])
 
