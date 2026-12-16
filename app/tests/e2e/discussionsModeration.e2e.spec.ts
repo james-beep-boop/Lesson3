@@ -55,7 +55,7 @@ test.describe('Discussion administration', () => {
     await expect(
       page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: /^Discuss/ }),
     ).toHaveCount(0)
-    await page.getByRole('button', { name: /^Share/ }).click()
+    await page.getByRole('button', { name: 'More ▾' }).click()
     await expect(page.getByRole('link', { name: 'Message a colleague' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Start a forum discussion…' })).toHaveCount(0)
   })

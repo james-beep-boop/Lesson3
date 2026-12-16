@@ -88,15 +88,13 @@ library rows, and on a lesson page _Versions & details_ holds the versions list 
   Table when those documents are present.
 - **ARES release dates.** When ARES supplies a release date, it appears beside the version number.
   For example, **2.0.0 · ARES release 14 Nov 2026**.
-- **Updates from ARES.** When an upload changes the Official version, a notice shows for 30 days.
-  It gives the day of the update and the uploader's name if known. When the upload adds a new
-  version and you can see the earlier Official in *Versions & details*, the notice gives its
-  version number.
-- **Details:** below the version information on a lesson page, open *Details* to see who saved it,
-  its source version, and when it was created and last modified. With editing access, and when the
-  plan has more than one version, it is called *Versions & details* and also holds the versions list
-  and *Compare*. Anyone can inspect details, including in Standard mode.
-  Missing provenance says *Not recorded*; a referenced record you cannot read says *Unavailable*.
+- **Updates from ARES.** If you can edit the plan and an upload changes the Official version, a
+  notice shows for 30 days. It gives the day of the update and the uploader's name if known.
+  When you can see the earlier Official in *Versions & details*, the notice gives its version number.
+- **Details.** Open *Details* to see when the plan was last updated and how many lessons and
+  presentations it has. If you can edit the plan, you see the version, who saved it,
+  the version it is based on, and when it was created and last modified. When the plan has more
+  than one version, *Versions & details* also holds the versions list and *Compare*.
 
 ### Save a favorite
 
@@ -108,7 +106,7 @@ them. Search and filters apply there too. Teachers see the current Official vers
 promoted. With editing access, a favorite stays on the version you chose. Maandalio marks it
 `vX (pinned)`. Favorites are private.
 
-### Request editing access
+### Ask for editing access
 
 *Who: Everyone*
 
@@ -122,11 +120,9 @@ promoted. With editing access, a favorite stays on the version you chose. Maanda
 - Is your subject or grade missing from the list? Choose _Message the Site Administrator_, write a
   short note and choose _Send message_. You see "Your message was sent to the Site Administrator."
 - A Site Administrator can already edit everything, so their account menu has no _What I teach_.
-- You can also choose _Request editing access_ on a lesson page. This sends a message to the
+- Choose _Ask for editing access_ at the foot of a lesson page to send a message to the
   administrators. While your request for that subject and grade is waiting, the lesson page shows
-  _Editing access requested_ instead. If an administrator refuses a request, the button comes back
-  and you can ask again. On a phone held upright, use _What I teach_ or turn the phone sideways to
-  see the lesson page button.
+  _Editing access requested_. If an administrator refuses a request, you can ask again.
 
 ## Teach a lesson
 
@@ -143,13 +139,13 @@ Each lesson can come with these files. Not every lesson has all of them yet.
 | File | Who it is for | Where to find it |
 |---|---|---|
 | **Lesson plan** (PDF, Word) | Teacher | _PDF_ and _Word_ on the lesson page |
-| **Presentation** (PowerPoint, PDF) | Projector | The lesson's _Presentation_ button |
-| **Teacher notes**, with answers | Teacher only | _Presentation → Download → Teacher aids → .zip_ |
-| **Handouts** and student sheets | Students (photocopy) | _Presentation → Download → Teacher aids → .zip_ |
-| **Quick Check** | Students | The lesson page's download menu, or _Supporting documents_ in _Lessons_ if you can edit the plan |
-| **Answer Key** | Teacher only | The lesson page's download menu, or _Supporting documents_ in _Lessons_ if you can edit the plan |
-| **Student Summary Table** | Students | _Share → Download → Student Summary Table_ |
-| **Compact Teacher Guide** | Teacher | _Share → Download → Compact Teacher Guide_ |
+| **Presentation** (PowerPoint, PDF) | Projector | Open the lesson and look at the top |
+| **Teacher notes**, with answers | Teacher only | _Teacher aids_ at the top of the lesson |
+| **Handouts** and student sheets | Students (photocopy) | _Teacher aids_ at the top of the lesson |
+| **Quick Check** | Students | _More → Other documents_, or _Supporting documents_ in _Lessons_ if you can edit the plan |
+| **Answer Key** | Teacher only | _More → Other documents_, or _Supporting documents_ in _Lessons_ if you can edit the plan |
+| **Student Summary Table** | Students | _More → Other documents_ |
+| **Compact Teacher Guide** | Teacher | _More → Other documents_ |
 
 Use the Compact Teacher Guide for a unit overview and a quick reference for each lesson. Give
 students the blank Student Summary Table to fill in what they observed, learned and can explain.
@@ -159,13 +155,14 @@ students the blank Student Summary Table to fill in what they observed, learned 
 *Who: Everyone*
 
 1. Open the lesson plan and find the lesson in the list.
-2. Choose _Presentation_ on that lesson's row (a small picture of a screen on a phone). Choosing the
-   button does not open the lesson.
-3. Under _Download_, find the _Presentation_ row. Choose _PPTX_ to present in PowerPoint or
-   _PDF_ to read or print.
+2. Look for the small picture of a screen on the lesson's row. Open that lesson.
+3. In the presentation box at the top, choose _PowerPoint_ to present or _PDF_ to read or print.
 
-If you see a _Teacher aids_ row, choose _.zip_ to get the teacher notes, answer keys, handouts
-and reference figures. Keep the teacher notes for your own use.
+Choose _Teacher aids_ if it appears to get the teacher notes, answer keys, handouts and reference
+figures. Keep the teacher notes for your own use.
+
+If you can edit the plan, use _Presentation → Download_ on the lesson's row. Choose _PPTX_ or
+_PDF_ for the presentation, or _.zip_ beside _Teacher aids_ when available.
 
 **Tips for presenting**
 
@@ -183,27 +180,29 @@ and reference figures. Keep the teacher notes for your own use.
 - **Open the lesson plan:** the lesson page has its own PDF and Word buttons for the lesson plan.
   Choose _PDF_ to open it in a new tab or _Word_ to download it. Each lesson row in the library
   also has these buttons.
-- **Get supporting documents:** on a lesson page, open _Share → Download_ and choose _PDF_ or _Word_
-  beside the document you want. To get them together with the lesson plan, choose a format beside
-  _All documents_. This gives you one .zip file.
-- **Get uploaded files.** Choose the file by name in the lesson page's download menu. If you can
-  edit the plan, open _Supporting documents_ on its row in _Lessons_ to find these files.
-- **Get every presentation:** open _Share → Download_ and choose _PDF_ or _PPTX_ beside
-  _All presentations_ when the plan has them. This gives you one .zip file with all the presentations.
+- **Get supporting documents.** Open _More → Other documents_ and choose _PDF_ or _Word_ beside
+  the document you want. Uploaded files, such as a Quick Check, are listed there by name. Choose a
+  format beside _Everything, in one ZIP_ to get them together with the lesson plan.
+- **Get every presentation.** Open _All presentations_ (_Presentations_ on a phone) and choose
+  _PDF_ or _PowerPoint_. This gives you one .zip file with all the presentations.
+- **If you can edit the plan.** Open _Share → Download_ for supporting documents, _All documents_,
+  and _All presentations_. Open _Supporting documents_ on the plan's row in _Lessons_ to find
+  uploaded files.
 - **Student document and Teacher Key:** give students the _Final explanation_ with blank answer
   space. The _Teacher Key_ has the answers for the teacher. Both are included
-  when you download or email _All documents_.
-- **Email files:** open _Share → Email_ and choose _PDF_ or _Word_ beside _All documents_.
-  Choose _PDF_ or _PPTX_ beside _All presentations_ to send them together. For a single presentation,
-  open its _Presentation_ menu and choose a format under _Email_. Enter your email address or a
-  colleague’s. Email appears when the site can send email and Advanced tools is on. There is a
+  when you download the entire plan as a ZIP or email all documents.
+- **Email files.** Open _More → Email_ (or _Share → Email_ if you can edit the plan). Choose
+  _PDF_ or _Word_ for the documents, or _PDF_ or _PPTX_ for the presentations. Enter your email
+  address or a colleague’s. If you can edit the plan, use _Presentation → Email_ for a single
+  presentation. Email appears when the site can send email and Advanced tools is on. There is a
   daily sending limit. For a presentation file or .zip of 10 MB or more, the email sends sign-in
-  links. A presentation link opens the lesson page with that lesson’s menu open.
+  links. A presentation link opens the lesson and shows its downloads.
 - **On a phone:** Word is available under _Email_. Use a larger screen to download Word files.
-  PPTX is available on phones under both _Download_ and _Email_.
-- **Discuss with colleagues:** under _Discuss_, choose _Message a colleague_ to send an ARES
-  Lesson Plans user a note with the plan or presentation attached. If the forum is on, you can
-  choose _Start a forum discussion…_ there too.
+  You can download or email presentations in either format on a phone.
+- **Discuss with colleagues.** Open _More → Send to a colleague_ to find _Message a colleague_
+  and, if the forum is on, _Start a forum discussion…_. For a presentation, use _Message a
+  colleague about it_ inside the lesson. If you can edit the plan, find these actions under
+  _Discuss_ in the _Share_ and _Presentation_ menus.
 
 ## Adapt a lesson
 
@@ -386,8 +385,8 @@ Messages to one person, group discussions, and lesson references.
 *Who: Everyone*
 
 Open _Messages_ from the menu under your avatar (top right) to send a note to anyone
-with a Maandalio account — a lesson page's _Share → Message a colleague_ item attaches that lesson
-to your note. Each message you receive has a _Reply_ button that opens a box to write straight back. Unread
+with a Maandalio account. On a lesson page, choose _Message a colleague_ from _More_ or _Share_
+to attach that lesson plan. Each message you receive has a _Reply_ button to write back. Unread
 messages show as a small count on your avatar. If the site can send email, you may also get a short
 email saying a message is waiting, without its content. Emails are limited, so check Messages for
 unread notes. Opening Messages marks everything shown as read.
@@ -420,8 +419,8 @@ entry points then disappear, and existing discussions are kept.
 
 **Add lesson reference** finds a lesson by title. Press **Add reference** for the saved version
 you want to attach.
-You can remove a prefilled reference before posting. **Share → Start a forum discussion…** on a lesson
-page opens a discussion with that version already attached. **Compare changes** appears when its
+You can remove a prefilled reference before posting. On a lesson page, choose
+**Start a forum discussion…** from **More** or **Share** to attach the plan. **Compare changes** appears when its
 source version is still available. If the referenced version is deleted, its label remains with no
 link to another version.
 
@@ -818,7 +817,8 @@ lessons for the period you chose.
   Leave School name empty to hide it. Names can have up to 80 characters, on one line.
 - **Show advanced tools:** Advanced tools is off by default. In **Manage → System → Features**, switch
   on **Advanced tools** and choose **Save** to show *Combine versions* and *Show details* in the editor,
-  and show *Email* in a lesson page's *Share* and *Presentation* menus when the site can send email.
+  and show *Email* in a lesson page's *More* or *Share* menu when the site can send email. Teachers
+  who can edit the plan also see *Email* under *Presentation*.
   It does not change anyone's permissions.
 - **Offline or Online school:** in **Manage → System → Features**, choose **An Offline school** or
   **An Online school** next to **This school is**, then choose **Save** and enter your password. An

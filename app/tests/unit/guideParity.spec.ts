@@ -452,10 +452,10 @@ const CLAIMS: { what: string; claim: string }[] = [
     // teacher". `requestEditing.ts`'s own docblock is unambiguous: the throttle bucket is keyed
     // `${userId}:${sgId}` — one request per user per subject-grade per day. Neither guide said that.
     // Issue 729 replaced the per-day resend with this: while the teacher's own request is pending, the
-    // lesson page shows a disabled "Editing access requested", and the button returns once it is refused.
-    what: 'a pending request shows on the lesson page instead of the button, which returns after a refusal',
+    // lesson page shows "Editing access requested", and the action returns once it is refused.
+    what: 'a pending editing request is shown on the lesson page and can be sent again after a refusal',
     claim:
-      'While your request for that subject and grade is waiting, the lesson page shows Editing access requested instead',
+      'While your request for that subject and grade is waiting, the lesson page shows Editing access requested',
   },
   {
     what: 'a subject-grade is subject + grade together, e.g. Biology Grade 10 vs. Biology Grade 11',

@@ -155,11 +155,112 @@ test('the catalogue counts Official presentations, and says nothing for a plan w
   }
 })
 
-test('a teacher without editing access gets the downloads from the lesson row, not Edit', async ({
+test('a Teacher downloads and asks for editing access from the simpler lesson page at 1280px', async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
   await loginAs(page, fx, 'teacher')
   await page.goto(`${BASE}/lessons/${planId}`)
+
+  await expect(page.locator('.lesson-context')).toHaveCount(0)
+  await expect(page.getByText(/^Updated from ARES on/)).toHaveCount(0)
+  const details = page.locator('.lesson-details')
+  await details.locator('summary').click()
+  await expect(details.locator('dt')).toHaveText(['Last updated', 'Lessons', 'Presentations'])
+  await expect(details.locator('dd').nth(1)).toHaveText('3')
+  await expect(details.locator('dd').nth(2)).toHaveText('2')
+  await expect(details.locator('time')).toBeVisible()
+  await details.locator('summary').click()
+
+  const bar = page.locator('.export-bar')
+  await expect(bar.locator('> *')).toHaveText(
+    ['Lesson plan', /PDF\s*Word/, 'All presentations ▾', 'More ▾'],
+    { useInnerText: true },
+  )
+  const more = bar.getByRole('button', { name: 'More ▾' })
+  await more.click()
+  const menu = bar.locator('.share-menu')
+  await expect(menu.locator('.share-menu__heading')).toHaveText(SUBSTRAND_NAME)
+  await expect(menu.getByText('All presentations', { exact: true })).toHaveCount(0)
+  const documents = menu.getByRole('group', { name: 'Other documents' })
+  await expect(documents.locator('.share-menu__row').last()).toContainText('Everything, in one ZIP')
+  await expect(documents.locator('.share-menu__row').last().getByRole('button')).toHaveText([
+    'PDF',
+    'Word',
+  ])
+  await expect(menu.getByRole('group', { name: 'Send to a colleague' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await bar.getByRole('button', { name: 'All presentations ▾' }).click()
+  await expect(menu.getByRole('button')).toHaveText(['PDF', 'PowerPoint'])
+  await page.keyboard.press('Escape')
+
+  await expect(page.locator('.presentation-menu')).toHaveCount(0)
+  const row = lessonRow(page, 1)
+  const marker = row.locator('summary .lesson-presentation-marker')
+  await expect(marker).toHaveText('Presentation')
+  await expect(lessonRow(page, 2).locator('.lesson-presentation-marker')).toHaveCount(0)
+  const box = row.locator('.lesson-presentation')
+  await expect(box).toBeHidden()
+  await marker.click()
+  await expect(row.locator('summary + .lesson-presentation')).toBeVisible()
+  await expect(box.locator('strong')).toHaveText('Lesson 1 presentation')
+  await expect(box.getByRole('button')).toHaveText(['PDF', 'PowerPoint'])
+  const { id, versionId } = decks.get(1)!
+  await expectPresentationDownloadRequest(
+    page,
+    box.getByRole('button', { name: 'Download this presentation as PDF' }),
+    `/api/decks/${id}/download?planVersion=${planVersionId}&deckVersion=${versionId}&as=pdf`,
+  )
+
+  const request = page.getByRole('button', { name: 'Ask for editing access' })
+  const footer = page.locator('.doc-disclosures + .lesson-editing-request')
+  await expect(bar.getByRole('button', { name: /editing access/i })).toHaveCount(0)
+  await expect(footer.getByRole('button', { name: 'Ask for editing access' })).toBeVisible()
+  const [response] = await Promise.all([
+    page.waitForResponse((res) => res.url().endsWith(`/lesson-plans/${planId}/request-editing`)),
+    request.click(),
+  ])
+  expect(response.ok()).toBe(true)
+  await expect(footer.getByRole('status')).toHaveText('Editing access requested')
+  await expect(request).toHaveCount(0)
+  await page.reload()
+  await expect(footer.getByRole('status')).toHaveText('Editing access requested')
+  await expect(request).toHaveCount(0)
+})
+
+test('at 360px a Teacher sees centred, 32px presentation markers without the word', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await loginAs(page, fx, 'teacher')
+  await page.goto(`${BASE}/lessons/${planId}`)
+  const bar = page.locator('.export-bar')
+  await expect(bar.getByRole('button', { name: 'Presentations ▾', exact: true })).toBeVisible()
+  await expect(bar.getByRole('button', { name: 'Word', exact: true })).toHaveCount(0)
+  await expect(page.locator('.lesson-presentation-marker')).toHaveCount(2)
+  // The long titles can wrap, including the second row with a marker.
+  for (const n of [1, 3]) {
+    const summary = lessonRow(page, n).locator('summary')
+    const marker = summary.locator('.lesson-presentation-marker')
+    await expect(marker.locator('span')).toBeHidden()
+    const icon = await marker.locator('svg').boundingBox()
+    const row = await summary.boundingBox()
+    expect(icon?.width).toBe(32)
+    expect(icon?.height).toBe(32)
+    expect(Math.abs(icon!.y + icon!.height / 2 - (row!.y + row!.height / 2))).toBeLessThanOrEqual(2)
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+})
+
+test('a Teacher with editing access keeps the Presentation and Share menus and their keyboard behaviour', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await loginAs(page, fx, 'editor')
+  await page.goto(`${BASE}/lessons/${planId}`)
+  await expect(page.locator('.lesson-context')).toHaveText(/^Lesson version .* · Official$/)
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Share ▾', exact: true })).toBeVisible()
 
   // Lessons 1 and 3 have the button; lesson 2 (no Official version) and the other rows do not.
   await expect(page.getByRole('button', { name: /^Lesson \d+ presentation$/ })).toHaveCount(2)
@@ -226,6 +327,8 @@ test('a teacher without editing access gets the downloads from the lesson row, n
   await menuButton(page, 3).focus()
   await page.keyboard.press('Enter')
   await expect(menu).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(menu.getByRole('link', { name: 'Edit presentation' })).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(
     menu.getByRole('button', { name: 'Download this presentation as PDF' }),

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import type { EditingTourGrant } from '@/lib/editingTour'
 import type { UserTypeLabel } from '@/access'
 import { DownloadIcon } from '@/components/DocButtons'
+import { SlidesIcon } from '@/app/(frontend)/lessons/[id]/PresentationMenu'
 import { initials } from '@/lib/initials'
 import { PRODUCT_NAME } from '@/lib/productName'
 import { subjectGradeLabel } from '@/lib/substrand'
@@ -158,9 +159,20 @@ function TopMenu({
  * The lesson page's action row (`.export-bar`, drawn as its twin `.tour-export-bar`): an optional first
  * button (Edit) at the left, then PDF (filled), Word and Share ▾ at the right,
  * as `DocButtons` (toolbar) and `ShareMenu` draw them. The page's own margin pushes the group right.
- * On a phone Word hides by the page's own rule.
+ * On a phone Word hides by the page's own rule. `menu` is the share menu's label: a teacher who cannot
+ * edit sees it as More ▾ (issue 922).
  */
-function Toolbar({ lead, hi, caption }: { lead?: string; hi: 'lead' | 'PDF'; caption: string }) {
+function Toolbar({
+  lead,
+  hi,
+  caption,
+  menu = 'Share ▾',
+}: {
+  lead?: string
+  hi: 'lead' | 'PDF'
+  caption: string
+  menu?: 'Share ▾' | 'More ▾'
+}) {
   return (
     <div className="tour-export-bar tour-mini">
       {lead && (
@@ -189,7 +201,7 @@ function Toolbar({ lead, hi, caption }: { lead?: string; hi: 'lead' | 'PDF'; cap
         </span>
       </span>
       <span className="share-wrap tour-faded">
-        <span className="btn">Share ▾</span>
+        <span className="btn">{menu}</span>
       </span>
     </div>
   )
@@ -200,6 +212,8 @@ export const teacherTourTitle = (name: string) => `Welcome to ${PRODUCT_NAME}, $
 /**
  * The teacher tour's steps. `canEdit` (an administrator, or a Teacher with editing access) leaves out
  * the last step, "Want to adapt a lesson?", which is about asking for editing access (issue 642).
+ * A teacher who cannot edit sees the simpler lesson page (issue 922): More ▾ for Share ▾, a
+ * Presentation marker on the lesson row for the row's menu, and the downloads inside the lesson.
  * `header` draws the top menu as this user's real header shows it (issue 644).
  */
 export function teacherSteps({
@@ -279,12 +293,21 @@ export function teacherSteps({
       body: (
         <>
           <strong>PDF</strong> gives you a ready-to-print copy of the Official version.{' '}
-          <strong>Share</strong> sends a link or a QR code to a colleague.
+          {canEdit ? (
+            <>
+              <strong>Share</strong> sends a link or a QR code to a colleague.
+            </>
+          ) : (
+            <>
+              <strong>More</strong> has the other documents, and sends the lesson plan to a
+              colleague.
+            </>
+          )}
         </>
       ),
       diagram: (
         <>
-          <Toolbar hi="PDF" caption="Download" />
+          <Toolbar hi="PDF" caption="Download" menu={canEdit ? 'Share ▾' : 'More ▾'} />
           <p className="tour-note tour-word-note">
             On a computer you&apos;ll also see a Word download.
           </p>
@@ -294,18 +317,31 @@ export function teacherSteps({
     {
       tour,
       heading: 'Show it in class',
-      body: (
+      body: canEdit ? (
         <>
           Lessons with a presentation have a <strong>Presentation</strong> button on their row.
           Download PowerPoint to present, or PDF to print.
+        </>
+      ) : (
+        <>
+          Lessons with a presentation say <strong>Presentation</strong> on their row. Open the
+          lesson, then download PowerPoint to present, or PDF to print.
         </>
       ),
       diagram: (
         <div className="tour-mini doc-disclosure__title">
           <span className="presentation-list__title">Lesson 1 · Cell Structure</span>
-          <Real className="btn btn--quiet btn--compact" hi caption="Present">
-            Presentation ▾
-          </Real>
+          {canEdit ? (
+            <Real className="btn btn--quiet btn--compact" hi caption="Present">
+              Presentation ▾
+            </Real>
+          ) : (
+            // The row's marker as the page draws it: not a button.
+            <Real className="lesson-presentation-marker muted" hi caption="Present">
+              <SlidesIcon />
+              <span>Presentation</span>
+            </Real>
+          )}
         </div>
       ),
     },
@@ -392,9 +428,9 @@ export function teacherSteps({
       heading: 'Want to adapt a lesson?',
       body: (
         <>
-          Tap your initials, then <strong>What I teach</strong>, to ask for editing access. On a
-          computer you can also choose <strong>Request editing access</strong> on a lesson plan.
-          Your administrator decides. The{' '}
+          Tap your initials, then <strong>What I teach</strong>, to ask for editing access. You can
+          also choose <strong>Ask for editing access</strong> at the foot of a lesson plan. Your
+          administrator decides. The{' '}
           <strong>
             <Link href="/guide">Guide</Link>
           </strong>{' '}

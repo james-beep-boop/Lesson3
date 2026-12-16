@@ -4,7 +4,7 @@ export function MenuGroup({
   label,
   children,
 }: {
-  label?: 'Download' | 'Email' | 'Discuss'
+  label?: 'Download' | 'Email' | 'Discuss' | 'Other documents' | 'Send to a colleague'
   children: React.ReactNode
 }) {
   return (
@@ -17,16 +17,20 @@ export function MenuGroup({
 
 export function MenuFormatRow({
   label,
-  muted = false,
+  tone = 'strong',
   children,
 }: {
   label: string
-  muted?: boolean
+  tone?: 'strong' | 'muted' | 'normal'
   children: React.ReactNode
 }) {
   return (
     <div className="share-menu__row">
-      {muted ? <span className="muted">{label}</span> : <strong>{label}</strong>}
+      {tone === 'strong' ? (
+        <strong>{label}</strong>
+      ) : (
+        <span className={tone === 'muted' ? 'muted' : undefined}>{label}</span>
+      )}
       <div className="share-menu__formats">{children}</div>
     </div>
   )

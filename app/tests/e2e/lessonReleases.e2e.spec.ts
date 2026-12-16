@@ -152,21 +152,23 @@ test('Standard and Advanced both offer the teacher’s own version, dismissal re
   expect(await fx.payload.count({ collection: 'lesson-bundle-versions' })).toEqual(before)
 })
 
-test('a reader without editing access sees the notice and no Combine suggestion, in either mode', async ({
+test('a reader without editing access sees no version line, ARES notice or Combine suggestion', async ({
   page,
 }) => {
-  await setAdvancedTools(fx.payload, true)
   await loginAs(page, fx, 'teacher')
-  await page.goto(`${BASE}/lessons/${fx.plan.id}`)
-  await expect(page.getByRole('note')).toBeVisible()
-  await expect(page.getByRole('note').locator('br')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Combine them?' })).toHaveCount(0)
+  for (const advanced of [true, false]) {
+    await setAdvancedTools(fx.payload, advanced)
+    await page.goto(`${BASE}/lessons/${fx.plan.id}`)
+    await expect(page.locator('.lesson-context')).toHaveCount(0)
+    await expect(page.getByRole('note')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Combine them?' })).toHaveCount(0)
+  }
 })
 
 test('legacy unstamped plans and human Official changes have no import notice', async ({
   page,
 }) => {
-  await loginAs(page, fx, 'teacher')
+  await loginAs(page, fx, 'editor')
   await drizzleOf(fx.payload).execute(
     sql`UPDATE lesson_plans SET official_changed_at = NULL WHERE id = ${fx.plan.id}`,
   )

@@ -4,8 +4,8 @@
  * One lesson's presentation, on that lesson's row. It shares the lesson plan's menu layout,
  * disclosure and email form. Messages and discussions carry the presentation version.
  *
- * A presentation reference (a message, a discussion, an email link) lands on the lesson plan page
- * with this menu open, on the referenced version (`initiallyOpen`, `lessons/[id]/page.tsx`).
+ * A presentation reference opens the menu for someone who can edit, or the lesson with the
+ * download box for a reader (`lessons/[id]/page.tsx`).
  *
  * ⚑ IT IS NOT INSIDE THE LESSON'S `<summary>` (issue 652 review). A summary is a button to assistive
  * technology, and browsers may hide the roles of what it contains, so a button and links inside it
@@ -50,11 +50,11 @@ export type SlideDeck = Pick<Deck, 'id' | 'officialVersion'> & {
   planVersionId?: number | null
 }
 
-/** A small slide on a stand: the button's face at phone width, where the word does not fit. */
-function SlidesIcon() {
+/** A small slide on a stand, shared by the presentation controls and lesson row marker. */
+export function SlidesIcon({ className = 'btn__icon' }: { className?: string }) {
   return (
     <svg
-      className="btn__icon presentation-menu__icon"
+      className={className}
       aria-hidden="true"
       focusable="false"
       width="16"
@@ -77,7 +77,7 @@ function SlidesIcon() {
 function ButtonFace() {
   return (
     <>
-      <SlidesIcon />
+      <SlidesIcon className="btn__icon presentation-menu__icon" />
       <span className="presentation-menu__word">Presentation ▾</span>
     </>
   )
@@ -109,18 +109,21 @@ export type PresentationSharing = {
 const DOWNLOADS = {
   pdf: {
     label: 'PDF',
+    inlineLabel: 'PDF',
     ariaLabel: 'Download this presentation as PDF',
     extension: 'pdf',
     name: 'PDF',
   },
   pptx: {
     label: 'PPTX',
+    inlineLabel: 'PowerPoint',
     ariaLabel: 'Download this presentation as PPTX',
     extension: 'pptx',
     name: 'PowerPoint',
   },
   aids: {
     label: '.zip',
+    inlineLabel: 'Teacher aids',
     ariaLabel: 'Download teacher aids (.zip)',
     extension: 'zip',
     name: 'teacher aids',
@@ -131,15 +134,19 @@ type DownloadFormat = keyof typeof DOWNLOADS
 
 function PresentationDownload({
   format,
+  inline = false,
   preparing,
   download,
 }: {
   format: DownloadFormat
+  inline?: boolean
   preparing?: boolean
   download: (format: DownloadFormat) => Promise<string | undefined>
 }) {
   const item = DOWNLOADS[format]
-  // Each button clears its error when the panel closes or the teacher retries this format.
+  const accessibleLabel =
+    inline && format === 'pptx' ? 'Download this presentation as PowerPoint' : item.ariaLabel
+  // Each button clears its error when the menu closes or the teacher retries this format.
   const [error, setError] = useState<string>()
   const onClick = async () => {
     if (preparing) return
@@ -151,11 +158,11 @@ function PresentationDownload({
     <>
       <MenuFormatButton
         // While it reads "Preparing…", that is the button's name too, so the state is announced.
-        label={preparing ? undefined : item.ariaLabel}
+        label={preparing ? undefined : accessibleLabel}
         aria-disabled={preparing || undefined}
         onClick={() => void onClick()}
       >
-        {preparing ? 'Preparing…' : item.label}
+        {preparing ? 'Preparing…' : inline ? item.inlineLabel : item.label}
       </MenuFormatButton>
       {error && (
         <div role="alert" className="inline-error">
@@ -173,6 +180,7 @@ export default function PresentationMenu({
   canEdit = false,
   sharing = {},
   initiallyOpen = false,
+  inline = false,
 }: {
   /** The lesson plan version on screen; the downloads and the editor are told which one it is. */
   planVersionId: number
@@ -184,6 +192,8 @@ export default function PresentationMenu({
   sharing?: PresentationSharing
   /** Open on arrival: a presentation reference asked for this lesson's menu (issue 654). */
   initiallyOpen?: boolean
+  /** Readers who cannot edit use a box inside the opened lesson. */
+  inline?: boolean
 }) {
   const { open, setOpen, wrapRef, triggerRef, panelRef } = useAnchoredMenu(initiallyOpen)
   const filesPlanVersionId = deck.planVersionId ?? planVersionId
@@ -221,6 +231,51 @@ export default function PresentationMenu({
   const openEmail = (format: 'pdf' | 'pptx') => {
     setOpen(false)
     setEmailFormat(format)
+  }
+
+  const titleNote = madeForTitle && (
+    <p className="share-menu__note">
+      This presentation was made for “{madeForTitle}”. The lesson plan has changed since.
+    </p>
+  )
+
+  if (inline) {
+    return (
+      <div id={`lesson-${lessonNumber}-presentation`} className="disc-notice lesson-presentation">
+        <div className="lesson-presentation__actions">
+          <strong className="lesson-presentation__title">
+            <SlidesIcon />
+            {name}
+          </strong>
+          <div className="lesson-presentation__downloads">
+            <PresentationDownload
+              inline
+              format="pdf"
+              preparing={preparing.pdf}
+              download={download}
+            />
+            <PresentationDownload
+              inline
+              format="pptx"
+              preparing={preparing.pptx}
+              download={download}
+            />
+            {hasAids && (
+              <PresentationDownload
+                inline
+                format="aids"
+                preparing={preparing.aids}
+                download={download}
+              />
+            )}
+          </div>
+          {showMessage && (
+            <Link href={`/messages?deckVersion=${officialId}`}>Message a colleague about it</Link>
+          )}
+        </div>
+        {titleNote}
+      </div>
+    )
   }
 
   return (
@@ -269,11 +324,7 @@ export default function PresentationMenu({
                 />
               </MenuFormatRow>
             )}
-            {madeForTitle && (
-              <p className="share-menu__note">
-                This presentation was made for “{madeForTitle}”. The lesson plan has changed since.
-              </p>
-            )}
+            {titleNote}
           </MenuGroup>
           {showEmail && (
             <MenuGroup label="Email">
@@ -325,10 +376,8 @@ export default function PresentationMenu({
 }
 
 /**
- * Every presentation in a list of its own, one row per lesson. The lesson page shows it when the
- * lesson preview could not be made: there are then no lesson rows to carry the buttons, but the
- * downloads and the editor do not need the preview. Each row carries its lesson's `lesson-<n>` anchor
- * in place of the missing lesson row.
+ * One row per presentation when the lesson preview fails. The downloads and the editor still
+ * work, and each fallback row carries its lesson's `lesson-<n>` anchor.
  */
 export function PresentationList({
   planVersionId,
@@ -348,20 +397,21 @@ export function PresentationList({
 }) {
   if (!decks.length) return null
   return (
-    <ul className="presentation-list">
+    <ul className={canEdit ? 'presentation-list' : 'lesson-presentation-list'}>
       {decks.map((deck) => (
         // The lesson row's own anchor, so a presentation link (`#lesson-<n>`) still lands on the open
         // menu here; there are no lesson rows to carry it (issue 654 review R7).
         <li key={deck.id} id={`lesson-${deck.lessonNumber}`}>
-          <span className="presentation-list__title">Lesson {deck.lessonNumber}</span>
+          {canEdit && <span className="presentation-list__title">Lesson {deck.lessonNumber}</span>}
           <PresentationMenu
             key={presentationMenuKey(planVersionId, deck, deck.id === openDeckId)}
             planVersionId={planVersionId}
             deck={deck}
             subStrandName={subStrandName}
             canEdit={canEdit}
+            inline={!canEdit}
             sharing={sharing}
-            initiallyOpen={deck.id === openDeckId}
+            initiallyOpen={canEdit && deck.id === openDeckId}
           />
         </li>
       ))}

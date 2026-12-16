@@ -1,14 +1,14 @@
 'use client'
 
 /**
- * "Request editing access" (teacher-first T3): shown to viewers WITHOUT edit rights on a lesson's
+ * "Ask for editing access": shown to viewers without edit rights on a lesson's
  * subject-grade. One click messages the right admins server-side (the roster is names-only, so
  * the teacher never needs to know who they are). The server enforces one request per
  * subject-grade per day — a repeat click surfaces its friendly 429 message.
  *
  * `requested`: the teacher already has a pending request for this subject-grade (from What I teach
- * or an earlier click), so the page shows a disabled "Editing access requested" instead (issue 729).
- * Once that request is approved or refused the page passes false and the button returns.
+ * or an earlier click), so the page shows "Editing access requested" (issue 729).
+ * After a refusal the page offers the action again.
  */
 import React, { useState } from 'react'
 import { caughtErrorMessage, responseErrorMessage } from '../lib/wireError'
@@ -42,35 +42,29 @@ export default function RequestEditingButton({
     }
   }
 
-  if (requested) {
-    return (
-      <button type="button" className="btn request-editing-btn" disabled>
-        Editing access requested
-      </button>
-    )
-  }
-  if (state === 'sent') {
-    return <span className="muted">Request sent — an administrator will be in touch.</span>
-  }
+  const done = requested || state === 'sent'
   return (
-    <>
-      {/* `request-editing-btn` exists so phones in portrait can drop this button (operator decision
-          2026-11-10, rule in styles.css): requesting access is a one-off, and a phone is too small
-          to edit on, so PDF and Share get the row. */}
-      <button
-        type="button"
-        className="btn request-editing-btn"
-        disabled={state === 'sending'}
-        aria-busy={state === 'sending'}
-        onClick={onClick}
-      >
-        {state === 'sending' ? 'Sending…' : 'Request editing access'}
-      </button>
+    <p className="lesson-editing-request muted">
+      <span role="status">{done ? 'Editing access requested' : ''}</span>
+      {!done && (
+        <>
+          Want to help improve this lesson plan?{' '}
+          <button
+            type="button"
+            className="lesson-editing-request__action"
+            disabled={state === 'sending'}
+            aria-busy={state === 'sending'}
+            onClick={onClick}
+          >
+            {state === 'sending' ? 'Sending…' : 'Ask for editing access'}
+          </button>
+        </>
+      )}
       {error && (
         <span role="alert" className="inline-error">
           {error}
         </span>
       )}
-    </>
+    </p>
   )
 }

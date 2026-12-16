@@ -113,7 +113,7 @@ test.describe('Discussions', () => {
       page.context().waitForEvent('page'),
       page.locator('.lesson-reference').getByRole('link').click(),
     ])
-    await expect(landing.locator('.lesson-context')).toContainText('1.0.0 · Official')
+    await expect(landing.locator('.doc-disclosure').first()).toBeVisible()
     await expect(landing.getByRole('note')).toHaveText(
       'The link you followed was to a working copy of this lesson plan. This is the current version, the one to teach from.',
     )
@@ -468,7 +468,8 @@ test.describe('Discussions', () => {
       expect((await page.goto(`${BASE}/discuss/new`))?.status()).toBe(404)
       await page.goto(`${BASE}/lessons/${fx.plan.id}?version=${saved.id}`)
       await expect(primaryNav(page).getByRole('link', { name: /^Discuss/ })).toHaveCount(0)
-      await page.getByRole('button', { name: /^Share/ }).click()
+      // A plain Teacher's Share menu is called More (issue 922).
+      await page.getByRole('button', { name: 'More ▾' }).click()
       await expect(page.getByRole('link', { name: 'Message a colleague' })).toBeVisible()
       await expect(page.getByRole('link', { name: 'Start a forum discussion…' })).toHaveCount(0)
     } finally {
