@@ -165,7 +165,7 @@ async function seedGradeElevenPlan() {
 
 beforeEach(async () => {
   fx = await setupRoleFixture()
-  for (const role of ['siteAdmin', 'subjectAdmin', 'teacher'] as const) {
+  for (const role of ['siteAdmin', 'subjectAdmin', 'teacher', 'editor'] as const) {
     const response = await fetch(`${base}/api/users/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -246,12 +246,6 @@ it('binds each plan update option to its review and confirmation', async () => {
       where: { lessonPlan: { equals: initialPlan.id } },
     })
   const revised = files('Second')
-  const login = await fetch(`${base}/api/users/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: fx.users.editor.email, password: fx.password }),
-  })
-  tokens.editor = (await body<{ token: string }>(login)).token
   expect((await send('check', revised, undefined, replace)).status).toBe(401)
   for (const role of ['teacher', 'editor', 'subjectAdmin'] as const)
     expect((await send('check', revised, role, replace)).status).toBe(403)
