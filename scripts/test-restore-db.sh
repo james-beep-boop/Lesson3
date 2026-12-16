@@ -48,6 +48,7 @@ stub_key() { local n; n="$(printf '%s' "$1" | cksum | cut -d' ' -f1)"; printf '%
 printf '%s\n' "$args" >>"$CALLS"
 [[ "${SLOW:-}" == 1 ]] && sleep 0.3
 case "$args" in
+  *"features_online_school IS TRUE"*) printf '%s' "${OFFSITE_TEST_ID:-}"; exit 0 ;;
   # The supporting files folder probe (lib.sh; its SQL arrives on stdin). Every database has a key
   # derived from its name, unless it is in LEGACY_DBS (no key table, until this run creates it anew:
   # its OID, 12345, names the folder),
@@ -167,6 +168,8 @@ if [[ -z "$input" ]]; then
   cat >"$out"
 elif [[ "${input##*/}" =~ ^[0-9a-f]{64}\.age$ ]]; then
   cat "$input" >"$out"
+elif [[ -n "${OFFSITE_TEST_ID:-}" ]]; then
+  base64 -d "$input" >"$out"
 elif [[ -n "${ARCHIVE_FIXTURE:-}" ]]; then
   cp "$ARCHIVE_FIXTURE" "$out"
 else
@@ -205,6 +208,7 @@ run() {
   printf '%s\n' "$answer" >"$SANDBOX/answer"
   env -i HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" PATH="/usr/bin:/bin" CALLS="$SANDBOX/calls" TMPDIR="$SANDBOX/tmp" \
     AGE_IDENTITY="${IDENTITY:-$SANDBOX/identity}" TABLES_FIXTURE="${TABLES_FIXTURE:-$ALL_TABLES}" \
+    OFFSITE_TEST_ID="${OFFSITE_TEST_ID:-}" \
     COUNTS_FIXTURE="${COUNTS_FIXTURE:-$FULL_COUNTS}" FAIL_COUNT="${FAIL_COUNT:-0}" \
     BACKUP_MIGRATIONS="${BACKUP_MIGRATIONS:-$INSTALLED}" INSTALLED_FIXTURE="$INSTALLED" DBS="${DBS:-lesson3}" \
     TMP_FREE_KB="${TMP_FREE_KB:-99999999}" VOLUME_FREE_KB="${VOLUME_FREE_KB:-99999999}" \
@@ -271,6 +275,25 @@ called() { [[ "$CALLED" == *"$1"* ]]; }
 not_called() { ! called "$1"; }
 no_journal() { [[ ! -f "$SANDBOX/repo/out/ops/restore-journal.json" ]]; }
 state_is() { [[ "$(jstate)" == "$1" ]]; }
+
+if [[ "${1:-}" == --offsite-store ]]; then
+  set -e
+  work="$2"
+  id="$3"
+  real_rclone="$(command -v rclone)"
+  prepare_case
+  ln -sf "$real_rclone" "$SANDBOX/home/bin/rclone"
+  configs="$SANDBOX/home/.config/rclone/lesson3-offsite"
+  mkdir -p -m 700 "$configs"
+  install -m 600 "$work/rclone.conf" "$configs/$id.conf"
+  name="$(cat "$work/backup-name")"
+  EXIT=0
+  OFFSITE_TEST_ID="$id" run '' --offsite --from "daily/$name" --discard-check || EXIT=$?
+  check 'the chunked copy from the store passes the restore drill' passed
+  check 'the downloaded archive reaches pg_restore' called 'PGDMP custom-format bytes'
+  [[ "$fail" == 0 ]]
+  exit 0
+fi
 
 # ─── The drill's verification gate ──────────────────────────────────────────────────────────────────
 

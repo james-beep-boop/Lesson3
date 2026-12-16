@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { OPS_DIR } from './backupStatus'
 import {
   backupJobFrame,
+  offsiteJobResults,
   parseBackupList,
   parseSetupStatus,
   parseUsbDrives,
@@ -11,6 +12,9 @@ import {
   type BackupJobResult,
   type BackupProgress,
   type HostBackupRequest,
+  type OffsiteJobRequest,
+  type OffsiteJobResult,
+  type OffsiteTransfer,
   type RestoreJobResult,
   type SetupStatus,
   type StandardBackupJobRequest,
@@ -24,7 +28,13 @@ export const backupUsbConfigured = () => {
   return !!external && (external.startsWith('/') || !external.includes(':'))
 }
 
-type JobState = { id?: number; restoreId?: string; progress?: BackupProgress }
+type JobState = {
+  id?: number
+  restoreId?: string
+  offsiteId?: string
+  progress?: BackupProgress
+  transfer?: OffsiteTransfer
+}
 export function createBackupJobSlot() {
   let current: JobState | undefined
   return {
@@ -66,7 +76,8 @@ const restoreOutcomes: RestoreJobResult[] = [
   'restore-finished',
   'restore-failed',
 ]
-const outcomes: Record<JobName, (BackupJobResult | RestoreJobResult)[]> = {
+type HostResult = BackupJobResult | RestoreJobResult | OffsiteJobResult
+const outcomes: Record<JobName, readonly HostResult[]> = {
   'backup-now': [...earlierFailures, 'disk', 'usb'],
   list: [...earlierFailures, 'listed', 'list-partial'],
   check: [...earlierFailures, 'checked'],
@@ -89,6 +100,8 @@ const outcomes: Record<JobName, (BackupJobResult | RestoreJobResult)[]> = {
   ],
   'set-time': [...common, 'time-set', 'time-failed', 'setup-failed'],
   'sheet-shown': [...common, 'set-up', 'setup-failed'],
+  'offsite-enrol': offsiteJobResults,
+  'offsite-copy': offsiteJobResults,
   restore: [...restoreOutcomes, 'key-missing', 'list-failed'],
   status: [...common, 'status-ready', 'restore-failed'],
   undo: restoreOutcomes,
@@ -103,6 +116,8 @@ const progressCodes: Record<JobName, BackupProgress[]> = {
   setup: ['key', 'backup', 'check'],
   'set-time': [],
   'sheet-shown': [],
+  'offsite-enrol': ['enrol', 'backup'],
+  'offsite-copy': ['backup'],
   restore: [],
   status: [],
   undo: [],
@@ -118,12 +133,23 @@ const dataRows: Record<JobName, string[]> = {
   setup: [],
   'set-time': [],
   'sheet-shown': [],
+  'offsite-enrol': [],
+  'offsite-copy': [],
   restore: [],
   status: [],
   undo: [],
   resume: [],
 }
-const longJobs = new Set<JobName>(['backup-now', 'check', 'setup', 'restore', 'undo', 'resume'])
+const longJobs = new Set<JobName>([
+  'backup-now',
+  'check',
+  'setup',
+  'restore',
+  'undo',
+  'resume',
+  'offsite-enrol',
+  'offsite-copy',
+])
 
 export type HostBackupOutcome<Result = BackupJobResult> = {
   result: Result
@@ -137,13 +163,19 @@ export function runHostBackupJob(
   progress: (phase: BackupProgress) => void,
 ): Promise<HostBackupOutcome>
 export function runHostBackupJob(
-  request: Exclude<HostBackupRequest, StandardBackupJobRequest>,
+  request: OffsiteJobRequest,
+  progress: (phase: BackupProgress) => void,
+  transfer: (stats: OffsiteTransfer) => void,
+): Promise<HostBackupOutcome<OffsiteJobResult>>
+export function runHostBackupJob(
+  request: Exclude<HostBackupRequest, StandardBackupJobRequest | OffsiteJobRequest>,
   progress: (phase: BackupProgress) => void,
 ): Promise<HostBackupOutcome<RestoreJobResult>>
 export async function runHostBackupJob(
   request: HostBackupRequest,
   progress: (phase: BackupProgress) => void,
-): Promise<HostBackupOutcome<BackupJobResult | RestoreJobResult>> {
+  transfer?: (stats: OffsiteTransfer) => void,
+): Promise<HostBackupOutcome<HostResult>> {
   const socket = createConnection({
     path: join(OPS_DIR, 'backup-jobs.sock'),
     signal: AbortSignal.timeout(
@@ -157,7 +189,7 @@ export async function runHostBackupJob(
   socket.setEncoding('utf8')
   socket.end(backupJobFrame(request))
 
-  let result: BackupJobResult | RestoreJobResult | undefined
+  let result: HostResult | undefined
   let pending = ''
   let received = 0
   const rows: string[] = []
@@ -174,6 +206,15 @@ export async function runHostBackupJob(
         if (dataRows[request.job].includes(type)) {
           rows.push(line)
         } else if (
+          type === 'transfer' &&
+          transfer &&
+          extra.length === 2 &&
+          [value, ...extra].every((field) => /^\d{1,15}$/.test(field))
+        ) {
+          const [bytes, sent, bytesPerSecond] = [value, ...extra].map(Number)
+          if (bytes < 1 || sent > bytes) throw new Error('Invalid off-site transfer progress')
+          transfer({ bytes, sent, bytesPerSecond })
+        } else if (
           type === 'progress' &&
           !extra.length &&
           progressCodes[request.job].includes(value as BackupProgress)
@@ -182,9 +223,9 @@ export async function runHostBackupJob(
         } else if (
           type === 'result' &&
           !extra.length &&
-          outcomes[request.job].includes(value as BackupJobResult | RestoreJobResult)
+          outcomes[request.job].includes(value as HostResult)
         ) {
-          result = value as BackupJobResult | RestoreJobResult
+          result = value as HostResult
         } else {
           throw new Error('Invalid backup job response')
         }

@@ -56,6 +56,15 @@ if [[ "\$1 \$2" == "compose run" ]]; then
   fi
   ARTIFACT_CACHE_DIR="$SANDBOX/cache" exec sh "\$@"
 fi
+if [[ " \$* " == *"features_online_school IS TRUE"* ]]; then
+  [[ "\${TEST_ONLINE:-0}" == 1 ]] || exit 0
+  if [[ " \$* " == *json_build_object* ]]; then
+    printf '{"installationId":"%s","schoolName":"Test School","schoolCode":"ARES-S0133"}\\n' "\$TEST_INSTALLATION_ID"
+  else
+    printf '%s\\n' "\$TEST_INSTALLATION_ID"
+  fi
+  exit 0
+fi
 if [[ " \$* " == *" copied_hardware_id "* ]]; then printf '%s' "\${COPIED_SCHOOL_ROW:-}"; exit 0; fi
 if [[ " \$* " == *" psql "* ]]; then printf '%s\n' "\${TEST_INSTALLATION_ID-11111111-1111-1111-1111-111111111111}"; exit 0; fi
 if [[ "\$1 \$2" == "compose exec" ]]; then
@@ -375,6 +384,193 @@ run_copied_school() {
   CALLS="$(cat "$SANDBOX/calls")"
   OUTPUT="$(cat "$SANDBOX/output")"
 }
+
+if [[ "${1:-}" == --offsite-enrol-test ]]; then
+  set -e
+  prepare_case
+  school_id=11111111-1111-1111-1111-111111111111
+  code="$(printf 'c%.0s' {1..43})"
+  password="$(printf 'q%.0s' {1..43})"
+  login="$(printf 'a%.0s' {1..32})"
+  printf 'BACKUP_RCLONE_REMOTE=existing:place\n' >"$SANDBOX/repo/.env"
+  cp "$SANDBOX/repo/.env" "$SANDBOX/settings"
+  cat >"$SANDBOX/home/bin/curl" <<'EOF'
+#!/usr/bin/env bash
+set -eu
+IFS= read -r header
+[[ "$header" == 'header = "Authorization: Bearer '* && "$*" != *"$TEST_CODE"* ]]
+[[ "$(cat /dev/fd/7)" == *'"schoolCode":"ARES-S0133"'* ]]
+case "$TEST_HTTP" in
+  disconnected) exit 7 ;;
+  201) printf '%s\t%s\t/dav/%s/' "$TEST_LOGIN" "$TEST_PASS" "$TEST_INSTALLATION_ID" ;;
+  *) printf 'remote response must never be logged: %s' "$TEST_PASS" ;;
+esac
+printf '\n%s' "$TEST_HTTP"
+EOF
+  cat >"$SANDBOX/home/bin/rclone" <<'EOF'
+#!/usr/bin/env bash
+case "$*" in
+  'help backend chunker') exit 0 ;;
+  '--config /dev/null obscure -')
+    IFS= read -r secret
+    [[ "$secret" == "$TEST_PASS" ]] || exit 1
+    printf 'anObscuredPassword\n' ;;
+  *) exit 1 ;;
+esac
+EOF
+  chmod +x "$SANDBOX/home/bin/"{curl,rclone}
+  config="$SANDBOX/home/.config/rclone/lesson3-offsite/$school_id.conf"
+  for scenario in disconnected:connection 409:conflict 507:quota 403:code 201:enrolled; do
+    status="${scenario%:*}"
+    expected="${scenario#*:}"
+    HOME="$SANDBOX/home" BACKUP_REPO_DIR="$SANDBOX/repo" TEST_ONLINE=1 \
+      TEST_INSTALLATION_ID="$school_id" TEST_HTTP="$status" TEST_LOGIN="$login" TEST_PASS="$password" TEST_CODE="$code" \
+      bash -x -c 'source "$1/lib.sh"; source "$1/lib/backup-offsite.sh"; offsite_enrol' _ "$(dirname "$BACKUP")" \
+      <<<"$code" >"$SANDBOX/receipt" 2>"$SANDBOX/output"
+    grep -qxF "offsite-$expected" "$SANDBOX/receipt"
+    cmp "$SANDBOX/settings" "$SANDBOX/repo/.env"
+    if grep -rFq -e "$login" -e "$password" -e "$code" \
+      "$SANDBOX/receipt" "$SANDBOX/output" "$SANDBOX/calls" "$SANDBOX/repo"; then exit 1; fi
+    if [[ "$status" != 201 ]]; then [[ ! -e "$config" ]]; fi
+  done
+  [[ "$(stat -c '%a %h' "$config")" == '600 1' ]]
+  grep -qxF "user = $login" "$config"
+  grep -qxF 'pass = anObscuredPassword' "$config"
+  echo 'Off-site enrolment privacy and refusal tests passed.'
+  exit 0
+fi
+
+# Used by the store CI job with its real WebDAV listener. Postgres and age stay the same
+# deterministic fixtures as the rest of this test. The credential is passed on stdin.
+if [[ "${1:-}" == --offsite-store ]]; then
+  set -e
+  work="$2"
+  store_port="$3"
+  store_folder="$4"
+  school_id="${store_folder##*/}"
+  IFS= read -r enrolment_code
+  here="$(dirname "$BACKUP")"
+  real_rclone="$(command -v rclone)"
+  prepare_case
+  ln -sf "$real_rclone" "$SANDBOX/home/bin/rclone"
+  mkdir "$SANDBOX/disk"
+  printf '%s\n' '-----BEGIN AGE ENCRYPTED FILE-----' >"$SANDBOX/disk/school-recovery-key.age"
+  printf 'BACKUP_RCLONE_REMOTE=%s\n' "$SANDBOX/usb" >"$SANDBOX/repo/.env"
+  cp "$SANDBOX/repo/.env" "$SANDBOX/settings"
+  school() {
+    env -i TZ=UTC HOME="$SANDBOX/home" PATH="$SANDBOX/home/bin:/usr/bin:/bin" TMPDIR="$SANDBOX/tmp" \
+      BACKUP_REPO_DIR="$SANDBOX/repo" TEST_INSTALLATION_ID="$school_id" TEST_ONLINE="${online:-1}" \
+      BACKUP_DISK_DIR="$SANDBOX/disk" BACKUP_RCLONE_REMOTE="${usb:-}" \
+      BACKUP_BROWSER_CONTROL=1 BACKUP_OFFSITE_TEST_PORT="${port:-$store_port}" \
+      BACKUP_AGE_RECIPIENT=age1ares BACKUP_AGE_RECIPIENT_SCHOOL="${school_recipient-age1school}" DUMP_EXTRA="${dump_extra:-0}" \
+      bash "$@" >"$SANDBOX/receipt" 2>"$SANDBOX/output"
+  }
+  enroll() { school -x "$here/school/backup-job.sh" < <(printf 'offsite-enrol\n%s\n' "$1"); }
+  config="$SANDBOX/home/.config/rclone/lesson3-offsite/$school_id.conf"
+  record="$SANDBOX/repo/out/ops/backup/offsite/$school_id/daily.json"
+  code_wrong="$(printf 'z%.0s' {1..43})"
+  if online=0 enroll "$enrolment_code"; then exit 1; fi
+  grep -qx $'result\toffsite-offline' "$SANDBOX/receipt"
+  if enroll "$code_wrong"; then exit 1; fi
+  grep -qx $'result\toffsite-code' "$SANDBOX/receipt"
+  [[ ! -e "$config" ]]
+  dump_extra=70000000 enroll "$enrolment_code"
+  grep -qx $'result\toffsite-done' "$SANDBOX/receipt"
+  grep -Eqs '^transfer[[:space:]][0-9]+[[:space:]]0[[:space:]]0$' "$SANDBOX/receipt"
+  [[ "$(stat -c '%a %h' "$config")" == '600 1' && "$(stat -c '%a' "${config%/*}")" == 700 ]]
+  grep -qx 'chunk_size = 90000000B' "$config"
+  cmp "$SANDBOX/settings" "$SANDBOX/repo/.env"
+  username="$(sed -n 's/^user = //p' "$config")"
+  obscured="$(sed -n 's/^pass = //p' "$config")"
+  if grep -rFq -e "$username" -e "$obscured" -e "$enrolment_code" \
+    "$SANDBOX/receipt" "$SANDBOX/output" "$SANDBOX/calls" "$SANDBOX/repo"; then
+    echo 'Off-site credentials escaped the config' >&2
+    exit 1
+  fi
+  jq -e '.lastAttempt.outcome == "success" and .lastSuccess.destination == "kenya-lessons:"' "$record" >/dev/null
+  jq -er '.lastSuccess.filename' "$record" >"$work/backup-name"
+  install -m 600 "$config" "$work/rclone.conf"
+  [[ -f "$store_folder/daily/$(cat "$work/backup-name").rclone_chunk.001" ]]
+
+  cp "$config" "$SANDBOX/config"
+  mv "$config" "$SANDBOX/held-config"
+  if enroll "$enrolment_code"; then exit 1; fi
+  grep -qx $'result\toffsite-conflict' "$SANDBOX/receipt"
+  [[ ! -e "$config" ]]
+  mv "$SANDBOX/held-config" "$config"
+
+  # A normal schedule still writes disk and USB copies with the network down. The off-site
+  # attempt gets its own evidence and leaves the last good copy in place.
+  mkdir -p "$SANDBOX/usb"
+  : >"$SANDBOX/usb/.lesson3-backup-volume"
+  mkdir -p "$SANDBOX/repo/scripts/lib"
+  cp "$BACKUP" "$here/lib.sh" "$SANDBOX/repo/scripts/"
+  cp "$here/lib/"backup-{common,destinations,offsite}.sh "$SANDBOX/repo/scripts/lib/"
+  sed -i 's@http://127\.0\.0\.1:[0-9]*@http://127.0.0.1:1@' "$config"
+  port=1 usb="$SANDBOX/usb" school "$BACKUP"
+  jq -e --arg copy "$(cat "$work/backup-name")" \
+    '.lastAttempt.outcome == "notConnected" and .lastSuccess.filename == $copy' "$record" >/dev/null
+  jq -e '.lastAttempt.outcome == "success"' "$SANDBOX/repo/out/ops/backup/usb/daily.json" >/dev/null
+  jq -e '.lastAttempt.outcome == "success"' "$SANDBOX/repo/out/ops/backup/disk/daily.json" >/dev/null
+  cp "$SANDBOX/config" "$config"
+
+  # A folder belonging to another installation is never written or pruned.
+  find "$store_folder" -type f -printf '%P\n' | sort >"$work/before-refusal"
+  marker="$store_folder/.lesson3-installation"
+  printf '%s\n' '55555555-5555-5555-5555-555555555555' >"$marker"
+  if school "$here/school/backup-job.sh" <<<offsite-copy; then exit 1; fi
+  grep -qx $'result\toffsite-failed' "$SANDBOX/receipt"
+  grep -Fq 'belongs to another installation' "$SANDBOX/output"
+  find "$store_folder" -type f -printf '%P\n' | sort | cmp "$work/before-refusal" -
+  grep -qx '55555555-5555-5555-5555-555555555555' "$marker"
+  printf '%s\n' "$school_id" >"$marker"
+
+  # Eight older daily copies plus the first one. The same retention code keeps seven,
+  # including the newly written copy. Keep the first chunked copy for the restore test.
+  seed_old() {
+    local stream="$1" offset stamp name current
+    shift
+    current="$(cat "$work/backup-name")"
+    mkdir -p "$store_folder/$stream"
+    for offset in "$@"; do
+      stamp="$(date -u -d "2026-12-09 09:00:00Z $offset day ago" +%Y%m%dT%H%M%SZ)"
+      name="lesson3-$stamp.dump.age"
+      printf 'old fixture' >"$store_folder/$stream/$name"
+      cp "$store_folder/daily/$current.files" "$store_folder/$stream/$name.files"
+      cp "$store_folder/daily/$current.files.sha256" "$store_folder/$stream/$name.files.sha256"
+    done
+  }
+  seed_old daily {1..8}
+  school "$here/school/backup-job.sh" <<<offsite-copy
+  grep -qx $'result\toffsite-done' "$SANDBOX/receipt"
+  [[ "$(find "$store_folder/daily" -name '*.dump.age' | wc -l)" == 7 ]]
+
+  seed_old weekly 7 14 21 28
+  seed_old monthly 20 60 120 170 200
+  printf '2026-12-09T11:00:00Z\n' >"$SANDBOX/clock"
+  school "$BACKUP" --if-due
+  [[ "$(find "$store_folder/weekly" -name '*.dump.age' | wc -l)" == 3 ]]
+  [[ "$(find "$store_folder/monthly" -name '*.dump.age' | wc -l)" == 4 ]]
+  stamp="$(date -u -d '2026-12-09 09:00:00Z 170 day ago' +%Y%m%dT%H%M%SZ)"
+  [[ -f "$store_folder/monthly/lesson3-$stamp.dump.age" ]]
+
+  truncate -s 350000000 "$store_folder/quota-fixture"
+  printf '2026-12-09T12:00:00Z\n' >"$SANDBOX/clock"
+  if school "$here/school/backup-job.sh" <<<offsite-copy; then exit 1; fi
+  grep -qx $'result\toffsite-quota' "$SANDBOX/receipt"
+  rm -- "$store_folder/quota-fixture"
+  school "$here/school/backup-job.sh" <<<list
+  grep -q "^backup[[:space:]]offsite/daily/$(cat "$work/backup-name")[[:space:]]" "$SANDBOX/receipt"
+  find "$store_folder" -type f -printf '%P\n' | sort >"$work/online-files"
+  if school_recipient='' school "$BACKUP" --offsite-now; then exit 1; fi
+  grep -Fq 'the school recovery recipient is missing' "$SANDBOX/output"
+  online=0 school "$BACKUP" --if-due
+  online=0 school "$here/school/backup-job.sh" <<<list
+  if grep -q 'offsite/' "$SANDBOX/receipt"; then exit 1; fi
+  find "$store_folder" -type f -printf '%P\n' | sort | cmp "$work/online-files" -
+  echo 'Managed off-site backup passed.'
+  exit 0
+fi
 
 prepare_case
 run_copied_school drive:lesson3-backups "$copied_school"
@@ -1733,7 +1929,7 @@ prepare_timer() {
   mkdir -p "$SANDBOX/repo/scripts/lib" "$SANDBOX/disk" "$SANDBOX/repo/out/ops/backup/disk"
   cp "$BACKUP" "$SANDBOX/repo/scripts/backup-db.sh"
   cp "$(dirname "$BACKUP")/lib.sh" "$SANDBOX/repo/scripts/"
-  cp "$(dirname "$BACKUP")/lib/"backup-{common,destinations}.sh "$SANDBOX/repo/scripts/lib/"
+  cp "$(dirname "$BACKUP")/lib/"backup-{common,destinations,offsite}.sh "$SANDBOX/repo/scripts/lib/"
   cp /usr/bin/flock "$SANDBOX/home/bin/flock"
   printf '2026-12-09T22:00:00Z\n' >"$SANDBOX/clock"
 }

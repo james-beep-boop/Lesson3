@@ -3,7 +3,7 @@
 { set +xa; } 2>/dev/null
 set -euo pipefail
 trap '' PIPE
-unset PASSWORD CONFIRM request AGE_OUTPUT
+unset PASSWORD CONFIRM CODE request AGE_OUTPUT
 export LC_ALL=C
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/lib.sh
@@ -14,6 +14,8 @@ source "$script_dir/lib/backup-common.sh"
 source "$script_dir/lib/backup-password.sh"
 # shellcheck source=scripts/lib/backup-destinations.sh
 source "$script_dir/lib/backup-destinations.sh"
+# shellcheck source=scripts/lib/backup-offsite.sh
+source "$script_dir/lib/backup-offsite.sh"
 
 reply() { printf '%s\t%s\n' "$1" "$2" || true; }
 fail() { reply result "$1"; exit 1; }
@@ -25,12 +27,17 @@ read_status=0
 IFS= read -r -d '' -n 4096 -t 5 request || read_status=$?
 [[ "$read_status" == 1 ]] || fail refused
 file_re='[a-zA-Z0-9_][a-zA-Z0-9_.+-]*-[0-9]{8}T[0-9]{6}Z(-[a-zA-Z0-9_.+-]+)?\.dump\.age'
-id_re="^(disk|usb|remote)/(daily|weekly|monthly|premigrate)/($file_re)$"
+id_re="^(disk|usb|remote|offsite)/(daily|weekly|monthly|premigrate)/($file_re)$"
 secret_ok() { [[ "${#1}" -ge 1 && "${#1}" -le 1024 && "$1" != *[$'\001'-$'\037'$'\177']* ]]; }
 case "$request" in
   $'backup-now\n') job=backup-now ;;
   $'list\n') job=list ;;
   $'status\n') job=status ;;
+  $'offsite-copy\n') job=offsite-copy ;;
+  $'offsite-enrol\n'*$'\n')
+    job=offsite-enrol
+    CODE="${request#*$'\n'}"; CODE="${CODE%$'\n'}"
+    [[ "$CODE" =~ ^[A-Za-z0-9_-]{43}$ ]] || fail refused ;;
   'restore '*$'\n'*$'\n'*$'\n'|'undo '*$'\n'*$'\n'|'resume '*$'\n')
     header="${request%%$'\n'*}"
     IFS=' ' read -r job target run_id actor_id actor extra <<<"$header"
@@ -109,6 +116,33 @@ if [[ "$job" == status ]]; then
   "${restore_script[@]}" --status >/dev/null 2>&1 || fail restore-failed
   reply result status-ready
   exit 0
+fi
+
+if [[ "$job" == offsite-enrol || "$job" == offsite-copy ]]; then
+  id="$(offsite_online_id)" || fail offsite-offline
+  disk="$(destination_setting BACKUP_DISK_DIR /var/lib/lesson3-backups)"
+  key="$disk/school-recovery-key.age"
+  [[ -n "$(env_get BACKUP_AGE_RECIPIENT)" && -n "$(env_get BACKUP_AGE_RECIPIENT_SCHOOL)" &&
+     -f "$key" && ! -L "$key" ]] || fail offsite-setup
+  if [[ "$job" == offsite-enrol ]]; then
+    reply progress enrol
+    enrolled="$(offsite_enrol < <(printf '%s\n' "$CODE"))" || fail offsite-config
+    unset CODE
+    [[ "$enrolled" == offsite-enrolled ]] || fail "$enrolled"
+  fi
+  offsite_config "$id" >/dev/null || fail offsite-config
+  offsite_receipt "$id" || fail offsite-config
+  reply progress backup
+  status=0
+  BACKUP_DB_NAME=lesson3 BACKUP_DB_USER=lesson3 "$BASH" "$script_dir/backup-db.sh" --offsite-now 3>&1 1>&2 ||
+    status=$?
+  case "$status" in
+    0) reply result offsite-done; exit 0 ;;
+    10) fail offsite-connection ;;
+    12) fail offsite-quota ;;
+    13) fail offsite-offline ;;
+    *) fail offsite-failed ;;
+  esac
 fi
 
 if [[ "$job" == restore || "$job" == undo || "$job" == resume ]]; then
@@ -211,13 +245,22 @@ if [[ -n "$external" ]]; then
     if [[ -n "$mounted" && "$mounted" != "$boot" ]]; then places[usb]="$external"; fi
   fi
 fi
+if offsite_has_config && offsite_id="$(offsite_online_id)" && offsite_config "$offsite_id" >/dev/null; then
+  places[offsite]="$OFFSITE_REMOTE"
+fi
 
 valid_name() { [[ "${#1}" -le 247 && "$1" != *..* && "$1" =~ ^$file_re$ ]]; }
 
 list_stream() {
   local place="$1" root="$2" stream="$3" path size file rows status=0
-  if [[ "$place" == remote ]]; then
-    rows="$(timeout 10s rclone lsf "${root%/}/$stream" --files-only --max-depth 1 --drive-skip-shortcuts \
+  if [[ "$place" == remote || "$place" == offsite ]]; then
+    local -a reader=(timeout 10s rclone)
+    if [[ "$place" == offsite ]]; then
+      local OFFSITE_RCLONE_LIMIT=8s
+      offsite_activate || return 1
+      reader=(rclone)
+    fi
+    rows="$("${reader[@]}" lsf "${root%/}/$stream" --files-only --max-depth 1 --drive-skip-shortcuts \
       --include '*.dump.age' --format sp --separator $'\t')" || status=$?
     # rclone returns 3 when this stream folder has never been written.
     if [[ "$status" == 3 ]]; then return 0; fi
@@ -241,11 +284,19 @@ list_stream() {
 
 if [[ "$job" == list ]]; then
   outcome=listed
-  for place in disk usb remote; do
+  for place in disk usb remote offsite; do
     [[ -v 'places[$place]' ]] || continue
+    if [[ "$place" == offsite ]] && ! (
+      OFFSITE_RCLONE_LIMIT=8s
+      offsite_activate && offsite_check_marker
+    ); then
+      # A new, empty destination can have no marker yet. Neither case should hide local copies.
+      outcome=list-partial
+      continue
+    fi
     for stream in daily weekly monthly premigrate; do
       if ! rows="$(list_stream "$place" "${places[$place]}" "$stream")"; then
-        [[ "$place" == remote ]] || fail list-failed
+        [[ "$place" == remote || "$place" == offsite ]] || fail list-failed
         outcome=list-partial
         break
       fi
@@ -271,7 +322,10 @@ done <<<"$rows"
 [[ "$found" == 1 ]] || fail refused
 
 if [[ "$job" == check ]]; then reply progress check; fi
-if [[ "$place" == remote ]]; then
+if [[ "$place" == offsite ]]; then
+  key="$disk/school-recovery-key.age"
+  args=(--offsite --from "$stream/$file")
+elif [[ "$place" == remote ]]; then
   tmp="$(mktemp -d)"
   if [[ "$job" == restore ]]; then
     trap 'rm -f -- "$tmp/key"; rmdir -- "$tmp"; write_restore_record "$restore_result" || exit 1' EXIT

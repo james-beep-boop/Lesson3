@@ -3,9 +3,11 @@ import { APIError, type Endpoint, type Payload, type PayloadRequest } from 'payl
 
 import {
   backupDate,
+  isOffsiteJob,
   isRestoreJob,
   parseBackupJob,
   type BackupJobRequest,
+  type OffsiteJobResult,
   type RestoreJobResult,
   type StandardBackupJobRequest,
 } from '../lib/backupJobProtocol'
@@ -16,6 +18,8 @@ import {
   type HostBackupOutcome,
 } from '../lib/backupJobs'
 import { readRestoreControl } from '../lib/restoreControl'
+import { readOffsiteBackupStatus } from '../lib/offsiteBackupStatus'
+import { systemFlagsFor } from '../lib/systemFlags'
 import { assertSiteAdmin, hasJsonContentType, json, refreshCaller } from './respond'
 
 const noStore = { 'Cache-Control': 'no-store' }
@@ -83,6 +87,7 @@ type Lease = NonNullable<ReturnType<typeof backupJobSlot.acquire>>
 // A connection can fail before the host can write a receipt. Keep that answer for the page that
 // submitted the request. The host journal and receipts are authoritative after a restart.
 let restoreReply: { id: string; result: RestoreJobResult } | undefined
+let offsiteReply: { id: string; result: OffsiteJobResult } | undefined
 
 async function finishJob(
   payload: Payload,
@@ -132,7 +137,7 @@ export const backupJobsEndpoints: Endpoint[] = [
     async handler(req) {
       authorize(req)
       const active = backupJobSlot.active
-      const [{ docs }, restore] = await Promise.all([
+      const [{ docs }, restore, offsite] = await Promise.all([
         req.payload.find({
           collection: 'backup-jobs',
           overrideAccess: true,
@@ -141,8 +146,22 @@ export const backupJobsEndpoints: Endpoint[] = [
           limit: 10,
         }),
         recentRestore(active),
+        systemFlagsFor(req).then(({ onlineSchool }) =>
+          onlineSchool ? readOffsiteBackupStatus(req.payload) : undefined,
+        ),
       ])
-      return json({ jobs: docs, active, restore, restoreReply }, 200, noStore)
+      return json(
+        {
+          jobs: docs,
+          active,
+          restore,
+          restoreReply,
+          offsite,
+          offsiteReply: offsite ? offsiteReply : undefined,
+        },
+        200,
+        noStore,
+      )
     },
   },
   {
@@ -157,6 +176,35 @@ export const backupJobsEndpoints: Endpoint[] = [
       try {
         const actor = await refreshCaller(req)
         assertSiteAdmin(req)
+        if (isOffsiteJob(request) || ('id' in request && request.id.startsWith('offsite/'))) {
+          if (!(await systemFlagsFor(req)).onlineSchool) {
+            throw new APIError('Choose Online school to use off-site backups.', 403)
+          }
+        }
+        if (isOffsiteJob(request)) {
+          // The existing host service owns enrolment and the rclone login. The code stays
+          // in this socket call, and only allowlisted results and numeric stats can return.
+          const runId = randomUUID().replaceAll('-', '')
+          lease.state.offsiteId = runId
+          offsiteReply = undefined
+          void runHostBackupJob(
+            request,
+            (phase) => {
+              lease.state.progress = phase
+            },
+            (stats) => {
+              lease.state.transfer = stats
+            },
+          )
+            .then(({ result }) => {
+              offsiteReply = { id: runId, result }
+            })
+            .catch(() => {
+              offsiteReply = { id: runId, result: 'unavailable' }
+            })
+            .finally(lease.release)
+          return json({ id: runId }, 202, noStore)
+        }
         if (request.job === 'status') {
           const outcome = await runHostBackupJob(request, () => {})
             .catch(() => ({ result: 'unavailable' as const }))

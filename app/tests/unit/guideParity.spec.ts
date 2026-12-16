@@ -96,6 +96,11 @@ function flatten(source: string): string {
  * Adding a rule to one file and not the other is exactly what this list refuses.
  */
 const CLAIMS: { what: string; claim: string }[] = [
+  {
+    what: 'Offline pauses off-site backups and keeps the existing copies',
+    claim:
+      'Switching the school to Offline pauses off-site backups and keeps the copies already sent.',
+  },
   { what: 'school name setting and clearing', claim: 'Leave School name empty to hide it' },
   {
     what: 'school name never changes top bar or documents',

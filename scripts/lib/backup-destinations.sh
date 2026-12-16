@@ -69,6 +69,9 @@ check_marker() {
     else
       detail="its marker is unreadable, this site's ID is $current"
     fi
+    if [[ "${OFFSITE:-0}" == 1 ]]; then
+      die "The Kenya Lessons backup folder belongs to another installation ($detail). Ask ARES to check the folder."
+    fi
     # Moving only the backups would leave the marker, and the refusal would stay. The marker moves with them.
     die "Backup folder $shown belongs to another installation ($detail). Use a new folder (change $setting in .env), or move the old backups and the .lesson3-installation file out of the folder. Then run again."
   fi

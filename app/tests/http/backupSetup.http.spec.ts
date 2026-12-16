@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import { setOnlineSchool, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 import { login, url } from '../helpers/httpWire'
 
 // Browser backup setup (#829) through the same job endpoint and the stubbed host socket
@@ -15,6 +15,8 @@ const setupJobs = [
   { job: 'setup', drive, password: words, typed: words },
   { job: 'set-time', time: '06:30' },
   { job: 'sheet-shown' },
+  { job: 'offsite-enrol', code: 'a'.repeat(43) },
+  { job: 'offsite-copy' },
 ]
 
 const authorization = (token?: string): Record<string, string> =>
@@ -27,6 +29,48 @@ const run = (body: unknown, token?: string, base?: string) =>
   })
 const recent = async (token: string) =>
   (await fetch(url(`${jobs}/recent`), { headers: authorization(token) })).json()
+
+it('limits enrolment to Online schools and returns only safe results', async () => {
+  const original = await setOnlineSchool(fx.payload, false)
+  try {
+    const body = { job: 'offsite-enrol', code: 'a'.repeat(43) }
+    expect((await run(body, admin)).status).toBe(403)
+    expect(
+      (
+        await run(
+          { job: 'check', id: 'offsite/daily/lesson3-20261211T050000Z.dump.age', password: words },
+          admin,
+        )
+      ).status,
+    ).toBe(403)
+    await setOnlineSchool(fx.payload, true)
+    expect((await run({ ...body, url: 'https://example.test' }, admin)).status).toBe(400)
+    for (const [letter, result] of [
+      ['a', 'offsite-done'],
+      ['b', 'offsite-conflict'],
+      ['c', 'offsite-quota'],
+      ['d', 'offsite-connection'],
+    ]) {
+      const code = letter.repeat(43)
+      const response = await run({ ...body, code }, admin)
+      expect(response.status).toBe(202)
+      const started = await response.json()
+      expect(started).toEqual({ id: expect.stringMatching(/^[a-f0-9]{32}$/) })
+      await expect
+        .poll(async () => (await recent(admin)).offsiteReply, { timeout: 10_000 })
+        .toEqual({ id: started.id, result })
+      expect(JSON.stringify(await recent(admin))).not.toContain(code)
+    }
+    const jobs = await fx.payload.find({
+      collection: 'backup-jobs',
+      where: { actorId: { equals: fx.users.siteAdmin.id } },
+      overrideAccess: true,
+    })
+    expect(jobs.totalDocs).toBe(0)
+  } finally {
+    await setOnlineSchool(fx.payload, original)
+  }
+}, 30_000)
 
 beforeAll(async () => {
   fx = await setupRoleFixture()

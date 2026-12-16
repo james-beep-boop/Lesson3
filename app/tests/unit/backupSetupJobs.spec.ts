@@ -32,6 +32,23 @@ beforeEach(() => {
 })
 
 describe('browser backup setup requests', () => {
+  it('keeps the enrolment code in a separate, strictly framed line', () => {
+    const code = 'fixture-' + 'x'.repeat(35)
+    const job = { job: 'offsite-enrol', code } as const
+    expect(parseBackupJob(job)).toEqual(job)
+    expect(backupJobFrame(job)).toBe(`offsite-enrol\n${code}\n`)
+    for (const input of [
+      { ...job, code: code + '\n' },
+      { ...job, code: code.slice(0, -1) + '\n' },
+      { ...job, code: 'a'.repeat(42) },
+      { ...job, code: { value: code } },
+      { ...job, installationId: drive },
+      { ...job, url: 'https://example.test' },
+    ]) {
+      expect(parseBackupJob(input)).toBeNull()
+    }
+  })
+
   it('accepts only the fixed setup fields', () => {
     const setup = { job: 'setup', drive, password: words, typed: words }
     expect(parseBackupJob(setup)).toEqual(setup)
@@ -82,6 +99,28 @@ describe('browser backup setup requests', () => {
 })
 
 describe('browser backup setup answers', () => {
+  it('reports only numeric off-site progress and fixed results from the host', async () => {
+    const stats = vi.fn()
+    const request = { job: 'offsite-enrol', code: 'fixture-' + 'x'.repeat(35) } as const
+    host.reply = 'progress\tenrol\ntransfer\t1700000000\t1000000\t600000\nresult\toffsite-done\n'
+    await expect(runHostBackupJob(request, () => {}, stats)).resolves.toEqual({
+      result: 'offsite-done',
+      backups: [],
+    })
+    expect(stats).toHaveBeenCalledOnce()
+    expect(stats).toHaveBeenCalledWith({ bytes: 1700000000, sent: 1000000, bytesPerSecond: 600000 })
+    for (const line of [
+      'username\tfixture-user',
+      'password\tfixture-login',
+      'transfer\t1000\t2000\t30',
+      'transfer\t1000\t200\tfixture-login',
+      'result\toffsite-done\tfixture-login',
+    ]) {
+      host.reply = `${line}\nresult\toffsite-done\n`
+      await expect(runHostBackupJob(request, () => {}, stats)).rejects.toThrow()
+    }
+  })
+
   it('reads the USB drive list and refuses anything else', () => {
     expect(parseUsbDrives([`drive\t${drive}\t2048\t${folder}`])).toEqual([
       { id: drive, label: 'KINGSTON', folder, freeBytes: 2048 },

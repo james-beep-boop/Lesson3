@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { panelRegion } from '../helpers/manageUi'
-import { setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
+import { setOnlineSchool, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
 
 // The whole browser backup setup (#829) against the stubbed host socket
 // (tests/fixtures/backup-job-socket.mjs), including the printable recovery sheet.
@@ -21,6 +21,33 @@ test.afterAll(async () => {
 
 const noSideScroll = async (page: Page, width: number) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+
+test('off-site backup is offered only to Online schools at 360px', async ({ page }) => {
+  const previous = await setOnlineSchool(fx.payload, false)
+  try {
+    await page.setViewportSize({ width: 360, height: 900 })
+    await loginAs(page, fx, 'siteAdmin')
+    const address = `${BASE}/admin?open=system,system.backups`
+    const name = 'Also back up to kenyalessons.org (off-site)'
+    await page.goto(address)
+    let backups = await panelRegion(page, 'Backups')
+    await expect(backups.getByRole('button', { name })).toHaveCount(0)
+    await expect(backups.getByRole('button', { name: 'Set up backups' })).toBeVisible()
+
+    await setOnlineSchool(fx.payload, true)
+    await page.goto(address)
+    backups = await panelRegion(page, 'Backups')
+    await backups.getByRole('button', { name }).click()
+    await backups.getByLabel('One-time code from ARES').fill('a'.repeat(43))
+    await backups.getByRole('button', { name: 'Start off-site backup' }).click()
+    await expect(backups.getByRole('progressbar', { name: 'Off-site upload' })).toBeVisible()
+    await expect(backups.getByText(/1\.7 GB, about \d+ minutes/)).toBeVisible()
+    await expect(backups.getByText('The off-site copy is ready.')).toBeVisible()
+    await noSideScroll(page, 360)
+  } finally {
+    await setOnlineSchool(fx.payload, previous)
+  }
+})
 
 const words = 'cactus-hazard-tumble-ninth'
 const folder = '/media/school/SCHOOL BACKUP/lesson3-backups'

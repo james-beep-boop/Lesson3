@@ -8,6 +8,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { GuideHelpLink } from '@/components/Guide/GuideHelpLink'
 import { TechnicianGuideLink } from '@/components/Guide/TechnicianGuideLink'
 import { BackupSetup } from '@/components/Manage/BackupSetup'
+import { OffsiteBackup } from '@/components/Manage/OffsiteBackup'
 import { PhoneVersionCheck } from '@/components/Manage/PhoneVersionCheck'
 import { TeacherCsvImport } from '@/components/Manage/TeacherImportPanel'
 import PasswordInput from '@/components/PasswordInput'
@@ -589,6 +590,7 @@ export function SetupSteps({
                 installation={installation}
                 startLabel="Set up a USB backup"
               />
+              {onlineSchool && <OffsiteBackup />}
             </div>
           )}
           <div className={styles.actions}>

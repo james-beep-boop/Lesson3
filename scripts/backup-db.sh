@@ -4,12 +4,14 @@
 #   folder is skipped as "not set up" until it exists (see below).
 # USB/cloud: BACKUP_RCLONE_REMOTE (optional). At least one destination is required.
 # Records: out/ops/backup/<disk|usb|remote>/<stream>.json (v2); pre-3a files are moved there once.
+# Managed Kenya Lessons copies use the same record format under backup/offsite/<installation-id>.
 # Usage: no label = daily; --label weekly|monthly|premigrate[-suffix]; --if-due for the school timer.
 # The host's copied-school socket uses --copied-school and expects a success receipt on stdout.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/backup-common.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/backup-offsite.sh"
 DEFAULT_DISK_DIR=/var/lib/lesson3-backups
 DISK_DIR="$(destination_setting BACKUP_DISK_DIR "$DEFAULT_DISK_DIR")"
 REMOTE="$(destination_setting BACKUP_RCLONE_REMOTE '')"
@@ -24,6 +26,9 @@ BROWSER=0
 BROWSER_USB=0
 IF_DUE=0
 DUE_CHILD=0
+OFFSITE=0
+OFFSITE_REPORT=0
+OFFSITE_RESULT=0
 DUMP_SNAPSHOT=()
 case "${1:-}" in
   --browser)
@@ -36,6 +41,13 @@ case "${1:-}" in
     fi ;;
   --if-due) IF_DUE=1 ;;
   --due-label) DUE_CHILD=1 ;;
+  --offsite-now|--offsite-due)
+    OFFSITE=1
+    DISK_DIR=''
+    BACKUP_RCLONE_REMOTE="$OFFSITE_REMOTE"
+    REMOTE="$BACKUP_RCLONE_REMOTE"
+    if [[ "$1" == --offsite-due ]]; then DUE_CHILD=1; else OFFSITE_REPORT=1; fi
+    ;;
   --copied-school)
   COPIED_SCHOOL=1
   # Keep ordinary progress and failure logs in the host journal. Only a receipt uses the socket.
@@ -120,7 +132,9 @@ write_record() { # success|failure|notConnected
     # Manage reads at most 1024 characters of a reason (app/src/lib/backupStatus.ts); 1000 leaves a margin.
     attempt+=", \"stage\": \"$STAGE\", \"reason\": \"$(json_escape "$(printf '%s' "$2" | tr '\n\r\t' '   ' | cut -c1-1000)" 'failure reason')\""
   elif [[ "$1" == notConnected ]]; then
-    attempt+=', "reason": "The backup drive is not connected."'
+    local reason='The backup drive is not connected.'
+    [[ "$OFFSITE" == 0 ]] || reason="Couldn't reach kenyalessons.org."
+    attempt+=", \"reason\": \"$reason\""
   fi
   attempt+='}'
   history="$(printf '%s\n' "$history" | { grep -E "^$ISO_RE\$" || true; } | sed 's/.*/"&"/' | paste -sd, - | sed 's/,/, /g')"
@@ -137,7 +151,7 @@ write_record() { # success|failure|notConnected
 
 select_destination() {
   KIND="$1"; DEST_ROOT="${ROOTS[$KIND]}"
-  RECORD_FILE="$BACKUP_RECORD_DIR/$KIND/$STREAM.json"
+  RECORD_FILE="${OFFSITE_RECORD_DIR:-$BACKUP_RECORD_DIR/$KIND}/$STREAM.json"
 }
 
 # Best effort: a failure to record must never mask the failure being recorded.
@@ -163,7 +177,23 @@ trap cleanup EXIT
 # A destination worker owns only its own record. Its error never prevents the other worker running.
 destination_exit() {
   local status=$?
-  [[ "$status" -eq 0 || "$STAGE" == done ]] || record_failure "$status"
+  if [[ "$status" -ne 0 && "$STAGE" != done ]]; then
+    if [[ "$OFFSITE" == 1 ]]; then
+      if [[ "$(offsite_online_id)" != "$OFFSITE_ID" ]]; then
+        FAIL_REASON='The off-site backup stopped when the school went Offline.'
+        record_failure "$status"
+        exit 13
+      elif [[ "$(cat "$OFFSITE_ERROR_FILE" 2>/dev/null || true)" == quota ]]; then
+        FAIL_REASON='Kenya Lessons has no room for this copy. Ask ARES for help.'
+        record_failure "$status"
+        exit 12
+      elif [[ -s "$OFFSITE_ERROR_FILE" ]] || ! offsite_reachable; then
+        write_record notConnected || true
+        exit 10
+      fi
+    fi
+    record_failure "$status"
+  fi
   [[ -z "$RECORD_TMP" ]] || rm -f "$RECORD_TMP"
 }
 
@@ -279,12 +309,31 @@ migrate_records() {
     upgrade_record "$file"
   done
 }
-migrate_records
+if [[ "$OFFSITE" == 1 ]]; then
+  # Resolve the live school setting under the same lock as other backups, before any network I/O.
+  if ! offsite_activate; then
+    LOCKED=0
+    [[ "$DUE_CHILD" == 1 ]] && exit 0
+    exit 13
+  fi
+  OFFSITE_RECORD_DIR="$(offsite_record_dir "$OFFSITE_ID")"
+  offsite_receipt "$OFFSITE_ID" || die 'cannot record off-site backup setup'
+else
+  migrate_records
+fi
 if [[ "$IF_DUE" == 1 ]]; then
   # Compare calendar dates in the server's time zone. UTC arithmetic on those date strings keeps
   # the seven-day comparison independent of daylight-saving transitions.
   today="$(date +%F)"
   week_ago="$(date -u -d "$today 7 days ago" +%F)"
+  stream_due() {
+    local last="$2"
+    case "$1" in
+      daily) [[ "$last" != "$today" ]] ;;
+      weekly) [[ -z "$last" || "$last" < "$week_ago" || "$last" == "$week_ago" ]] ;;
+      monthly) [[ -z "$last" || "${last:0:7}" < "${today:0:7}" ]] ;;
+    esac
+  }
   status=0
   for stream in daily weekly monthly; do
     latest=''
@@ -302,13 +351,27 @@ if [[ "$IF_DUE" == 1 ]]; then
         if [[ "$day" > "$latest" ]]; then latest="$day"; fi
       fi
     done
-    case "$stream" in
-      daily) [[ "$latest" != "$today" ]] || continue ;;
-      weekly) [[ -z "$latest" || "$latest" < "$week_ago" || "$latest" == "$week_ago" ]] || continue ;;
-      monthly) [[ -z "$latest" || "${latest:0:7}" < "${today:0:7}" ]] || continue ;;
-    esac
+    stream_due "$stream" "$latest" || continue
     "$BASH" "$REPO_DIR/scripts/backup-db.sh" --due-label "$stream" || status=1
   done
+  # The local schedule uses its existing rules. Catch up the off-site destination independently,
+  # even when disk and USB already have today's copy.
+  if offsite_has_config &&
+     id="$(offsite_online_id)" && offsite_config "$id" >/dev/null; then
+    for stream in daily weekly monthly; do
+      RECORD_FILE="$(offsite_record_dir "$id")/$stream.json"
+      success="$(previous_group lastSuccess)"
+      latest=''
+      if [[ "$success" =~ \"coversUntil\":\ \"($ISO_RE)\" ]]; then
+        latest="$(date -d "${BASH_REMATCH[1]}" +%F)" || latest=''
+      fi
+      stream_due "$stream" "$latest" || continue
+      "$BASH" "$REPO_DIR/scripts/backup-db.sh" --offsite-due "$stream" || status=1
+      # A closed connection or quota refusal affects every stream. Try again on the next timer tick.
+      attempt="$(previous_group lastAttempt)"
+      [[ "$attempt" != *'"outcome": "notConnected"'* && "$attempt" != *'"outcome": "failure"'* ]] || break
+    done
+  fi
   exit "$status"
 fi
 [[ "${#TARGETS[@]}" -gt 0 ]] || die "no backup destination is set up: create the disk backup folder ($DEFAULT_DISK_DIR) or set BACKUP_RCLONE_REMOTE"
@@ -324,12 +387,15 @@ for tool in docker age age-keygen rclone cmp tar truncate sha256sum sync; do nee
 # must not change it.
 unset TAR_OPTIONS
 [[ -n "$BACKUP_AGE_RECIPIENT" ]] || die 'BACKUP_AGE_RECIPIENT is not set'
+[[ "$OFFSITE" == 0 || -n "$BACKUP_AGE_RECIPIENT_SCHOOL" ]] ||
+  die 'the school recovery recipient is missing; not writing the off-site copy'
 AGE_RECIPIENT_ARGS=(-r "$BACKUP_AGE_RECIPIENT")
 if [[ -n "$BACKUP_AGE_RECIPIENT_SCHOOL" ]]; then
   [[ "$BACKUP_AGE_RECIPIENT_SCHOOL" != "$BACKUP_AGE_RECIPIENT" ]] || die 'BACKUP_AGE_RECIPIENT_SCHOOL is the same key as BACKUP_AGE_RECIPIENT — that grants no independent recovery'
   AGE_RECIPIENT_ARGS+=(-r "$BACKUP_AGE_RECIPIENT_SCHOOL")
 fi
 TMP="$(mktemp -d)"
+OFFSITE_ERROR_FILE="$TMP/offsite-error"
 # Never invent an identity or infer it from a folder name. A failed read permits no destination write.
 # BACKUP_DB_NAME reaches psql and pg_dump only as PGDATABASE: a database-name argument containing '='
 # or starting with postgres:// is parsed as a connection string, so 'school=one' would fail or connect
@@ -338,6 +404,9 @@ INSTALLATION_ID="$(docker compose exec -T -e "PGDATABASE=$DB_NAME" postgres psql
   || die 'cannot read this installation ID from the database'
 [[ "$INSTALLATION_ID" =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]] \
   || die 'the database has no valid installation ID; not writing backups'
+[[ "$OFFSITE" == 0 || "${INSTALLATION_ID,,}" == "$OFFSITE_ID" ]] ||
+  die 'the installation changed; not writing the off-site copy'
+if [[ "$OFFSITE" == 1 ]]; then INSTALLATION_ID="$OFFSITE_ID"; fi
 if [[ "$COPIED_SCHOOL" == 1 ]]; then
   pending="$(docker compose exec -T -e "PGDATABASE=$DB_NAME" postgres psql -X -U "$DB_USER" -tAc \
     "SELECT installation_id || ' ' || copied_hardware_id FROM system_settings WHERE copied_hardware_id IS NOT NULL;")" \
@@ -429,10 +498,12 @@ for target in "${TARGETS[@]}"; do
     READY+=("$target")
   else
     DONE[$target]=1
+    [[ "$OFFSITE" == 0 ]] || OFFSITE_RESULT="$result"
     [[ "$result" -eq 10 ]] || ANY_ERROR=1
   fi
 done
 if [[ "${#READY[@]}" -eq 0 ]]; then
+  [[ "$OFFSITE_REPORT" == 0 ]] || exit "$OFFSITE_RESULT"
   [[ "$BROWSER" == 0 ]] || die 'no backup destination is connected'
   [[ "$COPIED_SCHOOL" == 0 ]] || die 'no connected destination for the copied school backup'
   [[ "$ANY_ERROR" -ne 0 ]] || echo 'backup-db: no connected destination; no backup written'
@@ -874,6 +945,11 @@ copy_destination() (
   verify_destination
   check_space "$added"
   STAGE=upload
+  if [[ "$OFFSITE_REPORT" == 1 ]]; then
+    OFFSITE_TOTAL="$added"
+    OFFSITE_SENT=0
+    printf 'transfer\t%s\t0\t0\n' "$OFFSITE_TOTAL" >&3 || true
+  fi
   if [[ ! -v 'INVENTORY[files/.recipients]' && ! -d "$WORK/files" ]]; then
     rclone mkdir "$WRITE_ROOT/files" || die 'could not create the backup file pool'
   fi
@@ -883,11 +959,13 @@ copy_destination() (
       cp "$RECIPIENT_STAMP" "$WORK/key/.recipients"
       copy_pool "$WORK/key" --immutable --checksum \
         || die 'could not record the file pool recovery keys'
+      if [[ "$OFFSITE_REPORT" == 1 ]]; then OFFSITE_SENT="$(wc -c <"$RECIPIENT_STAMP")"; fi
       verify_destination
     fi
     # stage_pool selected missing or wrong-length entries. Force their transfer so an old object's
     # timestamps can never suppress repair. A failed replacement leaves the backup unrecorded.
     copy_pool "$WORK/files" --ignore-times || die 'backup file pool copy failed'
+    if [[ "$OFFSITE_REPORT" == 1 ]]; then OFFSITE_SENT=$((added - SIZE - $(wc -c <"$SIDECAR") - $(wc -c <"$SIDECAR_CHECKSUM"))); fi
     verify_destination
     list_destination || die 'could not verify backup file pool copy'
     check_pool_recipients
@@ -895,8 +973,10 @@ copy_destination() (
   fi
   check_pool_sizes
   rclone copyto "$LOCAL" "$archive" --no-traverse --drive-skip-shortcuts || die 'backup copy failed'
+  if [[ "$OFFSITE_REPORT" == 1 ]]; then OFFSITE_SENT=$((OFFSITE_SENT + SIZE)); fi
   verify_destination
   rclone copyto "$SIDECAR" "$archive.files" --no-traverse --drive-skip-shortcuts || die 'backup file list copy failed'
+  if [[ "$OFFSITE_REPORT" == 1 ]]; then OFFSITE_SENT=$((OFFSITE_SENT + $(wc -c <"$SIDECAR"))); fi
   rclone copyto "$SIDECAR_CHECKSUM" "$archive.files.sha256" --no-traverse --drive-skip-shortcuts || die 'backup file list checksum copy failed'
   verify_destination
   list_destination || die 'could not verify backup copy'
@@ -935,8 +1015,13 @@ for target in "${READY[@]}"; do
   isolated copy_destination "$target"; result=$RESULT
   rm -rf "$TMP/copy-$target"
   DONE[$target]=1
+  [[ "$OFFSITE" == 0 ]] || OFFSITE_RESULT="$result"
   if [[ "$result" -eq 0 ]]; then SUCCESS_COUNT=$((SUCCESS_COUNT+1)); else ANY_ERROR=1; fi
 done
+if [[ "$OFFSITE" == 1 ]]; then
+  if [[ "$OFFSITE_REPORT" == 1 ]]; then exit "$OFFSITE_RESULT"; fi
+  [[ "$OFFSITE_RESULT" != 10 && "$OFFSITE_RESULT" != 13 ]] || exit 0
+fi
 # An absent USB never turns a disk success into a failure; actual errors remain visible to automation.
 if [[ "$ANY_ERROR" -eq 0 && "$SUCCESS_COUNT" -gt 0 && "$STREAM" == daily && -n "$HEALTHCHECK_BACKUP_URL" ]]; then
   curl -fsS -m 15 --retry 3 "$HEALTHCHECK_BACKUP_URL" >/dev/null 2>&1 || echo 'backup-db: WARN heartbeat ping failed' >&2
@@ -968,5 +1053,12 @@ if [[ "$BROWSER" == 1 && "$ANY_ERROR" == 0 ]]; then
     [[ "$SUCCESS_COUNT" -gt 0 ]] || die 'no disk backup was written'
     printf 'result\tdisk\n' >&3 || true
   fi
+fi
+# Existing cron schedules call the script directly for their routine streams. They keep the
+# local copy first too. The hourly timer uses its own per-destination due check above.
+if [[ "$OFFSITE" == 0 && "$DUE_CHILD" == 0 && "$BROWSER" == 0 && "$STREAM" != premigrate &&
+      "${BACKUP_SKIP_OFFSITE:-0}" != 1 ]] &&
+   offsite_has_config; then
+  "$BASH" "$REPO_DIR/scripts/backup-db.sh" --offsite-due "$STREAM" || ANY_ERROR=1
 fi
 exit "$ANY_ERROR"

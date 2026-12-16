@@ -9,6 +9,10 @@ switch (command) {
     path = '/enrol'
     body = readFileSync(0)
     break
+  case 'issue-code':
+    path = '/enrolment-code'
+    body = Buffer.from(JSON.stringify({ installationId: id }))
+    break
   case 'list':
     path = '/schools'
     break
@@ -20,7 +24,7 @@ switch (command) {
     }))
     break
   default:
-    console.error('Use enrol, list or remove.')
+    console.error('Use enrol, issue-code, list or remove.')
     process.exit(2)
 }
 const { status, text } = await new Promise((resolve, reject) => {

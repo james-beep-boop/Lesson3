@@ -10,6 +10,12 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Off-site backups for Online schools (#899).** A Site Administrator can use a one-time code from
+  ARES to send encrypted copies to Kenya Lessons. Backups shows the first upload's size and
+  progress, the last good copy, and whether the store could be reached. The school can check or
+  restore an off-site copy using its recovery password. Switching to Offline pauses off-site
+  copies and keeps the ones already sent.
+
 - **Usage downloads (#917).** Save the counts and unused lessons for the period you chose. If your sign-in has ended, Usage asks you to sign in again.
 
 - **Upload renumbered sub-strands (#910).** When ARES moves a sub-strand to a new number, you can

@@ -24,6 +24,7 @@ const places: Record<BackupChoice['place'], string> = {
   disk: 'Server disk',
   usb: 'USB drive',
   remote: 'Online',
+  offsite: 'Kenya Lessons (off-site)',
 }
 
 const button = 'btn lp-btn'

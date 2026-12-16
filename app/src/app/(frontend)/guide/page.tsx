@@ -1842,6 +1842,38 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     If no USB backup is set up, choose <strong>Back up now</strong>. Wait for{' '}
                     <strong>Backup done.</strong>
                   </p>
+                  {flags.onlineSchool && (
+                    <>
+                      <h4>Keep a copy at Kenya Lessons</h4>
+                      <ol className="guide-steps">
+                        <li>Finish setting up backups on this server.</li>
+                        <li>
+                          Ask ARES at{' '}
+                          <a href="mailto:MarkK@AresEducation.org">MarkK@AresEducation.org</a> for a
+                          one-time code for the server’s Installation ID.
+                        </li>
+                        <li>
+                          Choose <strong>Also back up to kenyalessons.org (off-site)</strong>. Enter
+                          the code and start the backup.
+                        </li>
+                        <li>
+                          Check the size and time on the page. The first copy is large. You can
+                          close the page while it runs.
+                        </li>
+                        <li>
+                          Come back to <strong>Backups</strong> to see when the last off-site copy
+                          was made.
+                        </li>
+                      </ol>
+                      <p>
+                        Disk and USB backups still run when the internet connection drops. Switching
+                        the school to Offline pauses off-site backups and keeps the copies already
+                        sent. To check or restore an off-site copy, press{' '}
+                        <strong>Choose a backup</strong> and pick a copy marked{' '}
+                        <strong>Kenya Lessons (off-site)</strong>.
+                      </p>
+                    </>
+                  )}
                   <h4>Check that a backup works</h4>
                   <ol className="guide-steps">
                     <li>

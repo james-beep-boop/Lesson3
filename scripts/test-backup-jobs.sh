@@ -8,7 +8,7 @@ export BACKUP_RCLONE_REMOTE=
 mkdir -p "$tmp/scripts/school" "$tmp/scripts/lib" "$tmp/disk/daily"
 cp "$here/school/backup-job.sh" "$tmp/scripts/school/"
 cp "$here/lib.sh" "$tmp/scripts/"
-cp "$here/lib/"backup-{common,password,destinations}.sh "$tmp/scripts/lib/"
+cp "$here/lib/"backup-{common,password,destinations,offsite}.sh "$tmp/scripts/lib/"
 backup=lesson3-20261130T070000Z.dump.age
 id="disk/daily/$backup"
 printf archive >"$tmp/disk/daily/$backup"
@@ -154,7 +154,7 @@ mkdir -p "$school/scripts/school" "$school/scripts/lib" "$school/scripts/vendor"
   "$school/disk" "$bin" "$media"/{SCHOOLUSB,ROOTFOLDER,FAKEROOT,SATADISK,OTHERUSB/lesson3-backups,FULLUSB}
 cp "$here/school/backup-job.sh" "$school/scripts/school/"
 cp "$here/lib.sh" "$here/setup-school-backups.sh" "$school/scripts/"
-cp "$here/lib/"backup-{common,password,destinations}.sh "$school/scripts/lib/"
+cp "$here/lib/"backup-{common,password,destinations,offsite}.sh "$school/scripts/lib/"
 cp "$here/vendor/eff_large_wordlist.txt" "$school/scripts/vendor/"
 installation=12345678-1234-4123-8123-123456789abc
 other_installation=87654321-4321-4321-8321-cba987654321

@@ -538,7 +538,7 @@ last_success() {
 }
 if [[ ! -f "$STATE_DIR/backup" ]]; then
   progress backup
-  "$SCRIPT_DIR/backup-db.sh" || fail backup-failed 'first backup failed; fix the destination and resume setup'
+  BACKUP_SKIP_OFFSITE=1 "$SCRIPT_DIR/backup-db.sh" || fail backup-failed 'first backup failed; fix the destination and resume setup'
   FILENAME="$(last_success disk)"
   [[ "$FILENAME" == *.dump.age && "$FILENAME" != */* ]] || die 'the first disk backup was not recorded'
   # backup-db.sh skips an unplugged USB drive without failing. The recovery sheet names every chosen
