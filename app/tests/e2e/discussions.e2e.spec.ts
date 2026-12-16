@@ -113,7 +113,7 @@ test.describe('Discussions', () => {
       page.context().waitForEvent('page'),
       page.locator('.lesson-reference').getByRole('link').click(),
     ])
-    await expect(landing.locator('.lesson-context')).toContainText('1.0.0 · Official')
+    await expect(landing.locator('.doc-disclosure').first()).toBeVisible()
     await expect(landing.getByRole('note')).toHaveText(
       'The link you followed was to a working copy of this lesson plan. This is the current version, the one to teach from.',
     )

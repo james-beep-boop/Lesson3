@@ -13,16 +13,18 @@ export default function MenuHeading({
   semver,
 }: {
   subStrandName: string
-  left: string
+  left?: string
   semver?: string | null
 }) {
   return (
     <div className="share-menu__heading">
       <p className="share-menu__heading-title">{subStrandName}</p>
-      <p className="share-menu__heading-meta">
-        <span>{left}</span>
-        {semver && <span>v{semver}</span>}
-      </p>
+      {left && (
+        <p className="share-menu__heading-meta">
+          <span>{left}</span>
+          {semver && <span>v{semver}</span>}
+        </p>
+      )}
     </div>
   )
 }

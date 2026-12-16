@@ -230,7 +230,7 @@ test.describe('Catalogue (/)', () => {
     const teacherDetails = page.locator('details.lesson-details')
     await expect(teacherDetails.locator('summary')).toHaveText('Details')
     await teacherDetails.locator('summary').click()
-    await expect(teacherDetails.getByText('Saved by')).toBeVisible()
+    await expect(teacherDetails.locator('dt')).toHaveText(['Last updated', 'Lessons'])
     await expect(page.getByRole('link', { name: 'Compare', exact: true })).toHaveCount(0)
     await expect(page.getByRole('button', { name: /versions/ })).toHaveCount(0)
 
@@ -265,20 +265,22 @@ test.describe('Catalogue (/)', () => {
     }
   })
 
-  test('phone portrait: no Request editing access, PDF and Share share one row; landscape keeps it', async ({
+  test('on a phone PDF and More share one row and the editing request stays below the lessons', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await loginAs(page, fx, 'teacher')
     await page.goto(`${BASE}/lessons/${fx.plan.id}`)
-    const request = page.getByRole('button', { name: 'Request editing access' })
+    const request = page.locator('.doc-disclosures + .lesson-editing-request').getByRole('button', {
+      name: 'Ask for editing access',
+    })
     const pdf = page.getByRole('button', { name: 'PDF', exact: true })
-    const share = page.getByRole('button', { name: /^Share/ })
+    const more = page.getByRole('button', { name: 'More ▾' })
     await expect(pdf).toBeVisible()
-    await expect(share).toBeVisible()
-    await expect(request).toBeHidden()
-    const [p, s] = [await pdf.boundingBox(), await share.boundingBox()]
-    expect(Math.abs(p!.y - s!.y), 'PDF and Share on one row').toBeLessThan(4)
+    await expect(more).toBeVisible()
+    await expect(request).toBeVisible()
+    const [p, m] = [await pdf.boundingBox(), await more.boundingBox()]
+    expect(Math.abs(p!.y - m!.y), 'PDF and More on one row').toBeLessThan(4)
 
     await page.setViewportSize({ width: 844, height: 390 })
     await expect(request).toBeVisible()
@@ -386,11 +388,11 @@ test.describe('Catalogue (/)', () => {
   test('lesson page lists both slide downloads when the lesson has an Official deck', async ({
     page,
   }) => {
-    const presentationMenu = page.getByRole('button', { name: 'Lesson 1 presentation' })
+    const lesson = page.locator('details[data-lesson="1"]')
     await loginAs(page, fx, 'teacher')
     await page.goto(`${BASE}/lessons/${fx.plan.id}`)
-    await expect(page.locator('details[data-lesson="1"]')).toBeVisible()
-    await expect(presentationMenu).toHaveCount(0)
+    await expect(lesson).toBeVisible()
+    await expect(lesson.locator('.lesson-presentation-marker')).toHaveCount(0)
 
     const deck = await fx.payload.create({
       collection: 'decks',
@@ -419,9 +421,9 @@ test.describe('Catalogue (/)', () => {
     })
 
     await page.reload()
-    await presentationMenu.click()
+    await lesson.locator('summary').click()
     for (const [format, kind] of [
-      ['PPTX', 'pptx'],
+      ['PowerPoint', 'pptx'],
       ['PDF', 'pdf'],
     ]) {
       await expectPresentationDownloadRequest(

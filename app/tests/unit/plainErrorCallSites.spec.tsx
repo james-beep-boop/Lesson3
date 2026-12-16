@@ -54,7 +54,7 @@ describe('Request editing access', () => {
   it.each(failures)('%s → a plain sentence', async (_name, fetchResult, expected) => {
     vi.stubGlobal('fetch', vi.fn(fetchResult))
     render(<RequestEditingButton planId={4} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Request editing access' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ask for editing access' }))
     expect((await screen.findByRole('alert')).textContent).toBe(expected)
   })
 
@@ -62,15 +62,13 @@ describe('Request editing access', () => {
     vi.fn(() => Promise.resolve(Response.json(body, { status })))
   const click = () => {
     render(<RequestEditingButton planId={4} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Request editing access' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ask for editing access' }))
   }
 
   it('confirms a sent request', async () => {
     vi.stubGlobal('fetch', reply({ ok: true }, 200))
     click()
-    expect(
-      await screen.findByText('Request sent — an administrator will be in touch.'),
-    ).toBeTruthy()
+    expect(await screen.findByText('Editing access requested')).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
@@ -127,7 +125,7 @@ describe('Request editing access', () => {
       ),
     )
     render(<RequestEditingButton planId={4} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Request editing access' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ask for editing access' }))
     expect((await screen.findByRole('alert')).textContent).toBe(reason)
   })
 })

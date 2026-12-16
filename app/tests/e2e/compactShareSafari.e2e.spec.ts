@@ -78,8 +78,8 @@ const visibleHeights = (page: Page, selector: string) =>
     )
 
 /** Open Share and check the panel's size, bounds, alignment and document rows. */
-async function checkShareMenu(page: Page, at: string, width: number) {
-  const share = page.getByRole('button', { name: 'Share ▾' })
+async function checkShareMenu(page: Page, at: string, width: number, label = 'Share ▾') {
+  const share = page.getByRole('button', { name: label })
   const t = (await share.boundingBox())!
   // The full-size trigger keeps its size: 38px, and the 44px touch target on a ≤640px screen.
   expect(t.height, `Share trigger, ${at}`).toBeCloseTo(width <= 640 ? 44 : 38, 0)
@@ -169,7 +169,7 @@ for (const [role, name] of [
       for (const h of pills) expect(h, `catalogue compact control, ${at}`).toBeCloseTo(26, 0)
 
       await page.goto(`${BASE}/lessons/${fx.plan.id}`)
-      await checkShareMenu(page, at, size.width)
+      await checkShareMenu(page, at, size.width, role === 'teacher' ? 'More ▾' : 'Share ▾')
     }
   })
 }
@@ -177,7 +177,7 @@ for (const [role, name] of [
 test('the Share menu stays on screen when the Share trigger wraps to the start of a line', async ({
   page,
 }) => {
-  await loginAs(page, fx, 'teacher')
+  await loginAs(page, fx, 'editor')
   for (const size of SIZES) {
     await page.setViewportSize(size)
     await page.goto(`${BASE}/lessons/${fx.plan.id}`)

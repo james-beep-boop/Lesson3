@@ -494,6 +494,7 @@ describe('Presentation list when the lesson preview could not be made', () => {
         subStrandName="Cells and Tissues"
         planVersionId={7}
         decks={[deck, { id: 103, lessonNumber: 4, officialVersion: 204, semver: '2.0.0' }]}
+        canEdit
       />,
     )
     const rows = [...document.querySelectorAll('.presentation-list > li')]
@@ -504,6 +505,7 @@ describe('Presentation list when the lesson preview could not be made', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Lesson 4 presentation' }))
     const panel = document.querySelector('.share-menu') as HTMLElement
     expect(items(panel)).toEqual([
+      'Edit presentation',
       'Download this presentation as PDF',
       'Download this presentation as PPTX',
       'Message a colleague',
@@ -520,6 +522,7 @@ describe('Presentation list when the lesson preview could not be made', () => {
         planVersionId={7}
         decks={[deck, { id: 103, lessonNumber: 8, officialVersion: 208 }]}
         openDeckId={103}
+        canEdit
       />,
     )
     expect(document.getElementById('lesson-2')?.textContent).toContain('Lesson 2')
@@ -531,6 +534,17 @@ describe('Presentation list when the lesson preview could not be made', () => {
         .getAttribute('aria-expanded'),
     ).toBe('true')
     expect(row.querySelector('.share-menu')).not.toBeNull()
+  })
+
+  it('shows inline downloads with their own anchors for a reader whose lesson preview fails', () => {
+    render(<PresentationList subStrandName="Cells and Tissues" planVersionId={7} decks={[deck]} />)
+    const box = document.getElementById('lesson-2-presentation')!
+    expect(box.textContent).toContain('Lesson 2 presentation')
+    expect(
+      within(box).getByRole('button', { name: 'Download this presentation as PDF' }),
+    ).toBeTruthy()
+    expect(within(box).getByRole('link', { name: 'Message a colleague about it' })).toBeTruthy()
+    expect(document.querySelector('.presentation-menu')).toBeNull()
   })
 
   it('renders nothing when there are no presentations', () => {
@@ -705,7 +719,7 @@ describe('catalogue presentation count', () => {
 
 describe('arriving from a presentation link', () => {
   /** A lesson page's notice and lesson rows, opened at `hash`. */
-  function arrive(hash: string, arrivalNoticeId: string | null) {
+  function arrive(hash: string, arrivalTargetId: string | null, presentationLesson?: number) {
     window.history.replaceState(null, '', `/lessons/1?presentation=9${hash}`)
     const scrolled: Element[] = []
     // jsdom has no scrollIntoView: record which element each call scrolls to.
@@ -720,12 +734,16 @@ describe('arriving from a presentation link', () => {
         {[2, 8].map((n) => (
           <details key={n} id={`lesson-${n}`} className="doc-disclosure" data-lesson={n}>
             <summary>Lesson {n}</summary>
+            <div id={`lesson-${n}-presentation`}>Lesson {n} presentation</div>
           </details>
         ))}
         <ul className="presentation-list">
           <li id="lesson-5">Lesson 5</li>
         </ul>
-        <DisclosureLinks arrivalNoticeId={arrivalNoticeId} />
+        <DisclosureLinks
+          arrivalTargetId={arrivalTargetId}
+          presentationLesson={presentationLesson}
+        />
       </>,
     )
     delete (Element.prototype as Partial<Element>).scrollIntoView
@@ -741,6 +759,12 @@ describe('arriving from a presentation link', () => {
 
   it('still opens the lesson the link names', () => {
     arrive('#lesson-8', 'presentation-notice')
+    expect((document.getElementById('lesson-8') as HTMLDetailsElement).open).toBe(true)
+    expect((document.getElementById('lesson-2') as HTMLDetailsElement).open).toBe(false)
+  })
+
+  it.each(['', '#lesson-2'])('opens the referenced lesson and scrolls to its box (%s)', (hash) => {
+    expect(arrive(hash, 'lesson-8-presentation', 8)).toEqual(['lesson-8-presentation'])
     expect((document.getElementById('lesson-8') as HTMLDetailsElement).open).toBe(true)
     expect((document.getElementById('lesson-2') as HTMLDetailsElement).open).toBe(false)
   })
