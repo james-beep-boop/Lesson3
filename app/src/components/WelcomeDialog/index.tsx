@@ -152,7 +152,7 @@ function Welcome({
   showManage,
   typeLabel,
   editingGrants,
-  canEdit,
+
   checklist,
   remembered,
 }: {
@@ -164,8 +164,7 @@ function Welcome({
   typeLabel: UserTypeLabel
   /** The user's editing-access subject-grades; empty for a Teacher without editing access. */
   editingGrants: EditingTourGrant[]
-  /** Already able to edit somewhere: step 7 of the teacher tour is left out (issue 642). */
-  canEdit: boolean
+
   /** An administrator's checklist that is due, or null (every other user). */
   checklist: AdminWelcome | null
   remembered: Remembered
@@ -183,7 +182,7 @@ function Welcome({
       <Tour
         steps={teacherSteps({
           name: user.name,
-          canEdit,
+
           header: { forumEnabled, showManage, typeLabel },
         })}
         finishLabel={TEACHER_FINISH}

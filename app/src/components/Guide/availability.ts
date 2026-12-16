@@ -1,12 +1,13 @@
 import type { User } from '@/payload-types'
 
-import { canImportDecks, canUseAdminPanel, isSiteAdmin, isSubjectAdminForAny } from '@/access'
+import { canImportDecks, isSiteAdmin, isSubjectAdminForAny } from '@/access'
+import { canEditSomewhere } from '@/lib/editingTour'
 
 import { withAncestors, type GuidePanelId } from './panelState'
 
 /**
- * The guide's detailed tasks follow the same capabilities as the app. *Who can do what* and *Role
- * notes* are always present; a task section appears when at least one of its tasks is available
+ * The guide's detailed tasks follow the same capabilities as the app. The role explanations are
+ * for people who can edit somewhere. A task section appears when at least one of its tasks is available
  * (its id is added as an ancestor), so a section with nothing for this user is not shown at all.
  */
 export function computeGuideAvailablePanels(
@@ -16,9 +17,7 @@ export function computeGuideAvailablePanels(
   const siteAdmin = isSiteAdmin(user)
   const subjectAdmin = isSubjectAdminForAny(user)
   const subjectOrSiteAdmin = siteAdmin || subjectAdmin
-  // Same predicate the admin panel link uses: Site Admin, or any subject-grade assignment row
-  // (Subject Admin or editing access) — see `canUseAdminPanel`'s own docblock in `access/index.ts`.
-  const canEdit = canUseAdminPanel(user)
+  const canEdit = canEditSomewhere(user)
   const canUpload = canImportDecks(user)
 
   const availableLeaves: (GuidePanelId | false)[] = [
@@ -68,8 +67,7 @@ export function computeGuideAvailablePanels(
   ]
 
   return withAncestors([
-    'who',
+    ...(canEdit ? (['who', 'role-notes'] as const) : []),
     ...availableLeaves.filter((id): id is GuidePanelId => id !== false),
-    'role-notes',
   ])
 }

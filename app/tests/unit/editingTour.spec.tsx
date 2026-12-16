@@ -3,8 +3,7 @@
  * The editing-access tour (issue 634): shown once per subject-grade to a Teacher newly given editing
  * access, several new grants named in one tour, never to an administrator, never in the same page load
  * as the teacher tour, and the Guide's replay button, which runs both and stores nothing.
- * Issue 642: an administrator gets the teacher tour too (checked in welcomeDialog.spec.tsx); the teacher
- * tour's "Want to adapt a lesson?" step is left out for anyone who can already edit.
+ * Issue 642: an administrator gets the teacher tour too (checked in welcomeDialog.spec.tsx).
  */
 import React from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -58,7 +57,7 @@ function show(
       forumEnabled={forumEnabled}
       {...nav}
       editingGrants={editingGrants}
-      canEdit={editingGrants.length > 0}
+
       checklist={null}
       toursSeen={toursSeen}
     />,
@@ -93,7 +92,7 @@ describe('editing-access tour', () => {
       [
         `${title} · Step 2 of 4`,
         'Save a version, or a draft',
-        'Save as new version gives your work a version number that other teachers can see. Save as draft puts unfinished work aside, just for you.',
+        'Save as new version gives your work a version number. Other teachers with editing access for that subject and grade can open the saved version. Save as draft puts unfinished work aside, just for you.',
       ],
       [
         `${title} · Step 3 of 4`,
@@ -103,7 +102,7 @@ describe('editing-access tour', () => {
       [
         `${title} · Step 4 of 4`,
         'Who decides what teachers download',
-        'Teachers download the Official version. Your new version stays yours until your subject administrator makes it Official.',
+        'In the subjects and grades you can now edit, lesson pages show version numbers. When there is more than one version, open Versions & details for the versions chip and Compare. The chip opens the list of saved versions. You’ll also see it beside plans in Lessons. Use Compare to see what changed. Teachers download the Official version. Your subject administrator can make a saved version Official.',
       ],
     ])
     expect(screen.queryByRole('button', { name: 'Skip tour' })).toBeNull()
@@ -152,8 +151,7 @@ describe('editing-access tour', () => {
   it('waits for a later page load when the teacher tour is due too', () => {
     localStorage.clear()
     const first = show([biology])
-    // Someone with editing access has no "Want to adapt a lesson?" step: seven teacher steps.
-    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 1 of 7')
+    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 1 of 6')
     expect(screen.getAllByRole('dialog')).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Skip tour' }))
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -196,7 +194,7 @@ describe('editing-access tour', () => {
         forumEnabled
         {...nav}
         editingGrants={[biology]}
-        canEdit
+
         checklist={null}
         toursSeen={{ teacher: true, subjectGradeIds: [] }}
       />,
@@ -240,24 +238,18 @@ describe('Guide tour replay', () => {
   it('runs the teacher tour then the editing-access tour as one sequence, storing nothing', () => {
     localStorage.clear()
     render(
-      <TakeTourAgain
-        name={user.name}
-        {...nav}
-        forumEnabled={false}
-        editingGrants={[biology]}
-        canEdit
-      />,
+      <TakeTourAgain name={user.name} {...nav} forumEnabled={false} editingGrants={[biology]} />,
     )
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
-    // Discussions off and no "Want to adapt a lesson?" step: six teacher steps, then four editing ones.
-    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 1 of 10')
-    for (let i = 0; i < 5; i++) next()
-    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 6 of 10')
+    // Discussions are off, so five teacher steps play before the four editing steps.
+    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 1 of 9')
+    for (let i = 0; i < 4; i++) next()
+    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 5 of 9')
     expect(heading()).toBe('Message someone directly')
     expect(screen.getByRole('button', { name: 'Next' })).toBeTruthy()
     next()
-    expect(line()).toBe('You can now edit Biology · Grade 10 · Step 7 of 10')
+    expect(line()).toBe('You can now edit Biology · Grade 10 · Step 6 of 9')
     expect(heading()).toBe('Start editing')
     next()
     next()
@@ -269,22 +261,28 @@ describe('Guide tour replay', () => {
   })
 
   it('runs the teacher tour alone for someone without editing access', () => {
-    render(
-      <TakeTourAgain name={user.name} {...nav} forumEnabled editingGrants={[]} canEdit={false} />,
-    )
+    render(<TakeTourAgain name={user.name} {...nav} forumEnabled editingGrants={[]} />)
     fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
-    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 1 of 8')
-    for (let i = 0; i < 7; i++) next()
+    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 1 of 6')
+    for (let i = 0; i < 5; i++) next()
     expect(screen.getByRole('button', { name: 'Start browsing' })).toBeTruthy()
   })
 
-  it('replays the teacher tour for an administrator without the adapt step, and no editing tour', () => {
-    render(<TakeTourAgain name={user.name} {...nav} forumEnabled editingGrants={[]} canEdit />)
+  it('replays the teacher tour for a Site administrator without editing grants', () => {
+    render(
+      <TakeTourAgain
+        name={user.name}
+        showManage
+        typeLabel="Site administrator"
+        forumEnabled
+        editingGrants={[]}
+      />,
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
-    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 1 of 7')
-    for (let i = 0; i < 6; i++) next()
+    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 1 of 6')
+    for (let i = 0; i < 5; i++) next()
     expect(heading()).toBe('Message someone directly')
-    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 7 of 7')
+    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 6 of 6')
     fireEvent.click(screen.getByRole('button', { name: 'Start browsing' }))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
@@ -292,14 +290,8 @@ describe('Guide tour replay', () => {
 
 describe('diagrams', () => {
   it.each([
-    [
-      'teacher tour, discussions on',
-      teacherSteps({ name: user.name, canEdit: false, header: header(true) }),
-    ],
-    [
-      'teacher tour, discussions off',
-      teacherSteps({ name: user.name, canEdit: false, header: header(false) }),
-    ],
+    ['teacher tour, discussions on', teacherSteps({ name: user.name, header: header(true) })],
+    ['teacher tour, discussions off', teacherSteps({ name: user.name, header: header(false) })],
     ['editing-access tour, one subject-grade', editingSteps([biology])],
     ['editing-access tour, several', editingSteps([biology, chemistry, physics])],
   ])('gives every highlighted control a caption: %s', (_label, steps) => {
@@ -307,13 +299,10 @@ describe('diagrams', () => {
       const { container, unmount } = render(<div>{step.diagram}</div>)
       const highlights = [...container.querySelectorAll('.tour-ctl--hi')]
       expect(highlights.length, step.heading).toBeGreaterThan(0)
-      // The Messages step's captions sit beside the drawn menu, pointing at it (issue 644), and so do
-      // the last step's, which draws the same menu with What I teach (issue 729).
+      // The Messages step has its two captions beside the drawn menu.
       const beside = [...container.querySelectorAll('.tour-lead')].map((el) => el.textContent)
       if (step.heading === 'Message someone directly') {
         expect(beside).toEqual(['Tap your initials →', '2 new messages →'])
-      } else if (step.heading === 'Want to adapt a lesson?') {
-        expect(beside).toEqual(['Tap your initials →', 'Ask here →'])
       } else {
         expect(beside, step.heading).toEqual([])
         for (const hi of highlights) {
@@ -331,7 +320,8 @@ describe('diagrams', () => {
  * (`page.locator('.user-menu__dropdown')`, the login helper's `.app-header`) rely on that. The drawings
  * take those controls' rules through `tour-` twin classes instead, so no step adds a second match.
  */
-const PAGE_ONCE = /^(app-header|app-nav|user-menu|doc-nav|export-bar|doc-buttons--toolbar)(__|$)/
+const PAGE_ONCE =
+  /^(app-header|app-nav|user-menu|doc-nav|export-bar|doc-buttons--toolbar)(__|$)|^lp-views$/
 
 describe('one-per-page controls', () => {
   it.each([
@@ -339,14 +329,11 @@ describe('one-per-page controls', () => {
       'teacher tour, administrator',
       teacherSteps({
         name: user.name,
-        canEdit: false,
+
         header: { forumEnabled: true, showManage: true, typeLabel: 'Site administrator' },
       }),
     ],
-    [
-      'teacher tour, teacher',
-      teacherSteps({ name: user.name, canEdit: false, header: header(true) }),
-    ],
+    ['teacher tour, teacher', teacherSteps({ name: user.name, header: header(true) })],
     ['editing-access tour', editingSteps([biology, chemistry])],
   ])('are drawn with twin classes, never the real ones: %s', (_label, steps) => {
     for (const step of steps) {
@@ -378,24 +365,16 @@ describe('button order', () => {
 describe('when the steps change under an open tour', () => {
   it('stays on the last step when a refresh drops the Discuss step mid-replay', () => {
     const { rerender } = render(
-      <TakeTourAgain name={user.name} {...nav} forumEnabled editingGrants={[]} canEdit={false} />,
+      <TakeTourAgain name={user.name} {...nav} forumEnabled editingGrants={[]} />,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
-    for (let i = 0; i < 7; i++) next()
-    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 8 of 8')
-    rerender(
-      <TakeTourAgain
-        name={user.name}
-        {...nav}
-        forumEnabled={false}
-        editingGrants={[]}
-        canEdit={false}
-      />,
-    )
-    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 7 of 7')
-    expect(heading()).toBe('Want to adapt a lesson?')
+    for (let i = 0; i < 5; i++) next()
+    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 6 of 6')
+    rerender(<TakeTourAgain name={user.name} {...nav} forumEnabled={false} editingGrants={[]} />)
+    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 5 of 5')
+    expect(heading()).toBe('Message someone directly')
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
-    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 6 of 7')
+    expect(line()).toBe('Welcome to Maandalio, Brian Otieno! · Step 4 of 5')
   })
 })
 

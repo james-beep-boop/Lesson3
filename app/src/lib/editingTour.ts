@@ -18,8 +18,7 @@ export const editingTourScopeIds = (user: User | null | undefined): number[] =>
   isSiteAdmin(user) || isSubjectAdminForAny(user) ? [] : editingAccessScopeIds(user)
 
 /**
- * Whether the user can already edit somewhere: an administrator, or a Teacher with editing access. The
- * teacher tour's last step, "Want to adapt a lesson?", is left out for them (issue 642).
+ * Whether the user can already edit somewhere: an administrator, or a Teacher with editing access.
  */
 export const canEditSomewhere = (user: User | null | undefined): boolean =>
   isSiteAdmin(user) || isSubjectAdminForAny(user) || editingAccessScopeIds(user).length > 0

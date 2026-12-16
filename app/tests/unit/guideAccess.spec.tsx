@@ -93,7 +93,7 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
   it('opens the renamed section for ?at=role-notes', async () => {
     // jsdom has no layout, so no scrollIntoView; the page calls it to bring the heading into view.
     Element.prototype.scrollIntoView = vi.fn()
-    await renderGuide(user(), { at: 'role-notes' })
+    await renderGuide(user({ roles: ['siteAdmin'] }), { at: 'role-notes' })
     const trigger = screen.getByRole('button', {
       name: 'How teachers and administrators work together',
     })
@@ -136,40 +136,34 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     },
   )
 
-  it('shows a Teacher the reading, teaching and talking tasks, with no Adapt or Manage section', async () => {
-    await renderGuide(user())
-
+  it('shows a plain Teacher three task cards, no role labels, and the What I teach link', async () => {
+    const { container } = await renderGuide(user())
+    const titles = ['Find and read', 'Teach a lesson', 'Talk to colleagues']
+    expect(renderedCardTitles()).toEqual(titles)
+    openSections(...titles, 'Find and read a lesson')
     for (const title of [
       'Who can do what',
-      'Find and read',
-      'Teach a lesson',
-      'Talk to colleagues',
+      'Adapt a lesson',
+      'Manage',
       'How teachers and administrators work together',
+      'Edit a lesson plan',
+      'Approve or create an account',
+      'Backups and recovery',
+      `Update ${PRODUCT_NAME}`,
     ]) {
-      expect(screen.getByRole('button', { name: title })).not.toBeNull()
+      expect(screen.queryByRole('button', { name: title })).toBeNull()
     }
-    expect(screen.queryByRole('button', { name: 'Adapt a lesson' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Manage' })).toBeNull()
-    // Nor their task cards.
-    expect(renderedCardTitles()).toEqual([
-      'Find and read',
-      'Teach a lesson',
-      'Talk to colleagues',
-      'Who can do what',
-      'Working together',
-    ])
-
-    fireEvent.click(screen.getByRole('button', { name: 'Find and read' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Find and read a lesson' }))
+    expect(container.querySelector('.guide-chip')).toBeNull()
     expect(screen.queryByRole('img')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Edit a lesson plan' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Approve or create an account' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Backups and recovery' })).toBeNull()
-    expect(screen.queryByRole('button', { name: `Update ${PRODUCT_NAME}` })).toBeNull()
+    expect(screen.getByText('My subjects', { exact: true })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Want to help improve lesson plans?' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'What I teach' }).getAttribute('href')).toBe(
+      '/what-i-teach',
+    )
   })
 
   it('opens Who can do what on arrival, with the four role labels', async () => {
-    await renderGuide(user())
+    await renderGuide(user({ assignments: [{ subjectGrade: 10, role: 'editor' }] }))
 
     expect(
       screen.getByRole('button', { name: 'Who can do what' }).getAttribute('aria-expanded'),
@@ -287,9 +281,9 @@ describe('role-aware guide content', { timeout: 15000 }, () => {
     render(await UserGuidePage({ searchParams: Promise.resolve({}) }))
 
     fireEvent.click(screen.getByRole('button', { name: 'Take the Guided Tour Again' }))
-    // Someone who can edit has no "Want to adapt a lesson?" step: seven teacher steps, then four editing ones.
+    // Six teacher steps, then four editing ones.
     expect(
-      screen.getByRole('dialog', { name: 'Welcome to Maandalio, Amina! · Step 1 of 11' }),
+      screen.getByRole('dialog', { name: 'Welcome to Maandalio, Amina! · Step 1 of 10' }),
     ).not.toBeNull()
     expect(find).toHaveBeenCalledWith(
       expect.objectContaining({ collection: 'subject-grades', where: { id: { in: [10] } } }),

@@ -111,3 +111,48 @@ test('an old deep link lands on the new panel', async ({ page }) => {
   await expect(trigger).toHaveAttribute('aria-expanded', 'true')
   await expect(trigger).toBeFocused()
 })
+
+test('a plain Teacher has three tasks and can reach What I teach from the Guide', async ({
+  page,
+}) => {
+  await loginAs(page, fx, 'teacher')
+  await page.goto(`${BASE}/guide`)
+  const cards = page.getByRole('navigation', { name: 'Tasks' }).locator('strong')
+  await expect(cards).toHaveText(['Find and read', 'Teach a lesson', 'Talk to colleagues'])
+  await openEverything(page)
+  await expect(page.locator('#who, #role-notes, .guide-chip')).toHaveCount(0)
+  await expect(page.locator('.guide-intro')).not.toContainText('Manage')
+  const box = page.locator('.guide-editing')
+  await expect(
+    box.getByRole('heading', { name: 'Want to help improve lesson plans?' }),
+  ).toBeVisible()
+  await expect(box).toContainText('You will get a short tour of editing when access is given.')
+  await box.getByRole('link', { name: 'What I teach' }).click()
+  await expect(page).toHaveURL(`${BASE}/what-i-teach`)
+  await expect(page.getByRole('heading', { name: 'What do you teach?' })).toBeVisible()
+})
+
+test('a Teacher with editing access keeps the full teacher and editing Guide sections', async ({
+  page,
+}) => {
+  await loginAs(page, fx, 'editor')
+  await page.goto(`${BASE}/guide`)
+  const cards = page.getByRole('navigation', { name: 'Tasks' }).locator('strong')
+  await expect(cards).toHaveText([
+    'Find and read',
+    'Teach a lesson',
+    'Adapt a lesson',
+    'Talk to colleagues',
+    'Who can do what',
+    'Working together',
+  ])
+  await expect(page.getByRole('button', { name: 'Who can do what' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  )
+  await expect(
+    page.getByRole('button', { name: 'How teachers and administrators work together' }),
+  ).toBeVisible()
+  await expect(page.locator('#who .guide-chip').first()).toBeVisible()
+  await expect(page.locator('.guide-editing')).toHaveCount(0)
+})

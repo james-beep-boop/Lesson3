@@ -10,12 +10,11 @@
  *   W3  walking the tour to its end, then following its Guide link, closes it for good
  *   W4  every step fits a 320px and a 360px phone with no sideways scrolling, buttons reachable
  *   W5  "Take the Guided Tour Again" on the Guide replays it and changes nothing stored
- *   W6  on a computer the drawn top menu, lesson bar and download buttons sit as on the real page
+ *   W6  on a computer each drawing sits beside its real page in the desktop screenshots
  *   W7  on a computer the tour is wide, its drawings are the page's size, and every step is the same
  *       size, with Next in the same place
  *   W8  a click outside the tour leaves it on its step; Escape closes it, and it stays away
- *   W9  the editing-access tour follows the teacher tour on the next page load, once; finishing or
- *       skipping it keeps it away
+ *   W9  granting editing access shows the editing tour once on the next page load
  *   W10 skipping it in one browser keeps it away in another (issue 730: remembered on the account)
  *   W11 the same after finishing it
  *   W12 a browser that remembers it from before issue 730 shows nothing and saves it to the account
@@ -38,23 +37,32 @@
  */
 import { randomUUID } from 'node:crypto'
 import { test, expect, type Locator, type Page } from '@playwright/test'
+import sharp from 'sharp'
+
+import { storeDeckSpec } from '../../src/decks/storage'
+import type { DeckVersion } from '../../src/payload-types'
 
 import { clearLoginTargetBudget } from '../helpers/db'
-import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
+import { E2E_BASE as BASE, loginAs, loginUser } from '../helpers/e2e'
 import { login } from '../helpers/login'
 import { welcomeDismissedKey } from '../../src/lib/welcomeDismissal'
 import {
   createUserVerified,
+  createVersionFixture,
   deleteUserFixture,
   MARK,
+  setForumEnabled,
   setupRoleFixture,
   type RoleFixture,
 } from '../helpers/fixtures'
+
+import { pilotDeckSpec } from '../helpers/pilotDeckSpec'
 
 let fx: RoleFixture
 
 test.beforeAll(async () => {
   fx = await setupRoleFixture()
+  await setForumEnabled(fx.payload, true)
 })
 
 test.afterAll(async () => {
@@ -98,7 +106,7 @@ test('W1 a new account sees it once, and skipping it keeps it away', async ({ pa
 async function expectActionRow(dialog: Locator, labels: string[], lead: number) {
   const row = dialog.locator('.tour-step:not([inert]) .tour-export-bar')
   const buttons = row.locator('.btn')
-  await expect(buttons).toHaveText(labels)
+  await expect(buttons).toHaveText(labels, { useInnerText: true })
   const rects = await buttons.evaluateAll((els) =>
     els.map((el) => {
       const r = el.getBoundingClientRect()
@@ -145,7 +153,7 @@ test('W2 a reload part-way through brings the tour back from step 1', async ({ p
   await page.reload()
   await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible()
   await expect(welcome(page)).toHaveAccessibleName(/· Step 1 of \d+$/)
-  await expect(welcome(page).getByRole('heading', { name: 'Find a lesson plan' })).toBeVisible()
+  await expect(welcome(page).getByRole('heading', { name: 'Guided Tour' })).toBeVisible()
 })
 
 test('W8 a click outside the tour leaves it on its step; Escape closes it, and it stays away', async ({
@@ -159,7 +167,7 @@ test('W8 a click outside the tour leaves it on its step; Escape closes it, and i
   // The top-left corner is the backdrop, not the dialog: a click or tap there must not close it.
   await page.mouse.click(5, 5)
   await expect(dialog).toHaveAccessibleName(/· Step 2 of \d+$/)
-  await expect(dialog.getByRole('heading', { name: 'Open a lesson plan' })).toBeVisible()
+  await expect(dialog.getByRole('heading', { name: 'Find your lesson plans' })).toBeVisible()
 
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
@@ -168,37 +176,77 @@ test('W8 a click outside the tour leaves it on its step; Escape closes it, and i
   await expect(dialog).toHaveCount(0)
 })
 
-test('W9 the editing-access tour follows the teacher tour on the next page load, once', async ({
+test('W9 granting editing access shows the editing tour once on the next page load', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
-  await loginAs(page, fx, 'editor', { showWelcome: true })
+  const teacher = await createUserVerified(fx.payload, {
+    name: `${MARK}Newly granted access`,
+    email: `grant-${randomUUID()}@example.com`,
+    password: fx.password,
+  })
+  await createVersionFixture(fx.payload, {
+    planId: fx.plan.id,
+    subjectGradeId: fx.subjectGrade.id,
+    semver: '1.0.1',
+    authorId: fx.users.editor.id,
+  })
+  await loginUser(page, fx, teacher, { showWelcome: true })
   await expect(welcome(page)).toBeVisible()
-  // Never in the same page load as the teacher tour.
-  await expect(page.getByRole('dialog')).toHaveCount(1)
   await welcome(page).getByRole('button', { name: 'Skip tour' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.goto(`${BASE}/lessons/${fx.plan.id}`)
+  const versionLine = page.locator('article.lesson .lesson-context')
+  await expect(versionLine).toHaveCount(0)
 
-  // The editing-access tour waits for the next page load, then is shown once too.
+  await fx.payload.update({
+    collection: 'users',
+    id: teacher.id,
+    data: { assignments: [{ subjectGrade: fx.subjectGrade.id, role: 'editor' }] },
+  })
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.reload()
-  await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible()
-  await expect(welcome(page)).toHaveCount(0)
-  const editing = page.getByRole('dialog', { name: /^You can now edit .* · Step 1 of 4$/ })
-  await expect(editing).toBeVisible()
+  const editing = page.getByRole('dialog', { name: /^You can now edit / })
+  await expect(editing).toHaveAccessibleName(/· Step 1 of 4$/)
   await expect(editing.getByRole('heading', { name: 'Start editing' })).toBeVisible()
   const editingBody = editing.locator('.tour-step:not([inert]) .welcome-body')
-  await expect(editingBody).toContainText('For a presentation, choose')
-  await expect(
-    editingBody.getByText('Presentation → Edit presentation', { exact: true }),
-  ).toBeVisible()
-  await expect(editingBody).toContainText("on the lesson's row.")
-  // On a computer: Edit at the left, PDF, Word and Share at the right, as on the lesson page.
+  await expect(editingBody).toContainText("Presentation → Edit presentation on the lesson's row.")
   await expectActionRow(editing, ['Edit', 'PDF', 'Word', 'Share ▾'], 1)
-  await editing.getByRole('button', { name: 'Skip tour' }).click()
+
+  const next = editing.getByRole('button', { name: 'Next' })
+  await next.click()
+  await expect(editingBody).toContainText('Save as new version')
+  await expect(editingBody).toContainText('Save as draft puts unfinished work aside, just for you.')
+  await next.click()
+  await next.click()
+  await expect(
+    editing.getByRole('heading', { name: 'Who decides what teachers download' }),
+  ).toBeVisible()
+  for (const text of [
+    'version numbers',
+    'versions chip',
+    'Compare',
+    'list of saved versions',
+    'Teachers download the Official version.',
+  ]) {
+    await expect(editingBody).toContainText(text)
+  }
+  await editing.getByRole('button', { name: 'Got it' }).click()
   await expect(editing).toHaveCount(0)
+  await expect
+    .poll(async () => {
+      const user = await fx.payload.findByID({ collection: 'users', id: teacher.id })
+      return user.editingToursSeen?.map((entry) => entry.subjectGradeId) ?? []
+    })
+    .toContain(fx.subjectGrade.id)
+  await expect(versionLine).toContainText('Lesson version 1.0.0 · Official')
+  const details = page.locator('article.lesson .lesson-details')
+  await details.locator('summary').click()
+  await expect(details.getByRole('button', { name: '2 versions ▾' })).toBeVisible()
+  await expect(details.getByRole('link', { name: 'Compare' })).toBeVisible()
 
   await page.reload()
-  await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible()
+  await expect(versionLine).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
@@ -287,14 +335,13 @@ test('W3 walking the tour to its end, then following its Guide link, closes it',
   // Each test has a fresh browser, so this account's first visit is new again here.
   await loginAs(page, fx, 'teacher', { showWelcome: true })
   const dialog = welcome(page)
-  await expect(dialog.getByRole('heading', { name: 'Find a lesson plan' })).toBeVisible()
+  await expect(dialog.getByRole('heading', { name: 'Guided Tour' })).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Back' })).toHaveCount(0)
 
   const steps = await walkToEnd(page)
-  // Eight steps, or seven while discussions are switched off.
-  expect([7, 8]).toContain(steps)
+  expect(steps).toBe(6)
   await expect(dialog).toHaveAccessibleName(new RegExp(`· Step ${steps} of ${steps}$`))
-  await expect(dialog.getByRole('heading', { name: 'Want to adapt a lesson?' })).toBeFocused()
+  await expect(dialog.getByRole('heading', { name: 'Message someone directly' })).toBeFocused()
   await expect(dialog.getByRole('button', { name: 'Skip tour' })).toHaveCount(0)
   await expect(dialog.getByRole('button', { name: 'Start browsing' })).toBeVisible()
 
@@ -340,86 +387,177 @@ const box = async (page: Page, selector: string, text?: string) => {
   }
 }
 
-test('W6 on a computer the drawn menu, lesson bar and downloads sit as on the page', async ({
-  page,
-}) => {
-  // Desktop is where the diagrams must match the real page (owner, 2026-12-07, issue 644).
-  await page.setViewportSize({ width: 1280, height: 900 })
-  await loginAs(page, fx, 'teacher', { showWelcome: true })
-  const dialog = welcome(page)
-  const next = () => dialog.getByRole('button', { name: 'Next' }).click()
+test('W6 at 1280px each teacher-tour drawing matches the real controls', async ({ page }) => {
+  test.setTimeout(60_000)
+  const width = 1280
+  const height = 900
+  await page.setViewportSize({ width, height })
+  const teacher = await createUserVerified(fx.payload, {
+    name: `${MARK}Tour comparison`,
+    email: `compare-${randomUUID()}@example.com`,
+    password: fx.password,
+    teaches: [fx.subjectGrade.id],
+  })
+  const deck = await fx.payload.create({
+    collection: 'decks',
+    data: {
+      title: `${MARK}Tour presentation`,
+      lessonPlan: fx.plan.id,
+      subjectGrade: fx.subjectGrade.id,
+      substrandId: fx.version.meta!.substrand_id!,
+      lessonNumber: 1,
+      importFingerprint: 'welcome-tour-test',
+    },
+  })
+  const spec = pilotDeckSpec()
+  const version = await fx.payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: deck.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.0',
+      spec: storeDeckSpec(spec) as DeckVersion['spec'],
+      aids: [
+        {
+          kind: 'reference_sheet',
+          title: 'Cell structures',
+          slide: spec.slides[0]!.title,
+          intro: 'Compare these cell structures.',
+          sections: [{ text: 'Name a part of the cell.' }],
+        },
+      ],
+    },
+  })
+  await fx.payload.update({
+    collection: 'decks',
+    id: deck.id,
+    data: { officialVersion: version.id },
+  })
+  for (const body of ['About the lesson', 'About the presentation']) {
+    await fx.payload.create({
+      collection: 'messages',
+      data: { sender: fx.users.editor.id, recipient: teacher.id, body: `${MARK}${body}` },
+    })
+  }
 
-  // Step 1: the top menu sits at the right of its grey band, the initials at the far right.
-  await expect(dialog.getByRole('heading', { name: 'Guided Tour:' })).toBeVisible()
+  await loginUser(page, fx, teacher)
+  const real = await page.context().newPage()
+  await real.setViewportSize({ width, height })
+  await real.goto(BASE)
+  await page.goto(`${BASE}/guide`)
+  await page.getByRole('button', { name: 'Take the Guided Tour Again' }).click()
+  const dialog = welcome(page)
+  const drawing = dialog.locator('.tour-step:not([inert]) .tour-diagram')
+  const next = () => dialog.getByRole('button', { name: 'Next' }).click()
+  async function attachPair(name: string) {
+    const tour = await page.screenshot({ animations: 'disabled', scale: 'css' })
+    const live = await real.screenshot({ animations: 'disabled', scale: 'css' })
+    const pair = await sharp({
+      create: { width: 2 * width, height, channels: 3, background: '#fff' },
+    })
+      .composite([
+        { input: tour, left: 0, top: 0 },
+        { input: live, left: width, top: 0 },
+      ])
+      .png()
+      .toBuffer()
+    await test.info().attach(name, { body: pair, contentType: 'image/png' })
+  }
+
+  await expect(dialog.getByRole('heading', { name: 'Guided Tour' })).toBeVisible()
   const band = await box(page, '.tour-band')
   const initials = await box(page, '.tour-band .tour-user-menu__avatar')
   const lessons = await box(page, '.tour-band .tour-app-nav__link', 'Lessons')
-  // Inside the band's right padding (0.7rem), and nothing after the circle.
   expect(band.right - initials.right).toBeGreaterThanOrEqual(0)
   expect(band.right - initials.right).toBeLessThan(16)
   expect(lessons.left + lessons.width / 2).toBeGreaterThan(band.left + band.width / 2)
   expect(initials.left).toBeGreaterThan(lessons.right)
-  // The drawn "Lessons" is the page's own size: same font size as the real header's, at no zoom.
-  const realLessons = page
-    .getByRole('navigation', { name: 'Primary' })
-    .getByRole('link', { name: 'Lessons', exact: true })
-  const drawnLessons = dialog.locator('.tour-step:not([inert]) .tour-band .tour-app-nav__link', {
-    hasText: 'Lessons',
-  })
+  const realNav = real.getByRole('navigation', { name: 'Primary' })
+  const realLessons = realNav.getByRole('link', { name: 'Lessons', exact: true })
+  const drawnLessons = drawing.locator('.tour-app-nav__link', { hasText: 'Lessons' })
   expect(await drawnLessons.evaluate((el) => getComputedStyle(el).fontSize)).toBe(
     await realLessons.evaluate((el) => getComputedStyle(el).fontSize),
   )
-  expect(
-    await dialog
-      .locator('.tour-step:not([inert]) .tour-band .tour-mini')
-      .evaluate((el) => getComputedStyle(el).zoom),
-  ).toBe('1')
+  await expect(drawing.locator('.tour-app-nav')).toHaveCSS('zoom', '1')
+  await attachPair('01 Guided Tour')
 
-  // Step 2: Overview, Lessons, then the number boxes 1 to 4, all on one line.
   await next()
-  await expect(dialog.getByRole('heading', { name: 'Open a lesson plan' })).toBeVisible()
-  const numbers = dialog.locator('.tour-step:not([inert]) .tour-doc-nav__lesson')
-  await expect(numbers).toHaveText(['1', '2', '3', '4'])
-  const tops = await numbers.evaluateAll((els) =>
-    els.map((el) => Math.round(el.getBoundingClientRect().top)),
+  await expect(dialog.getByRole('heading', { name: 'Find your lesson plans' })).toBeVisible()
+  const tabs = real.locator('.lp-views__option')
+  await expect(real.getByRole('button', { name: 'My subjects' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
   )
-  expect(new Set(tops).size).toBe(1)
+  await expect(drawing.locator('.lp-views__option')).toHaveText(await tabs.allInnerTexts(), {
+    useInnerText: true,
+  })
+  const strand = real
+    .locator('.strand-section')
+    .filter({ has: real.locator(`a[href="/lessons/${fx.plan.id}"]`) })
+  await strand.locator('summary').click()
+  const row = strand
+    .locator('.substrand-row')
+    .filter({ has: real.locator(`a[href="/lessons/${fx.plan.id}"]`) })
+  await expect(row.locator('.fav-toggle')).toBeVisible()
+  await expect(drawing.locator('.fav-toggle')).toHaveClass(/tour-ctl--hi/)
+  await expect(drawing.locator('.substrand-count')).toContainText('presentations')
+  await attachPair('02 Find your lesson plans')
 
-  // Step 3: PDF, Word, More (a Teacher without editing access, issue 922), left to right, at the
-  // right of the row.
   await next()
-  await expect(dialog.getByRole('heading', { name: 'Download to print or share' })).toBeVisible()
-  const buttons = dialog.locator('.tour-step:not([inert]) .tour-export-bar .btn')
-  await expect(buttons).toHaveText(['PDF', 'Word', 'More ▾'])
-  for (const button of await buttons.all()) await expect(button).toBeVisible()
-  const lefts = await buttons.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left))
-  expect(lefts).toEqual([...lefts].sort((a, b) => a - b))
-  const bar = await box(page, '.tour-export-bar')
-  const share = await box(page, '.tour-export-bar .share-wrap .btn')
-  expect(bar.right - share.right).toBeLessThan(2)
-  await expectActionRow(dialog, ['PDF', 'Word', 'More ▾'], 0)
-  // The note about Word is for phones only.
-  await expect(dialog.locator('.tour-step:not([inert]) .tour-word-note')).toBeHidden()
+  await real.goto(`${BASE}/lessons/${fx.plan.id}`)
+  await expect(dialog.getByRole('heading', { name: 'Open a plan and download it' })).toBeVisible()
+  const liveBar = real.locator('.export-bar')
+  const drawnBar = drawing.locator('.tour-export-bar')
+  const barItems = ['Lesson plan', /PDF\s*Word/, 'All presentations ▾', 'More ▾']
+  await expect(liveBar.locator('> *')).toHaveText(barItems, { useInnerText: true })
+  await expect(drawnBar.locator('.tour-export-bar__plan-label')).toHaveText('Lesson plan')
+  await expectActionRow(dialog, ['PDF', 'Word', 'All presentations ▾', 'More ▾'], 0)
+  await expect(drawing.locator('.tour-word-note')).toBeHidden()
+  const numbers = drawing.locator('.tour-doc-nav__lesson')
+  await expect(numbers).toHaveText(['1', '2', '3', '4'])
+  expect(
+    new Set(
+      await numbers.evaluateAll((els) =>
+        els.map((el) => Math.round(el.getBoundingClientRect().top)),
+      ),
+    ).size,
+  ).toBe(1)
+  await attachPair('03 Open a plan and download it')
 
-  // Step 4: the lesson row's Presentation marker (not a button), highlighted with its caption.
   await next()
   await expect(dialog.getByRole('heading', { name: 'Show it in class' })).toBeVisible()
-  const marker = dialog.locator(
-    '.tour-step:not([inert]) .doc-disclosure__title .lesson-presentation-marker',
+  await real.locator('#lesson-1 > summary').click()
+  const liveBox = real.locator('#lesson-1-presentation')
+  const drawnBox = drawing.locator('.lesson-presentation')
+  await expect(liveBox).toBeVisible()
+  await expect(drawnBox.locator('.lesson-presentation__title')).toHaveText(
+    await liveBox.locator('strong').innerText(),
   )
-  await expect(marker).toHaveText('Presentation')
-  await expect(marker).toHaveClass(/tour-ctl--hi/)
-  await expect(dialog.locator('.tour-step:not([inert]) .doc-disclosure__title .btn')).toHaveCount(0)
-  await expect(
-    dialog.locator('.tour-step:not([inert]) .welcome-nav-arrow', { hasText: 'Present' }),
-  ).toBeVisible()
+  await expect(drawnBox.locator('.btn')).toHaveText(
+    await liveBox.getByRole('button').allInnerTexts(),
+  )
+  await expect(drawnBox.locator('.tour-ctl--hi')).toHaveText('PowerPoint')
+  await expect(drawnBox.locator('a')).toHaveText(await liveBox.getByRole('link').innerText())
+  const title = await box(page, '.lesson-presentation__title')
+  const downloads = await box(page, '.lesson-presentation__downloads')
+  const message = await box(page, '.lesson-presentation a')
+  expect(downloads.left).toBeGreaterThan(title.right)
+  expect(message.left).toBeGreaterThan(downloads.right)
+  await attachPair('04 Show it in class')
 
-  // The last step: the open account menu hangs under the initials at the right, What I teach in it.
-  await walkToEnd(page)
-  await expect(dialog.getByRole('heading', { name: 'Want to adapt a lesson?' })).toBeVisible()
-  const lastBand = await box(page, '.tour-band')
-  const teach = await box(page, '.tour-user-menu__dropdown .tour-ctl--hi', 'What I teach')
-  expect(teach.left + teach.width / 2).toBeGreaterThan(lastBand.left + lastBand.width / 2)
+  await next()
+  await real.goto(`${BASE}/discuss`)
+  await expect(dialog.getByRole('heading', { name: 'Join group discussions' })).toBeVisible()
+  await expect(realNav.getByRole('link', { name: 'Discuss' })).toBeVisible()
+  await expect(drawing.locator('.tour-app-nav__link.tour-ctl--hi')).toHaveText('Discuss')
+  await attachPair('05 Join group discussions')
+
+  await next()
+  await expect(dialog.getByRole('heading', { name: 'Message someone directly' })).toBeVisible()
+  await realNav.getByRole('button', { name: 'Account menu, 2 unread messages' }).click()
+  await expect(realNav.getByRole('link', { name: /Messages/ })).toBeVisible()
+  await expect(drawing.locator('.tour-user-menu__item .tour-ctl--hi')).toHaveText('Messages2')
+  await attachPair('06 Message someone directly')
 })
 
 test('W7 on a computer the tour is wide, its drawings are the page size, and every step is the same size', async ({
@@ -428,7 +566,7 @@ test('W7 on a computer the tour is wide, its drawings are the page size, and eve
   await page.setViewportSize({ width: 1280, height: 860 })
   await loginAs(page, fx, 'teacher', { showWelcome: true })
   const dialog = welcome(page)
-  await expect(dialog.getByRole('heading', { name: 'Guided Tour:' })).toBeVisible()
+  await expect(dialog.getByRole('heading', { name: 'Guided Tour' })).toBeVisible()
   const first = await dialog.boundingBox()
   expect(first!.width).toBeGreaterThan(640)
   const primary = dialog.getByRole('button', { name: /^(Next|Start browsing)$/ })
@@ -462,13 +600,19 @@ test('W7 on a computer the tour is wide, its drawings are the page size, and eve
       const caption = await box(page, '.welcome-nav-arrow', 'Group discussions')
       expect(diagram.bottom).toBeLessThanOrEqual(caption.bottom + diagram.pad + diagram.border + 1)
     }
-    if (title === 'Want to adapt a lesson?') {
-      // The account menu, with What I teach, at the right of the dialog, as under the real initials.
-      const teach = await box(page, '.tour-user-menu__dropdown .tour-ctl--hi', 'What I teach')
-      expect(teach.left + teach.width / 2).toBeGreaterThan(first!.x + first!.width / 2)
+    if (title === 'Message someone directly') {
+      const messages = await box(page, '.tour-user-menu__dropdown .tour-ctl--hi', 'Messages')
+      expect(messages.left + messages.width / 2).toBeGreaterThan(first!.x + first!.width / 2)
     }
   })
-  expect(seen).toContain('Want to adapt a lesson?')
+  expect(seen).toEqual([
+    'Guided Tour',
+    'Find your lesson plans',
+    'Open a plan and download it',
+    'Show it in class',
+    'Join group discussions',
+    'Message someone directly',
+  ])
   await expect(primary).toHaveText('Start browsing')
 })
 

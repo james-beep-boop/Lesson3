@@ -137,7 +137,7 @@ describe('which guide sections a reader sees', () => {
 
   it('a Teacher without editing access sees no Adapt or Manage steps', () => {
     const teacher = user()
-    expect(sections(teacher)).toEqual(['who', 'find', 'teach', 'talk', 'role-notes'])
+    expect(sections(teacher)).toEqual(['find', 'teach', 'talk'])
     expect(tasks(teacher, 'adapt')).toEqual([])
     expect(tasks(teacher, 'manage')).toEqual([])
   })

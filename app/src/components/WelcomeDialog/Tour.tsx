@@ -6,9 +6,6 @@ import Modal from '@/components/Modal'
 export interface TourStep {
   /** The tour's title, shown in the step line: `<tour> · Step N of M`. */
   tour: string
-  /** A heading and short paragraph above the step's own heading, on the first step of a tour that
-   *  needs one, styled like the step heading and body (issue 644). */
-  intro?: { heading: string; body: ReactNode }
   heading: string
   body: ReactNode
   /** A drawn miniature of the real controls. Hidden from screen readers; the body stands alone. */
@@ -71,12 +68,6 @@ export default function Tour({
           const isShown = i === index
           return (
             <div key={i} className="tour-step" inert={!isShown} aria-hidden={!isShown || undefined}>
-              {s.intro && (
-                <>
-                  <h3 className="tour-heading">{s.intro.heading}</h3>
-                  <p className="tour-intro">{s.intro.body}</p>
-                </>
-              )}
               <h3 ref={isShown ? headingRef : undefined} tabIndex={-1} className="tour-heading">
                 {s.heading}
               </h3>

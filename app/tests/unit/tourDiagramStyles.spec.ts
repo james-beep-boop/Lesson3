@@ -156,6 +156,8 @@ describe('tour diagram styles', () => {
       'doc-nav__label',
       'doc-nav__lesson',
       'export-bar',
+      'export-bar__plan-label',
+      'lp-views',
       'doc-buttons--toolbar',
     ])
     expect(page.checked).toBeGreaterThanOrEqual(10)
