@@ -77,6 +77,8 @@ export interface CurriculumRow {
 
 export interface LessonRow extends CurriculumRow {
   id: number | string
+  /** The catalogue matches the caller's saved teaching choices by subject-grade id. */
+  subjectGradeId?: number | null
   lessonCount: number
   /** Official presentations for this plan (issue 652); the catalogue row adds "· N presentations". */
   presentationCount?: number

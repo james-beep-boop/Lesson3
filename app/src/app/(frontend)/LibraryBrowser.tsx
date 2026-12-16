@@ -10,7 +10,14 @@
  * `history.replaceState` (no RSC re-fetch), read back on popstate (back/forward) and as the
  * initial SSR state (a shared filtered URL renders filtered on first paint).
  */
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import Link from 'next/link'
 
 import FavoriteToggle from '@/components/FavoriteToggle'
@@ -18,6 +25,7 @@ import DocButtons from '@/components/DocButtons'
 import DocStrip from '@/components/DocStrip'
 import VersionsChip from '@/components/VersionsChip'
 import { PRIMARY_DELIVERABLE } from '@/generator/deliverables'
+import { TEACHING_PATH } from '@/lib/teachingGrid'
 import {
   curriculumContextLabel,
   filterRows,
@@ -34,26 +42,38 @@ import {
 /** version id → the caller's favorite row id (sparse: only favorited versions appear). */
 type FavByVersion = Map<number, number>
 
-/** Which list is showing: the whole catalogue, or the caller's favorites. In the URL as `view=`. */
-type View = 'all' | 'favorites'
+/** Which list is showing, in the URL as `view=`. */
+type View = 'subjects' | 'all' | 'favorites'
 
 interface Criteria {
   q: string
   subject: string
   grade: string
-  view: View
+  view?: View
 }
 
-const viewOf = (raw: string | null | undefined): View => (raw === 'favorites' ? 'favorites' : 'all')
+type InitialCriteria = Omit<Criteria, 'view'> & { view?: string }
 
-const criteriaFromLocation = (): Criteria => {
+function explicitView(criteria: InitialCriteria, hasTeachingTab: boolean): View | undefined {
+  if (criteria.view === 'favorites') return 'favorites'
+  if (hasTeachingTab && criteria.view === 'subjects') return 'subjects'
+  // Old shared search and filter links used the whole catalogue without a view parameter.
+  if (criteria.view === 'all' || criteria.q || criteria.subject || criteria.grade) return 'all'
+}
+
+const criteriaFromLocation = (): InitialCriteria => {
   const p = new URLSearchParams(window.location.search)
   return {
     q: p.get('q') ?? '',
     subject: p.get('subject') ?? '',
     grade: p.get('grade') ?? '',
-    view: viewOf(p.get('view')),
+    view: p.get('view') ?? undefined,
   }
+}
+
+function subscribeToStorage(onChange: () => void) {
+  window.addEventListener('storage', onChange)
+  return () => window.removeEventListener('storage', onChange)
 }
 
 /** The newest unsaved work the caller can return to, resolved on the server (`listUnsavedWork`). */
@@ -70,24 +90,53 @@ export default function LibraryBrowser({
   favPairs,
   initial,
   resume = null,
+  teaching,
 }: {
   rows: LessonRow[]
   /** "My favorites" pseudo-rows for PINNED non-Official favorites (PR ②). */
   pinnedRows: LessonRow[]
   /** [versionId, favoriteRowId] pairs (a Map doesn't serialize across the RSC boundary). */
   favPairs: [number, number][]
-  initial: Omit<Criteria, 'view'> & { view?: string }
+  initial: InitialCriteria
   resume?: ResumeLink | null
+  teaching?: { userId: number; subjects: { id: number; label: string }[] }
 }) {
-  const [criteria, setCriteria] = useState<Criteria>({ ...initial, view: viewOf(initial.view) })
+  const hasTeachingTab = teaching != null
+  const hasTeachingSubjects = !!teaching?.subjects.length
+  const storageKey = teaching && `lesson3:catalogue-view:${teaching.userId}`
+  const defaultView = hasTeachingSubjects ? 'subjects' : 'all'
+  const [criteria, setCriteria] = useState<Criteria>({
+    ...initial,
+    view: explicitView(initial, hasTeachingTab),
+  })
   const urlTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const favByVersion = useMemo<FavByVersion>(() => new Map(favPairs), [favPairs])
 
+  const savedView = useSyncExternalStore(
+    subscribeToStorage,
+    () => {
+      if (!storageKey) return
+      try {
+        const saved = localStorage.getItem(storageKey)
+        if (
+          saved === 'all' ||
+          saved === 'favorites' ||
+          (saved === 'subjects' && hasTeachingSubjects)
+        )
+          return saved
+      } catch {
+        // The default view still works when storage is blocked.
+      }
+    },
+    () => undefined,
+  )
+  const view = criteria.view ?? savedView ?? defaultView
+
   // Filtering is synchronous on every change; only the URL write is debounced (it exists solely
   // so the current view is shareable/bookmarkable — nothing re-fetches from it). `replaceState`, so
-  // neither a filter nor the All/My favorites switch adds a Back step.
+  // neither a filter nor the view switch adds a Back step.
   const apply = (next: Partial<Criteria>) => {
-    const merged = { ...criteria, ...next }
+    const merged = { ...criteria, ...next, view: next.view ?? view }
     setCriteria(merged)
     clearTimeout(urlTimer.current)
     urlTimer.current = setTimeout(() => {
@@ -95,10 +144,20 @@ export default function LibraryBrowser({
       if (merged.q.trim()) p.set('q', merged.q.trim())
       if (merged.subject) p.set('subject', merged.subject)
       if (merged.grade) p.set('grade', merged.grade)
-      if (merged.view === 'favorites') p.set('view', 'favorites')
+      if (hasTeachingTab || merged.view === 'favorites') p.set('view', merged.view)
       const qs = p.toString()
       window.history.replaceState(null, '', qs ? `/?${qs}` : '/')
     }, 250)
+  }
+
+  const chooseView = (view: View) => {
+    apply({ view })
+    if (!storageKey) return
+    try {
+      localStorage.setItem(storageKey, view)
+    } catch {
+      // Changing views still works when storage is blocked.
+    }
   }
 
   // Back/forward restores whatever state that history entry carried. A pending debounced URL
@@ -107,17 +166,19 @@ export default function LibraryBrowser({
   useEffect(() => {
     const onPop = () => {
       clearTimeout(urlTimer.current)
-      setCriteria(criteriaFromLocation())
+      const location = criteriaFromLocation()
+      setCriteria({ ...location, view: explicitView(location, hasTeachingTab) })
     }
     window.addEventListener('popstate', onPop)
     return () => {
       window.removeEventListener('popstate', onPop)
       clearTimeout(urlTimer.current)
     }
-  }, [])
+  }, [hasTeachingTab])
 
   const q = criteria.q.trim()
-  const view = criteria.view
+  const mySubjects = view === 'subjects'
+  const needsTeachingSubjects = mySubjects && !hasTeachingSubjects
   const subjects = useMemo(
     () => [...new Set(rows.map((r) => r.subjectName))].sort((a, b) => a.localeCompare(b)),
     [rows],
@@ -128,8 +189,15 @@ export default function LibraryBrowser({
   const grades = useMemo(() => gradeChoices([...rows, ...pinnedRows]), [rows, pinnedRows])
   const selectedGrades = parseGradeParam(criteria.grade, grades)
 
-  const filtered = filterRows(rows, { q, subject, grade: selectedGrades })
-  const filteredPinned = filterRows(pinnedRows, { q, subject, grade: selectedGrades })
+  const taughtIds = new Set(teaching?.subjects.map(({ id }) => id))
+  const inTeachingList = (row: LessonRow) =>
+    row.subjectGradeId != null && taughtIds.has(row.subjectGradeId)
+  const filters = mySubjects ? { q } : { q, subject, grade: selectedGrades }
+  const filtered = filterRows(mySubjects ? rows.filter(inTeachingList) : rows, filters)
+  const filteredPinned = filterRows(
+    mySubjects ? pinnedRows.filter(inTeachingList) : pinnedRows,
+    filters,
+  )
   const favoriteRows = orderLessons([
     ...filtered.filter((r) => r.versionId != null && favByVersion.has(r.versionId)),
     ...filteredPinned,
@@ -147,11 +215,18 @@ export default function LibraryBrowser({
   // Why the list is empty decides what to say (plan §4): a grade/subject with no plans at all is
   // "not available yet"; plans that exist but are excluded by search or favorites "don't match".
   const corpusEmpty =
+    !mySubjects &&
     selectedGrades.length > 0 &&
     filterRows([...rows, ...pinnedRows], { subject, grade: selectedGrades }).length === 0
   let empty: React.ReactNode = null
   if (shown.length === 0) {
-    if (rows.length === 0 && pinnedRows.length === 0)
+    if (needsTeachingSubjects)
+      empty = (
+        <p className="muted">
+          <Link href={TEACHING_PATH}>Tell us what you teach</Link> to see your subjects first.
+        </p>
+      )
+    else if (rows.length === 0 && pinnedRows.length === 0)
       empty = <p className="muted">No lesson plans yet.</p>
     else if (corpusEmpty)
       empty = (
@@ -170,47 +245,59 @@ export default function LibraryBrowser({
       empty = (
         <p className="muted">No favorites yet. Use the ☆ star on a lesson plan to keep it here.</p>
       )
+    else if (mySubjects)
+      empty = (
+        <p className="muted">
+          {q
+            ? `No lesson plans match “${q}” in your subjects.`
+            : 'No lesson plans in your subjects yet.'}
+        </p>
+      )
     else if (q) empty = <p className="muted">No lesson plans match “{q}” with these filters.</p>
     else empty = <p className="muted">No lesson plans match these filters.</p>
   }
 
   return (
     <>
-      <div className="lp-controls">
-        <form
-          className="lp-search"
-          role="search"
-          onSubmit={(e) => e.preventDefault() /* filtering is already live; don't GET-navigate */}
-        >
-          <input
-            type="search"
-            value={criteria.q}
-            onChange={(e) => apply({ q: e.target.value })}
-            placeholder="Search lesson plans"
-            aria-label="Search lesson plans"
-          />
-          {/* Explicit clear (D4): type="search" only gives a native ✕ in WebKit/Blink. */}
-          {criteria.q !== '' && (
-            <button
-              type="button"
-              className="lp-search__clear"
-              aria-label="Clear search"
-              onClick={() => apply({ q: '' })}
-            >
-              ×
-            </button>
-          )}
-        </form>
+      {!needsTeachingSubjects && (
+        <div className="lp-controls">
+          <form
+            className="lp-search"
+            role="search"
+            onSubmit={(e) => e.preventDefault() /* filtering is already live; don't GET-navigate */}
+          >
+            <input
+              type="search"
+              value={criteria.q}
+              onChange={(e) => apply({ q: e.target.value })}
+              placeholder="Search lesson plans"
+              aria-label="Search lesson plans"
+            />
+            {/* Explicit clear (D4): type="search" only gives a native ✕ in WebKit/Blink. */}
+            {criteria.q !== '' && (
+              <button
+                type="button"
+                className="lp-search__clear"
+                aria-label="Clear search"
+                onClick={() => apply({ q: '' })}
+              >
+                ×
+              </button>
+            )}
+          </form>
 
-        <FilterBar
-          subjects={subjects}
-          grades={grades}
-          subject={subject}
-          selectedGrades={selectedGrades}
-          onSubject={(subject) => apply({ subject })}
-          onGrades={(selected) => apply({ grade: selected.join(',') })}
-        />
-      </div>
+          {!mySubjects && (
+            <FilterBar
+              subjects={subjects}
+              grades={grades}
+              subject={subject}
+              selectedGrades={selectedGrades}
+              onSubject={(subject) => apply({ subject })}
+              onGrades={(selected) => apply({ grade: selected.join(',') })}
+            />
+          )}
+        </div>
+      )}
 
       {/* ONE row, only when there is unsaved work to return to (plan §4). Opening it changes nothing:
           the editor's own recovery prompt decides what happens next, and its phone guard still applies. */}
@@ -223,29 +310,61 @@ export default function LibraryBrowser({
         </p>
       )}
 
-      <div className="lp-views">
+      <div className={hasTeachingTab ? 'lp-views lp-views--teaching' : 'lp-views'}>
         <div className="lp-views__switch" role="group" aria-label="Show">
+          {hasTeachingTab && (
+            <button
+              type="button"
+              className="lp-views__option"
+              aria-pressed={mySubjects}
+              onClick={() => chooseView('subjects')}
+            >
+              My subjects
+            </button>
+          )}
           <button
             type="button"
             className="lp-views__option"
             aria-pressed={view === 'all'}
-            onClick={() => apply({ view: 'all' })}
+            aria-label={hasTeachingTab ? 'All subjects' : undefined}
+            onClick={() => chooseView('all')}
           >
-            All lesson plans
+            {hasTeachingTab ? (
+              <>
+                All<span className="lp-views__wide"> subjects</span>
+              </>
+            ) : (
+              'All lesson plans'
+            )}
           </button>
           <button
             type="button"
             className="lp-views__option"
             aria-pressed={view === 'favorites'}
-            onClick={() => apply({ view: 'favorites' })}
+            onClick={() => chooseView('favorites')}
+            aria-label={hasTeachingTab ? 'My favorites' : undefined}
           >
-            My favorites
+            {hasTeachingTab ? (
+              <>
+                <span className="lp-views__wide">My favorites</span>
+                <span className="lp-views__phone">Favorites</span>
+              </>
+            ) : (
+              'My favorites'
+            )}
           </button>
         </div>
         <span className="lp-views__count muted" aria-live="polite">
           {shown.length} {shown.length === 1 ? 'plan' : 'plans'}
         </span>
       </div>
+
+      {mySubjects && hasTeachingSubjects && (
+        <p className="lp-teaching muted">
+          Your subjects: {teaching.subjects.map(({ label }) => label).join(', ')} ·{' '}
+          <Link href={TEACHING_PATH}>Change</Link>
+        </p>
+      )}
 
       {empty ??
         (view === 'favorites' || q ? (
@@ -500,8 +619,8 @@ function SubstrandRow({
           </span>
         )}
       </div>
-      {/* Supporting documents fold behind the disclosure below the primary Lesson plan. */}
-      {row.versionId != null && row.deliverables && (
+      {/* Teachers find these downloads in the lesson page menu. */}
+      {row.canEdit && row.versionId != null && row.deliverables && (
         <DocStrip
           versionId={row.versionId}
           tags={row.deliverables}

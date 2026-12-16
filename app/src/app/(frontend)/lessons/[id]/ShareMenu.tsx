@@ -9,6 +9,8 @@ import Link from 'next/link'
 
 import { downloadExport, downloadFile, type ExportState } from '@/components/exportClient'
 import DocButtons from '@/components/DocButtons'
+import SupportingFileDownload from '@/components/SupportingFileDownload'
+import type { SupportingFileLink } from '@/lib/supportingFiles'
 import { useAnchoredMenu } from '@/components/useAnchoredMenu'
 import { DELIVERABLE_LABELS, secondaryDeliverables } from '@/generator/deliverables'
 import type { DeliverableTag } from '@/generator/exportArtifacts'
@@ -24,6 +26,7 @@ export default function ShareMenu({
   subStrandName,
   semver,
   deliverables = [],
+  supportingFiles = [],
   canDiscuss = false,
   smtpEnabled = false,
   hasPresentations = false,
@@ -37,6 +40,7 @@ export default function ShareMenu({
   semver?: string | null
   /** This version's documents, used for the per-document rows. */
   deliverables?: DeliverableTag[]
+  supportingFiles?: SupportingFileLink[]
   /** Offer "Start a forum discussion…" — only while the forum is switched on (§16.1 entry points). */
   canDiscuss?: boolean
   /** Hide email-a-doc when SMTP is not configured — mirrors the server-side gate in emailVersion.ts. */
@@ -167,6 +171,13 @@ export default function ShareMenu({
                 </MenuFormatButton>
               </MenuFormatRow>
             )}
+            {supportingFiles.map((file) => (
+              <div className="share-menu__row" key={file.id}>
+                <span>
+                  <SupportingFileDownload file={file} />
+                </span>
+              </div>
+            ))}
             {supporting.map((tag) => (
               <MenuFormatRow key={tag} label={DELIVERABLE_LABELS[tag]} muted>
                 <DocButtons

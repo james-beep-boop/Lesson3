@@ -70,13 +70,18 @@ Use Lessons to find and read plans or download their Word and PDF files. Each pl
 Official version. If you have editing or administrator access, you also see an _N versions_ panel on
 library rows, and on a lesson page _Versions & details_ holds the versions list and _Compare_.
 
+- **Start with your subjects.** Choose _My subjects_ to see the subjects and grades you saved in
+  _What I teach_. Choose _Change_ under the tabs to update the list. If you haven't saved any,
+  Lessons opens on _All subjects_. This browser remembers the last tab you chose.
 - **Browse lesson plans:** the home page groups lessons by subject and grade, then by strand and sub-strand in
   curriculum order. Each strand starts closed and shows how many sub-strands it holds. Select its
   heading to open or close it. This browser remembers the strands you leave open.
-- **Search and filter:** use the search box to find a subject, grade, strand, or sub-strand, and use
-  the grade checkboxes and subject dropdown to narrow the list. Select any number of grades, or
-  All for every grade. Grades 10, 11 and 12 are always offered, even before a grade has plans.
+- **Search and filter.** Search _My subjects_ to find plans for the subjects and grades you teach.
+  Switch to _All subjects_ to search all plans and narrow the list with the grade checkboxes and
+  subject dropdown. Select any number of grades, or _All_ for every grade.
+  Grades 10, 11 and 12 are always offered, even before a grade has plans.
   Search and filters work together. Search shows matching sub-strands in one list.
+  Site Administrators use _All lesson plans_ to see the full list.
 - **Pick up where you left off:** if you have unsaved work, the home page shows one link back to
   it. Find it under _Your drafts_ in _Lesson plans_ or _Presentations_ in Manage.
 - **Read on screen:** open a sub-strand to view the Lesson Sequence, Final Explanation, and Summary
@@ -98,9 +103,9 @@ library rows, and on a lesson page _Versions & details_ holds the versions list 
 *Who: Everyone*
 
 Click the star on a library row — or the _☆ Favorite_ button on a lesson page — to keep that lesson
-in _My favorites_. Choose _My favorites_ above the list on the home page to see them; search and
-filters apply there too. Teachers see the current Official version when one is promoted. With
-editing access, a favorite stays on the exact version you chose; Maandalio marks it
+in _My favorites_ (_Favorites_ on a phone). Choose that tab above the list on the home page to see
+them. Search and filters apply there too. Teachers see the current Official version when one is
+promoted. With editing access, a favorite stays on the version you chose. Maandalio marks it
 `vX (pinned)`. Favorites are private.
 
 ### Request editing access
@@ -141,8 +146,8 @@ Each lesson can come with these files. Not every lesson has all of them yet.
 | **Presentation** (PowerPoint, PDF) | Projector | The lesson's _Presentation_ button |
 | **Teacher notes**, with answers | Teacher only | _Presentation → Download → Teacher aids → .zip_ |
 | **Handouts** and student sheets | Students (photocopy) | _Presentation → Download → Teacher aids → .zip_ |
-| **Quick Check** | Students | _Supporting documents_ on the lesson's row in _Lessons_ |
-| **Answer Key** | Teacher only | _Supporting documents_ on the lesson's row in _Lessons_ |
+| **Quick Check** | Students | The lesson page's download menu, or _Supporting documents_ in _Lessons_ if you can edit the plan |
+| **Answer Key** | Teacher only | The lesson page's download menu, or _Supporting documents_ in _Lessons_ if you can edit the plan |
 | **Student Summary Table** | Students | _Share → Download → Student Summary Table_ |
 | **Compact Teacher Guide** | Teacher | _Share → Download → Compact Teacher Guide_ |
 
@@ -180,8 +185,9 @@ and reference figures. Keep the teacher notes for your own use.
   also has these buttons.
 - **Get supporting documents:** on a lesson page, open _Share → Download_ and choose _PDF_ or _Word_
   beside the document you want. To get them together with the lesson plan, choose a format beside
-  _All documents_. This gives you one .zip file. In the library, use _Supporting documents_
-  to find the individual files.
+  _All documents_. This gives you one .zip file.
+- **Get uploaded files.** Choose the file by name in the lesson page's download menu. If you can
+  edit the plan, open _Supporting documents_ on its row in _Lessons_ to find these files.
 - **Get every presentation:** open _Share → Download_ and choose _PDF_ or _PPTX_ beside
   _All presentations_ when the plan has them. This gives you one .zip file with all the presentations.
 - **Student document and Teacher Key:** give students the _Final explanation_ with blank answer

@@ -8,7 +8,6 @@ import { startRenderTimings } from '@/lib/renderTimings'
 import { relId, distinctIds } from '@/lib/relId'
 import { versionDeliverables } from '@/generator/adapter'
 import { isEditorFor, isSiteAdmin } from '@/access'
-import type { User } from '@/payload-types'
 import LibraryBrowser from './LibraryBrowser'
 import { lessonDisplayName, presentationCounter, type LessonRow } from '@/lib/substrand'
 import { planSeries, versionRoundNote } from '@/lib/versionSeries'
@@ -16,12 +15,8 @@ import { versionCountsByPlan } from '@/lib/versionCounts'
 import { findPersonalFavorites } from '@/lib/personalFavorites'
 import { listUnsavedWork } from '@/lib/editRecovery/unsavedWork'
 import { editVersionHref } from '@/lib/editVersionHref'
-import {
-  attachedLessonNumber,
-  deckOnPlanVersion,
-  lessonAttachmentSelect,
-} from '@/lib/derivedLessonEffects'
-import type { SupportingFileLink } from '@/lib/supportingFiles'
+import { deckOnPlanVersion, lessonAttachmentSelect } from '@/lib/derivedLessonEffects'
+import { supportingFileLinks, supportingFileLinkSelect } from '@/lib/supportingFiles'
 
 /**
  * Lesson Plans — the one browse page shared by all roles (SPEC §13). Strand-first: subject-grade
@@ -38,6 +33,8 @@ export default async function BrowsePage({
   // after the 2026-08-03 double-render fix, and it must be measured before anything is denormalised.
   const t = startRenderTimings('/')
   const { payload, user } = await t.time('auth', () => requireUser())
+  const siteAdmin = isSiteAdmin(user)
+  const taughtIds = siteAdmin ? [] : distinctIds((user.teaches ?? []).map(relId))
   const params = await searchParams
   const q = (params.q ?? '').trim()
   const subject = (params.subject ?? '').trim()
@@ -85,9 +82,7 @@ export default async function BrowsePage({
       }),
     ),
     t.time('favorites', () => findPersonalFavorites(payload, { user })),
-    t.time('versionCounts', () =>
-      versionCountsByPlan(payload, { includeReplaced: isSiteAdmin(user) }),
-    ),
+    t.time('versionCounts', () => versionCountsByPlan(payload, { includeReplaced: siteAdmin })),
     t.time('unsavedWork', async () =>
       listUnsavedWork(await createLocalReq({ user }, payload), user),
     ),
@@ -100,14 +95,7 @@ export default async function BrowsePage({
         depth: 0,
         pagination: false,
         sort: 'title',
-        select: {
-          lessonPlan: true,
-          title: true,
-          kind: true,
-          lessonNumber: true,
-          lessonKey: true,
-          filename: true,
-        },
+        select: { lessonPlan: true, ...supportingFileLinkSelect },
       }),
     ),
     t.time('presentations', () =>
@@ -237,7 +225,10 @@ export default async function BrowsePage({
   //    one find (`subject-grades` at depth 1 plus `populate: { subjects: { name: true } }`, which does
   //    constrain populated docs), and that would save ~3ms; not worth `populate`'s extra concept here.
   //    Note the reason is the saving, NOT that depth 1 is unsafe — `populate` exists precisely for that.
-  const sgIds = distinctIds([...versions, ...pinned].map((v) => relId(v.subjectGrade)))
+  const sgIds = distinctIds([
+    ...taughtIds,
+    ...[...versions, ...pinned].map((v) => relId(v.subjectGrade)),
+  ])
   const [subjectGrades, attachmentRes] = await Promise.all([
     sgIds.length
       ? t.time('subjectGrades', () =>
@@ -282,18 +273,22 @@ export default async function BrowsePage({
       { subjectName: subjectNameById.get(relId(sg.subject) as number), grade: sg.grade ?? null },
     ]),
   )
+  const teachingSubjects = taughtIds
+    .flatMap((id) => {
+      const sg = sgInfoById.get(id)
+      return sg?.subjectName && sg.grade != null
+        ? [{ id, label: `${sg.subjectName} Grade ${sg.grade}` }]
+        : []
+    })
+    .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }))
 
-  const supportingFilesByPlan = new Map<
-    number,
-    (SupportingFileLink & { lessonKey?: string | null })[]
-  >()
-  for (const { lessonPlan, ...file } of supportingFiles) {
-    const id = relId(lessonPlan)
+  const supportingFilesByPlan = new Map<number, typeof supportingFiles>()
+  for (const file of supportingFiles) {
+    const id = relId(file.lessonPlan)
     if (id === null || !file.filename) continue
-    const link = { ...file, filename: file.filename }
     const files = supportingFilesByPlan.get(id)
-    if (files) files.push(link)
-    else supportingFilesByPlan.set(id, [link])
+    if (files) files.push(file)
+    else supportingFilesByPlan.set(id, [file])
   }
 
   const decksByPlan = new Map<number, typeof officialDecks>()
@@ -318,6 +313,7 @@ export default async function BrowsePage({
     if (planId == null) return null
     const sgId = relId(v.subjectGrade)
     const sg = sgId != null ? sgInfoById.get(sgId) : undefined
+    const canEdit = isEditorFor(user, sgId ?? undefined)
     const lessonCount = v.lessons?.length ?? 0
     const layout = attachmentLayouts.get(v.id)
     const trackedDecks = layout
@@ -328,6 +324,7 @@ export default async function BrowsePage({
     return {
       id: planId, // the row links to the plan; the detail page opens its Official version
       versionId: v.id, // …and the star toggles a favorite on that Official version (§10)
+      subjectGradeId: sgId,
       subjectName: sg?.subjectName ?? 'Unknown subject',
       grade: sg?.grade ?? null,
       substrandId: v.meta?.substrand_id ?? '',
@@ -339,16 +336,12 @@ export default async function BrowsePage({
         countUntrackedPresentations(planId, v.meta?.substrand_id) + (trackedDecks?.length ?? 0),
       status: 'published',
       deliverables: versionDeliverables(v),
-      supportingFiles: supportingFilesByPlan.get(planId)?.flatMap(({ lessonKey, ...file }) => {
-        if (!lessonKey)
-          return file.lessonNumber == null || file.lessonNumber <= lessonCount ? [file] : []
-        const lessonNumber = layout && attachedLessonNumber({ ...file, lessonKey }, layout)
-        return lessonNumber == null ? [] : [{ ...file, lessonNumber }]
-      }),
+      supportingFiles: canEdit
+        ? supportingFileLinks(supportingFilesByPlan.get(planId), lessonCount, layout)
+        : undefined,
       versionCount: versionCountByPlan.get(planId) ?? 1,
       planRound: roundByPlan.get(planId) ?? null,
-      // At depth 0 `subjectGrade` IS the id `isEditorFor` wants, so no `toId(… as never)` cast here.
-      canEdit: isEditorFor(user as User, sgId ?? undefined),
+      canEdit,
     }
   }
 
@@ -390,6 +383,7 @@ export default async function BrowsePage({
         favPairs={[...favByVersion]}
         initial={{ q, subject, grade, view }}
         resume={resume}
+        teaching={siteAdmin ? undefined : { userId: user.id, subjects: teachingSubjects }}
       />
     </section>
   )

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
 // Favorite stars (rows with a version) refresh through the router.
 vi.mock('next/navigation', () => ({
@@ -210,7 +210,100 @@ describe('All lesson plans and My favorites', () => {
   })
 })
 
+describe('My subjects', () => {
+  const teachingRows = rows.map((row) => ({ ...row, subjectGradeId: Number(row.id) }))
+  const teaching = { userId: 5, subjects: [{ id: 1, label: 'Biology Grade 10' }] }
+
+  function browseSubjects(
+    subjects = teaching.subjects,
+    initial = { q: '', subject: '', grade: '' },
+  ) {
+    return render(
+      <LibraryBrowser
+        rows={teachingRows}
+        pinnedRows={[]}
+        favPairs={[]}
+        initial={initial}
+        teaching={{ ...teaching, subjects }}
+      />,
+    )
+  }
+
+  it('starts with the saved subject-grade and searches only within it', () => {
+    browseSubjects()
+    expect(screen.getByRole('button', { name: 'My subjects' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    )
+    expect(screen.getByText('Your subjects: Biology Grade 10 ·')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Change' }).getAttribute('href')).toBe('/what-i-teach')
+    expect(screen.getByText('1 plan')).toBeTruthy()
+    expect(screen.queryByRole('combobox', { name: 'Subject' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Grades' })).toBeNull()
+    expect(screen.getByText('Cells')).toBeTruthy()
+    expect(screen.queryByText('Genetics')).toBeNull()
+    expect(screen.queryByText('Acids')).toBeNull()
+
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Genetics' } })
+    expect(screen.getByText('0 plans')).toBeTruthy()
+    expect(screen.queryByText('Genetics')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'All subjects' }))
+    expect(screen.getByText('Genetics')).toBeTruthy()
+    expect(screen.getByRole('combobox', { name: 'Subject' })).toBeTruthy()
+  })
+
+  it('restores a chosen view on a fresh visit and honors shared filter URLs', () => {
+    const first = browseSubjects()
+    fireEvent.click(screen.getByRole('button', { name: 'All subjects' }))
+    first.unmount()
+    const second = browseSubjects()
+    expect(screen.getByRole('button', { name: 'All subjects' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'My favorites' }))
+    second.unmount()
+    browseSubjects(teaching.subjects, { q: '', subject: 'Chemistry', grade: '12' })
+    expect(screen.getByRole('button', { name: 'All subjects' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    )
+    expect(screen.getByText('Acids')).toBeTruthy()
+  })
+
+  it('opens All subjects when the teaching list is empty and links to What I teach', () => {
+    browseSubjects([])
+    expect(screen.getByRole('button', { name: 'All subjects' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'My subjects' }))
+    expect(screen.getByRole('link', { name: 'Tell us what you teach' }).getAttribute('href')).toBe(
+      '/what-i-teach',
+    )
+    expect(screen.getByText('0 plans')).toBeTruthy()
+    expect(screen.queryByRole('searchbox')).toBeNull()
+  })
+})
+
 describe('catalogue groups and the resume row', () => {
+  it('only shows the supporting documents disclosure on rows the caller can edit', () => {
+    const { container } = render(
+      <LibraryBrowser
+        rows={rows.slice(0, 2).map((row, index) => ({
+          ...row,
+          versionId: index + 10,
+          deliverables: ['lessonSequence', 'summaryTable'],
+          canEdit: index === 0,
+        }))}
+        pinnedRows={[]}
+        favPairs={[]}
+        initial={{ q: 'biology', subject: '', grade: '' }}
+      />,
+    )
+    const [editable, readOnly] = container.querySelectorAll<HTMLElement>('.substrand-row')
+    expect(within(editable).getByText('Supporting documents (1)')).toBeTruthy()
+    expect(within(readOnly).queryByText(/Supporting documents/)).toBeNull()
+    expect(within(readOnly).getByRole('button', { name: /^PDF$/ })).toBeTruthy()
+    expect(within(readOnly).getByRole('button', { name: /^Word$/ })).toBeTruthy()
+  })
+
   it('starts every strand group closed when the browser has no preferences', () => {
     const { container } = browse()
     const groups = container.querySelectorAll<HTMLDetailsElement>('details.strand-section')
