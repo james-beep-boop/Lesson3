@@ -251,19 +251,17 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     example, <strong>2.0.0 · ARES release 14 Nov 2026</strong>.
                   </p>
                   <p>
-                    When an upload changes the Official version, a notice shows for 30 days. It
-                    gives the day of the update and the uploader’s name if known. When the upload
-                    adds a new version and you can see the earlier Official in{' '}
-                    <em>Versions &amp; details</em>, the notice gives its version number.
+                    If you can edit the plan and an upload changes the Official version, a notice
+                    shows for 30 days. It gives the day of the update and the uploader’s name if
+                    known. When you can see the earlier Official in <em>Versions &amp; details</em>,
+                    the notice gives its version number.
                   </p>
                   <p>
-                    Below the version information, open <em>Details</em> to see who saved it, its
-                    source version, and when it was created and last modified. With editing access,
-                    and when the plan has more than one version, it is called{' '}
-                    <em>Versions &amp; details</em> and also holds the versions list and{' '}
-                    <em>Compare</em>. Anyone can inspect details, including in Standard mode.
-                    Missing provenance says <em>Not recorded</em>; a referenced record you cannot
-                    read says <em>Unavailable</em>.
+                    Open <em>Details</em> to see when the plan was last updated and how many lessons
+                    and presentations it has. If you can edit the plan, you see the version, who
+                    saved it, the version it is based on, and when it was created and last modified.
+                    When the plan has more than one version, <em>Versions &amp; details</em> also
+                    holds the versions list and <em>Compare</em>.
                   </p>
                 </GuideAccordionPanel>
               )}
@@ -292,7 +290,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
               {can('find.request-editing') && (
                 <GuideAccordionPanel
                   id="find.request-editing"
-                  title="Request editing access"
+                  title="Ask for editing access"
                   who={['all']}
                 >
                   <ol className="guide-steps">
@@ -301,32 +299,32 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       <em>What do you teach?</em>
                     </li>
                     <li>
-                      Choose <em>Send editing requests</em> to ask for them, or{' '}
-                      <em>Skip for now</em>.
+                      Choose <em>Save</em> to remember those subjects and grades, or{' '}
+                      <em>Skip for now</em> to do this later.
                     </li>
                     <li>
-                      Open <em>What I teach</em> from the account menu to send more requests later.
+                      If <em>Would you also like to help edit?</em> appears, tick where you want to
+                      help and choose <em>Ask for editing access</em>. Choose <em>No thanks</em> to
+                      keep your subjects and carry on.
+                    </li>
+                    <li>
+                      Open <em>What I teach</em> from the account menu to change your saved choices.
                     </li>
                   </ol>
                   <p>
                     Is your subject or grade missing? Choose <em>Message the Site Administrator</em>
-                    , write a short note and choose <em>Send message</em>. If you can already edit
-                    everything shown, choose <em>Continue</em>.
+                    , write a short note and choose <em>Send message</em>.
                   </p>
                   <p>
                     Grades marked <em>Coming later</em> open when the school adds lesson plans for
-                    that grade. You can use the plans while you wait. When an administrator approves
-                    your request, you get a Message.
+                    that grade. You can use every lesson plan either way. When an administrator
+                    approves your request, you get a Message.
                   </p>
                   <p>
-                    <em>Request editing access</em> on a lesson page also sends a message to the
-                    administrators. While your request for that subject and grade is waiting, the
-                    lesson page shows <em>Editing access requested</em> instead. If a request is
-                    refused, the button comes back and you can ask again.
-                  </p>
-                  <p>
-                    On a phone held upright, use <em>What I teach</em> or turn the phone sideways to
-                    see the lesson page button.
+                    Choose <em>Ask for editing access</em> at the foot of a lesson page to send a
+                    message to the administrators. While your request for that subject and grade is
+                    waiting, the lesson page shows <em>Editing access requested</em>. If an
+                    administrator refuses a request, you can ask again.
                   </p>
                   <p>
                     <GuideRevealLink target="who">
@@ -376,9 +374,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                           <strong>Presentation</strong> (PowerPoint, PDF)
                         </td>
                         <td className="guide-table__for">Projector</td>
-                        <td className="guide-hide-phone">
-                          The lesson’s <em>Presentation</em> button
-                        </td>
+                        <td className="guide-hide-phone">Open the lesson and look at the top</td>
                       </tr>
                       <tr>
                         <td>
@@ -386,7 +382,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         </td>
                         <td className="guide-table__for">Teacher only</td>
                         <td className="guide-hide-phone">
-                          <em>Presentation → Download → Teacher aids → .zip</em>
+                          <em>Teacher aids</em> at the top of the lesson
                         </td>
                       </tr>
                       <tr>
@@ -395,7 +391,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         </td>
                         <td className="guide-table__for">Students (photocopy)</td>
                         <td className="guide-hide-phone">
-                          <em>Presentation → Download → Teacher aids → .zip</em>
+                          <em>Teacher aids</em> at the top of the lesson
                         </td>
                       </tr>
                       <tr>
@@ -404,7 +400,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         </td>
                         <td className="guide-table__for">Students</td>
                         <td className="guide-hide-phone">
-                          <em>Supporting documents</em> on the lesson’s row in <em>Lessons</em>
+                          <em>More → Other documents</em>, or <em>Supporting documents</em> in{' '}
+                          <em>Lessons</em> if you can edit the plan
                         </td>
                       </tr>
                       <tr>
@@ -413,7 +410,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         </td>
                         <td className="guide-table__for">Teacher only</td>
                         <td className="guide-hide-phone">
-                          <em>Supporting documents</em> on the lesson’s row in <em>Lessons</em>
+                          <em>More → Other documents</em>, or <em>Supporting documents</em> in{' '}
+                          <em>Lessons</em> if you can edit the plan
                         </td>
                       </tr>
                       <tr>
@@ -422,7 +420,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         </td>
                         <td className="guide-table__for">Students</td>
                         <td className="guide-hide-phone">
-                          <em>Share → Download → Student Summary Table</em>
+                          <em>More → Other documents</em>
                         </td>
                       </tr>
                       <tr>
@@ -431,7 +429,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         </td>
                         <td className="guide-table__for">Teacher</td>
                         <td className="guide-hide-phone">
-                          <em>Share → Download → Compact Teacher Guide</em>
+                          <em>More → Other documents</em>
                         </td>
                       </tr>
                     </tbody>
@@ -453,14 +451,22 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   <ol className="guide-steps">
                     <li>Open the lesson plan and find the lesson in the list.</li>
                     <li>
-                      Choose <em>Presentation</em> on that lesson’s row (a small picture of a screen
-                      on a phone). Choosing the button does not open the lesson.
+                      Look for the small picture of a screen on the lesson’s row. Open that lesson.
                     </li>
                     <li>
-                      Under <em>Download</em>, find the <em>Presentation</em> row. Choose{' '}
-                      <em>PPTX</em> to present in PowerPoint or <em>PDF</em> to read or print.
+                      In the presentation box at the top, choose <em>PowerPoint</em> to present or{' '}
+                      <em>PDF</em> to read or print.
                     </li>
                   </ol>
+                  <p>
+                    Choose <em>Teacher aids</em> if it appears to get the teacher notes, answer
+                    keys, handouts and reference figures. Keep the teacher notes for your own use.
+                  </p>
+                  <p>
+                    If you can edit the plan, use <em>Presentation → Download</em> on the lesson’s
+                    row. Choose <em>PPTX</em> or <em>PDF</em> for the presentation, or <em>.zip</em>{' '}
+                    beside <em>Teacher aids</em> when available.
+                  </p>
                   <figure className="guide-diagram">
                     <div className="guide-diagram__row">
                       <span className="guide-diagram__title">Lesson 3 · Cell structure</span>
@@ -486,16 +492,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         <span className="guide-diagram__menu-link">Message a colleague</span>
                       </MenuGroup>
                     </div>
-                    <figcaption>
-                      The Presentation menu on a lesson row. <em>Edit presentation</em> appears only
-                      with editing access.
-                    </figcaption>
+                    <figcaption>The Presentation menu when you can edit the plan.</figcaption>
                   </figure>
-                  <p>
-                    If you see a <em>Teacher aids</em> row, choose <em>.zip</em> to get the teacher
-                    notes, answer keys, handouts and reference figures. Keep the teacher notes for
-                    your own use.
-                  </p>
                   <div className="guide-box">
                     <h4>Tips for presenting</h4>
                     <ul className="guide-list">
@@ -525,50 +523,54 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                   title="Email or share documents"
                   who={['all']}
                 >
-                  <p>On a lesson page:</p>
                   <ol className="guide-steps">
                     <li>
                       The lesson page has its own PDF and Word buttons for the lesson plan in the
-                      action bar. PDF opens in a new tab; Word downloads a .docx file.
+                      action bar. PDF opens in a new tab. Word downloads a .docx file.
                     </li>
                     <li>
-                      Open <em>Share → Download</em> for supporting documents. Choose <em>PDF</em>{' '}
-                      or <em>Word</em> beside a document, or choose a format beside{' '}
-                      <em>All documents</em> to get them in one .zip file with the lesson plan.
+                      Open <em>More → Other documents</em> for supporting documents. Choose{' '}
+                      <em>PDF</em> or <em>Word</em> beside a document. To get them with the lesson
+                      plan, choose a format beside <em>Everything, in one ZIP</em>. Uploaded files,
+                      such as a Quick Check, are listed there by name.
                     </li>
                     <li>
-                      Under <em>Share → Download</em>, choose <em>PDF</em> or <em>PPTX</em> beside{' '}
-                      <em>All presentations</em> when available. This gives you one .zip file with
-                      all the presentations.
+                      Open <em>All presentations</em> (<em>Presentations</em> on a phone) and choose{' '}
+                      <em>PDF</em> or <em>PowerPoint</em> to get all the presentations in one .zip
+                      file.
                     </li>
                     <li>
-                      Open <em>Share → Email</em> to send all documents or all presentations. Choose
-                      the format beside the name and enter your email address or a colleague’s. To
-                      send a single presentation, choose <em>PDF</em> or <em>PPTX</em> under{' '}
-                      <em>Presentation → Email</em>.
+                      Open <em>More → Email</em> to send all documents or all presentations. Choose
+                      a format and enter your email address or a colleague’s.
                     </li>
                     <li>
-                      Under <em>Discuss</em> in either menu, choose <em>Message a colleague</em> to
-                      send another {PRODUCT_NAME} user a note with the plan or presentation
-                      attached. If the forum is on, you can also choose{' '}
-                      <em>Start a forum discussion…</em>.
+                      Open <em>More → Send to a colleague</em> to find <em>Message a colleague</em>{' '}
+                      and, if the forum is on, <em>Start a forum discussion…</em>. For a
+                      presentation, use <em>Message a colleague about it</em> inside the lesson.
                     </li>
                   </ol>
                   <p>
+                    If you can edit the plan, use <em>Share → Download</em> for supporting documents
+                    and ZIP files. Use <em>Share → Email</em> to email the whole plan or all
+                    presentations. Use <em>Presentation → Email</em> to email one presentation. In
+                    either menu, <em>Discuss</em> lets you send a message or start a forum
+                    discussion.
+                  </p>
+                  <p>
                     On a phone, Word is available under <em>Email</em>. Use a larger screen to
-                    download Word files. PPTX is available on phones under both <em>Download</em>{' '}
-                    and <em>Email</em>.
+                    download Word files. You can download or email presentations in either format on
+                    a phone.
                   </p>
                   <p>
                     <em>Email</em> appears when the site can send email and Advanced tools is on.
                     There is a daily sending limit. For a presentation file or .zip of 10 MB or
-                    more, the email sends sign-in links. A presentation link opens the lesson page
-                    with that lesson’s <em>Presentation</em> menu open.
+                    more, the email sends sign-in links. A presentation link opens the lesson and
+                    shows its downloads.
                   </p>
                   <p>
                     Give students the <em>Final explanation</em> with blank answer space. The{' '}
                     <em>Teacher Key</em> has the answers for the teacher. Both are included when you
-                    download or email <em>All documents</em>.
+                    download the entire plan as a ZIP or email all documents.
                   </p>
                 </GuideAccordionPanel>
               )}
@@ -966,8 +968,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                       Open <em>Messages</em> from the menu under your avatar.
                     </li>
                     <li>
-                      Choose a person with a {PRODUCT_NAME} account and write your note. A lesson
-                      page’s <em>Share → Message a colleague</em> item attaches that lesson.
+                      Choose a person with a {PRODUCT_NAME} account and write your note. On a lesson
+                      page, choose <em>Message a colleague</em> from <em>More</em> or <em>Share</em>{' '}
+                      to attach that lesson plan.
                     </li>
                     <li>
                       Choose <em>Reply</em> on a message you receive to write back.
@@ -1039,10 +1042,10 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     can remove a prefilled reference before posting.
                   </p>
                   <p>
-                    From a lesson page, <em>Share → Start a forum discussion…</em> opens a
-                    discussion with that version already attached. <em>Compare changes</em> appears
-                    when its source version is still available. If the referenced version is
-                    deleted, its label remains with no link to another version.
+                    On a lesson page, choose <em>Start a forum discussion…</em> from <em>More</em>{' '}
+                    or <em>Share</em> to attach the plan. <em>Compare changes</em> appears when its
+                    source version is still available. If the referenced version is deleted, its
+                    label remains with no link to another version.
                   </p>
                 </GuideAccordionPanel>
               )}
@@ -1789,8 +1792,9 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     Advanced tools is off by default. In <em>Manage → System → Features</em>, switch
                     on <em>Advanced tools</em> and choose <em>Save</em> to show{' '}
                     <em>Combine versions</em> and <em>Show details</em> in the editor, and{' '}
-                    <em>Email</em> in a lesson page’s <em>Share</em> and <em>Presentation</em> menus
-                    when the site can send email. It does not change anyone’s permissions.
+                    <em>Email</em> in a lesson page’s <em>More</em> or <em>Share</em> menu when the
+                    site can send email. Teachers who can edit the plan also see <em>Email</em>{' '}
+                    under <em>Presentation</em>.
                   </p>
                   <p>
                     To make this an Offline or Online school, open{' '}

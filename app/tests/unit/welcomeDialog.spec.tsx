@@ -38,11 +38,11 @@ const STEPS = [
   ],
   [
     'Download to print or share',
-    'PDF gives you a ready-to-print copy of the Official version. Share sends a link or a QR code to a colleague.',
+    'PDF gives you a ready-to-print copy of the Official version. More has the other documents, and sends the lesson plan to a colleague.',
   ],
   [
     'Show it in class',
-    'Lessons with a presentation have a Presentation button on their row. Download PowerPoint to present, or PDF to print.',
+    'Lessons with a presentation say Presentation on their row. Open the lesson, then download PowerPoint to present, or PDF to print.',
   ],
   [
     'Keep your favorites close',
@@ -58,7 +58,7 @@ const STEPS = [
   ],
   [
     'Want to adapt a lesson?',
-    'Tap your initials, then What I teach, to ask for editing access. On a computer you can also choose Request editing access on a lesson plan. Your administrator decides. The Guide explains everything else.',
+    'Tap your initials, then What I teach, to ask for editing access. You can also choose Ask for editing access at the foot of a lesson plan. Your administrator decides. The Guide explains everything else.',
   ],
 ]
 
@@ -189,12 +189,12 @@ describe('teacher welcome tour', () => {
     expect(seen.map(({ bold }) => bold)).toEqual([
       ['Lessons'],
       [],
-      ['PDF', 'Share'],
+      ['PDF', 'More'],
       ['Presentation'],
       ['My favorites'],
       ['Discuss'],
       ['Messages'],
-      ['What I teach', 'Request editing access', 'Guide'],
+      ['What I teach', 'Ask for editing access', 'Guide'],
     ])
   })
 
@@ -254,14 +254,14 @@ describe('teacher welcome tour', () => {
     expect(shown().querySelector('.tour-diagram')!.textContent).toContain('▸ Unit overview')
   })
 
-  it('draws the buttons in the lesson page order: PDF, Word, Share', () => {
+  it('draws the buttons in the lesson page order: PDF, Word, More, and no row button', () => {
     renderTour()
     const seen = walk()
     expect(seen.map(({ buttons }) => buttons)).toEqual([
       [],
       [],
-      ['PDF', 'Word', 'Share ▾'],
-      ['Presentation ▾'],
+      ['PDF', 'Word', 'More ▾'],
+      [],
       ['PDF', 'Word'],
       [],
       [],
@@ -297,8 +297,36 @@ describe('teacher welcome tour', () => {
     )
   })
 
-  it('shows a highlighted Presentation button after the print and share step', () => {
+  it('shows the highlighted Presentation marker, not a button, to a Teacher who cannot edit', () => {
     renderTour()
+    for (let i = 0; i < 3; i++) next()
+    expect(heading().textContent).toBe('Show it in class')
+    const diagram = shown().querySelector('.tour-diagram')!
+    expect(diagram.querySelector('.btn')).toBeNull()
+    const marker = diagram.querySelector('.doc-disclosure__title .lesson-presentation-marker')!
+    expect(marker.textContent).toBe('Presentation')
+    expect(marker.querySelector('svg')).not.toBeNull()
+    expect(marker.classList.contains('tour-ctl--hi')).toBe(true)
+    expect(marker.parentElement!.querySelector('.welcome-nav-arrow')!.textContent).toBe('↑Present')
+  })
+
+  it('keeps Share and the Presentation button for someone who can edit', () => {
+    renderTour(true, true)
+    const seen = walk()
+    expect(seen.slice(2, 4).map(({ body, buttons }) => [body, buttons])).toEqual([
+      [
+        'PDF gives you a ready-to-print copy of the Official version. Share sends a link or a QR code to a colleague.',
+        ['PDF', 'Word', 'Share ▾'],
+      ],
+      [
+        'Lessons with a presentation have a Presentation button on their row. Download PowerPoint to present, or PDF to print.',
+        ['Presentation ▾'],
+      ],
+    ])
+  })
+
+  it('shows a highlighted Presentation button after the print and share step', () => {
+    renderTour(true, true)
     for (let i = 0; i < 3; i++) next()
     expect(heading().textContent).toBe('Show it in class')
     const diagram = shown().querySelector('.tour-diagram')!
@@ -309,7 +337,7 @@ describe('teacher welcome tour', () => {
     expect(button.textContent).toContain('Presentation ▾')
     expect(button.classList.contains('tour-ctl--hi')).toBe(true)
     expect(button.parentElement!.querySelector('.welcome-nav-arrow')!.textContent).toBe('↑Present')
-    expect(line()).toBe('Welcome to Maandalio, Amina Odhiambo! · Step 4 of 8')
+    expect(line()).toBe('Welcome to Maandalio, Amina Odhiambo! · Step 4 of 7')
   })
 
   it('draws a catalogue row with the star highlighted, and no favorites tabs', () => {

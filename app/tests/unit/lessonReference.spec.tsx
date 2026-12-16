@@ -89,6 +89,43 @@ describe('shared lesson references', () => {
     expect(screen.getByText('(this version is no longer available)')).toBeTruthy()
   })
 
+  it('links retained working copies for a Teacher using only parent ids and the saved labels', async () => {
+    const find = vi.fn().mockImplementation(async ({ collection, overrideAccess }) => {
+      if (collection === 'decks') {
+        return { docs: [{ id: 4, lessonPlan: 3, lessonNumber: 2, officialVersion: 21 }] }
+      }
+      if (collection === 'lesson-plans') return { docs: [{ id: 3, officialVersion: 13 }] }
+      if (!overrideAccess) return { docs: [] }
+      return {
+        docs:
+          collection === 'lesson-bundle-versions'
+            ? [{ id: 12, lessonPlan: 3 }]
+            : [
+                { id: 20, deck: 4 },
+                { id: 21, deck: 4 },
+              ],
+      }
+    })
+    const refs = await resolveVersionReferences({ find } as unknown as Payload, user, [
+      { refVersion: 12, refLabel: 'Cells · v1.0.1' },
+      { refVersion: 14, refLabel: 'Cells · v1.0.2' },
+      { refDeckVersion: 20, refLabel: 'Cells · Lesson 2 presentation (1.0.1)' },
+      { refDeckVersion: 21, refLabel: 'Cells · Lesson 2 presentation (1.0.2)' },
+    ])
+    expect(refs.map((ref) => ref?.lessonHref)).toEqual([
+      '/lessons/3?version=12',
+      null,
+      '/lessons/3?presentation=20#lesson-2',
+      null,
+    ])
+    expect(refs.map((ref) => ref?.compareHref)).toEqual([null, null, null, null])
+    expect(
+      find.mock.calls
+        .filter(([options]) => options.overrideAccess)
+        .map(([options]) => options.select),
+    ).toEqual([{ lessonPlan: true }, { deck: true }])
+  })
+
   it('does not hide a database failure as an unavailable reference', async () => {
     const failure = new Error('database unavailable')
     const find = vi.fn().mockRejectedValue(failure)

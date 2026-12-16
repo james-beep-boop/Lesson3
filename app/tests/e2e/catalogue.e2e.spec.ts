@@ -13,6 +13,7 @@
  * Full rationale and measurements: DECISIONS 2026-08-04 (late).
  */
 import { test, expect, type Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
 
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import { MARK, minimalBundleContent, setupRoleFixture, type RoleFixture } from '../helpers/fixtures'
@@ -33,10 +34,10 @@ let fx: RoleFixture
 const rowFor = (page: Page) => page.locator('.substrand-row', { hasText: ROW_NAME })
 const strandFor = (page: Page) => page.locator('.strand-section').filter({ has: rowFor(page) })
 
-async function addSubstrand(id: string, name: string) {
+async function addSubstrand(id: string, name: string, subjectGrade = fx.subjectGrade) {
   const plan = await fx.payload.create({
     collection: 'lesson-plans',
-    data: { title: `${MARK}${name}`, subjectGrade: fx.subjectGrade.id },
+    data: { title: `${MARK}${name}`, subjectGrade: subjectGrade.id },
   })
   const content = minimalBundleContent()
   const version = await fx.payload.create({
@@ -44,10 +45,10 @@ async function addSubstrand(id: string, name: string) {
     data: {
       ...content,
       lessonPlan: plan.id,
-      subjectGrade: fx.subjectGrade.id,
+      subjectGrade: subjectGrade.id,
       semver: '1.0.0',
       title: `${MARK}${name}`,
-      meta: { ...content.meta, substrand_id: id, substrand_name: name },
+      meta: { ...content.meta, grade: subjectGrade.grade, substrand_id: id, substrand_name: name },
     } as never,
   })
   await fx.payload.update({
@@ -186,8 +187,7 @@ test.describe('Catalogue (/)', () => {
   })
 
   test('a favourite on a NON-Official version renders as a pinned pseudo-row', async ({ page }) => {
-    // A second version on the fixture plan, deliberately NOT the Official pointer, plus the teacher's
-    // favourite on it — the only way a pinned pseudo-row exists (§10 / PR ②).
+    // A second version on the fixture plan, plus the favorite of a Teacher with editing access.
     const pinned = await fx.payload.create({
       collection: 'lesson-bundle-versions',
       data: {
@@ -201,11 +201,11 @@ test.describe('Catalogue (/)', () => {
     })
     await fx.payload.create({
       collection: 'favorites',
-      data: { user: fx.users.teacher.id, version: pinned.id },
+      data: { user: fx.users.editor.id, version: pinned.id },
       overrideAccess: true,
     })
 
-    await loginAs(page, fx, 'teacher')
+    await loginAs(page, fx, 'editor')
     // Favorites have their own view since the 2026-11-10 interface refinement.
     await page.getByRole('button', { name: 'My favorites', exact: true }).click()
     const pinnedRow = page.locator('.substrand-row', {
@@ -231,7 +231,7 @@ test.describe('Catalogue (/)', () => {
     const teacherDetails = page.locator('details.lesson-details')
     await expect(teacherDetails.locator('summary')).toHaveText('Details')
     await teacherDetails.locator('summary').click()
-    await expect(teacherDetails.getByText('Saved by')).toBeVisible()
+    await expect(teacherDetails.locator('dt')).toHaveText(['Last updated', 'Lessons'])
     await expect(page.getByRole('link', { name: 'Compare', exact: true })).toHaveCount(0)
     await expect(page.getByRole('button', { name: /versions/ })).toHaveCount(0)
 
@@ -256,7 +256,7 @@ test.describe('Catalogue (/)', () => {
     await expect(select.locator('option', { hasText: fx.subject.name })).toHaveCount(1)
     for (const width of [320, 390, 430]) {
       await page.setViewportSize({ width, height: 800 })
-      for (const view of ['All lesson plans', 'My favorites']) {
+      for (const view of ['All subjects', 'My favorites']) {
         await page.getByRole('button', { name: view, exact: true }).click()
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -266,20 +266,22 @@ test.describe('Catalogue (/)', () => {
     }
   })
 
-  test('phone portrait: no Request editing access, PDF and Share share one row; landscape keeps it', async ({
+  test('on a phone PDF and More share one row and the editing request stays below the lessons', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await loginAs(page, fx, 'teacher')
     await page.goto(`${BASE}/lessons/${fx.plan.id}`)
-    const request = page.getByRole('button', { name: 'Request editing access' })
+    const request = page.locator('.doc-disclosures + .lesson-editing-request').getByRole('button', {
+      name: 'Ask for editing access',
+    })
     const pdf = page.getByRole('button', { name: 'PDF', exact: true })
-    const share = page.getByRole('button', { name: /^Share/ })
+    const more = page.getByRole('button', { name: 'More ▾' })
     await expect(pdf).toBeVisible()
-    await expect(share).toBeVisible()
-    await expect(request).toBeHidden()
-    const [p, s] = [await pdf.boundingBox(), await share.boundingBox()]
-    expect(Math.abs(p!.y - s!.y), 'PDF and Share on one row').toBeLessThan(4)
+    await expect(more).toBeVisible()
+    await expect(request).toBeVisible()
+    const [p, m] = [await pdf.boundingBox(), await more.boundingBox()]
+    expect(Math.abs(p!.y - m!.y), 'PDF and More on one row').toBeLessThan(4)
 
     await page.setViewportSize({ width: 844, height: 390 })
     await expect(request).toBeVisible()
@@ -387,11 +389,11 @@ test.describe('Catalogue (/)', () => {
   test('lesson page lists both slide downloads when the lesson has an Official deck', async ({
     page,
   }) => {
-    const presentationMenu = page.getByRole('button', { name: 'Lesson 1 presentation' })
+    const lesson = page.locator('details[data-lesson="1"]')
     await loginAs(page, fx, 'teacher')
     await page.goto(`${BASE}/lessons/${fx.plan.id}`)
-    await expect(page.locator('details[data-lesson="1"]')).toBeVisible()
-    await expect(presentationMenu).toHaveCount(0)
+    await expect(lesson).toBeVisible()
+    await expect(lesson.locator('.lesson-presentation-marker')).toHaveCount(0)
 
     const deck = await fx.payload.create({
       collection: 'decks',
@@ -420,9 +422,9 @@ test.describe('Catalogue (/)', () => {
     })
 
     await page.reload()
-    await presentationMenu.click()
+    await lesson.locator('summary').click()
     for (const [format, kind] of [
-      ['PPTX', 'pptx'],
+      ['PowerPoint', 'pptx'],
       ['PDF', 'pdf'],
     ]) {
       await expectPresentationDownloadRequest(
@@ -432,5 +434,190 @@ test.describe('Catalogue (/)', () => {
       )
     }
     await expect(page.getByRole('button', { name: 'Download teacher aids (.zip)' })).toHaveCount(0)
+  })
+
+  test('a teacher without saved subjects opens All subjects and can start the teaching list', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await loginAs(page, fx, 'teacher')
+    await expect(page.getByRole('button', { name: 'All subjects' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await expect(page.getByRole('combobox', { name: 'Subject' })).toBeVisible()
+    await page.getByRole('button', { name: 'My subjects' }).click()
+    await expect(page.getByText('Tell us what you teach to see your subjects first.')).toBeVisible()
+    await expect(page.locator('.lp-views__count')).toHaveText('0 plans')
+    await page.getByRole('link', { name: 'Tell us what you teach' }).click()
+    await expect(page.getByRole('heading', { name: 'What do you teach?' })).toBeVisible()
+  })
+
+  test('My subjects uses the saved grades and remembers the tab, with one row of tabs on phones', async ({
+    page,
+  }) => {
+    const chemistry = await fx.payload.create({
+      collection: 'subjects',
+      data: { name: `${MARK}Chemistry` },
+    })
+    const [biology10, chemistry10] = await Promise.all(
+      [fx.subject.id, chemistry.id].map((subject) =>
+        fx.payload.create({ collection: 'subject-grades', data: { subject, grade: 10 } }),
+      ),
+    )
+    await addSubstrand('1.1', `${MARK}Grade 10 cells`, biology10)
+    await addSubstrand('1.1', `${MARK}Grade 10 reactions`, chemistry10)
+    await fx.payload.update({
+      collection: 'users',
+      id: fx.users.teacher.id,
+      data: { teaches: [biology10.id, chemistry10.id] },
+    })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await loginAs(page, fx, 'teacher')
+
+    const mySubjects = page.getByRole('button', { name: 'My subjects' })
+    const allSubjects = page.getByRole('button', { name: 'All subjects' })
+    const grades = page.getByRole('group', { name: 'Grades' })
+    const subject = page.getByRole('combobox', { name: 'Subject' })
+    const views = page.getByRole('group', { name: 'Show' }).getByRole('button')
+    const headings = page.locator('.sg-head')
+    const count = page.locator('.lp-views__count')
+    const search = page.getByRole('searchbox', { name: 'Search lesson plans' })
+    await expect(mySubjects).toHaveAttribute('aria-pressed', 'true')
+    await expect(views).toHaveText(['My subjects', 'All subjects', 'My favorites'], {
+      useInnerText: true,
+    })
+    await expect(headings).toHaveText([
+      subjectGradeLabel(fx.subject.name, 10),
+      subjectGradeLabel(chemistry.name, 10),
+    ])
+    await expect(count).toHaveText('2 plans')
+    await expect(page.locator('.lp-teaching')).toHaveText(
+      `Your subjects: ${fx.subject.name} Grade 10, ${chemistry.name} Grade 10 · Change`,
+    )
+    await expect(page.getByRole('link', { name: 'Change' })).toHaveAttribute(
+      'href',
+      '/what-i-teach',
+    )
+    await expect(subject).toHaveCount(0)
+    await expect(grades).toHaveCount(0)
+    await search.fill(`${MARK}Grade 10 reactions`)
+    await expect(page.locator('.substrand-name')).toHaveCount(1)
+    await expect(page.locator('.substrand-name')).toContainText(`${MARK}Grade 10 reactions`)
+    await expect(count).toHaveText('1 plan')
+    await search.fill('')
+
+    await page.setViewportSize({ width: 360, height: 800 })
+    await expect(views).toHaveText(['My subjects', 'All', 'Favorites'], { useInnerText: true })
+    const boxes = await Promise.all((await views.all()).map((view) => view.boundingBox()))
+    for (const box of boxes) {
+      expect(box!.y).toBe(boxes[0]!.y)
+      expect(box!.height).toBe(boxes[0]!.height)
+    }
+    expect(boxes.at(-1)!.x + boxes.at(-1)!.width).toBeLessThanOrEqual(360)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+
+    await allSubjects.click()
+    await expect(subject).toBeVisible()
+    await expect(grades).toBeVisible()
+    await expect(
+      page.getByRole('heading', { name: subjectGradeLabel(fx.subject.name, 12) }),
+    ).toBeVisible()
+    const allCount = `${await page.locator('.substrand-row').count()} plans`
+    await expect(count).toHaveText(allCount)
+
+    // A bare catalogue request must render the remembered tab even before hydration.
+    for (const [label, expectedCount] of [
+      ['All subjects', allCount],
+      ['My favorites', '0 plans'],
+    ]) {
+      const tab = page.getByRole('button', { name: label, exact: true })
+      await tab.click()
+      const response = await page.request.get(`${BASE}/`)
+      expect(response.ok()).toBe(true)
+      const firstRender = await page.evaluate(
+        (html) => {
+          const doc = new DOMParser().parseFromString(html, 'text/html')
+          return {
+            tab: doc
+              .querySelector('.lp-views__option[aria-pressed="true"]')
+              ?.getAttribute('aria-label'),
+            subjectFilter: !!doc.querySelector('.filter-group--subject select'),
+            gradeFilter: !!doc.querySelector('.filter-grades'),
+            teachingLine: !!doc.querySelector('.lp-teaching'),
+            count: doc.querySelector('.lp-views__count')?.textContent,
+          }
+        },
+        await response.text(),
+      )
+      expect(firstRender).toEqual({
+        tab: label,
+        subjectFilter: true,
+        gradeFilter: true,
+        teachingLine: false,
+        count: expectedCount,
+      })
+      await page.goto(BASE)
+      await page.reload()
+      await expect(tab).toHaveAttribute('aria-pressed', 'true')
+      await expect(subject).toBeVisible()
+    }
+  })
+
+  test('teachers find supporting downloads on the lesson page and teachers with editing access keep the disclosure', async ({
+    page,
+  }) => {
+    // Three sign-ins and two page loads.
+    test.slow()
+    const title = `${MARK}Quick Check`
+    const pdf = await readFile(new URL('../fixtures/pdf-library/public-wire.pdf', import.meta.url))
+    // Uploaded through the app, so the file lands on the app's disk (a local `payload.create` here
+    // would write it to the test runner's disk, where the app cannot serve it).
+    await loginAs(page, fx, 'subjectAdmin')
+    const uploaded = await page.request.post(`${BASE}/api/supporting-files`, {
+      multipart: {
+        _payload: JSON.stringify({
+          lessonPlan: fx.plan.id,
+          lessonNumber: 1,
+          title,
+          kind: 'quick-check',
+        }),
+        file: { name: 'quick-check.pdf', mimeType: 'application/pdf', buffer: pdf },
+      },
+    })
+    expect(uploaded.status(), await uploaded.text()).toBe(201)
+    const file = ((await uploaded.json()) as { doc: { filename: string } }).doc
+    await page.context().clearCookies()
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await loginAs(page, fx, 'teacher')
+    await page.getByRole('button', { name: 'All subjects' }).click()
+    await strandFor(page).locator('summary.strand-head').click()
+    const row = rowFor(page)
+    await expect(row.locator('summary', { hasText: 'Supporting documents' })).toHaveCount(0)
+    await expect(row.getByRole('button', { name: 'PDF', exact: true })).toBeVisible()
+    await expect(row.getByRole('button', { name: 'Word', exact: true })).toBeVisible()
+    await row.locator('a.substrand-link').click()
+    await page.getByRole('button', { name: 'More ▾', exact: true }).click()
+    const href = `/api/supporting-files/file/${encodeURIComponent(file.filename)}`
+    await expect(page.getByRole('link', { name: title, exact: true })).toHaveAttribute('href', href)
+    expect((await page.request.get(`${BASE}${href}`)).ok()).toBe(true)
+
+    await page.context().clearCookies()
+    await loginAs(page, fx, 'editor')
+    await page.getByRole('button', { name: 'All subjects' }).click()
+    // The same browser remembers the strand opened before changing accounts.
+    const disclosure = row.locator('summary', { hasText: 'Supporting documents' })
+    await expect(disclosure).toBeVisible()
+    await disclosure.click()
+    await expect(row.getByRole('link', { name: title, exact: true })).toBeVisible()
+  })
+
+  test('Site Administrators keep the existing two views', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await loginAs(page, fx, 'siteAdmin')
+    await expect(page.getByRole('group', { name: 'Show' }).getByRole('button')).toHaveText([
+      'All lesson plans',
+      'My favorites',
+    ])
   })
 })

@@ -6,6 +6,7 @@
 import React from 'react'
 
 import DocButtons from './DocButtons'
+import SupportingFileDownload from './SupportingFileDownload'
 import type { DeliverableTag } from '@/generator/exportArtifacts'
 import { DELIVERABLE_LABELS, secondaryDeliverables } from '@/generator/deliverables'
 import { SUPPORTING_FILE_KINDS, type SupportingFileLink } from '@/lib/supportingFiles'
@@ -54,24 +55,13 @@ export default function DocStrip({
             <div className="doc-strip-kind" key={value}>
               <strong className="doc-strip-label">{label}</strong>
               <ul className="doc-strip">
-                {files.map(({ id, filename, title, lessonNumber }) => {
-                  const extension = filename.match(/\.[^.]+$/)?.[0] ?? ''
-                  return (
-                    <li className="doc-strip-item" key={id}>
-                      <span className="doc-strip-label">
-                        {lessonNumber != null && `Lesson ${lessonNumber} · `}
-                        <a
-                          href={`/api/supporting-files/file/${encodeURIComponent(filename)}`}
-                          download={
-                            title.toLowerCase().endsWith(extension) ? title : title + extension
-                          }
-                        >
-                          {title}
-                        </a>
-                      </span>
-                    </li>
-                  )
-                })}
+                {files.map((file) => (
+                  <li className="doc-strip-item" key={file.id}>
+                    <span className="doc-strip-label">
+                      <SupportingFileDownload file={file} />
+                    </span>
+                  </li>
+                ))}
               </ul>
             </div>
           )

@@ -26,6 +26,11 @@ test.beforeAll(async () => {
     } as never,
   })
   versionId = version.id
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: fx.plan.id,
+    data: { officialVersion: versionId },
+  })
 })
 test.afterAll(async () => {
   await fx?.teardown()
@@ -35,8 +40,8 @@ test('the lesson page offers both companion documents in Word and PDF', async ({
   await loginAs(page, fx, 'teacher')
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto(`${BASE}/lessons/${fx.plan.id}?version=${versionId}`)
-  await page.getByRole('button', { name: 'Share ▾' }).click()
-  const download = page.getByRole('group', { name: 'Download', exact: true })
+  await page.getByRole('button', { name: 'More ▾' }).click()
+  const download = page.getByRole('group', { name: 'Other documents', exact: true })
   for (const label of ['Compact Teacher Guide', 'Student Summary Table']) {
     await expect(
       download.getByRole('button', { name: `Open ${label} as PDF`, exact: true }),
@@ -48,7 +53,7 @@ test('the lesson page offers both companion documents in Word and PDF', async ({
 })
 
 for (const role of ['teacher', 'editor'] as const) {
-  test(`${role === 'teacher' ? 'Teacher' : 'Teacher with editing access'} can inspect the selected version in Standard mode`, async ({
+  test(`${role === 'teacher' ? 'Teacher' : 'Teacher with editing access'} can open Details in Standard mode`, async ({
     page,
   }) => {
     await loginAs(page, fx, role)
@@ -70,9 +75,15 @@ for (const role of ['teacher', 'editor'] as const) {
         role === 'teacher' ? 'Details' : 'Versions & details',
       )
       await expect(disclosure).toHaveAttribute('open', '')
-      await expect(fields).toContainText(fx.users.editor.name)
-      await expect(fields).toContainText(fx.version.semver)
-      await expect(fields.locator('time')).toHaveCount(2)
+      if (role === 'teacher') {
+        await expect(fields.locator('dt')).toHaveText(['Last updated', 'Lessons'])
+        await expect(fields.locator('time')).toHaveCount(1)
+      } else {
+        await expect(fields).toContainText(fx.users.editor.name)
+        const basedOn = fields.locator('dt:text-is("Based on version") + dd')
+        await expect(basedOn).toHaveText(fx.version.semver!)
+        await expect(fields.locator('time')).toHaveCount(2)
+      }
       await expect(fields).not.toContainText(fx.users.editor.email)
       await expect(page).toHaveURL(`${BASE}/lessons/${fx.plan.id}?version=${versionId}`)
       expect(await fields.evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(
@@ -82,11 +93,16 @@ for (const role of ['teacher', 'editor'] as const) {
       await expect(fields).toBeHidden()
     }
 
-    // Following another version starts closed and displays that version's own provenance.
-    await page.goto(`${BASE}/lessons/${fx.plan.id}`)
+    // A second visit starts closed. For someone with editing access, the base is still readable.
+    const nextId = role === 'teacher' ? versionId : fx.version.id
+    await page.goto(`${BASE}/lessons/${fx.plan.id}?version=${nextId}`)
     await expect(disclosure).not.toHaveAttribute('open')
     await toggle.click()
-    await expect(fields).toContainText('Not recorded')
-    await expect(fields).not.toContainText(fx.users.editor.name)
+    if (role === 'teacher') {
+      await expect(fields.locator('dt')).toHaveText(['Last updated', 'Lessons'])
+    } else {
+      await expect(fields).toContainText('Not recorded')
+      await expect(fields).not.toContainText(fx.users.editor.name)
+    }
   })
 }

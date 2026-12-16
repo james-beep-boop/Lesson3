@@ -103,6 +103,12 @@ beforeAll(async () => {
     } as never,
     overrideAccess: true,
   })) as { id: number; lessons?: unknown[] }
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: fx.plan.id,
+    data: { officialVersion: withFe.id },
+    overrideAccess: true,
+  })
   const tokens: string[] = []
   for (const key of ROLES) tokens.push(await login(fx.users[key].email, fx.password))
   ROLES.forEach((key, i) => (token[key] = tokens[i]!))
@@ -207,9 +213,9 @@ describe('per-document download of the teacher key follows the plan’s read acc
   }, 200_000)
 
   it('404 for the key on a version that has no final explanation', async () => {
-    await prepare(fx.version.id, 'teacher', 'docx')
+    await prepare(fx.version.id, 'editor', 'docx')
     const res = await fetch(url(docUrl(fx.version.id, 'teacherKey', 'docx')), {
-      headers: auth('teacher'),
+      headers: auth('editor'),
     })
     expect(res.status).toBe(404)
   }, 200_000)

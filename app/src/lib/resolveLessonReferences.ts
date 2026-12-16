@@ -1,5 +1,6 @@
 /** Resolve a page's saved-version references in a few batched, viewer-scoped reads. */
 import type { Payload } from 'payload'
+import { isEditorFor } from '../access'
 import type { User } from '../payload-types'
 import {
   isPresentationLabel,
@@ -8,17 +9,15 @@ import {
   type ReferenceView,
 } from './lessonReference'
 import { distinctIds, relId } from './relId'
+import { findVersionLinkTargets } from './versionLinkTargets'
+import { deckSeries, planSeries } from './versionSeries'
 
 type Referencing = { refVersion?: unknown; refDeckVersion?: unknown; refLabel?: string | null }
 
 /**
- * Resolve every reference on a page at once, as the viewer: one read for the referenced versions, one for
- * their sources; and for presentation references (issue 654), one for the presentation versions and one
- * for their presentations.
- *
- * ⚑ A NULL OR UNREADABLE `refVersion` GETS NO LINK AT ALL — not a lesson link (which would open the
- * Official version instead) and not Compare changes (GPT review 2026-10-09). The snapshot label still says
- * what it was. The same holds for a presentation reference.
+ * Resolve saved references in batches. Working-copy links can land on the Official with a notice
+ * (issue 921). A Compare link still requires both versions to be readable by the viewer. For
+ * deleted references and replaced versions the viewer cannot read, only the snapshot label remains.
  */
 export async function resolveVersionReferences(
   payload: Payload,
@@ -51,9 +50,26 @@ export async function resolveVersionReferences(
       : [],
   ])
   const byId = new Map(readable.map((v) => [v.id, v]))
+  const deckVersionById = new Map(readableDeckVersions.map((v) => [v.id, v]))
+  const [planTargets, deckTargets] = await Promise.all([
+    findVersionLinkTargets(
+      payload,
+      planSeries,
+      versionIds.filter((id) => !byId.has(id)),
+    ),
+    findVersionLinkTargets(
+      payload,
+      deckSeries,
+      deckVersionIds.filter((id) => !deckVersionById.has(id)),
+    ),
+  ])
   const sourceIds = distinctIds(readable.map((v) => relId(v.sourceVersion)))
-  const deckIds = distinctIds(readableDeckVersions.map((v) => relId(v.deck)))
-  const [readableSources, readableDecks] = await Promise.all([
+  const deckIds = distinctIds([
+    ...readableDeckVersions.map((v) => relId(v.deck)),
+    ...deckTargets.values(),
+  ])
+  const fallbackPlanIds = distinctIds([...planTargets.values()])
+  const [readableSources, readableDecks, fallbackPlans] = await Promise.all([
     sourceIds.length
       ? payload
           .find({
@@ -69,25 +85,55 @@ export async function resolveVersionReferences(
           .find({
             collection: 'decks',
             where: { id: { in: deckIds } },
-            select: { lessonPlan: true, lessonNumber: true },
+            select: {
+              lessonPlan: true,
+              lessonNumber: true,
+              officialVersion: true,
+              subjectGrade: true,
+            },
+            ...read,
+          })
+          .then((r) => r.docs)
+      : [],
+    fallbackPlanIds.length
+      ? payload
+          .find({
+            collection: 'lesson-plans',
+            where: { id: { in: fallbackPlanIds } },
+            select: { officialVersion: true, subjectGrade: true },
             ...read,
           })
           .then((r) => r.docs)
       : [],
   ])
   const deckById = new Map(readableDecks.map((d) => [d.id, d]))
-  const deckVersionById = new Map(readableDeckVersions.map((v) => [v.id, v]))
+  const fallbackPlanById = new Map(fallbackPlans.map((plan) => [plan.id, plan]))
+  const canFollowWorkingLink = (
+    parent: { officialVersion?: unknown; subjectGrade?: unknown },
+    versionId: number,
+  ) => {
+    const officialId = relId(parent.officialVersion)
+    return (
+      officialId != null &&
+      officialId !== versionId &&
+      !isEditorFor(user, relId(parent.subjectGrade) ?? undefined)
+    )
+  }
 
   return posts.map((post) => {
     const deckVersionId = relId(post.refDeckVersion)
     if (deckVersionId != null) {
       const label = post.refLabel ?? UNNAMED_PRESENTATION_LABEL
-      const deck = deckById.get(relId(deckVersionById.get(deckVersionId)?.deck) ?? -1)
+      const deckId =
+        relId(deckVersionById.get(deckVersionId)?.deck) ?? deckTargets.get(deckVersionId)
+      const deck = deckId == null ? undefined : deckById.get(deckId)
       const planId = relId(deck?.lessonPlan)
       return {
         label,
         lessonHref:
-          deck?.lessonNumber != null && planId != null
+          deck?.lessonNumber != null &&
+          planId != null &&
+          (deckVersionById.has(deckVersionId) || canFollowWorkingLink(deck, deckVersionId))
             ? presentationHref(planId, deck.lessonNumber, deckVersionId)
             : null,
         compareHref: null,
@@ -102,15 +148,21 @@ export async function resolveVersionReferences(
     }
     const label = post.refLabel ?? 'A lesson version'
     const version = versionId == null ? undefined : byId.get(versionId)
-    const planId = relId(version?.lessonPlan)
-    if (!version || planId == null) return { label, lessonHref: null, compareHref: null }
-    const sourceId = relId(version.sourceVersion)
+    const fallback =
+      versionId == null ? undefined : fallbackPlanById.get(planTargets.get(versionId) ?? 0)
+    const planId =
+      relId(version?.lessonPlan) ??
+      (fallback && versionId != null && canFollowWorkingLink(fallback, versionId)
+        ? fallback.id
+        : null)
+    if (planId == null || versionId == null) return { label, lessonHref: null, compareHref: null }
+    const sourceId = relId(version?.sourceVersion)
     return {
       label,
-      lessonHref: `/lessons/${planId}?version=${version.id}`,
+      lessonHref: `/lessons/${planId}?version=${versionId}`,
       compareHref:
         sourceId != null && readableSources.has(sourceId)
-          ? `/lessons/${planId}/compare?from=${sourceId}&to=${version.id}`
+          ? `/lessons/${planId}/compare?from=${sourceId}&to=${versionId}`
           : null,
     }
   })

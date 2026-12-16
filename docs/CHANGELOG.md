@@ -10,6 +10,14 @@ Concise record of delivered product changes, newest first. Detailed implementati
 
 ## Unreleased
 
+- **Lesson Plans (#924).** My subjects shows the subjects and grades you teach. The browser remembers which tab you chose. Open a lesson plan to find its supporting documents when you don't have editing access.
+
+- **Simpler lesson pages (#922).** For subjects and grades you cannot edit, open a lesson to download its presentation, use More for other documents, and ask for editing access at the foot of the page.
+
+- **What I teach (#923).** Save the subjects and grades you teach, then choose separately whether to ask for editing access. Reopen What I teach from the account menu to change your choices.
+
+- **Official lesson plans and presentations (#921).** Teachers can open only the Official versions for subjects and grades they cannot edit. Shared links to a saved working copy open the current version with a note.
+
 - **Off-site backups for Online schools (#899).** A Site Administrator can use a one-time code from
   ARES to send encrypted copies to Kenya Lessons. Backups shows the first upload's size and
   progress, the last good copy, and whether the store could be reached. The school can check or

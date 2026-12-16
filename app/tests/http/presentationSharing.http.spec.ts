@@ -7,10 +7,8 @@
  *   POST /api/discussion-topics   { refDeckVersion }                     a discussion about one
  *   POST /api/discussion-replies  { refDeckVersion }                     a reply about one
  *
- * Each gets its 401, its 404 (or the 400 a reference refusal is), and its happy path. None has a 403
- * of its own: every signed-in user may read every presentation, so a version the caller cannot read
- * is shown in-process, with the read rule narrowed for one test (`tests/int/presentationReferences.int
- * .spec.ts`, the approach approved for issue 653). The forum's posting gate is the one 403 here.
+ * Each gets its 401, its 404 (or the 400 a reference refusal is), and its happy path.
+ * The forum's posting gate also has a 403 case.
  *
  * Like the lesson-plan email tests (`endpoints.http.spec.ts`), the 202 runs only where SMTP is set up
  * and the 503 only where it is not. CI's running app has no SMTP, so the 202 of both routes is also
@@ -151,6 +149,11 @@ beforeAll(async () => {
     collection: 'decks',
     id: deckId,
     data: { officialVersion: deckVersionId },
+  })
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: fx.plan.id,
+    data: { officialVersion: planVersionId },
   })
   // The plan's Official version names the plan in the label.
   label = `${content.meta.substrand_name} · Lesson 1 presentation (1.0.2)`

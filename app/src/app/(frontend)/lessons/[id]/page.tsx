@@ -21,11 +21,13 @@ import { readingDisclosures } from '@/lib/lessonAnchors'
 import DisclosureLinks from './DisclosureLinks'
 import EditActions from './EditActions'
 import { hasUnsavedWork } from '@/lib/editRecovery/kernel'
-import { planSeries, versionRoundNote } from '@/lib/versionSeries'
+import { deckSeries, planSeries, versionRoundNote } from '@/lib/versionSeries'
+import { findVersionLinkTargets } from '@/lib/versionLinkTargets'
 import ShareMenu from './ShareMenu'
 import PresentationMenu, {
   PresentationButtonSpace,
   PresentationList,
+  SlidesIcon,
   type SlideDeck,
 } from './PresentationMenu'
 import { presentationMenuKey } from './presentationMenuKey'
@@ -53,6 +55,7 @@ import OfficialUpdateNotice from '@/components/OfficialUpdateNotice'
 import LessonDetails from '@/components/LessonDetails'
 import { readLessonDetails, readLessonUserName } from '@/lib/lessonDetails'
 import { deckOnPlanVersion, lessonAttachmentSelect } from '@/lib/derivedLessonEffects'
+import { supportingFileLinks, supportingFileLinkSelect } from '@/lib/supportingFiles'
 import { changedPlanLessonTitles } from '@/decks/planLessonTitle'
 import { countUsage } from '@/lib/usageCounts'
 
@@ -61,9 +64,8 @@ const PRESENTATION_NOTICE_ID = 'presentation-notice'
 
 /**
  * Lesson Plan detail (Official-version model). The route id is a LESSON PLAN id; by default we
- * render its Official version, and `?version=<id>` selects any other retained version (the version
- * selector below). Teachers can view/export every version — Official is just the default + trust
- * marker, not an access gate.
+ * render its Official version, and `?version=<id>` selects a readable version. A retained
+ * working-copy link can also land on the Official when the teacher cannot edit this subject-grade.
  */
 export default async function LessonView({
   params,
@@ -96,8 +98,7 @@ export default async function LessonView({
   const sgId = toId(plan.subjectGrade as never)
   const canEdit = isEditorFor(user, sgId)
   const canMakeOfficial = isSubjectAdminFor(user, sgId)
-  // A teacher who already asked for this subject-grade (on What I teach or here) sees that, not the
-  // button again (issue 729). Only the signed-in user's own pending request counts.
+  // Only the signed-in user's own pending request for this subject-grade counts (issue 729).
   const [versions, { forumEnabled, advancedTools, onlineSchool }, editingRequested] =
     await Promise.all([
       findReadableVersions(payload, { planId: plan.id, user }, { withAncestry: canEdit }),
@@ -108,11 +109,15 @@ export default async function LessonView({
 
   const officialId = relId(plan.officialVersion)
   const official = versions.find((v) => v.id === officialId)
-  // Selected version: an explicit `?version=` that belongs to this plan, else (no id given) Official.
-  // ⚑ An explicit id that does NOT resolve is stated, never substituted with Official — see
-  // `lib/requestedVersion.ts` (operator decision 2026-10-09).
   const requested = resolveRequestedVersion(sp.version, versions)
-  if (requested.kind === 'unavailable') {
+  const requestedId = relId(sp.version)
+  const planLinkFallsBack =
+    requested.kind === 'unavailable' &&
+    official != null &&
+    !canEdit &&
+    requestedId != null &&
+    (await findVersionLinkTargets(payload, planSeries, [requestedId])).get(requestedId) === plan.id
+  if (requested.kind === 'unavailable' && !planLinkFallsBack) {
     return (
       <article className="lesson">
         <PageHeader
@@ -139,7 +144,9 @@ export default async function LessonView({
   // "Based on an older plan" for a version kept from before a replace (issue 770).
   const roundNote = versionRoundNote(planSeries, selected, plan.round)
   const archived = Boolean(selected.replacedAt)
-  const details = await readLessonDetails(payload, { versionId: selectedId, user, versions })
+  const versionDetails = canEdit
+    ? await readLessonDetails(payload, { versionId: selectedId, user, versions })
+    : null
   // Match the library: the heading shows the clean sub-strand name, not the shouty stored
   // "SUBJECT GRADE N:" title (which still appears, faithfully, inside the generated document
   // preview below). A muted context line carries the subject + grade.
@@ -153,7 +160,7 @@ export default async function LessonView({
 
   const showVersions = canEdit && versions.length > 1
 
-  const notice = officialUpdateNotice(plan, official, showVersions ? versions : [])
+  const notice = canEdit ? officialUpdateNotice(plan, official, showVersions ? versions : []) : null
   const uploaderName =
     notice?.uploaderId == null ? null : await readLessonUserName(payload, user, notice.uploaderId)
   // Shown in Standard and Advanced alike (operator decision 2026-10-26): a new ARES release is when
@@ -179,7 +186,7 @@ export default async function LessonView({
   // The caller's favorite row for the VIEWED version (§10, per-version by design 2026-07-06:
   // favoriting 1.0.2 pins that snapshot). Explicitly own-only, including Site Admins; presence + row
   // id drive the heading star, which follows the version selector.
-  const [{ docs: favRows }, { docs: decks }] = await Promise.all([
+  const [{ docs: favRows }, { docs: decks }, supporting] = await Promise.all([
     findPersonalFavorites(payload, { user, versionId: selectedId }),
     // An ARES lesson key can match even after the plan's sub-strand number has changed.
     payload.find({
@@ -195,6 +202,19 @@ export default async function LessonView({
       sort: 'lessonNumber',
       select: { lessonNumber: true, lessonKey: true, substrandId: true, officialVersion: true },
     }),
+    // Teachers find uploaded supporting files in this menu. Editable plans keep them on the catalogue row.
+    canEdit
+      ? null
+      : payload.find({
+          collection: 'supporting-files',
+          where: { lessonPlan: { equals: plan.id }, kind: { not_equals: 'deck-art' } },
+          user,
+          overrideAccess: false,
+          depth: 0,
+          pagination: false,
+          sort: 'title',
+          select: supportingFileLinkSelect,
+        }),
   ])
   const favoriteId = favRows[0]?.id ?? null
 
@@ -233,13 +253,19 @@ export default async function LessonView({
     ? generated
     : generated.map((d) => ({ ...d, html: labelOutsideLinks(d.html, ownAddresses) }))
   const lessonNumbers = new Set(disclosures.map(({ lessonNumber }) => lessonNumber))
-  const selectedVersion = decks.length
-    ? await findReadableVersion(payload, {
-        id: selectedId,
-        user,
-        select: { ...lessonAttachmentSelect, meta: { substrand_id: true } },
-      })
-    : null
+  const selectedVersion =
+    decks.length || !canEdit
+      ? await findReadableVersion(payload, {
+          id: selectedId,
+          user,
+          select: { ...lessonAttachmentSelect, meta: { substrand_id: true }, updatedAt: true },
+        })
+      : null
+  const supportingFiles = supportingFileLinks(
+    supporting?.docs,
+    selectedVersion?.lessons?.length ?? 0,
+    selectedVersion,
+  )
   const pageDecks = selectedVersion
     ? decks
         .flatMap((deck) => {
@@ -249,9 +275,8 @@ export default async function LessonView({
         .sort((a, b) => a.lessonNumber - b.lessonNumber)
     : []
   // A presentation reference (a message, a discussion or an email link, issue 654) lands here with
-  // `?presentation=<presentation version id>#lesson-<n>`: that lesson's Presentation menu opens on
-  // the referenced version. One the reader cannot read, or that is not a presentation of a lesson on
-  // this page, is said, not swallowed.
+  // `?presentation=<presentation version id>#lesson-<n>`: that lesson opens on the referenced
+  // presentation if readable, or its Official for a teacher following a working link.
   const askedPresentation = sp.presentation != null && sp.presentation !== ''
   const referencedId = askedPresentation ? relId(sp.presentation) : null
   const referenced =
@@ -267,13 +292,20 @@ export default async function LessonView({
           })
           .catch(nullOnNotVisible)
       : null
-  const referencedDeckId = referenced
-    ? pageDecks.find((deck) => deck.id === relId(referenced.deck))?.id
-    : undefined
+  const fallbackDeckId =
+    !referenced && !canEdit && referencedId != null
+      ? (await findVersionLinkTargets(payload, deckSeries, [referencedId])).get(referencedId)
+      : undefined
+  const presentationLinkFallsBack = decks.some(
+    (deck) => deck.id === fallbackDeckId && relId(deck.officialVersion) !== referencedId,
+  )
+  const referencedDeck =
+    relId(referenced?.deck) ?? (presentationLinkFallsBack ? fallbackDeckId : null)
+  const arrivalDeck = pageDecks.find((deck) => deck.id === referencedDeck)
+  const referencedDeckId = arrivalDeck?.id
   const presentationUnavailable = askedPresentation && referencedDeckId == null
   // Readable, but its lesson is not in this version (the Official one has fewer lessons than the
   // version it was sent from): offer the newest readable version that has it.
-  const referencedDeck = relId(referenced?.deck)
   const elsewhere =
     referenced && referencedDeckId == null && referencedDeck != null
       ? await planVersionWithPresentation(payload, {
@@ -326,7 +358,7 @@ export default async function LessonView({
       : { docs: [] },
   ])
   const deckVersionById = new Map(deckVersions.map((version) => [version.id, version]))
-  // lesson number → its presentation, for the Presentation ▾ on that lesson's row (issue 652).
+  // Lesson number → the presentation shown with that lesson.
   const deckByLesson = new Map<number, SlideDeck>(
     shownDecks.map((deck) => {
       const deckVersion = deckVersionById.get(relId(deck.officialVersion) ?? -1)
@@ -349,6 +381,18 @@ export default async function LessonView({
     mode,
     canDiscuss: forumEnabled,
   }
+  const details = canEdit
+    ? versionDetails
+    : selectedVersion && {
+        updatedAt: selectedVersion.updatedAt,
+        lessons: selectedVersion.lessons?.length ?? 0,
+        presentations: shownDecks.length,
+      }
+  const arrivalTargetId = presentationUnavailable
+    ? PRESENTATION_NOTICE_ID
+    : !canEdit && arrivalDeck
+      ? `lesson-${arrivalDeck.lessonNumber}-presentation`
+      : null
 
   return (
     <article className="lesson">
@@ -362,13 +406,13 @@ export default async function LessonView({
           </>
         }
       >
-        {/* Subject · grade moved up into the grey label (interface refinement 2026-11-10); this line
-            keeps the version and the Official trust marker, read by everyone. */}
-        <p className="lesson-context">
-          Lesson version {releaseVersionLabel(selected)}
-          {selectedId === officialId && <strong className="official-tag"> · Official</strong>}
-          {roundNote && <span> · {roundNote}</span>}
-        </p>
+        {canEdit && (
+          <p className="lesson-context">
+            Lesson version {releaseVersionLabel(selected)}
+            {selectedId === officialId && <strong className="official-tag"> · Official</strong>}
+            {roundNote && <span> · {roundNote}</span>}
+          </p>
+        )}
         {/* ⚑ "Versions & details" GROUPS the controls; it does not widen their audience. The version
             chip and Compare stay behind the same gate as before (teacher-first lock, DECISIONS
             2026-07-08 §4): someone who can edit, and only when there is a real choice. Everyone else
@@ -398,12 +442,19 @@ export default async function LessonView({
         )}
       </PageHeader>
 
-      {notice && (
-        <OfficialUpdateNotice
-          changedAt={notice.changedAt}
-          previousSemver={notice.previousSemver}
-          uploaderName={uploaderName}
-        />
+      {planLinkFallsBack || presentationLinkFallsBack ? (
+        <p className="disc-notice lesson-release-notice" role="note">
+          The link you followed was to a working copy of this lesson plan. This is the current
+          version, the one to teach from.
+        </p>
+      ) : (
+        notice && (
+          <OfficialUpdateNotice
+            changedAt={notice.changedAt}
+            previousSemver={notice.previousSemver}
+            uploaderName={uploaderName}
+          />
+        )
       )}
       {combineSuggestion && (
         <NewerAresPrompt
@@ -421,7 +472,7 @@ export default async function LessonView({
       {/* Sticky while reading (critique 2026-07-12): the action bar plus the in-page jump nav
           stay reachable through an 8-lesson scroll instead of vanishing after the first screen. */}
       <div className="lesson-toolbar">
-        <div className="export-bar">
+        <div className={canEdit ? 'export-bar' : 'export-bar export-bar--simple'}>
           {/* A replaced version (issue 770; only a Site administrator sees one) is the archive's
               read-only view: downloads stay, Edit only continues the viewer's own draft on it, and
               it is never made Official (review of #795, R5). */}
@@ -433,8 +484,7 @@ export default async function LessonView({
               hasDraft={hasDraft}
             />
           )}
-          {/* T3: viewers without edit rights can ask for them — recipients resolve server-side. */}
-          {!canEdit && <RequestEditingButton planId={plan.id} requested={editingRequested} />}
+          {!canEdit && <span className="export-bar__plan-label muted">Lesson plan</span>}
           {/* ⚑ THE LESSON PLAN'S OWN PDF / WORD, back on this page (user, 2026-08-30) — this
               PARTLY REVERSES the 2026-07-17 "every download lives in ONE place" consolidation, and
               deliberately. That decision was sound about the FULL per-document strip and it stays
@@ -449,7 +499,7 @@ export default async function LessonView({
           <DocButtons versionId={selectedId} tag={PRIMARY_DELIVERABLE} variant="toolbar" />
           {/* Share ▾ (declutter L2): Download-all zips + the SUPPORTING documents' downloads +
               Email + Message fold into one menu — the Lesson plan's own pair sits outside it, above.
-              The hairline dividing the output group from the edit/request group now belongs to that
+              The hairline dividing the output group from the edit group now belongs to that
               pair, which opens the group; `.share-wrap` carries no border of its own any more. */}
           <ShareMenu
             planId={plan.id}
@@ -457,10 +507,12 @@ export default async function LessonView({
             subStrandName={title}
             semver={selected.semver}
             deliverables={deliverables}
+            supportingFiles={supportingFiles}
             canDiscuss={sharing.canDiscuss}
             smtpEnabled={sharing.smtpEnabled}
             hasPresentations={shownDecks.length > 0}
             mode={mode}
+            simple={!canEdit}
           />
         </div>
         {navItems.length > 0 && (
@@ -537,22 +589,39 @@ export default async function LessonView({
             const disclosure = (
               <details key={d.id} id={d.id} className="doc-disclosure" data-lesson={d.lessonNumber}>
                 <summary className="doc-disclosure__title">
-                  {/* Only a lesson with a presentation gets the button; every other row is as before.
-                      Its title is then a span that can shrink and break inside a long word, so the
-                      button never pushes the row wider than the page. */}
                   {deck ? (
                     <>
                       <span className="presentation-list__title">{d.title}</span>
-                      <PresentationButtonSpace />
+                      {canEdit ? (
+                        <PresentationButtonSpace />
+                      ) : (
+                        <span
+                          className="lesson-presentation-marker muted"
+                          role="img"
+                          aria-label="Presentation"
+                        >
+                          <SlidesIcon />
+                          <span>Presentation</span>
+                        </span>
+                      )}
                     </>
                   ) : (
                     d.title
                   )}
                 </summary>
+                {deck && !canEdit && (
+                  <PresentationMenu
+                    key={presentationMenuKey(selectedId, deck, deck.id === referencedDeckId)}
+                    planVersionId={selectedId}
+                    deck={deck}
+                    subStrandName={title}
+                    inline
+                  />
+                )}
                 <div className="doc-preview" dangerouslySetInnerHTML={{ __html: d.html }} />
               </details>
             )
-            if (!deck) return disclosure
+            if (!deck || !canEdit) return disclosure
             // The menu sits beside the summary, not in it, and comes first so that it is next to the
             // summary in tab order even when the lesson is open (see PresentationMenu.tsx).
             return (
@@ -572,9 +641,10 @@ export default async function LessonView({
           })}
         </div>
       )}
+      {!canEdit && <RequestEditingButton planId={plan.id} requested={editingRequested} />}
       <DisclosureLinks
-        arrivalNoticeId={presentationUnavailable ? PRESENTATION_NOTICE_ID : null}
-        presentationLesson={pageDecks.find((deck) => deck.id === referencedDeckId)?.lessonNumber}
+        arrivalTargetId={arrivalTargetId}
+        presentationLesson={arrivalDeck?.lessonNumber}
         versionId={selectedId}
       />
     </article>

@@ -495,7 +495,7 @@ describe('lesson reference picker (4a)', () => {
       expect(search.status, search.text).toBe(200)
       expect((search.body?.docs as { id: number }[]).map((d) => d.id)).toContain(fx.plan.id)
 
-      const versions = await call('GET', lessonVersionsPath(fx.plan.id), 'teacher')
+      const versions = await call('GET', lessonVersionsPath(fx.plan.id), 'subjectAdmin')
       expect(versions.status, versions.text).toBe(200)
       const row = (versions.body?.docs as { id: number; author?: unknown }[]).find(
         (d) => d.id === saved.id,

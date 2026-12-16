@@ -1,8 +1,8 @@
 /**
- * Version read (issue 770): every signed-in user may read every version EXCEPT a replaced one, which
- * only a Site administrator sees. When an upload replaces a plan or presentation, its old imported
- * versions are kept for a year out of sight (`lib/replaceSeries.ts`); a `where` hides them from every
- * list and makes a by-id read a 404, the same answer as for a version that does not exist.
+ * Version read (issues 770 and 921): staff may read the Official or versions in a subject-grade
+ * they can edit. When an upload replaces a plan or presentation, its old imported versions are
+ * kept for a year out of sight (`lib/replaceSeries.ts`). Only Site administrators can normally
+ * read them. A `where` hides inaccessible versions from lists and makes a by-id read a 404.
  *
  * ⚑ ONE EXCEPTION, BY ID ONLY, FOR CONTINUING A DRAFT, IN THE EDITOR ONLY. A teacher's draft (edit
  * recovery) is usually on the Official, which is exactly what a replace hides, and their typed work
@@ -21,22 +21,24 @@
  *   - the caller can still edit in that version's subject-grade: the grant is a `where` on the
  *     version's subject-grade, so losing editing access closes it, as the recovery endpoints do.
  *
- * Two system reads deliberately go round this rule, each only after both sides are checked readable:
+ * Combine and the newer-release suggestions deliberately read as the system after checking the visible versions:
  * Combine's common-ancestor lookup (`lib/combine/ancestry.ts`, whose answer is not shown to a caller
  * who cannot read it) and the newer-release suggestions (`lib/editRecovery/draftCombineSuggestion.ts`,
- * the lesson page's `findReleaseHistory`), which never offer a replaced version.
+ * the lesson page's `findReleaseHistory`), which never offer a replaced version. The shared-link
+ * lookup (`lib/versionLinkTargets.ts`) projects only parent ids of retained versions.
  *
  * ⚑ SERVER ONLY. It reads the recovery table with SQL; `access/versioning.ts` is imported by client
  * components, so this rule lives here and the collections import it from here.
  */
-import type { Access, PayloadRequest, Where } from 'payload'
+import { APIError, type Access, type PayloadRequest, type Where } from 'payload'
 
 import { isSiteAdmin, staffUser, subjectGradeIdsByRole } from '../access'
 import { hasUnsavedWork } from './editRecovery/kernel'
-import { relId } from './relId'
+import { distinctIds, relId } from './relId'
 import { deckSeries, planSeries, type VersionSeries } from './versionSeries'
 
 export const notReplaced: Where = { replacedAt: { exists: false } }
+const noVersion: Where = { id: { equals: 0 } }
 
 const DRAFT_BASE_READ = 'replacedDraftBaseRead'
 
@@ -76,24 +78,61 @@ function isEditorView(req: PayloadRequest, series: VersionSeries, versionId: num
 const editorRead = (req: PayloadRequest, series: VersionSeries, versionId: number): boolean =>
   req.context?.[DRAFT_BASE_READ] === versionId || isEditorView(req, series, versionId)
 
+async function officialVersionsWhere(
+  req: PayloadRequest,
+  series: VersionSeries,
+  id: number | null,
+): Promise<Where> {
+  const pointer = `${series.parentKey}.officialVersion`
+  if (id !== null) return { [pointer]: { equals: id } }
+
+  // Payload Where compares fields with values, so get the list of Official ids from the parents.
+  // Each Official pointer belongs to its own series. Test it again in the version query so a
+  // concurrent promotion closes the old grant.
+  const { docs } = await req.payload.find({
+    collection: series.parent,
+    where: { officialVersion: { exists: true } },
+    select: { officialVersion: true },
+    depth: 0,
+    pagination: false,
+    overrideAccess: false,
+    req,
+  })
+  const ids = distinctIds(docs.map((doc) => relId(doc.officialVersion)))
+  if (!ids.length) return noVersion
+  return { and: [{ id: { in: ids } }, { [pointer]: { in: ids } }] }
+}
+
 export const versionReadAccess =
   (series: VersionSeries): Access =>
-  async ({ req, id }) => {
+  async ({ req, id }): Promise<Where | boolean> => {
     const user = staffUser(req.user)
-    if (!user) return false
-    if (isSiteAdmin(user)) return true
-    if (id == null) return notReplaced
-    const editable = subjectGradeIdsByRole(user, ['editor', 'subjectAdmin'])
-    const versionId = relId(id)
-    if (!editable.length || versionId === null || !editorRead(req, series, versionId)) {
-      return notReplaced
+    if (!user) {
+      if (id != null && req.payloadAPI === 'REST')
+        throw new APIError('Sign in to read versions.', 401)
+      return false
     }
-    const draft = await hasUnsavedWork(req, {
-      userId: user.id,
-      sourceVersionId: versionId,
-      collection: series.versions,
-    })
-    return draft ? { or: [notReplaced, { subjectGrade: { in: editable } }] } : notReplaced
+    if (isSiteAdmin(user)) return true
+    const versionId = relId(id)
+    if (id != null && versionId === null) return noVersion
+    const editable = subjectGradeIdsByRole(user, ['editor', 'subjectAdmin'])
+    const official = await officialVersionsWhere(req, series, versionId)
+    const grants: Where[] = [official]
+    if (editable.length) grants.push({ subjectGrade: { in: editable } })
+    const normalRead = { and: [notReplaced, { or: grants }] }
+    if (
+      editable.length &&
+      versionId !== null &&
+      editorRead(req, series, versionId) &&
+      (await hasUnsavedWork(req, {
+        userId: user.id,
+        sourceVersionId: versionId,
+        collection: series.versions,
+      }))
+    ) {
+      return { or: [normalRead, { subjectGrade: { in: editable } }] }
+    }
+    return normalRead
   }
 
 export const lessonBundleVersionRead = versionReadAccess(planSeries)

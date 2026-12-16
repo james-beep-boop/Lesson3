@@ -164,16 +164,19 @@ it('confirms a swap, keeps attachments on both versions, and hides removed ones 
   expect((await readDeck(secondDeckId)).lessonNumber).toBe(1)
   expect((await readFile()).lessonNumber).toBe(2)
 
-  const lessonPage = (version: number) =>
+  const lessonPage = (version: number, viewer = editingTeacher) =>
     fetch(url(`/lessons/${fx.plan.id}?version=${version}`), {
-      headers: { Cookie: `payload-token=${teacher}` },
+      headers: { Cookie: `payload-token=${viewer}` },
     })
-  const oldPage = await lessonPage(source.id)
+  const oldPage = await lessonPage(source.id, teacher)
   const newPage = await lessonPage(saved.id)
   expect(oldPage.status).toBe(200)
   expect(newPage.status).toBe(200)
   expect(await oldPage.text()).toMatch(/Lesson 1 presentation/)
   expect(await newPage.text()).toMatch(/Lesson 2 presentation/)
+  const fallbackPage = await lessonPage(saved.id, teacher)
+  expect(fallbackPage.status).toBe(200)
+  expect(await fallbackPage.text()).toContain('The link you followed was to a working copy')
 
   const moved = await fx.payload.findByID({
     collection: 'lesson-bundle-versions',
@@ -271,7 +274,7 @@ it('confirms a swap, keeps attachments on both versions, and hides removed ones 
     id: fx.plan.id,
     data: { officialVersion: revision.id },
   })
-  expect(await (await lessonPage(revision.id)).text()).not.toMatch(/Lesson 1 presentation/)
+  expect(await (await lessonPage(revision.id, teacher)).text()).not.toMatch(/Lesson 1 presentation/)
   const unmatched = await openManage()
   expect(unmatched.status).toBe(200)
   const unmatchedHtml = await unmatched.text()
@@ -280,5 +283,5 @@ it('confirms a swap, keeps attachments on both versions, and hides removed ones 
   expect(unmatchedHtml).toContain(QUICK_CHECK)
   expect((await manage(`decks/${secondDeckId}`, 'POST', administrator)).status).toBe(200)
   expect((await manage(`supporting-files/${file.id}`, 'POST', administrator)).status).toBe(200)
-  expect(await (await lessonPage(revision.id)).text()).toMatch(/Lesson 1 presentation/)
+  expect(await (await lessonPage(revision.id, teacher)).text()).toMatch(/Lesson 1 presentation/)
 }, 120_000)

@@ -8,7 +8,9 @@ import { expect, test } from '@playwright/test'
 import JSZip from 'jszip'
 
 import pilotBundle from '../../src/decks/vendor/fixtures/Biology_Cell_Structure_data.json'
+import { storeDeckSpec } from '../../src/decks/storage'
 import { rawToBundle } from '../../src/ingest/toBundle'
+import type { DeckVersion } from '../../src/payload-types'
 import { clearLoginTargetBudget } from '../helpers/db'
 import { E2E_BASE as BASE, loginAs } from '../helpers/e2e'
 import {
@@ -22,7 +24,7 @@ import { deckUploadZip, pilotDeckSpec } from '../helpers/pilotDeckSpec'
 import { withAresIds } from '../helpers/pilotV2Fixture'
 
 const PDF_ROW = 'Download all presentations as PDF'
-const PPTX_ROW = 'Download all presentations as PPTX'
+const PPTX_ROW = 'Download all presentations as PowerPoint'
 // Same disposable database, with SMTP configured (as in offlineSignup.e2e.spec.ts).
 const smtpBase =
   process.env.E2E_SMTP_BASE_URL ??
@@ -109,13 +111,14 @@ test('the all-presentations rows appear only with presentations, and the ZIP dow
   await loginAs(page, fx, 'teacher')
 
   await page.goto(`${BASE}/lessons/${fx.plan.id}`)
-  await page.getByRole('button', { name: /Share/ }).click()
+  await page.getByRole('button', { name: 'More ▾' }).click()
   await expect(page.getByRole('button', { name: 'Download all documents as PDF' })).toBeVisible()
   await expect(page.getByRole('button', { name: PDF_ROW })).toHaveCount(0)
   await expect(page.getByRole('button', { name: PPTX_ROW })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'All presentations ▾' })).toHaveCount(0)
 
   await page.goto(`${BASE}/lessons/${planId}`)
-  await page.getByRole('button', { name: /Share/ }).click()
+  await page.getByRole('button', { name: 'All presentations ▾' }).click()
   await expect(page.getByRole('button', { name: PDF_ROW })).toBeVisible()
   await expect(page.getByRole('button', { name: PPTX_ROW })).toBeVisible()
 
@@ -128,28 +131,76 @@ test('the all-presentations rows appear only with presentations, and the ZIP dow
 })
 
 // Run against an app with SERVER_URL set to E2E_BASE_URL to exercise strict CSRF.
-test('a signed-in teacher downloads slides and teacher aids from the Presentation menu', async ({
+test('a signed-in teacher downloads slides and teacher aids from inside the lesson', async ({
   page,
 }) => {
   test.setTimeout(180_000)
   await loginAs(page, fx, 'teacher')
   await page.goto(`${BASE}/lessons/${planId}`)
-  await page.getByRole('button', { name: 'Lesson 1 presentation' }).click()
-  const menu = page.locator('.presentation-menu .share-menu')
+  await page.locator('#lesson-1 > summary').click()
+  const box = page.locator('#lesson-1-presentation')
 
   for (const [label, suffix, signature] of [
     ['Download this presentation as PDF', '_Slides.pdf', '%PDF'],
-    ['Download this presentation as PPTX', '_Slides.pptx', 'PK'],
+    ['Download this presentation as PowerPoint', '_Slides.pptx', 'PK'],
     ['Download teacher aids (.zip)', '_TeacherAids.zip', 'PK'],
   ]) {
     const [download] = await Promise.all([
       page.waitForEvent('download', { timeout: 150_000 }),
-      menu.getByRole('button', { name: label }).click(),
+      box.getByRole('button', { name: label }).click(),
     ])
     expect(download.suggestedFilename()).toBe(`Biology_Cell_Structure_L1${suffix}`)
     const bytes = await readFile(await download.path())
     expect(bytes.subarray(0, signature.length).toString('ascii')).toBe(signature)
   }
+})
+
+test('a working presentation link opens and downloads the Official presentation', async ({
+  page,
+}) => {
+  test.setTimeout(180_000)
+  const {
+    docs: [deck],
+  } = await fx.payload.find({
+    collection: 'decks',
+    where: { lessonPlan: { equals: planId } },
+    depth: 0,
+  })
+  const working = await fx.payload.create({
+    collection: 'deck-versions',
+    data: {
+      deck: deck.id,
+      subjectGrade: fx.subjectGrade.id,
+      semver: '1.0.1',
+      spec: storeDeckSpec(pilotDeckSpec()) as DeckVersion['spec'],
+    },
+  })
+  await loginAs(page, fx, 'teacher')
+  // A query without a fragment also opens the lesson and clears the sticky toolbar.
+  await page.setViewportSize({ width: 360, height: 680 })
+  await page.goto(`${BASE}/lessons/${planId}?presentation=${working.id}`)
+  await expect(page.getByRole('note')).toHaveText(
+    'The link you followed was to a working copy of this lesson plan. This is the current version, the one to teach from.',
+  )
+  await expect(page.locator('#lesson-1')).toHaveAttribute('open', '')
+  const box = page.locator('#lesson-1-presentation')
+  await expect(box).toBeInViewport()
+  await expect
+    .poll(async () => {
+      const [toolbar, presentation] = await Promise.all([
+        page.locator('.lesson-toolbar').boundingBox(),
+        box.boundingBox(),
+      ])
+      return presentation && toolbar ? presentation.y - (toolbar.y + toolbar.height) : -1
+    })
+    .toBeGreaterThanOrEqual(0)
+  const [download, request] = await Promise.all([
+    page.waitForEvent('download', { timeout: 150_000 }),
+    page.waitForRequest((req) => new URL(req.url()).pathname === `/api/decks/${deck.id}/download`),
+    box.getByRole('button', { name: 'Download this presentation as PDF' }).click(),
+  ])
+  expect(new URL(request.url()).searchParams.get('deckVersion')).toBe(String(deck.officialVersion))
+  expect((await readFile(await download.path())).subarray(0, 5).toString('ascii')).toBe('%PDF-')
 })
 
 test('both menus group formats at 1280px and keep the email formats at 390px', async ({ page }) => {

@@ -241,11 +241,11 @@ describe('follower stars track the Official; editor pins stay (teacher-first T4)
       overrideAccess: false,
       user: fx.users.teacher,
     })
+    // A legacy star on a working version, from before teachers could only star the Official.
     await fx.payload.create({
       collection: 'favorites',
       data: { version: v2.id, user: fx.users.teacher.id },
-      overrideAccess: false,
-      user: fx.users.teacher,
+      overrideAccess: true,
     })
 
     await movePointer(v2.id)
@@ -306,9 +306,9 @@ describe('favorites cascade with their parents (NOT NULL FK → 23502 without it
     const candidate = await createVersion('1.0.1')
     await fx.payload.create({
       collection: 'favorites',
-      data: { version: candidate.id, user: fx.users.teacher.id },
+      data: { version: candidate.id, user: fx.users.editor.id },
       overrideAccess: false,
-      user: fx.users.teacher,
+      user: fx.users.editor,
     })
 
     await expect(
@@ -335,9 +335,9 @@ describe('favorites cascade with their parents (NOT NULL FK → 23502 without it
     const version = await createVersion('1.0.0', plan.id, 'FavCascadePlan')
     await fx.payload.create({
       collection: 'favorites',
-      data: { version: version.id, user: fx.users.teacher.id },
+      data: { version: version.id, user: fx.users.editor.id },
       overrideAccess: false,
-      user: fx.users.teacher,
+      user: fx.users.editor,
     })
 
     await expect(

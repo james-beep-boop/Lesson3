@@ -158,6 +158,12 @@ beforeAll(async () => {
     } as never,
     overrideAccess: true,
   })) as LessonBundleVersion
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: fx.plan.id,
+    data: { officialVersion: version.id },
+    overrideAccess: true,
+  })
   const subject = await fx.payload.create({
     collection: 'subjects',
     data: { name: `${MARK}Chemistry` },
@@ -200,6 +206,12 @@ beforeAll(async () => {
     } as never,
     overrideAccess: true,
   })) as LessonBundleVersion
+  await fx.payload.update({
+    collection: 'lesson-plans',
+    id: plainPlanIds[0],
+    data: { officialVersion: plainVersion.id },
+    overrideAccess: true,
+  })
 }, 120_000)
 
 afterAll(async () => {

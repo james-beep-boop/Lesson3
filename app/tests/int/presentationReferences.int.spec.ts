@@ -5,9 +5,8 @@
  * post or message holds one reference, never both; and a presentation version the caller cannot read
  * cannot be referenced, messaged or emailed.
  *
- * In-process on purpose, like `presentationsZip.int.spec.ts`: every signed-in user may read every
- * presentation, so "cannot read" is made by narrowing the read rule of this process for one test,
- * which a running app cannot be asked to do. The email requests go through Payload's REST router with
+ * The tests can narrow the read rule in-process to hide a presentation's Official version.
+ * The email requests go through Payload's REST router with
  * SMTP set for this process, so the routes' 202 is tested here even where the HTTP suite's app has no
  * SMTP. Requires a DB.
  */
@@ -324,12 +323,12 @@ describe('email', () => {
     const query = { planVersion: String(planVersionId), deckVersion: String(versionId), as: 'pdf' }
     await withSmtp(() =>
       hidden('deck-versions', versionId, async () => {
-        expect((await postApi(deckEmailPath(id, query), 'teacher', to)).status).toBe(404)
+        expect((await postApi(deckEmailPath(id, query), 'editor', to)).status).toBe(404)
       }),
     )
     expect(await emailJob(to)).toBeUndefined()
     // Readable again: queued, naming that version and the plan version it is shown with.
-    const response = await withSmtp(() => postApi(deckEmailPath(id, query), 'teacher', to))
+    const response = await withSmtp(() => postApi(deckEmailPath(id, query), 'editor', to))
     expect(response.status).toBe(202)
     expect((await emailJob(to))?.input).toMatchObject({
       versionId: planVersionId,
@@ -364,7 +363,7 @@ describe('email', () => {
 
 describe('a presentation whose lesson the Official version does not have', () => {
   const find = (deckId: number, planId = fx.plan.id) =>
-    planVersionWithPresentation(payload, { user: fx.users.teacher as User, planId, deckId })
+    planVersionWithPresentation(payload, { user: fx.users.editor as User, planId, deckId })
 
   it('is offered in the newest readable version that has its lesson', async () => {
     // The Official version's lessons carry no numbers; the retained 1.0.5 has lessons 1 and 2.

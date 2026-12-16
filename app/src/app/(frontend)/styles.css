@@ -298,8 +298,7 @@ a {
   margin: 0 0 0.75rem;
   font-size: var(--app-secondary-size);
 }
-/* All lesson plans / My favorites: a two-button switch (aria-pressed), the selected one underlined in
-   blue like a tab, with the active list's count on the right. */
+/* The selected view is underlined in blue, with the active list's count on the right. */
 .lp-views {
   display: flex;
   align-items: flex-end;
@@ -335,6 +334,29 @@ a {
   padding-bottom: 0.7rem;
   font-size: var(--app-secondary-size);
   white-space: nowrap;
+}
+.lp-views__phone {
+  display: none;
+}
+.lp-teaching {
+  margin: -0.75rem 0 1rem;
+  font-size: var(--app-secondary-size);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .lp-views--teaching,
+  .lp-views--teaching .lp-views__switch {
+    gap: 0.75rem;
+  }
+  .lp-views--teaching .lp-views__option {
+    white-space: nowrap;
+  }
+  .lp-views__wide {
+    display: none;
+  }
+  .lp-views__phone {
+    display: inline;
+  }
 }
 .lp-empty {
   display: flex;
@@ -1369,6 +1391,7 @@ summary.strand-head::before,
    wraps to one or two rows by role and width; 8rem is the fallback before script runs. */
 .doc-disclosure,
 .presentation-list > li,
+.lesson-presentation,
 .presentation-notice {
   scroll-margin-top: calc(var(--lesson-toolbar-h, 8rem) + 0.75rem);
 }
@@ -1385,6 +1408,15 @@ summary.strand-head::before,
   gap: 0.6rem;
   flex-wrap: wrap;
   margin: 0.75rem 0 1.5rem;
+}
+.export-bar--simple {
+  justify-content: flex-end;
+}
+.export-bar--simple .doc-buttons--toolbar {
+  margin-left: 0;
+}
+.export-bar__plan-label {
+  font-size: var(--app-secondary-size);
 }
 /* ---- Lesson page Share ▾ and Presentation ▾ menus ---- */
 .share-wrap {
@@ -1421,6 +1453,29 @@ summary.strand-head::before,
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+.all-presentations__menu {
+  display: flex;
+  gap: 0.35rem;
+  width: max-content;
+}
+.all-presentations__phone {
+  display: none;
+}
+@media (max-width: 640px) {
+  .export-bar--simple {
+    column-gap: 0.35rem;
+  }
+  .export-bar--simple > .share-wrap > .btn,
+  .export-bar--simple > .doc-buttons > .btn {
+    padding-inline: var(--app-btn-compact-padding-inline);
+  }
+  .all-presentations__desktop {
+    display: none;
+  }
+  .all-presentations__phone {
+    display: inline;
+  }
 }
 .share-menu a {
   display: block;
@@ -1754,10 +1809,51 @@ summary.strand-head::before,
   background: var(--bg-soft);
   border-radius: var(--radius);
 }
+.lesson-presentation-marker,
+.lesson-presentation__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.lesson-presentation-marker {
+  flex-shrink: 0;
+  font-size: var(--app-secondary-size);
+  font-weight: 400;
+}
+.disc-notice.lesson-presentation {
+  margin: 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.lesson-presentation-list {
+  list-style: none;
+  padding: 0;
+}
+.lesson-presentation__actions,
+.lesson-presentation__downloads {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+}
+.lesson-presentation__actions > a {
+  margin-inline-start: auto;
+  font-size: var(--app-secondary-size);
+}
+.lesson-presentation .share-menu__note {
+  overflow-wrap: anywhere;
+}
 .presentation-menu__icon {
   display: none;
 }
 @media (max-width: 640px) {
+  .lesson-presentation-marker svg {
+    width: 32px;
+    height: 32px;
+  }
+  .lesson-presentation-marker span {
+    display: none;
+  }
   .presentation-menu__icon {
     display: block;
   }
@@ -3512,15 +3608,27 @@ summary.strand-head::before,
   gap: var(--app-space-2);
 }
 
-/* Phones in portrait: no "Request editing access" on the lesson page (operator decision 2026-11-10).
-   Asking is a one-off and a phone is too small to edit on, so the row keeps PDF and Share on one line.
-   A teacher can still ask from a phone through Messages or the Welcome dialog's "Send a message", and
-   the button is back in landscape and on every wider screen. (0-2-0) beats `.btn`'s `display`
-   outright, so source order does not matter. */
-@media (max-width: 640px) and (orientation: portrait) {
-  .btn.request-editing-btn {
-    display: none;
-  }
+.lesson-editing-request {
+  margin: 1.5rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+  font-size: var(--app-secondary-size);
+}
+.lesson-editing-request__action {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.lesson-editing-request__action:disabled {
+  color: var(--muted);
+  cursor: progress;
+}
+.lesson-editing-request .inline-error {
+  display: block;
 }
 
 /* "Not found" and "Something went wrong" pages ((frontend)/not-found.tsx and error.tsx, issue 631). */

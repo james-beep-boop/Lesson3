@@ -83,7 +83,7 @@ test.describe('Discussions', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 360, height: 800 })
-    await loginAs(page, fx, 'teacher')
+    await loginAs(page, fx, 'editor')
     await page.goto(`${BASE}/lessons/${fx.plan.id}?version=${saved.id}`)
     await page.getByRole('button', { name: /^Share/ }).click()
     await page.getByRole('link', { name: 'Start a forum discussion…' }).click()
@@ -103,13 +103,28 @@ test.describe('Discussions', () => {
       expect(rect?.height).toBeGreaterThanOrEqual(44)
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+    const topicUrl = page.url()
+    await page.context().clearCookies()
+    await loginAs(page, fx, 'teacher')
+    await page.goto(topicUrl)
+    await expect(page.getByText('What changed in the starter?')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Compare changes' })).toHaveCount(0)
+    const [landing] = await Promise.all([
+      page.context().waitForEvent('page'),
+      page.locator('.lesson-reference').getByRole('link').click(),
+    ])
+    await expect(landing.locator('.doc-disclosure').first()).toBeVisible()
+    await expect(landing.getByRole('note')).toHaveText(
+      'The link you followed was to a working copy of this lesson plan. This is the current version, the one to teach from.',
+    )
+    await landing.close()
   })
 
   test('the picker prevents posting while versions load and until a version is chosen', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 360, height: 800 })
-    await loginAs(page, fx, 'teacher')
+    await loginAs(page, fx, 'editor')
     await page.goto(`${BASE}/discuss/new`)
     await page.getByLabel('Title').fill(`${MARK}Picked`)
     await page.getByLabel('Post', { exact: true }).fill('Picked by hand.')
@@ -168,7 +183,7 @@ test.describe('Discussions', () => {
   })
 
   test('a reply waits for its selected lesson version and preserves the link', async ({ page }) => {
-    await loginAs(page, fx, 'teacher')
+    await loginAs(page, fx, 'editor')
     await page.goto(`${BASE}/discuss/new`)
     await startDiscussion(page, `${MARK}Reply reference`, 'Please compare this version.')
     const topicId = Number(page.url().split('/').pop())
@@ -453,7 +468,8 @@ test.describe('Discussions', () => {
       expect((await page.goto(`${BASE}/discuss/new`))?.status()).toBe(404)
       await page.goto(`${BASE}/lessons/${fx.plan.id}?version=${saved.id}`)
       await expect(primaryNav(page).getByRole('link', { name: /^Discuss/ })).toHaveCount(0)
-      await page.getByRole('button', { name: /^Share/ }).click()
+      // A plain Teacher's Share menu is called More (issue 922).
+      await page.getByRole('button', { name: 'More ▾' }).click()
       await expect(page.getByRole('link', { name: 'Message a colleague' })).toBeVisible()
       await expect(page.getByRole('link', { name: 'Start a forum discussion…' })).toHaveCount(0)
     } finally {

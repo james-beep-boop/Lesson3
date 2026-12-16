@@ -15,10 +15,9 @@
  * | caller has no editing access for the subject-grade| 403    |
  * | otherwise                                         | 200    |
  *
- * 403 rather than 404 for the role check, matching `save-as-new`: every signed-in user may read a
- * version, so its existence is not the secret — the caller is told they may not combine. Operator
- * decision 2026-10-17: a Teacher with editing access may combine (prose only; making the result
- * Official stays an administrator's action).
+ * The role check follows both version reads. A caller who can read the versions but lacks editing
+ * access gets 403, matching `save-as-new`. A Teacher with editing access may combine prose. Making
+ * the result Official stays an administrator's action (operator decision 2026-10-17).
  *
  * A refused combine (different structure, administrator content changed on both sides, different
  * uploads) is a 200 with `plan.ok: false` and a message — the request was fine; the versions just
