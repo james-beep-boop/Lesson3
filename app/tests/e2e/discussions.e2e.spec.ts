@@ -468,7 +468,8 @@ test.describe('Discussions', () => {
       expect((await page.goto(`${BASE}/discuss/new`))?.status()).toBe(404)
       await page.goto(`${BASE}/lessons/${fx.plan.id}?version=${saved.id}`)
       await expect(primaryNav(page).getByRole('link', { name: /^Discuss/ })).toHaveCount(0)
-      await page.getByRole('button', { name: /^Share/ }).click()
+      // A plain Teacher's Share menu is called More (issue 922).
+      await page.getByRole('button', { name: 'More ▾' }).click()
       await expect(page.getByRole('link', { name: 'Message a colleague' })).toBeVisible()
       await expect(page.getByRole('link', { name: 'Start a forum discussion…' })).toHaveCount(0)
     } finally {

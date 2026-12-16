@@ -109,11 +109,14 @@ test('a Teacher with editing access saves presentation drafts from edit mode and
   const presentationMenu = page.getByRole('button', { name: 'Lesson 1 presentation' })
   const editLink = page.getByRole('link', { name: 'Edit presentation' })
 
+  // A Teacher without editing access gets the presentation box inside the opened lesson (issue 922).
   await loginAs(page, fx, 'teacher')
   await page.goto(lessonUrl)
-  await presentationMenu.click()
+  await expect(presentationMenu).toHaveCount(0)
+  await page.locator('#lesson-1 > summary').click()
+  const box = page.locator('#lesson-1 .lesson-presentation')
   await expect(
-    page.getByRole('button', { name: 'Download this presentation as PDF', exact: true }),
+    box.getByRole('button', { name: 'Download this presentation as PDF', exact: true }),
   ).toBeVisible()
   await expect(editLink).toHaveCount(0)
 

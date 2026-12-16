@@ -260,8 +260,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     Open <em>Details</em> to see when the plan was last updated and how many lessons
                     and presentations it has. If you can edit the plan, you see the version, who
                     saved it, the version it is based on, and when it was created and last modified.
-                    When the plan has more than one version, <em>Versions &amp; details</em> and
-                    also holds the versions list and <em>Compare</em>.
+                    When the plan has more than one version, <em>Versions &amp; details</em> also
+                    holds the versions list and <em>Compare</em>.
                   </p>
                 </GuideAccordionPanel>
               )}
@@ -290,7 +290,7 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
               {can('find.request-editing') && (
                 <GuideAccordionPanel
                   id="find.request-editing"
-                  title="Request editing access"
+                  title="Ask for editing access"
                   who={['all']}
                 >
                   <ol className="guide-steps">

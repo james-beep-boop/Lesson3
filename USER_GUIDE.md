@@ -101,7 +101,7 @@ filters apply there too. Teachers see the current Official version when one is p
 editing access, a favorite stays on the exact version you chose; Maandalio marks it
 `vX (pinned)`. Favorites are private.
 
-### Request editing access
+### Ask for editing access
 
 *Who: Everyone*
 

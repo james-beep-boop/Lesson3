@@ -385,29 +385,31 @@ test('W6 on a computer the drawn menu, lesson bar and downloads sit as on the pa
   )
   expect(new Set(tops).size).toBe(1)
 
-  // Step 3: PDF, Word, Share, left to right, at the right of the row.
+  // Step 3: PDF, Word, More (a Teacher without editing access, issue 922), left to right, at the
+  // right of the row.
   await next()
   await expect(dialog.getByRole('heading', { name: 'Download to print or share' })).toBeVisible()
   const buttons = dialog.locator('.tour-step:not([inert]) .tour-export-bar .btn')
-  await expect(buttons).toHaveText(['PDF', 'Word', 'Share ▾'])
+  await expect(buttons).toHaveText(['PDF', 'Word', 'More ▾'])
   for (const button of await buttons.all()) await expect(button).toBeVisible()
   const lefts = await buttons.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left))
   expect(lefts).toEqual([...lefts].sort((a, b) => a - b))
   const bar = await box(page, '.tour-export-bar')
   const share = await box(page, '.tour-export-bar .share-wrap .btn')
   expect(bar.right - share.right).toBeLessThan(2)
-  await expectActionRow(dialog, ['PDF', 'Word', 'Share ▾'], 0)
+  await expectActionRow(dialog, ['PDF', 'Word', 'More ▾'], 0)
   // The note about Word is for phones only.
   await expect(dialog.locator('.tour-step:not([inert]) .tour-word-note')).toBeHidden()
 
-  // Step 4: the presentation button is shown on a lesson row, highlighted with its caption.
+  // Step 4: the lesson row's Presentation marker (not a button), highlighted with its caption.
   await next()
   await expect(dialog.getByRole('heading', { name: 'Show it in class' })).toBeVisible()
-  const presentationButton = dialog.locator(
-    '.tour-step:not([inert]) .doc-disclosure__title .btn.btn--quiet.btn--compact',
+  const marker = dialog.locator(
+    '.tour-step:not([inert]) .doc-disclosure__title .lesson-presentation-marker',
   )
-  await expect(presentationButton).toContainText('Presentation')
-  await expect(presentationButton).toHaveClass(/tour-ctl--hi/)
+  await expect(marker).toHaveText('Presentation')
+  await expect(marker).toHaveClass(/tour-ctl--hi/)
+  await expect(dialog.locator('.tour-step:not([inert]) .doc-disclosure__title .btn')).toHaveCount(0)
   await expect(
     dialog.locator('.tour-step:not([inert]) .welcome-nav-arrow', { hasText: 'Present' }),
   ).toBeVisible()
