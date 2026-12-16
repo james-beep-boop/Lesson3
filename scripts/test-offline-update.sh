@@ -57,7 +57,21 @@ case "$(basename "$0")" in
     case "$1 $2" in
       'pull --platform')
         [[ "${BUILDING:-}" == 1 && "$3" == "linux/${BUILD_ARCH:-}" && "$4" == *@sha256:* ]] || stub_fail "unexpected pull: $*"
+        # Like classic Docker: a digest name holds one platform until it is removed.
+        touch "$STATE/store"
+        if grep -Fq -- "$4 " "$STATE/store" && ! grep -Fxq -- "$4 $3" "$STATE/store"; then
+          echo "cannot overwrite digest ${4##*@}" >&2
+          exit 1
+        fi
+        printf '%s %s\n' "$4" "$3" >>"$STATE/store"
         printf '%s\n' "$4" >>"$STATE/pulled"
+        ;;
+      'image rm')
+        [[ "${BUILDING:-}" == 1 && "$3" == *@sha256:* ]] || stub_fail "unexpected image rm: $*"
+        touch "$STATE/store"
+        grep -Fq -- "$3 " "$STATE/store" || exit 1
+        awk -v pin="$3" '$1 != pin' "$STATE/store" >"$STATE/store.new"
+        mv "$STATE/store.new" "$STATE/store"
         ;;
       'image tag')
         if [[ "${BUILDING:-}" == 1 ]]; then
