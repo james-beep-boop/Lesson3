@@ -55,6 +55,7 @@ import OfficialUpdateNotice from '@/components/OfficialUpdateNotice'
 import LessonDetails from '@/components/LessonDetails'
 import { readLessonDetails, readLessonUserName } from '@/lib/lessonDetails'
 import { deckOnPlanVersion, lessonAttachmentSelect } from '@/lib/derivedLessonEffects'
+import { supportingFileLinks, supportingFileLinkSelect } from '@/lib/supportingFiles'
 import { changedPlanLessonTitles } from '@/decks/planLessonTitle'
 import { countUsage } from '@/lib/usageCounts'
 
@@ -185,7 +186,7 @@ export default async function LessonView({
   // The caller's favorite row for the VIEWED version (§10, per-version by design 2026-07-06:
   // favoriting 1.0.2 pins that snapshot). Explicitly own-only, including Site Admins; presence + row
   // id drive the heading star, which follows the version selector.
-  const [{ docs: favRows }, { docs: decks }] = await Promise.all([
+  const [{ docs: favRows }, { docs: decks }, supporting] = await Promise.all([
     findPersonalFavorites(payload, { user, versionId: selectedId }),
     // An ARES lesson key can match even after the plan's sub-strand number has changed.
     payload.find({
@@ -201,6 +202,19 @@ export default async function LessonView({
       sort: 'lessonNumber',
       select: { lessonNumber: true, lessonKey: true, substrandId: true, officialVersion: true },
     }),
+    // Teachers find uploaded supporting files in this menu. Editable plans keep them on the catalogue row.
+    canEdit
+      ? null
+      : payload.find({
+          collection: 'supporting-files',
+          where: { lessonPlan: { equals: plan.id }, kind: { not_equals: 'deck-art' } },
+          user,
+          overrideAccess: false,
+          depth: 0,
+          pagination: false,
+          sort: 'title',
+          select: supportingFileLinkSelect,
+        }),
   ])
   const favoriteId = favRows[0]?.id ?? null
 
@@ -247,6 +261,11 @@ export default async function LessonView({
           select: { ...lessonAttachmentSelect, meta: { substrand_id: true }, updatedAt: true },
         })
       : null
+  const supportingFiles = supportingFileLinks(
+    supporting?.docs,
+    selectedVersion?.lessons?.length ?? 0,
+    selectedVersion,
+  )
   const pageDecks = selectedVersion
     ? decks
         .flatMap((deck) => {
@@ -488,6 +507,7 @@ export default async function LessonView({
             subStrandName={title}
             semver={selected.semver}
             deliverables={deliverables}
+            supportingFiles={supportingFiles}
             canDiscuss={sharing.canDiscuss}
             smtpEnabled={sharing.smtpEnabled}
             hasPresentations={shownDecks.length > 0}

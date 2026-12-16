@@ -400,7 +400,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         </td>
                         <td className="guide-table__for">Students</td>
                         <td className="guide-hide-phone">
-                          <em>Supporting documents</em> on the lesson’s row in <em>Lessons</em>
+                          <em>More → Other documents</em>, or <em>Supporting documents</em> in{' '}
+                          <em>Lessons</em> if you can edit the plan
                         </td>
                       </tr>
                       <tr>
@@ -409,7 +410,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                         </td>
                         <td className="guide-table__for">Teacher only</td>
                         <td className="guide-hide-phone">
-                          <em>Supporting documents</em> on the lesson’s row in <em>Lessons</em>
+                          <em>More → Other documents</em>, or <em>Supporting documents</em> in{' '}
+                          <em>Lessons</em> if you can edit the plan
                         </td>
                       </tr>
                       <tr>
@@ -529,7 +531,8 @@ export default async function UserGuidePage({ searchParams }: UserGuidePageProps
                     <li>
                       Open <em>More → Other documents</em> for supporting documents. Choose{' '}
                       <em>PDF</em> or <em>Word</em> beside a document. To get them with the lesson
-                      plan, choose a format beside <em>Everything, in one ZIP</em>.
+                      plan, choose a format beside <em>Everything, in one ZIP</em>. Uploaded files,
+                      such as a Quick Check, are listed there by name.
                     </li>
                     <li>
                       Open <em>All presentations</em> (<em>Presentations</em> on a phone) and choose{' '}

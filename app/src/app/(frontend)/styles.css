@@ -298,8 +298,7 @@ a {
   margin: 0 0 0.75rem;
   font-size: var(--app-secondary-size);
 }
-/* All lesson plans / My favorites: a two-button switch (aria-pressed), the selected one underlined in
-   blue like a tab, with the active list's count on the right. */
+/* The selected view is underlined in blue, with the active list's count on the right. */
 .lp-views {
   display: flex;
   align-items: flex-end;
@@ -335,6 +334,29 @@ a {
   padding-bottom: 0.7rem;
   font-size: var(--app-secondary-size);
   white-space: nowrap;
+}
+.lp-views__phone {
+  display: none;
+}
+.lp-teaching {
+  margin: -0.75rem 0 1rem;
+  font-size: var(--app-secondary-size);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .lp-views--teaching,
+  .lp-views--teaching .lp-views__switch {
+    gap: 0.75rem;
+  }
+  .lp-views--teaching .lp-views__option {
+    white-space: nowrap;
+  }
+  .lp-views__wide {
+    display: none;
+  }
+  .lp-views__phone {
+    display: inline;
+  }
 }
 .lp-empty {
   display: flex;
