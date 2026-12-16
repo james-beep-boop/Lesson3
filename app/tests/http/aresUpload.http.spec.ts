@@ -1153,6 +1153,7 @@ it('replaces or adds a changed presentation under either choice and deletes noth
   expect(root.releaseFingerprint).not.toBe(original.releaseFingerprint)
   expect(relId(root.sourceVersion)).toBe(original.id)
   expect((await storedDeckVersion(original.id)).replacedAt).toEqual(expect.any(String))
+  expect(await readVersion('teacher', root.id)).toBe(200)
   expect(await readVersion('teacher', original.id)).toBe(404)
   expect(await readVersion('subjectAdmin', original.id)).toBe(404)
   expect(await readVersion('siteAdmin', original.id)).toBe(200)
@@ -1201,7 +1202,9 @@ it('replaces or adds a changed presentation under either choice and deletes noth
   const added = await storedDeckVersion(relId(after.officialVersion)!)
   expect(added).toMatchObject({ semver: '2.0.0', round: 2, replacedAt: null })
   expect(relId(added.sourceVersion)).toBe(root.id)
-  expect(await readVersion('teacher', root.id)).toBe(200)
+  expect(await readVersion('teacher', root.id)).toBe(404)
+  expect(await readVersion('editor', root.id)).toBe(200)
+  expect(await readVersion('teacher', added.id)).toBe(200)
   expect(
     (await fx.payload.count({ collection: 'deck-versions', where: { deck: { equals: deck.id } } }))
       .totalDocs,

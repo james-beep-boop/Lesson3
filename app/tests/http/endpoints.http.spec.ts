@@ -836,7 +836,7 @@ describe('per-document export (teacher-first T1) — GET /:id/export/doc', () =>
   it('409 cold — serve-only, never generates', async () => {
     const cold = await makeColdVersion('doc-cold', '8.2.0')
     const res = await fetch(url(docUrl(cold.id, 'lessonSequence', 'docx')), {
-      headers: auth('teacher'),
+      headers: auth('editor'),
     })
     expect(res.status).toBe(409)
     await fx.payload.delete({
